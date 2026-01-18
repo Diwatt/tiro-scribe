@@ -1,80 +1,87 @@
-/**
- * Home Screen
- * Action-oriented interface for therapists
- * 
- * Focus: Start session, check AI processing status, view latest encounters
- * Note: Starting a recording = starting a new encounter/session
- */
-
 import React, {useEffect, useState} from 'react';
 import {
     View,
     StyleSheet,
     ScrollView,
     RefreshControl,
+    Platform,
     TouchableOpacity,
 } from 'react-native';
 import {
     Text,
     Surface,
     useTheme,
-    Card,
-    Chip,
+    FAB,
     ProgressBar,
-    Avatar,
-    Button,
+    ActivityIndicator,
+    IconButton,
 } from 'react-native-paper';
 import {useNavigation} from '@react-navigation/native';
 import {observer} from '@legendapp/state/react';
-import {RecordButton} from '@/Components';
-import {useAudioRecording} from '@Recording/Hook/useAudioRecording';
+import {useAudioRecording} from '@Recording/useAudioRecording';
 import {
     Mic,
+    ShieldCheck,
+    CheckCircle2,
+    Loader2,
     Clock,
-    Shield,
-    CheckCircle,
-    Hourglass,
     FileText,
+    ChevronRight,
 } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
+import 'dayjs/locale/en';
 import {useQueueStore} from '@/Store/useQueueStore';
+import {database} from '@/Service/Database';
+import {QueueItem} from '@/Model/QueueItem';
+import {QueueItemStatus, PipelineStage} from '@/Model/Type';
+import {Q} from '@nozbe/watermelondb';
 
 dayjs.extend(relativeTime);
 
-/**
- * HomeScreen Component
- *
- * Action-oriented design focusing on:
- * - Starting new sessions (recording)
- * - Monitoring AI processing queue
- * - Viewing recent encounters with status
- */
-export const HomeScreen: React.FC = observer(() => {
+export const Home = observer((): React.JSX.Element => {
     const theme = useTheme();
+    const statusIdleColors = (theme.colors as any).statusIdle as {
+        bg: string;
+        text: string;
+        accent: string;
+        iconBg: string;
+        shadowColor: string;
+    };
     const navigation = useNavigation();
     const [refreshing, setRefreshing] = useState(false);
+    const [queueItems, setQueueItems] = useState<QueueItem[]>([]);
 
-    // Queue status
-    const {stats, isProcessing, refreshStats, state} = useQueueStore();
-    const queueLength = stats.pending + stats.processing;
-
-    // Audio recording store (OOP class with Legend-State observables)
+    const {stats, refreshStats} = useQueueStore();
     const audioRecording = useAudioRecording();
+    const queueLength = stats.pending + stats.processing + stats.completed;
+    const isProcessing = stats.processing > 0 || stats.pending > 0;
+    const currentItem = queueItems.find(i => i.status === QueueItemStatus.PROCESSING);
 
     useEffect(() => {
         loadHomeData();
-        // Refresh queue stats periodically
         const interval = setInterval(() => {
             refreshStats();
-        }, 2000); // Every 2 seconds
-
+            loadQueueItems();
+        }, 3000);
         return () => clearInterval(interval);
     }, []);
 
+    const loadQueueItems = async () => {
+        try {
+            const queueCollection = database.collections.get<QueueItem>('queue_items');
+            const items = await queueCollection
+                .query(Q.sortBy('created_at', Q.desc), Q.take(20))
+                .fetch();
+            setQueueItems(items);
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
     const loadHomeData = async () => {
         await refreshStats();
-        // TODO: Load recent encounters from database
+        await loadQueueItems();
     };
 
     const onRefresh = async () => {
@@ -84,516 +91,172 @@ export const HomeScreen: React.FC = observer(() => {
     };
 
     const handleStartSession = async () => {
-        try {
-            if (audioRecording.isRecording) {
-                await audioRecording.stopRecording();
-                navigation.navigate('Record' as never);
-            } else {
-                // Starting recording = starting a new encounter/session
-                await audioRecording.startRecording();
-            }
-        } catch (err) {
-            console.error('Recording error:', err);
+        (navigation as any).navigate('Recording');
+    };
+
+    const getStatusConfig = (status: QueueItemStatus) => {
+        switch (status) {
+            case QueueItemStatus.PROCESSING:
+                return { icon: Loader2, color: '#F59E0B', label: 'Processing', bg: '#FEF3C7' };
+            case QueueItemStatus.COMPLETED:
+                return { icon: CheckCircle2, color: '#10B981', label: 'Completed', bg: '#D1FAE5' };
+            case QueueItemStatus.FAILED:
+                return { icon: FileText, color: '#EF4444', label: 'Error', bg: '#FEE2E2' };
+            default:
+                return { icon: Clock, color: '#64748B', label: 'Pending', bg: '#F1F5F9' };
         }
     };
 
-    const handleViewSessions = () => {
-        navigation.navigate('Sessions' as never);
-    };
-
-    // Calculate estimated time (mock for now - TODO: calculate from queue items)
-    const estimatedTime = queueLength > 0 ? `${queueLength * 2} min` : null;
-
-    // Mock data for recent encounters
-    // TODO: Replace with real database queries
-    const recentEncounters = [
-        {
-            id: '1',
-            subjectBiocode: 'SUBJ-****-A3F2',
-            date: dayjs().subtract(1, 'hour'),
-            duration: '45 min',
-            status: 'processing', // 'processing' | 'completed'
-        },
-        {
-            id: '2',
-            subjectBiocode: 'SUBJ-****-B7C1',
-            date: dayjs().subtract(3, 'hours'),
-            duration: '60 min',
-            status: 'completed',
-        },
-        {
-            id: '3',
-            subjectBiocode: 'SUBJ-****-D9E4',
-            date: dayjs().subtract(1, 'day'),
-            duration: '30 min',
-            status: 'completed',
-        },
-    ];
-
     return (
-        <View
-            style={[
-                styles.container,
-                {backgroundColor: theme.colors.background},
-            ]}>
+        <View style={[styles.container, {backgroundColor: theme.colors.background}]}>
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
                 refreshControl={
-                    <RefreshControl
-                        refreshing={refreshing}
-                        onRefresh={onRefresh}
-                        tintColor={theme.colors.primary}
-                    />
-                }>
-                {/* Pipeline Status Header */}
-                <Surface
-                    style={[
-                        styles.statusHeader,
-                        {backgroundColor: theme.colors.surface},
-                    ]}>
-                    <View style={styles.statusHeaderTop}>
-                        <Text
-                            variant="titleMedium"
-                            style={[
-                                styles.statusTitle,
-                                {color: theme.colors.onSurface},
-                            ]}>
-                            Processing Pipeline
-                        </Text>
-                        {queueLength > 0 && (
-                            <Chip
-                                mode="flat"
-                                compact
-                                style={[
-                                    styles.queueChip,
-                                    {backgroundColor: theme.colors.secondaryContainer},
-                                ]}
-                                textStyle={{
-                                    color: theme.colors.onSecondaryContainer,
-                                    fontSize: 12,
-                                }}>
-                                {queueLength} in queue
-                            </Chip>
-                        )}
+                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={statusIdleColors.text} />
+                }
+            >
+                <Surface style={[
+                    styles.heroCard,
+                    {
+                        backgroundColor: statusIdleColors.bg,
+                        shadowColor: statusIdleColors.shadowColor,
+                    },
+                ]}>
+                    <View style={styles.heroWatermark}>
+                        <ShieldCheck size={140} color={statusIdleColors.text} opacity={0.05} />
                     </View>
 
-                    {/* Pipeline Stages */}
-                    <View style={styles.pipelineContainer}>
-                        {/* Stage 1: Record */}
-                        <View style={styles.pipelineStage}>
-                            <View
-                                style={[
-                                    styles.stageIcon,
-                                    audioRecording.isRecording && [
-                                        styles.stageIconActive,
-                                        {backgroundColor: theme.colors.error},
-                                    ],
-                                ]}>
-                                <Mic
-                                    size={16}
-                                    color={
-                                        audioRecording.isRecording
-                                            ? theme.colors.onError
-                                            : theme.colors.onSurfaceVariant
-                                    }
-                                />
+                    {isProcessing ? (
+                        <View>
+                            <View style={styles.rowBetween}>
+                                <View style={[styles.badgeProcessing, {backgroundColor: statusIdleColors.text}]}>
+                                    <ActivityIndicator size={14} color="#FFF" />
+                                    <Text style={styles.badgeText}>PROCESSING</Text>
+                                </View>
+                                <Text style={[styles.heroTime, {color: statusIdleColors.text}]}>~ 4 min</Text>
                             </View>
-                            <Text
-                                variant="labelSmall"
-                                style={[
-                                    styles.stageLabel,
-                                    audioRecording.isRecording && {
-                                        color: theme.colors.error,
-                                        fontWeight: '600',
-                                    },
-                                    !audioRecording.isRecording && {
-                                        color: theme.colors.onSurfaceVariant,
-                                    },
-                                ]}>
-                                Record
-                            </Text>
-                        </View>
 
-                        {/* Connector */}
-                        <View
-                            style={[
-                                styles.pipelineConnector,
-                                {
-                                    backgroundColor:
-                                        audioRecording.isRecording ||
-                                        queueLength > 0
-                                            ? theme.colors.primary
-                                            : theme.colors.outlineVariant,
-                                },
-                            ]}
-                        />
-
-                        {/* Stage 2: Transcribe */}
-                        <View style={styles.pipelineStage}>
-                            <View
-                                style={[
-                                    styles.stageIcon,
-                                    isProcessing &&
-                                        stats.processing > 0 && [
-                                            styles.stageIconActive,
-                                            {backgroundColor: theme.colors.primary},
-                                        ],
-                                ]}>
-                                <FileText
-                                    size={16}
-                                    color={
-                                        isProcessing && stats.processing > 0
-                                            ? theme.colors.onPrimary
-                                            : theme.colors.onSurfaceVariant
-                                    }
-                                />
-                            </View>
-                            <Text
-                                variant="labelSmall"
-                                style={[
-                                    styles.stageLabel,
-                                    isProcessing &&
-                                        stats.processing > 0 && {
-                                            color: theme.colors.primary,
-                                            fontWeight: '600',
-                                        },
-                                    !(isProcessing && stats.processing > 0) && {
-                                        color: theme.colors.onSurfaceVariant,
-                                    },
-                                ]}>
-                                Transcribe
+                            <Text style={[styles.heroTitle, {color: statusIdleColors.text}]}>
+                                Processing subject
                             </Text>
-                            {stats.processing > 0 && (
-                                <Text
-                                    variant="labelSmall"
-                                    style={[
-                                        styles.stageCount,
-                                        {color: theme.colors.primary},
-                                    ]}>
-                                    {stats.processing}
-                                </Text>
+                            <Text style={[styles.heroSubtitle, {color: statusIdleColors.text}]}>
+                                {currentItem ? `ID: ${currentItem.encounterUuid.slice(0,8)}...` : "Preparing..."}
+                            </Text>
+
+                            {currentItem && (
+                                <View style={styles.progressContainer}>
+                                    <View style={styles.rowBetween}>
+                                        <Text style={[styles.progressLabel, {color: statusIdleColors.text}]}>
+                                            {currentItem.pipelineStage || 'Initialization'}
+                                        </Text>
+                                        <Text style={[styles.progressLabel, {color: statusIdleColors.text}]}>
+                                            {currentItem.progressPercent}%
+                                        </Text>
+                                    </View>
+                                    <ProgressBar 
+                                        progress={(currentItem.progressPercent || 0) / 100} 
+                                        color={statusIdleColors.text} 
+                                        style={styles.progressBar} 
+                                    />
+                                </View>
                             )}
                         </View>
-
-                        {/* Connector */}
-                        <View
-                            style={[
-                                styles.pipelineConnector,
-                                {
-                                    backgroundColor:
-                                        stats.processing > 0 ||
-                                        stats.pending > 0
-                                            ? theme.colors.primary
-                                            : theme.colors.outlineVariant,
-                                },
-                            ]}
-                        />
-
-                        {/* Stage 3: Anonymize */}
-                        <View style={styles.pipelineStage}>
-                            <View
-                                style={[
-                                    styles.stageIcon,
-                                    stats.pending > 0 && [
-                                        styles.stageIconActive,
-                                        {backgroundColor: theme.colors.secondary},
-                                    ],
-                                ]}>
-                                <Shield
-                                    size={16}
-                                    color={
-                                        stats.pending > 0
-                                            ? theme.colors.onSecondary
-                                            : theme.colors.onSurfaceVariant
-                                    }
-                                />
+                    ) : (
+                        <View style={styles.heroContentZen}>
+                            <View style={[styles.iconCircle, { backgroundColor: statusIdleColors.iconBg }]}>
+                                <ShieldCheck size={32} color={statusIdleColors.text} />
                             </View>
-                            <Text
-                                variant="labelSmall"
-                                style={[
-                                    styles.stageLabel,
-                                    stats.pending > 0 && {
-                                        color: theme.colors.secondary,
-                                        fontWeight: '600',
-                                    },
-                                    stats.pending === 0 && {
-                                        color: theme.colors.onSurfaceVariant,
-                                    },
-                                ]}>
-                                Anonymize
-                            </Text>
-                            {stats.pending > 0 && (
-                                <Text
-                                    variant="labelSmall"
-                                    style={[
-                                        styles.stageCount,
-                                        {color: theme.colors.secondary},
-                                    ]}>
-                                    {stats.pending}
+                            <View style={{flex: 1}}>
+                                <Text style={[styles.heroTitle, {color: statusIdleColors.text}]}>System Ready</Text>
+                                <Text style={[styles.heroSubtitle, {color: statusIdleColors.text}]}>
+                                    Secure Offline Mode active.
                                 </Text>
-                            )}
-                        </View>
-
-                        {/* Connector */}
-                        <View
-                            style={[
-                                styles.pipelineConnector,
-                                {
-                                    backgroundColor:
-                                        stats.completed > 0
-                                            ? theme.colors.tertiary
-                                            : theme.colors.outlineVariant,
-                                },
-                            ]}
-                        />
-
-                        {/* Stage 4: Complete */}
-                        <View style={styles.pipelineStage}>
-                            <View
-                                style={[
-                                    styles.stageIcon,
-                                    stats.completed > 0 && [
-                                        styles.stageIconActive,
-                                        {backgroundColor: theme.colors.tertiary},
-                                    ],
-                                ]}>
-                                <CheckCircle
-                                    size={16}
-                                    color={
-                                        stats.completed > 0
-                                            ? theme.colors.onTertiary
-                                            : theme.colors.onSurfaceVariant
-                                    }
-                                />
                             </View>
-                            <Text
-                                variant="labelSmall"
-                                style={[
-                                    styles.stageLabel,
-                                    stats.completed > 0 && {
-                                        color: theme.colors.tertiary,
-                                        fontWeight: '600',
-                                    },
-                                    stats.completed === 0 && {
-                                        color: theme.colors.onSurfaceVariant,
-                                    },
-                                ]}>
-                                Complete
-                            </Text>
-                            {stats.completed > 0 && (
-                                <Text
-                                    variant="labelSmall"
-                                    style={[
-                                        styles.stageCount,
-                                        {color: theme.colors.tertiary},
-                                    ]}>
-                                    {stats.completed}
-                                </Text>
-                            )}
                         </View>
-                    </View>
-
-                    {/* Current Status Text */}
-                    <View style={styles.currentStatusContainer}>
-                        {audioRecording.isRecording ? (
-                            <Text
-                                variant="bodySmall"
-                                style={[
-                                    styles.currentStatus,
-                                    {color: theme.colors.error},
-                                ]}>
-                                ● Recording in progress...
-                            </Text>
-                        ) : isProcessing ? (
-                            <Text
-                                variant="bodySmall"
-                                style={[
-                                    styles.currentStatus,
-                                    {color: theme.colors.primary},
-                                ]}>
-                                ● Processing {stats.processing} session
-                                {stats.processing > 1 ? 's' : ''}...
-                            </Text>
-                        ) : queueLength > 0 ? (
-                            <Text
-                                variant="bodySmall"
-                                style={[
-                                    styles.currentStatus,
-                                    {color: theme.colors.secondary},
-                                ]}>
-                                ● {queueLength} session{queueLength > 1 ? 's' : ''} in queue
-                            </Text>
-                        ) : (
-                            <Text
-                                variant="bodySmall"
-                                style={[
-                                    styles.currentStatus,
-                                    {color: theme.colors.onSurfaceVariant},
-                                ]}>
-                                ● System ready
-                            </Text>
-                        )}
-                    </View>
+                    )}
                 </Surface>
 
-                {/* Dynamic Queue Status Widget */}
-                {queueLength > 0 ? (
-                    <Surface
-                        style={[
-                            styles.queueCard,
-                            {backgroundColor: theme.colors.secondaryContainer},
-                        ]}>
-                        <View style={styles.queueHeader}>
-                            <View style={styles.queueHeaderLeft}>
-                                <Hourglass
-                                    size={20}
-                                    color={theme.colors.onSecondaryContainer}
-                                />
-                                <Text
-                                    variant="titleMedium"
-                                    style={[
-                                        styles.queueTitle,
-                                        {color: theme.colors.onSecondaryContainer},
-                                    ]}>
-                                    Processing {queueLength} session
-                                    {queueLength > 1 ? 's' : ''}
-                                </Text>
-                            </View>
-                            {estimatedTime && (
-                                <Text
-                                    variant="bodySmall"
-                                    style={[
-                                        styles.queueTime,
-                                        {color: theme.colors.onSecondaryContainer},
-                                    ]}>
-                                    ~{estimatedTime}
-                                </Text>
-                            )}
-                        </View>
-                        <ProgressBar
-                            indeterminate={isProcessing}
-                            progress={isProcessing ? undefined : 0.5}
-                            color={theme.colors.secondary}
-                            style={styles.progressBar}
-                        />
-                    </Surface>
-                ) : (
-                    <Surface
-                        style={[
-                            styles.readyBadge,
-                            {backgroundColor: theme.colors.surfaceVariant},
-                        ]}>
-                        <View style={styles.readyContent}>
-                            <Shield
-                                size={16}
-                                color={theme.colors.primary}
-                            />
-                            <Text
-                                variant="labelSmall"
-                                style={[
-                                    styles.readyText,
-                                    {color: theme.colors.onSurfaceVariant},
-                                ]}>
-                                System Ready & Secure
-                            </Text>
-                        </View>
-                    </Surface>
-                )}
+                <Text style={[styles.sectionTitle, {color: theme.colors.onBackground}]}>Queue ({queueItems.length})</Text>
 
-                {/* Recent Encounters List */}
-                <View style={styles.sectionHeader}>
-                    <Text
-                        variant="titleMedium"
-                        style={[
-                            styles.sectionTitle,
-                            {color: theme.colors.onBackground},
-                        ]}>
-                        Recent Encounters
-                    </Text>
-                    <TouchableOpacity onPress={handleViewSessions}>
-                        <Text
-                            variant="labelLarge"
-                            style={[
-                                styles.seeAllText,
-                                {color: theme.colors.primary},
-                            ]}>
-                            See All
-                        </Text>
-                    </TouchableOpacity>
+                <View style={styles.listContainer}>
+                    {queueItems.length === 0 ? (
+                        <View style={styles.emptyState}>
+                            <FileText size={48} color={theme.colors.outlineVariant} />
+                            <Text style={[styles.emptyText, {color: theme.colors.onSurfaceVariant}]}>No recent sessions</Text>
+                        </View>
+                    ) : (
+                        queueItems.map((item, index) => {
+                            const config = getStatusConfig(item.status);
+                            const StatusIcon = config.icon;
+
+                            return (
+                                <TouchableOpacity 
+                                    key={item.id} 
+                                    activeOpacity={0.7}
+                                    onPress={() => console.log('Open', item.id)}
+                                >
+                                    <Surface style={[
+                                        styles.itemCard,
+                                        {
+                                            backgroundColor: theme.colors.surface,
+                                            shadowColor: theme.colors.primary,
+                                        },
+                                    ]}>
+                                        <View style={styles.itemRow}>
+                                            <View style={[styles.statusBubble, { backgroundColor: config.bg }]}>
+                                                <StatusIcon size={20} color={config.color} />
+                                            </View>
+
+                                            <View style={styles.itemInfo}>
+                                                <Text style={[styles.itemTitle, {color: theme.colors.onSurface}]} numberOfLines={1}>
+                                                    Subject-{item.encounterUuid.slice(0, 6)}
+                                                </Text>
+                                                <View style={styles.itemMetaRow}>
+                                                    <Text style={[styles.itemStatus, { color: config.color }]}>
+                                                        {config.label}
+                                                    </Text>
+                                                    <Text style={[styles.dot, {color: theme.colors.outlineVariant}]}>•</Text>
+                                                    <Text style={[styles.itemDate, {color: theme.colors.onSurfaceVariant}]}>
+                                                        {dayjs(item.createdAt).fromNow()}
+                                                    </Text>
+                                                </View>
+                                            </View>
+
+                                            <ChevronRight size={20} color={theme.colors.outlineVariant} />
+                                        </View>
+                                        
+                                        {item.status === QueueItemStatus.PROCESSING && (
+                                            <ProgressBar 
+                                                progress={(item.progressPercent || 0) / 100} 
+                                                color={config.color} 
+                                                style={styles.miniProgress} 
+                                            />
+                                        )}
+                                    </Surface>
+                                </TouchableOpacity>
+                            );
+                        })
+                    )}
                 </View>
 
-                {recentEncounters.map((encounter) => (
-                    <Card
-                        key={encounter.id}
-                        style={[
-                            styles.encounterCard,
-                            {backgroundColor: theme.colors.surface},
-                        ]}
-                        onPress={handleViewSessions}
-                        mode="outlined">
-                        <Card.Content style={styles.encounterContent}>
-                            <View style={styles.encounterLeft}>
-                                <View style={styles.encounterInfo}>
-                                    <Text
-                                        variant="titleSmall"
-                                        style={[
-                                            styles.encounterSubject,
-                                            {color: theme.colors.onSurface},
-                                        ]}>
-                                        {encounter.subjectBiocode}
-                                    </Text>
-                                    <View style={styles.encounterMeta}>
-                                        <Text
-                                            variant="bodySmall"
-                                            style={[
-                                                styles.encounterTime,
-                                                {color: theme.colors.onSurfaceVariant},
-                                            ]}>
-                                            {encounter.date.fromNow()}
-                                        </Text>
-                                        <Text
-                                            variant="bodySmall"
-                                            style={[
-                                                styles.encounterDuration,
-                                                {color: theme.colors.onSurfaceVariant},
-                                            ]}>
-                                            • {encounter.duration}
-                                        </Text>
-                                    </View>
-                                </View>
-                            </View>
-                            <View style={styles.encounterRight}>
-                                {encounter.status === 'processing' ? (
-                                    <View style={styles.statusIcon}>
-                                        <Hourglass
-                                            size={20}
-                                            color={theme.colors.secondary}
-                                        />
-                                    </View>
-                                ) : (
-                                    <View style={styles.statusIcon}>
-                                        <CheckCircle
-                                            size={20}
-                                            color={theme.colors.tertiary}
-                                        />
-                                    </View>
-                                )}
-                            </View>
-                        </Card.Content>
-                    </Card>
-                ))}
-
-                {/* Bottom padding for FAB */}
-                <View style={styles.bottomPadding} />
+                <View style={{ height: 100 }} /> 
             </ScrollView>
 
-            {/* Floating Record Button */}
-            <RecordButton
-                isRecording={audioRecording.isRecording}
+            <FAB
+                icon="microphone" 
+                label="New Session"
                 onPress={handleStartSession}
-                disabled={false}
-                position="bottom-right"
+                style={[
+                    styles.fab,
+                    {
+                        backgroundColor: statusIdleColors.text,
+                        shadowColor: statusIdleColors.shadowColor,
+                    },
+                ]}
+                color="#FFFFFF"
+                mode="elevated"
+                uppercase={false}
             />
         </View>
     );
@@ -604,172 +267,158 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     scrollContent: {
-        padding: 16,
+        paddingHorizontal: 20,
+        paddingTop: 60,
     },
-    statusHeader: {
-        padding: 16,
-        borderRadius: 12,
-        marginBottom: 16,
-        elevation: 1,
+    heroCard: {
+        borderRadius: 32,
+        padding: 24,
+        marginBottom: 32,
+        overflow: 'hidden',
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: 0.15,
+        shadowRadius: 24,
+        elevation: 6,
     },
-    statusHeaderTop: {
+    heroWatermark: {
+        position: 'absolute',
+        right: -20,
+        bottom: -30,
+        zIndex: 0,
+    },
+    heroContentZen: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 16,
+        gap: 16,
     },
-    statusTitle: {
-        fontWeight: '600',
-    },
-    queueChip: {
-        height: 24,
-    },
-    pipelineContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 12,
-    },
-    pipelineStage: {
-        alignItems: 'center',
-        flex: 1,
-    },
-    stageIcon: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: 'transparent',
+    iconCircle: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 6,
-        borderWidth: 1.5,
-        borderColor: 'transparent',
     },
-    stageIconActive: {
-        borderWidth: 0,
+    heroTitle: {
+        fontSize: 22,
+        fontWeight: '800',
+        letterSpacing: -0.5,
     },
-    stageLabel: {
-        fontSize: 11,
-        textAlign: 'center',
+    heroSubtitle: {
+        fontSize: 15,
+        opacity: 0.8,
+        marginTop: 4,
     },
-    stageCount: {
-        fontSize: 10,
-        marginTop: 2,
-        fontWeight: '600',
-    },
-    pipelineConnector: {
-        height: 2,
-        flex: 1,
-        marginHorizontal: 4,
-        marginBottom: 20,
-    },
-    currentStatusContainer: {
-        marginTop: 8,
-        paddingTop: 12,
-        borderTopWidth: StyleSheet.hairlineWidth,
-    },
-    currentStatus: {
-        textAlign: 'center',
-        fontWeight: '500',
-    },
-    queueCard: {
-        padding: 16,
-        borderRadius: 12,
-        marginBottom: 16,
-        elevation: 1,
-    },
-    queueHeader: {
+    rowBetween: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 12,
+        zIndex: 1,
     },
-    queueHeaderLeft: {
+    badgeProcessing: {
         flexDirection: 'row',
         alignItems: 'center',
+        paddingVertical: 6,
+        paddingHorizontal: 12,
+        borderRadius: 20,
         gap: 8,
-        flex: 1,
     },
-    queueTitle: {
+    badgeText: {
+        color: '#FFF',
+        fontSize: 10,
+        fontWeight: 'bold',
+        letterSpacing: 1,
+    },
+    heroTime: {
+        fontWeight: 'bold',
+        opacity: 0.6,
+    },
+    progressContainer: {
+        marginTop: 20,
+    },
+    progressLabel: {
+        fontSize: 12,
         fontWeight: '600',
-    },
-    queueTime: {
-        opacity: 0.8,
+        marginBottom: 8,
     },
     progressBar: {
-        height: 4,
-        borderRadius: 2,
-    },
-    readyBadge: {
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 20,
-        alignSelf: 'flex-start',
-        marginBottom: 16,
-        elevation: 0,
-    },
-    readyContent: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    readyText: {
-        fontWeight: '500',
-    },
-    sectionHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 12,
-        marginTop: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: 'rgba(255,255,255,0.5)',
     },
     sectionTitle: {
-        fontWeight: '600',
+        fontSize: 18,
+        fontWeight: '700',
+        marginBottom: 16,
+        marginLeft: 4,
     },
-    seeAllText: {
-        fontWeight: '500',
+    listContainer: {
+        gap: 12,
     },
-    encounterCard: {
-        marginBottom: 8,
-        elevation: 0,
+    itemCard: {
+        borderRadius: 24,
+        padding: 16,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.08,
+        shadowRadius: 16,
+        elevation: 3,
     },
-    encounterContent: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 12,
-    },
-    encounterLeft: {
-        flex: 1,
-    },
-    encounterInfo: {
-        flex: 1,
-    },
-    encounterSubject: {
-        fontWeight: '600',
-        marginBottom: 4,
-    },
-    encounterMeta: {
+    itemRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 4,
+        gap: 16,
     },
-    encounterTime: {
-        opacity: 0.7,
-    },
-    encounterDuration: {
-        opacity: 0.7,
-    },
-    encounterRight: {
-        marginLeft: 12,
-    },
-    statusIcon: {
-        width: 32,
-        height: 32,
+    statusBubble: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         justifyContent: 'center',
         alignItems: 'center',
     },
-    bottomPadding: {
-        height: 100, // Space for FAB
+    itemInfo: {
+        flex: 1,
+    },
+    itemTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        marginBottom: 4,
+    },
+    itemMetaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    itemStatus: {
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    dot: {
+        marginHorizontal: 6,
+    },
+    itemDate: {
+        fontSize: 13,
+    },
+    miniProgress: {
+        height: 2,
+        borderRadius: 1,
+        marginTop: 12,
+        opacity: 0.5,
+    },
+    emptyState: {
+        alignItems: 'center',
+        padding: 40,
+        opacity: 0.5,
+    },
+    emptyText: {
+        marginTop: 16,
+        fontSize: 16,
+    },
+    fab: {
+        position: 'absolute',
+        right: 20,
+        bottom: 30,
+        borderRadius: 30,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        elevation: 6,
     },
 });
