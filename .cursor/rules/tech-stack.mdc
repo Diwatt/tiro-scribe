@@ -13,7 +13,7 @@ alwaysApply: true
 
 # Inference & Service Implementation Rules
 1. **Service Naming:** Use Capability names (e.g. `VoiceCalibration`), NOT `*Service`.
-2. **Artifact Loading:** Inference artifacts (Sherpa/Whisper ONNX) are fetched via `ArtifactRegistry` and cached.
+2. **Artifact Loading:** Inference artifacts (Sherpa/Whisper ONNX) are fetched via `InferenceModelDownloader` and cached.
 3. **Biocode Protocol:** `Hash(SpeakerVector + TherapistIdentifier_Salt)`. Never store raw vectors.
 4. **Anonymization:** 3-Layer approach (ONNX BERT + Heuristics + Temporal Fuzzing).
 
