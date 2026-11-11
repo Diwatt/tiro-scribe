@@ -2,9 +2,10 @@ import type { TdtGreedyDecoderOptions } from './TdtGreedyDecoderOptions';
 
 /**
  * Greedy TDT decode loop with the exact HuggingFace ParakeetRNNTDecoder semantics:
- * step 0 lazily runs the LSTM on the start token (blank), then the projected
- * prediction state is reused whenever the last emitted token is blank — the
- * LSTM never sees blanks. A blank with zero duration forces one frame forward.
+ * step 0 lazily runs the LSTM on the start token (blank by default; multilingual
+ * models start on `<|predict_lang|>` so the language is chosen per run), then the
+ * projected prediction state is reused whenever the last emitted token is blank —
+ * the LSTM never sees blanks. A blank with zero duration forces one frame forward.
  *
  * The injected decoderStep owns the LSTM (h, c) state and returns the projected
  * prediction state; this decoder only decides when to step. The injected
@@ -18,6 +19,7 @@ export class TdtGreedyDecoder {
     private readonly encoderFrameSize: number;
     private readonly vocabularySize: number;
     private readonly blankId: number;
+    private readonly startTokenId: number;
     private readonly durationCount: number;
     private readonly predStateBuffer: Float32Array;
 
@@ -27,6 +29,7 @@ export class TdtGreedyDecoder {
         this.encoderFrameSize = options.encoderFrameSize;
         this.vocabularySize = options.vocabularySize;
         this.blankId = options.blankId;
+        this.startTokenId = options.startTokenId;
         this.durationCount = options.durationCount;
         this.predStateBuffer = new Float32Array(this.encoderFrameSize + 1);
     }
@@ -37,7 +40,7 @@ export class TdtGreedyDecoder {
         const frameIndexes: number[] = [];
         let iterationCount = 0;
         let decoderSteps = 0;
-        this.copyPredState(this.decoderStep(this.blankId));
+        this.copyPredState(this.decoderStep(this.startTokenId));
         decoderSteps += 1;
 
         let frameIndex = 0;

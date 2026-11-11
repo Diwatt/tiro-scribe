@@ -50,7 +50,9 @@ export class Database {
             // app-wide singleton EM (no request scoping in a local-first mobile app)
             allowGlobalContext: true,
         });
-        await orm.schema.update();
+        // safe: true keeps the schema sync additive — without it MikroORM drops tables
+        // it does not know (probe_survival, future raw tables) on every boot.
+        await orm.schema.update({ safe: true });
 
         Database.instance = new Database(orm);
         Database.databaseKey = options.dbKey;

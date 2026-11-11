@@ -19,12 +19,6 @@ jest.mock('expo-file-system/legacy', () => ({
     readDirectoryAsync: jest.fn(),
 }));
 
-jest.mock('react-native-quick-crypto', () => ({
-    Buffer: {
-        from: jest.fn(() => new Uint8Array()),
-    },
-}));
-
 jest.mock('expo-crypto', () => ({
     randomUUID: jest.fn(() => 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'),
 }));
@@ -37,15 +31,12 @@ jest.mock('@/DevConsole/Ingest/AudioSegmentExtractor', () => ({
 
 import { AudioFileEncryptor } from '@/DevConsole/Ingest/AudioFileEncryptor';
 import { SourceIngestException } from '@/DevConsole/Ingest/SourceIngestException';
-import { AudioSegmentExtractor } from '@/DevConsole/Ingest/AudioSegmentExtractor';
-import type { PcmSampleConverter } from '@/Math';
+import type { AudioFileReader } from '@/DevConsole/Ingest/AudioFileReader';
 import type { FileInfo } from 'expo-file-system/legacy';
 import { getInfoAsync } from 'expo-file-system/legacy';
 import { SecureRecorder } from 'secure-recorder';
 
 const mockGetInfoAsync = jest.mocked(getInfoAsync);
-const mockFloat32ToInt16 = jest.fn();
-const mockEncryptBytes = jest.mocked(SecureRecorder.encryptBytes);
 const mockEncryptFile = jest.mocked(SecureRecorder.encryptFile);
 
 const existingFile = (size: number, uri: string = 'file:///mock'): FileInfo => ({
@@ -62,11 +53,31 @@ const missingFile = (): FileInfo => ({
     isDirectory: false,
 });
 
-const createEncryptor = (readFullPcm: jest.Mock = jest.fn()): AudioFileEncryptor =>
+/** Builds a minimal RIFF/WAVE header (padded to a full 1024-byte read like a real file), data offset at 44. */
+const buildWavHeaderBytes = (sampleRate: number, channels: number, bitsPerSample: number): Uint8Array => {
+    const bytes = new Uint8Array(1024);
+    const view = new DataView(bytes.buffer);
+    bytes.set([0x52, 0x49, 0x46, 0x46], 0); // 'RIFF'
+    view.setUint32(4, 36, true);
+    bytes.set([0x57, 0x41, 0x56, 0x45], 8); // 'WAVE'
+    bytes.set([0x66, 0x6d, 0x74, 0x20], 12); // 'fmt '
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM format
+    view.setUint16(22, channels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * channels * (bitsPerSample / 8), true);
+    view.setUint16(32, channels * (bitsPerSample / 8), true);
+    view.setUint16(34, bitsPerSample, true);
+    bytes.set([0x64, 0x61, 0x74, 0x61], 36); // 'data'
+    view.setUint32(40, 0, true);
+
+    return bytes;
+};
+
+const createEncryptor = (headerBytes: Uint8Array = buildWavHeaderBytes(16_000, 1, 16)): AudioFileEncryptor =>
     new AudioFileEncryptor(
+        { readRange: jest.fn().mockResolvedValue(headerBytes) } as unknown as AudioFileReader,
         { debug: jest.fn() } as never,
-        { readFullPcm } as never,
-        { float32ToInt16: mockFloat32ToInt16 } as unknown as PcmSampleConverter,
     );
 
 describe('AudioFileEncryptor duration computation', () => {
@@ -111,37 +122,38 @@ describe('AudioFileEncryptor duration computation', () => {
             jest.clearAllMocks();
         });
 
-        it('encrypts a WAV through the segment extractor and reports the size read via file:// URI', async () => {
-            const readFullPcm = jest.fn().mockResolvedValue(new Float32Array(16_000));
-            mockFloat32ToInt16.mockReturnValueOnce(new Int16Array(16_000));
+        it('encrypts a canonical WAV natively from its data chunk offset', async () => {
             mockGetInfoAsync.mockImplementation(async (path: string): Promise<FileInfo> =>
-                path.startsWith('file:///documents/fixture_')
-                    ? existingFile(96_192, path)
-                    : existingFile(96_078, path),
+                path.startsWith('file:///documents/fixture_') ? existingFile(96_192, path) : existingFile(96_078, path),
             );
-            const encryptor = createEncryptor(readFullPcm);
+            const encryptor = createEncryptor();
 
             const result = await encryptor.encrypt(WAV_PATH);
 
-            expect(readFullPcm).toHaveBeenCalledWith(WAV_PATH);
-            expect(mockFloat32ToInt16).toHaveBeenCalledTimes(1);
-            expect(mockEncryptBytes).toHaveBeenCalledTimes(1);
-            expect(mockEncryptBytes).toHaveBeenCalledWith(expect.any(Uint8Array), EXPECTED_OUTPUT);
-            expect(mockEncryptFile).not.toHaveBeenCalled();
-            expect(mockGetInfoAsync).toHaveBeenCalledWith(`file://${EXPECTED_OUTPUT}`);
-            expect(result.durationMs).toBe(1_000);
+            expect(mockEncryptFile).toHaveBeenCalledTimes(1);
+            expect(mockEncryptFile).toHaveBeenCalledWith(WAV_PATH, EXPECTED_OUTPUT, 44);
+            expect(result.durationMs).toBe(96_034 / 32);
             expect(result.outputFile.path).toBe(EXPECTED_OUTPUT);
             expect(result.outputFile.sizeBytes).toBe(96_192);
         });
 
-        it('encrypts raw PCM directly with a bare native path', async () => {
+        it('rejects a non-canonical WAV (44,1 kHz stereo) with UNSUPPORTED_WAV_FORMAT', async () => {
+            mockGetInfoAsync.mockResolvedValue(existingFile(320_000));
+            const encryptor = createEncryptor(buildWavHeaderBytes(44_100, 2, 16));
+
+            await expect(encryptor.encrypt(WAV_PATH)).rejects.toThrow(SourceIngestException);
+            await expect(encryptor.encrypt(WAV_PATH)).rejects.toThrow('Resample to 16 kHz mono 16-bit PCM first');
+
+            expect(mockEncryptFile).not.toHaveBeenCalled();
+        });
+
+        it('encrypts raw PCM directly with a bare native path and a zero offset', async () => {
             mockGetInfoAsync.mockResolvedValue(existingFile(32_000));
             const encryptor = createEncryptor();
 
             const result = await encryptor.encrypt(PCM_PATH);
 
-            expect(mockEncryptFile).toHaveBeenCalledWith(PCM_PATH, EXPECTED_OUTPUT);
-            expect(mockEncryptBytes).not.toHaveBeenCalled();
+            expect(mockEncryptFile).toHaveBeenCalledWith(PCM_PATH, EXPECTED_OUTPUT, 0);
             expect(result.durationMs).toBe(1_000);
         });
 
@@ -152,7 +164,6 @@ describe('AudioFileEncryptor duration computation', () => {
             await expect(encryptor.encrypt(WAV_PATH)).rejects.toThrow(SourceIngestException);
             await expect(encryptor.encrypt(WAV_PATH)).rejects.toThrow('Input file not found');
 
-            expect(mockEncryptBytes).not.toHaveBeenCalled();
             expect(mockEncryptFile).not.toHaveBeenCalled();
         });
 

@@ -145,7 +145,7 @@ class SecureRecorderModuleTest {
     val filePath = module.start("session-1")
 
     assertEquals("/data/out.dat", filePath)
-    verify(exactly = 1) { mockSession.start("secure_recorder_key") }
+    verify(exactly = 1) { mockSession.start("secure_recorder_kek_v2") }
   }
 
   @Test

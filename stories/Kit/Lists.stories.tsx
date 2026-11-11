@@ -32,7 +32,7 @@ export const Grouped: Story = {
             <GroupedList>
                 <ListRow title="Security" value="Face ID" leading={<IconTile icon={Lock} />} onPress={() => undefined} />
                 <ListRow title="Models and storage" value="1.2 GB" leading={<IconTile icon={Database} tone={Tone.Accent} />} onPress={() => undefined} />
-                <SwitchRow title="Notify when ready" detail="Notification without session content" isOn />
+                <SwitchRow title="Notify when ready" detail="Notification without encounter content" isOn />
             </GroupedList>
             <FactGrid facts={StoryFixture.FACTS} />
             <Panel>

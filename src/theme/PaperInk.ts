@@ -10,6 +10,7 @@ export class PaperInk {
     public static readonly ACCENT_SOFT = '#D8EEE6';
     public static readonly BRAND_INK = '#9A4A33';
     public static readonly BRAND_GROUND = '#F2DCD2';
+    public static readonly BRAND_MUTED = '#C98A72';
     public static readonly CARD = '#FFFDF9';
     public static readonly CHEVRON = '#6B5A4E';
     public static readonly CHIP = '#EDE6DC';
@@ -29,6 +30,7 @@ export class PaperInk {
     public static readonly OCHRE_INK = '#7E4E12';
     public static readonly OCHRE_ON_DARK = '#E8B472';
     public static readonly OCHRE_SOFT = '#F3E6D3';
+    public static readonly OCHRE_WASH = '#FBF3E8';
     public static readonly PAPER = '#F5F1EA';
     public static readonly RECORD = '#E0503E';
     public static readonly SCRIM = 'rgba(20,15,12,0.42)';

@@ -95,7 +95,7 @@ class KeyManagerTest {
   }
 
   @Test
-  fun `getOrCreateKey configures the generated key for 256-bit AES-GCM without user authentication`() {
+  fun `getOrCreateKey configures the generated key for 256-bit AES-GCM, usable while the device is locked`() {
     every { keyStore.containsAlias("test_alias") } returns false
     val specSlot = slot<KeyGenParameterSpec>()
     every { keyGenerator.init(capture(specSlot)) } just runs
@@ -114,7 +114,7 @@ class KeyManagerTest {
     )
     assertTrue(spec.blockModes.contains(KeyProperties.BLOCK_MODE_GCM))
     assertFalse(spec.isUserAuthenticationRequired)
-    assertTrue(spec.isUnlockedDeviceRequired)
+    assertFalse("Option B (08/11): the KEK stays usable while the device is locked", spec.isUnlockedDeviceRequired)
   }
 
   private fun newAesKey(): SecretKey {

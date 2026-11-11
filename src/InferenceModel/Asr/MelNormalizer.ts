@@ -8,21 +8,21 @@ export class MelNormalizer {
         private readonly epsilon: number,
     ) {}
 
-    public normalize(logMel: Float64Array, featuresLength: number): Float32Array {
+    public normalize(logMel: Float64Array, nbValidFrames: number): Float32Array {
         const data = new Float32Array(logMel.length);
         for (let mel = 0; mel < this.numMels; mel += 1) {
             let sum = 0;
-            for (let frame = 0; frame < featuresLength; frame += 1) {
+            for (let frame = 0; frame < nbValidFrames; frame += 1) {
                 sum += logMel[frame * this.numMels + mel];
             }
-            const mean = sum / featuresLength;
+            const mean = sum / nbValidFrames;
             let varianceSum = 0;
-            for (let frame = 0; frame < featuresLength; frame += 1) {
+            for (let frame = 0; frame < nbValidFrames; frame += 1) {
                 const centered = logMel[frame * this.numMels + mel] - mean;
                 varianceSum += centered * centered;
             }
-            const scale = Math.sqrt(varianceSum / (featuresLength - 1)) + this.epsilon;
-            for (let frame = 0; frame < featuresLength; frame += 1) {
+            const scale = Math.sqrt(varianceSum / (nbValidFrames - 1)) + this.epsilon;
+            for (let frame = 0; frame < nbValidFrames; frame += 1) {
                 data[frame * this.numMels + mel] = (logMel[frame * this.numMels + mel] - mean) / scale;
             }
         }

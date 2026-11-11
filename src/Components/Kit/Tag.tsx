@@ -10,7 +10,7 @@ interface Props {
     icon?: LucideIcon;
 }
 
-/** Small rounded label: status badge, session counter, chip. */
+/** Small rounded label: status badge, encounter counter, chip. */
 export function Tag({ label, tone = Tone.Neutral, icon: Icon }: Props): React.JSX.Element {
     const color = ToneColor.of(tone);
 

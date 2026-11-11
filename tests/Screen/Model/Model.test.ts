@@ -3,35 +3,35 @@ import { AnalysisStage } from '@/Screen/Model/AnalysisStage';
 import { DeviceRequirement } from '@/Screen/Model/DeviceRequirement';
 import { LanguageOption } from '@/Screen/Model/LanguageOption';
 import { ModelDownload } from '@/Screen/Model/ModelDownload';
-import { QueuedSession } from '@/Screen/Model/QueuedSession';
-import { RunningSession } from '@/Screen/Model/RunningSession';
-import { SessionPreview } from '@/Screen/Model/SessionPreview';
-import { SessionRow } from '@/Screen/Model/SessionRow';
+import { QueuedEncounter } from '@/Screen/Model/QueuedEncounter';
+import { RunningEncounter } from '@/Screen/Model/RunningEncounter';
+import { EncounterPreview } from '@/Screen/Model/EncounterPreview';
+import { EncounterRow } from '@/Screen/Model/EncounterRow';
 import { StageState } from '@/Screen/Model/StageState';
 import { StorageShare } from '@/Screen/Model/StorageShare';
 import { SubjectStatus } from '@/Screen/Model/SubjectStatus';
 import { SubjectSummary } from '@/Screen/Model/SubjectSummary';
 import { TranscriptLine } from '@/Screen/Model/TranscriptLine';
 
-describe('SessionPreview', () => {
+describe('EncounterPreview', () => {
     it('takes the initial of the pseudonym', () => {
-        expect(SessionPreview.create('1', 'Subject Lotus', 'Yesterday', '…').getInitial()).toBe('L');
+        expect(EncounterPreview.create('1', 'Subject Lotus', 'Yesterday', '…').getInitial()).toBe('L');
     });
 
     it('returns an empty initial for an empty name', () => {
-        expect(SessionPreview.create('1', '', 'Yesterday', '…').getInitial()).toBe('');
+        expect(EncounterPreview.create('1', '', 'Yesterday', '…').getInitial()).toBe('');
     });
 });
 
 describe('SubjectSummary', () => {
     it('has no status by default', () => {
-        const subject = SubjectSummary.create('1', 'Subject Elm', '6 months ago', '5 sessions');
+        const subject = SubjectSummary.create('1', 'Subject Elm', '6 months ago', '5 encounters');
         expect(subject.hasStatus()).toBe(false);
         expect(subject.getInitial()).toBe('E');
     });
 
     it('reports a pending status', () => {
-        const subject = SubjectSummary.create('1', 'Subject Cedar', '9 days ago', '1 session', SubjectStatus.NewVoice, 'New voice');
+        const subject = SubjectSummary.create('1', 'Subject Cedar', '9 days ago', '1 encounter', SubjectStatus.NewVoice, 'New voice');
         expect(subject.hasStatus()).toBe(true);
     });
 
@@ -94,26 +94,26 @@ describe('ModelDownload', () => {
     });
 });
 
-describe('QueuedSession', () => {
+describe('QueuedEncounter', () => {
     it('is interrupted when it carries a progress', () => {
-        expect(QueuedSession.create('1', 'Tue.', '', 63).isInterrupted()).toBe(true);
+        expect(QueuedEncounter.create('1', 'Tue.', '', 63).isInterrupted()).toBe(true);
     });
 
     it('is not interrupted by default', () => {
-        expect(QueuedSession.create('1', 'Yesterday', '55 min').isInterrupted()).toBe(false);
+        expect(QueuedEncounter.create('1', 'Yesterday', '55 min').isInterrupted()).toBe(false);
     });
 });
 
-describe('RunningSession', () => {
+describe('RunningEncounter', () => {
     it('clamps the running progress', () => {
-        expect(RunningSession.create('Today', '48 min', [], 2).runningProgress).toBe(1);
-        expect(RunningSession.create('Today', '48 min', [], -1).runningProgress).toBe(0);
+        expect(RunningEncounter.create('Today', '48 min', [], 2).runningProgress).toBe(1);
+        expect(RunningEncounter.create('Today', '48 min', [], -1).runningProgress).toBe(0);
     });
 });
 
-describe('SessionRow', () => {
+describe('EncounterRow', () => {
     it('has no note by default', () => {
-        expect(SessionRow.create('1', 'Wed.', '49 min', '…').hasNote).toBe(false);
+        expect(EncounterRow.create('1', 'Wed.', '49 min', '…').hasNote).toBe(false);
     });
 });
 

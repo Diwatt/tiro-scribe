@@ -4,24 +4,29 @@
  * Indicative budget only: guards against gross regressions, not a SLA.
  */
 
-import { AudioFeatureExtractor } from '../../src/Math/AudioFeatureExtractor';
+import { AsrMelSpectrogram } from '../../src/InferenceModel/Asr/AsrMelSpectrogram';
 import { ProjectionMatrixFactory } from '../../src/Math/ProjectionMatrixFactory';
 import { VectorProjection } from '../../src/Math/VectorProjection';
 import { CryptoEngine } from '../../src/Security/CryptoEngine';
 
 jest.setTimeout(30_000);
 
+const FLAT_MEL_FILTERS: readonly (readonly number[])[] = Array.from(
+    { length: AsrMelSpectrogram.NUM_MELS },
+    () => new Array<number>(AsrMelSpectrogram.N_FFT / 2 + 1).fill(1),
+);
+
 describe('Math pipeline benchmark (indicative)', () => {
     let crypto: CryptoEngine;
     let projectionFactory: ProjectionMatrixFactory;
-    let audioExtractor: AudioFeatureExtractor;
+    let spectrogram: AsrMelSpectrogram;
     let masterKey: string;
 
     beforeEach(() => {
         crypto = new CryptoEngine();
         masterKey = crypto.keyFromPassword('integration-test-key', crypto.salt('test', 'integration'));
         projectionFactory = new ProjectionMatrixFactory(crypto, 'test-integration-salt');
-        audioExtractor = new AudioFeatureExtractor();
+        spectrogram = AsrMelSpectrogram.create(FLAT_MEL_FILTERS);
     });
 
     it('completes the full pipeline within the indicative budget', () => {
@@ -32,10 +37,10 @@ describe('Math pipeline benchmark (indicative)', () => {
 
         const start = performance.now();
 
-        const features = audioExtractor.extract(audio);
-        const matrix = projectionFactory.create(masterKey, features.length, 64);
+        const spectrogramValues = spectrogram.compute(audio);
+        const matrix = projectionFactory.create(masterKey, spectrogramValues.length, 64);
         const projection = new VectorProjection(matrix);
-        const result = projection.project(Array.from(features));
+        const result = projection.project(Array.from(spectrogramValues));
 
         const duration = performance.now() - start;
 
@@ -46,7 +51,7 @@ describe('Math pipeline benchmark (indicative)', () => {
 
     it.skip('should handle multiple pipeline executions efficiently', () => {
         // TODO: Vector dimension mismatch (240 vs 80).
-        // Needs investigation into feature dimension consistency.
+        // Needs investigation into spectrogram dimension consistency.
         const audio = new Float32Array(800);
         for (let i = 0; i < audio.length; i++) {
             audio[i] = Math.sin(2 * Math.PI * 440 * i / 16000) * 0.1;
@@ -58,8 +63,8 @@ describe('Math pipeline benchmark (indicative)', () => {
         const start = performance.now();
 
         for (let i = 0; i < 10; i++) {
-            const features = audioExtractor.extract(audio);
-            projection.project(Array.from(features));
+            const spectrogramValues = spectrogram.compute(audio);
+            projection.project(Array.from(spectrogramValues));
         }
 
         const duration = performance.now() - start;

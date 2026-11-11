@@ -8,7 +8,7 @@
  * Responsibilities:
  *   * Load model configuration and ONNX files
  *   * Initialize one or more InferenceSession instances
- *   * Handle preprocessing (audio → features)
+ *   * Handle preprocessing (audio → spectrogram)
  *   * Execute inference via Runtime
  *   * Handle postprocessing (raw output → domain object)
  */

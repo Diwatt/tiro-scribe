@@ -203,8 +203,8 @@ export class AudioRecording {
         this.recordingStartTime = Date.now();
         this.durationIntervalId = setInterval(() => {
             if (this.recordingStartTime !== null) {
-                const currentSessionDuration = Date.now() - this.recordingStartTime;
-                this.durationMs.set(this.accumulatedDuration + currentSessionDuration);
+                const currentRecordingDuration = Date.now() - this.recordingStartTime;
+                this.durationMs.set(this.accumulatedDuration + currentRecordingDuration);
             }
         }, AudioRecording.DURATION_TICK_MS);
     }
@@ -215,8 +215,8 @@ export class AudioRecording {
             this.durationIntervalId = null;
         }
         if (this.recordingStartTime !== null) {
-            const currentSessionDuration = Date.now() - this.recordingStartTime;
-            this.durationMs.set(this.accumulatedDuration + currentSessionDuration);
+            const currentRecordingDuration = Date.now() - this.recordingStartTime;
+            this.durationMs.set(this.accumulatedDuration + currentRecordingDuration);
             this.recordingStartTime = null;
         }
     }

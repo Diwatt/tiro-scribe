@@ -33,14 +33,14 @@ export class SpeakerId extends AbstractModel implements InferenceModel {
     }
 
     /**
-     * Extract the speaker embedding from mel-spectrogram features.
-     * @param features - Mel-spectrogram features (preprocessed by caller)
+     * Extract the speaker embedding from a mel spectrogram.
+     * @param spectrogram - Mean-centred mel spectrogram (preprocessed by caller)
      * @returns Raw speaker embedding vector (caller normalizes to unit length)
      */
-    public async run(features: Float32Array): Promise<number[]> {
+    public async run(spectrogram: Float32Array): Promise<number[]> {
         try {
             const numMelBins = this.getConfig().numMelBins;
-            const buffer = FixedWindow.create(features, SpeakerId.FIXED_TIME_FRAMES * numMelBins);
+            const buffer = FixedWindow.create(spectrogram, SpeakerId.FIXED_TIME_FRAMES * numMelBins);
             const shape = [1, SpeakerId.FIXED_TIME_FRAMES, numMelBins];
             const outputs = this.bundle.runProgram(SpeakerId.ENCODER_FILE_ROLE, [ExecuTorchRunInput.create(buffer, shape)]);
 

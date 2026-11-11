@@ -29,7 +29,7 @@ interface Props {
     onBack?: () => void;
 }
 
-/** Onboarding step 1/4: session languages and master password in a single screen. */
+/** Onboarding step 1/4: encounter languages and master password in a single screen. */
 export function VaultStepScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const fields = [

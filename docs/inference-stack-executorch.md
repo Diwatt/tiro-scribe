@@ -140,7 +140,7 @@ Notes :
 ```
 PCM 16 kHz (fenêtre figée de 500 frames mel ≈ 5 s)
    │
-   ▼  AudioFeatureExtractor (front-end fbank 80 bandes, 25/10 ms, en TS)
+   ▼  SpeakerMelSpectrogramExtractor (front-end fbank 80 bandes natif knf, 25/10 ms, mean-norm)
 80 bandes × 500 frames
    │
    ▼  programme « encoder » (CAM++, .pte)
@@ -156,7 +156,7 @@ Pourquoi une projection ? L'embedding brut CAM++ est ré-identifiable (on peut l
 comparer à des voix connues). En le multipliant par une matrice dérivée du secret du
 thérapeute, on obtient un **biocode** : anonyme pour tout le monde, mais qui conserve
 la propriété utile — deux enregistrements du même locuteur restent proches
-(`Biocode.similarityTo`, cosinus, seuil de match 0.85). C'est le mécanisme qui permet
+(`Biocode.similarityTo`, cosinus, seuil de match 0.40, calibré le 09/11 sur les fixtures Gloria). C'est le mécanisme qui permet
 le matching multi-séances **sans** stocker de données biométriques exploitables.
 
 ## 6. Pourquoi les shapes figées sont obligatoires

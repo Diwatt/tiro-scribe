@@ -1,0 +1,129 @@
+import { observable } from '@legendapp/state';
+import type { Dayjs } from 'dayjs';
+import { Speaker } from '@/Components/Kit';
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
+import { Database } from '@/Database/Database';
+import { Encounter, SpeechTurn, Transcription } from '@/Entity';
+import { EncounterNotFound } from '@/Exception';
+import { EncounterVoice, HabitStatus, TranscriptLine, VoiceTrack } from '@/Screen/Model';
+import { EncounterDetailSnapshot } from './EncounterDetailSnapshot';
+
+/**
+ * EncounterDetailState – ViewModel for the encounter fiche: loads the Encounter
+ * and its Transcription from the local database and maps raw speech turns into
+ * the screen model (transcript lines + neutral voice tab until prosody lands).
+ */
+export class EncounterDetailState {
+    public static readonly DEFAULT_SUBJECT_NAME = 'Subject';
+    public static readonly MS_PER_MINUTE = 60_000;
+    public static readonly MS_PER_SECOND = 1_000;
+    public static readonly RANK = 1;
+    public static readonly SECONDS_PER_MINUTE = 60;
+
+    private static readonly THERAPIST_LABEL = 'therapist';
+
+    // Starts as loading: the fiche has no content until the first load resolves.
+    public readonly snapshot$ = observable(EncounterDetailState.createEmptySnapshot());
+
+    public constructor(private readonly logger: AppLogger = Container.get(AppLogger)) {}
+
+    public get isLoading(): boolean {
+        return this.snapshot$.isLoading.get();
+    }
+
+    public async load(uuid: string): Promise<void> {
+        this.snapshot$.isLoading.set(true);
+        this.snapshot$.error.set(null);
+
+        try {
+            const entityManager = Database.getEntityManager();
+            const encounter = await entityManager.getRepository(Encounter).findOne({ uuid });
+            if (encounter === null) {
+                throw new EncounterNotFound(uuid);
+            }
+            const transcription = await entityManager.getRepository(Transcription).findOne({ encounterId: uuid });
+            const speechTurns = transcription?.getSpeechTurns() ?? [];
+
+            this.snapshot$.set(EncounterDetailState.buildSnapshot(encounter, speechTurns));
+            this.logger.debug('[EncounterDetailState] loaded', { uuid, nbSpeechTurns: speechTurns.length });
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.snapshot$.error.set(message);
+            this.logger.error('[EncounterDetailState] load failed', { uuid, message });
+        } finally {
+            this.snapshot$.isLoading.set(false);
+        }
+    }
+
+    private static buildSnapshot(encounter: Encounter, speechTurns: ReadonlyArray<SpeechTurn>): EncounterDetailSnapshot {
+        const durationMinutes = Math.round(encounter.getTotalDuration() / EncounterDetailState.MS_PER_MINUTE);
+
+        return EncounterDetailSnapshot.create(
+            EncounterDetailState.DEFAULT_SUBJECT_NAME,
+            EncounterDetailState.RANK,
+            EncounterDetailState.formatTitle(encounter.getCreatedAt()),
+            `${durationMinutes} min`,
+            EncounterDetailState.toLines(speechTurns),
+            EncounterDetailState.neutralVoice(durationMinutes),
+            true,
+        );
+    }
+
+    private static createEmptySnapshot(): EncounterDetailSnapshot {
+        return EncounterDetailSnapshot.create(
+            EncounterDetailState.DEFAULT_SUBJECT_NAME,
+            0,
+            '',
+            '',
+            [],
+            EncounterDetailState.neutralVoice(0),
+            true,
+        );
+    }
+
+    private static emptyTrack(): VoiceTrack {
+        return VoiceTrack.create([], 0, 0);
+    }
+
+    private static formatTitle(createdAt: Dayjs): string {
+        return createdAt.format('dddd D MMM · HH:mm');
+    }
+
+    private static formatTurnTime(startTimeMs: number): string {
+        const totalSeconds = Math.floor(startTimeMs / EncounterDetailState.MS_PER_SECOND);
+        const minutes = Math.floor(totalSeconds / EncounterDetailState.SECONDS_PER_MINUTE);
+        const seconds = totalSeconds % EncounterDetailState.SECONDS_PER_MINUTE;
+
+        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    }
+
+    private static neutralVoice(durationMinutes: number): EncounterVoice {
+        return EncounterVoice.create(
+            HabitStatus.create(0, 0, false),
+            [],
+            null,
+            [],
+            EncounterDetailState.emptyTrack(),
+            EncounterDetailState.emptyTrack(),
+            EncounterDetailState.emptyTrack(),
+            durationMinutes,
+        );
+    }
+
+    private static toLines(speechTurns: ReadonlyArray<SpeechTurn>): ReadonlyArray<TranscriptLine> {
+        return speechTurns.map((speechTurn) =>
+            TranscriptLine.create(
+                EncounterDetailState.toSpeaker(speechTurn.speakerLabel),
+                speechTurn.text,
+                EncounterDetailState.formatTurnTime(speechTurn.startTime),
+            ),
+        );
+    }
+
+    private static toSpeaker(speakerLabel: string): Speaker {
+        return speakerLabel === EncounterDetailState.THERAPIST_LABEL ? Speaker.Therapist : Speaker.Subject;
+    }
+}
+
+Container.register(EncounterDetailState, () => new EncounterDetailState());

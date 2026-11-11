@@ -16,26 +16,26 @@ import {
     SectionLabel,
 } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import type { SessionRow } from '@/Screen/Model';
+import type { EncounterRow } from '@/Screen/Model';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 
 interface Props {
     name: string;
-    sessionCount: number;
+    encounterCount: number;
     facts: ReadonlyArray<Fact>;
     lastAgo: string;
     lastTitle: string;
     lastSummary?: string;
     lastNote?: string;
-    previous: ReadonlyArray<SessionRow>;
+    previous: ReadonlyArray<EncounterRow>;
     onBack?: () => void;
     onMore?: () => void;
     onOpenLast?: () => void;
-    onOpenSession?: (id: string) => void;
+    onOpenEncounter?: (id: string) => void;
 }
 
-/** Subject sheet: metadata, the last session put forward (summary, note), then earlier sessions. */
+/** Subject sheet: metadata, the last encounter put forward (summary, note), then earlier encounters. */
 export function SubjectSheetScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
@@ -52,7 +52,7 @@ export function SubjectSheetScreen(props: Props): React.JSX.Element {
                     <Text style={TypeScale.TITLE} accessibilityRole="header">
                         {props.name}
                     </Text>
-                    <Text style={TypeScale.CAPTION}>{LL.subjectSheet.recognised({ count: props.sessionCount })}</Text>
+                    <Text style={TypeScale.CAPTION}>{LL.subjectSheet.recognised({ count: props.encounterCount })}</Text>
                 </View>
             </View>
             <FactGrid facts={props.facts} />
@@ -64,7 +64,7 @@ export function SubjectSheetScreen(props: Props): React.JSX.Element {
                 <Text style={STYLES.lastTitle}>{props.lastTitle}</Text>
                 {props.lastSummary ? (
                     <View style={STYLES.divider}>
-                        <Disclosure title={LL.session.summary()} body={props.lastSummary} icon={Sparkles} isDark isInitiallyOpen />
+                        <Disclosure title={LL.encounter.summary()} body={props.lastSummary} icon={Sparkles} isDark isInitiallyOpen />
                     </View>
                 ) : null}
                 {props.lastNote ? (
@@ -77,15 +77,15 @@ export function SubjectSheetScreen(props: Props): React.JSX.Element {
             </Panel>
             <SectionLabel label={LL.subjectSheet.previous()} detail={String(props.previous.length)} />
             <GroupedList>
-                {props.previous.map((session) => (
+                {props.previous.map((encounter) => (
                     <ListRow
-                        key={session.id}
-                        title={session.date}
-                        detail={session.excerpt}
-                        value={session.meta}
+                        key={encounter.id}
+                        title={encounter.date}
+                        detail={encounter.excerpt}
+                        value={encounter.meta}
                         isTitleStrong
-                        trailing={session.hasNote ? <Pencil size={15} color={PaperInk.OCHRE_INK} strokeWidth={2.2} /> : undefined}
-                        onPress={() => props.onOpenSession?.(session.id)}
+                        trailing={encounter.hasNote ? <Pencil size={15} color={PaperInk.OCHRE_INK} strokeWidth={2.2} /> : undefined}
+                        onPress={() => props.onOpenEncounter?.(encounter.id)}
                     />
                 ))}
             </GroupedList>

@@ -67,7 +67,7 @@ export class AsrMelSpectrogram {
     public compute(samples: Float32Array): Float32Array {
         const extraction = this.extractLogMel(samples);
 
-        return this.melNormalizer.normalize(extraction.data, extraction.featuresLength);
+        return this.melNormalizer.normalize(extraction.data, extraction.nbValidFrames);
     }
 
     public computeRaw(samples: Float32Array): Float32Array {
@@ -95,14 +95,14 @@ export class AsrMelSpectrogram {
         }
 
         const frameCount = Math.floor(samples.length / HOP_LENGTH) + 1;
-        const featuresLength = Math.floor(samples.length / HOP_LENGTH);
+        const nbValidFrames = Math.floor(samples.length / HOP_LENGTH);
         const data = new Float64Array(frameCount * NUM_MELS);
         for (let frame = 0; frame < frameCount; frame += 1) {
             this.windowFrame(padded, frame * HOP_LENGTH);
             this.melProjector.projectLogMel(this.realBuffer, this.imaginaryBuffer, data, frame * NUM_MELS);
         }
 
-        return { data, frameCount, featuresLength };
+        return { data, frameCount, nbValidFrames };
     }
 
     private windowFrame(padded: Float64Array, start: number): void {

@@ -17,7 +17,7 @@ export default function MainLayout(): React.JSX.Element {
                 }}
             />
             <Stack.Screen
-                name="session-saved"
+                name="encounter-saved"
                 options={{
                     presentation: 'fullScreenModal',
                     animation: 'fade',

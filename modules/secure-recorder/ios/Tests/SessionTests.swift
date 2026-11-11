@@ -60,8 +60,9 @@ class SessionTests: XCTestCase {
     _ = try session.start(keyAlias: "test-key-alias")
     defer { _ = try? session.stop() }
 
+    let v2HeaderLength = SealedAudioBlock.headerLength + SealedAudioBlock.sizeHeaderLength + (12 + 32 + 16)
     let fileSize = try FileManager.default.attributesOfItem(atPath: outputFile.path)[.size] as? Int
-    XCTAssertEqual(0, fileSize, "Fresh start should replace the previous file with an empty one")
+    XCTAssertEqual(v2HeaderLength, fileSize, "Fresh start should replace the previous file with the v2 header only")
   }
 
   func testStartThrowsWhenKeyManagerFails() {

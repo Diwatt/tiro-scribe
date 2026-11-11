@@ -3,10 +3,12 @@ import type React from 'react';
 import { useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
+import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { HomeState } from '@/State/HomeState';
-import { SessionsHomeScreen } from './Session/SessionsHomeScreen';
+import { EncounterSample } from './Encounter/EncounterSample';
+import { EncountersHomeScreen } from './Encounter/EncountersHomeScreen';
 
 export const Home = observer((): React.JSX.Element => {
     const { LL, locale } = useLocalization();
@@ -29,9 +31,10 @@ export const Home = observer((): React.JSX.Element => {
 
     return (
         <View style={{ flex: 1 }}>
-            <SessionsHomeScreen
+            <EncountersHomeScreen
                 dateLabel={dateLabel}
-                recent={[]}
+                recent={[EncounterSample.PREVIEW]}
+                onOpenEncounter={(id) => Container.get(AppRouter).push(`/main/transcript/${id}`)}
                 isSetupNeeded={setupBannerVisible && !isDownloading}
                 downloadLabel={
                     isDownloading && currentCapability ? LL.download.downloading({ capability: currentCapability }) : undefined

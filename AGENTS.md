@@ -4,6 +4,27 @@
 
 ## AI Assistant Workflow
 
+### Project Context & Memory
+
+At the start of any task, read in this order:
+1. `docs/CONTEXT.md` (goal, architecture, conventions)
+2. `docs/PROGRESS.md` (milestones, recent decisions)
+3. agentmemory: `memory_recall` with a query starting with `tiro-scribe` plus the task
+
+Where things go:
+- `docs/CONTEXT.md`: only when the architecture or a convention changed.
+- `docs/PROGRESS.md`: milestones only (dated entry: what, why, what remains). Not a work log.
+- agentmemory: working memory shared across threads. At the end of every thread or significant task,
+  save a `[tiro-scribe][handoff]` entry (done, remaining, files touched, open questions).
+  Save `[tiro-scribe][decision]` and `[tiro-scribe][gotcha]` entries when they arise.
+- Parallel threads: before touching files mentioned in a recent handoff, re-run `memory_smart_search`.
+
+agentmemory writes are local and are not covered by the per-action "go" of the Delivery boundary section.
+Never save patient or session data (names, transcripts, audio content, fixtures), secrets, or cryptographic
+material: consolidation is processed by an external LLM provider.
+
+Stay concise: no code duplication, only the decisions and their rationale.
+
 ### Language
 
 Chat output addressed to the user is **French** — chat, explanations, questions, plans, summaries, commit messages, branch names. Never produce English prose in the chat.
@@ -28,7 +49,7 @@ Never append `| tail`, `| head`, or other output-truncation modifiers to termina
 
 You have access to MCP servers. Use them proactively:
 
-- **Context7:** ALWAYS use this tool to read the latest official documentation for `expo`, `expo-router`, `react-native`, `react-native-paper`, `onnxruntime-react-native`, `@mikro-orm/core`, `@legendapp/state`, and `zod` before using their APIs to prevent hallucinations
+- **Context7:** ALWAYS use this tool to read the latest official documentation for `expo`, `expo-router`, `react-native`, `react-native-paper`, `@mikro-orm/core`, `@legendapp/state`, and `zod` before using their APIs to prevent hallucinations
 - **Sequential Thinking:** Use this tool to break down complex architectural changes or MVVM refactoring before writing the code
 
 ### Device & UI Debugging (Argent MCP)
@@ -81,6 +102,7 @@ The dev Mac (24 GB) has hard-frozen when a native build, the Android emulator, M
 ### Code Structure
 
 - **NO Utils folders** — Logic belongs to classes (Service or Entity)
+- **NO test harness grafted into the production entry** — a test harness is a dedicated binary with its own entry point; its code and config live under `tests/`
 - **NO standalone functions** — All logic in classes
 - **NO Built-in Errors** — Always use custom exceptions with descriptive messages inherited from The project exception base class or the Domain-specific exception base class (e.g., `RecordingException`, `ValidationException`, etc.)
 - **NO `*Service` suffix** — Use capability names (e.g., `VoiceCalibration`)
@@ -177,7 +199,7 @@ The dev Mac (24 GB) has hard-frozen when a native build, the Android emulator, M
 
 #### Memory & Privacy Safety
 - **No Unencrypted Disk I/O:** Flow is `Mic -> Encrypt Chunk -> Disk`. Never write raw PCM to a temp file
-- **Inference Pattern:** Decrypt chunks in RAM → Reassemble/Stream → Pass to ONNX → Release memory immediately
+- **Inference Pattern:** Decrypt chunks in RAM → Reassemble/Stream → Release memory immediately
 - **Limits:** Max recording duration: 4 hours. Max file size: ~500MB
 
 #### Isomorphic Implementation Strategy
@@ -192,10 +214,6 @@ The iOS (Swift) and Android (Kotlin) implementations MUST be structurally identi
 6. `KeyManager` (Keychain / Keystore)
 7. `PermissionManager`
 8. `RecorderState` (Immutable State)
-
-### ONNX Runtime
-- Cross-platform neural network inference
-- Model Framework: Sherpa-ONNX — Optimized audio processing pipelines
 
 ### Audio Models
 - **VAD:** Silero VAD v5 (voice activity detection)
@@ -367,7 +385,7 @@ All runtime singleton instances live in `src/Core/Container.ts`, registered as c
 - Matching multi-séances par similarité cosinus (`Biocode.similarityTo`) ; anonymisation préservée — sans la matrice, le biocode n'est pas ré-identifiable
 
 ### Anonymization
-- 3-layer approach: ONNX BERT + Heuristics + Temporal Fuzzing
+- 3-layer approach: BERT + Heuristics + Temporal Fuzzing
 
 ---
 
