@@ -293,11 +293,12 @@ export class SecureRecorder {
      *
      * @param inputPath Absolute path to the file to encrypt
      * @param outputPath Absolute path where the encrypted `.dat` file will be written
+     * @param offsetBytes Leading input bytes to skip before encryption (e.g. a WAV RIFF header)
      * @returns Promise resolving to the output file path
      * @throws {SecureRecorderError} If the input file does not exist or encryption fails
      */
-    public static async encryptFile(inputPath: string, outputPath: string): Promise<string> {
-        return await SecureRecorderModule.encryptFile(inputPath, outputPath);
+    public static async encryptFile(inputPath: string, outputPath: string, offsetBytes = 0): Promise<string> {
+        return await SecureRecorderModule.encryptFile(inputPath, outputPath, offsetBytes);
     }
 
     /**

@@ -80,13 +80,13 @@ export class RecoveryState extends AbstractState {
 
         const therapist = this.pendingTherapistProvider?.getPendingTherapist();
         if (!therapist) {
-            this.error.set(ll.onboarding.errorSessionLost());
+            this.error.set(ll.onboarding.errorEncounterLost());
             return;
         }
 
         const password = this.pendingPasswordProvider?.getPendingPassword();
         if (password == null) {
-            this.error.set(ll.onboarding.errorSessionLost());
+            this.error.set(ll.onboarding.errorEncounterLost());
             return;
         }
 

@@ -29,6 +29,7 @@ interface AsrPipeline {
  */
 export class Asr extends AbstractModel implements InferenceModel {
     public static readonly CAPABILITY = 'asr';
+    public static readonly PROMPT_LANGUAGE = 'fr';
     public static readonly VOCABULARY_SCHEMA = z.array(z.string());
     public static readonly NUM_MELS = LogMelSpectrogramOptions.DEFAULT_BAND_COUNT;
     public static readonly FIXED_MEL_FRAMES = 2800;
@@ -103,6 +104,7 @@ export class Asr extends AbstractModel implements InferenceModel {
         const decoderStartedAtMs = Date.now();
         const decoded = pipeline.decoder.decode(encoded[0]);
         const decoderMs = Date.now() - decoderStartedAtMs;
+        const languageTag = pipeline.vocabulary.languageTagOf(decoded.tokenIds[0] ?? -1);
         const text = pipeline.vocabulary.decode(decoded.tokenIds);
         const totalMs = Date.now() - startedAtMs;
 
@@ -114,6 +116,8 @@ export class Asr extends AbstractModel implements InferenceModel {
             iterationCount: decoded.iterationCount,
             decoderSteps: decoded.decoderSteps,
             tokenCount: decoded.tokenIds.length,
+            languageTag,
+            firstPieces: decoded.tokenIds.slice(0, 8).map((tokenId) => pipeline.vocabulary.pieces[tokenId]),
         });
 
         return AsrRunMetric.create(
@@ -126,6 +130,7 @@ export class Asr extends AbstractModel implements InferenceModel {
             totalMs,
             decoded.iterationCount,
             decoded.decoderSteps,
+            languageTag,
         );
     }
 
@@ -133,9 +138,10 @@ export class Asr extends AbstractModel implements InferenceModel {
         await this.bundle.loadProgram('encoder');
         await this.bundle.loadProgram('decoder');
         await this.bundle.loadProgram('joint');
+        const vocabulary = await this.loadVocabulary();
         this.pipeline = {
-            vocabulary: await this.loadVocabulary(),
-            decoder: this.buildDecoder(),
+            vocabulary,
+            decoder: this.buildDecoder(vocabulary),
         };
     }
 
@@ -155,7 +161,13 @@ export class Asr extends AbstractModel implements InferenceModel {
         return schema.parse(JSON.parse(text));
     }
 
-    private buildDecoder(): TdtGreedyDecoder {
-        return new TdtGreedyDecoder(TdtGreedyDecoderOptions.create(this.jointLogits, this.decoderStep));
+    /** Decode start prompt: the encounter language is forced explicitly — the auto
+     * `<|predict_lang|>` mode never fires on this export (model emits text directly). */
+    private buildDecoder(vocabulary: AsrVocabulary): TdtGreedyDecoder {
+        return new TdtGreedyDecoder(
+            TdtGreedyDecoderOptions.create(this.jointLogits, this.decoderStep, {
+                startTokenId: vocabulary.languageTokenId(Asr.PROMPT_LANGUAGE) ?? undefined,
+            }),
+        );
     }
 }

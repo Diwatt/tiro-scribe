@@ -119,4 +119,33 @@ describe('TdtGreedyDecoder', () => {
         expect(result.iterationCount).toBe(5);
         expect(result.decoderSteps).toBe(3);
     });
+
+    it('starts the predictor on the configured start token instead of the blank', () => {
+        const programs = new Map<string, StepProgram>([
+            ['0:0', { tokenId: BLANK, duration: 1 }],
+            ['1:0', { tokenId: BLANK, duration: 1 }],
+        ]);
+        const decoderStepCalls: number[] = [];
+        const decoder = new TdtGreedyDecoder(
+            TdtGreedyDecoderOptions.create(
+                (): Float32Array => {
+                    const logits = new Float32Array(VOCAB_SIZE + DURATION_COUNT).fill(-12);
+                    logits[BLANK] = 12;
+                    logits[VOCAB_SIZE + 1] = 12;
+
+                    return logits;
+                },
+                (tokenId: number): Float32Array => {
+                    decoderStepCalls.push(tokenId);
+
+                    return new Float32Array(HIDDEN);
+                },
+                { startTokenId: 22 },
+            ),
+        );
+
+        decoder.decode(makeEncoderFrames(2));
+
+        expect(decoderStepCalls[0]).toBe(22);
+    });
 });

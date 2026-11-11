@@ -11,7 +11,7 @@ interface Props {
     onEditLanguages?: () => void;
 }
 
-/** Therapist profile: session languages and account email only (V1). */
+/** Therapist profile: encounter languages and account email only (V1). */
 export function ProfilePageScreen({ languages, email, onBack, onEditLanguages }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 

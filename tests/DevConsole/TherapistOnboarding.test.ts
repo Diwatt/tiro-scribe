@@ -5,13 +5,18 @@ jest.mock('@/Core/Container', () => ({
     },
 }));
 
-const mockRepository = { persist: jest.fn().mockResolvedValue(undefined) };
+const mockRepository = {
+    persist: jest.fn().mockResolvedValue(undefined),
+    findAll: jest.fn().mockResolvedValue([]),
+    delete: jest.fn().mockResolvedValue(undefined),
+};
 
 jest.mock('@/Database/Database', () => ({
     Database: {
         getEntityManager: () => ({
             getRepository: () => mockRepository,
         }),
+        getDatabaseKey: () => 'probe-db-key',
     },
 }));
 
@@ -91,6 +96,8 @@ describe('TherapistOnboarding', () => {
     });
 
     it('creates, calibrates and persists the therapist from the audio segment', async () => {
+        const staleProfile = { uuid: 'therapist-uuid-old' };
+        mockRepository.findAll.mockResolvedValue([staleProfile]);
         const deps = createDeps();
 
         const therapist = await deps.onboarding.createFromAudio(SOURCE_AUDIO, SEGMENT, THERAPIST_INPUT);
@@ -104,6 +111,7 @@ describe('TherapistOnboarding', () => {
         );
         expect(deps.therapist.setBiocode).toHaveBeenCalledWith([0.1, 0.2, 0.3]);
         expect(deps.repository.persist).toHaveBeenCalledWith(therapist);
+        expect(deps.repository.delete).toHaveBeenCalledWith(staleProfile);
         expect(deps.vault.save).toHaveBeenCalledWith('therapist-uuid-7', 'master-key');
     });
 

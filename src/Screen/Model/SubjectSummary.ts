@@ -1,6 +1,6 @@
 import { SubjectStatus } from './SubjectStatus';
 
-/** A subject row: pseudonym, last session, session metadata and pending status. */
+/** A subject row: pseudonym, last encounter, encounter metadata and pending status. */
 export class SubjectSummary {
     private constructor(
         public readonly id: string,

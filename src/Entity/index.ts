@@ -18,15 +18,15 @@ export const ENTITY_CLASSES: Options['entities'] = [
     ProsodyMetrics,
 ];
 
-export { DownloadQueue, Encounter, Patient, ProsodyMetrics, QueueItem, Therapist, Transcription };
+export { DetectedSpeakerProfile } from './DetectedSpeakerProfile';
 
 export { VoiceFrame } from './ProsodyMetrics';
-export { Utterance } from './Transcription';
+export { SpeechTurn } from './Transcription';
 export {
-    DetectedSpeakerProfile,
     DownloadQueueStatus,
     EncounterStatus,
     EntityType,
     PipelineStage,
     QueueItemStatus,
 } from './Type';
+export { DownloadQueue, Encounter, Patient, ProsodyMetrics, QueueItem, Therapist, Transcription };

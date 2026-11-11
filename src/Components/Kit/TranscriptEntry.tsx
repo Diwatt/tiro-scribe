@@ -1,4 +1,5 @@
 import type React from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { PaperInk } from '@/theme/PaperInk';
 import { Speaker } from './Speaker';
@@ -7,6 +8,8 @@ interface Props {
     speaker: Speaker;
     speakerLabel: string;
     text: string;
+    content?: ReactNode;
+    headerAccessory?: ReactNode;
     time?: string;
     isFirstOfGroup?: boolean;
     isLastOfGroup?: boolean;
@@ -20,6 +23,8 @@ export function TranscriptEntry({
     speaker,
     speakerLabel,
     text,
+    content,
+    headerAccessory,
     time,
     isFirstOfGroup = true,
     isLastOfGroup = true,
@@ -35,9 +40,12 @@ export function TranscriptEntry({
                     </Text>
                     <Text style={[STYLES.speaker, isTherapist && STYLES.therapistSpeaker]}>{speakerLabel}</Text>
                     {time ? <Text style={STYLES.time}>{time}</Text> : null}
+                    {headerAccessory}
                 </View>
             ) : null}
-            <Text style={[STYLES.text, isTherapist && STYLES.therapistText]}>{text}</Text>
+            <Text style={[STYLES.text, isTherapist && STYLES.therapistText]} accessibilityLabel={text}>
+                {content ?? text}
+            </Text>
         </View>
     );
 }
@@ -60,7 +68,7 @@ const STYLES = StyleSheet.create({
     right: { paddingLeft: 32 },
     speaker: { fontSize: 13, fontWeight: '700', color: PaperInk.TEXT },
     subjectBadge: { backgroundColor: PaperInk.CHIP, color: PaperInk.INK },
-    text: { fontSize: 16, lineHeight: 23, color: PaperInk.TEXT_READING, textAlign: 'left' },
+    text: { fontSize: 16, lineHeight: 26, color: PaperInk.TEXT_READING, textAlign: 'left' },
     therapistBadge: { backgroundColor: PaperInk.ACCENT_SOFT, color: PaperInk.ACCENT_DEEP },
     therapistHeader: { flexDirection: 'row-reverse' },
     therapistSpeaker: { color: PaperInk.ACCENT_DEEP },

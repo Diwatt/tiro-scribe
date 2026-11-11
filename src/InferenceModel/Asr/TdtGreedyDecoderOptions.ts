@@ -16,6 +16,8 @@ export class TdtGreedyDecoderOptions {
         public readonly vocabularySize: number,
         public readonly blankId: number,
         public readonly durationCount: number,
+        /** First token fed to the predictor at decode start (e.g. `<|predict_lang|>`). */
+        public readonly startTokenId: number,
     ) {}
 
     public static create(
@@ -26,6 +28,7 @@ export class TdtGreedyDecoderOptions {
             readonly vocabularySize?: number;
             readonly blankId?: number;
             readonly durationCount?: number;
+            readonly startTokenId?: number;
         } = {},
     ): TdtGreedyDecoderOptions {
         return new TdtGreedyDecoderOptions(
@@ -35,6 +38,7 @@ export class TdtGreedyDecoderOptions {
             overrides.vocabularySize ?? TdtGreedyDecoderOptions.DEFAULT_VOCABULARY_SIZE,
             overrides.blankId ?? TdtGreedyDecoderOptions.DEFAULT_BLANK_ID,
             overrides.durationCount ?? TdtGreedyDecoderOptions.DEFAULT_DURATION_COUNT,
+            overrides.startTokenId ?? overrides.blankId ?? TdtGreedyDecoderOptions.DEFAULT_BLANK_ID,
         );
     }
 }

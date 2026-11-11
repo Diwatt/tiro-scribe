@@ -57,8 +57,11 @@ Même pattern que `asr` / `speaker_id` : entrée catalogue (mock puis HF), rôle
   decoder/joint) — la « bit-parité cos 1.0 » est impossible. Gate = **cosinus ≥ 0,99 vs
   fp32** ET **stabilité du classement** (même top-k que fp32 sur le jeu d'évaluation —
   construit en étape 1, avant tout export, cf. §10).
-- Métrique : même discipline que `AsrRunMetric` (latence par batch) + bench sur le fixture
-  long `bench_long_16k.wav` (35 segments déjà transcrits sur device).
+- Métrique : même discipline que `AsrRunMetric` (latence par batch) + bench sur
+  `psycho_tcc_16k.wav` (entretien réel à deux voix, ~50 min) — les tours de
+  parole thérapeute/patiente collent au chunking §4, et la durée extrapole à
+  une séance de 4 h. `entretien_clinique_lea_16k.wav` (~13 min) sert de
+  fixture rapide.
 
 ## 4. Chunking des transcripts
 
@@ -74,7 +77,7 @@ filtre `speakerLabel` (§5) fait le reste à la requête.
 - **Longueur minimale** : en dessous d'un plancher (à caler, ex. ~15 mots), fusionner
   avec le tour adjacent ou ignorer le chunk — pas d'embedding de fragments sans valeur.
 
-- Texte du chunk = utterances préfixées (`T:` / `P:`) — le locuteur fait partie de la
+- Texte du chunk = speechTurns préfixées (`T:` / `P:`) — le locuteur fait partie de la
   sémantique ; **colonne `speakerLabel` dédiée** pour le filtrage.
 - Timestamps (`startMs`/`endMs`, horloge absolue) conservés pour la timeline.
 - Ordre de grandeur : séance de 4 h ≈ ~400-800 chunks (~25 s de parole chacun).
@@ -100,8 +103,8 @@ const TranscriptChunkSchema = defineEntity({
         text: p.string(),
         startMs: p.int(),
         endMs: p.int(),
-        utteranceStartIndex: p.int(),
-        utteranceEndIndex: p.int(),
+        speechTurnStartIndex: p.int(),
+        speechTurnEndIndex: p.int(),
         /** float32 LE, dims stockées (256), L2-normalisé — dot = cosinus. */
         embedding: p.type(Uint8ArrayType),
         dimension: p.int(),
@@ -123,7 +126,7 @@ const TranscriptChunkSchema = defineEntity({
 
 `TranscriptChunkRepository extends AbstractRepository` :
 
-- `persistBatch(chunks)` — upsert par (encounterId, utteranceStartIndex) + index FTS ;
+- `persistBatch(chunks)` — upsert par (encounterId, speechTurnStartIndex) + index FTS ;
 - `deleteForEncounter(encounterId)` ;
 - `searchTopK(queryVector, { encounterIds?, speakerLabel?, topK = 12 })` — **mode
   « question ponctuelle »** : les k meilleurs passages, tous encounters confondus ;
@@ -210,7 +213,7 @@ Rôles du LLM : (a) reformuler la question en requête(s) d'embedding multi-thè
   l'encounter. Traçabilité `modelName`/`modelVersion` (contrat « résultats signés »).
 - ⚠️ **Constat code 06/11 : la base SQLite est en clair sur disque** — `Database.ts` ouvre
   expo-sqlite nu (kysely-expo `ExpoDialect`), sans chiffrement. **Les transcripts
-  (`utterances` JSON) sont donc déjà en clair**, contrairement à l'audio (AES-256-GCM
+  (`speechTurns` JSON) sont donc déjà en clair**, contrairement à l'audio (AES-256-GCM
   natif).
 - **Chiffrement de la base — exigence de confidentialité, sans lien technique avec les
   embeddings** : elle couvre **déjà les transcripts**, a fortiori les embeddings qui en
@@ -265,7 +268,7 @@ Rôles du LLM : (a) reformuler la question en requête(s) d'embedding multi-thè
 | 2 | Export `.pte` du modèle retenu : **input_ids + attention_mask**, multi-formes 128/256/512, assertion anti-ops portables | cos ≥ 0,99 vs fp32 · top-k stable · **cohérence inter-formes ≥ 0,999** |
 | 3 | Capability `embed` : catalogue + `config` + classe `Embedder` (prefix, MRL, norm, choix de forme) | tests unitaires + parité device |
 | 4 | Entité `TranscriptChunk` (+ FTS) + repository (persistBatch, searchTopK, searchEvolution) + `ChunkVectorCache` | BLOB round-trip sur dialect chiffré |
-| 5 | `TranscriptChunker` (mono-locuteur, contexte tour précédent, longueur min) + ingestion post-transcription (P4) | bench RTF sur `bench_long_16k.wav` (déjà sur device) |
+| 5 | `TranscriptChunker` (mono-locuteur, contexte tour précédent, longueur min) + ingestion post-transcription (P4) | bench RTF sur `psycho_tcc_16k.wav` |
 | 6 | Hybride lexical FTS5 + RRF (lexical = bonus de classement) | gain recall@k mesuré vs dense seul |
 | 7 | Recherche phase 1 + timeline DevConsole (2 modes) | « évolution sur N séances » correcte, séances sans thème signalées |
 | 8 | Spike Gemma 4 **E2B** via `useLLM` (react-native-executorch) + `Runtime.unload` | LLM chargé aux côtés / après l'ASR sur device 6-8 GB |

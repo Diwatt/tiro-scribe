@@ -29,7 +29,7 @@ type DownloaderConfig = { files: { url: string }[] };
 const defaultSpeakerVector = new SpeakerVector([0.1, 0.2, 0.3], 0.9);
 const mockBiocode = new Biocode([0.5, 0.4, 0.3], defaultSpeakerVector.confidence, dayjs.utc());
 
-const mockSpeakerEmbedder = {
+const mockSpeakerVectorExtractor = {
     extract: jest.fn<Promise<SpeakerVector>, [pcm: Float32Array]>(),
 };
 
@@ -44,7 +44,7 @@ const mockProjectionMatrixFactory = {
 const createCalibrator = (): VoiceCalibrator =>
     new VoiceCalibrator(
         mockRecorderFns as any,
-        mockSpeakerEmbedder as any,
+        mockSpeakerVectorExtractor as any,
         mockRuntimeFns as any,
         mockBiocodeFactory as any,
         mockLoggerFns as any,
@@ -61,7 +61,7 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
         // default capture should return a file path; the PCM is provided via getPcm.
         mockRecorderFns.capture.mockResolvedValue('/tmp/fake-recording.enc');
         mockRecorderFns.getPcm.mockResolvedValue(new Float32Array(80000));
-        mockSpeakerEmbedder.extract.mockResolvedValue(defaultSpeakerVector);
+        mockSpeakerVectorExtractor.extract.mockResolvedValue(defaultSpeakerVector);
         mockBiocodeFactory.create.mockReturnValue(mockBiocode);
         // projection factory should always return some matrix to avoid undefined
         mockProjectionMatrixFactory.create.mockReturnValue([[1, 0], [0, 1]]);
@@ -130,7 +130,7 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
         const biocode = await calibrator.generateBiocode('some-master-key', pcm);
 
         expect(mockRuntimeFns.load).toHaveBeenCalledWith('speaker_id');
-        expect(mockSpeakerEmbedder.extract).toHaveBeenCalledWith(pcm);
+        expect(mockSpeakerVectorExtractor.extract).toHaveBeenCalledWith(pcm);
         expect(mockProjectionMatrixFactory.create).toHaveBeenCalledWith(
             'some-master-key',
             defaultSpeakerVector.vector.length,

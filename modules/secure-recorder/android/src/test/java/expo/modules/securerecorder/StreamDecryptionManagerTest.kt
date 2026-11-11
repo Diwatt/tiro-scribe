@@ -9,15 +9,16 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import java.io.File
-import java.nio.ByteBuffer
-import javax.crypto.Cipher
+import javax.crypto.AEADBadTagException
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
-import java.security.SecureRandom
 
 /**
- * Tests for StreamDecryptionManager
+ * Tests for StreamDecryptionManager (v2 envelope format)
+ *
+ * Covers the pull cursor, the wrapped data key header, AAD-enforced block
+ * integrity (reorder/tamper), and the recovery modes: torn tail ignored,
+ * crash at a block boundary reported as interrupted, clean end reported clean.
  *
  * ISOMORPHIC: These tests mirror the iOS StreamDecryptionManagerTests
  * to ensure identical behavior across platforms.
@@ -25,7 +26,7 @@ import java.security.SecureRandom
 class StreamDecryptionManagerTest {
 
   private lateinit var tempDir: File
-  private lateinit var testKey: SecretKey
+  private lateinit var kek: SecretKey
 
   @Before
   fun setUp() {
@@ -34,7 +35,7 @@ class StreamDecryptionManagerTest {
 
     val keyGen = KeyGenerator.getInstance("AES")
     keyGen.init(256)
-    testKey = keyGen.generateKey()
+    kek = keyGen.generateKey()
   }
 
   @After
@@ -46,198 +47,218 @@ class StreamDecryptionManagerTest {
   fun testDecryptSingleChunk() {
     val testData = "Hello, World!".toByteArray()
     val encryptedFile = File(tempDir, "single_chunk.dat")
-    writeChunks(encryptedFile, listOf(testData))
+    writeV2File(encryptedFile, listOf(testData))
 
-    val decryptedChunks = pullAll(StreamDecryptionManager(testKey, encryptedFile))
+    val manager = StreamDecryptionManager(kek, encryptedFile)
+    val dataChunk = manager.readNext()
+    val terminator = manager.readNext()
 
-    assertEquals(1, decryptedChunks.size)
-    assertArrayEquals(testData, decryptedChunks[0].data)
-    assertTrue(decryptedChunks[0].isLast)
+    assertTrue(dataChunk != null)
+    assertArrayEquals(testData, dataChunk!!.data)
+    assertFalse("The terminator follows the data block", dataChunk!!.isLast)
+    assertTrue(terminator != null)
+    assertTrue(terminator!!.isLast)
+    assertEquals(0, terminator!!.data.size)
+    assertEquals(RecoveryStatus.Clean, manager.recoveryStatus())
   }
 
   @Test
   fun testDecryptMultipleChunks() {
     val chunks = listOf("Chunk 1", "Chunk 2", "Chunk 3")
     val encryptedFile = File(tempDir, "multiple_chunks.dat")
-    writeChunks(encryptedFile, chunks.map { it.toByteArray() })
+    writeV2File(encryptedFile, chunks.map { it.toByteArray() })
 
-    val decryptedChunks = pullAll(StreamDecryptionManager(testKey, encryptedFile))
+    val manager = StreamDecryptionManager(kek, encryptedFile)
+    val pulled = mutableListOf<DecryptedChunk>()
+    while (true) {
+      val chunk = manager.readNext() ?: break
+      pulled.add(chunk)
+    }
 
-    assertEquals(3, decryptedChunks.size)
-    assertEquals("Chunk 1", String(decryptedChunks[0].data))
-    assertFalse(decryptedChunks[0].isLast)
-
-    assertEquals("Chunk 2", String(decryptedChunks[1].data))
-    assertFalse(decryptedChunks[1].isLast)
-
-    assertEquals("Chunk 3", String(decryptedChunks[2].data))
-    assertTrue(decryptedChunks[2].isLast)
+    assertEquals("Three data blocks + the empty flagged terminator", 4, pulled.size)
+    assertEquals("Chunk 1", String(pulled[0].data))
+    assertEquals("Chunk 2", String(pulled[1].data))
+    assertEquals("Chunk 3", String(pulled[2].data))
+    assertFalse(pulled[0].isLast)
+    assertFalse(pulled[1].isLast)
+    assertFalse(pulled[2].isLast)
+    assertTrue("The empty terminator is the flagged chunk", pulled[3].isLast)
+    assertEquals(RecoveryStatus.Clean, manager.recoveryStatus())
   }
 
   @Test
-  fun testCorruptedFileMissingChunkSize() {
-    val encryptedFile = File(tempDir, "corrupted_size.dat")
-    encryptedFile.writeBytes(byteArrayOf(0x00, 0x00))
+  fun testUnsupportedFormatFailsExplicitly() {
+    val encryptedFile = File(tempDir, "legacy_or_garbage.dat")
+    encryptedFile.writeBytes("this is not a v2 audio file at all...".toByteArray())
 
-    val manager = StreamDecryptionManager(testKey, encryptedFile)
+    val manager = StreamDecryptionManager(kek, encryptedFile)
     try {
       manager.readNext()
-      fail("Expected IllegalStateException for incomplete chunk size header")
+      fail("Expected IllegalStateException for a missing v2 header")
     } catch (e: IllegalStateException) {
-      assertEquals("Corrupted file: incomplete chunk size header", e.message)
+      assertEquals("Unsupported encrypted audio format (missing v2 header)", e.message)
     }
   }
 
   @Test
-  fun testCorruptedFileMissingIv() {
-    val encryptedFile = File(tempDir, "corrupted_iv.dat")
-    val buffer = ByteBuffer.allocate(4 + 5)
-    buffer.putInt(100)
-    buffer.put(ByteArray(5))
-    encryptedFile.writeBytes(buffer.array())
-
-    val manager = StreamDecryptionManager(testKey, encryptedFile)
-    try {
-      manager.readNext()
-      fail("Expected IllegalStateException for incomplete sealed block")
-    } catch (e: IllegalStateException) {
-      // The IV and the data are read as one sealed block, so a truncated IV
-      // is reported at block granularity.
-      assertEquals("Corrupted file: incomplete chunk", e.message)
-    }
-  }
-
-  @Test
-  fun testCorruptedFileMissingChunkData() {
-    val encryptedFile = File(tempDir, "corrupted_data.dat")
-    val buffer = ByteBuffer.allocate(4 + 12)
-    buffer.putInt(100)
-    buffer.put(ByteArray(12))
-    encryptedFile.writeBytes(buffer.array())
-
-    val manager = StreamDecryptionManager(testKey, encryptedFile)
-    try {
-      manager.readNext()
-      fail("Expected IllegalStateException for incomplete chunk data")
-    } catch (e: IllegalStateException) {
-      assertEquals("Corrupted file: incomplete chunk", e.message)
-    }
-  }
-
-  @Test
-  fun testInvalidChunkSizeTooSmall() {
-    val encryptedFile = File(tempDir, "invalid_size.dat")
-    val buffer = ByteBuffer.allocate(14)
-    buffer.putInt(10)
-    buffer.put(ByteArray(10))
-    encryptedFile.writeBytes(buffer.array())
-
-    val manager = StreamDecryptionManager(testKey, encryptedFile)
-    try {
-      manager.readNext()
-      fail("Expected IllegalStateException for invalid chunk size")
-    } catch (e: IllegalStateException) {
-      assertEquals("Invalid chunk size: 10", e.message)
-    }
-  }
-
-  @Test
-  fun testWrongDecryptionKey() {
+  fun testWrongKekFailsOnWrappedDataKey() {
     val testData = "Secret message".toByteArray()
     val encryptedFile = File(tempDir, "wrong_key.dat")
-    writeChunks(encryptedFile, listOf(testData))
+    writeV2File(encryptedFile, listOf(testData))
 
     val wrongKeyGen = KeyGenerator.getInstance("AES")
     wrongKeyGen.init(256)
-    val wrongKey = wrongKeyGen.generateKey()
+    val wrongKek = wrongKeyGen.generateKey()
 
-    val manager = StreamDecryptionManager(wrongKey, encryptedFile)
+    val manager = StreamDecryptionManager(wrongKek, encryptedFile)
     try {
       manager.readNext()
-      fail("Expected decryption failure with the wrong key")
-    } catch (e: Exception) {
-      assertTrue("GCM authentication should fail with the wrong key", e is javax.crypto.AEADBadTagException)
+      fail("Expected authentication failure while unwrapping the data key")
+    } catch (e: AEADBadTagException) {
+      // GCM authentication fails: the hardware KEK never accepted the foreign file
     }
   }
 
   @Test
-  fun testReadNextReturnsSingleBlockMarkedLast() {
-    val testData = "Hello, World!".toByteArray()
-    val encryptedFile = File(tempDir, "pull_single.dat")
-    writeChunks(encryptedFile, listOf(testData))
+  fun testTamperedBlockFailsAuthentication() {
+    val encryptedFile = File(tempDir, "tampered.dat")
+    writeV2File(encryptedFile, listOf("Chunk 1".toByteArray(), "Chunk 2".toByteArray()))
 
-    val manager = StreamDecryptionManager(testKey, encryptedFile)
-    val first = manager.readNext()
-    val second = manager.readNext()
+    val fileBytes = encryptedFile.readBytes()
+    fileBytes[fileBytes.size - 4] = (fileBytes[fileBytes.size - 4].toInt() xor 0x01).toByte()
+    encryptedFile.writeBytes(fileBytes)
 
-    assertTrue(first != null)
-    assertArrayEquals(testData, first!!.data)
-    assertTrue(first!!.isLast)
-    assertEquals(null, second)
+    val manager = StreamDecryptionManager(kek, encryptedFile)
+    try {
+      while (true) {
+        manager.readNext() ?: break
+      }
+      fail("Expected authentication failure on the tampered block")
+    } catch (e: AEADBadTagException) {
+      // corruption surfaces as a GCM authentication failure
+    }
+  }
+
+  @Test
+  fun testReorderedBlocksFailAuthentication() {
+    val encryptedFile = File(tempDir, "reordered.dat")
+    writeV2File(encryptedFile, listOf("Chunk 1".toByteArray(), "Chunk 2".toByteArray()))
+
+    val fileBytes = encryptedFile.readBytes()
+    val headerLength = 21 + 4 + 60
+    val block1Length = 4 + 12 + "Chunk 1".length + 16
+    val block1 = fileBytes.copyOfRange(headerLength, headerLength + block1Length)
+    val block2 = fileBytes.copyOfRange(headerLength + block1Length, fileBytes.size - (4 + 28))
+    val terminator = fileBytes.copyOfRange(fileBytes.size - (4 + 28), fileBytes.size)
+
+    encryptedFile.writeBytes(fileBytes.copyOfRange(0, headerLength) + block2 + block1 + terminator)
+
+    val manager = StreamDecryptionManager(kek, encryptedFile)
+    try {
+      manager.readNext()
+      fail("Expected authentication failure on the reordered first block")
+    } catch (e: AEADBadTagException) {
+      // the block index in the AAD no longer matches: reordering is detected
+    }
+  }
+
+  @Test
+  fun testCrashMidBlockIgnoresTornTailAndReportsInterrupted() {
+    val chunks = listOf("Chunk 1".toByteArray(), "Chunk 2".toByteArray())
+    val encryptedFile = File(tempDir, "torn_tail.dat")
+    writeV2File(encryptedFile, chunks)
+
+    // Simulate a crash in the middle of writing the second data block:
+    // v2 header (85) + first framed block (39) + partial second block header (4) + 10 bytes
+    val full = encryptedFile.readBytes()
+    val torn = full.copyOfRange(0, 85 + 39 + 4 + 10)
+    encryptedFile.writeBytes(torn)
+
+    val manager = StreamDecryptionManager(kek, encryptedFile)
+    val pulled = mutableListOf<ByteArray>()
+    while (true) {
+      val chunk = manager.readNext() ?: break
+      if (chunk.data.isNotEmpty()) {
+        pulled.add(chunk.data)
+      }
+    }
+
+    assertEquals("Only the intact blocks are recovered", 1, pulled.size)
+    assertArrayEquals(chunks[0], pulled[0])
+    assertEquals("A torn tail means the session was interrupted", RecoveryStatus.Interrupted, manager.recoveryStatus())
+  }
+
+  @Test
+  fun testCrashAtBlockBoundaryReportsInterruptedAndKeepsAudio() {
+    val chunks = listOf("Chunk 1".toByteArray(), "Chunk 2".toByteArray())
+    val encryptedFile = File(tempDir, "boundary_crash.dat")
+    writeV2File(encryptedFile, chunks)
+
+    // Simulate a crash after the last data block was written, before close()
+    // wrote the empty flagged terminator
+    val full = encryptedFile.readBytes()
+    val withoutTerminator = full.copyOfRange(0, full.size - (4 + 28))
+    encryptedFile.writeBytes(withoutTerminator)
+
+    val manager = StreamDecryptionManager(kek, encryptedFile)
+    val pulled = mutableListOf<ByteArray>()
+    while (true) {
+      val chunk = manager.readNext() ?: break
+      if (chunk.data.isNotEmpty()) {
+        pulled.add(chunk.data)
+      }
+    }
+
+    assertEquals("All written audio blocks are recovered", 2, pulled.size)
+    assertArrayEquals(chunks[0], pulled[0])
+    assertArrayEquals(chunks[1], pulled[1])
+    assertEquals("A file without its terminator was interrupted, not corrupted", RecoveryStatus.Interrupted, manager.recoveryStatus())
   }
 
   @Test
   fun testReadNextReturnsBlocksInOrderUntilExhausted() {
     val chunks = listOf("Chunk 1", "Chunk 2", "Chunk 3")
     val encryptedFile = File(tempDir, "pull_multiple.dat")
-    writeChunks(encryptedFile, chunks.map { it.toByteArray() })
+    writeV2File(encryptedFile, chunks.map { it.toByteArray() })
 
-    val manager = StreamDecryptionManager(testKey, encryptedFile)
+    val manager = StreamDecryptionManager(kek, encryptedFile)
     val first = manager.readNext()
     val second = manager.readNext()
     val third = manager.readNext()
     val fourth = manager.readNext()
+    val fifth = manager.readNext()
 
     assertEquals("Chunk 1", String(first!!.data))
-    assertFalse(first!!.isLast)
     assertEquals("Chunk 2", String(second!!.data))
-    assertFalse(second!!.isLast)
     assertEquals("Chunk 3", String(third!!.data))
-    assertTrue(third!!.isLast)
-    assertEquals(null, fourth)
+    assertTrue("The empty terminator is the flagged chunk", fourth!!.isLast)
+    assertEquals(0, fourth!!.data.size)
+    assertEquals(null, fifth)
   }
 
   @Test
   fun testCloseReleasesTheStreamEarly() {
     val chunks = listOf("Chunk 1", "Chunk 2")
     val encryptedFile = File(tempDir, "pull_closed.dat")
-    writeChunks(encryptedFile, chunks.map { it.toByteArray() })
+    writeV2File(encryptedFile, chunks.map { it.toByteArray() })
 
-    val manager = StreamDecryptionManager(testKey, encryptedFile)
+    val manager = StreamDecryptionManager(kek, encryptedFile)
     val first = manager.readNext()
     manager.close()
     val afterClose = manager.readNext()
 
-    assertFalse(first!!.isLast)
+    assertTrue(first != null)
     assertEquals(null, afterClose)
   }
 
-  private fun pullAll(manager: StreamDecryptionManager): List<DecryptedChunk> {
-    val chunks = mutableListOf<DecryptedChunk>()
-    while (true) {
-      val chunk = manager.readNext() ?: break
-      chunks.add(chunk)
-    }
-
-    return chunks
-  }
-
-  private fun writeChunks(target: File, chunks: List<ByteArray>) {
-    val fileData = mutableListOf<Byte>()
+  /** Writes a v2 file through the real EncryptionStream with the given KEK, one block per chunk. */
+  private fun writeV2File(target: File, chunks: List<ByteArray>) {
+    val stream = EncryptionStream(kek, target)
+    stream.initialize()
     for (chunk in chunks) {
-      val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-      val iv = ByteArray(12)
-      SecureRandom().nextBytes(iv)
-      cipher.init(Cipher.ENCRYPT_MODE, testKey, GCMParameterSpec(128, iv))
-      val encrypted = cipher.doFinal(chunk)
-
-      val chunkSize = iv.size + encrypted.size
-      val buffer = ByteBuffer.allocate(4 + chunkSize)
-      buffer.putInt(chunkSize)
-      buffer.put(iv)
-      buffer.put(encrypted)
-      fileData.addAll(buffer.array().toList())
+      stream.write(chunk)
+      stream.flush()
     }
-    target.writeBytes(fileData.toByteArray())
+    stream.close()
   }
 }

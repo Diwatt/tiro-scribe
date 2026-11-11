@@ -1,4 +1,4 @@
-/** A labelled value shown in a fact grid (e.g. "First session" / "11 March"). */
+/** A labelled value shown in a fact grid (e.g. "First encounter" / "11 March"). */
 export class Fact {
     private constructor(
         public readonly label: string,

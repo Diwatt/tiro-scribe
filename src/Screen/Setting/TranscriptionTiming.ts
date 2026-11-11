@@ -1,4 +1,4 @@
-/** When queued sessions may be transcribed. */
+/** When queued encounters may be transcribed. */
 export enum TranscriptionTiming {
     AsSoonAsPossible = 'asap',
     Charging = 'charging',

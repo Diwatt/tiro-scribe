@@ -7,14 +7,16 @@ interface Props {
     selectedIndex: number;
     onChange?: (index: number) => void;
     label: string;
+    badges?: ReadonlyArray<string | null>;
 }
 
 /** iOS-style segmented control on a chip-colored track. */
-export function SegmentedControl({ options, selectedIndex, onChange, label }: Props): React.JSX.Element {
+export function SegmentedControl({ options, selectedIndex, onChange, label, badges }: Props): React.JSX.Element {
     return (
         <View style={STYLES.track} accessibilityRole="radiogroup" accessibilityLabel={label}>
             {options.map((option, index) => {
                 const isSelected = index === selectedIndex;
+                const badge = badges?.[index];
 
                 return (
                     <Pressable
@@ -27,6 +29,7 @@ export function SegmentedControl({ options, selectedIndex, onChange, label }: Pr
                         <Text style={[STYLES.label, isSelected && STYLES.selectedLabel]} numberOfLines={1}>
                             {option}
                         </Text>
+                        {badge ? <Text style={STYLES.badge}>{badge}</Text> : null}
                     </Pressable>
                 );
             })}
@@ -35,8 +38,29 @@ export function SegmentedControl({ options, selectedIndex, onChange, label }: Pr
 }
 
 const STYLES = StyleSheet.create({
+    badge: {
+        minWidth: 18,
+        height: 18,
+        paddingHorizontal: 5,
+        borderRadius: 9,
+        overflow: 'hidden',
+        backgroundColor: PaperInk.OCHRE,
+        color: PaperInk.CARD,
+        fontSize: 11,
+        fontWeight: '700',
+        lineHeight: 18,
+        textAlign: 'center',
+    },
     label: { fontSize: 14, fontWeight: '500', color: PaperInk.TEXT_MUTED },
-    segment: { flex: 1, minHeight: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    segment: {
+        flex: 1,
+        minHeight: 36,
+        borderRadius: 10,
+        flexDirection: 'row',
+        gap: 6,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     selected: {
         backgroundColor: PaperInk.CARD,
         shadowColor: PaperInk.INK,

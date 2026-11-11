@@ -1,17 +1,17 @@
-import { Utterance } from '@/Entity';
-import { PipelineTimings } from './PipelineTimings';
+import type { SpeechTurn } from '@/Entity';
+import type { PipelineTimings } from './PipelineTimings';
 
 /**
- * StreamTranscription - utterances of one StreamTranscriber run plus the
+ * StreamTranscription - speechTurns of one StreamTranscriber run plus the
  * cumulative phase timings of the pull pipeline that produced them.
  */
 export class StreamTranscription {
     private constructor(
-        public readonly utterances: Utterance[],
+        public readonly speechTurns: SpeechTurn[],
         public readonly timings: PipelineTimings,
     ) {}
 
-    public static create(utterances: Utterance[], timings: PipelineTimings): StreamTranscription {
-        return new StreamTranscription(utterances, timings);
+    public static create(speechTurns: SpeechTurn[], timings: PipelineTimings): StreamTranscription {
+        return new StreamTranscription(speechTurns, timings);
     }
 }

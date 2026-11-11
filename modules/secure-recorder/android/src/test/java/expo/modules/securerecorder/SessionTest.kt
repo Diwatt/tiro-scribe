@@ -200,7 +200,11 @@ class SessionTest {
 
     session.start("test-alias")
 
-    assertEquals("Stale content should be deleted on a fresh start", 0L, outputFile.length())
+    val v2HeaderLength = SealedAudioBlock.HEADER_LENGTH + SealedAudioBlock.SIZE_HEADER_LENGTH + (12 + 32 + 16)
+    assertEquals(
+      "Stale content should be replaced by the fresh v2 header on a start",
+      v2HeaderLength.toLong(), outputFile.length()
+    )
   }
 
   @Test

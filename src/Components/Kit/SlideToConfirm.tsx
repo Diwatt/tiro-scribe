@@ -10,7 +10,7 @@ interface Props {
     onConfirm: () => void;
 }
 
-/** Dark slider that must be dragged to the end to confirm (ends a session without accidental taps). */
+/** Dark slider that must be dragged to the end to confirm (ends an encounter without accidental taps). */
 export function SlideToConfirm({ label, onConfirm }: Props): React.JSX.Element {
     const offset = useRef(new Animated.Value(0)).current;
     const [trackWidth, setTrackWidth] = useState(0);

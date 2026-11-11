@@ -6,19 +6,18 @@ import { AppLogger } from '../../src/Core/AppLogger';
 
 describe('SpectrogramBench', () => {
     const MEL_AUDIO_SECONDS = 1;
-    const FBANK_AUDIO_SECONDS = 1;
 
     const createBench = (): SpectrogramBench =>
-        new SpectrogramBench(Container.get(AppLogger), MEL_AUDIO_SECONDS, FBANK_AUDIO_SECONDS);
+        new SpectrogramBench(Container.get(AppLogger), MEL_AUDIO_SECONDS);
 
-    it('runs both front-end benches and produces one entry per front-end', async () => {
+    it('produces one timing entry for the log-mel front-end', async () => {
         const bench = createBench();
 
         await bench.run();
 
         const entries = bench.snapshot.entries;
-        expect(entries).toHaveLength(2);
-        expect(entries.map((entry) => entry.id)).toEqual([SpectrogramBenchId.Mel128, SpectrogramBenchId.Fbank80]);
+        expect(entries).toHaveLength(1);
+        expect(entries[0].id).toBe(SpectrogramBenchId.Mel128);
     });
 
     it('reports the injected audio seconds per entry', async () => {
@@ -26,11 +25,7 @@ describe('SpectrogramBench', () => {
 
         await bench.run();
 
-        for (const entry of bench.snapshot.entries) {
-            expect(entry.audioSeconds).toBe(MEL_AUDIO_SECONDS);
-            break;
-        }
-        expect(bench.snapshot.entries[1].audioSeconds).toBe(FBANK_AUDIO_SECONDS);
+        expect(bench.snapshot.entries[0].audioSeconds).toBe(MEL_AUDIO_SECONDS);
     });
 
     it('reports a positive duration consistent with the real-time factor', async () => {
@@ -53,7 +48,7 @@ describe('SpectrogramBench', () => {
     });
 
     it('reports a failure in the snapshot error when a bench throws', async () => {
-        const bench = new SpectrogramBench(Container.get(AppLogger), MEL_AUDIO_SECONDS, -1);
+        const bench = new SpectrogramBench(Container.get(AppLogger), -1);
 
         await expect(bench.run()).rejects.toThrow(SourceIngestException);
 

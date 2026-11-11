@@ -10,6 +10,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
+import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { ENTITY_CLASSES } from '@/Entity';
 import { Localization } from '@/Localization';
 import { DatabaseKeyfile, type DatabaseKeyfileData } from '@/Security';
@@ -54,6 +55,7 @@ export class UnlockState extends AbstractState {
             }
 
             await Database.initialize({ entities: ENTITY_CLASSES, dbKey });
+            await DatabaseSurvivalProbe.run(dbKey, this.logger);
             await this.startupOrchestrator.run();
 
             const state = this.startupOrchestrator.stateObservable.get();
