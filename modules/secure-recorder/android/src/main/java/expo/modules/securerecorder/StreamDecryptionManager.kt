@@ -6,34 +6,60 @@ import java.nio.ByteBuffer
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * How the stream ended: a flagged final block was consumed (Clean), or the
+ * stream ended without one — torn tail ignored or crash before close — which
+ * means the session was interrupted and the recovered audio is still usable.
+ */
+enum class RecoveryStatus {
+  Clean,
+  Interrupted;
+
+  fun toJsString(): String = name.lowercase()
+}
 
 /**
  * Decrypts encrypted audio files block by block with a pull cursor.
  *
- * readNext() decrypts and returns the next block, or null once the file is
- * exhausted. The block marked isLast is the last one carrying data; after it
- * the reader is exhausted and closed. close() releases the open file handle
- * early when the consumer abandons the stream.
+ * The constructor receives the hardware-held KEK; the first readNext() unwraps
+ * the per-file data key from the v2 header (the only hardware-sized operation)
+ * and every audio block is then decrypted in software with that DEK. Blocks
+ * carry AAD (file uuid + index + isLast) derived from the EOF geometry, so
+ * reordering, tampering and truncation fail authentication.
  *
- * Block format (written by EncryptionStream):
- * [4-byte size][12-byte IV][data + 16-byte tag]
+ * Recovery: a torn tail (crash mid-block) is ignored; a file ending without
+ * the flagged final block yields RecoveryStatus.Interrupted with all intact
+ * audio preserved; authentication failures throw as corruption.
+ *
+ * readNext() decrypts and returns the next block, or null once the file is
+ * exhausted. The final empty flagged block is returned as the terminal chunk
+ * (empty data, isLast=true); after it the reader is exhausted and closed.
+ * close() releases the open file handle early when the consumer abandons the
+ * stream.
  *
  * MEMORY SAFETY: Zero accumulation, minimal RAM usage
  * - Each call: Read → Decrypt → Return
  * - Constant memory usage regardless of file size
  */
 class StreamDecryptionManager(
-  private val secretKey: SecretKey,
+  private val kek: SecretKey,
   private val encryptedFile: File
 ) {
   private var inputStream: FileInputStream? = null
   private var bytesReadTotal = 0L
   private var exhausted = false
+  private var recoveryStatus = RecoveryStatus.Interrupted
+  private var dataKey: SecretKeySpec? = null
+  private var fileUuid = ByteArray(0)
+  private var blockIndex = 0
+  private val envelope = DekEnvelope(kek)
 
   /**
    * Decrypts and returns the next block, or null when the file is exhausted.
    *
-   * @throws IllegalStateException if the file is corrupted
+   * @throws IllegalStateException if the file is corrupted or the format unsupported
    * @throws Exception if decryption fails
    */
   internal fun readNext(): DecryptedChunk? {
@@ -41,21 +67,27 @@ class StreamDecryptionManager(
       return null
     }
 
-    val sealedBlock = readNextBlock()
-    if (sealedBlock == null) {
-      markExhausted()
-
-      return null
+    val stream = ensureOpenStream()
+    if (dataKey == null) {
+      readHeader(stream)
     }
 
-    val decryptedData = decrypt(sealedBlock)
+    val sealedBlock = readAudioBlock(stream) ?: return null
 
-    val isLast = bytesReadTotal >= encryptedFile.length()
-    if (isLast) {
+    val blockEndsAtEof = bytesReadTotal >= encryptedFile.length()
+    val decryptedData = decryptBlock(sealedBlock, blockEndsAtEof)
+    blockIndex += 1
+
+    if (blockEndsAtEof && recoveryStatus == RecoveryStatus.Clean) {
       markExhausted()
     }
 
-    return DecryptedChunk(decryptedData, isLast)
+    return DecryptedChunk(decryptedData, blockEndsAtEof && recoveryStatus == RecoveryStatus.Clean)
+  }
+
+  /** How the stream ended; meaningful once readNext() returned null. */
+  internal fun recoveryStatus(): RecoveryStatus {
+    return recoveryStatus
   }
 
   /**
@@ -67,39 +99,58 @@ class StreamDecryptionManager(
   }
 
   /**
-   * Releases the open file handle early. Any further readNext() call returns
-   * null, mirroring an exhausted stream.
+   * v2 header + wrapped data key, strict: a short read here is corruption,
+   * the header is always written whole before any audio block.
    */
-  private fun readNextBlock(): ByteArray? {
-    val stream = ensureOpenStream()
+  private fun readHeader(stream: FileInputStream) {
+    val header = readExactBytes(stream, SealedAudioBlock.HEADER_LENGTH) {
+      "Corrupted file: incomplete v2 header"
+    }
+    bytesReadTotal += header.size
 
-    val chunkSize = readChunkSize(stream) ?: return null
-    val sealedBlock = ByteArray(chunkSize)
-    var totalRead = 0
-    while (totalRead < chunkSize) {
-      val read = stream.read(sealedBlock, totalRead, chunkSize - totalRead)
-      if (read == -1) {
-        throw IllegalStateException("Corrupted file: incomplete chunk")
-      }
-      totalRead += read
+    val magic = header.copyOfRange(0, SealedAudioBlock.MAGIC.size)
+    if (!magic.contentEquals(SealedAudioBlock.MAGIC)) {
+      throw IllegalStateException("Unsupported encrypted audio format (missing v2 header)")
+    }
+    if (header[SealedAudioBlock.MAGIC.size].toInt() != SealedAudioBlock.FORMAT_VERSION) {
+      throw IllegalStateException("Unsupported encrypted audio format version")
+    }
+    fileUuid = header.copyOfRange(SealedAudioBlock.MAGIC.size + 1, header.size)
+
+    val sizeHeader = readExactBytes(stream, SealedAudioBlock.SIZE_HEADER_LENGTH) {
+      "Corrupted file: incomplete wrapped data key"
+    }
+    val chunkSize = ByteBuffer.wrap(sizeHeader).int
+    if (chunkSize < SealedAudioBlock.MINIMUM_SIZE) {
+      throw IllegalStateException("Invalid wrapped key size: $chunkSize")
+    }
+    bytesReadTotal += SealedAudioBlock.SIZE_HEADER_LENGTH
+
+    val wrapped = readExactBytes(stream, chunkSize) {
+      "Corrupted file: incomplete wrapped data key"
     }
     bytesReadTotal += chunkSize
-
-    return sealedBlock
+    dataKey = envelope.unwrap(wrapped, SealedAudioBlock.headerAad(fileUuid))
   }
 
   /**
-   * Reads and validates the 4-byte big-endian block size header.
-   * Returns null at end of file.
+   * Reads the next framed audio block. A torn tail (crash mid-write) is
+   * ignored: the stream ends as Interrupted with the intact audio preserved.
    */
-  private fun readChunkSize(stream: FileInputStream): Int? {
+  private fun readAudioBlock(stream: FileInputStream): ByteArray? {
     val sizeHeader = ByteArray(SealedAudioBlock.SIZE_HEADER_LENGTH)
-    val headerBytesRead = stream.read(sizeHeader)
-    if (headerBytesRead == -1) {
+    var headerRead = 0
+    while (headerRead < sizeHeader.size) {
+      val read = stream.read(sizeHeader, headerRead, sizeHeader.size - headerRead)
+      if (read == -1) break
+      headerRead += read
+    }
+    if (headerRead == 0) {
+      markExhausted()
       return null
     }
-    if (headerBytesRead < SealedAudioBlock.SIZE_HEADER_LENGTH) {
-      throw IllegalStateException("Corrupted file: incomplete chunk size header")
+    if (headerRead < sizeHeader.size) {
+      return ignoreTornTail()
     }
     bytesReadTotal += SealedAudioBlock.SIZE_HEADER_LENGTH
 
@@ -108,18 +159,76 @@ class StreamDecryptionManager(
       throw IllegalStateException("Invalid chunk size: $chunkSize")
     }
 
-    return chunkSize
+    val sealedBlock = ByteArray(chunkSize)
+    var totalRead = 0
+    while (totalRead < chunkSize) {
+      val read = stream.read(sealedBlock, totalRead, chunkSize - totalRead)
+      if (read == -1) {
+        return ignoreTornTail()
+      }
+      totalRead += read
+    }
+    bytesReadTotal += chunkSize
+
+    return sealedBlock
   }
 
-  /**
-   * Decrypts a sealed block: [12-byte IV][data + 16-byte GCM tag].
-   */
-  private fun decrypt(sealedBlock: ByteArray): ByteArray {
+  /** Marks the stream interrupted (crash before close) and exhausts it. */
+  private fun ignoreTornTail(): ByteArray? {
+    recoveryStatus = RecoveryStatus.Interrupted
+    markExhausted()
+
+    return null
+  }
+
+  private fun readExactBytes(stream: FileInputStream, length: Int, onShortRead: () -> String): ByteArray {
+    val buffer = ByteArray(length)
+    var totalRead = 0
+    while (totalRead < length) {
+      val read = stream.read(buffer, totalRead, length - totalRead)
+      if (read == -1) {
+        throw IllegalStateException(onShortRead())
+      }
+      totalRead += read
+    }
+
+    return buffer
+  }
+
+  /** Decrypts a sealed block: [12-byte IV][data + 16-byte GCM tag], AAD-bound. */
+  private fun decryptBlock(sealedBlock: ByteArray, blockEndsAtEof: Boolean): ByteArray {
+    val dek = dataKey ?: throw IllegalStateException("Data key unavailable")
     val iv = sealedBlock.copyOfRange(0, SealedAudioBlock.NONCE_LENGTH)
     val encryptedDataWithTag = sealedBlock.copyOfRange(SealedAudioBlock.NONCE_LENGTH, sealedBlock.size)
 
+    if (!blockEndsAtEof) {
+      return decryptWithAad(iv, encryptedDataWithTag, isLast = false)
+    }
+
+    // The final physical block is ambiguous by construction: a clean close
+    // flagged it isLast=1, a crash before close left it isLast=0. Try the
+    // flagged reading first, fall back to the interrupted one; a block that
+    // validates with neither is real corruption.
+    return try {
+      decryptWithAad(iv, encryptedDataWithTag, isLast = true).also {
+        recoveryStatus = RecoveryStatus.Clean
+      }
+    } catch (flaggedFailure: Exception) {
+      try {
+        decryptWithAad(iv, encryptedDataWithTag, isLast = false).also {
+          recoveryStatus = RecoveryStatus.Interrupted
+        }
+      } catch (_unflaggedFailure: Exception) {
+        throw flaggedFailure
+      }
+    }
+  }
+
+  private fun decryptWithAad(iv: ByteArray, encryptedDataWithTag: ByteArray, isLast: Boolean): ByteArray {
+    val dek = dataKey ?: throw IllegalStateException("Data key unavailable")
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-    cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(SealedAudioBlock.TAG_LENGTH * 8, iv))
+    cipher.init(Cipher.DECRYPT_MODE, dek, GCMParameterSpec(SealedAudioBlock.TAG_LENGTH * 8, iv))
+    cipher.updateAAD(SealedAudioBlock.blockAad(fileUuid, blockIndex, isLast))
 
     return cipher.doFinal(encryptedDataWithTag)
   }
@@ -133,8 +242,4 @@ class StreamDecryptionManager(
     inputStream?.close()
     inputStream = null
   }
-  /**
-   * Releases the open file handle early. Any further readNext() call returns
-   * null, mirroring an exhausted stream.
-   */
 }

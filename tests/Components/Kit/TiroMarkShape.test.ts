@@ -1,25 +1,29 @@
 import { TiroMarkShape } from '@/Components/Kit/TiroMarkShape';
 
 describe('TiroMarkShape', () => {
-    it('draws a bar centered on the middle line', () => {
-        expect(TiroMarkShape.barPath(0, 22)).toBe('M0 -39.5V-17.5');
+    it('compensates the feather scale in stroke widths', () => {
+        expect(TiroMarkShape.strokeWidth(2.48, 64)).toBeCloseTo(4);
     });
 
-    it('keeps bars symmetric around the feather axis', () => {
-        const heights = TiroMarkShape.BARS.map(([, height]) => height);
-        expect(heights).toEqual([...heights].reverse());
-        expect(TiroMarkShape.BARS.map(([x]) => x)).toEqual([-9.6, -4.8, 0, 4.8, 9.6]);
+    it('thickens feather strokes below 32 points', () => {
+        expect(TiroMarkShape.strokeWidth(2.48, 24)).toBeCloseTo(5.2);
     });
 
-    it('compensates the group scale in stroke widths', () => {
-        expect(TiroMarkShape.strokeWidth(2.1, 64)).toBeCloseTo(2.5);
+    it('keeps the trace bars at their base width from 32 points', () => {
+        expect(TiroMarkShape.barWidth(32)).toBeCloseTo(2.6);
     });
 
-    it('thickens strokes below 32 points', () => {
-        expect(TiroMarkShape.strokeWidth(2.1, 24)).toBeCloseTo(3.25);
+    it('thickens the trace bars below 32 points', () => {
+        expect(TiroMarkShape.barWidth(24)).toBeCloseTo(3.38);
     });
 
-    it('places the feather on the 45 degree diagonal', () => {
-        expect(TiroMarkShape.transform()).toBe('translate(20.42 47.35) rotate(45) scale(0.84)');
+    it('places the feather so its nib starts the trace', () => {
+        expect(TiroMarkShape.transform()).toBe('translate(17.26 40.96) rotate(40) scale(0.62)');
+    });
+
+    it('ends the trace in dots placed after the last bar', () => {
+        const startX = (path: string) => Number(path.slice(1).split(' ')[0]);
+        const lastBarX = startX(TiroMarkShape.BARS[TiroMarkShape.BARS.length - 1]);
+        expect(TiroMarkShape.DOTS.every((dot) => startX(dot) > lastBarX)).toBe(true);
     });
 });

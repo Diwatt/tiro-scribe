@@ -8,16 +8,19 @@ import { SourceFile } from '../Data/SourceFile';
 import { AudioFileReader } from './AudioFileReader';
 import { AudioSegmentExtractor } from './AudioSegmentExtractor';
 import { SourceIngestException } from './SourceIngestException';
+import { WavHeader } from './WavHeader';
 import { PcmSampleConverter } from '@/Math';
 
 /**
  * AudioFileEncryptor – Encrypts raw audio files into the app's native format.
  *
- * WAV files are converted to the standard recording format (16 kHz, mono, 16-bit PCM)
- * via AudioSegmentExtractor before encryption. Raw PCM files are encrypted directly.
- * The resulting .dat file is indistinguishable from a recorded file.
+ * WAV files are encrypted natively from their PCM data chunk (the RIFF header
+ * is skipped through the native offset parameter), so multi-hundred-MB files
+ * never enter the JS heap; only canonical mono 16 kHz 16-bit PCM WAVs are
+ * accepted. Raw PCM files are encrypted directly. The resulting .dat file is
+ * indistinguishable from a recorded file.
  *
- * Uses SecureRecorder.encryptBytes / encryptFile under the hood.
+ * Uses SecureRecorder.encryptFile under the hood.
  *
  * DEV ONLY. Not for production use.
  */
@@ -25,11 +28,13 @@ export class AudioFileEncryptor {
     /** Raw PCM sources are assumed s16le mono 16 kHz (scanner convention): 16 000 samples/s × 2 bytes. */
     private static readonly PCM_BYTES_PER_MS =
         AudioSegmentExtractor.SAMPLES_PER_MS * PcmSampleConverter.BYTES_PER_SAMPLE;
+    public static readonly WAV_SAMPLE_RATE_HZ = 16000;
+    /** RIFF headers (fmt + optional LIST chunks before data) stay far below this bound. */
+    public static readonly WAV_HEADER_READ_BYTES = 1024;
 
     public constructor(
+        private readonly fileReader: AudioFileReader,
         private readonly logger: AppLogger,
-        private readonly segmentExtractor: AudioSegmentExtractor,
-        private readonly sampleConverter: PcmSampleConverter,
     ) {}
 
     public static durationFromSamples(sampleCount: number): number {
@@ -58,13 +63,11 @@ export class AudioFileEncryptor {
 
         try {
             if (isWav) {
-                const floatPcm = await this.segmentExtractor.readFullPcm(inputPath);
-                const int16Pcm = this.sampleConverter.float32ToInt16(floatPcm);
-                const pcmBytes = new Uint8Array(int16Pcm.buffer);
-                await SecureRecorder.encryptBytes(pcmBytes, outputPath);
-                durationMs = AudioFileEncryptor.durationFromSamples(int16Pcm.length);
+                const dataOffset = await this.readWavDataOffset(inputPath);
+                await SecureRecorder.encryptFile(AudioFileEncryptor.toNativePath(inputPath), outputPath, dataOffset);
+                durationMs = AudioFileEncryptor.durationFromMono16kPcmBytes(inputSizeBytes - dataOffset);
             } else {
-                await SecureRecorder.encryptFile(AudioFileEncryptor.toNativePath(inputPath), outputPath);
+                await SecureRecorder.encryptFile(AudioFileEncryptor.toNativePath(inputPath), outputPath, 0);
                 durationMs = AudioFileEncryptor.durationFromMono16kPcmBytes(inputSizeBytes);
             }
         } catch (error: unknown) {
@@ -110,14 +113,28 @@ export class AudioFileEncryptor {
 
         return AudioFileEncryptor.toNativePath(`${docDir}${fixtureId}.dat`);
     }
+
+    /** Reads only the RIFF header and returns the PCM data offset, after validating the canonical recording format. */
+    private async readWavDataOffset(inputPath: string): Promise<number> {
+        const headerBytes = await this.fileReader.readRange(inputPath, 0, AudioFileEncryptor.WAV_HEADER_READ_BYTES);
+        const header = WavHeader.fromBytes(headerBytes);
+        const isCanonical =
+            header.isPcm &&
+            header.isSupportedBitDepth &&
+            header.channels === WavHeader.MONO_CHANNELS &&
+            header.sampleRate === AudioFileEncryptor.WAV_SAMPLE_RATE_HZ;
+        if (!isCanonical) {
+            throw new SourceIngestException(
+                `Unsupported WAV format: ${header.sampleRate} Hz, ${header.channels} channel(s), ${header.bitsPerSample}-bit. Resample to 16 kHz mono 16-bit PCM first.`,
+                'UNSUPPORTED_WAV_FORMAT',
+            );
+        }
+
+        return header.dataOffset;
+    }
 }
 
 Container.register(
     AudioFileEncryptor,
-    () =>
-        new AudioFileEncryptor(
-            Container.get(AppLogger),
-            Container.get(AudioSegmentExtractor),
-            Container.get(PcmSampleConverter),
-        ),
+    () => new AudioFileEncryptor(Container.get(AudioFileReader), Container.get(AppLogger)),
 );

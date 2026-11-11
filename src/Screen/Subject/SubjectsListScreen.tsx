@@ -15,7 +15,7 @@ interface Props {
     onOpenSubject?: (id: string) => void;
 }
 
-/** Subjects tab: pseudonyms recognised by voice, sorted by last session, with session metadata. */
+/** Subjects tab: pseudonyms recognised by voice, sorted by last encounter, with encounter metadata. */
 export function SubjectsListScreen({ subjects, query, onQueryChange, onSort, onOpenSubject }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 

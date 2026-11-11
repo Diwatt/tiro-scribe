@@ -67,8 +67,8 @@ class NativeSecureRecorder implements NativeSecureRecorderModule {
         return this.getNativeModule().then((nativeModule) => nativeModule.closeDecryptedStream(readerId));
     }
 
-    public async encryptFile(inputPath: string, outputPath: string): Promise<string> {
-        return this.getNativeModule().then((nativeModule) => nativeModule.encryptFile(inputPath, outputPath));
+    public async encryptFile(inputPath: string, outputPath: string, offsetBytes = 0): Promise<string> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.encryptFile(inputPath, outputPath, offsetBytes));
     }
 
     public async encryptBytes(data: Uint8Array, outputPath: string): Promise<string> {

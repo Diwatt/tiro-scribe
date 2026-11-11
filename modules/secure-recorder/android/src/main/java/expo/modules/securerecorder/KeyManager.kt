@@ -15,7 +15,9 @@ import javax.crypto.SecretKey
  *
  * ANDROID SPECIFICITY:
  * - Uses AndroidKeyStore (hardware-backed when available on supported devices)
- * - Key stored with setUnlockedDeviceRequired(true) (accessible after first unlock)
+ * - Keys are usable while the device is locked too (decision 08/11, option B):
+ *   night processing on charger never waits for an unlock. The hardware key
+ *   only wraps per-file data keys (cf. DekEnvelope), never audio-sized data
  * - Returns SecretKey object for javax.crypto.Cipher compatibility
  * - Uses KeyGenerator for key generation
  */
@@ -48,7 +50,6 @@ class KeyManager(
       .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
       .setKeySize(256)
       .setUserAuthenticationRequired(false)
-      .setUnlockedDeviceRequired(true)
       .build()
 
     keyGenerator.init(keyGenParameterSpec)

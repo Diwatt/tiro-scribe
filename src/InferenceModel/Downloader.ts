@@ -97,12 +97,12 @@ export class Downloader {
     }
 
     public async getLocalPath(capability: string, _version?: string): Promise<string | undefined> {
-        // Try active session first
-        const session = this.downloadTaskManager.getActiveSession(capability);
-        if (session) {
-            const file = this.artifactStorage.getFileByRole(session.config, 'model');
+        // Try the in-flight download first
+        const download = this.downloadTaskManager.getActiveDownload(capability);
+        if (download) {
+            const file = this.artifactStorage.getFileByRole(download.config, 'model');
             if (file != null) {
-                return this.artifactStorage.getUri(session.config, file);
+                return this.artifactStorage.getUri(download.config, file);
             }
         }
 

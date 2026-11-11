@@ -1,5 +1,5 @@
 /**
- * FixedWindow – Aligns a feature buffer onto a frozen export size (truncate or
+ * FixedWindow – Aligns a buffer onto a frozen export size (truncate or
  * zero-pad). Frozen input sizes are a correctness requirement of the ExecuTorch
  * exports (P2), not an optimization.
  */

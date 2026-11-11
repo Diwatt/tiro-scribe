@@ -1,4 +1,4 @@
-/** A selectable session language: ISO code and display label. */
+/** A selectable encounter language: ISO code and display label. */
 export class LanguageOption {
     private constructor(
         public readonly code: string,

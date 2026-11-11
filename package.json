@@ -34,7 +34,7 @@
     "test": "EXPO_OS=ios pnpm jest",
     "test:watch": "EXPO_OS=ios pnpm jest --watch",
     "test:kotlin": "if [ -d 'android' ] && [ -f 'android/gradlew' ]; then cd android && ./gradlew :secure-recorder:testDebugUnitTest; else echo 'Error: Android project not found'; exit 1; fi",
-    "test:swift": "if [ -d 'ios' ] && [ -d 'ios/TiroScribe.xcworkspace' ]; then cd ios && xcodebuild test -workspace TiroScribe.xcworkspace -scheme TiroScribe -destination 'platform=iOS Simulator'; else echo 'Error: iOS workspace not found'; exit 1; fi",
+    "test:swift": "if [ -f 'modules/secure-recorder/ios/Package.swift' ]; then cd modules/secure-recorder/ios && xcodebuild test -scheme SecureRecorder-Package -destination 'platform=iOS Simulator,name=iPhone 17'; else echo 'Error: SecureRecorder package not found'; exit 1; fi",
     "test:all": "pnpm jest; pnpm run test:kotlin || true; pnpm run test:swift || true",
     "type-check": "tsc --noEmit",
     "format": "biome format --write .",

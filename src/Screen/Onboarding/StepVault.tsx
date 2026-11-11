@@ -15,7 +15,7 @@ interface Props {
     total: number;
 }
 
-/** Onboarding step 1: session languages + master password, bound to the onboarding form. */
+/** Onboarding step 1: encounter languages + master password, bound to the onboarding form. */
 export const StepVault = observer(function StepVault({ step, total }: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const { watch, setValue, handleSubmit, formState } = useFormContext<OnboardingFormData>();

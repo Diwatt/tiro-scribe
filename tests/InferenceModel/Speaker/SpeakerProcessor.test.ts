@@ -1,6 +1,6 @@
 /**
  * SpeakerProcessor tests
- * Tests the high-level service that combines SpeakerEmbedder and BiocodeFactory
+ * Tests the high-level service that combines SpeakerVectorExtractor and BiocodeFactory
  */
 
 import dayjs from 'dayjs';
@@ -14,16 +14,16 @@ dayjs.extend(utc);
 describe('SpeakerProcessor', () => {
     let speakerProcessor: SpeakerProcessor;
     let mockBiocodeFactory: BiocodeFactory;
-    let mockSpeakerEmbedder: any;
+    let mockSpeakerVectorExtractor: any;
 
     beforeEach(() => {
         mockBiocodeFactory = new BiocodeFactory();
-        mockSpeakerEmbedder = {
+        mockSpeakerVectorExtractor = {
             extract: jest.fn().mockResolvedValue(
                 new SpeakerVector([0.1, 0.2, 0.3, 0.4, 0.5], 0.95)
             ),
         };
-        speakerProcessor = new SpeakerProcessor(mockBiocodeFactory, mockSpeakerEmbedder);
+        speakerProcessor = new SpeakerProcessor(mockBiocodeFactory, mockSpeakerVectorExtractor);
     });
 
     it('creates biocode from PCM buffer', async () => {

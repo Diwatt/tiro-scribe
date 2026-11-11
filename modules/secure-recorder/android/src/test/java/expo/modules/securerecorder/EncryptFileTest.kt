@@ -83,6 +83,51 @@ class EncryptFileTest {
   }
 
   @Test
+  fun `encryptFile with offset skips the leading bytes`() {
+    val header = ByteArray(44) { (it % 7).toByte() }
+    val payload = ByteArray(8 * 1024) { (it % 251).toByte() }
+    val wavLikeFile = createPlaintextFile("wav_like.dat", 44 + payload.size)
+    wavLikeFile.writeBytes(header + payload)
+    val encryptedFile = File(tempDir, "offset_encrypted.dat")
+
+    module.encryptFile(wavLikeFile.absolutePath, encryptedFile.absolutePath, 44)
+
+    assertArrayEquals(payload, decryptedContent(encryptedFile))
+  }
+
+  @Test
+  fun `encryptFile with zero offset matches the plain behavior`() {
+    val plaintextFile = createPlaintextFile("plain_zero.dat", 4 * 1024)
+    val encryptedFile = File(tempDir, "zero_offset_encrypted.dat")
+
+    module.encryptFile(plaintextFile.absolutePath, encryptedFile.absolutePath, 0)
+
+    assertArrayEquals(plaintextFile.readBytes(), decryptedContent(encryptedFile))
+  }
+
+  @Test
+  fun `encryptFile rejects an offset equal to the file size`() {
+    val plaintextFile = createPlaintextFile("plain_edge.dat", 1024)
+
+    val exception = assertThrows(InitializationException::class.java) {
+      module.encryptFile(plaintextFile.absolutePath, File(tempDir, "edge_out.dat").absolutePath, 1024)
+    }
+
+    assertTrue("Expected an offset validation message", exception.message!!.contains("Invalid byte offset"))
+  }
+
+  @Test
+  fun `encryptFile rejects a negative offset`() {
+    val plaintextFile = createPlaintextFile("plain_negative.dat", 1024)
+
+    val exception = assertThrows(InitializationException::class.java) {
+      module.encryptFile(plaintextFile.absolutePath, File(tempDir, "negative_out.dat").absolutePath, -1)
+    }
+
+    assertTrue("Expected an offset validation message", exception.message!!.contains("Invalid byte offset"))
+  }
+
+  @Test
   fun `encryptFile throws InitializationException when the input file does not exist`() {
     val missingPath = File(tempDir, "missing.dat").absolutePath
 
@@ -117,12 +162,21 @@ class EncryptFileTest {
   }
 
   @Test
-  fun `encryptBytes produces an empty file for empty input`() {
+  fun `encryptBytes produces a valid empty stream for empty input`() {
     val encryptedFile = File(tempDir, "bytes_empty_encrypted.dat")
 
     module.encryptBytes(ByteArray(0), encryptedFile.absolutePath)
 
-    assertEquals("Empty input should produce no sealed chunk", 0L, encryptedFile.length())
+    // v2: the file still carries the header, the wrapped key and the empty flagged terminator
+    val manager = StreamDecryptionManager(secretKey, encryptedFile)
+    val chunks = mutableListOf<ByteArray>()
+    while (true) {
+      val chunk = manager.readNext() ?: break
+      chunks.add(chunk.data)
+    }
+
+    assertArrayEquals("Empty input round-trips to empty content", ByteArray(0), chunks.reduce { acc, bytes -> acc + bytes })
+    assertTrue("The stream reads back clean", manager.recoveryStatus() == RecoveryStatus.Clean)
   }
 
   private fun createPlaintextFile(name: String, sizeBytes: Int): File {

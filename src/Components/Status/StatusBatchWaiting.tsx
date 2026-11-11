@@ -17,7 +17,7 @@ export function StatusBatchWaiting({ queueCount, onPressAction }: StatusBatchWai
     return (
         <Status
             title="Pending"
-            subtitle={`${queueCount ?? 0} sessions ready to process.`}
+            subtitle={`${queueCount ?? 0} encounters ready to process.`}
             icon={<LayersPlus size={24} color={statusColors.text} />}
             state={StatusState.BatchWaiting}
         >

@@ -15,7 +15,7 @@ export interface NativeSecureRecorderModule {
     openDecryptedStream(encryptedPath: string): Promise<string>;
     readNextChunk(readerId: string): Promise<DecryptedChunk>;
     closeDecryptedStream(readerId: string): Promise<void>;
-    encryptFile(inputPath: string, outputPath: string): Promise<string>;
+    encryptFile(inputPath: string, outputPath: string, offsetBytes: number): Promise<string>;
     encryptBytes(data: Uint8Array, outputPath: string): Promise<string>;
     addListener<TEventPayload = unknown>(
         event: string,

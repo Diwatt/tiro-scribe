@@ -5,6 +5,9 @@ import * as math from 'mathjs';
 dayjs.extend(utc);
 
 export class Biocode {
+    /** Calibrated on 09/11 (Gloria fixtures, max-F1): genuine mean ~0.61, impostor ~0.19. */
+    public static readonly DEFAULT_MATCH_THRESHOLD = 0.4;
+
     public constructor(
         /** The projected speaker vector. Persist as JSON numeric array. */
         public readonly projectedVector: number[],
@@ -17,9 +20,9 @@ export class Biocode {
     /**
      * Does this biocode match another within the given threshold?
      * @param other - Biocode to compare against
-     * @param threshold - Cosine similarity threshold (default 0.85)
+     * @param threshold - Cosine similarity threshold (calibrated default, see DEFAULT_MATCH_THRESHOLD)
      */
-    public matches(other: Biocode, threshold = 0.85): boolean {
+    public matches(other: Biocode, threshold: number = Biocode.DEFAULT_MATCH_THRESHOLD): boolean {
         return this.similarityTo(other) >= threshold;
     }
 

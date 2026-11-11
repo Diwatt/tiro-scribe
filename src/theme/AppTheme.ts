@@ -11,10 +11,10 @@ import mixPlugin from 'colord/plugins/mix';
 import type { MD3Theme } from 'react-native-paper';
 import { MD3DarkTheme, MD3LightTheme } from 'react-native-paper';
 import type { StatusColors } from '@/Components/Status/Status';
+import { StatusState } from '@/Components/Status/StatusTypes';
 import { ActivityStatus } from '@/State/GlobalActivityStatus';
 import { PaperInk } from '@/theme/PaperInk';
 import { SemanticStatusColors } from '@/theme/SemanticStatusColors';
-import { StatusState } from '@/Components/Status/StatusTypes';
 
 extend([mixPlugin]);
 
@@ -73,17 +73,6 @@ const TEXT_COLOR_LIGHT = '#FFFFFF';
 // access to theme.colors.statusError, theme.colors.actions, etc.
 // ---------------------------------------------------------------------------
 
-interface SecureSessionButtonColors {
-    idleBackground: string;
-    activeBackground: string;
-    waveformColor: string;
-    textColor: string;
-    iconColor: string;
-    idleTextIconColor: string;
-    recordingIconColorDark: string;
-    recordingIconColorLight: string;
-}
-
 interface ActionButtonColors {
     background: string;
     text: string;
@@ -105,7 +94,6 @@ type ExtendedColors = typeof MD3LightTheme.colors & {
     statusSetup: StatusColors;
     statusError: StatusColors;
     statusWarning: StatusColors;
-    secureSessionButton: SecureSessionButtonColors;
     actions: ActionGroupColors;
 };
 
@@ -176,17 +164,6 @@ const SEMANTIC_THEME = {
     statusSetup: new SemanticStatusColors(SEMANTIC.info).light(TEXT_COLOR),
     statusError: new SemanticStatusColors(SEMANTIC.error).light(TEXT_COLOR),
     statusWarning: new SemanticStatusColors(SEMANTIC.warning).light(TEXT_COLOR),
-
-    secureSessionButton: {
-        idleBackground: SEMANTIC.pending,
-        activeBackground: SEMANTIC.error,
-        waveformColor: SEMANTIC.processing,
-        textColor: TEXT_COLOR,
-        iconColor: TEXT_COLOR_LIGHT,
-        idleTextIconColor: colord(SEMANTIC.pending).darken(0.65).toHex(),
-        recordingIconColorDark: colord(SEMANTIC.error).darken(0.65).toHex(),
-        recordingIconColorLight: colord(SEMANTIC.error).darken(0.15).toHex(),
-    },
 
     actions: {
         critical: {
@@ -285,17 +262,6 @@ export const APP_DARK_THEME: MD3Theme & { colors: ExtendedColors } = {
         statusSetup: new SemanticStatusColors(SEMANTIC.info).dark(TEXT_COLOR_LIGHT),
         statusError: new SemanticStatusColors(SEMANTIC.error).dark(TEXT_COLOR_LIGHT),
         statusWarning: new SemanticStatusColors(SEMANTIC.warning).dark(TEXT_COLOR_LIGHT),
-
-        secureSessionButton: {
-            idleBackground: colord(SEMANTIC.pending).darken(0.7).toHex(),
-            activeBackground: SEMANTIC.error,
-            waveformColor: colord(SEMANTIC.processing).darken(0.5).toHex(),
-            textColor: colord(SEMANTIC.pending).lighten(0.8).toHex(),
-            iconColor: TEXT_COLOR_LIGHT,
-            idleTextIconColor: colord(colord(SEMANTIC.pending).darken(0.7).toHex()).darken(0.65).toHex(),
-            recordingIconColorDark: colord(SEMANTIC.error).darken(0.65).toHex(),
-            recordingIconColorLight: colord(SEMANTIC.error).darken(0.15).toHex(),
-        },
 
         actions: {
             critical: {

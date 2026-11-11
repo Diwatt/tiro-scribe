@@ -1,9 +1,12 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { EntityRepository, type EntityName } from '@mikro-orm/core';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Encounter } from '@/Entity/Encounter';
+import type { SpeechTurn } from '@/Entity/Transcription';
+import type { Transcription } from '@/Entity/Transcription';
 import { EncounterStatus } from '@/Entity/Type';
 import { EncounterNotFound } from '@/Exception/EncounterNotFound';
 import { AbstractRepository } from './AbstractRepository';
@@ -57,10 +60,66 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         });
     }
 
+    /** Finds an encounter by one of its encrypted audio paths, or null. */
+    public async findByEncryptedAudioPath(path: string): Promise<Encounter | null> {
+        const encounters = await this.findAll();
+
+        return encounters.find((encounter) => encounter.getEncryptedAudioPaths().includes(path)) ?? null;
+    }
+
+    /** Most recent encounter by creation time, or null when the store is empty. */
+    public async findLatest(): Promise<Encounter | null> {
+        const encounters = await this.findAll();
+        const ordered = [...encounters].sort((first, second) => second.createdAt.valueOf() - first.createdAt.valueOf());
+
+        return ordered[0] ?? null;
+    }
+
+    /** Persists the transcription of the aggregate, replacing the previous one (1:1 with the encounter). */
+    public async recordTranscription(
+        encounter: Encounter,
+        speechTurns: SpeechTurn[],
+        modelName: string,
+        modelVersion: string,
+    ): Promise<Transcription> {
+        const existing = await this.transcriptionRepository.findOne({ encounterId: encounter.uuid });
+
+        if (existing == null) {
+            const transcription = this.transcriptionRepository.create({
+                encounterId: encounter.uuid,
+                modelName,
+                modelVersion,
+                speechTurns,
+            });
+            await this.getEntityManager().upsert(transcription);
+
+            return transcription;
+        }
+
+        existing.setModelName(modelName);
+        existing.setModelVersion(modelVersion);
+        existing.setSpeechTurns(speechTurns);
+        await this.getEntityManager().upsert(existing);
+
+        return existing;
+    }
+
+    /** The transcription of the aggregate, or null when never transcribed. */
+    public async findTranscriptionOf(encounter: Encounter): Promise<Transcription | null> {
+        return this.transcriptionRepository.findOne({ encounterId: encounter.uuid });
+    }
+
     private async ensureExists(encounter: Encounter): Promise<void> {
         if (!(await this.exists(encounter.getUuid()))) {
             throw new EncounterNotFound(encounter.getUuid());
         }
+    }
+
+    /** Type-only Transcription import: a value import would close the entity schema cycle
+     * Encounter -> Repository -> Transcription -> Encounter and break schema discovery;
+     * the repository is therefore resolved by entity name. */
+    private get transcriptionRepository(): EntityRepository<Transcription> {
+        return this.getEntityManager().getRepository<Transcription>('Transcription' as unknown as EntityName<Transcription>);
     }
 }
 

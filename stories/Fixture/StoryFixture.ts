@@ -1,10 +1,10 @@
 import { Fact, Speaker } from '../../src/Components/Kit';
-import { SessionPreview, SubjectStatus, SubjectSummary, TranscriptLine } from '../../src/Screen/Model';
+import { EncounterPreview, SubjectStatus, SubjectSummary, TranscriptLine } from '../../src/Screen/Model';
 
 /** Sample data for stories only. Pseudonyms and excerpts are invented. */
 export class StoryFixture {
     public static readonly FACTS: ReadonlyArray<Fact> = [
-        Fact.create('First session', '11 March 2026'),
+        Fact.create('First encounter', '11 March 2026'),
         Fact.create('Average rhythm', 'every 15 days'),
         Fact.create('Total time', '10 h 08'),
         Fact.create('Average length', '51 min'),
@@ -20,18 +20,18 @@ export class StoryFixture {
         TranscriptLine.create(Speaker.Subject, 'Not really. We met on Sunday, it was tense.', '03:26'),
     ];
 
-    public static readonly RECENT: ReadonlyArray<SessionPreview> = [
-        SessionPreview.create('r1', 'Subject Lotus', 'Yesterday', 'Back on the week, more regular sleep, work…'),
-        SessionPreview.create('r2', 'Subject Cedar', 'Tue.', 'First session. Reason for consulting, context…'),
-        SessionPreview.create('r3', 'Subject Lotus', '28 Oct.', 'Conflict with his sister, how it feels…'),
+    public static readonly RECENT: ReadonlyArray<EncounterPreview> = [
+        EncounterPreview.create('r1', 'Subject Lotus', 'Yesterday', 'Back on the week, more regular sleep, work…'),
+        EncounterPreview.create('r2', 'Subject Cedar', 'Tue.', 'First encounter. Reason for consulting, context…'),
+        EncounterPreview.create('r3', 'Subject Lotus', '28 Oct.', 'Conflict with his sister, how it feels…'),
     ];
 
     public static readonly SUBJECTS: ReadonlyArray<SubjectSummary> = [
-        SubjectSummary.create('a', 'Subject Lotus', '6 days ago', '12 sessions since March · every 15 days', SubjectStatus.Analysing, 'Analysis running'),
-        SubjectSummary.create('b', 'Subject Cedar', '9 days ago', '1 session', SubjectStatus.NewVoice, 'New voice to confirm'),
-        SubjectSummary.create('c', 'Subject Amber', '3 weeks ago', '7 sessions since January · every month'),
-        SubjectSummary.create('d', 'Subject Willow', '2 months ago', '3 sessions since May'),
-        SubjectSummary.create('e', 'Subject Elm', '6 months ago', '5 sessions since 2024 · every 6 months'),
+        SubjectSummary.create('a', 'Subject Lotus', '6 days ago', '12 encounters since March · every 15 days', SubjectStatus.Analysing, 'Analysis running'),
+        SubjectSummary.create('b', 'Subject Cedar', '9 days ago', '1 encounter', SubjectStatus.NewVoice, 'New voice to confirm'),
+        SubjectSummary.create('c', 'Subject Amber', '3 weeks ago', '7 encounters since January · every month'),
+        SubjectSummary.create('d', 'Subject Willow', '2 months ago', '3 encounters since May'),
+        SubjectSummary.create('e', 'Subject Elm', '6 months ago', '5 encounters since 2024 · every 6 months'),
     ];
 
     public static readonly SUMMARY =

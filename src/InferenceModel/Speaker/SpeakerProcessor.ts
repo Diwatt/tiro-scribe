@@ -1,19 +1,19 @@
 import type { Biocode } from './Biocode';
 import type { BiocodeFactory } from './BiocodeFactory';
-import type { SpeakerEmbedder } from './SpeakerEmbedder';
 import type { SpeakerVector } from './SpeakerVector';
+import type { SpeakerVectorExtractor } from './SpeakerVectorExtractor';
 
 /**
  * SpeakerProcessor - High-level service for processing audio and creating biocodes
  *
- * This service combines SpeakerEmbedder (for extracting speaker vectors from audio)
+ * This service combines SpeakerVectorExtractor (for extracting speaker vectors from audio)
  * and BiocodeFactory (for projecting vectors through therapist's projection matrix)
  * to provide a simple interface: audio path + projection matrix → Biocode
  */
 export class SpeakerProcessor {
     public constructor(
         private readonly biocodeFactory: BiocodeFactory,
-        private readonly speakerEmbedder: SpeakerEmbedder,
+        private readonly speakerVectorExtractor: SpeakerVectorExtractor,
     ) {}
 
     /**
@@ -33,7 +33,7 @@ export class SpeakerProcessor {
      * @returns SpeakerVector with embedding and confidence
      */
     public async extractSpeakerVector(pcm: Float32Array): Promise<SpeakerVector> {
-        return await this.speakerEmbedder.extract(pcm);
+        return await this.speakerVectorExtractor.extract(pcm);
     }
 
     /**

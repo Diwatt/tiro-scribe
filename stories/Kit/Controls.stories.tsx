@@ -31,7 +31,7 @@ export const Buttons: Story = {
             <PillButton label="Share…" icon={Share} kind={ButtonKind.Outline} />
             <PillButton label="Continue" isDisabled />
             <View style={styles.dark}>
-                <PillButton label="Back to sessions" kind={ButtonKind.Light} height={68} />
+                <PillButton label="Back to encounters" kind={ButtonKind.Light} height={68} />
             </View>
         </View>
     ),

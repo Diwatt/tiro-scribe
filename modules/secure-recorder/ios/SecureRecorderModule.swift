@@ -32,7 +32,9 @@ public class SecureRecorderModule: Module {
   private lazy var audioConfig: AudioConfig = { AudioConfig() }()
   private lazy var audioRecorder: AudioRecorder = { AudioRecorder(audioConfig: audioConfig) }()
   private var currentSession: Session?
-  private let keyAlias = "secure_recorder_key"
+  // v2 alias: the envelope design wraps a per-file data key under this KEK,
+  // so the key material itself is regenerated, not migrated.
+  private let keyAlias = "secure_recorder_kek_v2"
   private var decryptedStreamReaders: [String: StreamDecryptionManager] = [:]
   
   public func definition() -> ModuleDefinition {
@@ -76,8 +78,8 @@ public class SecureRecorderModule: Module {
       return try await self.closeDecryptedStream(readerId: readerId)
     }
 
-    AsyncFunction("encryptFile") { (inputPath: String, outputPath: String) -> String in
-      return try await self.encryptFile(inputPath: inputPath, outputPath: outputPath)
+    AsyncFunction("encryptFile") { (inputPath: String, outputPath: String, offsetBytes: Int) -> String in
+      return try await self.encryptFile(inputPath: inputPath, outputPath: outputPath, offsetBytes: offsetBytes)
     }
     
     AsyncFunction("encryptBytes") { (data: Data, outputPath: String) -> String in
@@ -273,15 +275,15 @@ public class SecureRecorderModule: Module {
 
     let key = try keyManager.getOrCreateKey(alias: keyAlias)
     let readerId = UUID().uuidString
-    decryptedStreamReaders[readerId] = StreamDecryptionManager(secretKey: key, encryptedFile: URL(fileURLWithPath: encryptedPath))
+    decryptedStreamReaders[readerId] = StreamDecryptionManager(kek: key, encryptedFile: URL(fileURLWithPath: encryptedPath))
 
     return readerId
   }
 
   /**
-   * Decrypts and returns the next block for the reader.
-   * The last data block carries isLast=true; the call after it returns an
-   * empty block with isLast=true and closes the reader.
+   * Decrypts and returns the next block for the reader. The last data block
+   * may carry isLast=true; the empty terminal block carries isLast=true plus
+   * the recovery status ("clean" | "interrupted") and closes the reader.
    *
    * @throws SecureRecorderError if the reader is unknown
    */
@@ -296,12 +298,12 @@ public class SecureRecorderModule: Module {
         decryptedStreamReaders.removeValue(forKey: readerId)
       }
 
-      return ["data": chunk.data, "isLast": chunk.isLast]
+      return ["data": chunk.data, "isLast": chunk.isLast, "recovery": streamManager.recoveryStatus().toJsString()]
     }
 
     decryptedStreamReaders.removeValue(forKey: readerId)
 
-    return ["data": Data(), "isLast": true]
+    return ["data": Data(), "isLast": true, "recovery": streamManager.recoveryStatus().toJsString()]
   }
 
   /**
@@ -319,19 +321,24 @@ public class SecureRecorderModule: Module {
    *
    * @param inputPath Path to the unencrypted input file
    * @param outputPath Path where the encrypted file will be written
+   * @param offsetBytes Leading input bytes to skip before encryption (e.g. a WAV RIFF header)
    * @return The output path
    */
-  private func encryptFile(inputPath: String, outputPath: String) async throws -> String {
+  private func encryptFile(inputPath: String, outputPath: String, offsetBytes: Int = 0) async throws -> String {
     let inputURL = URL(fileURLWithPath: inputPath)
     let outputURL = URL(fileURLWithPath: outputPath)
 
     guard FileManager.default.fileExists(atPath: inputPath) else {
       throw SecureRecorderError.initializationFailed("Input file not found: \(inputPath)")
     }
+    let inputSize = (try? FileManager.default.attributesOfItem(atPath: inputPath)[.size] as? NSNumber)?.intValue ?? 0
+    if offsetBytes < 0 || offsetBytes >= inputSize {
+      throw SecureRecorderError.initializationFailed("Invalid byte offset: \(offsetBytes) (file is \(inputSize) bytes)")
+    }
 
     do {
       let key = try keyManager.getOrCreateKey(alias: keyAlias)
-      let encryptionStream = EncryptionStream(secretKey: key, outputFile: outputURL)
+      let encryptionStream = EncryptionStream(kek: key, outputFile: outputURL)
 
       try encryptionStream.initialize()
 
@@ -339,6 +346,7 @@ public class SecureRecorderModule: Module {
       defer {
         try? fileHandle.close()
       }
+      fileHandle.seek(toOffset: UInt64(offsetBytes))
 
       while let chunk = try? fileHandle.read(upToCount: 8192), !chunk.isEmpty {
         try encryptionStream.write(data: chunk)
@@ -367,7 +375,7 @@ public class SecureRecorderModule: Module {
 
     do {
       let key = try keyManager.getOrCreateKey(alias: keyAlias)
-      let encryptionStream = EncryptionStream(secretKey: key, outputFile: outputURL)
+      let encryptionStream = EncryptionStream(kek: key, outputFile: outputURL)
 
       try encryptionStream.initialize()
 

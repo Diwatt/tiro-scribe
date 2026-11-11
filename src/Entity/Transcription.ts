@@ -1,7 +1,7 @@
 /**
- * Transcription entity: list of utterances (raw ASR output) and model metadata per encounter.
- * Only utterances (Utterance[]) and modelName, modelVersion; no server-side analysis.
- * Time coherence: Utterance.startTime and endTime are in milliseconds from recording start (same time base as ProsodyMetrics VoiceFrame and Encounter.totalDuration).
+ * Transcription entity: list of speechTurns (raw ASR output) and model metadata per encounter.
+ * Only speechTurns (SpeechTurn[]) and modelName, modelVersion; no server-side analysis.
+ * Time coherence: SpeechTurn.startTime and endTime are in milliseconds from recording start (same time base as ProsodyMetrics VoiceFrame and Encounter.totalDuration).
  * One-to-one with Encounter; cascade delete when encounter is removed.
  */
 
@@ -9,8 +9,8 @@ import { defineEntity, p } from '@mikro-orm/core';
 import { v4 as uuidv4 } from 'uuid';
 import { Encounter } from './Encounter';
 
-/** One speech unit; raw Whisper (or ASR) output. startTime/endTime in milliseconds from recording start. */
-export class Utterance {
+/** One speech unit; raw ASR output. startTime/endTime in milliseconds from recording start. */
+export class SpeechTurn {
     public constructor(
         public id: string,
         public startTime: number,
@@ -18,6 +18,8 @@ export class Utterance {
         public text: string,
         public speakerLabel: string,
         public confidence: number,
+        /** BCP-47-ish tag predicted by the multilingual ASR (e.g. 'fr'); null when unknown. */
+        public languageTag: string | null = null,
     ) {}
 }
 
@@ -31,8 +33,8 @@ const TranscriptionSchema = defineEntity({
         modelName: p.string().length(64).default(''),
         /** ASR model version (e.g. 3.1). */
         modelVersion: p.string().length(16).default(''),
-        /** Time-series of utterances (raw Whisper/ASR output). */
-        utterances: p.json<Utterance[]>().onCreate(() => []),
+        /** Time-series of speechTurns (raw Whisper/ASR output). */
+        speechTurns: p.json<SpeechTurn[]>().onCreate(() => []),
     },
 });
 
@@ -43,7 +45,7 @@ export class Transcription extends TranscriptionSchema.class {
         this.encounterId = data.encounterId ?? '';
         this.modelName = data.modelName ?? '';
         this.modelVersion = data.modelVersion ?? '';
-        this.utterances = data.utterances ?? [];
+        this.speechTurns = data.speechTurns ?? [];
     }
 
     public getEncounterId(): string {
@@ -58,8 +60,8 @@ export class Transcription extends TranscriptionSchema.class {
         return this.modelVersion;
     }
 
-    public getUtterances(): Utterance[] {
-        return this.utterances;
+    public getSpeechTurns(): SpeechTurn[] {
+        return this.speechTurns;
     }
 
     public getUuid(): string {
@@ -78,8 +80,8 @@ export class Transcription extends TranscriptionSchema.class {
         this.modelVersion = value;
     }
 
-    public setUtterances(value: Utterance[]): void {
-        this.utterances = value;
+    public setSpeechTurns(value: SpeechTurn[]): void {
+        this.speechTurns = value;
     }
 
     public setUuid(value: string): void {

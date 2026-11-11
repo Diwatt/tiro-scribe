@@ -14,18 +14,36 @@ import { DatabaseException } from '@/Exception';
 export class SqlCipherConnection {
     private static readonly errorCodeFts5Unavailable = 'DATABASE_FTS5_UNAVAILABLE';
     private static readonly errorCodeNotEncrypted = 'DATABASE_NOT_ENCRYPTED';
+    private static readonly errorCodeKeyInvalid = 'DATABASE_KEY_INVALID';
 
     public static async open(databaseName: string, dbKeyHex: string): Promise<SQLiteDatabase> {
         const database = await openDatabaseAsync(databaseName);
 
         // SQLCipher: the key must be the very first statement on the connection.
         await database.execAsync(`PRAGMA key = "x'${dbKeyHex}'"`);
+        await SqlCipherConnection.verifyKey(database);
 
         if (__DEV__) {
             await SqlCipherConnection.verifyBuild(database);
         }
 
         return database;
+    }
+
+    /**
+     * Probes encrypted page 1: a wrong key fails here with SQLITE_NOTADB instead of
+     * surfacing later as an opaque error inside the ORM bootstrap.
+     */
+    private static async verifyKey(database: SQLiteDatabase): Promise<void> {
+        try {
+            await database.getFirstAsync<{ schema_version: number }>('PRAGMA schema_version');
+        } catch (error: unknown) {
+            throw new DatabaseException(
+                'Database key does not match the encrypted database file.',
+                SqlCipherConnection.errorCodeKeyInvalid,
+                error instanceof Error ? error : undefined,
+            );
+        }
     }
 
     private static async verifyBuild(database: SQLiteDatabase): Promise<void> {

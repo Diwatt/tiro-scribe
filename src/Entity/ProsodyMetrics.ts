@@ -3,7 +3,7 @@
  * Only voiceFrames (VoiceFrame[]) and model metadata (modelName, modelVersion).
  * No global stats (pitchMean, jitterPercent, speakingRate, etc.); analysis is server-side.
  * Time coherence: VoiceFrame.startTime and duration are in milliseconds from recording start;
- * segmentId links to Utterance.id; frame interval [startTime, startTime+duration] should lie inside utterance [startTime, endTime].
+ * segmentId links to SpeechTurn.id; frame interval [startTime, startTime+duration] should lie inside speechTurn [startTime, endTime].
  * One-to-one with Encounter; cascade delete when encounter is removed.
  */
 

@@ -1,52 +1,50 @@
 import XCTest
 import Foundation
 import CryptoKit
-import Security
 @testable import SecureRecorder
 
 /**
  * Unit tests for EncryptionStream (iOS/iPadOS)
- * Tests buffered AES-256-GCM encryption strategy
+ * Tests buffered AES-256-GCM encryption strategy with the v2 envelope format
+ * (wrapped data key in the header, software DEK, AAD-bound blocks, flagged
+ * empty terminator). Matches Android EncryptionStreamTest structure and behavior.
  */
-@available(iOS 13.0, *)
 class EncryptionStreamTests: XCTestCase {
-  var secretKey: Data!
-  var outputFile: URL!
-  var encryptionStream: EncryptionStream!
-  
+
+  private let v2HeaderLength = SealedAudioBlock.headerLength + SealedAudioBlock.sizeHeaderLength + (12 + 32 + 16)
+  private let terminatorLength = SealedAudioBlock.sizeHeaderLength + SealedAudioBlock.minimumSize
+
+  private var kek: Data!
+  private var outputFile: URL!
+  private var encryptionStream: EncryptionStream!
+
   override func setUp() {
     super.setUp()
-    
-    // Generate test key (256-bit / 32 bytes)
-    var key = Data(count: 32)
-    _ = key.withUnsafeMutableBytes { bytes in
-      SecRandomCopyBytes(kSecRandomDefault, 32, bytes.baseAddress!)
-    }
-    secretKey = key
-    
-    // Create temporary output file
+
+    kek = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
+
     let tempDir = FileManager.default.temporaryDirectory
-    outputFile = tempDir.appendingPathComponent(UUID().uuidString + ".dat")
-    
-    encryptionStream = EncryptionStream(secretKey: secretKey, outputFile: outputFile)
+    outputFile = tempDir.appendingPathComponent("test_encryption_\(UUID().uuidString).dat")
+
+    encryptionStream = EncryptionStream(kek: kek, outputFile: outputFile)
   }
-  
+
   override func tearDown() {
     encryptionStream?.close()
     encryptionStream = nil
-    
+
     try? FileManager.default.removeItem(at: outputFile)
-    
+
     super.tearDown()
   }
-  
+
   // MARK: - initialize() tests
-  
+
   func testInitializeThrowsSecureRecorderErrorWhenFileCannotBeCreated() {
     let missingDirectory = FileManager.default.temporaryDirectory
       .appendingPathComponent(UUID().uuidString, isDirectory: true)
       .appendingPathComponent("missing_parent.dat")
-    let stream = EncryptionStream(secretKey: secretKey, outputFile: missingDirectory)
+    let stream = EncryptionStream(kek: kek, outputFile: missingDirectory)
 
     XCTAssertThrowsError(try stream.initialize()) { error in
       if let recorderError = error as? SecureRecorderError,
@@ -58,42 +56,43 @@ class EncryptionStreamTests: XCTestCase {
     }
   }
 
-  func testInitializeCreatesOutputFile() throws {
-    XCTAssertFalse(FileManager.default.fileExists(atPath: outputFile.path), 
-                   "File should not exist initially")
-    
-    try? FileManager.default.removeItem(at: outputFile)
-    encryptionStream = EncryptionStream(secretKey: secretKey, outputFile: outputFile)
-    try encryptionStream.initialize()
-    
-    XCTAssertTrue(FileManager.default.fileExists(atPath: outputFile.path), 
-                  "File should be created after initialization")
+  func testInitializeCreatesOutputFileWithTheV2Header() {
+    XCTAssertFalse(FileManager.default.fileExists(atPath: outputFile.path), "File should not exist initially")
+
+    encryptionStream = EncryptionStream(kek: kek, outputFile: outputFile)
+
+    try? encryptionStream.initialize()
+
+    XCTAssertTrue(FileManager.default.fileExists(atPath: outputFile.path), "File should be created after initialization")
+    do {
+      let fileBytes = try Data(contentsOf: outputFile)
+      XCTAssertEqual(v2HeaderLength, fileBytes.count, "Header should carry magic, version, uuid and the wrapped data key")
+      XCTAssertTrue(fileBytes.prefix(SealedAudioBlock.magic.count).elementsEqual(SealedAudioBlock.magic), "File should start with the v2 magic")
+    } catch {
+      XCTFail("Failed to read the initialized file: \(error)")
+    }
   }
-  
+
   // MARK: - write() tests
-  
+
   func testWriteEncryptsDataCorrectly() throws {
     let plaintext = "Hello, World!".data(using: .utf8)!
-    
+
     try encryptionStream.initialize()
     try encryptionStream.write(data: plaintext)
     encryptionStream.close()
-    
+
     let fileBytes = try Data(contentsOf: outputFile)
-    
-    // Each flushed buffer contains: 4-byte size + nonce (12) + ciphertext (size matches plaintext) + tag (16)
-    let expectedSize = 4 + 12 + plaintext.count + 16
-    XCTAssertEqual(expectedSize, fileBytes.count, 
-                   "File should contain one sealed box: size + nonce + ciphertext + tag")
-    
-    // Verify data is actually encrypted (not plaintext)
-    XCTAssertFalse(fileBytes.contains(plaintext), 
-                   "File should not contain plaintext")
+
+    // v2 header + the flagged final data block (close seals the buffer as last)
+    let expectedSize = v2HeaderLength + blockLength(plaintext.count)
+    XCTAssertEqual(expectedSize, fileBytes.count, "File should contain header + flagged data block")
+    XCTAssertFalse(fileBytes.contains(plaintext), "File should not contain plaintext")
   }
-  
+
   func testWriteThrowsWhenNotInitialized() {
     let plaintext = "test".data(using: .utf8)!
-    
+
     XCTAssertThrowsError(try encryptionStream.write(data: plaintext)) { error in
       if let recorderError = error as? SecureRecorderError,
          case .recordingFailed(let message) = recorderError {
@@ -103,136 +102,157 @@ class EncryptionStreamTests: XCTestCase {
       }
     }
   }
-  
+
+  // MARK: - flush / close before initialization
+
+  func testFlushBeforeInitializationIsANoOpAndDoesNotCreateTheFile() throws {
+    try encryptionStream.flush()
+
+    XCTAssertFalse(FileManager.default.fileExists(atPath: outputFile.path), "File should not exist after an early flush")
+  }
+
+  func testCloseBeforeInitializationIsANoOpAndDoesNotCreateTheFile() {
+    encryptionStream.close()
+
+    XCTAssertFalse(FileManager.default.fileExists(atPath: outputFile.path), "File should not exist after an early close")
+  }
+
   // MARK: - Integration tests
-  
+
   func testEncryptedDataCanBeDecryptedSuccessfully() throws {
     let plaintext = "This is a secret message!".data(using: .utf8)!
-    
-    // Encrypt
+
     try encryptionStream.initialize()
     try encryptionStream.write(data: plaintext)
     encryptionStream.close()
-    
-    // Read encrypted file (should be a single sealed box for this test)
-    let fileBytes = try Data(contentsOf: outputFile)
-    
-    // Extract chunk size (first 4 bytes, big-endian Int32)
-    let sizeData = fileBytes[0..<4]
-    let chunkSize = sizeData.withUnsafeBytes { $0.load(as: Int32.self).bigEndian }
 
-    // The next `chunkSize` bytes are [nonce][ciphertext][tag]
-    let sealedData = fileBytes[4..<4 + Int(chunkSize)]
+    let manager = StreamDecryptionManager(kek: kek, encryptedFile: outputFile)
+    let dataChunk = try manager.readNext()
+    let after = try manager.readNext()
 
-    // Decrypt using CryptoKit
-    let symmetricKey = SymmetricKey(data: secretKey)
-    let sealedBox = try AES.GCM.SealedBox(combined: sealedData)
-    let decrypted = try AES.GCM.open(sealedBox, using: symmetricKey)
-    
-    XCTAssertEqual(plaintext, decrypted, "Decrypted data should match original plaintext")
-  }
-  
-  func testMultipleWritesCreateOneSealedBoxPerFlush() throws {
-    // Use large chunks that individually exceed the encryption threshold (16KB)
-    // so that each write flushes independently and creates its own sealed box.
-    let chunkSize = 16 * 1024
-    let chunks = [
-      Data(repeating: 1, count: chunkSize),
-      Data(repeating: 2, count: chunkSize),
-      Data(repeating: 3, count: chunkSize)
-    ]
-
-    try encryptionStream.initialize()
-    for chunk in chunks {
-      try encryptionStream.write(data: chunk)
-    }
-    encryptionStream.close()
-
-    let fileBytes = try Data(contentsOf: outputFile)
-    let boxes = try parseSealedBoxes(from: fileBytes)
-
-    XCTAssertEqual(3, boxes.count, "File should contain three sealed boxes")
-    for (box, chunk) in zip(boxes, chunks) {
-      XCTAssertEqual(box.count, chunk.count + 12 + 16, "Each box should hold nonce + ciphertext + tag")
-    }
+    XCTAssertNotNil(dataChunk)
+    XCTAssertEqual(plaintext, dataChunk?.data, "Decrypted data should match original plaintext")
+    XCTAssertTrue(dataChunk?.isLast ?? false, "close() flags the final data block")
+    XCTAssertNil(after, "The reader is exhausted after the flagged block")
+    XCTAssertEqual(RecoveryStatus.clean, manager.recoveryStatus(), "A file closed normally reads back clean")
   }
 
-  func testEachSealedBoxDecryptsToItsWrittenChunk() throws {
-    let chunkSize = 16 * 1024
-    let chunks = [
-      Data(repeating: 1, count: chunkSize),
-      Data(repeating: 2, count: chunkSize),
-      Data(repeating: 3, count: chunkSize)
-    ]
-
-    try encryptionStream.initialize()
-    for chunk in chunks {
-      try encryptionStream.write(data: chunk)
-    }
-    encryptionStream.close()
-
-    let fileBytes = try Data(contentsOf: outputFile)
-    let boxes = try parseSealedBoxes(from: fileBytes)
-    let symmetricKey = SymmetricKey(data: secretKey)
-
-    XCTAssertEqual(3, boxes.count, "File should contain three sealed boxes")
-    for (box, chunk) in zip(boxes, chunks) {
-      let sealedBox = try AES.GCM.SealedBox(combined: box)
-      let decrypted = try AES.GCM.open(sealedBox, using: symmetricKey)
-      XCTAssertEqual(chunk, decrypted, "Each decrypted chunk should match its written data")
-    }
-  }
-
-  private func parseSealedBoxes(from fileBytes: Data) throws -> [Data] {
-    var boxes: [Data] = []
-    var offset = 0
-
-    while offset < fileBytes.count {
-      let sizeData = fileBytes[offset..<offset + 4]
-      let chunkSize = sizeData.withUnsafeBytes { $0.load(as: Int32.self).bigEndian }
-      offset += 4
-
-      let box = fileBytes[offset..<offset + Int(chunkSize)]
-      boxes.append(box)
-      offset += Int(chunkSize)
-    }
-
-    return boxes
-  }
-  
-  func testCloseCanBeCalledMultipleTimesSafely() throws {
-    try encryptionStream.initialize()
-    try encryptionStream.write(data: "test".data(using: .utf8)!)
-    
-    // Should not throw
-    encryptionStream.close()
-    encryptionStream.close()
-    encryptionStream.close()
-  }
-  
-  func testEachChunkHasUniqueNonce() throws {
-    // Use large chunks that trigger separate flushes so that each sealed box
-    // has its own independently generated nonce.
+  func testMultipleWritesCreateMultipleSealedBlocks() throws {
     let chunkSize = 16 * 1024
     let chunk1 = Data(repeating: 1, count: chunkSize)
     let chunk2 = Data(repeating: 2, count: chunkSize)
-    
+    let chunk3 = Data(repeating: 3, count: chunkSize)
+
+    try encryptionStream.initialize()
+    try encryptionStream.write(data: chunk1)
+    try encryptionStream.write(data: chunk2)
+    try encryptionStream.write(data: chunk3)
+    encryptionStream.close()
+
+    let fileBytes = try Data(contentsOf: outputFile)
+    let expectedSize = v2HeaderLength + blockLength(chunk1.count) + blockLength(chunk2.count) + blockLength(chunk3.count) + terminatorLength
+    XCTAssertEqual(expectedSize, fileBytes.count, "File should contain header + three sealed blocks + terminator")
+
+    let manager = StreamDecryptionManager(kek: kek, encryptedFile: outputFile)
+    var decryptedChunks: [Data] = []
+    while let chunk = try manager.readNext() {
+      if !chunk.data.isEmpty {
+        decryptedChunks.append(chunk.data)
+      }
+    }
+
+    XCTAssertEqual(3, decryptedChunks.count)
+    XCTAssertEqual(chunk1, decryptedChunks[0])
+    XCTAssertEqual(chunk2, decryptedChunks[1])
+    XCTAssertEqual(chunk3, decryptedChunks[2])
+  }
+
+  func testCloseOnAChunkBoundaryWritesTheEmptyFlaggedTerminator() throws {
+    let chunkSize = 16 * 1024
+    let chunk = Data(repeating: 9, count: chunkSize)
+
+    try encryptionStream.initialize()
+    try encryptionStream.write(data: chunk)
+    encryptionStream.close()
+
+    let fileBytes = try Data(contentsOf: outputFile)
+    let expectedSize = v2HeaderLength + blockLength(chunkSize) + terminatorLength
+    XCTAssertEqual(expectedSize, fileBytes.count, "An audio stream ending exactly on a block boundary still carries the empty flagged terminator")
+
+    let manager = StreamDecryptionManager(kek: kek, encryptedFile: outputFile)
+    let dataChunk = try manager.readNext()
+    XCTAssertEqual(chunk, dataChunk?.data)
+    XCTAssertFalse(dataChunk?.isLast ?? true)
+    let terminator = try manager.readNext()
+    XCTAssertTrue(terminator?.isLast ?? false)
+    XCTAssertEqual(0, terminator?.data.count)
+    XCTAssertEqual(RecoveryStatus.clean, manager.recoveryStatus())
+  }
+
+  func testCloseCanBeCalledMultipleTimesSafely() throws {
+    try encryptionStream.initialize()
+    try encryptionStream.write(data: "test".data(using: .utf8)!)
+
+    encryptionStream.close()
+    encryptionStream.close()
+    encryptionStream.close()
+
+    // One flagged data block only, never duplicated by extra closes
+    let expectedSize = v2HeaderLength + blockLength(4)
+    let fileSize = try FileManager.default.attributesOfItem(atPath: outputFile.path)[.size] as? Int
+    XCTAssertEqual(expectedSize, fileSize)
+  }
+
+  func testEachChunkHasUniqueNonce() throws {
+    let chunkSize = 16 * 1024
+    let chunk1 = Data(repeating: 1, count: chunkSize)
+    let chunk2 = Data(repeating: 2, count: chunkSize)
+
     try encryptionStream.initialize()
     try encryptionStream.write(data: chunk1)
     try encryptionStream.write(data: chunk2)
     encryptionStream.close()
-    
-    let fileBytes = try Data(contentsOf: outputFile)
-    
-    // Extract nonces from each sealed box
-    // Box 1: first 4 bytes are size, next 12 bytes are nonce
-    let nonce1 = fileBytes[4..<16]
-    let box1TotalSize = 4 + 12 + chunk1.count + 16
 
-    // Box 2: skip box 1, then 4-byte size header, then 12-byte nonce
-    let nonce2 = fileBytes[box1TotalSize + 4..<box1TotalSize + 16]
-    
+    let fileBytes = try Data(contentsOf: outputFile)
+
+    let firstBlockOffset = v2HeaderLength
+    let nonce1 = fileBytes.subdata(in: (firstBlockOffset + SealedAudioBlock.sizeHeaderLength)..<(firstBlockOffset + SealedAudioBlock.sizeHeaderLength + SealedAudioBlock.nonceLength))
+    let secondBlockOffset = firstBlockOffset + blockLength(chunk1.count)
+    let nonce2 = fileBytes.subdata(in: (secondBlockOffset + SealedAudioBlock.sizeHeaderLength)..<(secondBlockOffset + SealedAudioBlock.sizeHeaderLength + SealedAudioBlock.nonceLength))
+
     XCTAssertNotEqual(nonce1, nonce2, "Each flushed chunk should have a unique nonce")
+  }
+
+  // MARK: - flush() tests
+
+  func testFlushWritesBufferedDataToDisk() throws {
+    let smallChunk = Data(repeating: 7, count: 1024) // 1KB, well below 16KB threshold
+
+    try encryptionStream.initialize()
+    try encryptionStream.write(data: smallChunk)
+
+    // Below threshold: only the v2 header is on disk
+    let fileSizeBefore = try FileManager.default.attributesOfItem(atPath: outputFile.path)[.size] as? Int
+    XCTAssertEqual(v2HeaderLength, fileSizeBefore, "Only the v2 header should be present before flushing threshold")
+
+    try encryptionStream.flush()
+
+    let fileBytes = try Data(contentsOf: outputFile)
+    XCTAssertEqual(v2HeaderLength + blockLength(smallChunk.count), fileBytes.count, "Header + one unflagged data block after flush")
+  }
+
+  func testFlushCanBeCalledMultipleTimesSafely() throws {
+    let smallChunk = Data(repeating: 7, count: 1024)
+
+    try encryptionStream.initialize()
+    try encryptionStream.write(data: smallChunk)
+    try encryptionStream.flush()
+    try encryptionStream.flush()
+    try encryptionStream.flush()
+
+    let fileBytes = try Data(contentsOf: outputFile)
+    let expectedSize = v2HeaderLength + blockLength(smallChunk.count)
+    XCTAssertEqual(expectedSize, fileBytes.count, "Repeated flushes must not duplicate the block")
   }
 
   func testDataIsOnlyWrittenAfterThresholdOrClose() throws {
@@ -241,70 +261,43 @@ class EncryptionStreamTests: XCTestCase {
     try encryptionStream.initialize()
     try encryptionStream.write(data: smallChunk)
 
-    // Below threshold: no data should have been written yet
-    let attributes = try FileManager.default.attributesOfItem(atPath: outputFile.path)
-    let fileSize = attributes[.size] as? NSNumber
-    XCTAssertEqual(0, fileSize?.intValue ?? -1, "File should still be empty before flushing threshold")
+    // Below threshold: only the v2 header is on disk
+    let fileSize = try FileManager.default.attributesOfItem(atPath: outputFile.path)[.size] as? Int
+    XCTAssertEqual(v2HeaderLength, fileSize, "Only the v2 header should be present before close")
 
-    // After close, buffered data should be flushed
     encryptionStream.close()
     let fileBytes = try Data(contentsOf: outputFile)
-    XCTAssertFalse(fileBytes.isEmpty, "File should contain encrypted data after close")
+    XCTAssertGreaterThan(fileBytes.count, v2HeaderLength, "File should contain the data block and terminator after close")
   }
-  
-  func testFlushWritesBufferedDataToDisk() throws {
-    let smallChunk = Data(repeating: 42, count: 1024) // 1KB, well below 16KB threshold
+
+  func testPauseAndResumePreserveTheFullAudio() throws {
+    let firstHalf = Data(repeating: 3, count: 8 * 1024)
+    let secondHalf = Data(repeating: 4, count: 8 * 1024)
 
     try encryptionStream.initialize()
-    try encryptionStream.write(data: smallChunk)
+    try encryptionStream.write(data: firstHalf)
+    try encryptionStream.flush() // pause: unflagged block
 
-    // Below threshold: no data should have been written yet
-    let attributesBefore = try FileManager.default.attributesOfItem(atPath: outputFile.path)
-    let fileSizeBefore = attributesBefore[.size] as? NSNumber
-    XCTAssertEqual(0, fileSizeBefore?.intValue ?? -1, "File should still be empty before flush")
+    try encryptionStream.write(data: secondHalf)
+    encryptionStream.close() // resume then stop
 
-    // After flush, buffered data should be written to disk
-    try encryptionStream.flush()
-    let fileBytes = try Data(contentsOf: outputFile)
-    XCTAssertFalse(fileBytes.isEmpty, "File should contain encrypted data after flush")
-
-    // Verify the data can be decrypted
-    let symmetricKey = SymmetricKey(data: secretKey)
-    let sizeData = fileBytes[0..<4]
-    let chunkSize = sizeData.withUnsafeBytes { $0.load(as: Int32.self).bigEndian }
-    let sealedData = fileBytes[4..<4 + Int(chunkSize)]
-    let sealedBox = try AES.GCM.SealedBox(combined: sealedData)
-    let decrypted = try AES.GCM.open(sealedBox, using: symmetricKey)
-    XCTAssertEqual(smallChunk, decrypted, "Decrypted data should match original")
-
-    // Stream should still be usable after flush
-    let secondChunk = Data(repeating: 99, count: 1024)
-    try encryptionStream.write(data: secondChunk)
-    encryptionStream.close()
-
-    let fileBytesAfterClose = try Data(contentsOf: outputFile)
-    XCTAssertGreaterThan(fileBytesAfterClose.count, fileBytes.count, "File should have more data after second write and close")
-  }
-  
-  func testFlushThrowsWhenNotInitialized() {
-    XCTAssertThrowsError(try encryptionStream.flush()) { error in
-      if let recorderError = error as? SecureRecorderError,
-         case .recordingFailed(let message) = recorderError {
-        XCTAssertEqual("Encryption stream not initialized", message)
-      } else {
-        XCTFail("Expected SecureRecorderError.recordingFailed")
+    let manager = StreamDecryptionManager(kek: kek, encryptedFile: outputFile)
+    var pulled: [Data] = []
+    while let chunk = try manager.readNext() {
+      if !chunk.data.isEmpty {
+        pulled.append(chunk.data)
       }
     }
+
+    XCTAssertEqual(2, pulled.count, "Pause flush + close flush give two data blocks")
+    XCTAssertEqual(firstHalf, pulled[0])
+    XCTAssertEqual(secondHalf, pulled[1])
+    XCTAssertEqual(RecoveryStatus.clean, manager.recoveryStatus())
   }
-  
-  func testFlushOnEmptyBufferIsNoOp() throws {
-    try encryptionStream.initialize()
-    
-    // flush on empty buffer should not throw and not write anything
-    try encryptionStream.flush()
-    
-    let attributes = try FileManager.default.attributesOfItem(atPath: outputFile.path)
-    let fileSize = attributes[.size] as? NSNumber
-    XCTAssertEqual(0, fileSize?.intValue ?? -1, "File should still be empty after flushing empty buffer")
+
+  // MARK: - Helpers
+
+  private func blockLength(_ plaintextSize: Int) -> Int {
+    return SealedAudioBlock.sizeHeaderLength + SealedAudioBlock.nonceLength + plaintextSize + SealedAudioBlock.tagLength
   }
 }

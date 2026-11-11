@@ -83,7 +83,7 @@ class Session {
     }
     
     // Initialize encryption stream
-    encryptionStream = EncryptionStream(secretKey: key, outputFile: outputFile)
+    encryptionStream = EncryptionStream(kek: key, outputFile: outputFile)
     try encryptionStream.initialize()
     
     try startAudioCapture()

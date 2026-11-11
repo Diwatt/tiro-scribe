@@ -16,6 +16,7 @@ export class AsrRunMetric {
         public readonly totalMs: number,
         public readonly iterationCount: number,
         public readonly decoderSteps: number,
+        public readonly languageTag: string | null,
     ) {}
 
     public static create(
@@ -28,6 +29,7 @@ export class AsrRunMetric {
         totalMs: number,
         iterationCount: number,
         decoderSteps: number,
+        languageTag: string | null = null,
     ): AsrRunMetric {
         return new AsrRunMetric(
             text,
@@ -39,6 +41,7 @@ export class AsrRunMetric {
             totalMs,
             iterationCount,
             decoderSteps,
+            languageTag,
         );
     }
 }

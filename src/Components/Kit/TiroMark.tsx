@@ -10,7 +10,7 @@ interface Props {
     ground?: string;
 }
 
-/** The Tiro feather, "sticker" style: thick outline, light body, sound bars inside. */
+/** The Tiro feather, "sticker" style: thick outline, light body, the voice traced under its nib. */
 export function TiroMark({
     size,
     ink = PaperInk.BRAND_INK,
@@ -24,35 +24,33 @@ export function TiroMark({
                     d={TiroMarkShape.QUILL}
                     fill={ink}
                     stroke={ink}
-                    strokeWidth={TiroMarkShape.strokeWidth(1.2, size)}
+                    strokeWidth={TiroMarkShape.strokeWidth(0.99, size)}
                     strokeLinejoin="round"
-                />
-                <Path
-                    d={TiroMarkShape.DOWN}
-                    stroke={ink}
-                    strokeWidth={TiroMarkShape.strokeWidth(2.2, size)}
-                    strokeLinecap="round"
                 />
                 <Path
                     d={TiroMarkShape.BODY}
                     fill={fill}
                     stroke={ink}
-                    strokeWidth={TiroMarkShape.strokeWidth(3.2, size)}
+                    strokeWidth={TiroMarkShape.strokeWidth(2.48, size)}
                     strokeLinejoin="round"
                 />
                 {TiroMarkShape.NOTCHES.map((notch) => (
                     <Path key={notch} d={notch} fill={ground} />
                 ))}
-                {TiroMarkShape.BARS.map(([x, height]) => (
-                    <Path
-                        key={x}
-                        d={TiroMarkShape.barPath(x, height)}
-                        stroke={ink}
-                        strokeWidth={TiroMarkShape.strokeWidth(2.6, size)}
-                        strokeLinecap="round"
-                    />
-                ))}
             </G>
+            {TiroMarkShape.BARS.map((bar) => (
+                <Path
+                    key={bar}
+                    d={bar}
+                    fill="none"
+                    stroke={ink}
+                    strokeWidth={TiroMarkShape.barWidth(size)}
+                    strokeLinecap="round"
+                />
+            ))}
+            {TiroMarkShape.DOTS.map((dot) => (
+                <Path key={dot} d={dot} fill={ink} />
+            ))}
         </Svg>
     );
 }

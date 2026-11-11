@@ -3,7 +3,7 @@
  *
  * DATETIME CONVENTION (no redundant conversion):
  * - Wall-clock: Dayjs (UTC) everywhere in app. Convert to ISO string only at boundaries (DB write, network/serialization).
- * - Relative (within recording): number in milliseconds from recording start (t=0). Utterance, VoiceFrame, Encounter.totalDuration.
+ * - Relative (within recording): number in milliseconds from recording start (t=0). SpeechTurn, VoiceFrame, Encounter.totalDuration.
  */
 
 // --- ENUMS ---
@@ -44,14 +44,4 @@ export enum EntityType {
     WorkRelation = 'work_relation',
     Date = 'date',
     Time = 'time',
-}
-
-/** Speaker profile detected during the session. */
-export class DetectedSpeakerProfile {
-    public constructor(
-        public label: string,
-        public embedding: number[],
-        public identifiedParticipantUuid: string | null,
-        public displayName: string | null,
-    ) {}
 }

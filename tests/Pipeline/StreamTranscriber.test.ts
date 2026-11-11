@@ -1,8 +1,8 @@
 /**
  * StreamTranscriber Tests - ZOMBIE Methodology
  *
- * Z - Zero: silent stream produces no utterance and never runs the ASR
- * O - One: a single closed segment becomes a single utterance
+ * Z - Zero: silent stream produces no speechTurn and never runs the ASR
+ * O - One: a single closed segment becomes a single speechTurn
  * M - Many: segments grouped into one ASR run, tokens re-attributed to segments
  * B - Boundaries: absolute-clock offsets, samples handed to the ASR, input cap
  * I - Interfaces: contract - VAD reset per stream, session speaker label
@@ -154,12 +154,12 @@ async function transcribeSpecs(
 
 describe('StreamTranscriber - ZOMBIE Tests', () => {
     describe('Z - Zero Tests', () => {
-        it('should return no utterance on a fully silent stream and never run the ASR', async () => {
+        it('should return no speechTurn on a fully silent stream and never run the ASR', async () => {
             const specs = silentSpecs(100);
 
             const { transcription, asr } = await transcribeSpecs(specs, [100], []);
 
-            expect(transcription.utterances).toEqual([]);
+            expect(transcription.speechTurns).toEqual([]);
             expect(asr.run).not.toHaveBeenCalled();
         });
     });
@@ -176,12 +176,12 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
                 { tokenIds: [TOKEN_ONE, TOKEN_ONE], frameIndexes: [0, 1] },
             ]);
 
-            expect(transcription.utterances.length).toBe(1);
-            expect(transcription.utterances[0].startTime).toBe(50 * WINDOW_MS);
-            expect(transcription.utterances[0].endTime).toBe(163 * WINDOW_MS);
-            expect(transcription.utterances[0].text).toBe(TRANSCRIPT_ONE);
-            expect(transcription.utterances[0].speakerLabel).toMatch(/^spk_[a-z0-9]{4}$/);
-            expect(transcription.utterances[0].confidence).toBe(1);
+            expect(transcription.speechTurns.length).toBe(1);
+            expect(transcription.speechTurns[0].startTime).toBe(50 * WINDOW_MS);
+            expect(transcription.speechTurns[0].endTime).toBe(163 * WINDOW_MS);
+            expect(transcription.speechTurns[0].text).toBe(TRANSCRIPT_ONE);
+            expect(transcription.speechTurns[0].speakerLabel).toMatch(/^spk_[a-z0-9]{4}$/);
+            expect(transcription.speechTurns[0].confidence).toBe(1);
             expect(asr.run).toHaveBeenCalledTimes(1);
             const transcribedSamples = asr.run.mock.calls[0][0] as Float32Array;
             expect(transcribedSamples.length).toBe(113 * WINDOW_SAMPLES);
@@ -216,9 +216,9 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
                 { tokenIds: [TOKEN_ONE], frameIndexes: [0] },
             ]);
 
-            expect(transcription.utterances.length).toBe(1);
-            expect(transcription.utterances[0].startTime).toBe(50 * WINDOW_MS);
-            expect(transcription.utterances[0].endTime).toBe(160 * WINDOW_MS);
+            expect(transcription.speechTurns.length).toBe(1);
+            expect(transcription.speechTurns[0].startTime).toBe(50 * WINDOW_MS);
+            expect(transcription.speechTurns[0].endTime).toBe(160 * WINDOW_MS);
         });
     });
 
@@ -236,22 +236,22 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
             const { transcription, asr } = await transcribeSpecs(specs, [123, 123, 123], [
                 { tokenIds: [TOKEN_ONE, TOKEN_TWO], frameIndexes: [0, 90] },
             ]);
-            const utterances = transcription.utterances;
+            const speechTurns = transcription.speechTurns;
 
             expect(asr.run).toHaveBeenCalledTimes(1);
             expect(asr.run.mock.calls[0][0] as Float32Array).toHaveLength(206 * WINDOW_SAMPLES);
-            expect(utterances.length).toBe(2);
-            expect(utterances[0].startTime).toBe(50 * WINDOW_MS);
-            expect(utterances[0].endTime).toBe(163 * WINDOW_MS);
-            expect(utterances[0].text).toBe(TRANSCRIPT_ONE);
-            expect(utterances[1].startTime).toBe(173 * WINDOW_MS);
-            expect(utterances[1].endTime).toBe(266 * WINDOW_MS);
-            expect(utterances[1].text).toBe(TRANSCRIPT_TWO);
-            expect(utterances[0].speakerLabel).toBe(utterances[1].speakerLabel);
-            expect(utterances[0].id).not.toBe(utterances[1].id);
+            expect(speechTurns.length).toBe(2);
+            expect(speechTurns[0].startTime).toBe(50 * WINDOW_MS);
+            expect(speechTurns[0].endTime).toBe(163 * WINDOW_MS);
+            expect(speechTurns[0].text).toBe(TRANSCRIPT_ONE);
+            expect(speechTurns[1].startTime).toBe(173 * WINDOW_MS);
+            expect(speechTurns[1].endTime).toBe(266 * WINDOW_MS);
+            expect(speechTurns[1].text).toBe(TRANSCRIPT_TWO);
+            expect(speechTurns[0].speakerLabel).toBe(speechTurns[1].speakerLabel);
+            expect(speechTurns[0].id).not.toBe(speechTurns[1].id);
         });
 
-        it('should emit one utterance per segment of the final run input', async () => {
+        it('should emit one speechTurn per segment of the final run input', async () => {
             const specs = [
                 ...silentSpecs(60),
                 ...voicedSpecs(100),
@@ -265,7 +265,7 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
                 { tokenIds: [TOKEN_ONE, TOKEN_TWO], frameIndexes: [0, 90] },
             ]);
 
-            expect(transcription.utterances.length).toBe(2);
+            expect(transcription.speechTurns.length).toBe(2);
         });
 
         it('should drop the leftover samples that never filled a whole window', async () => {
@@ -279,7 +279,7 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
                 { tokenIds: [TOKEN_ONE], frameIndexes: [0] },
             ], 100);
 
-            expect(transcription.utterances.length).toBe(1);
+            expect(transcription.speechTurns.length).toBe(1);
             expect(vad.run).toHaveBeenCalledTimes(163);
         });
     });
@@ -295,18 +295,18 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
                 { tokenIds: [TOKEN_ONE], frameIndexes: [0] },
                 { tokenIds: [TOKEN_TWO], frameIndexes: [0] },
             ]);
-            const utterances = transcription.utterances;
+            const speechTurns = transcription.speechTurns;
 
             expect(asr.run).toHaveBeenCalledTimes(2);
             const firstRunInputSamples = asr.run.mock.calls[0][0] as Float32Array;
             expect(firstRunInputSamples.length).toBeLessThanOrEqual(MAX_INPUT_SAMPLES);
-            expect(utterances.length).toBe(2);
-            expect(utterances[0].startTime).toBe(50 * WINDOW_MS);
-            expect(utterances[0].endTime).toBe(925 * WINDOW_MS);
-            expect(utterances[0].endTime - utterances[0].startTime).toBe(28000);
-            expect(utterances[0].text).toBe(TRANSCRIPT_ONE);
-            expect(utterances[1].startTime).toBe(925 * WINDOW_MS);
-            expect(utterances[1].text).toBe(TRANSCRIPT_TWO);
+            expect(speechTurns.length).toBe(2);
+            expect(speechTurns[0].startTime).toBe(50 * WINDOW_MS);
+            expect(speechTurns[0].endTime).toBe(925 * WINDOW_MS);
+            expect(speechTurns[0].endTime - speechTurns[0].startTime).toBe(28000);
+            expect(speechTurns[0].text).toBe(TRANSCRIPT_ONE);
+            expect(speechTurns[1].startTime).toBe(925 * WINDOW_MS);
+            expect(speechTurns[1].text).toBe(TRANSCRIPT_TWO);
         });
 
         it('should reset the VAD state at the start of every stream', async () => {

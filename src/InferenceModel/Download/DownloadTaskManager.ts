@@ -15,7 +15,7 @@ import { DownloadTaskExecutor } from './DownloadTaskExecutor';
 import type { ModelArtifactStorage } from './ModelArtifactStorage';
 
 export class DownloadTaskManager {
-    private readonly activeSessions: Map<string, DownloadTaskExecutor> = new Map();
+    private readonly activeDownloads: Map<string, DownloadTaskExecutor> = new Map();
 
     public constructor(
         private readonly logger: AppLogger,
@@ -65,13 +65,13 @@ export class DownloadTaskManager {
         }
     }
 
-    public getActiveSession(capability: string): DownloadTaskExecutor | undefined {
-        return this.activeSessions.get(capability);
+    public getActiveDownload(capability: string): DownloadTaskExecutor | undefined {
+        return this.activeDownloads.get(capability);
     }
 
     public getOrCreateExecutor(queueEntity: DownloadQueue, config: ModelConfig): DownloadTaskExecutor {
         // If an executor already exists for this capability, return it
-        const existing = this.activeSessions.get(queueEntity.capability);
+        const existing = this.activeDownloads.get(queueEntity.capability);
         if (existing) {
             this.logger.debug(`Executor already exists for capability ${queueEntity.capability}`);
             return existing;
@@ -85,7 +85,7 @@ export class DownloadTaskManager {
             this.checksumVerifier,
             this.artifactStorage,
         );
-        this.activeSessions.set(queueEntity.capability, executor);
+        this.activeDownloads.set(queueEntity.capability, executor);
         this.logger.debug(`Created download executor for capability ${queueEntity.capability}`);
         return executor;
     }

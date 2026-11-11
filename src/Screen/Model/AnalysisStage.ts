@@ -1,6 +1,6 @@
 import { StageState } from './StageState';
 
-/** One stage of a session analysis (decryption, transcription, speakers…). */
+/** One stage of an encounter analysis (decryption, transcription, speakers…). */
 export class AnalysisStage {
     private constructor(
         public readonly title: string,

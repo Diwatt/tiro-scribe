@@ -52,7 +52,7 @@ const createMockLogger = (): AppLogger =>
 const createMockTaskManager = (overrides: Partial<jest.Mocked<DownloadTaskManager>> = {}) =>
     ({
         add: jest.fn(),
-        getActiveSession: jest.fn(),
+        getActiveDownload: jest.fn(),
         getOrCreateExecutor: jest.fn(),
         ...overrides,
     } as unknown as jest.Mocked<DownloadTaskManager>);
@@ -299,7 +299,7 @@ describe('Downloader', () => {
         it('should return path when session exists', async () => {
             const mockSession = { config: speakerConfig, capability: 'speaker_id' };
             const mockTaskManager = createMockTaskManager({
-                getActiveSession: jest.fn().mockReturnValue(mockSession),
+                getActiveDownload: jest.fn().mockReturnValue(mockSession),
             });
             const mockStorage = createMockArtifactStorage({
                 getUri: jest.fn().mockReturnValue('file://models/speaker_id/speaker-v1'),
@@ -315,14 +315,14 @@ describe('Downloader', () => {
             const path = await downloader.getLocalPath('speaker_id');
 
             expect(path).toBe('file://models/speaker_id/speaker-v1');
-            expect(mockTaskManager.getActiveSession).toHaveBeenCalledWith('speaker_id');
+            expect(mockTaskManager.getActiveDownload).toHaveBeenCalledWith('speaker_id');
         });
 
         it('resolves the model file through the artifact storage by role', async () => {
             const mockSession = { config: speakerConfig, capability: 'speaker_id' };
             const getFileByRole = jest.fn().mockReturnValue(speakerConfig.files[0]);
             const mockTaskManager = createMockTaskManager({
-                getActiveSession: jest.fn().mockReturnValue(undefined),
+                getActiveDownload: jest.fn().mockReturnValue(undefined),
             });
             const mockStorage = createMockArtifactStorage({
                 getFileByRole,
@@ -344,7 +344,7 @@ describe('Downloader', () => {
 
         it('should return undefined when no session exists', async () => {
             const mockTaskManager = createMockTaskManager({
-                getActiveSession: jest.fn().mockReturnValue(undefined),
+                getActiveDownload: jest.fn().mockReturnValue(undefined),
             });
             const mockStorage = createMockArtifactStorage();
             const mockConfigProvider = createMockConfigProvider({
@@ -366,7 +366,7 @@ describe('Downloader', () => {
             const emptyConfig = { ...speakerConfig, files: [] };
             const mockSession = { config: emptyConfig, capability: 'speaker_id' };
             const mockTaskManager = createMockTaskManager({
-                getActiveSession: jest.fn().mockReturnValue(mockSession),
+                getActiveDownload: jest.fn().mockReturnValue(mockSession),
             });
             const mockStorage = createMockArtifactStorage({
                 getUri: jest.fn().mockReturnValue('file://models/speaker_id/speaker-v1'),
@@ -386,7 +386,7 @@ describe('Downloader', () => {
         it('should return absolute uri from artifact storage', async () => {
             const mockSession = { config: speakerConfig, capability: 'speaker_id' };
             const mockTaskManager = createMockTaskManager({
-                getActiveSession: jest.fn().mockReturnValue(mockSession),
+                getActiveDownload: jest.fn().mockReturnValue(mockSession),
             });
             const mockStorage = createMockArtifactStorage({
                 getUri: jest.fn().mockReturnValue('file://models/speaker_id/speaker-v1'),
@@ -406,7 +406,7 @@ describe('Downloader', () => {
         it('should accept version parameter without throwing', async () => {
             const mockSession = { config: speakerConfig, capability: 'speaker_id' };
             const mockTaskManager = createMockTaskManager({
-                getActiveSession: jest.fn().mockReturnValue(mockSession),
+                getActiveDownload: jest.fn().mockReturnValue(mockSession),
             });
             const mockStorage = createMockArtifactStorage({
                 getUri: jest.fn().mockReturnValue('file://models/speaker_id/speaker-v1'),
@@ -543,7 +543,7 @@ describe('Downloader', () => {
 
         it('should handle getLocalPath with empty capability string', async () => {
             const mockTaskManager = createMockTaskManager({
-                getActiveSession: jest.fn().mockReturnValue(undefined),
+                getActiveDownload: jest.fn().mockReturnValue(undefined),
             });
             const mockStorage = createMockArtifactStorage();
             const mockConfigProvider = createMockConfigProvider({
@@ -600,7 +600,7 @@ describe('Downloader', () => {
         it('should handle artifact storage getUri returning absolute path', async () => {
             const mockSession = { config: speakerConfig, capability: 'speaker_id' };
             const mockTaskManager = createMockTaskManager({
-                getActiveSession: jest.fn().mockReturnValue(mockSession),
+                getActiveDownload: jest.fn().mockReturnValue(mockSession),
             });
             const mockStorage = createMockArtifactStorage({
                 getUri: jest.fn().mockReturnValue('/absolute/path/to/model.onnx'),

@@ -7,7 +7,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { useAudioRecording } from '@/State';
-import { RecordingStage } from './Session/RecordingStage';
+import { RecordingStage } from './Encounter/RecordingStage';
 
 export const RecordingScreen = observer((): React.JSX.Element => {
     const { locale } = useLocalization();
@@ -42,7 +42,7 @@ export const RecordingScreen = observer((): React.JSX.Element => {
         const endedAt = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
         await audioRecording.stop();
         Container.get(AppRouter).replace(
-            `/main/session-saved?duration=${encodeURIComponent(duration)}&range=${encodeURIComponent(`${startedAt} → ${endedAt}`)}`,
+            `/main/encounter-saved?duration=${encodeURIComponent(duration)}&range=${encodeURIComponent(`${startedAt} → ${endedAt}`)}`,
         );
     };
 

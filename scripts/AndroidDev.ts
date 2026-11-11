@@ -1,9 +1,9 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { HeavyTask } from './HeavyTask.ts';
 
-const AVD_NAME = 'Pixel_7';
+const AVD_NAME = 'Pixel_8';
 const BOOT_TIMEOUT_MS = 300000;
 const BOOT_POLL_MS = 2000;
 
@@ -33,12 +33,13 @@ class AndroidDev {
 
     private async bootEmulator(): Promise<void> {
         await new HeavyTask('android-emulator', 35).run(async () => {
-            spawn(this._emulator, ['-avd', AVD_NAME, '-no-snapshot-save', '-noaudio', '-no-boot-anim'], {
+            const emulatorProcess = spawn(this._emulator, ['-avd', AVD_NAME, '-no-snapshot-save', '-noaudio', '-no-boot-anim'], {
                 detached: true,
                 stdio: 'ignore',
-            }).unref();
+            });
+            emulatorProcess.unref();
             HeavyTask.exec(this._adb, ['wait-for-device']);
-            await this.waitForBoot();
+            await this.waitForBoot(emulatorProcess);
             return 0;
         });
     }
@@ -76,9 +77,12 @@ class AndroidDev {
         process.exit(status);
     }
 
-    private async waitForBoot(): Promise<void> {
+    private async waitForBoot(emulatorProcess: ChildProcess): Promise<void> {
         const startedAt = Date.now();
         while (!this.isBooted()) {
+            if (emulatorProcess.exitCode !== null) {
+                throw new Error(`Emulator ${AVD_NAME} exited with code ${emulatorProcess.exitCode} before finishing boot`);
+            }
             if (Date.now() - startedAt >= BOOT_TIMEOUT_MS) {
                 throw new Error(`Emulator ${AVD_NAME} did not finish booting in ${BOOT_TIMEOUT_MS / 1000}s`);
             }

@@ -7,7 +7,7 @@ Expo native module for secure audio recording with streaming AES-256-GCM encrypt
 - **Streaming Encryption**: Audio data is encrypted in real-time before being written to disk
 - **Zero-Trust Architecture**: No unencrypted temporary files are ever stored
 - **Hardware-Backed Keys**: 
-  - Android: Uses AndroidKeyStore with `setUnlockedDeviceRequired(true)`
+  - Android: Uses AndroidKeyStore with `setUserAuthenticationRequired(false)` — no biometric/lock-screen gate on the key (cf. KeyManager.kt)
   - iOS: Uses Keychain with `kSecAttrAccessibleAfterFirstUnlock`
 - **Background Support**: Keys remain accessible after device unlock for background processing
 

@@ -2,25 +2,21 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { AsrMelSpectrogram } from '@/InferenceModel/Asr';
-import { AudioFeatureExtractor } from '@/Math';
-import { SpectrogramBenchSnapshot } from '../Data/SpectrogramBenchSnapshot';
 import { SpectrogramBenchEntry, SpectrogramBenchId } from '../Data/SpectrogramBenchEntry';
+import { SpectrogramBenchSnapshot } from '../Data/SpectrogramBenchSnapshot';
 import { SourceIngestException } from '../Ingest/SourceIngestException';
 
 /**
- * SpectrogramBench – Dev-console CPU bench for the JS audio front-ends (C2).
- *
- * Runs the real DSP classes on synthesized 16 kHz PCM and reports wall-clock
- * duration per second of audio (real-time factor): log-mel 128 over the ASR
- * window length and fbank 80 over the CAM++ window length. The numbers decide
- * whether the front-end stays in JS or moves to native vDSP/Kotlin.
+ * SpectrogramBench – Dev-console CPU bench for the JS log-mel spectrogram
+ * (the Parakeet front-end oracle). Runs the real DSP class on synthesized
+ * 16 kHz PCM and reports wall-clock duration per second of audio
+ * (real-time factor) over the ASR window length.
  */
 export class SpectrogramBench {
     public static readonly SAMPLE_RATE_HZ = 16000;
     public static readonly BENCH_TONE_HZ = 440;
     public static readonly BENCH_TONE_AMPLITUDE = 0.1;
     public static readonly MEL_AUDIO_SECONDS = 28;
-    public static readonly FBANK_AUDIO_SECONDS = 5;
     public static readonly MEL_FILTER_COUNT = 128;
     public static readonly MEL_FILTER_BIN_COUNT = AsrMelSpectrogram.N_FFT / 2 + 1;
 
@@ -29,7 +25,6 @@ export class SpectrogramBench {
     public constructor(
         private readonly logger: AppLogger = Container.get(AppLogger),
         private readonly melAudioSeconds: number = SpectrogramBench.MEL_AUDIO_SECONDS,
-        private readonly fbankAudioSeconds: number = SpectrogramBench.FBANK_AUDIO_SECONDS,
     ) {}
 
     public get isLoading(): boolean {
@@ -45,11 +40,8 @@ export class SpectrogramBench {
 
         try {
             this.validateSeconds(this.melAudioSeconds);
-            this.validateSeconds(this.fbankAudioSeconds);
-            const entries = [this.benchMel()];
-            this.state$.entries.set([...entries]);
-            entries.push(this.benchFbank());
-            this.state$.entries.set([...entries]);
+            const entry = this.benchMel();
+            this.state$.entries.set([entry]);
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
             this.state$.error.set(message);
@@ -86,20 +78,6 @@ export class SpectrogramBench {
         );
     }
 
-    private benchFbank(): SpectrogramBenchEntry {
-        const extractor = new AudioFeatureExtractor();
-        const samples = this.synthesizeToneForSeconds(this.fbankAudioSeconds);
-        const start = performance.now();
-        extractor.extract(samples);
-
-        return SpectrogramBenchEntry.create(
-            SpectrogramBenchId.Fbank80,
-            'Fbank 80 (CAM++ front-end, mathjs)',
-            this.fbankAudioSeconds,
-            performance.now() - start,
-        );
-    }
-
     private static createFlatMelFilters(): readonly (readonly number[])[] {
         return Array.from({ length: SpectrogramBench.MEL_FILTER_COUNT }, () =>
             new Array<number>(SpectrogramBench.MEL_FILTER_BIN_COUNT).fill(1),
@@ -116,7 +94,4 @@ export class SpectrogramBench {
     }
 }
 
-Container.register(
-    SpectrogramBench,
-    () => new SpectrogramBench(Container.get(AppLogger)),
-);
+Container.register(SpectrogramBench, () => new SpectrogramBench(Container.get(AppLogger)));

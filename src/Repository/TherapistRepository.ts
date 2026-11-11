@@ -37,10 +37,18 @@ export class TherapistRepository extends AbstractRepository<Therapist> {
     public async hasActiveSession(): Promise<boolean> {
         const therapist = await this.findSingle();
         if (therapist == null) {
+            this.logger.debug('[TherapistRepository] no therapist row at all');
+
             return false;
         }
 
-        return this.vault.exists(therapist.uuid);
+        const vaultHasKey = await this.vault.exists(therapist.uuid);
+        this.logger.debug('[TherapistRepository] active session check', {
+            uuid: therapist.uuid,
+            vaultHasKey,
+        });
+
+        return vaultHasKey;
     }
 
     /** Attempts login: unlocks therapist, stores master key in vault if valid. */

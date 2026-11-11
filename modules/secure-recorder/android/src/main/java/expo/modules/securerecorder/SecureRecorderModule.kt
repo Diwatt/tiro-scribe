@@ -63,7 +63,10 @@ class SecureRecorderModule(
   private val keyManager: KeyManagerInterface by lazy { keyManagerFactory(context) }
   private val audioRecorder: AudioRecorder by lazy { audioRecorderFactory(audioConfig) }
   private var currentSession: SessionInterface? = null
-  private val keyAlias = "secure_recorder_key"
+
+  // v2 alias: the key parameters changed (no device-lock requirement), and
+  // AndroidKeyStore freezes them at creation time.
+  private val keyAlias = "secure_recorder_kek_v2"
   private val decryptedStreamReaders = ConcurrentHashMap<String, StreamDecryptionManager>()
 
   override fun definition() = ModuleDefinition {
@@ -107,8 +110,8 @@ class SecureRecorderModule(
       closeDecryptedStream(readerId)
     }
 
-    AsyncFunction("encryptFile") { inputPath: String, outputPath: String ->
-      encryptFile(inputPath, outputPath)
+    AsyncFunction("encryptFile") { inputPath: String, outputPath: String, offsetBytes: Int ->
+      encryptFile(inputPath, outputPath, offsetBytes)
     }
 
     AsyncFunction("encryptBytes") { data: ByteArray, outputPath: String ->
@@ -290,9 +293,9 @@ class SecureRecorderModule(
   }
 
   /**
-   * Decrypts and returns the next block for the reader.
-   * The last data block carries isLast=true; the call after it returns an
-   * empty block with isLast=true and closes the reader.
+   * Decrypts and returns the next block for the reader. The last data block
+   * may carry isLast=true; the empty terminal block carries isLast=true plus
+   * the recovery status ("clean" | "interrupted") and closes the reader.
    */
   private fun readNextChunk(readerId: String): Map<String, Any?> {
     val streamManager = decryptedStreamReaders[readerId]
@@ -304,7 +307,8 @@ class SecureRecorderModule(
 
       return mapOf(
         "data" to ByteArray(0),
-        "isLast" to true
+        "isLast" to true,
+        "recovery" to streamManager.recoveryStatus().toJsString(),
       )
     }
 
@@ -314,7 +318,8 @@ class SecureRecorderModule(
 
     return mapOf(
       "data" to chunk.data,
-      "isLast" to chunk.isLast
+      "isLast" to chunk.isLast,
+      "recovery" to streamManager.recoveryStatus().toJsString(),
     )
   }
 
@@ -332,14 +337,18 @@ class SecureRecorderModule(
    *
    * @param inputPath Absolute path to the plaintext file
    * @param outputPath Absolute path where the encrypted file will be written
+   * @param offsetBytes Leading input bytes to skip before encryption (e.g. a WAV RIFF header)
    * @return The output path
-   * @throws InitializationException if input file is missing or encryption fails
+   * @throws InitializationException if input file is missing, the offset is invalid or encryption fails
    */
-  internal fun encryptFile(inputPath: String, outputPath: String): String {
+  internal fun encryptFile(inputPath: String, outputPath: String, offsetBytes: Int = 0): String {
     val inputFile = File(inputPath)
 
     if (!inputFile.exists()) {
       throw InitializationException("Input file not found: $inputPath")
+    }
+    if (offsetBytes < 0 || offsetBytes.toLong() >= inputFile.length()) {
+      throw InitializationException("Invalid byte offset: $offsetBytes (file is ${inputFile.length()} bytes)")
     }
 
     try {
@@ -350,6 +359,7 @@ class SecureRecorderModule(
       encryptionStream.initialize()
 
       FileInputStream(inputFile).use { inputStream ->
+        skipBytes(inputStream, offsetBytes.toLong())
         val buffer = ByteArray(16384)
         var bytesRead: Int
 
@@ -369,6 +379,18 @@ class SecureRecorderModule(
       throw e
     } catch (e: Exception) {
       throw InitializationException("Failed to encrypt file: ${e.message}", e)
+    }
+  }
+
+  /** Skips exactly the requested byte count; FileInputStream.skip may advance less per call. */
+  private fun skipBytes(inputStream: FileInputStream, byteCount: Long) {
+    var skipped = 0L
+    while (skipped < byteCount) {
+      val step = inputStream.skip(byteCount - skipped)
+      if (step <= 0) {
+        throw InitializationException("Failed to skip $byteCount bytes before encryption")
+      }
+      skipped += step
     }
   }
 
