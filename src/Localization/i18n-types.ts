@@ -277,6 +277,16 @@ type RootTranslation = {
         /** This device cannot read its security keyfile. */
         errorKeyfile: string;
     };
+    vaultRecovery: {
+        /** Vault setup incomplete */
+        title: string;
+        /** The encrypted vault was found, but its setup never finished — likely an interrupted first launch. Resetting deletes the unfinished local data and restarts setup from the beginning. */
+        message: string;
+        /** Reset and start setup */
+        reset: string;
+        /** The reset failed. Try again. */
+        errorReset: string;
+    };
     incompatible: {
         /** This phone cannot run Tiro */
         title: string;
@@ -1211,6 +1221,16 @@ export type TranslationFunctions = {
         errorWrongPassword: () => LocalizedString;
         /** This device cannot read its security keyfile. */
         errorKeyfile: () => LocalizedString;
+    };
+    vaultRecovery: {
+        /** Vault setup incomplete */
+        title: () => LocalizedString;
+        /** The encrypted vault was found, but its setup never finished — likely an interrupted first launch. Resetting deletes the unfinished local data and restarts setup from the beginning. */
+        message: () => LocalizedString;
+        /** Reset and start setup */
+        reset: () => LocalizedString;
+        /** The reset failed. Try again. */
+        errorReset: () => LocalizedString;
     };
     incompatible: {
         /** This phone cannot run Tiro */

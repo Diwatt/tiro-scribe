@@ -2,7 +2,7 @@ import { Database } from '@/Database/Database';
 import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
-import { DatabaseKeyfile } from '@/Security';
+import { DatabaseKeyEncryption, DatabaseKeyfile } from '@/Security';
 import { StartupOrchestrator, StartupState } from '@/State/StartupOrchestrator';
 import { UnlockState } from '@/State/Start/UnlockState';
 
@@ -29,8 +29,10 @@ describe('UnlockState', () => {
     } as unknown as Localization;
     const mockKeyfile = {
         read: jest.fn(),
-        decryptWithPassword: jest.fn(),
     } as unknown as DatabaseKeyfile;
+    const mockKeyWrap = {
+        decryptWithPassword: jest.fn(),
+    } as unknown as DatabaseKeyEncryption;
     const mockOrchestrator = {
         run: jest.fn(),
         stateObservable: { get: jest.fn(() => StartupState.Ready) },
@@ -41,13 +43,13 @@ describe('UnlockState', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        unlockState = new UnlockState(mockLogger, mockKeyfile, mockOrchestrator, mockRouter, mockLocalization);
+        unlockState = new UnlockState(mockLogger, mockKeyfile, mockKeyWrap, mockOrchestrator, mockRouter, mockLocalization);
     });
 
     describe('unlock', () => {
         it('decrypts the keyfile, initializes the database and routes to main', async () => {
             mockKeyfile.read = jest.fn().mockResolvedValue(content);
-            mockKeyfile.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
             unlockState.password.set('master-password');
 
             await unlockState.unlock();
@@ -62,7 +64,7 @@ describe('UnlockState', () => {
 
         it('stays locked on a wrong password', async () => {
             mockKeyfile.read = jest.fn().mockResolvedValue(content);
-            mockKeyfile.decryptWithPassword = jest.fn().mockReturnValue(null);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue(null);
             unlockState.password.set('wrong-password');
 
             await unlockState.unlock();
@@ -78,13 +80,13 @@ describe('UnlockState', () => {
             await unlockState.unlock();
 
             expect(unlockState.error.get()).toBe('keyfile unreadable');
-            expect(mockKeyfile.decryptWithPassword).not.toHaveBeenCalled();
+            expect(mockKeyWrap.decryptWithPassword).not.toHaveBeenCalled();
             expect(Database.initialize).not.toHaveBeenCalled();
         });
 
         it('routes to onboarding when no session exists after unlock', async () => {
             mockKeyfile.read = jest.fn().mockResolvedValue(content);
-            mockKeyfile.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
             mockOrchestrator.run = jest.fn().mockImplementation(async () => {
                 (mockOrchestrator.stateObservable.get as jest.Mock).mockReturnValue(StartupState.Onboarding);
             });
@@ -100,7 +102,7 @@ describe('UnlockState', () => {
                 resolveRun = resolve;
             });
             mockKeyfile.read = jest.fn().mockResolvedValue(content);
-            mockKeyfile.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
             Database.initialize = jest.fn().mockResolvedValue({});
             mockOrchestrator.run = jest.fn().mockReturnValue(runPromise);
 

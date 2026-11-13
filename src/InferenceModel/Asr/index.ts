@@ -2,5 +2,8 @@ export { AsrMelSpectrogram } from './AsrMelSpectrogram';
 export { AsrVocabulary } from './AsrVocabulary';
 export { MelNormalizer } from './MelNormalizer';
 export { MelProjector } from './MelProjector';
+export { SuppressTokensLogitProcessor } from './SuppressTokensLogitProcessor';
 export { TdtGreedyDecoder } from './TdtGreedyDecoder';
 export { TdtGreedyDecoderOptions } from './TdtGreedyDecoderOptions';
+export { TimestampLogitProcessor } from './TimestampLogitProcessor';
+export { WhisperLogitProcessors } from './WhisperLogitProcessors';

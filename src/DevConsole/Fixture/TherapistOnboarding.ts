@@ -1,4 +1,4 @@
-import { getInfoAsync } from 'expo-file-system/legacy';
+import { File } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
@@ -54,8 +54,7 @@ export class TherapistOnboarding {
         segment: AudioSegment,
         input: CreateTherapistInput,
     ): Promise<Therapist> {
-        const fileInfo = await getInfoAsync(AudioFileReader.toFileUri(rawAudioPath));
-        if (!fileInfo.exists) {
+        if (!new File(AudioFileReader.toFileUri(rawAudioPath)).exists) {
             throw new SourceIngestException(`Audio file not found: ${rawAudioPath}`, 'AUDIO_FILE_MISSING');
         }
 

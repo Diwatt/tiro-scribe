@@ -1,8 +1,7 @@
 import { type DType, loadModel, tensor } from 'react-native-executorch';
 import { ExecuTorchException } from '@/Exception';
-import type { ExecuTorchParameter } from './ExecuTorchParameter';
 import { ExecuTorchProgram } from './ExecuTorchProgram';
-import type { ExecuTorchDType } from './ExecuTorchProgramSchema';
+import type { ExecuTorchDType, ExecuTorchProgramSchemas } from './ExecuTorchProgramSchema';
 import { ExecuTorchProgramSchema } from './ExecuTorchProgramSchema';
 import type { ExecuTorchBackend, ExecuTorchTensor } from './ExecuTorchRuntime';
 
@@ -18,6 +17,7 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
     public async loadProgram(path: string): Promise<ExecuTorchProgram> {
         const native = (await loadModel(path)) as unknown as {
             schema?: unknown;
+            backends?: unknown;
             execute?: unknown;
             dispose?: unknown;
         };
@@ -30,20 +30,39 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
             execute: ExecuTorchProgram['execute'];
             dispose: ExecuTorchProgram['dispose'];
         };
+        const schemas = this.parseSchema(native.schema, path);
 
-        return new ExecuTorchProgram(path, this.parseSchema(native.schema, path), execute, dispose);
+        return new ExecuTorchProgram(
+            path,
+            schemas.inputSchema,
+            schemas.outputSchema,
+            this.parseBackends(native.backends, path),
+            execute,
+            dispose,
+        );
     }
 
     public createTensor(dtype: ExecuTorchDType, shape: readonly number[], source?: Float32Array | BigInt64Array): ExecuTorchTensor {
         return tensor(dtype as DType, [...shape], source);
     }
 
-    private parseSchema(raw: unknown, path: string): ReadonlyMap<string, readonly ExecuTorchParameter[]> {
+    private parseSchema(raw: unknown, path: string): ExecuTorchProgramSchemas {
         try {
             return ExecuTorchProgramSchema.parseMethods(raw);
         } catch (error) {
             throw new ExecuTorchException(
                 `ExecuTorch program at '${path}' declares an invalid method schema`,
+                error instanceof Error ? error : undefined,
+            );
+        }
+    }
+
+    private parseBackends(raw: unknown, path: string): ReadonlyMap<string, readonly string[]> {
+        try {
+            return ExecuTorchProgramSchema.parseBackends(raw);
+        } catch (error) {
+            throw new ExecuTorchException(
+                `ExecuTorch program at '${path}' declares invalid backend metadata`,
                 error instanceof Error ? error : undefined,
             );
         }

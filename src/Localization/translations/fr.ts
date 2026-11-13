@@ -150,6 +150,13 @@ const fr: Translation = {
         errorWrongPassword: 'Mot de passe maître incorrect.',
         errorKeyfile: 'Cet appareil ne peut pas lire son fichier de sécurité.',
     },
+    vaultRecovery: {
+        title: 'Configuration du coffre inachevée',
+        message:
+            'Le coffre chiffré existe, mais sa configuration n\'a jamais abouti — probablement un premier lancement interrompu. Réinitialiser efface les données locales inachevées et relance la configuration depuis le début.',
+        reset: 'Réinitialiser et configurer',
+        errorReset: 'La réinitialisation a échoué. Réessaie.',
+    },
     incompatible: {
         title: 'Ce téléphone ne peut pas faire tourner Tiro',
         subtitle: 'La transcription se fait entièrement sur l\'appareil. Elle demande un téléphone récent.',

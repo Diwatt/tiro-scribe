@@ -1,15 +1,15 @@
 import * as Crypto from 'expo-crypto';
-import { documentDirectory, getInfoAsync } from 'expo-file-system/legacy';
+import { File, Paths } from 'expo-file-system';
 import { SecureRecorder } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { PcmSampleConverter } from '@/Math';
 import { AudioIngest } from '../Data/AudioIngest';
 import { SourceFile } from '../Data/SourceFile';
 import { AudioFileReader } from './AudioFileReader';
 import { AudioSegmentExtractor } from './AudioSegmentExtractor';
 import { SourceIngestException } from './SourceIngestException';
 import { WavHeader } from './WavHeader';
-import { PcmSampleConverter } from '@/Math';
 
 /**
  * AudioFileEncryptor – Encrypts raw audio files into the app's native format.
@@ -52,12 +52,12 @@ export class AudioFileEncryptor {
 
     public async encrypt(inputPath: string): Promise<AudioIngest> {
         const outputPath = this.buildOutputPath();
-        const inputInfo = await getInfoAsync(AudioFileReader.toFileUri(inputPath));
-        if (!inputInfo.exists) {
+        const input = new File(AudioFileReader.toFileUri(inputPath));
+        if (!input.exists) {
             throw new SourceIngestException(`Input file not found: ${inputPath}`, 'INPUT_FILE_MISSING');
         }
 
-        const inputSizeBytes = inputInfo.size ?? 0;
+        const inputSizeBytes = input.size;
         const isWav = inputPath.toLowerCase().endsWith('.wav');
         let durationMs: number;
 
@@ -79,8 +79,8 @@ export class AudioFileEncryptor {
             );
         }
 
-        const outputInfo = await getInfoAsync(AudioFileReader.toFileUri(outputPath));
-        const outputSizeBytes = outputInfo.exists ? (outputInfo.size ?? 0) : 0;
+        const output = new File(AudioFileReader.toFileUri(outputPath));
+        const outputSizeBytes = output.exists ? output.size : 0;
 
         const inputFile = new SourceFile(inputPath, inputSizeBytes);
         const outputFile = new SourceFile(outputPath, outputSizeBytes);
@@ -109,9 +109,8 @@ export class AudioFileEncryptor {
     private buildOutputPath(): string {
         const randomSuffix = Crypto.randomUUID().split('-')[0];
         const fixtureId = `fixture_${randomSuffix}`;
-        const docDir = documentDirectory ?? '';
 
-        return AudioFileEncryptor.toNativePath(`${docDir}${fixtureId}.dat`);
+        return AudioFileEncryptor.toNativePath(`${Paths.document.uri}${fixtureId}.dat`);
     }
 
     /** Reads only the RIFF header and returns the PCM data offset, after validating the canonical recording format. */

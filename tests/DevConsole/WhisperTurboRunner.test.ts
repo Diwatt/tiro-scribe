@@ -1,0 +1,344 @@
+import { WhisperTurboRunner } from '@/DevConsole/Benchmark/WhisperTurboRunner';
+import type { AppLogger } from '@/Core/AppLogger';
+import { ExecuTorchException } from '@/Exception';
+import { ExecuTorchDimension } from '@/InferenceModel/ExecuTorch/ExecuTorchDimension';
+import { ExecuTorchParameter } from '@/InferenceModel/ExecuTorch/ExecuTorchParameter';
+import { ExecuTorchProgram } from '@/InferenceModel/ExecuTorch/ExecuTorchProgram';
+import type { ExecuTorchBackend, ExecuTorchTensor } from '@/InferenceModel/ExecuTorch';
+import type { ExecuTorchDType } from '@/InferenceModel/ExecuTorch/ExecuTorchProgramSchema';
+
+const WAVEFORM_SAMPLES = WhisperTurboRunner.WAVEFORM_SAMPLES;
+const ENCODINGS_SHAPE = [1, 10, 16];
+const KV_CROSS_SHAPE = [2, 2, 1, 2, 10, 4];
+const CACHE_LENGTH = 8;
+const LOGITS_SIZE = 51_000; // wide enough for the reference token ids used below
+
+const PROMPT = [100, 101, 102, 103];
+const TS_PROMPT = [100, 101, 102];
+const REFERENCE = [...PROMPT, 200, 201, WhisperTurboRunner.EOS_TOKEN];
+// the fake backend spikes the expected token well above the rest: with a small
+// spike (e.g. 5) the timestamp region mass (~635 zero-logit tokens) beats one
+// text token and the HF gate masks every text prediction in timestamps mode
+const ARGMAX_LOGIT = 12;
+
+class FakeTensor implements ExecuTorchTensor {
+    public disposeCount = 0;
+
+    public constructor(
+        public readonly shape: readonly number[],
+        public readonly dtype: ExecuTorchDType,
+        public data: Float32Array | BigInt64Array,
+    ) {}
+
+    public getData(destination: Float32Array | BigInt64Array): Float32Array | BigInt64Array {
+        if (this.data instanceof Float32Array && destination instanceof Float32Array) {
+            destination.set(this.data);
+        } else if (this.data instanceof BigInt64Array && destination instanceof BigInt64Array) {
+            destination.set(this.data);
+        } else {
+            throw new Error(`FakeTensor dtype mismatch: source is ${this.data.constructor.name}`);
+        }
+
+        return destination;
+    }
+
+    public write(values: number[]): void {
+        if (this.data instanceof Float32Array) {
+            this.data = Float32Array.from(values);
+        } else {
+            this.data = BigInt64Array.from(values.map((value) => BigInt(value)));
+        }
+    }
+
+    public dispose(): void {
+        this.disposeCount++;
+    }
+
+    public get isDisposed(): boolean {
+        return this.disposeCount > 0;
+    }
+}
+
+interface StepCall {
+    readonly tokens: number[];
+    readonly positions: number[];
+    readonly writeMasks: Float32Array[];
+    readonly activeMasks: Float32Array[];
+}
+
+class FakeBackend implements ExecuTorchBackend {
+    public createdTensors: FakeTensor[] = [];
+    public loadedPrograms: ExecuTorchProgram[] = [];
+    public nbFillCalls = 0;
+    public readonly stepCalls: StepCall = { tokens: [], positions: [], writeMasks: [], activeMasks: [] };
+    public seeks: number[] = [];
+    public argmaxByStep: number[] = [];
+
+    public constructor(private readonly stateSchemaOverride: ReadonlyMap<string, readonly ExecuTorchParameter[]> = stateSchema()) {}
+
+    public async loadProgram(path: string): Promise<ExecuTorchProgram> {
+        const isEncoder = path.includes('encode');
+        const outputSchema = isEncoder ? encoderSchema() : this.stateSchemaOverride;
+        const inputSchema = isEncoder ? new Map() : stateInputSchema();
+        const program = new ExecuTorchProgram(
+            path,
+            inputSchema,
+            outputSchema,
+            new Map([['forward', ['xnnpack']]]),
+            (methodName, inputs, outputs) => this.execute(path, methodName, inputs, outputs),
+            () => undefined,
+        );
+        this.loadedPrograms.push(program);
+
+        return program;
+    }
+
+    public createTensor(dtype: ExecuTorchDType, shape: readonly number[], source?: Float32Array | BigInt64Array): ExecuTorchTensor {
+        const tensor = new FakeTensor(
+            shape,
+            dtype,
+            source ? (source instanceof Float32Array ? Float32Array.from(source) : BigInt64Array.from(source)) : new Float32Array(shape.reduce((product, size) => product * size, 1)),
+        );
+        this.createdTensors.push(tensor);
+
+        return tensor;
+    }
+
+    private execute(
+        path: string,
+        methodName: string,
+        inputs: ExecuTorchTensor[],
+        outputs: ExecuTorchTensor[],
+    ): unknown {
+        if (methodName === 'forward') {
+            const seek = inputs[1] as FakeTensor;
+            this.seeks.push(Number(seek.data[0]));
+
+            return undefined;
+        }
+        if (methodName === 'fill_cross_kv') {
+            this.nbFillCalls++;
+
+            return undefined;
+        }
+
+        const token = inputs[0] as FakeTensor;
+        const position = inputs[1] as FakeTensor;
+        this.stepCalls.tokens.push(Number(token.data[0]));
+        this.stepCalls.positions.push(Number(position.data[0]));
+        this.stepCalls.writeMasks.push(Float32Array.from(((inputs[2] as FakeTensor).data as Float32Array).slice()));
+        this.stepCalls.activeMasks.push(Float32Array.from(((inputs[3] as FakeTensor).data as Float32Array).slice()));
+
+        const logits = outputs[0] as FakeTensor;
+        const expected = this.argmaxByStep.shift() ?? 0;
+        logits.write(new Array(LOGITS_SIZE).fill(0).map((value, index) => (index === expected ? ARGMAX_LOGIT : value)));
+
+        return undefined;
+    }
+}
+
+const tensorParameter = (dtype: ExecuTorchDType, shape: readonly number[]): ExecuTorchParameter =>
+    ExecuTorchParameter.tensor(dtype, shape.map(ExecuTorchDimension.constant));
+
+const encoderSchema = (): ReadonlyMap<string, readonly ExecuTorchParameter[]> =>
+    new Map([['forward', [tensorParameter('float32', ENCODINGS_SHAPE)]]]);
+
+const stateInputSchema = (): ReadonlyMap<string, readonly ExecuTorchParameter[]> =>
+    new Map([
+        [
+            'decode_step',
+            [
+                tensorParameter('int64', [1, 1]),
+                tensorParameter('int64', [1, 1]),
+                tensorParameter('float32', [CACHE_LENGTH]),
+                tensorParameter('float32', [CACHE_LENGTH]),
+            ],
+        ],
+    ]);
+
+const stateSchema = (): ReadonlyMap<string, readonly ExecuTorchParameter[]> =>
+    new Map([
+        ['fill_cross_kv', []],
+        ['decode_step', [tensorParameter('float32', [1, 1, LOGITS_SIZE])]],
+    ]);
+
+const legacyStateSchemaWithKvOutput = (): ReadonlyMap<string, readonly ExecuTorchParameter[]> =>
+    new Map([
+        ['fill_cross_kv', [tensorParameter('float32', KV_CROSS_SHAPE)]],
+        ['decode_step', [tensorParameter('float32', [1, 1, LOGITS_SIZE])]],
+    ]);
+
+const createRunner = (
+    backend: FakeBackend,
+): WhisperTurboRunner =>
+    new WhisperTurboRunner(backend, { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+
+const loadRunner = async (backend: FakeBackend): Promise<WhisperTurboRunner> => {
+    const runner = createRunner(backend);
+    await runner.load('/tmp/encode.pte', '/tmp/state.pte');
+
+    return runner;
+};
+
+describe(WhisperTurboRunner, () => {
+    it('loads both programs and reports their backends', async () => {
+        const backend = new FakeBackend();
+        const runner = await loadRunner(backend);
+
+        expect(runner.encoderBackends()).toBe('forward: xnnpack');
+        expect(runner.stateBackends()).toBe('forward: xnnpack');
+        runner.dispose();
+    });
+
+    it('rejects a second load', async () => {
+        const backend = new FakeBackend();
+        const runner = await loadRunner(backend);
+
+        await expect(runner.load('/tmp/encode.pte', '/tmp/state.pte')).rejects.toThrow(ExecuTorchException);
+        runner.dispose();
+    });
+
+    it('rejects logits outputs that are not float32', async () => {
+        const badState = new Map([
+            ['fill_cross_kv', []],
+            ['decode_step', [tensorParameter('int32', [1, 1, LOGITS_SIZE])]],
+        ]);
+        const runner = createRunner(new FakeBackend(badState));
+
+        await expect(runner.load('/tmp/encode.pte', '/tmp/state.pte')).rejects.toThrow('logits must be float32');
+    });
+
+    it('rejects a state program whose fill_cross_kv still returns kv_cross', async () => {
+        const runner = createRunner(new FakeBackend(legacyStateSchemaWithKvOutput()));
+
+        await expect(runner.load('/tmp/encode.pte', '/tmp/state.pte')).rejects.toThrow('fill_cross_kv must return no tensor');
+    });
+
+    it('rejects a waveform whose length differs from the 30 s contract', async () => {
+        const runner = await loadRunner(new FakeBackend());
+
+        expect(() => runner.runWindow('window_01', new Float32Array(1600), [], 'notimestamps', [])).toThrow(ExecuTorchException);
+        runner.dispose();
+    });
+
+    it('replays one segment: one encode+fill per segment, steps per token, all matched', async () => {
+        const backend = new FakeBackend();
+        backend.argmaxByStep = REFERENCE.slice(1);
+        const runner = await loadRunner(backend);
+        const waveform = new Float32Array(WAVEFORM_SAMPLES);
+
+        runner.beginMode();
+        const window = runner.runWindow('window_01', waveform, [{ seek: 0, tokens: REFERENCE }], 'notimestamps', []);
+
+        expect(window.nbSegments).toBe(1);
+        expect(window.nbEncode).toBe(1);
+        expect(window.nbFillCrossKv).toBe(1);
+        expect(window.nbDecodeSteps).toBe(REFERENCE.length - 1);
+        expect(window.nbTokensChecked).toBe(REFERENCE.length - 1);
+        expect(window.nbTokensMatched).toBe(REFERENCE.length - 1);
+        expect(window.encodeStats.nbSamples).toBe(1);
+        expect(backend.seeks).toEqual([0]);
+        expect(backend.nbFillCalls).toBe(1);
+        expect(backend.stepCalls.tokens).toEqual(REFERENCE.slice(0, -1));
+        expect(backend.stepCalls.positions).toEqual([0, 1, 2, 3, 4, 5]);
+        runner.dispose();
+    });
+
+    it('builds write/active masks exactly as the export contract requires', async () => {
+        const backend = new FakeBackend();
+        backend.argmaxByStep = REFERENCE.slice(1);
+        const runner = await loadRunner(backend);
+
+        runner.beginMode();
+        runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], 'notimestamps', []);
+        runner.dispose();
+
+        const position = 2;
+        const writeMask = backend.stepCalls.writeMasks[position];
+        const activeMask = backend.stepCalls.activeMasks[position];
+        expect(writeMask[position]).toBe(1);
+        expect(Array.from(writeMask).filter((value) => value === 1)).toHaveLength(1);
+        expect(Array.from(activeMask).filter((value) => value === 1)).toHaveLength(position + 1);
+        expect(activeMask[CACHE_LENGTH - 1]).toBe(0);
+    });
+
+    it('re-encodes at each recorded seek in timestamps mode', async () => {
+        const backend = new FakeBackend();
+        const secondSegment = [...TS_PROMPT, 50415, 300, WhisperTurboRunner.EOS_TOKEN];
+        backend.argmaxByStep = [...REFERENCE.slice(1), ...secondSegment.slice(1)];
+        const runner = await loadRunner(backend);
+
+        runner.beginMode();
+        const window = runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [
+            { seek: 0, tokens: REFERENCE },
+            { seek: 1440, tokens: secondSegment },
+        ], 'timestamps', []);
+
+        expect(backend.seeks).toEqual([0, 1440]);
+        expect(window.nbEncode).toBe(2);
+        expect(window.nbFillCrossKv).toBe(2);
+        expect(window.nbDecodeSteps).toBe(REFERENCE.length - 1 + secondSegment.length - 1);
+        // 10 of 11 predictions survive the HF processors; the only mismatch is
+        // the first generated step of the first segment: in timestamps mode HF
+        // forces it to be a timestamp, and REFERENCE is a notimestamps-shaped
+        // sequence, so its first prediction (a text token) is masked by design
+        expect(window.nbTokensChecked).toBe(11);
+        expect(window.nbTokensMatched).toBe(10);
+        runner.dispose();
+    });
+
+    it('applies the suppress tokens before the argmax', async () => {
+        const backend = new FakeBackend();
+        backend.argmaxByStep = [...REFERENCE.slice(1), ...REFERENCE.slice(1)];
+        const runner = await loadRunner(backend);
+
+        runner.beginMode();
+        const suppressed = runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], 'notimestamps', [200]);
+        runner.beginMode();
+        const control = runner.runWindow('window_02', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], 'notimestamps', []);
+
+        // the model's raw argmax is 200 (the reference token) but the HF
+        // suppress_tokens masking runs BEFORE the argmax: the prediction falls
+        // back to the first non-suppressed index and the step counts as a miss
+        expect(suppressed.nbTokensChecked).toBe(REFERENCE.length - 1);
+        expect(suppressed.nbTokensMatched).toBe(REFERENCE.length - 2);
+        expect(control.nbTokensMatched).toBe(REFERENCE.length - 1);
+        runner.dispose();
+    });
+
+    it('counts argmax mismatches without breaking the run', async () => {
+        const backend = new FakeBackend();
+        backend.argmaxByStep = [101, 999, 103, 200, 201, WhisperTurboRunner.EOS_TOKEN];
+        const runner = await loadRunner(backend);
+
+        runner.beginMode();
+        const window = runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], 'notimestamps', []);
+
+        expect(window.nbTokensChecked).toBe(6);
+        expect(window.nbTokensMatched).toBe(5);
+        runner.dispose();
+    });
+
+    it('disposes every transient tensor of a window run', async () => {
+        const backend = new FakeBackend();
+        backend.argmaxByStep = REFERENCE.slice(1);
+        const runner = await loadRunner(backend);
+
+        runner.beginMode();
+        runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], 'notimestamps', []);
+
+        expect(backend.createdTensors.every((tensor) => tensor.isDisposed)).toBe(true);
+        runner.dispose();
+    });
+
+    it('disposes both programs on dispose', async () => {
+        const backend = new FakeBackend();
+        const runner = await loadRunner(backend);
+        const disposeSpies = backend.loadedPrograms.map((program) => jest.spyOn(program, 'dispose'));
+        runner.dispose();
+
+        expect(disposeSpies.every((spy) => spy.mock.calls.length === 1)).toBe(true);
+        expect(runner['encoderProgram']).toBeNull();
+        expect(runner['stateProgram']).toBeNull();
+    });
+});

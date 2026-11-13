@@ -6,14 +6,14 @@
  */
 
 import { observable } from '@legendapp/state';
-import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
+import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { ENTITY_CLASSES } from '@/Entity';
 import { Localization } from '@/Localization';
-import { DatabaseKeyfile, type DatabaseKeyfileData } from '@/Security';
+import { DatabaseKeyEncryption, DatabaseKeyfile, type DatabaseKeyfileData } from '@/Security';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
 import { StartupOrchestrator, StartupState } from '@/State/StartupOrchestrator';
 
@@ -23,6 +23,7 @@ export class UnlockState extends AbstractState {
     public constructor(
         logger: AppLogger,
         private readonly keyfile: DatabaseKeyfile,
+        private readonly keyEncryption: DatabaseKeyEncryption,
         private readonly startupOrchestrator: StartupOrchestrator,
         private readonly router: AppRouter,
         private readonly localization: Localization,
@@ -47,7 +48,7 @@ export class UnlockState extends AbstractState {
                 return;
             }
 
-            const dbKey = this.keyfile.decryptWithPassword(content, this.password.get());
+            const dbKey = this.keyEncryption.decryptWithPassword(content, this.password.get());
             if (dbKey == null) {
                 this.error.set(ll.unlockVault.errorWrongPassword());
 
@@ -72,9 +73,10 @@ export class UnlockState extends AbstractState {
 Container.register(UnlockState, () => {
     const logger = Container.get(AppLogger);
     const keyfile = Container.get(DatabaseKeyfile);
+    const keyEncryption = Container.get(DatabaseKeyEncryption);
     const startupOrchestrator = Container.get(StartupOrchestrator);
     const router = Container.get(AppRouter);
     const localization = Container.get(Localization);
 
-    return new UnlockState(logger, keyfile, startupOrchestrator, router, localization);
+    return new UnlockState(logger, keyfile, keyEncryption, startupOrchestrator, router, localization);
 });

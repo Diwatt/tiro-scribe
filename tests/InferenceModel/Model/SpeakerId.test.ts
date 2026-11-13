@@ -42,7 +42,9 @@ const createHarness = (overrides: {
     const disposeProgram = jest.fn();
     const program = new ExecuTorchProgram(
         '/bundle/cam++.pte',
-        new Map([]),
+        new Map(),
+        new Map(),
+        new Map(),
         jest.fn(),
         disposeProgram,
     );
