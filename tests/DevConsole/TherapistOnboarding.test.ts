@@ -20,31 +20,13 @@ jest.mock('@/Database/Database', () => ({
     },
 }));
 
-jest.mock('expo-file-system/legacy', () => ({
-    getInfoAsync: jest.fn(),
-}));
+jest.mock('expo-file-system', () => jest.requireActual('expo-file-system'));
 
+import { File } from 'expo-file-system';
 import { TherapistOnboarding } from '@/DevConsole/Fixture/TherapistOnboarding';
 import { SourceIngestException } from '@/DevConsole/Ingest/SourceIngestException';
+import { AudioFileReader } from '@/DevConsole/Ingest/AudioFileReader';
 import { AudioSegment } from '@/DevConsole/Data/AudioSegment';
-import type { FileInfo } from 'expo-file-system/legacy';
-import { getInfoAsync } from 'expo-file-system/legacy';
-
-const mockGetInfoAsync = jest.mocked(getInfoAsync);
-
-const existingFile = (size: number, uri: string = 'file:///mock'): FileInfo => ({
-    uri,
-    exists: true,
-    isDirectory: false,
-    size,
-    modificationTime: 0,
-});
-
-const missingFile = (): FileInfo => ({
-    uri: 'file:///mock',
-    exists: false,
-    isDirectory: false,
-});
 
 const SOURCE_AUDIO = '/data/user/0/files/scene_01.wav';
 const SEGMENT = new AudioSegment(5_000, 35_000);
@@ -90,12 +72,24 @@ const createDeps = () => {
 };
 
 describe('TherapistOnboarding', () => {
+    const sourceFile = (): File => new File(AudioFileReader.toFileUri(SOURCE_AUDIO));
+
+    const seedSourceAudio = (): void => {
+        const file = sourceFile();
+        file.parentDirectory.create({ intermediates: true, idempotent: true });
+        file.write(new Uint8Array(96_078));
+    };
+
     beforeEach(() => {
         jest.clearAllMocks();
-        mockGetInfoAsync.mockResolvedValue(existingFile(96_078));
+        const file = sourceFile();
+        if (file.exists) {
+            file.delete();
+        }
     });
 
     it('creates, calibrates and persists the therapist from the audio segment', async () => {
+        seedSourceAudio();
         const staleProfile = { uuid: 'therapist-uuid-old' };
         mockRepository.findAll.mockResolvedValue([staleProfile]);
         const deps = createDeps();
@@ -103,7 +97,6 @@ describe('TherapistOnboarding', () => {
         const therapist = await deps.onboarding.createFromAudio(SOURCE_AUDIO, SEGMENT, THERAPIST_INPUT);
 
         expect(deps.forge.create).toHaveBeenCalledWith(THERAPIST_INPUT);
-        expect(mockGetInfoAsync).toHaveBeenCalledWith(`file://${SOURCE_AUDIO}`);
         expect(deps.segmentExtractor.extract).toHaveBeenCalledWith(SOURCE_AUDIO, SEGMENT);
         expect(deps.calibrator.generateBiocode).toHaveBeenCalledWith(
             'master-key',
@@ -116,7 +109,6 @@ describe('TherapistOnboarding', () => {
     });
 
     it('rejects with AUDIO_FILE_MISSING when the source file does not exist', async () => {
-        mockGetInfoAsync.mockResolvedValue(missingFile());
         const deps = createDeps();
 
         await expect(deps.onboarding.createFromAudio(SOURCE_AUDIO, SEGMENT, THERAPIST_INPUT)).rejects.toThrow(
@@ -130,6 +122,7 @@ describe('TherapistOnboarding', () => {
     });
 
     it('rejects with INVALID_SEGMENT when the segment is invalid', async () => {
+        seedSourceAudio();
         const deps = createDeps();
 
         await expect(

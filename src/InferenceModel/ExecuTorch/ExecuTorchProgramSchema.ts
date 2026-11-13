@@ -68,22 +68,40 @@ export class ExecuTorchProgramSchema {
 
     public static readonly METHODS = z.record(z.string(), ExecuTorchProgramSchema.METHOD);
 
-    public static parseMethods(raw: unknown): ReadonlyMap<string, readonly ExecuTorchParameter[]> {
+    public static readonly BACKENDS = z.record(z.string(), z.array(z.string()));
+
+    public static parseBackends(raw: unknown): ReadonlyMap<string, readonly string[]> {
+        if (raw == null) {
+            return new Map();
+        }
+
+        const result = ExecuTorchProgramSchema.BACKENDS.safeParse(raw);
+        if (!result.success) {
+            throw new ExecuTorchException(`Invalid ExecuTorch program backends: ${result.error.message}`);
+        }
+
+        return new Map(Object.entries(result.data));
+    }
+
+    public static parseMethods(raw: unknown): ExecuTorchProgramSchemas {
         const result = ExecuTorchProgramSchema.METHODS.safeParse(raw);
         if (!result.success) {
             throw new ExecuTorchException(`Invalid ExecuTorch program schema: ${result.error.message}`);
         }
 
-        return ExecuTorchProgramSchema.buildOutputMap(result.data);
+        return ExecuTorchProgramSchema.buildSchemas(result.data);
     }
 
-    private static buildOutputMap(parsed: RawMethodMap): ReadonlyMap<string, readonly ExecuTorchParameter[]> {
-        const entries = Object.entries(parsed).map(([methodName, method]): [string, readonly ExecuTorchParameter[]] => [
-            methodName,
-            method.outputs.map(ExecuTorchProgramSchema.buildParameter),
-        ]);
+    private static buildSchemas(parsed: RawMethodMap): ExecuTorchProgramSchemas {
+        const buildMap = (direction: 'inputs' | 'outputs'): ReadonlyMap<string, readonly ExecuTorchParameter[]> =>
+            new Map(
+                Object.entries(parsed).map(([methodName, method]): [string, readonly ExecuTorchParameter[]] => [
+                    methodName,
+                    method[direction].map(ExecuTorchProgramSchema.buildParameter),
+                ]),
+            );
 
-        return new Map(entries);
+        return new ExecuTorchProgramSchemas(buildMap('inputs'), buildMap('outputs'));
     }
 
     private static buildParameter(raw: RawParameter): ExecuTorchParameter {
@@ -109,3 +127,15 @@ export class ExecuTorchProgramSchema {
 export type ExecuTorchDType = z.infer<typeof ExecuTorchProgramSchema.DTYPE>;
 export type ExecuTorchTag = z.infer<typeof ExecuTorchProgramSchema.TAG>;
 export type ExecuTorchNonTensorTag = Exclude<ExecuTorchTag, 'Tensor'>;
+
+/**
+ * ExecuTorchProgramSchemas – Validated method schemas of one program, split
+ * by direction: `inputSchema` (method -> input parameters) and `outputSchema`
+ * (method -> output parameters). Nothing else is kept from the raw payload.
+ */
+export class ExecuTorchProgramSchemas {
+    public constructor(
+        public readonly inputSchema: ReadonlyMap<string, readonly ExecuTorchParameter[]>,
+        public readonly outputSchema: ReadonlyMap<string, readonly ExecuTorchParameter[]>,
+    ) {}
+}

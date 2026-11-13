@@ -150,6 +150,13 @@ const en: BaseTranslation = {
         errorWrongPassword: 'Wrong master password.',
         errorKeyfile: 'This device cannot read its security keyfile.',
     },
+    vaultRecovery: {
+        title: 'Vault setup incomplete',
+        message:
+            'The encrypted vault was found, but its setup never finished — likely an interrupted first launch. Resetting deletes the unfinished local data and restarts setup from the beginning.',
+        reset: 'Reset and start setup',
+        errorReset: 'The reset failed. Try again.',
+    },
     incompatible: {
         title: 'This phone cannot run Tiro',
         subtitle: 'Transcription runs entirely on the device. It needs a recent phone.',

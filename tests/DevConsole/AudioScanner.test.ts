@@ -5,97 +5,68 @@ jest.mock('@/Core/Container', () => ({
     },
 }));
 
-jest.mock('expo-file-system/legacy', () => ({
-    documentDirectory: '/documents/',
-    getInfoAsync: jest.fn(),
-    readDirectoryAsync: jest.fn(),
-}));
+// The gate's global mock replaces the whole module: restore the real one so the
+// class-based API runs against jest-expo's in-memory filesystem.
+jest.mock('expo-file-system', () => jest.requireActual('expo-file-system'));
 
+import { Directory, File, Paths } from 'expo-file-system';
+import { AudioFileReader } from '@/DevConsole/Ingest/AudioFileReader';
 import { AudioScanner } from '@/DevConsole/Ingest/AudioScanner';
-import type { FileInfo } from 'expo-file-system/legacy';
-import { getInfoAsync, readDirectoryAsync } from 'expo-file-system/legacy';
-
-const mockGetInfoAsync = jest.mocked(getInfoAsync);
-const mockReadDirectoryAsync = jest.mocked(readDirectoryAsync);
 
 const DIRECTORY = '/data/user/0/com.tiroscribe.app/files';
+const SOURCE_WAV = `${DIRECTORY}/speech_thomas_16k.wav`;
+const SOURCE_WAV_SIZE_BYTES = 96_078;
+const ENCRYPTED_FILE = new File(`${Paths.document.uri}speech_thomas_16k.wav.dat`);
 
-const existingDirectory = (): FileInfo => ({
-    uri: 'file:///mock',
-    exists: true,
-    isDirectory: true,
-    size: 0,
-    modificationTime: 0,
-});
-
-const fileOfSize = (size: number): FileInfo => ({
-    uri: 'file:///mock',
-    exists: true,
-    isDirectory: false,
-    size,
-    modificationTime: 0,
-});
-
-const missingEntry = (): FileInfo => ({
-    uri: 'file:///mock',
-    exists: false,
-    isDirectory: false,
-});
+const seedSourceFile = (path: string, sizeBytes: number): void => {
+    const file = new File(AudioFileReader.toFileUri(path));
+    file.parentDirectory.create({ intermediates: true, idempotent: true });
+    file.write(new Uint8Array(sizeBytes));
+};
 
 describe('AudioScanner', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
-        mockGetInfoAsync.mockResolvedValue(fileOfSize(96_078));
-    });
-
-    it('queries the directory through a file:// URI', async () => {
-        mockReadDirectoryAsync.mockResolvedValueOnce([]);
-
-        await new AudioScanner().scan(DIRECTORY);
-
-        expect(mockGetInfoAsync).toHaveBeenCalledWith(`file://${DIRECTORY}`);
-        expect(mockReadDirectoryAsync).toHaveBeenCalledWith(`file://${DIRECTORY}`);
+        const folder = new Directory(AudioFileReader.toFileUri(DIRECTORY));
+        if (folder.exists) {
+            folder.delete();
+        }
+        if (ENCRYPTED_FILE.exists) {
+            ENCRYPTED_FILE.delete();
+        }
     });
 
     it('returns an empty list when the directory does not exist', async () => {
-        mockGetInfoAsync.mockResolvedValueOnce(missingEntry());
-
         const entries = await new AudioScanner().scan(DIRECTORY);
 
         expect(entries).toEqual([]);
-        expect(mockReadDirectoryAsync).not.toHaveBeenCalled();
     });
 
     it('keeps only audio files with their bare path and source size', async () => {
-        mockReadDirectoryAsync.mockResolvedValueOnce(['speech_thomas_16k.wav', 'notes.txt', 'mel_filters.json']);
+        seedSourceFile(SOURCE_WAV, SOURCE_WAV_SIZE_BYTES);
+        seedSourceFile(`${DIRECTORY}/notes.txt`, 20);
+        seedSourceFile(`${DIRECTORY}/mel_filters.json`, 4);
 
         const entries = await new AudioScanner().scan(DIRECTORY);
 
         expect(entries).toHaveLength(1);
         expect(entries[0].name).toBe('speech_thomas_16k.wav');
-        expect(entries[0].path).toBe(`${DIRECTORY}/speech_thomas_16k.wav`);
-        expect(entries[0].sizeBytes).toBe(96_078);
-        expect(mockGetInfoAsync).toHaveBeenCalledWith(`file://${DIRECTORY}/speech_thomas_16k.wav`);
+        expect(entries[0].path).toBe(SOURCE_WAV);
+        expect(entries[0].sizeBytes).toBe(SOURCE_WAV_SIZE_BYTES);
     });
 
-    it('reports the encrypted sibling when the .dat already exists', async () => {
-        mockReadDirectoryAsync.mockResolvedValueOnce(['speech_thomas_16k.wav']);
-        mockGetInfoAsync.mockImplementation(async (path: string): Promise<FileInfo> =>
-            path.includes('speech_thomas_16k.wav.dat') ? fileOfSize(192_078) : fileOfSize(96_078),
-        );
+    it('reports the encrypted sibling when the .dat already exists in documents', async () => {
+        seedSourceFile(SOURCE_WAV, SOURCE_WAV_SIZE_BYTES);
+        ENCRYPTED_FILE.parentDirectory.create({ intermediates: true, idempotent: true });
+        ENCRYPTED_FILE.write(new Uint8Array(192_078));
 
         const entries = await new AudioScanner().scan(DIRECTORY);
 
-        expect(entries[0].encryptedPath).toBe('/documents/speech_thomas_16k.wav.dat');
+        expect(entries[0].encryptedPath).toBe(ENCRYPTED_FILE.uri);
         expect(entries[0].isEncrypted).toBe(true);
-        expect(mockGetInfoAsync).toHaveBeenCalledWith('file:///documents/speech_thomas_16k.wav.dat');
     });
 
     it('reports no encrypted sibling when the .dat is missing', async () => {
-        mockReadDirectoryAsync.mockResolvedValueOnce(['speech_thomas_16k.wav']);
-        mockGetInfoAsync.mockImplementation(async (path: string): Promise<FileInfo> =>
-            path.includes('speech_thomas_16k.wav.dat') ? missingEntry() : fileOfSize(96_078),
-        );
+        seedSourceFile(SOURCE_WAV, SOURCE_WAV_SIZE_BYTES);
 
         const entries = await new AudioScanner().scan(DIRECTORY);
 

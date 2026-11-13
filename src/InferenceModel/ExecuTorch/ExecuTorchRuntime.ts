@@ -39,7 +39,7 @@ export class ExecuTorchRuntime {
         inputs: readonly ExecuTorchRunInput[],
         methodName = 'forward',
     ): readonly Float32Array[] {
-        const outputs = program.schema.get(methodName);
+        const outputs = program.outputSchema.get(methodName);
         if (outputs == null) {
             throw new ExecuTorchException(`ExecuTorch program '${program.path}' declares no method '${methodName}'`);
         }

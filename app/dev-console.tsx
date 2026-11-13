@@ -26,8 +26,8 @@ export default function DevConsoleRoute(): React.JSX.Element {
         (async () => {
             try {
                 // Deep links bypass the GateScreen auth: reuse the RAM key when a normal
-                // boot already unlocked, refuse when the vault is still locked, bootstrap
-                // on a fresh install.
+                // boot already unlocked, refuse when the vault is still locked, create
+                // one on a fresh install.
                 let dbKey = '';
                 try {
                     dbKey = Database.getDatabaseKey();
@@ -50,9 +50,10 @@ export default function DevConsoleRoute(): React.JSX.Element {
     if (!isDatabaseReady) {
         return (
             <View style={[STYLES.centered, { backgroundColor: theme.colors.background }]}>
-                <ActivityIndicator size="large" color={theme.colors.primary} />
-                {failureMessage != null && (
-                    <Text variant="bodySmall" style={{ color: theme.colors.error, marginTop: 12 }}>
+                {failureMessage == null ? (
+                    <ActivityIndicator size="large" color={theme.colors.primary} />
+                ) : (
+                    <Text variant="bodySmall" style={{ color: theme.colors.error, textAlign: 'center', marginHorizontal: 24 }}>
                         {failureMessage}
                     </Text>
                 )}

@@ -1,5 +1,5 @@
 import { observable } from '@legendapp/state';
-import { documentDirectory } from 'expo-file-system/legacy';
+import { Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Pitch, PitchEstimate, Vad } from '@/InferenceModel/Model';
@@ -86,7 +86,7 @@ export class VadPitchSmoke {
     }
 
     private static createDefaultWavPath(): string {
-        return `${(documentDirectory ?? '').replace('file://', '')}${VadPitchSmoke.DEFAULT_WAV_FILE_NAME}`;
+        return `${Paths.document.uri.replace('file://', '')}${VadPitchSmoke.DEFAULT_WAV_FILE_NAME}`;
     }
 
     private static createInitialChecks(): SmokeCheck[] {

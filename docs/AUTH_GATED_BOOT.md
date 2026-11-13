@@ -39,6 +39,7 @@ flowchart TD
 ```
 
 - **Chicken-egg résolu** : le routing ne lit plus la DB avant auth. La présence du keyfile remplace `hasActiveSession` comme signal « un vault existe ».
+- **Vault orphelin** (base sans keyfile, ou keyfile sans base — ex. app tuée en cours d'onboarding) : le boot route vers l'écran de récupération (`/recovery`) qui propose une réinitialisation explicite — jamais d'exception non catchée au splash. Le keyfile est écrit de façon atomique (fichier temporaire puis renommage) au finalize, avant toute écriture de données du vault.
 - **Onboarding** : la base est créée avec un `dbKey` random tenu en RAM pendant le wizard ; le keyfile est écrit quand password et code existent (fin du wizard). App tuée en cours d'onboarding = pas de keyfile = onboarding repart de zéro, comme aujourd'hui pour un therapist non persisté.
 - **Écran d'unlock** : champ password (v1), lien « J'ai un kit de récupération » → slot `recovery` → la base s'ouvre → re-chiffrement du slot password sous le nouveau password (même mécanique que le `RestoreState` livré). **Changement de password** = réécriture des slots du keyfile, **jamais de `PRAGMA rekey`** — la clé DB est random et ne change jamais.
 
