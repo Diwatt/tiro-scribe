@@ -24,9 +24,9 @@ export class Database {
 
     /**
      * Idempotent. The caller supplies the entity list (production: ENTITY_CLASSES from
-     * @/Entity) and the RAM-held dbKey (decrypted keyfile or onboarding bootstrap). A
-     * custom dialect (test injection, e.g. SqlJsDialect) bypasses the SQLCipher open
-     * path — production always goes through SqlCipherConnection.
+     * @/Entity) and the RAM-held dbKey (decrypted from the keyfile or created at
+     * onboarding). A custom dialect (test injection, e.g. SqlJsDialect) bypasses the
+     * SQLCipher open path — production always goes through SqlCipherConnection.
      */
     public static async initialize(options: {
         dialect?: Dialect;
@@ -87,10 +87,11 @@ export class Database {
         return Database.getInstance().orm.em;
     }
 
-    /** Dev helper: deletes the SQLite file and clears the singleton. */
+    /** Dev helper: deletes the SQLite file (and WAL/SHM sidecars) and clears the singleton. */
     public static async reset(): Promise<void> {
         const appConfig = Container.get(AppConfig);
         await deleteDatabaseAsync(appConfig.databaseName);
+        await SqlCipherConnection.deleteDatabaseFiles(appConfig.databaseName);
         Database.instance = null;
         Database.databaseKey = null;
     }

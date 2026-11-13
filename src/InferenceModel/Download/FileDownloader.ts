@@ -1,5 +1,6 @@
 import { Directory, File } from 'expo-file-system';
 import type { AppLogger } from '@/Core/AppLogger';
+import { FileEraser } from '@/Core/FileEraser';
 import { InferenceModelDownloaderException } from '@/Exception';
 
 /**
@@ -56,9 +57,7 @@ export class FileDownloader {
      * Delete any stale file from a previous attempt and ensure the parent directory exists.
      */
     private prepareDestination(): void {
-        if (this.destinationFile.exists) {
-            this.destinationFile.delete();
-        }
+        FileEraser.eraseIfPresent(this.destinationFile);
 
         const parentDir = this.destinationFile.parentDirectory;
         if (parentDir && !parentDir.exists) {
@@ -69,10 +68,7 @@ export class FileDownloader {
     /**
      * Execute the native download and return the file that the native layer produced.
      */
-    private async executeNativeDownload(
-        url: string,
-        onProgress?: (progress: number) => void,
-    ): Promise<File> {
+    private async executeNativeDownload(url: string, onProgress?: (progress: number) => void): Promise<File> {
         this.logger.debug(`Starting native download: ${url}`);
 
         const parentDir = this.destinationFile.parentDirectory;
@@ -80,7 +76,8 @@ export class FileDownloader {
 
         return await File.downloadFileAsync(
             url,
-            parentDir ?? new Directory(this.destinationFile.uri.substring(0, this.destinationFile.uri.lastIndexOf('/'))),
+            parentDir ??
+                new Directory(this.destinationFile.uri.substring(0, this.destinationFile.uri.lastIndexOf('/'))),
             options as Parameters<typeof File.downloadFileAsync>[2],
         );
     }
@@ -114,9 +111,7 @@ export class FileDownloader {
         if (downloadedFile.uri !== this.destinationFile.uri) {
             this.logger.debug(`Renaming ${downloadedFile.uri} -> ${this.destinationFile.uri}`);
             downloadedFile.copy(this.destinationFile);
-            if (downloadedFile.exists) {
-                downloadedFile.delete();
-            }
+            FileEraser.eraseIfPresent(downloadedFile);
         }
 
         if (!this.destinationFile.exists) {

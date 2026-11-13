@@ -1,5 +1,5 @@
 import { observable } from '@legendapp/state';
-import { documentDirectory } from 'expo-file-system/legacy';
+import { Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { ParakeetRunnerFactory } from '../Benchmark/ParakeetRunnerFactory';
@@ -25,7 +25,7 @@ export class SpeechToTextBenchmark {
     private static readonly DEFAULT_LANGUAGE = 'en';
     // Bare paths (no file:// prefix): the native ExecuTorch loader rejects URIs
     private static readonly DEFAULT_WAV_PATH =
-        `${(documentDirectory ?? '').replace('file://', '')}${SpeechToTextBenchmark.DEFAULT_WAV_FILE_NAME}`;
+        `${Paths.document.uri.replace('file://', '')}${SpeechToTextBenchmark.DEFAULT_WAV_FILE_NAME}`;
 
     public readonly state$ = observable(SpeechToTextBenchmarkSnapshot.create());
     public readonly wavPath$ = observable(SpeechToTextBenchmark.DEFAULT_WAV_PATH);

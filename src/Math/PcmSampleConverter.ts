@@ -4,6 +4,10 @@ import { Container } from '@/Core/Container';
  * PcmSampleConverter – Converts 16-bit PCM sample formats.
  * Single responsibility: sample format math (int16 <-> float32, channel mixing).
  * Stateless; the class owns the 16-bit PCM constants.
+ *
+ * Encoder audio contract: ASR encoders (Parakeet today, Whisper next) receive
+ * float32 samples in [-1, 1], produced as int16 / 32768. This class is the
+ * single place that performs that conversion — never rescale samples elsewhere.
  */
 export class PcmSampleConverter {
     public static readonly BYTES_PER_SAMPLE = 2;
@@ -17,6 +21,11 @@ export class PcmSampleConverter {
             floatArray[i] = int16Array[i] / PcmSampleConverter.MAX_INT16;
         }
         return floatArray;
+    }
+
+    /** Every possible int16 sample maps inside [-1, 1] — the encoder input range. */
+    public static isWithinEncoderRange(floatArray: Float32Array): boolean {
+        return floatArray.every((sample) => Math.abs(sample) <= 1);
     }
 
     public bytesToInt16(data: Uint8Array): Int16Array {

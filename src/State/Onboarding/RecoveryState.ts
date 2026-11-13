@@ -1,16 +1,15 @@
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
+import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Therapist } from '@/Entity/Therapist';
 import { Localization } from '@/Localization';
-import { DatabaseKeyfile } from '@/Security';
-import { RecoveryKit } from '@/Security';
+import { DatabaseKeyEncryption, DatabaseKeyfile, RecoveryKit } from '@/Security';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { StartupOrchestrator } from '@/State/StartupOrchestrator';
 import { AbstractState } from './AbstractState';
 import type { PendingPasswordProvider, PendingTherapistProvider } from './Types';
-import { AppRouter } from '@/Core/AppRouter';
 
 export class RecoveryState extends AbstractState {
     public readonly recoveryCode = observable<string>('');
@@ -21,6 +20,7 @@ export class RecoveryState extends AbstractState {
         logger: AppLogger,
         private readonly recoveryKit: RecoveryKit,
         private readonly keyfile: DatabaseKeyfile,
+        private readonly keyEncryption: DatabaseKeyEncryption,
         private readonly globalActivityStatus: GlobalActivityStatus,
         private readonly localization: Localization,
         private readonly startupOrchestrator: StartupOrchestrator,
@@ -96,7 +96,7 @@ export class RecoveryState extends AbstractState {
         try {
             dbKey = Database.getDatabaseKey();
             await this.keyfile.write(
-                this.keyfile.create({
+                this.keyEncryption.create({
                     dbKey,
                     password,
                     recoveryCode: this.recoveryCode.get(),
@@ -147,9 +147,18 @@ Container.register(RecoveryState, () => {
     const logger = Container.get(AppLogger);
     const recoveryKit = new RecoveryKit(logger);
     const keyfile = Container.get(DatabaseKeyfile);
+    const keyEncryption = Container.get(DatabaseKeyEncryption);
     const globalActivityStatus = Container.get(GlobalActivityStatus);
     const localization = Container.get(Localization);
     const startupOrchestrator = Container.get(StartupOrchestrator);
 
-    return new RecoveryState(logger, recoveryKit, keyfile, globalActivityStatus, localization, startupOrchestrator);
+    return new RecoveryState(
+        logger,
+        recoveryKit,
+        keyfile,
+        keyEncryption,
+        globalActivityStatus,
+        localization,
+        startupOrchestrator,
+    );
 });

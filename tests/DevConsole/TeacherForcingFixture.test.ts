@@ -1,0 +1,76 @@
+import { FixtureException } from '@/DevConsole/Fixture/FixtureException';
+import { TeacherForcingFixture } from '@/DevConsole/Data/TeacherForcingFixture';
+
+const VALID_FIXTURE = {
+    suppress_tokens: [1, 2, 3],
+    encoders: { encoder: 'a.pte', state: 'b.pte' },
+    modes: {
+        notimestamps: {
+            window_02: [{ seek: 0, tokens: [50258, 50265, 50360, 50364, 7, 8] }],
+            window_01: [{ seek: 0, tokens: [50258, 50265, 50360, 50364, 5] }],
+        },
+        timestamps: {
+            window_01: [{ seek: 0, tokens: [50258, 50265, 50360, 9, 10, 50257] }],
+        },
+    },
+};
+
+describe(TeacherForcingFixture, () => {
+    it('parses a valid fixture and exposes sorted window names', () => {
+        const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
+
+        expect(fixture.suppressTokens).toEqual([1, 2, 3]);
+        expect(fixture.windowNames('notimestamps')).toEqual(['window_01', 'window_02']);
+        expect(fixture.windowNames('timestamps')).toEqual(['window_01']);
+    });
+
+    it('exposes the segments of a window', () => {
+        const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
+
+        expect(fixture.segments('window_01', 'notimestamps')).toEqual([{ seek: 0, tokens: [50258, 50265, 50360, 50364, 5] }]);
+        expect(fixture.segments('window_01', 'timestamps')[0].tokens).toContain(50257);
+    });
+
+    it('exposes the modes it declares in benchmark execution order', () => {
+        const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
+        const singleMode = TeacherForcingFixture.parse(
+            JSON.stringify({ ...VALID_FIXTURE, modes: { notimestamps: VALID_FIXTURE.modes.notimestamps } }),
+        );
+
+        expect(fixture.modeNames()).toEqual(['notimestamps', 'timestamps']);
+        expect(singleMode.modeNames()).toEqual(['notimestamps']);
+        expect(singleMode.windowNames('timestamps')).toEqual([]);
+    });
+
+    it('accepts a fixture declaring a single mode', () => {
+        const singleMode = TeacherForcingFixture.parse(
+            JSON.stringify({ ...VALID_FIXTURE, modes: { timestamps: VALID_FIXTURE.modes.timestamps } }),
+        );
+
+        expect(singleMode.modeNames()).toEqual(['timestamps']);
+        expect(singleMode.segments('window_01', 'timestamps')[0].tokens).toContain(50257);
+    });
+
+    it('rejects a fixture with no mode at all', () => {
+        const invalid = { ...VALID_FIXTURE, modes: {} };
+
+        expect(() => TeacherForcingFixture.parse(JSON.stringify(invalid))).toThrow(FixtureException);
+    });
+
+    it('rejects a fixture whose tokens are not integers', () => {
+        const invalid = JSON.parse(JSON.stringify(VALID_FIXTURE));
+        invalid.modes.notimestamps.window_01[0].tokens = [1.5];
+
+        expect(() => TeacherForcingFixture.parse(JSON.stringify(invalid))).toThrow(FixtureException);
+    });
+
+    it('rejects a malformed json payload', () => {
+        expect(() => TeacherForcingFixture.parse('not json')).toThrow(FixtureException);
+    });
+
+    it('throws on an unknown window', () => {
+        const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
+
+        expect(() => fixture.segments('window_99', 'notimestamps')).toThrow(FixtureException);
+    });
+});

@@ -1,5 +1,4 @@
-import { EncodingType, readAsStringAsync } from 'expo-file-system/legacy';
-import { Buffer } from 'react-native-quick-crypto';
+import { File, FileMode } from 'expo-file-system';
 import { Container } from '@/Core/Container';
 
 /**
@@ -17,24 +16,27 @@ export class AudioFileReader {
     }
 
     public async readBytes(path: string): Promise<Uint8Array> {
-        const base64 = await readAsStringAsync(AudioFileReader.toFileUri(path), { encoding: EncodingType.Base64 });
-        const bytes = Buffer.from(base64, 'base64');
-        return new Uint8Array(bytes);
+        return AudioFileReader.file(path).bytes();
     }
 
-    /** Reads a bounded byte range (position + length, base64 transport) so large files never enter the JS heap whole. */
+    /** Reads a bounded byte range (position + length) so large files never enter the JS heap whole. */
     public async readRange(path: string, position: number, length: number): Promise<Uint8Array> {
-        const base64 = await readAsStringAsync(AudioFileReader.toFileUri(path), {
-            encoding: EncodingType.Base64,
-            position,
-            length,
-        });
-        const bytes = Buffer.from(base64, 'base64');
-        return new Uint8Array(bytes);
+        const handle = AudioFileReader.file(path).open(FileMode.ReadOnly);
+        try {
+            handle.offset = position;
+
+            return await handle.readBytes(length);
+        } finally {
+            handle.close();
+        }
     }
 
     public async readText(path: string): Promise<string> {
-        return readAsStringAsync(AudioFileReader.toFileUri(path), { encoding: EncodingType.UTF8 });
+        return AudioFileReader.file(path).text();
+    }
+
+    private static file(path: string): File {
+        return new File(AudioFileReader.toFileUri(path));
     }
 }
 

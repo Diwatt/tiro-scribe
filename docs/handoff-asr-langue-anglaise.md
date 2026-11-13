@@ -193,7 +193,7 @@ affichage DevConsole), `DatabaseSurvivalProbe` (sonde durabilité — à garder)
    **rollbackés à la mort du process** — cause : commit kysely-expo perdu (`getAllAsync("commit")`).
    Conséquence : le therapist disparaît à chaque cold boot → boucle onboarding. Le fix (commit en
    `execSync`) est **identifié mais volontairement NON appliqué** — l'utilisateur veut d'abord le protocole.
-   **Pendant l'investigation** : chaque force-stop efface l'état → re-unlock (`Tiro-dev-2026`) +
+   **Pendant l'investigation** : chaque force-stop efface l'état → re-unlock (`⟨mot de passe retiré le 11/11 — voir coffre⟩`) +
    re-enroll psy si Diarize nécessaire (DevConsole → Psy → `/data/data/com.tiroscribe.app/files/enroll_therapist_16k.pcm`,
    0→5000). Seul **Transcribe** est nécessaire ici — pas Diarize, pas le therapist.
 2. **Gels émulateur 3/4 runs longs** (~650-710 Mo MemAvailable) — **ne pas relancer** le bench 63 min
@@ -233,7 +233,7 @@ affichage DevConsole), `DatabaseSurvivalProbe` (sonde durabilité — à garder)
   `keyevent 67` ; ESC (111) = BACK hors IME.
 - Éditer du code pendant un run = Fast Refresh = reload = run perdu.
 - Metro n'a pas poussé de HMR fiable → après chaque edit : **force-stop + relaunch complète**
-  (launcher → entrée 8082 → unlock `Tiro-dev-2026`).
+  (launcher → entrée 8082 → unlock `⟨mot de passe retiré le 11/11 — voir coffre⟩`).
 - `.env` est inliné au bundle (vérifiable via curl sur `http://localhost:8082/index.bundle?...`).
 - `logcat` noyé par le spam `forward` → filtrer `grep -vE "forward|offset updated|decryption chunk"`.
 - Argent : screenshots `--output` ignoré → `cp` depuis le path imprimé vers `fixtures-local/tmp/` ;

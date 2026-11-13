@@ -3,7 +3,8 @@
  */
 
 export { CryptoEngine } from './CryptoEngine';
-export { DatabaseKeyfile, type DatabaseKeyfileCreateInput, type DatabaseKeyfileData } from './DatabaseKeyfile';
+export { DatabaseKeyEncryption, type DatabaseKeyfileCreateInput } from './DatabaseKeyEncryption';
+export { DatabaseKeyfile, type DatabaseKeyfileData } from './DatabaseKeyfile';
 export {
     type CompatibilityMatrix,
     DeviceCompatibilityGate,

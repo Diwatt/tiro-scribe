@@ -1,13 +1,13 @@
 import { observable } from '@legendapp/state';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { documentDirectory } from 'expo-file-system/legacy';
+import { Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
-import { Encounter, EncounterStatus, SpeechTurn } from '@/Entity';
-import { NoActiveTherapistException } from '@/Exception';
+import { Encounter, EncounterStatus, type SpeechTurn } from '@/Entity';
 import { Therapist } from '@/Entity/Therapist';
+import { NoActiveTherapistException } from '@/Exception';
 import { SpeakerId } from '@/InferenceModel/Model';
 import { Runtime } from '@/InferenceModel/Runtime';
 import { Biocode } from '@/InferenceModel/Speaker';
@@ -131,7 +131,10 @@ export class EncounterTranscribe {
             this.logger.debug('[EncounterTranscribe] diarization key', {
                 uuid: therapist.uuid,
                 biocodeLength: therapist.getBiocode().length,
-                biocodeHead: therapist.getBiocode().slice(0, 3).map((value) => Math.round(value * 1000) / 1000),
+                biocodeHead: therapist
+                    .getBiocode()
+                    .slice(0, 3)
+                    .map((value) => Math.round(value * 1000) / 1000),
                 matrixRows: projectionMatrix.length,
                 matrixCols: projectionMatrix[0].length,
                 keyFingerprint: EncounterTranscribe.keyFingerprint(masterKey),
@@ -239,7 +242,7 @@ export class EncounterTranscribe {
     }
 
     private static createDefaultDatPath(): string {
-        return `${(documentDirectory ?? '').replace('file://', '')}${EncounterTranscribe.DEFAULT_DAT_FILE_NAME}`;
+        return `${Paths.document.uri.replace('file://', '')}${EncounterTranscribe.DEFAULT_DAT_FILE_NAME}`;
     }
 
     /** Diagnostic-only deterministic fingerprint (length + rolling hash), no secret material. */

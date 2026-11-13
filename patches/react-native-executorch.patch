@@ -1,0 +1,43 @@
+diff --git a/cpp/core/model.cpp b/cpp/core/model.cpp
+index 49c8786831d29b7cc3e0d77ba30f8b1c641a26ed..594ebc58deab0251e14e0c5f8b2ffd2a4b66ce62 100644
+--- a/cpp/core/model.cpp
++++ b/cpp/core/model.cpp
+@@ -20,6 +20,10 @@
+ #include <executorch/runtime/backend/interface.h>
+ #include <executorch/runtime/core/error.h>
+ #include <executorch/runtime/core/tag.h>
++// tiro-scribe patch: expose the threadpool state used by inference (bench 3.4)
++#include <executorch/extension/threadpool/cpuinfo_utils.h>
++#include <executorch/extension/threadpool/threadpool.h>
++#include <executorch/runtime/platform/log.h>
+ 
+ namespace {
+ 
+@@ -53,7 +57,15 @@ using rnexecutorch::core::tensor::TensorHostObject;
+ 
+ ModelHostObject::ModelHostObject(const std::string &modelPath, const bool eagerLoadMethods)
+     : modelPath_(modelPath),
+-      etModule_(std::make_unique<executorch::extension::Module>(modelPath, Module::LoadMode::Mmap)) {
++      // tiro-scribe patch: our .pte programs keep stateful multi-method
++      // contracts (fill_cross_kv + decode_step sharing mutable buffers, the
++      // ExecuTorch LLM pattern). Without share_memory_arenas every method gets
++      // fresh planned memory and cross-method state is silently lost.
++      etModule_(std::make_unique<executorch::extension::Module>(
++          modelPath, Module::LoadMode::Mmap,
++          /*event_tracer=*/nullptr, /*memory_allocator=*/nullptr,
++          /*temp_allocator=*/nullptr,
++          /*share_memory_arenas=*/true)) {
+ 
+     auto loadError = etModule_->load();
+     if (!etModule_->is_loaded()) {
+@@ -62,6 +74,10 @@ ModelHostObject::ModelHostObject(const std::string &modelPath, const bool eagerL
+                                 loadError);
+     }
+ 
++    ET_LOG(Info, "rnexecutorch: threadpool threads=%zu, performant cores=%u",
++           executorch::extension::threadpool::get_threadpool()->get_thread_count(),
++           executorch::extension::cpuinfo::get_num_performant_cores());
++
+     const auto methodNames = unwrap(RnExecuTorchErrorCode::LoadFailed, "method names", etModule_->method_names());
+     schema::ModelSpec overrideSpec;
+ 

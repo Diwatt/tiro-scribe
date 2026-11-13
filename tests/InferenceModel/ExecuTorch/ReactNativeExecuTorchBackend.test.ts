@@ -42,6 +42,8 @@ const validRawSchema = {
 const expectedForwardOutputs = (): readonly ExecuTorchParameter[] =>
     [ExecuTorchParameter.tensor('float32', [ExecuTorchDimension.constant(1), ExecuTorchDimension.constant(2)])];
 
+const expectedForwardInputs = expectedForwardOutputs;
+
 const makeNativePayload = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
     path: '/ignored-native-path.pte',
     schema: validRawSchema,
@@ -59,13 +61,14 @@ describe('ReactNativeExecuTorchBackend', () => {
     });
 
     describe('loadProgram', () => {
-        it('returns a program carrying the parsed output map and the requested path', async () => {
+        it('returns a program carrying the parsed input/output maps and the requested path', async () => {
             mockLoadModel.mockResolvedValue(makeNativePayload());
 
             const program = await backend.loadProgram('/m.pte');
 
             expect(program.path).toBe('/m.pte');
-            expect(program.schema.get('forward')).toEqual(expectedForwardOutputs());
+            expect(program.outputSchema.get('forward')).toEqual(expectedForwardOutputs());
+            expect(program.inputSchema.get('forward')).toEqual(expectedForwardInputs());
             expect(mockLoadModel).toHaveBeenCalledWith('/m.pte');
         });
 

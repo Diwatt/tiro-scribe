@@ -1,17 +1,11 @@
 /**
  * expo-file-system mock
- * 
- * Provides lightweight file system functions. Tests that need richer behavior
- * should import the factory helpers from this folder and set up per-test.
+ *
+ * Delegates to the real package: under jest-expo the native module resolves to
+ * expo-file-system's in-memory implementation (expo-file-system/mocks), so the
+ * class-based API (File, Directory, Paths) works against a real in-memory
+ * filesystem in every test that does not override the module itself.
  */
+const actual = jest.requireActual('expo-file-system') as Record<string, unknown>;
 
-export const expoFileSystemMock = {
-  documentDirectory: '/documents/',
-  cacheDirectory: '/cache/',
-  getInfoAsync: jest.fn(async () => ({ exists: true, uri: '/path', size: 1024 })),
-  readAsStringAsync: jest.fn(async () => ''),
-  writeAsStringAsync: jest.fn(async () => {}),
-  deleteAsync: jest.fn(async () => {}),
-  makeDirectoryAsync: jest.fn(async () => {}),
-  copyAsync: jest.fn(async () => {}),
-};
+export const expoFileSystemMock = actual;

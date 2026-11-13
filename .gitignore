@@ -105,6 +105,8 @@ db.json
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+nohup.out
+tmp-screen.png
 
 # pnpm lockfile : COMMITTÉ — requis par la CI (setup-node cache + pnpm install --frozen-lockfile)
 # et nécessaire à la reproductibilité (peers/patches SDK 58).

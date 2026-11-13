@@ -8,7 +8,9 @@
  * only; production ships the committed, verified gradle config.
  */
 
+import { File, Paths } from 'expo-file-system';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
+import { FileEraser } from '@/Core/FileEraser';
 import { DatabaseException } from '@/Exception';
 
 export class SqlCipherConnection {
@@ -30,9 +32,24 @@ export class SqlCipherConnection {
         return database;
     }
 
+    /** Whether the encrypted database file exists on disk (recovery-path check). */
+    public static async databaseFileExists(databaseName: string): Promise<boolean> {
+        return SqlCipherConnection.databaseFile(databaseName).exists;
+    }
+
+    /** Deletes the database file and its WAL/SHM sidecars — recovery path only:
+     * a stale WAL left behind would corrupt the next database created under the
+     * same name. Idempotent: sidecars may simply not exist. */
+    public static async deleteDatabaseFiles(databaseName: string): Promise<void> {
+        const basePath = SqlCipherConnection.databaseFile(databaseName).uri;
+        FileEraser.eraseIfPresent(basePath);
+        FileEraser.eraseIfPresent(`${basePath}-wal`);
+        FileEraser.eraseIfPresent(`${basePath}-shm`);
+    }
+
     /**
      * Probes encrypted page 1: a wrong key fails here with SQLITE_NOTADB instead of
-     * surfacing later as an opaque error inside the ORM bootstrap.
+     * surfacing later as an opaque error during the ORM startup.
      */
     private static async verifyKey(database: SQLiteDatabase): Promise<void> {
         try {
@@ -64,5 +81,9 @@ export class SqlCipherConnection {
                 SqlCipherConnection.errorCodeFts5Unavailable,
             );
         }
+    }
+
+    private static databaseFile(databaseName: string): File {
+        return new File(Paths.document, 'SQLite', databaseName);
     }
 }

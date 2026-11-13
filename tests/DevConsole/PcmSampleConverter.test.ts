@@ -20,6 +20,19 @@ describe('PcmSampleConverter', () => {
 
             expect(Array.from(pcm)).toEqual([0, 0.5, -0.5, 32767 / 32768, -1]);
         });
+
+        it('never produces |x| > 1 for any int16 sample (encoder audio contract)', () => {
+            const everyInt16 = Int16Array.from({ length: 65536 }, (_, index) => index - 32768);
+            const floats = converter.int16ToFloat32(everyInt16);
+
+            expect(PcmSampleConverter.isWithinEncoderRange(floats)).toBe(true);
+        });
+
+        it('reports out-of-range samples (a rescaled waveform must fail loudly)', () => {
+            const rescaled = Float32Array.from([-32768, 0, 32767]);
+
+            expect(PcmSampleConverter.isWithinEncoderRange(rescaled)).toBe(false);
+        });
     });
 
     describe('bytesToInt16', () => {

@@ -1,0 +1,67 @@
+import { observer } from '@legendapp/state/react';
+import { CircleAlert, Vault } from 'lucide-react-native';
+import type React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Notice, PillButton, ScreenFrame, TiroMark } from '@/Components/Kit';
+import { Container } from '@/Core/Container';
+import { useLocalization } from '@/Localization';
+import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
+import { PaperInk } from '@/theme/PaperInk';
+import { Tone } from '@/theme/Tone';
+import { TypeScale } from '@/theme/TypeScale';
+
+/**
+ * Recovery screen for an orphaned vault (database without keyfile or the
+ * reverse): explains the situation and proposes the explicit reset — the boot
+ * never crashes on this state.
+ */
+export const VaultRecoveryScreen = observer(function VaultRecoveryScreen(): React.JSX.Element {
+    const { LL } = useLocalization();
+    const recovery = Container.get(VaultRecoveryState);
+    const detail = recovery.detail.get();
+
+    const reset = async (): Promise<void> => {
+        await recovery.resetVault();
+    };
+
+    return (
+        <ScreenFrame
+            isScrollable={false}
+            footer={
+                <PillButton
+                    label={LL.vaultRecovery.reset()}
+                    onPress={() => void reset()}
+                    isDisabled={recovery.isBusy.get()}
+                />
+            }
+        >
+            <View style={STYLES.center}>
+                <View style={STYLES.tile}>
+                    <TiroMark size={76} />
+                </View>
+                <Text style={[TypeScale.TITLE, STYLES.centered]}>{LL.vaultRecovery.title()}</Text>
+                <Text style={[TypeScale.SUBHEAD, STYLES.centered]}>{LL.vaultRecovery.message()}</Text>
+                <Vault size={22} color={PaperInk.TEXT_MUTED} style={STYLES.icon} />
+            </View>
+            {detail.length > 0 ? <Notice text={detail} icon={CircleAlert} tone={Tone.Danger} /> : null}
+            {recovery.error.get() != null ? (
+                <Notice text={recovery.error.get() ?? ''} icon={CircleAlert} tone={Tone.Danger} />
+            ) : null}
+        </ScreenFrame>
+    );
+});
+
+const STYLES = StyleSheet.create({
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 16 },
+    centered: { textAlign: 'center' },
+    icon: { marginTop: 8 },
+    tile: {
+        width: 96,
+        height: 96,
+        borderRadius: 24,
+        backgroundColor: PaperInk.BRAND_GROUND,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 8,
+    },
+});

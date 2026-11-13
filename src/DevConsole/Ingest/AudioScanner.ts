@@ -1,4 +1,4 @@
-import { documentDirectory, getInfoAsync, readDirectoryAsync } from 'expo-file-system/legacy';
+import { Directory, File, Paths } from 'expo-file-system';
 import { Container } from '@/Core/Container';
 import { AudioFileEntry } from '../Data/AudioFileEntry';
 import { AudioFileReader } from './AudioFileReader';
@@ -13,40 +13,37 @@ export class AudioScanner {
     private static readonly AUDIO_EXTENSIONS = new Set(['.pcm', '.wav', '.aiff', '.aif', '.raw']);
 
     public async scan(directory: string): Promise<AudioFileEntry[]> {
-        const directoryUri = AudioFileReader.toFileUri(directory);
-        const info = await getInfoAsync(directoryUri);
-        if (!info.exists) {
+        const folder = new Directory(AudioFileReader.toFileUri(directory));
+        if (!folder.exists) {
             return [];
         }
 
-        const entries = await readDirectoryAsync(directoryUri);
-        const sourcePaths = entries
-            .filter((name) => {
-                const nameLower = name.toLowerCase();
-                return Array.from(AudioScanner.AUDIO_EXTENSIONS).some((ext) => nameLower.endsWith(ext));
-            })
-            .map((name) => `${directory}/${name}`);
+        const documentsDirectory = Paths.document.uri;
 
-        const docDir = documentDirectory ?? '';
-
-        return Promise.all(
-            sourcePaths.map(async (path) => {
-                const name = path.substring(path.lastIndexOf('/') + 1);
-                const fileInfo = await getInfoAsync(AudioFileReader.toFileUri(path));
+        return folder.list()
+            .filter((entry) => AudioScanner.isAudioFile(entry.name))
+            .map((entry) => {
+                const name = entry.name;
+                const sourcePath = `${directory}/${name}`;
                 const encryptedName = `${name}.dat`;
-                const encryptedPath = `${docDir}${encryptedName}`;
-                const encryptedInfo = await getInfoAsync(AudioFileReader.toFileUri(encryptedPath));
+                const encryptedPath = `${documentsDirectory}${encryptedName}`;
+                const encrypted = new File(encryptedPath);
 
                 return AudioFileEntry.create(
                     name,
-                    path,
-                    fileInfo.exists ? (fileInfo.size ?? 0) : 0,
-                    encryptedInfo.exists ? encryptedPath : null,
-                    encryptedInfo.exists,
+                    sourcePath,
+                    new File(AudioFileReader.toFileUri(sourcePath)).size,
+                    encrypted.exists ? encryptedPath : null,
+                    encrypted.exists,
                     null,
                 );
-            }),
-        );
+            });
+    }
+
+    private static isAudioFile(name: string): boolean {
+        const nameLower = name.toLowerCase();
+
+        return Array.from(AudioScanner.AUDIO_EXTENSIONS).some((extension) => nameLower.endsWith(extension));
     }
 }
 

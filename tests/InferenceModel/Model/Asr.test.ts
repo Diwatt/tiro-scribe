@@ -105,7 +105,9 @@ class FakeBackend implements ExecuTorchBackend {
 const makeEncoderModel = (onInput: (data: Float32Array) => void, onDispose: () => void): ExecuTorchProgram =>
     new ExecuTorchProgram(
         '/bundle/encoder.pte',
+        new Map(),
         new Map([['forward', [floatTensor([1, ENCODER_FRAMES, ENCODER_FRAME_SIZE])]]]),
+        new Map(),
         (_methodName: string, inputs: readonly ExecuTorchTensor[], outputTensors: readonly ExecuTorchTensor[]) => {
             onInput((inputs[0] as FakeTensor).data as Float32Array);
             (outputTensors[0] as FakeTensor).setData(new Float32Array(ENCODER_FRAMES * ENCODER_FRAME_SIZE));
@@ -116,12 +118,14 @@ const makeEncoderModel = (onInput: (data: Float32Array) => void, onDispose: () =
 const makeDecoderStepModel = (onDispose: () => void): ExecuTorchProgram =>
     new ExecuTorchProgram(
         '/bundle/decoder.pte',
+        new Map(),
         new Map([
             [
                 'forward',
                 [floatTensor([1, 1, 640]), floatTensor([2, 1, 640]), floatTensor([2, 1, 640])],
             ],
         ]),
+        new Map(),
         (_methodName: string, _inputs: readonly ExecuTorchTensor[], outputTensors: readonly ExecuTorchTensor[]) => {
             (outputTensors[0] as FakeTensor).setData(new Float32Array(640));
             (outputTensors[1] as FakeTensor).setData(new Float32Array(HIDDEN_STATE_SIZE));
@@ -134,12 +138,14 @@ const makeJointModel = (onDispose: () => void): ExecuTorchProgram => {
     let calls = 0;
     return new ExecuTorchProgram(
         '/bundle/joint.pte',
+        new Map(),
         new Map([
             [
                 'forward',
                 [floatTensor([1, VOCAB_SIZE + 5])],
             ],
         ]),
+        new Map(),
         (_methodName: string, _inputs: readonly ExecuTorchTensor[], outputTensors: readonly ExecuTorchTensor[]) => {
             const emitted = calls < EMITTED_TOKENS.length;
             const step = emitted ? { tokenId: EMITTED_TOKENS[calls], duration: 0 } : { tokenId: BLANK, duration: 1 };

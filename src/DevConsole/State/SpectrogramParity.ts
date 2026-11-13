@@ -1,5 +1,5 @@
 import { observable } from '@legendapp/state';
-import { documentDirectory } from 'expo-file-system/legacy';
+import { Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Asr } from '@/InferenceModel/Model';
@@ -156,11 +156,11 @@ export class SpectrogramParity {
     }
 
     private static createDefaultWavPath(): string {
-        return `${(documentDirectory ?? '').replace('file://', '')}${SpectrogramParity.DEFAULT_WAV_FILE_NAME}`;
+        return `${Paths.document.uri.replace('file://', '')}${SpectrogramParity.DEFAULT_WAV_FILE_NAME}`;
     }
 
     private static createDefaultFiltersPath(): string {
-        return `${(documentDirectory ?? '').replace('file://', '')}${SpectrogramParity.DEFAULT_FILTERS_FILE_NAME}`;
+        return `${Paths.document.uri.replace('file://', '')}${SpectrogramParity.DEFAULT_FILTERS_FILE_NAME}`;
     }
 }
 
