@@ -1,20 +1,18 @@
-import { Transcription } from '@/Entity/Transcription';
+import { SpeechTurn, Transcription } from '../../src/Entity/Transcription';
 
-describe('Transcription (entity)', () => {
-    it('applies defaults on construction', () => {
-        const transcription = new Transcription({ encounterId: 'e-1' });
-        expect(transcription.getUuid()).toHaveLength(36);
-        expect(transcription.getSpeechTurns()).toEqual([]);
-        expect(transcription.getModelName()).toBe('');
-        expect(transcription.getModelVersion()).toBe('');
+describe('Transcription', () => {
+    it('derives the total duration from the latest speechTurn end', () => {
+        const transcription = new Transcription({
+            speechTurns: [
+                new SpeechTurn('turn-1', 0, 800, 'first', 'unassigned', 1),
+                new SpeechTurn('turn-2', 1200, 2500, 'second', 'unassigned', 1),
+            ],
+        });
+
+        expect(transcription.getTotalDurationMs()).toBe(2500);
     });
 
-    it('stores and returns speechTurns', () => {
-        const transcription = new Transcription({ encounterId: 'e-1' });
-        const speechTurns = [
-            { id: 'u1', startTime: 0, endTime: 1200, text: 'bonjour', speakerLabel: 'P', confidence: 0.97, languageTag: 'fr' },
-        ];
-        transcription.setSpeechTurns(speechTurns);
-        expect(transcription.getSpeechTurns()).toEqual(speechTurns);
+    it('returns 0 without speechTurns', () => {
+        expect(new Transcription().getTotalDurationMs()).toBe(0);
     });
 });

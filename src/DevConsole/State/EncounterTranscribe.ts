@@ -1,51 +1,47 @@
 import { observable } from '@legendapp/state';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Database } from '@/Database/Database';
-import { Encounter, EncounterStatus, type SpeechTurn } from '@/Entity';
-import { Therapist } from '@/Entity/Therapist';
+import { SpeechTurn } from '@/Entity';
 import { NoActiveTherapistException } from '@/Exception';
-import { SpeakerId } from '@/InferenceModel/Model';
-import { Runtime } from '@/InferenceModel/Runtime';
-import { Biocode } from '@/InferenceModel/Speaker';
-import { ProjectionMatrixFactory } from '@/Math/ProjectionMatrixFactory';
-import { EncounterDiarizerFactory, StreamTranscriberFactory } from '@/Pipeline';
-import { EncounterRepository } from '@/Repository';
-import { MasterKeyVault } from '@/Security/MasterKeyVault';
+import type { AttributedDatedText } from '@/Pipeline';
+import {
+    DatedText,
+    EncounterDiarizer,
+    EncounterDiarizerFactory,
+    SpeakerTimeline,
+    StreamTranscriberFactory,
+} from '@/Pipeline';
+import { EncounterRepository, TherapistRepository } from '@/Repository';
+import { TherapistEnrollment } from '@/Service';
 import { EncounterTranscribeSnapshot } from '../Data/EncounterTranscribeSnapshot';
-
-dayjs.extend(utc);
 
 /**
  * EncounterTranscribe – Dev-console runner for the pull pipeline: opens a
  * native reader on the encrypted encounter recording (.dat), frames VAD
  * windows and transcribes every speech segment into speechTurns via the
  * StreamTranscriber. The diarize step replays the stream a second time and
- * labels the speechTurns patient/therapist against the enrolled therapist
- * biocode.
+ * assigns the speechTurns their speaker (patient/therapist) against the
+ * enrolled therapist biocode.
  */
 export class EncounterTranscribe {
     private static readonly DEFAULT_DAT_FILE_NAME = 'speech_thomas_16k.dat';
-    public static readonly ASR_MODEL_NAME = 'parakeet-tdt-0.6b-v3-int8';
-    public static readonly ASR_MODEL_VERSION = '3.1';
 
     public readonly state$ = observable(EncounterTranscribeSnapshot.create());
     public readonly datPath$ = observable(EncounterTranscribe.createDefaultDatPath());
     public readonly encounterUuid$ = observable<string | null>(null);
 
+    private lastAsrModelName = '';
+    private lastAsrModelVersion = '';
     private lastTranscribedPath: string | null = null;
 
     public constructor(
-        private readonly transcriberFactory: StreamTranscriberFactory = Container.get(StreamTranscriberFactory),
-        private readonly encounterDiarizerFactory: EncounterDiarizerFactory = Container.get(EncounterDiarizerFactory),
-        private readonly projectionMatrixFactory: ProjectionMatrixFactory = Container.get(ProjectionMatrixFactory),
-        private readonly masterKeyVault: MasterKeyVault = Container.get(MasterKeyVault),
-        private readonly runtime: Runtime = Container.get(Runtime),
-        private readonly logger: AppLogger = Container.get(AppLogger),
-        private readonly encounterRepository: EncounterRepository = Container.get(EncounterRepository),
+        private readonly transcriberFactory: StreamTranscriberFactory,
+        private readonly encounterDiarizerFactory: EncounterDiarizerFactory,
+        private readonly therapistEnrollment: TherapistEnrollment,
+        private readonly therapistRepository: TherapistRepository,
+        private readonly logger: AppLogger,
+        private readonly encounterRepository: EncounterRepository,
     ) {}
 
     public get isLoading(): boolean {
@@ -73,6 +69,8 @@ export class EncounterTranscribe {
             this.logger.debug('[EncounterTranscribe] pipeline assembled', { elapsedMs: Date.now() - startedAt });
             const transcription = await transcriber.transcribe(encryptedPath);
             this.lastTranscribedPath = encryptedPath;
+            this.lastAsrModelName = transcription.asrModelName;
+            this.lastAsrModelVersion = transcription.asrModelVersion;
             const elapsedMs = Date.now() - startedAt;
 
             this.state$.speechTurns.set(transcription.speechTurns);
@@ -101,8 +99,11 @@ export class EncounterTranscribe {
 
     /**
      * Second pass on the speechTurns of the last transcription: replay the
-     * stream, embed every segment and label it patient/therapist against the
-     * enrolled therapist biocode. No-op without an enrolled therapist.
+     * stream on the diarization pull path (short single-voice phrases) and
+     * attribute each speechTurn — as a dated text unit — to the majority
+     * speaker over its interval, against the enrolled therapist biocode.
+     * Units keep their bounds; a unit straddling two speakers gets a diluted
+     * speakerConfidence. No-op without an enrolled therapist.
      */
     public async diarizeLast(): Promise<void> {
         if (this.state$.speechTurns.get().length === 0) {
@@ -117,45 +118,44 @@ export class EncounterTranscribe {
         this.state$.error.set(null);
 
         try {
-            const therapist = await this.findTherapistWithBiocode();
-            if (therapist === null) {
+            const reference = await this.therapistEnrollment.findVoiceReference();
+            if (reference === null) {
                 this.logger.debug('[EncounterTranscribe] diarization skipped', { reason: 'no enrolled therapist' });
 
                 return;
             }
 
             const startedAt = Date.now();
-            const masterKey = await this.masterKeyVault.load(therapist.uuid);
-            const speakerId = await this.runtime.getModel<SpeakerId>(SpeakerId.CAPABILITY);
-            const projectionMatrix = this.projectionMatrixFactory.create(masterKey, speakerId.getConfig().embeddingDim);
-            this.logger.debug('[EncounterTranscribe] diarization key', {
-                uuid: therapist.uuid,
-                biocodeLength: therapist.getBiocode().length,
-                biocodeHead: therapist
-                    .getBiocode()
+            this.logger.debug('[EncounterTranscribe] diarization reference', {
+                therapistUuid: reference.therapistUuid,
+                biocodeLength: reference.biocode.projectedVector.length,
+                biocodeHead: reference.biocode.projectedVector
                     .slice(0, 3)
                     .map((value) => Math.round(value * 1000) / 1000),
-                matrixRows: projectionMatrix.length,
-                matrixCols: projectionMatrix[0].length,
-                keyFingerprint: EncounterTranscribe.keyFingerprint(masterKey),
+                matrixRows: reference.projectionMatrix.length,
+                matrixCols: reference.projectionMatrix[0].length,
             });
             const diarizer = await this.encounterDiarizerFactory.create();
-            const therapistBiocode = new Biocode(therapist.getBiocode(), 1, dayjs.utc());
-            const diarization = await diarizer.labelSpeechTurns(
-                speechTurns,
+            const datedTexts = speechTurns.map((speechTurn) =>
+                DatedText.create(speechTurn.startTime, speechTurn.endTime, speechTurn.text),
+            );
+            const attributed = await diarizer.attributeSpeakers(
+                datedTexts,
                 this.lastTranscribedPath ?? this.datPath$.get(),
-                therapistBiocode,
-                projectionMatrix,
+                reference,
+            );
+            const attributedTurns = speechTurns.map((speechTurn, index) =>
+                EncounterTranscribe.withAttribution(speechTurn, attributed[index] as AttributedDatedText),
             );
 
-            this.state$.speechTurns.set([...speechTurns]);
-            this.state$.diarized.set(diarization.nbMatched > 0);
-            await this.persistTranscription(this.lastTranscribedPath ?? this.datPath$.get(), [...speechTurns]);
+            this.state$.speechTurns.set(attributedTurns);
+            this.state$.diarized.set(attributedTurns.length > 0);
+            await this.persistTranscription(this.lastTranscribedPath ?? this.datPath$.get(), attributedTurns);
             this.logger.debug('[EncounterTranscribe] diarized', {
-                nbSpeechTurns: diarization.nbSpeechTurns,
-                matchedCount: diarization.nbMatched,
-                therapistSegments: diarization.nbTherapistSegments,
-                patientSegments: diarization.nbPatientSegments,
+                nbSpeechTurns: attributedTurns.length,
+                therapistTexts: attributed.filter((unit) => unit.speakerLabel === EncounterDiarizer.THERAPIST).length,
+                dilutedTexts: attributed.filter((unit) => unit.speakerConfidence < SpeakerTimeline.MEASURED_CONFIDENCE)
+                    .length,
                 elapsedMs: Date.now() - startedAt,
             });
         } catch (error: unknown) {
@@ -165,31 +165,37 @@ export class EncounterTranscribe {
         }
     }
 
-    private async findTherapistWithBiocode(): Promise<Therapist | null> {
-        const therapists = await Database.getEntityManager().getRepository(Therapist).findAll();
-
-        return therapists.find((therapist) => therapist.getBiocode().length > 0) ?? null;
+    /** Rebuilds one speechTurn with its diarization outcome (label + speaker confidence). */
+    private static withAttribution(speechTurn: SpeechTurn, attribution: AttributedDatedText): SpeechTurn {
+        return new SpeechTurn(
+            speechTurn.id,
+            speechTurn.startTime,
+            speechTurn.endTime,
+            speechTurn.text,
+            attribution.speakerLabel,
+            speechTurn.confidence,
+            speechTurn.languageTag,
+            attribution.speakerConfidence,
+        );
     }
 
-    /** Persists the encounter (created on first transcription of the file) and its transcription result. */
+    private async resolveTherapistUuid(): Promise<string> {
+        const therapist = await this.therapistRepository.findCurrent();
+        if (therapist == null) {
+            throw new NoActiveTherapistException();
+        }
+
+        return therapist.getUuid();
+    }
+
+    /** Records the transcription result; the encounter is created on first transcription of the file. */
     private async persistTranscription(encryptedPath: string, speechTurns: SpeechTurn[]): Promise<void> {
-        const existing = await this.encounterRepository.findByEncryptedAudioPath(encryptedPath);
-        const encounter =
-            existing ??
-            new Encounter({
-                encryptedAudioPaths: [encryptedPath],
-                status: EncounterStatus.ToProcess,
-                totalDuration: EncounterTranscribe.audioDurationMs(speechTurns),
-                therapistId: await this.resolveTherapistUuid(),
-            });
-        encounter.setStatus(EncounterStatus.Completed);
-        encounter.setUpdatedAt(dayjs.utc());
-        await this.encounterRepository.persist(encounter);
-        await this.encounterRepository.recordTranscription(
-            encounter,
+        const encounter = await this.encounterRepository.recordTranscription(
+            encryptedPath,
             speechTurns,
-            EncounterTranscribe.ASR_MODEL_NAME,
-            EncounterTranscribe.ASR_MODEL_VERSION,
+            await this.resolveTherapistUuid(),
+            this.lastAsrModelName,
+            this.lastAsrModelVersion,
         );
         this.encounterUuid$.set(encounter.getUuid());
         this.logger.debug('[EncounterTranscribe] persisted transcription', {
@@ -216,6 +222,8 @@ export class EncounterTranscribe {
         }
 
         this.lastTranscribedPath = encryptedPath;
+        this.lastAsrModelName = transcription.getModelName();
+        this.lastAsrModelVersion = transcription.getModelVersion();
         this.datPath$.set(encryptedPath);
         this.encounterUuid$.set(encounter.getUuid());
         this.state$.speechTurns.set(transcription.getSpeechTurns());
@@ -227,33 +235,20 @@ export class EncounterTranscribe {
         return true;
     }
 
-    /** The encounter row references the therapist (FK); the dev-console runner binds to the first enrolled therapist. */
-    private async resolveTherapistUuid(): Promise<string> {
-        const therapist = await this.findTherapistWithBiocode();
-        if (therapist === null) {
-            throw new NoActiveTherapistException();
-        }
-
-        return therapist.getUuid();
-    }
-
-    private static audioDurationMs(speechTurns: SpeechTurn[]): number {
-        return speechTurns.reduce((maxDuration, turn) => Math.max(maxDuration, turn.endTime), 0);
-    }
-
     private static createDefaultDatPath(): string {
         return `${Paths.document.uri.replace('file://', '')}${EncounterTranscribe.DEFAULT_DAT_FILE_NAME}`;
     }
-
-    /** Diagnostic-only deterministic fingerprint (length + rolling hash), no secret material. */
-    private static keyFingerprint(secret: string): string {
-        let hash = 0;
-        for (let index = 0; index < secret.length; index += 1) {
-            hash = (hash * 31 + secret.charCodeAt(index)) % 1000000007;
-        }
-
-        return `len=${secret.length} hash=${hash}`;
-    }
 }
 
-Container.register(EncounterTranscribe, () => new EncounterTranscribe());
+Container.register(
+    EncounterTranscribe,
+    () =>
+        new EncounterTranscribe(
+            Container.get(StreamTranscriberFactory),
+            Container.get(EncounterDiarizerFactory),
+            Container.get(TherapistEnrollment),
+            Container.get(TherapistRepository),
+            Container.get(AppLogger),
+            Container.get(EncounterRepository),
+        ),
+);

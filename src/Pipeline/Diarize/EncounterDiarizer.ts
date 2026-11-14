@@ -1,0 +1,151 @@
+import type { AppLogger } from '@/Core/AppLogger';
+import type {
+    BiocodeFactory,
+    SpeakerVector,
+    SpeakerVectorExtractor,
+    TherapistVoiceReference,
+} from '@/InferenceModel/Speaker';
+import type { AsrInputSource } from '../AsrInputSource';
+import { PipelineTimings } from '../PipelineTimings';
+import type { DatedText } from '../Transcribe/DatedText';
+import { AttributedDatedText } from './AttributedDatedText';
+import { PhraseSpeaker } from './PhraseSpeaker';
+import { SpeakerTimeline } from './SpeakerTimeline';
+
+/**
+ * EncounterDiarizer - second pipeline pass: attributes dated text units to
+ * the therapist or the patient. The stream replays through its own
+ * AsrInputSource with the diarization policy (short single-voice phrases,
+ * AudioCutterPolicy.forDiarization()), so voiceprints never mix voices the
+ * way a full ASR window would; every phrase is embedded with CAM++, projected
+ * with the therapist's matrix and compared to the enrolled therapist biocode
+ * at the calibrated match threshold — below the threshold is the patient
+ * (two-speaker encounter assumption: every non-therapist voice groups as
+ * "patient"). The consecutive phrase speakers form a SpeakerTimeline and each
+ * dated text unit takes the majority speaker over its interval; a unit
+ * straddling two speakers keeps its bounds with a diluted confidence.
+ */
+export class EncounterDiarizer {
+    public static readonly MATCH_THRESHOLD = 0.4;
+    public static readonly THERAPIST = 'therapist';
+    public static readonly PATIENT = 'patient';
+
+    public constructor(
+        private readonly inputSource: AsrInputSource,
+        private readonly speakerVectorExtractor: SpeakerVectorExtractor,
+        private readonly biocodeFactory: BiocodeFactory,
+        private readonly logger: AppLogger,
+    ) {}
+
+    /**
+     * Attributes each dated text unit to the majority speaker over its
+     * interval, from a replay of the encrypted recording. Every unit receives
+     * an attribution (zero loss) and keeps its bounds.
+     */
+    public async attributeSpeakers(
+        datedTexts: readonly DatedText[],
+        encryptedPath: string,
+        voiceReference: TherapistVoiceReference,
+    ): Promise<AttributedDatedText[]> {
+        const timeline = await this.buildTimeline(encryptedPath, voiceReference);
+        const attributed = timeline.getPhraseSpeakers().length
+            ? datedTexts.map((datedText) => timeline.attribute(datedText))
+            : datedTexts.map((datedText) => AttributedDatedText.create(datedText, EncounterDiarizer.PATIENT, 0));
+        const nbTherapistTexts = attributed.filter((unit) => unit.speakerLabel === EncounterDiarizer.THERAPIST).length;
+        const nbDilutedTexts = attributed.filter(
+            (unit) => unit.speakerConfidence < SpeakerTimeline.MEASURED_CONFIDENCE,
+        ).length;
+
+        this.logger.debug('[EncounterDiarizer] units attributed', {
+            nbUnits: attributed.length,
+            nbTherapistTexts,
+            nbPatientTexts: attributed.length - nbTherapistTexts,
+            nbDilutedTexts,
+        });
+
+        return attributed;
+    }
+
+    /** Replays the recording once and measures one CAM++ voiceprint per phrase. */
+    private async buildTimeline(
+        encryptedPath: string,
+        voiceReference: TherapistVoiceReference,
+    ): Promise<SpeakerTimeline> {
+        const phraseSpeakers: PhraseSpeaker[] = [];
+        let embeddingMs = 0;
+
+        for await (const asrInput of this.inputSource.pull(encryptedPath, new PipelineTimings())) {
+            for (const segment of asrInput.getSegments()) {
+                const embeddingStartedAt = Date.now();
+                const speakerVector = await this.speakerVectorExtractor.extract(
+                    asrInput.getSamples().subarray(segment.offsetInInput, segment.getEndInInput()),
+                );
+                embeddingMs += Date.now() - embeddingStartedAt;
+
+                const phraseBiocode = this.biocodeFactory.create(speakerVector, voiceReference.projectionMatrix);
+                const similarity = phraseBiocode.similarityTo(voiceReference.biocode);
+                const speakerLabel = this.speakerLabelFor(similarity);
+                const voiceprintMs = (segment.nbSamples / asrInput.getSampleRateHz()) * 1000;
+                phraseSpeakers.push(
+                    PhraseSpeaker.create(
+                        segment.startMs,
+                        segment.endMs,
+                        speakerLabel,
+                        similarity,
+                        SpeakerTimeline.MEASURED_CONFIDENCE,
+                        voiceprintMs,
+                    ),
+                );
+                this.logPhrase(segment.startMs, segment.endMs, similarity, speakerVector, speakerLabel);
+            }
+        }
+
+        const timeline = SpeakerTimeline.create(phraseSpeakers);
+        this.logger.debug('[EncounterDiarizer] timeline built', {
+            nbPhrases: phraseSpeakers.length,
+            nbCamCalls: phraseSpeakers.length,
+            embeddingMs,
+        });
+
+        return timeline;
+    }
+
+    private logPhrase(
+        startMs: number,
+        endMs: number,
+        similarity: number,
+        speakerVector: SpeakerVector,
+        speakerLabel: string,
+    ): void {
+        this.logger.debug('[EncounterDiarizer] phrase', {
+            startMs,
+            endMs,
+            similarity: EncounterDiarizer.roundThousandths(similarity),
+            vectorNorm: EncounterDiarizer.roundTenThousandths(EncounterDiarizer.squaredSum(speakerVector.vector)),
+            speakerLabel,
+        });
+    }
+
+    private static roundTenThousandths(value: number): number {
+        return Math.round(value * 10000) / 10000;
+    }
+
+    private static roundThousandths(value: number): number {
+        return Math.round(value * 1000) / 1000;
+    }
+
+    private speakerLabelFor(similarity: number): string {
+        return similarity >= EncounterDiarizer.MATCH_THRESHOLD
+            ? EncounterDiarizer.THERAPIST
+            : EncounterDiarizer.PATIENT;
+    }
+
+    private static squaredSum(vector: number[]): number {
+        let sum = 0;
+        for (const value of vector) {
+            sum += value * value;
+        }
+
+        return sum;
+    }
+}

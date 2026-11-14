@@ -5,4 +5,5 @@ export { SpeakerProcessor } from './SpeakerProcessor';
 export { SpeakerVector } from './SpeakerVector';
 export { SpeakerVectorExtractionError } from './SpeakerVectorExtractionError';
 export { SpeakerVectorExtractor } from './SpeakerVectorExtractor';
+export { TherapistVoiceReference } from './TherapistVoiceReference';
 export { VoiceCalibrator } from './VoiceCalibrator';

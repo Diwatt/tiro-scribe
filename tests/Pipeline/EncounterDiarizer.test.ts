@@ -1,23 +1,26 @@
 /**
  * EncounterDiarizer Tests - ZOMBIE Methodology
  *
- * Z - Zero: a stream with no surviving segment leaves the speechTurns untouched
- * O - One: one segment pairs with its speechTurn and gets one label
- * M - Many: two segments split therapist/patient and both speechTurns match
- * B - Boundaries: threshold at the calibrated 0.4 decides the label
- * I - Interfaces: VAD reset per replay, reader closed even on abandon
- * E - Exceptions: embedder failures propagate out of labelSpeechTurns
+ * Z - Zero: a stream with no voice phrase still attributes every unit (patient, confidence 0)
+ * O - One: one phrase pairs with one unit and carries one speaker at full confidence
+ * M - Many: two phrases attribute their units; a unit straddling both speakers stays whole
+ *     and diluted; a too-short trailing phrase is deduced from its neighbor (never dropped)
+ * B - Boundaries: threshold at the calibrated 0.4 decides the speaker
+ * I - Interfaces: VAD reset per replay, reader closed even on abandon, one CAM++ call per phrase
+ * E - Exceptions: embedder failures propagate out of attributeSpeakers
  */
 
 import type { AppLogger } from '@/Core/AppLogger';
-import { SpeechTurn } from '@/Entity';
-import { Biocode } from '@/InferenceModel/Speaker';
+import { Biocode, TherapistVoiceReference } from '@/InferenceModel/Speaker';
 import type { BiocodeFactory } from '@/InferenceModel/Speaker';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
-import { EncounterDiarization } from '../../src/Pipeline/EncounterDiarization';
-import { EncounterDiarizer } from '../../src/Pipeline/EncounterDiarizer';
+import { AudioCutterPolicy } from '../../src/Pipeline/Cut/AudioCutterPolicy';
+import { DatedText } from '../../src/Pipeline/Transcribe/DatedText';
+import { EncounterDiarizer } from '../../src/Pipeline/Diarize/EncounterDiarizer';
+import { SpeakerTimeline } from '../../src/Pipeline/Diarize/SpeakerTimeline';
+import { AsrInputSource } from '../../src/Pipeline/AsrInputSource';
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
@@ -55,13 +58,6 @@ class FakeReader {
 }
 
 const makeReader = (chunks: Uint8Array[]): DecryptedStreamReader => new FakeReader(chunks) as unknown as DecryptedStreamReader;
-
-const windowBytes = (amplitude: number): Uint8Array => {
-    const samples = new Int16Array(WINDOW_SAMPLES);
-    samples.fill(amplitude);
-
-    return new Uint8Array(samples.buffer);
-};
 
 const makeChunk = (specs: WindowSpec[]): Uint8Array => {
     const samples = new Int16Array(specs.length * WINDOW_SAMPLES);
@@ -113,10 +109,10 @@ const makeDiarizer = (specs: WindowSpec[], embedder = makeEmbedder()): {
     const reader = new FakeReader([makeChunk(specs)]);
     jest.spyOn(SecureRecorder, 'openDecryptedStream').mockResolvedValue(reader as unknown as DecryptedStreamReader);
 
+    const inputSource = new AsrInputSource(vad as never, new PcmSampleConverter(), AudioCutterPolicy.forDiarization());
     const diarizer = new EncounterDiarizer(
-        vad as never,
+        inputSource,
         embedder as never,
-        new PcmSampleConverter(),
         new StubBiocodeFactory() as unknown as BiocodeFactory,
         mockLogger,
     );
@@ -139,64 +135,102 @@ class StubBiocodeFactory {
 
 const mockCreatedAt = { iso: 'mock' } as never;
 
+const makeVoiceReference = (): TherapistVoiceReference =>
+    new TherapistVoiceReference(
+        'therapist-uuid-1',
+        new Biocode(THERAPIST_RAW, 1, mockCreatedAt),
+        IDENTITY_MATRIX,
+    );
+
 describe('EncounterDiarizer', () => {
     afterEach(() => {
         jest.restoreAllMocks();
     });
 
-    it('labels two segments therapist/patient and matches both speechTurns', async () => {
-        const specs = [...silence(20), ...voiced(70, PATIENT_AMPLITUDE), ...silence(10), ...voiced(70, THERAPIST_AMPLITUDE), ...silence(5)];
-        const { diarizer, vad, embedder, reader } = makeDiarizer(specs);
-        const speechTurns = [
-            new SpeechTurn('speechTurn-1', 10 * WINDOW_MS, 92 * WINDOW_MS, 'premiere voix', 'spk_dev', 1),
-            new SpeechTurn('speechTurn-2', 93 * WINDOW_MS, 172 * WINDOW_MS, 'seconde voix', 'spk_dev', 1),
+    it('attributes two phrases to their units at full confidence', async () => {
+        const specs = [
+            ...silence(20),
+            ...voiced(110, PATIENT_AMPLITUDE),
+            ...silence(20),
+            ...voiced(110, THERAPIST_AMPLITUDE),
+            ...silence(5),
         ];
-        const therapistBiocode = new Biocode(THERAPIST_RAW, 1, mockCreatedAt);
+        const { diarizer, vad, embedder, reader } = makeDiarizer(specs);
+        const units = [DatedText.create(1000, 3000, 'premiere voix'), DatedText.create(6000, 8000, 'seconde voix')];
 
-        const diarization = await diarizer.labelSpeechTurns(speechTurns, '/fixtures/session.dat', therapistBiocode, IDENTITY_MATRIX);
+        const attributed = await diarizer.attributeSpeakers(units, '/fixtures/session.dat', makeVoiceReference());
 
         expect(vad.reset).toHaveBeenCalledTimes(1);
         expect(reader.close).toHaveBeenCalledTimes(1);
-        expect(speechTurns[0].speakerLabel).toBe(EncounterDiarizer.PATIENT_LABEL);
-        expect(speechTurns[1].speakerLabel).toBe(EncounterDiarizer.THERAPIST_LABEL);
-        expect(diarization).toEqual(EncounterDiarization.create(2, 2, 1, 1));
         expect(embedder.extract).toHaveBeenCalledTimes(2);
+        expect(attributed).toHaveLength(2);
+        expect(attributed[0].datedText.text).toBe('premiere voix');
+        expect(attributed[0].speakerLabel).toBe(EncounterDiarizer.PATIENT);
+        expect(attributed[0].speakerConfidence).toBe(1);
+        expect(attributed[1].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
+        expect(attributed[1].speakerConfidence).toBe(1);
     });
 
-    it('leaves the speechTurns untouched when the stream holds no segment', async () => {
-        const { diarizer, reader } = makeDiarizer(silence(20));
-        const speechTurns = [new SpeechTurn('speechTurn-1', 0, 1000, 'texte', 'spk_dev', 1)];
-        const therapistBiocode = new Biocode(THERAPIST_RAW, 1, mockCreatedAt);
+    it('keeps a unit straddling two speakers whole and dilutes its confidence', async () => {
+        const specs = [
+            ...silence(20),
+            ...voiced(110, PATIENT_AMPLITUDE),
+            ...silence(20),
+            ...voiced(110, THERAPIST_AMPLITUDE),
+            ...silence(5),
+        ];
+        const { diarizer } = makeDiarizer(specs);
+        const straddling = DatedText.create(1000, 8480, 'dialogue');
 
-        const diarization = await diarizer.labelSpeechTurns(speechTurns, '/fixtures/silence.dat', therapistBiocode, IDENTITY_MATRIX);
+        const [attribution] = await diarizer.attributeSpeakers([straddling], '/fixtures/mix.dat', makeVoiceReference());
+
+        expect(attribution.datedText.startMs).toBe(1000);
+        expect(attribution.datedText.endMs).toBe(8480);
+        expect(attribution.speakerLabel).toBe(EncounterDiarizer.THERAPIST);
+        expect(attribution.speakerConfidence).toBeLessThan(1);
+    });
+
+    it('deduces the speaker of a too-short trailing phrase instead of dropping it', async () => {
+        const specs = [
+            ...silence(20),
+            ...voiced(110, THERAPIST_AMPLITUDE),
+            ...silence(20),
+            ...voiced(15, PATIENT_AMPLITUDE),
+        ];
+        const { diarizer, embedder } = makeDiarizer(specs);
+        const units = [DatedText.create(1000, 3000, 'voix psy'), DatedText.create(4700, 5200, 'fragment court')];
+
+        const attributed = await diarizer.attributeSpeakers(units, '/fixtures/short.dat', makeVoiceReference());
+
+        expect(embedder.extract).toHaveBeenCalledTimes(2);
+        expect(attributed[0].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
+        expect(attributed[1].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
+        expect(attributed[1].speakerConfidence).toBe(SpeakerTimeline.DEDUCED_CONFIDENCE);
+    });
+
+    it('still attributes every unit when the stream holds no voice', async () => {
+        const { diarizer, reader } = makeDiarizer(silence(20));
+        const units = [DatedText.create(0, 1000, 'texte')];
+
+        const attributed = await diarizer.attributeSpeakers(units, '/fixtures/silence.dat', makeVoiceReference());
 
         expect(reader.close).toHaveBeenCalledTimes(1);
-        expect(speechTurns[0].speakerLabel).toBe('spk_dev');
-        expect(diarization).toEqual(EncounterDiarization.create(1, 0, 0, 0));
+        expect(attributed[0].speakerLabel).toBe(EncounterDiarizer.PATIENT);
+        expect(attributed[0].speakerConfidence).toBe(0);
     });
 
-    it('falls back to the nearest speechTurn when the bounds drift', async () => {
-        const specs = [...silence(20), ...voiced(70, THERAPIST_AMPLITUDE), ...silence(5)];
-        const { diarizer } = makeDiarizer(specs);
-        const speechTurns = [new SpeechTurn('speechTurn-1', 400, 3000, 'voix', 'spk_dev', 1)];
-        const therapistBiocode = new Biocode(THERAPIST_RAW, 1, mockCreatedAt);
-
-        const diarization = await diarizer.labelSpeechTurns(speechTurns, '/fixtures/drift.dat', therapistBiocode, IDENTITY_MATRIX);
-
-        expect(speechTurns[0].speakerLabel).toBe(EncounterDiarizer.THERAPIST_LABEL);
-        expect(diarization.nbMatched).toBe(1);
-    });
-
-    it('propagates embedder failures out of labelSpeechTurns', async () => {
+    it('propagates embedder failures out of attributeSpeakers', async () => {
         const specs = [...silence(20), ...voiced(70, PATIENT_AMPLITUDE), ...silence(5)];
         const embedder = makeEmbedder();
         embedder.extract.mockRejectedValueOnce(new Error('inference failure'));
         const { diarizer, reader } = makeDiarizer(specs, embedder);
-        const speechTurns = [new SpeechTurn('speechTurn-1', 0, 1000, 'texte', 'spk_dev', 1)];
-        const therapistBiocode = new Biocode(THERAPIST_RAW, 1, mockCreatedAt);
 
         await expect(
-            diarizer.labelSpeechTurns(speechTurns, '/fixtures/failure.dat', therapistBiocode, IDENTITY_MATRIX),
+            diarizer.attributeSpeakers(
+                [DatedText.create(0, 1000, 'texte')],
+                '/fixtures/failure.dat',
+                makeVoiceReference(),
+            ),
         ).rejects.toThrow('inference failure');
         expect(reader.close).toHaveBeenCalledTimes(1);
     });
