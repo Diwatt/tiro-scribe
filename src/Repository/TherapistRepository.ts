@@ -8,10 +8,22 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Therapist } from '@/Entity/Therapist';
 import type { CryptoEngine } from '@/Security/CryptoEngine';
-import { MasterKeyVault } from '@/Security/MasterKeyVault';
+import { MasterKeyVault, VaultKeyPresence } from '@/Security/MasterKeyVault';
 import { RecoveryCode } from '@/Security/RecoveryCode';
 import { TherapistForge } from '@/Security/TherapistForge';
 import { AbstractRepository } from './AbstractRepository';
+
+/** Session status over the therapist row and the keychain: routing must never
+    treat an inaccessible keychain as a missing session. */
+export enum TherapistSessionStatus {
+    NoTherapist = 'no_therapist',
+    /** Therapist row and keychain key both present. */
+    Active = 'active',
+    /** Therapist on file but the key is gone from an accessible keychain (backup restored, keychain wiped): restore by password or recovery code, never onboard a new vault. */
+    KeyMissing = 'key_missing',
+    /** The keychain is unreadable (reboot before first unlock, device asleep). */
+    VaultInaccessible = 'vault_inaccessible',
+}
 
 export class TherapistRepository extends AbstractRepository<Therapist> {
     private get logger(): AppLogger {
@@ -33,22 +45,25 @@ export class TherapistRepository extends AbstractRepository<Therapist> {
         return therapist ?? undefined;
     }
 
-    /** True when the (single) therapist exists and its master key is in the vault. */
-    public async hasActiveSession(): Promise<boolean> {
+    /** Session status for startup routing; distinguishes a missing key from an unreachable keychain. */
+    public async getSessionStatus(): Promise<TherapistSessionStatus> {
         const therapist = await this.findSingle();
         if (therapist == null) {
             this.logger.debug('[TherapistRepository] no therapist row at all');
 
-            return false;
+            return TherapistSessionStatus.NoTherapist;
         }
 
-        const vaultHasKey = await this.vault.exists(therapist.uuid);
-        this.logger.debug('[TherapistRepository] active session check', {
+        const presence = await this.vault.getKeyPresence(therapist.uuid);
+        this.logger.debug('[TherapistRepository] session status check', {
             uuid: therapist.uuid,
-            vaultHasKey,
+            presence,
         });
+        if (presence === VaultKeyPresence.VaultInaccessible) {
+            return TherapistSessionStatus.VaultInaccessible;
+        }
 
-        return vaultHasKey;
+        return presence === VaultKeyPresence.Present ? TherapistSessionStatus.Active : TherapistSessionStatus.KeyMissing;
     }
 
     /** Attempts login: unlocks therapist, stores master key in vault if valid. */
