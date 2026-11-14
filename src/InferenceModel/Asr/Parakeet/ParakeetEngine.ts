@@ -1,12 +1,12 @@
 import { AsrException } from '@/Exception';
 import { Asr } from '../../Model/Asr';
 import type { AsrEngine } from '../AsrEngine';
-import { AsrEngineCapabilities } from '../AsrEngineCapabilities';
-import { AsrEngineIdentity } from '../AsrEngineIdentity';
-import { AsrTranscribeDiagnostics } from '../AsrTranscribeDiagnostics';
-import { AsrTranscribeOptions } from '../AsrTranscribeOptions';
-import { AsrTranscription } from '../AsrTranscription';
-import { SpeechSegment } from '../SpeechSegment';
+import { AsrEngineCapabilities } from '../Engine/AsrEngineCapabilities';
+import { AsrEngineIdentity } from '../Engine/AsrEngineIdentity';
+import { AsrTranscribeDiagnostics } from '../Engine/AsrTranscribeDiagnostics';
+import { AsrTranscribeOptions } from '../Engine/AsrTranscribeOptions';
+import { AsrTranscription } from '../Engine/AsrTranscription';
+import { SpeechSegment } from '../Transcript/SpeechSegment';
 
 /**
  * ParakeetEngine - minimal AsrEngine adapter over the Parakeet-TDT Asr class,

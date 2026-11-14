@@ -1,5 +1,5 @@
 import { AsrException } from '@/Exception';
-import type { AsrVocabulary } from './AsrVocabulary';
+import type { AsrVocabulary } from '../Parakeet/AsrVocabulary';
 import { TimestampLogitProcessor } from './TimestampLogitProcessor';
 import { WhisperLogitProcessors } from './WhisperLogitProcessors';
 import { WhisperTurboPrograms } from './WhisperTurboPrograms';

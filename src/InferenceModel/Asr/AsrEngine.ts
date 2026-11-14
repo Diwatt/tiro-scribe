@@ -1,6 +1,6 @@
-import type { AsrEngineCapabilities } from './AsrEngineCapabilities';
-import type { AsrTranscribeOptions } from './AsrTranscribeOptions';
-import type { AsrTranscription } from './AsrTranscription';
+import type { AsrEngineCapabilities } from './Engine/AsrEngineCapabilities';
+import type { AsrTranscribeOptions } from './Engine/AsrTranscribeOptions';
+import type { AsrTranscription } from './Engine/AsrTranscription';
 
 /**
  * AsrEngine - model-agnostic ASR contract the pipeline depends on. An engine
