@@ -1,7 +1,7 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { ExecuTorchException } from '@/Exception';
-import type { WhisperLogitProcessors } from '@/InferenceModel/Asr';
-import { WhisperDecodeMode } from '@/InferenceModel/Asr';
+import type { WordChoiceRules } from '@/InferenceModel/Asr';
+import { TimestampsMode } from '@/InferenceModel/Asr';
 import type {
     ExecuTorchBackend,
     ExecuTorchDType,
@@ -50,7 +50,7 @@ export class WhisperTurboRunner {
     public constructor(
         private readonly backend: ExecuTorchBackend,
         private readonly logger: AppLogger,
-        private readonly logitProcessors: WhisperLogitProcessors,
+        private readonly logitProcessors: WordChoiceRules,
     ) {}
 
     public async load(encoderPath: string, statePath: string): Promise<number> {
@@ -86,7 +86,7 @@ export class WhisperTurboRunner {
         windowName: string,
         waveform: Float32Array,
         segments: readonly TeacherForcingSegment[],
-        mode: WhisperDecodeMode,
+        mode: TimestampsMode,
     ): WhisperTurboWindowResult {
         if (waveform.length !== WhisperTurboRunner.WAVEFORM_SAMPLES) {
             throw new ExecuTorchException(
@@ -95,7 +95,7 @@ export class WhisperTurboRunner {
         }
 
         const promptLength =
-            mode === WhisperDecodeMode.NoTimestamps
+            mode === TimestampsMode.WithoutTimestamps
                 ? WhisperTurboRunner.PROMPT_NO_TIMESTAMPS_LENGTH
                 : WhisperTurboRunner.PROMPT_TIMESTAMPS_LENGTH;
         let nbEncode = 0;
@@ -151,7 +151,7 @@ export class WhisperTurboRunner {
     }
 
     public endMode(
-        mode: WhisperDecodeMode,
+        mode: TimestampsMode,
         audioDurationMs: number,
         windows: readonly WhisperTurboWindowResult[],
     ): WhisperTurboModeResult {
@@ -238,7 +238,7 @@ export class WhisperTurboRunner {
     private runDecodeStep(
         token: number,
         position: number,
-        mode: WhisperDecodeMode,
+        mode: TimestampsMode,
         generatedTokens: readonly number[],
         isFirstGeneratedStep: boolean,
     ): number {
