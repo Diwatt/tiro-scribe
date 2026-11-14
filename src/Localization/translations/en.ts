@@ -156,6 +156,15 @@ const en: BaseTranslation = {
             'The encrypted vault was found, but its setup never finished — likely an interrupted first launch. Resetting deletes the unfinished local data and restarts setup from the beginning.',
         reset: 'Reset and start setup',
         errorReset: 'The reset failed. Try again.',
+        confirmBody: 'Resetting permanently deletes the unfinished local data of this vault.',
+        confirmErase: 'Erase permanently',
+        confirmCancel: 'Cancel',
+    },
+    vaultInaccessible: {
+        title: 'Vault temporarily inaccessible',
+        message:
+            'The phone\'s secure keychain is not available yet — this happens right after a restart, before the first unlock. Your sessions stay safe; Tiro will retry.',
+        retry: 'Try again',
     },
     incompatible: {
         title: 'This phone cannot run Tiro',

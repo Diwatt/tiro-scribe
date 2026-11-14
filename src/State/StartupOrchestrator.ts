@@ -7,13 +7,14 @@ import type { Observable } from '@legendapp/state';
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Database } from '@/Database/Database';
 import { Localization } from '@/Localization';
 import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
 import { Downloader } from '@/InferenceModel/Downloader';
 import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
-import { Therapist } from '../Entity/Therapist';
+import type { DownloadTaskExecutor } from '../InferenceModel/Download/DownloadTaskExecutor';
 import { DownloadState } from '../InferenceModel/Download/Type';
+import type { TranslationFunctions } from '../Localization/i18n-types';
+import { TherapistRepository, TherapistSessionStatus } from '../Repository/TherapistRepository';
 import { ActivityStatus } from './GlobalActivityStatus';
 
 export enum StartupState {
@@ -25,13 +26,47 @@ export enum StartupState {
     Onboarding = 'onboarding',
     /** Device OK, user has session. */
     Ready = 'ready',
+    /** Therapist on file but the keychain key is gone: restore by password or recovery code, never onboard a new vault. */
+    Restore = 'restore',
+    /** The keychain is unreadable (reboot before first unlock, device asleep): wait and retry. */
+    VaultInaccessible = 'vault_inaccessible',
 }
 
 export class StartupOrchestrator {
+    /** The success bar never flashes before the startup delay elapsed. */
+    private static readonly AUTO_HIDE_DELAY_MS = 3000;
+    private static readonly STARTUP_DELAY_MS = 5000;
+
     private readonly state: Observable<StartupState>;
 
-    public constructor(initialState: StartupState = StartupState.Booting) {
+    public constructor(
+        initialState: StartupState,
+        private readonly activityStatus: GlobalActivityStatus,
+        private readonly deviceGate: DeviceCompatibilityGate,
+        private readonly downloader: Downloader,
+        private readonly getSessionStatus: () => Promise<TherapistSessionStatus>,
+        private readonly localization: Localization,
+        private readonly logger: AppLogger,
+    ) {
         this.state = observable<StartupState>(initialState);
+    }
+
+    /** Expo-router path a startup state must land on; null while booting (the gate keeps its launch screen). */
+    public static routeFor(state: StartupState): string | null {
+        switch (state) {
+            case StartupState.Booting:
+                return null;
+            case StartupState.HardwareRejected:
+                return '/incompatible';
+            case StartupState.Onboarding:
+                return '/onboarding';
+            case StartupState.Ready:
+                return '/main';
+            case StartupState.Restore:
+                return '/restore';
+            case StartupState.VaultInaccessible:
+                return '/vault-inaccessible';
+        }
     }
 
     public async run(): Promise<void> {
@@ -40,17 +75,25 @@ export class StartupOrchestrator {
         this.state.set(StartupState.Booting);
 
         // show an initial pending status during app boot; hide it after 5 seconds
-        const compatible = Container.get(DeviceCompatibilityGate).isCompatible();
+        const compatible = this.deviceGate.isCompatible();
         if (!compatible) {
             this.state.set(StartupState.HardwareRejected);
             return;
         }
 
-        const repo = Database.getEntityManager().getRepository(Therapist);
-        const hasSession = await repo.hasActiveSession();
-        if (hasSession) {
-            this.state.set(StartupState.Ready);
-            return;
+        const status = await this.getSessionStatus();
+        switch (status) {
+            case TherapistSessionStatus.Active:
+                this.state.set(StartupState.Ready);
+                return;
+            case TherapistSessionStatus.KeyMissing:
+                this.state.set(StartupState.Restore);
+                return;
+            case TherapistSessionStatus.VaultInaccessible:
+                this.state.set(StartupState.VaultInaccessible);
+                return;
+            case TherapistSessionStatus.NoTherapist:
+                break;
         }
 
         this.state.set(StartupState.Onboarding);
@@ -63,80 +106,87 @@ export class StartupOrchestrator {
 
     /** Start Cam++ model download in background so it is ready before voice calibration step. */
     private async downloadSpeakerId(bootStart: number): Promise<void> {
-        const autoHideDelayMs = 3000; // 3 seconds
-        const startupDelayMs = 5000;
-        const l11n = Container.get(Localization);
-        const ll = l11n.getTranslationFunctions(l11n.getLocale());
+        this.setSpeakerStatus(ActivityStatus.Pending, this.ll.download.speakerModel());
 
-        // initial pending status; progress will update it
-        Container.get(GlobalActivityStatus).setStatus(ActivityStatus.Pending, ll.download.speakerModel());
-
+        let executor: DownloadTaskExecutor;
         try {
-            const executor = await Container.get(Downloader).download('speaker_id');
-
-            // update UI as progress events arrive
-            executor.progress$.onChange(({ value: progress }) => {
-                const percentage = Math.round(progress);
-                const message = `${ll.download.speakerModel()} ${percentage}%`;
-                Container.get(GlobalActivityStatus).setStatus(ActivityStatus.Pending, message);
-            });
-
-            // watch state changes to surface success or error
-            const showSuccess = () => {
-                const elapsed = Date.now() - bootStart;
-                const remainingStartup = Math.max(0, startupDelayMs - elapsed);
-                const successFn = () => {
-                    Container.get(GlobalActivityStatus).setStatus(
-                        ActivityStatus.Success,
-                        ll.download.speakerModelSuccess(),
-                        undefined,
-                        autoHideDelayMs,
-                    );
-                };
-
-                if (remainingStartup > 0) {
-                    setTimeout(successFn, remainingStartup);
-                } else {
-                    successFn();
-                }
-            };
-
-            executor.state$.onChange(({ value: state }) => {
-                if (state === DownloadState.Completed) {
-                    showSuccess();
-                } else if (state === DownloadState.Failed || state === DownloadState.Cancelled) {
-                    Container.get(AppLogger).error('Speaker model download failed', {
-                        error: executor.getError(),
-                    });
-                    Container.get(GlobalActivityStatus).setStatus(
-                        ActivityStatus.Error,
-                        ll.download.speakerModelError(),
-                    );
-                }
-            });
-
-            // ensure we handle the case where the executor has already reached a
-            // terminal state before our subscription fired
-            const initialState = executor.getState();
-            if (initialState === DownloadState.Completed) {
-                showSuccess();
-            } else if (initialState === DownloadState.Failed || initialState === DownloadState.Cancelled) {
-                Container.get(AppLogger).error('Speaker model download failed', {
-                    error: executor.getError(),
-                });
-                Container.get(GlobalActivityStatus).setStatus(ActivityStatus.Error, ll.download.speakerModelError());
-            }
+            executor = await this.downloader.download('speaker_id');
         } catch (err) {
-            // any problem starting or observing download
-            const errorMessage = err instanceof Error ? err.message : String(err);
-            Container.get(AppLogger).error('Speaker model download failed', {
-                error: errorMessage,
-                errorDetails: err instanceof Error ? err.stack : undefined,
-            });
-            Container.get(GlobalActivityStatus).setStatus(ActivityStatus.Error, ll.download.speakerModelError());
+            this.markSpeakerDownloadFailed(err, err instanceof Error ? err.stack : undefined);
             return;
         }
+
+        // update UI as progress events arrive
+        executor.progress$.onChange(({ value: progress }) => {
+            const percentage = Math.round(progress);
+            this.setSpeakerStatus(ActivityStatus.Pending, `${this.ll.download.speakerModel()} ${percentage}%`);
+        });
+
+        // watch state changes, plus the state that may already be terminal
+        executor.state$.onChange(({ value: state }) => {
+            this.handleDownloadState(executor, state, bootStart);
+        });
+        this.handleDownloadState(executor, executor.getState(), bootStart);
+    }
+
+    /** Surfaces success or failure of the speaker download; covers the
+        already-terminal case before our subscription fired. */
+    private handleDownloadState(executor: DownloadTaskExecutor, state: DownloadState, bootStart: number): void {
+        if (state === DownloadState.Completed) {
+            this.showSpeakerDownloadSuccess(bootStart);
+            return;
+        }
+        if (state === DownloadState.Failed || state === DownloadState.Cancelled) {
+            this.markSpeakerDownloadFailed(executor.getError());
+        }
+    }
+
+    private get ll(): TranslationFunctions {
+        return this.localization.getLL();
+    }
+
+    private markSpeakerDownloadFailed(error: unknown, errorDetails?: unknown): void {
+        this.logger.error('Speaker model download failed', { error, errorDetails });
+        this.setSpeakerStatus(ActivityStatus.Error, this.ll.download.speakerModelError());
+    }
+
+    private setSpeakerStatus(status: ActivityStatus, message: string, autoHideDelayMs?: number): void {
+        this.activityStatus.setStatus(status, message, undefined, autoHideDelayMs ?? 0);
+    }
+
+    /** Shows the success bar, never before the minimum startup delay elapsed. */
+    private showSpeakerDownloadSuccess(bootStart: number): void {
+        const elapsedMs = Date.now() - bootStart;
+        const remainingDelayMs = Math.max(0, StartupOrchestrator.STARTUP_DELAY_MS - elapsedMs);
+        const show = (): void => {
+            this.setSpeakerStatus(
+                ActivityStatus.Success,
+                this.ll.download.speakerModelSuccess(),
+                StartupOrchestrator.AUTO_HIDE_DELAY_MS,
+            );
+        };
+
+        if (remainingDelayMs > 0) {
+            setTimeout(show, remainingDelayMs);
+            return;
+        }
+        show();
     }
 }
 
-Container.register(StartupOrchestrator, () => new StartupOrchestrator());
+Container.register(
+    StartupOrchestrator,
+    () =>
+        new StartupOrchestrator(
+            StartupState.Booting,
+            Container.get(GlobalActivityStatus),
+            Container.get(DeviceCompatibilityGate),
+            Container.get(Downloader),
+            // lazy: the ORM instantiates TherapistRepository itself and is not
+            // ready while the AppBoot graph resolves (RecoveryState builds
+            // before Database.initialize)
+            () => Container.get(TherapistRepository).getSessionStatus(),
+            Container.get(Localization),
+            Container.get(AppLogger),
+        ),
+);
