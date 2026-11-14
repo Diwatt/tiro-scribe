@@ -1,3 +1,4 @@
+export { DatedText } from '../InferenceModel/Asr';
 export { AsrInputSource } from './AsrInputSource';
 export { AsrRunInput } from './Cut/AsrRunInput';
 export { AsrRunInputBuilder } from './Cut/AsrRunInputBuilder';
@@ -17,8 +18,6 @@ export { PhraseSpeaker } from './Diarize/PhraseSpeaker';
 export { SpeakerOverlap } from './Diarize/SpeakerOverlap';
 export { SpeakerTimeline } from './Diarize/SpeakerTimeline';
 export { PipelineTimings } from './PipelineTimings';
-
-export { DatedText } from './Transcribe/DatedText';
 export { StreamTranscriber } from './Transcribe/StreamTranscriber';
 export { StreamTranscriberFactory } from './Transcribe/StreamTranscriberFactory';
 export { StreamTranscription } from './Transcribe/StreamTranscription';

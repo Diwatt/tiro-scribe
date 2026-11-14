@@ -7,7 +7,7 @@ import type {
 } from '@/InferenceModel/Speaker';
 import type { AsrInputSource } from '../AsrInputSource';
 import { PipelineTimings } from '../PipelineTimings';
-import type { DatedText } from '../Transcribe/DatedText';
+import type { DatedText } from '@/InferenceModel/Asr';
 import { AttributedDatedText } from './AttributedDatedText';
 import { PhraseSpeaker } from './PhraseSpeaker';
 import { SpeakerTimeline } from './SpeakerTimeline';
@@ -50,7 +50,7 @@ export class EncounterDiarizer {
         const timeline = await this.buildTimeline(encryptedPath, voiceReference);
         const attributed = timeline.getPhraseSpeakers().length
             ? datedTexts.map((datedText) => timeline.attribute(datedText))
-            : datedTexts.map((datedText) => AttributedDatedText.create(datedText, EncounterDiarizer.PATIENT, 0));
+            : datedTexts.map((datedText) => new AttributedDatedText(datedText, EncounterDiarizer.PATIENT, 0));
         const nbTherapistTexts = attributed.filter((unit) => unit.speakerLabel === EncounterDiarizer.THERAPIST).length;
         const nbDilutedTexts = attributed.filter(
             (unit) => unit.speakerConfidence < SpeakerTimeline.MEASURED_CONFIDENCE,
@@ -87,7 +87,7 @@ export class EncounterDiarizer {
                 const speakerLabel = this.speakerLabelFor(similarity);
                 const voiceprintMs = (segment.nbSamples / asrInput.getSampleRateHz()) * 1000;
                 phraseSpeakers.push(
-                    PhraseSpeaker.create(
+                    new PhraseSpeaker(
                         segment.startMs,
                         segment.endMs,
                         speakerLabel,
