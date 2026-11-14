@@ -1,5 +1,16 @@
 import { SuppressTokensLogitProcessor } from './SuppressTokensLogitProcessor';
 import { TimestampLogitProcessor } from './TimestampLogitProcessor';
+import type { WhisperSpecialTokens } from './WhisperSpecialTokens';
+
+/**
+ * WhisperDecodeMode - which prompt family a window decodes with: timestamps
+ * (text interleaved with per-segment `<|0.00|>`-style tokens) or notimestamps
+ * (plain text for the whole window).
+ */
+export enum WhisperDecodeMode {
+    Timestamps = 'timestamps',
+    NoTimestamps = 'notimestamps',
+}
 
 /**
  * WhisperLogitProcessors – Edits the model's next-token scores before the
@@ -19,16 +30,18 @@ import { TimestampLogitProcessor } from './TimestampLogitProcessor';
  *    emit are removed, plus a blank/EOS on the very first step.
  */
 export class WhisperLogitProcessors {
-    public static apply(
-        logits: Float32Array,
-        generatedTokens: readonly number[],
-        isFirstGeneratedStep: boolean,
-        mode: 'notimestamps' | 'timestamps',
-        suppressTokens: readonly number[],
-    ): void {
-        if (mode === 'timestamps') {
-            TimestampLogitProcessor.apply(logits, generatedTokens, isFirstGeneratedStep);
+    private readonly timestampProcessor: TimestampLogitProcessor;
+    private readonly suppressProcessor: SuppressTokensLogitProcessor;
+
+    public constructor(specialTokens: WhisperSpecialTokens) {
+        this.timestampProcessor = new TimestampLogitProcessor(specialTokens);
+        this.suppressProcessor = new SuppressTokensLogitProcessor(specialTokens);
+    }
+
+    public apply(logits: Float32Array, generatedTokens: readonly number[], isFirstGeneratedStep: boolean, mode: WhisperDecodeMode): void {
+        if (mode === WhisperDecodeMode.Timestamps) {
+            this.timestampProcessor.apply(logits, generatedTokens, isFirstGeneratedStep);
         }
-        SuppressTokensLogitProcessor.apply(logits, suppressTokens, isFirstGeneratedStep);
+        this.suppressProcessor.apply(logits, isFirstGeneratedStep);
     }
 }

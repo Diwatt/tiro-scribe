@@ -1,5 +1,6 @@
 import { FixtureException } from '@/DevConsole/Fixture/FixtureException';
 import { TeacherForcingFixture } from '@/DevConsole/Data/TeacherForcingFixture';
+import { WhisperDecodeMode } from '@/InferenceModel/Asr';
 
 const VALID_FIXTURE = {
     suppress_tokens: [1, 2, 3],
@@ -20,15 +21,15 @@ describe(TeacherForcingFixture, () => {
         const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
 
         expect(fixture.suppressTokens).toEqual([1, 2, 3]);
-        expect(fixture.windowNames('notimestamps')).toEqual(['window_01', 'window_02']);
-        expect(fixture.windowNames('timestamps')).toEqual(['window_01']);
+        expect(fixture.windowNames(WhisperDecodeMode.NoTimestamps)).toEqual(['window_01', 'window_02']);
+        expect(fixture.windowNames(WhisperDecodeMode.Timestamps)).toEqual(['window_01']);
     });
 
     it('exposes the segments of a window', () => {
         const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
 
-        expect(fixture.segments('window_01', 'notimestamps')).toEqual([{ seek: 0, tokens: [50258, 50265, 50360, 50364, 5] }]);
-        expect(fixture.segments('window_01', 'timestamps')[0].tokens).toContain(50257);
+        expect(fixture.segments('window_01', WhisperDecodeMode.NoTimestamps)).toEqual([{ seek: 0, tokens: [50258, 50265, 50360, 50364, 5] }]);
+        expect(fixture.segments('window_01', WhisperDecodeMode.Timestamps)[0].tokens).toContain(50257);
     });
 
     it('exposes the modes it declares in benchmark execution order', () => {
@@ -39,7 +40,7 @@ describe(TeacherForcingFixture, () => {
 
         expect(fixture.modeNames()).toEqual(['notimestamps', 'timestamps']);
         expect(singleMode.modeNames()).toEqual(['notimestamps']);
-        expect(singleMode.windowNames('timestamps')).toEqual([]);
+        expect(singleMode.windowNames(WhisperDecodeMode.Timestamps)).toEqual([]);
     });
 
     it('accepts a fixture declaring a single mode', () => {
@@ -48,7 +49,7 @@ describe(TeacherForcingFixture, () => {
         );
 
         expect(singleMode.modeNames()).toEqual(['timestamps']);
-        expect(singleMode.segments('window_01', 'timestamps')[0].tokens).toContain(50257);
+        expect(singleMode.segments('window_01', WhisperDecodeMode.Timestamps)[0].tokens).toContain(50257);
     });
 
     it('rejects a fixture with no mode at all', () => {
@@ -71,6 +72,6 @@ describe(TeacherForcingFixture, () => {
     it('throws on an unknown window', () => {
         const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
 
-        expect(() => fixture.segments('window_99', 'notimestamps')).toThrow(FixtureException);
+        expect(() => fixture.segments('window_99', WhisperDecodeMode.NoTimestamps)).toThrow(FixtureException);
     });
 });

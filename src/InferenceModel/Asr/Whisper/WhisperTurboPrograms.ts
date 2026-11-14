@@ -141,6 +141,10 @@ export class WhisperTurboPrograms {
         }
     }
 
+    public getCacheLength(): number {
+        return this.requireCacheLength();
+    }
+
     public dispose(): void {
         this.encoderProgram?.dispose();
         this.stateProgram?.dispose();

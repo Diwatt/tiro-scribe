@@ -4,7 +4,7 @@ import type { AsrEngine } from '../AsrEngine';
 import { AsrEngineCapabilities } from '../Engine/AsrEngineCapabilities';
 import { AsrEngineIdentity } from '../Engine/AsrEngineIdentity';
 import { AsrTranscribeDiagnostics } from '../Engine/AsrTranscribeDiagnostics';
-import { AsrTranscribeOptions } from '../Engine/AsrTranscribeOptions';
+import type { AsrTranscribeOptions } from '../Engine/AsrTranscribeOptions';
 import { AsrTranscription } from '../Engine/AsrTranscription';
 import { SpeechSegment } from '../Transcript/SpeechSegment';
 
@@ -54,7 +54,14 @@ export class ParakeetEngine implements AsrEngine {
             [segment],
             metric.languageTag,
             null,
-            new AsrTranscribeDiagnostics(1, metric.decoderSteps, metric.tokenIds.length, false, 0, Date.now() - startedAtMs),
+            new AsrTranscribeDiagnostics(
+                1,
+                metric.decoderSteps,
+                metric.tokenIds.length,
+                false,
+                0,
+                Date.now() - startedAtMs,
+            ),
         );
     }
 
