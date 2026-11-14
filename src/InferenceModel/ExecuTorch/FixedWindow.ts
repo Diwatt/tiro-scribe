@@ -4,8 +4,8 @@
  * exports (P2), not an optimization.
  */
 export class FixedWindow {
-    public static create(samples: Float32Array, elementCount: number): Float32Array {
-        const window = new Float32Array(elementCount);
+    public static create(samples: Float32Array, nbElements: number): Float32Array {
+        const window = new Float32Array(nbElements);
         window.set(samples.subarray(0, Math.min(samples.length, window.length)));
 
         return window;

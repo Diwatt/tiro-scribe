@@ -7,8 +7,8 @@ export enum SpectrogramParityVerdict {
 /** One parity run result: native DSP bridge vs the validated JS oracle. */
 export class SpectrogramParityResult {
     private constructor(
-        public readonly jsFrameCount: number,
-        public readonly nativeFrameCount: number,
+        public readonly nbJsFrames: number,
+        public readonly nbNativeFrames: number,
         public readonly comparedFrames: number,
         public readonly maxAbsDiff: number,
         public readonly cosineSimilarity: number,
@@ -17,8 +17,8 @@ export class SpectrogramParityResult {
     ) {}
 
     public static create(
-        jsFrameCount: number,
-        nativeFrameCount: number,
+        nbJsFrames: number,
+        nbNativeFrames: number,
         comparedFrames: number,
         maxAbsDiff: number,
         cosineSimilarity: number,
@@ -26,8 +26,8 @@ export class SpectrogramParityResult {
         verdict: SpectrogramParityVerdict,
     ): SpectrogramParityResult {
         return new SpectrogramParityResult(
-            jsFrameCount,
-            nativeFrameCount,
+            nbJsFrames,
+            nbNativeFrames,
             comparedFrames,
             maxAbsDiff,
             cosineSimilarity,

@@ -112,7 +112,7 @@ describe('SpectrogramParity', () => {
 
         await parity.run();
 
-        expect(parity.snapshot.result?.nativeFrameCount).toBe(nativeFrames);
+        expect(parity.snapshot.result?.nbNativeFrames).toBe(nativeFrames);
         expect(parity.snapshot.result?.comparedFrames).toBe(nativeFrames);
         expect(parity.snapshot.result?.verdict).toBe(SpectrogramParityVerdict.Passed);
     });

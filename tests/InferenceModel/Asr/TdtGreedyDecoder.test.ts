@@ -3,13 +3,13 @@ import { TdtGreedyDecoderOptions } from '@/InferenceModel/Asr/TdtGreedyDecoderOp
 
 const VOCAB_SIZE = 8193;
 const BLANK = 8192;
-const DURATION_COUNT = 5;
+const NB_DURATIONS = 5;
 const HIDDEN = 640;
 
 type StepProgram = { tokenId: number; duration: number };
 
 const makeLogits = (program: StepProgram): Float32Array => {
-    const logits = new Float32Array(VOCAB_SIZE + DURATION_COUNT).fill(-12);
+    const logits = new Float32Array(VOCAB_SIZE + NB_DURATIONS).fill(-12);
     logits[program.tokenId] = 12;
     logits[VOCAB_SIZE + program.duration] = 12;
     return logits;
@@ -63,7 +63,7 @@ describe('TdtGreedyDecoder', () => {
         expect(result.tokenIds).toEqual([100, 200]);
         expect(result.frameIndexes).toEqual([0, 1]);
         expect(decoderStepCalls).toEqual([BLANK, 100, 200]);
-        expect(result.iterationCount).toBe(4);
+        expect(result.nbIterations).toBe(4);
         expect(result.decoderSteps).toBe(3);
     });
 
@@ -80,7 +80,7 @@ describe('TdtGreedyDecoder', () => {
         expect(result.tokenIds).toEqual([]);
         expect(result.frameIndexes).toEqual([]);
         expect(decoderStepCalls).toEqual([BLANK]);
-        expect(result.iterationCount).toBe(2);
+        expect(result.nbIterations).toBe(2);
         expect(result.decoderSteps).toBe(1);
     });
 
@@ -97,7 +97,7 @@ describe('TdtGreedyDecoder', () => {
         expect(result.tokenIds).toEqual([]);
         expect(result.frameIndexes).toEqual([]);
         expect(decoderStepCalls).toEqual([BLANK]);
-        expect(result.iterationCount).toBe(3);
+        expect(result.nbIterations).toBe(3);
         expect(result.decoderSteps).toBe(1);
     });
 
@@ -116,7 +116,7 @@ describe('TdtGreedyDecoder', () => {
         expect(result.tokenIds).toEqual([10, 20]);
         expect(result.frameIndexes).toEqual([0, 0]);
         expect(decoderStepCalls).toEqual([BLANK, 10, 20]);
-        expect(result.iterationCount).toBe(5);
+        expect(result.nbIterations).toBe(5);
         expect(result.decoderSteps).toBe(3);
     });
 
@@ -129,7 +129,7 @@ describe('TdtGreedyDecoder', () => {
         const decoder = new TdtGreedyDecoder(
             TdtGreedyDecoderOptions.create(
                 (): Float32Array => {
-                    const logits = new Float32Array(VOCAB_SIZE + DURATION_COUNT).fill(-12);
+                    const logits = new Float32Array(VOCAB_SIZE + NB_DURATIONS).fill(-12);
                     logits[BLANK] = 12;
                     logits[VOCAB_SIZE + 1] = 12;
 

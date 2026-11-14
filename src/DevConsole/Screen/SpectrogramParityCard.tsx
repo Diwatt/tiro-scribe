@@ -74,7 +74,7 @@ export const SpectrogramParityCard = ({
                             Verdict: {verdict?.toUpperCase()}
                         </Text>
                         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                            {`frames js ${result.jsFrameCount} / native ${result.nativeFrameCount}, compared ${result.comparedFrames}`}
+                            {`frames js ${result.nbJsFrames} / native ${result.nbNativeFrames}, compared ${result.comparedFrames}`}
                         </Text>
                         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
                             {`max |diff| ${result.maxAbsDiff.toExponential(2)}, cosine ${result.cosineSimilarity.toFixed(6)}`}
