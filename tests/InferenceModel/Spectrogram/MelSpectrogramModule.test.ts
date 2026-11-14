@@ -18,11 +18,11 @@ describe('MelSpectrogramModule', () => {
         await module.computeLogMelSpectrogram(options, new Uint8Array([1, 0, 0, 1]));
 
         expect(mockHybrid.computeLogMelSpectrogram).toHaveBeenCalledTimes(1);
-        const [pcm16, sampleRateHz, bandCount, frameShiftMs, frameLengthMs, preemphCoeff] =
+        const [pcm16, sampleRateHz, nbBands, frameShiftMs, frameLengthMs, preemphCoeff] =
             mockHybrid.computeLogMelSpectrogram.mock.calls[0];
         expect(Array.from(new Uint8Array(pcm16))).toEqual([1, 0, 0, 1]);
         expect(sampleRateHz).toBe(16000);
-        expect(bandCount).toBe(2);
+        expect(nbBands).toBe(2);
         expect(frameShiftMs).toBe(10);
         expect(frameLengthMs).toBe(25);
         expect(preemphCoeff).toBe(0.97);
@@ -39,11 +39,11 @@ describe('MelSpectrogramModule', () => {
         await module.computeMelFilterBank(options, new Uint8Array([255, 255, 0, 2]));
 
         expect(mockHybrid.computeMelFilterBank).toHaveBeenCalledTimes(1);
-        const [pcm16, sampleRateHz, bandCount, frameShiftMs, frameLengthMs] =
+        const [pcm16, sampleRateHz, nbBands, frameShiftMs, frameLengthMs] =
             mockHybrid.computeMelFilterBank.mock.calls[0];
         expect(Array.from(new Uint8Array(pcm16))).toEqual([255, 255, 0, 2]);
         expect(sampleRateHz).toBe(16000);
-        expect(bandCount).toBe(4);
+        expect(nbBands).toBe(4);
         expect(frameShiftMs).toBe(10);
         expect(frameLengthMs).toBe(25);
     });

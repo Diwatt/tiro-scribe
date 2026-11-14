@@ -108,11 +108,11 @@ export class SpectrogramParity {
         native: MelSpectrogram,
         nativeDurationMs: number,
     ): SpectrogramParityResult {
-        const comparedFrames = Math.min(jsValidFrames, native.frameCount);
+        const comparedFrames = Math.min(jsValidFrames, native.nbFrames);
         const numBins = SpectrogramParity.NUM_MEL_BINS;
         if (comparedFrames <= 0) {
             throw new SourceIngestException(
-                `No overlapping frames between JS (${jsValidFrames}) and native (${native.frameCount})`,
+                `No overlapping frames between JS (${jsValidFrames}) and native (${native.nbFrames})`,
                 'PARITY_NO_OVERLAP',
             );
         }
@@ -146,7 +146,7 @@ export class SpectrogramParity {
 
         return SpectrogramParityResult.create(
             jsValidFrames,
-            native.frameCount,
+            native.nbFrames,
             comparedFrames,
             maxAbsDiff,
             cosine,

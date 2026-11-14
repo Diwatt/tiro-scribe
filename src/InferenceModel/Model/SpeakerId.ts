@@ -3,7 +3,7 @@ import { SpeakerIdException } from '@/Exception';
 import type { InferenceModelFileRole } from '../Download/ModelArtifactStorage';
 import type { Downloader } from '../Downloader';
 import type { ExecuTorchRuntime } from '../ExecuTorch';
-import { ExecuTorchRunInput, FixedWindow } from '../ExecuTorch';
+import { ExecuTorchRunInput, FixedLengthBuffer } from '../ExecuTorch';
 import { AbstractModel } from './AbstractModel';
 import type { InferenceModel } from './InferenceModel';
 import { SpeakerIdConfig } from './SpeakerIdConfig';
@@ -40,7 +40,7 @@ export class SpeakerId extends AbstractModel implements InferenceModel {
     public async run(spectrogram: Float32Array): Promise<number[]> {
         try {
             const numMelBins = this.getConfig().numMelBins;
-            const buffer = FixedWindow.create(spectrogram, SpeakerId.FIXED_TIME_FRAMES * numMelBins);
+            const buffer = FixedLengthBuffer.fit(spectrogram, SpeakerId.FIXED_TIME_FRAMES * numMelBins);
             const shape = [1, SpeakerId.FIXED_TIME_FRAMES, numMelBins];
             const outputs = this.bundle.runProgram(SpeakerId.ENCODER_FILE_ROLE, [ExecuTorchRunInput.create(buffer, shape)]);
 

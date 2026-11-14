@@ -29,9 +29,9 @@ describe('MelSpectrogramExtractor', () => {
         const [forwardedOptions, forwardedBytes] = computeLogMelSpectrogram.mock.calls[0];
         expect(forwardedOptions).toBe(options);
         expect(Array.from(forwardedBytes)).toEqual([1, 0, 0, 1]);
-        expect(spectrogram.bandCount).toBe(options.bandCount);
+        expect(spectrogram.nbBands).toBe(options.nbBands);
         expect(Array.from(spectrogram.values)).toEqual([0.5, 0.25, 0.75, 1.25]);
-        expect(spectrogram.frameCount).toBe(2);
+        expect(spectrogram.nbFrames).toBe(2);
     });
 
     it('forwards filter-bank options and little-endian PCM bytes, wrapping the payload in a spectrogram', async () => {
@@ -45,9 +45,9 @@ describe('MelSpectrogramExtractor', () => {
         const [forwardedOptions, forwardedBytes] = computeMelFilterBank.mock.calls[0];
         expect(forwardedOptions).toBe(options);
         expect(Array.from(forwardedBytes)).toEqual([255, 255, 0, 2]);
-        expect(spectrogram.bandCount).toBe(options.bandCount);
+        expect(spectrogram.nbBands).toBe(options.nbBands);
         expect(Array.from(spectrogram.values)).toEqual([1, 2, 3, 4]);
-        expect(spectrogram.frameCount).toBe(1);
+        expect(spectrogram.nbFrames).toBe(1);
     });
 
     it('rejects empty log-mel PCM before reaching the native module', async () => {

@@ -6,20 +6,20 @@ import { MelGeometryOptions } from './MelGeometryOptions';
  */
 export class MelFilterBankOptions extends MelGeometryOptions {
     public static readonly DEFAULT_SAMPLE_RATE_HZ = 16000;
-    public static readonly DEFAULT_BAND_COUNT = 80;
+    public static readonly DEFAULT_NB_BANDS = 80;
     public static readonly DEFAULT_FRAME_SHIFT_MS = 10;
     public static readonly DEFAULT_FRAME_LENGTH_MS = 25;
 
-    private constructor(sampleRateHz: number, bandCount: number, frameShiftMs: number, frameLengthMs: number) {
-        super(sampleRateHz, bandCount, frameShiftMs, frameLengthMs);
+    private constructor(sampleRateHz: number, nbBands: number, frameShiftMs: number, frameLengthMs: number) {
+        super(sampleRateHz, nbBands, frameShiftMs, frameLengthMs);
     }
 
     public static create(
         sampleRateHz: number = MelFilterBankOptions.DEFAULT_SAMPLE_RATE_HZ,
-        bandCount: number = MelFilterBankOptions.DEFAULT_BAND_COUNT,
+        nbBands: number = MelFilterBankOptions.DEFAULT_NB_BANDS,
         frameShiftMs: number = MelFilterBankOptions.DEFAULT_FRAME_SHIFT_MS,
         frameLengthMs: number = MelFilterBankOptions.DEFAULT_FRAME_LENGTH_MS,
     ): MelFilterBankOptions {
-        return new MelFilterBankOptions(sampleRateHz, bandCount, frameShiftMs, frameLengthMs);
+        return new MelFilterBankOptions(sampleRateHz, nbBands, frameShiftMs, frameLengthMs);
     }
 }

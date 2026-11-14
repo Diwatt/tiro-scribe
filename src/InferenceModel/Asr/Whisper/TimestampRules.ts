@@ -1,4 +1,4 @@
-import { TokenScores } from './TokenScores';
+import type { TokenScores } from './TokenScores';
 import type { WhisperModelSettings } from './WhisperModelSettings';
 
 /**
@@ -14,91 +14,91 @@ import type { WhisperModelSettings } from './WhisperModelSettings';
  * goes back.
  */
 export class TimestampRules {
-    public constructor(private readonly specialTokens: WhisperModelSettings) {}
+    public constructor(private readonly modelSettings: WhisperModelSettings) {}
 
-    public apply(logits: Float32Array, generatedTokens: readonly number[], isFirstGeneratedStep: boolean): void {
-        this.forbidNoTimestampsMarker(logits);
-        this.forbidTokensInconsistentWithProducedTimestamps(logits, generatedTokens);
+    public apply(scores: TokenScores, generatedTokens: readonly number[], isFirstGeneratedStep: boolean): void {
+        this.forbidNoTimestampsMarker(scores);
+        this.forbidTokensInconsistentWithProducedTimestamps(scores, generatedTokens);
         if (isFirstGeneratedStep) {
-            this.forbidOutsideInitialTimestamps(logits);
+            this.forbidOutsideInitialTimestamps(scores);
         }
-        if (this.isTimestampMassDominant(logits)) {
+        if (this.isTimestampMassDominant(scores)) {
             // the model is "saying" a timestamp: no text token may be picked this step
-            this.forbidText(logits);
+            this.forbidText(scores);
         }
     }
 
     /** Distinguishes a closed segment (two timestamps in a row, or the lone
      * opening one: text must follow) from an open one (only EOS or a later
      * timestamp may close it), and never lets time go back. */
-    private forbidTokensInconsistentWithProducedTimestamps(logits: Float32Array, generatedTokens: readonly number[]): void {
+    private forbidTokensInconsistentWithProducedTimestamps(scores: TokenScores, generatedTokens: readonly number[]): void {
         const lastIsTimestamp = this.isTimestamp(generatedTokens, generatedTokens.length - 1);
         const penultimateIsTimestamp =
             generatedTokens.length < 2 || this.isTimestamp(generatedTokens, generatedTokens.length - 2);
         if (lastIsTimestamp) {
             if (penultimateIsTimestamp) {
-                this.forbidTimestamps(logits);
+                this.forbidTimestamps(scores);
             } else {
-                this.forbidTextWithinOpenSegment(logits);
+                this.forbidTextWithinOpenSegment(scores);
             }
         }
-        this.forbidPastTimestamps(logits, generatedTokens, lastIsTimestamp, penultimateIsTimestamp);
+        this.forbidPastTimestamps(scores, generatedTokens, lastIsTimestamp, penultimateIsTimestamp);
     }
 
-    private forbidNoTimestampsMarker(logits: Float32Array): void {
-        TokenScores.forbidToken(logits, this.specialTokens.noTimestampsId);
+    private forbidNoTimestampsMarker(scores: TokenScores): void {
+        scores.forbid(this.modelSettings.noTimestampsId);
     }
 
     /** A closed segment just ended: the next token is text, never a timestamp. */
-    private forbidTimestamps(logits: Float32Array): void {
-        TokenScores.forbidRange(logits, this.specialTokens.timestampBeginId, logits.length);
+    private forbidTimestamps(scores: TokenScores): void {
+        scores.forbidRange(this.modelSettings.timestampBeginId, scores.getNbTokens());
     }
 
     /** A segment is open (opened by the last timestamp): only EOS or a later
      * timestamp may follow, no text. */
-    private forbidTextWithinOpenSegment(logits: Float32Array): void {
-        TokenScores.forbidRange(logits, 0, this.specialTokens.eosId);
+    private forbidTextWithinOpenSegment(scores: TokenScores): void {
+        scores.forbidRange(0, this.modelSettings.eosId);
     }
 
     /** Monotonicity: an emitted timestamp cannot recur, and an open segment
      * cannot be closed by its own opening time. */
     private forbidPastTimestamps(
-        logits: Float32Array,
+        scores: TokenScores,
         generatedTokens: readonly number[],
         lastIsTimestamp: boolean,
         penultimateIsTimestamp: boolean,
     ): void {
         const latest = this.lastProducedTimestamp(generatedTokens);
-        let firstAllowedTimestamp = this.specialTokens.timestampBeginId;
+        let firstAllowedTimestamp = this.modelSettings.timestampBeginId;
         if (latest != null) {
             firstAllowedTimestamp = lastIsTimestamp && !penultimateIsTimestamp ? latest : latest + 1;
         }
-        TokenScores.forbidRange(logits, this.specialTokens.timestampBeginId, firstAllowedTimestamp);
+        scores.forbidRange(this.modelSettings.timestampBeginId, firstAllowedTimestamp);
     }
 
     /** The first generated token opens the window: it must be one of the first
      * initial timestamps (0 s to ~1 s), never text and never a far-out timestamp. */
-    private forbidOutsideInitialTimestamps(logits: Float32Array): void {
+    private forbidOutsideInitialTimestamps(scores: TokenScores): void {
         const firstForbiddenTimestamp =
-            this.specialTokens.timestampBeginId + this.specialTokens.maxInitialTimestampIndex + 1;
-        TokenScores.forbidRange(logits, 0, this.specialTokens.timestampBeginId);
-        TokenScores.forbidRange(logits, firstForbiddenTimestamp, logits.length);
+            this.modelSettings.timestampBeginId + this.modelSettings.maxInitialTimestampIndex + 1;
+        scores.forbidRange(0, this.modelSettings.timestampBeginId);
+        scores.forbidRange(firstForbiddenTimestamp, scores.getNbTokens());
     }
 
     /** The text tokens of the whole vocabulary: forbidden when the model is
      * "saying" a timestamp, kept when it is writing a segment. */
-    private forbidText(logits: Float32Array): void {
-        TokenScores.forbidRange(logits, 0, this.specialTokens.timestampBeginId);
+    private forbidText(scores: TokenScores): void {
+        scores.forbidRange(0, this.modelSettings.timestampBeginId);
     }
 
     private isTimestamp(tokens: readonly number[], index: number): boolean {
-        return tokens[index] >= this.specialTokens.timestampBeginId;
+        return tokens[index] >= this.modelSettings.timestampBeginId;
     }
 
     private lastProducedTimestamp(tokens: readonly number[]): number | null {
         for (let index = tokens.length - 1; index >= 0; index--) {
             const token = tokens[index];
-            if (token >= this.specialTokens.timestampBeginId) {
+            if (token >= this.modelSettings.timestampBeginId) {
                 return token;
             }
         }
@@ -108,28 +108,29 @@ export class TimestampRules {
 
     /** HF gate: when the timestamp region carries more probability mass than
      * the single best text token, no text token may be picked for this step. */
-    private isTimestampMassDominant(logits: Float32Array): boolean {
+    private isTimestampMassDominant(scores: TokenScores): boolean {
+        const values = scores.values;
         let bestScore = -Infinity;
-        for (const logit of logits) {
-            if (logit > bestScore) {
-                bestScore = logit;
+        for (const score of values) {
+            if (score > bestScore) {
+                bestScore = score;
             }
         }
         let totalWeight = 0;
         let timestampWeight = 0;
-        for (let index = 0; index < logits.length; index++) {
-            const weight = Math.exp(logits[index] - bestScore);
+        for (let tokenId = 0; tokenId < values.length; tokenId++) {
+            const weight = Math.exp(values[tokenId] - bestScore);
             totalWeight += weight;
-            if (index >= this.specialTokens.timestampBeginId) {
+            if (tokenId >= this.modelSettings.timestampBeginId) {
                 timestampWeight += weight;
             }
         }
         const logDenominator = Math.log(totalWeight);
         const timestampLogprob = Math.log(timestampWeight) - logDenominator;
         let bestTextLogprob = -Infinity;
-        const textLimit = Math.min(this.specialTokens.timestampBeginId, logits.length);
-        for (let index = 0; index < textLimit; index++) {
-            const logprob = logits[index] - bestScore - logDenominator;
+        const textLimit = Math.min(this.modelSettings.timestampBeginId, values.length);
+        for (let tokenId = 0; tokenId < textLimit; tokenId++) {
+            const logprob = values[tokenId] - bestScore - logDenominator;
             if (logprob > bestTextLogprob) {
                 bestTextLogprob = logprob;
             }

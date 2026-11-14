@@ -6,7 +6,7 @@ describe('MelFilterBankOptions', () => {
         const options = MelFilterBankOptions.create();
 
         expect(options.sampleRateHz).toBe(MelFilterBankOptions.DEFAULT_SAMPLE_RATE_HZ);
-        expect(options.bandCount).toBe(MelFilterBankOptions.DEFAULT_BAND_COUNT);
+        expect(options.nbBands).toBe(MelFilterBankOptions.DEFAULT_NB_BANDS);
         expect(options.frameShiftMs).toBe(MelFilterBankOptions.DEFAULT_FRAME_SHIFT_MS);
         expect(options.frameLengthMs).toBe(MelFilterBankOptions.DEFAULT_FRAME_LENGTH_MS);
     });

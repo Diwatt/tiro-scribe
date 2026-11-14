@@ -1,5 +1,5 @@
 import { AsrException } from '@/Exception';
-import { WhisperTranscriber, WordChoiceRules, DatedText, WhisperModelSettings, WhisperTextDecoder, WhisperModel } from '@/InferenceModel/Asr';
+import { WhisperTranscriber, TokenRules, TimedText, WhisperModelSettings, WhisperTextDecoder, WhisperModel } from '@/InferenceModel/Asr';
 import type { ExecuTorchBackend, ExecuTorchDType, ExecuTorchTensor } from '@/InferenceModel/ExecuTorch';
 import { ExecuTorchDimension } from '@/InferenceModel/ExecuTorch/ExecuTorchDimension';
 import { ExecuTorchParameter } from '@/InferenceModel/ExecuTorch/ExecuTorchParameter';
@@ -26,7 +26,7 @@ const VOCAB: Record<string, number> = {
 };
 const ADDED_TOKENS: Record<string, number> = { '<|0.00|>': 50365 };
 
-const makeSpecialTokens = (): WhisperModelSettings =>
+const makeModelSettings = (): WhisperModelSettings =>
     new WhisperModelSettings(EOS_TOKEN, 50258, 50364, 50365, [], [220, EOS_TOKEN], 50, { fr: 50265 }, 50360);
 
 const silence = (): Float32Array => new Float32Array(WhisperModel.WAVEFORM_SAMPLES);
@@ -131,8 +131,8 @@ const makeDecoder = async (backend: FakeBackend): Promise<WhisperTranscriber> =>
     return new WhisperTranscriber(
         programs,
         WhisperTextDecoder.fromAssets(VOCAB, ADDED_TOKENS),
-        makeSpecialTokens(),
-        new WordChoiceRules(makeSpecialTokens()),
+        makeModelSettings(),
+        new TokenRules(makeModelSettings()),
     );
 };
 
@@ -145,8 +145,8 @@ describe(WhisperTranscriber, () => {
         const segments = decoder.transcribe(silence(), 'fr');
 
         expect(segments).toEqual([
-            new DatedText(0, 1000, ' premiere phrase'),
-            new DatedText(1040, WhisperTranscriber.WINDOW_MS, ' fin'),
+            new TimedText(0, 1000, ' premiere phrase'),
+            new TimedText(1040, WhisperTranscriber.WINDOW_MS, ' fin'),
         ]);
         expect(backend.nbFillCalls).toBe(1);
     });

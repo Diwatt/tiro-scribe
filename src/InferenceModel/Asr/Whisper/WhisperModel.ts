@@ -6,17 +6,17 @@ import type {
     ExecuTorchProgram,
     ExecuTorchTensor,
 } from '@/InferenceModel/ExecuTorch';
-import { NextWordBuffers } from './NextWordBuffers';
+import { NextTokenStep } from './NextTokenStep';
+import { TokenScores } from './TokenScores';
 
 /**
  * WhisperModel – The loaded Whisper model: one encoder program (audio to
- * numbers) and one stateful program (write the audio understanding into its
- * memory, then predict the next word over and over). It exposes the three
- * machine operations of a transcription run — encode the 30 s window, fill
- * the in-program memory, and one step returning the raw scores of every
- * possible next word. The memory stays inside the program between calls: a
- * run is strictly encode → fill → steps. The word-choice policy lives in
- * WhisperTranscriber.
+ * numbers) and one stateful program (memorize the encoded audio, then score
+ * the next token over and over). It exposes the three machine operations of a
+ * transcription run — encode the 30 s window, memorize it inside the program,
+ * and one step returning the score of every possible next token. The memory
+ * stays inside the program between calls: a run is strictly
+ * encode → memorize → steps. The token choice lives in WhisperTranscriber.
  */
 export class WhisperModel {
     private static readonly ENCODER_METHOD = 'forward';
@@ -31,9 +31,9 @@ export class WhisperModel {
     private stateProgram: ExecuTorchProgram | null = null;
     private encodingsDtype: ExecuTorchDType | null = null;
     private encodingsShape: readonly number[] | null = null;
-    private cacheLength: number | null = null;
-    private logitsShape: readonly number[] | null = null;
-    private nextWordBuffers: NextWordBuffers | null = null;
+    private nbMemorySlots: number | null = null;
+    private nextTokenStep: NextTokenStep | null = null;
+    private scoresShape: readonly number[] | null = null;
 
     public constructor(private readonly backend: ExecuTorchBackend) {}
 
@@ -45,7 +45,7 @@ export class WhisperModel {
         this.encoderProgram = await this.backend.loadProgram(encoderPath);
         this.stateProgram = await this.backend.loadProgram(statePath);
         this.describePrograms();
-        this.nextWordBuffers = new NextWordBuffers(this.requireCacheLength(), this.nbLogits());
+        this.nextTokenStep = new NextTokenStep(this.requireNbMemorySlots(), this.nbScores());
     }
 
     /** Encodes the full window (float samples within [-1, 1]) and returns the encodings. */
@@ -82,10 +82,10 @@ export class WhisperModel {
         }
     }
 
-    /** Writes the encodings into the in-program kv_cross buffer. Returns
-     * nothing: the no-copy contract — RNE would memcpy any declared output
-     * (~196 MB per window) into JS for nothing. */
-    public fillCrossKv(encodings: Float32Array): void {
+    /** Writes the encodings into the in-program memory (`fill_cross_kv`).
+     * Returns nothing: the no-copy contract — RNE would memcpy any declared
+     * output (~196 MB per window) into JS for nothing. */
+    public memorizeAudio(encodings: Float32Array): void {
         const inputTensor = this.backend.createTensor(
             this.requireLoaded(this.encodingsDtype),
             this.requireLoadedShape(this.encodingsShape),
@@ -99,44 +99,47 @@ export class WhisperModel {
         }
     }
 
-    /** One next-word step: consumes the token at the given position and
-     * returns the raw scores of every possible next word — the word-choice
-     * rules apply before any pick. */
-    public decodeStep(token: number, position: number): Float32Array {
-        const cacheLength = this.requireCacheLength();
-        if (position >= cacheLength) {
+    /** One next-token step (`decode_step`): feeds the token at the given
+     * position and returns the score of every possible next token — the token
+     * rules apply before any pick. The scores reuse one buffer: consume them
+     * before the next step. */
+    public scoreNextTokens(token: number, position: number): TokenScores {
+        const nbMemorySlots = this.requireNbMemorySlots();
+        if (position >= nbMemorySlots) {
             throw new ExecuTorchException(
-                `next-word step position ${position} exceeds the program cache length ${cacheLength}`,
+                `next-token step position ${position} exceeds the program memory of ${nbMemorySlots} slots`,
             );
         }
-        const buffers = this.requireNextWordBuffers();
-        buffers.prepare(token, position);
+        const nextTokenStep = this.requireNextTokenStep();
+        nextTokenStep.prepare(token, position);
 
-        const tokenTensor = this.backend.createTensor('int64', WhisperModel.TOKEN_SHAPE, buffers.tokenValues);
-        const positionTensor = this.backend.createTensor('int64', WhisperModel.TOKEN_SHAPE, buffers.positionValues);
-        const writeMaskTensor = this.backend.createTensor('float32', [cacheLength], buffers.writeMaskValues);
-        const activeMaskTensor = this.backend.createTensor('float32', [cacheLength], buffers.activeMaskValues);
-        const logitsTensor = this.backend.createTensor('float32', this.requireLoadedShape(this.logitsShape));
+        const tokenTensor = this.backend.createTensor('int64', WhisperModel.TOKEN_SHAPE, nextTokenStep.getToken());
+        const positionTensor = this.backend.createTensor('int64', WhisperModel.TOKEN_SHAPE, nextTokenStep.getPosition());
+        const writeMaskTensor = this.backend.createTensor('float32', [nbMemorySlots], nextTokenStep.getWriteMask());
+        const activeMaskTensor = this.backend.createTensor('float32', [nbMemorySlots], nextTokenStep.getActiveMask());
+        const scoresTensor = this.backend.createTensor('float32', this.requireLoadedShape(this.scoresShape));
 
         try {
             this.requireState().execute(
                 WhisperModel.STEP_METHOD,
                 [tokenTensor, positionTensor, writeMaskTensor, activeMaskTensor],
-                [logitsTensor],
+                [scoresTensor],
             );
 
-            return this.readInto(logitsTensor, buffers.logitsValues, WhisperModel.STEP_METHOD);
+            return new TokenScores(
+                this.readInto(scoresTensor, nextTokenStep.getScoresDestination(), WhisperModel.STEP_METHOD),
+            );
         } finally {
             tokenTensor.dispose();
             positionTensor.dispose();
             writeMaskTensor.dispose();
             activeMaskTensor.dispose();
-            logitsTensor.dispose();
+            scoresTensor.dispose();
         }
     }
 
-    public getCacheLength(): number {
-        return this.requireCacheLength();
+    public getNbMemorySlots(): number {
+        return this.requireNbMemorySlots();
     }
 
     public dispose(): void {
@@ -144,12 +147,12 @@ export class WhisperModel {
         this.stateProgram?.dispose();
         this.encoderProgram = null;
         this.stateProgram = null;
-        this.nextWordBuffers = null;
+        this.nextTokenStep = null;
     }
 
     /** Reads the declared contract of both loaded programs: tensor dtypes and
      * shapes of the operations this class drives, with the rules the export
-     * must honor (a memory-write that returns nothing, float32 scores). */
+     * must honor (a memory write that returns nothing, float32 scores). */
     private describePrograms(): void {
         const encoder = this.requireEncoder();
         this.encodingsDtype = this.tensorOutput(encoder.outputSchema, WhisperModel.ENCODER_METHOD, 0, encoder.path).getDtype();
@@ -179,19 +182,19 @@ export class WhisperModel {
                 `State program '${state.path}': '${WhisperModel.STEP_METHOD}' input 2 must be the write_mask tensor`,
             );
         }
-        this.cacheLength = this.constantShape(
+        this.nbMemorySlots = this.constantShape(
             stepInputs[2],
             `${WhisperModel.STEP_METHOD} input 2`,
             state.path,
         )[0];
 
-        const logitsOutput = this.tensorOutput(state.outputSchema, WhisperModel.STEP_METHOD, 0, state.path);
-        if (logitsOutput.getDtype() !== 'float32') {
+        const scoresOutput = this.tensorOutput(state.outputSchema, WhisperModel.STEP_METHOD, 0, state.path);
+        if (scoresOutput.getDtype() !== 'float32') {
             throw new ExecuTorchException(
-                `State program '${state.path}': logits must be float32 (got '${logitsOutput.getDtype()}')`,
+                `State program '${state.path}': token scores must be float32 (got '${scoresOutput.getDtype()}')`,
             );
         }
-        this.logitsShape = this.constantShape(logitsOutput, WhisperModel.STEP_METHOD, state.path);
+        this.scoresShape = this.constantShape(scoresOutput, WhisperModel.STEP_METHOD, state.path);
     }
 
     private tensorInputs(
@@ -246,16 +249,16 @@ export class WhisperModel {
         return result;
     }
 
-    private requireNextWordBuffers(): NextWordBuffers {
-        if (this.nextWordBuffers == null) {
+    private requireNextTokenStep(): NextTokenStep {
+        if (this.nextTokenStep == null) {
             throw new ExecuTorchException('WhisperModel is not loaded: call load() first');
         }
 
-        return this.nextWordBuffers;
+        return this.nextTokenStep;
     }
 
-    private nbLogits(): number {
-        return WhisperModel.sizeOf(this.requireLoadedShape(this.logitsShape));
+    private nbScores(): number {
+        return WhisperModel.sizeOf(this.requireLoadedShape(this.scoresShape));
     }
 
     private static sizeOf(shape: readonly number[]): number {
@@ -278,12 +281,12 @@ export class WhisperModel {
         return this.stateProgram;
     }
 
-    private requireCacheLength(): number {
-        if (this.cacheLength == null) {
+    private requireNbMemorySlots(): number {
+        if (this.nbMemorySlots == null) {
             throw new ExecuTorchException('WhisperModel is not loaded: call load() first');
         }
 
-        return this.cacheLength;
+        return this.nbMemorySlots;
     }
 
     private requireLoaded(dtype: ExecuTorchDType | null): ExecuTorchDType {

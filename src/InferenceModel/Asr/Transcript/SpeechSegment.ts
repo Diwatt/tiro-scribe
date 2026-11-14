@@ -1,4 +1,4 @@
-import { DatedText } from './DatedText';
+import { TimedText } from './TimedText';
 
 /**
  * SpeechSegment - one dated piece of an AsrTranscription: bounds and text
@@ -6,7 +6,7 @@ import { DatedText } from './DatedText';
  * for it (1 for a greedy decode). The pipeline offsets the bounds by the
  * AsrRunInput start to land on the absolute stream clock.
  */
-export class SpeechSegment extends DatedText {
+export class SpeechSegment extends TimedText {
     public constructor(
         startMs: number,
         endMs: number,
