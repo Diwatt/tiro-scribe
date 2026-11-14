@@ -115,6 +115,20 @@
      liste de suppression = celle du fixture (replay exact) ; ids turbo inline
      UNE fois dans `WhisperTurboRunnerFactory` (les fichiers tokenizer ne sont
      pas pushés sur device — étape 4 les lira du bundle) ;
+  3. ✅ **étape 3 — faite (14/11)** : renommage par rôle métier (validé par F.) —
+     `WhisperTranscriber` (ex-FreeDecoder, `transcribe(audio, langue)`), `WhisperModel`
+     (ex-TurboPrograms, format vérifié en méthode privée), `NextWordBuffers`
+     (buffers JS du pas alloués une fois, réécrits par mot — les tenseurs natifs
+     restent recréés par pas : contrat RNE copy-in, pas d'écriture sur
+     `ExecuTorchTensor`), `WhisperTextDecoder`, `WhisperModelSettings`,
+     `WordChoiceRules` + `TimestampRules` + `ForbiddenTokens` + `TokenScores`,
+     enum `TimestampsMode` (`WithTimestamps`/`WithoutTimestamps`, valeurs JSON
+     inchangées) ; `WhisperSegment` supprimé → `DatedText`. Boucles : bloc de
+     tokens répété (2–16 tokens, ×3 si bloc court, ×2 sinon) + ratio de
+     compression Whisper (32 tokens, 1.35) ; l'ancienne garde « même token ×12 »
+     subsumée et supprimée. **Glossaire français : `docs/glossaire-asr.md`**
+     (décision : phrases FR dans le glossaire, commentaires de code en anglais —
+     règle AGENTS.md préservée) ;
   3. **WhisperPrograms** (sans « Turbo »), tenseurs et masques réutilisés entre les pas, détection de
      boucles par séquences + ratio de compression ;
   4. **WhisperEngine** selon le contrat (langue imposée obligatoire) ;

@@ -1,6 +1,6 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { WhisperLogitProcessors, WhisperSpecialTokens } from '@/InferenceModel/Asr';
+import { WordChoiceRules, WhisperModelSettings } from '@/InferenceModel/Asr';
 import { WhisperTurboRunner } from './WhisperTurboRunner';
 
 /**
@@ -25,8 +25,8 @@ export class WhisperTurboRunnerFactory {
         );
     }
 
-    private static turboLogitProcessors(suppressTokens: readonly number[]): WhisperLogitProcessors {
-        const specialTokens = new WhisperSpecialTokens(
+    private static turboLogitProcessors(suppressTokens: readonly number[]): WordChoiceRules {
+        const specialTokens = new WhisperModelSettings(
             50257,
             50258,
             50364,
@@ -38,7 +38,7 @@ export class WhisperTurboRunnerFactory {
             50360,
         );
 
-        return new WhisperLogitProcessors(specialTokens);
+        return new WordChoiceRules(specialTokens);
     }
 }
 

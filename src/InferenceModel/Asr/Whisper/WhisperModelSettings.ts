@@ -2,14 +2,14 @@ import { z } from 'zod';
 import { AsrException } from '@/Exception';
 
 /**
- * WhisperSpecialTokens - the special-token ids and decode rules an exported
+ * WhisperModelSettings - the special-token ids and decode rules an exported
  * Whisper model must honor, read from its own files (generation_config.json
  * and added_tokens.json) instead of written from memory: small and large-v3
  * models share the ids today, but a future export may not. Also carries the
  * transcribe prompt ([sot, language, transcribe task]) the free decoder
  * primes every window with.
  */
-export class WhisperSpecialTokens {
+export class WhisperModelSettings {
     private static readonly GENERATION_CONFIG_SCHEMA = z.object({
         eos_token_id: z.number(),
         decoder_start_token_id: z.number(),
@@ -36,16 +36,16 @@ export class WhisperSpecialTokens {
         public readonly transcribeTaskId: number,
     ) {}
 
-    public static fromAssets(generationConfig: unknown, addedTokens: unknown): WhisperSpecialTokens {
-        const config = WhisperSpecialTokens.parseOrThrow(
-            WhisperSpecialTokens.GENERATION_CONFIG_SCHEMA,
+    public static fromAssets(generationConfig: unknown, addedTokens: unknown): WhisperModelSettings {
+        const config = WhisperModelSettings.parseOrThrow(
+            WhisperModelSettings.GENERATION_CONFIG_SCHEMA,
             generationConfig,
             'generation_config.json',
         );
-        const added = WhisperSpecialTokens.parseOrThrow(WhisperSpecialTokens.ADDED_TOKENS_SCHEMA, addedTokens, 'added_tokens.json');
-        const timestampBeginId = WhisperSpecialTokens.timestampBeginId(added);
+        const added = WhisperModelSettings.parseOrThrow(WhisperModelSettings.ADDED_TOKENS_SCHEMA, addedTokens, 'added_tokens.json');
+        const timestampBeginId = WhisperModelSettings.timestampBeginId(added);
 
-        return new WhisperSpecialTokens(
+        return new WhisperModelSettings(
             config.eos_token_id,
             config.decoder_start_token_id,
             config.no_timestamps_token_id,
@@ -53,7 +53,7 @@ export class WhisperSpecialTokens {
             config.suppress_tokens,
             config.begin_suppress_tokens,
             config.max_initial_timestamp_index,
-            WhisperSpecialTokens.normalizeLanguageTags(config.lang_to_id),
+            WhisperModelSettings.normalizeLanguageTags(config.lang_to_id),
             config.task_to_id.transcribe,
         );
     }
@@ -75,7 +75,7 @@ export class WhisperSpecialTokens {
     /** The smallest added-token id matching the timestamp format: the id of `<|0.00|>`. */
     private static timestampBeginId(addedTokens: Readonly<Record<string, number>>): number {
         const timestampIds = Object.entries(addedTokens)
-            .filter(([content]) => WhisperSpecialTokens.TIMESTAMP_TOKEN_PATTERN.test(content))
+            .filter(([content]) => WhisperModelSettings.TIMESTAMP_TOKEN_PATTERN.test(content))
             .map(([, id]) => id);
         if (timestampIds.length === 0) {
             throw new AsrException('Whisper added_tokens carries no timestamp token');

@@ -1,20 +1,20 @@
-import { TokenScoresMask } from './TokenScoresMask';
-import type { WhisperSpecialTokens } from './WhisperSpecialTokens';
+import { TokenScores } from './TokenScores';
+import type { WhisperModelSettings } from './WhisperModelSettings';
 
 /**
- * TimestampLogitProcessor – Before the decode loop picks the next token,
+ * TimestampRules – Before the decode loop picks the next token,
  * forbids every token that would break Whisper's timestamp grammar, with the
  * exact HF WhisperTimeStampLogitsProcessor semantics the teacher-forcing
  * references were generated with. Token ids come from the model's own
- * generation_config.json via WhisperSpecialTokens.
+ * generation_config.json via WhisperModelSettings.
  *
  * The grammar: a timestamp token opens a segment, the next one closes it, and
  * the segment text sits between the two; EOS ends the transcript; the
  * no-timestamps marker never leaks into a timestamps-mode decode; time never
  * goes back.
  */
-export class TimestampLogitProcessor {
-    public constructor(private readonly specialTokens: WhisperSpecialTokens) {}
+export class TimestampRules {
+    public constructor(private readonly specialTokens: WhisperModelSettings) {}
 
     public apply(logits: Float32Array, generatedTokens: readonly number[], isFirstGeneratedStep: boolean): void {
         this.forbidNoTimestampsMarker(logits);
@@ -46,18 +46,18 @@ export class TimestampLogitProcessor {
     }
 
     private forbidNoTimestampsMarker(logits: Float32Array): void {
-        TokenScoresMask.forbidToken(logits, this.specialTokens.noTimestampsId);
+        TokenScores.forbidToken(logits, this.specialTokens.noTimestampsId);
     }
 
     /** A closed segment just ended: the next token is text, never a timestamp. */
     private forbidTimestamps(logits: Float32Array): void {
-        TokenScoresMask.forbidRange(logits, this.specialTokens.timestampBeginId, logits.length);
+        TokenScores.forbidRange(logits, this.specialTokens.timestampBeginId, logits.length);
     }
 
     /** A segment is open (opened by the last timestamp): only EOS or a later
      * timestamp may follow, no text. */
     private forbidTextWithinOpenSegment(logits: Float32Array): void {
-        TokenScoresMask.forbidRange(logits, 0, this.specialTokens.eosId);
+        TokenScores.forbidRange(logits, 0, this.specialTokens.eosId);
     }
 
     /** Monotonicity: an emitted timestamp cannot recur, and an open segment
@@ -73,7 +73,7 @@ export class TimestampLogitProcessor {
         if (latest != null) {
             firstAllowedTimestamp = lastIsTimestamp && !penultimateIsTimestamp ? latest : latest + 1;
         }
-        TokenScoresMask.forbidRange(logits, this.specialTokens.timestampBeginId, firstAllowedTimestamp);
+        TokenScores.forbidRange(logits, this.specialTokens.timestampBeginId, firstAllowedTimestamp);
     }
 
     /** The first generated token opens the window: it must be one of the first
@@ -81,14 +81,14 @@ export class TimestampLogitProcessor {
     private forbidOutsideInitialTimestamps(logits: Float32Array): void {
         const firstForbiddenTimestamp =
             this.specialTokens.timestampBeginId + this.specialTokens.maxInitialTimestampIndex + 1;
-        TokenScoresMask.forbidRange(logits, 0, this.specialTokens.timestampBeginId);
-        TokenScoresMask.forbidRange(logits, firstForbiddenTimestamp, logits.length);
+        TokenScores.forbidRange(logits, 0, this.specialTokens.timestampBeginId);
+        TokenScores.forbidRange(logits, firstForbiddenTimestamp, logits.length);
     }
 
     /** The text tokens of the whole vocabulary: forbidden when the model is
      * "saying" a timestamp, kept when it is writing a segment. */
     private forbidText(logits: Float32Array): void {
-        TokenScoresMask.forbidRange(logits, 0, this.specialTokens.timestampBeginId);
+        TokenScores.forbidRange(logits, 0, this.specialTokens.timestampBeginId);
     }
 
     private isTimestamp(tokens: readonly number[], index: number): boolean {

@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { AsrException } from '@/Exception';
-import { WhisperSpecialTokens } from '@/InferenceModel/Asr';
+import { WhisperModelSettings } from '@/InferenceModel/Asr';
 
 const MODEL_DIR = path.join(__dirname, '..', '..', '..', 'fixtures-local', 'models', 'whisper-large-v3-turbo');
 
 const readJson = (fileName: string): unknown => JSON.parse(readFileSync(path.join(MODEL_DIR, fileName), 'utf-8'));
 
-describe(WhisperSpecialTokens, () => {
+describe(WhisperModelSettings, () => {
     it('reads the turbo model ids from its own generation config and added tokens', () => {
-        const tokens = WhisperSpecialTokens.fromAssets(readJson('generation_config.json'), readJson('added_tokens.json'));
+        const tokens = WhisperModelSettings.fromAssets(readJson('generation_config.json'), readJson('added_tokens.json'));
 
         expect(tokens.eosId).toBe(50257);
         expect(tokens.sotId).toBe(50258);
@@ -24,13 +24,13 @@ describe(WhisperSpecialTokens, () => {
     });
 
     it('builds the timestamps-mode transcribe prompt from the config ids', () => {
-        const tokens = WhisperSpecialTokens.fromAssets(readJson('generation_config.json'), readJson('added_tokens.json'));
+        const tokens = WhisperModelSettings.fromAssets(readJson('generation_config.json'), readJson('added_tokens.json'));
 
         expect(tokens.transcribePrompt('fr')).toEqual([50258, 50265, 50360]);
     });
 
     it('rejects an unknown language tag', () => {
-        const tokens = WhisperSpecialTokens.fromAssets(readJson('generation_config.json'), readJson('added_tokens.json'));
+        const tokens = WhisperModelSettings.fromAssets(readJson('generation_config.json'), readJson('added_tokens.json'));
 
         expect(() => tokens.languageId('klingon')).toThrow(AsrException);
     });
@@ -40,12 +40,12 @@ describe(WhisperSpecialTokens, () => {
         const incomplete = { ...config };
         delete incomplete.suppress_tokens;
 
-        expect(() => WhisperSpecialTokens.fromAssets(incomplete, readJson('added_tokens.json'))).toThrow(AsrException);
+        expect(() => WhisperModelSettings.fromAssets(incomplete, readJson('added_tokens.json'))).toThrow(AsrException);
     });
 
     it('rejects added tokens without any timestamp token', () => {
         const addedTokens = { '<|endoftext|>': 50257 };
 
-        expect(() => WhisperSpecialTokens.fromAssets(readJson('generation_config.json'), addedTokens)).toThrow(AsrException);
+        expect(() => WhisperModelSettings.fromAssets(readJson('generation_config.json'), addedTokens)).toThrow(AsrException);
     });
 });

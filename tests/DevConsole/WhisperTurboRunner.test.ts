@@ -1,7 +1,7 @@
 import { WhisperTurboRunner } from '@/DevConsole/Benchmark/WhisperTurboRunner';
 import type { AppLogger } from '@/Core/AppLogger';
 import { ExecuTorchException } from '@/Exception';
-import { WhisperDecodeMode, WhisperLogitProcessors, WhisperSpecialTokens } from '@/InferenceModel/Asr';
+import { TimestampsMode, WordChoiceRules, WhisperModelSettings } from '@/InferenceModel/Asr';
 import { ExecuTorchDimension } from '@/InferenceModel/ExecuTorch/ExecuTorchDimension';
 import { ExecuTorchParameter } from '@/InferenceModel/ExecuTorch/ExecuTorchParameter';
 import { ExecuTorchProgram } from '@/InferenceModel/ExecuTorch/ExecuTorchProgram';
@@ -171,7 +171,7 @@ const legacyStateSchemaWithKvOutput = (): ReadonlyMap<string, readonly ExecuTorc
     ]);
 
 const createRunner = (backend: FakeBackend, suppressTokens: readonly number[] = []): WhisperTurboRunner => {
-    const specialTokens = new WhisperSpecialTokens(
+    const specialTokens = new WhisperModelSettings(
         EOS_TOKEN,
         50258,
         50364,
@@ -186,7 +186,7 @@ const createRunner = (backend: FakeBackend, suppressTokens: readonly number[] = 
     return new WhisperTurboRunner(
         backend,
         { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
-        new WhisperLogitProcessors(specialTokens),
+        new WordChoiceRules(specialTokens),
     );
 };
 
@@ -234,7 +234,7 @@ describe(WhisperTurboRunner, () => {
     it('rejects a waveform whose length differs from the 30 s contract', async () => {
         const runner = await loadRunner(new FakeBackend());
 
-        expect(() => runner.runWindow('window_01', new Float32Array(1600), [], WhisperDecodeMode.NoTimestamps)).toThrow(ExecuTorchException);
+        expect(() => runner.runWindow('window_01', new Float32Array(1600), [], TimestampsMode.WithoutTimestamps)).toThrow(ExecuTorchException);
         runner.dispose();
     });
 
@@ -245,7 +245,7 @@ describe(WhisperTurboRunner, () => {
         const waveform = new Float32Array(WAVEFORM_SAMPLES);
 
         runner.beginMode();
-        const window = runner.runWindow('window_01', waveform, [{ seek: 0, tokens: REFERENCE }], WhisperDecodeMode.NoTimestamps);
+        const window = runner.runWindow('window_01', waveform, [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
 
         expect(window.nbSegments).toBe(1);
         expect(window.nbEncode).toBe(1);
@@ -267,7 +267,7 @@ describe(WhisperTurboRunner, () => {
         const runner = await loadRunner(backend);
 
         runner.beginMode();
-        runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], WhisperDecodeMode.NoTimestamps);
+        runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
         runner.dispose();
 
         const position = 2;
@@ -289,7 +289,7 @@ describe(WhisperTurboRunner, () => {
         const window = runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [
             { seek: 0, tokens: REFERENCE },
             { seek: 1440, tokens: secondSegment },
-        ], WhisperDecodeMode.Timestamps);
+        ], TimestampsMode.WithTimestamps);
 
         expect(backend.seeks).toEqual([0, 1440]);
         expect(window.nbEncode).toBe(2);
@@ -313,9 +313,9 @@ describe(WhisperTurboRunner, () => {
         const controlRunner = await loadRunner(controlBackend);
 
         suppressedRunner.beginMode();
-        const suppressed = suppressedRunner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], WhisperDecodeMode.NoTimestamps);
+        const suppressed = suppressedRunner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
         controlRunner.beginMode();
-        const control = controlRunner.runWindow('window_02', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], WhisperDecodeMode.NoTimestamps);
+        const control = controlRunner.runWindow('window_02', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
 
         // the model's raw argmax is 200 (the reference token) but the HF
         // suppress_tokens masking runs BEFORE the argmax: the prediction falls
@@ -333,7 +333,7 @@ describe(WhisperTurboRunner, () => {
         const runner = await loadRunner(backend);
 
         runner.beginMode();
-        const window = runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], WhisperDecodeMode.NoTimestamps);
+        const window = runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
 
         expect(window.nbTokensChecked).toBe(6);
         expect(window.nbTokensMatched).toBe(5);
@@ -346,7 +346,7 @@ describe(WhisperTurboRunner, () => {
         const runner = await loadRunner(backend);
 
         runner.beginMode();
-        runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], WhisperDecodeMode.NoTimestamps);
+        runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
 
         expect(backend.createdTensors.every((tensor) => tensor.isDisposed)).toBe(true);
         runner.dispose();
