@@ -36,6 +36,12 @@ export class Asr extends AbstractModel implements InferenceModel {
     public static readonly ENCODER_FRAME_MS = 80;
     public static readonly ENCODER_FRAME_SIZE = 640;
     public static readonly HIDDEN_STATE_SIZE = 1280;
+    /** Longest audio a single run() accepts: the frozen mel input frames at the
+     * mel frame shift. Upstream cutting must never hand more than this. */
+    public static readonly MAX_AUDIO_MS = Asr.FIXED_MEL_FRAMES * LogMelSpectrogramOptions.DEFAULT_FRAME_SHIFT_MS;
+    /** Identity of the deployed model bundle, stamped into each StreamTranscription. */
+    public static readonly MODEL_NAME = 'parakeet-tdt-0.6b-v3-int8';
+    public static readonly MODEL_VERSION = '3.1';
     private static readonly LOG_MEL_OPTIONS = LogMelSpectrogramOptions.create();
 
     private readonly decoderStep = (tokenId: number): Float32Array => {
@@ -113,9 +119,9 @@ export class Asr extends AbstractModel implements InferenceModel {
             encoderMs,
             decoderMs,
             totalMs,
-            iterationCount: decoded.iterationCount,
+            nbIterations: decoded.nbIterations,
             decoderSteps: decoded.decoderSteps,
-            tokenCount: decoded.tokenIds.length,
+            nbTokens: decoded.tokenIds.length,
             languageTag,
             firstPieces: decoded.tokenIds.slice(0, 8).map((tokenId) => pipeline.vocabulary.pieces[tokenId]),
         });
@@ -128,7 +134,7 @@ export class Asr extends AbstractModel implements InferenceModel {
             encoderMs,
             decoderMs,
             totalMs,
-            decoded.iterationCount,
+            decoded.nbIterations,
             decoded.decoderSteps,
             languageTag,
         );
