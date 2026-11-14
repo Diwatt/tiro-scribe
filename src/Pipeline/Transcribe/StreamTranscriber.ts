@@ -40,7 +40,7 @@ export class StreamTranscriber {
             asrMs: timings.getAsrMs(),
         });
 
-        const identity = this.engine.getCapabilities().identity;
+        const identity = this.engine.getProfile().identity;
 
         return new StreamTranscription(speechTurns, timings, identity.name, identity.version);
     }

@@ -1,22 +1,40 @@
 /**
- * TokenScores – Editing helpers over the model's next-token scores
- * ("logits"): one score per vocabulary token, where the decode loop will pick
- * the highest. Setting a score to -Infinity forbids that token from ever
- * being picked, as long as any finite score remains. Out-of-range indices are
- * clamped instead of corrupting the typed array.
+ * TokenScores – The model's score for every vocabulary token at one
+ * generation step (the raw "logits"): the decode loop picks the highest.
+ * Forbidding a token sets its score to -Infinity so it can never be picked
+ * while any finite score remains. Out-of-range ids are clamped instead of
+ * corrupting the typed array.
  */
 export class TokenScores {
-    public static forbidToken(logits: Float32Array, tokenIndex: number): void {
-        if (tokenIndex >= 0 && tokenIndex < logits.length) {
-            logits[tokenIndex] = -Infinity;
+    public constructor(public readonly values: Float32Array) {}
+
+    public forbid(tokenId: number): void {
+        if (tokenId >= 0 && tokenId < this.values.length) {
+            this.values[tokenId] = -Infinity;
         }
     }
 
-    public static forbidRange(logits: Float32Array, startIndex: number, endExclusive: number): void {
-        const first = Math.max(startIndex, 0);
-        const last = Math.min(endExclusive, logits.length);
-        for (let index = first; index < last; index++) {
-            logits[index] = -Infinity;
+    public forbidRange(firstTokenId: number, endTokenId: number): void {
+        const first = Math.max(firstTokenId, 0);
+        const end = Math.min(endTokenId, this.values.length);
+        for (let tokenId = first; tokenId < end; tokenId++) {
+            this.values[tokenId] = -Infinity;
         }
+    }
+
+    public getNbTokens(): number {
+        return this.values.length;
+    }
+
+    /** The highest-scored token; the lowest id wins a tie. */
+    public pickBest(): number {
+        let best = 0;
+        for (let tokenId = 1; tokenId < this.values.length; tokenId++) {
+            if (this.values[tokenId] > this.values[best]) {
+                best = tokenId;
+            }
+        }
+
+        return best;
     }
 }

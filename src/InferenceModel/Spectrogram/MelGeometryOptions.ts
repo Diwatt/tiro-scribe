@@ -7,15 +7,15 @@ import { SpectrogramException } from '@/Exception';
 export abstract class MelGeometryOptions {
     protected constructor(
         public readonly sampleRateHz: number,
-        public readonly bandCount: number,
+        public readonly nbBands: number,
         public readonly frameShiftMs: number,
         public readonly frameLengthMs: number,
     ) {
         if (sampleRateHz <= 0) {
             throw new SpectrogramException(`Sample rate must be positive, received ${sampleRateHz}`);
         }
-        if (bandCount <= 0) {
-            throw new SpectrogramException(`Band count must be positive, received ${bandCount}`);
+        if (nbBands <= 0) {
+            throw new SpectrogramException(`Band count must be positive, received ${nbBands}`);
         }
         if (frameShiftMs <= 0) {
             throw new SpectrogramException(`Frame shift must be positive, received ${frameShiftMs}`);

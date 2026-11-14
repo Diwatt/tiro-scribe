@@ -1,4 +1,4 @@
-export { DatedText } from '../InferenceModel/Asr';
+export { TimedText } from '../InferenceModel/Asr';
 export { AsrInputSource } from './AsrInputSource';
 export { AsrRunInput } from './Cut/AsrRunInput';
 export { AsrRunInputBuilder } from './Cut/AsrRunInputBuilder';
@@ -11,7 +11,7 @@ export { AudioPhraseWindow } from './Cut/AudioPhraseWindow';
 export { AudioSegment } from './Cut/AudioSegment';
 export { PreRoll } from './Cut/PreRoll';
 export { VadWindowFramer } from './Cut/VadWindowFramer';
-export { AttributedDatedText } from './Diarize/AttributedDatedText';
+export { AttributedTimedText } from './Diarize/AttributedTimedText';
 export { EncounterDiarizer } from './Diarize/EncounterDiarizer';
 export { EncounterDiarizerFactory } from './Diarize/EncounterDiarizerFactory';
 export { PhraseSpeaker } from './Diarize/PhraseSpeaker';

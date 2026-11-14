@@ -22,7 +22,7 @@ export class MelSpectrogramModule implements MelSpectrogramModuleInterface {
         return nativeModule.computeLogMelSpectrogram(
             MelSpectrogramModule.toArrayBuffer(pcm16Bytes),
             options.sampleRateHz,
-            options.bandCount,
+            options.nbBands,
             options.frameShiftMs,
             options.frameLengthMs,
             options.preemphCoeff,
@@ -35,7 +35,7 @@ export class MelSpectrogramModule implements MelSpectrogramModuleInterface {
         return nativeModule.computeMelFilterBank(
             MelSpectrogramModule.toArrayBuffer(pcm16Bytes),
             options.sampleRateHz,
-            options.bandCount,
+            options.nbBands,
             options.frameShiftMs,
             options.frameLengthMs,
         );

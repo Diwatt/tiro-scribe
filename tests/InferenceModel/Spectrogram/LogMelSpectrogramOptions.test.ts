@@ -6,7 +6,7 @@ describe('LogMelSpectrogramOptions', () => {
         const options = LogMelSpectrogramOptions.create();
 
         expect(options.sampleRateHz).toBe(LogMelSpectrogramOptions.DEFAULT_SAMPLE_RATE_HZ);
-        expect(options.bandCount).toBe(LogMelSpectrogramOptions.DEFAULT_BAND_COUNT);
+        expect(options.nbBands).toBe(LogMelSpectrogramOptions.DEFAULT_NB_BANDS);
         expect(options.frameShiftMs).toBe(LogMelSpectrogramOptions.DEFAULT_FRAME_SHIFT_MS);
         expect(options.frameLengthMs).toBe(LogMelSpectrogramOptions.DEFAULT_FRAME_LENGTH_MS);
         expect(options.preemphCoeff).toBe(LogMelSpectrogramOptions.DEFAULT_PREEMPH_COEFF);

@@ -22,15 +22,15 @@ const makeEngine = (metric?: AsrRunMetric): { engine: ParakeetEngine; asr: Retur
 const audioOfMs = (durationMs: number): Float32Array => new Float32Array(Math.round((durationMs / 1000) * SAMPLE_RATE_HZ));
 
 describe(ParakeetEngine, () => {
-    it('exposes the Asr statics as capabilities without loading the model', () => {
+    it('exposes the Asr statics as profile without loading the model', () => {
         const { engine } = makeEngine();
 
-        const capabilities = engine.getCapabilities();
+        const profile = engine.getProfile();
 
-        expect(capabilities.identity.name).toBe(Asr.MODEL_NAME);
-        expect(capabilities.identity.version).toBe(Asr.MODEL_VERSION);
-        expect(capabilities.maxAudioMs).toBe(Asr.MAX_AUDIO_MS);
-        expect(capabilities.timestamps).toBe(false);
+        expect(profile.identity.name).toBe(Asr.MODEL_NAME);
+        expect(profile.identity.version).toBe(Asr.MODEL_VERSION);
+        expect(profile.maxAudioMs).toBe(Asr.MAX_AUDIO_MS);
+        expect(profile.hasTimestamps).toBe(false);
     });
 
     it('yields one full-input segment with the metric text and the greedy confidence', async () => {
@@ -47,17 +47,17 @@ describe(ParakeetEngine, () => {
         expect(transcription.languageProbability).toBeNull();
     });
 
-    it('reports the metric token activity as diagnostics', async () => {
+    it('reports the metric token activity as a report', async () => {
         const { engine } = makeEngine();
 
         const transcription = await engine.transcribe(audioOfMs(1000), new AsrTranscribeOptions('fr'));
 
-        expect(transcription.diagnostics.nbEncode).toBe(1);
-        expect(transcription.diagnostics.nbDecodeSteps).toBe(2);
-        expect(transcription.diagnostics.nbGeneratedTokens).toBe(2);
-        expect(transcription.diagnostics.isTruncated).toBe(false);
-        expect(transcription.diagnostics.nbLoopBreaks).toBe(0);
-        expect(transcription.diagnostics.wallMs).toBeGreaterThanOrEqual(0);
+        expect(transcription.report.nbEncodes).toBe(1);
+        expect(transcription.report.nbDecodeSteps).toBe(2);
+        expect(transcription.report.nbGeneratedTokens).toBe(2);
+        expect(transcription.report.isTruncated).toBe(false);
+        expect(transcription.report.nbLoopBreaks).toBe(0);
+        expect(transcription.report.wallMs).toBeGreaterThanOrEqual(0);
     });
 
     it('rejects audio past the frozen input length', async () => {

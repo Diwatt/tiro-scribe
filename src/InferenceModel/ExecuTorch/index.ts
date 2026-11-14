@@ -15,7 +15,7 @@ export {
     ExecuTorchRuntime,
     type ExecuTorchTensor,
 } from './ExecuTorchRuntime';
-export { FixedWindow } from './FixedWindow';
+export { FixedLengthBuffer } from './FixedLengthBuffer';
 // NOTE: ReactNativeExecuTorchBackend is intentionally NOT exported here – it
 // statically imports the native module, which must only load through the
 // dynamic import in Runtime.createModel (never in test graphs).

@@ -1,8 +1,8 @@
-import { DatedText } from '@/InferenceModel/Asr';
+import { TimedText } from '@/InferenceModel/Asr';
 import { PhraseSpeaker } from '../../src/Pipeline/Diarize/PhraseSpeaker';
 import { SpeakerTimeline } from '../../src/Pipeline/Diarize/SpeakerTimeline';
 
-const unit = (startMs: number, endMs: number): DatedText => new DatedText(startMs, endMs, 'texte');
+const unit = (startMs: number, endMs: number): TimedText => new TimedText(startMs, endMs, 'texte');
 
 const phraseSpeaker = (
     startMs: number,
@@ -21,8 +21,8 @@ describe('SpeakerTimeline', () => {
 
         expect(attribution.speakerLabel).toBe('therapist');
         expect(attribution.speakerConfidence).toBe(1);
-        expect(attribution.datedText.startMs).toBe(2000);
-        expect(attribution.datedText.endMs).toBe(4000);
+        expect(attribution.timedText.startMs).toBe(2000);
+        expect(attribution.timedText.endMs).toBe(4000);
     });
 
     it('dilutes a unit straddling two speakers without cutting it', () => {
@@ -30,7 +30,7 @@ describe('SpeakerTimeline', () => {
 
         expect(attribution.speakerLabel).toBe('patient');
         expect(attribution.speakerConfidence).toBeCloseTo(4000 / 6000, 5);
-        expect(attribution.datedText.endMs).toBe(14000);
+        expect(attribution.timedText.endMs).toBe(14000);
     });
 
     it('splits the confidence evenly on an exact tie and keeps the earlier phraseSpeaker', () => {
@@ -84,7 +84,7 @@ describe('SpeakerTimeline', () => {
         ]);
         const units = [unit(500, 1500), unit(6500, 7500), unit(13000, 15000), unit(19000, 21000)];
 
-        const attributions = units.map((datedText) => timeline.attribute(datedText));
+        const attributions = units.map((timedText) => timeline.attribute(timedText));
 
         expect(attributions).toHaveLength(units.length);
         for (const attribution of attributions) {

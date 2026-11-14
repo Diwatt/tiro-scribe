@@ -12,7 +12,7 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { SpeechTurn } from '@/Entity';
 import type { AsrEngine } from '@/InferenceModel/Asr';
-import { AsrEngineCapabilities, AsrEngineIdentity, SpeechSegment, AsrTranscribeDiagnostics, AsrTranscribeOptions, AsrTranscription } from '@/InferenceModel/Asr';
+import { AsrEngineProfile, AsrEngineIdentity, SpeechSegment, AsrTranscribeReport, AsrTranscribeOptions, AsrTranscription } from '@/InferenceModel/Asr';
 import type { Vad } from '@/InferenceModel/Model';
 import { PcmSampleConverter } from '@/Math';
 import { AudioCutterPolicy } from '../../src/Pipeline/Cut/AudioCutterPolicy';
@@ -51,14 +51,14 @@ class FakeEngine implements AsrEngine {
                     [new SpeechSegment(0, durationMs, text, 1)],
                     'fr',
                     null,
-                    new AsrTranscribeDiagnostics(1, 1, 1, false, 0, 3),
+                    new AsrTranscribeReport(1, 1, 1, false, 0, 3),
                 ),
             );
         });
     }
 
-    public getCapabilities(): AsrEngineCapabilities {
-        return new AsrEngineCapabilities(FAKE_IDENTITY, CUTTER_POLICY.maxRunMs, false);
+    public getProfile(): AsrEngineProfile {
+        return new AsrEngineProfile(FAKE_IDENTITY, CUTTER_POLICY.maxRunMs, false);
     }
 
     public async initialize(): Promise<void> {}

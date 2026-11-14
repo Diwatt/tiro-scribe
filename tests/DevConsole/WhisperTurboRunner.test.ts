@@ -1,7 +1,7 @@
 import { WhisperTurboRunner } from '@/DevConsole/Benchmark/WhisperTurboRunner';
 import type { AppLogger } from '@/Core/AppLogger';
 import { ExecuTorchException } from '@/Exception';
-import { TimestampsMode, WordChoiceRules, WhisperModelSettings } from '@/InferenceModel/Asr';
+import { TimestampsMode, TokenRules, WhisperModelSettings } from '@/InferenceModel/Asr';
 import { ExecuTorchDimension } from '@/InferenceModel/ExecuTorch/ExecuTorchDimension';
 import { ExecuTorchParameter } from '@/InferenceModel/ExecuTorch/ExecuTorchParameter';
 import { ExecuTorchProgram } from '@/InferenceModel/ExecuTorch/ExecuTorchProgram';
@@ -171,7 +171,7 @@ const legacyStateSchemaWithKvOutput = (): ReadonlyMap<string, readonly ExecuTorc
     ]);
 
 const createRunner = (backend: FakeBackend, suppressTokens: readonly number[] = []): WhisperTurboRunner => {
-    const specialTokens = new WhisperModelSettings(
+    const modelSettings = new WhisperModelSettings(
         EOS_TOKEN,
         50258,
         50364,
@@ -186,7 +186,7 @@ const createRunner = (backend: FakeBackend, suppressTokens: readonly number[] = 
     return new WhisperTurboRunner(
         backend,
         { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
-        new WordChoiceRules(specialTokens),
+        new TokenRules(modelSettings),
     );
 };
 

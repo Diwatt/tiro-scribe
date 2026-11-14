@@ -5,9 +5,9 @@ import { Container } from '@/Core/Container';
 import { SpeechTurn } from '@/Entity';
 import { Therapist } from '@/Entity/Therapist';
 import { NoActiveTherapistException } from '@/Exception';
-import type { AttributedDatedText } from '@/Pipeline';
+import type { AttributedTimedText } from '@/Pipeline';
 import {
-    DatedText,
+    TimedText,
     EncounterDiarizer,
     EncounterDiarizerFactory,
     SpeakerTimeline,
@@ -137,16 +137,16 @@ export class EncounterTranscribe {
                 matrixCols: reference.projectionMatrix[0].length,
             });
             const diarizer = await this.encounterDiarizerFactory.create();
-            const datedTexts = speechTurns.map((speechTurn) =>
-                new DatedText(speechTurn.startTime, speechTurn.endTime, speechTurn.text),
+            const timedTexts = speechTurns.map((speechTurn) =>
+                new TimedText(speechTurn.startTime, speechTurn.endTime, speechTurn.text),
             );
             const attributed = await diarizer.attributeSpeakers(
-                datedTexts,
+                timedTexts,
                 this.lastTranscribedPath ?? this.datPath$.get(),
                 reference,
             );
             const attributedTurns = speechTurns.map((speechTurn, index) =>
-                EncounterTranscribe.withAttribution(speechTurn, attributed[index] as AttributedDatedText),
+                EncounterTranscribe.withAttribution(speechTurn, attributed[index] as AttributedTimedText),
             );
 
             this.state$.speechTurns.set(attributedTurns);
@@ -167,7 +167,7 @@ export class EncounterTranscribe {
     }
 
     /** Rebuilds one speechTurn with its diarization outcome (label + speaker confidence). */
-    private static withAttribution(speechTurn: SpeechTurn, attribution: AttributedDatedText): SpeechTurn {
+    private static withAttribution(speechTurn: SpeechTurn, attribution: AttributedTimedText): SpeechTurn {
         return new SpeechTurn(
             speechTurn.id,
             speechTurn.startTime,

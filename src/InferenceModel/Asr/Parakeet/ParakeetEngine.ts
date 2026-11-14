@@ -1,9 +1,9 @@
 import { AsrException } from '@/Exception';
 import { Asr } from '../../Model/Asr';
 import type { AsrEngine } from '../AsrEngine';
-import { AsrEngineCapabilities } from '../Engine/AsrEngineCapabilities';
+import { AsrEngineProfile } from '../Engine/AsrEngineProfile';
 import { AsrEngineIdentity } from '../Engine/AsrEngineIdentity';
-import { AsrTranscribeDiagnostics } from '../Engine/AsrTranscribeDiagnostics';
+import { AsrTranscribeReport } from '../Engine/AsrTranscribeReport';
 import type { AsrTranscribeOptions } from '../Engine/AsrTranscribeOptions';
 import { AsrTranscription } from '../Engine/AsrTranscription';
 import { SpeechSegment } from '../Transcript/SpeechSegment';
@@ -26,8 +26,8 @@ export class ParakeetEngine implements AsrEngine {
         await this.asr.dispose();
     }
 
-    public getCapabilities(): AsrEngineCapabilities {
-        return new AsrEngineCapabilities(
+    public getProfile(): AsrEngineProfile {
+        return new AsrEngineProfile(
             new AsrEngineIdentity(Asr.MODEL_NAME, Asr.MODEL_VERSION),
             Asr.MAX_AUDIO_MS,
             false,
@@ -44,7 +44,7 @@ export class ParakeetEngine implements AsrEngine {
 
     public async transcribe(audio: Float32Array, options: AsrTranscribeOptions): Promise<AsrTranscription> {
         const startedAtMs = Date.now();
-        ParakeetEngine.validateAudio(audio, this.getCapabilities().maxAudioMs);
+        ParakeetEngine.validateAudio(audio, this.getProfile().maxAudioMs);
         ParakeetEngine.validateLanguage(options.language);
         const metric = await this.asr.run(audio);
         const durationMs = Math.round((audio.length / ParakeetEngine.SAMPLE_RATE_HZ) * 1000);
@@ -54,7 +54,7 @@ export class ParakeetEngine implements AsrEngine {
             [segment],
             metric.languageTag,
             null,
-            new AsrTranscribeDiagnostics(
+            new AsrTranscribeReport(
                 1,
                 metric.decoderSteps,
                 metric.tokenIds.length,

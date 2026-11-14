@@ -5,8 +5,8 @@ import dayjs from 'dayjs';
 import { Asr } from '@/InferenceModel/Model';
 import { Biocode, TherapistVoiceReference } from '@/InferenceModel/Speaker';
 import { PipelineTimings } from '../../src/Pipeline/PipelineTimings';
-import { AttributedDatedText } from '../../src/Pipeline/Diarize/AttributedDatedText';
-import { DatedText } from '@/InferenceModel/Asr';
+import { AttributedTimedText } from '../../src/Pipeline/Diarize/AttributedTimedText';
+import { TimedText } from '@/InferenceModel/Asr';
 import { StreamTranscription } from '../../src/Pipeline/Transcribe/StreamTranscription';
 import { EncounterTranscribe } from '../../src/DevConsole/State/EncounterTranscribe';
 import type { StreamTranscriber } from '../../src/Pipeline/Transcribe/StreamTranscriber';
@@ -54,8 +54,8 @@ interface DiarizeDeps {
 const makeDiarizeDeps = (): DiarizeDeps => {
     const diarizer = {
         attributeSpeakers: jest.fn(
-            async (datedTexts: DatedText[]): Promise<AttributedDatedText[]> =>
-                datedTexts.map((datedText) => new AttributedDatedText(datedText, 'therapist', 1)),
+            async (timedTexts: TimedText[]): Promise<AttributedTimedText[]> =>
+                timedTexts.map((timedText) => new AttributedTimedText(timedText, 'therapist', 1)),
         ),
     };
     const enrollment = {
@@ -203,14 +203,14 @@ describe('EncounterTranscribe', () => {
             const snapshot = state.state$.get();
             expect(deps.enrollment.findVoiceReference).toHaveBeenCalledTimes(1);
             expect(deps.diarizer.attributeSpeakers).toHaveBeenCalledTimes(1);
-            const [datedTexts, path, reference] = jest.mocked(deps.diarizer.attributeSpeakers).mock.calls[0];
+            const [timedTexts, path, reference] = jest.mocked(deps.diarizer.attributeSpeakers).mock.calls[0];
             expect(path).toBe('/fixtures/session.dat');
             expect(reference).toBeInstanceOf(TherapistVoiceReference);
             expect((reference as TherapistVoiceReference).biocode.projectedVector).toEqual([0.5, 0.5, 0.5, 0.5]);
             expect((reference as TherapistVoiceReference).projectionMatrix).toEqual([[1, 0], [0, 1]]);
-            expect(datedTexts[0].startMs).toBe(0);
-            expect(datedTexts[0].endMs).toBe(1200);
-            expect(datedTexts[0].text).toBe('transcribed:/fixtures/session.dat');
+            expect(timedTexts[0].startMs).toBe(0);
+            expect(timedTexts[0].endMs).toBe(1200);
+            expect(timedTexts[0].text).toBe('transcribed:/fixtures/session.dat');
             expect(snapshot.speechTurns[0].speakerLabel).toBe('therapist');
             expect(snapshot.speechTurns[0].speakerConfidence).toBe(1);
             expect(snapshot.diarized).toBe(true);
@@ -234,10 +234,10 @@ describe('EncounterTranscribe', () => {
             await state.diarizeLast();
 
             expect(deps.diarizer.attributeSpeakers).toHaveBeenCalledTimes(1);
-            const [datedTexts, path] = jest.mocked(deps.diarizer.attributeSpeakers).mock.calls[0];
-            expect(datedTexts[0].text).toBe('restored turn');
-            expect(datedTexts[0].startMs).toBe(500);
-            expect(datedTexts[0].endMs).toBe(2500);
+            const [timedTexts, path] = jest.mocked(deps.diarizer.attributeSpeakers).mock.calls[0];
+            expect(timedTexts[0].text).toBe('restored turn');
+            expect(timedTexts[0].startMs).toBe(500);
+            expect(timedTexts[0].endMs).toBe(2500);
             expect(path).toBe('/fixtures/restored.dat');
             expect(state.encounterUuid$.get()).toBe('enc-recorded');
             expect(state.state$.get().diarized).toBe(true);

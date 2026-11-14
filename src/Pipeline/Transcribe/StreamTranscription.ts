@@ -4,7 +4,7 @@ import type { PipelineTimings } from '../PipelineTimings';
 /**
  * StreamTranscription - speechTurns of one StreamTranscriber run, the
  * cumulative phase timings of the pull pipeline that produced them and the
- * identity of the ASR engine that ran (read from its capabilities, so the
+ * identity of the ASR engine that ran (read from its profile, so the
  * persisted Transcription carries the model actually used).
  */
 export class StreamTranscription {

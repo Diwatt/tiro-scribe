@@ -7,8 +7,8 @@ import type {
 } from '@/InferenceModel/Speaker';
 import type { AsrInputSource } from '../AsrInputSource';
 import { PipelineTimings } from '../PipelineTimings';
-import type { DatedText } from '@/InferenceModel/Asr';
-import { AttributedDatedText } from './AttributedDatedText';
+import type { TimedText } from '@/InferenceModel/Asr';
+import { AttributedTimedText } from './AttributedTimedText';
 import { PhraseSpeaker } from './PhraseSpeaker';
 import { SpeakerTimeline } from './SpeakerTimeline';
 
@@ -43,14 +43,14 @@ export class EncounterDiarizer {
      * an attribution (zero loss) and keeps its bounds.
      */
     public async attributeSpeakers(
-        datedTexts: readonly DatedText[],
+        timedTexts: readonly TimedText[],
         encryptedPath: string,
         voiceReference: TherapistVoiceReference,
-    ): Promise<AttributedDatedText[]> {
+    ): Promise<AttributedTimedText[]> {
         const timeline = await this.buildTimeline(encryptedPath, voiceReference);
         const attributed = timeline.getPhraseSpeakers().length
-            ? datedTexts.map((datedText) => timeline.attribute(datedText))
-            : datedTexts.map((datedText) => new AttributedDatedText(datedText, EncounterDiarizer.PATIENT, 0));
+            ? timedTexts.map((timedText) => timeline.attribute(timedText))
+            : timedTexts.map((timedText) => new AttributedTimedText(timedText, EncounterDiarizer.PATIENT, 0));
         const nbTherapistTexts = attributed.filter((unit) => unit.speakerLabel === EncounterDiarizer.THERAPIST).length;
         const nbDilutedTexts = attributed.filter(
             (unit) => unit.speakerConfidence < SpeakerTimeline.MEASURED_CONFIDENCE,

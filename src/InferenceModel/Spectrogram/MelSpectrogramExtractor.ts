@@ -29,7 +29,7 @@ export class MelSpectrogramExtractor implements MelSpectrogramExtractorInterface
         const pcm16Bytes = MelSpectrogramExtractor.toLittleEndianBytes(pcm16Samples);
         const payload = await this.nativeModule.computeLogMelSpectrogram(options, pcm16Bytes);
 
-        return MelSpectrogram.fromNative(payload, options.bandCount);
+        return MelSpectrogram.fromNative(payload, options.nbBands);
     }
 
     public async extractMelFilterBank(
@@ -39,7 +39,7 @@ export class MelSpectrogramExtractor implements MelSpectrogramExtractorInterface
         const pcm16Bytes = MelSpectrogramExtractor.toLittleEndianBytes(pcm16Samples);
         const payload = await this.nativeModule.computeMelFilterBank(options, pcm16Bytes);
 
-        return MelSpectrogram.fromNative(payload, options.bandCount);
+        return MelSpectrogram.fromNative(payload, options.nbBands);
     }
 
     private static toLittleEndianBytes(pcm16Samples: Int16Array): Uint8Array {

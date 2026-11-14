@@ -1,4 +1,4 @@
-import { TokenScores } from './TokenScores';
+import type { TokenScores } from './TokenScores';
 import type { WhisperModelSettings } from './WhisperModelSettings';
 
 /**
@@ -10,15 +10,15 @@ import type { WhisperModelSettings } from './WhisperModelSettings';
  * generation_config.json via WhisperModelSettings.
  */
 export class ForbiddenTokens {
-    public constructor(private readonly specialTokens: WhisperModelSettings) {}
+    public constructor(private readonly modelSettings: WhisperModelSettings) {}
 
-    public apply(logits: Float32Array, isFirstGeneratedStep: boolean): void {
-        for (const token of this.specialTokens.suppressTokens) {
-            TokenScores.forbidToken(logits, token);
+    public apply(scores: TokenScores, isFirstGeneratedStep: boolean): void {
+        for (const tokenId of this.modelSettings.suppressTokens) {
+            scores.forbid(tokenId);
         }
         if (isFirstGeneratedStep) {
-            for (const token of this.specialTokens.beginSuppressTokens) {
-                TokenScores.forbidToken(logits, token);
+            for (const tokenId of this.modelSettings.beginSuppressTokens) {
+                scores.forbid(tokenId);
             }
         }
     }
