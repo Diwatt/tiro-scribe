@@ -1,11 +1,11 @@
 /**
- * FormValidator – Validation for the onboarding wizard. Uses Schema for form shape.
+ * FormValidator – Validation for the onboarding wizard. Uses OnboardingSchema for form shape.
  */
 
 import type { ZodType } from 'zod';
-import type { OnboardingFormData } from './Schema';
-import { Schema } from './Schema';
-import type { ValidationResult } from './Types';
+import type { OnboardingFormData } from './OnboardingSchema';
+import { OnboardingSchema } from './OnboardingSchema';
+import type { ValidationResult } from './OnboardingStep';
 
 export type ProfileStepData = Pick<OnboardingFormData, 'language' | 'qualifications' | 'experience' | 'methods'>;
 
@@ -16,11 +16,11 @@ export class FormValidator {
         if (scope === 'profile') {
             return this.validateProfile(data);
         }
-        return this.runValidation(data, Schema.form);
+        return this.runValidation(data, OnboardingSchema.form);
     }
 
     public validateProfile(data: ProfileStepData): ValidationResult {
-        const profileSchema = Schema.formBase.pick({
+        const profileSchema = OnboardingSchema.formBase.pick({
             language: true,
             qualifications: true,
             experience: true,

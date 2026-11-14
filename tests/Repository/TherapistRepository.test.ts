@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import { Therapist } from '@/Entity/Therapist';
 import { MasterKeyVault, VaultKeyPresence } from '@/Security/MasterKeyVault';
-import { TherapistSessionStatus } from '@/Repository/TherapistRepository';
+import { TherapistAccessStatus } from '@/Repository/TherapistRepository';
 import { createTestOrm } from '../helpers/mikroOrm';
 
 describe('TherapistRepository', () => {
@@ -23,13 +23,13 @@ describe('TherapistRepository', () => {
         await orm.close(true);
     });
 
-    test('getSessionStatus is NoTherapist without a therapist', async () => {
+    test('getAccessStatus is NoTherapist without a therapist', async () => {
         const orm = await createTestOrm([Therapist]);
-        expect(await orm.em.getRepository(Therapist).getSessionStatus()).toBe(TherapistSessionStatus.NoTherapist);
+        expect(await orm.em.getRepository(Therapist).getAccessStatus()).toBe(TherapistAccessStatus.NoTherapist);
         await orm.close(true);
     });
 
-    test('getSessionStatus is Active when the vault holds the key', async () => {
+    test('getAccessStatus is Active when the vault holds the key', async () => {
         const fakeVault = { getKeyPresence: jest.fn().mockResolvedValue(VaultKeyPresence.Present), save: jest.fn() };
         Container.register(MasterKeyVault as never, () => fakeVault as never);
 
@@ -37,12 +37,12 @@ describe('TherapistRepository', () => {
         const repo = orm.em.getRepository(Therapist);
         await repo.persist(new Therapist());
 
-        expect(await repo.getSessionStatus()).toBe(TherapistSessionStatus.Active);
+        expect(await repo.getAccessStatus()).toBe(TherapistAccessStatus.Active);
         expect(fakeVault.getKeyPresence).toHaveBeenCalled();
         await orm.close(true);
     });
 
-    test('getSessionStatus is KeyMissing when the key is gone from an accessible keychain (restore, never onboard)', async () => {
+    test('getAccessStatus is KeyMissing when the key is gone from an accessible keychain (restore, never onboard)', async () => {
         const fakeVault = { getKeyPresence: jest.fn().mockResolvedValue(VaultKeyPresence.Absent), save: jest.fn() };
         Container.register(MasterKeyVault as never, () => fakeVault as never);
 
@@ -50,11 +50,11 @@ describe('TherapistRepository', () => {
         const repo = orm.em.getRepository(Therapist);
         await repo.persist(new Therapist());
 
-        expect(await repo.getSessionStatus()).toBe(TherapistSessionStatus.KeyMissing);
+        expect(await repo.getAccessStatus()).toBe(TherapistAccessStatus.KeyMissing);
         await orm.close(true);
     });
 
-    test('getSessionStatus is VaultInaccessible when the keychain is unreadable', async () => {
+    test('getAccessStatus is VaultInaccessible when the keychain is unreadable', async () => {
         const fakeVault = {
             getKeyPresence: jest.fn().mockResolvedValue(VaultKeyPresence.VaultInaccessible),
             save: jest.fn(),
@@ -65,7 +65,7 @@ describe('TherapistRepository', () => {
         const repo = orm.em.getRepository(Therapist);
         await repo.persist(new Therapist());
 
-        expect(await repo.getSessionStatus()).toBe(TherapistSessionStatus.VaultInaccessible);
+        expect(await repo.getAccessStatus()).toBe(TherapistAccessStatus.VaultInaccessible);
         await orm.close(true);
     });
 });

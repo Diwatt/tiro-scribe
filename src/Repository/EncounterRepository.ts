@@ -8,7 +8,7 @@ import { Encounter } from '@/Entity/Encounter';
 import { Therapist } from '@/Entity/Therapist';
 import type { SpeechTurn } from '@/Entity/Transcription';
 import type { Transcription } from '@/Entity/Transcription';
-import { EncounterStatus } from '@/Entity/Type';
+import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { EncounterNotFound } from '@/Exception/EncounterNotFound';
 import { AbstractRepository } from './AbstractRepository';
 

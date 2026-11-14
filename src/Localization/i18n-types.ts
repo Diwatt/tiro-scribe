@@ -179,7 +179,7 @@ type RootTranslation = {
         /** Transcript */
         title: string;
     };
-    subjects: {
+    patients: {
         /** Search subjects... */
         searchPlaceholder: string;
         /** Last encounter: */
@@ -233,7 +233,7 @@ type RootTranslation = {
         /** Encounters */
         tabEncounters: string;
         /** Subjects */
-        tabSubjects: string;
+        tabPatients: string;
         /** Settings */
         tabSettings: string;
         /** Back */
@@ -565,7 +565,7 @@ type RootTranslation = {
         /** Generate */
         generate: string;
         /** Subject */
-        subject: string;
+        patient: string;
         /** You */
         you: string;
         /** {days} days after the previous one */
@@ -619,7 +619,7 @@ type RootTranslation = {
         /** The closest is {name}, without certainty. Who is it? */
         unknownBody: RequiredParams<'name'>;
         /** New subject */
-        newSubject: string;
+        newPatient: string;
         /** It is {name} */
         itIs: RequiredParams<'name'>;
         /** Other subject… */
@@ -653,7 +653,7 @@ type RootTranslation = {
         /** The file leaves the phone only through the share sheet you choose. */
         footnote: string;
     };
-    subjectList: {
+    patientList: {
         /** Subjects */
         title: string;
         /** Recognised by voice · no name stored */
@@ -667,7 +667,7 @@ type RootTranslation = {
         /** Subjects appear after their first analysed encounter. */
         empty: string;
     };
-    subjectSheet: {
+    patientSheet: {
         /** Recognised by voice · {count} encounters */
         recognised: RequiredParams<'count'>;
         /** First encounter */
@@ -1138,7 +1138,7 @@ export type TranslationFunctions = {
         /** Transcript */
         title: () => LocalizedString;
     };
-    subjects: {
+    patients: {
         /** Search subjects... */
         searchPlaceholder: () => LocalizedString;
         /** Last encounter: */
@@ -1192,7 +1192,7 @@ export type TranslationFunctions = {
         /** Encounters */
         tabEncounters: () => LocalizedString;
         /** Subjects */
-        tabSubjects: () => LocalizedString;
+        tabPatients: () => LocalizedString;
         /** Settings */
         tabSettings: () => LocalizedString;
         /** Back */
@@ -1524,7 +1524,7 @@ export type TranslationFunctions = {
         /** Generate */
         generate: () => LocalizedString;
         /** Subject */
-        subject: () => LocalizedString;
+        patient: () => LocalizedString;
         /** You */
         you: () => LocalizedString;
         /** {days} days after the previous one */
@@ -1578,7 +1578,7 @@ export type TranslationFunctions = {
         /** The closest is {name}, without certainty. Who is it? */
         unknownBody: (arg: { name: unknown }) => LocalizedString;
         /** New subject */
-        newSubject: () => LocalizedString;
+        newPatient: () => LocalizedString;
         /** It is {name} */
         itIs: (arg: { name: unknown }) => LocalizedString;
         /** Other subject… */
@@ -1612,7 +1612,7 @@ export type TranslationFunctions = {
         /** The file leaves the phone only through the share sheet you choose. */
         footnote: () => LocalizedString;
     };
-    subjectList: {
+    patientList: {
         /** Subjects */
         title: () => LocalizedString;
         /** Recognised by voice · no name stored */
@@ -1626,7 +1626,7 @@ export type TranslationFunctions = {
         /** Subjects appear after their first analysed encounter. */
         empty: () => LocalizedString;
     };
-    subjectSheet: {
+    patientSheet: {
         /** Recognised by voice · {count} encounters */
         recognised: (arg: { count: unknown }) => LocalizedString;
         /** First encounter */

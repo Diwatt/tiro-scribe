@@ -14,5 +14,5 @@ export { UnlockGateScreen } from './Start/UnlockGateScreen';
 export { VaultInaccessibleScreen } from './Start/VaultInaccessibleScreen';
 export { VaultRecoveryScreen } from './Start/VaultRecoveryScreen';
 export { WelcomeScreen } from './Start/WelcomeScreen';
-export { SubjectsScreen } from './SubjectsScreen';
+export { PatientTabScreen } from './PatientTabScreen';
 export { TranscriptDetailScreen } from './TranscriptDetailScreen';

@@ -1,5 +1,5 @@
 /**
- * Tabs layout – Encounters, Subjects, Settings, on a floating translucent bar.
+ * Tabs layout – Encounters, Patients, Settings, on a floating translucent bar.
  */
 
 import { Tabs } from 'expo-router';
@@ -32,9 +32,9 @@ export default function TabsLayout(): React.JSX.Element {
                 }}
             />
             <Tabs.Screen
-                name="subjects"
+                name="patients"
                 options={{
-                    title: LL.shell.tabSubjects(),
+                    title: LL.shell.tabPatients(),
                     tabBarIcon: ({ color, size }) => <Users size={size} color={color} />,
                 }}
             />

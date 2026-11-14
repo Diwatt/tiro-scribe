@@ -2,7 +2,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { EncounterTab } from '@/Screen/Model';
+import { EncounterTab } from '@/Screen/Display';
 import { EncounterDetailScreen } from './Encounter/EncounterDetailScreen';
 import { EncounterSample } from './Encounter/EncounterSample';
 
@@ -12,7 +12,7 @@ export function TranscriptDetailScreen(): React.JSX.Element {
 
     return (
         <EncounterDetailScreen
-            subjectName={EncounterSample.SUBJECT_NAME}
+            patientName={EncounterSample.PATIENT_NAME}
             rank={EncounterSample.RANK}
             title={EncounterSample.TITLE}
             duration={`${EncounterSample.DURATION_MINUTES} min`}

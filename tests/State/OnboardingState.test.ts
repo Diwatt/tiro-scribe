@@ -10,8 +10,8 @@ import { DownloadState } from '@/InferenceModel/Download/Type';
 import { Downloader } from '@/InferenceModel/Downloader';
 import { Localization } from '@/Localization';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
-import { OnboardingState } from '@/State/Onboarding/State';
-import { OnboardingStep } from '@/State/Onboarding/Types';
+import { OnboardingState } from '@/State/Onboarding/OnboardingState';
+import { OnboardingStep } from '@/State/Onboarding/OnboardingStep';
 
 describe('OnboardingState', () => {
     beforeEach(() => {

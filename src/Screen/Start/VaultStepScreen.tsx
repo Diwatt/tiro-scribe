@@ -3,7 +3,7 @@ import type React from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Notice, PillButton, ProgressBar } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import type { LanguageOption } from '@/Screen/Model';
+import type { LanguageOption } from '@/Screen/Display';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';

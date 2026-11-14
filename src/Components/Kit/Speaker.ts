@@ -1,5 +1,5 @@
-/** Who speaks in a transcript line: the therapist (right) or the subject (left). */
+/** Who speaks in a transcript line: the therapist (right) or the patient (left). */
 export enum Speaker {
-    Subject = 'subject',
+    Patient = 'patient',
     Therapist = 'therapist',
 }

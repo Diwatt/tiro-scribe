@@ -11,7 +11,7 @@ import {
     RejectedMeasureKind,
     ShiftDirection,
     VoiceMeasure,
-} from '@/Screen/Model';
+} from '@/Screen/Display';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceMeasureRow } from './VoiceMeasureRow';
 import { VoiceMeasureWording } from './VoiceMeasureWording';
@@ -20,7 +20,7 @@ interface Props {
     voice: EncounterVoice;
 }
 
-/** Voice tab: the encounter against the subject's habit first, then its curves. Before the habit exists, habit zones are greyed. */
+/** Voice tab: the encounter against the patient's habit first, then its curves. Before the habit exists, habit zones are greyed. */
 export function EncounterVoiceTab({ voice }: Props): React.JSX.Element {
     const { LL, locale } = useLocalization();
     const { status, jointShift } = voice;

@@ -1,9 +1,9 @@
 import { observer } from '@legendapp/state/react';
 import type React from 'react';
 import { Container } from '@/Core/Container';
-import { CalibrationStatus } from '@/Screen/Model';
+import { CalibrationStatus } from '@/Screen/Display';
 import { VoiceStepScreen } from '@/Screen/Start/VoiceStepScreen';
-import { OnboardingState } from '@/State/Onboarding/State';
+import { OnboardingState } from '@/State/Onboarding/OnboardingState';
 
 interface Props {
     step: number;

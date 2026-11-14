@@ -13,7 +13,7 @@ import { DayjsType } from '@/Database/DayjsType';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { Therapist } from './Therapist';
 import type { Transcription } from './Transcription';
-import { EncounterStatus } from './Type';
+import { EncounterStatus } from './EncounterStatus';
 
 dayjs.extend(utc);
 

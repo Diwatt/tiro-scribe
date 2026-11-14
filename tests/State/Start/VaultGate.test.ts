@@ -5,7 +5,7 @@ import { Database } from '@/Database/Database';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { VaultAlreadyPresentException } from '@/Exception';
 import { DatabaseKeyfile } from '@/Security';
-import { StartupOrchestrator } from '@/State/StartupOrchestrator';
+import { AppStartup } from '@/State/AppStartup';
 import { VaultBootRoute, VaultGate } from '@/State/Start/VaultGate';
 
 jest.mock('@/Core/Container', () => ({
@@ -30,7 +30,7 @@ describe(VaultGate, () => {
     const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() } as unknown as AppLogger;
     const mockKeyfile = { exists: jest.fn(), delete: jest.fn() } as unknown as DatabaseKeyfile;
     const mockAppConfig = { databaseName: 'tiro-scribe.sqlite' } as AppConfig;
-    const mockOrchestrator = { run: jest.fn() } as unknown as StartupOrchestrator;
+    const mockOrchestrator = { run: jest.fn() } as unknown as AppStartup;
 
     const createGate = (): VaultGate => new VaultGate(mockKeyfile, mockAppConfig, mockOrchestrator, mockLogger);
 

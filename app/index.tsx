@@ -1,7 +1,7 @@
 /**
  * Gate screen – Single boot entry point.
  * Runs AppBoot once, shows spinner, redirects to the boot route; the
- * StartupOrchestrator state drives the post-bootstrap routing.
+ * AppStartup state drives the post-bootstrap routing.
  * No other screen mounts until this gate completes.
  */
 
@@ -13,12 +13,12 @@ import { Container } from '@/Core/Container';
 import { LaunchScreen } from '@/Screen/Start/LaunchScreen';
 import { AppBoot } from '../src/State/Start/AppBoot';
 import { Splash } from '../src/State/Start/Splash';
-import { StartupOrchestrator, StartupState } from '../src/State/StartupOrchestrator';
+import { AppStartup, StartupState } from '../src/State/AppStartup';
 
 export default observer(function GateScreen(): React.JSX.Element | null {
     const router = useRouter();
     const bootStarted = useRef(false);
-    const startupOrchestrator = useMemo(() => Container.get(StartupOrchestrator), []);
+    const appStartup = useMemo(() => Container.get(AppStartup), []);
     const splash = useMemo(() => Container.get(Splash), []);
 
     useEffect(() => {
@@ -36,7 +36,7 @@ export default observer(function GateScreen(): React.JSX.Element | null {
         })();
     }, [router, splash.hide]);
 
-    const state = startupOrchestrator.stateObservable.get();
+    const state = appStartup.stateObservable.get();
 
     useEffect(() => {
         if (state === StartupState.Booting) {
@@ -44,7 +44,7 @@ export default observer(function GateScreen(): React.JSX.Element | null {
         }
         splash.hide();
 
-        const route = StartupOrchestrator.routeFor(state);
+        const route = AppStartup.routeFor(state);
         if (route != null) {
             router.replace(route);
         }

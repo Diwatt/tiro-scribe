@@ -4,7 +4,7 @@ import utc from 'dayjs/plugin/utc';
 jest.mock('@legendapp/state', () => jest.requireActual('../stubs/LegendAppStateStub'));
 
 import { VoiceState } from '@/State/Onboarding/VoiceState';
-import type { PendingTherapistProvider } from '@/State/Onboarding/Types';
+import type { PendingTherapistProvider } from '@/State/Onboarding/OnboardingStep';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
 import { Downloader } from '@/InferenceModel/Downloader';

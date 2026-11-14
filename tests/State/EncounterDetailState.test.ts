@@ -69,7 +69,7 @@ describe('EncounterDetailState', () => {
             expect(snapshot.lines[0].time).toBe('02:14');
         });
 
-        it('maps patient and unassigned speech turns to Speaker.Subject', async () => {
+        it('maps patient and unassigned speech turns to Speaker.Patient', async () => {
             const state = await loadWithTurns([
                 makeSpeechTurn('patient', 10_000, 'Rather better.'),
                 makeSpeechTurn('unassigned', 20_000, 'I sleep more.'),
@@ -77,8 +77,8 @@ describe('EncounterDetailState', () => {
 
             const snapshot = state.snapshot$.get();
             expect(snapshot.lines).toHaveLength(2);
-            expect(snapshot.lines[0].speaker).toBe(Speaker.Subject);
-            expect(snapshot.lines[1].speaker).toBe(Speaker.Subject);
+            expect(snapshot.lines[0].speaker).toBe(Speaker.Patient);
+            expect(snapshot.lines[1].speaker).toBe(Speaker.Patient);
         });
 
         it('pads sub-ten-second times and keeps minutes above 59 readable', async () => {
@@ -113,7 +113,7 @@ describe('EncounterDetailState', () => {
 
             const snapshot = state.snapshot$.get();
             expect(snapshot.rank).toBe(1);
-            expect(snapshot.subjectName).toBe('Subject');
+            expect(snapshot.patientName).toBe('Subject');
             expect(snapshot.title).toBe('Wednesday 4 Nov · 10:30');
         });
 

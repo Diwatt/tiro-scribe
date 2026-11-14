@@ -6,7 +6,7 @@
  */
 
 import { Container } from '@/Core/Container';
-import { CryptoEngine } from './CryptoEngine';
+import { Cryptography } from './Cryptography';
 import { DatabaseKeyfile, type DatabaseKeyfileData } from './DatabaseKeyfile';
 import { EncryptedDatabaseKey } from './EncryptedDatabaseKey';
 import { RecoveryCode } from './RecoveryCode';
@@ -24,7 +24,7 @@ export class DatabaseKeyEncryption {
     private static readonly RECOVERY_SALT_TAG = 'dbkey_recovery';
 
     public constructor(
-        private readonly crypto: CryptoEngine,
+        private readonly crypto: Cryptography,
         private readonly recovery: RecoveryCode,
     ) {}
 
@@ -78,5 +78,5 @@ export class DatabaseKeyEncryption {
 
 Container.register(
     DatabaseKeyEncryption,
-    () => new DatabaseKeyEncryption(Container.get(CryptoEngine), Container.get(RecoveryCode)),
+    () => new DatabaseKeyEncryption(Container.get(Cryptography), Container.get(RecoveryCode)),
 );

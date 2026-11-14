@@ -91,7 +91,7 @@ const fr: Translation = {
     transcript: {
         title: 'Transcription',
     },
-    subjects: {
+    patients: {
         searchPlaceholder: 'Rechercher des sujets...',
         lastEncounter: 'Dernière rencontre :',
     },
@@ -124,7 +124,7 @@ const fr: Translation = {
     },
     shell: {
         tabEncounters: 'Séances',
-        tabSubjects: 'Sujets',
+        tabPatients: 'Sujets',
         tabSettings: 'Réglages',
         back: 'Retour',
         close: 'Fermer',
@@ -309,7 +309,7 @@ const fr: Translation = {
         summary: 'Mini-résumé',
         summaryDetail: 'Rédigé sur l\'appareil, à la demande',
         generate: 'Générer',
-        subject: 'Sujet',
+        patient: 'Sujet',
         you: 'Vous',
         sinceLast: '{days} j après la précédente',
         time: 'Horaire',
@@ -337,7 +337,7 @@ const fr: Translation = {
         summaryDetail: 'À la demande, depuis la séance',
         unknownTitle: 'Cette voix ne correspond à aucun sujet',
         unknownBody: 'La plus proche est celle du {name}, sans certitude. Qui est-ce ?',
-        newSubject: 'Nouveau sujet',
+        newPatient: 'Nouveau sujet',
         itIs: 'C\'est {name}',
         other: 'Autre sujet…',
         footnote: 'La reconnaissance compare l\'empreinte vocale, jamais le contenu. Vous pourrez corriger plus tard.',
@@ -356,7 +356,7 @@ const fr: Translation = {
         share: 'Partager…',
         footnote: 'Le fichier ne quitte le téléphone que par le partage que vous choisissez.',
     },
-    subjectList: {
+    patientList: {
         title: 'Sujets',
         subtitle: 'Reconnus à la voix · aucun nom stocké',
         search: 'Rechercher un sujet',
@@ -364,7 +364,7 @@ const fr: Translation = {
         sort: 'Trier',
         empty: 'Les sujets apparaissent après leur première séance analysée.',
     },
-    subjectSheet: {
+    patientSheet: {
         recognised: 'Reconnu à la voix · {count} séances',
         firstEncounter: 'Première séance',
         rhythm: 'Rythme moyen',

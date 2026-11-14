@@ -5,7 +5,7 @@ import { useFormContext } from 'react-hook-form';
 import { Container } from '@/Core/Container';
 import { RecoveryKitStepScreen } from '@/Screen/Start/RecoveryKitStepScreen';
 import type { OnboardingFormData } from '@/State/Onboarding';
-import { OnboardingState } from '@/State/Onboarding/State';
+import { OnboardingState } from '@/State/Onboarding/OnboardingState';
 
 interface Props {
     step: number;

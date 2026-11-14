@@ -2,7 +2,7 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
-import type { CreateTherapistInput } from '@/Security/TherapistForge';
+import type { CreateTherapistInput } from '@/Security/TherapistAccount';
 import { AudioFileEntry } from '../Data/AudioFileEntry';
 import type { AudioIngest } from '../Data/AudioIngest';
 import { AudioNotification } from '../Data/AudioNotification';

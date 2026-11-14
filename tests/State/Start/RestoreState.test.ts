@@ -8,8 +8,8 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
 import { TherapistRepository } from '@/Repository';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
-import { TherapistForge } from '@/Security/TherapistForge';
-import { StartupOrchestrator } from '@/State/StartupOrchestrator';
+import { TherapistAccount } from '@/Security/TherapistAccount';
+import { AppStartup } from '@/State/AppStartup';
 
 jest.mock('@/Core/Container', () => ({
     Container: { get: jest.fn(), register: jest.fn() },
@@ -31,9 +31,9 @@ describe('RestoreState', () => {
         findCurrent: jest.fn(),
         persist: jest.fn(),
     } as unknown as TherapistRepository;
-    const mockForge = { recover: jest.fn() } as unknown as TherapistForge;
+    const mockForge = { recover: jest.fn() } as unknown as TherapistAccount;
     const mockVault = { save: jest.fn() } as unknown as MasterKeyVault;
-    const mockOrchestrator = { run: jest.fn() } as unknown as StartupOrchestrator;
+    const mockOrchestrator = { run: jest.fn() } as unknown as AppStartup;
     const mockRouter = { replace: jest.fn() } as unknown as AppRouter;
 
     const therapist = { getUuid: () => 'thera-1' } as unknown as Therapist;

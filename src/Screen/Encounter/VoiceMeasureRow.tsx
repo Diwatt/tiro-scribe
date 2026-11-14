@@ -2,7 +2,7 @@ import type React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LevelDots, MeasureBar, RecentMark, RecentStrip } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import { DecimalLabel, HabitStatus, MeasureTrendKind, type VoiceMeasure } from '@/Screen/Model';
+import { DecimalLabel, HabitStatus, MeasureTrendKind, type VoiceMeasure } from '@/Screen/Display';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceMeasureWording } from './VoiceMeasureWording';
 
@@ -10,7 +10,7 @@ interface Props {
     measure: VoiceMeasure;
 }
 
-/** One measure against the subject's habit: value, recent encounters, usual band and, when out of it, size and persistence. */
+/** One measure against the patient's habit: value, recent encounters, usual band and, when out of it, size and persistence. */
 export function VoiceMeasureRow({ measure }: Props): React.JSX.Element {
     const { LL, locale } = useLocalization();
     const digits = measure.getFractionDigits();

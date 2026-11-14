@@ -1,7 +1,7 @@
 /**
  * ProjectionMatrixFactory - Bridge between crypto and linear algebra
  *
- * Takes raw deterministic bytes from CryptoEngine and produces an orthonormal
+ * Takes raw deterministic bytes from Cryptography and produces an orthonormal
  * projection matrix for speaker voice identity projection.
  */
 
@@ -9,18 +9,18 @@ import * as math from 'mathjs';
 import { AppConfig } from '@/Core/AppConfig';
 import { Container } from '@/Core/Container';
 import { InvalidDimensionError, InvalidMasterKeyException } from '../Exception';
-import { CryptoEngine } from '../Security/CryptoEngine';
+import { Cryptography } from '../Security/Cryptography';
 
 /**
  * ProjectionMatrixFactory creates orthonormal projection matrices from cryptographic keys.
- * Instance-based class that requires CryptoEngine dependency injection.
+ * Instance-based class that requires Cryptography dependency injection.
  */
 export class ProjectionMatrixFactory {
     /** Upper bound for inputDim/outputDim: beyond it, byte generation would exhaust memory. */
     public static readonly MAX_DIMENSION = 4096;
 
     public constructor(
-        private readonly crypto: CryptoEngine,
+        private readonly crypto: Cryptography,
         private readonly projectionSalt: string = 'biocode_projection',
     ) {}
 
@@ -48,8 +48,8 @@ export class ProjectionMatrixFactory {
     /**
      * Convert deterministic bytes to float array in [-1, 1]
      */
-    private convertBytesToFloats(masterKey: string, floatCount: number): number[] {
-        const count = Math.ceil(floatCount);
+    private convertBytesToFloats(masterKey: string, nbFloats: number): number[] {
+        const count = Math.ceil(nbFloats);
         const byteLength = count * 4;
         const randomBytes = this.crypto.generateDeterministicBytes(masterKey, this.projectionSalt, byteLength);
 
@@ -109,5 +109,5 @@ export class ProjectionMatrixFactory {
 Container.register(ProjectionMatrixFactory, () => {
     const appConfig = Container.get(AppConfig);
 
-    return new ProjectionMatrixFactory(new CryptoEngine(), appConfig.projectionSalt);
+    return new ProjectionMatrixFactory(new Cryptography(), appConfig.projectionSalt);
 });
