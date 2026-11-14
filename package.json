@@ -41,8 +41,7 @@
     "format:check": "biome format .",
     "lint": "biome lint . --diagnostic-level=error",
     "lint:fix": "biome lint --write .",
-    "check": "biome check .",
-    "check:fix": "biome check --write .",
+    "check": "tsc --noEmit && EXPO_OS=ios pnpm jest",
     "android": "expo run:android",
     "ios": "expo run:ios"
   },
