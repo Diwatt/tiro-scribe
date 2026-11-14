@@ -13,7 +13,7 @@ import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStat
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { EventLoop } from '@/Util/EventLoop';
 import { AbstractState } from './AbstractState';
-import type { PendingTherapistProvider } from './Types';
+import type { PendingTherapistProvider } from './OnboardingStep';
 
 export class VoiceState extends AbstractState {
     public readonly calibrationPhase = observable<'idle' | 'recording' | 'processing'>('idle');

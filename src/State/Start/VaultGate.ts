@@ -13,8 +13,8 @@ import { Database } from '@/Database/Database';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { ENTITY_CLASSES } from '@/Entity';
 import { VaultAlreadyPresentException } from '@/Exception';
-import { CryptoEngine, DatabaseKeyfile } from '@/Security';
-import { StartupOrchestrator } from '@/State/StartupOrchestrator';
+import { Cryptography, DatabaseKeyfile } from '@/Security';
+import { AppStartup } from '@/State/AppStartup';
 
 export enum VaultBootRoute {
     /** Keyfile and database present: normal auth-gated unlock. */
@@ -29,7 +29,7 @@ export class VaultGate {
     public constructor(
         private readonly keyfile: DatabaseKeyfile,
         private readonly appConfig: AppConfig,
-        private readonly startupOrchestrator: StartupOrchestrator,
+        private readonly appStartup: AppStartup,
         private readonly logger: AppLogger,
     ) {}
 
@@ -53,9 +53,9 @@ export class VaultGate {
      * (VaultRecoveryState.resetVaultFiles, after user confirmation). */
     public async createVault(): Promise<void> {
         await this.refuseExistingVaultFiles();
-        const dbKey = Container.get(CryptoEngine).randomKey(32);
+        const dbKey = Container.get(Cryptography).randomKey(32);
         await Database.initialize({ entities: ENTITY_CLASSES, dbKey });
-        await this.startupOrchestrator.run();
+        await this.appStartup.run();
     }
 
     /** Defense in depth: a vault already on disk (keyfile or database) may hold
@@ -86,7 +86,7 @@ Container.register(
         new VaultGate(
             Container.get(DatabaseKeyfile),
             Container.get(AppConfig),
-            Container.get(StartupOrchestrator),
+            Container.get(AppStartup),
             Container.get(AppLogger),
         ),
 );

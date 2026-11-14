@@ -2,7 +2,7 @@ import type React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { CueDivider, PauseMark, Speaker, TranscriptEntry } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import { DecimalLabel, PaceKind, TranscriptLine, type TurnCue, TurnCueKind } from '@/Screen/Model';
+import { DecimalLabel, PaceKind, TranscriptLine, type TurnCue, TurnCueKind } from '@/Screen/Display';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
@@ -47,7 +47,7 @@ export function EncounterTranscriptTab({ lines }: Props): React.JSX.Element {
                         ) : null}
                         <TranscriptEntry
                             speaker={line.speaker}
-                            speakerLabel={isTherapist ? LL.encounter.you() : LL.encounter.subject()}
+                            speakerLabel={isTherapist ? LL.encounter.you() : LL.encounter.patient()}
                             text={line.text}
                             time={line.time}
                             isFirstOfGroup={TranscriptLine.isFirstOfGroup(lines, index)}

@@ -1,7 +1,7 @@
 import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
-import { StartupOrchestrator, StartupState } from '@/State/StartupOrchestrator';
+import { AppStartup, StartupState } from '@/State/AppStartup';
 import { VaultGate } from '@/State/Start/VaultGate';
 import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
 
@@ -23,7 +23,7 @@ describe(VaultRecoveryState, () => {
     const mockOrchestrator = {
         run: jest.fn(),
         stateObservable: { get: jest.fn(() => StartupState.Onboarding) },
-    } as unknown as StartupOrchestrator;
+    } as unknown as AppStartup;
     const mockRouter = { replace: jest.fn() } as unknown as AppRouter;
 
     const create = (): VaultRecoveryState =>

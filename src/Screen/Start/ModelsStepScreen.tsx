@@ -3,7 +3,7 @@ import type React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Panel, PillButton, ProgressBar } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import type { ModelDownload } from '@/Screen/Model';
+import type { ModelDownload } from '@/Screen/Display';
 import { PaperInk } from '@/theme/PaperInk';
 import { OnboardingStepFrame } from './OnboardingStepFrame';
 

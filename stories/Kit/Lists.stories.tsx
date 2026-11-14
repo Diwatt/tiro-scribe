@@ -13,7 +13,7 @@ import {
     TranscriptEntry,
 } from '../../src/Components/Kit';
 import { Speaker } from '../../src/Components/Kit';
-import { TranscriptLine } from '../../src/Screen/Model';
+import { TranscriptLine } from '../../src/Screen/Display';
 import { Tone } from '../../src/theme/Tone';
 import { StoryFixture } from '../Fixture/StoryFixture';
 

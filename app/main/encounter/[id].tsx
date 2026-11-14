@@ -11,7 +11,7 @@ import { Text, useTheme } from 'react-native-paper';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { EncounterDetailScreen } from '@/Screen/Encounter/EncounterDetailScreen';
-import { EncounterTab } from '@/Screen/Model';
+import { EncounterTab } from '@/Screen/Display';
 import { EncounterDetailState } from '@/State/EncounterDetailState';
 import type { ExtendedTheme } from '@/theme/AppTheme';
 
@@ -51,7 +51,7 @@ function EncounterDetailRoute(): React.JSX.Element {
 
     return (
         <EncounterDetailScreen
-            subjectName={snapshot.subjectName}
+            patientName={snapshot.patientName}
             rank={snapshot.rank}
             title={snapshot.title}
             duration={snapshot.duration}

@@ -7,7 +7,7 @@
 import type { ModelConfig } from '@/Api';
 import type { AppLogger } from '@/Core/AppLogger';
 import { DownloadQueue } from '@/Entity/DownloadQueue';
-import { DownloadQueueStatus } from '@/Entity/Type';
+import { DownloadQueueStatus } from '@/Entity/DownloadQueueStatus';
 import { InferenceModelDownloaderException } from '@/Exception';
 import type { DownloadQueueRepository } from '@/Repository/DownloadQueueRepository';
 import type { ChecksumVerifier } from './ChecksumVerifier';

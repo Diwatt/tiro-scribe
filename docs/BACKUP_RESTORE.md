@@ -1,6 +1,6 @@
 # Backup & Restore cross-device — design « envelope »
 
-*Statut : proposition à valider (07/11/2026). Prérequis livrés : SQLCipher (étape 0, P6), restore in-device (`RestoreState` + `TherapistForge.recover`, P5).*
+*Statut : proposition à valider (07/11/2026). Prérequis livrés : SQLCipher (étape 0, P6), restore in-device (`RestoreState` + `TherapistAccount.recover`, P5).*
 
 ## 1. Problème
 
@@ -10,7 +10,7 @@ Le design « dériver la clé DB du masterKey » est écarté (décision 07/11) 
 
 ## 2. Idée directrice : l'envelope
 
-La clé DB reste **random et locale** ; on lui ajoute une **copie voyageuse** chiffrée par les secrets humains, jointe au fichier de sauvegarde. Même pattern que `TherapistForge` (double chiffrement password + recovery code), appliqué à la clé DB.
+La clé DB reste **random et locale** ; on lui ajoute une **copie voyageuse** chiffrée par les secrets humains, jointe au fichier de sauvegarde. Même pattern que `TherapistAccount` (double chiffrement password + recovery code), appliqué à la clé DB.
 
 ```
 tiro-backup-<date>.tirobackup   (= un zip standard, lib pure JS type fflate — pas de module natif)
@@ -34,13 +34,13 @@ Deux fichiers dans le zip ; seul `envelope.json` est parsé par l'app, **avec Zo
     "recoverySalt": "scribe_dbkey_recovery_<therapist-uuid>"
   },
   "encryptedDbKey": {
-    "primary": "<CryptoEngine.encrypt(dbKeyHex, keyFromPassword(password, primarySalt))>",
-    "recovery": "<CryptoEngine.encrypt(dbKeyHex, RecoveryCode.keyFromCode(code, recoverySalt))>"
+    "primary": "<Cryptography.encrypt(dbKeyHex, keyFromPassword(password, primarySalt))>",
+    "recovery": "<Cryptography.encrypt(dbKeyHex, RecoveryCode.keyFromCode(code, recoverySalt))>"
   }
 }
 ```
 
-- La clé DB en clair est la chaîne hex 64 chars — `encrypt(plaintext, keyHex)` du `CryptoEngine` telle quelle (même signature que `TherapistForge`). ⚠️ *Note 07/11 — boot auth-gated acté (`AUTH_GATED_BOOT.md`) : cette clé ne vivra plus dans le SecureStore mais chiffrée dans le keyfile ; l'import d'un bundle écrit donc ses slots dans le keyfile, pas dans le SecureStore.*
+- La clé DB en clair est la chaîne hex 64 chars — `encrypt(plaintext, keyHex)` du `Cryptography` telle quelle (même signature que `TherapistAccount`). ⚠️ *Note 07/11 — boot auth-gated acté (`AUTH_GATED_BOOT.md`) : cette clé ne vivra plus dans le SecureStore mais chiffrée dans le keyfile ; l'import d'un bundle écrit donc ses slots dans le keyfile, pas dans le SecureStore.*
 - Les sels voyagent dans l'envelope car au restore, on ne connaît pas encore le `uuid` (il est dans la DB qu'on n'a pas ouverte). Ils sont non secrets.
 - `version` permet de faire évoluer le format ; un bundle de version inconnue est refusé avec message clair.
 

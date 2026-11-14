@@ -1,4 +1,4 @@
-import { CryptoEngine } from './CryptoEngine';
+import { Cryptography } from './Cryptography';
 
 /**
  * EncryptedDatabaseKey – The SQLCipher database key encrypted under a key
@@ -18,7 +18,7 @@ export class EncryptedDatabaseKey {
         dbKeyHex: string,
         derivedKeyHex: string,
         salt: string,
-        crypto: CryptoEngine,
+        crypto: Cryptography,
     ): EncryptedDatabaseKey {
         return new EncryptedDatabaseKey(salt, crypto.encrypt(dbKeyHex, derivedKeyHex));
     }
@@ -27,11 +27,11 @@ export class EncryptedDatabaseKey {
      * Returns null only on a GCM authentication failure (wrong derived key);
      * any other error propagates — an internal crypto failure must never be
      * mistaken for a rejected secret. */
-    public decrypt(derivedKeyHex: string, crypto: CryptoEngine): string | null {
+    public decrypt(derivedKeyHex: string, crypto: Cryptography): string | null {
         try {
             return crypto.decrypt(this.encrypted, derivedKeyHex);
         } catch (error: unknown) {
-            if (CryptoEngine.isAuthenticationFailure(error)) {
+            if (Cryptography.isAuthenticationFailure(error)) {
                 return null;
             }
             throw error;

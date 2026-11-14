@@ -12,7 +12,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { Encounter } from './Encounter';
-import { PipelineStage, QueueItemStatus } from './Type';
+import { PipelineStage } from './PipelineStage';
+import { QueueItemStatus } from './QueueItemStatus';
 
 dayjs.extend(utc);
 
@@ -32,7 +33,7 @@ const QueueItemSchema = defineEntity({
         priority: p.integer().default(1),
         processingOffset: p.integer().default(0),
         progressPercent: p.integer().default(0),
-        retryCount: p.integer().default(0),
+        nbRetries: p.integer().default(0),
         status: p.enum(() => QueueItemStatus).default(QueueItemStatus.Pending),
         updatedAt: p.type(DayjsType).onCreate(() => dayjs.utc()).onUpdate(() => dayjs.utc()),
     },
@@ -52,7 +53,7 @@ export class QueueItem extends QueueItemSchema.class {
         this.priority = data.priority ?? 1;
         this.processingOffset = data.processingOffset ?? 0;
         this.progressPercent = data.progressPercent ?? 0;
-        this.retryCount = data.retryCount ?? 0;
+        this.nbRetries = data.nbRetries ?? 0;
         this.status = data.status ?? QueueItemStatus.Pending;
         this.updatedAt = data.updatedAt ?? dayjs.utc();
     }
@@ -61,7 +62,7 @@ export class QueueItem extends QueueItemSchema.class {
         if (this.status === QueueItemStatus.Pending) {
             return true;
         }
-        if (this.status === QueueItemStatus.Failed && this.retryCount < this.maxRetries) {
+        if (this.status === QueueItemStatus.Failed && this.nbRetries < this.maxRetries) {
             return true;
         }
         return false;
@@ -107,8 +108,8 @@ export class QueueItem extends QueueItemSchema.class {
         return this.progressPercent;
     }
 
-    public getRetryCount(): number {
-        return this.retryCount;
+    public getNbRetries(): number {
+        return this.nbRetries;
     }
 
     public getStatus(): QueueItemStatus {
@@ -163,8 +164,8 @@ export class QueueItem extends QueueItemSchema.class {
         this.progressPercent = value;
     }
 
-    public setRetryCount(value: number): void {
-        this.retryCount = value;
+    public setNbRetries(value: number): void {
+        this.nbRetries = value;
     }
 
     public setStatus(value: QueueItemStatus): void {

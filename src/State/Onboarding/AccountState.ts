@@ -1,13 +1,13 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity/Therapist';
-import { CryptoEngine, RecoveryCode } from '@/Security';
+import { Cryptography, RecoveryCode } from '@/Security';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
-import type { CreateTherapistInput } from '@/Security/TherapistForge';
-import { TherapistForge } from '@/Security/TherapistForge';
+import type { CreateTherapistInput } from '@/Security/TherapistAccount';
+import { TherapistAccount } from '@/Security/TherapistAccount';
 import { AbstractState } from './AbstractState';
-import type { OnboardingFormData } from './Schema';
-import type { AccountSuccessHandler } from './Types';
+import type { OnboardingFormData } from './OnboardingSchema';
+import type { AccountSuccessHandler } from './OnboardingStep';
 
 export interface AccountCreationResult {
     therapist: Therapist;
@@ -32,9 +32,9 @@ export class AccountState extends AbstractState {
     public async submit(data: OnboardingFormData, defaultLanguageTag: string): Promise<void> {
         await this.runAsyncAction(async () => {
             const input = this.buildAccountInput(data, defaultLanguageTag);
-            const crypto = new CryptoEngine();
+            const crypto = new Cryptography();
             const recovery = new RecoveryCode();
-            const forge = new TherapistForge(crypto, recovery);
+            const forge = new TherapistAccount(crypto, recovery);
             const { therapist, artifacts } = forge.create(input);
 
             await this.masterKeyVault.save(therapist.uuid, artifacts.masterKey);

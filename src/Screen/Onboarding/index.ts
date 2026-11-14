@@ -1,2 +1,2 @@
-export type { OnboardingScreenProps } from './Screen';
-export { OnboardingScreen } from './Screen';
+export type { OnboardingScreenProps } from './OnboardingScreen';
+export { OnboardingScreen } from './OnboardingScreen';

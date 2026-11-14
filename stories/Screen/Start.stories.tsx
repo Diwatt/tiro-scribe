@@ -4,7 +4,7 @@ import { RecoveryKitStepScreen } from '../../src/Screen/Start/RecoveryKitStepScr
 import { VaultStepScreen } from '../../src/Screen/Start/VaultStepScreen';
 import { VoiceStepScreen } from '../../src/Screen/Start/VoiceStepScreen';
 import { WelcomeScreen } from '../../src/Screen/Start/WelcomeScreen';
-import { CalibrationStatus, LanguageOption } from '../../src/Screen/Model';
+import { CalibrationStatus, LanguageOption } from '../../src/Screen/Display';
 
 const meta: Meta<typeof LaunchScreen> = {
     title: 'Screen/Start',

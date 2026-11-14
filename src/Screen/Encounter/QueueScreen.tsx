@@ -3,14 +3,14 @@ import type React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { GroupedList, LargeTitle, ListRow, NavigationBar, Panel, ProgressBar, ScreenFrame, SectionLabel } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import type { QueuedEncounter, RunningEncounter } from '@/Screen/Model';
-import { StageState } from '@/Screen/Model';
+import type { QueuedEncounter, RunningEncounter } from '@/Screen/Display';
+import { StageState } from '@/Screen/Display';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
     isCharging: boolean;
     remainingMinutes: number;
-    totalCount: number;
+    nbQueuedEncounters: number;
     overallProgress: number;
     current?: RunningEncounter;
     next: ReadonlyArray<QueuedEncounter>;
@@ -33,7 +33,7 @@ export function QueueScreen(props: Props): React.JSX.Element {
                         <View style={STYLES.flex}>
                             <Text style={STYLES.bannerTitle}>{LL.queue.charging()}</Text>
                             <Text style={STYLES.bannerDetail}>
-                                {LL.queue.remaining({ minutes: props.remainingMinutes, count: props.totalCount })}
+                                {LL.queue.remaining({ minutes: props.remainingMinutes, count: props.nbQueuedEncounters })}
                             </Text>
                         </View>
                     </View>

@@ -21,19 +21,19 @@ import {
     VoiceMeasure,
     VoiceMeasureKind,
     VoiceTrack,
-} from '@/Screen/Model';
+} from '@/Screen/Display';
 
 /** Hard-coded placeholder encounter for the screens, until real transcripts and voice measures are wired. Invented content. */
 export class EncounterSample {
     public static readonly DURATION_MINUTES = 52;
     public static readonly ID = 'sample';
     public static readonly RANK = 12;
-    public static readonly SUBJECT_NAME = 'Subject Lotus';
+    public static readonly PATIENT_NAME = 'Subject Lotus';
     public static readonly TITLE = 'Wednesday 4 Nov. · 10:30';
 
     public static readonly PREVIEW: EncounterPreview = EncounterPreview.create(
         EncounterSample.ID,
-        EncounterSample.SUBJECT_NAME,
+        EncounterSample.PATIENT_NAME,
         'Wed.',
         'Back on the week, more regular sleep, work…',
     );
@@ -41,14 +41,14 @@ export class EncounterSample {
     public static readonly LINES: ReadonlyArray<TranscriptLine> = [
         TranscriptLine.create(Speaker.Therapist, 'How has the week been since last time?', '02:14'),
         TranscriptLine.create(
-            Speaker.Subject,
+            Speaker.Patient,
             'Rather better. I sleep a little more, I wake up less at night.',
             '02:20',
             TurnTiming.create(TurnCue.create(TurnCueKind.ResponseDelay, 2400)),
         ),
         TranscriptLine.create(Speaker.Therapist, 'What changed, in your view?', '02:41'),
         TranscriptLine.createSegmented(
-            Speaker.Subject,
+            Speaker.Patient,
             [
                 TranscriptSegment.speech('I went back to work, mornings only. It makes me get up. And in the evening I am tired,'),
                 TranscriptSegment.pause(2100),
@@ -59,14 +59,14 @@ export class EncounterSample {
         ),
         TranscriptLine.create(Speaker.Therapist, 'And at the weekend, do you', '03:12', TurnTiming.interrupted()),
         TranscriptLine.create(
-            Speaker.Subject,
+            Speaker.Patient,
             'The weekend is the same, I see people.',
             '03:14',
             TurnTiming.create(TurnCue.create(TurnCueKind.Overlap, 1300)),
         ),
         TranscriptLine.create(Speaker.Therapist, 'And with your sister, could you talk again?', '03:18'),
         TranscriptLine.createSegmented(
-            Speaker.Subject,
+            Speaker.Patient,
             [
                 TranscriptSegment.speech('Not really.'),
                 TranscriptSegment.pause(3400),

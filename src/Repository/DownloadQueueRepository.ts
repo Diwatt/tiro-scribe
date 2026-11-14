@@ -1,5 +1,5 @@
 import { DownloadQueue } from '@/Entity/DownloadQueue';
-import { DownloadQueueStatus } from '@/Entity/Type';
+import { DownloadQueueStatus } from '@/Entity/DownloadQueueStatus';
 import type { QueueStats } from '@/InferenceModel/Download/Type';
 import { AbstractRepository } from './AbstractRepository';
 

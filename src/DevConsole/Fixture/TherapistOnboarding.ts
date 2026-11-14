@@ -6,8 +6,8 @@ import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { Therapist } from '@/Entity/Therapist';
 import { VoiceCalibrator } from '@/InferenceModel/Speaker/VoiceCalibrator';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
-import type { CreateTherapistInput } from '@/Security/TherapistForge';
-import { TherapistForge } from '@/Security/TherapistForge';
+import type { CreateTherapistInput } from '@/Security/TherapistAccount';
+import { TherapistAccount } from '@/Security/TherapistAccount';
 import type { AudioSegment } from '../Data/AudioSegment';
 import { AudioFileReader } from '../Ingest/AudioFileReader';
 import { AudioSegmentExtractor } from '../Ingest/AudioSegmentExtractor';
@@ -42,7 +42,7 @@ import { SourceIngestException } from '../Ingest/SourceIngestException';
  */
 export class TherapistOnboarding {
     public constructor(
-        private readonly therapistForge: TherapistForge,
+        private readonly therapistAccount: TherapistAccount,
         private readonly vault: MasterKeyVault,
         private readonly voiceCalibrator: VoiceCalibrator,
         private readonly segmentExtractor: AudioSegmentExtractor,
@@ -65,7 +65,7 @@ export class TherapistOnboarding {
             );
         }
 
-        const { therapist, artifacts } = this.therapistForge.create(input);
+        const { therapist, artifacts } = this.therapistAccount.create(input);
 
         this.logger.info('TherapistOnboarding: created therapist', {
             uuid: therapist.uuid,
@@ -122,7 +122,7 @@ Container.register(
     TherapistOnboarding,
     () =>
         new TherapistOnboarding(
-            Container.get(TherapistForge),
+            Container.get(TherapistAccount),
             Container.get(MasterKeyVault),
             Container.get(VoiceCalibrator),
             Container.get(AudioSegmentExtractor),

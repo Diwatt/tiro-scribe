@@ -4,7 +4,7 @@ import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { AbstractState } from './AbstractState';
 import { FormValidator, type ProfileStepData } from './FormValidator';
-import type { ValidationResult } from './Types';
+import type { ValidationResult } from './OnboardingStep';
 
 export class ProfileState extends AbstractState {
     public readonly practiceLanguages = observable<string[]>([]);

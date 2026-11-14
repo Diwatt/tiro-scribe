@@ -1,6 +1,6 @@
 /**
  * Therapist entity: pure domain object (schema + data).
- * Creation, unlock and recovery are in TherapistForge.
+ * Creation, unlock and recovery are in TherapistAccount.
  */
 
 import { defineEntity, p } from '@mikro-orm/core';

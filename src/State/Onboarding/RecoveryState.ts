@@ -7,9 +7,9 @@ import { Therapist } from '@/Entity/Therapist';
 import { Localization } from '@/Localization';
 import { DatabaseKeyEncryption, DatabaseKeyfile, RecoveryKit } from '@/Security';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
-import { StartupOrchestrator } from '@/State/StartupOrchestrator';
+import { AppStartup } from '@/State/AppStartup';
 import { AbstractState } from './AbstractState';
-import type { PendingPasswordProvider, PendingTherapistProvider } from './Types';
+import type { PendingPasswordProvider, PendingTherapistProvider } from './OnboardingStep';
 
 export class RecoveryState extends AbstractState {
     public readonly recoveryCode = observable<string>('');
@@ -23,7 +23,7 @@ export class RecoveryState extends AbstractState {
         private readonly keyEncryption: DatabaseKeyEncryption,
         private readonly globalActivityStatus: GlobalActivityStatus,
         private readonly localization: Localization,
-        private readonly startupOrchestrator: StartupOrchestrator,
+        private readonly appStartup: AppStartup,
     ) {
         super(logger);
     }
@@ -115,8 +115,8 @@ export class RecoveryState extends AbstractState {
             await Database.getEntityManager().getRepository(Therapist).persist(therapist);
 
             // Ensure startup orchestration completes before attempting navigation.
-            // Awaiting helps guarantee the StartupOrchestrator's state flips to Ready.
-            await this.startupOrchestrator.run();
+            // Awaiting helps guarantee the AppStartup's state flips to Ready.
+            await this.appStartup.run();
 
             this.logger.debug('[RecoveryState] finalize success');
 
@@ -150,7 +150,7 @@ Container.register(RecoveryState, () => {
     const keyEncryption = Container.get(DatabaseKeyEncryption);
     const globalActivityStatus = Container.get(GlobalActivityStatus);
     const localization = Container.get(Localization);
-    const startupOrchestrator = Container.get(StartupOrchestrator);
+    const appStartup = Container.get(AppStartup);
 
     return new RecoveryState(
         logger,
@@ -159,6 +159,6 @@ Container.register(RecoveryState, () => {
         keyEncryption,
         globalActivityStatus,
         localization,
-        startupOrchestrator,
+        appStartup,
     );
 });

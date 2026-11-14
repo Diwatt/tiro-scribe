@@ -1,8 +1,8 @@
-import { CryptoEngine } from '@/Security/CryptoEngine';
+import { Cryptography } from '@/Security/Cryptography';
 import { EncryptedDatabaseKey } from '@/Security/EncryptedDatabaseKey';
 
 describe('EncryptedDatabaseKey', () => {
-    const crypto = new CryptoEngine();
+    const crypto = new Cryptography();
     const dbKey = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8550';
     const salt = 'scribe_password_unit-test';
     const keyHex = crypto.keyFromPassword('correct-horse-42', salt);
@@ -20,13 +20,13 @@ describe('EncryptedDatabaseKey', () => {
         expect(slot.decrypt(wrongKeyHex, crypto)).toBeNull();
     });
 
-    it('propagates internal CryptoEngine failures instead of reporting a rejected key', () => {
+    it('propagates internal Cryptography failures instead of reporting a rejected key', () => {
         const slot = new EncryptedDatabaseKey(salt, 'dmFsaWQtY2lwaGVydGV4dA==');
         const crashing = {
             decrypt: () => {
                 throw new TypeError('QuickCrypto crashed');
             },
-        } as unknown as CryptoEngine;
+        } as unknown as Cryptography;
 
         expect(() => slot.decrypt(keyHex, crashing)).toThrow(TypeError);
     });

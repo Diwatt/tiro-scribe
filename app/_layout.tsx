@@ -1,6 +1,6 @@
 /**
  * Root layout – Providers only. Always renders <Slot />.
- * Boot sequence lives in app/index.tsx (GateScreen) via StartupOrchestrator.
+ * Boot sequence lives in app/index.tsx (GateScreen) via AppStartup.
  */
 
 import 'react-native-get-random-values';
