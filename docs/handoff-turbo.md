@@ -24,11 +24,21 @@
 
 ### Plan T1–T4 validé (14/11) — intégration turbo
 
-- **T1 — Décodeur libre de production** : nos `.pte` Whisper (`encode`, `fill_cross_kv`, `decode_step` —
-  état gardé dans le programme ; **pas de « joint »**, c'est Parakeet) · tokenizer BPE · boucle
-  autoregressive avec les règles de timestamps HF · limite des **224 tokens** · détection de boucles ·
-  entrée audio en float [-1, 1]. Validation : concordance avec le Mac et **WER contre la référence
-  continue (144 phrases)** — la référence sera exportée par l'utilisateur, la validation WER vient en dernier.
+- **T1 — Décodeur libre de production [LIVRÉ 14/11, en attente de validation device]** :
+  - `src/InferenceModel/Asr/WhisperTurboPrograms.ts` — driver machine : load encode + state, `encode(waveform)`,
+    `fillCrossKv(encodings)` (contrat no-copy), `decodeStep(token, position)` → logits bruts ; validations schémas
+    (fill sans sortie, write_mask → cacheLength, logits float32), garde position < cacheLength.
+    ⚠️ fix 14/11 : `fillCrossKv` exige les encodings du `encode()` (TS2554 détecté par tsc — les sélections
+    plus tôt avaient raté ce fix).
+  - `src/InferenceModel/Asr/WhisperFreeDecoder.ts` — boucle libre greedy : prompt timestamps
+    `[50258, 50265, 50360]`, processeurs HF avant chaque argmax, EOS, cap **224 tokens**, détection de
+    boucle (12 répétitions consécutives), entrée float [-1, 1] validée ; découpe en segments datés
+    (`WhisperSegment` : paire de timestamps fermée ; zéro perte — texte final fermé à 30 s).
+  - Tests : `tests/InferenceModel/Asr/WhisperFreeDecoder.test.ts` (5 tests, fake backend programmable ;
+    `FakeTensor.getData` discrimine l'union Float32/BigInt64 par double `instanceof`).
+  - **À confirmer par la validation WER** : la liste `SUPPRESS_TOKENS` (50258–50364) est alignée sur
+    whisper_decode.py de mémoire ; la référence continue (144 phrases) tranchera.
+  - Reste : concordance avec le Mac (harnais decode_step vs python), WER device (144 phrases), puis T2.
 - **T2 — Modèle de production + matériel** : `MAX_AUDIO_MS = 30 000`, `MODEL_NAME`/`MODEL_VERSION` turbo,
   entrée de catalogue · intégration `HardwareGuard` (1,1 Go de téléchargement, ~2,5 Go de pic mémoire)
   avec un seuil de RAM minimale.
@@ -39,28 +49,67 @@
 
 ### Contrats prêts côté pipeline (déjà en place)
 
+- **`AsrEngine` (étape 1 livrée 14/11)** — contrat moteur dans `src/InferenceModel/Asr/` (1 classe par
+  fichier) : interface `AsrEngine` + dataclasses `AsrEngineIdentity`, `AsrEngineCapabilities` (identité
+  en instance — **fin des statiques** côté pipeline), `AsrTranscribeOptions` (languageTags : 1 = imposée,
+  plusieurs = détection restreinte, vide = libre), `AsrTranscribeDiagnostics` (nbEncode, nbDecodeSteps,
+  nbGeneratedTokens, isTruncated, nbLoopBreaks, wallMs), `AsrTranscription` (segments + languageTag
+  + languageProbability + diagnostics).
+- **`SpeechSegment extends DatedText`** (ex-`AsrSegment` ; + `confidence`, ctor public — la factory
+  redéfinie casse le static side TS2417) ; **`DatedText` déménagé** vers `src/InferenceModel/Asr/DatedText.ts`
+  (ctor public), ré-exporté par le barrel Pipeline.
+- **Principe dataclass (décision 14/11)** : `static create` **uniquement** quand il valide un invariant
+  (ctor private alors — `WhisperSegment`, `AudioSegment`, `AsrRunInput`, `AudioCutterPolicy`) ; sans
+  validation, ctor public direct. Appliqué au contrat moteur et au domaine diarize (`AsrEngineIdentity`,
+  `AsrEngineCapabilities`, `AsrTranscribeOptions`, `AsrTranscribeDiagnostics`, `AsrTranscription`,
+  `DatedText`, `StreamTranscription`, `AttributedDatedText`, `PhraseSpeaker`, `SpeakerOverlap`,
+  `AsrRunMetric`). Reste à auditer : `AudioPhrase*`, `PreRoll`, autres domaines.
+- **`ParakeetEngine`** (`Asr/Parakeet/`) : adaptateur minimal sur l'`Asr` existant — lit les statiques
+  `Asr.MODEL_NAME/VERSION/MAX_AUDIO_MS/PROMPT_LANGUAGE`, 1 segment pleine fenêtre confidence 1 greedy,
+  langue sans probabilité (null), options ignorées. Supprimé en T4.
+- **`AsrTranscribeOptions`** — **langue imposée obligatoire** (`language`, décision 14/11 : plus de liste
+  de candidates, plus de mode libre — le mode libre est ce qui a disqualifié Parakeet) ;
+  `AsrEngineCapabilities` = { identity, maxAudioMs, timestamps } (languageTags supprimé).
+- **`StreamTranscriber` réécrit** : ctor `(inputSource, engine, logger)` — chaque `AsrRunInput` = 1 appel
+  `transcribe(encryptedPath, language)`, chaque `SpeechSegment` → 1 `SpeechTurn` (asrInput.startMs + segment,
+  confidence du segment), identité via `capabilities.identity`. **`StreamTranscriberFactory`** construit le
+  `ParakeetEngine` via Runtime et calibre `AudioCutterPolicy.forAsr(capabilities.maxAudioMs)`.
 - `DatedText` ({ startMs, endMs, text }) = contrat générique « texte daté » : c'est ce que T1 devra
   produire (les segments datés de Whisper), et ce que la diarization découplée consomme déjà
   (`EncounterDiarizer.attributeSpeakers(DatedText[], path, voiceReference) → AttributedDatedText[]`).
 - `SpeechTurn.speakerConfidence` : `null` avant diarisation, 0-1 après (1 = span mesuré, dilué si
   chevauchement ou label déduit, 0 = aucun voix mesurable). « Incertain » = seuil d'affichage (M4).
-- Signature du modèle : `Asr.MODEL_NAME`/`MODEL_VERSION` tamponnées dans `StreamTranscription` par le
-  `StreamTranscriber` ; à terme la signature vient de l'artefact téléchargé (TODO M2).
-- Découpe : `AudioCutterPolicy.forAsr(maxWindowMs)` — la fenêtre d'entrée gelée du modèle actif est la
+- Identité du modèle : maintenant lue depuis `capabilities.identity` (`AsrEngineIdentity`, ex-
+  `AsrEngineSignature` ; les statiques `Asr.MODEL_NAME/` `MODEL_VERSION` ne restent lues que par
+  l'adaptateur Parakeet) ; à terme l'identité vient de l'artefact téléchargé (TODO M2).
+- **Code mort retiré (14/11)** : `AsrRunInput` ne porte plus `bucketTokenIdsPerSegment` / `toSpeechTurns` /
+  `absoluteMsAt` / `segmentIndexAt` / `findSegmentAt` ; `Asr.ENCODER_FRAME_MS` n'a plus d'usage pipeline
+  (la constante reste sur la classe, retirée en T4 avec Parakeet).
+- **Langue ASR (décision 14/11)** : langue imposée obligatoire dans le contrat (`AsrTranscribeOptions.language`),
+  `ParakeetEngine` refuse toute langue ≠ `Asr.PROMPT_LANGUAGE`. **Modèle de données à implémenter (proposé) :**
+  langue par défaut sur `Therapist` (onboarding = un seul choix), langue sur chaque `Encounter` (préremplie,
+  modifiable par séance), transmise par le pipeline au moteur. Dev console transcrit en `fr` en attendant.
+- Découpe : `AudioCutterPolicy.forAsr(maxRunMs)` — la fenêtre d'entrée gelée du modèle actif est la
   seule propriété ASR de la politique (Parakeet = 28 000 ms, turbo exposera 30 000).
+- **Devenu mort après l'étape 1 (nettoyage à proposer, pas exécuter)** : `AsrRunInput`
+  `bucketTokenIdsPerSegment` / `toSpeechTurns` / `absoluteMsAt` / `segmentIndexAt` / `findSegmentAt`, et
+  `Asr.ENCODER_FRAME_MS` côté pipeline.
 
-### État du dépôt (14/11)
+### État du dépôt (14/11, après étapes 0 + 1)
 
 - Point de sauvegarde sur branche dédiée : le travail non commité (découpe v3, diarization découplée,
   signature ASR, coffre et routage à trois états, catch silencieux, docs) est découpé en commits
   thématiques — le découpage détaillé est dans la conversation de sauvegarde du 14/11.
-- Suite complète verte : 129 suites / 1067 tests (1 skipped, 6 skipped).
+- **Suite complète verte : 131 suites / 1079 tests (1 skipped, 6 skipped) + tsc 0 erreur** — critère
+  « vert » = `pnpm check` (script réécrit : `tsc --noEmit && EXPO_OS=ios pnpm jest`, remplace biome).
 - `docs/handoff-decoupage-v3.md` § 6 : journal daté de la découpe v3 et de la diarization.
 
 ### Pièges récurrents (cette session)
 
 - `import type` sur une classe utilisée en **valeur** = `ReferenceError` runtime, souvent avalé par un
   `catch` (3 occurrences : `DatedText`, `AttributedDatedText`, `AppLogger`). Vérifier chaque import.
+- **jest-expo/Babel ne typecheck pas** : un test vert ne prouve rien côté types — « vert » =
+  `tsc --noEmit` **et** jest (`pnpm check`).
 - Les erreurs du bridge crypto ne sont **pas** `instanceof Error` du royaume JS : classer sur le message
   (`CryptoEngine.isAuthenticationFailure`), jamais sur `instanceof`.
 - Avant de créer ou réécrire un fichier : vérifier qu'il n'existe pas déjà (recherche complète — un
