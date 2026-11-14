@@ -329,6 +329,7 @@ The iOS (Swift) and Android (Kotlin) implementations MUST be structurally identi
 | Generic types | `TName` | `TEntity`, `TId` |
 
 - No abbreviations (`pk`, `fk`). Use full words. Exceptions: `id`, `uid`
+- **Typed values keep their full name:** a local or parameter carries its type's full domain name (`asrInput` for an `AsrRunInput`), never a truncated generic (`input`, `run`, `data`) — shortening the name strips the meaning its type carries
 - Do not repeat the folder name in identifiers (e.g. in `Entity/`, use `primaryKey` not `entityPrimaryKey`)
 - **No plurals in type names:** a type grouping several things takes a singular role name (`Bootstrap`, never `RuntimeAssets`). Same for directories: `Tool/`, never `Tools/`
 - **Booleans read like sentences:** prefix boolean values with `is`/`has` (`isComplete`, `hasOverrides`)
@@ -336,6 +337,17 @@ The iOS (Swift) and Android (Kotlin) implementations MUST be structurally identi
 - **Getters carry the verb:** a value getter reads `getExpiresAt()`, never `expiresAt()`; boolean predicates stay `is*`/`has*`
 - **Enums over literal unions:** for discriminants/tags, prefer a TypeScript enum (PascalCase members, values = wire tags) over a union of string literals (`ExecuTorchDimensionKind.Constant`, not `'constant'`)
 - **Method verbs describe the real contract:** no generic domain verbs — name the destination and the purpose (`fillUntilDelimiter`, not `readNext`). A callee never borrows the caller's vocabulary
+
+### Audio pipeline glossary
+
+Two families that must never blend — audio-cutting classes use the `Audio*` prefix, transcript concepts the `Speech*` prefix:
+
+Layout: `src/Pipeline` is split into `Cut/` (VAD framing, spoken phrase, `AsrRunInput`), `Transcribe/` (`StreamTranscriber*`) and `Diarize/` (`EncounterDiarizer*`); the shared pull path (`AsrInputSource`, `PipelineTimings`) and the barrel stay at the root — consumers import from `@/Pipeline`.
+
+- **VAD window**: the streaming unit (512 samples @ 16 kHz) framed by `VadWindowFramer`; its size comes from the VAD model config (`vad_args.window_samples`)
+- **Audio phrase** (`AudioPhrase`, `AudioPhraseVoiceLog`, `AudioPhraseSplitPoint`, `AudioPhraseWindow`): the spoken phrase the `AudioCutter` assembles between two cut boundaries — bounded by real pauses, or split at its quietest frame when it outgrows `AudioCutterPolicy.maxRunMs` — the ASR's frozen encoder input
+- **AsrRunInput**: the audio handed to ONE ASR inference call — one audio phrase flushed at a cut boundary
+- **SpeechTurn** (`src/Entity`): one transcribed utterance (text + stream bounds + speaker label) persisted with the transcription — transcript-level concept, never an audio object
 
 ### Logging
 
