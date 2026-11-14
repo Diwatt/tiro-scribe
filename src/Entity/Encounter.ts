@@ -31,6 +31,8 @@ const EncounterSchema = defineEntity({
         encryptedAudioPaths: p.json<string[]>().onCreate(() => []),
         /** Incognito (Bunker): when true, transcript is stored encrypted on the server. */
         isIncognito: p.boolean().default(false).index(),
+        /** Imposed transcript language (BCP-47-ish tag); prefilled from the therapist default. */
+        languageTag: p.string().default('fr'),
         status: p.enum(() => EncounterStatus).default(EncounterStatus.Recording).index(),
         /** UTC when this encounter was synced to cloud (null = not synced). */
         syncedAt: p.type(DayjsType).nullable(),
@@ -44,12 +46,16 @@ const EncounterSchema = defineEntity({
 });
 
 export class Encounter extends EncounterSchema.class {
+    /** Language of the existing rows when the column was added: every therapist on file was 'fr'. */
+    public static readonly DEFAULT_LANGUAGE_TAG = 'fr';
+
     public constructor(data: Partial<Encounter> = {}) {
         super();
         this.uuid = data.uuid ?? uuidv4();
         this.createdAt = data.createdAt ?? dayjs.utc();
         this.encryptedAudioPaths = data.encryptedAudioPaths ?? [];
         this.isIncognito = data.isIncognito ?? false;
+        this.languageTag = data.languageTag ?? Encounter.DEFAULT_LANGUAGE_TAG;
         this.status = data.status ?? EncounterStatus.Recording;
         this.syncedAt = data.syncedAt ?? null;
         this.therapistId = data.therapistId ?? '';
@@ -93,6 +99,10 @@ export class Encounter extends EncounterSchema.class {
         return this.isIncognito;
     }
 
+    public getLanguageTag(): string {
+        return this.languageTag;
+    }
+
     public getStatus(): EncounterStatus {
         return this.status;
     }
@@ -131,6 +141,10 @@ export class Encounter extends EncounterSchema.class {
 
     public setIsIncognito(value: boolean): void {
         this.isIncognito = value;
+    }
+
+    public setLanguageTag(value: string): void {
+        this.languageTag = value;
     }
 
     public setStatus(value: EncounterStatus): void {

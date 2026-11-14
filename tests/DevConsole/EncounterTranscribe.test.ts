@@ -116,6 +116,7 @@ function makeState(
 const makeTherapist = (biocode: number[] = [0.5, 0.5, 0.5, 0.5]) => ({
     uuid: 'therapist-uuid-7',
     getBiocode: () => biocode,
+    getDefaultLanguageTag: () => 'fr',
     getUuid: () => 'therapist-uuid-7',
 });
 

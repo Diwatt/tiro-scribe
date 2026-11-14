@@ -29,9 +29,9 @@ export class AccountState extends AbstractState {
         this.onSuccess = handler;
     }
 
-    public async submit(data: OnboardingFormData, practiceLanguages: string[]): Promise<void> {
+    public async submit(data: OnboardingFormData, defaultLanguageTag: string): Promise<void> {
         await this.runAsyncAction(async () => {
-            const input = this.buildAccountInput(data, practiceLanguages);
+            const input = this.buildAccountInput(data, defaultLanguageTag);
             const crypto = new CryptoEngine();
             const recovery = new RecoveryCode();
             const forge = new TherapistForge(crypto, recovery);
@@ -45,18 +45,11 @@ export class AccountState extends AbstractState {
         });
     }
 
-    private buildAccountInput(data: OnboardingFormData, practiceLanguagesFallback: string[]): CreateTherapistInput {
-        // prefer the languages the user entered, otherwise fall back to the
-        // supplied array (typically the locale).
-        let languages: string[] = practiceLanguagesFallback;
-        if (Array.isArray(data.languages) && data.languages.length > 0) {
-            languages = data.languages;
-        }
-
+    private buildAccountInput(data: OnboardingFormData, defaultLanguageTag: string): CreateTherapistInput {
         return {
             email: data.email,
             password: data.password,
-            languages,
+            defaultLanguageTag,
             qualifications: Array.isArray(data.qualifications) ? data.qualifications : [],
             experience: String(data.experience ?? '').trim(),
             methods: Array.isArray(data.methods) ? data.methods : [],

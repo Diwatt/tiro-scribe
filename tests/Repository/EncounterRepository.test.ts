@@ -31,6 +31,68 @@ const makeRepository = async (): Promise<{
 const makeEncounter = (therapistUuid: string, data: Partial<Encounter> = {}): Encounter =>
     new Encounter({ therapistId: therapistUuid, ...data });
 
+describe('EncounterRepository language', () => {
+    test('recordTranscription prefills the encounter language with the therapist default', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+
+        const encounter = await repository.recordTranscription(
+            '/fixtures/lang.dat',
+            makeSpeechTurns('v1'),
+            therapistUuid,
+            'parakeet-tdt-0.6b-v3-int8',
+            '3.1',
+        );
+
+        expect(encounter.getLanguageTag()).toBe('fr');
+        await close();
+    });
+
+    test('changeLanguage is free before any transcription', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+        const encounter = makeEncounter(therapistUuid, { encryptedAudioPaths: ['/fixtures/d.dat'] });
+        await repository.persist(encounter);
+
+        const needsRetranscription = await repository.changeLanguage(encounter, 'en');
+
+        expect(needsRetranscription).toBe(false);
+        expect(encounter.getLanguageTag()).toBe('en');
+        await close();
+    });
+
+    test('changeLanguage on a transcribed encounter asks for a re-transcription', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+        const encounter = await repository.recordTranscription(
+            '/fixtures/e.dat',
+            makeSpeechTurns('v1'),
+            therapistUuid,
+            'parakeet-tdt-0.6b-v3-int8',
+            '3.1',
+        );
+
+        const needsRetranscription = await repository.changeLanguage(encounter, 'en');
+
+        expect(needsRetranscription).toBe(true);
+        expect(encounter.getLanguageTag()).toBe('en');
+        await close();
+    });
+
+    test('changeLanguage to the same language never asks for a re-transcription', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+        const encounter = await repository.recordTranscription(
+            '/fixtures/f.dat',
+            makeSpeechTurns('v1'),
+            therapistUuid,
+            'parakeet-tdt-0.6b-v3-int8',
+            '3.1',
+        );
+
+        const needsRetranscription = await repository.changeLanguage(encounter, 'fr');
+
+        expect(needsRetranscription).toBe(false);
+        await close();
+    });
+});
+
 describe('EncounterRepository transcription + lookups', () => {
     test('recordTranscription finds or creates the encounter and replaces the 1:1 transcription', async () => {
         const { repository, therapistUuid, close } = await makeRepository();

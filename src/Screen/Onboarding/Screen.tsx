@@ -30,7 +30,7 @@ export const OnboardingScreen = observer((_props: OnboardingScreenProps): React.
     const total = visibleSteps.length;
 
     const methods = useForm<OnboardingFormData>({
-        defaultValues: { ...Schema.defaults, languages: [locale] },
+        defaultValues: { ...Schema.defaults, language: locale },
         resolver: zodResolver(Schema.form),
         mode: 'onSubmit',
     });

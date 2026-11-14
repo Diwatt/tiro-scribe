@@ -16,10 +16,8 @@ const TherapistSchema = defineEntity({
         email: p.string().default(''),
         encryptedMasterKeyPrimary: p.text().default(''),
         encryptedMasterKeyRecovery: p.text().default(''),
-        languages: p.json<string[]>().onCreate(() => []),
-        // TODO (Post-MVP) : Here we gonnna store the alias for the hardware key (Keystore/Secure Enclave).
-        // It will be use to encrypt and decrypt the Master Key with biometrics interface (FaceID/TouchID)
-        // to avoid the therapist to retype his password on every app opening
+        /** Working language of the sessions; the encounter language is prefilled from it. */
+        defaultLanguageTag: p.string().default('fr'),
         biometricKeyAlias: p.string().length(36).nullable(),
         masterKeyCheckHash: p.text().default(''),
         name: p.string().nullable(),
@@ -33,6 +31,8 @@ const TherapistSchema = defineEntity({
 });
 
 export class Therapist extends TherapistSchema.class {
+    public static readonly DEFAULT_LANGUAGE_TAG = 'fr';
+
     public constructor(data: Partial<Therapist> = {}) {
         super();
         this.uuid = data.uuid ?? uuidv4();
@@ -40,7 +40,7 @@ export class Therapist extends TherapistSchema.class {
         this.email = data.email ?? '';
         this.encryptedMasterKeyPrimary = data.encryptedMasterKeyPrimary ?? '';
         this.encryptedMasterKeyRecovery = data.encryptedMasterKeyRecovery ?? '';
-        this.languages = data.languages ?? [];
+        this.defaultLanguageTag = data.defaultLanguageTag ?? Therapist.DEFAULT_LANGUAGE_TAG;
         this.biometricKeyAlias = data.biometricKeyAlias ?? null;
         this.masterKeyCheckHash = data.masterKeyCheckHash ?? '';
         this.name = data.name ?? null;
@@ -67,8 +67,8 @@ export class Therapist extends TherapistSchema.class {
         return this.encryptedMasterKeyRecovery;
     }
 
-    public getLanguages(): string[] {
-        return this.languages;
+    public getDefaultLanguageTag(): string {
+        return this.defaultLanguageTag;
     }
 
     public getBiometricKeyAlias(): string | null {
@@ -127,8 +127,8 @@ export class Therapist extends TherapistSchema.class {
         this.encryptedMasterKeyRecovery = value;
     }
 
-    public setLanguages(value: string[]): void {
-        this.languages = value;
+    public setDefaultLanguageTag(value: string): void {
+        this.defaultLanguageTag = value;
     }
 
     public setBiometricKeyAlias(value: string | null): void {
