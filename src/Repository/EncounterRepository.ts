@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { EntityRepository, type EntityName } from '@mikro-orm/core';
+import type { EntityRepository, EntityName } from '@mikro-orm/core';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
@@ -75,33 +75,63 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return ordered[0] ?? null;
     }
 
-    /** Persists the transcription of the aggregate, replacing the previous one (1:1 with the encounter). */
+    /**
+     * Records the transcription of an encrypted recording: finds or creates the
+     * encounter for the path, marks it Completed and replaces its transcription
+     * (1:1) through the aggregate — the encounter attaches its child via
+     * addTranscription and one Unit-of-Work flush writes both rows. The duration
+     * is derived from the turns at creation only, so multi-recording encounters
+     * keep their accumulated duration.
+     */
     public async recordTranscription(
-        encounter: Encounter,
+        encryptedPath: string,
         speechTurns: SpeechTurn[],
+        therapistId: string,
         modelName: string,
         modelVersion: string,
-    ): Promise<Transcription> {
-        const existing = await this.transcriptionRepository.findOne({ encounterId: encounter.uuid });
+    ): Promise<Encounter> {
+        const existing = await this.findByEncryptedAudioPath(encryptedPath);
+        const encounter =
+            existing ??
+            new Encounter({
+                encryptedAudioPaths: [encryptedPath],
+                status: EncounterStatus.ToProcess,
+                therapistId,
+            });
+        encounter.setStatus(EncounterStatus.Completed);
+        encounter.setUpdatedAt(dayjs.utc());
 
-        if (existing == null) {
-            const transcription = this.transcriptionRepository.create({
+        const existingTranscription = await this.findTranscriptionOf(encounter);
+        const transcription =
+            existingTranscription ??
+            this.transcriptionRepository.create({
                 encounterId: encounter.uuid,
                 modelName,
                 modelVersion,
                 speechTurns,
             });
-            await this.getEntityManager().upsert(transcription);
-
-            return transcription;
+        if (existingTranscription === null) {
+            encounter.addTranscription(transcription);
+            if (existing === null) {
+                encounter.setTotalDuration(transcription.getTotalDurationMs());
+            }
         }
+        transcription.setModelName(modelName);
+        transcription.setModelVersion(modelVersion);
+        transcription.setSpeechTurns(speechTurns);
 
-        existing.setModelName(modelName);
-        existing.setModelVersion(modelVersion);
-        existing.setSpeechTurns(speechTurns);
-        await this.getEntityManager().upsert(existing);
+        const em = this.getEntityManager();
+        em.persist(encounter);
+        em.persist(transcription);
+        await em.flush();
 
-        return existing;
+        this.logger.debug('[EncounterRepository] Transcription recorded', {
+            encounterUuid: encounter.getUuid(),
+            nbSpeechTurns: speechTurns.length,
+            createdEncounter: existing === null,
+        });
+
+        return encounter;
     }
 
     /** The transcription of the aggregate, or null when never transcribed. */

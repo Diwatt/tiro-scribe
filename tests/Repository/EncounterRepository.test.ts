@@ -2,6 +2,7 @@ import { Encounter } from '@/Entity/Encounter';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { SpeechTurn } from '@/Entity';
+import { EncounterStatus } from '@/Entity/Type';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { createTestOrm } from '../helpers/mikroOrm';
@@ -31,19 +32,67 @@ const makeEncounter = (therapistUuid: string, data: Partial<Encounter> = {}): En
     new Encounter({ therapistId: therapistUuid, ...data });
 
 describe('EncounterRepository transcription + lookups', () => {
-    test('recordTranscription creates then replaces the 1:1 transcription', async () => {
+    test('recordTranscription finds or creates the encounter and replaces the 1:1 transcription', async () => {
         const { repository, therapistUuid, close } = await makeRepository();
-        const encounter = makeEncounter(therapistUuid, { encryptedAudioPaths: ['/fixtures/a.dat'] });
-        await repository.persist(encounter);
 
-        await repository.recordTranscription(encounter, makeSpeechTurns('v1'), 'parakeet-tdt-0.6b-v3-int8', '3.1');
-        await repository.recordTranscription(encounter, makeSpeechTurns('v2'), 'parakeet-tdt-0.6b-v3-int8', '3.1');
+        const first = await repository.recordTranscription(
+            '/fixtures/a.dat',
+            makeSpeechTurns('v1'),
+            therapistUuid,
+            'parakeet-tdt-0.6b-v3-int8',
+            '3.1',
+        );
+        const second = await repository.recordTranscription(
+            '/fixtures/a.dat',
+            makeSpeechTurns('v2'),
+            therapistUuid,
+            'parakeet-tdt-0.6b-v3-int8',
+            '3.1',
+        );
 
-        const transcription = await repository.findTranscriptionOf(encounter);
+        expect(second.getUuid()).toBe(first.getUuid());
+        const transcription = await repository.findTranscriptionOf(second);
         expect(transcription?.getSpeechTurns()[0].text).toBe('v2');
         expect(transcription?.getModelName()).toBe('parakeet-tdt-0.6b-v3-int8');
         expect(transcription?.getModelVersion()).toBe('3.1');
+        expect(await repository.getEntityManager().count(Encounter)).toBe(1);
         expect(await repository.getEntityManager().count(Transcription)).toBe(1);
+        await close();
+    });
+
+    test('recordTranscription marks a created encounter Completed with the duration derived from the turns', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+
+        const encounter = await repository.recordTranscription(
+            '/fixtures/b.dat',
+            makeSpeechTurns('v1'),
+            therapistUuid,
+            'parakeet-tdt-0.6b-v3-int8',
+            '3.1',
+        );
+
+        expect(encounter.getStatus()).toBe(EncounterStatus.Completed);
+        expect(encounter.getTotalDuration()).toBe(1200);
+        expect(encounter.getTherapistId()).toBe(therapistUuid);
+        await close();
+    });
+
+    test('recordTranscription keeps the accumulated duration of an existing encounter', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+        await repository.persist(
+            makeEncounter(therapistUuid, { encryptedAudioPaths: ['/fixtures/c.dat'], totalDuration: 5000 }),
+        );
+
+        const encounter = await repository.recordTranscription(
+            '/fixtures/c.dat',
+            makeSpeechTurns('v1'),
+            therapistUuid,
+            'parakeet-tdt-0.6b-v3-int8',
+            '3.1',
+        );
+
+        expect(encounter.getTotalDuration()).toBe(5000);
+        expect(encounter.getStatus()).toBe(EncounterStatus.Completed);
         await close();
     });
 

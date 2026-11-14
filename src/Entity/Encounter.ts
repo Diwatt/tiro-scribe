@@ -12,6 +12,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { Therapist } from './Therapist';
+import type { Transcription } from './Transcription';
 import { EncounterStatus } from './Type';
 
 dayjs.extend(utc);
@@ -72,6 +73,12 @@ export class Encounter extends EncounterSchema.class {
     public addEncryptedAudioPathWithDuration(path: string, durationMs: number): void {
         this.addEncryptedAudioPath(path);
         this.totalDuration = this.totalDuration + durationMs;
+    }
+
+    /** Attaches the transcription to this encounter: the aggregate owns its child, so the
+        caller never writes the FK by hand. */
+    public addTranscription(transcription: Transcription): void {
+        transcription.setEncounterId(this.uuid);
     }
 
     public getCreatedAt(): Dayjs {

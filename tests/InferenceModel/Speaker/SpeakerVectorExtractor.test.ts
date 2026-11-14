@@ -5,7 +5,7 @@
  * O - One: features under one window produce a single CAM++ call
  * M - Many: features over several windows are embedded per window and averaged
  * B - Boundaries: the last partial window is zero-padded to the frozen input
- * I - Interfaces: windowing policy - unit-length embeddings, unit-length mean
+ * I - Interfaces: spoken phrase policy - unit-length embeddings, unit-length mean
  * E - Exceptions: empty features and model failures propagate wrapped
  */
 
