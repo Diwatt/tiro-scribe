@@ -10,18 +10,17 @@ export class FakeEncounter {
     private static sequence = 0;
 
     public readonly uuid: string;
-    public readonly therapistId: string;
-    public readonly isIncognito: boolean;
 
     private readonly encryptedAudioPaths: string[] = [];
     private status: EncounterStatus = EncounterStatus.Recording;
     private totalDuration = 0;
 
-    public constructor(therapistId: string, isIncognito: boolean) {
+    public constructor(
+        public readonly therapistId: string,
+        public readonly isIncognito: boolean,
+    ) {
         FakeEncounter.sequence += 1;
         this.uuid = `encounter-uuid-${FakeEncounter.sequence}`;
-        this.therapistId = therapistId;
-        this.isIncognito = isIncognito;
     }
 
     public static create(therapistId: string, isIncognito = false): FakeEncounter {
