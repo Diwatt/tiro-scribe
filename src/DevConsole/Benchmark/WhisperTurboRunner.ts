@@ -1,7 +1,7 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { ExecuTorchException } from '@/Exception';
-import type { WordChoiceRules } from '@/InferenceModel/Asr';
-import { TimestampsMode } from '@/InferenceModel/Asr';
+import type { TokenRules } from '@/InferenceModel/Asr';
+import { TimestampsMode, TokenScores } from '@/InferenceModel/Asr';
 import type {
     ExecuTorchBackend,
     ExecuTorchDType,
@@ -19,8 +19,8 @@ import { WhisperTurboWindowResult } from '../Data/WhisperTurboWindowResult';
  * (encode + fill_cross_kv + teacher-forced decode_step), executed through the
  * app's react-native-executorch backend. Replays the reference token streams
  * recorded by fixtures-local/gen_device_teacher_forcing.py so the number of
- * encode/fill/step calls matches a free decoding run, while every argmax is
- * checked against the reference token for a cross-device sanity signal.
+ * encode/fill/step calls matches a free decoding run, while every picked token
+ * is checked against the reference token for a cross-device sanity signal.
  *
  * The whole run is synchronous on the JS thread (current app conditions, TODO
  * P6 worklet dispatch pending): the screen freezes for the duration of a mode.
@@ -50,7 +50,7 @@ export class WhisperTurboRunner {
     public constructor(
         private readonly backend: ExecuTorchBackend,
         private readonly logger: AppLogger,
-        private readonly logitProcessors: WordChoiceRules,
+        private readonly tokenRules: TokenRules,
     ) {}
 
     public async load(encoderPath: string, statePath: string): Promise<number> {
@@ -269,18 +269,18 @@ export class WhisperTurboRunner {
         );
         this.stepDurationsMs.push(performance.now() - startedAtMs);
 
-        const logits = this.readFloat32(logitsTensor, WhisperTurboRunner.STEP_METHOD);
+        const scores = new TokenScores(this.readFloat32(logitsTensor, WhisperTurboRunner.STEP_METHOD));
         tokenTensor.dispose();
         positionTensor.dispose();
         writeMaskTensor.dispose();
         activeMaskTensor.dispose();
         logitsTensor.dispose();
 
-        // the reference sequences were generated with the HF logit processors
-        // applied BEFORE the argmax: compare like against like
-        this.logitProcessors.apply(logits, generatedTokens, isFirstGeneratedStep, mode);
+        // the reference sequences were generated with the HF token rules
+        // applied BEFORE the pick: compare like against like
+        this.tokenRules.apply(scores, generatedTokens, isFirstGeneratedStep, mode);
 
-        return WhisperTurboRunner.argmax(logits);
+        return scores.pickBest();
     }
 
     private describeMethods(): void {
@@ -430,16 +430,5 @@ export class WhisperTurboRunner {
             .join(', ');
 
         return formatted.length > 0 ? formatted : 'no backend metadata';
-    }
-
-    private static argmax(values: Float32Array): number {
-        let best = 0;
-        for (let index = 1; index < values.length; index++) {
-            if (values[index] > values[best]) {
-                best = index;
-            }
-        }
-
-        return best;
     }
 }

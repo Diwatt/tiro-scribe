@@ -1,6 +1,6 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { WordChoiceRules, WhisperModelSettings } from '@/InferenceModel/Asr';
+import { TokenRules, WhisperModelSettings } from '@/InferenceModel/Asr';
 import { WhisperTurboRunner } from './WhisperTurboRunner';
 
 /**
@@ -21,12 +21,12 @@ export class WhisperTurboRunnerFactory {
         return new WhisperTurboRunner(
             new ReactNativeExecuTorchBackend(),
             Container.get(AppLogger),
-            WhisperTurboRunnerFactory.turboLogitProcessors(suppressTokens),
+            WhisperTurboRunnerFactory.turboTokenRules(suppressTokens),
         );
     }
 
-    private static turboLogitProcessors(suppressTokens: readonly number[]): WordChoiceRules {
-        const specialTokens = new WhisperModelSettings(
+    private static turboTokenRules(suppressTokens: readonly number[]): TokenRules {
+        const modelSettings = new WhisperModelSettings(
             50257,
             50258,
             50364,
@@ -38,7 +38,7 @@ export class WhisperTurboRunnerFactory {
             50360,
         );
 
-        return new WordChoiceRules(specialTokens);
+        return new TokenRules(modelSettings);
     }
 }
 

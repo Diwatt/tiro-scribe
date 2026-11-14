@@ -33,7 +33,7 @@ describe('SpeakerMelSpectrogramExtractor', () => {
         const [pcm16, options] = jest.mocked(melExtractor.extractMelFilterBank).mock.calls[0];
         expect(Array.from(pcm16)).toEqual([32767, -32768, 16384]);
         expect(options).toBeInstanceOf(MelFilterBankOptions);
-        expect(options.bandCount).toBe(80);
+        expect(options.nbBands).toBe(80);
     });
 
     it('centres every band on its mean across frames', async () => {

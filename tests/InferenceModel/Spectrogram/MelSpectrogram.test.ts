@@ -2,13 +2,13 @@ import { SpectrogramException } from '@/Exception';
 import { MelSpectrogram } from '@/InferenceModel/Spectrogram';
 
 describe('MelSpectrogram', () => {
-    it('creates a spectrogram with one frame per bandCount group', () => {
+    it('creates a spectrogram with one frame per nbBands group', () => {
         const values = Float32Array.from([1, 2, 3, 4, 5, 6]);
 
         const spectrogram = MelSpectrogram.create(values, 3);
 
-        expect(spectrogram.frameCount).toBe(2);
-        expect(spectrogram.bandCount).toBe(3);
+        expect(spectrogram.nbFrames).toBe(2);
+        expect(spectrogram.nbBands).toBe(3);
         expect(spectrogram.values).toBe(values);
     });
 
@@ -32,8 +32,8 @@ describe('MelSpectrogram', () => {
         const spectrogram = MelSpectrogram.fromNative(buffer, 2);
 
         expect(Array.from(spectrogram.values)).toEqual([0.5, -0.25, 4, 2]);
-        expect(spectrogram.frameCount).toBe(2);
-        expect(spectrogram.bandCount).toBe(2);
+        expect(spectrogram.nbFrames).toBe(2);
+        expect(spectrogram.nbBands).toBe(2);
     });
 
     it('rejects a native payload byte length that is not a multiple of four', () => {

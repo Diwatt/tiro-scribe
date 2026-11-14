@@ -5,7 +5,7 @@ import type { PcmSampleConverter } from '@/Math';
 import { AsrVocabulary, TdtGreedyDecoder, TdtGreedyDecoderOptions } from '../Asr';
 import type { Downloader } from '../Downloader';
 import type { ExecuTorchRuntime } from '../ExecuTorch';
-import { ExecuTorchRunInput, FixedWindow } from '../ExecuTorch';
+import { ExecuTorchRunInput, FixedLengthBuffer } from '../ExecuTorch';
 import type { MelSpectrogramExtractorInterface } from '../Spectrogram';
 import { LogMelSpectrogramOptions } from '../Spectrogram';
 import { AbstractModel } from './AbstractModel';
@@ -31,7 +31,7 @@ export class Asr extends AbstractModel implements InferenceModel {
     public static readonly CAPABILITY = 'asr';
     public static readonly PROMPT_LANGUAGE = 'fr';
     public static readonly VOCABULARY_SCHEMA = z.array(z.string());
-    public static readonly NUM_MELS = LogMelSpectrogramOptions.DEFAULT_BAND_COUNT;
+    public static readonly NUM_MELS = LogMelSpectrogramOptions.DEFAULT_NB_BANDS;
     public static readonly FIXED_MEL_FRAMES = 2800;
     public static readonly ENCODER_FRAME_MS = 80;
     public static readonly ENCODER_FRAME_SIZE = 640;
@@ -99,7 +99,7 @@ export class Asr extends AbstractModel implements InferenceModel {
         const melStartedAtMs = Date.now();
         const spectrogram = await this.extractor.extractLogMelSpectrogram(pcm16, Asr.LOG_MEL_OPTIONS);
         const melMs = Date.now() - melStartedAtMs;
-        const window = FixedWindow.create(spectrogram.values, Asr.FIXED_MEL_FRAMES * Asr.NUM_MELS);
+        const window = FixedLengthBuffer.fit(spectrogram.values, Asr.FIXED_MEL_FRAMES * Asr.NUM_MELS);
         const encoderStartedAtMs = Date.now();
         const encoded = this.bundle.runProgram('encoder', [
             ExecuTorchRunInput.create(window, [1, Asr.FIXED_MEL_FRAMES, Asr.NUM_MELS]),

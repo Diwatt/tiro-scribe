@@ -6,7 +6,7 @@ import { AsrException } from '@/Exception';
  * Whisper model must honor, read from its own files (generation_config.json
  * and added_tokens.json) instead of written from memory: small and large-v3
  * models share the ids today, but a future export may not. Also carries the
- * transcribe prompt ([sot, language, transcribe task]) the free decoder
+ * transcribe prompt ([sot, language, transcribe task]) WhisperTranscriber
  * primes every window with.
  */
 export class WhisperModelSettings {

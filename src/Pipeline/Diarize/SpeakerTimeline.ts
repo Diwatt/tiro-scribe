@@ -1,5 +1,5 @@
-import type { DatedText } from '@/InferenceModel/Asr';
-import { AttributedDatedText } from './AttributedDatedText';
+import type { TimedText } from '@/InferenceModel/Asr';
+import { AttributedTimedText } from './AttributedTimedText';
 import { PhraseSpeaker } from './PhraseSpeaker';
 import { SpeakerOverlap } from './SpeakerOverlap';
 
@@ -26,22 +26,22 @@ export class SpeakerTimeline {
     }
 
     /** Attributes one unit: majority speaker over its interval, zero loss. */
-    public attribute(datedText: DatedText): AttributedDatedText {
+    public attribute(timedText: TimedText): AttributedTimedText {
         if (this.phraseSpeakers.length === 0) {
-            return this.unmeasured(datedText);
+            return this.unmeasured(timedText);
         }
 
-        const durationMs = datedText.endMs - datedText.startMs;
+        const durationMs = timedText.endMs - timedText.startMs;
         if (durationMs <= 0) {
-            return this.attributedTo(datedText, this.phraseCovering(datedText.startMs));
+            return this.attributedTo(timedText, this.phraseCovering(timedText.startMs));
         }
 
-        const overlaps = this.overlapsByLabel(datedText);
+        const overlaps = this.overlapsByLabel(timedText);
         if (overlaps.size === 0) {
-            return this.attributedTo(datedText, this.nearestPhrase(datedText.startMs));
+            return this.attributedTo(timedText, this.nearestPhrase(timedText.startMs));
         }
 
-        return this.attributedByMajority(datedText, overlaps, durationMs);
+        return this.attributedByMajority(timedText, overlaps, durationMs);
     }
 
     public getPhraseSpeakers(): readonly PhraseSpeaker[] {
@@ -49,20 +49,20 @@ export class SpeakerTimeline {
     }
 
     /** No voice was measured: the unit keeps its bounds with a zero confidence. */
-    private unmeasured(datedText: DatedText): AttributedDatedText {
-        return new AttributedDatedText(datedText, '', 0);
+    private unmeasured(timedText: TimedText): AttributedTimedText {
+        return new AttributedTimedText(timedText, '', 0);
     }
 
-    private attributedTo(datedText: DatedText, phraseSpeaker: PhraseSpeaker): AttributedDatedText {
-        return new AttributedDatedText(datedText, phraseSpeaker.speakerLabel, phraseSpeaker.confidence);
+    private attributedTo(timedText: TimedText, phraseSpeaker: PhraseSpeaker): AttributedTimedText {
+        return new AttributedTimedText(timedText, phraseSpeaker.speakerLabel, phraseSpeaker.confidence);
     }
 
     /** Sums, per speaker label, the overlapped duration and the confidence it carries. */
-    private overlapsByLabel(datedText: DatedText): Map<string, SpeakerOverlap> {
+    private overlapsByLabel(timedText: TimedText): Map<string, SpeakerOverlap> {
         const overlaps = new Map<string, SpeakerOverlap>();
         for (const phraseSpeaker of this.phraseSpeakers) {
             const overlapMs =
-                Math.min(phraseSpeaker.endMs, datedText.endMs) - Math.max(phraseSpeaker.startMs, datedText.startMs);
+                Math.min(phraseSpeaker.endMs, timedText.endMs) - Math.max(phraseSpeaker.startMs, timedText.startMs);
             if (overlapMs <= 0) {
                 continue;
             }
@@ -82,10 +82,10 @@ export class SpeakerTimeline {
 
     /** Majority label by overlapped duration; confidence = purity of the majority × reliability. */
     private attributedByMajority(
-        datedText: DatedText,
+        timedText: TimedText,
         overlaps: Map<string, SpeakerOverlap>,
         durationMs: number,
-    ): AttributedDatedText {
+    ): AttributedTimedText {
         let majorityLabel = '';
         let majorityOverlapMs = 0;
         let weightedConfidenceSum = 0;
@@ -100,7 +100,7 @@ export class SpeakerTimeline {
         const purity = majorityOverlapMs / durationMs;
         const reliability = weightedConfidenceSum / durationMs;
 
-        return new AttributedDatedText(datedText, majorityLabel, Math.min(1, purity * reliability));
+        return new AttributedTimedText(timedText, majorityLabel, Math.min(1, purity * reliability));
     }
 
     private static deduceShortPhrases(measuredPhraseSpeakers: readonly PhraseSpeaker[]): PhraseSpeaker[] {

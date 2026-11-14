@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
 import { SpeakerVectorExtractionError } from '@/Exception';
-import { FixedWindow } from '../ExecuTorch';
+import { FixedLengthBuffer } from '../ExecuTorch';
 import { Runtime } from '../Runtime';
 import { SpeakerId } from '../Model/SpeakerId';
 import { SpeakerMelSpectrogramExtractor } from './SpeakerMelSpectrogramExtractor';
@@ -11,7 +11,7 @@ import { SpeakerVector } from './SpeakerVector';
  * The mean-centred mel spectrogram (fbank 80) is cut into exact frozen-input
  * windows (CAM++ contract), each window is embedded and L2-normalised, and
  * the mean of the window embeddings is re-normalised. Windows shorter than
- * the frozen input are silence-padded by FixedWindow, so the speaker model
+ * the frozen input are silence-padded by FixedLengthBuffer, so the speaker model
  * never sees a partial input. Windowing policy calibrated on 09/11 (Gloria
  * fixtures, desktop harness).
  */
@@ -84,7 +84,7 @@ export class SpeakerVectorExtractor {
     ): Promise<number[][]> {
         const windowEmbeddings: number[][] = [];
         for (let offset = 0; offset < spectrogram.length; offset += windowElements) {
-            const window = FixedWindow.create(
+            const window = FixedLengthBuffer.fit(
                 spectrogram.subarray(offset, offset + windowElements),
                 windowElements,
             );

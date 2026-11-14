@@ -70,7 +70,7 @@ describe('SpectrogramParity', () => {
         const [forwardedPcm, forwardedOptions] = extractLogMelSpectrogram.mock.calls[0];
         expect(forwardedPcm).toBeInstanceOf(Int16Array);
         expect(forwardedOptions).toBeInstanceOf(LogMelSpectrogramOptions);
-        expect(forwardedOptions.bandCount).toBe(SpectrogramParity.NUM_MEL_BINS);
+        expect(forwardedOptions.nbBands).toBe(SpectrogramParity.NUM_MEL_BINS);
         expect(forwardedOptions.frameShiftMs).toBe(SpectrogramParity.FRAME_SHIFT_MS);
         expect(forwardedOptions.frameLengthMs).toBe(SpectrogramParity.FRAME_LENGTH_MS);
         expect(forwardedOptions.preemphCoeff).toBe(SpectrogramParity.PREEMPH_COEFF);

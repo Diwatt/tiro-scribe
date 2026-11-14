@@ -41,20 +41,20 @@ export class SpeakerMelSpectrogramExtractor {
      * only the temporal variation the speaker model uses remains.
      */
     private static subtractPerBandMean(spectrogram: MelSpectrogram): Float32Array {
-        const { frameCount, bandCount, values } = spectrogram;
-        const bandSums = new Float64Array(bandCount);
-        for (let frame = 0; frame < frameCount; frame += 1) {
-            const rowOffset = frame * bandCount;
-            for (let band = 0; band < bandCount; band += 1) {
+        const { nbFrames, nbBands, values } = spectrogram;
+        const bandSums = new Float64Array(nbBands);
+        for (let frame = 0; frame < nbFrames; frame += 1) {
+            const rowOffset = frame * nbBands;
+            for (let band = 0; band < nbBands; band += 1) {
                 bandSums[band] += values[rowOffset + band];
             }
         }
 
         const centred = new Float32Array(values.length);
-        for (let frame = 0; frame < frameCount; frame += 1) {
-            const rowOffset = frame * bandCount;
-            for (let band = 0; band < bandCount; band += 1) {
-                centred[rowOffset + band] = values[rowOffset + band] - bandSums[band] / frameCount;
+        for (let frame = 0; frame < nbFrames; frame += 1) {
+            const rowOffset = frame * nbBands;
+            for (let band = 0; band < nbBands; band += 1) {
+                centred[rowOffset + band] = values[rowOffset + band] - bandSums[band] / nbFrames;
             }
         }
 
