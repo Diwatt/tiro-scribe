@@ -8,14 +8,11 @@ import { PipelineException } from '@/Exception';
  */
 export class VadWindowFramer {
     private leftover: Float32Array = new Float32Array(0);
-    private readonly windowSamples: number;
 
-    public constructor(windowSamples: number) {
+    public constructor(private readonly windowSamples: number) {
         if (windowSamples <= 0) {
             throw new PipelineException(`VadWindowFramer requires a positive window size, got ${windowSamples}`);
         }
-
-        this.windowSamples = windowSamples;
     }
 
     public frame(samples: Float32Array): Float32Array[] {
