@@ -1,6 +1,7 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { ExecuTorchException } from '@/Exception';
-import { WhisperLogitProcessors } from '@/InferenceModel/Asr';
+import type { WhisperLogitProcessors } from '@/InferenceModel/Asr';
+import { WhisperDecodeMode } from '@/InferenceModel/Asr';
 import type {
     ExecuTorchBackend,
     ExecuTorchDType,
@@ -31,7 +32,6 @@ export class WhisperTurboRunner {
     public static readonly WAVEFORM_SAMPLES = 480_000; // 30 s @ 16 kHz
     public static readonly SEEK_SHAPE: readonly number[] = [1];
     public static readonly TOKEN_SHAPE: readonly number[] = [1, 1];
-    public static readonly EOS_TOKEN = 50257;
     public static readonly PROMPT_NO_TIMESTAMPS_LENGTH = 4;
     public static readonly PROMPT_TIMESTAMPS_LENGTH = 3;
 
@@ -50,6 +50,7 @@ export class WhisperTurboRunner {
     public constructor(
         private readonly backend: ExecuTorchBackend,
         private readonly logger: AppLogger,
+        private readonly logitProcessors: WhisperLogitProcessors,
     ) {}
 
     public async load(encoderPath: string, statePath: string): Promise<number> {
@@ -85,8 +86,7 @@ export class WhisperTurboRunner {
         windowName: string,
         waveform: Float32Array,
         segments: readonly TeacherForcingSegment[],
-        mode: 'notimestamps' | 'timestamps',
-        suppressTokens: readonly number[],
+        mode: WhisperDecodeMode,
     ): WhisperTurboWindowResult {
         if (waveform.length !== WhisperTurboRunner.WAVEFORM_SAMPLES) {
             throw new ExecuTorchException(
@@ -95,7 +95,7 @@ export class WhisperTurboRunner {
         }
 
         const promptLength =
-            mode === 'notimestamps'
+            mode === WhisperDecodeMode.NoTimestamps
                 ? WhisperTurboRunner.PROMPT_NO_TIMESTAMPS_LENGTH
                 : WhisperTurboRunner.PROMPT_TIMESTAMPS_LENGTH;
         let nbEncode = 0;
@@ -124,7 +124,6 @@ export class WhisperTurboRunner {
                         tokens[position],
                         position,
                         mode,
-                        suppressTokens,
                         tokens.slice(promptLength, position + 1),
                         position + 1 === promptLength,
                     );
@@ -152,7 +151,7 @@ export class WhisperTurboRunner {
     }
 
     public endMode(
-        mode: string,
+        mode: WhisperDecodeMode,
         audioDurationMs: number,
         windows: readonly WhisperTurboWindowResult[],
     ): WhisperTurboModeResult {
@@ -239,8 +238,7 @@ export class WhisperTurboRunner {
     private runDecodeStep(
         token: number,
         position: number,
-        mode: 'notimestamps' | 'timestamps',
-        suppressTokens: readonly number[],
+        mode: WhisperDecodeMode,
         generatedTokens: readonly number[],
         isFirstGeneratedStep: boolean,
     ): number {
@@ -280,7 +278,7 @@ export class WhisperTurboRunner {
 
         // the reference sequences were generated with the HF logit processors
         // applied BEFORE the argmax: compare like against like
-        WhisperLogitProcessors.apply(logits, generatedTokens, isFirstGeneratedStep, mode, suppressTokens);
+        this.logitProcessors.apply(logits, generatedTokens, isFirstGeneratedStep, mode);
 
         return WhisperTurboRunner.argmax(logits);
     }

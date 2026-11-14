@@ -1,6 +1,7 @@
 import { WhisperTurboRunner } from '@/DevConsole/Benchmark/WhisperTurboRunner';
 import type { AppLogger } from '@/Core/AppLogger';
 import { ExecuTorchException } from '@/Exception';
+import { WhisperDecodeMode, WhisperLogitProcessors, WhisperSpecialTokens } from '@/InferenceModel/Asr';
 import { ExecuTorchDimension } from '@/InferenceModel/ExecuTorch/ExecuTorchDimension';
 import { ExecuTorchParameter } from '@/InferenceModel/ExecuTorch/ExecuTorchParameter';
 import { ExecuTorchProgram } from '@/InferenceModel/ExecuTorch/ExecuTorchProgram';
@@ -12,10 +13,11 @@ const ENCODINGS_SHAPE = [1, 10, 16];
 const KV_CROSS_SHAPE = [2, 2, 1, 2, 10, 4];
 const CACHE_LENGTH = 8;
 const LOGITS_SIZE = 51_000; // wide enough for the reference token ids used below
+const EOS_TOKEN = 50257;
 
 const PROMPT = [100, 101, 102, 103];
 const TS_PROMPT = [100, 101, 102];
-const REFERENCE = [...PROMPT, 200, 201, WhisperTurboRunner.EOS_TOKEN];
+const REFERENCE = [...PROMPT, 200, 201, EOS_TOKEN];
 // the fake backend spikes the expected token well above the rest: with a small
 // spike (e.g. 5) the timestamp region mass (~635 zero-logit tokens) beats one
 // text token and the HF gate masks every text prediction in timestamps mode
@@ -168,13 +170,28 @@ const legacyStateSchemaWithKvOutput = (): ReadonlyMap<string, readonly ExecuTorc
         ['decode_step', [tensorParameter('float32', [1, 1, LOGITS_SIZE])]],
     ]);
 
-const createRunner = (
-    backend: FakeBackend,
-): WhisperTurboRunner =>
-    new WhisperTurboRunner(backend, { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+const createRunner = (backend: FakeBackend, suppressTokens: readonly number[] = []): WhisperTurboRunner => {
+    const specialTokens = new WhisperSpecialTokens(
+        EOS_TOKEN,
+        50258,
+        50364,
+        50365,
+        suppressTokens,
+        [220, EOS_TOKEN],
+        50,
+        { fr: 50265 },
+        50360,
+    );
 
-const loadRunner = async (backend: FakeBackend): Promise<WhisperTurboRunner> => {
-    const runner = createRunner(backend);
+    return new WhisperTurboRunner(
+        backend,
+        { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
+        new WhisperLogitProcessors(specialTokens),
+    );
+};
+
+const loadRunner = async (backend: FakeBackend, suppressTokens: readonly number[] = []): Promise<WhisperTurboRunner> => {
+    const runner = createRunner(backend, suppressTokens);
     await runner.load('/tmp/encode.pte', '/tmp/state.pte');
 
     return runner;
@@ -217,7 +234,7 @@ describe(WhisperTurboRunner, () => {
     it('rejects a waveform whose length differs from the 30 s contract', async () => {
         const runner = await loadRunner(new FakeBackend());
 
-        expect(() => runner.runWindow('window_01', new Float32Array(1600), [], 'notimestamps', [])).toThrow(ExecuTorchException);
+        expect(() => runner.runWindow('window_01', new Float32Array(1600), [], WhisperDecodeMode.NoTimestamps)).toThrow(ExecuTorchException);
         runner.dispose();
     });
 
@@ -228,7 +245,7 @@ describe(WhisperTurboRunner, () => {
         const waveform = new Float32Array(WAVEFORM_SAMPLES);
 
         runner.beginMode();
-        const window = runner.runWindow('window_01', waveform, [{ seek: 0, tokens: REFERENCE }], 'notimestamps', []);
+        const window = runner.runWindow('window_01', waveform, [{ seek: 0, tokens: REFERENCE }], WhisperDecodeMode.NoTimestamps);
 
         expect(window.nbSegments).toBe(1);
         expect(window.nbEncode).toBe(1);
@@ -250,7 +267,7 @@ describe(WhisperTurboRunner, () => {
         const runner = await loadRunner(backend);
 
         runner.beginMode();
-        runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], 'notimestamps', []);
+        runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], WhisperDecodeMode.NoTimestamps);
         runner.dispose();
 
         const position = 2;
@@ -264,7 +281,7 @@ describe(WhisperTurboRunner, () => {
 
     it('re-encodes at each recorded seek in timestamps mode', async () => {
         const backend = new FakeBackend();
-        const secondSegment = [...TS_PROMPT, 50415, 300, WhisperTurboRunner.EOS_TOKEN];
+        const secondSegment = [...TS_PROMPT, 50415, 300, EOS_TOKEN];
         backend.argmaxByStep = [...REFERENCE.slice(1), ...secondSegment.slice(1)];
         const runner = await loadRunner(backend);
 
@@ -272,7 +289,7 @@ describe(WhisperTurboRunner, () => {
         const window = runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [
             { seek: 0, tokens: REFERENCE },
             { seek: 1440, tokens: secondSegment },
-        ], 'timestamps', []);
+        ], WhisperDecodeMode.Timestamps);
 
         expect(backend.seeks).toEqual([0, 1440]);
         expect(window.nbEncode).toBe(2);
@@ -288,14 +305,17 @@ describe(WhisperTurboRunner, () => {
     });
 
     it('applies the suppress tokens before the argmax', async () => {
-        const backend = new FakeBackend();
-        backend.argmaxByStep = [...REFERENCE.slice(1), ...REFERENCE.slice(1)];
-        const runner = await loadRunner(backend);
+        const suppressedBackend = new FakeBackend();
+        suppressedBackend.argmaxByStep = [...REFERENCE.slice(1)];
+        const suppressedRunner = await loadRunner(suppressedBackend, [200]);
+        const controlBackend = new FakeBackend();
+        controlBackend.argmaxByStep = [...REFERENCE.slice(1)];
+        const controlRunner = await loadRunner(controlBackend);
 
-        runner.beginMode();
-        const suppressed = runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], 'notimestamps', [200]);
-        runner.beginMode();
-        const control = runner.runWindow('window_02', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], 'notimestamps', []);
+        suppressedRunner.beginMode();
+        const suppressed = suppressedRunner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], WhisperDecodeMode.NoTimestamps);
+        controlRunner.beginMode();
+        const control = controlRunner.runWindow('window_02', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], WhisperDecodeMode.NoTimestamps);
 
         // the model's raw argmax is 200 (the reference token) but the HF
         // suppress_tokens masking runs BEFORE the argmax: the prediction falls
@@ -303,16 +323,17 @@ describe(WhisperTurboRunner, () => {
         expect(suppressed.nbTokensChecked).toBe(REFERENCE.length - 1);
         expect(suppressed.nbTokensMatched).toBe(REFERENCE.length - 2);
         expect(control.nbTokensMatched).toBe(REFERENCE.length - 1);
-        runner.dispose();
+        suppressedRunner.dispose();
+        controlRunner.dispose();
     });
 
     it('counts argmax mismatches without breaking the run', async () => {
         const backend = new FakeBackend();
-        backend.argmaxByStep = [101, 999, 103, 200, 201, WhisperTurboRunner.EOS_TOKEN];
+        backend.argmaxByStep = [101, 999, 103, 200, 201, EOS_TOKEN];
         const runner = await loadRunner(backend);
 
         runner.beginMode();
-        const window = runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], 'notimestamps', []);
+        const window = runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], WhisperDecodeMode.NoTimestamps);
 
         expect(window.nbTokensChecked).toBe(6);
         expect(window.nbTokensMatched).toBe(5);
@@ -325,7 +346,7 @@ describe(WhisperTurboRunner, () => {
         const runner = await loadRunner(backend);
 
         runner.beginMode();
-        runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], 'notimestamps', []);
+        runner.runWindow('window_01', new Float32Array(WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], WhisperDecodeMode.NoTimestamps);
 
         expect(backend.createdTensors.every((tensor) => tensor.isDisposed)).toBe(true);
         runner.dispose();

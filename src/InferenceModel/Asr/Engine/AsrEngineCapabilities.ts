@@ -1,4 +1,4 @@
-import { AsrEngineIdentity } from './AsrEngineIdentity';
+import type { AsrEngineIdentity } from './AsrEngineIdentity';
 
 /**
  * AsrEngineCapabilities - what an AsrEngine can do, read without loading any

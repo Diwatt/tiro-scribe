@@ -1,51 +1,49 @@
 import { AsrException } from '@/Exception';
-import type { AsrVocabulary } from '../Parakeet/AsrVocabulary';
-import { TimestampLogitProcessor } from './TimestampLogitProcessor';
-import { WhisperLogitProcessors } from './WhisperLogitProcessors';
-import { WhisperTurboPrograms } from './WhisperTurboPrograms';
+import type { WhisperLogitProcessors } from './WhisperLogitProcessors';
+import { WhisperDecodeMode } from './WhisperLogitProcessors';
 import { WhisperSegment } from './WhisperSegment';
+import type { WhisperSpecialTokens } from './WhisperSpecialTokens';
+import type { WhisperTokenizer } from './WhisperTokenizer';
+import { WhisperTurboPrograms } from './WhisperTurboPrograms';
 
 /**
  * WhisperFreeDecoder – Free greedy decoding of the turbo programs: encodes a
- * 30 s window, primes the timestamps prompt, then lets decode_step generate
- * until EOS, the 224-token cache cap or a repetition loop. The HF logit
- * processors (timestamp rules + special-token suppression) run before every
- * argmax, and the emitted timestamps re-cut the stream into dated segments
- * ({startMs, endMs, text} relative to the window). Zero loss: trailing text
- * under an unclosed timestamp closes at the window length.
+ * 30 s window, primes the transcribe prompt (ids read from the model's own
+ * config), then lets decode_step generate until EOS, the 224-token cache cap
+ * or a repetition loop. The HF logit processors run before every argmax, and
+ * the emitted timestamps re-cut the stream into dated segments
+ * ({startMs, endMs, text} relative to the window) decoded by the byte-level
+ * BPE tokenizer. Zero loss: trailing text under an unclosed timestamp closes
+ * at the window length.
  */
 export class WhisperFreeDecoder {
-    /** decode_step cache capacity of the exported programs: hard ceiling on
-     * generated tokens per window. */
-    public static readonly MAX_GENERATED_TOKENS = 224;
     /** Greedy loop guard: the same token repeated this many times in a row ends the window. */
     public static readonly REPEAT_LOOP_LIMIT = 12;
     public static readonly WINDOW_MS = 30_000;
     /** One timestamp token spans 20 ms of the window. */
     public static readonly MS_PER_TIMESTAMP = 20;
-    /** Special tokens Whisper must never emit (sot, language tags, transcript
-     * markers, notimestamps). EOS (50257) and the timestamp region stay
-     * pickable. Aligned on whisper_decode.py — the continuous-reference WER
-     * validation is the final check. */
-    public static readonly SUPPRESS_TOKENS: readonly number[] = WhisperFreeDecoder.buildSuppressTokens();
-    /** Timestamps-mode decode prompt, mirroring whisper_decode.py: [sot, fr, prev marker]. */
-    public static readonly PROMPT_TIMESTAMPS_MODE: readonly number[] = [50258, 50265, 50360];
 
     public constructor(
         private readonly programs: WhisperTurboPrograms,
-        private readonly vocabulary: AsrVocabulary,
+        private readonly tokenizer: WhisperTokenizer,
+        private readonly specialTokens: WhisperSpecialTokens,
+        private readonly logitProcessors: WhisperLogitProcessors,
     ) {}
 
-    /** Freely decodes one 30 s window into dated segments. */
-    public decode(waveform: Float32Array): WhisperSegment[] {
+    /** Freely decodes one 30 s window into dated segments; the transcript
+     * language is imposed, never free-detected. */
+    public decode(waveform: Float32Array, languageTag: string): WhisperSegment[] {
         this.validateWaveform(waveform);
-        const tokens = this.freeRun(waveform);
+        const tokens = this.freeRun(waveform, languageTag);
 
         return this.segmentsFromTokens(tokens);
     }
 
-    private freeRun(waveform: Float32Array): readonly number[] {
-        const prompt = WhisperFreeDecoder.PROMPT_TIMESTAMPS_MODE;
+    private freeRun(waveform: Float32Array, languageTag: string): readonly number[] {
+        const prompt = this.specialTokens.transcribePrompt(languageTag);
+        // the program cache holds the prompt and the generated tail: its real
+        // capacity, read from the loaded bundle, is the hard ceiling on tokens
+        const nbMaxGeneratedTokens = this.programs.getCacheLength() - prompt.length;
         const generatedTail: number[] = [];
         const encodings = this.programs.encode(waveform);
         this.programs.fillCrossKv(encodings);
@@ -62,8 +60,8 @@ export class WhisperFreeDecoder {
         }
 
         let position = prompt.length;
-        while (generatedTail.length < WhisperFreeDecoder.MAX_GENERATED_TOKENS) {
-            if (lastGenerated === TimestampLogitProcessor.EOS || this.isLooping(generatedTail)) {
+        while (generatedTail.length < nbMaxGeneratedTokens) {
+            if (lastGenerated === this.specialTokens.eosId || this.isLooping(generatedTail)) {
                 break;
             }
             const logits = this.programs.decodeStep(lastGenerated as number, position);
@@ -76,7 +74,7 @@ export class WhisperFreeDecoder {
     }
 
     private pickToken(logits: Float32Array, generatedTail: readonly number[], isFirstGeneratedStep: boolean): number {
-        WhisperLogitProcessors.apply(logits, generatedTail, isFirstGeneratedStep, 'timestamps', WhisperFreeDecoder.SUPPRESS_TOKENS);
+        this.logitProcessors.apply(logits, generatedTail, isFirstGeneratedStep, WhisperDecodeMode.Timestamps);
 
         return WhisperFreeDecoder.argmax(logits);
     }
@@ -107,11 +105,11 @@ export class WhisperFreeDecoder {
         const textTokens: number[] = [];
 
         for (const token of tokens) {
-            if (token === TimestampLogitProcessor.EOS) {
+            if (token === this.specialTokens.eosId) {
                 break;
             }
-            if (token >= TimestampLogitProcessor.TS_BEGIN) {
-                const endMs = (token - TimestampLogitProcessor.TS_BEGIN) * WhisperFreeDecoder.MS_PER_TIMESTAMP;
+            if (token >= this.specialTokens.timestampBeginId) {
+                const endMs = (token - this.specialTokens.timestampBeginId) * WhisperFreeDecoder.MS_PER_TIMESTAMP;
                 this.appendSegment(segments, startMs, endMs, textTokens);
                 startMs = endMs;
                 continue;
@@ -127,11 +125,16 @@ export class WhisperFreeDecoder {
         return segments;
     }
 
-    private appendSegment(segments: WhisperSegment[], startMs: number | null, endMs: number, textTokens: number[]): void {
+    private appendSegment(
+        segments: WhisperSegment[],
+        startMs: number | null,
+        endMs: number,
+        textTokens: number[],
+    ): void {
         if (startMs == null || textTokens.length === 0) {
             return;
         }
-        segments.push(WhisperSegment.create(startMs, endMs, this.vocabulary.decode(textTokens)));
+        segments.push(WhisperSegment.create(startMs, endMs, this.tokenizer.decode(textTokens)));
         textTokens.length = 0;
     }
 
@@ -146,15 +149,6 @@ export class WhisperFreeDecoder {
                 throw new AsrException('Whisper turbo expects float samples within [-1, 1]');
             }
         }
-    }
-
-    private static buildSuppressTokens(): readonly number[] {
-        const tokens: number[] = [];
-        for (let token = 50258; token <= TimestampLogitProcessor.NOTIMESTAMPS; token++) {
-            tokens.push(token);
-        }
-
-        return tokens;
     }
 
     private static argmax(values: Float32Array): number {
