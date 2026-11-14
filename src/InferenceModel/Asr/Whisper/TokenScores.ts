@@ -26,7 +26,7 @@ export class TokenScores {
         return this.values.length;
     }
 
-    /** The highest-scored token; the lowest id wins a tie. */
+    /** Greedy decoding (argmax): the highest score wins, the lowest id wins a tie. */
     public pickBest(): number {
         let best = 0;
         for (let tokenId = 1; tokenId < this.values.length; tokenId++) {
