@@ -40,7 +40,7 @@ export class TdtGreedyDecoder {
         const frameIndexes: number[] = [];
         let nbIterations = 0;
         let decoderSteps = 0;
-        this.copyPredState(this.decoderStep(this.startTokenId));
+        this.primeDecoder();
         decoderSteps += 1;
 
         let frameIndex = 0;
@@ -48,31 +48,18 @@ export class TdtGreedyDecoder {
         let lastToken = this.blankId;
         while (frameIndex < nbFrames) {
             nbIterations += 1;
-            if (lastToken !== this.blankId) {
-                this.copyPredState(this.decoderStep(lastToken));
-                decoderSteps += 1;
-            }
-            this.predStateBuffer[this.encoderFrameSize] = frameEmissions;
-            const frameStart = frameIndex * this.encoderFrameSize;
-            const logits = this.jointLogits(
-                this.predStateBuffer,
-                encoderFrames.subarray(frameStart, frameStart + this.encoderFrameSize),
-            );
-            const token = this.argmax(logits, 0, this.vocabularySize);
-            const duration =
-                this.argmax(logits, this.vocabularySize, this.vocabularySize + this.nbDurations) -
-                this.vocabularySize;
-            if (token !== this.blankId) {
-                tokenIds.push(token);
+            const emission = this.decodeFrame(encoderFrames, frameIndex, frameEmissions, lastToken);
+            decoderSteps += emission.decoderStepRan ? 1 : 0;
+            lastToken = emission.token;
+            if (emission.token !== this.blankId) {
+                tokenIds.push(emission.token);
                 frameIndexes.push(frameIndex);
                 frameEmissions += 1;
             }
-            const advance = token === this.blankId && duration === 0 ? 1 : duration;
-            if (advance > 0) {
+            if (emission.advance > 0) {
                 frameEmissions = 0;
             }
-            frameIndex += advance;
-            lastToken = token;
+            frameIndex += emission.advance;
         }
 
         return { tokenIds, frameIndexes, nbIterations, decoderSteps };
@@ -93,5 +80,40 @@ export class TdtGreedyDecoder {
         }
 
         return bestIndex;
+    }
+
+    /** Runs the LSTM on the start token to seed the prediction state. */
+    private primeDecoder(): void {
+        this.copyPredState(this.decoderStep(this.startTokenId));
+    }
+
+    /** Feeds the previous non-blank token to the decoder, runs the joint over the
+        frame and reads the emitted token with its frame advance. */
+    private decodeFrame(
+        encoderFrames: Float32Array,
+        frameIndex: number,
+        frameEmissions: number,
+        lastToken: number,
+    ): { token: number; advance: number; decoderStepRan: boolean } {
+        let decoderStepRan = false;
+        if (lastToken !== this.blankId) {
+            this.copyPredState(this.decoderStep(lastToken));
+            decoderStepRan = true;
+        }
+        this.predStateBuffer[this.encoderFrameSize] = frameEmissions;
+        const frameStart = frameIndex * this.encoderFrameSize;
+        const logits = this.jointLogits(
+            this.predStateBuffer,
+            encoderFrames.subarray(frameStart, frameStart + this.encoderFrameSize),
+        );
+        const token = this.argmax(logits, 0, this.vocabularySize);
+        const duration =
+            this.argmax(logits, this.vocabularySize, this.vocabularySize + this.nbDurations) - this.vocabularySize;
+
+        return {
+            token,
+            advance: token === this.blankId && duration === 0 ? 1 : duration,
+            decoderStepRan,
+        };
     }
 }
