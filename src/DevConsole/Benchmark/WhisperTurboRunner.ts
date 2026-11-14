@@ -45,7 +45,7 @@ export class WhisperTurboRunner {
     private encodingsDtype: ExecuTorchDType | null = null;
     private encodingsShape: readonly number[] | null = null;
     private cacheLength: number | null = null;
-    private logitsShape: readonly number[] | null = null;
+    private scoresShape: readonly number[] | null = null;
 
     public constructor(
         private readonly backend: ExecuTorchBackend,
@@ -259,22 +259,22 @@ export class WhisperTurboRunner {
         );
         const writeMaskTensor = this.backend.createTensor('float32', [cacheLength], writeMask);
         const activeMaskTensor = this.backend.createTensor('float32', [cacheLength], activeMask);
-        const logitsTensor = this.backend.createTensor('float32', this.requireLoadedShape(this.logitsShape));
+        const scoresTensor = this.backend.createTensor('float32', this.requireLoadedShape(this.scoresShape));
 
         const startedAtMs = performance.now();
         this.requireState().execute(
             WhisperTurboRunner.STEP_METHOD,
             [tokenTensor, positionTensor, writeMaskTensor, activeMaskTensor],
-            [logitsTensor],
+            [scoresTensor],
         );
         this.stepDurationsMs.push(performance.now() - startedAtMs);
 
-        const scores = new TokenScores(this.readFloat32(logitsTensor, WhisperTurboRunner.STEP_METHOD));
+        const scores = new TokenScores(this.readFloat32(scoresTensor, WhisperTurboRunner.STEP_METHOD));
         tokenTensor.dispose();
         positionTensor.dispose();
         writeMaskTensor.dispose();
         activeMaskTensor.dispose();
-        logitsTensor.dispose();
+        scoresTensor.dispose();
 
         // the reference sequences were generated with the HF token rules
         // applied BEFORE the pick: compare like against like
@@ -320,13 +320,13 @@ export class WhisperTurboRunner {
             state.path,
         )[0];
 
-        const logitsOutput = this.tensorOutput(state.outputSchema, WhisperTurboRunner.STEP_METHOD, 0, state.path);
-        if (logitsOutput.getDtype() !== 'float32') {
+        const scoresOutput = this.tensorOutput(state.outputSchema, WhisperTurboRunner.STEP_METHOD, 0, state.path);
+        if (scoresOutput.getDtype() !== 'float32') {
             throw new ExecuTorchException(
-                `State program '${state.path}': logits must be float32 (got '${logitsOutput.getDtype()}')`,
+                `State program '${state.path}': logits must be float32 (got '${scoresOutput.getDtype()}')`,
             );
         }
-        this.logitsShape = this.constantShape(logitsOutput, WhisperTurboRunner.STEP_METHOD, state.path);
+        this.scoresShape = this.constantShape(scoresOutput, WhisperTurboRunner.STEP_METHOD, state.path);
     }
 
     private tensorInputs(

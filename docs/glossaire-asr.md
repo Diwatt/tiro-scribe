@@ -26,7 +26,7 @@ qui les portent. Une phrase chacun — le détail vit dans le code et dans
 | **Prompt** | Les premiers tokens imposés au modèle pour ouvrir une fenêtre : début, langue, tâche « transcrire ». |
 | **EOS** | End Of Sequence — le token qui signale « c'est fini », il referme la transcription. |
 | **BPE octets (byte-level)** | La façon dont Whisper découpe le texte : en morceaux d'octets, ce qui préserve les accents (là où un vocabulaire Parakeet les casse). |
-| **Boucle (loop)** | Le défaut du décodage glouton : le modèle répète le même mot ou la même phrase à l'infini. Détecté par trois gardes (même token, bloc répété, texte qui ne se renouvelle plus). |
+| **Boucle (loop)** | Le défaut du décodage glouton : le modèle répète le même mot ou la même phrase à l'infini. Détecté par deux gardes (bloc de tokens répété, tokens qui se réutilisent trop). |
 | **Ratio de compression** | Le garde-fou de Whisper contre les boucles : si les derniers mots réutilisent trop les mêmes caractères, le texte tourne en rond. |
 | **Teacher forcing** | Technique de comparaison : on rejoue les tokens produits par un modèle de référence pour vérifier que le modèle du téléphone produit les mêmes. |
 | **WER** | Word Error Rate — le taux de mots faux d'une transcription, la mesure de qualité ASR. |
@@ -34,24 +34,35 @@ qui les portent. Une phrase chacun — le détail vit dans le code et dans
 | **Diarisation** | Savoir qui parle quand : chaque segment de texte est attribué à un locuteur (thérapeute ou patient). |
 | **ExecuTorch / .pte** | Le moteur qui fait tourner le modèle sur le téléphone, et le format de fichier du modèle exporté. |
 
+## Correspondances code ↔ modèle (.pte)
+
+| Dans le code | Terme standard / machine |
+|---|---|
+| `WhisperModel.encode(audio)` | l'encoder du modèle (méthode `forward`) |
+| `WhisperModel.memorizeAudio(encodings)` | remplir le cache KV cross-attention (méthode `fill_cross_kv`) |
+| `WhisperModel.scoreNextTokens(token, position)` | une étape de décodage, renvoie les logits (méthode `decode_step`) |
+| `TokenScores.pickBest()` | décodage glouton (argmax) |
+| `TokenScores` | les logits du pas : le score de chaque token du vocabulaire |
+| `NextTokenStep` | les entrées d'un pas : token, position, masques d'écriture et de vivacité |
+
 ## Les classes de l'app (famille Whisper, `src/InferenceModel/Asr/Whisper/`)
 
 | Classe | Rôle |
 |---|---|
 | `WhisperTranscriber` | Transcrit une fenêtre de 30 s en segments datés : encoder, générer mot à mot, découper par timestamps, arrêter à temps. |
 | `WhisperModel` | Le modèle chargé : le programme d'encodage + le programme à mémoire, et leurs trois opérations. |
-| `NextWordBuffers` | Les réglages réutilisés d'une étape de génération à la suivante : quel token, où, quelles cases de mémoire. |
+| `NextTokenStep` | Les réglages réutilisés d'une étape de génération à la suivante : quel token, où, quelles cases de mémoire. |
 | `WhisperTextDecoder` | Transforme les numéros de tokens en texte lisible, accents compris. |
 | `WhisperModelSettings` | Les réglages et marqueurs lus dans les fichiers du modèle (EOS, timestamps, tokens interdits, langues). |
-| `WordChoiceRules` | Avant chaque choix de mot, interdit ce qui violerait les règles (applique les deux règles suivantes). |
+| `TokenRules` | Avant chaque choix de mot, interdit ce qui violerait les règles (applique les deux règles suivantes). |
 | `TimestampRules` | La grammaire des timestamps : ouvrir, fermer, jamais revenir en arrière. |
 | `ForbiddenTokens` | Les tokens que le modèle ne doit jamais produire. |
-| `TokenScores` | Le masquage des scores : mettre à −∞ les tokens interdits avant le choix. |
+| `TokenScores` | Les scores du pas et leur masquage : mettre à −∞ les tokens interdits avant le choix. |
 | `TimestampsMode` | Le mode demandé : transcription avec ou sans timestamps. |
 
 ## Le chemin d'un mot dans l'app
 
 1. Le cutter découpe l'audio en phrases parlées (`src/Pipeline/Cut/`).
 2. `WhisperTranscriber.transcribe(audio, langue)` fait tourner `WhisperModel`.
-3. `WordChoiceRules` + `WhisperTextDecoder` produisent les segments datés.
+3. `TokenRules` + `WhisperTextDecoder` produisent les segments datés.
 4. La diarisation attribue chaque segment à un locuteur (`src/Pipeline/Diarize/`).
