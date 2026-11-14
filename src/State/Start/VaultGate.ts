@@ -12,6 +12,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { ENTITY_CLASSES } from '@/Entity';
+import { VaultAlreadyPresentException } from '@/Exception';
 import { CryptoEngine, DatabaseKeyfile } from '@/Security';
 import { StartupOrchestrator } from '@/State/StartupOrchestrator';
 
@@ -47,11 +48,28 @@ export class VaultGate {
     /** First install: creates the vault — a RAM-held dbKey and a freshly opened
      * database. The keyfile itself is written atomically at onboarding finalize,
      * before any vault data is persisted — a kill before that point leaves an
-     * orphan, handled by the recovery route on the next boot. */
+     * orphan, handled by the recovery route on the next boot. Refuses to run
+     * over existing vault files: a wipe is an explicit user action first
+     * (VaultRecoveryState.resetVaultFiles, after user confirmation). */
     public async createVault(): Promise<void> {
+        await this.refuseExistingVaultFiles();
         const dbKey = Container.get(CryptoEngine).randomKey(32);
         await Database.initialize({ entities: ENTITY_CLASSES, dbKey });
         await this.startupOrchestrator.run();
+    }
+
+    /** Defense in depth: a vault already on disk (keyfile or database) may hold
+        the only copy of the session data and is never silently replaced. */
+    private async refuseExistingVaultFiles(): Promise<void> {
+        const hasKeyfile = await this.keyfile.exists();
+        const hasDatabase = await SqlCipherConnection.databaseFileExists(this.appConfig.databaseName);
+        if (hasKeyfile || hasDatabase) {
+            this.logger.error('[VaultGate] refused to create a vault over existing files', { hasKeyfile, hasDatabase });
+            throw new VaultAlreadyPresentException(
+                'A vault already exists on disk; wipe it explicitly (recovery reset) before creating a fresh one.',
+                { hasKeyfile, hasDatabase },
+            );
+        }
     }
 
     /** Recovery: removes the orphaned database (with WAL/SHM sidecars) and any

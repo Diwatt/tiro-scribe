@@ -286,6 +286,20 @@ type RootTranslation = {
         reset: string;
         /** The reset failed. Try again. */
         errorReset: string;
+        /** Resetting permanently deletes the unfinished local data of this vault. */
+        confirmBody: string;
+        /** Erase permanently */
+        confirmErase: string;
+        /** Cancel */
+        confirmCancel: string;
+    };
+    vaultInaccessible: {
+        /** Vault temporarily inaccessible */
+        title: string;
+        /** The phone's secure keychain is not available yet — this happens right after a restart, before the first unlock. Your sessions stay safe; Tiro will retry. */
+        message: string;
+        /** Try again */
+        retry: string;
     };
     incompatible: {
         /** This phone cannot run Tiro */
@@ -1231,6 +1245,20 @@ export type TranslationFunctions = {
         reset: () => LocalizedString;
         /** The reset failed. Try again. */
         errorReset: () => LocalizedString;
+        /** Resetting permanently deletes the unfinished local data of this vault. */
+        confirmBody: () => LocalizedString;
+        /** Erase permanently */
+        confirmErase: () => LocalizedString;
+        /** Cancel */
+        confirmCancel: () => LocalizedString;
+    };
+    vaultInaccessible: {
+        /** Vault temporarily inaccessible */
+        title: () => LocalizedString;
+        /** The phone's secure keychain is not available yet — this happens right after a restart, before the first unlock. Your sessions stay safe; Tiro will retry. */
+        message: () => LocalizedString;
+        /** Try again */
+        retry: () => LocalizedString;
     };
     incompatible: {
         /** This phone cannot run Tiro */

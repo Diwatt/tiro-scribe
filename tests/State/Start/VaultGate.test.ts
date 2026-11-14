@@ -3,6 +3,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
+import { VaultAlreadyPresentException } from '@/Exception';
 import { DatabaseKeyfile } from '@/Security';
 import { StartupOrchestrator } from '@/State/StartupOrchestrator';
 import { VaultBootRoute, VaultGate } from '@/State/Start/VaultGate';
@@ -35,6 +36,8 @@ describe(VaultGate, () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
+        mockKeyfile.exists = jest.fn().mockResolvedValue(false);
+        jest.mocked(SqlCipherConnection.databaseFileExists).mockResolvedValue(false);
     });
 
     describe('getBootRoute', () => {
@@ -74,6 +77,42 @@ describe(VaultGate, () => {
             expect(Database.initialize).toHaveBeenCalledWith(
                 expect.objectContaining({ dbKey: 'fresh-ram-key' }),
             );
+            expect(mockOrchestrator.run).toHaveBeenCalledTimes(1);
+        });
+
+        it('refuses to create a vault when a keyfile already exists', async () => {
+            mockKeyfile.exists = jest.fn().mockResolvedValue(true);
+
+            await expect(createGate().createVault()).rejects.toBeInstanceOf(VaultAlreadyPresentException);
+            expect(Database.initialize).not.toHaveBeenCalled();
+            expect(mockOrchestrator.run).not.toHaveBeenCalled();
+            expect(mockLogger.error).toHaveBeenCalled();
+        });
+
+        it('refuses to create a vault when the database file already exists', async () => {
+            jest.mocked(SqlCipherConnection.databaseFileExists).mockResolvedValue(true);
+
+            await expect(createGate().createVault()).rejects.toBeInstanceOf(VaultAlreadyPresentException);
+            expect(Database.initialize).not.toHaveBeenCalled();
+            expect(mockOrchestrator.run).not.toHaveBeenCalled();
+            expect(mockLogger.error).toHaveBeenCalled();
+        });
+
+        it('creates a new vault after an explicit reset wiped the existing files', async () => {
+            jest.mocked(SqlCipherConnection.databaseFileExists).mockResolvedValueOnce(true);
+
+            const gate = createGate();
+            await expect(gate.createVault()).rejects.toBeInstanceOf(VaultAlreadyPresentException);
+            expect(Database.initialize).not.toHaveBeenCalled();
+
+            await gate.resetVaultFiles();
+
+            expect(SqlCipherConnection.deleteDatabaseFiles).toHaveBeenCalledWith('tiro-scribe.sqlite');
+            expect(mockKeyfile.delete).toHaveBeenCalledTimes(1);
+
+            await gate.createVault();
+
+            expect(Database.initialize).toHaveBeenCalledTimes(1);
             expect(mockOrchestrator.run).toHaveBeenCalledTimes(1);
         });
     });

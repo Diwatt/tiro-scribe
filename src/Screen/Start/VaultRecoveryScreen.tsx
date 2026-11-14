@@ -12,29 +12,39 @@ import { TypeScale } from '@/theme/TypeScale';
 
 /**
  * Recovery screen for an orphaned vault (database without keyfile or the
- * reverse): explains the situation and proposes the explicit reset — the boot
- * never crashes on this state.
+ * reverse): explains the situation and proposes the explicit reset behind a
+ * destructive confirmation — the boot never crashes on this state.
  */
 export const VaultRecoveryScreen = observer(function VaultRecoveryScreen(): React.JSX.Element {
     const { LL } = useLocalization();
     const recovery = Container.get(VaultRecoveryState);
     const detail = recovery.detail.get();
+    const isAwaitingConfirmation = recovery.isAwaitingResetConfirmation.get();
 
-    const reset = async (): Promise<void> => {
-        await recovery.resetVault();
-    };
+    const footer = isAwaitingConfirmation ? (
+        <View style={STYLES.confirmStack}>
+            <Notice text={LL.vaultRecovery.confirmBody()} icon={CircleAlert} tone={Tone.Danger} />
+            <PillButton
+                label={LL.vaultRecovery.confirmErase()}
+                onPress={() => recovery.resetVault()}
+                isDisabled={recovery.isBusy.get()}
+            />
+            <PillButton
+                label={LL.vaultRecovery.confirmCancel()}
+                onPress={() => recovery.cancelReset()}
+                isDisabled={recovery.isBusy.get()}
+            />
+        </View>
+    ) : (
+        <PillButton
+            label={LL.vaultRecovery.reset()}
+            onPress={() => recovery.proposeReset()}
+            isDisabled={recovery.isBusy.get()}
+        />
+    );
 
     return (
-        <ScreenFrame
-            isScrollable={false}
-            footer={
-                <PillButton
-                    label={LL.vaultRecovery.reset()}
-                    onPress={() => void reset()}
-                    isDisabled={recovery.isBusy.get()}
-                />
-            }
-        >
+        <ScreenFrame isScrollable={false} footer={footer}>
             <View style={STYLES.center}>
                 <View style={STYLES.tile}>
                     <TiroMark size={76} />
@@ -64,4 +74,5 @@ const STYLES = StyleSheet.create({
         justifyContent: 'center',
         marginBottom: 8,
     },
+    confirmStack: { gap: 10 },
 });

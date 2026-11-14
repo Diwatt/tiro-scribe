@@ -44,16 +44,9 @@ export default observer(function GateScreen(): React.JSX.Element | null {
         }
         splash.hide();
 
-        if (state === StartupState.HardwareRejected) {
-            router.replace('/incompatible');
-            return;
-        }
-        if (state === StartupState.Onboarding) {
-            router.replace('/onboarding');
-            return;
-        }
-        if (state === StartupState.Ready) {
-            router.replace('/main');
+        const route = StartupOrchestrator.routeFor(state);
+        if (route != null) {
+            router.replace(route);
         }
     }, [state, router, splash.hide]);
 
