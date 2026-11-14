@@ -27,6 +27,15 @@ describe(NextTokenStep, () => {
         expect(Array.from(nextTokenStep.getActiveMask())).toEqual([1, 1, 1, 0]);
     });
 
+    it('drops the previous window slots when a new window restarts at position 0', () => {
+        const nextTokenStep = new NextTokenStep(4, 3);
+        nextTokenStep.prepare(1, 3);
+
+        nextTokenStep.prepare(1, 0);
+
+        expect(Array.from(nextTokenStep.getActiveMask())).toEqual([1, 0, 0, 0]);
+    });
+
     it('allocates the scores destination at the vocabulary size', () => {
         expect(new NextTokenStep(4, 3).getScoresDestination()).toHaveLength(3);
     });
