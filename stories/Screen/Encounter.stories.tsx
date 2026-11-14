@@ -6,7 +6,7 @@ import { EncounterSample } from '../../src/Screen/Encounter/EncounterSample';
 import { RecordingStage } from '../../src/Screen/Encounter/RecordingStage';
 import { EncounterSavedScreen } from '../../src/Screen/Encounter/EncounterSavedScreen';
 import { EncountersHomeScreen } from '../../src/Screen/Encounter/EncountersHomeScreen';
-import { EncounterTab, type EncounterVoice } from '../../src/Screen/Model';
+import { EncounterTab, type EncounterVoice } from '../../src/Screen/Display';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
 const meta: Meta<typeof EncountersHomeScreen> = {
@@ -19,7 +19,7 @@ type Story = StoryObj<typeof EncountersHomeScreen>;
 
 export const Home: Story = {
     render: () => (
-        <EncountersHomeScreen dateLabel="Thursday 5 November" recent={StoryFixture.RECENT} runningPercent={38} waitingCount={2} />
+        <EncountersHomeScreen dateLabel="Thursday 5 November" recent={StoryFixture.RECENT} runningPercent={38} nbWaitingEncounters={2} />
     ),
 };
 
@@ -49,7 +49,7 @@ function Detail({ initialTab, voice }: DetailProps): React.JSX.Element {
 
     return (
         <EncounterDetailScreen
-            subjectName={EncounterSample.SUBJECT_NAME}
+            patientName={EncounterSample.PATIENT_NAME}
             rank={EncounterSample.RANK}
             title={EncounterSample.TITLE}
             duration={`${EncounterSample.DURATION_MINUTES} min`}

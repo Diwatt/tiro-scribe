@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { PillButton, ScreenFrame, TiroMark } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { StartupOrchestrator, StartupState } from '@/State/StartupOrchestrator';
+import { AppStartup, StartupState } from '@/State/AppStartup';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 
@@ -19,11 +19,11 @@ import { TypeScale } from '@/theme/TypeScale';
 export const VaultInaccessibleScreen = observer(function VaultInaccessibleScreen(): React.JSX.Element {
     const { LL } = useLocalization();
     const router = useRouter();
-    const orchestrator = Container.get(StartupOrchestrator);
+    const orchestrator = Container.get(AppStartup);
     const state = orchestrator.stateObservable.get();
 
     useEffect(() => {
-        const route = StartupOrchestrator.routeFor(state);
+        const route = AppStartup.routeFor(state);
         if (route != null && state !== StartupState.VaultInaccessible) {
             router.replace(route);
         }

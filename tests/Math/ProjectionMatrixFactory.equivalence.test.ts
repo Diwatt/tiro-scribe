@@ -6,7 +6,7 @@
 
 import { ProjectionMatrixFactory } from '../../src/Math/ProjectionMatrixFactory';
 import { VectorProjection } from '../../src/Math/VectorProjection';
-import { CryptoEngine } from '../../src/Security/CryptoEngine';
+import { Cryptography } from '../../src/Security/Cryptography';
 
 /**
  * Gram-Schmidt implementation (original hand-rolled version)
@@ -14,7 +14,7 @@ import { CryptoEngine } from '../../src/Security/CryptoEngine';
  */
 class GramSchmidtProjectionMatrixFactory {
     public static create(
-        crypto: CryptoEngine,
+        crypto: Cryptography,
         masterKey: string,
         inputDim: number = 192,
         outputDim: number = 128,
@@ -29,16 +29,16 @@ class GramSchmidtProjectionMatrixFactory {
     }
 
     private static bytesToFloats(
-        crypto: CryptoEngine,
+        crypto: Cryptography,
         masterKey: string,
-        floatCount: number,
+        nbFloats: number,
     ): number[] {
-        const byteLength = floatCount * 4;
+        const byteLength = nbFloats * 4;
         const randomBytes = crypto.generateDeterministicBytes(masterKey, 'biocode_projection', byteLength);
         
         const result: number[] = [];
         let offset = 0;
-        for (let i = 0; i < floatCount; i++) {
+        for (let i = 0; i < nbFloats; i++) {
             const uint = randomBytes.readUInt32LE(offset);
             offset += 4;
             result.push((uint / 0xffffffff) * 2 - 1);
@@ -119,7 +119,7 @@ describe.skip('ProjectionMatrixFactory - QR vs Gram-Schmidt Equivalence', () => 
         // QR and Gram-Schmidt choose DIFFERENT orthonormal bases for the same subspace,
         // so their projections of the same vector are NOT numerically similar.
         // What they share is the mathematical property of orthonormality.
-        const crypto = new CryptoEngine();
+        const crypto = new Cryptography();
         const masterKey = crypto.keyFromPassword('test-key-12345', crypto.salt('test', 'projection'));
         const inputDim = 192;
         const outputDim = 128;
@@ -143,7 +143,7 @@ describe.skip('ProjectionMatrixFactory - QR vs Gram-Schmidt Equivalence', () => 
     it('should each be internally consistent (same key → same projection)', () => {
         // QR and GS choose different orthonormal bases, so cross-method projections differ.
         // What matters is that each method is deterministic within itself.
-        const crypto = new CryptoEngine();
+        const crypto = new Cryptography();
         const masterKey = crypto.keyFromPassword('test-key-distance-test', crypto.salt('test', 'projection'));
         const inputDim = 192;
         const outputDim = 128;
@@ -167,7 +167,7 @@ describe.skip('ProjectionMatrixFactory - QR vs Gram-Schmidt Equivalence', () => 
     
     it('should produce orthonormal matrices', () => {
         // Setup
-        const crypto = new CryptoEngine();
+        const crypto = new Cryptography();
         const masterKey = crypto.keyFromPassword('test-key-orthonormal', crypto.salt('test', 'projection'));
         const inputDim = 192;
         const outputDim = 128;

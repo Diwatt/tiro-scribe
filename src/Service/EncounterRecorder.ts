@@ -4,7 +4,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Encounter } from '@/Entity/Encounter';
 import type { Therapist } from '@/Entity/Therapist';
-import { EncounterStatus } from '@/Entity/Type';
+import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { NoActiveRecordingError, NoActiveTherapistException, RecordingFilePathNotAvailableError } from '@/Exception';
 import { RecordingPermissionError } from '@/Exception/RecordingPermissionError';
 import { EncounterRepository } from '@/Repository/EncounterRepository';

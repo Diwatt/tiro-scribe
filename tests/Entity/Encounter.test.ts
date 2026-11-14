@@ -7,7 +7,7 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Encounter } from '@/Entity/Encounter';
-import { EncounterStatus } from '@/Entity/Type';
+import { EncounterStatus } from '@/Entity/EncounterStatus';
 
 dayjs.extend(utc);
 

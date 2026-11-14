@@ -19,7 +19,7 @@ const dynamicRangeOutput = () => ExecuTorchParameter.tensor('float32', [ExecuTor
 
 class FakeTensor implements ExecuTorchTensor {
     public readonly data: Float32Array | BigInt64Array;
-    public disposeCount = 0;
+    public nbDisposes = 0;
 
     public constructor(
         dtype: ExecuTorchDType,
@@ -50,7 +50,7 @@ class FakeTensor implements ExecuTorchTensor {
     }
 
     public dispose(): void {
-        this.disposeCount += 1;
+        this.nbDisposes += 1;
     }
 }
 
@@ -161,6 +161,6 @@ describe('ExecuTorchRuntime', () => {
         runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2]), [1, 2])]);
 
         expect(backend.createdTensors.length).toBe(2);
-        expect(backend.createdTensors.every((tensor) => tensor.disposeCount === 1)).toBe(true);
+        expect(backend.createdTensors.every((tensor) => tensor.nbDisposes === 1)).toBe(true);
     });
 });

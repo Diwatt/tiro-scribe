@@ -140,7 +140,28 @@
   `bucketTokenIdsPerSegment` / `toSpeechTurns` / `absoluteMsAt` / `segmentIndexAt` / `findSegmentAt`, et
   `Asr.ENCODER_FRAME_MS` côté pipeline.
 
-### État du dépôt (14/11, après étapes 0 + 1 + langue + réorg Asr + étape 2)
+### État du dépôt (14/11, fin d'après-midi — après renames finaux hors thread)
+
+- **Lot hors thread de F. (commité avec son accord implicite de vérification, `6920e26`)** : noms
+  finaux appliqués — `TokenRules` (ex-WordChoiceRules), `NextTokenStep` (ex-NextWordBuffers),
+  `TokenScores` (classe du pas, `pickBest()` dedans), `TimedText` (ex-DatedText, Transcript/),
+  `AttributedTimedText`, `AsrEngineProfile` (ex-Capabilities), `AsrTranscribeReport`
+  (ex-Diagnostics), `FixedLengthBuffer` côté ExecuTorch. Vocabulaire de référence appliqué :
+  `memorizeAudio` (= fill_cross_kv), `scoreNextTokens` (= decode_step), `pickBest` (= argmax),
+  plus de « logits » dans les identifiants (réservé aux correspondances/noms .pte).
+- **Fix masque séparé (`d96ca2d`)** : purge des positions actives entre deux fenêtres dans
+  `NextTokenStep.prepare` (`fill(1, 0, position+1)` puis `fill(0, position+1)` — la mémoire du
+  modèle est un singleton réutilisé) + test de non-régression deux-fenêtres (prouvé échouant sans
+  le fix). **Bug d'alignement corrigé au même passage** : `blockRepeats` balaye le bloc
+  (`offset < blockLength`), pas le total requis.
+- **Correspondances code ↔ .pte** : lignes sur chaque méthode renommée + table dans
+  `docs/glossaire-asr.md` (`9db4f75`). Bench : identifiants scores (plus de logits).
+- **Piège majeur cette session : `git add -A` a avalé le travail EN COURS de F. hors thread**
+  (renommage subjects→patients) dans un commit docs — réparé par `git reset HEAD~1` + add ciblé
+  (`9db4f75`). **Règle : add ciblé fichier par fichier quand F. travaille en parallèle.**
+- Suite complète verte : 134 suites / 1095 tests + tsc 0 erreur.
+- **Étape 4 en cours** : `WhisperEngine` (contrat `AsrEngine`), langue imposée via
+  `AsrTranscribeOptions`, identité en propriété d'instance — point à F. avant commit.
 
 - Point de sauvegarde sur branche dédiée : le travail non commité (découpe v3, diarization découplée,
   signature ASR, coffre et routage à trois états, catch silencieux, docs) est découpé en commits

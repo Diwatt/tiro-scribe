@@ -3,17 +3,17 @@ import type React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ButtonKind, LargeTitle, NavigationBar, PillButton, ScreenFrame } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import type { AnalysisStage } from '@/Screen/Model';
-import { StageState } from '@/Screen/Model';
+import type { AnalysisStage } from '@/Screen/Display';
+import { StageState } from '@/Screen/Display';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
     encounterLabel: string;
     stages: ReadonlyArray<AnalysisStage>;
-    closestSubject?: string;
+    closestPatient?: string;
     onBack?: () => void;
-    onNewSubject?: () => void;
+    onNewPatient?: () => void;
     onConfirmClosest?: () => void;
     onPickOther?: () => void;
 }
@@ -41,15 +41,15 @@ export function AnalysisScreen(props: Props): React.JSX.Element {
                     </View>
                 ))}
             </View>
-            {isAsking && props.closestSubject ? (
+            {isAsking && props.closestPatient ? (
                 <View style={STYLES.askCard}>
                     <Text style={STYLES.askTitle}>{LL.analysis.unknownTitle()}</Text>
-                    <Text style={STYLES.detail}>{LL.analysis.unknownBody({ name: props.closestSubject })}</Text>
-                    <PillButton label={LL.analysis.newSubject()} height={48} onPress={props.onNewSubject} />
+                    <Text style={STYLES.detail}>{LL.analysis.unknownBody({ name: props.closestPatient })}</Text>
+                    <PillButton label={LL.analysis.newPatient()} height={48} onPress={props.onNewPatient} />
                     <View style={STYLES.choices}>
                         <View style={STYLES.flex}>
                             <PillButton
-                                label={LL.analysis.itIs({ name: props.closestSubject })}
+                                label={LL.analysis.itIs({ name: props.closestPatient })}
                                 kind={ButtonKind.Outline}
                                 height={44}
                                 onPress={props.onConfirmClosest}

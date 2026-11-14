@@ -2,7 +2,7 @@
  * AppBoot – Runs the app boot sequence and returns the route to replace to:
  * dev-requested database reset, device compatibility, then the auth-gated
  * vault route (cf. docs/AUTH_GATED_BOOT.md). Returns null when a fresh vault
- * was created: the StartupOrchestrator state takes the routing over.
+ * was created: the AppStartup state takes the routing over.
  */
 
 import { AppConfig } from '@/Core/AppConfig';

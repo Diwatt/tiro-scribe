@@ -1,6 +1,6 @@
 import type { TranslationFunctions } from '@/Localization';
 import { VoiceMeasureWording } from '@/Screen/Encounter/VoiceMeasureWording';
-import { VoiceMeasureGroup, VoiceMeasureKind } from '@/Screen/Model/VoiceMeasure';
+import { VoiceMeasureGroup, VoiceMeasureKind } from '@/Screen/Display/VoiceMeasure';
 
 const LL = new Proxy(
     {},

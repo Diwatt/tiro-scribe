@@ -7,7 +7,7 @@ import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 
 interface Props {
-    subjectName: string;
+    patientName: string;
     rank: number;
     daysSincePrevious: number;
     title: string;
@@ -15,7 +15,7 @@ interface Props {
     duration: string;
     summary?: string;
     note?: string;
-    lineCount: number;
+    nbLines: number;
     onBack?: () => void;
     onExport?: () => void;
     onMore?: () => void;
@@ -31,13 +31,13 @@ export function EncounterHubScreen(props: Props): React.JSX.Element {
     const facts = [
         Fact.create(LL.encounter.time(), props.time),
         Fact.create(LL.encounter.duration(), props.duration),
-        Fact.create(LL.encounter.subject(), LL.encounter.recognised()),
+        Fact.create(LL.encounter.patient(), LL.encounter.recognised()),
     ];
 
     return (
         <ScreenFrame>
             <NavigationBar
-                backLabel={props.subjectName}
+                backLabel={props.patientName}
                 onBack={props.onBack}
                 trailing={
                     <>
@@ -91,7 +91,7 @@ export function EncounterHubScreen(props: Props): React.JSX.Element {
                 <AlignLeft size={20} color={PaperInk.PAPER} strokeWidth={2.2} />
                 <View style={STYLES.flex}>
                     <Text style={STYLES.transcriptTitle}>{LL.encounter.read()}</Text>
-                    <Text style={STYLES.transcriptDetail}>{LL.encounter.readDetail({ lines: props.lineCount })}</Text>
+                    <Text style={STYLES.transcriptDetail}>{LL.encounter.readDetail({ lines: props.nbLines })}</Text>
                 </View>
                 <ChevronRight size={16} color={PaperInk.PAPER} strokeWidth={2.6} />
             </Pressable>

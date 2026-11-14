@@ -3,7 +3,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
 import { DatabaseKeyEncryption, DatabaseKeyfile } from '@/Security';
-import { StartupOrchestrator, StartupState } from '@/State/StartupOrchestrator';
+import { AppStartup, StartupState } from '@/State/AppStartup';
 import { UnlockState } from '@/State/Start/UnlockState';
 
 jest.mock('@legendapp/state', () => jest.requireActual('../../stubs/LegendAppStateStub'));
@@ -36,7 +36,7 @@ describe('UnlockState', () => {
     const mockOrchestrator = {
         run: jest.fn(),
         stateObservable: { get: jest.fn(() => StartupState.Ready) },
-    } as unknown as StartupOrchestrator;
+    } as unknown as AppStartup;
     const mockRouter = { replace: jest.fn() } as unknown as AppRouter;
 
     const content = { version: 1, slots: { password: {}, recovery: {} } };

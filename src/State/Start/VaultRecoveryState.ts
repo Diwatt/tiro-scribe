@@ -12,7 +12,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
-import { StartupOrchestrator, StartupState } from '@/State/StartupOrchestrator';
+import { AppStartup, StartupState } from '@/State/AppStartup';
 import { VaultGate } from './VaultGate';
 
 export class VaultRecoveryState extends AbstractState {
@@ -25,7 +25,7 @@ export class VaultRecoveryState extends AbstractState {
     public constructor(
         logger: AppLogger,
         private readonly vaultGate: VaultGate,
-        private readonly startupOrchestrator: StartupOrchestrator,
+        private readonly appStartup: AppStartup,
         private readonly router: AppRouter,
         private readonly localization: Localization,
     ) {
@@ -64,7 +64,7 @@ export class VaultRecoveryState extends AbstractState {
                 return;
             }
 
-            const state = this.startupOrchestrator.stateObservable.get();
+            const state = this.appStartup.stateObservable.get();
             // A fresh vault never holds a session, so this lands on /onboarding;
             // /main is only defensive (device rejected after the files were wiped).
             this.router.replace(state === StartupState.Onboarding ? '/onboarding' : '/main');
@@ -84,7 +84,7 @@ Container.register(VaultRecoveryState, () => {
     return new VaultRecoveryState(
         logger,
         Container.get(VaultGate),
-        Container.get(StartupOrchestrator),
+        Container.get(AppStartup),
         Container.get(AppRouter),
         Container.get(Localization),
     );

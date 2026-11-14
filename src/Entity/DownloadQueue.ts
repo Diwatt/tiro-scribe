@@ -11,7 +11,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { DownloadQueueRepository } from '@/Repository/DownloadQueueRepository';
 import type { DownloadTask } from '../InferenceModel/Download/Type';
-import { DownloadQueueStatus } from './Type';
+import { DownloadQueueStatus } from './DownloadQueueStatus';
 
 dayjs.extend(utc);
 

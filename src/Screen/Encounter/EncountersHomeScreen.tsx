@@ -3,7 +3,7 @@ import type React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GroupedList, IconTile, LargeTitle, ListRow, Panel, ProgressBar, ScreenFrame, SectionLabel, Tag } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import type { EncounterPreview } from '@/Screen/Model';
+import type { EncounterPreview } from '@/Screen/Display';
 import { Metric } from '@/theme/Metric';
 import { FirstEncounterGuide } from './FirstEncounterGuide';
 import { PaperInk } from '@/theme/PaperInk';
@@ -13,7 +13,7 @@ interface Props {
     dateLabel: string;
     recent: ReadonlyArray<EncounterPreview>;
     runningPercent?: number;
-    waitingCount?: number;
+    nbWaitingEncounters?: number;
     isSetupNeeded?: boolean;
     downloadLabel?: string;
     downloadProgress?: number;
@@ -27,7 +27,7 @@ interface Props {
 /** Encounters tab: start an encounter, see what waits for transcription, reopen recent encounters. */
 export function EncountersHomeScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const hasQueue = props.runningPercent !== undefined || (props.waitingCount ?? 0) > 0;
+    const hasQueue = props.runningPercent !== undefined || (props.nbWaitingEncounters ?? 0) > 0;
 
     return (
         <ScreenFrame hasTabBar>
@@ -94,9 +94,9 @@ export function EncountersHomeScreen(props: Props): React.JSX.Element {
                                 onPress={props.onOpenQueue}
                             />
                         ) : null}
-                        {(props.waitingCount ?? 0) > 0 ? (
+                        {(props.nbWaitingEncounters ?? 0) > 0 ? (
                             <ListRow
-                                title={LL.homeScreen.waiting({ count: props.waitingCount })}
+                                title={LL.homeScreen.waiting({ count: props.nbWaitingEncounters })}
                                 detail={LL.homeScreen.nextCharge()}
                                 leading={<IconTile icon={Plug} tone={Tone.Ochre} />}
                                 onPress={props.onOpenQueue}
@@ -114,7 +114,7 @@ export function EncountersHomeScreen(props: Props): React.JSX.Element {
                         {props.recent.map((encounter) => (
                             <ListRow
                                 key={encounter.id}
-                                title={encounter.subjectName}
+                                title={encounter.patientName}
                                 detail={encounter.excerpt}
                                 value={encounter.when}
                                 isTitleStrong

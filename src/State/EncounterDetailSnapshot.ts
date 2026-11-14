@@ -1,9 +1,9 @@
-import type { EncounterVoice, TranscriptLine } from '@/Screen/Model';
+import type { EncounterVoice, TranscriptLine } from '@/Screen/Display';
 
 /** Dataclass holding the observable snapshot of {@link EncounterDetailState}. */
 export class EncounterDetailSnapshot {
     private constructor(
-        public readonly subjectName: string,
+        public readonly patientName: string,
         public readonly rank: number,
         public readonly title: string,
         public readonly duration: string,
@@ -14,7 +14,7 @@ export class EncounterDetailSnapshot {
     ) {}
 
     public static create(
-        subjectName: string,
+        patientName: string,
         rank: number,
         title: string,
         duration: string,
@@ -23,6 +23,6 @@ export class EncounterDetailSnapshot {
         isLoading = false,
         error: string | null = null,
     ): EncounterDetailSnapshot {
-        return new EncounterDetailSnapshot(subjectName, rank, title, duration, lines, voice, isLoading, error);
+        return new EncounterDetailSnapshot(patientName, rank, title, duration, lines, voice, isLoading, error);
     }
 }

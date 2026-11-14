@@ -3,14 +3,14 @@ import type React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { NavigationBar, RoundIconButton, ScreenFrame, SegmentedControl, Tag } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import { type EncounterVoice, EncounterTab, type TranscriptLine } from '@/Screen/Model';
+import { type EncounterVoice, EncounterTab, type TranscriptLine } from '@/Screen/Display';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 import { EncounterTranscriptTab } from './EncounterTranscriptTab';
 import { EncounterVoiceTab } from './EncounterVoiceTab';
 
 interface Props {
-    subjectName: string;
+    patientName: string;
     rank: number;
     title: string;
     duration: string;
@@ -23,7 +23,7 @@ interface Props {
     onExport?: () => void;
 }
 
-/** One encounter: transcript with timing cues, and the voice compared with the subject's habit. */
+/** One encounter: transcript with timing cues, and the voice compared with the patient's habit. */
 export function EncounterDetailScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const nbOut = props.voice.getNbOutOfHabit();
@@ -45,7 +45,7 @@ export function EncounterDetailScreen(props: Props): React.JSX.Element {
             />
             <View style={STYLES.heading}>
                 <View style={STYLES.tags}>
-                    <Tag label={props.subjectName} />
+                    <Tag label={props.patientName} />
                     <Text style={TypeScale.CAPTION}>{LL.encounter.nth({ rank: props.rank })}</Text>
                 </View>
                 <Text style={TypeScale.TITLE} accessibilityRole="header">

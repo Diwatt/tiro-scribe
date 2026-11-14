@@ -53,9 +53,9 @@ describe('AudioPhraseSplitPoint', () => {
     it('should keep the first tied frame when every frame scores the same', () => {
         const splitPoint = makeSplitPoint();
         const windows = new Array(938).fill(null).map(() => makeWindow(true));
-        const lastWindowCount = Math.min(938, MAX_NB_WINDOWS);
+        const nbLastWindows = Math.min(938, MAX_NB_WINDOWS);
 
-        expect(splitPoint.getNbWindowsBeforeCut(windows)).toBe(lastWindowCount - SEARCH_WINDOWS + 1);
+        expect(splitPoint.getNbWindowsBeforeCut(windows)).toBe(nbLastWindows - SEARCH_WINDOWS + 1);
     });
 
     it('should never commit more windows than the policy max window', () => {

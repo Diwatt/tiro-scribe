@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PillButton, RoundIconButton, SegmentedControl, SwitchRow, Tag } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import type { SubjectSummary } from '@/Screen/Model';
+import type { PatientSummary } from '@/Screen/Display';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
@@ -12,18 +12,18 @@ import { TypeScale } from '@/theme/TypeScale';
 
 interface Props {
     isManual: boolean;
-    subject?: SubjectSummary;
+    patient?: PatientSummary;
     lastSummary?: string;
     checks: ReadonlyArray<string>;
     isDoNotDisturb: boolean;
     onModeChange?: (isManual: boolean) => void;
-    onChangeSubject?: () => void;
+    onChangePatient?: () => void;
     onDoNotDisturbChange?: (isOn: boolean) => void;
     onStart?: () => void;
     onClose?: () => void;
 }
 
-/** Bottom sheet before recording: subject (auto or chosen, with last-encounter recap), checks, start. */
+/** Bottom sheet before recording: patient (auto or chosen, with last-encounter recap), checks, start. */
 export function PreEncounterSheet(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const insets = useSafeAreaInsets();
@@ -43,15 +43,15 @@ export function PreEncounterSheet(props: Props): React.JSX.Element {
                     selectedIndex={props.isManual ? 1 : 0}
                     onChange={(index) => props.onModeChange?.(index === 1)}
                 />
-                {props.isManual && props.subject ? (
+                {props.isManual && props.patient ? (
                     <View style={STYLES.recap}>
-                        <View style={STYLES.subjectRow}>
-                            <Text style={STYLES.avatar}>{props.subject.getInitial()}</Text>
+                        <View style={STYLES.patientRow}>
+                            <Text style={STYLES.avatar}>{props.patient.getInitial()}</Text>
                             <View style={STYLES.flex}>
-                                <Text style={STYLES.subjectName}>{props.subject.name}</Text>
-                                <Text style={STYLES.muted}>{props.subject.lastSeen}</Text>
+                                <Text style={STYLES.patientName}>{props.patient.name}</Text>
+                                <Text style={STYLES.muted}>{props.patient.lastSeen}</Text>
                             </View>
-                            <Text style={STYLES.link} onPress={props.onChangeSubject} accessibilityRole="button">
+                            <Text style={STYLES.link} onPress={props.onChangePatient} accessibilityRole="button">
                                 {LL.preEncounter.change()}
                             </Text>
                         </View>
@@ -121,8 +121,8 @@ const STYLES = StyleSheet.create({
         backgroundColor: PaperInk.CARD,
     },
     strong: { fontWeight: '600', color: PaperInk.TEXT },
-    subjectName: { fontSize: 16, fontWeight: '600', color: PaperInk.TEXT },
-    subjectRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    patientName: { fontSize: 16, fontWeight: '600', color: PaperInk.TEXT },
+    patientRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     summary: { fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_READING },
     title: { fontSize: 26 },
 });

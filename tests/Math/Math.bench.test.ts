@@ -7,7 +7,7 @@
 import { AsrMelSpectrogram } from '../../src/InferenceModel/Asr/Parakeet/AsrMelSpectrogram';
 import { ProjectionMatrixFactory } from '../../src/Math/ProjectionMatrixFactory';
 import { VectorProjection } from '../../src/Math/VectorProjection';
-import { CryptoEngine } from '../../src/Security/CryptoEngine';
+import { Cryptography } from '../../src/Security/Cryptography';
 
 jest.setTimeout(30_000);
 
@@ -17,13 +17,13 @@ const FLAT_MEL_FILTERS: readonly (readonly number[])[] = Array.from(
 );
 
 describe('Math pipeline benchmark (indicative)', () => {
-    let crypto: CryptoEngine;
+    let crypto: Cryptography;
     let projectionFactory: ProjectionMatrixFactory;
     let spectrogram: AsrMelSpectrogram;
     let masterKey: string;
 
     beforeEach(() => {
-        crypto = new CryptoEngine();
+        crypto = new Cryptography();
         masterKey = crypto.keyFromPassword('integration-test-key', crypto.salt('test', 'integration'));
         projectionFactory = new ProjectionMatrixFactory(crypto, 'test-integration-salt');
         spectrogram = AsrMelSpectrogram.create(FLAT_MEL_FILTERS);

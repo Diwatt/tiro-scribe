@@ -6,7 +6,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Encounter, SpeechTurn, Transcription } from '@/Entity';
 import { EncounterNotFound } from '@/Exception';
-import { EncounterVoice, HabitStatus, TranscriptLine, VoiceTrack } from '@/Screen/Model';
+import { EncounterVoice, HabitStatus, TranscriptLine, VoiceTrack } from '@/Screen/Display';
 import { EncounterDetailSnapshot } from './EncounterDetailSnapshot';
 
 /**
@@ -15,7 +15,7 @@ import { EncounterDetailSnapshot } from './EncounterDetailSnapshot';
  * the screen model (transcript lines + neutral voice tab until prosody lands).
  */
 export class EncounterDetailState {
-    public static readonly DEFAULT_SUBJECT_NAME = 'Subject';
+    public static readonly DEFAULT_PATIENT_NAME = 'Subject';
     public static readonly MS_PER_MINUTE = 60_000;
     public static readonly MS_PER_SECOND = 1_000;
     public static readonly RANK = 1;
@@ -60,7 +60,7 @@ export class EncounterDetailState {
         const durationMinutes = Math.round(encounter.getTotalDuration() / EncounterDetailState.MS_PER_MINUTE);
 
         return EncounterDetailSnapshot.create(
-            EncounterDetailState.DEFAULT_SUBJECT_NAME,
+            EncounterDetailState.DEFAULT_PATIENT_NAME,
             EncounterDetailState.RANK,
             EncounterDetailState.formatTitle(encounter.getCreatedAt()),
             `${durationMinutes} min`,
@@ -72,7 +72,7 @@ export class EncounterDetailState {
 
     private static createEmptySnapshot(): EncounterDetailSnapshot {
         return EncounterDetailSnapshot.create(
-            EncounterDetailState.DEFAULT_SUBJECT_NAME,
+            EncounterDetailState.DEFAULT_PATIENT_NAME,
             0,
             '',
             '',
@@ -122,7 +122,7 @@ export class EncounterDetailState {
     }
 
     private static toSpeaker(speakerLabel: string): Speaker {
-        return speakerLabel === EncounterDetailState.THERAPIST_LABEL ? Speaker.Therapist : Speaker.Subject;
+        return speakerLabel === EncounterDetailState.THERAPIST_LABEL ? Speaker.Therapist : Speaker.Patient;
     }
 }
 

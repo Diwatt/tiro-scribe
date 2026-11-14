@@ -69,4 +69,4 @@ L'audio reste stocké chiffré (`.dat`, AES-GCM natif) et la queue `ToProcess` s
 | 5 | Kit sur l'écran d'unlock (slot recovery → nouveau password) | forgot-password E2E émulateur |
 | 6 | (v2) Slot biométrie — `react-native-keychain` ou module natif ; Face ID / empreinte | unlock biométrique E2E |
 
-Dépendances v1 : aucune nouvelle (tout est expo-file-system + CryptoEngine). v2 biométrie : à arbitrer.
+Dépendances v1 : aucune nouvelle (tout est expo-file-system + Cryptography). v2 biométrie : à arbitrer.

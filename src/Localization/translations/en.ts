@@ -91,7 +91,7 @@ const en: BaseTranslation = {
     transcript: {
         title: 'Transcript',
     },
-    subjects: {
+    patients: {
         searchPlaceholder: 'Search subjects...',
         lastEncounter: 'Last encounter:',
     },
@@ -124,7 +124,7 @@ const en: BaseTranslation = {
     },
     shell: {
         tabEncounters: 'Encounters',
-        tabSubjects: 'Subjects',
+        tabPatients: 'Subjects',
         tabSettings: 'Settings',
         back: 'Back',
         close: 'Close',
@@ -309,7 +309,7 @@ const en: BaseTranslation = {
         summary: 'Mini summary',
         summaryDetail: 'Written on the device, on demand',
         generate: 'Generate',
-        subject: 'Subject',
+        patient: 'Subject',
         you: 'You',
         sinceLast: '{days} days after the previous one',
         time: 'Time',
@@ -337,7 +337,7 @@ const en: BaseTranslation = {
         summaryDetail: 'On demand, from the encounter',
         unknownTitle: 'This voice matches no subject',
         unknownBody: 'The closest is {name}, without certainty. Who is it?',
-        newSubject: 'New subject',
+        newPatient: 'New subject',
         itIs: 'It is {name}',
         other: 'Other subject…',
         footnote: 'Recognition compares the voice print, never the content. You can correct it later.',
@@ -356,7 +356,7 @@ const en: BaseTranslation = {
         share: 'Share…',
         footnote: 'The file leaves the phone only through the share sheet you choose.',
     },
-    subjectList: {
+    patientList: {
         title: 'Subjects',
         subtitle: 'Recognised by voice · no name stored',
         search: 'Search a subject',
@@ -364,7 +364,7 @@ const en: BaseTranslation = {
         sort: 'Sort',
         empty: 'Subjects appear after their first analysed encounter.',
     },
-    subjectSheet: {
+    patientSheet: {
         recognised: 'Recognised by voice · {count} encounters',
         firstEncounter: 'First encounter',
         rhythm: 'Average rhythm',

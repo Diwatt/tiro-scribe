@@ -4,7 +4,9 @@
  * src/DevConsole/FixtureLoader.
  */
 
-import { EncounterStatus, PipelineStage, QueueItemStatus } from '@/Entity/Type';
+import { EncounterStatus } from '@/Entity/EncounterStatus';
+import { PipelineStage } from '@/Entity/PipelineStage';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 
 export class FakeEncounter {
     private static sequence = 0;

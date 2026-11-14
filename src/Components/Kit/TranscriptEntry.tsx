@@ -17,7 +17,7 @@ interface Props {
 
 /**
  * Transcript entry, read like a document rather than a messenger: a header line (initial badge,
- * speaker, time) then the text underneath. The subject is aligned left, the therapist right.
+ * speaker, time) then the text underneath. The patient is aligned left, the therapist right.
  */
 export function TranscriptEntry({
     speaker,
@@ -35,7 +35,7 @@ export function TranscriptEntry({
         <View style={[STYLES.entry, isTherapist ? STYLES.right : STYLES.left, isLastOfGroup && STYLES.groupEnd]}>
             {isFirstOfGroup ? (
                 <View style={[STYLES.header, isTherapist && STYLES.therapistHeader]}>
-                    <Text style={[STYLES.badge, isTherapist ? STYLES.therapistBadge : STYLES.subjectBadge]}>
+                    <Text style={[STYLES.badge, isTherapist ? STYLES.therapistBadge : STYLES.patientBadge]}>
                         {speakerLabel.charAt(0).toUpperCase()}
                     </Text>
                     <Text style={[STYLES.speaker, isTherapist && STYLES.therapistSpeaker]}>{speakerLabel}</Text>
@@ -67,7 +67,7 @@ const STYLES = StyleSheet.create({
     left: { paddingRight: 32 },
     right: { paddingLeft: 32 },
     speaker: { fontSize: 13, fontWeight: '700', color: PaperInk.TEXT },
-    subjectBadge: { backgroundColor: PaperInk.CHIP, color: PaperInk.INK },
+    patientBadge: { backgroundColor: PaperInk.CHIP, color: PaperInk.INK },
     text: { fontSize: 16, lineHeight: 26, color: PaperInk.TEXT_READING, textAlign: 'left' },
     therapistBadge: { backgroundColor: PaperInk.ACCENT_SOFT, color: PaperInk.ACCENT_DEEP },
     therapistHeader: { flexDirection: 'row-reverse' },

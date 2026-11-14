@@ -13,9 +13,9 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { TherapistRepository } from '@/Repository';
-import { MasterKeyVault, RecoveryCode, TherapistForge } from '@/Security';
+import { MasterKeyVault, RecoveryCode, TherapistAccount } from '@/Security';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
-import { StartupOrchestrator } from '@/State/StartupOrchestrator';
+import { AppStartup } from '@/State/AppStartup';
 
 export class RestoreState extends AbstractState {
     public readonly recoveryCode = observable<string>('');
@@ -24,9 +24,9 @@ export class RestoreState extends AbstractState {
     public constructor(
         logger: AppLogger,
         private readonly repository: TherapistRepository,
-        private readonly forge: TherapistForge,
+        private readonly forge: TherapistAccount,
         private readonly vault: MasterKeyVault,
-        private readonly startupOrchestrator: StartupOrchestrator,
+        private readonly appStartup: AppStartup,
         private readonly router: AppRouter,
         private readonly localization: Localization,
     ) {
@@ -44,7 +44,7 @@ export class RestoreState extends AbstractState {
     }
 
     private async openMainScreen(): Promise<void> {
-        await this.startupOrchestrator.run();
+        await this.appStartup.run();
         try {
             this.router.replace('/main');
         } catch (navError: unknown) {
@@ -108,11 +108,11 @@ export class RestoreState extends AbstractState {
 Container.register(RestoreState, () => {
     const logger = Container.get(AppLogger);
     const repository = Container.get(TherapistRepository);
-    const forge = Container.get(TherapistForge);
+    const forge = Container.get(TherapistAccount);
     const vault = Container.get(MasterKeyVault);
-    const startupOrchestrator = Container.get(StartupOrchestrator);
+    const appStartup = Container.get(AppStartup);
     const router = Container.get(AppRouter);
     const localization = Container.get(Localization);
 
-    return new RestoreState(logger, repository, forge, vault, startupOrchestrator, router, localization);
+    return new RestoreState(logger, repository, forge, vault, appStartup, router, localization);
 });

@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import { CryptoEngine } from '@/Security';
+import { Cryptography } from '@/Security';
 import { ProjectionMatrixFactory } from '@/Math/ProjectionMatrixFactory';
 import { BiocodeFactory } from '@/InferenceModel/Speaker';
 import { SpeakerVector } from '@/InferenceModel/Speaker';
@@ -22,7 +22,7 @@ describe('ProjectionMatrix determinism (diarization self-match repro)', () => {
     };
 
     it('matches a biocode re-projected with the re-created matrix at ~1', () => {
-        const crypto = Container.get(CryptoEngine);
+        const crypto = Container.get(Cryptography);
         const factory = new ProjectionMatrixFactory(crypto);
         const biocodeFactory = new BiocodeFactory();
         const speakerVector = buildSpeakerVector();

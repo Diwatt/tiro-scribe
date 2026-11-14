@@ -4,7 +4,7 @@ import { Database } from '@/Database/Database';
 import { Encounter } from '@/Entity/Encounter';
 import { Patient } from '@/Entity/Patient';
 import { QueueItem } from '@/Entity/QueueItem';
-import { EncounterStatus } from '@/Entity/Type';
+import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { EncounterFixture } from '../Data/EncounterFixture';
 import { FixtureException } from './FixtureException';
 

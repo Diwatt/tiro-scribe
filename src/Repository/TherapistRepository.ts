@@ -7,15 +7,15 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Therapist } from '@/Entity/Therapist';
-import type { CryptoEngine } from '@/Security/CryptoEngine';
+import type { Cryptography } from '@/Security/Cryptography';
 import { MasterKeyVault, VaultKeyPresence } from '@/Security/MasterKeyVault';
 import { RecoveryCode } from '@/Security/RecoveryCode';
-import { TherapistForge } from '@/Security/TherapistForge';
+import { TherapistAccount } from '@/Security/TherapistAccount';
 import { AbstractRepository } from './AbstractRepository';
 
-/** Session status over the therapist row and the keychain: routing must never
-    treat an inaccessible keychain as a missing session. */
-export enum TherapistSessionStatus {
+/** Access status over the therapist row and the keychain: routing must never
+    treat an inaccessible keychain as a missing therapist. */
+export enum TherapistAccessStatus {
     NoTherapist = 'no_therapist',
     /** Therapist row and keychain key both present. */
     Active = 'active',
@@ -46,12 +46,12 @@ export class TherapistRepository extends AbstractRepository<Therapist> {
     }
 
     /** Session status for startup routing; distinguishes a missing key from an unreachable keychain. */
-    public async getSessionStatus(): Promise<TherapistSessionStatus> {
+    public async getAccessStatus(): Promise<TherapistAccessStatus> {
         const therapist = await this.findSingle();
         if (therapist == null) {
             this.logger.debug('[TherapistRepository] no therapist row at all');
 
-            return TherapistSessionStatus.NoTherapist;
+            return TherapistAccessStatus.NoTherapist;
         }
 
         const presence = await this.vault.getKeyPresence(therapist.uuid);
@@ -60,20 +60,20 @@ export class TherapistRepository extends AbstractRepository<Therapist> {
             presence,
         });
         if (presence === VaultKeyPresence.VaultInaccessible) {
-            return TherapistSessionStatus.VaultInaccessible;
+            return TherapistAccessStatus.VaultInaccessible;
         }
 
-        return presence === VaultKeyPresence.Present ? TherapistSessionStatus.Active : TherapistSessionStatus.KeyMissing;
+        return presence === VaultKeyPresence.Present ? TherapistAccessStatus.Active : TherapistAccessStatus.KeyMissing;
     }
 
     /** Attempts login: unlocks therapist, stores master key in vault if valid. */
-    public async login(password: string, crypto: CryptoEngine): Promise<boolean> {
+    public async login(password: string, crypto: Cryptography): Promise<boolean> {
         const therapist = await this.findSingle();
         if (therapist == null) {
             return false;
         }
 
-        const forge = new TherapistForge(crypto, new RecoveryCode());
+        const forge = new TherapistAccount(crypto, new RecoveryCode());
         const masterKey = forge.unlock(therapist, password);
         if (masterKey == null) {
             return false;

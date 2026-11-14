@@ -1,10 +1,10 @@
-import { CryptoEngine } from '@/Security/CryptoEngine';
+import { Cryptography } from '@/Security/Cryptography';
 import { DatabaseKeyEncryption } from '@/Security/DatabaseKeyEncryption';
 import { DatabaseKeyfile } from '@/Security/DatabaseKeyfile';
 import { RecoveryCode } from '@/Security/RecoveryCode';
 
 describe('DatabaseKeyEncryption', () => {
-    const crypto = new CryptoEngine();
+    const crypto = new Cryptography();
     const recovery = new RecoveryCode();
     const keyEncryption = new DatabaseKeyEncryption(crypto, recovery);
     const keyfile = new DatabaseKeyfile();

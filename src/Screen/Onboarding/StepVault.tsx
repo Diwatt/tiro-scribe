@@ -5,10 +5,10 @@ import { useCallback, useMemo } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { LanguageOption, PracticeLanguage } from '@/Screen/Model';
+import { LanguageOption, PracticeLanguage } from '@/Screen/Display';
 import { VaultStepScreen } from '@/Screen/Start/VaultStepScreen';
 import type { OnboardingFormData } from '@/State/Onboarding';
-import { OnboardingState } from '@/State/Onboarding/State';
+import { OnboardingState } from '@/State/Onboarding/OnboardingState';
 
 interface Props {
     step: number;

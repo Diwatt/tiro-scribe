@@ -15,7 +15,7 @@
 import { AsrMelSpectrogram } from '../../src/InferenceModel/Asr/Parakeet/AsrMelSpectrogram';
 import { VectorProjection } from '../../src/Math/VectorProjection';
 import { ProjectionMatrixFactory } from '../../src/Math/ProjectionMatrixFactory';
-import { CryptoEngine } from '../../src/Security/CryptoEngine';
+import { Cryptography } from '../../src/Security/Cryptography';
 
 const FLAT_MEL_FILTERS: readonly (readonly number[])[] = Array.from(
     { length: AsrMelSpectrogram.NUM_MELS },
@@ -23,13 +23,13 @@ const FLAT_MEL_FILTERS: readonly (readonly number[])[] = Array.from(
 );
 
 describe('Math Module Integration - ZOMBIE Tests', () => {
-    let crypto: CryptoEngine;
+    let crypto: Cryptography;
     let projectionFactory: ProjectionMatrixFactory;
     let spectrogram: AsrMelSpectrogram;
     let masterKey: string;
 
     beforeEach(() => {
-        crypto = new CryptoEngine();
+        crypto = new Cryptography();
         masterKey = crypto.keyFromPassword('integration-test-key', crypto.salt('test', 'integration'));
         projectionFactory = new ProjectionMatrixFactory(crypto, 'test-integration-salt');
         spectrogram = AsrMelSpectrogram.create(FLAT_MEL_FILTERS);

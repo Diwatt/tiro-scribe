@@ -11,16 +11,16 @@
 
 import { ProjectionMatrixFactory } from '../../src/Math/ProjectionMatrixFactory';
 import { VectorProjection } from '../../src/Math/VectorProjection';
-import { CryptoEngine } from '../../src/Security/CryptoEngine';
+import { Cryptography } from '../../src/Security/Cryptography';
 import { InvalidDimensionError, InvalidMasterKeyException } from '@/Exception';
 
 describe('ProjectionMatrixFactory - ZOMBIE Tests', () => {
-    let crypto: CryptoEngine;
+    let crypto: Cryptography;
     let factory: ProjectionMatrixFactory;
     let masterKey: string;
 
     beforeEach(() => {
-        crypto = new CryptoEngine();
+        crypto = new Cryptography();
         masterKey = crypto.keyFromPassword('test-key-12345', crypto.salt('test', 'projection'));
         factory = new ProjectionMatrixFactory(crypto, 'biocode_projection');
     });
@@ -209,7 +209,7 @@ describe('ProjectionMatrixFactory - ZOMBIE Tests', () => {
         });
 
         it('should handle different crypto engines', () => {
-            const crypto2 = new CryptoEngine();
+            const crypto2 = new Cryptography();
             const factory2 = new ProjectionMatrixFactory(crypto2);
             
             const key1 = crypto.keyFromPassword('test', crypto.salt('test', 'projection'));

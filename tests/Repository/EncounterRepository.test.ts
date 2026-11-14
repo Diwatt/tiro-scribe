@@ -2,7 +2,7 @@ import { Encounter } from '@/Entity/Encounter';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { SpeechTurn } from '@/Entity';
-import { EncounterStatus } from '@/Entity/Type';
+import { EncounterStatus } from '@/Entity/EncounterStatus';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { createTestOrm } from '../helpers/mikroOrm';

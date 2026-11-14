@@ -12,7 +12,7 @@ export class RecoveryCode {
     public static readonly CODE_LENGTH = 12;
     public static readonly GROUP_LENGTH = 4;
 
-    private static readonly KEY_LEN = 32;
+    private static readonly KEY_BYTES = 32;
     private static readonly PBKDF2_ITERATIONS = 100_000;
 
     /** True when the text carries exactly CODE_LENGTH alphabet characters (case and separators ignored). */
@@ -60,7 +60,7 @@ export class RecoveryCode {
             code,
             salt,
             RecoveryCode.PBKDF2_ITERATIONS,
-            RecoveryCode.KEY_LEN,
+            RecoveryCode.KEY_BYTES,
             'SHA-256',
         );
         return derived.toString('hex');

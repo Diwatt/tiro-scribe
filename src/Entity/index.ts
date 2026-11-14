@@ -7,6 +7,8 @@ import { QueueItem } from './QueueItem';
 import { Therapist } from './Therapist';
 import { Transcription } from './Transcription';
 
+// Wall-clock dates are Dayjs (UTC), converted to ISO only at boundaries; in-recording times are ms from start.
+
 /** All MikroORM entity classes, consumed by Database.initialize(). */
 export const ENTITY_CLASSES: Options['entities'] = [
     Therapist,
@@ -22,11 +24,9 @@ export { DetectedSpeakerProfile } from './DetectedSpeakerProfile';
 
 export { VoiceFrame } from './ProsodyMetrics';
 export { SpeechTurn } from './Transcription';
-export {
-    DownloadQueueStatus,
-    EncounterStatus,
-    EntityType,
-    PipelineStage,
-    QueueItemStatus,
-} from './Type';
+export { DownloadQueueStatus } from './DownloadQueueStatus';
+export { EncounterStatus } from './EncounterStatus';
+export { EntityType } from './EntityType';
+export { PipelineStage } from './PipelineStage';
+export { QueueItemStatus } from './QueueItemStatus';
 export { DownloadQueue, Encounter, Patient, ProsodyMetrics, QueueItem, Therapist, Transcription };

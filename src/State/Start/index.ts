@@ -1,2 +1,2 @@
-export { RestoreSchema } from './Schema';
-export type { RestoreFormData } from './Schema';
+export { RestoreSchema } from './RestoreSchema';
+export type { RestoreFormData } from './RestoreSchema';

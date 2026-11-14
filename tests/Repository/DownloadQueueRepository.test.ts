@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DownloadQueue } from '@/Entity/DownloadQueue';
-import { DownloadQueueStatus } from '@/Entity/Type';
+import { DownloadQueueStatus } from '@/Entity/DownloadQueueStatus';
 import { createTestOrm } from '../helpers/mikroOrm';
 
 dayjs.extend(utc);

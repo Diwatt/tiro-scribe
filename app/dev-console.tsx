@@ -15,7 +15,7 @@ import { Database } from '@/Database/Database';
 import { ENTITY_CLASSES } from '@/Entity';
 import { AudioScreen } from '@/DevConsole';
 import { Container } from '@/Core/Container';
-import { CryptoEngine, DatabaseKeyfile } from '@/Security';
+import { Cryptography, DatabaseKeyfile } from '@/Security';
 
 export default function DevConsoleRoute(): React.JSX.Element {
     const theme = useTheme();
@@ -36,7 +36,7 @@ export default function DevConsoleRoute(): React.JSX.Element {
                         setFailureMessage('Database locked: unlock the app once before using the dev console.');
                         return;
                     }
-                    dbKey = Container.get(CryptoEngine).randomKey(32);
+                    dbKey = Container.get(Cryptography).randomKey(32);
                 }
 
                 await Database.initialize({ entities: ENTITY_CLASSES, dbKey });

@@ -1,5 +1,5 @@
 import type { TranslationFunctions } from '@/Localization';
-import { VoiceMeasureGroup, VoiceMeasureKind } from '@/Screen/Model';
+import { VoiceMeasureGroup, VoiceMeasureKind } from '@/Screen/Display';
 
 /** Localized names and units of the fixed voice measures. */
 export class VoiceMeasureWording {
