@@ -7,17 +7,17 @@ import { Status } from './Status';
 import { StatusState } from './StatusTypes';
 
 interface StatusBatchWaitingProps {
-    queueCount?: number;
+    nbQueueItems?: number;
     onPressAction?: () => void;
 }
 
-export function StatusBatchWaiting({ queueCount, onPressAction }: StatusBatchWaitingProps): React.JSX.Element {
+export function StatusBatchWaiting({ nbQueueItems, onPressAction }: StatusBatchWaitingProps): React.JSX.Element {
     const theme = useTheme<ExtendedTheme>();
     const statusColors = theme.colors.statusBatchWaiting;
     return (
         <Status
             title="Pending"
-            subtitle={`${queueCount ?? 0} encounters ready to process.`}
+            subtitle={`${nbQueueItems ?? 0} encounters ready to process.`}
             icon={<LayersPlus size={24} color={statusColors.text} />}
             state={StatusState.BatchWaiting}
         >

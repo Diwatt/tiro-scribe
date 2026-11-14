@@ -29,11 +29,11 @@ export class PcmSampleConverter {
     }
 
     public bytesToInt16(data: Uint8Array): Int16Array {
-        const sampleCount = Math.floor(data.byteLength / PcmSampleConverter.BYTES_PER_SAMPLE);
-        const samples = new Int16Array(sampleCount);
+        const nbSamples = Math.floor(data.byteLength / PcmSampleConverter.BYTES_PER_SAMPLE);
+        const samples = new Int16Array(nbSamples);
         const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
 
-        for (let i = 0; i < sampleCount; i++) {
+        for (let i = 0; i < nbSamples; i++) {
             samples[i] = view.getInt16(i * PcmSampleConverter.BYTES_PER_SAMPLE, true);
         }
 
@@ -41,9 +41,9 @@ export class PcmSampleConverter {
     }
 
     public stereoToMono(int16Array: Int16Array): Float32Array {
-        const sampleCount = Math.floor(int16Array.length / 2);
-        const mono = new Float32Array(sampleCount);
-        for (let i = 0; i < sampleCount; i++) {
+        const nbSamples = Math.floor(int16Array.length / 2);
+        const mono = new Float32Array(nbSamples);
+        for (let i = 0; i < nbSamples; i++) {
             const left = int16Array[i * 2];
             const right = int16Array[i * 2 + 1];
             mono[i] = (left + right) / (2 * PcmSampleConverter.MAX_INT16);

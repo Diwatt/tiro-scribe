@@ -182,10 +182,10 @@ export class VadPitchSmoke {
         for (let index = 0; index < VadPitchSmoke.TONE_FRAME_COUNT; index += 1) {
             estimates.push(await pitch.run(silenceWindow));
         }
-        const voicedCount = estimates.filter((estimate) => estimate.hz > 0).length;
-        const passed = voicedCount === 0;
-        const summary = `${estimates.length - voicedCount}/${estimates.length} frames unvoiced`;
-        const failureReason = passed ? null : `${voicedCount} silent frames came back voiced (hz > 0)`;
+        const nbVoiced = estimates.filter((estimate) => estimate.hz > 0).length;
+        const passed = nbVoiced === 0;
+        const summary = `${estimates.length - nbVoiced}/${estimates.length} frames unvoiced`;
+        const failureReason = passed ? null : `${nbVoiced} silent frames came back voiced (hz > 0)`;
         this.replaceCheck(
             SmokeCheckId.PitchSilence,
             passed ? SmokeCheckStatus.Passed : SmokeCheckStatus.Failed,
@@ -234,9 +234,9 @@ export class VadPitchSmoke {
         frequencyHz: number,
         frameSamples: number,
         sampleRateHz: number,
-        frameCount: number,
+        nbFrames: number,
     ): Float32Array {
-        const signal = new Float32Array(frameSamples * frameCount);
+        const signal = new Float32Array(frameSamples * nbFrames);
         for (let index = 0; index < signal.length; index += 1) {
             signal[index] = VadPitchSmoke.TONE_AMPLITUDE * Math.sin((2 * Math.PI * frequencyHz * index) / sampleRateHz);
         }

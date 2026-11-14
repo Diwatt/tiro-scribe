@@ -37,12 +37,12 @@ export class AudioFileEncryptor {
         private readonly logger: AppLogger,
     ) {}
 
-    public static durationFromSamples(sampleCount: number): number {
-        return sampleCount / AudioSegmentExtractor.SAMPLES_PER_MS;
+    public static durationFromSamples(nbSamples: number): number {
+        return nbSamples / AudioSegmentExtractor.SAMPLES_PER_MS;
     }
 
-    public static durationFromMono16kPcmBytes(byteCount: number): number {
-        return byteCount / AudioFileEncryptor.PCM_BYTES_PER_MS;
+    public static durationFromMono16kPcmBytes(nbBytes: number): number {
+        return nbBytes / AudioFileEncryptor.PCM_BYTES_PER_MS;
     }
 
     /** The native SecureRecorder expects bare POSIX paths, not file:// URIs. */

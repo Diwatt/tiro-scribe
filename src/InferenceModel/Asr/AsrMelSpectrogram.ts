@@ -25,14 +25,13 @@ export class AsrMelSpectrogram {
         data: z.array(z.array(z.number())),
     });
 
-    private readonly melFilters: readonly (readonly number[])[];
-    private readonly numFrequencyBins: number;
-    private readonly window: Float64Array;
     private readonly fftTransformer: FftTransformer;
-    private readonly melProjector: MelProjector;
-    private readonly melNormalizer: MelNormalizer;
-    private readonly realBuffer: Float64Array;
     private readonly imaginaryBuffer: Float64Array;
+    private readonly melNormalizer: MelNormalizer;
+    private readonly melProjector: MelProjector;
+    private readonly numFrequencyBins: number;
+    private readonly realBuffer: Float64Array;
+    private readonly window: Float64Array;
 
     public static create(melFilters: readonly (readonly number[])[]): AsrMelSpectrogram {
         const numMels = melFilters.length;
@@ -48,8 +47,7 @@ export class AsrMelSpectrogram {
         return new AsrMelSpectrogram(melFilters);
     }
 
-    private constructor(melFilters: readonly (readonly number[])[]) {
-        this.melFilters = melFilters;
+    public constructor(private readonly melFilters: readonly (readonly number[])[]) {
         this.numFrequencyBins = melFilters[0]?.length ?? 0;
         this.window = this.buildWindow(AsrMelSpectrogram.WIN_LENGTH, AsrMelSpectrogram.N_FFT);
         this.fftTransformer = new FftTransformer(AsrMelSpectrogram.N_FFT);
@@ -94,15 +92,15 @@ export class AsrMelSpectrogram {
             padded[offset + index] = samples[index] - PREEMPHASIS * samples[index - 1];
         }
 
-        const frameCount = Math.floor(samples.length / HOP_LENGTH) + 1;
+        const nbFrames = Math.floor(samples.length / HOP_LENGTH) + 1;
         const nbValidFrames = Math.floor(samples.length / HOP_LENGTH);
-        const data = new Float64Array(frameCount * NUM_MELS);
-        for (let frame = 0; frame < frameCount; frame += 1) {
+        const data = new Float64Array(nbFrames * NUM_MELS);
+        for (let frame = 0; frame < nbFrames; frame += 1) {
             this.windowFrame(padded, frame * HOP_LENGTH);
             this.melProjector.projectLogMel(this.realBuffer, this.imaginaryBuffer, data, frame * NUM_MELS);
         }
 
-        return { data, frameCount, nbValidFrames };
+        return { data, nbFrames, nbValidFrames };
     }
 
     private windowFrame(padded: Float64Array, start: number): void {
