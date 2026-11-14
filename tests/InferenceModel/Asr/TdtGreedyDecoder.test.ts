@@ -1,5 +1,5 @@
-import { TdtGreedyDecoder } from '@/InferenceModel/Asr/TdtGreedyDecoder';
-import { TdtGreedyDecoderOptions } from '@/InferenceModel/Asr/TdtGreedyDecoderOptions';
+import { TdtGreedyDecoder } from '@/InferenceModel/Asr/Parakeet/TdtGreedyDecoder';
+import { TdtGreedyDecoderOptions } from '@/InferenceModel/Asr/Parakeet/TdtGreedyDecoderOptions';
 
 const VOCAB_SIZE = 8193;
 const BLANK = 8192;

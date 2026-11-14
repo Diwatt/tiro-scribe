@@ -4,7 +4,7 @@
  * Indicative budget only: guards against gross regressions, not a SLA.
  */
 
-import { AsrMelSpectrogram } from '../../src/InferenceModel/Asr/AsrMelSpectrogram';
+import { AsrMelSpectrogram } from '../../src/InferenceModel/Asr/Parakeet/AsrMelSpectrogram';
 import { ProjectionMatrixFactory } from '../../src/Math/ProjectionMatrixFactory';
 import { VectorProjection } from '../../src/Math/VectorProjection';
 import { CryptoEngine } from '../../src/Security/CryptoEngine';

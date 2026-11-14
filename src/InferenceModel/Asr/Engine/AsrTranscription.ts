@@ -1,5 +1,5 @@
 import type { AsrTranscribeDiagnostics } from './AsrTranscribeDiagnostics';
-import type { SpeechSegment } from './SpeechSegment';
+import type { SpeechSegment } from '../Transcript/SpeechSegment';
 
 /**
  * AsrTranscription - outcome of one engine transcribe call: the dated

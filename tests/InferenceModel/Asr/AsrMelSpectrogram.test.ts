@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { AsrMelSpectrogram } from '@/InferenceModel/Asr/AsrMelSpectrogram';
+import { AsrMelSpectrogram } from '@/InferenceModel/Asr/Parakeet/AsrMelSpectrogram';
 
 const FIXTURES = path.join(__dirname, 'fixtures');
 const GOLDEN = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'asr_mel_golden.json'), 'utf-8')) as {
