@@ -236,7 +236,7 @@ describe('Asr', () => {
         expect(result.text).toBe('Atomes et matière.');
         expect(result.tokenIds).toEqual(EMITTED_TOKENS);
         expect(result.frameIndexes).toEqual([0, 0, 0, 0]);
-        expect(result.iterationCount).toBe(354);
+        expect(result.nbIterations).toBe(354);
         expect(result.decoderSteps).toBe(EMITTED_TOKENS.length + 1);
     });
 
