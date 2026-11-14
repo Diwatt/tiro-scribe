@@ -13,7 +13,7 @@ interface Props {
     step: number;
     total: number;
     languages: ReadonlyArray<LanguageOption>;
-    selectedLanguages: ReadonlyArray<string>;
+    selectedLanguage: string;
     email: string;
     password: string;
     confirmation: string;
@@ -21,7 +21,7 @@ interface Props {
     strengthLabel: string;
     error?: string;
     isBusy?: boolean;
-    onToggleLanguage?: (language: string) => void;
+    onSelectLanguage?: (language: string) => void;
     onEmailChange?: (value: string) => void;
     onPasswordChange?: (value: string) => void;
     onConfirmationChange?: (value: string) => void;
@@ -29,7 +29,7 @@ interface Props {
     onBack?: () => void;
 }
 
-/** Onboarding step 1/4: encounter languages and master password in a single screen. */
+/** Onboarding step 1/4: working language and master password in a single screen. */
 export function VaultStepScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const fields = [
@@ -57,13 +57,13 @@ export function VaultStepScreen(props: Props): React.JSX.Element {
             <Text style={STYLES.label}>{LL.vault.languages()}</Text>
             <View style={STYLES.chips}>
                 {props.languages.map((language) => {
-                    const isOn = props.selectedLanguages.includes(language.code);
+                    const isOn = language.code === props.selectedLanguage;
 
                     return (
                         <Pressable
                             key={language.code}
-                            onPress={() => props.onToggleLanguage?.(language.code)}
-                            accessibilityRole="checkbox"
+                            onPress={() => props.onSelectLanguage?.(language.code)}
+                            accessibilityRole="radio"
                             accessibilityState={{ checked: isOn }}
                             style={[STYLES.chip, isOn ? STYLES.chipOn : STYLES.chipOff]}
                         >

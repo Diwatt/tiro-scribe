@@ -15,7 +15,7 @@ interface Props {
     total: number;
 }
 
-/** Onboarding step 1: encounter languages + master password, bound to the onboarding form. */
+/** Onboarding step 1: working language + master password, bound to the onboarding form. */
 export const StepVault = observer(function StepVault({ step, total }: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const { watch, setValue, handleSubmit, formState } = useFormContext<OnboardingFormData>();
@@ -23,31 +23,30 @@ export const StepVault = observer(function StepVault({ step, total }: Props): Re
     const isBusy = onboarding.account.isBusy.get();
     const accountError = onboarding.account.error.get();
     const password = watch('password');
-    const selected = watch('languages');
+    const selected = watch('language');
     const strength = useMemo(() => (password ? passwordStrength(password).id : -1), [password]);
     const strengthLabels = [LL.vault.strength0(), LL.vault.strength1(), LL.vault.strength2(), LL.vault.strength3()];
     const languages = PracticeLanguage.CODES.map((code) => LanguageOption.create(code, LL.languageName[code]()));
 
-    const toggleLanguage = useCallback(
+    const selectLanguage = useCallback(
         (code: string) => {
-            const next = selected.includes(code) ? selected.filter((item) => item !== code) : [...selected, code];
-            setValue('languages', next, { shouldValidate: true });
+            setValue('language', code, { shouldValidate: true });
         },
-        [selected, setValue],
+        [setValue],
     );
 
     const errors = formState.errors;
-    const fieldError = [errors.languages, errors.email, errors.password, errors.confirmPassword].find(
+    const fieldError = [errors.language, errors.email, errors.password, errors.confirmPassword].find(
         (error) => error?.message,
     )?.message;
-    const submit = handleSubmit((data) => onboarding.account.submit(data, data.languages));
+    const submit = handleSubmit((data) => onboarding.account.submit(data, data.language));
 
     return (
         <VaultStepScreen
             step={step}
             total={total}
             languages={languages}
-            selectedLanguages={selected}
+            selectedLanguage={selected}
             email={watch('email')}
             password={password}
             confirmation={watch('confirmPassword')}
@@ -55,7 +54,7 @@ export const StepVault = observer(function StepVault({ step, total }: Props): Re
             strengthLabel={strength < 0 ? '' : strengthLabels[strength]}
             error={accountError ?? fieldError}
             isBusy={isBusy}
-            onToggleLanguage={toggleLanguage}
+            onSelectLanguage={selectLanguage}
             onEmailChange={(value) => setValue('email', value)}
             onPasswordChange={(value) => setValue('password', value)}
             onConfirmationChange={(value) => setValue('confirmPassword', value, { shouldValidate: formState.isSubmitted })}
@@ -63,4 +62,3 @@ export const StepVault = observer(function StepVault({ step, total }: Props): Re
         />
     );
 });
-

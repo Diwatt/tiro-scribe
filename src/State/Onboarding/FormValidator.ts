@@ -7,7 +7,7 @@ import type { OnboardingFormData } from './Schema';
 import { Schema } from './Schema';
 import type { ValidationResult } from './Types';
 
-export type ProfileStepData = Pick<OnboardingFormData, 'languages' | 'qualifications' | 'experience' | 'methods'>;
+export type ProfileStepData = Pick<OnboardingFormData, 'language' | 'qualifications' | 'experience' | 'methods'>;
 
 export type OnboardingValidationScope = 'profile' | 'form';
 
@@ -21,7 +21,7 @@ export class FormValidator {
 
     public validateProfile(data: ProfileStepData): ValidationResult {
         const profileSchema = Schema.formBase.pick({
-            languages: true,
+            language: true,
             qualifications: true,
             experience: true,
             methods: true,

@@ -3,7 +3,7 @@ import { Schema } from '@/State/Onboarding/Schema';
 describe('Onboarding Schema', () => {
     const vault = {
         ...Schema.defaults,
-        languages: ['fr'],
+        language: 'fr',
         email: 'practice@example.org',
         password: 'long-enough-passphrase',
         confirmPassword: 'long-enough-passphrase',
@@ -18,8 +18,8 @@ describe('Onboarding Schema', () => {
         expect(result.success).toBe(false);
     });
 
-    it('rejects an empty language list', () => {
-        expect(Schema.form.safeParse({ ...vault, languages: [] }).success).toBe(false);
+    it('rejects an empty language', () => {
+        expect(Schema.form.safeParse({ ...vault, language: '' }).success).toBe(false);
     });
 
     it('still rejects a non numeric experience when one is given', () => {

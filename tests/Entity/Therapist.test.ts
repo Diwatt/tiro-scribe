@@ -9,7 +9,7 @@ describe('Therapist (entity)', () => {
         const therapist = new Therapist();
         expect(therapist.getUuid()).toHaveLength(36);
         expect(therapist.getBiocode()).toEqual([]);
-        expect(therapist.getLanguages()).toEqual([]);
+        expect(therapist.getDefaultLanguageTag()).toBe('fr');
         expect(therapist.getPasswordHash()).toBe('');
         expect(therapist.getYearsOfExperience()).toBeNull();
     });

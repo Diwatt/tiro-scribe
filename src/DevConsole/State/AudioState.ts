@@ -20,7 +20,7 @@ export class AudioState {
     private static readonly DEV_THERAPIST_INPUT: CreateTherapistInput = {
         email: 'dev@tiro-scribe.local',
         password: 'dev-password-123',
-        languages: ['fr'],
+        defaultLanguageTag: 'fr',
         qualifications: ['Psychiatrist'],
         experience: '5',
         methods: ['CBT'],

@@ -13,7 +13,7 @@ import { RecoveryCode } from '@/Security/RecoveryCode';
 export interface CreateTherapistInput {
     email: string;
     password: string;
-    languages: string[];
+    defaultLanguageTag: string;
     qualifications: string[];
     experience: string;
     methods: string[];
@@ -64,7 +64,7 @@ export class TherapistForge {
             encryptedMasterKeyRecovery: encryptedRecovery,
             recoveryCodeHash,
             masterKeyCheckHash,
-            languages: input.languages,
+            defaultLanguageTag: input.defaultLanguageTag,
             biocode: [],
             qualification: qualifications,
             yearsOfExperience,

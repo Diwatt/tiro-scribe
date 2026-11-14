@@ -5,6 +5,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Encounter } from '@/Entity/Encounter';
+import { Therapist } from '@/Entity/Therapist';
 import type { SpeechTurn } from '@/Entity/Transcription';
 import type { Transcription } from '@/Entity/Transcription';
 import { EncounterStatus } from '@/Entity/Type';
@@ -75,6 +76,26 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return ordered[0] ?? null;
     }
 
+    /** Changes the encounter language. Returns true when the stored transcription must be
+        re-run (already transcribed and the language actually changed) — the caller confirms
+        with the user before re-transcribing; before any transcription the change is free. */
+    public async changeLanguage(encounter: Encounter, languageTag: string): Promise<boolean> {
+        await this.ensureExists(encounter);
+        const isTranscribed = (await this.findTranscriptionOf(encounter)) !== null;
+        const needsRetranscription = isTranscribed && encounter.getLanguageTag() !== languageTag;
+        encounter.setLanguageTag(languageTag);
+        encounter.setUpdatedAt(dayjs.utc());
+        await this.persist(encounter);
+
+        this.logger.debug('[EncounterRepository] Encounter language changed', {
+            encounterUuid: encounter.getUuid(),
+            languageTag,
+            needsRetranscription,
+        });
+
+        return needsRetranscription;
+    }
+
     /**
      * Records the transcription of an encrypted recording: finds or creates the
      * encounter for the path, marks it Completed and replaces its transcription
@@ -97,6 +118,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
                 encryptedAudioPaths: [encryptedPath],
                 status: EncounterStatus.ToProcess,
                 therapistId,
+                languageTag: await this.therapistLanguageTag(therapistId),
             });
         encounter.setStatus(EncounterStatus.Completed);
         encounter.setUpdatedAt(dayjs.utc());
@@ -143,6 +165,13 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         if (!(await this.exists(encounter.getUuid()))) {
             throw new EncounterNotFound(encounter.getUuid());
         }
+    }
+
+    /** The working language the encounter is prefilled with: the therapist's default. */
+    private async therapistLanguageTag(therapistId: string): Promise<string> {
+        const therapist = await this.getEntityManager().findOne(Therapist, { uuid: therapistId });
+
+        return therapist?.getDefaultLanguageTag() ?? Therapist.DEFAULT_LANGUAGE_TAG;
     }
 
     /** Type-only Transcription import: a value import would close the entity schema cycle

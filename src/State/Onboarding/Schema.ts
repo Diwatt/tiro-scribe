@@ -8,7 +8,7 @@ const PASSWORD_MIN_LENGTH = 8;
 
 export class Schema {
     public static readonly defaults: z.infer<typeof Schema.form> = {
-        languages: ['fr'],
+        language: 'fr',
         qualifications: [],
         experience: '',
         methods: [],
@@ -19,7 +19,7 @@ export class Schema {
     };
 
     public static readonly formBase = z.object({
-        languages: z.array(z.string()).min(1, 'Please select at least one language.'),
+        language: z.string().min(1, 'Please select a language.'),
         qualifications: z.array(z.string()),
         experience: z
             .string()

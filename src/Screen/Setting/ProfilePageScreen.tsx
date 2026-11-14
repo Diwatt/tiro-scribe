@@ -5,14 +5,14 @@ import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
-    languages: string;
+    language: string;
     email: string;
     onBack?: () => void;
-    onEditLanguages?: () => void;
+    onEditLanguage?: () => void;
 }
 
-/** Therapist profile: encounter languages and account email only (V1). */
-export function ProfilePageScreen({ languages, email, onBack, onEditLanguages }: Props): React.JSX.Element {
+/** Therapist profile: working language and account email only (V1). */
+export function ProfilePageScreen({ language, email, onBack, onEditLanguage }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
     return (
@@ -21,7 +21,7 @@ export function ProfilePageScreen({ languages, email, onBack, onEditLanguages }:
             <LargeTitle title={LL.profilePage.title()} />
             <SectionLabel label={LL.profilePage.transcription()} />
             <GroupedList>
-                <ListRow title={LL.profilePage.languages()} value={languages} onPress={onEditLanguages} />
+                <ListRow title={LL.profilePage.languages()} value={language} onPress={onEditLanguage} />
             </GroupedList>
             <SectionLabel label={LL.profilePage.account()} />
             <GroupedList>
