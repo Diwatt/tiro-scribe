@@ -40,13 +40,14 @@ export class NextTokenStep {
         return this.writeMask;
     }
 
-    /** Slots up to the position are live, later ones are not. Positions only
-     * move forward during a run, so earlier slots stay live. */
+    /** Slots up to the position are live, later ones are not: a new window
+     * restarting at position 0 never sees the previous window's slots. */
     public prepare(token: number, position: number): void {
         this.token[0] = BigInt(token);
         this.position[0] = BigInt(position);
         this.writeMask.fill(0);
         this.writeMask[position] = 1;
         this.activeMask.fill(1, 0, position + 1);
+        this.activeMask.fill(0, position + 1);
     }
 }
