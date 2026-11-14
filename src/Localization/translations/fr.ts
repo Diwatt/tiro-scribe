@@ -156,6 +156,15 @@ const fr: Translation = {
             'Le coffre chiffré existe, mais sa configuration n\'a jamais abouti — probablement un premier lancement interrompu. Réinitialiser efface les données locales inachevées et relance la configuration depuis le début.',
         reset: 'Réinitialiser et configurer',
         errorReset: 'La réinitialisation a échoué. Réessaie.',
+        confirmBody: 'La réinitialisation efface définitivement les données locales inachevées de ce coffre.',
+        confirmErase: 'Effacer définitivement',
+        confirmCancel: 'Annuler',
+    },
+    vaultInaccessible: {
+        title: 'Coffre momentanément inaccessible',
+        message:
+            'Le trousseau sécurisé du téléphone n\'est pas encore disponible — cela arrive juste après un redémarrage, avant le premier déverrouillage. Vos séances restent en sécurité ; Tiro va réessayer.',
+        retry: 'Réessayer',
     },
     incompatible: {
         title: 'Ce téléphone ne peut pas faire tourner Tiro',

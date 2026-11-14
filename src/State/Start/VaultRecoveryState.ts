@@ -1,9 +1,9 @@
 /**
  * VaultRecoveryState – Explicit recovery path for an orphaned vault (database
- * without keyfile or the reverse, e.g. setup killed mid-onboarding): deletes
- * the orphaned files, re-creates a fresh vault and routes to onboarding.
- * Replaces what used to be an uncaught boot exception (cf.
- * docs/AUTH_GATED_BOOT.md).
+ * without keyfile or the reverse, e.g. setup killed mid-onboarding): after the
+ * user's explicit confirmation, deletes the orphaned files, re-creates a fresh
+ * vault and routes to onboarding. Replaces what used to be an uncaught boot
+ * exception (cf. docs/AUTH_GATED_BOOT.md).
  */
 
 import { observable } from '@legendapp/state';
@@ -19,6 +19,9 @@ export class VaultRecoveryState extends AbstractState {
     /** Raw failure detail carried from the gate (empty for the plain orphan case). */
     public readonly detail = observable<string>('');
 
+    /** Two-step reset: the screen proposes, the user confirms, only then the vault is wiped. */
+    public readonly isAwaitingResetConfirmation = observable(false);
+
     public constructor(
         logger: AppLogger,
         private readonly vaultGate: VaultGate,
@@ -33,8 +36,20 @@ export class VaultRecoveryState extends AbstractState {
         this.detail.set(detail);
     }
 
+    /** Arms the destructive confirmation shown by the screen. */
+    public proposeReset(): void {
+        this.isAwaitingResetConfirmation.set(true);
+    }
+
+    public cancelReset(): void {
+        this.isAwaitingResetConfirmation.set(false);
+    }
+
+    /** Wipes the vault files and re-creates a fresh vault. Call only after the
+        user confirmed the destruction (cf. proposeReset). */
     public async resetVault(): Promise<void> {
         await this.runAsyncAction(async () => {
+            this.isAwaitingResetConfirmation.set(false);
             this.error.set(undefined);
             const ll = this.localization.getLL();
 
@@ -59,6 +74,7 @@ export class VaultRecoveryState extends AbstractState {
     public reset(): void {
         super.reset();
         this.detail.set('');
+        this.isAwaitingResetConfirmation.set(false);
     }
 }
 

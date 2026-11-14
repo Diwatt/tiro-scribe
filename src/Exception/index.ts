@@ -33,4 +33,6 @@ export { TiroScribeException } from './TiroScribeException';
 export { TranscriptionNotImplementedError } from './TranscriptionNotImplementedError';
 export { UnsupportedCapabilityException } from './UnsupportedCapabilityException';
 export { VadException } from './VadException';
+export { VaultAlreadyPresentException } from './VaultAlreadyPresentException';
+export { VaultInaccessibleException } from './VaultInaccessibleException';
 export { VectorLengthMismatchError } from './VectorLengthMismatchError';
