@@ -1,9 +1,8 @@
 /**
- * AudioSegment - one voice segment detected by the VAD inside an AsrRunInput:
+ * AudioSegment - the contiguous stream slice carried by an AsrRunInput:
  * absolute stream-clock boundaries plus where its stored samples sit in the
- * input. Trimmed gaps between segments are excluded from the stored samples
- * while their duration keeps counting on the stream clock, so an input offset
- * maps back to the stream time through the segments.
+ * input (always offset 0 with the v3 cutter). An input offset maps back to
+ * stream time by a constant shift through the segment stream anchor.
  */
 export class AudioSegment {
     private constructor(

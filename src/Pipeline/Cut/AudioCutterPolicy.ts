@@ -1,0 +1,90 @@
+import { PipelineException } from '@/Exception';
+
+/**
+ * AudioCutterPolicy - thresholds of the v3 spoken phrase policy, all durations in
+ * milliseconds so the policy stays independent from the VAD window size.
+ * maxRunMs is a property of the active ASR (its frozen encoder input:
+ * 30000 for Whisper turbo, 28000 for Parakeet-TDT); the other values are the
+ * cutting defaults validated on the podcast fixture. speechGapMs is the
+ * minimum silent gap that closes a spoken phrase. Build it through forAsr() with
+ * the capability constant of the active model.
+ */
+export class AudioCutterPolicy {
+    public static readonly DEFAULT_VOICED_THRESHOLD = 0.5;
+    public static readonly DEFAULT_SILENCE_THRESHOLD = 0.35;
+    public static readonly DEFAULT_PADDING_MS = 200;
+    public static readonly DEFAULT_SPEECH_GAP_MS = 500;
+    public static readonly DEFAULT_MIN_RUN_MS = 5000;
+    public static readonly DEFAULT_ENERGY_SEARCH_MS = 5000;
+    public static readonly DEFAULT_MIN_CUT_TAIL_MS = 1000;
+    public static readonly DEFAULT_VOICED_ENERGY_PENALTY = 1;
+    /** Diarization pass: phrases stay short so CAM++ voiceprints never mix voices. */
+    public static readonly DIARIZATION_MAX_RUN_MS = 5000;
+    public static readonly DIARIZATION_MIN_RUN_MS = 1500;
+
+    public constructor(
+        public readonly maxRunMs: number,
+        public readonly minRunMs: number,
+        public readonly paddingMs: number,
+        public readonly speechGapMs: number,
+        public readonly energySearchMs: number,
+        public readonly minCutTailMs: number,
+        public readonly voicedThreshold: number,
+        public readonly silenceThreshold: number,
+        public readonly voicedEnergyPenalty: number,
+    ) {
+        if (minRunMs <= 0) {
+            throw new PipelineException(`AudioCutterPolicy requires a positive minRunMs, got ${minRunMs}`);
+        }
+        if (maxRunMs <= minRunMs) {
+            throw new PipelineException(
+                `AudioCutterPolicy requires maxRunMs > minRunMs, got ${maxRunMs} / ${minRunMs}`,
+            );
+        }
+        if (speechGapMs <= 0) {
+            throw new PipelineException(`AudioCutterPolicy requires a positive speechGapMs, got ${speechGapMs}`);
+        }
+        if (silenceThreshold > voicedThreshold) {
+            throw new PipelineException(
+                `AudioCutterPolicy requires silenceThreshold <= voicedThreshold, got ${silenceThreshold} / ${voicedThreshold}`,
+            );
+        }
+    }
+
+    /** The validated v3 defaults, scaled to the input window of the active ASR. */
+    public static forAsr(maxRunMs: number): AudioCutterPolicy {
+        return new AudioCutterPolicy(
+            maxRunMs,
+            AudioCutterPolicy.DEFAULT_MIN_RUN_MS,
+            AudioCutterPolicy.DEFAULT_PADDING_MS,
+            AudioCutterPolicy.DEFAULT_SPEECH_GAP_MS,
+            AudioCutterPolicy.DEFAULT_ENERGY_SEARCH_MS,
+            AudioCutterPolicy.DEFAULT_MIN_CUT_TAIL_MS,
+            AudioCutterPolicy.DEFAULT_VOICED_THRESHOLD,
+            AudioCutterPolicy.DEFAULT_SILENCE_THRESHOLD,
+            AudioCutterPolicy.DEFAULT_VOICED_ENERGY_PENALTY,
+        );
+    }
+
+    /** The diarization pass cut: same pause/hysteresis semantics, phrases capped
+     * at a few seconds so a voiceprint never spans two voices. */
+    public static forDiarization(): AudioCutterPolicy {
+        return new AudioCutterPolicy(
+            AudioCutterPolicy.DIARIZATION_MAX_RUN_MS,
+            AudioCutterPolicy.DIARIZATION_MIN_RUN_MS,
+            AudioCutterPolicy.DEFAULT_PADDING_MS,
+            AudioCutterPolicy.DEFAULT_SPEECH_GAP_MS,
+            AudioCutterPolicy.DEFAULT_ENERGY_SEARCH_MS,
+            AudioCutterPolicy.DEFAULT_MIN_CUT_TAIL_MS,
+            AudioCutterPolicy.DEFAULT_VOICED_THRESHOLD,
+            AudioCutterPolicy.DEFAULT_SILENCE_THRESHOLD,
+            AudioCutterPolicy.DEFAULT_VOICED_ENERGY_PENALTY,
+        );
+    }
+
+    /** Ranks candidate cut frames for the energy split: a non-voiced frame
+     * beats any voiced frame at equal loudness. */
+    public frameScore(rootMeanSquare: number, isVoiced: boolean): number {
+        return rootMeanSquare + (isVoiced ? this.voicedEnergyPenalty : 0);
+    }
+}

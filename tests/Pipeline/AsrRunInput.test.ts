@@ -5,13 +5,15 @@
  * O - One: single segment mapping
  * M - Many: segments chained across trimmed gaps
  * B - Boundaries: offsets at segment edges, clamping outside stored audio
- * I - Interfaces: absoluteMsAt / segmentIndexAt contract
+ * I - Interfaces: absoluteMsAt / segmentIndexAt contract, token bucketing per
+ *     segment, SpeechTurn building
  * E - Exceptions: inconsistent segments, empty input, unaccounted samples
  */
 
 import { PipelineException } from '@/Exception';
-import { AsrRunInput } from '../../src/Pipeline/AsrRunInput';
-import { AudioSegment } from '../../src/Pipeline/AudioSegment';
+import { SpeechTurn } from '@/Entity';
+import { AsrRunInput } from '../../src/Pipeline/Cut/AsrRunInput';
+import { AudioSegment } from '../../src/Pipeline/Cut/AudioSegment';
 
 const SAMPLE_RATE_HZ = 16000;
 const SEGMENT_A_SAMPLES = 1600;
@@ -85,6 +87,36 @@ describe('AsrRunInput - ZOMBIE Tests', () => {
             expect(input.segmentIndexAt(0)).toBe(0);
             expect(input.segmentIndexAt(100000)).toBe(1);
             expect(input.segmentIndexAt(2100)).toBe(1);
+        });
+    });
+
+    describe('I - Interface Tests', () => {
+        it('should bucket each token id into the segment holding its encoder frame', () => {
+            const input = makeRunInput();
+
+            const buckets = input.bucketTokenIdsPerSegment([10, 11, 12, 13], [0, 5, 12, 15], 10);
+
+            expect(buckets).toEqual([[10, 11], [12, 13]]);
+        });
+
+        it('should build one SpeechTurn per segment, unattributed, with the decoded texts and metadata', () => {
+            const input = makeRunInput();
+
+            const speechTurns = input.toSpeechTurns(['alpha', 'beta'], 1, 'fr');
+
+            expect(speechTurns).toHaveLength(2);
+            expect(speechTurns[0]).toBeInstanceOf(SpeechTurn);
+            expect(speechTurns[0].startTime).toBe(1000);
+            expect(speechTurns[0].endTime).toBe(1100);
+            expect(speechTurns[0].text).toBe('alpha');
+            expect(speechTurns[0].speakerLabel).toBe(SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL);
+            expect(speechTurns[0].confidence).toBe(1);
+            expect(speechTurns[0].languageTag).toBe('fr');
+            expect(speechTurns[0].speakerConfidence).toBeNull();
+            expect(speechTurns[1].startTime).toBe(2000);
+            expect(speechTurns[1].endTime).toBe(2050);
+            expect(speechTurns[1].text).toBe('beta');
+            expect(speechTurns[0].id).not.toBe(speechTurns[1].id);
         });
     });
 
