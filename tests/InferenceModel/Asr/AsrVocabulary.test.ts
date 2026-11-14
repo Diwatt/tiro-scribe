@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { AsrVocabulary } from '@/InferenceModel/Asr/AsrVocabulary';
+import { AsrVocabulary } from '@/InferenceModel/Asr/Parakeet/AsrVocabulary';
 
 const FIXTURES = path.join(__dirname, 'fixtures');
 const PIECES = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'asr_vocab.json'), 'utf-8')) as string[];
