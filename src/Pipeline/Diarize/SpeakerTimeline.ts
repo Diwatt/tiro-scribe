@@ -1,4 +1,4 @@
-import type { DatedText } from '../Transcribe/DatedText';
+import type { DatedText } from '@/InferenceModel/Asr';
 import { AttributedDatedText } from './AttributedDatedText';
 import { PhraseSpeaker } from './PhraseSpeaker';
 import { SpeakerOverlap } from './SpeakerOverlap';
@@ -50,11 +50,11 @@ export class SpeakerTimeline {
 
     /** No voice was measured: the unit keeps its bounds with a zero confidence. */
     private unmeasured(datedText: DatedText): AttributedDatedText {
-        return AttributedDatedText.create(datedText, '', 0);
+        return new AttributedDatedText(datedText, '', 0);
     }
 
     private attributedTo(datedText: DatedText, phraseSpeaker: PhraseSpeaker): AttributedDatedText {
-        return AttributedDatedText.create(datedText, phraseSpeaker.speakerLabel, phraseSpeaker.confidence);
+        return new AttributedDatedText(datedText, phraseSpeaker.speakerLabel, phraseSpeaker.confidence);
     }
 
     /** Sums, per speaker label, the overlapped duration and the confidence it carries. */
@@ -70,7 +70,7 @@ export class SpeakerTimeline {
             const existing = overlaps.get(phraseSpeaker.speakerLabel);
             overlaps.set(
                 phraseSpeaker.speakerLabel,
-                SpeakerOverlap.create(
+                new SpeakerOverlap(
                     overlapMs + (existing?.overlapMs ?? 0),
                     overlapMs * phraseSpeaker.confidence + (existing?.weightedConfidence ?? 0),
                 ),
@@ -100,7 +100,7 @@ export class SpeakerTimeline {
         const purity = majorityOverlapMs / durationMs;
         const reliability = weightedConfidenceSum / durationMs;
 
-        return AttributedDatedText.create(datedText, majorityLabel, Math.min(1, purity * reliability));
+        return new AttributedDatedText(datedText, majorityLabel, Math.min(1, purity * reliability));
     }
 
     private static deduceShortPhrases(measuredPhraseSpeakers: readonly PhraseSpeaker[]): PhraseSpeaker[] {
@@ -114,7 +114,7 @@ export class SpeakerTimeline {
                 return phraseSpeaker;
             }
 
-            return PhraseSpeaker.create(
+            return new PhraseSpeaker(
                 phraseSpeaker.startMs,
                 phraseSpeaker.endMs,
                 neighbor.speakerLabel,

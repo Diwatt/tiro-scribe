@@ -17,7 +17,7 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
 import { AudioCutterPolicy } from '../../src/Pipeline/Cut/AudioCutterPolicy';
-import { DatedText } from '../../src/Pipeline/Transcribe/DatedText';
+import { DatedText } from '@/InferenceModel/Asr';
 import { EncounterDiarizer } from '../../src/Pipeline/Diarize/EncounterDiarizer';
 import { SpeakerTimeline } from '../../src/Pipeline/Diarize/SpeakerTimeline';
 import { AsrInputSource } from '../../src/Pipeline/AsrInputSource';
@@ -156,7 +156,7 @@ describe('EncounterDiarizer', () => {
             ...silence(5),
         ];
         const { diarizer, vad, embedder, reader } = makeDiarizer(specs);
-        const units = [DatedText.create(1000, 3000, 'premiere voix'), DatedText.create(6000, 8000, 'seconde voix')];
+        const units = [new DatedText(1000, 3000, 'premiere voix'), new DatedText(6000, 8000, 'seconde voix')];
 
         const attributed = await diarizer.attributeSpeakers(units, '/fixtures/session.dat', makeVoiceReference());
 
@@ -180,7 +180,7 @@ describe('EncounterDiarizer', () => {
             ...silence(5),
         ];
         const { diarizer } = makeDiarizer(specs);
-        const straddling = DatedText.create(1000, 8480, 'dialogue');
+        const straddling = new DatedText(1000, 8480, 'dialogue');
 
         const [attribution] = await diarizer.attributeSpeakers([straddling], '/fixtures/mix.dat', makeVoiceReference());
 
@@ -198,7 +198,7 @@ describe('EncounterDiarizer', () => {
             ...voiced(15, PATIENT_AMPLITUDE),
         ];
         const { diarizer, embedder } = makeDiarizer(specs);
-        const units = [DatedText.create(1000, 3000, 'voix psy'), DatedText.create(4700, 5200, 'fragment court')];
+        const units = [new DatedText(1000, 3000, 'voix psy'), new DatedText(4700, 5200, 'fragment court')];
 
         const attributed = await diarizer.attributeSpeakers(units, '/fixtures/short.dat', makeVoiceReference());
 
@@ -210,7 +210,7 @@ describe('EncounterDiarizer', () => {
 
     it('still attributes every unit when the stream holds no voice', async () => {
         const { diarizer, reader } = makeDiarizer(silence(20));
-        const units = [DatedText.create(0, 1000, 'texte')];
+        const units = [new DatedText(0, 1000, 'texte')];
 
         const attributed = await diarizer.attributeSpeakers(units, '/fixtures/silence.dat', makeVoiceReference());
 
@@ -227,7 +227,7 @@ describe('EncounterDiarizer', () => {
 
         await expect(
             diarizer.attributeSpeakers(
-                [DatedText.create(0, 1000, 'texte')],
+                [new DatedText(0, 1000, 'texte')],
                 '/fixtures/failure.dat',
                 makeVoiceReference(),
             ),

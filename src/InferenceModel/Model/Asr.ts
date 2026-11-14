@@ -126,7 +126,7 @@ export class Asr extends AbstractModel implements InferenceModel {
             firstPieces: decoded.tokenIds.slice(0, 8).map((tokenId) => pipeline.vocabulary.pieces[tokenId]),
         });
 
-        return AsrRunMetric.create(
+        return new AsrRunMetric(
             text,
             decoded.tokenIds,
             decoded.frameIndexes,

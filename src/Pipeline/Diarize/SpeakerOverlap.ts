@@ -5,12 +5,8 @@
  * SpeakerTimeline majority vote.
  */
 export class SpeakerOverlap {
-    private constructor(
+    public constructor(
         public readonly overlapMs: number,
         public readonly weightedConfidence: number,
     ) {}
-
-    public static create(overlapMs: number, weightedConfidence: number): SpeakerOverlap {
-        return new SpeakerOverlap(overlapMs, weightedConfidence);
-    }
 }

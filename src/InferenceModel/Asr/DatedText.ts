@@ -8,13 +8,9 @@
  * it keeps its bounds and receives a diluted speaker confidence.
  */
 export class DatedText {
-    private constructor(
+    public constructor(
         public readonly startMs: number,
         public readonly endMs: number,
         public readonly text: string,
     ) {}
-
-    public static create(startMs: number, endMs: number, text: string): DatedText {
-        return new DatedText(startMs, endMs, text);
-    }
 }

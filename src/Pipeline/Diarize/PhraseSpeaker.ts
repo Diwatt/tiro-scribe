@@ -8,7 +8,7 @@
  * Consecutive phrase speakers tile the voiced stream; none is ever dropped.
  */
 export class PhraseSpeaker {
-    private constructor(
+    public constructor(
         public readonly startMs: number,
         public readonly endMs: number,
         public readonly speakerLabel: string,
@@ -16,15 +16,4 @@ export class PhraseSpeaker {
         public readonly confidence: number,
         public readonly voiceprintMs: number,
     ) {}
-
-    public static create(
-        startMs: number,
-        endMs: number,
-        speakerLabel: string,
-        similarity: number,
-        confidence: number,
-        voiceprintMs: number,
-    ): PhraseSpeaker {
-        return new PhraseSpeaker(startMs, endMs, speakerLabel, similarity, confidence, voiceprintMs);
-    }
 }

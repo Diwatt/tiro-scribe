@@ -26,6 +26,8 @@ import { EncounterTranscribeSnapshot } from '../Data/EncounterTranscribeSnapshot
  */
 export class EncounterTranscribe {
     private static readonly DEFAULT_DAT_FILE_NAME = 'speech_thomas_16k.dat';
+    /** The dev-console sessions are French; the encounter language replaces this once persisted. */
+    public static readonly LANGUAGE = 'fr';
 
     public readonly state$ = observable(EncounterTranscribeSnapshot.create());
     public readonly datPath$ = observable(EncounterTranscribe.createDefaultDatPath());
@@ -67,7 +69,7 @@ export class EncounterTranscribe {
             this.logger.debug('[EncounterTranscribe] pipeline starting', { encryptedPath });
             const transcriber = await this.transcriberFactory.create();
             this.logger.debug('[EncounterTranscribe] pipeline assembled', { elapsedMs: Date.now() - startedAt });
-            const transcription = await transcriber.transcribe(encryptedPath);
+            const transcription = await transcriber.transcribe(encryptedPath, EncounterTranscribe.LANGUAGE);
             this.lastTranscribedPath = encryptedPath;
             this.lastAsrModelName = transcription.asrModelName;
             this.lastAsrModelVersion = transcription.asrModelVersion;
@@ -137,7 +139,7 @@ export class EncounterTranscribe {
             });
             const diarizer = await this.encounterDiarizerFactory.create();
             const datedTexts = speechTurns.map((speechTurn) =>
-                DatedText.create(speechTurn.startTime, speechTurn.endTime, speechTurn.text),
+                new DatedText(speechTurn.startTime, speechTurn.endTime, speechTurn.text),
             );
             const attributed = await diarizer.attributeSpeakers(
                 datedTexts,
