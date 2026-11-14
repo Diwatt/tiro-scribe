@@ -20,7 +20,7 @@ export class TdtGreedyDecoder {
     private readonly vocabularySize: number;
     private readonly blankId: number;
     private readonly startTokenId: number;
-    private readonly durationCount: number;
+    private readonly nbDurations: number;
     private readonly predStateBuffer: Float32Array;
 
     public constructor(options: TdtGreedyDecoderOptions) {
@@ -30,15 +30,15 @@ export class TdtGreedyDecoder {
         this.vocabularySize = options.vocabularySize;
         this.blankId = options.blankId;
         this.startTokenId = options.startTokenId;
-        this.durationCount = options.durationCount;
+        this.nbDurations = options.nbDurations;
         this.predStateBuffer = new Float32Array(this.encoderFrameSize + 1);
     }
 
     public decode(encoderFrames: Float32Array) {
-        const frameCount = encoderFrames.length / this.encoderFrameSize;
+        const nbFrames = encoderFrames.length / this.encoderFrameSize;
         const tokenIds: number[] = [];
         const frameIndexes: number[] = [];
-        let iterationCount = 0;
+        let nbIterations = 0;
         let decoderSteps = 0;
         this.copyPredState(this.decoderStep(this.startTokenId));
         decoderSteps += 1;
@@ -46,8 +46,8 @@ export class TdtGreedyDecoder {
         let frameIndex = 0;
         let frameEmissions = 0;
         let lastToken = this.blankId;
-        while (frameIndex < frameCount) {
-            iterationCount += 1;
+        while (frameIndex < nbFrames) {
+            nbIterations += 1;
             if (lastToken !== this.blankId) {
                 this.copyPredState(this.decoderStep(lastToken));
                 decoderSteps += 1;
@@ -60,7 +60,7 @@ export class TdtGreedyDecoder {
             );
             const token = this.argmax(logits, 0, this.vocabularySize);
             const duration =
-                this.argmax(logits, this.vocabularySize, this.vocabularySize + this.durationCount) -
+                this.argmax(logits, this.vocabularySize, this.vocabularySize + this.nbDurations) -
                 this.vocabularySize;
             if (token !== this.blankId) {
                 tokenIds.push(token);
@@ -75,7 +75,7 @@ export class TdtGreedyDecoder {
             lastToken = token;
         }
 
-        return { tokenIds, frameIndexes, iterationCount, decoderSteps };
+        return { tokenIds, frameIndexes, nbIterations, decoderSteps };
     }
 
     private copyPredState(projected: Float32Array): void {

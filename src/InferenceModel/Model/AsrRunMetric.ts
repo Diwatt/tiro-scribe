@@ -14,7 +14,7 @@ export class AsrRunMetric {
         public readonly encoderMs: number,
         public readonly decoderMs: number,
         public readonly totalMs: number,
-        public readonly iterationCount: number,
+        public readonly nbIterations: number,
         public readonly decoderSteps: number,
         public readonly languageTag: string | null,
     ) {}
@@ -27,7 +27,7 @@ export class AsrRunMetric {
         encoderMs: number,
         decoderMs: number,
         totalMs: number,
-        iterationCount: number,
+        nbIterations: number,
         decoderSteps: number,
         languageTag: string | null = null,
     ): AsrRunMetric {
@@ -39,7 +39,7 @@ export class AsrRunMetric {
             encoderMs,
             decoderMs,
             totalMs,
-            iterationCount,
+            nbIterations,
             decoderSteps,
             languageTag,
         );

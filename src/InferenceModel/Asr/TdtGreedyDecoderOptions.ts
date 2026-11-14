@@ -7,7 +7,7 @@ export class TdtGreedyDecoderOptions {
     public static readonly DEFAULT_ENCODER_FRAME_SIZE = 640;
     public static readonly DEFAULT_VOCABULARY_SIZE = 8193;
     public static readonly DEFAULT_BLANK_ID = 8192;
-    public static readonly DEFAULT_DURATION_COUNT = 5;
+    public static readonly DEFAULT_NB_DURATIONS = 5;
 
     private constructor(
         public readonly jointLogits: (predState: Float32Array, encoderFrame: Float32Array) => Float32Array,
@@ -15,7 +15,7 @@ export class TdtGreedyDecoderOptions {
         public readonly encoderFrameSize: number,
         public readonly vocabularySize: number,
         public readonly blankId: number,
-        public readonly durationCount: number,
+        public readonly nbDurations: number,
         /** First token fed to the predictor at decode start (e.g. `<|predict_lang|>`). */
         public readonly startTokenId: number,
     ) {}
@@ -27,7 +27,7 @@ export class TdtGreedyDecoderOptions {
             readonly encoderFrameSize?: number;
             readonly vocabularySize?: number;
             readonly blankId?: number;
-            readonly durationCount?: number;
+            readonly nbDurations?: number;
             readonly startTokenId?: number;
         } = {},
     ): TdtGreedyDecoderOptions {
@@ -37,7 +37,7 @@ export class TdtGreedyDecoderOptions {
             overrides.encoderFrameSize ?? TdtGreedyDecoderOptions.DEFAULT_ENCODER_FRAME_SIZE,
             overrides.vocabularySize ?? TdtGreedyDecoderOptions.DEFAULT_VOCABULARY_SIZE,
             overrides.blankId ?? TdtGreedyDecoderOptions.DEFAULT_BLANK_ID,
-            overrides.durationCount ?? TdtGreedyDecoderOptions.DEFAULT_DURATION_COUNT,
+            overrides.nbDurations ?? TdtGreedyDecoderOptions.DEFAULT_NB_DURATIONS,
             overrides.startTokenId ?? overrides.blankId ?? TdtGreedyDecoderOptions.DEFAULT_BLANK_ID,
         );
     }

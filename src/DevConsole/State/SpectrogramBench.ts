@@ -53,9 +53,9 @@ export class SpectrogramBench {
     }
 
     public synthesizeToneForSeconds(audioSeconds: number): Float32Array {
-        const sampleCount = Math.floor(audioSeconds * SpectrogramBench.SAMPLE_RATE_HZ);
-        const signal = new Float32Array(sampleCount);
-        for (let index = 0; index < sampleCount; index += 1) {
+        const nbSamples = Math.floor(audioSeconds * SpectrogramBench.SAMPLE_RATE_HZ);
+        const signal = new Float32Array(nbSamples);
+        for (let index = 0; index < nbSamples; index += 1) {
             signal[index] =
                 SpectrogramBench.BENCH_TONE_AMPLITUDE *
                 Math.sin((2 * Math.PI * SpectrogramBench.BENCH_TONE_HZ * index) / SpectrogramBench.SAMPLE_RATE_HZ);
