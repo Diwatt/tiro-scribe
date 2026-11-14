@@ -85,10 +85,25 @@
 - **Code mort retiré (14/11)** : `AsrRunInput` ne porte plus `bucketTokenIdsPerSegment` / `toSpeechTurns` /
   `absoluteMsAt` / `segmentIndexAt` / `findSegmentAt` ; `Asr.ENCODER_FRAME_MS` n'a plus d'usage pipeline
   (la constante reste sur la classe, retirée en T4 avec Parakeet).
-- **Langue ASR (décision 14/11)** : langue imposée obligatoire dans le contrat (`AsrTranscribeOptions.language`),
-  `ParakeetEngine` refuse toute langue ≠ `Asr.PROMPT_LANGUAGE`. **Modèle de données à implémenter (proposé) :**
-  langue par défaut sur `Therapist` (onboarding = un seul choix), langue sur chaque `Encounter` (préremplie,
-  modifiable par séance), transmise par le pipeline au moteur. Dev console transcrit en `fr` en attendant.
+- **Langue ASR (décision 14/11, validée)** : langue imposée obligatoire dans le contrat (`AsrTranscribeOptions.language`),
+  `ParakeetEngine` refuse toute langue ≠ `Asr.PROMPT_LANGUAGE`. **Modèle de données implémenté :**
+  `Therapist.defaultLanguageTag` (défaut `fr` pour l'existant ; onboarding = un seul choix, `languages` retiré),
+  `Encounter.languageTag` (défaut `fr` pour l'existant = langue du thérapeute ; préremplie depuis le
+  thérapeute à la création par `recordTranscription`), `EncounterRepository.changeLanguage(encounter, tag)`
+  → true = retranscription requise (séance déjà transcrite + langue changée ; confirmation utilisateur avant
+  relance), changement libre avant traitement. Dev console : langue du thérapeute (`EncounterTranscribe`),
+  plus de constante `fr` en dur.
+- **Plan T1 corrigé (14/11) — la validation ne vient pas avant la fin des étapes ; sinon on mesurerait des
+  bugs connus (accents cassés, ids en dur)** :
+  1. ✅ décodeur libre (`WhisperFreeDecoder`) — fait ;
+  2. `Whisper/` : **WhisperSpecialTokens** (ids lus depuis `tokenizer.json` + `generation_config.json`,
+     `suppress_tokens` compris), processeurs de logits paramétrés, **WhisperTokenizer BPE octets** testé
+     sur les séquences des 20 fenêtres Mac contre le tokenizer HF ;
+  3. **WhisperPrograms** (sans « Turbo »), tenseurs et masques réutilisés entre les pas, détection de
+     boucles par séquences + ratio de compression ;
+  4. **WhisperEngine** selon le contrat (langue imposée obligatoire) ;
+  5. catalogue + HardwareGuard, repli sur small.
+  Puis seulement : concordance Mac et WER device sur les 144 phrases.
 - Découpe : `AudioCutterPolicy.forAsr(maxRunMs)` — la fenêtre d'entrée gelée du modèle actif est la
   seule propriété ASR de la politique (Parakeet = 28 000 ms, turbo exposera 30 000).
 - **Devenu mort après l'étape 1 (nettoyage à proposer, pas exécuter)** : `AsrRunInput`
