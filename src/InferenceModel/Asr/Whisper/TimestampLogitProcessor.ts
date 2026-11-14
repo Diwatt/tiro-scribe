@@ -1,80 +1,104 @@
 import { TokenScoresMask } from './TokenScoresMask';
+import type { WhisperSpecialTokens } from './WhisperSpecialTokens';
 
 /**
- * TimestampLogitProcessor – Timestamp rules applied to the scores before the
- * decode loop picks the next token, mirroring the HF
- * WhisperTimeStampLogitsProcessor with the same semantics as
- * fixtures-local/whisper_decode.apply_logit_processors (which generated the
- * teacher-forcing references).
+ * TimestampLogitProcessor – Before the decode loop picks the next token,
+ * forbids every token that would break Whisper's timestamp grammar, with the
+ * exact HF WhisperTimeStampLogitsProcessor semantics the teacher-forcing
+ * references were generated with. Token ids come from the model's own
+ * generation_config.json via WhisperSpecialTokens.
  *
- * Timestamp tokens live at the end of the vocabulary: index 50365 means
- * "0.0 s", each next index adds 0.02 s, up to the window length. Text tokens
- * sit below them, EOS (50257) closes a segment, and 50364 ("notimestamps")
- * is the marker that switches this mode off — so it must never be emitted
- * while timestamps are on.
+ * The grammar: a timestamp token opens a segment, the next one closes it, and
+ * the segment text sits between the two; EOS ends the transcript; the
+ * no-timestamps marker never leaks into a timestamps-mode decode; time never
+ * goes back.
  */
 export class TimestampLogitProcessor {
-    public static readonly EOS = 50257;
-    public static readonly NOTIMESTAMPS = 50364;
-    public static readonly TS_BEGIN = 50365;
-    public static readonly MAX_INITIAL_TIMESTAMP_INDEX = 50;
+    public constructor(private readonly specialTokens: WhisperSpecialTokens) {}
 
-    public static apply(logits: Float32Array, generatedTokens: readonly number[], isFirstGeneratedStep: boolean): void {
-        TokenScoresMask.forbidToken(logits, TimestampLogitProcessor.NOTIMESTAMPS);
-        TimestampLogitProcessor.applyProducedTimestampRules(logits, generatedTokens);
+    public apply(logits: Float32Array, generatedTokens: readonly number[], isFirstGeneratedStep: boolean): void {
+        this.forbidNoTimestampsMarker(logits);
+        this.forbidTokensInconsistentWithProducedTimestamps(logits, generatedTokens);
         if (isFirstGeneratedStep) {
-            TimestampLogitProcessor.restrictFirstStepToInitialTimestamps(logits);
+            this.forbidOutsideInitialTimestamps(logits);
         }
-        if (TimestampLogitProcessor.timestampRegionWins(logits)) {
-            // the model is "saying" a timestamp: no text token may be picked
-            TokenScoresMask.forbidRange(logits, 0, TimestampLogitProcessor.TS_BEGIN);
+        if (this.isTimestampMassDominant(logits)) {
+            // the model is "saying" a timestamp: no text token may be picked this step
+            this.forbidText(logits);
         }
     }
 
-    /** Rules driven by the timestamps already produced: a closed timestamp
-     * pair must be followed by text, a lone timestamp only by EOS or a later
-     * timestamp, and time never goes back (an emitted timestamp cannot recur). */
-    private static applyProducedTimestampRules(logits: Float32Array, generatedTokens: readonly number[]): void {
-        const lastWasTs = TimestampLogitProcessor.isTimestamp(generatedTokens, generatedTokens.length - 1);
-        const penultimateWasTs =
-            generatedTokens.length < 2 ||
-            TimestampLogitProcessor.isTimestamp(generatedTokens, generatedTokens.length - 2);
-        if (lastWasTs) {
-            if (penultimateWasTs) {
-                // two timestamps in a row (or the initial one alone): text must follow
-                TokenScoresMask.forbidRange(logits, TimestampLogitProcessor.TS_BEGIN, logits.length);
+    /** Distinguishes a closed segment (two timestamps in a row, or the lone
+     * opening one: text must follow) from an open one (only EOS or a later
+     * timestamp may close it), and never lets time go back. */
+    private forbidTokensInconsistentWithProducedTimestamps(logits: Float32Array, generatedTokens: readonly number[]): void {
+        const lastIsTimestamp = this.isTimestamp(generatedTokens, generatedTokens.length - 1);
+        const penultimateIsTimestamp =
+            generatedTokens.length < 2 || this.isTimestamp(generatedTokens, generatedTokens.length - 2);
+        if (lastIsTimestamp) {
+            if (penultimateIsTimestamp) {
+                this.forbidTimestamps(logits);
             } else {
-                // timestamp just emitted: only EOS or the next timestamp
-                TokenScoresMask.forbidRange(logits, 0, TimestampLogitProcessor.EOS);
+                this.forbidTextWithinOpenSegment(logits);
             }
         }
-        const lastTimestamp = TimestampLogitProcessor.lastTimestamp(generatedTokens);
-        let tsLast = TimestampLogitProcessor.TS_BEGIN;
-        if (lastTimestamp != null) {
-            tsLast = lastWasTs && !penultimateWasTs ? lastTimestamp : lastTimestamp + 1;
+        this.forbidPastTimestamps(logits, generatedTokens, lastIsTimestamp, penultimateIsTimestamp);
+    }
+
+    private forbidNoTimestampsMarker(logits: Float32Array): void {
+        TokenScoresMask.forbidToken(logits, this.specialTokens.noTimestampsId);
+    }
+
+    /** A closed segment just ended: the next token is text, never a timestamp. */
+    private forbidTimestamps(logits: Float32Array): void {
+        TokenScoresMask.forbidRange(logits, this.specialTokens.timestampBeginId, logits.length);
+    }
+
+    /** A segment is open (opened by the last timestamp): only EOS or a later
+     * timestamp may follow, no text. */
+    private forbidTextWithinOpenSegment(logits: Float32Array): void {
+        TokenScoresMask.forbidRange(logits, 0, this.specialTokens.eosId);
+    }
+
+    /** Monotonicity: an emitted timestamp cannot recur, and an open segment
+     * cannot be closed by its own opening time. */
+    private forbidPastTimestamps(
+        logits: Float32Array,
+        generatedTokens: readonly number[],
+        lastIsTimestamp: boolean,
+        penultimateIsTimestamp: boolean,
+    ): void {
+        const latest = this.lastProducedTimestamp(generatedTokens);
+        let firstAllowedTimestamp = this.specialTokens.timestampBeginId;
+        if (latest != null) {
+            firstAllowedTimestamp = lastIsTimestamp && !penultimateIsTimestamp ? latest : latest + 1;
         }
-        TokenScoresMask.forbidRange(logits, TimestampLogitProcessor.TS_BEGIN, tsLast);
+        TokenScoresMask.forbidRange(logits, this.specialTokens.timestampBeginId, firstAllowedTimestamp);
     }
 
     /** The first generated token opens the window: it must be one of the first
-     * 50 timestamps (0 s to ~1 s), never text and never a far-out timestamp. */
-    private static restrictFirstStepToInitialTimestamps(logits: Float32Array): void {
-        TokenScoresMask.forbidRange(logits, 0, TimestampLogitProcessor.TS_BEGIN);
-        TokenScoresMask.forbidRange(
-            logits,
-            TimestampLogitProcessor.TS_BEGIN + TimestampLogitProcessor.MAX_INITIAL_TIMESTAMP_INDEX + 1,
-            logits.length,
-        );
+     * initial timestamps (0 s to ~1 s), never text and never a far-out timestamp. */
+    private forbidOutsideInitialTimestamps(logits: Float32Array): void {
+        const firstForbiddenTimestamp =
+            this.specialTokens.timestampBeginId + this.specialTokens.maxInitialTimestampIndex + 1;
+        TokenScoresMask.forbidRange(logits, 0, this.specialTokens.timestampBeginId);
+        TokenScoresMask.forbidRange(logits, firstForbiddenTimestamp, logits.length);
     }
 
-    private static isTimestamp(tokens: readonly number[], index: number): boolean {
-        return tokens[index] >= TimestampLogitProcessor.TS_BEGIN;
+    /** The text tokens of the whole vocabulary: forbidden when the model is
+     * "saying" a timestamp, kept when it is writing a segment. */
+    private forbidText(logits: Float32Array): void {
+        TokenScoresMask.forbidRange(logits, 0, this.specialTokens.timestampBeginId);
     }
 
-    private static lastTimestamp(tokens: readonly number[]): number | null {
+    private isTimestamp(tokens: readonly number[], index: number): boolean {
+        return tokens[index] >= this.specialTokens.timestampBeginId;
+    }
+
+    private lastProducedTimestamp(tokens: readonly number[]): number | null {
         for (let index = tokens.length - 1; index >= 0; index--) {
             const token = tokens[index];
-            if (token >= TimestampLogitProcessor.TS_BEGIN) {
+            if (token >= this.specialTokens.timestampBeginId) {
                 return token;
             }
         }
@@ -84,7 +108,7 @@ export class TimestampLogitProcessor {
 
     /** HF gate: when the timestamp region carries more probability mass than
      * the single best text token, no text token may be picked for this step. */
-    private static timestampRegionWins(logits: Float32Array): boolean {
+    private isTimestampMassDominant(logits: Float32Array): boolean {
         let bestScore = -Infinity;
         for (const logit of logits) {
             if (logit > bestScore) {
@@ -96,14 +120,14 @@ export class TimestampLogitProcessor {
         for (let index = 0; index < logits.length; index++) {
             const weight = Math.exp(logits[index] - bestScore);
             totalWeight += weight;
-            if (index >= TimestampLogitProcessor.TS_BEGIN) {
+            if (index >= this.specialTokens.timestampBeginId) {
                 timestampWeight += weight;
             }
         }
         const logDenominator = Math.log(totalWeight);
         const timestampLogprob = Math.log(timestampWeight) - logDenominator;
         let bestTextLogprob = -Infinity;
-        const textLimit = Math.min(TimestampLogitProcessor.TS_BEGIN, logits.length);
+        const textLimit = Math.min(this.specialTokens.timestampBeginId, logits.length);
         for (let index = 0; index < textLimit; index++) {
             const logprob = logits[index] - bestScore - logDenominator;
             if (logprob > bestTextLogprob) {

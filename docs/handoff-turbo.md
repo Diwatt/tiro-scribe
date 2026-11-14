@@ -96,9 +96,25 @@
 - **Plan T1 corrigé (14/11) — la validation ne vient pas avant la fin des étapes ; sinon on mesurerait des
   bugs connus (accents cassés, ids en dur)** :
   1. ✅ décodeur libre (`WhisperFreeDecoder`) — fait ;
-  2. `Whisper/` : **WhisperSpecialTokens** (ids lus depuis `tokenizer.json` + `generation_config.json`,
-     `suppress_tokens` compris), processeurs de logits paramétrés, **WhisperTokenizer BPE octets** testé
-     sur les séquences des 20 fenêtres Mac contre le tokenizer HF ;
+  2. ✅ **étape 2 — fait (14/11)** : `WhisperSpecialTokens` (ids lus depuis
+     `generation_config.json` + `added_tokens.json` du modèle, Zod → `AsrException`,
+     tags de langue normalisés `<|fr|>` → `fr`, `transcribePrompt(languageTag)`),
+     processeurs de logits **paramétrés** (`TimestampLogitProcessor` /
+     `SuppressTokensLogitProcessor` instances, plus aucun id en dur),
+     `WhisperDecodeMode` enum (remplace l'union de strings), **WhisperTokenizer**
+     BPE byte-level (alphabet GPT-2, UTF-8 décodé à la main — pas de TextDecoder
+     sur Hermes, skip des added tokens). **Golden HF : 40 cas (2 modes × 20
+     fenêtres) générés par WhisperTokenizerFast (transformers 5.23.0, venv
+     `~/.venvs/tiro-whisper`) dans `tests/InferenceModel/Asr/fixtures/whisper_decode_golden.json`
+     — concordance byte-for-byte**. `WhisperFreeDecoder` décode via le tokenizer
+     Whisper (plus d'`AsrVocabulary` SentencePiece → accents intacts) et reçoit
+     `decode(waveform, languageTag)` (langue imposée) ; suppress_tokens = liste
+     de la config ; **le cap de tokens générés dérive de la capacité réelle du
+     programme** (`getCacheLength() - prompt.length`) — pas de max_length HF (448)
+     ni de constante 224 en dur. Bench : runner reçoit les processors injectés, modes enum,
+     liste de suppression = celle du fixture (replay exact) ; ids turbo inline
+     UNE fois dans `WhisperTurboRunnerFactory` (les fichiers tokenizer ne sont
+     pas pushés sur device — étape 4 les lira du bundle) ;
   3. **WhisperPrograms** (sans « Turbo »), tenseurs et masques réutilisés entre les pas, détection de
      boucles par séquences + ratio de compression ;
   4. **WhisperEngine** selon le contrat (langue imposée obligatoire) ;
@@ -110,16 +126,30 @@
   `bucketTokenIdsPerSegment` / `toSpeechTurns` / `absoluteMsAt` / `segmentIndexAt` / `findSegmentAt`, et
   `Asr.ENCODER_FRAME_MS` côté pipeline.
 
-### État du dépôt (14/11, après étapes 0 + 1)
+### État du dépôt (14/11, après étapes 0 + 1 + langue + réorg Asr + étape 2)
 
 - Point de sauvegarde sur branche dédiée : le travail non commité (découpe v3, diarization découplée,
   signature ASR, coffre et routage à trois états, catch silencieux, docs) est découpé en commits
   thématiques — le découpage détaillé est dans la conversation de sauvegarde du 14/11.
-- **Suite complète verte : 131 suites / 1079 tests (1 skipped, 6 skipped) + tsc 0 erreur** — critère
+- **Suite complète verte : 133 suites / 1087 tests (132 passées, 1 skipped suite, 6 skipped tests) + tsc 0 erreur** — critère
   « vert » = `pnpm check` (script réécrit : `tsc --noEmit && EXPO_OS=ios pnpm jest`, remplace biome).
+- `stories/` couvert par tsc (tsconfig include) — un reste `selectedLanguages` y avait survécu.
+- `Asr/` réorganisé : `Engine/` (5 dataclasses), `Transcript/` (DatedText, SpeechSegment),
+  `Parakeet/` (adaptateur + famille TDT), `Whisper/` (7 fichiers), racine = `AsrEngine` + barrel.
+- Langue imposée : `Therapist.defaultLanguageTag` (défaut fr), `Encounter.languageTag`,
+  onboarding à choix unique, `EncounterRepository.changeLanguage` (booléen de relance, 3 tests).
+  **Pas d'appelant UI** — écran détail + confirmation + runner prod = lot séparé à proposer.
+- 1079 → 1072 : −11 = doublon `tests/Security/VaultGate.test.ts` (jamais commité, non récupérable),
+  +4 = tests langue ; lot langue ne supprimait rien.
 - `docs/handoff-decoupage-v3.md` § 6 : journal daté de la découpe v3 et de la diarization.
 
 ### Pièges récurrents (cette session)
+
+- **WhisperTokenizer décode l'UTF-8 à la main** (pas de TextDecoder ni Buffer sur Hermes garantis ;
+  RN 0.88 ne polyfille pas — vérifié dans Libraries). **À trancher sur device au prochain run bench** :
+  logger `typeof TextDecoder` — si présent, swap de 2 lignes et le golden HF revalide. Limite test :
+  le golden n'exerce que du 2-bytes (le corpus HF est normalisé, pas de « … »/« ») — les chemins
+  3/4 bytes du décodeur restent non prouvés par test.
 
 - `import type` sur une classe utilisée en **valeur** = `ReferenceError` runtime, souvent avalé par un
   `catch` (3 occurrences : `DatedText`, `AttributedDatedText`, `AppLogger`). Vérifier chaque import.

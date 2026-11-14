@@ -4,7 +4,8 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { WhisperTurboRunner } from '../Benchmark/WhisperTurboRunner';
 import { WhisperTurboRunnerFactory } from '../Benchmark/WhisperTurboRunnerFactory';
-import { TeacherForcingFixture, type TeacherForcingModeName } from '../Data/TeacherForcingFixture';
+import { TeacherForcingFixture } from '../Data/TeacherForcingFixture';
+import { WhisperDecodeMode } from '@/InferenceModel/Asr';
 import { WhisperTurboBenchmarkResult } from '../Data/WhisperTurboBenchmarkResult';
 import { WhisperTurboBenchmarkSnapshot } from '../Data/WhisperTurboBenchmarkSnapshot';
 import { FixtureException } from '../Fixture/FixtureException';
@@ -84,7 +85,7 @@ export class WhisperTurboBenchmark {
             const audioDurationMs = this.totalAudioDurationMs(waveforms);
 
             this.state$.status.set('loading programs');
-            const runner = await this.runnerFactory.create();
+            const runner = await this.runnerFactory.create(fixture.suppressTokens);
             try {
                 const loadLatencyMs = await runner.load(encoderPath, statePath);
                 const encoderBackends = runner.encoderBackends();
@@ -151,7 +152,7 @@ export class WhisperTurboBenchmark {
         fixture: TeacherForcingFixture,
         windowNames: readonly string[],
         waveforms: ReadonlyMap<string, Float32Array>,
-        mode: TeacherForcingModeName,
+        mode: WhisperDecodeMode,
         audioDurationMs: number,
     ) {
         runner.beginMode();
@@ -161,7 +162,6 @@ export class WhisperTurboBenchmark {
                 this.requireWaveform(waveforms, windowName),
                 fixture.segments(windowName, mode),
                 mode,
-                fixture.suppressTokens,
             ),
         );
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WhisperDecodeMode } from '@/InferenceModel/Asr';
 import { FixtureException } from '../Fixture/FixtureException';
 
 /**
@@ -40,20 +41,19 @@ const FIXTURE = z.object({
 
 export type TeacherForcingSegment = z.infer<typeof TeacherForcingFixture.SEGMENT>;
 export type TeacherForcingMode = z.infer<typeof TeacherForcingFixture.MODE>;
-export type TeacherForcingModeName = 'notimestamps' | 'timestamps';
 
 export class TeacherForcingFixture {
     public static readonly SEGMENT = SEGMENT;
     public static readonly MODE = MODE;
     public static readonly FIXTURE = FIXTURE;
     /** Benchmark execution order. */
-    private static readonly MODE_NAMES: readonly TeacherForcingModeName[] = ['notimestamps', 'timestamps'];
+    private static readonly MODE_NAMES: readonly WhisperDecodeMode[] = [WhisperDecodeMode.NoTimestamps, WhisperDecodeMode.Timestamps];
 
     public constructor(
         public readonly suppressTokens: readonly number[],
         public readonly referenceEncoderPath: string,
         public readonly referenceStatePath: string,
-        private readonly modes: Readonly<Partial<Record<TeacherForcingModeName, TeacherForcingMode>>>,
+        private readonly modes: Readonly<Partial<Record<WhisperDecodeMode, TeacherForcingMode>>>,
     ) {}
 
     public static parse(raw: string): TeacherForcingFixture {
@@ -77,15 +77,15 @@ export class TeacherForcingFixture {
     }
 
     /** The modes the fixture declares, in benchmark execution order. */
-    public modeNames(): TeacherForcingModeName[] {
+    public modeNames(): WhisperDecodeMode[] {
         return TeacherForcingFixture.MODE_NAMES.filter((mode) => this.modes[mode] != null);
     }
 
-    public windowNames(mode: TeacherForcingModeName): string[] {
+    public windowNames(mode: WhisperDecodeMode): string[] {
         return Object.keys(this.modes[mode] ?? {}).sort();
     }
 
-    public segments(windowName: string, mode: TeacherForcingModeName): readonly TeacherForcingSegment[] {
+    public segments(windowName: string, mode: WhisperDecodeMode): readonly TeacherForcingSegment[] {
         const segments = (this.modes[mode] ?? {})[windowName];
         if (segments == null) {
             throw new FixtureException(
