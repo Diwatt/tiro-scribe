@@ -10,7 +10,7 @@
  */
 
 import { PipelineException } from '@/Exception';
-import { VadWindowFramer } from '../../src/Pipeline/VadWindowFramer';
+import { VadWindowFramer } from '../../src/Pipeline/Cut/VadWindowFramer';
 
 const WINDOW_SAMPLES = 512;
 
@@ -51,13 +51,13 @@ function equals(left: Float32Array, right: Float32Array): boolean {
 
 describe('VadWindowFramer - ZOMBIE Tests', () => {
     describe('Z - Zero Tests', () => {
-        it('should emit no window when the chunk is smaller than the window size', () => {
+        it('should return no window when the chunk is smaller than the window size', () => {
             const framer = new VadWindowFramer(WINDOW_SAMPLES);
 
             expect(framer.frame(samplesOf(100))).toEqual([]);
         });
 
-        it('should emit no window on an empty chunk', () => {
+        it('should return no window on an empty chunk', () => {
             const framer = new VadWindowFramer(WINDOW_SAMPLES);
 
             expect(framer.frame(new Float32Array(0))).toEqual([]);
@@ -71,7 +71,7 @@ describe('VadWindowFramer - ZOMBIE Tests', () => {
     });
 
     describe('O - One Tests', () => {
-        it('should emit exactly one window for a chunk of exact window size', () => {
+        it('should return exactly one window for a chunk of exact window size', () => {
             const framer = new VadWindowFramer(WINDOW_SAMPLES);
             const chunk = samplesOf(WINDOW_SAMPLES);
 
@@ -145,7 +145,7 @@ describe('VadWindowFramer - ZOMBIE Tests', () => {
     });
 
     describe('I - Interface Tests', () => {
-        it('should emit windows of exactly windowSamples length', () => {
+        it('should return windows of exactly windowSamples length', () => {
             const framer = new VadWindowFramer(WINDOW_SAMPLES);
 
             const windows = framer.frame(samplesOf(WINDOW_SAMPLES * 4));
