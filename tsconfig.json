@@ -34,6 +34,7 @@
     "src/**/*",
     "app/**/*",
     "tests/**/*",
+    "stories/**/*",
     "scripts/**/*.ts",
     "index.js",
     "jest.config.js",
