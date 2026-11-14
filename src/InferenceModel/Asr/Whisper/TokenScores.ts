@@ -1,11 +1,11 @@
 /**
- * TokenScoresMask – Editing helpers over the model's next-token scores
+ * TokenScores – Editing helpers over the model's next-token scores
  * ("logits"): one score per vocabulary token, where the decode loop will pick
  * the highest. Setting a score to -Infinity forbids that token from ever
  * being picked, as long as any finite score remains. Out-of-range indices are
  * clamped instead of corrupting the typed array.
  */
-export class TokenScoresMask {
+export class TokenScores {
     public static forbidToken(logits: Float32Array, tokenIndex: number): void {
         if (tokenIndex >= 0 && tokenIndex < logits.length) {
             logits[tokenIndex] = -Infinity;

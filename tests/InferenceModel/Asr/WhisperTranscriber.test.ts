@@ -1,5 +1,5 @@
 import { AsrException } from '@/Exception';
-import { WhisperFreeDecoder, WhisperLogitProcessors, WhisperSegment, WhisperSpecialTokens, WhisperTokenizer, WhisperTurboPrograms } from '@/InferenceModel/Asr';
+import { WhisperTranscriber, WordChoiceRules, DatedText, WhisperModelSettings, WhisperTextDecoder, WhisperModel } from '@/InferenceModel/Asr';
 import type { ExecuTorchBackend, ExecuTorchDType, ExecuTorchTensor } from '@/InferenceModel/ExecuTorch';
 import { ExecuTorchDimension } from '@/InferenceModel/ExecuTorch/ExecuTorchDimension';
 import { ExecuTorchParameter } from '@/InferenceModel/ExecuTorch/ExecuTorchParameter';
@@ -17,13 +17,19 @@ const VOCAB: Record<string, number> = {
     'Ġpremiere': 300,
     'Ġphrase': 301,
     'Ġfin': 400,
+    // enough distinct ids for a long non-repeating tail (the compression loop
+    // guard stays silent when at least 24 of the last 32 tokens are distinct)
+    ...Array.from({ length: 26 }, (_, index) => [`Ġfiller${index}`, 500 + index] as const).reduce(
+        (entries, [token, id]) => ({ ...entries, [token]: id }),
+        {} as Record<string, number>,
+    ),
 };
 const ADDED_TOKENS: Record<string, number> = { '<|0.00|>': 50365 };
 
-const makeSpecialTokens = (): WhisperSpecialTokens =>
-    new WhisperSpecialTokens(EOS_TOKEN, 50258, 50364, 50365, [], [220, EOS_TOKEN], 50, { fr: 50265 }, 50360);
+const makeSpecialTokens = (): WhisperModelSettings =>
+    new WhisperModelSettings(EOS_TOKEN, 50258, 50364, 50365, [], [220, EOS_TOKEN], 50, { fr: 50265 }, 50360);
 
-const silence = (): Float32Array => new Float32Array(WhisperTurboPrograms.WAVEFORM_SAMPLES);
+const silence = (): Float32Array => new Float32Array(WhisperModel.WAVEFORM_SAMPLES);
 
 class FakeTensor implements ExecuTorchTensor {
     public constructor(
@@ -118,58 +124,62 @@ class FakeBackend implements ExecuTorchBackend {
 const tensorParameter = (dtype: ExecuTorchDType, shape: readonly number[]): ExecuTorchParameter =>
     ExecuTorchParameter.tensor(dtype, shape.map(ExecuTorchDimension.constant));
 
-const makeDecoder = async (backend: FakeBackend): Promise<WhisperFreeDecoder> => {
-    const programs = new WhisperTurboPrograms(backend);
+const makeDecoder = async (backend: FakeBackend): Promise<WhisperTranscriber> => {
+    const programs = new WhisperModel(backend);
     await programs.load('/tmp/whisper-turbo-encode.pte', '/tmp/whisper-turbo-state.pte');
 
-    return new WhisperFreeDecoder(
+    return new WhisperTranscriber(
         programs,
-        WhisperTokenizer.fromAssets(VOCAB, ADDED_TOKENS),
+        WhisperTextDecoder.fromAssets(VOCAB, ADDED_TOKENS),
         makeSpecialTokens(),
-        new WhisperLogitProcessors(makeSpecialTokens()),
+        new WordChoiceRules(makeSpecialTokens()),
     );
 };
 
-describe(WhisperFreeDecoder, () => {
+describe(WhisperTranscriber, () => {
     it('cuts the generated tokens into one segment per closed timestamp pair', async () => {
         const backend = new FakeBackend();
         backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, 50417, 400, EOS_TOKEN];
         const decoder = await makeDecoder(backend);
 
-        const segments = decoder.decode(silence(), 'fr');
+        const segments = decoder.transcribe(silence(), 'fr');
 
         expect(segments).toEqual([
-            WhisperSegment.create(0, 1000, ' premiere phrase'),
-            WhisperSegment.create(1040, WhisperFreeDecoder.WINDOW_MS, ' fin'),
+            new DatedText(0, 1000, ' premiere phrase'),
+            new DatedText(1040, WhisperTranscriber.WINDOW_MS, ' fin'),
         ]);
         expect(backend.nbFillCalls).toBe(1);
     });
 
     it('stops at the program cache cap and closes the trailing text at the window length', async () => {
         const backend = new FakeBackend();
-        // a rotating vocabulary: never the same token 12 times in a row, so the
-        // loop guard stays silent and the cache cap is what ends the run
-        backend.tokensToEmit = [0, 0, 50365, ...Array.from({ length: 300 }, (_, index) => [300, 301, 400][index % 3])];
+        // a rotating tail of 26 distinct ids: no repeated block, and 26 distinct
+        // ids in the 32-token review window keeps the compression guard silent —
+        // the cache cap is what ends the run
+        const fillerTail = Array.from({ length: 253 }, (_, index) => 500 + (index % 26));
+        backend.tokensToEmit = [0, 0, 50365, ...fillerTail];
         const decoder = await makeDecoder(backend);
 
-        const segments = decoder.decode(silence(), 'fr');
+        const segments = decoder.transcribe(silence(), 'fr');
 
         expect(backend.nbDecodeSteps).toBe(3 + (CACHE_LENGTH - 3) - 1);
         expect(segments).toHaveLength(1);
         expect(segments[0].startMs).toBe(0);
-        expect(segments[0].endMs).toBe(WhisperFreeDecoder.WINDOW_MS);
+        expect(segments[0].endMs).toBe(WhisperTranscriber.WINDOW_MS);
     });
 
     it('breaks a repetition loop instead of filling the whole cache', async () => {
         const backend = new FakeBackend();
-        backend.tokensToEmit = [0, 0, 50365, ...new Array<string>(30).fill('').map(() => 300)];
+        backend.tokensToEmit = [0, 0, 50365, ...new Array<number>(30).fill(300)];
         const decoder = await makeDecoder(backend);
 
-        const segments = decoder.decode(silence(), 'fr');
+        const segments = decoder.transcribe(silence(), 'fr');
 
-        expect(backend.nbDecodeSteps).toBe(3 + WhisperFreeDecoder.REPEAT_LOOP_LIMIT);
+        // the block guard trips once a 2-token block appears 3 times in the
+        // tail (the opening timestamp offset the alignment): 3 priming + 7
+        expect(backend.nbDecodeSteps).toBe(9);
         expect(segments).toHaveLength(1);
-        expect(segments[0].text.split('premiere')).toHaveLength(WhisperFreeDecoder.REPEAT_LOOP_LIMIT + 1);
+        expect(segments[0].text.split(' premiere')).toHaveLength(7);
     });
 
     it('rejects samples outside [-1, 1]', async () => {
@@ -177,12 +187,12 @@ describe(WhisperFreeDecoder, () => {
         const waveform = silence();
         waveform[0] = 1.5;
 
-        expect(() => decoder.decode(waveform, 'fr')).toThrow(AsrException);
+        expect(() => decoder.transcribe(waveform, 'fr')).toThrow(AsrException);
     });
 
     it('rejects a waveform shorter than the frozen 30 s window', async () => {
         const decoder = await makeDecoder(new FakeBackend());
 
-        expect(() => decoder.decode(new Float32Array(100), 'fr')).toThrow(AsrException);
+        expect(() => decoder.transcribe(new Float32Array(100), 'fr')).toThrow(AsrException);
     });
 });

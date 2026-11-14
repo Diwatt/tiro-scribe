@@ -5,7 +5,7 @@ import { Container } from '@/Core/Container';
 import { WhisperTurboRunner } from '../Benchmark/WhisperTurboRunner';
 import { WhisperTurboRunnerFactory } from '../Benchmark/WhisperTurboRunnerFactory';
 import { TeacherForcingFixture } from '../Data/TeacherForcingFixture';
-import { WhisperDecodeMode } from '@/InferenceModel/Asr';
+import { TimestampsMode } from '@/InferenceModel/Asr';
 import { WhisperTurboBenchmarkResult } from '../Data/WhisperTurboBenchmarkResult';
 import { WhisperTurboBenchmarkSnapshot } from '../Data/WhisperTurboBenchmarkSnapshot';
 import { FixtureException } from '../Fixture/FixtureException';
@@ -152,7 +152,7 @@ export class WhisperTurboBenchmark {
         fixture: TeacherForcingFixture,
         windowNames: readonly string[],
         waveforms: ReadonlyMap<string, Float32Array>,
-        mode: WhisperDecodeMode,
+        mode: TimestampsMode,
         audioDurationMs: number,
     ) {
         runner.beginMode();

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { WhisperDecodeMode } from '@/InferenceModel/Asr';
+import { TimestampsMode } from '@/InferenceModel/Asr';
 import { FixtureException } from '../Fixture/FixtureException';
 
 /**
@@ -47,13 +47,13 @@ export class TeacherForcingFixture {
     public static readonly MODE = MODE;
     public static readonly FIXTURE = FIXTURE;
     /** Benchmark execution order. */
-    private static readonly MODE_NAMES: readonly WhisperDecodeMode[] = [WhisperDecodeMode.NoTimestamps, WhisperDecodeMode.Timestamps];
+    private static readonly MODE_NAMES: readonly TimestampsMode[] = [TimestampsMode.WithoutTimestamps, TimestampsMode.WithTimestamps];
 
     public constructor(
         public readonly suppressTokens: readonly number[],
         public readonly referenceEncoderPath: string,
         public readonly referenceStatePath: string,
-        private readonly modes: Readonly<Partial<Record<WhisperDecodeMode, TeacherForcingMode>>>,
+        private readonly modes: Readonly<Partial<Record<TimestampsMode, TeacherForcingMode>>>,
     ) {}
 
     public static parse(raw: string): TeacherForcingFixture {
@@ -77,15 +77,15 @@ export class TeacherForcingFixture {
     }
 
     /** The modes the fixture declares, in benchmark execution order. */
-    public modeNames(): WhisperDecodeMode[] {
+    public modeNames(): TimestampsMode[] {
         return TeacherForcingFixture.MODE_NAMES.filter((mode) => this.modes[mode] != null);
     }
 
-    public windowNames(mode: WhisperDecodeMode): string[] {
+    public windowNames(mode: TimestampsMode): string[] {
         return Object.keys(this.modes[mode] ?? {}).sort();
     }
 
-    public segments(windowName: string, mode: WhisperDecodeMode): readonly TeacherForcingSegment[] {
+    public segments(windowName: string, mode: TimestampsMode): readonly TeacherForcingSegment[] {
         const segments = (this.modes[mode] ?? {})[windowName];
         if (segments == null) {
             throw new FixtureException(
