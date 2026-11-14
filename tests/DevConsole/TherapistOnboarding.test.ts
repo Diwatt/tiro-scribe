@@ -33,7 +33,7 @@ const SEGMENT = new AudioSegment(5_000, 35_000);
 const THERAPIST_INPUT = {
     email: 'dev@tiro-scribe.local',
     password: 'dev-password-123',
-    languages: ['fr'],
+    defaultLanguageTag: 'fr',
     qualifications: ['Psychiatrist'],
     experience: '5',
     methods: ['CBT'],
