@@ -6,7 +6,7 @@
  * loop.
  */
 export class AsrRunMetric {
-    private constructor(
+    public constructor(
         public readonly text: string,
         public readonly tokenIds: readonly number[],
         public readonly frameIndexes: readonly number[],
@@ -16,32 +16,6 @@ export class AsrRunMetric {
         public readonly totalMs: number,
         public readonly nbIterations: number,
         public readonly decoderSteps: number,
-        public readonly languageTag: string | null,
+        public readonly languageTag: string | null = null,
     ) {}
-
-    public static create(
-        text: string,
-        tokenIds: readonly number[],
-        frameIndexes: readonly number[],
-        melMs: number,
-        encoderMs: number,
-        decoderMs: number,
-        totalMs: number,
-        nbIterations: number,
-        decoderSteps: number,
-        languageTag: string | null = null,
-    ): AsrRunMetric {
-        return new AsrRunMetric(
-            text,
-            tokenIds,
-            frameIndexes,
-            melMs,
-            encoderMs,
-            decoderMs,
-            totalMs,
-            nbIterations,
-            decoderSteps,
-            languageTag,
-        );
-    }
 }

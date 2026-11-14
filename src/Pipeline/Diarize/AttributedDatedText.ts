@@ -1,4 +1,4 @@
-import type { DatedText } from '../Transcribe/DatedText';
+import type { DatedText } from '@/InferenceModel/Asr';
 
 /**
  * AttributedDatedText - the diarization outcome for one dated text unit: the
@@ -7,13 +7,9 @@ import type { DatedText } from '../Transcribe/DatedText';
  * of the phrase speakers it overlaps).
  */
 export class AttributedDatedText {
-    private constructor(
+    public constructor(
         public readonly datedText: DatedText,
         public readonly speakerLabel: string,
         public readonly speakerConfidence: number,
     ) {}
-
-    public static create(datedText: DatedText, speakerLabel: string, speakerConfidence: number): AttributedDatedText {
-        return new AttributedDatedText(datedText, speakerLabel, speakerConfidence);
-    }
 }

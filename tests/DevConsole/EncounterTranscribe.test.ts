@@ -6,7 +6,7 @@ import { Asr } from '@/InferenceModel/Model';
 import { Biocode, TherapistVoiceReference } from '@/InferenceModel/Speaker';
 import { PipelineTimings } from '../../src/Pipeline/PipelineTimings';
 import { AttributedDatedText } from '../../src/Pipeline/Diarize/AttributedDatedText';
-import { DatedText } from '../../src/Pipeline/Transcribe/DatedText';
+import { DatedText } from '@/InferenceModel/Asr';
 import { StreamTranscription } from '../../src/Pipeline/Transcribe/StreamTranscription';
 import { EncounterTranscribe } from '../../src/DevConsole/State/EncounterTranscribe';
 import type { StreamTranscriber } from '../../src/Pipeline/Transcribe/StreamTranscriber';
@@ -26,7 +26,7 @@ const mockLogger = {
 
 class FakeTranscriber {
     public transcribe = jest.fn(async (encryptedPath: string): Promise<StreamTranscription> => {
-        return StreamTranscription.create(
+        return new StreamTranscription(
             [new SpeechTurn('speechTurn-1', 0, 1200, `transcribed:${encryptedPath}`, 'spk_dev', 1)],
             new PipelineTimings(),
             Asr.MODEL_NAME,
@@ -55,7 +55,7 @@ const makeDiarizeDeps = (): DiarizeDeps => {
     const diarizer = {
         attributeSpeakers: jest.fn(
             async (datedTexts: DatedText[]): Promise<AttributedDatedText[]> =>
-                datedTexts.map((datedText) => AttributedDatedText.create(datedText, 'therapist', 1)),
+                datedTexts.map((datedText) => new AttributedDatedText(datedText, 'therapist', 1)),
         ),
     };
     const enrollment = {
@@ -133,7 +133,7 @@ describe('EncounterTranscribe', () => {
         await state.run('/fixtures/session.dat');
 
         expect(factory.create).toHaveBeenCalledTimes(1);
-        expect(factory.transcriber.transcribe).toHaveBeenCalledWith('/fixtures/session.dat');
+        expect(factory.transcriber.transcribe).toHaveBeenCalledWith('/fixtures/session.dat', 'fr');
 
         const snapshot = state.state$.get();
         expect(snapshot.isLoading).toBe(false);

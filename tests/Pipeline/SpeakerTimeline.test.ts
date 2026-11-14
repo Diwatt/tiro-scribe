@@ -1,8 +1,8 @@
-import { DatedText } from '../../src/Pipeline/Transcribe/DatedText';
+import { DatedText } from '@/InferenceModel/Asr';
 import { PhraseSpeaker } from '../../src/Pipeline/Diarize/PhraseSpeaker';
 import { SpeakerTimeline } from '../../src/Pipeline/Diarize/SpeakerTimeline';
 
-const unit = (startMs: number, endMs: number): DatedText => DatedText.create(startMs, endMs, 'texte');
+const unit = (startMs: number, endMs: number): DatedText => new DatedText(startMs, endMs, 'texte');
 
 const phraseSpeaker = (
     startMs: number,
@@ -10,7 +10,7 @@ const phraseSpeaker = (
     label: string,
     confidence = SpeakerTimeline.MEASURED_CONFIDENCE,
     voiceprintMs = 10000,
-) => PhraseSpeaker.create(startMs, endMs, label, 0.8, confidence, voiceprintMs);
+) => new PhraseSpeaker(startMs, endMs, label, 0.8, confidence, voiceprintMs);
 
 const makeTimeline = (): SpeakerTimeline =>
     SpeakerTimeline.create([phraseSpeaker(0, 10000, 'therapist'), phraseSpeaker(10000, 20000, 'patient')]);

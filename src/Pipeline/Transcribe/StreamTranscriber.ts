@@ -1,7 +1,8 @@
 import type { AppLogger } from '@/Core/AppLogger';
-import type { SpeechTurn } from '@/Entity';
-import type { AsrRunMetric } from '@/InferenceModel/Model';
-import { Asr } from '@/InferenceModel/Model';
+import { SpeechTurn } from '@/Entity';
+import type { AsrEngine, AsrTranscription } from '@/InferenceModel/Asr';
+import { AsrTranscribeOptions } from '@/InferenceModel/Asr';
+import { v4 as uuidv4 } from 'uuid';
 import type { AsrInputSource } from '../AsrInputSource';
 import type { AsrRunInput } from '../Cut/AsrRunInput';
 import { PipelineTimings } from '../PipelineTimings';
@@ -9,27 +10,25 @@ import { StreamTranscription } from './StreamTranscription';
 
 /**
  * StreamTranscriber - transcribes an encrypted recording by consuming the
- * AsrInputSource pull path: every AsrRunInput goes through one ASR run and
- * produces one unattributed SpeechTurn per input segment (the temporary
- * Parakeet adapter groups tokens into one dated text unit per phrase; the
- * speaker attribution belongs to the diarization pass). One instance can
- * transcribe several streams one after the other.
+ * AsrInputSource pull path: every AsrRunInput is handed to the AsrEngine as
+ * one transcribe call and each dated SpeechSegment becomes one unattributed
+ * SpeechTurn on the absolute stream clock (the speaker attribution belongs to
+ * the diarization pass). The encounter's language is imposed on every engine
+ * call. One instance can transcribe several streams one after the other.
  */
 export class StreamTranscriber {
-    public static readonly GREEDY_CONFIDENCE = 1;
-
     public constructor(
         private readonly inputSource: AsrInputSource,
-        private readonly asr: Asr,
+        private readonly engine: AsrEngine,
         private readonly logger: AppLogger,
     ) {}
 
-    public async transcribe(encryptedPath: string): Promise<StreamTranscription> {
+    public async transcribe(encryptedPath: string, language: string): Promise<StreamTranscription> {
         const timings = new PipelineTimings();
         const speechTurns: SpeechTurn[] = [];
 
         for await (const asrInput of this.inputSource.pull(encryptedPath, timings)) {
-            speechTurns.push(...(await this.transcribeAsrInput(asrInput, timings)));
+            speechTurns.push(...(await this.transcribeAsrInput(asrInput, timings, language)));
         }
 
         this.logger.debug('[StreamTranscriber] done', {
@@ -41,25 +40,33 @@ export class StreamTranscriber {
             asrMs: timings.getAsrMs(),
         });
 
-        return StreamTranscription.create(speechTurns, timings, Asr.MODEL_NAME, Asr.MODEL_VERSION);
+        const identity = this.engine.getCapabilities().identity;
+
+        return new StreamTranscription(speechTurns, timings, identity.name, identity.version);
     }
 
-    private async transcribeAsrInput(asrInput: AsrRunInput, timings: PipelineTimings): Promise<SpeechTurn[]> {
-        const metric = await this.runAsr(asrInput, timings);
-
-        const segmentTexts = asrInput
-            .bucketTokenIdsPerSegment(metric.tokenIds, metric.frameIndexes, Asr.ENCODER_FRAME_MS)
-            .map((tokenIds) => this.asr.decodeTokenIds(tokenIds));
-
-        return asrInput.toSpeechTurns(segmentTexts, StreamTranscriber.GREEDY_CONFIDENCE, metric.languageTag);
+    private speechTurnsFor(asrInput: AsrRunInput, transcription: AsrTranscription): SpeechTurn[] {
+        return transcription.segments.map(
+            (segment) =>
+                new SpeechTurn(
+                    uuidv4(),
+                    asrInput.startMs + segment.startMs,
+                    asrInput.startMs + segment.endMs,
+                    segment.text,
+                    SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL,
+                    segment.confidence,
+                    transcription.languageTag,
+                ),
+        );
     }
 
-    /** Runs one ASR pass over the input's samples and accounts its wall time. */
-    private async runAsr(asrInput: AsrRunInput, timings: PipelineTimings): Promise<AsrRunMetric> {
+    /** Runs one engine transcribe over the input's samples and accounts its wall time. */
+    private async transcribeAsrInput(asrInput: AsrRunInput, timings: PipelineTimings, language: string): Promise<SpeechTurn[]> {
+        const options = new AsrTranscribeOptions(language);
         const asrStartedAt = Date.now();
-        const metric = await this.asr.run(asrInput.getSamples());
+        const transcription = await this.engine.transcribe(asrInput.getSamples(), options);
         timings.addAsr(Date.now() - asrStartedAt);
 
-        return metric;
+        return this.speechTurnsFor(asrInput, transcription);
     }
 }

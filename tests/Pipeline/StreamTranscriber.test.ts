@@ -1,19 +1,19 @@
 /**
  * StreamTranscriber Tests - ZOMBIE Methodology
  *
- * Z - Zero: silent stream produces no speechTurn and never runs the ASR
+ * Z - Zero: silent stream produces no speechTurn and never runs the engine
  * O - One: a single closed segment becomes a single speechTurn
- * M - Many: segments grouped into one ASR run, tokens re-attributed to segments
- * B - Boundaries: absolute-clock offsets, samples handed to the ASR, input cap
+ * M - Many: inputs grouped into one engine call, each call one turn
+ * B - Boundaries: absolute-clock offsets, samples handed to the engine, input cap
  * I - Interfaces: contract - VAD reset per stream, unattributed speaker label
  * E - Exceptions: model failures propagate out of transcribe
  */
 
 import type { AppLogger } from '@/Core/AppLogger';
 import { SpeechTurn } from '@/Entity';
-import { Asr } from '@/InferenceModel/Model';
+import type { AsrEngine } from '@/InferenceModel/Asr';
+import { AsrEngineCapabilities, AsrEngineIdentity, SpeechSegment, AsrTranscribeDiagnostics, AsrTranscribeOptions, AsrTranscription } from '@/InferenceModel/Asr';
 import type { Vad } from '@/InferenceModel/Model';
-import { AsrRunMetric } from '@/InferenceModel/Model/AsrRunMetric';
 import { PcmSampleConverter } from '@/Math';
 import { AudioCutterPolicy } from '../../src/Pipeline/Cut/AudioCutterPolicy';
 import { AsrInputSource } from '../../src/Pipeline/AsrInputSource';
@@ -33,12 +33,42 @@ const SILENT_PROBABILITY = 0.1;
 const VOICED_PROBABILITY = 0.9;
 const TRANSCRIPT_ONE = 'Bonjour, ceci est un test.';
 const TRANSCRIPT_TWO = 'Deuxieme segment.';
-const TOKEN_ONE = 101;
-const TOKEN_TWO = 202;
-const ENCODER_FRAME_MS = 80;
+const LANGUAGE = 'fr';
+const FAKE_IDENTITY = new AsrEngineIdentity('fake-asr', '9.9');
 
 type WindowSpec = { amplitude: number; probability: number };
-type AsrRun = { readonly tokenIds: number[]; readonly frameIndexes: number[] };
+
+class FakeEngine implements AsrEngine {
+    public transcribe: jest.Mock;
+
+    public constructor(private readonly inputTexts: readonly string[]) {
+        this.transcribe = jest.fn((audio: Float32Array): Promise<AsrTranscription> => {
+            const durationMs = Math.round((audio.length / SAMPLE_RATE_HZ) * 1000);
+            const text = this.inputTexts[Math.min(this.transcribe.mock.calls.length, this.inputTexts.length) - 1] ?? '';
+
+            return Promise.resolve(
+                new AsrTranscription(
+                    [new SpeechSegment(0, durationMs, text, 1)],
+                    'fr',
+                    null,
+                    new AsrTranscribeDiagnostics(1, 1, 1, false, 0, 3),
+                ),
+            );
+        });
+    }
+
+    public getCapabilities(): AsrEngineCapabilities {
+        return new AsrEngineCapabilities(FAKE_IDENTITY, CUTTER_POLICY.maxRunMs, false);
+    }
+
+    public async initialize(): Promise<void> {}
+
+    public async isReady(): Promise<boolean> {
+        return true;
+    }
+
+    public async dispose(): Promise<void> {}
+}
 
 class FakeReader {
     public constructor(private readonly chunks: Uint8Array[]) {}
@@ -93,29 +123,6 @@ const makeFakeVad = (specs: WindowSpec[]): { getConfig: () => { windowSamples: n
     };
 };
 
-const makeFakeAsr = (runs: AsrRun[]): { run: jest.Mock; decodeTokenIds: jest.Mock } => {
-    let callIndex = 0;
-
-    return {
-        run: jest.fn(async () => {
-            const run = runs[Math.min(callIndex, runs.length - 1)];
-            callIndex += 1;
-
-            return AsrRunMetric.create('', run.tokenIds, run.frameIndexes, 1, 1, 1, 3, 1, 1);
-        }),
-        decodeTokenIds: jest.fn((tokenIds: readonly number[]) => {
-            if (tokenIds.includes(TOKEN_ONE)) {
-                return TRANSCRIPT_ONE;
-            }
-            if (tokenIds.includes(TOKEN_TWO)) {
-                return TRANSCRIPT_TWO;
-            }
-
-            return '';
-        }),
-    };
-};
-
 const silentSpecs = (nbWindows: number): WindowSpec[] =>
     Array.from({ length: nbWindows }, () => ({ amplitude: SILENCE_AMPLITUDE, probability: SILENT_PROBABILITY }));
 
@@ -125,16 +132,16 @@ const voicedSpecs = (nbWindows: number): WindowSpec[] =>
 async function transcribeSpecs(
     specs: WindowSpec[],
     windowsPerChunk: number[],
-    runs: AsrRun[],
+    inputTexts: string[],
     tailSamples?: number,
 ): Promise<{
     transcriber: StreamTranscriber;
     transcription: StreamTranscription;
     vad: ReturnType<typeof makeFakeVad>;
-    asr: ReturnType<typeof makeFakeAsr>;
+    engine: FakeEngine;
 }> {
     const vad = makeFakeVad(specs);
-    const asr = makeFakeAsr(runs);
+    const engine = new FakeEngine(inputTexts);
     const chunks = makeChunks(specs, windowsPerChunk);
 
     if (tailSamples !== undefined) {
@@ -144,33 +151,33 @@ async function transcribeSpecs(
     }
 
     jest.spyOn(SecureRecorder, 'openDecryptedStream').mockResolvedValue(makeFakeReader(chunks));
-    const transcriber = makeTranscriber(vad, asr);
+    const transcriber = makeTranscriber(vad, engine);
 
-    const transcription = await transcriber.transcribe('/fixtures/session.dat');
+    const transcription = await transcriber.transcribe('/fixtures/session.dat', LANGUAGE);
 
-    return { transcriber, transcription, vad, asr };
+    return { transcriber, transcription, vad, engine };
 }
 
 const makeTranscriber = (
     vad: ReturnType<typeof makeFakeVad>,
-    asr: ReturnType<typeof makeFakeAsr>,
+    engine: FakeEngine,
     logger: AppLogger = { debug: jest.fn(), error: jest.fn() } as unknown as AppLogger,
 ): StreamTranscriber =>
     new StreamTranscriber(
         new AsrInputSource(vad as unknown as Vad, new PcmSampleConverter(), CUTTER_POLICY),
-        asr as unknown as Asr,
+        engine,
         logger,
     );
 
 describe('StreamTranscriber - ZOMBIE Tests', () => {
     describe('Z - Zero Tests', () => {
-        it('should return no speechTurn on a fully silent stream and never run the ASR', async () => {
+        it('should return no speechTurn on a fully silent stream and never run the engine', async () => {
             const specs = silentSpecs(100);
 
-            const { transcription, asr } = await transcribeSpecs(specs, [100], []);
+            const { transcription, engine } = await transcribeSpecs(specs, [100], []);
 
             expect(transcription.speechTurns).toEqual([]);
-            expect(asr.run).not.toHaveBeenCalled();
+            expect(engine.transcribe).not.toHaveBeenCalled();
         });
     });
 
@@ -182,9 +189,7 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
                 ...silentSpecs(3),
             ];
 
-            const { transcription, asr } = await transcribeSpecs(specs, [80, 83], [
-                { tokenIds: [TOKEN_ONE, TOKEN_ONE], frameIndexes: [0, 1] },
-            ]);
+            const { transcription, engine } = await transcribeSpecs(specs, [80, 83], [TRANSCRIPT_ONE]);
 
             expect(transcription.speechTurns.length).toBe(1);
             expect(transcription.speechTurns[0].startTime).toBe(54 * WINDOW_MS);
@@ -193,8 +198,8 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
             expect(transcription.speechTurns[0].speakerLabel).toBe(SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL);
             expect(transcription.speechTurns[0].speakerConfidence).toBeNull();
             expect(transcription.speechTurns[0].confidence).toBe(1);
-            expect(asr.run).toHaveBeenCalledTimes(1);
-            const transcribedSamples = asr.run.mock.calls[0][0] as Float32Array;
+            expect(engine.transcribe).toHaveBeenCalledTimes(1);
+            const transcribedSamples = engine.transcribe.mock.calls[0][0] as Float32Array;
             expect(transcribedSamples.length).toBe(109 * WINDOW_SAMPLES);
         });
 
@@ -205,9 +210,7 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
                 ...silentSpecs(3),
             ];
 
-            const { transcription } = await transcribeSpecs(specs, [163], [
-                { tokenIds: [TOKEN_ONE], frameIndexes: [0] },
-            ]);
+            const { transcription } = await transcribeSpecs(specs, [163], [TRANSCRIPT_ONE]);
 
             expect(transcription.timings.getDecryptMs()).toBeGreaterThanOrEqual(0);
             expect(transcription.timings.getConvertMs()).toBeGreaterThanOrEqual(0);
@@ -215,8 +218,8 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
             expect(transcription.timings.getCutMs()).toBeGreaterThanOrEqual(0);
             expect(transcription.timings.getAsrMs()).toBeGreaterThanOrEqual(0);
             expect(transcription.timings.getTotalMs()).toBeGreaterThanOrEqual(transcription.timings.getAsrMs());
-            expect(transcription.asrModelName).toBe(Asr.MODEL_NAME);
-            expect(transcription.asrModelVersion).toBe(Asr.MODEL_VERSION);
+            expect(transcription.asrModelName).toBe(FAKE_IDENTITY.name);
+            expect(transcription.asrModelVersion).toBe(FAKE_IDENTITY.version);
         });
 
         it('should produce the trailing open segment at end of stream', async () => {
@@ -225,9 +228,7 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
                 ...voicedSpecs(100),
             ];
 
-            const { transcription } = await transcribeSpecs(specs, [160], [
-                { tokenIds: [TOKEN_ONE], frameIndexes: [0] },
-            ]);
+            const { transcription } = await transcribeSpecs(specs, [160], [TRANSCRIPT_ONE]);
 
             expect(transcription.speechTurns.length).toBe(1);
             expect(transcription.speechTurns[0].startTime).toBe(54 * WINDOW_MS);
@@ -236,7 +237,7 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
     });
 
     describe('M - Many Tests', () => {
-        it('should produce one ASR run and one speechTurn per continuous window at a long silence', async () => {
+        it('should produce one engine call and one speechTurn per continuous input at a long silence', async () => {
             const specs = [
                 ...silentSpecs(60),
                 ...voicedSpecs(150),
@@ -245,15 +246,12 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
                 ...silentSpecs(3),
             ];
 
-            const { transcription, asr } = await transcribeSpecs(specs, [130, 130, 125], [
-                { tokenIds: [TOKEN_ONE], frameIndexes: [0] },
-                { tokenIds: [TOKEN_TWO], frameIndexes: [0] },
-            ]);
+            const { transcription, engine } = await transcribeSpecs(specs, [130, 130, 125], [TRANSCRIPT_ONE, TRANSCRIPT_TWO]);
             const speechTurns = transcription.speechTurns;
 
-            expect(asr.run).toHaveBeenCalledTimes(2);
-            expect(asr.run.mock.calls[0][0] as Float32Array).toHaveLength(162 * WINDOW_SAMPLES);
-            expect(asr.run.mock.calls[1][0] as Float32Array).toHaveLength(159 * WINDOW_SAMPLES);
+            expect(engine.transcribe).toHaveBeenCalledTimes(2);
+            expect(engine.transcribe.mock.calls[0][0] as Float32Array).toHaveLength(162 * WINDOW_SAMPLES);
+            expect(engine.transcribe.mock.calls[1][0] as Float32Array).toHaveLength(159 * WINDOW_SAMPLES);
             expect(speechTurns.length).toBe(2);
             expect(speechTurns[0].startTime).toBe(54 * WINDOW_MS);
             expect(speechTurns[0].endTime).toBe(216 * WINDOW_MS);
@@ -276,12 +274,10 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
                 ...silentSpecs(3),
             ];
 
-            const { transcription, asr } = await transcribeSpecs(specs, [286], [
-                { tokenIds: [TOKEN_ONE, TOKEN_ONE], frameIndexes: [0, 90] },
-            ]);
+            const { transcription, engine } = await transcribeSpecs(specs, [286], [TRANSCRIPT_ONE]);
 
-            expect(asr.run).toHaveBeenCalledTimes(1);
-            expect(asr.run.mock.calls[0][0] as Float32Array).toHaveLength(212 * WINDOW_SAMPLES);
+            expect(engine.transcribe).toHaveBeenCalledTimes(1);
+            expect(engine.transcribe.mock.calls[0][0] as Float32Array).toHaveLength(212 * WINDOW_SAMPLES);
             expect(transcription.speechTurns.length).toBe(1);
             expect(transcription.speechTurns[0].startTime).toBe(54 * WINDOW_MS);
             expect(transcription.speechTurns[0].endTime).toBe(266 * WINDOW_MS);
@@ -294,9 +290,7 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
                 ...silentSpecs(3),
             ];
 
-            const { transcription, vad } = await transcribeSpecs(specs, [120, 43], [
-                { tokenIds: [TOKEN_ONE], frameIndexes: [0] },
-            ], 100);
+            const { transcription, vad } = await transcribeSpecs(specs, [120, 43], [TRANSCRIPT_ONE], 100);
 
             expect(transcription.speechTurns.length).toBe(1);
             expect(vad.run).toHaveBeenCalledTimes(163);
@@ -304,20 +298,17 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
     });
 
     describe('B - Boundary Tests', () => {
-        it('should produce one ASR run per full input on continuous voice past the input cap', async () => {
+        it('should produce one engine call per full input on continuous voice past the input cap', async () => {
             const specs = [
                 ...silentSpecs(60),
                 ...voicedSpecs(940),
             ];
 
-            const { transcription, asr } = await transcribeSpecs(specs, [500, 500], [
-                { tokenIds: [TOKEN_ONE], frameIndexes: [0] },
-                { tokenIds: [TOKEN_TWO], frameIndexes: [0] },
-            ]);
+            const { transcription, engine } = await transcribeSpecs(specs, [500, 500], [TRANSCRIPT_ONE, TRANSCRIPT_TWO]);
             const speechTurns = transcription.speechTurns;
 
-            expect(asr.run).toHaveBeenCalledTimes(2);
-            const firstRunInputSamples = asr.run.mock.calls[0][0] as Float32Array;
+            expect(engine.transcribe).toHaveBeenCalledTimes(2);
+            const firstRunInputSamples = engine.transcribe.mock.calls[0][0] as Float32Array;
             expect(firstRunInputSamples.length).toBeLessThanOrEqual(MAX_INPUT_SAMPLES);
             expect(speechTurns.length).toBe(2);
             expect(speechTurns[0].startTime).toBe(54 * WINDOW_MS);
@@ -335,12 +326,12 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
                 ...silentSpecs(3),
             ];
             const vad = makeFakeVad(specs);
-            const asr = makeFakeAsr([{ tokenIds: [TOKEN_ONE], frameIndexes: [0] }]);
+            const engine = new FakeEngine([TRANSCRIPT_ONE]);
             jest.spyOn(SecureRecorder, 'openDecryptedStream').mockResolvedValue(makeFakeReader(makeChunks(specs, [163])));
-            const transcriber = makeTranscriber(vad, asr);
+            const transcriber = makeTranscriber(vad, engine);
 
-            await transcriber.transcribe('/fixtures/first.dat');
-            await transcriber.transcribe('/fixtures/second.dat');
+            await transcriber.transcribe('/fixtures/first.dat', LANGUAGE);
+            await transcriber.transcribe('/fixtures/second.dat', LANGUAGE);
 
             expect(vad.reset).toHaveBeenCalledTimes(2);
         });
@@ -350,13 +341,26 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
         it('should let VAD failures propagate out of transcribe', async () => {
             const vad = makeFakeVad([]);
             vad.run.mockRejectedValueOnce(new Error('VAD bundle failure'));
-            const asr = makeFakeAsr([{ tokenIds: [TOKEN_ONE], frameIndexes: [0] }]);
+            const engine = new FakeEngine([TRANSCRIPT_ONE]);
             jest.spyOn(SecureRecorder, 'openDecryptedStream').mockResolvedValue(
                 makeFakeReader(makeChunks([{ amplitude: SILENCE_AMPLITUDE, probability: SILENT_PROBABILITY }], [1])),
             );
-            const transcriber = makeTranscriber(vad, asr);
+            const transcriber = makeTranscriber(vad, engine);
 
-            await expect(transcriber.transcribe('/fixtures/broken.dat')).rejects.toThrow('VAD bundle failure');
+            await expect(transcriber.transcribe('/fixtures/broken.dat', LANGUAGE)).rejects.toThrow('VAD bundle failure');
+        });
+
+        it('should impose the session language on the engine', async () => {
+            const specs = [
+                ...silentSpecs(60),
+                ...voicedSpecs(100),
+                ...silentSpecs(3),
+            ];
+
+            const { engine } = await transcribeSpecs(specs, [163], [TRANSCRIPT_ONE]);
+
+            const options = engine.transcribe.mock.calls[0][1] as AsrTranscribeOptions;
+            expect(options.language).toBe(LANGUAGE);
         });
     });
 });
