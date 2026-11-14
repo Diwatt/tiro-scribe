@@ -129,6 +129,7 @@ export class AudioState {
             const message = error instanceof Error ? error.message : String(error);
             this.state$.lastError.set(`Scan failed: ${message}`);
             this.state$.notification.set(AudioNotification.create(`Scan failed: ${message}`, 'error'));
+            this.logger.error('AudioState: scan failed', { message });
         } finally {
             this.state$.isLoading.set(false);
         }

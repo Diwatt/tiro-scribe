@@ -14,6 +14,7 @@ export class CryptoEngine {
     public static readonly KEY_LEN = 32;
     public static readonly PBKDF2_PASSWORD_ITERATIONS = 600_000;
     public static readonly PBKDF2_PRF_ITERATIONS = 1_000;
+    private static readonly GCM_AUTH_FAILURE_MESSAGE = 'unable to authenticate data';
 
     public decrypt(ciphertext: string, keyHex: string): string {
         const key = Buffer.from(keyHex, 'hex');
@@ -58,6 +59,16 @@ export class CryptoEngine {
 
     public hash(text: string): string {
         return QuickCrypto.createHash('sha256').update(text).digest().toString('hex');
+    }
+
+    /** True when the error is a GCM authentication failure (wrong key / tampered
+     * ciphertext), as raised by decipher.final(). Any other error is internal.
+     * Message-based on purpose: the crypto bridge builds its errors outside the
+     * JS realm, so `instanceof Error` is not reliable. */
+    public static isAuthenticationFailure(error: unknown): boolean {
+        const message = error instanceof Error ? error.message : String(error);
+
+        return message.toLowerCase().includes(CryptoEngine.GCM_AUTH_FAILURE_MESSAGE);
     }
 
     public keyFromPassword(password: string, salt: string): string {
