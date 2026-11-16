@@ -1,5 +1,5 @@
 import { AsrException } from '@/Exception';
-import { WhisperTranscriber, TokenRules, WhisperModelSettings, WhisperTextDecoder, WhisperModel } from '@/InferenceModel/Asr';
+import { WhisperTranscriber, TimestampRules, WhisperModelSettings, WhisperTextDecoder, WhisperModel } from '@/InferenceModel/Asr';
 import { WhisperTestBackend } from '../../helpers/WhisperTestBackend';
 
 const EOS_TOKEN = 50257;
@@ -32,7 +32,7 @@ const makeDecoder = async (backend: WhisperTestBackend): Promise<WhisperTranscri
         model,
         WhisperTextDecoder.fromAssets(VOCAB, ADDED_TOKENS),
         makeModelSettings(),
-        new TokenRules(makeModelSettings()),
+        new TimestampRules(makeModelSettings()),
     );
 };
 

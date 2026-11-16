@@ -7,7 +7,7 @@ import { AsrEngineProfile } from '../Engine/AsrEngineProfile';
 import type { AsrTranscribeOptions } from '../Engine/AsrTranscribeOptions';
 import { AsrTranscribeReport } from '../Engine/AsrTranscribeReport';
 import { AsrTranscription } from '../Engine/AsrTranscription';
-import { TokenRules } from './TokenRules';
+import { TimestampRules } from './TimestampRules';
 import { WhisperModel } from './WhisperModel';
 import type { WhisperModelSettings } from './WhisperModelSettings';
 import type { WhisperTextDecoder } from './WhisperTextDecoder';
@@ -53,7 +53,7 @@ export class WhisperEngine implements AsrEngine {
             this.model,
             this.textDecoder,
             this.modelSettings,
-            new TokenRules(this.modelSettings),
+            new TimestampRules(this.modelSettings),
         );
     }
 

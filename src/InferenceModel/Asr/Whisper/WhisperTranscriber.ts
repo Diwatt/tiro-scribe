@@ -1,7 +1,6 @@
 import { AsrException } from '@/Exception';
 import { SpeechSegment } from '../Transcript/SpeechSegment';
-import type { TokenRules } from './TokenRules';
-import { TimestampsMode } from './TokenRules';
+import { TimestampsMode, type TimestampRules } from './TimestampRules';
 import { WhisperModel } from './WhisperModel';
 import type { WhisperModelSettings } from './WhisperModelSettings';
 import { WhisperRun } from './WhisperRun';
@@ -9,16 +8,19 @@ import type { WhisperTextDecoder } from './WhisperTextDecoder';
 
 /**
  * WhisperTranscriber – Turns one 30 s window of speech into dated transcript
- * segments: it encodes the audio, then lets the model generate its next token
+ * segments: it encodes the audio, then lets the model choose its next token
  * again and again until the transcript ends, the model memory is full or the
- * tail turns into a stuck loop. Timestamp tokens re-cut the stream into
- * segments and the transcript language is imposed, never guessed. Every
- * segment carries the mean token probability the model measured for its
- * words; a broken loop is cut back to one occurrence of the repeated pattern
- * and its segment is marked with a low confidence. Natural speech repetitions
- * (hesitations, echoes) are never touched: the audit over the 27 v3 podcast
- * windows measured healthy tails at a distinct-token ratio of at most 2.13
- * and the single real loop at 16 — the threshold sits far from both.
+ * tail turns into a stuck loop. The token rules (grammar, mass gate,
+ * suppressions, confidence) run inside the exported graph; this class drives
+ * the loop, re-cuts the stream into segments at the timestamp tokens and
+ * applies the sequence-level loop guards. The transcript language is imposed,
+ * never guessed. Every segment carries the mean token probability the model
+ * measured for its words; a broken loop is cut back to one occurrence of the
+ * repeated pattern and its segment is marked with a low confidence. Natural
+ * speech repetitions (hesitations, echoes) are never touched: the audit over
+ * the 27 v3 podcast windows measured healthy tails at a distinct-token ratio
+ * of at most 2.13 and the single real loop at 16 — the threshold sits far
+ * from both.
  */
 export class WhisperTranscriber {
     public static readonly WINDOW_MS = 30_000;
@@ -41,7 +43,7 @@ export class WhisperTranscriber {
         private readonly model: WhisperModel,
         private readonly textDecoder: WhisperTextDecoder,
         private readonly modelSettings: WhisperModelSettings,
-        private readonly tokenRules: TokenRules,
+        private readonly timestampRules: TimestampRules,
     ) {}
 
     /** Transcribes one 30 s window into a dated transcript; the transcript
@@ -94,12 +96,15 @@ export class WhisperTranscriber {
         let nbDecodeSteps = 0;
         let lastGenerated: number | null = null;
         for (let position = 0; position < prompt.length; position++) {
-            const scores = this.model.scoreNextTokens(prompt[position], position);
+            const picked = this.model.chooseNextToken(
+                prompt[position],
+                position,
+                this.timestampRules.grammarStateFor(generatedTail, true, TimestampsMode.WithTimestamps),
+            );
             nbDecodeSteps += 1;
             if (position + 1 < prompt.length) {
                 continue;
             }
-            const picked = this.tokenRules.decideNextToken(scores, generatedTail, true, TimestampsMode.WithTimestamps);
             lastGenerated = picked.token;
             generatedTail.push(picked.token);
             tailLogProbs.push(picked.logProbability);
@@ -129,9 +134,12 @@ export class WhisperTranscriber {
                     decodeMs,
                 };
             }
-            const scores = this.model.scoreNextTokens(lastGenerated as number, position);
+            const picked = this.model.chooseNextToken(
+                lastGenerated as number,
+                position,
+                this.timestampRules.grammarStateFor(generatedTail, false, TimestampsMode.WithTimestamps),
+            );
             nbDecodeSteps += 1;
-            const picked = this.tokenRules.decideNextToken(scores, generatedTail, false, TimestampsMode.WithTimestamps);
             lastGenerated = picked.token;
             generatedTail.push(picked.token);
             tailLogProbs.push(picked.logProbability);
