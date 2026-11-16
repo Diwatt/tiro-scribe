@@ -84,7 +84,7 @@ describe(WhisperTranscriber, () => {
         expect(run.segments[0].confidence).toBeGreaterThan(0.5);
     });
 
-    it('cuts a stuck loop back to one motif occurrence and reports where it was cut', async () => {
+    it('cuts a stuck loop back to one pattern occurrence and reports where it was cut', async () => {
         const backend = new WhisperTestBackend();
         backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, ...new Array<number>(40).fill(300)];
         const decoder = await makeDecoder(backend);

@@ -79,7 +79,10 @@ describe(WhisperEngine, () => {
         expect(transcription.report.isTruncated).toBe(false);
         expect(transcription.report.nbLoopBreaks).toBe(0);
         expect(transcription.report.loopBreakMs).toBeNull();
+        expect(transcription.report.encodeMs).toBeGreaterThanOrEqual(0);
+        expect(transcription.report.decodeMs).toBeGreaterThanOrEqual(0);
         expect(transcription.report.wallMs).toBeGreaterThanOrEqual(0);
+        expect(transcription.tokenIds).toEqual([50365, 300, 301, 50415, 50417, 400, EOS_TOKEN]);
     });
 
     it('reports a run ended by the memory cap as truncated', async () => {
@@ -94,6 +97,7 @@ describe(WhisperEngine, () => {
         expect(transcription.report.nbLoopBreaks).toBe(0);
         expect(transcription.report.loopBreakMs).toBeNull();
         expect(transcription.report.nbGeneratedTokens).toBe(253);
+        expect(transcription.tokenIds).toHaveLength(253);
     });
 
     it('cuts a stuck loop and reports its window position', async () => {
@@ -106,6 +110,10 @@ describe(WhisperEngine, () => {
         expect(transcription.report.nbLoopBreaks).toBe(1);
         expect(transcription.report.loopBreakMs).toBe(1000);
         expect(transcription.report.isTruncated).toBe(true);
+        // the loop copies leave the token stream: one occurrence of the
+        // pattern stays, the kept stream is what the segments decode from
+        // (the lone timestamp repeated once is HF's own monotonicity rule)
+        expect(transcription.tokenIds).toEqual([50365, 300, 301, 50415, 50415, 300]);
         expect(transcription.segments).toHaveLength(2);
         expect(transcription.segments[1]).toMatchObject({
             startMs: 1000,

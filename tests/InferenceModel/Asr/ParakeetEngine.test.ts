@@ -56,7 +56,10 @@ describe(ParakeetEngine, () => {
         expect(transcription.report.nbGeneratedTokens).toBe(2);
         expect(transcription.report.isTruncated).toBe(false);
         expect(transcription.report.nbLoopBreaks).toBe(0);
+        expect(transcription.report.encodeMs).toBe(3);
+        expect(transcription.report.decodeMs).toBe(3);
         expect(transcription.report.wallMs).toBeGreaterThanOrEqual(0);
+        expect(transcription.tokenIds).toEqual([7, 8]);
     });
 
     it('rejects audio past the frozen input length', async () => {
