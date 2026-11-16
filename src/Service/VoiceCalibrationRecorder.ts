@@ -12,6 +12,7 @@
 
 import * as Device from 'expo-device';
 import { SecureRecorder } from 'secure-recorder';
+import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { RecordingPermissionError } from '@/Exception/RecordingPermissionError';
@@ -24,7 +25,6 @@ export class VoiceCalibrationRecorder {
     private static readonly SESSION_PREFIX = 'voice-calibration';
 
     // audio constants
-    private static readonly SAMPLE_RATE = 16000; // 16 kHz PCM
     private static readonly MAX_INT16 = 32768.0; // used for normalizing 16‑bit samples
 
     // state from last capture (used by getPcm)
@@ -80,7 +80,7 @@ export class VoiceCalibrationRecorder {
             throw new Error('No recording available. Call capture() before getPcm().');
         }
 
-        const expectedSamples = (VoiceCalibrationRecorder.SAMPLE_RATE * duration) / 1000;
+        const expectedSamples = AudioFormat.nbSamplesOf(duration);
 
         try {
             // Returns both the buffer and the actual number of samples written, because

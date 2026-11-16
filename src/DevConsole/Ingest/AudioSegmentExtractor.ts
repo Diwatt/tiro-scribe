@@ -1,3 +1,4 @@
+import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { AudioSegment } from '../Data/AudioSegment';
@@ -14,8 +15,6 @@ import { SourceIngestException } from './SourceIngestException';
  * DEV ONLY. Not for production use.
  */
 export class AudioSegmentExtractor {
-    public static readonly SAMPLES_PER_MS = PcmDecoder.TARGET_SAMPLE_RATE / 1000;
-
     public constructor(
         private readonly logger: AppLogger,
         private readonly fileReader: AudioFileReader,
@@ -25,8 +24,8 @@ export class AudioSegmentExtractor {
     public async extract(audioPath: string, segment: AudioSegment): Promise<Float32Array> {
         const fullPcm = await this.readFullPcm(audioPath);
 
-        const startSample = Math.floor(segment.startMs * AudioSegmentExtractor.SAMPLES_PER_MS);
-        const endSample = Math.floor(segment.endMs * AudioSegmentExtractor.SAMPLES_PER_MS);
+        const startSample = Math.floor(AudioFormat.nbSamplesOf(segment.startMs));
+        const endSample = Math.floor(AudioFormat.nbSamplesOf(segment.endMs));
         const segmentLength = endSample - startSample;
 
         if (fullPcm.length < startSample) {

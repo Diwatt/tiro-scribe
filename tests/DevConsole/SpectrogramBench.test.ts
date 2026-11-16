@@ -1,5 +1,6 @@
 import { Container } from '../../src/Core/Container';
-import { SpectrogramBench } from '../../src/DevConsole/State/SpectrogramBench';
+import { AudioFormat } from '@/Core/AudioFormat';
+import { SpectrogramBench } from '@/DevConsole/State/SpectrogramBench';
 import { SpectrogramBenchId } from '../../src/DevConsole/Data/SpectrogramBenchEntry';
 import { SourceIngestException } from '../../src/DevConsole/Ingest/SourceIngestException';
 import { AppLogger } from '../../src/Core/AppLogger';
@@ -60,6 +61,6 @@ describe('SpectrogramBench', () => {
         const bench = createBench();
         const signal = bench.synthesizeToneForSeconds(MEL_AUDIO_SECONDS);
 
-        expect(signal.length).toBe(Math.floor(MEL_AUDIO_SECONDS * SpectrogramBench.SAMPLE_RATE_HZ));
+        expect(signal.length).toBe(Math.floor(MEL_AUDIO_SECONDS * AudioFormat.SAMPLE_RATE_HZ));
     });
 });

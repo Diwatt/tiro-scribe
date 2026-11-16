@@ -1,3 +1,4 @@
+import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { AudioResampler } from './AudioResampler';
@@ -15,7 +16,7 @@ import { PcmSampleConverter } from '@/Math';
  * DEV ONLY. Not for production use.
  */
 export class PcmDecoder {
-    public static readonly TARGET_SAMPLE_RATE = 16000;
+    public static readonly TARGET_SAMPLE_RATE = AudioFormat.SAMPLE_RATE_HZ;
 
     public constructor(
         private readonly logger: AppLogger,

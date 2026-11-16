@@ -1,5 +1,6 @@
 import { observable } from '@legendapp/state';
 import { Paths } from 'expo-file-system';
+import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { ParakeetRunnerFactory } from '../Benchmark/ParakeetRunnerFactory';
@@ -19,8 +20,6 @@ export interface SpeechToTextRunnerFactory {
 }
 
 export class SpeechToTextBenchmark {
-    private static readonly SAMPLE_RATE_HZ = 16000;
-    private static readonly MS_PER_SECOND = 1000;
     private static readonly DEFAULT_WAV_FILE_NAME = 'gloria_short_60s.wav';
     private static readonly DEFAULT_LANGUAGE = 'en';
     // Bare paths (no file:// prefix): the native ExecuTorch loader rejects URIs
@@ -75,7 +74,7 @@ export class SpeechToTextBenchmark {
             }
 
             const audioDurationMs = Math.round(
-                (audio.length / SpeechToTextBenchmark.SAMPLE_RATE_HZ) * SpeechToTextBenchmark.MS_PER_SECOND,
+                AudioFormat.durationMsOf(audio.length),
             );
 
             const loadStartedAtMs = Date.now();
