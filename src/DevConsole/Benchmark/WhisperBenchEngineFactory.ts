@@ -1,0 +1,58 @@
+import { File, Paths } from 'expo-file-system';
+import { Container } from '@/Core/Container';
+import { AsrException } from '@/Exception';
+import {
+    AsrEngineIdentity,
+    WhisperEngine,
+    WhisperModel,
+    WhisperModelSettings,
+    WhisperTextDecoder,
+} from '@/InferenceModel/Asr';
+
+/**
+ * WhisperBenchEngineFactory – BENCH WIRING ONLY. Assembles the production
+ * WhisperEngine over the app's real ExecuTorch backend (react-native-executorch,
+ * dynamic import so test graphs never pull the native module) from the fixture
+ * assets pushed by hand into Documents (generation_config.json, added_tokens.json,
+ * vocab.json next to the pushed programs): every id comes from the model's own
+ * files, the suppression list is the model's own — exactly what the Mac
+ * reference decoded with.
+ * Production never builds engines through DevConsole: the model catalog and
+ * HardwareGuard (T2) will own engine construction on the AsrEngine contract.
+ */
+export class WhisperBenchEngineFactory {
+    /** Identity of the record turbo bundle this bench exercises. */
+    public static readonly IDENTITY_NAME = 'whisper-large-v3-turbo-int8';
+    public static readonly IDENTITY_VERSION = '8da8w-v2';
+
+    public async create(encoderPath: string, statePath: string): Promise<WhisperEngine> {
+        const { ReactNativeExecuTorchBackend } = await import(
+            '@/InferenceModel/ExecuTorch/ReactNativeExecuTorchBackend'
+        );
+        const documents = Paths.document.uri.replace('file://', '');
+        try {
+            const generationConfig = JSON.parse(await new File(`file://${documents}/generation_config.json`).text());
+            const addedTokens = JSON.parse(await new File(`file://${documents}/added_tokens.json`).text());
+            const vocab = JSON.parse(await new File(`file://${documents}/vocab.json`).text());
+
+            return new WhisperEngine(
+                new WhisperModel(new ReactNativeExecuTorchBackend()),
+                WhisperTextDecoder.fromAssets(vocab, addedTokens),
+                WhisperModelSettings.fromAssets(generationConfig, addedTokens),
+                new AsrEngineIdentity(
+                    WhisperBenchEngineFactory.IDENTITY_NAME,
+                    WhisperBenchEngineFactory.IDENTITY_VERSION,
+                ),
+                encoderPath,
+                statePath,
+            );
+        } catch (error: unknown) {
+            throw new AsrException(
+                `The free-decode bench needs generation_config.json, added_tokens.json and vocab.json pushed to ` +
+                    `Documents next to the programs (${documents}): ${error instanceof Error ? error.message : String(error)}`,
+            );
+        }
+    }
+}
+
+Container.register(WhisperBenchEngineFactory, () => new WhisperBenchEngineFactory());

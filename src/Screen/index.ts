@@ -2,7 +2,6 @@
  * Screen exports
  */
 
-export { AudioScreen } from '@/DevConsole';
 export { DeviceIncompatibleScreen } from './DeviceIncompatibleScreen';
 export { Home } from './HomeScreen';
 export type { OnboardingScreenProps } from './Onboarding';
