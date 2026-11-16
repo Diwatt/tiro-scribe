@@ -276,3 +276,101 @@ n'est pas fait, la transcription différée gèlera l'UI par fenêtres de ~35 s 
 nouissance, pas en usage. À retenir aussi : après ~10 fenêtres le device throttle (+55 % sur
 l'encode), donc un traitement de longue durée sur chargeur verra un RTF proche du régime
 throttlé (≈ 1,6) plutôt que du régime à froid (≈ 1,0 au début du run).
+
+---
+
+## 5. Arbitrage P6.0 (16/11) — l'ordre des chantiers
+
+Reconnaissance faite sur les sources installées : react-native-worklets **0.13.1** (Reanimated
+4.7.1), RNE **0.11.0**, plugin babel actif. Deux mécanismes disponibles : les **fonctions
+worklet** (défaut — captures auto-workletisées, host objects JSI transférés via « class
+factories », retour en plain data : `react-native-executorch/src/core/runtime.ts`) et le **mode
+bundle** (`bundleMode: true` + `react-native-worklets/bundleMode` — les imports deviennent des
+modules du bundle partagé, mais transformation globale, Turbo Modules interdits côté worklet,
+chemin moins éprouvé). Le pattern de référence est RNE lui-même :
+`extensions/speech/tasks/whisperSpeechToText.ts` charge le modèle par `wrapAsync(loadModel,
+runtime)` et dispatche toute la boucle dans une fonction `'worklet'` (tenseurs réutilisés,
+annulation `createSynchronizable`, streaming `scheduleOnRN`). L'accès natif depuis le worklet
+passe par JSI direct (`rnexecutorchJsi`), pas de Turbo Module. Nos classes Whisper n'importent
+ni Container, ni logger, ni Turbo Module (Zod, exceptions, AudioFormat, FixedLengthBuffer
+seulement).
+
+### Les trois voies évaluées
+
+| | A1 Worklet (pattern RNE) | C Politique in-graph | B C++ dans le fork (écartée) |
+|---|---|---|---|
+| Libère l'UI | oui | non | oui (fil natif en plus) |
+| Gain temps | ~0 | ~20 ms/pas, RTF ~1,17 → ~0,95-1,0 | similaire à C |
+| Effort | moyen | 2-2,5 j + runs | élevé |
+| Risque majeur | auto-workletisation (levé par conception, cf. ci-dessous) | parité argmax/ordre (validation en 2 temps) | maintenance fork |
+| Maintenance | suit RNE/RNW | suit notre script d'export | patch lourd à chaque upgrade |
+
+**Ordre retenu : C, puis A1.** C réduit d'abord le pas ; A1 libère ensuite l'UI avec une boucle
+déjà allégée (un appel natif par pas + gardes de séquence). Options écartées : B (fork C++ —
+~600-800 lignes de politique à maintenir en double, patch qui grossit à chaque upgrade), A2
+(mode bundle — transformation de tout le bundle, moins éprouvé, résout ce que l'auto-
+workletisation résout déjà).
+
+### C — le choix du token intégré au graphe (`export_turbo_pte_v2.py`)
+
+La politique s'insère après le head (`TurboDecoderState.decode_step`, `proj_out` L865). Entrées
+ajoutées : **4 scalaires** (dernier/avant-dernier tokens timestamps, dernier timestamp id,
+premier pas) = 16 octets. Sortie : **token + log-probabilité** = 12 octets, contre 207 Ko de
+logits lus par pas aujourd'hui. Constantes du graphe : masque des suppressions,
+`timestampBeginId`/`eosId`/`maxInitialTimestampIndex`, `arange(vocab)` précalculé.
+
+**Ordre des règles — EXACTEMENT celui validé en (a′) contre `whisper_decode.py`** (celui de
+`TokenRules.scanTextRegion`/`scanTimestampRegion`) :
+1. **Grammaire** : zones permises par l'état (texte / ts autorisés, premier pas restreint aux
+timestamps initiaux) ;
+2. **Règle de masse calculée avant les suppressions** : `logsumexp` brut sur la zone ts autorisée
+   (la zone ts est suppression-free, cf. `validateLayout`) contre le **max brut du texte
+   autorisé par la grammaire** — supprimés inclus, hors marqueur `noTimestampsId` en mode
+   timestamps (« a suppressed token still carries weight here, like in the reference ») ; un id
+   supprimé peut donc faire basculer le gate sans jamais être choisi. **Segment ouvert** : la
+   zone texte se réduit à `[eosId, timestampBegin)` (vérifié :
+   `TimestampRules.allowedRegions` L50-55, `scanTextRegion` scanne exactement ces bornes) — EOS
+   y reste seul compétitif, le gate bascule vers les timestamps dès que la masse ts domine cet
+   ensemble réduit ;
+3. **Suppressions** appliquées aux scores (jamais choisis) ;
+4. **Argmax** sur les scores restants — égalité = plus petit id (même tie-break que
+   `torch.argmax`) ;
+5. **Confiance** : log-probabilité du token choisi, normalisée sur les tokens autorisés après
+   tous les masques, **calculée exactement** (logsumexp complet sur la zone permise, sans
+   l'approximation candidats > max−20 du TS — écart attendu vs TS < 1,1e-4 relative, la borne
+   validée).
+
+Les gardes anti-boucle et la coupe du motif restent en TS (elles portent sur la séquence, pas
+sur les scores). Ops ajoutées in-graph (masked_fill, ~8-12 masques, argmax, logsumexp) : non
+délégables XNNPACK mais CPU natif, compte fixe ~15 ops — à confirmer au profil par op.
+
+**Validation** : 0 différence de tokens sur les 27 fenêtres en Python sur le Mac (module eager),
+puis sur le Pixel avec le protocole thermique (`docs/protocole-bench-device.md`). Tests Python
+dédiés : un token supprimé du côté texte qui **fait basculer la règle de masse** (inclus dans le
+gate mais jamais choisi), un supprimé jamais choisi même meilleur du côté texte, et un **pas en
+segment ouvert** (zone texte réduite à `[eosId, timestampBegin)`) : gate sur ce sous-ensemble,
+bascule vers les timestamps quand la masse ts domine, EOS choisi sinon. **Assertion
+à l'export** : le masque constant des suppressions ne couvre jamais tout le vocabulaire (sinon
+l'argmax in-graph rendrait un -inf arbitraire là où le TS lève `AsrException`). **Le prochain
+bench device inclut un profil par opération** (procédure mesure B : `analyze_etdump.py`) pour
+confirmer que les ops ajoutées coûtent bien l'ordre de la milliseconde. Combinaison avec la
+fusion des ops (mesure B) dans le même ré-export si elle ne retarde pas la validation, sinon
+deux ré-exports successifs.
+
+Gain estimé : politique JS −22,8 ms, copies et allocations JSI −0,4 à −0,6 ms, ops in-graph
++3 à 4,5 ms → **~104 → ~85-88 ms/pas au plateau, RTF ~1,17 → ~0,95-1,0** (le surcoût par op de
+la mesure B est instrumenté, donc surestimé).
+
+### A1 — la boucle dans le worklet (après C)
+
+Conception : **fonctions pures + host objects + plain data**, jamais de classes TS dans le
+worklet (l'état vit dans les host objects et les locales de la fonction ; gardes anti-boucle et
+coupe du motif = fonctions pures sur arrays ; Zod reste côté UI). P6.1 réduit à un dispatch
+`'worklet'` qui appelle `loadModel` + un `execute` RNE et revient avec un scalaire — il ne
+teste plus nos classes, uniquement la chaîne Metro/plugin/JSI déjà prouvée par RNE. Résidus à
+confirmer au P6.1 : auto-workletisation de nos fonctions pures, coexistence avec
+`unstable_transformProfile: 'hermes-stable'` (repli : factory worklet qui instancie dans le
+worklet). Après C, les classes `TokenRules`/`ForbiddenTokens`/`TokenScores`/`NextTokenZones`
+ont quitté le chemin device : le worklet porte encore moins d'état. Contrat `AsrEngine`
+inchangé en signature ; une transcription à la fois (un modèle, un worklet) à formaliser en
+commentaire. Relevé VmRSS périodique pendant tout le chantier (question ouverte §3).
