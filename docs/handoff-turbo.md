@@ -4,6 +4,35 @@
 > Mettre à jour ce fichier à chaque fin d'étape. Complément de `docs/handoff-decoupage-v3.md`
 > (découpe v3) et de `TODO.md` M1 (état turbo détaillé et daté).
 
+## État au 15/11/2026
+
+- **Commits des passes de renommage (branche `sauvegarde/pipeline-asr-v3`)** : `6920e26` (P1+P2 noms
+  finaux), `d96ca2d` (fix masque actif + test non-régression), `9db4f75` (glossaire), `6bb6975`
+  (**P3+P4 fusionnés** — la réécriture fichier par fichier rend les deux passes interdépendantes :
+  les écrans P3 importent déjà `Screen/Display` et réciproquement ; un seul état compilable.
+  Patient, TherapistAccessStatus, Screen/Display/, AppStartup, TherapistAccount, nbRetries ;
+  correspondances D+A listées dans le message ; note retry_count en TODO §2 — pas de migration).
+- **Étape 4 faite (15/11, commitée après corrections de F.)** :
+  - `WhisperEngine` (`Asr/Whisper/WhisperEngine.ts`) — contrat `AsrEngine` : profil d'instance
+    (`AsrEngineIdentity` injectée, fin des statiques), langue imposée via `AsrTranscribeOptions`,
+    audio paddé par le moteur (`FixedLengthBuffer.fit`, refus > 30 s), `AsrTranscription` complet.
+  - **Confiance mesurée** : `TokenScores.logProbabilityOf` (ln softmax du token choisi après
+    application des règles) ; un segment porte exp(moyenne des log-probabilités de ses tokens) —
+    base du marquage « incertain », plus jamais 1 constant. `languageProbability` **retirée du
+    contrat** (langue toujours imposée, rien à mesurer) — `AsrTranscription` = segments + langue + report.
+  - **Boucle cassée** : la répétition est coupée du texte (une occurrence du bloc conservé via
+    `cutRepeatedBlock`) et le segment concerné porte `WhisperTranscriber.LOOP_BREAK_CONFIDENCE`
+    (0,2). `WhisperRun` : le transcriber compte ses pas (priming + queue), le cap mémoire
+    (`isTruncated`) et les gardes de boucle (`nbLoopBreaks`) ; `transcribe()` retourne le run.
+  - Ids du bench : `WhisperTurboRunnerFactory` lit `generation_config.json` + `added_tokens.json`
+    (Documents) via `WhisperModelSettings.fromAssets().withSuppressTokens()` — la suppression reste
+    celle de la fixture. **Penser à pousser les 2 json dans Documents à côté des `.pte`.**
+  - Tests : `WhisperEngine.test.ts` (8), `WhisperTranscriber.test.ts` sur `WhisperRun` (texte coupé,
+    confiance 0,2), `TokenScores.logProbabilityOf` (3), harnais partagé
+    `tests/helpers/WhisperTestBackend.ts` (backend .pte factice, émission programmable).
+- Reste T1 : concordance Mac, puis WER device en décodage libre contre la référence continue
+  (144 phrases). Ensuite T2 (catalogue + HardwareGuard), T3 (bascule pipeline), T4 (retrait Parakeet).
+
 ## État au 14/11/2026
 
 ### Turbo Whisper (M1)
@@ -160,8 +189,7 @@
   (renommage subjects→patients) dans un commit docs — réparé par `git reset HEAD~1` + add ciblé
   (`9db4f75`). **Règle : add ciblé fichier par fichier quand F. travaille en parallèle.**
 - Suite complète verte : 134 suites / 1095 tests + tsc 0 erreur.
-- **Étape 4 en cours** : `WhisperEngine` (contrat `AsrEngine`), langue imposée via
-  `AsrTranscribeOptions`, identité en propriété d'instance — point à F. avant commit.
+- **Étape 4 : voir la section 15/11 ci-dessus (faite).**
 
 - Point de sauvegarde sur branche dédiée : le travail non commité (découpe v3, diarization découplée,
   signature ASR, coffre et routage à trois états, catch silencieux, docs) est découpé en commits

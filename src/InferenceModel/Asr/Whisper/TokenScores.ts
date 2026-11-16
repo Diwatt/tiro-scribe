@@ -37,4 +37,22 @@ export class TokenScores {
 
         return best;
     }
+
+    /** ln of the softmax probability at the picked token over the current
+     * scores — call right after the rules are applied, on the token pickBest
+     * chose (forbidden ids sit at -Infinity and carry zero probability). */
+    public logProbabilityOf(tokenId: number): number {
+        let bestScore = -Infinity;
+        for (const score of this.values) {
+            if (score > bestScore) {
+                bestScore = score;
+            }
+        }
+        let totalWeight = 0;
+        for (const score of this.values) {
+            totalWeight += Math.exp(score - bestScore);
+        }
+
+        return this.values[tokenId] - bestScore - Math.log(totalWeight);
+    }
 }

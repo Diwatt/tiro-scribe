@@ -50,7 +50,6 @@ class FakeEngine implements AsrEngine {
                 new AsrTranscription(
                     [new SpeechSegment(0, durationMs, text, 1)],
                     'fr',
-                    null,
                     new AsrTranscribeReport(1, 1, 1, false, 0, 3),
                 ),
             );
