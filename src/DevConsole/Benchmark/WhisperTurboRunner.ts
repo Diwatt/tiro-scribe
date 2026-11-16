@@ -278,9 +278,7 @@ export class WhisperTurboRunner {
 
         // the reference sequences were generated with the HF token rules
         // applied BEFORE the pick: compare like against like
-        this.tokenRules.apply(scores, generatedTokens, isFirstGeneratedStep, mode);
-
-        return scores.pickBest();
+        return this.tokenRules.decideNextToken(scores, generatedTokens, isFirstGeneratedStep, mode).token;
     }
 
     private describeMethods(): void {
