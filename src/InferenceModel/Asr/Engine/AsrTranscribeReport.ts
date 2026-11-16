@@ -3,7 +3,8 @@
  * timings and the WER debugging: program call counts, emitted token count,
  * whether the engine stopped without a clean end (memory cap or broken loop),
  * the loop breaks and where the last one was cut (window time of the last
- * emitted timestamp, null when none was emitted), and the call wall time.
+ * emitted timestamp, null when none was emitted), the encode/decode wall time
+ * split and the call wall time.
  */
 export class AsrTranscribeReport {
     public constructor(
@@ -13,6 +14,8 @@ export class AsrTranscribeReport {
         public readonly isTruncated: boolean,
         public readonly nbLoopBreaks: number,
         public readonly loopBreakMs: number | null,
+        public readonly encodeMs: number,
+        public readonly decodeMs: number,
         public readonly wallMs: number,
     ) {}
 }

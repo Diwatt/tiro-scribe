@@ -53,6 +53,7 @@ export class ParakeetEngine implements AsrEngine {
         return new AsrTranscription(
             [segment],
             metric.languageTag,
+            metric.tokenIds,
             new AsrTranscribeReport(
                 1,
                 metric.decoderSteps,
@@ -60,6 +61,8 @@ export class ParakeetEngine implements AsrEngine {
                 false,
                 0,
                 null,
+                metric.melMs + metric.encoderMs,
+                metric.decoderMs,
                 Date.now() - startedAtMs,
             ),
         );
