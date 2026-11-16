@@ -78,6 +78,7 @@ describe(WhisperEngine, () => {
         expect(transcription.report.nbGeneratedTokens).toBe(7);
         expect(transcription.report.isTruncated).toBe(false);
         expect(transcription.report.nbLoopBreaks).toBe(0);
+        expect(transcription.report.loopBreakMs).toBeNull();
         expect(transcription.report.wallMs).toBeGreaterThanOrEqual(0);
     });
 
@@ -90,19 +91,27 @@ describe(WhisperEngine, () => {
         const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscribeOptions('fr'));
 
         expect(transcription.report.isTruncated).toBe(true);
+        expect(transcription.report.nbLoopBreaks).toBe(0);
+        expect(transcription.report.loopBreakMs).toBeNull();
         expect(transcription.report.nbGeneratedTokens).toBe(253);
     });
 
-    it('cuts a broken repetition loop and marks its segment as low confidence', async () => {
+    it('cuts a stuck loop and reports its window position', async () => {
         const backend = new WhisperTestBackend();
-        backend.tokensToEmit = [0, 0, 50365, ...new Array<number>(30).fill(300)];
+        backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, ...new Array<number>(40).fill(300)];
         const engine = await makeEngine(backend);
 
         const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscribeOptions('fr'));
 
         expect(transcription.report.nbLoopBreaks).toBe(1);
-        expect(transcription.segments[0].text).toBe(' premiere premiere');
-        expect(transcription.segments[0].confidence).toBe(WhisperTranscriber.LOOP_BREAK_CONFIDENCE);
+        expect(transcription.report.loopBreakMs).toBe(1000);
+        expect(transcription.report.isTruncated).toBe(true);
+        expect(transcription.segments).toHaveLength(2);
+        expect(transcription.segments[1]).toMatchObject({
+            startMs: 1000,
+            text: ' premiere',
+        });
+        expect(transcription.segments[1].confidence).toBe(WhisperTranscriber.LOOP_BREAK_CONFIDENCE);
     });
 
     it('rejects audio longer than the 30 s window', async () => {

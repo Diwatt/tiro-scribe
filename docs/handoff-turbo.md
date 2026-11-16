@@ -30,8 +30,23 @@
   - Tests : `WhisperEngine.test.ts` (8), `WhisperTranscriber.test.ts` sur `WhisperRun` (texte coupé,
     confiance 0,2), `TokenScores.logProbabilityOf` (3), harnais partagé
     `tests/helpers/WhisperTestBackend.ts` (backend .pte factice, émission programmable).
+- **Audit des gardes anti-boucle (15/11, à la demande de F.)** : script `fixtures-local/measure_loop_guards.py`
+  (réplique 1:1 de la boucle TS sous les .pte int8 v2, double passe gardée/libre) →
+  `fixtures-local/loop_guards_v3_report.json`. Résultats sur les 27 fenêtres v3 : l'ancienne garde
+  compression (> 1,35 sur tokens distincts) coupait **16/27 fenêtres saines à tort** (plancher du
+  français : 1,39 ; max sain 2,13) ; la garde bloc (3×/2×) coupait une reprise réelle (« mais je » ×3) ;
+  parole saine ≤ 3 répétitions de bloc ; la seule vraie boucle = w16 (ratio 16,0, « Oui » ×15 **après**
+  la fin de la parole — rien de perdu) ; le gzip texte HF n'aurait jamais tiré, même dessus.
+  **Refonte décidée (go F.)** : garde bloc supprimée, pas de filet gzip (lib inutile sur téléphone),
+  critère unique ratio tokens-distincts > 5 (`LOOP_COMPRESSION_RATIO`, ajustable), coupure à
+  l'occurrence unique du motif, `LOOP_BREAK_CONFIDENCE` sur le segment, `isTruncated` vrai, et
+  **`loopBreakMs`** (temps du dernier timestamp) ajouté à `AsrTranscribeReport`/`WhisperRun` pour
+  repérer une boucle en milieu de fenêtre. Pistes conditionnelles (relance depuis le dernier
+  timestamp, texte daté au-delà du VAD) notées en TODO M1. Seuils à revalider sur la référence
+  continue et le corpus clinique.
 - Reste T1 : concordance Mac, puis WER device en décodage libre contre la référence continue
   (144 phrases). Ensuite T2 (catalogue + HardwareGuard), T3 (bascule pipeline), T4 (retrait Parakeet).
+  **Bench device de décodage libre sur les 27 fenêtres v3 contre les décodages Mac v3 : go F., à construire.**
 
 ## État au 14/11/2026
 

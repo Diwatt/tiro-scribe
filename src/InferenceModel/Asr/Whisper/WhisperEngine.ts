@@ -81,6 +81,7 @@ export class WhisperEngine implements AsrEngine {
                 run.nbGeneratedTokens,
                 run.isTruncated,
                 run.nbLoopBreaks,
+                run.loopBreakMs,
                 Date.now() - startedAtMs,
             ),
         );
