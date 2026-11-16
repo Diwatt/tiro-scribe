@@ -24,7 +24,8 @@ export enum TimestampsMode {
  * the confidence sums the mass around the winner. The order mirrors the HF
  * processors that generated the references: grammar regions first, gate on
  * the raw scores (a suppressed token still carries weight there), suppression
- * applied to the pick only.
+ * applied to the pick only. The candidate buffers and the returned decision
+ * are reused between steps: nothing is allocated per token.
  */
 export class TokenRules {
     /** Scores further than this from the best one carry a weight below e^-20
@@ -33,6 +34,9 @@ export class TokenRules {
     public static readonly CONFIDENCE_CUTOFF = 20;
     private static readonly CANDIDATE_REVIEW_LIMIT = 1024;
 
+    private readonly candidateIds: number[] = [];
+    private readonly candidateScores: number[] = [];
+    private readonly decision = new NextTokenDecision();
     private readonly forbiddenTokens: ForbiddenTokens;
     private readonly timestampRules: TimestampRules;
 
@@ -52,8 +56,9 @@ export class TokenRules {
             mode === TimestampsMode.WithTimestamps
                 ? this.timestampRules.allowedRegions(generatedTokens, isFirstGeneratedStep, scores.getNbTokens())
                 : NextTokenZones.wholeVocabulary(scores.getNbTokens());
-        const candidates: { tokenId: number; score: number }[] = [];
-        const text = this.scanTextRegion(scores.values, zones, isFirstGeneratedStep, mode, candidates);
+        this.candidateIds.length = 0;
+        this.candidateScores.length = 0;
+        const text = this.scanTextRegion(scores.values, zones, isFirstGeneratedStep, mode);
         const timestamps = this.scanTimestampRegion(scores.values, zones);
         // the gate closes the text side when the timestamp region outweighs
         // the best text token: the winner is then the best timestamp even
@@ -61,44 +66,36 @@ export class TokenRules {
         // Otherwise a tie goes to the lowest id, and text ids sit below
         // timestamp ids
         const isTimestampDominant = timestamps.logSumExp > text.bestGateTextScore;
-        const chosen =
-            isTimestampDominant || timestamps.bestTimestampScore > text.bestTextScore
-                ? { tokenId: timestamps.bestTimestampId, score: timestamps.bestTimestampScore }
-                : { tokenId: text.bestTextId, score: text.bestTextScore };
-        if (chosen.tokenId < 0) {
+        let chosenTokenId: number;
+        let chosenScore: number;
+        if (isTimestampDominant || timestamps.bestTimestampScore > text.bestTextScore) {
+            chosenTokenId = timestamps.bestTimestampId;
+            chosenScore = timestamps.bestTimestampScore;
+        } else {
+            chosenTokenId = text.bestTextId;
+            chosenScore = text.bestTextScore;
+        }
+        if (chosenTokenId < 0) {
             throw new AsrException('Whisper decode step found no allowed token: the rules forbid the whole vocabulary');
         }
+        const logProbability = this.logProbabilityOf(chosenScore, timestamps.logSumExp, isTimestampDominant);
+        this.decision.prepare(chosenTokenId, logProbability);
 
-        return new NextTokenDecision(
-            chosen.tokenId,
-            this.logProbabilityOf(chosen.score, candidates, timestamps.logSumExp, isTimestampDominant),
-        );
+        return this.decision;
     }
 
-    private collectCandidate(
-        candidates: { tokenId: number; score: number }[],
-        tokenId: number,
-        score: number,
-        bestTextScore: number,
-    ): void {
-        if (score <= bestTextScore - TokenRules.CONFIDENCE_CUTOFF) {
-            return;
-        }
-        candidates.push({ tokenId, score });
-        if (candidates.length === TokenRules.CANDIDATE_REVIEW_LIMIT) {
-            this.keepClosest(candidates, bestTextScore);
-        }
-    }
-
-    private keepClosest(candidates: { tokenId: number; score: number }[], bestScore: number): void {
+    private keepClosest(bestScore: number): void {
         const cutoff = bestScore - TokenRules.CONFIDENCE_CUTOFF;
         let nbKept = 0;
-        for (const candidate of candidates) {
-            if (candidate.score > cutoff) {
-                candidates[nbKept++] = candidate;
+        for (let index = 0; index < this.candidateIds.length; index++) {
+            if (this.candidateScores[index] > cutoff) {
+                this.candidateIds[nbKept] = this.candidateIds[index];
+                this.candidateScores[nbKept] = this.candidateScores[index];
+                nbKept += 1;
             }
         }
-        candidates.length = nbKept;
+        this.candidateIds.length = nbKept;
+        this.candidateScores.length = nbKept;
     }
 
     /** ln of the model's probability at the chosen token: the summed mass of
@@ -106,17 +103,12 @@ export class TokenRules {
      * carries its whole region as one already-summed mass. When the gate
      * closed the text side, its candidates leave the sum like in the
      * reference, which zeroes the region. */
-    private logProbabilityOf(
-        chosenScore: number,
-        candidates: readonly { tokenId: number; score: number }[],
-        timestampsLogSumExp: number,
-        isTimestampDominant: boolean,
-    ): number {
+    private logProbabilityOf(chosenScore: number, timestampsLogSumExp: number, isTimestampDominant: boolean): number {
         let weightSum = 0;
         if (!isTimestampDominant) {
-            for (const candidate of candidates) {
-                if (candidate.score > chosenScore - TokenRules.CONFIDENCE_CUTOFF) {
-                    weightSum += Math.exp(candidate.score - chosenScore);
+            for (const score of this.candidateScores) {
+                if (score > chosenScore - TokenRules.CONFIDENCE_CUTOFF) {
+                    weightSum += Math.exp(score - chosenScore);
                 }
             }
         }
@@ -144,17 +136,22 @@ export class TokenRules {
         zones: NextTokenZones,
         isFirstGeneratedStep: boolean,
         mode: TimestampsMode,
-        candidates: { tokenId: number; score: number }[],
     ): {
         bestGateTextScore: number;
         bestTextId: number;
         bestTextScore: number;
     } {
+        const suppressLookup = this.forbiddenTokens.suppressLookupFor(values.length);
+        const beginSuppressLookup = isFirstGeneratedStep
+            ? this.forbiddenTokens.beginSuppressLookupFor(values.length)
+            : null;
+        const isTimestampsMode = mode === TimestampsMode.WithTimestamps;
+        const noTimestampsId = this.modelSettings.noTimestampsId;
         let bestGateTextScore = -Infinity;
         let bestTextId = -1;
         let bestTextScore = -Infinity;
         for (let tokenId = zones.textFirstId; tokenId < zones.textEndId; tokenId++) {
-            if (mode === TimestampsMode.WithTimestamps && tokenId === this.modelSettings.noTimestampsId) {
+            if (isTimestampsMode && tokenId === noTimestampsId) {
                 continue;
             }
             const score = values[tokenId];
@@ -163,14 +160,20 @@ export class TokenRules {
                 // carries weight here, like in the reference
                 bestGateTextScore = score;
             }
-            if (this.forbiddenTokens.isForbiddenAt(tokenId, isFirstGeneratedStep, values.length)) {
+            if (suppressLookup[tokenId] === 1 || (beginSuppressLookup !== null && beginSuppressLookup[tokenId] === 1)) {
                 continue;
             }
             if (score > bestTextScore) {
                 bestTextScore = score;
                 bestTextId = tokenId;
             }
-            this.collectCandidate(candidates, tokenId, score, bestTextScore);
+            if (score > bestTextScore - TokenRules.CONFIDENCE_CUTOFF) {
+                this.candidateIds.push(tokenId);
+                this.candidateScores.push(score);
+                if (this.candidateIds.length === TokenRules.CANDIDATE_REVIEW_LIMIT) {
+                    this.keepClosest(bestTextScore);
+                }
+            }
         }
 
         return { bestGateTextScore, bestTextId, bestTextScore };
