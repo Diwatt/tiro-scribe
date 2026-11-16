@@ -1,5 +1,16 @@
+import { GrammarState } from './GrammarState';
 import { NextTokenZones } from './NextTokenZones';
 import type { WhisperModelSettings } from './WhisperModelSettings';
+
+/**
+ * TimestampsMode - which prompt family a window decodes with: timestamps
+ * (text interleaved with per-segment `<|0.00|>`-style tokens) or notimestamps
+ * (plain text for the whole window).
+ */
+export enum TimestampsMode {
+    WithTimestamps = 'timestamps',
+    WithoutTimestamps = 'notimestamps',
+}
 
 /**
  * TimestampRules – The timestamp grammar of a Whisper decode, with the exact
@@ -57,6 +68,26 @@ export class TimestampRules {
 
     private isTimestamp(tokens: readonly number[], index: number): boolean {
         return tokens[index] >= this.modelSettings.timestampBeginId;
+    }
+
+    /** The grammar state decode_step_policy reads, derived from the generated
+     * tokens with the same semantics as allowedRegions (HF counts the
+     * penultimate token as a timestamp while fewer than two were generated). */
+    public grammarStateFor(
+        generatedTokens: readonly number[],
+        isFirstGeneratedStep: boolean,
+        mode: TimestampsMode,
+    ): GrammarState {
+        const lastIsTimestamp = generatedTokens.length >= 1 && this.isTimestamp(generatedTokens, generatedTokens.length - 1);
+        const penultimateIsTimestamp = generatedTokens.length < 2 || this.isTimestamp(generatedTokens, generatedTokens.length - 2);
+        const lastTimestampId = this.lastProducedTimestamp(generatedTokens);
+        return new GrammarState(
+            lastIsTimestamp,
+            penultimateIsTimestamp,
+            lastTimestampId === null ? -1 : lastTimestampId,
+            isFirstGeneratedStep,
+            mode === TimestampsMode.WithTimestamps,
+        );
     }
 
     private lastProducedTimestamp(tokens: readonly number[]): number | null {
