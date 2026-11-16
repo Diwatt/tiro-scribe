@@ -1,3 +1,4 @@
+import { AudioFormat } from '@/Core/AudioFormat';
 import { SpectrogramException } from '@/Exception';
 import { MelGeometryOptions } from './MelGeometryOptions';
 
@@ -7,7 +8,7 @@ import { MelGeometryOptions } from './MelGeometryOptions';
  * preemphasis.
  */
 export class LogMelSpectrogramOptions extends MelGeometryOptions {
-    public static readonly DEFAULT_SAMPLE_RATE_HZ = 16000;
+    public static readonly DEFAULT_SAMPLE_RATE_HZ = AudioFormat.SAMPLE_RATE_HZ;
     public static readonly DEFAULT_NB_BANDS = 128;
     public static readonly DEFAULT_FRAME_SHIFT_MS = 10;
     public static readonly DEFAULT_FRAME_LENGTH_MS = 25;

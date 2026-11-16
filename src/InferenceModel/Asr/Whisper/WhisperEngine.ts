@@ -1,10 +1,11 @@
+import { AudioFormat } from '@/Core/AudioFormat';
 import { AsrException } from '@/Exception';
 import { FixedLengthBuffer } from '@/InferenceModel/ExecuTorch';
 import type { AsrEngine } from '../AsrEngine';
-import { AsrEngineProfile } from '../Engine/AsrEngineProfile';
 import type { AsrEngineIdentity } from '../Engine/AsrEngineIdentity';
-import { AsrTranscribeReport } from '../Engine/AsrTranscribeReport';
+import { AsrEngineProfile } from '../Engine/AsrEngineProfile';
 import type { AsrTranscribeOptions } from '../Engine/AsrTranscribeOptions';
+import { AsrTranscribeReport } from '../Engine/AsrTranscribeReport';
 import { AsrTranscription } from '../Engine/AsrTranscription';
 import { TokenRules } from './TokenRules';
 import { WhisperModel } from './WhisperModel';
@@ -20,9 +21,8 @@ import { WhisperTranscriber } from './WhisperTranscriber';
  * the deployed bundle, never a class static.
  */
 export class WhisperEngine implements AsrEngine {
-    public static readonly SAMPLE_RATE_HZ = 16_000;
     /** Longest audio a single transcribe accepts: the frozen 30 s window. */
-    public static readonly MAX_AUDIO_MS = (WhisperModel.WAVEFORM_SAMPLES / WhisperEngine.SAMPLE_RATE_HZ) * 1000;
+    public static readonly MAX_AUDIO_MS = (WhisperModel.WAVEFORM_SAMPLES / AudioFormat.SAMPLE_RATE_HZ) * 1000;
 
     private transcriber: WhisperTranscriber | null = null;
 
@@ -99,7 +99,7 @@ export class WhisperEngine implements AsrEngine {
     }
 
     private static validateAudioLength(audio: Float32Array): void {
-        const durationMs = (audio.length / WhisperEngine.SAMPLE_RATE_HZ) * 1000;
+        const durationMs = AudioFormat.durationMsOf(audio.length);
         if (durationMs > WhisperEngine.MAX_AUDIO_MS) {
             throw new AsrException(
                 `Whisper accepts at most ${WhisperEngine.MAX_AUDIO_MS} ms of audio, got ${Math.round(durationMs)} ms`,

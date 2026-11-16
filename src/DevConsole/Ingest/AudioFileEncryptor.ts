@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
 import { SecureRecorder } from 'secure-recorder';
+import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { PcmSampleConverter } from '@/Math';
@@ -26,9 +27,7 @@ import { WavHeader } from './WavHeader';
  */
 export class AudioFileEncryptor {
     /** Raw PCM sources are assumed s16le mono 16 kHz (scanner convention): 16 000 samples/s × 2 bytes. */
-    private static readonly PCM_BYTES_PER_MS =
-        AudioSegmentExtractor.SAMPLES_PER_MS * PcmSampleConverter.BYTES_PER_SAMPLE;
-    public static readonly WAV_SAMPLE_RATE_HZ = 16000;
+    private static readonly PCM_BYTES_PER_MS = AudioFormat.SAMPLES_PER_MS * PcmSampleConverter.BYTES_PER_SAMPLE;
     /** RIFF headers (fmt + optional LIST chunks before data) stay far below this bound. */
     public static readonly WAV_HEADER_READ_BYTES = 1024;
 
@@ -38,7 +37,7 @@ export class AudioFileEncryptor {
     ) {}
 
     public static durationFromSamples(nbSamples: number): number {
-        return nbSamples / AudioSegmentExtractor.SAMPLES_PER_MS;
+        return AudioFormat.durationMsOf(nbSamples);
     }
 
     public static durationFromMono16kPcmBytes(nbBytes: number): number {
@@ -121,7 +120,7 @@ export class AudioFileEncryptor {
             header.isPcm &&
             header.isSupportedBitDepth &&
             header.channels === WavHeader.MONO_CHANNELS &&
-            header.sampleRate === AudioFileEncryptor.WAV_SAMPLE_RATE_HZ;
+            header.sampleRate === AudioFormat.SAMPLE_RATE_HZ;
         if (!isCanonical) {
             throw new SourceIngestException(
                 `Unsupported WAV format: ${header.sampleRate} Hz, ${header.channels} channel(s), ${header.bitsPerSample}-bit. Resample to 16 kHz mono 16-bit PCM first.`,

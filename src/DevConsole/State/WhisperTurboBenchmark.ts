@@ -1,5 +1,6 @@
 import { observable } from '@legendapp/state';
 import { File, Paths } from 'expo-file-system';
+import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { WhisperTurboRunner } from '../Benchmark/WhisperTurboRunner';
@@ -25,8 +26,6 @@ export class WhisperTurboBenchmark {
     /** Run archive written next to the inputs: per-window encode stats in execution
      * order (thermal-drift analysis, bench 3.4). */
     private static readonly RESULTS_FILE = 'whisper_bench_results.json';
-    private static readonly SAMPLE_RATE_HZ = 16_000;
-    private static readonly MS_PER_SECOND = 1000;
     /** Thermal break between the two decoding modes so the second one starts
      * from a cool SoC — a 10 min wall-clock pause, injected shorter in tests. */
     public static readonly COOLDOWN_BETWEEN_MODES_MS = 600_000;
@@ -220,7 +219,7 @@ export class WhisperTurboBenchmark {
     private totalAudioDurationMs(waveforms: ReadonlyMap<string, Float32Array>): number {
         let totalMs = 0;
         for (const waveform of waveforms.values()) {
-            totalMs += (waveform.length / WhisperTurboBenchmark.SAMPLE_RATE_HZ) * WhisperTurboBenchmark.MS_PER_SECOND;
+            totalMs += AudioFormat.durationMsOf(waveform.length);
         }
 
         return totalMs;
