@@ -2,19 +2,9 @@ import { AsrException } from '@/Exception';
 import { ForbiddenTokens } from './ForbiddenTokens';
 import { NextTokenDecision } from './NextTokenDecision';
 import { NextTokenZones } from './NextTokenZones';
-import { TimestampRules } from './TimestampRules';
+import { TimestampRules, TimestampsMode } from './TimestampRules';
 import type { TokenScores } from './TokenScores';
 import type { WhisperModelSettings } from './WhisperModelSettings';
-
-/**
- * TimestampsMode - which prompt family a window decodes with: timestamps
- * (text interleaved with per-segment `<|0.00|>`-style tokens) or notimestamps
- * (plain text for the whole window).
- */
-export enum TimestampsMode {
-    WithTimestamps = 'timestamps',
-    WithoutTimestamps = 'notimestamps',
-}
 
 /**
  * TokenRules – Decides in ONE pass over the model scores which token comes

@@ -102,7 +102,7 @@ describe(WhisperEngine, () => {
 
     it('cuts a stuck loop and reports its window position', async () => {
         const backend = new WhisperTestBackend();
-        backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, ...new Array<number>(40).fill(300)];
+        backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, 50415, ...new Array<number>(40).fill(300)];
         const engine = await makeEngine(backend);
 
         const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscribeOptions('fr'));
