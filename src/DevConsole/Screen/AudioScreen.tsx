@@ -12,6 +12,7 @@ import { SpectrogramBench } from '../State/SpectrogramBench';
 import { SpectrogramParity } from '../State/SpectrogramParity';
 import { SpeechToTextBenchmark } from '../State/SpeechToTextBenchmark';
 import { VadPitchSmoke } from '../State/VadPitchSmoke';
+import { WhisperFreeDecodeBenchmark } from '../State/WhisperFreeDecodeBenchmark';
 import { WhisperTurboBenchmark } from '../State/WhisperTurboBenchmark';
 import { AsrBenchmarkCard } from './AsrBenchmarkCard';
 import { AudioFilesCard } from './AudioFilesCard';
@@ -21,6 +22,7 @@ import { SpectrogramBenchCard } from './SpectrogramBenchCard';
 import { SpectrogramParityCard } from './SpectrogramParityCard';
 import { TherapistOnboardingCard } from './TherapistOnboardingCard';
 import { VadPitchSmokeCard } from './VadPitchSmokeCard';
+import { WhisperFreeDecodeCard } from './WhisperFreeDecodeCard';
 import { WhisperTurboBenchCard } from './WhisperTurboBenchCard';
 
 type DevConsoleTab = 'psy' | 'encounters' | 'benchmark' | 'ingest';
@@ -44,6 +46,7 @@ export const AudioScreen = observer((): React.JSX.Element => {
     const vadPitchSmoke = Container.get(VadPitchSmoke);
     const encounterTranscribe = Container.get(EncounterTranscribe);
     const whisperTurboBenchmark = Container.get(WhisperTurboBenchmark);
+    const whisperFreeDecodeBenchmark = Container.get(WhisperFreeDecodeBenchmark);
 
     const isLoading = state.state$.isLoading.get();
     const files = state.state$.files.get();
@@ -59,6 +62,7 @@ export const AudioScreen = observer((): React.JSX.Element => {
     const asrWavPath = asrBenchmark.wavPath$.get();
     const asrLanguage = asrBenchmark.language$.get();
     const whisperSnapshot = whisperTurboBenchmark.state$.get();
+    const whisperFreeSnapshot = whisperFreeDecodeBenchmark.state$.get();
 
     const smokeWavPath = vadPitchSmoke.voiceWavPath$.get();
     const smokeSnapshot = vadPitchSmoke.state$.get();
@@ -103,6 +107,10 @@ export const AudioScreen = observer((): React.JSX.Element => {
     const runWhisperTurboBench = React.useCallback((): void => {
         whisperTurboBenchmark.runFromDefaults().catch(() => undefined);
     }, [whisperTurboBenchmark]);
+
+    const runWhisperFreeDecode = React.useCallback((): void => {
+        whisperFreeDecodeBenchmark.runFromDefaults().catch(() => undefined);
+    }, [whisperFreeDecodeBenchmark]);
 
     const runEncounterDiarize = React.useCallback((): void => {
         encounterTranscribe.diarizeLast().catch(() => undefined);
@@ -165,6 +173,14 @@ export const AudioScreen = observer((): React.JSX.Element => {
                 error={whisperSnapshot.error}
                 result={whisperSnapshot.result}
                 onRun={runWhisperTurboBench}
+            />
+
+            <WhisperFreeDecodeCard
+                isLoading={whisperFreeSnapshot.isLoading}
+                status={whisperFreeSnapshot.status}
+                error={whisperFreeSnapshot.error}
+                result={whisperFreeSnapshot.result}
+                onRun={runWhisperFreeDecode}
             />
 
             <AsrBenchmarkCard
