@@ -1,6 +1,7 @@
 import { observable } from '@legendapp/state';
 import { z } from 'zod';
 import { File, Paths } from 'expo-file-system';
+import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { AsrTranscribeOptions, WhisperEngine } from '@/InferenceModel/Asr';
@@ -27,8 +28,6 @@ export class WhisperFreeDecodeBenchmark {
     private static readonly DEFAULT_STATE_FILE = 'turbo_state_xnnpack_8da8w-v2.pte';
     private static readonly DEFAULT_WINDOW_DIRECTORY = 'podcast_windows_v3';
     private static readonly RESULTS_FILE = 'free_decode_v3_results.json';
-    private static readonly SAMPLE_RATE_HZ = 16_000;
-    private static readonly MS_PER_SECOND = 1000;
     private static readonly LANGUAGE = 'fr';
     private static readonly WINDOW_MANIFEST_SCHEMA = z.object({ window: z.number() }).array();
 
@@ -90,8 +89,7 @@ export class WhisperFreeDecodeBenchmark {
                     new AsrTranscribeOptions(WhisperFreeDecodeBenchmark.LANGUAGE),
                 );
                 const wallMs = Date.now() - startedAtMs;
-                const audioMs = (waveform.length / WhisperFreeDecodeBenchmark.SAMPLE_RATE_HZ) *
-                    WhisperFreeDecodeBenchmark.MS_PER_SECOND;
+                const audioMs = AudioFormat.durationMsOf(waveform.length);
                 audioDurationMs += audioMs;
                 totalWallMs += wallMs;
                 windowResults.push(

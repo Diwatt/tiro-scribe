@@ -1,5 +1,6 @@
 import { observable } from '@legendapp/state';
 import { Paths } from 'expo-file-system';
+import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Asr } from '@/InferenceModel/Model';
@@ -22,7 +23,6 @@ import { PcmSampleConverter } from '@/Math';
 export class SpectrogramParity {
     public static readonly MAX_ABS_DIFF_THRESHOLD = 0.001;
     public static readonly COSINE_SIMILARITY_THRESHOLD = 0.9999;
-    public static readonly SAMPLE_RATE_HZ = 16000;
     public static readonly NUM_MEL_BINS = AsrMelSpectrogram.NUM_MELS;
     public static readonly FRAME_SHIFT_MS = 10;
     public static readonly FRAME_LENGTH_MS = 25;
@@ -73,7 +73,7 @@ export class SpectrogramParity {
 
             const pcm16 = this.converter.float32ToInt16(pcm);
             const options = LogMelSpectrogramOptions.create(
-                SpectrogramParity.SAMPLE_RATE_HZ,
+                AudioFormat.SAMPLE_RATE_HZ,
                 SpectrogramParity.NUM_MEL_BINS,
                 SpectrogramParity.FRAME_SHIFT_MS,
                 SpectrogramParity.FRAME_LENGTH_MS,

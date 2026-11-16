@@ -1,4 +1,5 @@
 import { observable } from '@legendapp/state';
+import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { AsrMelSpectrogram } from '@/InferenceModel/Asr';
@@ -13,7 +14,6 @@ import { SourceIngestException } from '../Ingest/SourceIngestException';
  * (real-time factor) over the ASR window length.
  */
 export class SpectrogramBench {
-    public static readonly SAMPLE_RATE_HZ = 16000;
     public static readonly BENCH_TONE_HZ = 440;
     public static readonly BENCH_TONE_AMPLITUDE = 0.1;
     public static readonly MEL_AUDIO_SECONDS = 28;
@@ -53,12 +53,12 @@ export class SpectrogramBench {
     }
 
     public synthesizeToneForSeconds(audioSeconds: number): Float32Array {
-        const nbSamples = Math.floor(audioSeconds * SpectrogramBench.SAMPLE_RATE_HZ);
+        const nbSamples = Math.floor(audioSeconds * AudioFormat.SAMPLE_RATE_HZ);
         const signal = new Float32Array(nbSamples);
         for (let index = 0; index < nbSamples; index += 1) {
             signal[index] =
                 SpectrogramBench.BENCH_TONE_AMPLITUDE *
-                Math.sin((2 * Math.PI * SpectrogramBench.BENCH_TONE_HZ * index) / SpectrogramBench.SAMPLE_RATE_HZ);
+                Math.sin((2 * Math.PI * SpectrogramBench.BENCH_TONE_HZ * index) / AudioFormat.SAMPLE_RATE_HZ);
         }
 
         return signal;

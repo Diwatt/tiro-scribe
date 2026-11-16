@@ -1,5 +1,6 @@
 import * as Device from 'expo-device';
 import { SecureRecorder } from 'secure-recorder';
+import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { VoiceCalibrationRecorder } from '@/Service/VoiceCalibrationRecorder';
 import { createFakeRecorder } from '../helpers/FakeVoiceRecorder';
@@ -171,7 +172,7 @@ describe('VoiceCalibrationRecorder', () => {
         const fakeRecorder = createFakeRecorder();
         const recorder = new VoiceCalibrationRecorder(mockLogger, (_: string) => fakeRecorder);
 
-        const expectedSamples = (VoiceCalibrationRecorder as any).SAMPLE_RATE * 1; // 1s
+        const expectedSamples = AudioFormat.nbSamplesOf(1000); // 1s
         await recorder.capture(1000);
         const pcm = await recorder.getPcm();
 
