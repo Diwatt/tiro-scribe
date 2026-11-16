@@ -1,0 +1,11 @@
+# Pinned Python dependencies for the Whisper .pte export and validation tools.
+# The venv lives outside the repo (fixtures-local/.venv, git-ignored):
+#   fixtures-local/.venv/bin/python -m pip install -r tools/requirements.txt
+torch==2.14.1
+torchao==0.18.0
+executorch==1.4.1
+transformers==5.22.1
+numpy==2.5.4
+soundfile==0.14.0
+sentencepiece==0.2.2
+onnxruntime==1.31.1

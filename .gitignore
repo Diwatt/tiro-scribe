@@ -123,6 +123,10 @@ bun.lockb
 # Fixtures audio locales de dev — jamais versionnées
 fixtures-local/
 
+# Venv Python des outils d'export/bench (tools/requirements.txt) — jamais versionné
+tools/.venv/
+__pycache__/
+
 # Modèles Hugging Face locaux (miroir de Diwatt/tiro-scribe-models) — jamais versionnés
 hf/
 .agents/secrets.env
