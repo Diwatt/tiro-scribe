@@ -59,6 +59,7 @@ export class ParakeetEngine implements AsrEngine {
                 metric.tokenIds.length,
                 false,
                 0,
+                null,
                 Date.now() - startedAtMs,
             ),
         );
