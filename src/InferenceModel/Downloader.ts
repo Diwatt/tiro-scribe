@@ -148,14 +148,15 @@ export class Downloader {
 Container.register(Downloader, () => {
     const appConfig = Container.get(AppConfig);
     const logger = Container.get(AppLogger);
-    const repository = Database.getEntityManager().getRepository(DownloadQueue);
 
     return new Downloader(
         logger,
         new ModelArtifactStorage(logger, appConfig),
         new DownloadTaskManager(
             logger,
-            repository,
+            // lazy: the ORM is not ready while the boot graph resolves
+            // (same constraint as the TherapistRepository accessor in AppStartup)
+            () => Database.getEntityManager().getRepository(DownloadQueue),
             new ChecksumVerifier(),
             new ModelArtifactStorage(logger, appConfig),
         ),

@@ -17,9 +17,11 @@ import type { ModelArtifactStorage } from './ModelArtifactStorage';
 export class DownloadTaskManager {
     private readonly activeDownloads: Map<string, DownloadTaskExecutor> = new Map();
 
+    /** The repository provider stays lazy: the ORM only exists after the vault
+     * unlock, while this manager is built with the boot graph. */
     public constructor(
         private readonly logger: AppLogger,
-        private readonly repository: DownloadQueueRepository,
+        private readonly repositoryProvider: () => DownloadQueueRepository,
         private readonly checksumVerifier: ChecksumVerifier,
         private readonly artifactStorage: ModelArtifactStorage,
     ) {}
@@ -52,7 +54,7 @@ export class DownloadTaskManager {
             });
 
             // Save to database
-            await this.repository.persist(downloadEntity);
+            await this.repositoryProvider().persist(downloadEntity);
 
             this.logger.debug(`Added download task to queue: ${downloadEntity.getUuid()} for ${capability}`);
             return downloadEntity;
