@@ -1,12 +1,11 @@
 import { AsrException } from '@/Exception';
 import { SpeechSegment } from '../Transcript/SpeechSegment';
-import { WhisperRun } from './WhisperRun';
-import type { WhisperModelSettings } from './WhisperModelSettings';
-import type { WhisperTextDecoder } from './WhisperTextDecoder';
 import type { TokenRules } from './TokenRules';
 import { TimestampsMode } from './TokenRules';
-import type { TokenScores } from './TokenScores';
 import { WhisperModel } from './WhisperModel';
+import type { WhisperModelSettings } from './WhisperModelSettings';
+import { WhisperRun } from './WhisperRun';
+import type { WhisperTextDecoder } from './WhisperTextDecoder';
 
 /**
  * WhisperTranscriber – Turns one 30 s window of speech into dated transcript
@@ -64,7 +63,10 @@ export class WhisperTranscriber {
         );
     }
 
-    private generateTokens(waveform: Float32Array, languageTag: string): {
+    private generateTokens(
+        waveform: Float32Array,
+        languageTag: string,
+    ): {
         tokenIds: readonly number[];
         tokenLogProbs: readonly number[];
         nbGeneratedTokens: number;
@@ -97,7 +99,7 @@ export class WhisperTranscriber {
             if (position + 1 < prompt.length) {
                 continue;
             }
-            const picked = this.pickToken(scores, generatedTail, true);
+            const picked = this.tokenRules.decideNextToken(scores, generatedTail, true, TimestampsMode.WithTimestamps);
             lastGenerated = picked.token;
             generatedTail.push(picked.token);
             tailLogProbs.push(picked.logProbability);
@@ -129,7 +131,7 @@ export class WhisperTranscriber {
             }
             const scores = this.model.scoreNextTokens(lastGenerated as number, position);
             nbDecodeSteps += 1;
-            const picked = this.pickToken(scores, generatedTail, false);
+            const picked = this.tokenRules.decideNextToken(scores, generatedTail, false, TimestampsMode.WithTimestamps);
             lastGenerated = picked.token;
             generatedTail.push(picked.token);
             tailLogProbs.push(picked.logProbability);
@@ -150,17 +152,6 @@ export class WhisperTranscriber {
             encodeMs,
             decodeMs,
         };
-    }
-
-    private pickToken(
-        scores: TokenScores,
-        generatedTail: readonly number[],
-        isFirstGeneratedStep: boolean,
-    ): { token: number; logProbability: number } {
-        this.tokenRules.apply(scores, generatedTail, isFirstGeneratedStep, TimestampsMode.WithTimestamps);
-        const token = scores.pickBest();
-
-        return { token, logProbability: scores.logProbabilityOf(token) };
     }
 
     /** A tail that keeps reusing the same few tokens is going in circles: the
