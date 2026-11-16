@@ -41,7 +41,7 @@ qui les portent. Une phrase chacun — le détail vit dans le code et dans
 | `WhisperModel.encode(audio)` | l'encoder du modèle (méthode `forward`) |
 | `WhisperModel.memorizeAudio(encodings)` | remplir le cache KV cross-attention (méthode `fill_cross_kv`) |
 | `WhisperModel.scoreNextTokens(token, position)` | une étape de décodage, renvoie les logits (méthode `decode_step`) |
-| `TokenScores.pickBest()` | décodage glouton (argmax) |
+| `TokenRules.decideNextToken(scores, …)` | décodage glouton (argmax) + confiance : choisit le token et mesure sa probabilité en une seule passe |
 | `TokenScores` | les logits du pas : le score de chaque token du vocabulaire |
 | `NextTokenStep` | les entrées d'un pas : token, position, masques d'écriture et de vivacité |
 
@@ -54,10 +54,12 @@ qui les portent. Une phrase chacun — le détail vit dans le code et dans
 | `NextTokenStep` | Les réglages réutilisés d'une étape de génération à la suivante : quel token, où, quelles cases de mémoire. |
 | `WhisperTextDecoder` | Transforme les numéros de tokens en texte lisible, accents compris. |
 | `WhisperModelSettings` | Les réglages et marqueurs lus dans les fichiers du modèle (EOS, timestamps, tokens interdits, langues). |
-| `TokenRules` | Avant chaque choix de mot, interdit ce qui violerait les règles (applique les deux règles suivantes). |
-| `TimestampRules` | La grammaire des timestamps : ouvrir, fermer, jamais revenir en arrière. |
-| `ForbiddenTokens` | Les tokens que le modèle ne doit jamais produire. |
-| `TokenScores` | Les scores du pas et leur masquage : mettre à −∞ les tokens interdits avant le choix. |
+| `TokenRules` | En une seule passe sur les scores : découpe les zones permises, applique la règle de masse, choisit le token et mesure sa confiance. |
+| `TimestampRules` | La grammaire des timestamps : ouvrir, fermer, jamais revenir en arrière — rend les zones permises du vocabulaire. |
+| `ForbiddenTokens` | Les tokens que le modèle ne doit jamais produire (test d'appartenance, plus de masquage). |
+| `NextTokenZones` | Les deux plages de tokens permises pour un pas : côté texte et côté timestamps. |
+| `NextTokenDecision` | Le résultat d'un pas : le token choisi et sa probabilité (la confiance). |
+| `TokenScores` | Les scores bruts du pas, sans masquage : les règles les lisent en une passe. |
 | `TimestampsMode` | Le mode demandé : transcription avec ou sans timestamps. |
 
 ## Le chemin d'un mot dans l'app

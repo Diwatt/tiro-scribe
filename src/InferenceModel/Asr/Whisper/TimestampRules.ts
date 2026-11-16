@@ -1,94 +1,58 @@
-import type { TokenScores } from './TokenScores';
+import { NextTokenZones } from './NextTokenZones';
 import type { WhisperModelSettings } from './WhisperModelSettings';
 
 /**
- * TimestampRules – Before the decode loop picks the next token,
- * forbids every token that would break Whisper's timestamp grammar, with the
- * exact HF WhisperTimeStampLogitsProcessor semantics the teacher-forcing
- * references were generated with. Token ids come from the model's own
- * generation_config.json via WhisperModelSettings.
- *
- * The grammar: a timestamp token opens a segment, the next one closes it, and
- * the segment text sits between the two; EOS ends the transcript; the
- * no-timestamps marker never leaks into a timestamps-mode decode; time never
- * goes back.
+ * TimestampRules – The timestamp grammar of a Whisper decode, with the exact
+ * semantics of the HF WhisperTimeStampLogitsProcessor the teacher-forcing
+ * references were generated with: a timestamp opens a segment, the next one
+ * closes it, the segment text sits between the two, EOS ends the transcript,
+ * the no-timestamps marker never leaks into a timestamps-mode decode and time
+ * never goes back. Instead of masking the score array, it hands the allowed
+ * regions out as two contiguous ranges the rules scan. Token ids come from
+ * the model's own generation_config.json via WhisperModelSettings.
  */
 export class TimestampRules {
     public constructor(private readonly modelSettings: WhisperModelSettings) {}
 
-    public apply(scores: TokenScores, generatedTokens: readonly number[], isFirstGeneratedStep: boolean): void {
-        this.forbidNoTimestampsMarker(scores);
-        this.forbidTokensInconsistentWithProducedTimestamps(scores, generatedTokens);
-        if (isFirstGeneratedStep) {
-            this.forbidOutsideInitialTimestamps(scores);
-        }
-        if (this.isTimestampMassDominant(scores)) {
-            // the model is "saying" a timestamp: no text token may be picked this step
-            this.forbidText(scores);
-        }
-    }
-
-    /** Distinguishes a closed segment (two timestamps in a row, or the lone
-     * opening one: text must follow) from an open one (only EOS or a later
-     * timestamp may close it), and never lets time go back. */
-    private forbidTokensInconsistentWithProducedTimestamps(scores: TokenScores, generatedTokens: readonly number[]): void {
+    /** The token regions allowed after the generated ones: the first generated
+     * step must open with one of the initial timestamps and no text; a closed
+     * segment (two timestamps in a row) is followed by text only; an open
+     * segment (opened by the last timestamp) may only be closed by EOS or a
+     * later timestamp; and an emitted timestamp cannot recur. */
+    public allowedRegions(
+        generatedTokens: readonly number[],
+        isFirstGeneratedStep: boolean,
+        nbTokens: number,
+    ): NextTokenZones {
         const lastIsTimestamp = this.isTimestamp(generatedTokens, generatedTokens.length - 1);
         const penultimateIsTimestamp =
             generatedTokens.length < 2 || this.isTimestamp(generatedTokens, generatedTokens.length - 2);
-        if (lastIsTimestamp) {
-            if (penultimateIsTimestamp) {
-                this.forbidTimestamps(scores);
-            } else {
-                this.forbidTextWithinOpenSegment(scores);
-            }
+        const isSegmentOpen = lastIsTimestamp && !penultimateIsTimestamp;
+        if (isFirstGeneratedStep) {
+            return new NextTokenZones(
+                0,
+                0,
+                this.modelSettings.timestampBeginId,
+                Math.min(this.modelSettings.timestampBeginId + this.modelSettings.maxInitialTimestampIndex + 1, nbTokens),
+            );
         }
-        this.forbidPastTimestamps(scores, generatedTokens, lastIsTimestamp, penultimateIsTimestamp);
-    }
-
-    private forbidNoTimestampsMarker(scores: TokenScores): void {
-        scores.forbid(this.modelSettings.noTimestampsId);
-    }
-
-    /** A closed segment just ended: the next token is text, never a timestamp. */
-    private forbidTimestamps(scores: TokenScores): void {
-        scores.forbidRange(this.modelSettings.timestampBeginId, scores.getNbTokens());
-    }
-
-    /** A segment is open (opened by the last timestamp): only EOS or a later
-     * timestamp may follow, no text. */
-    private forbidTextWithinOpenSegment(scores: TokenScores): void {
-        scores.forbidRange(0, this.modelSettings.eosId);
-    }
-
-    /** Monotonicity: an emitted timestamp cannot recur, and an open segment
-     * cannot be closed by its own opening time. */
-    private forbidPastTimestamps(
-        scores: TokenScores,
-        generatedTokens: readonly number[],
-        lastIsTimestamp: boolean,
-        penultimateIsTimestamp: boolean,
-    ): void {
-        const latest = this.lastProducedTimestamp(generatedTokens);
-        let firstAllowedTimestamp = this.modelSettings.timestampBeginId;
-        if (latest != null) {
-            firstAllowedTimestamp = lastIsTimestamp && !penultimateIsTimestamp ? latest : latest + 1;
+        if (lastIsTimestamp && penultimateIsTimestamp) {
+            return new NextTokenZones(0, Math.min(this.modelSettings.timestampBeginId, nbTokens), 0, 0);
         }
-        scores.forbidRange(this.modelSettings.timestampBeginId, firstAllowedTimestamp);
-    }
+        const latestTimestamp = this.lastProducedTimestamp(generatedTokens);
+        const timestampsFirstId =
+            latestTimestamp == null
+                ? this.modelSettings.timestampBeginId
+                : isSegmentOpen
+                  ? latestTimestamp
+                  : latestTimestamp + 1;
 
-    /** The first generated token opens the window: it must be one of the first
-     * initial timestamps (0 s to ~1 s), never text and never a far-out timestamp. */
-    private forbidOutsideInitialTimestamps(scores: TokenScores): void {
-        const firstForbiddenTimestamp =
-            this.modelSettings.timestampBeginId + this.modelSettings.maxInitialTimestampIndex + 1;
-        scores.forbidRange(0, this.modelSettings.timestampBeginId);
-        scores.forbidRange(firstForbiddenTimestamp, scores.getNbTokens());
-    }
-
-    /** The text tokens of the whole vocabulary: forbidden when the model is
-     * "saying" a timestamp, kept when it is writing a segment. */
-    private forbidText(scores: TokenScores): void {
-        scores.forbidRange(0, this.modelSettings.timestampBeginId);
+        return new NextTokenZones(
+            isSegmentOpen ? this.modelSettings.eosId : 0,
+            Math.min(this.modelSettings.timestampBeginId, nbTokens),
+            timestampsFirstId,
+            nbTokens,
+        );
     }
 
     private isTimestamp(tokens: readonly number[], index: number): boolean {
@@ -104,38 +68,5 @@ export class TimestampRules {
         }
 
         return null;
-    }
-
-    /** HF gate: when the timestamp region carries more probability mass than
-     * the single best text token, no text token may be picked for this step. */
-    private isTimestampMassDominant(scores: TokenScores): boolean {
-        const values = scores.values;
-        let bestScore = -Infinity;
-        for (const score of values) {
-            if (score > bestScore) {
-                bestScore = score;
-            }
-        }
-        let totalWeight = 0;
-        let timestampWeight = 0;
-        for (let tokenId = 0; tokenId < values.length; tokenId++) {
-            const weight = Math.exp(values[tokenId] - bestScore);
-            totalWeight += weight;
-            if (tokenId >= this.modelSettings.timestampBeginId) {
-                timestampWeight += weight;
-            }
-        }
-        const logDenominator = Math.log(totalWeight);
-        const timestampLogprob = Math.log(timestampWeight) - logDenominator;
-        let bestTextLogprob = -Infinity;
-        const textLimit = Math.min(this.modelSettings.timestampBeginId, values.length);
-        for (let tokenId = 0; tokenId < textLimit; tokenId++) {
-            const logprob = values[tokenId] - bestScore - logDenominator;
-            if (logprob > bestTextLogprob) {
-                bestTextLogprob = logprob;
-            }
-        }
-
-        return timestampLogprob > bestTextLogprob;
     }
 }
