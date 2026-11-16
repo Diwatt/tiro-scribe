@@ -77,27 +77,48 @@ describe(WhisperTranscriber, () => {
         expect(run.nbDecodeSteps).toBe(3 + (256 - 3) - 1);
         expect(run.isTruncated).toBe(true);
         expect(run.nbLoopBreaks).toBe(0);
+        expect(run.loopBreakMs).toBeNull();
         expect(run.segments).toHaveLength(1);
         expect(run.segments[0].startMs).toBe(0);
         expect(run.segments[0].endMs).toBe(WhisperTranscriber.WINDOW_MS);
         expect(run.segments[0].confidence).toBeGreaterThan(0.5);
     });
 
-    it('cuts a broken repetition loop back to one occurrence and marks the segment as low confidence', async () => {
+    it('cuts a stuck loop back to one motif occurrence and reports where it was cut', async () => {
         const backend = new WhisperTestBackend();
-        backend.tokensToEmit = [0, 0, 50365, ...new Array<number>(30).fill(300)];
+        backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, ...new Array<number>(40).fill(300)];
         const decoder = await makeDecoder(backend);
 
         const run = decoder.transcribe(silence(), 'fr');
 
-        // the block guard trips once a 2-token block appears 3 times in the tail
-        expect(run.nbDecodeSteps).toBe(9);
+        // the ratio check starts once 32 tokens exist; 28 identical tokens over
+        // the last 32 give a ratio of 8, far above the threshold of 5
+        expect(run.nbGeneratedTokens).toBe(32);
+        expect(run.nbDecodeSteps).toBe(3 + 31);
+        expect(run.isTruncated).toBe(true);
         expect(run.nbLoopBreaks).toBe(1);
+        expect(run.loopBreakMs).toBe(1000);
+        expect(run.segments).toHaveLength(2);
+        expect(run.segments[0]).toMatchObject({ startMs: 0, endMs: 1000, text: ' premiere phrase' });
+        expect(run.segments[0].confidence).toBeGreaterThan(0.5);
+        expect(run.segments[1]).toMatchObject({ startMs: 1000, endMs: WhisperTranscriber.WINDOW_MS, text: ' premiere' });
+        expect(run.segments[1].confidence).toBe(WhisperTranscriber.LOOP_BREAK_CONFIDENCE);
+    });
+
+    it('never touches natural speech repetitions', async () => {
+        const backend = new WhisperTestBackend();
+        backend.tokensToEmit = [0, 0, 50365, 300, 301, 300, 301, 300, 301, 400, EOS_TOKEN];
+        const decoder = await makeDecoder(backend);
+
+        const run = decoder.transcribe(silence(), 'fr');
+
+        expect(run.nbLoopBreaks).toBe(0);
         expect(run.isTruncated).toBe(false);
+        expect(run.loopBreakMs).toBeNull();
         expect(run.segments).toHaveLength(1);
-        // one occurrence of the stuck block (' premiere premiere') survives
-        expect(run.segments[0].text).toBe(' premiere premiere');
-        expect(run.segments[0].confidence).toBe(WhisperTranscriber.LOOP_BREAK_CONFIDENCE);
+        expect(run.segments[0].text).toBe(' premiere phrase premiere phrase premiere phrase fin');
+        expect(run.segments[0].confidence).toBeGreaterThan(0.5);
+        expect(run.segments[0].confidence).toBeLessThan(1);
     });
 
     it('rejects samples outside [-1, 1]', async () => {

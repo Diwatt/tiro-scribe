@@ -1,8 +1,9 @@
 /**
- * AsrTranscribeReport - measurements of one transcribe call, for the
- * pipeline timings and the WER debugging: program call counts, emitted token
- * count, whether the engine hit its token cap, how often a repetition loop
- * was broken, and the call wall time.
+ * AsrTranscribeReport - measurements of one transcribe call, for the pipeline
+ * timings and the WER debugging: program call counts, emitted token count,
+ * whether the engine stopped without a clean end (memory cap or broken loop),
+ * the loop breaks and where the last one was cut (window time of the last
+ * emitted timestamp, null when none was emitted), and the call wall time.
  */
 export class AsrTranscribeReport {
     public constructor(
@@ -11,6 +12,7 @@ export class AsrTranscribeReport {
         public readonly nbGeneratedTokens: number,
         public readonly isTruncated: boolean,
         public readonly nbLoopBreaks: number,
+        public readonly loopBreakMs: number | null,
         public readonly wallMs: number,
     ) {}
 }

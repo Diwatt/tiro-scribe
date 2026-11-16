@@ -3,8 +3,9 @@ import type { SpeechSegment } from '../Transcript/SpeechSegment';
 /**
  * WhisperRun – outcome of one WhisperTranscriber pass: the dated segments it
  * cut (each carrying its token confidence), how many tokens it generated and
- * decode steps it ran, whether it hit the model memory cap instead of a clean
- * end, and how many repetition loops were broken.
+ * decode steps it ran, whether it stopped without a clean end (memory cap or
+ * broken loop), how many loops were broken and where the last one was cut
+ * (window time of the last emitted timestamp, null when none was emitted).
  */
 export class WhisperRun {
     public constructor(
@@ -13,5 +14,6 @@ export class WhisperRun {
         public readonly nbDecodeSteps: number,
         public readonly isTruncated: boolean,
         public readonly nbLoopBreaks: number,
+        public readonly loopBreakMs: number | null,
     ) {}
 }
