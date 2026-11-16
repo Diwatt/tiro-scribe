@@ -67,4 +67,26 @@ describe(TokenScores, () => {
             expect(scores.pickBest()).toBe(2);
         });
     });
+
+    describe('logProbabilityOf', () => {
+        it('returns the ln softmax probability of the dominant token', () => {
+            const scores = new TokenScores(new Float32Array([0, 12, 0]));
+
+            expect(scores.logProbabilityOf(1)).toBeCloseTo(Math.log(1 / (1 + 2 * Math.exp(-12))), 6);
+        });
+
+        it('returns the ln softmax probability of a non-dominant token', () => {
+            const scores = new TokenScores(new Float32Array([1, 3]));
+
+            expect(scores.logProbabilityOf(0)).toBeCloseTo(Math.log(1 / (Math.exp(2) + 1)), 6);
+        });
+
+        it('carries a forbidden token as zero probability', () => {
+            const scores = new TokenScores(new Float32Array([5, 5, 0]));
+            scores.forbid(1);
+
+            expect(scores.logProbabilityOf(1)).toBe(-Infinity);
+            expect(scores.logProbabilityOf(0)).toBeCloseTo(-Math.log(1 + Math.exp(-5)), 6);
+        });
+    });
 });

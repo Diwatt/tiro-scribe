@@ -53,7 +53,6 @@ export class ParakeetEngine implements AsrEngine {
         return new AsrTranscription(
             [segment],
             metric.languageTag,
-            null,
             new AsrTranscribeReport(
                 1,
                 metric.decoderSteps,
