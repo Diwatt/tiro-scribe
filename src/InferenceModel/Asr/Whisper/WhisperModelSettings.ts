@@ -72,6 +72,23 @@ export class WhisperModelSettings {
         return [this.sotId, this.languageId(languageTag), this.transcribeTaskId];
     }
 
+    /** A copy of these settings holding the handed suppression list instead of
+     * the model's own — the decode reference ran with an exact list a caller
+     * may have to replay. */
+    public withSuppressTokens(suppressTokens: readonly number[]): WhisperModelSettings {
+        return new WhisperModelSettings(
+            this.eosId,
+            this.sotId,
+            this.noTimestampsId,
+            this.timestampBeginId,
+            suppressTokens,
+            this.beginSuppressTokens,
+            this.maxInitialTimestampIndex,
+            this.languageIdByTag,
+            this.transcribeTaskId,
+        );
+    }
+
     /** The smallest added-token id matching the timestamp format: the id of `<|0.00|>`. */
     private static timestampBeginId(addedTokens: Readonly<Record<string, number>>): number {
         const timestampIds = Object.entries(addedTokens)

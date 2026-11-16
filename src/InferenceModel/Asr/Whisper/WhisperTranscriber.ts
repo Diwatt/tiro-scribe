@@ -1,5 +1,6 @@
 import { AsrException } from '@/Exception';
-import { TimedText } from '../Transcript/TimedText';
+import { SpeechSegment } from '../Transcript/SpeechSegment';
+import { WhisperRun } from './WhisperRun';
 import type { WhisperModelSettings } from './WhisperModelSettings';
 import type { WhisperTextDecoder } from './WhisperTextDecoder';
 import type { TokenRules } from './TokenRules';
@@ -12,7 +13,10 @@ import { WhisperModel } from './WhisperModel';
  * segments: it encodes the audio, then lets the model generate its next token
  * again and again until the transcript ends, the model memory is full or the
  * text visibly repeats. Timestamp tokens re-cut the stream into segments and
- * the transcript language is imposed, never guessed.
+ * the transcript language is imposed, never guessed. Every segment carries the
+ * mean token probability the model measured for its words; a broken repetition
+ * loop is cut back to one occurrence and its segment is marked with a low
+ * confidence.
  */
 export class WhisperTranscriber {
     public static readonly WINDOW_MS = 30_000;
@@ -22,11 +26,16 @@ export class WhisperTranscriber {
      * times to be considered stuck (short blocks do occur in real speech). */
     public static readonly SHORT_LOOP_BLOCK_REPETITIONS = 3;
     public static readonly LONG_LOOP_BLOCK_REPETITIONS = 2;
+    /** Loop guard: a block up to this length counts as short. */
+    public static readonly SHORT_LOOP_BLOCK_MAX_LENGTH = 4;
     /** Loop guard: how many trailing tokens the repetition check reviews. */
     public static readonly LOOP_REVIEW_TOKENS = 32;
     /** Whisper's own loop threshold: when most of the reviewed tokens reuse
      * the same few ids, the model is going in circles. */
     public static readonly LOOP_COMPRESSION_RATIO = 1.35;
+    /** Confidence forced on the segment holding a broken repetition loop: the
+     * kept text survived a stuck decode, it must never read as reliable. */
+    public static readonly LOOP_BREAK_CONFIDENCE = 0.2;
 
     public constructor(
         private readonly model: WhisperModel,
@@ -35,75 +44,126 @@ export class WhisperTranscriber {
         private readonly tokenRules: TokenRules,
     ) {}
 
-    /** Transcribes one 30 s window into dated segments; the transcript
+    /** Transcribes one 30 s window into a dated transcript; the transcript
      * language is imposed, never guessed. */
-    public transcribe(waveform: Float32Array, languageTag: string): TimedText[] {
+    public transcribe(waveform: Float32Array, languageTag: string): WhisperRun {
         this.validateWaveform(waveform);
-        const tokens = this.generateTokens(waveform, languageTag);
+        const generated = this.generateTokens(waveform, languageTag);
 
-        return this.segmentsFromTokens(tokens);
+        return new WhisperRun(
+            this.segmentsFromTokens(generated.tokenIds, generated.tokenLogProbs, generated.isLoopBroken),
+            generated.nbGeneratedTokens,
+            generated.nbDecodeSteps,
+            generated.isTruncated,
+            generated.nbLoopBreaks,
+        );
     }
 
-    private generateTokens(waveform: Float32Array, languageTag: string): readonly number[] {
+    private generateTokens(waveform: Float32Array, languageTag: string): {
+        tokenIds: readonly number[];
+        tokenLogProbs: readonly number[];
+        nbGeneratedTokens: number;
+        nbDecodeSteps: number;
+        isTruncated: boolean;
+        nbLoopBreaks: number;
+        isLoopBroken: boolean;
+    } {
         const prompt = this.modelSettings.transcribePrompt(languageTag);
         // the model memory holds the prompt and the generated tail: its real
         // capacity, read from the loaded bundle, is the hard ceiling on tokens
         const nbMaxGeneratedTokens = this.model.getNbMemorySlots() - prompt.length;
         const generatedTail: number[] = [];
+        const tailLogProbs: number[] = [];
         const encodings = this.model.encode(waveform);
         this.model.memorizeAudio(encodings);
 
         // prime the prompt; its final step emits the first generated token
+        let nbDecodeSteps = 0;
         let lastGenerated: number | null = null;
         for (let position = 0; position < prompt.length; position++) {
             const scores = this.model.scoreNextTokens(prompt[position], position);
+            nbDecodeSteps += 1;
             if (position + 1 < prompt.length) {
                 continue;
             }
-            lastGenerated = this.pickToken(scores, generatedTail, true);
-            generatedTail.push(lastGenerated);
+            const picked = this.pickToken(scores, generatedTail, true);
+            lastGenerated = picked.token;
+            generatedTail.push(picked.token);
+            tailLogProbs.push(picked.logProbability);
         }
 
+        let nbLoopBreaks = 0;
         let position = prompt.length;
         while (generatedTail.length < nbMaxGeneratedTokens) {
-            if (lastGenerated === this.modelSettings.eosId || this.isLooping(generatedTail)) {
+            if (lastGenerated === this.modelSettings.eosId) {
                 break;
             }
+            const stuckBlockLength = this.stuckBlockLength(generatedTail);
+            if (stuckBlockLength !== null || this.repeatsMostlyTheSameTokens(generatedTail)) {
+                nbLoopBreaks += 1;
+                const nbEmittedTokens = generatedTail.length;
+                this.cutRepeatedBlock(generatedTail, tailLogProbs, stuckBlockLength);
+
+                return {
+                    tokenIds: generatedTail,
+                    tokenLogProbs: tailLogProbs,
+                    nbGeneratedTokens: nbEmittedTokens,
+                    nbDecodeSteps,
+                    isTruncated: false,
+                    nbLoopBreaks,
+                    isLoopBroken: true,
+                };
+            }
             const scores = this.model.scoreNextTokens(lastGenerated as number, position);
-            lastGenerated = this.pickToken(scores, generatedTail, false);
-            generatedTail.push(lastGenerated);
-            position++;
+            nbDecodeSteps += 1;
+            const picked = this.pickToken(scores, generatedTail, false);
+            lastGenerated = picked.token;
+            generatedTail.push(picked.token);
+            tailLogProbs.push(picked.logProbability);
+            position += 1;
         }
 
-        return generatedTail;
+        return {
+            tokenIds: generatedTail,
+            tokenLogProbs: tailLogProbs,
+            nbGeneratedTokens: generatedTail.length,
+            nbDecodeSteps,
+            isTruncated: generatedTail.length >= nbMaxGeneratedTokens,
+            nbLoopBreaks,
+            isLoopBroken: false,
+        };
     }
 
-    private pickToken(scores: TokenScores, generatedTail: readonly number[], isFirstGeneratedStep: boolean): number {
+    private pickToken(
+        scores: TokenScores,
+        generatedTail: readonly number[],
+        isFirstGeneratedStep: boolean,
+    ): { token: number; logProbability: number } {
         this.tokenRules.apply(scores, generatedTail, isFirstGeneratedStep, TimestampsMode.WithTimestamps);
+        const token = scores.pickBest();
 
-        return scores.pickBest();
+        return { token, logProbability: scores.logProbabilityOf(token) };
     }
 
-    /** Two loop guards: a block of tokens repeated back to back, or a tail
-     * that keeps reusing the same few tokens instead of moving forward. */
-    private isLooping(generatedTail: readonly number[]): boolean {
-        return this.repeatsABlock(generatedTail) || this.repeatsMostlyTheSameTokens(generatedTail);
-    }
-
-    /** A block of tokens repeated back to back means the model is stuck: a
-     * short block needs one more repetition to rule out real speech hesitations. */
-    private repeatsABlock(generatedTail: readonly number[]): boolean {
-        for (let blockLength = 2; blockLength <= WhisperTranscriber.LOOP_REVIEW_TOKENS / 2; blockLength++) {
+    /** The length of the token block repeating back to back at the tail, or
+     * null: a short block needs one more repetition to rule out real speech
+     * hesitations. */
+    private stuckBlockLength(generatedTail: readonly number[]): number | null {
+        for (
+            let blockLength = 2;
+            blockLength <= WhisperTranscriber.LOOP_REVIEW_TOKENS / 2;
+            blockLength++
+        ) {
             const nbRepetitions =
-                blockLength <= 4
+                blockLength <= WhisperTranscriber.SHORT_LOOP_BLOCK_MAX_LENGTH
                     ? WhisperTranscriber.SHORT_LOOP_BLOCK_REPETITIONS
                     : WhisperTranscriber.LONG_LOOP_BLOCK_REPETITIONS;
             if (this.blockRepeats(generatedTail, blockLength, nbRepetitions)) {
-                return true;
+                return blockLength;
             }
         }
 
-        return false;
+        return null;
     }
 
     private blockRepeats(generatedTail: readonly number[], blockLength: number, nbRepetitions: number): boolean {
@@ -134,21 +194,44 @@ export class WhisperTranscriber {
         return recent.length / new Set(recent).size > WhisperTranscriber.LOOP_COMPRESSION_RATIO;
     }
 
+    /** Keeps one occurrence of the stuck block: the repeated copies leave the
+     * transcript, the text stays readable. A loop without an identifiable
+     * block (compression guard) keeps its text as is. */
+    private cutRepeatedBlock(tail: number[], tailLogProbs: number[], stuckBlockLength: number | null): void {
+        if (stuckBlockLength === null) {
+            return;
+        }
+        const nbRepetitions =
+            stuckBlockLength <= WhisperTranscriber.SHORT_LOOP_BLOCK_MAX_LENGTH
+                ? WhisperTranscriber.SHORT_LOOP_BLOCK_REPETITIONS
+                : WhisperTranscriber.LONG_LOOP_BLOCK_REPETITIONS;
+        const nbDroppedTokens = stuckBlockLength * (nbRepetitions - 1);
+        tail.length -= nbDroppedTokens;
+        tailLogProbs.length -= nbDroppedTokens;
+    }
+
     /** Cuts the generated tokens into dated segments: text framed by a closed
      * timestamp pair is one segment; trailing text under an unclosed timestamp
-     * closes at the window length (nothing is dropped). */
-    private segmentsFromTokens(tokens: readonly number[]): TimedText[] {
-        const segments: TimedText[] = [];
+     * closes at the window length (nothing is dropped). A broken repetition
+     * loop marks the segment holding the kept text with a low confidence. */
+    private segmentsFromTokens(
+        tokens: readonly number[],
+        tokenLogProbs: readonly number[],
+        isLoopBroken: boolean,
+    ): SpeechSegment[] {
+        const segments: SpeechSegment[] = [];
         let startMs: number | null = null;
         const textTokens: number[] = [];
+        const textLogProbs: number[] = [];
 
-        for (const token of tokens) {
+        for (let index = 0; index < tokens.length; index++) {
+            const token = tokens[index];
             if (token === this.modelSettings.eosId) {
                 break;
             }
             if (token >= this.modelSettings.timestampBeginId) {
                 const endMs = (token - this.modelSettings.timestampBeginId) * WhisperTranscriber.MS_PER_TIMESTAMP;
-                this.appendSegment(segments, startMs, endMs, textTokens);
+                this.appendSegment(segments, startMs, endMs, textTokens, textLogProbs, false);
                 startMs = endMs;
                 continue;
             }
@@ -156,24 +239,49 @@ export class WhisperTranscriber {
                 startMs = 0;
             }
             textTokens.push(token);
+            textLogProbs.push(tokenLogProbs[index]);
         }
 
-        this.appendSegment(segments, startMs, WhisperTranscriber.WINDOW_MS, textTokens);
+        this.appendSegment(segments, startMs, WhisperTranscriber.WINDOW_MS, textTokens, textLogProbs, isLoopBroken);
 
         return segments;
     }
 
     private appendSegment(
-        segments: TimedText[],
+        segments: SpeechSegment[],
         startMs: number | null,
         endMs: number,
         textTokens: number[],
+        textLogProbs: number[],
+        isLoopBrokenTail: boolean,
     ): void {
         if (startMs == null || textTokens.length === 0) {
             return;
         }
-        segments.push(new TimedText(startMs, endMs, this.textDecoder.decode(textTokens)));
+        segments.push(
+            new SpeechSegment(
+                startMs,
+                endMs,
+                this.textDecoder.decode(textTokens),
+                this.confidenceOf(textLogProbs, isLoopBrokenTail),
+            ),
+        );
         textTokens.length = 0;
+        textLogProbs.length = 0;
+    }
+
+    /** Mean log-probability of the segment's tokens, mapped to [0, 1]; a
+     * broken repetition loop forces the low confidence instead. */
+    private confidenceOf(textLogProbs: readonly number[], isLoopBrokenTail: boolean): number {
+        if (isLoopBrokenTail) {
+            return WhisperTranscriber.LOOP_BREAK_CONFIDENCE;
+        }
+        let totalLogProbability = 0;
+        for (const logProbability of textLogProbs) {
+            totalLogProbability += logProbability;
+        }
+
+        return Math.exp(totalLogProbability / textLogProbs.length);
     }
 
     private validateWaveform(waveform: Float32Array): void {

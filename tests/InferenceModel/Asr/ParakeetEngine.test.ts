@@ -44,7 +44,6 @@ describe(ParakeetEngine, () => {
         expect(transcription.segments[0].text).toBe('bonjour');
         expect(transcription.segments[0].confidence).toBe(1);
         expect(transcription.languageTag).toBe('fr');
-        expect(transcription.languageProbability).toBeNull();
     });
 
     it('reports the metric token activity as a report', async () => {

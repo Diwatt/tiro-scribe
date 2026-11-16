@@ -1,16 +1,17 @@
+import { File, Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { AsrException } from '@/Exception';
 import { TokenRules, WhisperModelSettings } from '@/InferenceModel/Asr';
 import { WhisperTurboRunner } from './WhisperTurboRunner';
 
 /**
  * WhisperTurboRunnerFactory – Builds the device bench runner over the app's
  * real ExecuTorch backend (react-native-executorch, loaded through a dynamic
- * import so test graphs never pull the native module). The special-token ids
- * are the turbo model's own, written here once: the tokenizer files do not
- * ship to the device yet — WhisperEngine (T1 step 4) will read them from the
- * model bundle instead. The suppression list stays the fixture's: it is the
- * exact list the reference decode ran with.
+ * import so test graphs never pull the native module). Every special-token id
+ * comes from the turbo bundle's own files (generation_config.json and
+ * added_tokens.json, pushed next to the programs); the suppression list stays
+ * the fixture's: it is the exact list the reference decode ran with.
  */
 export class WhisperTurboRunnerFactory {
     public async create(suppressTokens: readonly number[]): Promise<WhisperTurboRunner> {
@@ -21,24 +22,23 @@ export class WhisperTurboRunnerFactory {
         return new WhisperTurboRunner(
             new ReactNativeExecuTorchBackend(),
             Container.get(AppLogger),
-            WhisperTurboRunnerFactory.turboTokenRules(suppressTokens),
+            new TokenRules(await this.readModelSettings(suppressTokens)),
         );
     }
 
-    private static turboTokenRules(suppressTokens: readonly number[]): TokenRules {
-        const modelSettings = new WhisperModelSettings(
-            50257,
-            50258,
-            50364,
-            50365,
-            suppressTokens,
-            [220, 50257],
-            50,
-            { fr: 50265 },
-            50360,
-        );
+    private async readModelSettings(suppressTokens: readonly number[]): Promise<WhisperModelSettings> {
+        const documents = Paths.document.uri.replace('file://', '');
+        try {
+            const generationConfig = JSON.parse(await new File(`file://${documents}/generation_config.json`).text());
+            const addedTokens = JSON.parse(await new File(`file://${documents}/added_tokens.json`).text());
 
-        return new TokenRules(modelSettings);
+            return WhisperModelSettings.fromAssets(generationConfig, addedTokens).withSuppressTokens(suppressTokens);
+        } catch (error: unknown) {
+            throw new AsrException(
+                `The turbo bench needs generation_config.json and added_tokens.json pushed to Documents next to the ` +
+                    `programs (${documents}): ${error instanceof Error ? error.message : String(error)}`,
+            );
+        }
     }
 }
 
