@@ -5,7 +5,7 @@ import type { WhisperModelSettings } from './WhisperModelSettings';
  * `suppress_tokens` (special/formatting artifacts), plus the
  * `begin_suppress_tokens` list (a blank and EOS) on the very first generated
  * step — a segment never opens with a blank or a segment end. The rules read
- * them as a membership test instead of masking the score array: the mass gate
+ * them as lookup tables instead of masking the score array: the mass gate
  * must still weigh their raw scores, exactly like the reference that applies
  * its suppression after the gate. Mirrors the HF SuppressTokensLogitsProcessor;
  * both lists come from the model's own generation_config.json.
@@ -16,17 +16,17 @@ export class ForbiddenTokens {
 
     public constructor(private readonly modelSettings: WhisperModelSettings) {}
 
-    /** True when the token sits on a suppression list at this step; nbTokens
-     * sizes the lookups on the first call (the vocabulary never changes). */
-    public isForbiddenAt(tokenId: number, isFirstGeneratedStep: boolean, nbTokens: number): boolean {
-        if (this.requireSuppressLookup(nbTokens)[tokenId] === 1) {
-            return true;
-        }
-        if (!isFirstGeneratedStep) {
-            return false;
-        }
+    /** The lookup of the permanently suppressed tokens, read directly inside
+     * the rules scan (a method call per id would dominate the pass). Built
+     * once per engine; nbTokens sizes it on the first call. */
+    public suppressLookupFor(nbTokens: number): Uint8Array {
+        return this.requireSuppressLookup(nbTokens);
+    }
 
-        return this.requireBeginSuppressLookup(nbTokens)[tokenId] === 1;
+    /** The same for the first-step list (a blank and EOS): consulted only on
+     * the first generated step. */
+    public beginSuppressLookupFor(nbTokens: number): Uint8Array {
+        return this.requireBeginSuppressLookup(nbTokens);
     }
 
     private buildLookup(tokenIds: readonly number[], nbTokens: number): Uint8Array {
