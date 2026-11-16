@@ -75,6 +75,7 @@ export class WhisperEngine implements AsrEngine {
         return new AsrTranscription(
             run.segments,
             options.language,
+            run.tokenIds,
             new AsrTranscribeReport(
                 1,
                 run.nbDecodeSteps,
@@ -82,6 +83,8 @@ export class WhisperEngine implements AsrEngine {
                 run.isTruncated,
                 run.nbLoopBreaks,
                 run.loopBreakMs,
+                run.encodeMs,
+                run.decodeMs,
                 Date.now() - startedAtMs,
             ),
         );

@@ -15,8 +15,8 @@ import { WhisperModel } from './WhisperModel';
  * tail turns into a stuck loop. Timestamp tokens re-cut the stream into
  * segments and the transcript language is imposed, never guessed. Every
  * segment carries the mean token probability the model measured for its
- * words; a broken loop is cut back to one occurrence of its motif and its
- * segment is marked with a low confidence. Natural speech repetitions
+ * words; a broken loop is cut back to one occurrence of the repeated pattern
+ * and its segment is marked with a low confidence. Natural speech repetitions
  * (hesitations, echoes) are never touched: the audit over the 27 v3 podcast
  * windows measured healthy tails at a distinct-token ratio of at most 2.13
  * and the single real loop at 16 — the threshold sits far from both.
@@ -58,6 +58,9 @@ export class WhisperTranscriber {
             generated.isTruncated,
             generated.nbLoopBreaks,
             generated.loopBreakMs,
+            generated.tokenIds,
+            generated.encodeMs,
+            generated.decodeMs,
         );
     }
 
@@ -70,6 +73,8 @@ export class WhisperTranscriber {
         nbLoopBreaks: number;
         loopBreakMs: number | null;
         isLoopBroken: boolean;
+        encodeMs: number;
+        decodeMs: number;
     } {
         const prompt = this.modelSettings.transcribePrompt(languageTag);
         // the model memory holds the prompt and the generated tail: its real
@@ -77,7 +82,10 @@ export class WhisperTranscriber {
         const nbMaxGeneratedTokens = this.model.getNbMemorySlots() - prompt.length;
         const generatedTail: number[] = [];
         const tailLogProbs: number[] = [];
+        const encodeStartedAtMs = Date.now();
         const encodings = this.model.encode(waveform);
+        const encodeMs = Date.now() - encodeStartedAtMs;
+        const decodeStartedAtMs = Date.now();
         this.model.memorizeAudio(encodings);
 
         // prime the prompt; its final step emits the first generated token
@@ -103,7 +111,8 @@ export class WhisperTranscriber {
             if (this.isStuckLoop(generatedTail)) {
                 const nbEmittedTokens = generatedTail.length;
                 const loopBreakMs = this.lastTimestampMs(generatedTail);
-                this.cutLoopMotif(generatedTail, tailLogProbs);
+                this.cutRepeatedPattern(generatedTail, tailLogProbs);
+                const decodeMs = Date.now() - decodeStartedAtMs;
 
                 return {
                     tokenIds: generatedTail,
@@ -114,6 +123,8 @@ export class WhisperTranscriber {
                     nbLoopBreaks: 1,
                     loopBreakMs,
                     isLoopBroken: true,
+                    encodeMs,
+                    decodeMs,
                 };
             }
             const scores = this.model.scoreNextTokens(lastGenerated as number, position);
@@ -125,6 +136,8 @@ export class WhisperTranscriber {
             position += 1;
         }
 
+        const decodeMs = Date.now() - decodeStartedAtMs;
+
         return {
             tokenIds: generatedTail,
             tokenLogProbs: tailLogProbs,
@@ -134,6 +147,8 @@ export class WhisperTranscriber {
             nbLoopBreaks: 0,
             loopBreakMs: null,
             isLoopBroken: false,
+            encodeMs,
+            decodeMs,
         };
     }
 
@@ -207,10 +222,10 @@ export class WhisperTranscriber {
         return bestPeriod;
     }
 
-    /** Keeps one occurrence of the loop motif: the repeated copies leave the
-     * transcript, the text before the loop stays readable. A loop without a
-     * clean period keeps its text as is (still flagged low confidence). */
-    private cutLoopMotif(tail: number[], tailLogProbs: number[]): void {
+    /** Keeps one occurrence of the repeated pattern: the loop copies leave
+     * the transcript, the text before the loop stays readable. A loop without
+     * a clean period keeps its text as is (still flagged low confidence). */
+    private cutRepeatedPattern(tail: number[], tailLogProbs: number[]): void {
         const period = this.loopPeriodAtTail(tail);
         if (period === null) {
             return;
@@ -227,7 +242,7 @@ export class WhisperTranscriber {
     /** Cuts the generated tokens into dated segments: text framed by a closed
      * timestamp pair is one segment; trailing text under an unclosed timestamp
      * closes at the window length (nothing is dropped). A broken loop marks
-     * the segment holding the kept motif with a low confidence. */
+     * the segment holding the kept pattern with a low confidence. */
     private segmentsFromTokens(
         tokens: readonly number[],
         tokenLogProbs: readonly number[],
