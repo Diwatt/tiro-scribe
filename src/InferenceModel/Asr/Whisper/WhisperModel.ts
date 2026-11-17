@@ -23,6 +23,9 @@ export class WhisperModel {
     private static readonly ENCODER_METHOD = 'forward';
     private static readonly FILL_METHOD = 'fill_cross_kv';
     private static readonly STEP_METHOD = 'decode_step';
+    /** Legacy marker of the pre-17/11 export (token choice in-graph): such a
+     * bundle is refused at load, the choice lives in TypeScript. */
+    private static readonly POLICY_METHOD = 'decode_step_policy';
     /** The frozen model input: 30 s of float samples at 16 kHz. */
     public static readonly WAVEFORM_SAMPLES = 480_000;
     private static readonly SEEK_SHAPE: readonly number[] = [1];
@@ -196,6 +199,13 @@ export class WhisperModel {
             );
         }
         this.scoresShape = this.constantShape(scoresOutput, WhisperModel.STEP_METHOD, state.path);
+
+        if (state.outputSchema.has(WhisperModel.POLICY_METHOD)) {
+            throw new ExecuTorchException(
+                `State program '${state.path}' exposes '${WhisperModel.POLICY_METHOD}': the token choice lives in ` +
+                    `TypeScript since the 17/11 decision — re-export the bundle without the in-graph policy`,
+            );
+        }
     }
 
     private tensorInputs(
