@@ -54,6 +54,7 @@ export class ParakeetEngine implements AsrEngine {
                 1,
                 metric.decoderSteps,
                 metric.tokenIds.length,
+                0,
                 false,
                 0,
                 null,

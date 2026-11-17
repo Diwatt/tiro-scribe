@@ -6,25 +6,19 @@ import { ExecuTorchProgram } from '@/InferenceModel/ExecuTorch/ExecuTorchProgram
 /**
  * WhisperTestBackend – in-memory ExecuTorch backend for the Whisper tests: it
  * declares the turbo program schemas, emits the tokens a test hands in
- * (tokensToEmit) as the policy choice of every decode step, and counts the
+ * (tokensToEmit) as the best-scored token of every decode step, and counts the
  * machine calls a run makes.
  */
 export class WhisperTestBackend implements ExecuTorchBackend {
     private static readonly FILL_METHOD = 'fill_cross_kv';
     private static readonly STEP_METHOD = 'decode_step';
-    private static readonly POLICY_METHOD = 'decode_step_policy';
     private static readonly TOKEN_SHAPE: readonly number[] = [1, 1];
-    private static readonly GRAMMAR_SHAPE: readonly number[] = [5];
-    private static readonly CHOSEN_TOKEN_SHAPE: readonly number[] = [1];
-    private static readonly LOG_PROBABILITY_SHAPE: readonly number[] = [1];
     private static readonly ENCODINGS_SHAPE: readonly number[] = [1, 10, 16];
     private static readonly NB_MEMORY_SLOTS = 256;
     /** Wide enough for every text, EOS and early timestamp id used in the tests. */
     private static readonly NB_SCORES = 51_000;
     /** The best-scored token of an emitted step, far above the zeroed noise. */
     private static readonly EMITTED_BEST_SCORE = 12;
-    /** Honest but clearly below a constant 1: exp(-0.105) is about 0.9. */
-    private static readonly REPORTED_LOG_PROBABILITY = Math.log(0.9);
 
     private static readonly ENCODER_INPUTS: ReadonlyMap<string, readonly ExecuTorchParameter[]> = new Map();
     private static readonly ENCODER_OUTPUTS: ReadonlyMap<string, readonly ExecuTorchParameter[]> = new Map([
@@ -39,17 +33,7 @@ export class WhisperTestBackend implements ExecuTorchBackend {
     private static readonly SCORES_OUTPUTS: readonly ExecuTorchParameter[] = [
         WhisperTestBackend.tensor('float32', [1, 1, WhisperTestBackend.NB_SCORES]),
     ];
-    private static readonly POLICY_INPUTS: readonly ExecuTorchParameter[] = [
-        ...WhisperTestBackend.STEP_INPUTS,
-        WhisperTestBackend.tensor('int64', WhisperTestBackend.GRAMMAR_SHAPE),
-    ];
-    private static readonly POLICY_OUTPUTS: readonly ExecuTorchParameter[] = [
-        WhisperTestBackend.tensor('int64', WhisperTestBackend.CHOSEN_TOKEN_SHAPE),
-        WhisperTestBackend.tensor('float32', WhisperTestBackend.LOG_PROBABILITY_SHAPE),
-    ];
 
-    public declaresPolicy = true;
-    public lastGrammarState: BigInt64Array | null = null;
     public nbDecodeSteps = 0;
     public nbMemorizeCalls = 0;
     public tokensToEmit: readonly number[] = [];
@@ -112,10 +96,6 @@ export class WhisperTestBackend implements ExecuTorchBackend {
             [WhisperTestBackend.FILL_METHOD, []],
             [WhisperTestBackend.STEP_METHOD, WhisperTestBackend.SCORES_OUTPUTS],
         ]);
-        if (this.declaresPolicy) {
-            inputSchema.set(WhisperTestBackend.POLICY_METHOD, WhisperTestBackend.POLICY_INPUTS);
-            outputSchema.set(WhisperTestBackend.POLICY_METHOD, WhisperTestBackend.POLICY_OUTPUTS);
-        }
 
         return new ExecuTorchProgram(
             path,
@@ -130,8 +110,6 @@ export class WhisperTestBackend implements ExecuTorchBackend {
     private execute(methodName: string, inputs: readonly ExecuTorchTensor[], outputs: ExecuTorchTensor[]): void {
         if (methodName === WhisperTestBackend.FILL_METHOD) {
             this.nbMemorizeCalls += 1;
-        } else if (methodName === WhisperTestBackend.POLICY_METHOD) {
-            this.emitPolicyChoice(inputs, outputs);
         } else if (methodName === WhisperTestBackend.STEP_METHOD) {
             this.emitScores(outputs);
         }
@@ -144,14 +122,6 @@ export class WhisperTestBackend implements ExecuTorchBackend {
         (outputs[0] as WhisperTestTensor).write(values);
     }
 
-    private emitPolicyChoice(inputs: readonly ExecuTorchTensor[], outputs: readonly ExecuTorchTensor[]): void {
-        this.nbDecodeSteps += 1;
-        this.captureGrammarState(inputs);
-        const emitted = BigInt(this.nextEmittedToken());
-        (outputs[0] as WhisperTestTensor).data = BigInt64Array.from([emitted]);
-        (outputs[1] as WhisperTestTensor).data = Float32Array.from([WhisperTestBackend.REPORTED_LOG_PROBABILITY]);
-    }
-
     /** The token this step emits: the next entry of tokensToEmit, repeating
      * the last one once the list runs out. */
     private nextEmittedToken(): number {
@@ -159,11 +129,6 @@ export class WhisperTestBackend implements ExecuTorchBackend {
         this.emissionIndex += 1;
 
         return token;
-    }
-
-    private captureGrammarState(inputs: readonly ExecuTorchTensor[]): void {
-        const grammar = inputs[4] as WhisperTestTensor;
-        this.lastGrammarState = grammar.data instanceof BigInt64Array ? grammar.data : null;
     }
 }
 
