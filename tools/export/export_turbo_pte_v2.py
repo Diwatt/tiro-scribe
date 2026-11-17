@@ -88,20 +88,6 @@ STATE_PORTABLE_PREFIXES = (
     'dim_order_ops._to_dim_order_copy',
 )
 
-# decode_step_policy adds the token-choice policy on top of the same decoder
-# body: scalar comparisons + boolean mask algebra, argmax and logsumexp on the
-# 51,866-wide score vector — ALL CPU (XNNPACK has none of these), in-graph, a
-# fixed ~15-op count. The per-method check below keeps the decoder methods on
-# the strict STATE list so a stray boolean op cannot sneak back into them.
-POLICY_PORTABLE_PREFIXES = STATE_PORTABLE_PREFIXES + (
-    'aten::where', 'aten::eq', 'aten::ne', 'aten::lt', 'aten::ge', 'aten::gt',
-    'aten::bitwise_and', 'aten::bitwise_or', 'aten::bitwise_not',
-    'aten::add', 'aten::argmax', 'aten::logsumexp', 'aten::max', 'aten::amax',
-    'aten::sum', 'aten::exp', 'aten::log',
-    'aten::select', 'aten::gather', 'aten::scalar_tensor',
-    'aten::squeeze_copy', 'aten::view_copy',
-)
-
 
 def log(message: str) -> None:
     print(f'[export-turbo-v2] {message}', flush=True)
@@ -578,13 +564,9 @@ def export_xnnpack_quantized_programs(
     programs = {}
     expected_kv = None
     expected_logits = None
-    expected_token = None
-    expected_logprob = None
-    grammar_0 = torch.tensor([0, 0, -1, 0, 1], dtype=torch.int64)  # last token is text, timestamps mode
     for method_name, sample_args in (
         ('fill_cross_kv', (torch.zeros(1, config.max_source_positions, config.d_model),)),
         ('decode_step', (token, position_0, write_0, active_0)),
-        ('decode_step_policy', (token, position_0, write_0, active_0, grammar_0)),
     ):
         with patch_forward(state, getattr(state, method_name)):
             exported = torch.export.export(state, sample_args, strict=not recipe_v2)
@@ -606,11 +588,7 @@ def export_xnnpack_quantized_programs(
                     converted.k_cache.zero_()
                     converted.v_cache.zero_()
                 outputs = converted(*sample_args)
-                if method_name == 'decode_step_policy':
-                    expected_token = outputs[0].clone()
-                    expected_logprob = outputs[1].clone()
-                else:
-                    expected_logits = outputs.clone()
+                expected_logits = outputs.clone()
 
     edge = to_edge_transform_and_lower(programs, partitioner=[partitioner], compile_config=compile_config,
                                        transform_passes=transform_passes)
@@ -624,7 +602,6 @@ def export_xnnpack_quantized_programs(
         'forward': STATE_PORTABLE_PREFIXES,
         'fill_cross_kv': STATE_PORTABLE_PREFIXES,
         'decode_step': STATE_PORTABLE_PREFIXES,
-        'decode_step_policy': POLICY_PORTABLE_PREFIXES,
     }
     check_portable_ops(edge, method_prefixes, f'state-{variant}')
     log(f'state-{variant}: exported {state_path} ({len(program.buffer) / 1e6:.1f} MB)')
@@ -640,7 +617,6 @@ def export_xnnpack_quantized_programs(
     qc8_validate_runtime_int8(state_path, encodings_probe,
                              expected_kv, expected_logits, token, position_0, write_0, active_0,
                              max_logit_abs=tolerance)
-    validate_runtime_policy(state_path, encodings_probe, token, position_0, write_0, active_0)
 
     if recipe_v2:
         validate_runtime_vs_eager_fp32(state_path, encodings_probe,
@@ -790,136 +766,11 @@ class EncoderWrapper(torch.nn.Module):
         return self.encoder(chunk.unsqueeze(0)).last_hidden_state
 
 
-class PolicyHead(torch.nn.Module):
-    """Token choice IN the graph (option C, docs/execution-stack-whisper.md §5).
-
-    EXACT rule order validated in (a′) against whisper_decode.apply_logit_processors:
-      1. grammar: mark forbidden ids from the decode state (5 int64 scalars:
-         last_is_ts, penult_is_ts, last_ts_id or -1, first_step, timestamps_mode);
-         the ids are applied to the scores as ONE fused [V] mask right before
-         the argmax (they still weigh in the raw-score mass gate, rule 2)
-      2. mass gate on RAW scores AFTER grammar, BEFORE suppressions — a
-         suppressed text id still weighs in and can flip the gate, the
-         no-timestamps marker never does; with a segment open the text side is
-         [eos_id, ts_begin): EOS stays competitive, otherwise the timestamps win
-      3. suppressions (never chosen)
-      4. argmax — tie broken by the LOWEST id (torch.argmax takes the first max)
-      5. exact confidence: ln p of the chosen token over the ids allowed after
-         every mask (logsumexp of the masked scores — no candidate approximation)
-
-    Loop guards and motif cutting stay in TS: they read the generated sequence,
-    not the scores."""
-
-    def __init__(self, vocab_size: int, suppress_ids, begin_suppress_ids, eos_id: int,
-                 no_timestamps_id: int, timestamp_begin_id: int, max_initial_timestamp_index: int) -> None:
-        super().__init__()
-        self.register_buffer('arange', torch.arange(vocab_size, dtype=torch.int64))
-        suppress_mask = torch.zeros(vocab_size, dtype=torch.bool)
-        suppress_mask[list(suppress_ids)] = True
-        self.register_buffer('suppress_mask', suppress_mask)
-        begin_suppress_mask = torch.zeros(vocab_size, dtype=torch.bool)
-        begin_suppress_mask[list(begin_suppress_ids)] = True
-        self.register_buffer('begin_suppress_mask', begin_suppress_mask)
-        # per-case constant text masks (scalar cascade picks one per step): the
-        # marker <|notimestamps|> is excluded from every timestamps-mode one
-        self.register_buffer('text_std_mask', self.arange < no_timestamps_id)
-        self.register_buffer('text_eos_mask', (self.arange >= eos_id) & (self.arange < no_timestamps_id))
-        self.register_buffer('text_full_mask', torch.ones(vocab_size, dtype=torch.bool))
-        self.register_buffer('text_none_mask', torch.zeros(vocab_size, dtype=torch.bool))
-        self.register_buffer('first_ts_mask',
-                             (self.arange >= timestamp_begin_id)
-                             & (self.arange < timestamp_begin_id + max_initial_timestamp_index + 1))
-        self.register_buffer('ts_none_mask', torch.zeros(vocab_size, dtype=torch.bool))
-        # scalar constants as tensors: torch.export keeps them as in-graph get_attr
-        self.eos_id = torch.tensor(eos_id, dtype=torch.int64)
-        self.no_timestamps_id = torch.tensor(no_timestamps_id, dtype=torch.int64)
-        self.timestamp_begin_id = torch.tensor(timestamp_begin_id, dtype=torch.int64)
-        self.max_initial_timestamp_index = torch.tensor(max_initial_timestamp_index, dtype=torch.int64)
-        self.neg_inf = torch.tensor(float('-inf'))
-        self.i64_zero = torch.tensor(0, dtype=torch.int64)
-        self.i64_one = torch.tensor(1, dtype=torch.int64)
-        # export-time contract (docs/execution-stack-whisper.md §5): a mask covering
-        # the whole vocabulary (or the whole text side) would make the in-graph
-        # argmax return an arbitrary -inf id where the TS loop raises AsrException;
-        # the timestamp region must stay suppression-free like the TS layout
-        assert int(suppress_mask[:no_timestamps_id].sum()) < no_timestamps_id, (
-            'suppress mask covers the whole text side: the in-graph argmax would be undefined'
-        )
-        assert not suppress_mask[timestamp_begin_id:].any(), (
-            'suppress mask reaches the timestamp region: the TS layout keeps it suppression-free'
-        )
-
-    def apply(self, logits: torch.Tensor, grammar_state: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        scores = logits.view(-1)  # [V]
-        idx = self.arange
-        mode_ts = grammar_state[4] != 0
-        first = grammar_state[3] != 0
-        last_is_ts = grammar_state[0] != 0
-        penult_is_ts = grammar_state[1] != 0
-        last_ts_id = grammar_state[2]
-
-        # 1. grammar: every allowed range is CONTIGUOUS, so the two allowed
-        # masks come from constant per-case text masks + one scalar bound for
-        # the timestamps (no [V]-wide boolean algebra). Scalar ops only here.
-        open_segment = mode_ts & last_is_ts & ~penult_is_ts
-        closed_segment = mode_ts & last_is_ts & penult_is_ts
-        text_allowed = torch.where(
-            mode_ts,
-            torch.where(first, self.text_none_mask,
-                        torch.where(open_segment, self.text_eos_mask, self.text_std_mask)),
-            self.text_full_mask,
-        )
-        # time never goes back: from the latest timestamp (an open segment may
-        # repeat it), or from begin when none was produced yet
-        ts_from = torch.where(
-            last_ts_id < 0,
-            self.timestamp_begin_id,
-            last_ts_id + torch.where(open_segment, self.i64_zero, self.i64_one),
-        )
-        ts_allowed = torch.where(
-            mode_ts,
-            torch.where(
-                first,
-                self.first_ts_mask,
-                # closed segment (two timestamps in a row): text MUST follow, no
-                # timestamp is allowed at all — HF forbids the whole ts region
-                torch.where(closed_segment, self.ts_none_mask, idx >= ts_from),
-            ),
-            self.ts_none_mask,
-        )
-
-        # 2. mass gate on raw scores BEFORE the suppressions (rule order a′): a
-        # suppressed text id weighs in and can flip the gate; the marker never
-        # does (the constant text masks already exclude it)
-        lse_ts = torch.logsumexp(torch.where(ts_allowed, scores, self.neg_inf), dim=0)
-        text_max = torch.max(torch.where(text_allowed, scores, self.neg_inf))
-        gate = lse_ts > text_max
-        gate_closes_text = gate & mode_ts
-        scores = torch.where(gate_closes_text & text_allowed, self.neg_inf, scores)
-
-        # 3. suppressions (never chosen; begin-side ones on the first step only)
-        scores = torch.where(self.suppress_mask, self.neg_inf, scores)
-        scores = torch.where(first & self.begin_suppress_mask, self.neg_inf, scores)
-
-        # 3'. grammar-forbidden ids never enter the argmax nor the confidence
-        # partition: one fused [V] mask — the allowed set is the UNION of the two
-        # contiguous ranges built in step 1 (text XOR timestamps, disjoint),
-        # applied AFTER the mass gate read the raw scores
-        scores = torch.where(text_allowed | ts_allowed, scores, self.neg_inf)
-
-        # 4. token: argmax, tie = lowest id
-        token = torch.argmax(scores, dim=0).view(1)
-
-        # 5. exact confidence over the ids allowed after every mask. gather, not
-        # scores[token]: indexing by a VALUE (the argmax output) is data-dependent
-        # and the tracer cannot guard a dynamic select (GuardOnDataDependentSymNode)
-        lse_allowed = torch.logsumexp(scores, dim=0)
-        logprob = torch.gather(scores, 0, token) - lse_allowed
-        return token, logprob
-
-
 class TurboDecoderState(torch.nn.Module):
-    """Decoder state kept INSIDE the program: one module, three methods.
+    """Decoder state kept INSIDE the program: fill_cross_kv fills the shared
+    cross-attention buffer once per window, decode_step runs one decoder step
+    over it. The token choice stays OUT of the graph: the raw scores go back to
+    JS and TokenRules picks the token.
 
     Shared mutable buffers kv_cross/k_cache/v_cache (same tensor objects across
     methods — the memory planner merges them by FQN onto the shared arena)."""
@@ -934,16 +785,6 @@ class TurboDecoderState(torch.nn.Module):
         self.register_buffer('v_cache', torch.zeros(cache_shape))
         # python attribute: captured as an in-graph constant (like mel_filters)
         self.attention_bias = torch.tensor(-1e9)
-        generation_config = model.generation_config
-        self.policy_head = PolicyHead(
-            vocab_size=model.config.vocab_size,
-            suppress_ids=generation_config.suppress_tokens or [],
-            begin_suppress_ids=generation_config.begin_suppress_tokens or [],
-            eos_id=generation_config.eos_token_id,
-            no_timestamps_id=generation_config.no_timestamps_token_id,
-            timestamp_begin_id=generation_config.no_timestamps_token_id + 1,
-            max_initial_timestamp_index=generation_config.max_initial_timestamp_index,
-        )
 
     def forward(self) -> torch.Tensor:
         # ExecuTorch multi-method programs keep a 'forward'; the real contract
@@ -974,17 +815,6 @@ class TurboDecoderState(torch.nn.Module):
         active_mask: torch.Tensor,  # f32 [T] — 1.0 on the attended slots
     ) -> torch.Tensor:
         return self.decode_to_logits(token, position, write_mask, active_mask)
-
-    def decode_step_policy(
-        self,
-        token: torch.Tensor,  # i64 [1,1]
-        position: torch.Tensor,  # i64 [1,1]
-        write_mask: torch.Tensor,  # f32 [T] — 1.0 on the written slot
-        active_mask: torch.Tensor,  # f32 [T] — 1.0 on the attended slots
-        grammar_state: torch.Tensor,  # i64 [5] (last_is_ts, penult_is_ts, last_ts_id or -1, first_step, timestamps_mode)
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        logits = self.decode_to_logits(token, position, write_mask, active_mask)
-        return self.policy_head.apply(logits, grammar_state)
 
     def decode_to_logits(
         self,
@@ -1062,8 +892,7 @@ def check_portable_ops(edge, allowed_prefixes, label: str) -> dict[str, dict[str
     """Count non-delegated ops per method; FAIL LOUD on anything off-whitelist.
 
     `allowed_prefixes` is either a tuple applied to EVERY method, or a
-    {method_name: tuple} map — decode_step_policy needs the wider POLICY list
-    while decode_step/fill_cross_kv stay on the strict STATE list."""
+    {method_name: tuple} map."""
     counters: dict[str, dict[str, int]] = {}
     for method_name in edge.methods:
         prefixes = (allowed_prefixes.get(method_name) if isinstance(allowed_prefixes, dict)
@@ -1153,7 +982,6 @@ def export_state_program(module: TurboDecoderState, methods: dict, output_path: 
         'forward': STATE_PORTABLE_PREFIXES,
         'fill_cross_kv': STATE_PORTABLE_PREFIXES,
         'decode_step': STATE_PORTABLE_PREFIXES,
-        'decode_step_policy': POLICY_PORTABLE_PREFIXES,
     }
     check_portable_ops(edge, method_prefixes, label)
     log(f'{label}: exported {output_path} ({len(program.buffer) / 1e6:.1f} MB), tightened no-fallback check passed')
@@ -1229,51 +1057,6 @@ def validate_runtime_two_steps(output_path: str, encodings: torch.Tensor, token_
     assert absolute_1 < 1e-1 and relative_1 < 1e-1, f'runtime step 1 mismatch: abs={absolute_1}, rel={relative_1}'
 
 
-def validate_runtime_policy(state_path, encodings, token, position, write_mask, active_mask) -> None:
-    """decode_step_policy runtime parity: the in-graph decision must match the
-    reference processors (rule order a′) applied to the SAME runtime logits.
-    Token STRICT; ln p within the quant runtime tolerance (same rationale as the
-    logits one: XNNPACK qc8 accumulates differently from eager)."""
-    import whisper_decode  # lazy: whisper_decode imports THIS module for its constants
-
-    from executorch.runtime import Runtime
-
-    runtime = Runtime.get()
-    loaded = runtime.load_program(state_path)
-    fill = loaded.load_method('fill_cross_kv')
-    policy = loaded.load_method('decode_step_policy')
-    step = loaded.load_method('decode_step')
-    fill.execute([encodings])
-    with open(os.path.join(MODEL_DIR, 'generation_config.json'), encoding='utf-8') as handle:
-        suppress_ids = json.load(handle)['suppress_tokens']
-    cases = (
-        ([0, 0, -1, 0, 1], [100], False, 'timestamps', 'normal'),
-        ([1, 0, 50390, 0, 1], [100, 50390], False, 'timestamps', 'open-segment'),
-        ([0, 0, -1, 0, 0], [100], False, 'notimestamps', 'nts'),
-    )
-    for grammar_values, generated, first_step, mode, label in cases:
-        state_tensor = torch.tensor(grammar_values, dtype=torch.int64)
-        # decode_step and decode_step_policy rewrite the SAME cache slot with the
-        # SAME values, so the runtime logits agree — read them once, apply the
-        # reference processors, then compare the in-graph decision
-        logits = step.execute([token, position, write_mask, active_mask])[0]
-        processed = whisper_decode.apply_logit_processors(
-            logits.view(-1).clone(), generated, first_step, mode, suppress_ids)
-        oracle_token = int(torch.argmax(processed))
-        oracle_logprob = float(processed[oracle_token] - torch.logsumexp(processed, dim=0))
-        token_out, logprob_out = policy.execute(
-            [token, position, write_mask, active_mask, state_tensor])
-        token_out = int(token_out[0])
-        logprob_out = float(logprob_out[0])
-        assert token_out == oracle_token, (
-            f'policy runtime parity ({label}): token {token_out} vs oracle {oracle_token}'
-        )
-        assert abs(logprob_out - oracle_logprob) < 0.05, (
-            f'policy runtime parity ({label}): ln p {logprob_out} vs oracle {oracle_logprob}'
-        )
-        log(f'runtime policy parity ({label}): token={token_out} ln p={logprob_out:.6f} matches oracle')
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument('--stages', default='mel,encode,state', help='comma list: mel,encode,state')
@@ -1346,23 +1129,17 @@ def main() -> int:
         token_1 = torch.tensor([[token_0.item() + 1]], dtype=torch.int64)
 
         references = validate_two_steps(state_module, model, encodings, token_0, token_1)
-        grammar_0 = torch.tensor([0, 0, -1, 0, 1], dtype=torch.int64)
         export_state_program(
             state_module,
             {
                 'fill_cross_kv': (encodings,),
                 'decode_step': (token_0, references['position_0'], references['write_0'], references['active_0']),
-                'decode_step_policy': (token_0, references['position_0'], references['write_0'],
-                                       references['active_0'], grammar_0),
             },
             state_path,
             f'state-{variant}',
         )
         validate_runtime_two_steps(
             state_path, encodings, token_0, token_1, references
-        )
-        validate_runtime_policy(
-            state_path, encodings, token_0, references['position_0'], references['write_0'], references['active_0']
         )
 
     log('done')
