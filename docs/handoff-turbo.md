@@ -7,7 +7,7 @@
 > **Structure : « État actuel » en tête, seule section à faire foi. Tout ce qui suit
 > est un journal daté, marqué « historique » — peut être obsolète, ne pas s'y fier.**
 
-## État actuel (au 17/11 soir) — seule section à faire foi
+## État actuel (au 18/11) — seule section à faire foi
 
 ### Cap (17/11 soir)
 
@@ -167,36 +167,62 @@ lot 0 ne couvre que le décodage.
 
 ### Dépôt
 
-- Branche `sauvegarde/pipeline-asr-v3`, HEAD `b48274b`. Commits du jour (17/11) :
-  `1ab7494` (fix asr : politique du pas revenue en TypeScript — decode_step seul),
-  `932df86` (build export : retrait de la politique in-graph du script), `b48274b`
-  (docs : handoff verdict lot 0). Attendus ensuite : `test(asr): contrat v2 vérifié
-  au chargement` (go donné), puis le commit docs de ce handoff (après relecture F.).
-  Avant le jour : `1c99ec9` (option C), `2635fd2` (versionnement tools), `600f243`
-  (fix export PolicyHead par bornes), `b016cf2`, `fa4de56`, `08498f2`, `69a8004`,
-  `78f9e81`, `331f47e`.
+- Branche `sauvegarde/pipeline-asr-v3`, HEAD `8c7e332`. Commits du jour (17/11) :
+  `1ab7494` (fix asr : politique du pas revenue en TS — decode_step seul),
+  `932df86` (build export : retrait de la politique in-graph du script),
+  `b48274b` (docs : handoff verdict lot 0), `1da885f` (test asr : contrat v2
+  vérifié au chargement), `3069832` (docs : handoff refondu + comparaison amont
+  close, versionné), `8c7e332` (chore : règle amont avant export, note unlock,
+  venv optimum, deps de scoring — les 4 fichiers validés par F. après lecture
+  des diffs). À venir : le lot bench du working tree (voir ci-dessous), à
+  proposer après validation. Avant le jour : `1c99ec9` (option C), `2635fd2`
+  (versionnement tools), `600f243` (fix export PolicyHead par bornes),
+  `b016cf2`, `fa4de56`, `08498f2`, `69a8004`, `78f9e81`, `331f47e`.
 - Worktree — **ne jamais stager** : fichiers confirmés par F. uniquement —
-  `biome.json`, `package.json` (bump argent), `pnpm-lock.yaml`, `skills-lock.json`,
+  `biome.json`, `pnpm-lock.yaml`, `skills-lock.json`,
   `.agents/**`, `src/DevConsole/Ingest/AudioSegmentExtractor.ts`,
   `src/DevConsole/Ingest/PcmDecoder.ts`, `src/Service/VoiceCalibrationRecorder.ts`.
+  `package.json` en sort le 18/11 : commité avec go explicite de F. (bump argent
+  0.33.0 + entrée `pnpm dev` du doctor).
   Règle (17/11) : cette liste ne contient que des fichiers que F. a confirmés ; tout
   fichier modifié d'origine non confirmée se signale explicitement, jamais rangé ici.
-- **Fichiers modifiés par l'agent sur demandes explicites de F., en attente de sa
-  décision (commit ou revert)** : `AGENTS.md` (règle « upstream inventory before
-  any export », demande 17/11) ; `TODO.md` (ligne bug unlock non classé, demande
-  16/11) ; `.gitignore` (+ `tools/.venv-optimum/`, comparaison amont 17/11) ;
-  `tools/requirements.txt` (chemin venv → `tools/.venv`, demande 17/11 matin ;
-  + num2words/docopt = omissions du commit `2635fd2`, requises par
-  `tools/bench/text_normalization.py` versionné au même commit). **Aucune version
-  de la chaîne d'export n'a changé** : torch 2.14.1 / torchao 0.18.0 /
-  executorch 1.4.1 / numpy 2.5.4 / soundfile 0.14.0 / sentencepiece 0.2.2 /
-  onnxruntime 1.31.1 — venv créé le 16/11 21:55, le .pte actif (MD5 `37d61394…`,
-  produit le 17/11 13:46) a tourné avec ces versions-là ; num2words/docopt ne
-  participent pas à l'export (scoring WER uniquement).
+- **Fichiers modifiés par l'agent sur demandes explicites de F., validés après
+  lecture des diffs et commités (`8c7e332`)** : `AGENTS.md` (règle « upstream
+  inventory before any export », demande 17/11) ; `TODO.md` (ligne bug unlock
+  non classé, demande 16/11) ; `.gitignore` (+ `tools/.venv-optimum/`,
+  comparaison amont 17/11) ; `tools/requirements.txt` (chemin venv →
+  `tools/.venv`, demande 17/11 matin ; + num2words/docopt = omissions du commit
+  `2635fd2`, requises par `tools/bench/text_normalization.py` versionné au même
+  commit). **Aucune version de la chaîne d'export n'a changé** : torch 2.14.1 /
+  torchao 0.18.0 / executorch 1.4.1 / numpy 2.5.4 / soundfile 0.14.0 /
+  sentencepiece 0.2.2 / onnxruntime 1.31.1 — venv créé le 16/11 21:55, le .pte
+  actif (MD5 `37d61394…`, produit le 17/11 13:46) a tourné avec ces
+  versions-là ; num2words/docopt ne participent pas à l'export (scoring WER
+  uniquement).
+- **Lot bench non commité (working tree, go de commit attendu après les
+  runs)** : `patches/react-native-executorch.patch` (ThreadpoolControl : resize
+  du threadpool global par résolution par défaut + diagnostic dladdr des
+  fournisseurs), `src/DevConsole/Benchmark/BenchThreadpool.ts` +
+  `BenchDecryptProbe.ts`, `WhisperFreeDecodeBenchmark.ts` (régimes
+  auto/×1/×2/×4 + probe decrypt dans l'archive), `WhisperFreeDecodeCard.tsx` /
+  `AudioScreen.tsx` (sélecteur), tests BenchThreadpool / BenchDecryptProbe /
+  WhisperFreeDecodeBenchmark mis à jour. ⚠️ Au commit : `pnpm-lock.yaml`
+  contient le nouveau hash du patch mêlé au bump argent de F. — add ciblé
+  impossible proprement sur le lock, à arbitrer avec F. au moment du commit.
 - `tools/` versionné (export, bench, fixtures ; `requirements.txt` figé ; `tools/.venv` créé,
   `__pycache__/` et `tools/.venv/` ignorés). Les artefacts lourds restent dans `fixtures-local/`.
-- Vert = `pnpm check` (tsc + jest) : **1132 passés / 6 ignorés** (1138 total),
-  vérifié à HEAD `1da885f` (1129 avant le commit 4).
+- Vert = `pnpm check` (tsc + jest) : **1132 passés / 6 ignorés** à HEAD
+  `1da885f` ; **1140 passés / 6 ignorés** sur le working tree avec le lot bench
+  (+6 BenchThreadpool, +2 BenchDecryptProbe).
+- Outillage device (18/11) : doctor **`pnpm dev <sub>`** (`scripts/DeviceDoctor.ts`
+  + `AdbTarget.ts` — report/mem/thermal/pool/card/pull ; interaction device
+  déléguée aux tools Argent MCP). Cause racine des pertes MCP répétées :
+  auto-shutdown **30 min** du démon on-demand d'`argent mcp`. Fiabilisé :
+  démon permanent launchd `dev.argent.toolserver` (127.0.0.1:3001, idle 0,
+  KeepAlive, sans auth, localhost) + `argent link` persisté +
+  `.zed/settings.json` en chemins absolus (`.zed/` hors git). Arrêt réel :
+  `launchctl unload ~/Library/LaunchAgents/dev.argent.toolserver.plist`
+  (`server stop` seul est annulé par KeepAlive). scrcpy 5.0.1 installé (brew).
 - **agentmemory indisponible dans ces sessions : ce fichier fait foi.**
 
 ### Pièges actifs
