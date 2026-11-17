@@ -125,6 +125,7 @@ fixtures-local/
 
 # Venv Python des outils d'export/bench (tools/requirements.txt) — jamais versionné
 tools/.venv/
+tools/.venv-optimum/
 __pycache__/
 
 # Modèles Hugging Face locaux (miroir de Diwatt/tiro-scribe-models) — jamais versionnés

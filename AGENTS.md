@@ -73,6 +73,10 @@ The dev Mac (24 GB) has hard-frozen when a native build, the Android emulator, M
 - **Never run `pnpm prebuild`, `prebuild:clean`, `clean:native` or `android:fresh` / `ios:fresh` without an explicit request:** `android/` and `ios/` are versioned and would be overwritten
 - If a guarded script aborts for lack of memory, report the top consumers it prints and ask the user. Do not retry in a loop or bypass the guard
 
+### Upstream inventory before any export (critical)
+
+Before writing ANY model export script, runner, or quantization recipe: inventory the existing upstream tooling first (optimum-cli / official ExecuTorch examples / maintainer export-recipe repos), and run it against our acceptance criteria (contract, per-token bridge copies, WER, size). Every divergence kept in our own export must be written down with its reason next to the code — never an unexplored « we built our own ».
+
 ### Native Coding Style (Swift/Kotlin)
 
 - **Visibility:** ALL members must have explicit modifiers (`public`, `private`, `internal`)
