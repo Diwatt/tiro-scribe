@@ -223,7 +223,9 @@ lot 0 ne couvre que le décodage.
   `.zed/settings.json` en chemins absolus (`.zed/` hors git). Arrêt réel :
   `launchctl unload ~/Library/LaunchAgents/dev.argent.toolserver.plist`
   (`server stop` seul est annulé par KeepAlive). scrcpy 5.0.1 installé (brew).
-- **agentmemory indisponible dans ces sessions : ce fichier fait foi.**
+- agentmemory de nouveau opérationnel (18/11) : 3 entrées écrites (handoff
+  outillage, gotcha MCP 30 min, decision scope doctor). Ce fichier reste la
+  source de vérité détaillée.
 
 ### Pièges actifs
 
