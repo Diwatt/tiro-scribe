@@ -1,6 +1,7 @@
 import { AsrException } from '@/Exception';
 import { SpeechSegment } from '../Transcript/SpeechSegment';
-import { TimestampsMode, type TimestampRules } from './TimestampRules';
+import { TimestampsMode } from './TimestampRules';
+import type { TokenRules } from './TokenRules';
 import { WhisperModel } from './WhisperModel';
 import type { WhisperModelSettings } from './WhisperModelSettings';
 import { WhisperRun } from './WhisperRun';
@@ -11,9 +12,10 @@ import type { WhisperTextDecoder } from './WhisperTextDecoder';
  * segments: it encodes the audio, then lets the model choose its next token
  * again and again until the transcript ends, the model memory is full or the
  * tail turns into a stuck loop. The token rules (grammar, mass gate,
- * suppressions, confidence) run inside the exported graph; this class drives
- * the loop, re-cuts the stream into segments at the timestamp tokens and
- * applies the sequence-level loop guards. The transcript language is imposed,
+ * suppressions, confidence) run in TypeScript in one pass over the raw scores
+ * (TokenRules); this class drives the loop, re-cuts the stream into segments
+ * at the timestamp tokens and applies the sequence-level loop guards. The
+ * transcript language is imposed,
  * never guessed. Every segment carries the mean token probability the model
  * measured for its words; a broken loop is cut back to one occurrence of the
  * repeated pattern and its segment is marked with a low confidence. Natural
@@ -43,7 +45,7 @@ export class WhisperTranscriber {
         private readonly model: WhisperModel,
         private readonly textDecoder: WhisperTextDecoder,
         private readonly modelSettings: WhisperModelSettings,
-        private readonly timestampRules: TimestampRules,
+        private readonly tokenRules: TokenRules,
     ) {}
 
     /** Transcribes one 30 s window into a dated transcript; the transcript
@@ -55,6 +57,7 @@ export class WhisperTranscriber {
         return new WhisperRun(
             this.segmentsFromTokens(generated.tokenIds, generated.tokenLogProbs, generated.isLoopBroken),
             generated.nbGeneratedTokens,
+            generated.nbSpecialTokens,
             generated.nbDecodeSteps,
             generated.isTruncated,
             generated.nbLoopBreaks,
@@ -72,6 +75,7 @@ export class WhisperTranscriber {
         tokenIds: readonly number[];
         tokenLogProbs: readonly number[];
         nbGeneratedTokens: number;
+        nbSpecialTokens: number;
         nbDecodeSteps: number;
         isTruncated: boolean;
         nbLoopBreaks: number;
@@ -86,6 +90,7 @@ export class WhisperTranscriber {
         const nbMaxGeneratedTokens = this.model.getNbMemorySlots() - prompt.length;
         const generatedTail: number[] = [];
         const tailLogProbs: number[] = [];
+        let nbSpecialTokens = 0;
         const encodeStartedAtMs = Date.now();
         const encodings = this.model.encode(waveform);
         const encodeMs = Date.now() - encodeStartedAtMs;
@@ -96,10 +101,11 @@ export class WhisperTranscriber {
         let nbDecodeSteps = 0;
         let lastGenerated: number | null = null;
         for (let position = 0; position < prompt.length; position++) {
-            const picked = this.model.chooseNextToken(
-                prompt[position],
-                position,
-                this.timestampRules.grammarStateFor(generatedTail, true, TimestampsMode.WithTimestamps),
+            const picked = this.tokenRules.decideNextToken(
+                this.model.scoreNextTokens(prompt[position], position),
+                generatedTail,
+                true,
+                TimestampsMode.WithTimestamps,
             );
             nbDecodeSteps += 1;
             if (position + 1 < prompt.length) {
@@ -108,6 +114,7 @@ export class WhisperTranscriber {
             lastGenerated = picked.token;
             generatedTail.push(picked.token);
             tailLogProbs.push(picked.logProbability);
+            nbSpecialTokens += this.countAsSpecial(picked.token);
         }
 
         let position = prompt.length;
@@ -125,6 +132,7 @@ export class WhisperTranscriber {
                     tokenIds: generatedTail,
                     tokenLogProbs: tailLogProbs,
                     nbGeneratedTokens: nbEmittedTokens,
+                    nbSpecialTokens,
                     nbDecodeSteps,
                     isTruncated: true,
                     nbLoopBreaks: 1,
@@ -134,15 +142,17 @@ export class WhisperTranscriber {
                     decodeMs,
                 };
             }
-            const picked = this.model.chooseNextToken(
-                lastGenerated as number,
-                position,
-                this.timestampRules.grammarStateFor(generatedTail, false, TimestampsMode.WithTimestamps),
+            const picked = this.tokenRules.decideNextToken(
+                this.model.scoreNextTokens(lastGenerated as number, position),
+                generatedTail,
+                false,
+                TimestampsMode.WithTimestamps,
             );
             nbDecodeSteps += 1;
             lastGenerated = picked.token;
             generatedTail.push(picked.token);
             tailLogProbs.push(picked.logProbability);
+            nbSpecialTokens += this.countAsSpecial(picked.token);
             position += 1;
         }
 
@@ -152,6 +162,7 @@ export class WhisperTranscriber {
             tokenIds: generatedTail,
             tokenLogProbs: tailLogProbs,
             nbGeneratedTokens: generatedTail.length,
+            nbSpecialTokens,
             nbDecodeSteps,
             isTruncated: generatedTail.length >= nbMaxGeneratedTokens,
             nbLoopBreaks: 0,
@@ -160,6 +171,13 @@ export class WhisperTranscriber {
             encodeMs,
             decodeMs,
         };
+    }
+
+    /** One when the emitted token is a Whisper special (prompt-family id:
+     * sot, language, task, markers — never expected mid-transcript). Timestamps
+     * sit above the marker id and are not counted. */
+    private countAsSpecial(token: number): number {
+        return token >= this.modelSettings.sotId && token <= this.modelSettings.noTimestampsId ? 1 : 0;
     }
 
     /** A tail that keeps reusing the same few tokens is going in circles: the

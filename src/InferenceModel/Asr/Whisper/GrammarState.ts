@@ -1,9 +1,9 @@
 /**
- * GrammarState - the five scalars the in-graph policy (decode_step_policy)
- * reads before each choice, derived from the generated tokens exactly like the
+ * GrammarState - the five scalars describing where a Whisper decode stands for
+ * the next-token rules, derived from the generated tokens exactly like the
  * reference processors: with fewer than two generated tokens the penultimate
  * one counts as a timestamp, so a single leading timestamp is a CLOSED segment
- * and text follows.
+ * and text follows. The next-token picker (C++) consumes the same five values.
  */
 export class GrammarState {
     public constructor(
@@ -14,7 +14,8 @@ export class GrammarState {
         public readonly timestampsMode: boolean,
     ) {}
 
-    /** The five values in graph order, ready for the i64 [5] policy input. */
+    /** The five values in export order, as the i64 [5] vector the fixtures
+     * and the C++ picker consume. */
     public toTensorInput(): BigInt64Array {
         return new BigInt64Array([
             this.lastIsTimestamp ? 1n : 0n,

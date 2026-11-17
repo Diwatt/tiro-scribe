@@ -1,5 +1,5 @@
 import { AsrException } from '@/Exception';
-import { WhisperTranscriber, TimestampRules, WhisperModelSettings, WhisperTextDecoder, WhisperModel } from '@/InferenceModel/Asr';
+import { WhisperTranscriber, TokenRules, WhisperModelSettings, WhisperTextDecoder, WhisperModel } from '@/InferenceModel/Asr';
 import { WhisperTestBackend } from '../../helpers/WhisperTestBackend';
 
 const EOS_TOKEN = 50257;
@@ -32,7 +32,7 @@ const makeDecoder = async (backend: WhisperTestBackend): Promise<WhisperTranscri
         model,
         WhisperTextDecoder.fromAssets(VOCAB, ADDED_TOKENS),
         makeModelSettings(),
-        new TimestampRules(makeModelSettings()),
+        new TokenRules(makeModelSettings()),
     );
 };
 
@@ -58,6 +58,8 @@ describe(WhisperTranscriber, () => {
         expect(run.segments[1].confidence).toBeGreaterThan(0.5);
         expect(run.nbGeneratedTokens).toBe(7);
         expect(run.nbDecodeSteps).toBe(9);
+        // timestamps (50365+) sit above the special range [sot..notimestamps]
+        expect(run.nbSpecialTokens).toBe(0);
         expect(run.isTruncated).toBe(false);
         expect(run.nbLoopBreaks).toBe(0);
         expect(backend.nbMemorizeCalls).toBe(1);
