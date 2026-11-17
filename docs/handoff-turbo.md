@@ -7,203 +7,129 @@
 > **Structure : « État actuel » en tête, seule section à faire foi. Tout ce qui suit
 > est un journal daté, marqué « historique » — peut être obsolète, ne pas s'y fier.**
 
-## État actuel (au 17/11 matin) — seule section à faire foi
+## État actuel (au 17/11 soir) — seule section à faire foi
 
-### Comparaison export amont (17/11) — arbitrage en attente
+### Cap (17/11 soir)
 
-- Journée-box comparaison optimum-executorch (HF) + SWM vs export maison :
-  **terminée, rapport dans `docs/comparaison-export-amont.md`**. Verdict :
-  ne PAS adopter l'amont (contrat repasse les encodings à chaque pas →
-  cross-attention recalculée par token = 217–221 ms/pas Mac, ~20× notre
-  10,9 ms ; WER texte 45–57 % vs référence ; log-mel hors graphe ; SWM sans
-  turbo, cap 128 tokens). Garder le nôtre ; seul actionable : notre recette
-  `8da4w-v2` (déjà écrite dans `export_turbo_pte_v2.py`, jamais produite) →
-  export paire + validation 27 fenêtres + bench Pixel si F. va au-delà.
-- Environnement amont reproductible : venv `tools/.venv-optimum` (ignoré
-  git) superposé à `tools/.venv` via `sys.path`, stack amont exacte torch
-  2.12.0 / executorch 1.3.1 / torchao 0.17.0 / transformers 5.0.0rc1
-  (`install_dev.py` HF) + `FLATC_EXECUTABLE` pointé sur le binaire de 1.4.1
-  (le wheel 1.3.1 n'en embarque pas). Notre executorch 1.4.1 REFUSE l'export
-  amont (torch 2.14 refuse la mutation de `cumulative_length`). Scripts
-  scratch dans `.tmp-bench/` : `optimum_export_turbo.py` (fp32 + 8da4w
-  produits dans `fixtures-local/optimum_export/`), `optimum_harness.py`,
-  `optimum_score_text.py`. À promouvoir dans `tools/bench/` si F. garde la
-  comparaison sous la main.
+La vitesse redevient prioritaire : transcript prêt entre deux séances, idéalement
+avancé pendant la séance ; la nuit est le pire cas. Architecture visée :
+**direct léger** (VAD + prosodie + carte des phrases pendant l'enregistrement) /
+**différé lourd** (ASR reprenable par fenêtre, ordonnanceur à régimes).
 
-### Décision 17/11 — politique en C++ (Nitro), decode_step_policy abandonné
+**Où part le temps** (source `fixtures-local/free_decode_v3_results_lotsplit2.json`,
+27 fenêtres) : audio 622 s, total 669 s (**RTF 1,075**) ; encodeur 326 s (**49 %**),
+décodage 332 s. Encodeur fenêtre 1 = 8,5 s puis ~13,7 s à partir de w13 (chauffe
+~+60 %) ; pas natif ~48 → ~68 ms. Remplissage moyen des fenêtres 77 % (w11 :
+5,3 s d'audio pour 11 s d'encodeur) ; tokens horodatage 444/3 850. Le split du
+lot 0 ne couvre que le décodage.
 
-- **Le choix du token suivant (grammaire, interdits, argmax, confiance) sort du
-  graphe et sort de TS : il va en C++ dans un module Nitro maison** (modèle :
-  `modules/mel-spectrogram/`, cœur C++ partagé iOS/Android, nom proposé
-  `NextTokenPicker`, `modules/next-token-picker/`). Aucune logique ajoutée dans
-  le modèle exporté : le state ne garde que `fill_cross_kv` + `decode_step`
-  (scores bruts). La seule divergence restante vs l'amont = le cache
-  cross-attention rempli une fois par fenêtre.
-- Appel **synchrone** par pas (pas de Promise) : scores en ArrayBuffer lu sur
-  place, 5 scalaires de grammaire en paramètres → token + log-probabilité.
-  Sémantique exacte de `TokenRules.decideNextToken` (ordre a′ : grammaire →
-  masse AVANT suppressions → suppressions → argmax égalité = plus petit id),
-  **confiance exacte** (logsumexp complet, l'approximation candidats TS
-  disparaît), zéro allocation par appel, aucun id en dur. Gardes anti-boucle
-  et coupe de motif restent en TS.
-- Worklet : support **officiel et installé** — Nitro 0.37.2 appelle
-  `installWorkletsSupport()` à l'import (index.ts:12), qui enregistre un
-  `registerCustomSerializable` auprès de react-native-worklets 0.13.1 (export
-  vérifié) : les HybridObjects capturés dans un worklet sont packés sur le
-  runtime JS et unpackés côté worklet ; méthodes sync = exécution JSI directe
-  sur le fil appelant. Contrainte connue : un ArrayBuffer n'est lisible que
-  sur le fil de son runtime → au chantier worklet, **toute** la boucle (RNE +
-  picker) devra tourner sur le fil worklet. Ping device à prévoir en P6.
-- **whisper.cpp écarté (17/11 aprèm)** : comparaison règle par règle de
-  `whisper_process_logits` (v1.9.5, commit `d1be6fde11ac`, `whisper.cpp:6338–6560`,
-  MIT) contre l'oracle `apply_logit_processors` (ordre a′). Écarts : D1 marqueur
-  masqué inconditionnellement (chez nous scorable en timestamps mode — sans
-  effet pratique) ; D2 garde max_tokens inerte par défaut ; D3 suppressions en
-  dur {sot, nosp, solm, translate, transcribe, prev, langues} vs liste du
-  modèle (écarts dans les deux sens) ; D4 clamp initial identique par défaut ;
-  D5 pas de masque texte au premier pas (chez nous masqué) ; D6 monotonie par
-  fenêtre seek (`[beg, beg+delta/2)`) vs dernier timestamp émis ; D7
-  suppressions AVANT le gate (un supprimé ne pèse jamais) vs a′ (il pèse,
-  jamais choisi). Il faudrait le réécrire → vendorisation abandonnée, clone
-  `.tmp-bench/whisper.cpp/` supprimé.
-- **Programme 17/11 soir — EXÉCUTÉ. Verdict lot 0 : le C++ ne se justifie pas,
-  TS conservé (proposition d'archivage en attente de go)** :
-  0. Revert production fait : `decode_step` + `TokenRules.decideNextToken` une
-     passe (option C neutralisée, `TimestampRules.grammarStateFor` conservé),
-     compteur `nbSpecialTokens` ajouté (WhisperRun → AsrTranscribeReport),
-     backend de test neutralisé. Strip du script d'export fait (PolicyHead,
-     `decode_step_policy`, validateurs policy retirés ; README à jour). Ré-
-     export du state fait : 440 042 728 octets, MD5 `37d61394…` — identique au
-     `turbo_state_nopolicy.bak` du Pixel (restauré comme state actif ; le
-     `.pte` policy reste archivé sur le Mac sous `turbo_state_xnnpack
-     _8da8w-v2_ingraph.pte`, MD5 `42760c80…`). Validation Mac (nouveau
-     `tools/bench/validate_state_v2.py`, lecture seule) : **27/27 fenêtres,
-     0 diff de tokens, ln p bit-identiques** →
-     `fixtures-local/state_nopolicy_validation.json`.
-  1. **Lot 0 mesuré** (run 2 à froid 29,6 °C ; le run 1 était biaisé —
-     l'instrumentation comptait le natif deux fois, corrigée puis retirée).
-     Médianes sur 3 904 pas : **decode_step natif 68,0 ms (80,9 %) / lecture
-     scores JS 0,0 ms (0,1 %) / decideNextToken 16,0 ms (19,0 %)**. La partie
-     3 ne fait pas l'essentiel → critère d'arrêt déclenché. Parité : 0 diff
-     vs run du 16/11 matin ; WER 2,77 % vs Mac (w01 exclue) ; w16 : 0 coupe
-     device (stable, décision près du seuil). RTF 0,99/1,075 — thermique
-     dégradée en fin (encode +64 %/+99 %, batterie → 38,3/38,9 °C, statut
-     NONE → LIGHT). VmHWM fin 2,61/2,71 Go. Archives :
-     `free_decode_v3_results_lotsplit.json` (v1 biaisée, MD5 `6043adac…`) et
-     `_lotsplit2.json` (v2 propre, MD5 `b86e06b6…`).
-  2. Lot 1 NON entrepris. Gain maximal théorique (politique à 0) ≈ **9,3 % du
-     RTF total** (62,2 s / 668,7 s) — sous le critère d'arrêt des 10 %, et le
-     natif (81 % du pas) n'est pas touché.
-  Arbitrage F. (17/11 soir) : **verdict accepté — TokenRules reste en TS**.
-  Lot A **archivé** sur la branche `archive/next-token-picker` (commit
-  `06ad6df`, 22 fichiers, 1 143 lignes : module C++, harnais de parité +
-  vecteurs, générateur) — **non fusionnée, non poussée**. État au moment de
-  l'archivage : 15/15 vecteurs oracle (écarts de confiance 1e-9..1e-14 vs
-  float64), jamais monté sur le téléphone. À reprendre si : téléphone
-  d'entrée de gamme trop lent, ou besoin d'un résultat rapide après la
-  séance. `check:native` débranché de `pnpm check` (le hunk scripts de
-  package.json n'a jamais été dans HEAD — retiré du working tree, rien à
-  commiter). Instrumentation TEMP retirée après mesure (relecture + pnpm
-  check vert ; pas de MD5 de référence possible, working tree non commité).
-- **Note mémoire (surveillance n° 1 pour l'entrée de gamme)** : VmHWM
-  2,6–2,7 Go en fin de run free decode (2,61 Go run 1, 2,71 Go run 2) — le
-  chiffre à surveiller en premier sur les téléphones d'entrée de gamme,
-  avant toute question de vitesse. À suivre par relevé périodique de VmRSS
-  pendant le chantier worklet (P6).
+### Production actuelle
 
-- **Lot A fait (17/11, non commité — go attendu)** : cœur C++ en miroir du TS
-  (1 classe par fichier, mêmes noms de domaines, zéro fonction libre, zéro
-  constante module — voir règle SOLID demandée par F.) :
-  `modules/next-token-picker/cpp/{WhisperModelSettings,GrammarState,
-  NextTokenDecision}.hpp` (structs), `{NextTokenZones,TimestampRules,
-  ForbiddenTokens,TokenRules}.{hpp,cpp}`. TokenRules = scan/gate/argmax +
-  **confiance exacte logsumexp** (pas d'approximation candidats — le
-  CONFIDENCE_CUTOFF TS n'existe pas côté C++) ; validateLayout dans le
-  constructeur ; ForbiddenTokens.prepare(nbScores) idempotent appelé au début
-  de chaque pick. La façade NextTokenPickerCore initiale a été supprimée : le
-  lot B (HybridNextTokenPicker) tiendra un TokenRules directement. harnais de parité
-  `tests/NextTokenPicker/` (binaire cmake, lancé par `pnpm run check:native`,
-  chaîné dans `pnpm check` avant jest ; build dans
-  `node_modules/.cache/next-token-picker` — un build dans tests/ serait scanné
-  par tsc à cause du `compiler_depend.ts` de CMake) ; générateur de vecteurs
-  `tools/export/gen_next_token_vectors.py` (oracle =
-  `apply_logit_processors`, settings lus dans generation_config/added_tokens
-  du modèle) → `tests/NextTokenPicker/vectors/trap_cases.tkv` (15 cas
-  versionnés). **15/15 tokens identiques, écarts de confiance 1e-9..1e-14**.
-  Notes : confiance attendue calculée en float64 (le float32 de la référence
-  porte ~3e-4 d'erreur d'accumulation sur les masses plates synthétiques —
-  les tokens restent choisis sur les scores float32 comme en production) ;
-  220 n'est PAS dans suppress_tokens (begin-suppress seulement) ; en segment
-  fermé TOUTE la région ts est masquée.
+- `decode_step` + `TokenRules.decideNextToken` en une passe (TS). Option C retirée :
+  export strip (`932df86`), code revert (`1ab7494`).
+- `.pte` state actif : `turbo_state_xnnpack_8da8w-v2.pte` — 440 042 728 octets, MD5
+  `37d61394491643ce9610ce7648c2f29b` (no-policy, re-export 17/11, identique au
+  `turbo_state_nopolicy.bak` du Pixel, restauré comme state actif ; validation Mac
+  27/27 fenêtres, 0 diff de tokens, ln p bit-identiques —
+  `fixtures-local/state_nopolicy_validation.json`). Repli archivé sur le Mac, hors
+  dépôt : `turbo_state_xnnpack_8da8w-v2_ingraph.pte` (440 867 560 octets, MD5
+  `42760c80677ccd70d5082e4f9dc0ac54`). Encodeur : `turbo_encode_xnnpack_8da8w-v2.pte`.
 
-### Dépôt
+### Programme en cours (ordre strict)
 
-- Branche `sauvegarde/pipeline-asr-v3`, HEAD `1c99ec9`. Commits récents : `1c99ec9`
-  (feat asr : WhisperEngine sur decode_step_policy), `2635fd2` (docs : versionnement tools/),
-  `600f243` (fix export : PolicyHead par bornes), avant : `b016cf2` (arbitrage P6.0),
-  `fa4de56` (protocole bench), `08498f2` (pile d'exécution), `69a8004` (buffers du pas),
-  `78f9e81` (politiques fusionnées), `331f47e` (fix boot).
-- Worktree : `biome.json`, `AudioSegmentExtractor.ts`, `PcmDecoder.ts`, `VoiceCalibrationRecorder.ts`
-  modifiés par F. + fichiers Argent (`.agents/skills/*`, `package.json`, `pnpm-lock.yaml`,
-  `skills-lock.json`) — **ne jamais les stager**.
-- `tools/` versionné (export, bench, fixtures ; `requirements.txt` figé ; `tools/.venv` créé,
-  `__pycache__/` et `tools/.venv/` ignorés). Les artefacts lourds restent dans `fixtures-local/`.
-- Vert = `pnpm check` (tsc + jest) : 1130 tests (6 ignorés).
-- **agentmemory indisponible dans ces sessions : ce fichier fait foi.**
+1. **V1 étendue** : bench Pixel modes doux — patch RNE `setThreadpoolThreads`
+   (résolution par défaut + diagnostic dladdr, voir verdict ci-dessous) + préambule
+   decryptMs dans le bench free decode ; **4 runs processus frais
+   (auto/×1/×2/×4)** au protocole thermique (`docs/protocole-bench-device.md`, procédure
+   `docs/bench-turbo-3-4.md` §A) ; projection séance de 50 min (fenêtres traitées
+   en doux pendant la séance, reste pour une pause de 10 min en normal).
+2. **L2** : simulation Python hors app du remplissage des fenêtres (podcast v3,
+   séance jouée si fournie).
+3. **L3** : encodeur Vulkan — faisabilité Mac (ops déléguées/non, parité), puis
+   Pixel (temps, VmHWM, thermique) ; CoreML documenté sans exécution si pas
+   d'iPhone de test. Arrêt : délégation partielle plus lente que XNNPACK, ou écart
+   qui change les tokens.
+4. **L1** : `docs/plan-pipeline-live-differe.md`, intègre les exigences
+   branchement direct ci-dessous et les résultats L2/L3.
+5. **V3** : réactivation du module C++ depuis `archive/next-token-picker`
+   (0 diff sur les 27 fenêtres) — **critère des 10 % retiré**.
+6. **P6** : worklet (prérequis du direct) ; suivi VmRSS/VmHWM. Puis T2 (catalogue +
+   HardwareGuard), T3 (bascule pipeline), T4 (retrait Parakeet) — déjà cadrés.
+- Branche archive : `archive/next-token-picker`, commit `06ad6df` (22 fichiers),
+  non fusionnée, non poussée ; état à l'archivage : 15/15 vecteurs oracle (écarts
+  de confiance 1e-9..1e-14), jamais montée sur le téléphone. À reprendre si :
+  téléphone d'entrée de gamme trop lent, ou besoin d'un résultat rapide après la
+  séance.
+- **VmHWM 2,6–2,7 Go = chiffre de surveillance n° 1** pour les téléphones
+  d'entrée de gamme, avant toute question de vitesse ; à suivre par relevé
+  périodique de VmRSS pendant P6.
+- En attente externe : la référence continue (144 phrases) de F. pour le WER
+  différé (les vieux WER 18,9/18,2 % viennent de l'ancienne découpe, à remplacer).
 
-### Option C active : choix du token dans le graphe (decode_step_policy)
+### Verdict « question threads » (17/11) — mécanisme tranché, branchement confirmé par diagnostic au run
 
-- Le `.pte` state v2 (440,9 Mo, régénéré le 16/11 soir) expose `fill_cross_kv`, `decode_step`
-  (contrat v2 inchangé) et **`decode_step_policy`** : entrées decode_step + `grammar_state`
-  i64 [5] (last_is_ts, penult_is_ts, last_ts_id ou -1, first_step, timestamps_mode) ; sorties
-  token i64 [1] + log-probabilité exacte f32 [1]. Ordre a′ dans le graphe : grammaire (masque
-  fusionné en un seul where [V], l'union des deux régimes contigus) → masse sur les scores
-  bruts (un supprimé pèse, jamais choisi ; marqueur exclu) → suppressions → argmax (égalité =
-  plus petit id) → confiance exacte (logsumexp des autorisés).
-- **Deux régressions de la réécriture « par bornes » ont été attrapées par les tests**
-  (`tools/export/test_policy_head.py`, 12/12 verts, gap max 3,5e-05) : (1) le masque
-  grammaire n'était plus appliqué aux scores (partition polluée + argmax capable de choisir
-  un interdit) ; (2) le segment fermé (deux ts d'affilée) n'excluait plus toute la région ts.
-  **Toute divergence de grammaire = diffs massives (3 399) : les 12 tests sont LE garde-fou
-  avant tout export.**
-- Export : `decode_step_policy` = 335 ops déclarées (`decode_step` : 225 ; delta 110, dont
-  52 allocs, 6 getitem, ~52 calcul). Compte d'ops exécutées : à relever par ETDump au bench.
-- Validation Mac (`tools/export/validate_policy_loop.py`) : **27/27 fenêtres, 0 différence
-  de tokens, gap ln p max 1,68e-06** — sur le .pte par bornes final.
-- TS : `WhisperModel.chooseNextToken(token, position, grammarState)` (contrat du bundle
-  validé au `load()` — un .pte sans policy est rejeté avec message de ré-export) ;
-  `GrammarState.toTensorInput()` ; `TimestampRules.grammarStateFor` (testé token par token
-  contre `tools/fixtures/grammar_states_v3.json`, les 27 fenêtres) ; `WhisperTranscriber`
-  = boucle + re-coupe aux timestamps + gardes anti-boucle (inchangées). `TimestampsMode`
-  vit dans `TimestampRules.ts`. Buffers du pas réutilisés (zéro alloc/token).
-- Hors chemin device mais encore présents : `TokenRules`, `ForbiddenTokens`, `TokenScores`,
-  `NextTokenZones` — **suppression à proposer après validation Pixel**. Le bench
-  teacher-forcing (`WhisperTurboRunner`, DevConsole) continue sur `decode_step` + `TokenRules`
-  : s'il doit survivre à la suppression, il garde sa propre copie des règles ou bascule sur
-  les processeurs de référence côté Python — à arbitrer avec F.
-- Sémantique grammaire HF : **penult forcé True quand moins de deux tokens générés** → un
-  seul ts initial = segment FERMÉ, le texte suit. TS et export d'accord — ne pas « corriger ».
+- **Aucune API threads dans RNE/ExecuTorch vendus** : pas de `set_thread_count`
+  dans `threadpool.h` (headers RNE) ; seul `_unsafe_reset_threadpool(n)`
+  (deprecated) qui DÉTRUIT et recrée le pool (dangling pointer pour tout code qui
+  a capturé le handle — donc interdit après le premier chargement).
+- **Le levier retenu : `pthreadpool_set_threads_count(pool, n)`** — exportée (`T`)
+  par le backend XNNPACK, documentée dans le header pthreadpool vendu : retaille
+  un pool EXISTANT sans destruction (sous le max de création, 0 = max). Effet au
+  pas suivant, sans recharger le modèle, réversible → régimes doux ×1/×2 et
+  retour au plein entre deux fenêtres.
+- **Implémentation : résolution par défaut** (appels directs des symboles, comme
+  le patch existant pour `get_threadpool`), **pas de dlsym sur le handle du
+  backend**.
+- L'hypothèse « mauvais singleton » (double singleton backend vs libexecutorch,
+  déduite de `nm -D` + DT_SONAME `libexecutorch_jni.so` + ordre DT_NEEDED) est
+  **probablement fausse** : les symboles exportés sans `-Bsymbolic` sont
+  interposables, une lib antérieure dans l'ordre global peut alimenter aussi les
+  références internes du backend — un seul singleton effectif est alors possible.
+  **À trancher par le diagnostic au premier run** : `dladdr` sur
+  `get_pthreadpool`, `pthreadpool_get_threads_count` et
+  `pthreadpool_set_threads_count` (fichier fournisseur de chacun + cohérence
+  mutuelle), adresse du pool, count avant/après set ; puis la mesure ×1 (temps de
+  pas) tranche définitivement le branchement. Fournisseurs divergents → log ERROR
+  explicite, pas de fallback silencieux.
+- `NoThreadPoolGuard` est thread-local et n'affecte pas les
+  `pthreadpool_parallelize_*` de XNNPACK ; `UseNThreadsThreadPoolGuard`
+  (Meta-internal) absent des headers vendus.
 
-### Bench device Pixel (en cours)
+### Exclusions (17/11 soir)
 
-- Le state program du téléphone doit être le **régénéré du 16/11 soir** (avec policy) —
-  l'ancien est refusé par `WhisperModel` au load. Le JS du téléphone doit être rebuilt
-  (il appelle maintenant `decode_step_policy`).
-- Protocole : `docs/protocole-bench-device.md` (batterie < 30,0 °C, `thermalservice`
-  début/fin, VmHWM/VmRSS/Threads via `run-as ... sh -c` avec `pidof`, signature de throttle
-  = encode première vs dernière fenêtre). Procédure run : `docs/bench-turbo-3-4.md` §A.
-- Critères de validation : vs run du matin (16/11), quelques **diffs isolés tolérés**
-  (règles en simple précision dans le graphe vs double en JS — lister fenêtre, position, les
-  deux tokens, écart de score) ; **une divergence en cascade = échec**. Vs référence Mac :
-  WER par fenêtre au niveau du matin (2,77 % en moyenne). RTF vs 1,29. Temps d'un pas réparti
-  calcul natif / reste. Profil par opération (ETDump) pour confirmer que les ops portables
-  ajoutées coûtent ~1 ms.
-- Bench DevConsole : carte « Whisper free decode bench (T1) » →
-  `WhisperFreeDecodeBenchmark` → archive `free_decode_v3_results.json` à côté des fenêtres
-  (`Documents/podcast_windows_v3/`). Processus frais exigé (force-stop + relaunch).
-- Scorer : `tools/bench/score_free_decode_v3.py` (WER device vs Mac par fenêtre, w01 hors
-  agrégat ; self-test = WER 0 sur la référence). Référence : `fixtures-local/mac_reference_v3.json`
-  (w16 seule coupe : ratio 5,33 à 25,8 s, « Oui, oui, » gardé, confiance 0,2).
+- Aucun changement de quantification (ni 8da4w ni int4). Pas d'adoption de
+  l'export amont.
+
+### Exigences branchement direct (17/11 soir) — à intégrer au livrable 1
+
+- **Dual stream (§2 architecture)** : VAD + prosodie lisent le tampon PCM **avant**
+  chiffrement ; file bornée, l'écriture chiffrée n'attend **jamais** l'analyse — en
+  retard : sauter ou marquer le trou, rattrapage différé.
+- **Compteur d'échantillons unique** depuis le début de l'enregistrement = référence
+  carte des phrases + prosodie ; doit correspondre exactement à ce que relit
+  `openDecryptedStream`. Test exigé quand le branchement existera : VAD direct vs VAD
+  relu depuis le fichier → même carte.
+- **Stockage** : carte des phrases + VoiceFrames uniquement en SQLCipher, rattachés à
+  l'uuid du fichier (l'uuid existe : en-tête format v2). Jamais en clair sur disque.
+- **Crash** : carte partielle, fichier marqué interrupted — le mode recovery v2 existe
+  déjà (`DecryptedChunk.recovery: 'clean' | 'interrupted'`, P1 livré 08/11) ; le
+  différé recalcule seulement la partie manquante (reprend au compteur de la carte).
+- **Décision F.** : audio COMPLET chiffré, silences compris — jamais de chiffrement
+  après le VAD (une erreur VAD deviendrait irréversible, cf. les 11 % perdus de
+  l'ancienne découpe ; les pauses sont des données cliniques). À documenter dans L1.
+- **decryptMs** : déjà tracké (`PipelineTimings`, affiché carte EncounterTranscribe)
+  MAIS le bench free decode lit des wav clairs (`AudioSegmentExtractor.readFullPcm`)
+  → la mesure « decryptMs sur le run 27 fenêtres, rapporté au temps total » demande un
+  préambule pull chiffré dans le bench (à brancher au même go que l'instrumentation
+  threads). Lecteur séquentiel conservé si négligeable ; pas d'accès direct par bloc
+  sans mesure justificative.
+- **Diarisation (analyse 17/11, validée)** : la carte des phrases seule ne suffit PAS —
+  garder la découpe courte ≤ 5 s **dérivée de la carte** (sous-découpe à l'énergie
+  intra-phrase, sans refaire le VAD). Raisons : `AudioCutterPolicy.forDiarization`
+  (max 5 s / min 1,5 s) existe pour éviter les empreintes à voix mixte (JSDoc
+  `EncounterDiarizer`) ; CAM++ fenêtre en interne mais moyenne les fenêtres → une
+  phrase de 30 s dilue la similarité ; `MATCH_THRESHOLD 0,4` est calibré sur la
+  granularité courte — changer la granularité sans re-calibrer est risqué.
 
 ### Contrat ASR (à jour)
 
@@ -213,7 +139,7 @@
   loopBreakMs, encodeMs, decodeMs, wallMs)` ; `AsrTranscription(segments, languageTag, tokenIds,
   report)`. `ParakeetEngine` mappe mel+encoder → encodeMs, decoder → decodeMs.
 - `SpeechSegment extends TimedText` + `confidence` = exp(moyenne des log-probs des tokens du
-  segment — désormais lues dans le graphe), ou `WhisperTranscriber.LOOP_BREAK_CONFIDENCE`
+  segment — lues en TS par `TokenRules`, une passe), ou `WhisperTranscriber.LOOP_BREAK_CONFIDENCE`
   (0,2) sur le segment d'une boucle coupée.
 - Garde anti-boucle : unique critère ratio tokens-distincts > 5 sur 32 tokens roulants ;
   coupe à l'occurrence unique du pattern (`cutRepeatedPattern`) ; `loopBreakMs` = temps du
@@ -239,17 +165,39 @@
 - `retry_count` → `nbRetries` : nouvelle colonne, l'ancienne valeur n'est pas reprise, pas de
   migration (note TODO §2).
 
-### Reste (ordre)
+### Dépôt
 
-1. **Bench Pixel en cours** (option C) : push state program, rebuild app, protocole
-   thermique, run 27 fenêtres, scoring, ETDump → rapport.
-2. Après validation Pixel : suppression de `TokenRules` / `ForbiddenTokens` / `TokenScores` /
-  `NextTokenZones` du production (sort du bench teacher-forcing à arbitrer).
-3. WER contre la référence continue (144 phrases, attendues de F.) — les vieux WER 18,9/18,2 %
-   ont été mesurés sur l'ancienne découpe, ils seront remplacés.
-4. P6 : worklet (plan validé en structure) — **P6.0 fait (arbitrage : option C puis A1, pas de fork), P6.1 (worklet ping) à faire** ; mesure B (regroupement d'ops) dans le même ré-export que l'option C si possible.
-5. T2 : catalogue + HardwareGuard (construction de production des engines, repli small,
-   seuil RAM). T3 : bascule pipeline sur le contrat. T4 : retrait Parakeet.
+- Branche `sauvegarde/pipeline-asr-v3`, HEAD `b48274b`. Commits du jour (17/11) :
+  `1ab7494` (fix asr : politique du pas revenue en TypeScript — decode_step seul),
+  `932df86` (build export : retrait de la politique in-graph du script), `b48274b`
+  (docs : handoff verdict lot 0). Attendus ensuite : `test(asr): contrat v2 vérifié
+  au chargement` (go donné), puis le commit docs de ce handoff (après relecture F.).
+  Avant le jour : `1c99ec9` (option C), `2635fd2` (versionnement tools), `600f243`
+  (fix export PolicyHead par bornes), `b016cf2`, `fa4de56`, `08498f2`, `69a8004`,
+  `78f9e81`, `331f47e`.
+- Worktree — **ne jamais stager** : fichiers confirmés par F. uniquement —
+  `biome.json`, `package.json` (bump argent), `pnpm-lock.yaml`, `skills-lock.json`,
+  `.agents/**`, `src/DevConsole/Ingest/AudioSegmentExtractor.ts`,
+  `src/DevConsole/Ingest/PcmDecoder.ts`, `src/Service/VoiceCalibrationRecorder.ts`.
+  Règle (17/11) : cette liste ne contient que des fichiers que F. a confirmés ; tout
+  fichier modifié d'origine non confirmée se signale explicitement, jamais rangé ici.
+- **Fichiers modifiés par l'agent sur demandes explicites de F., en attente de sa
+  décision (commit ou revert)** : `AGENTS.md` (règle « upstream inventory before
+  any export », demande 17/11) ; `TODO.md` (ligne bug unlock non classé, demande
+  16/11) ; `.gitignore` (+ `tools/.venv-optimum/`, comparaison amont 17/11) ;
+  `tools/requirements.txt` (chemin venv → `tools/.venv`, demande 17/11 matin ;
+  + num2words/docopt = omissions du commit `2635fd2`, requises par
+  `tools/bench/text_normalization.py` versionné au même commit). **Aucune version
+  de la chaîne d'export n'a changé** : torch 2.14.1 / torchao 0.18.0 /
+  executorch 1.4.1 / numpy 2.5.4 / soundfile 0.14.0 / sentencepiece 0.2.2 /
+  onnxruntime 1.31.1 — venv créé le 16/11 21:55, le .pte actif (MD5 `37d61394…`,
+  produit le 17/11 13:46) a tourné avec ces versions-là ; num2words/docopt ne
+  participent pas à l'export (scoring WER uniquement).
+- `tools/` versionné (export, bench, fixtures ; `requirements.txt` figé ; `tools/.venv` créé,
+  `__pycache__/` et `tools/.venv/` ignorés). Les artefacts lourds restent dans `fixtures-local/`.
+- Vert = `pnpm check` (tsc + jest) : **1132 passés / 6 ignorés** (1138 total),
+  vérifié à HEAD `1da885f` (1129 avant le commit 4).
+- **agentmemory indisponible dans ces sessions : ce fichier fait foi.**
 
 ### Pièges actifs
 
@@ -283,8 +231,116 @@
   introuvable). `.agents/secrets.env` (git-ignoré, jamais commité) ne contient que `HF_TOKEN`.
 - `tail_lines`/`head_lines` sont des paramètres JSON du tool terminal, jamais dans la
   commande ; interdits : `$VAR`, `$(…)`, backticks, pipes de troncature.
+- L'app se verrouille après inactivité + toast `Cipher.final` brut (bug connu, lot UX
+  séparé) ; coords de tap à vérifier par screenshot (captures ~693×1552, device
+  1080×2424, facteur ~1,56). `adb reverse tcp:8081 tcp:8081` après chaque
+  reconnexion ; Metro sur 8081. VmHWM pollué si le process a chargé Whisper →
+  mesures mémoire propres = processus frais. `generate_mac_reference_v3.py`
+  réécrit `mac_reference_v3.json` — ne pas lancer tel quel. Le swipe de fin
+  d'enregistrement peut ouvrir la LogBox (`InferenceModelDownloaderException` à la
+  clôture d'encounter — anomalie à investiguer, hors périmètre V1).
 
 ## Historique (peut être obsolète — journal daté, ne pas s'y fier)
+
+### 17/11/2026 (journal du jour — parties supplantées, garder pour les mesures et les raisons)
+
+- **[OBSOLÈTE — arbitrage clos 17/11 soir : pas d'adoption de l'amont, pas de
+  8da4w]** Comparaison export amont (optimum-executorch + SWM, rapport
+  `docs/comparaison-export-amont.md`) : contrat amont repasse les encodings à
+  chaque pas (cross-attention recalculée par token : 217–221 ms/pas Mac, ~20×
+  notre 10,9 ms) ; log-mel hors graphe ; SWM sans turbo, cap 128 tokens.
+  **WER amont 45–57 % : non fiable, harnais suspect** — ne pas citer.
+  Environnement amont reproductible : venv `tools/.venv-optimum` (ignoré git)
+  superposé à `tools/.venv` via `sys.path`, stack exacte torch 2.12.0 /
+  executorch 1.3.1 / torchao 0.17.0 / transformers 5.0.0rc1 (`install_dev.py`
+  HF) + `FLATC_EXECUTABLE` pointé sur le binaire de 1.4.1 (le wheel 1.3.1 n'en
+  embarque pas). Notre executorch 1.4.1 REFUSE l'export amont (torch 2.14 refuse
+  la mutation de `cumulative_length`). Scripts scratch `.tmp-bench/` :
+  `optimum_export_turbo.py` (fp32 + 8da4w dans `fixtures-local/optimum_export/`),
+  `optimum_harness.py`, `optimum_score_text.py`.
+- **[OBSOLÈTE — décision du matin supplantée par le verdict lot 0 (TS conservé)]**
+  Politique en C++ Nitro (`NextTokenPicker`) puis abandon : le choix du token
+  suivant devait sortir du graphe et de TS pour un module Nitro maison (modèle
+  `modules/mel-spectrogram/`, appel synchrone par pas, sémantique a′ exacte,
+  confiance exacte, zéro allocation). Worklet : Nitro 0.37.2 appelle
+  `installWorkletsSupport()` à l'import (index.ts:12), `registerCustomSerializable`
+  auprès de react-native-worklets 0.13.1 — HybridObjects capturés dans un worklet
+  packés sur le runtime JS et unpackés côté worklet, méthodes sync = JSI direct
+  sur le fil appelant ; ArrayBuffer lisible uniquement sur le fil de son runtime →
+  toute la boucle devra tourner sur le fil worklet (chantier P6).
+- **[OBSOLÈTE — whisper.cpp écarté (17/11 aprèm)]** Comparaison règle par règle de
+  `whisper_process_logits` (v1.9.5, commit `d1be6fde11ac`, `whisper.cpp:6338–6560`,
+  MIT) contre l'oracle `apply_logit_processors` (ordre a′). Écarts : D1 marqueur
+  masqué inconditionnellement (chez nous scorable en timestamps mode — sans
+  effet pratique) ; D2 garde max_tokens inerte par défaut ; D3 suppressions en
+  dur {sot, nosp, solm, translate, transcribe, prev, langues} vs liste du
+  modèle (écarts dans les deux sens) ; D4 clamp initial identique par défaut ;
+  D5 pas de masque texte au premier pas (chez nous masqué) ; D6 monotonie par
+  fenêtre seek (`[beg, beg+delta/2)`) vs dernier timestamp émis ; D7
+  suppressions AVANT le gate (un supprimé ne pèse jamais) vs a′ (il pèse,
+  jamais choisi). Il faudrait le réécrire → vendorisation abandonnée, clone
+  `.tmp-bench/whisper.cpp/` supprimé.
+- **[VERDICT OBSOLÈTE — MESURES CONSERVÉES]** Programme 17/11 soir exécuté et
+  verdict lot 0 : instrumentation par pas (run 2 à froid 29,6 °C ; run 1 biaisé,
+  comptage natif doublé, corrigé puis retiré). Médianes sur 3 904 pas :
+  **decode_step natif 68,0 ms (80,9 %) / lecture scores JS 0,0 ms (0,1 %) /
+  decideNextToken 16,0 ms (19,0 %)** → gain maximal théorique ≈ 9,3 % du RTF
+  total, sous le critère d'arrêt des 10 % → **TokenRules reste en TS** (go F.).
+  TS conservé → réactivation prévue en V3, critère des 10 % retiré — ne pas
+  relire ce verdict comme actuel. Parité 0 diff vs run du 16/11 matin ; WER 2,77 % vs Mac (w01 exclue, 3,26 %
+  incluse) ; w16 : 0 coupe device (décision près du seuil). RTF 0,99/1,075 —
+  thermique dégradée en fin (encode +64/+99 %, batterie 38,3/38,9 °C, statut
+  NONE → LIGHT). VmHWM fin 2,61/2,71 Go. Archives :
+  `free_decode_v3_results_lotsplit.json` (v1 biaisée, MD5 `6043adac…`) et
+  `_lotsplit2.json` (v2 propre, MD5 `b86e06b6…`). Baseline tokens =
+  `free_decode_v3_results_lotsplit2.json` (= run du 16/11 matin).
+- **[ARCHIVÉ — branche `archive/next-token-picker`, commit `06ad6df`, 22 fichiers,
+  1 143 lignes]** Lot A : cœur C++ en miroir du TS (1 classe par fichier, même
+  vocabulaire, zéro fonction libre, zéro constante module) :
+  `modules/next-token-picker/cpp/{WhisperModelSettings,GrammarState,
+  NextTokenDecision}.hpp` (structs), `{NextTokenZones,TimestampRules,
+  ForbiddenTokens,TokenRules}.{hpp,cpp}` ; confiance exacte logsumexp (pas
+  d'approximation candidats — le CONFIDENCE_CUTOFF TS n'existe pas côté C++) ;
+  validateLayout au constructeur ; ForbiddenTokens.prepare(nbScores) idempotent.
+  Harnais de parité `tests/NextTokenPicker/` (binaire cmake,
+  `pnpm run check:native`, build dans `node_modules/.cache/next-token-picker`) ;
+  générateur `tools/export/gen_next_token_vectors.py` (oracle =
+  `apply_logit_processors`) → `tests/NextTokenPicker/vectors/trap_cases.tkv`
+  (15 cas versionnés). 15/15 tokens identiques, écarts de confiance
+  1e-9..1e-14. Notes : confiance attendue en float64 (le float32 de la
+  référence porte ~3e-4 d'erreur d'accumulation sur les masses plates — les
+  tokens restent choisis sur les scores float32 comme en production) ; 220 est
+  dans begin-suppress seulement ; en segment fermé TOUTE la région ts est
+  masquée. `check:native` débranché de `pnpm check` avec l'archivage.
+- **[OBSOLÈTE — option C retirée (revert `1ab7494`, strip `932df86`) ; le .pte
+  ingraph reste le repli archivé]** Option C : choix du token dans le graphe.
+  Le state avec policy (440 867 560 octets, MD5 `42760c80…`) exposait
+  `decode_step_policy` : entrées decode_step + grammar_state i64 [5] (last_is_ts,
+  penult_is_ts, last_ts_id ou -1, first_step, timestamps_mode) ; sorties token
+  i64 [1] + log-probabilité exacte f32 [1]. Ordre a′ dans le graphe : grammaire
+  (masque fusionné where [V]) → masse sur scores bruts (un supprimé pèse, jamais
+  choisi ; marqueur exclu) → suppressions → argmax (égalité = plus petit id) →
+  confiance exacte (logsumexp des autorisés). Deux régressions « par bornes »
+  attrapées par les 12 tests de `tools/export/test_policy_head.py` (masque
+  grammaire non appliqué aux scores ; segment fermé n'excluant plus toute la
+  région ts) — **toute divergence de grammaire = diffs massives (3 399) : les 12
+  tests sont LE garde-fou avant tout export**. Export : 335 ops déclarées
+  (delta +110 vs decode_step). Validation Mac
+  `tools/export/validate_policy_loop.py` : 27/27, 0 diff de tokens, gap ln p max
+  1,68e-06. Sémantique grammaire HF : penult forcé True quand moins de deux
+  tokens générés → un seul ts initial = segment FERMÉ — ne pas « corriger ».
+- **[OBSOLÈTE — décrit le run option C ; protocole et scorer restent la
+  référence, versionnés]** Bench device Pixel (option C, jamais exécuté au
+  run complet) : le state du téléphone devait être le régénéré avec policy ;
+  critères = diffs isolés tolérés (simple précision graphe vs double JS),
+  divergence en cascade = échec ; RTF vs 1,29 ; profil ETDump. Ce qui reste
+  actuel : protocole `docs/protocole-bench-device.md`, procédure
+  `docs/bench-turbo-3-4.md` §A, carte DevConsole « Whisper free decode bench
+  (T1) » → `WhisperFreeDecodeBenchmark` → archive `free_decode_v3_results.json`
+  (`Documents/podcast_windows_v3/`), processus frais exigé, scorer
+  `tools/bench/score_free_decode_v3.py` (WER device vs Mac par fenêtre, w01 hors
+  agrégat ; self-test WER 0), référence `fixtures-local/mac_reference_v3.json`
+  (w16 seule coupe : ratio 5,33 à 25,8 s, « Oui, oui, » gardé, confiance 0,2).
 
 ### 15/11/2026
 
@@ -386,7 +442,7 @@
   (ctor private alors) ; sans validation, ctor public direct.
 - **`ParakeetEngine`** (`Asr/Parakeet/`) : adaptateur minimal sur l'`Asr` existant — lit les statiques
   `Asr.MODEL_NAME/VERSION/MAX_AUDIO_MS/PROMPT_LANGUAGE`, 1 segment pleine fenêtre confidence 1 greedy,
-  langue sans probabilité (null), options ignorées. Supprimé en T4.
+  langue sans probabilité (null), options ignorés. Supprimé en T4.
 - **`AsrTranscribeOptions`** — **langue imposée obligatoire** (`language`, décision 14/11 : plus de liste
   de candidates, plus de mode libre — le mode libre est ce qui a disqualifié Parakeet) ;
   `AsrEngineCapabilities` = { identity, maxAudioMs, timestamps } (languageTags supprimé).
