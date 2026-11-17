@@ -62,7 +62,7 @@ const makeTranscription = (): AsrTranscription =>
         [new SpeechSegment(0, 1000, ' bonjour', 0.9)],
         'fr',
         [5, 6],
-        new AsrTranscribeReport(1, 3, 2, false, 0, null, 10, 20, 30),
+        new AsrTranscribeReport(1, 3, 2, 0, false, 0, null, 10, 20, 30),
     );
 
 describe(WhisperFreeDecodeBenchmark, () => {
