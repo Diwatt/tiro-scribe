@@ -62,6 +62,7 @@ Les pièges device et build détaillés (émulateur, Nitro, CocoaPods, adb) sont
 | **Device physique** | `10.0.2.2` est injoignable : `.env.local` avec l'IP LAN, puis redémarrer Metro. |
 | **AVD** | 4 Go de RAM (`hw.ramSize=4096`, sans suffixe). À 2 Go, l'app est tuée après le chargement de l'ASR. |
 | **Page de 16 KB** | Bloquant pour Google Play (item M6). |
+| **Échec d'unlock non classé (bug UI, noté le 16/11)** | Un mauvais mot de passe au Gate remonte en snackbar brute `Uncaught (in promise) Error: Cipher.final(...)` au lieu du message i18n classé par `CryptoEngine.isAuthenticationFailure` (le bridge crypto ne produit pas des `Error` JS du royaume courant). Lot UX séparé après le bench device. |
 
 ---
 
