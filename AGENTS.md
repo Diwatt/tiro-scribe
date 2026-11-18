@@ -238,6 +238,11 @@ The iOS (Swift) and Android (Kotlin) implementations MUST be structurally identi
 
 ## Tools
 
+### Bench artifacts (bench-metrics-v1)
+- Every bench run writes its numbers to a standard `metrics.jsonl` (one JSON line per measurement: `run_id`, `metric`, `value`, `unit`, `labels`) plus a `meta.json` (device, models + MD5, protocol, thermal); tensor dumps go to standard `.npy`
+- Producers: DevConsole bench cards (`BenchMetrics`), `tools/bench/score_free_decode_v3.py`, `tools/bench/compare_tensors.py --out`
+- Comparisons are DuckDB SQL recipes (`tools/bench/README.md`) or the versioned tools above — NEVER a new ad-hoc compare script or a bespoke binary/JSON format
+
 ### Biome
 - Unified toolchain for linting and formatting
 - Enforces: formatting, naming, imports, visibility
