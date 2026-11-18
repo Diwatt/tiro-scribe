@@ -13,7 +13,9 @@ import { Encounter } from './Encounter';
     speakerLabel stays UNATTRIBUTED_SPEAKER_LABEL until the diarization pass; speakerConfidence
     is null before diarization (never attributed), then carries the attribution reliability
     (0-1): 1 = one measured voice span, diluted when the unit straddles speakers or its label
-    was deduced, 0 when attributed from a stream that held no measurable voice. */
+    was deduced, 0 when attributed from a stream that held no measurable voice.
+    windowIndex is the planned ASR window that produced the unit (the per-window
+    checkpoint key); legacy whole-stream runs store 0. */
 export class SpeechTurn {
     public static readonly UNATTRIBUTED_SPEAKER_LABEL = 'unattributed';
 
@@ -28,6 +30,7 @@ export class SpeechTurn {
         public languageTag: string | null = null,
         /** null before the diarization pass; 0-1 attribution reliability afterwards. */
         public speakerConfidence: number | null = null,
+        public windowIndex = 0,
     ) {}
 }
 
@@ -35,7 +38,11 @@ const TranscriptionSchema = defineEntity({
     name: 'Transcription',
     tableName: 'transcriptions',
     properties: {
-        uuid: p.uuid().length(36).primary().onCreate(() => uuidv4()),
+        uuid: p
+            .uuid()
+            .length(36)
+            .primary()
+            .onCreate(() => uuidv4()),
         /** Owning 1:1 FK to the encounter; mapToPk keeps the scalar surface consistent with
             the other encounter children (Patient, QueueItem, ProsodyMetrics). */
         encounterId: p.oneToOne(Encounter).mapToPk().deleteRule('cascade'),
@@ -86,6 +93,22 @@ export class Transcription extends TranscriptionSchema.class {
 
     public getUuid(): string {
         return this.uuid;
+    }
+
+    /** Replaces the speechTurns of one planned ASR window, keeping the whole
+     * list in reading order: replaying a window never duplicates its units, and
+     * legacy whole-stream turns (no windowIndex in the stored JSON) are kept. */
+    public replaceWindowTurns(windowIndex: number, turns: SpeechTurn[]): void {
+        const kept = this.turnsOutsideWindow(windowIndex);
+        this.speechTurns = Transcription.inReadingOrder([...kept, ...turns]);
+    }
+
+    private static inReadingOrder(turns: SpeechTurn[]): SpeechTurn[] {
+        return [...turns].sort((first, second) => first.startTime - second.startTime);
+    }
+
+    private turnsOutsideWindow(windowIndex: number): SpeechTurn[] {
+        return this.speechTurns.filter((turn) => turn.windowIndex !== windowIndex);
     }
 
     public setEncounterId(value: string): void {

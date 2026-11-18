@@ -1,8 +1,11 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
+import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { Patient } from '@/Entity/Patient';
+import { StepKey } from '@/Entity/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { EncounterFixture } from '../Data/EncounterFixture';
@@ -11,7 +14,8 @@ import { FixtureException } from './FixtureException';
 /**
  * FixtureLoader – Turns an encrypted audio file (.dat) into a ready-to-process
  * encounter fixture: persisted Encounter (ToProcess), Patient (empty biocode,
- * filled by the pipeline) and QueueItem (Waiting/Pending).
+ * filled by the pipeline) and the vad QueueItem that opens the step queue
+ * (Waiting/Pending; StepQueue adds plan and asr).
  *
  * DEV ONLY. Not for production use.
  */
@@ -26,7 +30,13 @@ export class FixtureLoader {
         encounter.setStatus(EncounterStatus.ToProcess);
 
         const patient = new Patient({ encounterId: encounter.getUuid() });
-        const queueItem = QueueItem.createForEncounter(encounter.getUuid(), encryptedPath);
+        const queueItem = QueueItem.createForStep(
+            encounter.getUuid(),
+            encryptedPath,
+            StepKey.Vad,
+            CursorUnit.Ms,
+            ExecutionMode.Background,
+        );
 
         const em = Database.getEntityManager();
         await em.getRepository(Encounter).persist(encounter);

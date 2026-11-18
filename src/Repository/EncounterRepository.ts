@@ -96,6 +96,33 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return needsRetranscription;
     }
 
+    /** Every encounter, creation order: the pipeline backfill iterates them. */
+    public async listAll(): Promise<Encounter[]> {
+        return this.find({}, { orderBy: { createdAt: 'asc' } });
+    }
+
+    /** Finds the encounter of a recording or creates it as ToProcess: the
+     * entry point the pipeline queue needs before any step runs. */
+    public async findOrCreateForRecording(encryptedPath: string, therapistId: string): Promise<Encounter> {
+        const existing = await this.findByEncryptedAudioPath(encryptedPath);
+        if (existing != null) {
+            return existing;
+        }
+
+        const encounter = new Encounter({
+            encryptedAudioPaths: [encryptedPath],
+            status: EncounterStatus.ToProcess,
+            therapistId,
+            languageTag: await this.therapistLanguageTag(therapistId),
+        });
+        const em = this.getEntityManager();
+        em.persist(encounter);
+        await em.flush();
+        this.logger.debug('[EncounterRepository] encounter found or created for recording', { encryptedPath });
+
+        return encounter;
+    }
+
     /**
      * Records the transcription of an encrypted recording: finds or creates the
      * encounter for the path, marks it Completed and replaces its transcription
@@ -159,6 +186,11 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     /** The transcription of the aggregate, or null when never transcribed. */
     public async findTranscriptionOf(encounter: Encounter): Promise<Transcription | null> {
         return this.transcriptionRepository.findOne({ encounterId: encounter.uuid });
+    }
+
+    /** Whether a transcription row exists for the encounter. */
+    public async existsTranscriptionOf(encounterId: string): Promise<boolean> {
+        return (await this.transcriptionRepository.findOne({ encounterId })) !== null;
     }
 
     private async ensureExists(encounter: Encounter): Promise<void> {
