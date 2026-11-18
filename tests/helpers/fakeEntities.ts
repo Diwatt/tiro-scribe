@@ -4,8 +4,11 @@
  * src/DevConsole/FixtureLoader.
  */
 
+import { CursorUnit } from '@/Entity/CursorUnit';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { PipelineStage } from '@/Entity/PipelineStage';
+import { StepKey } from '@/Entity/StepKey';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 
 export class FakeEncounter {
@@ -90,6 +93,7 @@ export class FakeQueueItem {
     public constructor(
         private readonly encounterId: string,
         private readonly encryptedAudioPath: string,
+        private readonly step: StepKey = StepKey.Vad,
         private readonly pipelineStage: PipelineStage = PipelineStage.Waiting,
         private readonly status: QueueItemStatus = QueueItemStatus.Pending,
     ) {
@@ -97,8 +101,14 @@ export class FakeQueueItem {
         this.uuid = `queue-item-uuid-${FakeQueueItem.sequence}`;
     }
 
-    public static createForEncounter(encounterId: string, encryptedAudioPath: string): FakeQueueItem {
-        return new FakeQueueItem(encounterId, encryptedAudioPath);
+    public static createForStep(
+        encounterId: string,
+        encryptedAudioPath: string,
+        step: StepKey,
+        cursorUnit: CursorUnit,
+        executionMode: ExecutionMode,
+    ): FakeQueueItem {
+        return new FakeQueueItem(encounterId, encryptedAudioPath, step);
     }
 
     public getEncounterId(): string {
@@ -107,6 +117,10 @@ export class FakeQueueItem {
 
     public getEncryptedAudioPath(): string {
         return this.encryptedAudioPath;
+    }
+
+    public getStep(): StepKey {
+        return this.step;
     }
 
     public getPipelineStage(): PipelineStage {

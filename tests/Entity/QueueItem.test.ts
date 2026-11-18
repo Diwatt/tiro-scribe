@@ -6,6 +6,9 @@
  * overridable per item via setMaxRetries).
  */
 
+import { CursorUnit } from '@/Entity/CursorUnit';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { StepKey } from '@/Entity/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
 import { PipelineStage } from '@/Entity/PipelineStage';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
@@ -27,23 +30,38 @@ const DEFAULT_MAX_RETRIES = 3;
 
 describe('QueueItem', () => {
     describe('constructor defaults', () => {
-        it('creates a pending item waiting in the pipeline for its encounter', () => {
+        it('creates a pending vad item in the default execution mode', () => {
             const item = new QueueItem({ encounterId: 'encounter-1' });
 
             expect(item.getEncounterId()).toBe('encounter-1');
             expect(item.getStatus()).toBe(QueueItemStatus.Pending);
             expect(item.getPipelineStage()).toBe(PipelineStage.Waiting);
+            expect(item.getStep()).toBe(StepKey.Vad);
+            expect(item.getCursorUnit()).toBe(CursorUnit.Ms);
+            expect(item.getExecutionMode()).toBe(ExecutionMode.Background);
+            expect(item.getModelVersion()).toBe('');
             expect(item.getNbRetries()).toBe(0);
             expect(item.getMaxRetries()).toBe(DEFAULT_MAX_RETRIES);
         });
     });
 
-    describe('createForEncounter', () => {
-        it('binds the encounter id and the encrypted audio path', () => {
-            const item = QueueItem.createForEncounter('encounter-1', '/audio/chunk-1.dat');
+    describe('createForStep', () => {
+        it('binds the encounter, the step, its cursor unit and the execution mode', () => {
+            const item = QueueItem.createForStep(
+                'encounter-1',
+                '/audio/chunk-1.dat',
+                StepKey.Asr,
+                CursorUnit.WindowIndex,
+                ExecutionMode.Background,
+            );
 
             expect(item.getEncounterId()).toBe('encounter-1');
             expect(item.getEncryptedAudioPath()).toBe('/audio/chunk-1.dat');
+            expect(item.getStep()).toBe(StepKey.Asr);
+            expect(item.getCursorUnit()).toBe(CursorUnit.WindowIndex);
+            expect(item.getExecutionMode()).toBe(ExecutionMode.Background);
+            expect(item.getProcessingOffset()).toBe(0);
+            expect(item.getModelVersion()).toBe('');
         });
     });
 

@@ -1,4 +1,43 @@
-import { QueueItem } from '@/Entity/QueueItem';
+import type { QueueItem } from '@/Entity/QueueItem';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import type { StepKey } from '@/Entity/StepKey';
 import { AbstractRepository } from './AbstractRepository';
 
-export class QueueItemRepository extends AbstractRepository<QueueItem> {}
+export class QueueItemRepository extends AbstractRepository<QueueItem> {
+    public async findByEncounterAndStep(encounterId: string, step: StepKey): Promise<QueueItem | null> {
+        return this.findOne({ encounterId, step });
+    }
+
+    /** Pending items and failed items still under their retry limit, in
+     * scheduling order (priority first, then creation order). Two plain status
+     * queries merged in code: the ORM's `$`-prefixed operators would trip the
+     * naming convention lint, and the table is small. */
+    public async findProcessable(): Promise<QueueItem[]> {
+        const [pending, failed] = await Promise.all([
+            this.find({ status: QueueItemStatus.Pending }),
+            this.find({ status: QueueItemStatus.Failed }),
+        ]);
+
+        return [...pending, ...failed]
+            .filter((item) => item.isProcessable)
+            .sort(
+                (first, second) =>
+                    second.getPriority() - first.getPriority() ||
+                    first.getCreatedAt().valueOf() - second.getCreatedAt().valueOf(),
+            );
+    }
+
+    /** Claims left Running by a killed process go back to Pending without
+     * consuming a retry: the work was never proven done or failed. */
+    public async resetOrphanClaims(): Promise<number> {
+        const orphans = await this.find({ status: QueueItemStatus.Running });
+        for (const item of orphans) {
+            item.setStatus(QueueItemStatus.Pending);
+        }
+        if (orphans.length > 0) {
+            await this.getEntityManager().flush();
+        }
+
+        return orphans.length;
+    }
+}
