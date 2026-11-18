@@ -84,6 +84,16 @@ On each PCM buffer, two virtual paths:
 - **ORM:** MikroORM v7 (Doctrine-style: Data Mapper, Unit of Work, Identity Map) on top of Expo SQLite via the kysely-expo dialect.
 - **Entities:** declared with `defineEntity` (schema-first); the rich domain classes `export class X extends XSchema.class` keep getters/setters and apply all defaults in their constructor. `Dayjs` fields map to ISO strings through `DayjsType`.
 - **Bootstrap:** `Database.initialize({ entities: ENTITY_CLASSES })` at app start (`app/index.tsx`), followed by additive schema sync (`orm.schema.update()` — no destructive migration).
+- **Versioned schema migrations:** data-dependent changes the additive sync cannot express on a
+  populated database (purges, backfills) run **before** it, through `SchemaMigrator`
+  (`src/Database/`): the applied schema version lives in `PRAGMA user_version`; one idempotent
+  class per migration implements `SchemaMigration` (`version`, `description`, `run`); the runner
+  applies every migration above the stored version, each inside one transaction that also bumps
+  `user_version` (a killed boot keeps either both or neither), and replays nothing on an up-to-date
+  database. The MikroORM Migrator is deliberately not used (`@mikro-orm/migrations` not installed;
+  it expects migration files shipped in the bundle). Migration 1 = `LegacyQueueItemsPurge`
+  (pre-step-pipeline `queue_items` rows purged, never converted — the per-step unique index would
+  collide otherwise; see docs/plan-pipeline-live-differe.md § 7.1).
 - **Encryption:** the SQLite file is SQLCipher-encrypted (expo-sqlite SQLCipher build). The RAM-held key is applied as the **very first statement** of the connection (`PRAGMA key`, `SqlCipherConnection`), then probed with `PRAGMA schema_version` so a wrong key fails with SQLITE_NOTADB instead of surfacing later inside the ORM bootstrap. The key is random and never persisted in clear: the keyfile carries it encrypted under a password-derived key and under a recovery-code-derived key (PBKDF2-SHA256, `DatabaseKeyfile`, cf. docs/AUTH_GATED_BOOT.md). Build invariants (cipher active, FTS5 present) are verified on dev startups only.
 - **Durability diagnostics:** `DatabaseSurvivalProbe` writes a marker row through a raw SQLCipher connection at onboarding and logs marker + therapist counts at every unlock; the kysely-expo write path (persist / transactional / rollback / write-error) is covered by durability tests against a real SQLite. **Device force-stop validation: PASSED (10/11/2026)** — fresh vault on the Pixel 8 emulator (SQLCipher build): nbMarkers 1 → 2 → 3 across two force-stops, nbTherapists = 1 constant.
 - **Access:** `Database.getEntityManager().getRepository(X)` — custom repositories are inferred automatically when the entity declares one.
