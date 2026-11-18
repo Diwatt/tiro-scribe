@@ -9,12 +9,27 @@
 
 ## État actuel (au 18/11) — seule section à faire foi
 
-### Cap (17/11 soir)
+### Cap (18/11 soir)
 
-La vitesse redevient prioritaire : transcript prêt entre deux séances, idéalement
-avancé pendant la séance ; la nuit est le pire cas. Architecture visée :
-**direct léger** (VAD + prosodie + carte des phrases pendant l'enregistrement) /
-**différé lourd** (ASR reprenable par fenêtre, ordonnanceur à régimes).
+**Changement de rythme demandé par F. : on arrête les benchs, on conçoit le pipeline.**
+**Objectif affirmé : transcrire pendant la séance, pas une option** — ASR démarré
+pendant l'enregistrement (plan de fenêtres progressif, régime doux pendant la séance
+dès que le critère d'écriture intacte est validé), entre deux séances ensuite ; la nuit
+est le pire cas. Architecture visée : **direct léger** (VAD + prosodie + carte des
+phrases pendant l'enregistrement) / **différé lourd** (ASR reprenable par fenêtre,
+ordonnanceur à budget dosé par pauses — duty cycle).
+
+**Faits de conception gelés (18/11)** : encodeur = rafale courte **limitée par le
+calcul** (8,5 s froid → 13,7 s chaud, ×2 plus lent à 1 thread) ; décodeur = effort long
+**limité par la mémoire** (pas 64 → 67-71 ms de 4 à 1 thread : le nombre de threads ne
+change presque rien) ; déchiffrement négligeable (0,25-0,3 %) ; remplissage ≈
+**−19 %** de temps total (L2, seuil de traversée 2 s) ; **resize du threadpool interdit
+en production** (×2/×3 corrompent l'encodeur en silence ; le RTF ×2 0,922 est invalide,
+à ne jamais citer). **Décisions gelées** : pas de `ThreadpoolControl` en production —
+le pool reste à sa taille d'origine, la régulation se fait par **pauses entre unités de
+travail** ; le patch threads et l'instrumentation de capture sont **archivés** sur la
+branche `archive/bench-threadpool` (jamais fusionnée ni poussée). **Pas de nouveau run
+device** pour ce livrable.
 
 **Où part le temps** (source `fixtures-local/free_decode_v3_results_lotsplit2.json`,
 27 fenêtres) : audio 622 s, total 669 s (**RTF 1,075**) ; encodeur 326 s (**49 %**),
@@ -37,24 +52,56 @@ lot 0 ne couvre que le décodage.
 
 ### Programme en cours (ordre strict)
 
-1. **V1 étendue** : bench Pixel modes doux — patch RNE `setThreadpoolThreads`
-   (résolution par défaut + diagnostic dladdr, voir verdict ci-dessous) + préambule
-   decryptMs dans le bench free decode ; **4 runs processus frais
-   (auto/×1/×2/×4)** au protocole thermique (`docs/protocole-bench-device.md`, procédure
-   `docs/bench-turbo-3-4.md` §A) ; projection séance de 50 min (fenêtres traitées
-   en doux pendant la séance, reste pour une pause de 10 min en normal).
-2. **L2** : simulation Python hors app du remplissage des fenêtres (podcast v3,
-   séance jouée si fournie).
-3. **L3** : encodeur Vulkan — faisabilité Mac (ops déléguées/non, parité), puis
-   Pixel (temps, VmHWM, thermique) ; CoreML documenté sans exécution si pas
-   d'iPhone de test. Arrêt : délégation partielle plus lente que XNNPACK, ou écart
-   qui change les tokens.
-4. **L1** : `docs/plan-pipeline-live-differe.md`, intègre les exigences
-   branchement direct ci-dessous et les résultats L2/L3.
-5. **V3** : réactivation du module C++ depuis `archive/next-token-picker`
-   (0 diff sur les 27 fenêtres) — **critère des 10 % retiré**.
-6. **P6** : worklet (prérequis du direct) ; suivi VmRSS/VmHWM. Puis T2 (catalogue +
-   HardwareGuard), T3 (bascule pipeline), T4 (retrait Parakeet) — déjà cadrés.
+**Livrable 1 — écrit (18/11 soir), corrigé après relecture de F., en attente de sa
+validation avant toute ligne de code** : `docs/plan-pipeline-live-differe.md`
+(conception seule, aucun code). 11 sections : faits mesurés + décisions gelées +
+objectif « ASR pendant la séance » ; graphe 7 étapes persistées (plan **progressif** :
+une fenêtre émise dès que ses bornes sont fixées) ; même code direct/différé (compteur
+d'échantillons unique, file bornée, trous marqués, test carte direct == carte relue) ;
+modes live/background/onCharge/now + 3 profils ; ordonnanceur à budget dosé par pauses
+(régime doux pendant l'enregistrement = cible, pause totale = valeur initiale, critère
+d'activation écrit) ; cycle de vie du modèle (2,7 Go / ~3 s, jamais par fenêtre) ;
+QueueItem par (séance, étape) + FixtureLoader ; invalidation par version de modèle
+(prosodie → aussi attribute) ; ordonnanceur maison + 3 réveils sourcés ; GPU iOS 26 :
+forums 816774/807957, `.gpu` absent sur iPhone 15/16 Pro → accélérateur au premier
+plan seulement sur iPhone ; remplissage derrière réglage ; lots ci-dessous.
+
+Puis les lots (détails, tests et critères « fini quand » : § 11 du document) :
+
+1. **(a) Socle** — modèle d'étape + QueueItem par (séance, étape) + persistance +
+   reprise + ordonnanceur minimal ; démonstration avec deux étapes existantes (VAD
+   différé + ASR par fenêtre, sur le pull actuel).
+2. **(b) Dosage par pauses et modes d'exécution** — signaux du téléphone, régimes.
+   Fini quand : température sous seuil, UI fluide, enregistrement intact (aucun trou,
+   aucun retard d'écriture), débit mesuré par régime.
+3. **(c) Réveils en arrière-plan** — expo-background-task (à ajouter, SDK 58) +
+   service premier plan Android (+ BGContinuedProcessingTask « now », iOS 26).
+4. **(d) Worklet P6** — l'interface ne gèle pas quand le travail tourne ; suivi
+   VmRSS/VmHWM pendant tout le lot.
+5. **(e) Direct** — VAD + carte des phrases pendant l'enregistrement (dual stream,
+   file bornée, trous marqués).
+6. **(f) Remplissage des fenêtres** — derrière réglage, désactivé tant que le WER
+   n'est pas validé sur la référence continue (144 phrases, attendue de F.).
+7. **(g) Prosodie** — après le choix du modèle de hauteur (CREPE remis en cause,
+   SwiftF0 évalué).
+8. **(h) Accélérations, une par une**, sans changer la structure du pipeline, chacune
+   avec **0 diff de tokens sur les 27 fenêtres** (protocole thermique) : **V3** module
+   C++ du choix du token (branche ci-dessous, ~9 %, risque faible) ; **L3** encodeur
+   accélérateur (Vulkan Android / CoreML iOS — faisabilité d'abord ; le modèle d'étape
+   porte plusieurs implémentations cpu/accélérateur choisies selon le mode et le
+   contexte) ; le remplissage (lot f) compte aussi.
+
+**Abandonnés (18/11 soir), remplacés par le dosage par pauses** — mesures conservées
+en historique (section 18/11) : le diagnostic du bug ×2 (seuls ×1 et ×4 sûrs, mécanisme
+non fermé) et le
+run « mixte » P2 complet (la porte reste validée : capture 2 fenêtres, 0 diff,
+bit-à-bit). Le patch ThreadpoolControl et l'instrumentation de capture sont **archivés**
+sur `archive/bench-threadpool` (`97618d5`, 18 fichiers — patch, BenchThreadpool /
+BenchCapture / BenchMixedMode + tests, hooks TEMP, cartes mixed, benchmark à gate de
+capture ; jamais fusionnée ni poussée). **L3 est en pause**, reprise dans le lot (h).
+
+Ensuite : T2 (catalogue + HardwareGuard), T3 (bascule pipeline), T4 (retrait
+Parakeet) — déjà cadrés.
 - Branche archive : `archive/next-token-picker`, commit `06ad6df` (22 fichiers),
   non fusionnée, non poussée ; état à l'archivage : 15/15 vecteurs oracle (écarts
   de confiance 1e-9..1e-14), jamais montée sur le téléphone. À reprendre si :
@@ -63,37 +110,9 @@ lot 0 ne couvre que le décodage.
 - **VmHWM 2,6–2,7 Go = chiffre de surveillance n° 1** pour les téléphones
   d'entrée de gamme, avant toute question de vitesse ; à suivre par relevé
   périodique de VmRSS pendant P6.
-- En attente externe : la référence continue (144 phrases) de F. pour le WER
-  différé (les vieux WER 18,9/18,2 % viennent de l'ancienne découpe, à remplacer).
-
-### Verdict « question threads » (17/11) — mécanisme tranché, branchement confirmé par diagnostic au run
-
-- **Aucune API threads dans RNE/ExecuTorch vendus** : pas de `set_thread_count`
-  dans `threadpool.h` (headers RNE) ; seul `_unsafe_reset_threadpool(n)`
-  (deprecated) qui DÉTRUIT et recrée le pool (dangling pointer pour tout code qui
-  a capturé le handle — donc interdit après le premier chargement).
-- **Le levier retenu : `pthreadpool_set_threads_count(pool, n)`** — exportée (`T`)
-  par le backend XNNPACK, documentée dans le header pthreadpool vendu : retaille
-  un pool EXISTANT sans destruction (sous le max de création, 0 = max). Effet au
-  pas suivant, sans recharger le modèle, réversible → régimes doux ×1/×2 et
-  retour au plein entre deux fenêtres.
-- **Implémentation : résolution par défaut** (appels directs des symboles, comme
-  le patch existant pour `get_threadpool`), **pas de dlsym sur le handle du
-  backend**.
-- L'hypothèse « mauvais singleton » (double singleton backend vs libexecutorch,
-  déduite de `nm -D` + DT_SONAME `libexecutorch_jni.so` + ordre DT_NEEDED) est
-  **probablement fausse** : les symboles exportés sans `-Bsymbolic` sont
-  interposables, une lib antérieure dans l'ordre global peut alimenter aussi les
-  références internes du backend — un seul singleton effectif est alors possible.
-  **À trancher par le diagnostic au premier run** : `dladdr` sur
-  `get_pthreadpool`, `pthreadpool_get_threads_count` et
-  `pthreadpool_set_threads_count` (fichier fournisseur de chacun + cohérence
-  mutuelle), adresse du pool, count avant/après set ; puis la mesure ×1 (temps de
-  pas) tranche définitivement le branchement. Fournisseurs divergents → log ERROR
-  explicite, pas de fallback silencieux.
-- `NoThreadPoolGuard` est thread-local et n'affecte pas les
-  `pthreadpool_parallelize_*` de XNNPACK ; `UseNThreadsThreadPoolGuard`
-  (Meta-internal) absent des headers vendus.
+- En attente externe : la référence continue (144 phrases) de F. pour le WER différé
+  (les vieux WER 18,9/18,2 % viennent de l'ancienne découpe, à remplacer) — et pour
+  réactiver le remplissage (lot f).
 
 ### Exclusions (17/11 soir)
 
@@ -167,17 +186,33 @@ lot 0 ne couvre que le décodage.
 
 ### Dépôt
 
-- Branche `sauvegarde/pipeline-asr-v3`, HEAD `8c7e332`. Commits du jour (17/11) :
+- Branche `sauvegarde/pipeline-asr-v3`, HEAD `63defe6`. Commits du 18/11 (soir) :
+  `981ce97` (feat bench : émetteur standard bench-metrics-v1), `88e4802` (feat bench :
+  comparateur numpy de dumps tenseurs), `6fef315` (feat bench : le scorer émet
+  bench-metrics-v1), `2cf28f6` (chore bench : duckdb figé + recettes SQL), `63defe6`
+  (docs : règle des artefacts bench dans AGENTS.md) — passés au go de F. Commits du
+  18/11 (jour) : `d009c7f` (feat dev : doctor device — `pnpm dev <sub>`), `ca9aed0`
+  (docs handoff : outillage device), `ecc2034` (docs : règles device — doctor
+  pnpm dev + fiabilisation MCP Argent). Commits du jour (17/11) :
   `1ab7494` (fix asr : politique du pas revenue en TS — decode_step seul),
   `932df86` (build export : retrait de la politique in-graph du script),
   `b48274b` (docs : handoff verdict lot 0), `1da885f` (test asr : contrat v2
   vérifié au chargement), `3069832` (docs : handoff refondu + comparaison amont
   close, versionné), `8c7e332` (chore : règle amont avant export, note unlock,
   venv optimum, deps de scoring — les 4 fichiers validés par F. après lecture
-  des diffs). À venir : le lot bench du working tree (voir ci-dessous), à
-  proposer après validation. Avant le jour : `1c99ec9` (option C), `2635fd2`
+  des diffs). Avant le jour : `1c99ec9` (option C), `2635fd2`
   (versionnement tools), `600f243` (fix export PolicyHead par bornes),
   `b016cf2`, `fa4de56`, `08498f2`, `69a8004`, `78f9e81`, `331f47e`.
+  À venir : sonde decrypt, doctor cool/mem, L2, docs (voir ci-dessous), proposés au go
+  dans cet ordre après validation du plan pipeline par F.
+- **Branche archive `archive/bench-threadpool` (`97618d5`, commit unique, non fusionnée,
+  non poussée, 18 fichiers)** : le patch ThreadpoolControl (expose dans l'app un resize
+  capable de corrompre la transcription en silence), `BenchThreadpool`, `BenchCapture`,
+  `BenchMixedMode` + leurs tests, les hooks TEMP (`WhisperModel.ts`, `WhisperTranscriber.ts`,
+  barrel, benchmark à gate de capture), les cartes « mixed » (`WhisperFreeDecodeCard.tsx`,
+  `AudioScreen.tsx`) et les Data à champs threadpool/mixed. La sonde decrypt y est incluse
+  pour la cohérence des imports de l'archive ; elle revient sur la principale avec son
+  commit. À ne pas reprendre sans rediscuter le verdict ×2/×3 (corruption silencieuse).
 - Worktree — **ne jamais stager** : fichiers confirmés par F. uniquement —
   `biome.json`, `pnpm-lock.yaml`, `skills-lock.json`,
   `.agents/**`, `src/DevConsole/Ingest/AudioSegmentExtractor.ts`,
@@ -199,21 +234,23 @@ lot 0 ne couvre que le décodage.
   actif (MD5 `37d61394…`, produit le 17/11 13:46) a tourné avec ces
   versions-là ; num2words/docopt ne participent pas à l'export (scoring WER
   uniquement).
-- **Lot bench non commité (working tree, go de commit attendu après les
-  runs)** : `patches/react-native-executorch.patch` (ThreadpoolControl : resize
-  du threadpool global par résolution par défaut + diagnostic dladdr des
-  fournisseurs), `src/DevConsole/Benchmark/BenchThreadpool.ts` +
-  `BenchDecryptProbe.ts`, `WhisperFreeDecodeBenchmark.ts` (régimes
-  auto/×1/×2/×4 + probe decrypt dans l'archive), `WhisperFreeDecodeCard.tsx` /
-  `AudioScreen.tsx` (sélecteur), tests BenchThreadpool / BenchDecryptProbe /
-  WhisperFreeDecodeBenchmark mis à jour. ⚠️ Au commit : `pnpm-lock.yaml`
-  contient le nouveau hash du patch mêlé au bump argent de F. — add ciblé
-  impossible proprement sur le lock, à arbitrer avec F. au moment du commit.
+- **Non commités sur la principale (working tree, go de commit attendu)** : sonde
+  decrypt — `src/DevConsole/Benchmark/BenchDecryptProbe.ts` + son test, recâblés dans
+  `WhisperFreeDecodeBenchmark.ts` (sonde + émission bench-metrics-v1, SANS les hooks
+  TEMP ni les régimes threadpool) + `WhisperFreeDecodeResult.ts` (champ `decryptProbe`)
+  + test du benchmark mis à jour ; `scripts/DeviceDoctor.ts` (origine : mon travail du
+  18/11 — sous-commande `pnpm dev cool` + mem par pidof, référencées par le protocole ;
+  à passer au formateur avant commit). L2 : `tools/bench/simulate_window_packing.py`.
+  Docs non commités : `docs/protocole-bench-device.md`, `docs/handoff-turbo.md`,
+  `docs/plan-pipeline-live-differe.md` (nouveau, à commit après validation de F.).
+  `pnpm-lock.yaml` : notre changement de hash de patch a été **annulé** le 18/11 soir
+  (patch restauré « share_memory_arenas seul » côté principale) — le diff restant du
+  lock ne contient plus que le bump argent 0.32.0 → 0.33.0 de F.
 - `tools/` versionné (export, bench, fixtures ; `requirements.txt` figé ; `tools/.venv` créé,
   `__pycache__/` et `tools/.venv/` ignorés). Les artefacts lourds restent dans `fixtures-local/`.
-- Vert = `pnpm check` (tsc + jest) : **1132 passés / 6 ignorés** à HEAD
-  `1da885f` ; **1140 passés / 6 ignorés** sur le working tree avec le lot bench
-  (+6 BenchThreadpool, +2 BenchDecryptProbe).
+- Vert = `pnpm check` (tsc + jest) : **1136 passés / 6 ignorés** sur la principale après
+  l'archivage du lot threadpool et le recâblage de la sonde decrypt (vérifié 18/11 soir) ;
+  chiffres antérieurs : 1147/6 avec le lot complet, 1132/6 à `1da885f`.
 - Outillage device (18/11) : doctor **`pnpm dev <sub>`** (`scripts/DeviceDoctor.ts`
   + `AdbTarget.ts` — report/mem/thermal/pool/card/pull ; interaction device
   déléguée aux tools Argent MCP). Cause racine des pertes MCP répétées :
@@ -223,6 +260,15 @@ lot 0 ne couvre que le décodage.
   `.zed/settings.json` en chemins absolus (`.zed/` hors git). Arrêt réel :
   `launchctl unload ~/Library/LaunchAgents/dev.argent.toolserver.plist`
   (`server stop` seul est annulé par KeepAlive). scrcpy 5.0.1 installé (brew).
+- Étape émulateur fonctionnelle (18/11, aucun chiffre d'émulateur = mesure de
+  vitesse) : mécanisme ThreadpoolControl validé — diagnostic dladdr dans
+  l'archive du bench : **un seul fournisseur** (`libexecutorch.so`, même APK)
+  pour get et set ; resize 4→1 effective au pas suivant, sans recharger le
+  modèle ; **0 diff de tokens** auto/×1 (fenêtres 1-2, manifest device réduit) ;
+  préambule decrypt sans erreur. Verdict : pas de double singleton, le
+  branchement est le bon. Bug trouvé au passage : reset du coffre en échec sur
+  état orphelin (cf. TODO). Archives : `.tmp-bench/emu_auto_results.json` /
+  `emu_x1_results.json` (hors git).
 - agentmemory de nouveau opérationnel (18/11) : 3 entrées écrites (handoff
   outillage, gotcha MCP 30 min, decision scope doctor). Ce fichier reste la
   source de vérité détaillée.
@@ -259,6 +305,16 @@ lot 0 ne couvre que le décodage.
   introuvable). `.agents/secrets.env` (git-ignoré, jamais commité) ne contient que `HF_TOKEN`.
 - `tail_lines`/`head_lines` sont des paramètres JSON du tool terminal, jamais dans la
   commande ; interdits : `$VAR`, `$(…)`, backticks, pipes de troncature.
+- **DevConsole : 5 taps sur « About » pour l'ouvrir** (`SettingsScreen.requiredTaps = 5`) —
+  les taps « avalés » du 18/11 étaient en réalité le compteur, aucun tap perdu.
+- **Pendant un run bench, l'UI reste figée** (« Status: loading whisper engine ») :
+  attendre par polls le texte « done », jamais `await-screen-idle` (écran figé =
+  « stable ») ; progression réelle via `adb shell "logcat -d -t N | grep decode_step"`.
+- **Plateau thermique USB ~31 °C** : charge 900 mA empêche de passer sous 30 °C ;
+  `pnpm dev cool` sort au plateau après 15 min avec un message explicite.
+- **Resize du threadpool archivé (`archive/bench-threadpool`) : ne jamais le
+  réintroduire sans rediscuter la corruption ×2/×3** — l'encodeur produit des sorties
+  fausses en silence (cosinus 0,007, ×3 = NaN), cf. historique 18/11.
 - L'app se verrouille après inactivité + toast `Cipher.final` brut (bug connu, lot UX
   séparé) ; coords de tap à vérifier par screenshot (captures ~693×1552, device
   1080×2424, facteur ~1,56). `adb reverse tcp:8081 tcp:8081` après chaque
@@ -269,6 +325,102 @@ lot 0 ne couvre que le décodage.
   clôture d'encounter — anomalie à investiguer, hors périmètre V1).
 
 ## Historique (peut être obsolète — journal daté, ne pas s'y fier)
+
+### 18/11/2026 (benchs threadpool, porte P2 et L2 — pistes abandonnées, mesures conservées)
+
+#### Verdict « question threads » (17/11) — mécanisme tranché, branchement confirmé par diagnostic au run
+
+- **Aucune API threads dans RNE/ExecuTorch vendus** : pas de `set_thread_count`
+  dans `threadpool.h` (headers RNE) ; seul `_unsafe_reset_threadpool(n)`
+  (deprecated) qui DÉTRUIT et recrée le pool (dangling pointer pour tout code qui
+  a capturé le handle — donc interdit après le premier chargement).
+- **Le levier retenu : `pthreadpool_set_threads_count(pool, n)`** — exportée (`T`)
+  par le backend XNNPACK, documentée dans le header pthreadpool vendu : retaille
+  un pool EXISTANT sans destruction (sous le max de création, 0 = max). Effet au
+  pas suivant, sans recharger le modèle, réversible → régimes doux ×1/×2 et
+  retour au plein entre deux fenêtres.
+- **Implémentation : résolution par défaut** (appels directs des symboles, comme
+  le patch existant pour `get_threadpool`), **pas de dlsym sur le handle du
+  backend**.
+- L'hypothèse « mauvais singleton » (double singleton backend vs libexecutorch,
+  déduite de `nm -D` + DT_SONAME `libexecutorch_jni.so` + ordre DT_NEEDED) est
+  **probablement fausse** : les symboles exportés sans `-Bsymbolic` sont
+  interposables, une lib antérieure dans l'ordre global peut alimenter aussi les
+  références internes du backend — un seul singleton effectif est alors possible.
+  Tranché par le diagnostic dladdr au run : **un seul fournisseur**, le
+  branchement était le bon.
+- `NoThreadPoolGuard` est thread-local et n'affecte pas les
+  `pthreadpool_parallelize_*` de XNNPACK ; `UseNThreadsThreadPoolGuard`
+  (Meta-internal) absent des headers vendus.
+- **Complément 18/11 : le mécanisme fonctionne, mais il n'est pas sûr.** Le
+  resize est effectif au pas suivant sans recharger (×1 : threads 4 → 1 dans
+  l'archive, temps de pas qui montent), fournisseur dladdr unique
+  (`libexecutorch.so`, même APK) — mais **×2 corrompt silencieusement la
+  transcription** (résultats V1 ci-dessous). Tant que le bug n'est pas expliqué,
+  **aucun régime autre que celui d'origine n'est validé pour la production**,
+  ×1 compris (il a peut-être marché par chance).
+
+#### Résultats V1 — 4 régimes threadpool (18/11, Pixel 10a, 27 fenêtres / 621,9 s audio)
+
+Procédure identique entre régimes : processus frais, refroidissement jusqu'au
+plateau USB (~31 °C ; le seuil strict < 30 °C du protocole n'est pas atteignable
+sous charge 900 mA — écart noté, comparaison inter-régimes équitable),
+relevés mémoire/thermiques début et fin, pull des archives.
+
+| | auto (4 thr) | ×1 | ×2 | ×4 |
+|---|---|---|---|---|
+| RTF global | **1,116** | 1,925 | 0,922 ⚠ | 1,143 |
+| WER (26 fen., w01 excl.) | 2,77 % | 2,77 % | invalide | 2,77 % |
+| Tokens (3 850 attendus) | identiques | identiques | **corrompus** | identiques |
+| VmHWM | 2,74 Go | 2,70 Go | 2,69 Go | 2,74 Go |
+| Batterie début→fin | 30,2→38,7 °C | 31,2→37,5 °C | 31,0→37,1 °C | 31,6→39,1 °C |
+| Thermal fin | 1 (LIGHT) | 1 (LIGHT) | 0 | 1 (LIGHT) |
+| Pas w01→w27 | 64→97 ms | 71→107 ms | 67→104 ms | 64→106 ms |
+| Encodeur w01→w27 | 9,1→14,6 s | 18,7→34,1 s | 12,4→19,6 s | 8,9→15,3 s |
+
+- **Deux faits structurants** : (1) le **décodeur est limité par la mémoire** —
+  64 ms à 4 threads → 67-71 ms à 1 thread : le nombre de threads ne change
+  presque rien au pas ; (2) **l'encodeur est limité par le calcul** — ×2 plus
+  lent à 1 thread (18,7 s vs 9,1 s par fenêtre, jusqu'à 34 s chauffé). Le coût
+  d'un régime doux est dans l'encodeur, pas dans le decode.
+- **🔴 ×2 corrompt silencieusement la transcription : le RTF ×2 (0,922) est
+  invalide et ne doit JAMAIS être cité.** 1 013 tokens au lieu de 3 850,
+  hallucinations multilingues, EOS immédiat. auto ≡ ×1 ≡ ×4 au token près entre
+  eux et contre la baseline 16/11 (`free_decode_v3_results_lotsplit2.json`,
+  0 diff), WER 2,77 % = référence exacte.
+- decryptMs : 1,6-2,1 s pour 19,9 Mo (0,25-0,3 % du total) → négligeable,
+  lecteur séquentiel conservé.
+- Projection séance de 50 min : doux ×1 pendant la séance ~26 min d'audio
+  traitées (52 % du temps réel) ; normal (4 thr) en pause de 10 min ~9 min
+  traitées ; le reste en différé.
+- Archives : `.tmp-bench/pixel_{auto,x1,x2,x4}_results.json` (hors git) ;
+  scores `fixtures-local/pixel_{auto,x1,x4}_score.json`. doctor `pnpm dev cool
+  [°C]` ajouté (attente de refroidissement, timeout 15 min = plateau USB).
+
+#### P2 porte fonctionnelle + L2 (18/11 soir)
+
+- **Porte P2 (mode mixte, capture 2 fenêtres)** : w01 = 89 tokens, w02 = 187 —
+  **0 diff** vs ×4 du matin ET vs baseline `free_decode_v3_results_lotsplit2.json`
+  (requêtes DuckDB sur manifests) ; encodings w01 **bit-à-bit identiques** à ×4
+  (`compare_tensors.py`, maxAbsDiff 0) et scores du premier pas **bit-à-bit
+  identiques** (le pas à 1 thread = pas à 4 threads sur ce pas). Timings non
+  retenus (environnement hors contrôle, ci-dessous).
+- **Fix UI au passage** : le 6e segment « mixed » débordait hors écran (SegmentedButtons
+  paper, minWidth par segment) → `minWidth: 60` + label « mixed ».
+- **Incident environnement** : le partage de connexion du Mac via le téléphone (hotspot
+  actif 35 min) + charge rapide AC ont maintenu la batterie sur un plateau 36,6-37,4 °C
+  — aucun run de perf lancé. Constat plus large de F. : « on fait des benchs bancals »
+  → check-list environnement ajoutée au protocole (`docs/protocole-bench-device.md`) :
+  radio au repos, câble données sans charge rapide pendant l'attente, repos 20 min,
+  replug = reverse adb à re-poser, `pnpm dev cool 30` comme verrou de départ. Deux
+  trous doctor restants proposés, pas codés : `bench-meta <run-id>` (meta.json auto :
+  device, MD5, thermie début/fin) et `-s <serial>` (multi-device).
+- **L2 (simulation remplissage)** : `tools/bench/simulate_window_packing.py` — les
+  fenêtres v3 sont déjà coupées aux pauses ≥ 500 ms (27 fenêtres, 76,8 % de
+  remplissage) : le gain vient de la TRAVERSÉE des pauses en différé. Sweep : 2 s →
+  22 fenêtres, 90,8 %, encodeur −34,9 %, run −18,7 % ; 8 s → 21, 96,1 %, −38,3 %.
+  Encodeur modélisé par chauffe (interpolation sur l'horloge du run), décodeur
+  supposé inchangé. Zéro-perte vérifié. Artefacts : `fixtures-local/bench/l2-packing-*`.
 
 ### 17/11/2026 (journal du jour — parties supplantées, garder pour les mesures et les raisons)
 
