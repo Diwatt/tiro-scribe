@@ -7,4 +7,9 @@ export class AsrEngineIdentity {
         public readonly name: string,
         public readonly version: string,
     ) {}
+
+    /** The single-string invalidation key of the bundle: name@version. */
+    public getStamp(): string {
+        return `${this.name}@${this.version}`;
+    }
 }
