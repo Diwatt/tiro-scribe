@@ -4,11 +4,25 @@ import { AsrTranscribeReport } from '@/InferenceModel/Asr';
 import { AudioSegmentExtractor } from '@/DevConsole/Ingest/AudioSegmentExtractor';
 import { WhisperEngine } from '@/InferenceModel/Asr';
 import { WhisperFreeDecodeBenchmark } from '@/DevConsole/State/WhisperFreeDecodeBenchmark';
+import { PcmSampleConverter } from '@/Math';
+
+const mockConverter = new PcmSampleConverter();
+const mockConverterToken = PcmSampleConverter;
 
 jest.mock('@/Core/Container', () => ({
     Container: {
         register: jest.fn(),
-        get: jest.fn(() => undefined),
+        get: jest.fn((token: unknown) => (token === mockConverterToken ? mockConverter : undefined)),
+    },
+}));
+
+jest.mock('secure-recorder', () => ({
+    SecureRecorder: {
+        encryptBytes: jest.fn().mockResolvedValue('/cache/bench_decrypt_probe.dat'),
+        openDecryptedStream: jest.fn().mockResolvedValue({
+            readNext: jest.fn().mockResolvedValue({ data: new Uint8Array(16), isLast: true }),
+            close: jest.fn().mockResolvedValue(undefined),
+        }),
     },
 }));
 
@@ -96,6 +110,9 @@ describe(WhisperFreeDecodeBenchmark, () => {
         expect(snapshot.result?.nbLoopBreaks).toBe(0);
         expect(engine.initialize).toHaveBeenCalledTimes(1);
         expect(engine.dispose).toHaveBeenCalledTimes(1);
+        expect(snapshot.result?.decryptProbe.audioMs).toBe(2000);
+        expect(snapshot.result?.decryptProbe.encryptMs).toBeGreaterThanOrEqual(0);
+        expect(snapshot.result?.decryptProbe.decryptMs).toBeGreaterThanOrEqual(0);
     });
 
     it('transcribes each window with the imposed language and the real audio duration', async () => {

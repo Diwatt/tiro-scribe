@@ -1,9 +1,11 @@
+import type { BenchDecryptProbeResult } from '../Benchmark/BenchDecryptProbe';
 import type { WhisperFreeDecodeWindowResult } from './WhisperFreeDecodeWindowResult';
 
 /**
  * WhisperFreeDecodeResult - the whole free-decode bench run: the engine
  * identity it exercised, the programs it loaded, the totals (audio, wall, RTF,
- * loop breaks) and the per-window outcomes in execution order.
+ * loop breaks), the per-window outcomes in execution order and the decrypt
+ * probe measured on the same audio.
  */
 export class WhisperFreeDecodeResult {
     public constructor(
@@ -18,5 +20,6 @@ export class WhisperFreeDecodeResult {
         public readonly rtf: number,
         public readonly nbLoopBreaks: number,
         public readonly windows: readonly WhisperFreeDecodeWindowResult[],
+        public readonly decryptProbe: BenchDecryptProbeResult,
     ) {}
 }

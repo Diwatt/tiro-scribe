@@ -5,6 +5,8 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { AsrTranscribeOptions, WhisperEngine } from '@/InferenceModel/Asr';
+import { BenchDecryptProbe, BenchDecryptProbeResult } from '../Benchmark/BenchDecryptProbe';
+import { BenchMetrics } from '../Benchmark/BenchMetrics';
 import { WhisperBenchEngineFactory } from '../Benchmark/WhisperBenchEngineFactory';
 import { WhisperFreeDecodeResult } from '../Data/WhisperFreeDecodeResult';
 import { WhisperFreeDecodeSnapshot } from '../Data/WhisperFreeDecodeSnapshot';
@@ -21,7 +23,9 @@ import { AudioSegmentExtractor } from '../Ingest/AudioSegmentExtractor';
  * real audio duration. The run archive (free_decode_v3_results.json) is
  * written next to the windows for the scorer; peak RSS and thread count are
  * NOT collected here — they come from adb (`/proc/<pid>/status` VmHWM +
- * Threads) at the end of the run.
+ * Threads) at the end of the run. Each run also measures the decrypt probe
+ * over the same audio (encryption + sequential read) and emits the
+ * bench-metrics-v1 `metrics.jsonl` under `Documents/bench/<run-id>/`.
  */
 export class WhisperFreeDecodeBenchmark {
     private static readonly DEFAULT_ENCODER_FILE = 'turbo_encode_xnnpack_8da8w-v2.pte';
@@ -70,12 +74,19 @@ export class WhisperFreeDecodeBenchmark {
             this.state$.status.set('reading wav files');
             const waveforms = await this.readWaveforms(windowNumbers, windowDirectory);
 
+            this.state$.status.set('decrypt probe');
+            const decryptProbe = await BenchDecryptProbe.run(windowNumbers, waveforms);
+
             this.state$.status.set('loading whisper engine');
             const loadStartedAtMs = Date.now();
             engine = await this.engineFactory.create(encoderPath, statePath);
             await engine.initialize();
             const loadLatencyMs = Date.now() - loadStartedAtMs;
             const identity = engine.getProfile().identity;
+
+            const runId = WhisperFreeDecodeBenchmark.runId();
+            const documentsRoot = Paths.document.uri.replace('file://', '');
+            BenchMetrics.begin(runId, `${documentsRoot}bench/${runId}/metrics.jsonl`);
 
             const windowResults: WhisperFreeDecodeWindowResult[] = [];
             let audioDurationMs = 0;
@@ -110,6 +121,14 @@ export class WhisperFreeDecodeBenchmark {
                         transcription.tokenIds,
                     ),
                 );
+                BenchMetrics.add('window_encode_ms', transcription.report.encodeMs, 'ms', { window });
+                BenchMetrics.add('window_decode_ms', transcription.report.decodeMs, 'ms', { window });
+                BenchMetrics.add('window_wall_ms', wallMs, 'ms', { window });
+                BenchMetrics.add('window_audio_ms', audioMs, 'ms', { window });
+                BenchMetrics.add('window_rtf', audioMs > 0 ? wallMs / audioMs : 0, 'ratio', { window });
+                BenchMetrics.add('window_nb_tokens', transcription.report.nbGeneratedTokens, 'count', { window });
+                BenchMetrics.add('window_nb_steps', transcription.report.nbDecodeSteps, 'count', { window });
+                BenchMetrics.add('window_nb_loop_breaks', transcription.report.nbLoopBreaks, 'count', { window });
                 this.state$.result.set(
                     WhisperFreeDecodeBenchmark.buildResult(
                         identity.name,
@@ -120,9 +139,21 @@ export class WhisperFreeDecodeBenchmark {
                         audioDurationMs,
                         totalWallMs,
                         windowResults,
+                        decryptProbe,
                     ),
                 );
             }
+
+            this.state$.status.set('persisting bench metrics');
+            BenchMetrics.add('run_nb_windows', windowResults.length, 'count', {});
+            BenchMetrics.add('run_load_ms', loadLatencyMs, 'ms', {});
+            BenchMetrics.add('run_rtf', this.state$.result.get()?.rtf ?? 0, 'ratio', {});
+            BenchMetrics.add('probe_decrypt_ms', decryptProbe.decryptMs, 'ms', {});
+            BenchMetrics.add('probe_encrypt_ms', decryptProbe.encryptMs, 'ms', {});
+            BenchMetrics.add('probe_audio_ms', decryptProbe.audioMs, 'ms', {});
+            const metricsSummary = await BenchMetrics.flush();
+            BenchMetrics.end();
+            this.logger.debug('[WhisperFreeDecodeBenchmark] bench metrics flushed', { metricsSummary });
 
             this.state$.status.set('persisting run archive');
             await this.persistRunArchive(windowDirectory);
@@ -164,6 +195,7 @@ export class WhisperFreeDecodeBenchmark {
         audioDurationMs: number,
         wallMs: number,
         windows: readonly WhisperFreeDecodeWindowResult[],
+        decryptProbe: BenchDecryptProbeResult,
     ): WhisperFreeDecodeResult {
         const nbLoopBreaks = windows.reduce((total, window) => total + window.nbLoopBreaks, 0);
 
@@ -179,11 +211,20 @@ export class WhisperFreeDecodeBenchmark {
             audioDurationMs > 0 ? wallMs / audioDurationMs : 0,
             nbLoopBreaks,
             [...windows],
+            decryptProbe,
         );
     }
 
     private static fileName(path: string): string {
         return path.split('/').pop() ?? path;
+    }
+
+    private static runId(): string {
+        const now = new Date();
+        const pad = (value: number): string => String(value).padStart(2, '0');
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}T${pad(now.getHours())}${pad(now.getMinutes())}`;
+
+        return `free-decode-${stamp}`;
     }
 
     private async readWindowNumbers(windowDirectory: string): Promise<number[]> {
