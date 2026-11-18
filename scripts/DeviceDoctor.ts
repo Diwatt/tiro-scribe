@@ -14,6 +14,8 @@ const ADDED_TOKENS_FILE = 'added_tokens.json';
 const RESULTS_FILE = 'free_decode_v3_results.json';
 const OUTPUT_DIRECTORY = '.tmp-bench';
 const BENCH_BATTERY_MAX_CELSIUS = 30;
+const BENCH_COOL_POLL_INTERVAL_MS = 30_000;
+const BENCH_COOL_TIMEOUT_MS = 15 * 60_000;
 const LOGCAT_POOL_LINE_LIMIT = 20;
 const THERMAL_LINE_LIMIT = 8;
 const MAC_FREE_MEMORY_PATTERN = /free percentage:\s*(\d+)%/;
@@ -44,6 +46,8 @@ class DeviceDoctor {
                 return this.mem();
             case 'thermal':
                 return this.thermal();
+            case 'cool':
+                return this.cool(Number(args[1] ?? BENCH_BATTERY_MAX_CELSIUS));
             case 'pool':
                 return this.pool();
             case 'card':
@@ -211,7 +215,11 @@ class DeviceDoctor {
     }
 
     private processMemoryCheck(adb: AdbTarget): CheckResult {
-        const status = adb.runAsShell(`cat /proc/$(pidof ${PACKAGE_ID})/status`);
+        const pid = adb.shellSoft(`pidof ${PACKAGE_ID}`).trim();
+        if (!PID_PATTERN.test(pid)) {
+            return { name: 'process memory', isOk: false, isBlocking: false, detail: 'app not running' };
+        }
+        const status = adb.runAsShell(`cat /proc/${pid}/status`);
         const lines = status
             .split('\n')
             .filter((line) => /^(VmRSS|VmHWM|Threads)/.test(line))
@@ -225,13 +233,17 @@ class DeviceDoctor {
         };
     }
 
-    private batteryCheck(adb: AdbTarget): CheckResult {
+    private batteryCelsius(adb: AdbTarget): number | null {
         const output = adb.shellSoft('dumpsys battery');
         const match = /temperature:\s*(\d+)/.exec(output);
-        if (!match) {
+        return match ? Number(match[1]) / 10 : null;
+    }
+
+    private batteryCheck(adb: AdbTarget): CheckResult {
+        const celsius = this.batteryCelsius(adb);
+        if (celsius == null) {
             return { name: 'battery temp', isOk: false, isBlocking: false, detail: 'unreadable' };
         }
-        const celsius = Number(match[1]) / 10;
         const isCool = celsius < BENCH_BATTERY_MAX_CELSIUS;
         return {
             name: 'battery temp',
@@ -296,6 +308,36 @@ class DeviceDoctor {
         return 0;
     }
 
+    private async cool(targetCelsius: number): Promise<number> {
+        if (Number.isNaN(targetCelsius)) {
+            console.error('usage: pnpm dev cool [target-celsius] (default 30)');
+            return 2;
+        }
+        const adb = new AdbTarget();
+        const startedAt = Date.now();
+        const firstCelsius = this.batteryCelsius(adb);
+        if (firstCelsius == null) {
+            console.error('battery temperature unreadable');
+            return 1;
+        }
+        let lastCelsius = firstCelsius;
+        console.log(`battery ${lastCelsius.toFixed(1)}°C, target < ${targetCelsius}°C, poll every ${BENCH_COOL_POLL_INTERVAL_MS / 1000}s`);
+        while (lastCelsius >= targetCelsius) {
+            if (Date.now() - startedAt >= BENCH_COOL_TIMEOUT_MS) {
+                console.error(`still ${lastCelsius.toFixed(1)}°C after ${BENCH_COOL_TIMEOUT_MS / 60000} min — likely the USB-charge plateau; decide by hand`);
+                return 1;
+            }
+            await this.sleep(BENCH_COOL_POLL_INTERVAL_MS);
+            const celsius = this.batteryCelsius(adb);
+            if (celsius != null) {
+                lastCelsius = celsius;
+                console.log(`battery ${celsius.toFixed(1)}°C after ${Math.round((Date.now() - startedAt) / 60000)} min`);
+            }
+        }
+        console.log(`battery ${lastCelsius.toFixed(1)}°C < ${targetCelsius}°C — ready for a bench run`);
+        return 0;
+    }
+
     private pool(): number {
         const adb = new AdbTarget();
         const lines = adb
@@ -331,6 +373,10 @@ class DeviceDoctor {
         fs.writeFileSync(destination, buffer);
         console.log(`${buffer.length} bytes -> ${destination}`);
         return 0;
+    }
+
+    private sleep(durationMs: number): Promise<void> {
+        return new Promise((resolve) => setTimeout(resolve, durationMs));
     }
 
     private requiredArgument(value: string | undefined, usage: string): string {
@@ -372,6 +418,7 @@ class DeviceDoctor {
                 'pnpm dev                full bench-readiness report (READY / blocking issues)',
                 'pnpm dev mem            VmRSS / VmHWM / Threads of the running app',
                 'pnpm dev thermal        battery + thermal throttling status',
+                'pnpm dev cool [°C]      wait for the battery to cool below the threshold (default 30)',
                 'pnpm dev pool           threadpool control lines from logcat',
                 'pnpm dev card <dir>     print files/<dir>/free_decode_v3_results.json',
                 'pnpm dev pull <dir>     copy that file to .tmp-bench/',
