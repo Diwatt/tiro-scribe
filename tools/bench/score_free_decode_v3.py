@@ -34,6 +34,7 @@ FIXTURES = Path('fixtures-local')
 ARCHIVE_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else FIXTURES / 'free_decode_v3_results.json'
 REFERENCE_PATH = FIXTURES / 'mac_reference_v3.json'
 SCORE_PATH = FIXTURES / 'free_decode_v3_score.json'
+METRICS_PATH = FIXTURES / 'free_decode_v3_score.metrics.jsonl'
 
 
 def word_edit_distance(reference: list[str], hypothesis: list[str]) -> int:
@@ -174,6 +175,37 @@ def main():
 
     SCORE_PATH.write_text(json.dumps(score, ensure_ascii=False, indent=2), encoding='utf-8')
     print(f"\nscore json -> {SCORE_PATH}")
+
+    # The same numbers in the standard bench-metrics-v1 format: one JSON line
+    # per measurement, so cross-run comparisons are plain DuckDB queries.
+    run_id = ARCHIVE_PATH.stem
+    events = []
+    for row in rows:
+        labels = {'window': row['window']}
+        if row['wer'] is not None:
+            events.append({'run_id': run_id, 'metric': 'window_wer', 'value': row['wer'], 'unit': 'ratio', 'labels': labels})
+        if row['tokenSimilarity'] is not None:
+            events.append(
+                {'run_id': run_id, 'metric': 'window_token_similarity', 'value': row['tokenSimilarity'], 'unit': 'ratio', 'labels': labels}
+            )
+        events.append({'run_id': run_id, 'metric': 'window_encode_ms', 'value': row['encodeMs'], 'unit': 'ms', 'labels': labels})
+        events.append({'run_id': run_id, 'metric': 'window_decode_ms', 'value': row['decodeMs'], 'unit': 'ms', 'labels': labels})
+        events.append({'run_id': run_id, 'metric': 'window_wall_ms', 'value': row['wallMs'], 'unit': 'ms', 'labels': labels})
+    events.append(
+        {'run_id': run_id, 'metric': 'aggregate_wer', 'value': score['aggregate']['werMean'], 'unit': 'ratio', 'labels': {}}
+    )
+    events.append(
+        {
+            'run_id': run_id,
+            'metric': 'aggregate_token_similarity',
+            'value': score['aggregate']['tokenSimilarityMean'],
+            'unit': 'ratio',
+            'labels': {},
+        }
+    )
+    events.append({'run_id': run_id, 'metric': 'aggregate_rtf', 'value': score['aggregate']['rtfMean'], 'unit': 'ratio', 'labels': {}})
+    METRICS_PATH.write_text(''.join(f'{json.dumps(event, ensure_ascii=False)}\n' for event in events), encoding='utf-8')
+    print(f'bench metrics -> {METRICS_PATH}')
 
 
 if __name__ == '__main__':
