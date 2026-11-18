@@ -8,7 +8,8 @@ runs device, profil par opération, fixture teacher-forcing.
 | Fichier | Rôle |
 |---|---|
 | `generate_mac_reference_v3.py` | Génère `fixtures-local/mac_reference_v3.json` : décodage des 27 fenêtres v3 avec les processeurs de référence (ordre a′) — tokens, confiances, segments, gardes. |
-| `score_free_decode_v3.py` | Scorer d'un run device : WER et concordance device vs Mac par fenêtre (w01 exclue de l'agrégat — voix sur le jingle). |
+| `score_free_decode_v3.py` | Scorer d'un run device : WER et concordance device vs Mac par fenêtre (w01 exclue de l'agrégat — voix sur le jingle). Émet aussi `bench-metrics-v1`. |
+| `compare_tensors.py` | Comparaison numérique de dumps `.npy` (cosinus, écart max @index, non-finis, moyenne) — émet aussi `bench-metrics-v1` avec `--out`. |
 | `analyze_etdump.py` | Profil par opération depuis un ETDump (mesure B, coût par instance d'op). |
 | `gen_device_teacher_forcing.py` | Génère la fixture teacher-forcing du bench 3.4 (mesure du pas natif, tokens imposés). |
 | `text_normalization.py` | Normalisation de texte partagée du scorer. |
@@ -34,9 +35,53 @@ tools/.venv/bin/python tools/bench/score_free_decode_v3.py <archive.json>
 
 # profil par opération (ETDump)
 tools/.venv/bin/python tools/bench/analyze_etdump.py <etdump.ET>
+
+# comparer des dumps de tenseurs (captures P1, références…)
+tools/.venv/bin/python tools/bench/compare_tensors.py <reference.npy> <candidat.npy> [...] [--out metrics.jsonl]
 ```
 
 ## Artefacts (hors dépôt, dans `fixtures-local/`)
 
 `mac_reference_v3.json`, `device_teacher_forcing.json`, les dumps ETDump et les
-archives de runs device (`*_results.json`).
+archives de runs device (`*_results.json`). Les runs bench standardisés vivent
+dans `fixtures-local/bench/<run_id>/` : `meta.json` + `metrics.jsonl` + `*.npy`.
+
+## Format mesures standard (bench-metrics-v1)
+
+Toute mesure de bench est une ligne JSON d'un `metrics.jsonl` :
+
+```json
+{"run_id":"free-decode-x4-20261118T1258","metric":"window_encode_ms","value":9280,"unit":"ms","labels":{"window":1,"regime":"x4","threads":4}}
+```
+
+Un `meta.json` par run porte l'identité (device, date, MD5 des modèles,
+protocole, thermie). Les tenseurs vont en `.npy` (lisible par numpy). Les
+producteurs : cartes DevConsole (`BenchMetrics`), scorer,
+`compare_tensors.py --out`. Comparer deux runs = une requête, jamais un script :
+
+```sh
+tools/.venv/bin/python -c "import duckdb; duckdb.sql('''…''').show()"
+```
+
+### Recettes
+
+```sql
+-- A vs B : ratios par métrique et par fenêtre (ajuster les LIKE au run_id)
+WITH m AS (SELECT * FROM read_json_auto('fixtures-local/bench/<dir>/metrics.jsonl')),
+     a AS (SELECT * FROM m WHERE run_id LIKE '%-x4-%'),
+     b AS (SELECT * FROM m WHERE run_id LIKE '%-x2-%')
+SELECT a.metric, a.labels.window AS w, a.value AS a, b.value AS b,
+       round(b.value / a.value, 3) AS ratio_b_sur_a
+FROM a JOIN b ON a.metric = b.metric AND a.labels.window = b.labels.window
+ORDER BY w, a.metric;
+
+-- métriques tenseurs (sortie de compare_tensors.py --out)
+SELECT run_id, metric, value, labels.cand
+FROM read_json_auto('fixtures-local/bench/<dir>/tensor_*_metrics.jsonl')
+WHERE metric = 'tensor_cosine';
+
+-- série temporelle (VmRSS, thermie — quand le doctor émettra le standard)
+SELECT labels.phase, metric, value
+FROM read_json_auto('fixtures-local/bench/<dir>/metrics.jsonl')
+WHERE metric LIKE 'rss%' OR metric LIKE 'thermal%';
+```
