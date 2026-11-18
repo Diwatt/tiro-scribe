@@ -28,19 +28,19 @@ pire cas, pas le plan A.
 
 ## 1. Graphe d'étapes par séance — chaque étape persistée
 
-Ordre des dépendances : `record → vad → (prosody ∥ plan) → asr → diarize → attribute`.
+Ordre des dépendances : `record → vad → (prosody ∥ windowing) → asr → diarize → speakers`.
 Tout est persisté au fur et à mesure ; l'audio `.dat` chiffré est la seule chose sur disque
 non SQL ; tout le reste va en SQLCipher, jamais en clair sur disque.
 
 | Étape | Entrées | Sortie persistée | Curseur de reprise | Version de modèle | Idempotence |
 |---|---|---|---|---|---|
 | `record` | micro | audio `.dat` chiffré + manifeste de chunks ; fichier marqué `interrupted` si crash (recovery v2 **[VÉRIFIÉ]** `DecryptedChunk.recovery`) | compteur d'échantillons écrit (chunk le plus haut) | — (natif) | chunks append-only numérotés |
-| `vad` | tampon PCM **ou** `openDecryptedStream` | carte des phrases (runs de parole en ms de flux) en SQLCipher | ms de flux traités | Silero v5 (`modelName/modelVersion`) | upsert par plage de flux — rejouer ne duplique pas |
+| `vad` | tampon PCM **ou** `openDecryptedStream` | carte des phrases (`SpokenPhrase`, bornes ms de flux) en SQLCipher | ms de flux traités | Silero v5 (`modelName/modelVersion`) | upsert par plage de flux — rejouer ne duplique pas |
 | `prosody` | même source que `vad` | VoiceFrames en SQLCipher | ms de flux traités | modèle de hauteur à choisir (CREPE remis en cause, SwiftF0 évalué) | idem, par fenêtre de mesure |
-| `plan` | carte des phrases | fenêtres ASR planifiées (bornes ms de flux, remplissage) en SQLCipher | **progressif** : une fenêtre émise dès que ses bornes sont fixées (pause > seuil franchie ou 30 s de parole atteinte), sans attendre la fin de l'enregistrement ; replanification complète à la carte fermée | — (règles) | clé (séance, n° de fenêtre) |
+| `windowing` | carte des phrases | fenêtres ASR planifiées (bornes ms de flux, remplissage) en SQLCipher | **progressif** : une fenêtre émise dès que ses bornes sont fixées (pause > seuil franchie ou 30 s de parole atteinte), sans attendre la fin de l'enregistrement ; replanification complète à la carte fermée | — (règles) | clé (séance, n° de fenêtre) |
 | `asr` | fenêtre déchiffrée → découpe → pad | SpeechTurn(s) en SQLCipher, par fenêtre | index de fenêtre (nbWindowsDone) | Whisper turbo + MD5 des `.pte` | une fenêtre = un lot de SpeechTurns clé (séance, fenêtre) ; rejouer remplace |
 | `diarize` | carte des phrases → sous-découpe ≤ 5 s **dérivée de la carte**, sans refaire le VAD (**[VÉRIFIÉ]** `AudioCutterPolicy.forDiarization` : max 5 s / min 1,5 s, calibrage CAM++ 0,4) | label haut-parleur par sous-clip | index de sous-clip | CAM++ | idem, par sous-clip |
-| `attribute` | SpeechTurns + labels + VoiceFrames | transcript final (Entité Transcription) | complète à la fin de `asr` | — (règles) | recalculable, clé (séance) |
+| `speakers` | SpeechTurns + labels + VoiceFrames | transcript final (Entité Transcription) | complète à la fin de `asr` | — (règles) | recalculable, clé (séance) |
 
 ## 2. Même code en direct et en différé
 
@@ -66,7 +66,7 @@ Modes : `live` (pendant l'enregistrement) / `background` (dosé par pauses, sous
 
 Profils exemples :
 
-| Profil | vad | prosody | plan | asr | diarize | attribute |
+| Profil | vad | prosody | windowing | asr | diarize | speakers |
 |---|---|---|---|---|---|---|
 | **Défaut** | live | live | live | background | background | à la fin de asr |
 | **Vieux téléphone** (RAM faible ou réglage) | onCharge | onCharge | onCharge | onCharge | onCharge | onCharge (ou `now` à la demande) |
@@ -77,7 +77,7 @@ Ce qui choisit le profil : le **réglage utilisateur** (préférence explicite),
 plancher d'entrée de gamme), et l'**action ponctuelle** (« transcrire maintenant » passe
 tout en `now` pour cette séance). Le mode vit sur le QueueItem de chaque étape (§ 6).
 Le profil par défaut fait démarrer l'ASR **pendant la séance** : les fenêtres émises
-progressivement par `plan` (§ 1) sont traitées en `background` dosé, pas seulement
+progressivement par `windowing` (§ 1) sont traitées en `background` dosé, pas seulement
 après l'enregistrement.
 
 **Le profil par défaut est la cible.** Jusqu'au lot (e), le `vad` tourne en **différé**
@@ -144,37 +144,73 @@ Whisper turbo ≈ **2,7 Go en RAM** (VmHWM mesuré 2,6-2,7 Go **[VÉRIFIÉ]**) p
 (enum `PipelineStage` à 4 valeurs : Waiting/Transcribing/Anonymizing/ToSync), `priority`,
 `processingOffset`, `progressPercent`, `nbRetries`, `status` — et n'est branchée à rien.
 
-Changements de schéma :
+Changements de schéma (réalisés au lot (a)) :
 
-- **Remplacer l'usage de `pipelineStage`** : il décrit la synchronisation/anonymisation,
-  pas notre graphe. Nouveau champ `step` avec un enum `PipelineStep`
-  (record/vad/prosody/plan/asr/diarize/attribute). `pipelineStage` reste pour son usage
-  actuel, non touché.
-- **Ajouter** : `step` (enum), `modelVersion` (texte, ex. `whisper-turbo@8da8w-v2`),
-  `executionMode` (live/background/onCharge/now), et un **index unique
-  (encounterId, step)**.
-- **Curseur** : `processingOffset` réutilisé. L'unité est hétérogène (ms de flux pour
-  vad/prosody, index de fenêtre pour asr/diarize) → champ `cursorUnit` ajouté
-  (`ms` / `windowIndex` / `clipIndex`), pas de surcharge de `metadata`.
-- **Schéma additif suffisant ?** Oui : champs ajoutés + un enum nouveau, pas de
-  destruction — `orm.schema.update()` couvre **[VÉRIFIÉ]** (sync additive existante).
-- **Sort des QueueItem existants** : aucun n'est branché au traitement → purge one-shot
-  au premier lancement de la nouvelle version (lignes ignorées sinon, jamais traitées).
-  Seule source existante : **`FixtureLoader`** (DevConsole), qui crée des QueueItem de
-  démonstration — mis à jour avec le nouveau schéma au lot (a) et couvert par la purge.
+- **`pipelineStage` déprécié** : il décrit la synchronisation/anonymisation, pas notre graphe.
+  Colonne conservée (les bases existantes migrent sans reconstruction) mais **plus aucun usage
+  nouveau** — champ et accesseurs `@deprecated`. **Anonymisation et synchronisation deviendront
+  des étapes du graphe** (`StepKey` s'étendra quand leur lot arrive).
+- **`step` en texte libre** — jamais une colonne enum : `p.enum` génère sous SQLite un CHECK qui
+  figerait la liste (ajouter une clé imposerait une reconstruction de table que
+  `schema.update()` ne fait pas). L'énumération TS `StepKey` reste la liste des clés connues
+  côté code (record/vad/prosody/windowing/asr/diarize/speakers). Même règle pour `cursorUnit`
+  (`ms`/`windowIndex`) et `executionMode` (live/background/onCharge/now).
+- **Ajoutés** : `step` (texte), `modelVersion` (texte, ex. `whisper-large-v3-turbo-int8@8da8w-v2`),
+  `executionMode` (texte), et un **index unique (encounterId, step)**.
+- **Curseur** : `processingOffset` réutilisé, l'unité déclarée par `cursorUnit`.
+- **Sort des QueueItem existants** : purge one-shot par la migration versionnée 1 (§ 7.1) — les
+  lignes pré-pipeline n'étaient branchées à aucun traitement (seule source : `FixtureLoader`).
+- **Séances déjà transcrites (backfill)** : l'ancienne chaîne `EncounterTranscribe` a produit une
+  transcription complète — l'étape le déclare (`isCoveredByLegacyPull`) et la file crée ses items
+  **Completed**, `modelVersion` = `Transcription.modelName@modelVersion` (ou `legacy@unknown`).
+  Ces séances **ne retranscrivent jamais au backfill** : les turns legacy (sans `windowIndex`)
+  ne se mélangent jamais aux nouveaux. Une retranscription passe uniquement par l'invalidation
+  (§ 7), qui remplace toute la transcription.
+- **Schéma additif suffisant ?** Oui pour les colonnes et les tables nouvelles — mais PAS pour
+  l'index unique sur une base peuplée (la colonne `step` en défaut ferait des doublons) : d'où la
+  purge versionnée AVANT le sync additif (§ 7.1).
 
-## 7. Invalidation (version de modèle)
+## 7. Invalidation (version de modèle) et migrations versionnées
 
-Chaque sortie porte la `modelVersion` qui l'a produit (SpeechTurn, carte, VoiceFrames).
-Changer une version = supprimer les sorties de l'étape concernée **et de ses aval
-directs**, reset de leur curseur, replanification :
+Chaque sortie porte la `modelVersion` qui l'a produit (SpeechTurn, carte, VoiceFrames). Le
+rembobinage est **calculé depuis le graphe déclaré** (`StepGraph.computeStepsToReset` : l'étape
+et tous ses descendants), pas écrit dans une table : changer une version remet à zéro toute la
+chaîne aval. Le rewind remonte aussi les **ancêtres qui n'ont rien produit** (`hasOutput` par
+séance) — une chaîne legacy (backfill Completed, sorties absentes) est reconstruite depuis la
+source de vérité, une chaîne produite garde son amont. Chaque étape touchée efface sa table
+typée (`clearOutput`), chaque item repasse Pending/curseur 0 sans consommer de retry, un seul
+flush. Cas types (le calcul couvre ces cas, la table est une illustration) :
 
 | Modèle changé | Refaire | Conserver |
 |---|---|---|
-| Whisper (asr) | asr, attribute | record, vad, prosody, plan, diarize |
-| Silero (vad) | vad, plan, asr, diarize, attribute | record, prosody |
-| Modèle de hauteur (prosody) | prosody, attribute (attribute consomme les VoiceFrames) | tout le reste |
-| CAM++ (diarize) | diarize, attribute | record, vad, prosody, plan, asr |
+| Whisper (asr) | asr, speakers | record, vad, prosody, windowing, diarize |
+| Silero (vad) | vad, windowing, asr, diarize, speakers | record, prosody |
+| Modèle de hauteur (prosody) | prosody, speakers (speakers consomme les VoiceFrames) | tout le reste |
+| CAM++ (diarize) | diarize, speakers | record, vad, prosody, windowing, asr |
+
+### 7.1 Migrations versionnées (mécanisme maison)
+
+Le Migrator MikroORM n'est pas installé (`@mikro-orm/migrations` absent) et suppose des fichiers
+de migrations embarqués dans le bundle — mécanisme maison minimal, documenté ici et dans la
+référence d'architecture (§ 4) :
+
+- la version du schéma vit dans **`PRAGMA user_version`** ;
+- une migration = une classe idempotente implémentant `SchemaMigration` (`version`,
+  `description`, `run`), listée dans `Database.initialize` ;
+- `SchemaMigrator` exécute les migrations de version supérieure à la version stockée, chacune
+dans **une transaction qui incrément aussi `user_version`** — un boot tué garde soit la
+migration et sa version, soit l'ancien état ; rejouer une base à jour n'applique rien ;
+- puis `schema.update({ safe: true })` reste le chemin **additif** (colonnes, tables,
+index) — jamais de reconstruction ;
+- migration 1 = `LegacyQueueItemsPurge` : si `queue_items` n'a pas la colonne `step`, purge des
+lignes pré-pipeline (jamais de conversion), pour que l'index unique se crée sans conflit.
+
+Registre des étapes : chaque `Step` est auto-décrit (`key`, `dependsOn`, `cursorUnit`,
+`modelVersion`, `isCoveredByLegacyPull`, `hasOutput`, `isUnitReady`, `run`, `clearOutput`) et le
+`StepGraph` valide le graphe au démarrage (doublon, dépendance inconnue, cycle) et fournit
+l'ordre et la closure d'invalidation. Le scheduler et la file ne connaissent aucune étape par
+son nom — un test d'architecture (`StepGraphNeutrality`) l'interdit — et
+`ensureQueueForEveryEncounter` backfill idempotemment les étapes ajoutées après coup.
 
 ## 8. Outillage : ordonnanceur maison, réveils externes
 
@@ -234,7 +270,7 @@ directs**, reset de leur curseur, replanification :
 ## 10. Remplissage des fenêtres
 
 Derrière un réglage, **désactivé** tant que le WER n'est pas validé sur la référence
-continue (144 phrases, attendue de F.). Implémentation au moment du `plan` (étape 4) :
+continue (144 phrases, attendue de F.). Implémentation au moment du `windowing` (étape 4) :
 traversée des pauses ≤ 2 s (L2 : −18,7 % de temps total), coupe énergie pour les phrases
 > 30 s, invariant zéro-perte vérifié. Réactivé après validation WER — il compte comme une
 accélération du lot (h).
