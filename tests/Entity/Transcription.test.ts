@@ -15,4 +15,46 @@ describe('Transcription', () => {
     it('returns 0 without speechTurns', () => {
         expect(new Transcription().getTotalDurationMs()).toBe(0);
     });
+
+    describe('replaceWindowTurns', () => {
+        it('replaces the turns of a window without duplicating them on replay', () => {
+            const transcription = new Transcription({ speechTurns: [] });
+            transcription.replaceWindowTurns(0, [new SpeechTurn('a', 0, 500, 'one', 'unattributed', 0.9, 'fr', null, 0)]);
+            transcription.replaceWindowTurns(0, [new SpeechTurn('b', 0, 500, 'replayed', 'unattributed', 0.9, 'fr', null, 0)]);
+
+            const turns = transcription.getSpeechTurns();
+            expect(turns).toHaveLength(1);
+            expect(turns[0].id).toBe('b');
+            expect(turns[0].windowIndex).toBe(0);
+        });
+
+        it('keeps the turns of other windows', () => {
+            const transcription = new Transcription({ speechTurns: [] });
+            transcription.replaceWindowTurns(0, [new SpeechTurn('a', 0, 500, 'one', 'unattributed', 0.9, 'fr', null, 0)]);
+            transcription.replaceWindowTurns(1, [new SpeechTurn('b', 500, 900, 'two', 'unattributed', 0.9, 'fr', null, 1)]);
+            transcription.replaceWindowTurns(0, [new SpeechTurn('c', 0, 500, 'one again', 'unattributed', 0.9, 'fr', null, 0)]);
+
+            const turns = transcription.getSpeechTurns();
+            expect(turns.map((turn) => turn.id)).toEqual(['c', 'b']);
+        });
+
+        it('keeps legacy whole-stream turns and keeps the list time-ordered', () => {
+            // A legacy row is stored without a windowIndex key: JSON.parse yields undefined,
+            // exactly what this shape mimics (the constructor default of 0 would read as window 0).
+            const legacy = {
+                id: 'legacy',
+                startTime: 700,
+                endTime: 900,
+                text: 'legacy',
+                speakerLabel: 'unattributed',
+                confidence: 0.9,
+            } as unknown as SpeechTurn;
+            const transcription = new Transcription({ speechTurns: [legacy] });
+            transcription.replaceWindowTurns(0, [new SpeechTurn('a', 0, 500, 'one', 'unattributed', 0.9, 'fr', null, 0)]);
+            transcription.replaceWindowTurns(1, [new SpeechTurn('b', 1200, 1500, 'two', 'unattributed', 0.9, 'fr', null, 1)]);
+
+            const turns = transcription.getSpeechTurns();
+            expect(turns.map((turn) => turn.id)).toEqual(['a', 'legacy', 'b']);
+        });
+    });
 });

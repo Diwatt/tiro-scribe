@@ -4,6 +4,8 @@
  * Add a re-export here when you add a new custom repository.
  */
 
+export { AsrWindowRepository } from './AsrWindowRepository';
 export { EncounterRepository } from './EncounterRepository';
 export { QueueItemRepository } from './QueueItemRepository';
+export { SpokenPhraseRepository } from './SpokenPhraseRepository';
 export { TherapistRepository } from './TherapistRepository';

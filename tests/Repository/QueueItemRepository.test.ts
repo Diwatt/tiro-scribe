@@ -1,0 +1,103 @@
+/**
+ * QueueItemRepository tests: findProcessable returns pending and failed items
+ * still under their retry limit, in scheduling order (priority first, then
+ * creation order), whatever the order the two status queries come back in.
+ */
+
+import { ENTITY_CLASSES } from '@/Entity';
+import { Encounter } from '@/Entity/Encounter';
+import { CursorUnit } from '@/Entity/CursorUnit';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { StepKey } from '@/Entity/StepKey';
+import { QueueItem } from '@/Entity/QueueItem';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { Therapist } from '@/Entity/Therapist';
+import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import type { MikroORM } from '@mikro-orm/sql';
+import { createTestOrm } from '../helpers/mikroOrm';
+
+dayjs.extend(utc);
+
+describe('QueueItemRepository', () => {
+    let orm: InstanceType<typeof MikroORM>;
+    let encounter: Encounter;
+    let repository: QueueItemRepository;
+
+    const makeItem = (step: StepKey, createdAt: string, priority = 1): QueueItem => {
+        const item = QueueItem.createForStep(
+            encounter.getUuid(),
+            '/audio/session.dat',
+            step,
+            CursorUnit.WindowIndex,
+            ExecutionMode.Background,
+        );
+        item.setCreatedAt(dayjs.utc(createdAt));
+        item.setPriority(priority);
+
+        return item;
+    };
+
+    beforeEach(async () => {
+        orm = await createTestOrm(ENTITY_CLASSES);
+        const em = orm.em;
+        const therapist = new Therapist({});
+        await em.persist(therapist);
+        encounter = new Encounter({ encryptedAudioPaths: ['/audio/session.dat'], therapistId: therapist.uuid });
+        await em.persist(encounter);
+        await em.flush();
+
+        repository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
+    });
+
+    afterEach(async () => {
+        await orm.close(true);
+    });
+
+    const stepOf = async (key: StepKey): Promise<QueueItem | null> =>
+        (await repository.findOne({ encounterId: encounter.getUuid(), step: key })) as QueueItem | null;
+
+    it('findProcessable keeps pending and failed items under the retry budget', async () => {
+        const pending = makeItem(StepKey.Vad, '2026-01-01T00:00:00Z');
+        const failedRetryLeft = makeItem(StepKey.Windowing, '2026-01-02T00:00:00Z');
+        failedRetryLeft.setStatus(QueueItemStatus.Failed);
+        failedRetryLeft.setNbRetries(1);
+        const failedExhausted = makeItem(StepKey.Asr, '2026-01-03T00:00:00Z');
+        failedExhausted.setStatus(QueueItemStatus.Failed);
+        failedExhausted.setNbRetries(3);
+        const completed = makeItem(StepKey.Prosody, '2026-01-04T00:00:00Z');
+        completed.setStatus(QueueItemStatus.Completed);
+        for (const item of [pending, failedRetryLeft, failedExhausted, completed]) {
+            await repository.persist(item);
+        }
+
+        const steps = (await repository.findProcessable()).map((item) => item.getStep());
+
+        expect(steps).toEqual([StepKey.Vad, StepKey.Windowing]);
+    });
+
+    it('orders by priority first, then creation order', async () => {
+        const lowPriority = makeItem(StepKey.Vad, '2026-01-01T00:00:00Z', 1);
+        const highPriorityLate = makeItem(StepKey.Windowing, '2026-02-01T00:00:00Z', 5);
+        const highPriorityEarly = makeItem(StepKey.Asr, '2026-01-05T00:00:00Z', 5);
+        await repository.persist(lowPriority);
+        await repository.persist(highPriorityLate);
+        await repository.persist(highPriorityEarly);
+
+        const steps = (await repository.findProcessable()).map((item) => item.getStep());
+
+        expect(steps).toEqual([StepKey.Asr, StepKey.Windowing, StepKey.Vad]);
+    });
+
+    it('isProcessable covers pending and failed items under the retry budget', async () => {
+        const pending = makeItem(StepKey.Vad, '2026-01-01T00:00:00Z');
+        const running = makeItem(StepKey.Windowing, '2026-01-02T00:00:00Z');
+        running.setStatus(QueueItemStatus.Running);
+        await repository.persist(pending);
+        await repository.persist(running);
+
+        expect((await stepOf(StepKey.Vad))?.isProcessable).toBe(true);
+        expect((await stepOf(StepKey.Windowing))?.isProcessable).toBe(false);
+    });
+});

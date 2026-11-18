@@ -1,19 +1,24 @@
 /**
- * QueueItem entity: a processing job for an Encounter.
- * Tracks the pipeline stage (transcribe → anonymize → sync) and execution state.
- * Created when an Encounter is marked ToProcess; removed when processing completes.
+ * QueueItem entity: the processing state of one pipeline step for an Encounter
+ * (one item per encounter+step, unique index). Tracks the step, the execution
+ * mode and the resume cursor (processingOffset in cursorUnit) so a killed run
+ * resumes where it stopped. Created by StepQueue, claimed and checkpointed
+ * by StepScheduler.
  */
 
 import { defineEntity, p } from '@mikro-orm/core';
-import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import { CursorUnit } from './CursorUnit';
 import { Encounter } from './Encounter';
+import { ExecutionMode } from './ExecutionMode';
 import { PipelineStage } from './PipelineStage';
 import { QueueItemStatus } from './QueueItemStatus';
+import { StepKey } from './StepKey';
 
 dayjs.extend(utc);
 
@@ -22,40 +27,78 @@ const QueueItemSchema = defineEntity({
     tableName: 'queue_items',
     repository: () => QueueItemRepository,
     properties: {
-        uuid: p.uuid().length(36).primary().onCreate(() => uuidv4()),
+        uuid: p
+            .uuid()
+            .length(36)
+            .primary()
+            .onCreate(() => uuidv4()),
         createdAt: p.type(DayjsType).onCreate(() => dayjs.utc()),
         encounterId: p.manyToOne(Encounter).deleteRule('cascade').mapToPk(),
         encryptedAudioPath: p.text().default(''),
         errorMessage: p.text().default(''),
         maxRetries: p.integer().default(3),
         metadata: p.json<Record<string, unknown>>().onCreate(() => ({})),
+        /** Deprecated: the pre-step-pipeline pipeline stage. Kept so old databases
+            migrate without a rebuild — nothing new may write it, the step key and
+            its cursor replaced it (docs/plan-pipeline-live-differe.md § 6). */
         pipelineStage: p.enum(() => PipelineStage).default(PipelineStage.Waiting),
+        /** The pipeline step this item runs (docs/plan-pipeline-live-differe.md § 6). Stored
+            as plain text on purpose: p.enum would emit a CHECK constraint that freezes the
+            key list into the table, and a new step must never require a table rebuild. */
+        step: p.string().default(StepKey.Vad),
+        /** Unit of processingOffset: ms of stream, window index or clip index. Plain text,
+            same freeze-free rule as step. */
+        cursorUnit: p.string().default(CursorUnit.Ms),
+        /** Version of the model that produced the persisted output (invalidation key). */
+        modelVersion: p.string().default(''),
+        /** When a step may run. Plain text, same freeze-free rule as step. */
+        executionMode: p.string().default(ExecutionMode.Background),
         priority: p.integer().default(1),
         processingOffset: p.integer().default(0),
         progressPercent: p.integer().default(0),
         nbRetries: p.integer().default(0),
         status: p.enum(() => QueueItemStatus).default(QueueItemStatus.Pending),
-        updatedAt: p.type(DayjsType).onCreate(() => dayjs.utc()).onUpdate(() => dayjs.utc()),
+        updatedAt: p
+            .type(DayjsType)
+            .onCreate(() => dayjs.utc())
+            .onUpdate(() => dayjs.utc()),
     },
+    uniques: [{ properties: ['encounterId', 'step'] }],
 });
 
 export class QueueItem extends QueueItemSchema.class {
+    public static readonly DEFAULT_MAX_RETRIES = 3;
+
+    public static readonly DEFAULT_PRIORITY = 1;
+
     public constructor(data: Partial<QueueItem> = {}) {
         super();
-        this.uuid = data.uuid ?? uuidv4();
-        this.createdAt = data.createdAt ?? dayjs.utc();
-        this.encounterId = data.encounterId ?? '';
-        this.encryptedAudioPath = data.encryptedAudioPath ?? '';
-        this.errorMessage = data.errorMessage ?? '';
-        this.maxRetries = data.maxRetries ?? 3;
-        this.metadata = data.metadata ?? {};
-        this.pipelineStage = data.pipelineStage ?? PipelineStage.Waiting;
-        this.priority = data.priority ?? 1;
-        this.processingOffset = data.processingOffset ?? 0;
-        this.progressPercent = data.progressPercent ?? 0;
-        this.nbRetries = data.nbRetries ?? 0;
-        this.status = data.status ?? QueueItemStatus.Pending;
-        this.updatedAt = data.updatedAt ?? dayjs.utc();
+        Object.assign(this, QueueItem.initialValues(), data);
+    }
+
+    /** The defaults of a new item, computed per construction: fresh uuid and
+     * timestamps, a pending background vad item under the retry budget. */
+    private static initialValues(): Partial<QueueItem> {
+        return {
+            uuid: uuidv4(),
+            createdAt: dayjs.utc(),
+            encounterId: '',
+            encryptedAudioPath: '',
+            errorMessage: '',
+            maxRetries: QueueItem.DEFAULT_MAX_RETRIES,
+            metadata: {},
+            pipelineStage: PipelineStage.Waiting,
+            step: StepKey.Vad,
+            cursorUnit: CursorUnit.Ms,
+            modelVersion: '',
+            executionMode: ExecutionMode.Background,
+            priority: QueueItem.DEFAULT_PRIORITY,
+            processingOffset: 0,
+            progressPercent: 0,
+            nbRetries: 0,
+            status: QueueItemStatus.Pending,
+            updatedAt: dayjs.utc(),
+        };
     }
 
     public get isProcessable(): boolean {
@@ -92,8 +135,25 @@ export class QueueItem extends QueueItemSchema.class {
         return this.metadata;
     }
 
+    /** Deprecated: the legacy pipeline stage column, kept read-only for old databases. */
     public getPipelineStage(): PipelineStage {
         return this.pipelineStage;
+    }
+
+    public getStep(): StepKey {
+        return this.step as StepKey;
+    }
+
+    public getCursorUnit(): CursorUnit {
+        return this.cursorUnit as CursorUnit;
+    }
+
+    public getModelVersion(): string {
+        return this.modelVersion;
+    }
+
+    public getExecutionMode(): ExecutionMode {
+        return this.executionMode as ExecutionMode;
     }
 
     public getPriority(): number {
@@ -148,8 +208,25 @@ export class QueueItem extends QueueItemSchema.class {
         this.metadata = value;
     }
 
+    /** Deprecated: the legacy pipeline stage column, nothing new may write it. */
     public setPipelineStage(value: PipelineStage): void {
         this.pipelineStage = value;
+    }
+
+    public setStep(value: StepKey): void {
+        this.step = value;
+    }
+
+    public setCursorUnit(value: CursorUnit): void {
+        this.cursorUnit = value;
+    }
+
+    public setModelVersion(value: string): void {
+        this.modelVersion = value;
+    }
+
+    public setExecutionMode(value: ExecutionMode): void {
+        this.executionMode = value;
     }
 
     public setPriority(value: number): void {
@@ -180,14 +257,20 @@ export class QueueItem extends QueueItemSchema.class {
         this.uuid = value;
     }
 
-    public static createForEncounter(
+    public static createForStep(
         encounterId: string,
         encryptedAudioPath: string,
+        step: StepKey,
+        cursorUnit: CursorUnit,
+        executionMode: ExecutionMode,
     ): QueueItem {
         const item = new QueueItem();
 
         item.encounterId = encounterId;
         item.encryptedAudioPath = encryptedAudioPath;
+        item.step = step;
+        item.cursorUnit = cursorUnit;
+        item.executionMode = executionMode;
 
         return item;
     }
