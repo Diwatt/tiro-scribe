@@ -52,26 +52,32 @@ lot 0 ne couvre que le décodage.
 
 ### Programme en cours (ordre strict)
 
-**Livrable 1 — écrit (18/11 soir), corrigé après relecture de F., en attente de sa
-validation avant toute ligne de code** : `docs/plan-pipeline-live-differe.md`
-(conception seule, aucun code). 11 sections : faits mesurés + décisions gelées +
-objectif « ASR pendant la séance » ; graphe 7 étapes persistées (plan **progressif** :
-une fenêtre émise dès que ses bornes sont fixées) ; même code direct/différé (compteur
-d'échantillons unique, file bornée, trous marqués, test carte direct == carte relue) ;
-modes live/background/onCharge/now + 3 profils ; ordonnanceur à budget dosé par pauses
-(régime doux pendant l'enregistrement = cible, pause totale = valeur initiale, critère
-d'activation écrit) ; cycle de vie du modèle (2,7 Go / ~3 s, jamais par fenêtre) ;
-QueueItem par (séance, étape) + FixtureLoader ; invalidation par version de modèle
-(prosodie → aussi attribute) ; ordonnanceur maison + 3 réveils sourcés ; GPU iOS 26 :
-forums 816774/807957, `.gpu` absent sur iPhone 15/16 Pro → accélérateur au premier
-plan seulement sur iPhone ; remplissage derrière réglage ; lots ci-dessous.
+**Livrable 1 — VALIDÉ par F. (avec les trois retouches), commité `299a7b5`, § 7.1
+migrations versionnées ajouté à la relecture du lot (a)** : `docs/plan-pipeline-live-differe.md`.
+11 sections : faits mesurés + décisions gelées + objectif « ASR pendant la séance » ; graphe
+7 étapes persistées (windowing **progressif**) ; même code direct/différé ; modes
+live/background/onCharge/now + 3 profils ; ordonnanceur à budget dosé par pauses ; cycle de vie
+du modèle (2,7 Go / ~3 s) ; QueueItem par (séance, étape) ; invalidation par version de modèle
+(calculée depuis le graphe + remontée conditionnelle des ancêtres sans sortie) ; ordonnanceur
+maison + 3 réveils sourcés ; GPU iOS 26 → accélérateur au premier plan seulement sur iPhone ;
+remplissage derrière réglage ; lots ci-dessous.
 
-Puis les lots (détails, tests et critères « fini quand » : § 11 du document) :
-
-1. **(a) Socle** — modèle d'étape + QueueItem par (séance, étape) + persistance +
-   reprise + ordonnanceur minimal ; démonstration avec deux étapes existantes (VAD
-   différé + ASR par fenêtre, sur le pull actuel).
-2. **(b) Dosage par pauses et modes d'exécution** — signaux du téléphone, régimes.
+1. **(a) Socle — TERMINÉ (18/11 nuit, commits `7351f6f` `75884b9` `5614bd9`
+   `08c49e2`, go de F. après son test de migration)** : entités étapes (`StepKey`
+   record→vad→prosody→windowing→asr→diarize→speakers ; `SpokenPhrase`, `AsrWindow` ;
+   `QueueItem` colonnes en texte — le CHECK de `p.enum` figerait la liste), pipeline
+   agnostique (`Step` auto-décrit, `StepGraph` validé au démarrage, scheduler et file sans
+   nom d'étape — `StepGraphNeutrality` l'interdit), reprise par curseur (checkpoint par
+   fenêtre dans un seul Unit of Work), **migration versionnée** (PRAGMA `user_version`,
+   `SchemaMigrator`, migration 1 = purge des items pré-pipeline — le sync additif seul
+   échouait sur l'index unique avec les lignes legacy), **backfill des séances déjà
+   transcrites** (items `Completed` via `isCoveredByLegacyPull`, jamais retranscrites au
+   backfill ; retranscription uniquement par invalidation, qui remonte les ancêtres sans
+   sortie via `hasOutput`), `RecordingSampleReader` (lecture séquentielle extraite
+   d'AsrStep), démo DevConsole (`PipelineRunner`). `pnpm check` vert : **1189 passés /
+   6 ignorés**. Détails et bilan : `next.md` (working tree).
+2. **(b) Dosage par pauses et modes d'exécution — PROCHAIN LOT** (plan de conception
+   demandé à l'agent avant tout code) — signaux du téléphone, régimes.
    Fini quand : température sous seuil, UI fluide, enregistrement intact (aucun trou,
    aucun retard d'écriture), débit mesuré par régime.
 3. **(c) Réveils en arrière-plan** — expo-background-task (à ajouter, SDK 58) +
@@ -186,25 +192,33 @@ Parakeet) — déjà cadrés.
 
 ### Dépôt
 
-- Branche `sauvegarde/pipeline-asr-v3`, HEAD `63defe6`. Commits du 18/11 (soir) :
-  `981ce97` (feat bench : émetteur standard bench-metrics-v1), `88e4802` (feat bench :
-  comparateur numpy de dumps tenseurs), `6fef315` (feat bench : le scorer émet
-  bench-metrics-v1), `2cf28f6` (chore bench : duckdb figé + recettes SQL), `63defe6`
-  (docs : règle des artefacts bench dans AGENTS.md) — passés au go de F. Commits du
-  18/11 (jour) : `d009c7f` (feat dev : doctor device — `pnpm dev <sub>`), `ca9aed0`
-  (docs handoff : outillage device), `ecc2034` (docs : règles device — doctor
-  pnpm dev + fiabilisation MCP Argent). Commits du jour (17/11) :
-  `1ab7494` (fix asr : politique du pas revenue en TS — decode_step seul),
-  `932df86` (build export : retrait de la politique in-graph du script),
-  `b48274b` (docs : handoff verdict lot 0), `1da885f` (test asr : contrat v2
-  vérifié au chargement), `3069832` (docs : handoff refondu + comparaison amont
-  close, versionné), `8c7e332` (chore : règle amont avant export, note unlock,
-  venv optimum, deps de scoring — les 4 fichiers validés par F. après lecture
-  des diffs). Avant le jour : `1c99ec9` (option C), `2635fd2`
-  (versionnement tools), `600f243` (fix export PolicyHead par bornes),
+- Branche `sauvegarde/pipeline-asr-v3`, HEAD `08c49e2`. **Lot (a) socle pipeline
+  commité (18/11 nuit, go de F., 4 commits)** : `7351f6f` (feat pipeline : entités
+  étapes + schéma texte et migration versionnée), `75884b9` (feat pipeline :
+  étapes auto-décrites), `5614bd9` (feat pipeline : ordonnanceur et file
+  agnostiques), `08c49e2` (feat dev : démo pipeline dans la DevConsole). Le test
+  de migration demandé par F. a bloqué le sync nu : l'ajout de `step` en défaut
+  faisait des doublons sur l'index unique (`UNIQUE constraint
+  encounter_id_uuid+step`) → migration 1 = purge versionnée avant `schema.update()`.
+  Commits du 18/11 (soir) : `299a7b5` (docs : plan du pipeline live/différé),
+  `f211101` (docs : protocole bench + handoff), `f8ec79b` (feat bench : simulation
+  L2), `8184a6f` (feat bench : doctor cool + mem), `3024e4d` (feat bench : sonde
+  decrypt mesurée sur le run free decode), `981ce97` (feat bench : émetteur
+  standard bench-metrics-v1), `88e4802` (feat bench : comparateur numpy de dumps
+  tenseurs), `6fef315` (feat bench : le scorer émet bench-metrics-v1), `2cf28f6`
+  (chore bench : duckdb figé + recettes SQL), `63defe6` (docs : règle des
+  artefacts bench dans AGENTS.md). Commits du 18/11 (jour) : `d009c7f` (feat dev :
+  doctor device — `pnpm dev <sub>`), `ca9aed0` (docs handoff : outillage device),
+  `ecc2034` (docs : règles device — doctor pnpm dev + fiabilisation MCP Argent).
+  Commits du jour (17/11) : `1ab7494` (fix asr : politique du pas revenue en TS
+  — decode_step seul), `932df86` (build export : retrait de la politique
+  in-graph du script), `b48274b` (docs : handoff verdict lot 0), `1da885f`
+  (test asr : contrat v2 vérifié au chargement), `3069832` (docs : handoff
+  refondu + comparaison amont close, versionné), `8c7e332` (chore : règle amont
+  avant export, note unlock, venv optimum, deps de scoring — les 4 fichiers
+  validés par F. après lecture des diffs). Avant le jour : `1c99ec9` (option C),
+  `2635fd2` (versionnement tools), `600f243` (fix export PolicyHead par bornes),
   `b016cf2`, `fa4de56`, `08498f2`, `69a8004`, `78f9e81`, `331f47e`.
-  À venir : sonde decrypt, doctor cool/mem, L2, docs (voir ci-dessous), proposés au go
-  dans cet ordre après validation du plan pipeline par F.
 - **Branche archive `archive/bench-threadpool` (`97618d5`, commit unique, non fusionnée,
   non poussée, 18 fichiers)** : le patch ThreadpoolControl (expose dans l'app un resize
   capable de corrompre la transcription en silence), `BenchThreadpool`, `BenchCapture`,
@@ -234,23 +248,21 @@ Parakeet) — déjà cadrés.
   actif (MD5 `37d61394…`, produit le 17/11 13:46) a tourné avec ces
   versions-là ; num2words/docopt ne participent pas à l'export (scoring WER
   uniquement).
-- **Non commités sur la principale (working tree, go de commit attendu)** : sonde
-  decrypt — `src/DevConsole/Benchmark/BenchDecryptProbe.ts` + son test, recâblés dans
-  `WhisperFreeDecodeBenchmark.ts` (sonde + émission bench-metrics-v1, SANS les hooks
-  TEMP ni les régimes threadpool) + `WhisperFreeDecodeResult.ts` (champ `decryptProbe`)
-  + test du benchmark mis à jour ; `scripts/DeviceDoctor.ts` (origine : mon travail du
-  18/11 — sous-commande `pnpm dev cool` + mem par pidof, référencées par le protocole ;
-  à passer au formateur avant commit). L2 : `tools/bench/simulate_window_packing.py`.
-  Docs non commités : `docs/protocole-bench-device.md`, `docs/handoff-turbo.md`,
-  `docs/plan-pipeline-live-differe.md` (nouveau, à commit après validation de F.).
-  `pnpm-lock.yaml` : notre changement de hash de patch a été **annulé** le 18/11 soir
-  (patch restauré « share_memory_arenas seul » côté principale) — le diff restant du
-  lock ne contient plus que le bump argent 0.32.0 → 0.33.0 de F.
+- **Non commités sur la principale (working tree)** : `next.md` (bilan de travail
+  du lot (a), se met à jour à chaque passe) ; chantier naming ast-grep à commiter
+  séparément à la décision de F. — `package.json`/`pnpm-workspace.yaml` (scripts
+  `naming:check`/`naming:test`), `sgconfig.yml`, `rules/`, `rules-tests/`,
+  `tests/Architecture/NamingStyle.test.ts` ; `AGENTS.md` (règle bench DuckDB
+  renforcée) + `TODO.md` (bug reset coffre 18/11) — chore en attente du coup
+  d'œil final de F. ; `biome.json`, `pnpm-lock.yaml`, `skills-lock.json`,
+  `.agents/**`, `AudioSegmentExtractor.ts`, `PcmDecoder.ts`,
+  `VoiceCalibrationRecorder.ts` (travail de F., jamais stager).
 - `tools/` versionné (export, bench, fixtures ; `requirements.txt` figé ; `tools/.venv` créé,
   `__pycache__/` et `tools/.venv/` ignorés). Les artefacts lourds restent dans `fixtures-local/`.
-- Vert = `pnpm check` (tsc + jest) : **1136 passés / 6 ignorés** sur la principale après
-  l'archivage du lot threadpool et le recâblage de la sonde decrypt (vérifié 18/11 soir) ;
-  chiffres antérieurs : 1147/6 avec le lot complet, 1132/6 à `1da885f`.
+- Vert = `pnpm check` (tsc + jest) : **1189 passés / 6 ignorés** (18/11 nuit,
+  après le lot (a) socle + migrations + backfill legacy) ; chiffres antérieurs :
+  1136/6 après l'archivage du lot threadpool, 1147/6 avec le lot complet,
+  1132/6 à `1da885f`.
 - Outillage device (18/11) : doctor **`pnpm dev <sub>`** (`scripts/DeviceDoctor.ts`
   + `AdbTarget.ts` — report/mem/thermal/pool/card/pull ; interaction device
   déléguée aux tools Argent MCP). Cause racine des pertes MCP répétées :
