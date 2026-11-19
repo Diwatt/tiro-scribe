@@ -24,6 +24,7 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
+import { EncounterRecordingReader } from '@/Pipeline/EncounterRecordingReader';
 import { ReservedModels } from '@/Pipeline/ComputeBudget/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
@@ -96,7 +97,13 @@ describe('AsrStep', () => {
     });
 
     const makeStep = (): AsrStep =>
-        new AsrStep(new PcmSampleConverter(), asrWindowRepository, encounterRepository, makeLogger());
+        new AsrStep(
+            new PcmSampleConverter(),
+            new EncounterRecordingReader(new PcmSampleConverter()),
+            asrWindowRepository,
+            encounterRepository,
+            makeLogger(),
+        );
 
     const runSlot = async (step: AsrStep, engine: AsrEngine, cursor: number): Promise<number> => {
         const models = ReservedModels.create(new Map([[AsrStep.MODEL_ID, engine]]));

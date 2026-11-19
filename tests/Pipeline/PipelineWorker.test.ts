@@ -20,7 +20,7 @@ import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
-import { AsrStep, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, PaceSettings, PaceRules, ProcessingProfile } from '@/Pipeline';
+import { AsrStep, EncounterRecordingReader, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, PaceSettings, PaceRules, ProcessingProfile } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import type { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
@@ -138,7 +138,7 @@ describe('PipelineWorker', () => {
     const buildRealSteps = (): Step[] => [
         new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
         new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
-        new AsrStep(new PcmSampleConverter(), asrWindowRepository, encounterRepository, makeLogger()),
+        new AsrStep(new PcmSampleConverter(), new EncounterRecordingReader(new PcmSampleConverter()), asrWindowRepository, encounterRepository, makeLogger()),
     ];
 
     const buildWorker = (extraSteps: readonly Step[] = []): { worker: PipelineWorker; asrStep: AsrStep } => {
