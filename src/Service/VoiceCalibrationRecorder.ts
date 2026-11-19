@@ -12,8 +12,8 @@
 
 import * as Device from 'expo-device';
 import { SecureRecorder } from 'secure-recorder';
-import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
+import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import { RecordingPermissionError } from '@/Exception/RecordingPermissionError';
 import { RecordingTooShortError } from '@/Exception/RecordingTooShortError';
@@ -22,10 +22,12 @@ import { Timer } from '@/Util/Timer';
 type SecureRecorderFactory = (sessionId: string) => SecureRecorder;
 
 export class VoiceCalibrationRecorder {
-    private static readonly SESSION_PREFIX = 'voice-calibration';
-
     // audio constants
+    /** Native audio buffers can come back slightly short of the theoretical target. */
+    private static readonly DURATION_TOLERANCE = 0.9;
     private static readonly MAX_INT16 = 32768.0; // used for normalizing 16‑bit samples
+
+    private static readonly SESSION_PREFIX = 'voice-calibration';
 
     // state from last capture (used by getPcm)
     private _lastEncryptedFilePath?: string;
@@ -83,88 +85,7 @@ export class VoiceCalibrationRecorder {
         const expectedSamples = AudioFormat.nbSamplesOf(duration);
 
         try {
-            // Returns both the buffer and the actual number of samples written, because
-            // the buffer is pre-allocated at expectedSamples length regardless of how
-            // many real samples arrive.
-            const reader = await SecureRecorder.openDecryptedStream(encryptedFilePath);
-            const buffer = new Float32Array(expectedSamples);
-            let offset = 0;
-
-            try {
-                let isLast = false;
-                while (!isLast) {
-                    const chunk = await reader.readNext();
-                    const int16Array = new Int16Array(
-                        chunk.data.buffer,
-                        chunk.data.byteOffset,
-                        chunk.data.length / 2,
-                    );
-
-                    this.logger.debug('[VoiceCalibrationRecorder] decryption chunk', {
-                        bytes: chunk.data.length,
-                        isLast: chunk.isLast,
-                        offsetBefore: offset,
-                    });
-
-                    for (const sample of int16Array) {
-                        if (offset < expectedSamples) {
-                            buffer[offset++] = sample / VoiceCalibrationRecorder.MAX_INT16;
-                        }
-                    }
-
-                    this.logger.debug('[VoiceCalibrationRecorder] offset updated', { offset });
-
-                    isLast = chunk.isLast;
-                }
-            } finally {
-                await reader.close();
-            }
-
-            const writtenSamples = offset;
-
-            // determine how many samples we really need; allow a 10% slack
-            // because native audio buffers can come back slightly smaller than
-            // the theoretical target.  if the recording falls below the tolerance
-            // we still consider it a failure, otherwise we can happily hand back
-            // a trimmed array to avoid trailing zeros.
-            const minRequiredSamples = expectedSamples * 0.9;
-
-            if (writtenSamples < minRequiredSamples) {
-                this.logger.error('[VoiceCalibrationRecorder] recording shorter than requested', {
-                    encryptedFilePath,
-                    durationMs: duration,
-                    expectedSamples,
-                    minRequiredSamples,
-                    actualSamples: writtenSamples,
-                });
-
-                // In simulator the microphone is unreliable; return a silent buffer
-                // instead of failing so that developers can proceed with calibration.
-                const isDevice = (() => {
-                    try {
-                        return Boolean(Device.isDevice);
-                    } catch {
-                        // Some test environments (e.g. vitest module mocks) may not
-                        // surface the isDevice export. Assume real device in that case.
-                        return true;
-                    }
-                })();
-
-                if (!isDevice) {
-                    this.logger.warn('[VoiceCalibrationRecorder] running on simulator, padding silent buffer');
-                    return new Float32Array(expectedSamples);
-                }
-
-                throw new RecordingTooShortError(expectedSamples, writtenSamples);
-            }
-
-            if (writtenSamples < expectedSamples) {
-                // we have slightly fewer samples than anticipated, but not enough
-                // to fail. slice the buffer so callers don't see trailing zeros.
-                return buffer.subarray(0, writtenSamples);
-            }
-
-            return buffer;
+            return await this.readTrimmedPcm(encryptedFilePath, expectedSamples, duration);
         } catch (error: unknown) {
             this.logger.error('Voice calibration decryption failed.', {
                 encryptedFilePath,
@@ -182,6 +103,92 @@ export class VoiceCalibrationRecorder {
         }
 
         throw new RecordingPermissionError('Microphone permission is required for voice calibration capture.');
+    }
+
+    /** Reads the decrypted chunks into the buffer, normalizing int16 to float;
+     * samples beyond the buffer capacity are dropped. Returns how many real
+     * samples were written — the buffer is pre-allocated at expectedSamples
+     * regardless of how many arrive. */
+    private async fillFromDecryptedStream(
+        reader: Awaited<ReturnType<typeof SecureRecorder.openDecryptedStream>>,
+        buffer: Float32Array,
+        expectedSamples: number,
+    ): Promise<number> {
+        let writtenSamples = 0;
+        let isLast = false;
+        while (!isLast) {
+            const chunk = await reader.readNext();
+            const int16Array = new Int16Array(chunk.data.buffer, chunk.data.byteOffset, chunk.data.length / 2);
+
+            this.logger.debug('[VoiceCalibrationRecorder] decryption chunk', {
+                bytes: chunk.data.length,
+                isLast: chunk.isLast,
+                offsetBefore: writtenSamples,
+            });
+
+            for (const sample of int16Array) {
+                if (writtenSamples < expectedSamples) {
+                    buffer[writtenSamples++] = sample / VoiceCalibrationRecorder.MAX_INT16;
+                }
+            }
+
+            this.logger.debug('[VoiceCalibrationRecorder] offset updated', { offset: writtenSamples });
+
+            isLast = chunk.isLast;
+        }
+
+        return writtenSamples;
+    }
+
+    /** Some test environments (e.g. vitest module mocks) may not surface the
+     * isDevice export: assume a real device there. */
+    private static isRealDevice(): boolean {
+        try {
+            return Boolean(Device.isDevice);
+        } catch {
+            return true;
+        }
+    }
+
+    /** Decrypts the recorded stream and trims trailing zeros. Native buffers
+     * come back slightly short sometimes: within the tolerance the trimmed
+     * buffer is fine, below it the recording fails — except on simulator, where
+     * the microphone is unreliable and silence keeps calibration usable. */
+    private async readTrimmedPcm(
+        encryptedFilePath: string,
+        expectedSamples: number,
+        durationMs: number,
+    ): Promise<Float32Array> {
+        const reader = await SecureRecorder.openDecryptedStream(encryptedFilePath);
+        const buffer = new Float32Array(expectedSamples);
+
+        let writtenSamples: number;
+        try {
+            writtenSamples = await this.fillFromDecryptedStream(reader, buffer, expectedSamples);
+        } finally {
+            await reader.close();
+        }
+
+        const minRequiredSamples = expectedSamples * VoiceCalibrationRecorder.DURATION_TOLERANCE;
+
+        if (writtenSamples < minRequiredSamples) {
+            this.logger.error('[VoiceCalibrationRecorder] recording shorter than requested', {
+                encryptedFilePath,
+                durationMs,
+                expectedSamples,
+                minRequiredSamples,
+                actualSamples: writtenSamples,
+            });
+
+            if (!VoiceCalibrationRecorder.isRealDevice()) {
+                this.logger.warn('[VoiceCalibrationRecorder] running on simulator, padding silent buffer');
+                return new Float32Array(expectedSamples);
+            }
+
+            throw new RecordingTooShortError(expectedSamples, writtenSamples);
+        }
+
+        return buffer.subarray(0, writtenSamples);
     }
 }
 
