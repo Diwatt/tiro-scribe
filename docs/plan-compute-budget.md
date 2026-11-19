@@ -1,6 +1,6 @@
 # ComputeBudget — arbre de décision et frontière d'isolation
 
-Statut : document de conception. Codé et testé : les sections 2 à 7 (policy, signaux,
+Statut : document de conception. Codé et testé : les sections 2 à 7 (règles de pace, signaux,
 scheduler dosé — commits `2ac0569`, `573a3b8` ; module `device-status` avec les signaux
 mémoire — `6488692` ; le guichet — `9090427` ; le worker et les étapes derrière le
 contrat — `10e5cac`). Resynchronisé sur les noms finaux : une seule décision de pace
@@ -143,7 +143,7 @@ d'abord :
 |---|---|
 | branché + thermique nominal | **Full** — le seul chemin vers Full hors « maintenant » |
 | branché + thermique Light ou pire | pas de Full : les règles thermiques seules (test : branché mais Light → pas de Full) |
-| sur batterie ≥ 50 % | pacing thermique inchangé |
+| sur batterie ≥ 50 % | pace thermique inchangé |
 | sur batterie 20 à 50 % | un palier vers le bas (Normal → Gentle, Gentle → Paused) |
 | sur batterie < 20 % | Paused, raison `BatteryLow` |
 | enregistrement, sur batterie < 50 % | Paused, raison `BatteryReservedForRecording` — la séance doit tenir jusqu'au bout ; branché → les règles thermiques seules s'appliquent |
