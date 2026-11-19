@@ -5,7 +5,7 @@ import { SpectrogramParityVerdict } from '../../src/DevConsole/Data/SpectrogramP
 import { SourceIngestException } from '../../src/DevConsole/Ingest/SourceIngestException';
 import { AsrMelSpectrogram } from '../../src/InferenceModel/Asr';
 import { LogMelSpectrogramOptions, MelSpectrogram } from '../../src/InferenceModel/Spectrogram';
-import type { MelSpectrogramExtractorInterface } from '../../src/InferenceModel/Spectrogram';
+import type { MelSpectrogramExtractor } from '../../src/InferenceModel/Spectrogram';
 
 const SAMPLE_RATE_HZ = 16000;
 const NUM_MEL_BINS = 128;
@@ -31,12 +31,12 @@ describe('SpectrogramParity', () => {
     const jsNormalizedMel = (pcm: Float32Array): Float32Array =>
         AsrMelSpectrogram.create(flatFilters()).compute(pcm);
 
-    const createFakeExtractor = (spectrogram: MelSpectrogram): MelSpectrogramExtractorInterface => ({
+    const createFakeExtractor = (spectrogram: MelSpectrogram): MelSpectrogramExtractor => ({
         extractLogMelSpectrogram: jest.fn().mockResolvedValue(spectrogram),
         extractMelFilterBank: jest.fn(),
     });
 
-    const createParity = (extractor: MelSpectrogramExtractorInterface, pcm: Float32Array): SpectrogramParity =>
+    const createParity = (extractor: MelSpectrogramExtractor, pcm: Float32Array): SpectrogramParity =>
         new SpectrogramParity(
             Container.get(AppLogger),
             { readFullPcm: jest.fn().mockResolvedValue(pcm) } as never,
@@ -52,7 +52,7 @@ describe('SpectrogramParity', () => {
         const extractLogMelSpectrogram = jest
             .fn()
             .mockResolvedValue(MelSpectrogram.create(Float32Array.from(expected), NUM_MEL_BINS));
-        const extractor: MelSpectrogramExtractorInterface = {
+        const extractor: MelSpectrogramExtractor = {
             extractLogMelSpectrogram,
             extractMelFilterBank: jest.fn(),
         };
@@ -118,7 +118,7 @@ describe('SpectrogramParity', () => {
     });
 
     it('reports a native failure in the snapshot error', async () => {
-        const extractor: MelSpectrogramExtractorInterface = {
+        const extractor: MelSpectrogramExtractor = {
             extractLogMelSpectrogram: jest.fn().mockRejectedValue(new Error('DSP_COMPUTATION_FAILED')),
             extractMelFilterBank: jest.fn(),
         };
@@ -131,7 +131,7 @@ describe('SpectrogramParity', () => {
 
     it('reports empty parity audio in the snapshot error without calling the extractor', async () => {
         const extractLogMelSpectrogram = jest.fn();
-        const extractor: MelSpectrogramExtractorInterface = {
+        const extractor: MelSpectrogramExtractor = {
             extractLogMelSpectrogram,
             extractMelFilterBank: jest.fn(),
         };
@@ -164,7 +164,7 @@ describe('SpectrogramParity', () => {
                     resolveExtraction = resolve;
                 }),
         );
-        const extractor: MelSpectrogramExtractorInterface = {
+        const extractor: MelSpectrogramExtractor = {
             extractLogMelSpectrogram,
             extractMelFilterBank: jest.fn(),
         };

@@ -3,24 +3,24 @@ import type { MelSpectrogram as MelSpectrogramNative } from 'mel-spectrogram';
 import type { MelFilterBankOptions } from './MelFilterBankOptions';
 import type { LogMelSpectrogramOptions } from './LogMelSpectrogramOptions';
 
-export interface MelSpectrogramModuleInterface {
+export interface MelSpectrogramModule {
     computeLogMelSpectrogram(options: LogMelSpectrogramOptions, pcm16Bytes: Uint8Array): Promise<ArrayBuffer>;
     computeMelFilterBank(options: MelFilterBankOptions, pcm16Bytes: Uint8Array): Promise<ArrayBuffer>;
 }
 
 /**
- * MelSpectrogramModule – bridge to the native MelSpectrogram Nitro module
+ * NitroMelSpectrogramModule – bridge to the native MelSpectrogram Nitro module
  * (single C++ implementation for iOS and Android). The package import stays
  * lazy so module evaluation never touches native code.
  */
-export class MelSpectrogramModule implements MelSpectrogramModuleInterface {
+export class NitroMelSpectrogramModule implements MelSpectrogramModule {
     private nativeModule: MelSpectrogramNative | null = null;
 
     public async computeLogMelSpectrogram(options: LogMelSpectrogramOptions, pcm16Bytes: Uint8Array): Promise<ArrayBuffer> {
         const nativeModule = await this.resolveNativeModule();
 
         return nativeModule.computeLogMelSpectrogram(
-            MelSpectrogramModule.toArrayBuffer(pcm16Bytes),
+            NitroMelSpectrogramModule.toArrayBuffer(pcm16Bytes),
             options.sampleRateHz,
             options.nbBands,
             options.frameShiftMs,
@@ -33,7 +33,7 @@ export class MelSpectrogramModule implements MelSpectrogramModuleInterface {
         const nativeModule = await this.resolveNativeModule();
 
         return nativeModule.computeMelFilterBank(
-            MelSpectrogramModule.toArrayBuffer(pcm16Bytes),
+            NitroMelSpectrogramModule.toArrayBuffer(pcm16Bytes),
             options.sampleRateHz,
             options.nbBands,
             options.frameShiftMs,
@@ -59,4 +59,4 @@ export class MelSpectrogramModule implements MelSpectrogramModuleInterface {
     }
 }
 
-Container.register(MelSpectrogramModule, () => new MelSpectrogramModule());
+Container.register(NitroMelSpectrogramModule, () => new NitroMelSpectrogramModule());

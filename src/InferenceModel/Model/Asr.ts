@@ -6,7 +6,7 @@ import { AsrVocabulary, TdtGreedyDecoder, TdtGreedyDecoderOptions } from '../Asr
 import type { Downloader } from '../Downloader';
 import type { ExecuTorchRuntime } from '../ExecuTorch';
 import { ExecuTorchRunInput, FixedLengthBuffer } from '../ExecuTorch';
-import type { MelSpectrogramExtractorInterface } from '../Spectrogram';
+import type { MelSpectrogramExtractor } from '../Spectrogram';
 import { LogMelSpectrogramOptions } from '../Spectrogram';
 import { AbstractModel } from './AbstractModel';
 import { AsrRunMetric } from './AsrRunMetric';
@@ -73,7 +73,7 @@ export class Asr extends AbstractModel implements InferenceModel {
         downloader: Downloader,
         executorch: ExecuTorchRuntime,
         logger: AppLogger,
-        private readonly extractor: MelSpectrogramExtractorInterface,
+        private readonly extractor: MelSpectrogramExtractor,
         private readonly sampleConverter: PcmSampleConverter,
     ) {
         super(Asr.CAPABILITY, downloader, executorch, logger);
