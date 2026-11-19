@@ -5,9 +5,9 @@ import type { AsrWindow } from '@/Entity/AsrWindow';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
 import { StepKey } from '@/Entity/StepKey';
-import { SpeechTurn, Transcription } from '@/Entity/Transcription';
+import { SpeechTurn } from '@/Entity/Transcription';
 import { PipelineException } from '@/Exception';
-import type { AsrEngine, AsrEngineIdentity, AsrTranscription } from '@/InferenceModel/Asr';
+import type { AsrEngine, AsrTranscription } from '@/InferenceModel/Asr';
 import { AsrTranscribeOptions } from '@/InferenceModel/Asr';
 import type { PcmSampleConverter } from '@/Math';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
@@ -80,8 +80,7 @@ export class AsrStep implements Step {
         const encounter = await this.requireEncounter(encounterId);
         const engine = models.get<AsrEngine>(AsrStep.MODEL_ID);
         const language = encounter.getLanguageTag() ?? Encounter.DEFAULT_LANGUAGE_TAG;
-        const windows = await this.asrWindowRepository.findByEncounter(encounterId);
-        const window = windows[cursor];
+        const window = await this.asrWindowRepository.findAtIndex(encounterId, cursor);
         if (window == null) {
             return cursor; // nothing left beyond the cursor: the unit is done
         }
@@ -105,7 +104,7 @@ export class AsrStep implements Step {
      * windows restart from the beginning of the recording. */
     public async clearOutput(encounterId: string): Promise<void> {
         await this.releaseResources();
-        await this.asrWindowRepository.getEntityManager().nativeDelete(Transcription, { encounterId });
+        await this.encounterRepository.deleteTranscriptionOf(encounterId);
     }
 
     private buildWindowTurns(window: AsrWindow, transcription: AsrTranscription): SpeechTurn[] {
@@ -125,33 +124,6 @@ export class AsrStep implements Step {
         );
     }
 
-    /** The window checkpoint: only the step's output. The worker checkpoints
-     * the cursor on the queue item after the slot; a replay replaces the turns
-     * of a window by range, never duplicating. */
-    private async checkpointWindow(
-        encounter: Encounter,
-        identity: AsrEngineIdentity,
-        turns: SpeechTurn[],
-        window: AsrWindow,
-    ): Promise<void> {
-        const existing = await this.encounterRepository.findTranscriptionOf(encounter);
-        const row =
-            existing ??
-            new Transcription({
-                encounterId: encounter.getUuid(),
-                modelName: identity.name,
-                modelVersion: identity.version,
-                speechTurns: [],
-            });
-        row.setModelName(identity.name);
-        row.setModelVersion(identity.version);
-        row.replaceWindowTurns(window.getWindowIndex(), turns);
-
-        const em = this.asrWindowRepository.getEntityManager();
-        em.persist(row);
-        await em.flush();
-    }
-
     private async transcribeWindow(
         encounter: Encounter,
         engine: AsrEngine,
@@ -163,7 +135,14 @@ export class AsrStep implements Step {
         const startedAt = Date.now();
         const transcription = await this.transcribeWindowAudio(engine, language, reader, window, startSample);
         const turns = this.buildWindowTurns(window, transcription);
-        await this.checkpointWindow(encounter, engine.getProfile().identity, turns, window);
+        const identity = engine.getProfile().identity;
+        await this.encounterRepository.replaceWindowTurns(
+            encounter,
+            identity.name,
+            identity.version,
+            window.getWindowIndex(),
+            turns,
+        );
 
         this.logger.debug('[AsrStep] window transcribed', {
             encounterUuid: encounter.getUuid(),
