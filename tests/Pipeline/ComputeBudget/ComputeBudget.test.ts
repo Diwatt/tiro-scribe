@@ -63,7 +63,7 @@ describe('ComputeBudget', () => {
 
             const granted = await budget.askToRun(noModelNeeds());
             expect(granted.isGranted()).toBe(true);
-            await budget.recordFinishedUnit(StepKey.Vad, UnitReport.create(20000, true));
+            await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(20000, true));
 
             const deferred = await budget.askToRun(noModelNeeds());
 
@@ -85,7 +85,7 @@ describe('ComputeBudget', () => {
             );
 
             await budget.askToRun(noModelNeeds());
-            await budget.recordFinishedUnit(StepKey.Vad, UnitReport.create(60000, true));
+            await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(60000, true));
 
             const deferred = await budget.askToRun(noModelNeeds());
 
@@ -106,7 +106,7 @@ describe('ComputeBudget', () => {
             );
 
             await budget.askToRun(noModelNeeds());
-            await budget.recordFinishedUnit(StepKey.Vad, UnitReport.create(10000, true));
+            await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(10000, true));
 
             const deferred = await budget.askToRun(noModelNeeds());
 
@@ -125,7 +125,7 @@ describe('ComputeBudget', () => {
             );
 
             const granted = await budget.askToRun(noModelNeeds());
-            await budget.recordFinishedUnit(StepKey.Vad, UnitReport.create(20000, true));
+            await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(20000, true));
 
             const next = await budget.askToRun(noModelNeeds());
 
@@ -317,7 +317,7 @@ describe('ComputeBudget', () => {
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
 
             // after the report the borrow ends: model-b's demand evicts model-a
-            await budget.recordFinishedUnit(StepKey.Vad, UnitReport.create(1000, true));
+            await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(1000, true));
             const deferredBAgain = await budget.askToRun(heavyRequirements());
             expect(deferredBAgain.isDeferred()).toBe(true);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
