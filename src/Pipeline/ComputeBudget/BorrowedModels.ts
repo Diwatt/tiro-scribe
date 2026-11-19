@@ -3,7 +3,7 @@ import { PipelineException } from '@/Exception';
 /**
  * BorrowedModels - the loaded models an execution borrows from the budget: a
  * frozen view captured at the grant, typed through get<TModel>. The budget
- * never evicts a borrowed model; the borrow ends at the report.
+ * never evicts a borrowed model; the borrow ends at the settle.
  */
 export class BorrowedModels {
     private constructor(private readonly entries: ReadonlyMap<string, unknown>) {}

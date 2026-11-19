@@ -31,7 +31,7 @@ ce que la classe fait) :
 | `BudgetPolicy` | **`PaceRules`** : `choosePace(state) → PaceChoice { pace, reason }`, `getPauseAfter(pace, unitDurationMs)` |
 | `BudgetRegime` | **`Pace`** (Full / Normal / Gentle / Paused) |
 | `BudgetPreferences` | **`PaceSettings`** (le réglage Gentle pendant séance) |
-| `request` / `report` | **`askToRun(needs)`** / **`recordFinishedUnit(report)`** |
+| `request` / `report` | **`askToRun(needs)`** / **`settleFinishedUnit(report)`** |
 | `ComputeBudgetReport` | **`UnitReport`** ; `getUntil` → **`getRetryAfter`** |
 | `LoadedModelStore` | **`ModelCache`** : `loadWithinKnownMemory`, `lend`, `takeBackLoans` |
 | `AbstractComputeBudget` (héritage) | **`UnitProvisioner`** (composition) : `provision(needs, state)` |
@@ -126,7 +126,7 @@ facteurs : Gentle = 1,0 (50 % d'activité) ; Normal = 0,1
 plafond : 30 s
 ```
 
-La pause due est enregistrée au moment du `recordFinishedUnit` et sort au
+La pause due est soldée au moment du `settleFinishedUnit` et sort au
 **`askToRun` suivant** sous forme de `Deferred` (une seule façon d'attendre, § 5).
 
 Règles batterie (niveau 0-1 lu via expo-battery `getBatteryLevelAsync`, `-1` =
@@ -225,8 +225,8 @@ export class ComputeTarget {
 
 /** Les modèles chargés que l'unité emprunte, accès typé via models.get(...).
  * Le budget ne décharge jamais un modèle emprunté : l'emprunt se termine à
- * recordFinishedUnit (test : pression mémoire pendant une unité -> pas de
- * déchargement avant recordFinishedUnit, possible après). */
+ * settleFinishedUnit (test : pression mémoire pendant une unité -> pas de
+ * déchargement avant settleFinishedUnit, possible après). */
 export class BorrowedModels { /* ... */ }
 
 export class BudgetAnswer {
@@ -244,7 +244,7 @@ export interface ComputeBudget {
     askToRun(needs: StepNeeds): Promise<BudgetAnswer>;
     /** Enregistre la durée et l'issue, sans jamais attendre ; rend
      * les modèles empruntés et enregistre la pause due. */
-    recordFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void>;
+    settleFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void>;
 }
 ```
 
@@ -254,11 +254,11 @@ export interface ComputeBudget {
 const answer = await computeBudget.askToRun(step.needs);
 if (answer.isGranted()) {
     await step.runUnit(encounterId, cursor, answer.target, answer.models, signal);
-    computeBudget.recordFinishedUnit(step.key, UnitReport.create(durationMs, succeeded));
+    computeBudget.settleFinishedUnit(step.key, UnitReport.create(durationMs, succeeded));
 }
 ```
 
-- **Une seule façon d'attendre** : `recordFinishedUnit` n'attend jamais. La pause du duty
+- **Une seule façon d'attendre** : `settleFinishedUnit` n'attend jamais. La pause du duty
   cycle sort du `askToRun` suivant sous forme de `Deferred` ; le worker fait
   `await Promise.race([until, abort.signal])` puis redemande. Un seul chemin
   d'attente, toujours interruptible. L'arrêt est porté par le worker :
@@ -310,7 +310,7 @@ Mécanique, par-dessus des tests verts, en commits séparés :
    les nouveaux : mémoire insuffisante → `Deferred` sans charger le modèle ;
    accélérateur demandé mais indisponible → `Granted` sur cpu ;
    `threads !== 'default'` → rejeté ; pression mémoire pendant une unité →
-   pas de déchargement avant `recordFinishedUnit` ; chaque ligne de la table
+   pas de déchargement avant `settleFinishedUnit` ; chaque ligne de la table
    batterie (dont branché mais thermique Light → pas de Full).
 3. **Le worker et les étapes** : `PipelineWorker.processPending()`,
    `runUnit(encounterId, cursor, target, models, signal)` avec `AbortSignal`,

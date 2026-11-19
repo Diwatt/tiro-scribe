@@ -161,7 +161,7 @@ export class PipelineWorker {
             });
         }
 
-        await this.budget.recordFinishedUnit(step.key, UnitReport.create(this.clock.now() - startedAtMs, succeeded));
+        await this.budget.settleFinishedUnit(step.key, UnitReport.create(this.clock.now() - startedAtMs, succeeded));
     }
 
     /** The single waiting path of the worker: the budget's until promise,

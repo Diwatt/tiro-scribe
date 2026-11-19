@@ -46,13 +46,13 @@ export class BackgroundComputeBudget implements ComputeBudget {
         return this.provisioner.provision(needs, state);
     }
 
-    public async recordFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void> {
+    public async settleFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void> {
         this.provisioner.takeBackLoans();
         this.pauseOwedMs = this.paceOfLastUnit == null
             ? 0
             : this.policy.getPauseAfter(this.paceOfLastUnit, outcome.durationMs);
         this.paceOfLastUnit = null;
-        this.logger.debug('[BackgroundComputeBudget] unit reported', {
+        this.logger.debug('[BackgroundComputeBudget] unit settled', {
             step: stepKey,
             durationMs: outcome.durationMs,
             succeeded: outcome.succeeded,
