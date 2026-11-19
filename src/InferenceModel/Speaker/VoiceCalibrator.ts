@@ -13,7 +13,7 @@ import { BiocodeFactory } from './BiocodeFactory';
 import { SpeakerVectorExtractor } from './SpeakerVectorExtractor';
 
 export class VoiceCalibrator {
-    private _modelInitialized = false;
+    private modelInitialized = false;
 
     public constructor(
         private readonly recorder: VoiceCalibrationRecorder,
@@ -92,12 +92,12 @@ export class VoiceCalibrator {
      * The runtime handles downloads and session caching directly.
      */
     private async ensureModel(capability: string): Promise<void> {
-        if (this._modelInitialized) {
+        if (this.modelInitialized) {
             return;
         }
 
         await this.runtime.load(capability);
-        this._modelInitialized = true;
+        this.modelInitialized = true;
     }
 }
 
