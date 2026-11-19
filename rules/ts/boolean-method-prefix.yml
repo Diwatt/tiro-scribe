@@ -1,6 +1,6 @@
 id: boolean-method-prefix
 language: TSX
-severity: warning
+severity: error
 message: "Symfony style (Conventions - Naming a Method): a method answering a boolean is named is*/has*/can* (isGranted, hasSession)"
 files:
   - "src/**"

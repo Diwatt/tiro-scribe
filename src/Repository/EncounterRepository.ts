@@ -72,13 +72,20 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return ordered[0] ?? null;
     }
 
-    /** Changes the encounter language. Returns true when the stored transcription must be
-        re-run (already transcribed and the language actually changed) — the caller confirms
-        with the user before re-transcribing; before any transcription the change is free. */
-    public async changeLanguage(encounter: Encounter, languageTag: string): Promise<boolean> {
+    /** Whether changing the encounter language would invalidate the stored
+        transcription: a transcription exists and the language actually changes.
+        Ask BEFORE changeLanguage — the answer reads the current language tag. */
+    public async isRetranscriptionNeeded(encounter: Encounter, languageTag: string): Promise<boolean> {
         await this.ensureExists(encounter);
         const isTranscribed = (await this.findTranscriptionOf(encounter)) !== null;
-        const needsRetranscription = isTranscribed && encounter.getLanguageTag() !== languageTag;
+
+        return isTranscribed && encounter.getLanguageTag() !== languageTag;
+    }
+
+    /** Changes the encounter language; persistence only. The re-transcription
+        decision is isRetranscriptionNeeded, asked before the change. */
+    public async changeLanguage(encounter: Encounter, languageTag: string): Promise<void> {
+        await this.ensureExists(encounter);
         encounter.setLanguageTag(languageTag);
         encounter.setUpdatedAt(dayjs.utc());
         await this.persist(encounter);
@@ -86,10 +93,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         this.logger.debug('[EncounterRepository] Encounter language changed', {
             encounterUuid: encounter.getUuid(),
             languageTag,
-            needsRetranscription,
         });
-
-        return needsRetranscription;
     }
 
     /** Every encounter, creation order: the pipeline backfill iterates them. */

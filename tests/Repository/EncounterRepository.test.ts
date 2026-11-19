@@ -52,14 +52,14 @@ describe('EncounterRepository language', () => {
         const encounter = makeEncounter(therapistUuid, { encryptedAudioPaths: ['/fixtures/d.dat'] });
         await repository.persist(encounter);
 
-        const needsRetranscription = await repository.changeLanguage(encounter, 'en');
+        expect(await repository.isRetranscriptionNeeded(encounter, 'en')).toBe(false);
+        await repository.changeLanguage(encounter, 'en');
 
-        expect(needsRetranscription).toBe(false);
         expect(encounter.getLanguageTag()).toBe('en');
         await close();
     });
 
-    test('changeLanguage on a transcribed encounter asks for a re-transcription', async () => {
+    test('isRetranscriptionNeeded is evaluated before changeLanguage on a transcribed encounter', async () => {
         const { repository, therapistUuid, close } = await makeRepository();
         const encounter = await repository.recordTranscription(
             '/fixtures/e.dat',
@@ -69,10 +69,11 @@ describe('EncounterRepository language', () => {
             '3.1',
         );
 
-        const needsRetranscription = await repository.changeLanguage(encounter, 'en');
+        expect(await repository.isRetranscriptionNeeded(encounter, 'en')).toBe(true);
+        await repository.changeLanguage(encounter, 'en');
 
-        expect(needsRetranscription).toBe(true);
         expect(encounter.getLanguageTag()).toBe('en');
+        expect(await repository.isRetranscriptionNeeded(encounter, 'en')).toBe(false);
         await close();
     });
 
@@ -86,9 +87,10 @@ describe('EncounterRepository language', () => {
             '3.1',
         );
 
-        const needsRetranscription = await repository.changeLanguage(encounter, 'fr');
+        expect(await repository.isRetranscriptionNeeded(encounter, 'fr')).toBe(false);
+        await repository.changeLanguage(encounter, 'fr');
 
-        expect(needsRetranscription).toBe(false);
+        expect(encounter.getLanguageTag()).toBe('fr');
         await close();
     });
 });
