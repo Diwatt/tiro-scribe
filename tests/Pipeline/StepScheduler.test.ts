@@ -20,7 +20,7 @@ import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AsrEngine } from '@/InferenceModel/Asr';
 import { PcmSampleConverter } from '@/Math';
-import { AsrStep, StepQueue, StepGraph, StepScheduler, VadStep, WindowingStep } from '@/Pipeline';
+import { AsrStep, StepQueue, StepGraph, StepScheduler, VadStep, WindowingStep, DefaultThrottlePreferences, ThrottlePolicy, ThrottleStopToken } from '@/Pipeline';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
@@ -29,6 +29,7 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../helpers/mikroOrm';
+import { FakeDeviceSignals, FakeSchedulerClock, nominalSnapshot } from './Throttle/ThrottleTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
 
@@ -88,9 +89,19 @@ describe('StepScheduler', () => {
     const buildScheduler = (extraSteps: readonly Step[] = []): { scheduler: StepScheduler; asrStep: AsrStep } => {
         const steps = buildRealSteps();
         const registry = new StepGraph([...steps, ...extraSteps]);
+        const clock = new FakeSchedulerClock();
+        const signals = new FakeDeviceSignals(nominalSnapshot());
 
         return {
-            scheduler: new StepScheduler(registry, queueItemRepository, encounterRepository, makeLogger()),
+            scheduler: new StepScheduler(
+                registry,
+                queueItemRepository,
+                encounterRepository,
+                makeLogger(),
+                signals,
+                new ThrottlePolicy(new DefaultThrottlePreferences()),
+                clock,
+            ),
             asrStep: steps[2] as AsrStep,
         };
     };
@@ -304,7 +315,7 @@ describe('StepScheduler', () => {
         asr.setStatus(QueueItemStatus.Running);
         asr.setErrorMessage('');
         await orm.em.flush();
-        await expect(killed.asrStep.run(encounter, asr, asr.getProcessingOffset())).rejects.toThrow('engine killed mid-window');
+        await expect(killed.asrStep.run(encounter, asr, asr.getProcessingOffset(), new ThrottleStopToken())).rejects.toThrow('engine killed mid-window');
 
         expect(asr.getStatus()).toBe(QueueItemStatus.Running);
         expect(asr.getProcessingOffset()).toBe(1);

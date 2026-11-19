@@ -10,6 +10,7 @@ import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository
 import { AsrInputSource } from '../AsrInputSource';
 import type { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
 import { PipelineTimings } from '../PipelineTimings';
+import type { ThrottleStopToken } from '../Throttle/ThrottleStopToken';
 import type { Step } from './Step';
 import { StepResult } from './StepResult';
 
@@ -50,15 +51,25 @@ export class VadStep implements Step {
         return (await this.spokenPhraseRepository.count({ encounterId })) > 0;
     }
 
-    public async run(encounter: Encounter, queueItem: QueueItem, fromOffset: number): Promise<StepResult> {
+    public async run(
+        encounter: Encounter,
+        queueItem: QueueItem,
+        fromOffset: number,
+        stopToken: ThrottleStopToken,
+    ): Promise<StepResult> {
         const vad = await this.vadProvider();
         const inputSource = new AsrInputSource(vad, this.sampleConverter, this.cutterPolicy);
         const timings = new PipelineTimings();
         let newOffset = fromOffset;
+        let isComplete = true;
 
         for await (const asrInput of inputSource.pull(queueItem.getEncryptedAudioPath(), timings)) {
             if (asrInput.endMs <= fromOffset) {
                 continue; // already persisted before the interruption: replayed only to rebuild the VAD state
+            }
+            if (stopToken.isStopRequested()) {
+                isComplete = false; // the replay re-pulls the stream from the start, so stopping here is safe
+                break;
             }
             const run = SpokenPhrase.create(encounter.getUuid(), asrInput.startMs, asrInput.endMs, this.modelVersion);
             const em = this.spokenPhraseRepository.getEntityManager();
@@ -76,7 +87,7 @@ export class VadStep implements Step {
             vadMs: timings.getVadMs(),
         });
 
-        return StepResult.create(newOffset, true);
+        return StepResult.create(newOffset, isComplete);
     }
 
     /** The phrase map is rebuilt from the recording, the source of truth: an
