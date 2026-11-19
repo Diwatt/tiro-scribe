@@ -24,6 +24,7 @@ export class FakeClock implements Clock {
 
 export class FakeDeviceStateReader implements DeviceStateReader {
     private state: DeviceState;
+    private chargingListeners: Array<() => void> = [];
 
     public constructor(state: DeviceState) {
         this.state = state;
@@ -35,6 +36,32 @@ export class FakeDeviceStateReader implements DeviceStateReader {
 
     public async read(): Promise<DeviceState> {
         return this.state;
+    }
+
+    /** The recorded wait: every registered listener resolves when the test
+     * plugs the phone (plug()). */
+    public whenCharging(): Promise<void> {
+        return new Promise((resolve) => {
+            this.chargingListeners.push(resolve);
+        });
+    }
+
+    /** Test helper: plugs the phone and resolves the registered waits. */
+    public plug(): void {
+        this.state = new DeviceState(
+            this.state.thermalStatus,
+            this.state.thermalHeadroom,
+            this.state.isRecordingInProgress,
+            true,
+            this.state.isPowerSaverActive,
+            this.state.batteryLevel,
+            this.state.memory,
+        );
+        const listeners = this.chargingListeners;
+        this.chargingListeners = [];
+        for (const listener of listeners) {
+            listener();
+        }
     }
 }
 

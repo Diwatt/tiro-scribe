@@ -38,7 +38,11 @@ export class VadStep implements Step {
     public readonly cursorUnit = CursorUnit.Ms;
     public readonly modelVersion = VadStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
-    public readonly needs: StepNeeds = new StepNeeds(VadStep.MODEL_ID, VadStep.ESTIMATED_RAM_BYTES, false, false);
+    public readonly needs: StepNeeds = new StepNeeds({
+        modelId: VadStep.MODEL_ID,
+        estimatedRamBytes: VadStep.ESTIMATED_RAM_BYTES,
+        canUseAccelerator: false,
+    });
 
     public constructor(
         private readonly sampleConverter: PcmSampleConverter,
