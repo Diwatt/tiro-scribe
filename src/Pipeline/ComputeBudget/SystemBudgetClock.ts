@@ -6,7 +6,7 @@ import type { BudgetClock } from './BudgetClock';
  * clock and a settled timeout.
  */
 export class SystemBudgetClock implements BudgetClock {
-    public nowMs(): number {
+    public getNowMs(): number {
         return Date.now();
     }
 

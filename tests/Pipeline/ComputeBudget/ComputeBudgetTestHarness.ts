@@ -13,7 +13,7 @@ export class FakeBudgetClock implements BudgetClock {
     public readonly pauses: number[] = [];
     private now = 0;
 
-    public nowMs(): number {
+    public getNowMs(): number {
         return this.now;
     }
 
