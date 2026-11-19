@@ -43,7 +43,7 @@ export { DeviceMemory } from './DeviceState/DeviceMemory';
 export { DeviceState } from './DeviceState/DeviceState';
 export type { DeviceStateReader } from './DeviceState/DeviceStateReader';
 export { BackgroundComputeBudget } from './ComputeBudget/BackgroundComputeBudget';
-export { ExpoDeviceStateReader } from './DeviceState/ExpoDeviceStateReader';
+export { SystemDeviceStateReader } from './DeviceState/SystemDeviceStateReader';
 export { ModelCache } from './ComputeBudget/ModelCache';
 export type { ModelLoader } from './ComputeBudget/ModelCache';
 export { OnDemandComputeBudget } from './ComputeBudget/OnDemandComputeBudget';

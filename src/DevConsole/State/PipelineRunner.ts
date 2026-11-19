@@ -6,7 +6,7 @@ import { NoActiveTherapistException } from '@/Exception';
 import { WhisperTranscriber } from '@/InferenceModel/Asr';
 import { Runtime } from '@/InferenceModel/Runtime';
 import { PcmSampleConverter } from '@/Math';
-import { AudioCutterPolicy, PaceSettings, ExpoDeviceStateReader, SystemClock, PaceRules, ProcessingProfile } from '@/Pipeline';
+import { AudioCutterPolicy, PaceSettings, SystemDeviceStateReader, SystemClock, PaceRules, ProcessingProfile } from '@/Pipeline';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
@@ -98,7 +98,7 @@ export class PipelineRunner {
         const queue = new StepQueue(registry, this.queueItemRepository, this.encounterRepository, Container.get(ProcessingProfile));
         await queue.ensureQueueForEncounter(encounter);
         const budget = new BackgroundComputeBudget(
-            Container.get(ExpoDeviceStateReader),
+            Container.get(SystemDeviceStateReader),
             new PaceRules(Container.get(PaceSettings)),
             Container.get(SystemClock),
             // SAFETY: dev wiring - no accelerator probe exists yet, every unit grants on cpu
