@@ -37,9 +37,9 @@ export class UnitProvisioner {
 
     private async getTargetOf(needs: StepNeeds): Promise<ComputeTarget> {
         if (!needs.canUseAccelerator || !(await this.isAcceleratorAvailable())) {
-            return ComputeTarget.create(ExecutionBackend.Cpu);
+            return new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS);
         }
 
-        return ComputeTarget.create(ExecutionBackend.Accelerator);
+        return new ComputeTarget(ExecutionBackend.Accelerator, ComputeTarget.DEFAULT_THREADS);
     }
 }

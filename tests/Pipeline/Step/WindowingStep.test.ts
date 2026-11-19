@@ -52,7 +52,7 @@ describe('WindowingStep', () => {
         return step.runUnit(
             encounter.getUuid(),
             cursor,
-            ComputeTarget.create(ExecutionBackend.Cpu),
+            new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
             BorrowedModels.create(new Map()),
             new AbortController().signal,
         );
