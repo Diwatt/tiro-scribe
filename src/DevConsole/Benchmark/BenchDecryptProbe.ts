@@ -72,7 +72,7 @@ export class BenchDecryptProbe {
 
         await BenchDecryptProbe.deleteProbeFile();
 
-        return new BenchDecryptProbeResult(AudioFormat.durationMsOf(nbSamples), encryptMs, decryptMs, bytes.length);
+        return new BenchDecryptProbeResult(AudioFormat.getDurationMsOf(nbSamples), encryptMs, decryptMs, bytes.length);
     }
 
     /** Best-effort cleanup: the probe file lives in the cache directory, so a

@@ -49,7 +49,7 @@ export class WhisperModel {
         this.encoderProgram = await this.backend.loadProgram(encoderPath);
         this.stateProgram = await this.backend.loadProgram(statePath);
         this.describePrograms();
-        this.nextTokenStep = new NextTokenStep(this.requireNbMemorySlots(), this.nbScores());
+        this.nextTokenStep = new NextTokenStep(this.requireNbMemorySlots(), this.getNbScores());
     }
 
     /** Encodes the full window (float samples within [-1, 1]) and returns the encodings. */
@@ -246,7 +246,7 @@ export class WhisperModel {
     }
 
     private readFloat32(tensor: ExecuTorchTensor, methodName: string): Float32Array {
-        const destination = new Float32Array(WhisperModel.sizeOf(tensor.shape));
+        const destination = new Float32Array(WhisperModel.getSizeOf(tensor.shape));
 
         return this.readInto(tensor, destination, methodName);
     }
@@ -272,11 +272,11 @@ export class WhisperModel {
         return this.nextTokenStep;
     }
 
-    private nbScores(): number {
-        return WhisperModel.sizeOf(this.requireLoadedShape(this.scoresShape));
+    private getNbScores(): number {
+        return WhisperModel.getSizeOf(this.requireLoadedShape(this.scoresShape));
     }
 
-    private static sizeOf(shape: readonly number[]): number {
+    private static getSizeOf(shape: readonly number[]): number {
         return shape.reduce((product, size) => product * size, 1);
     }
 

@@ -14,7 +14,7 @@ import { AudioPhraseWindow } from '../../src/Pipeline/Cut/AudioPhraseWindow';
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
-const POLICY = AudioCutterPolicy.forAsr(30000);
+const POLICY = AudioCutterPolicy.createForAsr(30000);
 const SEARCH_WINDOWS = Math.ceil(POLICY.energySearchMs / 32);
 const MIN_TAIL_WINDOWS = Math.floor(POLICY.minCutTailMs / 32);
 const MAX_NB_WINDOWS = Math.floor(((POLICY.maxRunMs * SAMPLE_RATE_HZ) / 1000) / WINDOW_SAMPLES);

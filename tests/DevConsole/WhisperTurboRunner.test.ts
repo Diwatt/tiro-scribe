@@ -202,8 +202,8 @@ describe(WhisperTurboRunner, () => {
         const backend = new FakeBackend();
         const runner = await loadRunner(backend);
 
-        expect(runner.encoderBackends()).toBe('forward: xnnpack');
-        expect(runner.stateBackends()).toBe('forward: xnnpack');
+        expect(runner.getEncoderBackends()).toBe('forward: xnnpack');
+        expect(runner.getStateBackends()).toBe('forward: xnnpack');
         runner.dispose();
     });
 

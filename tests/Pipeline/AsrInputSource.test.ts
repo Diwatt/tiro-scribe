@@ -24,7 +24,7 @@ const SAMPLE_RATE_HZ = 16000;
 const WINDOW_MS = 32;
 const SILENT_PROBABILITY = 0.1;
 const VOICED_PROBABILITY = 0.9;
-const CUTTER_POLICY = AudioCutterPolicy.forAsr(30000);
+const CUTTER_POLICY = AudioCutterPolicy.createForAsr(30000);
 
 type WindowSpec = { amplitude: number; probability: number };
 

@@ -15,7 +15,7 @@ export class TurnTiming {
         return new TurnTiming(cue, pace, isInterrupted);
     }
 
-    public static interrupted(): TurnTiming {
+    public static createInterrupted(): TurnTiming {
         return new TurnTiming(null, null, true);
     }
 }

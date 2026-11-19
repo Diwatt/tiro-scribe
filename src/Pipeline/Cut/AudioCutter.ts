@@ -20,7 +20,7 @@ export enum AudioCutterState {
  * policy boundary closes the phrase (real pause, energy minimum, stream end).
  * AudioPhrase owns the stored windows, the voice log and the stream
  * geometry; PreRoll owns the padding exchange between runs. Every threshold
- * comes from the injected AudioCutterPolicy. forVadConfig assembles the full
+ * comes from the injected AudioCutterPolicy. createForVadConfig assembles the full
  * cutting stack from the VAD config.
  */
 export class AudioCutter {
@@ -59,17 +59,15 @@ export class AudioCutter {
         return this.collectVoice(window, speechProbability);
     }
 
-    /**
-     * End of the stream: returns whatever spoken phrase is still open (including
-     * a residual fragment below the minimum window — it can only be the tail
-     * of an energy cut, which rule 5 allows to stand alone).
-     */
-    public endOfStream(): AsrRunInput | null {
+    /** Flushes the phrase still open at the end of the stream (including a
+     * residual fragment below the minimum window — it can only be the tail
+     * of an energy cut, which rule 5 allows to stand alone). */
+    public flushOpenPhrase(): AsrRunInput | null {
         return this.phrase.flushAll();
     }
 
     /** The cutting stack assembled for the VAD window size of the active config. */
-    public static forVadConfig(config: VadConfig, policy: AudioCutterPolicy): AudioCutter {
+    public static createForVadConfig(config: VadConfig, policy: AudioCutterPolicy): AudioCutter {
         return new AudioCutter(
             config.windowSamples,
             policy,

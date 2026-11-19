@@ -73,22 +73,22 @@ export class WhisperTurboBenchmark {
         try {
             const fixture = await this.readFixture(fixturePath);
             this.assertVariantMatchesPrograms(fixture, encoderPath, statePath);
-            const modeNames = fixture.modeNames();
-            const windowNames = fixture.windowNames(modeNames[0]);
+            const modeNames = fixture.getModeNames();
+            const windowNames = fixture.getWindowNames(modeNames[0]);
             if (windowNames.length === 0) {
                 throw new FixtureException('Teacher-forcing fixture declares no windows', 'FIXTURE_EMPTY');
             }
 
             this.state$.status.set('reading wav files');
             const waveforms = await this.readWaveforms(windowNames, windowDirectory);
-            const audioDurationMs = this.totalAudioDurationMs(waveforms);
+            const audioDurationMs = this.getTotalAudioDurationMs(waveforms);
 
             this.state$.status.set('loading programs');
             const runner = await this.runnerFactory.create(fixture.suppressTokens);
             try {
                 const loadLatencyMs = await runner.load(encoderPath, statePath);
-                const encoderBackends = runner.encoderBackends();
-                const stateBackends = runner.stateBackends();
+                const encoderBackends = runner.getEncoderBackends();
+                const stateBackends = runner.getStateBackends();
                 this.logger.debug('[WhisperTurboBenchmark] programs loaded', {
                     loadLatencyMs,
                     encoderBackends,
@@ -216,10 +216,10 @@ export class WhisperTurboBenchmark {
         return waveform;
     }
 
-    private totalAudioDurationMs(waveforms: ReadonlyMap<string, Float32Array>): number {
+    private getTotalAudioDurationMs(waveforms: ReadonlyMap<string, Float32Array>): number {
         let totalMs = 0;
         for (const waveform of waveforms.values()) {
-            totalMs += AudioFormat.durationMsOf(waveform.length);
+            totalMs += AudioFormat.getDurationMsOf(waveform.length);
         }
 
         return totalMs;

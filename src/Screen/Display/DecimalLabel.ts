@@ -7,7 +7,7 @@ export class DecimalLabel {
         }).format(value);
     }
 
-    public static seconds(durationMs: number, locale: string): string {
+    public static formatSeconds(durationMs: number, locale: string): string {
         return DecimalLabel.format(durationMs / 1000, locale, 1);
     }
 }

@@ -6,7 +6,7 @@ import { PipelineException } from '@/Exception';
  * maxRunMs is a property of the active ASR (its frozen encoder input:
  * 30000 for Whisper turbo, 28000 for Parakeet-TDT); the other values are the
  * cutting defaults validated on the podcast fixture. speechGapMs is the
- * minimum silent gap that closes a spoken phrase. Build it through forAsr() with
+ * minimum silent gap that closes a spoken phrase. Build it through createForAsr() with
  * the capability constant of the active model.
  */
 export class AudioCutterPolicy {
@@ -52,7 +52,7 @@ export class AudioCutterPolicy {
     }
 
     /** The validated v3 defaults, scaled to the input window of the active ASR. */
-    public static forAsr(maxRunMs: number): AudioCutterPolicy {
+    public static createForAsr(maxRunMs: number): AudioCutterPolicy {
         return new AudioCutterPolicy(
             maxRunMs,
             AudioCutterPolicy.DEFAULT_MIN_RUN_MS,
@@ -68,7 +68,7 @@ export class AudioCutterPolicy {
 
     /** The diarization pass cut: same pause/hysteresis semantics, phrases capped
      * at a few seconds so a voiceprint never spans two voices. */
-    public static forDiarization(): AudioCutterPolicy {
+    public static createForDiarization(): AudioCutterPolicy {
         return new AudioCutterPolicy(
             AudioCutterPolicy.DIARIZATION_MAX_RUN_MS,
             AudioCutterPolicy.DIARIZATION_MIN_RUN_MS,

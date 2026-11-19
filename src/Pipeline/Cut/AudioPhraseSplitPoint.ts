@@ -18,8 +18,8 @@ export class AudioPhraseSplitPoint {
         private readonly sampleRateHz: number,
         private readonly windowSamples: number,
     ) {
-        this.searchWindows = Math.ceil(policy.energySearchMs / this.windowMs());
-        this.minTailWindows = Math.floor(policy.minCutTailMs / this.windowMs());
+        this.searchWindows = Math.ceil(policy.energySearchMs / this.getWindowMs());
+        this.minTailWindows = Math.floor(policy.minCutTailMs / this.getWindowMs());
         this.nbMaxWindows = Math.floor(this.toSamples(policy.maxRunMs) / windowSamples);
     }
 
@@ -43,7 +43,7 @@ export class AudioPhraseSplitPoint {
         return bestFrame + 1;
     }
 
-    private windowMs(): number {
+    private getWindowMs(): number {
         return (this.windowSamples / this.sampleRateHz) * 1000;
     }
 

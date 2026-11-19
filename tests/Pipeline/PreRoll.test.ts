@@ -3,7 +3,7 @@ import { PreRoll } from '../../src/Pipeline/Cut/PreRoll';
 
 const SAMPLE_RATE_HZ = 16000;
 const WINDOW_SAMPLES = 512;
-const POLICY = AudioCutterPolicy.forAsr(30000);
+const POLICY = AudioCutterPolicy.createForAsr(30000);
 const CAPACITY = Math.floor(POLICY.paddingMs / ((WINDOW_SAMPLES / SAMPLE_RATE_HZ) * 1000));
 
 const makeWindow = (fillValue: number): Float32Array => {

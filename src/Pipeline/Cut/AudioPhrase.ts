@@ -77,7 +77,7 @@ export class AudioPhrase {
     /** Splits the run at the quietest frame of the energy search tail; the
         voice log tail stays for the continuation run. */
     public splitAtQuietestFrame(splitPoint: AudioPhraseSplitPoint): AsrRunInput | null {
-        const nbWindows = splitPoint.getNbWindowsBeforeCut(this.candidateWindows());
+        const nbWindows = splitPoint.getNbWindowsBeforeCut(this.getCandidateWindows());
         const asrInput = this.builder.flushThrough(nbWindows);
         this.voiceLog.keepFrom(nbWindows);
 
@@ -103,7 +103,7 @@ export class AudioPhrase {
     }
 
     /** Zips every stored window with its voice log into the split candidates. */
-    private candidateWindows(): readonly AudioPhraseWindow[] {
+    private getCandidateWindows(): readonly AudioPhraseWindow[] {
         const storedWindows = this.builder.getStoredWindows();
         const candidates: AudioPhraseWindow[] = [];
         for (let index = 0; index < storedWindows.length; index += 1) {

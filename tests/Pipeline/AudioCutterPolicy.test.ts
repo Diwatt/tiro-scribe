@@ -4,7 +4,7 @@ import { AudioCutterPolicy } from '../../src/Pipeline/Cut/AudioCutterPolicy';
 describe('AudioCutterPolicy', () => {
     describe('forAsr', () => {
         it('should build the v3 defaults scaled to the given ASR input window', () => {
-            const policy = AudioCutterPolicy.forAsr(30000);
+            const policy = AudioCutterPolicy.createForAsr(30000);
 
             expect(policy.maxRunMs).toBe(30000);
             expect(policy.minRunMs).toBe(AudioCutterPolicy.DEFAULT_MIN_RUN_MS);
@@ -20,7 +20,7 @@ describe('AudioCutterPolicy', () => {
 
     describe('forDiarization', () => {
         it('should build the diarization cut: short single-voice phrases', () => {
-            const policy = AudioCutterPolicy.forDiarization();
+            const policy = AudioCutterPolicy.createForDiarization();
 
             expect(policy.maxRunMs).toBe(AudioCutterPolicy.DIARIZATION_MAX_RUN_MS);
             expect(policy.minRunMs).toBe(AudioCutterPolicy.DIARIZATION_MIN_RUN_MS);
@@ -33,13 +33,13 @@ describe('AudioCutterPolicy', () => {
 
     describe('frameScore', () => {
         it('should add the penalty to a voiced frame', () => {
-            const policy = AudioCutterPolicy.forAsr(30000);
+            const policy = AudioCutterPolicy.createForAsr(30000);
 
             expect(policy.frameScore(0.25, true)).toBe(1.25);
         });
 
         it('should leave a non-voiced frame at its energy', () => {
-            const policy = AudioCutterPolicy.forAsr(30000);
+            const policy = AudioCutterPolicy.createForAsr(30000);
 
             expect(policy.frameScore(0.25, false)).toBe(0.25);
         });
@@ -47,11 +47,11 @@ describe('AudioCutterPolicy', () => {
 
     describe('validation', () => {
         it('should reject a non positive minimum window', () => {
-            expect(() => AudioCutterPolicy.forAsr(0)).toThrow(PipelineException);
+            expect(() => AudioCutterPolicy.createForAsr(0)).toThrow(PipelineException);
         });
 
         it('should reject a max window below the minimum window', () => {
-            expect(() => AudioCutterPolicy.forAsr(4000)).toThrow(PipelineException);
+            expect(() => AudioCutterPolicy.createForAsr(4000)).toThrow(PipelineException);
         });
 
         it('should reject a non positive speech gap', () => {

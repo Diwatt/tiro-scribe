@@ -68,7 +68,7 @@ export class EncounterTranscribe {
             this.logger.debug('[EncounterTranscribe] pipeline starting', { encryptedPath });
             const transcriber = await this.transcriberFactory.create();
             this.logger.debug('[EncounterTranscribe] pipeline assembled', { elapsedMs: Date.now() - startedAt });
-            const transcription = await transcriber.transcribe(encryptedPath, await this.encounterLanguage());
+            const transcription = await transcriber.transcribe(encryptedPath, await this.getEncounterLanguage());
             this.lastTranscribedPath = encryptedPath;
             this.lastAsrModelName = transcription.asrModelName;
             this.lastAsrModelVersion = transcription.asrModelVersion;
@@ -191,7 +191,7 @@ export class EncounterTranscribe {
 
     /** The imposed transcript language: the therapist's working language until the
         encounter carries its own. */
-    private async encounterLanguage(): Promise<string> {
+    private async getEncounterLanguage(): Promise<string> {
         const therapist = await this.therapistRepository.findCurrent();
 
         return therapist?.getDefaultLanguageTag() ?? Therapist.DEFAULT_LANGUAGE_TAG;

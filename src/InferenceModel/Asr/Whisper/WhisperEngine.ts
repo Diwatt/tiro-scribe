@@ -100,7 +100,7 @@ export class WhisperEngine implements AsrEngine {
     }
 
     private static validateAudioLength(audio: Float32Array): void {
-        const durationMs = AudioFormat.durationMsOf(audio.length);
+        const durationMs = AudioFormat.getDurationMsOf(audio.length);
         if (durationMs > WhisperEngine.MAX_AUDIO_MS) {
             throw new AsrException(
                 `Whisper accepts at most ${WhisperEngine.MAX_AUDIO_MS} ms of audio, got ${Math.round(durationMs)} ms`,
