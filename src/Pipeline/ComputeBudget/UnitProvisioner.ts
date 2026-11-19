@@ -1,5 +1,5 @@
 import type { DeviceState } from '../DeviceState/DeviceState';
-import type { DeviceMemorySignal } from '../DeviceState/DeviceMemorySignal';
+import type { DeviceMemory } from '../DeviceState/DeviceMemory';
 import type { Clock } from '../Clock';
 import { BudgetAnswer, DeferredReason } from './Data/BudgetAnswer';
 import { ComputeTarget, ExecutionBackend } from './Data/ComputeTarget';
@@ -25,7 +25,7 @@ export class UnitProvisioner {
     ) {}
 
     public async provision(needs: StepNeeds, state: DeviceState): Promise<BudgetAnswer> {
-        const isMemoryOk = await this.models.loadWithinKnownMemory(needs, state.memory);
+        const isMemoryOk = await this.models.tryLoadWithinKnownMemory(needs, state.memory);
         if (!isMemoryOk) {
             return BudgetAnswer.deferred(DeferredReason.MemoryInsufficient, this.clock.sleep(this.memoryRetryDelayMs));
         }

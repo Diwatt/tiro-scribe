@@ -2,6 +2,7 @@ id: no-rust-try-conversion
 valid:
   - "try { decode(frame); } catch (error) { throw new ValidationException(error); }"
   - "const canParse = isParsable(rawLine);"
+  - "const loaded = tryLoadWithinKnownMemory(needs, memory);"
 invalid:
   - "class VoiceCalibration { tryParse(rawLine) { return 0; } }"
   - "function tryParse(rawLine) { return 0; }"

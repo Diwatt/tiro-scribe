@@ -1,4 +1,4 @@
-import type { DeviceMemorySignal } from './DeviceMemorySignal';
+import type { DeviceMemory } from './DeviceMemory';
 import { ThermalStatus } from './ThermalStatus';
 
 /**
@@ -18,7 +18,7 @@ export class DeviceState {
         public readonly isCharging: boolean,
         public readonly isPowerSaverActive: boolean,
         public readonly batteryLevel: number | null,
-        public readonly memory: DeviceMemorySignal | null,
+        public readonly memory: DeviceMemory | null,
     ) {}
 
     public isThermalSevereOrWorse(): boolean {

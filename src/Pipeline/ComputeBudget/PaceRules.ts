@@ -2,7 +2,7 @@ import type { DeviceState } from '../DeviceState/DeviceState';
 import { ThermalStatus } from '../DeviceState/ThermalStatus';
 import { RefusedReason } from './Data/BudgetAnswer';
 import { Pace } from './Data/Pace';
-import { PaceChoice } from './Data/PaceChoice';
+import { PaceDecision } from './Data/PaceDecision';
 import type { PaceSettings } from './Data/PaceSettings';
 
 /**
@@ -37,13 +37,13 @@ export class PaceRules {
 
     /** The single pace decision with its refusal reason: the budget reads
      * the choice and never re-derives a refusal. */
-    public determinePace(state: DeviceState): PaceChoice {
+    public determinePace(state: DeviceState): PaceDecision {
         const pacing = this.getPacingOf(state);
         if (pacing !== Pace.Paused) {
-            return new PaceChoice(pacing, null);
+            return new PaceDecision(pacing, null);
         }
 
-        return new PaceChoice(pacing, this.getRefusalReasonOf(state));
+        return new PaceDecision(pacing, this.getRefusalReasonOf(state));
     }
 
     /** The refusal reason of a Paused pacing; a non-paused pacing carries
@@ -84,11 +84,11 @@ export class PaceRules {
      * pacing factor (Gentle 1.0 means half of the time active), capped at
      * MAX_PAUSE_MS. Full and Paused never wait (the scheduler stops the queue
      * before asking a Paused pause). */
-    public getPauseAfter(pacing: Pace, lastUnitDurationMs: number): number {
-        if (pacing === Pace.Gentle) {
+    public getPauseAfter(pace: Pace, lastUnitDurationMs: number): number {
+        if (pace === Pace.Gentle) {
             return this.getCappedPauseOf(lastUnitDurationMs, PaceRules.GENTLE_FACTOR);
         }
-        if (pacing === Pace.Normal) {
+        if (pace === Pace.Normal) {
             return this.getCappedPauseOf(lastUnitDurationMs, PaceRules.NORMAL_FACTOR);
         }
 

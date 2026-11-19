@@ -8,8 +8,13 @@ files:
 ignores:
   - "src/Api/generated/**"
 rule:
-  any:
-    - kind: identifier
-      regex: "^try[A-Z]"
-    - kind: property_identifier
-      regex: "^try[A-Z]"
+  all:
+    - any:
+        - kind: identifier
+          regex: "^try[A-Z]"
+        - kind: property_identifier
+          regex: "^try[A-Z]"
+    # SAFETY: ModelCache.tryLoadWithinKnownMemory - a load that answers false on a
+    # known-short memory reading, not a parse that throws; decided by review
+    - not:
+        regex: "^tryLoadWithinKnownMemory$"

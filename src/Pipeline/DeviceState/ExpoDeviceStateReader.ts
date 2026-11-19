@@ -3,7 +3,7 @@ import * as Battery from 'expo-battery';
 import { Container } from '@/Core/Container';
 import { SystemClock } from '@/Pipeline/SystemClock';
 import type { Clock } from '../Clock';
-import { DeviceMemorySignal } from './DeviceMemorySignal';
+import { DeviceMemory } from './DeviceMemory';
 import { DeviceState } from './DeviceState';
 import type { DeviceStateReader } from './DeviceStateReader';
 import { RecordingStatus } from './RecordingStatus';
@@ -50,7 +50,7 @@ export class ExpoDeviceStateReader implements DeviceStateReader {
             ExpoDeviceStateReader.batteryLevelOf(batteryLevel),
             memoryReading == null
                 ? null
-                : new DeviceMemorySignal(
+                : new DeviceMemory(
                       memoryReading.availableBytes,
                       memoryReading.totalBytes,
                       memoryReading.isLowRamDevice,

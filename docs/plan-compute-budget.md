@@ -28,12 +28,12 @@ ce que la classe fait) :
 | Avant | Après |
 |---|---|
 | `DosedComputeBudget` / `NowComputeBudget` | **`BackgroundComputeBudget`** / **`OnDemandComputeBudget`** |
-| `BudgetPolicy` | **`PaceRules`** : `determinePace(state) → PaceChoice { pace, reason }`, `getPauseAfter(pace, unitDurationMs)` |
+| `BudgetPolicy` | **`PaceRules`** : `determinePace(state) → PaceDecision { pace, reason }`, `getPauseAfter(pace, unitDurationMs)` |
 | `BudgetRegime` | **`Pace`** (Full / Normal / Gentle / Paused) |
 | `BudgetPreferences` | **`PaceSettings`** (le réglage Gentle pendant séance) |
 | `request` / `report` | **`askToRun(needs)`** / **`settleFinishedUnit(report)`** |
 | `ComputeBudgetReport` | **`UnitReport`** ; `getUntil` → **`getRetryAfter`** |
-| `LoadedModelStore` | **`ModelCache`** : `loadWithinKnownMemory`, `lend`, `takeBackLoans` |
+| `LoadedModelStore` | **`ModelCache`** : `tryLoadWithinKnownMemory`, `lend`, `takeBackLoans` |
 | `AbstractComputeBudget` (héritage) | **`UnitProvisioner`** (composition) : `provision(needs, state)` |
 | `BudgetClock` + `WorkerClock` | une seule **`Clock`** (`now()` / `sleep()`), implémentée par `SystemClock` |
 | `DeviceSignals` / `ExpoDeviceSignals` | **`DeviceStateReader`** / **`ExpoDeviceStateReader`** (`read()`) |
@@ -292,7 +292,7 @@ if (answer.isGranted()) {
 Les étapes ne chargent ni ne déchargent elles-mêmes :
 
 - charger au premier `Granted` d'une étape dont `modelId` n'est pas encore
-  résolu (`ModelCache.loadWithinKnownMemory`) ;
+  résolu (`ModelCache.tryLoadWithinKnownMemory`) ;
 - décharger sur inactivité ou à la demande du budget (pression mémoire,
   enregistrement sur téléphone à RAM limitée — `ModelCache.takeBackLoans` puis éviction) ;
 - jamais un modèle emprunté (§ 5, `BorrowedModels`) ;
