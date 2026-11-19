@@ -16,11 +16,11 @@ import { DownloadState } from './Type';
 export class DownloadTaskExecutor {
     /** Error message used to identify user‑cancelled downloads */
     private static readonly CANCELLATION_ERROR_MESSAGE = 'Download cancelled by user';
-    private readonly _currentFileName$ = observable<string | undefined>(undefined);
-    private readonly _currentFileProgress$ = observable<number>(0);
-    private readonly _error$ = observable<string | undefined>(undefined);
-    private readonly _progress$ = observable<number>(0);
-    private readonly _state$ = observable<DownloadState>(DownloadState.Pending);
+    public readonly currentFileName$ = observable<string | undefined>(undefined);
+    public readonly currentFileProgress$ = observable<number>(0);
+    public readonly error$ = observable<string | undefined>(undefined);
+    public readonly progress$ = observable<number>(0);
+    public readonly state$ = observable<DownloadState>(DownloadState.Pending);
 
     public constructor(
         private readonly logger: AppLogger,
@@ -29,9 +29,9 @@ export class DownloadTaskExecutor {
         private readonly checksumVerifier: ChecksumVerifier,
         private readonly artifactStorage: ModelArtifactStorage,
     ) {
-        this._error$ = observable<string | undefined>(queueEntity.errorMessage || undefined);
-        this._progress$ = observable<number>(queueEntity.progressPercent);
-        this._state$ = observable<DownloadState>(queueEntity.status as unknown as DownloadState);
+        this.error$ = observable<string | undefined>(queueEntity.errorMessage || undefined);
+        this.progress$ = observable<number>(queueEntity.progressPercent);
+        this.state$ = observable<DownloadState>(queueEntity.status as unknown as DownloadState);
     }
 
     /**
@@ -49,14 +49,6 @@ export class DownloadTaskExecutor {
 
     public get capability(): string {
         return this.queueEntity.capability;
-    }
-
-    public get currentFileName$(): Observable<string | undefined> {
-        return this._currentFileName$;
-    }
-
-    public get currentFileProgress$(): Observable<number> {
-        return this._currentFileProgress$;
     }
 
     public get config(): ModelConfig {
@@ -94,11 +86,11 @@ export class DownloadTaskExecutor {
     }
 
     public getError(): string | undefined {
-        return this._error$.get();
+        return this.error$.get();
     }
 
     public getState(): DownloadState {
-        return this._state$.get();
+        return this.state$.get();
     }
 
     /**
@@ -115,13 +107,6 @@ export class DownloadTaskExecutor {
         const currentState = this.getState();
 
         return currentState === DownloadState.Downloading;
-    }
-
-    /**
-     * Observable for progress (0-100).
-     */
-    public get progress$(): Observable<number> {
-        return this._progress$;
     }
 
     /**
@@ -163,13 +148,6 @@ export class DownloadTaskExecutor {
     }
 
     /**
-     * Observable for download state.
-     */
-    public get state$(): Observable<DownloadState> {
-        return this._state$;
-    }
-
-    /**
      * Download a single file and verify its checksum.
      */
     private async downloadFile(
@@ -178,8 +156,8 @@ export class DownloadTaskExecutor {
         totalModelBytes: number,
     ): Promise<void> {
         const filename = new URL(file.url).pathname.split('/').pop() ?? 'unknown';
-        this._currentFileName$.set(filename);
-        this._currentFileProgress$.set(0);
+        this.currentFileName$.set(filename);
+        this.currentFileProgress$.set(0);
 
         const destination = this.artifactStorage.getFile(this.modelConfig, file);
         const downloader = new FileDownloader(destination, this.logger);
@@ -188,7 +166,7 @@ export class DownloadTaskExecutor {
             const fileBytesDownloaded = chunkProgress * file.sizeBytes;
             const currentFileProgress = chunkProgress * 100;
 
-            this._currentFileProgress$.set(currentFileProgress);
+            this.currentFileProgress$.set(currentFileProgress);
 
             const overallProgress = (totalBytesDownloaded + fileBytesDownloaded) / totalModelBytes;
             const progressPercent = overallProgress * 100;
@@ -204,20 +182,20 @@ export class DownloadTaskExecutor {
      * Set error message observable.
      */
     private setError(error: string | undefined): void {
-        this._error$.set(error);
+        this.error$.set(error);
     }
 
     /**
      * Update progress (0‑100).
      */
     private setProgress(progress: number): void {
-        this._progress$.set(progress);
+        this.progress$.set(progress);
     }
 
     /**
      * Set the current download state.
      */
     private setState(state: DownloadState): void {
-        this._state$.set(state);
+        this.state$.set(state);
     }
 }
