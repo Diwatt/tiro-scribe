@@ -22,7 +22,7 @@ import { BudgetPolicyDecisionMaker } from '@/Pipeline/ComputeBudget/BudgetPolicy
 import { BudgetPreferences } from '@/Pipeline/ComputeBudget/Data/BudgetPreferences';
 import { ThermalStatus } from '@/Pipeline/DeviceSignals/ThermalStatus';
 import { DeviceSignalSnapshot } from '@/Pipeline/DeviceSignals/DeviceSignalSnapshot';
-import { FakeBudgetClock, FakeDeviceSignals, memoryOf, nominalSnapshot, roomyMemory } from './ComputeBudgetTestHarness';
+import { FakeClock, FakeDeviceSignals, memoryOf, nominalSnapshot, roomyMemory } from './ComputeBudgetTestHarness';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
@@ -51,7 +51,7 @@ const gentleSnapshot = (): DeviceSignalSnapshot => {
 describe('ComputeBudget', () => {
     describe('the duty-cycle pause', () => {
         it('a Gentle 20 s unit defers the next request by 20 s (the required fake-clock test)', async () => {
-            const clock = new FakeBudgetClock();
+            const clock = new FakeClock();
             const signals = new FakeDeviceSignals(gentleSnapshot());
             const budget = new DeferredComputeBudget(
                 signals,
@@ -74,7 +74,7 @@ describe('ComputeBudget', () => {
         });
 
         it('the pause is capped at 30 s', async () => {
-            const clock = new FakeBudgetClock();
+            const clock = new FakeClock();
             const signals = new FakeDeviceSignals(gentleSnapshot());
             const budget = new DeferredComputeBudget(
                 signals,
@@ -95,7 +95,7 @@ describe('ComputeBudget', () => {
         });
 
         it('a unit in the Normal regime defers the next request by 10 % of its duration', async () => {
-            const clock = new FakeBudgetClock();
+            const clock = new FakeClock();
             const signals = new FakeDeviceSignals(nominalSnapshot());
             const budget = new DeferredComputeBudget(
                 signals,
@@ -116,7 +116,7 @@ describe('ComputeBudget', () => {
         });
 
         it('the now budget never defers for a pause', async () => {
-            const clock = new FakeBudgetClock();
+            const clock = new FakeClock();
             const signals = new FakeDeviceSignals(nominalSnapshot());
             const budget = new NowComputeBudget(
                 signals,
@@ -142,7 +142,7 @@ describe('ComputeBudget', () => {
             );
             const budget = new NowComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -158,7 +158,7 @@ describe('ComputeBudget', () => {
             );
             const budget = new NowComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -175,7 +175,7 @@ describe('ComputeBudget', () => {
             const signals = new FakeDeviceSignals(nominalSnapshot());
             const budget = new NowComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -197,7 +197,7 @@ describe('ComputeBudget', () => {
             );
             const budget = new NowComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -215,7 +215,7 @@ describe('ComputeBudget', () => {
             );
             const budget = new NowComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -232,7 +232,7 @@ describe('ComputeBudget', () => {
             );
             const budget = new NowComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -267,7 +267,7 @@ describe('ComputeBudget', () => {
             const signals = new FakeDeviceSignals(nominalSnapshot());
             const budget = new NowComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => true, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => true, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -281,7 +281,7 @@ describe('ComputeBudget', () => {
             const signals = new FakeDeviceSignals(nominalSnapshot());
             const budget = new NowComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -296,7 +296,7 @@ describe('ComputeBudget', () => {
             const probe = jest.fn(async () => true);
             const budget = new NowComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), probe, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), probe, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -311,7 +311,7 @@ describe('ComputeBudget', () => {
             const signals = new FakeDeviceSignals(nominalSnapshot());
             const budget = new NowComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => true, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => true, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 

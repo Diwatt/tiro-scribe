@@ -6,7 +6,7 @@ import { NoActiveTherapistException } from '@/Exception';
 import { WhisperTranscriber } from '@/InferenceModel/Asr';
 import { Runtime } from '@/InferenceModel/Runtime';
 import { PcmSampleConverter } from '@/Math';
-import { AudioCutterPolicy, BudgetPreferences, ExpoDeviceSignals, SystemBudgetClock, BudgetPolicyDecisionMaker } from '@/Pipeline';
+import { AudioCutterPolicy, BudgetPreferences, ExpoDeviceSignals, SystemClock, BudgetPolicyDecisionMaker } from '@/Pipeline';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
@@ -100,9 +100,9 @@ export class PipelineRunner {
         const budget = new DeferredComputeBudget(
             Container.get(ExpoDeviceSignals),
             new BudgetPolicyDecisionMaker(Container.get(BudgetPreferences)),
-            Container.get(SystemBudgetClock),
+            Container.get(SystemClock),
             // SAFETY: dev wiring - no accelerator probe exists yet, every unit grants on cpu
-            new UnitProvisioner(models, async () => false, Container.get(SystemBudgetClock), DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
+            new UnitProvisioner(models, async () => false, Container.get(SystemClock), DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
             this.logger,
         );
         const worker = new PipelineWorker(
@@ -110,7 +110,7 @@ export class PipelineRunner {
             this.queueItemRepository,
             this.encounterRepository,
             budget,
-            Container.get(SystemBudgetClock),
+            Container.get(SystemClock),
             this.logger,
         );
 

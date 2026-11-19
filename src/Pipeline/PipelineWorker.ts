@@ -5,7 +5,7 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import type { StepKey } from '@/Entity/StepKey';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { WorkerClock } from './WorkerClock';
+import type { Clock } from './Clock';
 import type { ComputeBudget } from './ComputeBudget/ComputeBudget';
 import { ComputeBudgetReport } from './ComputeBudget/Data/ComputeBudgetReport';
 import type { BorrowedModels } from './ComputeBudget/BorrowedModels';
@@ -40,7 +40,7 @@ export class PipelineWorker {
         private readonly queueItemRepository: QueueItemRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly budget: ComputeBudget,
-        private readonly clock: WorkerClock,
+        private readonly clock: Clock,
         private readonly logger: AppLogger,
     ) {}
 
@@ -135,7 +135,7 @@ export class PipelineWorker {
         models: BorrowedModels,
         signal: AbortSignal,
     ): Promise<void> {
-        const startedAtMs = this.clock.getNowMs();
+        const startedAtMs = this.clock.now();
         let succeeded = true;
         try {
             const newCursor = await step.runUnit(encounter.getUuid(), item.getProcessingOffset(), target, models, signal);
@@ -161,7 +161,7 @@ export class PipelineWorker {
             });
         }
 
-        await this.budget.report(step.key, ComputeBudgetReport.create(this.clock.getNowMs() - startedAtMs, succeeded));
+        await this.budget.report(step.key, ComputeBudgetReport.create(this.clock.now() - startedAtMs, succeeded));
     }
 
     /** The single waiting path of the worker: the budget's until promise,

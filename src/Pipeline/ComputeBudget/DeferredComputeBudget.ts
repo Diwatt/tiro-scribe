@@ -1,6 +1,6 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import type { StepKey } from '@/Entity/StepKey';
-import type { BudgetClock } from './BudgetClock';
+import type { Clock } from '../Clock';
 import type { ComputeBudget } from './ComputeBudget';
 import { BudgetAnswer, DeferredReason } from './Data/BudgetAnswer';
 import type { ComputeBudgetReport } from './Data/ComputeBudgetReport';
@@ -26,7 +26,7 @@ export class DeferredComputeBudget implements ComputeBudget {
     public constructor(
         private readonly signals: DeviceSignals,
         private readonly policy: BudgetPolicyDecisionMaker,
-        private readonly clock: BudgetClock,
+        private readonly clock: Clock,
         private readonly provisioner: UnitProvisioner,
         private readonly logger: AppLogger,
     ) {}
@@ -62,7 +62,7 @@ export class DeferredComputeBudget implements ComputeBudget {
 
     /** One way to wait: the pause becomes an until promise, consumed once. */
     private deferPauseDue(): BudgetAnswer {
-        const until = this.clock.wait(this.pauseDueMs);
+        const until = this.clock.sleep(this.pauseDueMs);
         this.pauseDueMs = 0;
 
         return BudgetAnswer.deferred(DeferredReason.DutyCyclePause, until);
