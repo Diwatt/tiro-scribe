@@ -33,7 +33,7 @@ export class ExpoDeviceStateReader implements DeviceStateReader {
             Battery.getBatteryLevelAsync(),
         ]);
 
-        return DeviceState.create(
+        return new DeviceState(
             ThermalStatusMapper.map(thermalReading.level),
             thermalReading.headroom,
             this.recordingStatus.isRecordingInProgress(),
