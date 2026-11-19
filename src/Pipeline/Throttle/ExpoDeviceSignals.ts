@@ -1,9 +1,9 @@
 import * as Battery from 'expo-battery';
-import { DeviceThermalStatus, DeviceThermalStatusModule, type ThermalStatusLevel } from 'thermal-status';
+import { type DeviceThermalStatus, DeviceThermalStatusModule } from 'thermal-status';
 import { Container } from '@/Core/Container';
-import { RecordingWatch } from './RecordingWatch';
 import { DeviceSignalSnapshot } from './DeviceSignalSnapshot';
 import type { DeviceSignals } from './DeviceSignals';
+import { RecordingWatch } from './RecordingWatch';
 import { ThermalStatusMapper } from './ThermalStatusMapper';
 
 /**

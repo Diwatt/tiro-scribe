@@ -9,8 +9,8 @@ import type { Step } from './Step';
 import type { StepGraph } from './StepGraph';
 import type { DeviceSignals } from './Throttle/DeviceSignals';
 import type { SchedulerClock } from './Throttle/SchedulerClock';
-import { ThrottleRegime } from './Throttle/ThrottleRegime';
 import type { ThrottlePolicy } from './Throttle/ThrottlePolicy';
+import { ThrottleRegime } from './Throttle/ThrottleRegime';
 import { ThrottleStopToken } from './Throttle/ThrottleStopToken';
 
 /**
