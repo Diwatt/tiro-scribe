@@ -11,7 +11,7 @@ import { ThermalStatus } from './ThermalStatus';
  * block.
  */
 export class DeviceState {
-    private constructor(
+    public constructor(
         public readonly thermalStatus: ThermalStatus,
         public readonly thermalHeadroom: number | null,
         public readonly isRecordingInProgress: boolean,
@@ -20,26 +20,6 @@ export class DeviceState {
         public readonly batteryLevel: number | null,
         public readonly memory: DeviceMemorySignal | null,
     ) {}
-
-    public static create(
-        thermalStatus: ThermalStatus,
-        thermalHeadroom: number | null,
-        isRecordingInProgress: boolean,
-        isCharging: boolean,
-        isPowerSaverActive: boolean,
-        batteryLevel: number | null,
-        memory: DeviceMemorySignal | null,
-    ): DeviceState {
-        return new DeviceState(
-            thermalStatus,
-            thermalHeadroom,
-            isRecordingInProgress,
-            isCharging,
-            isPowerSaverActive,
-            batteryLevel,
-            memory,
-        );
-    }
 
     public isThermalSevereOrWorse(): boolean {
         return (
