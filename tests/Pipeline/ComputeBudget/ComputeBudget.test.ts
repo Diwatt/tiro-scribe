@@ -37,6 +37,8 @@ class CountingLoader implements ModelLoader {
 
         return { modelId };
     }
+
+    public async unload(): Promise<void> {}
 }
 
 const preferencesOf = (isGentleDuringRecordingEnabled: boolean): BudgetPreferences => ({
