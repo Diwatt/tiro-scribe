@@ -1,3 +1,4 @@
+import { InsufficientMemoryException } from '@/Exception';
 import { ReservedModels } from './ReservedModels';
 import type { DeviceMemory } from '../DeviceState/DeviceMemory';
 import type { StepNeeds } from './Data/StepNeeds';
@@ -16,6 +17,9 @@ export interface ModelLoader {
  * reserved. Memory is judged from the caller's signal reading; a null
  * (unknown) reading never blocks a load - the thresholds are calibrated on
  * device.
+ *
+ * @throws InsufficientMemoryException when the known available memory stays
+ * below the unit's demand even after evicting every unreserved model.
  */
 export class ModelCache {
     private readonly loaded = new Map<string, unknown>();
@@ -23,20 +27,20 @@ export class ModelCache {
 
     public constructor(private readonly loader: ModelLoader) {}
 
-    public async tryLoadWithinKnownMemory(needs: StepNeeds, memory: DeviceMemory | null): Promise<boolean> {
+    public async load(needs: StepNeeds, memory: DeviceMemory | null): Promise<void> {
         if (needs.modelId == null || this.loaded.has(needs.modelId)) {
-            return true;
+            return;
         }
         if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
             await this.evictUnreserved();
-            // SAFETY: same reading - eviction can only free memory; a load that still fails the reading is deferred
+            // SAFETY: same reading - eviction can only free memory; a load that still fails the reading throws
             if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
-                return false;
+                throw new InsufficientMemoryException(
+                    `Model ${needs.modelId} needs ${needs.estimatedRamBytes} bytes of RAM, below the known available memory`,
+                );
             }
         }
         this.loaded.set(needs.modelId, await this.loader.load(needs.modelId));
-
-        return true;
     }
 
     /** The frozen reservation of one grant: nothing it holds can be evicted
