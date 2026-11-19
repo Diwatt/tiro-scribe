@@ -82,7 +82,7 @@ export class VoiceCalibrationRecorder {
             throw new Error('No recording available. Call capture() before getPcm().');
         }
 
-        const expectedSamples = AudioFormat.nbSamplesOf(duration);
+        const expectedSamples = AudioFormat.getNbSamplesOf(duration);
 
         try {
             return await this.readTrimmedPcm(encryptedFilePath, expectedSamples, duration);
