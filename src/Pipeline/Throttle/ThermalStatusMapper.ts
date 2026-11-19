@@ -1,8 +1,8 @@
-import type { ThermalStatusLevel } from 'thermal-status';
+import type { ThermalStatusLevel } from 'device-status';
 import { ThermalStatus } from './ThermalStatus';
 
 /**
- * ThermalStatusMapper - maps the thermal-status module's level codes onto the
+ * ThermalStatusMapper - maps the device-status module's level codes onto the
  * pipeline's ThermalStatus enum. The codes are the same severities in the same
  * order; the pipeline enum keeps its own vocabulary so the policy never
  * depends on the native module's types.

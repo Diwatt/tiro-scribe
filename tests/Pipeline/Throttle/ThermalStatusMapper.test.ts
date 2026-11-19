@@ -1,4 +1,4 @@
-import { ThermalStatusLevel } from 'thermal-status';
+import { ThermalStatusLevel } from 'device-status';
 import { ThermalStatusMapper } from '@/Pipeline/Throttle/ThermalStatusMapper';
 import { ThermalStatus } from '@/Pipeline/Throttle/ThermalStatus';
 
