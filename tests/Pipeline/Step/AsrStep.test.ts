@@ -94,7 +94,7 @@ describe('AsrStep', () => {
         return step.runUnit(
             encounter.getUuid(),
             cursor,
-            ComputeTarget.create(ExecutionBackend.Cpu),
+            new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
             models,
             new AbortController().signal,
         );
