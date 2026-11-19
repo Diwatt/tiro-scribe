@@ -26,10 +26,10 @@ import { WavHeader } from './WavHeader';
  * DEV ONLY. Not for production use.
  */
 export class AudioFileEncryptor {
-    /** Raw PCM sources are assumed s16le mono 16 kHz (scanner convention): 16 000 samples/s × 2 bytes. */
-    private static readonly PCM_BYTES_PER_MS = AudioFormat.SAMPLES_PER_MS * PcmSampleConverter.BYTES_PER_SAMPLE;
     /** RIFF headers (fmt + optional LIST chunks before data) stay far below this bound. */
     public static readonly WAV_HEADER_READ_BYTES = 1024;
+    /** Raw PCM sources are assumed s16le mono 16 kHz (scanner convention): 16 000 samples/s × 2 bytes. */
+    private static readonly PCM_BYTES_PER_MS = AudioFormat.SAMPLES_PER_MS * PcmSampleConverter.BYTES_PER_SAMPLE;
 
     public constructor(
         private readonly fileReader: AudioFileReader,

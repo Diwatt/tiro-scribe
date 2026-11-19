@@ -26,10 +26,6 @@ export class AudioState {
         methods: ['CBT'],
     };
 
-    private static parseMs(raw: string): number {
-        return Number.parseInt(raw, 10);
-    }
-
     public readonly state$ = observable(AudioStateSnapshot.create());
 
     public constructor(
@@ -313,6 +309,10 @@ export class AudioState {
                 : file,
         );
         this.state$.files.set(updatedFiles);
+    }
+
+    private static parseMs(raw: string): number {
+        return Number.parseInt(raw, 10);
     }
 }
 

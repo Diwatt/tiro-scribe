@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { posix } from 'node:path';
+import * as ts from 'typescript';
 
 /**
  * Naming style guard – class and method naming follows Symfony/PHP conventions,
@@ -111,5 +112,95 @@ describe(namingViolationsOf, () => {
 
     it('keeps the repository free of Rust-idiom naming', () => {
         expect(namingViolationsOf(readRepoSourceFiles())).toEqual([]);
+    });
+});
+
+/** Member order - Symfony Coding Standards: within each member group
+ * (static properties, instance properties, constructor, static methods,
+ * instance methods and accessors) the visibility goes public -> protected ->
+ * private, and a static group precedes its instance group (project convention:
+ * Properties (static -> instance) -> Constructors -> Methods). Scanned
+ * line-wise: the repository is Biome-formatted at four spaces and carries one
+ * top-level class per file, so a member declaration is a four-space-indented
+ * accessibility modifier and the class block ends at the first zero-column
+ * brace. */
+type MemberGroup =
+    | 'static-property'
+    | 'property'
+    | 'constructor'
+    | 'static-method'
+    | 'method';
+
+const MEMBER_LINE = /^    (public|protected|private)(?:[ (]|$)/;
+const VISIBILITY_RANK: Record<string, number> = { public: 1, protected: 2, private: 3 };
+
+const groupOf = (line: string): MemberGroup => {
+    const isStatic = /private static |public static |protected static /.test(line);
+    const declaration = line
+        .replace(/^    (public|protected|private)( static)?\s+/, '')
+        .replace(/^(abstract|readonly)\s+/, '');
+    if (declaration.startsWith('constructor')) {
+        return 'constructor';
+    }
+    if (/^(get|set|async)\s/.test(declaration) || /^[\w$]+(?:<[^>]*>)?\(/.test(declaration)) {
+        return isStatic ? 'static-method' : 'method';
+    }
+
+    return isStatic ? 'static-property' : 'property';
+};
+
+const memberOrderViolationsOf = (files: readonly SourceFile[]): string[] => {
+    const violations: string[] = [];
+    for (const file of files) {
+        if (isExcluded(file.path)) {
+            continue;
+        }
+        let isInClass = false;
+        const lastSeenRank: Record<MemberGroup, number> = {
+            'static-property': 0,
+            property: 0,
+            constructor: 0,
+            'static-method': 0,
+            method: 0,
+        };
+        const lines = file.content.split('\n');
+        for (const [index, line] of lines.entries()) {
+            if (!isInClass) {
+                isInClass = /^(export )?(abstract )?class /.test(line);
+                continue;
+            }
+            if (/^}/.test(line)) {
+                break;
+            }
+            const match = MEMBER_LINE.exec(line);
+            if (match == null) {
+                continue;
+            }
+            const group = groupOf(line);
+            const rank = VISIBILITY_RANK[match[1]];
+            if (rank < lastSeenRank[group]) {
+                violations.push(`${file.path}:${index + 1} a ${match[1]} ${group} follows a more private one`);
+            }
+            lastSeenRank[group] = Math.max(lastSeenRank[group], rank);
+        }
+    }
+
+    return violations;
+};
+
+describe('member order', () => {
+    it('declares the members of every class public -> protected -> private within its category', () => {
+        expect(memberOrderViolationsOf(readRepoSourceFiles())).toEqual([]);
+    });
+
+    it('flags a private member followed by a public one in the same category', () => {
+        const samples: readonly SourceFile[] = [
+            {
+                path: 'src/State/Sample.ts',
+                content: 'export class Sample {\n    private count = 0;\n    public ready = false;\n    public start(): void {}\n}\n',
+            },
+        ];
+
+        expect(memberOrderViolationsOf(samples)).toEqual(['src/State/Sample.ts:3 a public property follows a more private one']);
     });
 });

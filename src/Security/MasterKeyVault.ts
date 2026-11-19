@@ -22,10 +22,6 @@ export enum VaultKeyPresence {
 export class MasterKeyVault {
     private static readonly KEY_PREFIX = 'scribe_master_';
 
-    private get logger(): AppLogger {
-        return Container.get(AppLogger);
-    }
-
     public async getKeyPresence(uuid: string): Promise<VaultKeyPresence> {
         const key = MasterKeyVault.KEY_PREFIX + uuid;
         try {
@@ -63,6 +59,10 @@ export class MasterKeyVault {
 
     public async save(uuid: string, key: string): Promise<void> {
         await SecureStore.setItemAsync(MasterKeyVault.KEY_PREFIX + uuid, key);
+    }
+
+    private get logger(): AppLogger {
+        return Container.get(AppLogger);
     }
 }
 
