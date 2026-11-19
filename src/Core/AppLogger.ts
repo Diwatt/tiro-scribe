@@ -49,14 +49,6 @@ export class AppLogger {
         return this.logger.extend(extension);
     }
 
-    public enable(extension?: string): boolean {
-        return this.logger.enable(extension);
-    }
-
-    public disable(extension?: string): boolean {
-        return this.logger.disable(extension);
-    }
-
     public getExtensions(): string[] {
         return this.logger.getExtensions();
     }
