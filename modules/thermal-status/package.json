@@ -1,0 +1,32 @@
+{
+  "name": "thermal-status",
+  "version": "1.0.0",
+  "description": "Expo module reading the device thermal status (Android PowerManager, iOS ProcessInfo) with change events and a rate-limited thermal headroom",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "build": "expo-module build",
+    "clean": "expo-module clean",
+    "typecheck": "tsc --noEmit",
+    "test:ts": "jest --passWithNoTests",
+    "test:android": "cd ../../android && ./gradlew :thermal-status:testDebugUnitTest",
+    "test:ios": "cd ios && xcodebuild test -scheme ThermalStatus-Package -destination 'platform=iOS Simulator,name=iPhone 17'"
+  },
+  "keywords": [
+    "react-native",
+    "expo",
+    "thermal-status",
+    "thermal"
+  ],
+  "author": "Tiro Scribe",
+  "license": "MIT",
+  "devDependencies": {
+    "expo-module-scripts": "^5.0.8",
+    "expo-modules-core": "~58.0.30"
+  },
+  "peerDependencies": {
+    "expo": "~58.0.0",
+    "expo-modules-core": "~58.0.0",
+    "react-native": "0.88.0"
+  }
+}
