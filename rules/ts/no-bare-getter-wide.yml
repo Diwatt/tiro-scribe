@@ -1,0 +1,30 @@
+id: no-bare-getter-wide
+language: TypeScript
+severity: warning
+message: "Possible bare getter: zero-arg method with a return this.field somewhere - verify it deserves getXXX() (or is*/has*)"
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+rule:
+  all:
+    - kind: method_definition
+    - not:
+        regex: '\bget\s'
+    - has:
+        field: parameters
+        kind: formal_parameters
+        pattern: "()"
+    - has:
+        field: body
+        has:
+          kind: return_statement
+          has:
+            kind: member_expression
+            pattern: this.$FIELD
+    - not:
+        has:
+          field: name
+          kind: property_identifier
+          regex: '^(get|is|has|to|require|resolve)[A-Z]|^(get|set|has|all|replace|remove|clear|isEmpty|add|register|count|keys)$'

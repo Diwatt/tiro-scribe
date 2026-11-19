@@ -1,0 +1,14 @@
+id: no-rust-unwrap
+snapshots:
+  "class DecodedOption { unwrap() { return 0; } unwrapOr(fallback) { return fallback; } }":
+    labels:
+    - source: unwrap
+      style: primary
+      start: 22
+      end: 28
+  const value = maybe.unwrapOr(defaultValue);:
+    labels:
+    - source: unwrapOr
+      style: primary
+      start: 20
+      end: 28

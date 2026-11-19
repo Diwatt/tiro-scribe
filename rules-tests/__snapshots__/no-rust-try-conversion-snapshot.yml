@@ -1,0 +1,20 @@
+id: no-rust-try-conversion
+snapshots:
+  "class VoiceCalibration { tryParse(rawLine) { return 0; } }":
+    labels:
+    - source: tryParse
+      style: primary
+      start: 25
+      end: 33
+  const parsed = tryParse(rawLine);:
+    labels:
+    - source: tryParse
+      style: primary
+      start: 15
+      end: 23
+  "function tryParse(rawLine) { return 0; }":
+    labels:
+    - source: tryParse
+      style: primary
+      start: 9
+      end: 17

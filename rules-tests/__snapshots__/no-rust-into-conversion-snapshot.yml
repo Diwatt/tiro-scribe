@@ -1,0 +1,50 @@
+id: no-rust-into-conversion
+snapshots:
+  "class AudioCutter { intoChunks(rawPcm) { return []; } }":
+    labels:
+    - source: intoChunks
+      style: primary
+      start: 20
+      end: 30
+  "class AudioCutter { private intoChunks = (rawPcm) => []; }":
+    labels:
+    - source: intoChunks
+      style: primary
+      start: 28
+      end: 38
+  const chunks = intoChunks(rawPcm);:
+    labels:
+    - source: intoChunks
+      style: primary
+      start: 15
+      end: 25
+  "const cutter = { intoChunks(rawPcm) { return []; } };":
+    labels:
+    - source: intoChunks
+      style: primary
+      start: 17
+      end: 27
+  "const intoPhrases = (rawPcm) => [];":
+    labels:
+    - source: intoPhrases
+      style: primary
+      start: 6
+      end: 17
+  const phrases = audioCutter.intoChunks(rawPcm);:
+    labels:
+    - source: intoChunks
+      style: primary
+      start: 28
+      end: 38
+  "function intoChunks(rawPcm) { return []; }":
+    labels:
+    - source: intoChunks
+      style: primary
+      start: 9
+      end: 19
+  "interface CutterContract { intoChunks(rawPcm): AudioPhrase[]; }":
+    labels:
+    - source: intoChunks
+      style: primary
+      start: 27
+      end: 37

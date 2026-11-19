@@ -1,0 +1,26 @@
+id: no-bare-getter-tsx
+language: TSX
+severity: error
+message: "Symfony style: a zero-arg method returning this.field is a getter - name it getXXX() (or is*/has* for booleans, per Symfony Conventions)"
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+rule:
+  all:
+    - kind: method_definition
+    - not:
+        regex: '\bget\s'
+    - has:
+        field: parameters
+        kind: formal_parameters
+        pattern: "()"
+    - has:
+        field: body
+        pattern: "{ return this.$FIELD; }"
+    - not:
+        has:
+          field: name
+          kind: property_identifier
+          regex: '^(get|is|has|to)[A-Z]|^(get|set|has|all|replace|remove|clear|isEmpty|add|register|count|keys)$'

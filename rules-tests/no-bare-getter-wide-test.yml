@@ -1,0 +1,8 @@
+id: no-bare-getter-wide
+valid:
+  - "class Span { getDurationMs(): number { const ms = this.durationMs; return ms; } }"
+  - "class Span { get state() { return this._state; } }"
+  - "class Whisper { private requireTranscriber() { if (this.transcriber === null) { throw new Error('missing'); } return this.transcriber; } }"
+invalid:
+  - "class Span { totalIncludingTax(): number { const tax = this.raw * 1.2; return this.total; } }"
+  - "class Span { spanLabel(): string { if (this.label === '') { return 'none'; } return this.label; } }"

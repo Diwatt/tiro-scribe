@@ -1,0 +1,13 @@
+id: no-bare-getter
+valid:
+  - "class Span { public getDurationMs(): number { return this.durationMs; } }"
+  - "class Span { isComplete(): boolean { return this.complete; } }"
+  - "class Span { hasAudio(): boolean { return this.audio !== null; } }"
+  - "class Span { get state() { return this._state; } }"
+  - "class Jar { count(): number { return this.cookies; } }"
+  - "class Span { toJSON(): object { return this.payload; } }"
+  - "class Span { computeTotal(): number { const total = this.raw + 1; return this.total; } }"
+invalid:
+  - "class Span { durationMs(): number { return this.durationMs; } }"
+  - "class Span { private span(): number { return this.durationMs; } }"
+  - "class Span { complete() { return this.complete; } }"
