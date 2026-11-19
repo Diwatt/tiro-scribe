@@ -4,32 +4,32 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import type { AsrWindow } from '@/Entity/AsrWindow';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
-import { PipelineException } from '@/Exception';
 import { StepKey } from '@/Entity/StepKey';
 import { SpeechTurn, Transcription } from '@/Entity/Transcription';
+import { PipelineException } from '@/Exception';
 import type { AsrEngine, AsrEngineIdentity, AsrTranscription } from '@/InferenceModel/Asr';
 import { AsrTranscribeOptions } from '@/InferenceModel/Asr';
 import type { PcmSampleConverter } from '@/Math';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import { RecordingSampleReader } from '../RecordingSampleReader';
-import type { ReservedModels } from '../ComputeBudget/ReservedModels';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
+import type { ReservedModels } from '../ComputeBudget/ReservedModels';
+import { EncounterRecordingReader } from '../EncounterRecordingReader';
+import type { RecordingSampleReader } from '../RecordingSampleReader';
 import type { Step } from './Step';
 
 /**
  * AsrStep - the per-window ASR pass: ONE window per unit (the budget consults
- * the device between windows), over a recording reader held open across the
- * consecutive units of a pass. The reader belongs to ONE encounter: another
- * encounter's unit closes it and the next unit re-opens its own recording,
- * from the beginning. The carry cursor follows the sequential reads, so a
- * pass decrypts its recording once and the worker releases it when the pass
- * stops or drains. The engine is reserved from the budget (loaded once, kept
- * across slots) and never created nor disposed here. The turns of a window are
- * persisted per window; the worker checkpoints the cursor after the unit, and
- * a replay replaces the turns of a window by range, so a crash never
- * duplicates a result.
+ * the device between windows), over the recording reader held open across the
+ * consecutive units of a pass (EncounterRecordingReader, tied to ONE
+ * encounter). The carry cursor follows the sequential reads, so a pass
+ * decrypts its recording once and the worker releases it when the pass stops
+ * or drains. The engine is reserved from the budget (loaded once, kept across
+ * slots) and never created nor disposed here. The turns of a window are
+ * persisted per window through the encounter aggregate; the worker
+ * checkpoints the cursor after the unit, and a replay replaces the turns of a
+ * window by range, so a crash never duplicates a result.
  */
 export class AsrStep implements Step {
     public static readonly MODEL_ID = 'asr-whisper-large-v3-turbo-int8';
@@ -45,13 +45,15 @@ export class AsrStep implements Step {
     public readonly cursorUnit = CursorUnit.WindowIndex;
     public readonly modelVersion = AsrStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
-    public readonly needs: StepNeeds = new StepNeeds({ modelId: AsrStep.MODEL_ID, estimatedRamBytes: AsrStep.ESTIMATED_RAM_BYTES, canUseAccelerator: false });
-
-    private reader: RecordingSampleReader | null = null;
-    private readerEncounterId: string | null = null;
+    public readonly needs: StepNeeds = new StepNeeds({
+        modelId: AsrStep.MODEL_ID,
+        estimatedRamBytes: AsrStep.ESTIMATED_RAM_BYTES,
+        canUseAccelerator: false,
+    });
 
     public constructor(
         private readonly sampleConverter: PcmSampleConverter,
+        private readonly heldReader: EncounterRecordingReader,
         private readonly asrWindowRepository: AsrWindowRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
@@ -85,8 +87,7 @@ export class AsrStep implements Step {
         }
 
         const startSample = Math.round(AudioFormat.getNbSamplesOf(window.getStartMs()));
-        await this.reopenReaderIfPast(encounterId, startSample);
-        const reader = await this.getOpenReader(encounterId, encounter);
+        const reader = await this.heldReader.readerFor(encounterId, this.getEncryptedPathOf(encounter), startSample);
         await this.transcribeWindow(encounter, engine, language, reader, window, startSample);
 
         return window.getWindowIndex() + 1;
@@ -95,13 +96,7 @@ export class AsrStep implements Step {
     /** The recording reader held open across units: the worker releases it
      * when the pass stops or drains. */
     public async releaseResources(): Promise<void> {
-        if (this.reader == null) {
-            return;
-        }
-        const reader = this.reader;
-        this.reader = null;
-        this.readerEncounterId = null;
-        await reader.close();
+        await this.heldReader.release();
     }
 
     /** The transcription row holds every turn of every window: an invalidation
@@ -198,26 +193,6 @@ export class AsrStep implements Step {
         }
 
         return encounter;
-    }
-
-    /** A window behind the read position, or another encounter's unit: both
-     * close the held reader and the next open restarts the recording from its
-     * beginning - the reader never rewinds. */
-    private async reopenReaderIfPast(encounterId: string, startSample: number): Promise<void> {
-        const isAnotherEncounter = this.reader != null && this.readerEncounterId !== encounterId;
-        const isBehind = this.reader != null && this.reader.getReadPosition() > startSample;
-        if (isAnotherEncounter || isBehind) {
-            await this.releaseResources();
-        }
-    }
-
-    private async getOpenReader(encounterId: string, encounter: Encounter): Promise<RecordingSampleReader> {
-        if (this.reader == null) {
-            this.reader = await RecordingSampleReader.open(this.getEncryptedPathOf(encounter), this.sampleConverter);
-            this.readerEncounterId = encounterId;
-        }
-
-        return this.reader;
     }
 
     private getEncryptedPathOf(encounter: Encounter): string {

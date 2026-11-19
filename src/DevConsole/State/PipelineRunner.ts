@@ -6,7 +6,7 @@ import { NoActiveTherapistException } from '@/Exception';
 import { WhisperTranscriber } from '@/InferenceModel/Asr';
 import { Runtime } from '@/InferenceModel/Runtime';
 import { PcmSampleConverter } from '@/Math';
-import { AudioCutterPolicy, PaceSettings, SystemDeviceStateReader, SystemClock, PaceRules, ProcessingProfile } from '@/Pipeline';
+import { AudioCutterPolicy, EncounterRecordingReader, PaceSettings, SystemDeviceStateReader, SystemClock, PaceRules, ProcessingProfile } from '@/Pipeline';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
@@ -93,7 +93,7 @@ export class PipelineRunner {
         const registry = new StepGraph([
             new VadStep(this.sampleConverter, cutterPolicy, this.spokenPhraseRepository, this.encounterRepository, this.logger),
             new WindowingStep(this.spokenPhraseRepository, this.asrWindowRepository, this.logger),
-            new AsrStep(this.sampleConverter, this.asrWindowRepository, this.encounterRepository, this.logger),
+            new AsrStep(this.sampleConverter, new EncounterRecordingReader(this.sampleConverter), this.asrWindowRepository, this.encounterRepository, this.logger),
         ]);
         const queue = new StepQueue(registry, this.queueItemRepository, this.encounterRepository, Container.get(ProcessingProfile));
         await queue.ensureQueueForEncounter(encounter);
