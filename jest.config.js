@@ -5,6 +5,7 @@ const transformedModules = [
   'expo',
   'expo-asset',
   'expo-audio',
+  'expo-battery',
   'expo-clipboard',
   'expo-constants',
   'expo-crypto',

@@ -7,7 +7,7 @@ import { WhisperTranscriber } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Model';
 import { Runtime } from '@/InferenceModel/Runtime';
 import { PcmSampleConverter } from '@/Math';
-import { AudioCutterPolicy } from '@/Pipeline';
+import { AudioCutterPolicy, DefaultThrottlePreferences, ExpoDeviceSignals, SystemSchedulerClock, ThrottlePolicy } from '@/Pipeline';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
@@ -102,7 +102,15 @@ export class PipelineRunner {
         ]);
         const queue = new StepQueue(registry, this.queueItemRepository, this.encounterRepository);
         await queue.ensureQueueForEncounter(encounter);
-        const scheduler = new StepScheduler(registry, this.queueItemRepository, this.encounterRepository, this.logger);
+        const scheduler = new StepScheduler(
+            registry,
+            this.queueItemRepository,
+            this.encounterRepository,
+            this.logger,
+            Container.get(ExpoDeviceSignals),
+            new ThrottlePolicy(Container.get(DefaultThrottlePreferences)),
+            Container.get(SystemSchedulerClock),
+        );
 
         return scheduler.runAllProcessable();
     }

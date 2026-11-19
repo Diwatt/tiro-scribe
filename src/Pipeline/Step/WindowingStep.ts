@@ -6,6 +6,7 @@ import type { QueueItem } from '@/Entity/QueueItem';
 import { StepKey } from '@/Entity/StepKey';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
+import type { ThrottleStopToken } from '../Throttle/ThrottleStopToken';
 import type { Step } from './Step';
 import { StepResult } from './StepResult';
 
@@ -43,11 +44,20 @@ export class WindowingStep implements Step {
         return nbPhrases > fromOffset;
     }
 
-    public async run(encounter: Encounter, queueItem: QueueItem, fromOffset: number): Promise<StepResult> {
+    public async run(
+        encounter: Encounter,
+        queueItem: QueueItem,
+        fromOffset: number,
+        stopToken: ThrottleStopToken,
+    ): Promise<StepResult> {
         const phrases = await this.spokenPhraseRepository.findByEncounter(encounter.getUuid());
         const em = this.asrWindowRepository.getEntityManager();
 
-        for (let windowIndex = fromOffset; windowIndex < phrases.length; windowIndex++) {
+        let windowIndex = fromOffset;
+        for (; windowIndex < phrases.length; windowIndex++) {
+            if (stopToken.isStopRequested()) {
+                break;
+            }
             const phrase = phrases[windowIndex];
             if (phrase == null) {
                 break;
@@ -55,17 +65,17 @@ export class WindowingStep implements Step {
             em.persist(AsrWindow.create(encounter.getUuid(), windowIndex, phrase.getStartMs(), phrase.getEndMs()));
         }
 
-        queueItem.setProcessingOffset(phrases.length);
+        queueItem.setProcessingOffset(windowIndex);
         queueItem.setModelVersion(this.modelVersion);
-        queueItem.setProgressPercent(phrases.length > 0 ? 100 : queueItem.getProgressPercent());
+        queueItem.setProgressPercent(phrases.length > 0 ? Math.round((windowIndex / phrases.length) * 100) : queueItem.getProgressPercent());
         await em.flush(); // every emitted window + the cursor in one Unit of Work
 
         this.logger.debug('[WindowingStep] windows emitted', {
             encounterUuid: encounter.getUuid(),
-            nbWindows: phrases.length,
+            nbWindows: windowIndex,
         });
 
-        return StepResult.create(phrases.length, true);
+        return StepResult.create(windowIndex, windowIndex >= phrases.length);
     }
 
     /** Windows are never rewritten, only deleted: an invalidation replay

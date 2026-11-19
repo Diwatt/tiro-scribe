@@ -17,6 +17,7 @@ import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { MikroORM } from '@mikro-orm/sql';
 import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
+import { ThrottleStopToken } from '@/Pipeline/Throttle/ThrottleStopToken';
 import { createTestOrm } from '../../helpers/mikroOrm';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
@@ -64,7 +65,7 @@ describe('WindowingStep', () => {
         await addRun(6000, 11000);
 
         await expect(step.isUnitReady(encounter.getUuid(), 0)).resolves.toBe(true);
-        const outcome = await step.run(encounter, item, 0);
+        const outcome = await step.run(encounter, item, 0, new ThrottleStopToken());
 
         expect(outcome.newOffset).toBe(2);
         expect(outcome.isStepComplete).toBe(true);
@@ -78,12 +79,12 @@ describe('WindowingStep', () => {
 
     it('emits only the new runs on resume and never rewrites emitted windows', async () => {
         await addRun(0, 5000);
-        await step.run(encounter, item, 0);
+        await step.run(encounter, item, 0, new ThrottleStopToken());
         const firstPass = await asrWindowRepository.findByEncounter(encounter.getUuid());
 
         await addRun(6000, 11000);
         await expect(step.isUnitReady(encounter.getUuid(), 1)).resolves.toBe(true);
-        const outcome = await step.run(encounter, item, 1);
+        const outcome = await step.run(encounter, item, 1, new ThrottleStopToken());
 
         expect(outcome.newOffset).toBe(2);
         const secondPass = await asrWindowRepository.findByEncounter(encounter.getUuid());
