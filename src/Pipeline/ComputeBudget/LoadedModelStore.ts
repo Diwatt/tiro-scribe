@@ -1,5 +1,5 @@
 import { BorrowedModels } from './BorrowedModels';
-import type { DeviceMemorySignal } from './DeviceMemorySignal';
+import type { DeviceMemorySignal } from '../DeviceSignals/DeviceMemorySignal';
 import type { UnitNeeds } from './UnitNeeds';
 
 /** Loads a model by id on the budget's behalf and releases it at eviction:

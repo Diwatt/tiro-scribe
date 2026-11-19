@@ -1,8 +1,8 @@
-import { DeviceMemorySignal } from '@/Pipeline/ComputeBudget/DeviceMemorySignal';
-import { DeviceSignalSnapshot } from '@/Pipeline/ComputeBudget/DeviceSignalSnapshot';
-import type { DeviceSignals } from '@/Pipeline/ComputeBudget/DeviceSignals';
+import { DeviceMemorySignal } from '@/Pipeline/DeviceSignals/DeviceMemorySignal';
+import { DeviceSignalSnapshot } from '@/Pipeline/DeviceSignals/DeviceSignalSnapshot';
+import type { DeviceSignals } from '@/Pipeline/DeviceSignals/DeviceSignals';
 import type { BudgetClock } from '@/Pipeline/ComputeBudget/BudgetClock';
-import { ThermalStatus } from '@/Pipeline/ComputeBudget/ThermalStatus';
+import { ThermalStatus } from '@/Pipeline/DeviceSignals/ThermalStatus';
 
 /**
  * ComputeBudgetTestHarness - fakes shared by the throttle suites: a manual clock
