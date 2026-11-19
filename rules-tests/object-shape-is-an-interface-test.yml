@@ -1,0 +1,7 @@
+id: object-shape-is-an-interface
+valid:
+  - "type Mode = 'live' | 'background';"
+  - "interface Point { x: number; y: number; }"
+  - "type Handler = (value: number) => void;"
+invalid:
+  - "type Point = { x: number; y: number };"
