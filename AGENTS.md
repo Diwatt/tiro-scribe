@@ -369,7 +369,7 @@ Precedence: **project rule > TypeScript style guide ([ts.dev/style](https://ts.d
 | **Enum values** — PascalCase (`Pace.Gentle`). Deviates on purpose from ts.dev CONSTANT_CASE | project (review) |
 | **`*Kind` suffix** — kept on purpose: domain vocabulary, decision of F. | project (review) |
 | **Method verbs** — the `get`/`set`/`has`/`is`/`add`/`remove`/`clear`/`count`/`register` families | Symfony Conventions (review) |
-| **Booleans** — a method answering a boolean is `is*`/`has*`/`can*`/`should*`/`supports*`/`contains*`/`exists*`/`equals*` (`getIsIncognito` → `isIncognito`). ast-grep `boolean-method-prefix` (warning) | Symfony Conventions |
+| **Booleans** — a method answering a boolean is `is*`/`has*`/`can*`/`should*`/`supports*`/`contains*`/`exists*`/`equals*` (`getIsIncognito` → `isIncognito`). ast-grep `boolean-method-prefix` (error) | Symfony Conventions |
 | **Repositories** — Doctrine style: `findByEmail()`, `findOneById()`, `persist()`, `flush()` | Doctrine ORM (review) |
 | **Abstract / exceptions** — `Abstract` prefix for abstract classes (`AbstractMelGeometryOptions`), `Exception` suffix. ast-grep `abstract-prefix` | Symfony Coding Standards |
 | **Member order** — public → protected → private, checked by a textual scanner in `NamingStyle.test.ts` (the TS 7 compiler API is no longer exposed) | Symfony Coding Standards |
