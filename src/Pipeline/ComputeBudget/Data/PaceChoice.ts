@@ -1,19 +1,19 @@
 import { PipelineException } from '@/Exception';
-import type { BudgetPacing } from './BudgetPacing';
+import type { Pace } from './Pace';
 import type { RefusedReason } from './BudgetAnswer';
 
 /**
  * PaceChoice - the policy's single decision: the duty-cycle pacing for the
- * snapshot and, when that pacing pauses the queue, the reason it refuses.
+ * state and, when that pacing pauses the queue, the reason it refuses.
  * The budget reads the choice, it never re-derives a refusal.
  */
 export class PaceChoice {
     public constructor(
-        public readonly pace: BudgetPacing,
+        public readonly pace: Pace,
         public readonly reason: RefusedReason | null,
     ) {}
 
-    public static create(pace: BudgetPacing, reason: RefusedReason | null): PaceChoice {
+    public static create(pace: Pace, reason: RefusedReason | null): PaceChoice {
         return new PaceChoice(pace, reason);
     }
 

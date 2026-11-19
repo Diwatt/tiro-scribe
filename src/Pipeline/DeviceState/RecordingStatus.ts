@@ -1,12 +1,12 @@
 import { Container } from '@/Core/Container';
 
 /**
- * RecordingWatch - the in-memory flag the recorder flips at every recording
+ * RecordingStatus - the in-memory flag the recorder flips at every recording
  * start and stop. The throttle policy reads it through the device signals:
  * during a recording only Gentle (opt-in) or a pause is allowed, so the
  * pipeline never starves the native capture thread.
  */
-export class RecordingWatch {
+export class RecordingStatus {
     private isRunning = false;
 
     public startRecording(): void {
@@ -22,4 +22,4 @@ export class RecordingWatch {
     }
 }
 
-Container.register(RecordingWatch, () => new RecordingWatch());
+Container.register(RecordingStatus, () => new RecordingStatus());

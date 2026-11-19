@@ -79,7 +79,7 @@ export class BudgetAnswer {
         return this._models;
     }
 
-    public getUntil(): Promise<void> {
+    public getRetryAfter(): Promise<void> {
         if (this._until == null) {
             throw new PipelineException('BudgetAnswer carries no until promise outside a deferred answer');
         }

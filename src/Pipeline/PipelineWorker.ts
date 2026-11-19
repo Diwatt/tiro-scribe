@@ -7,7 +7,7 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { Clock } from './Clock';
 import type { ComputeBudget } from './ComputeBudget/ComputeBudget';
-import { ComputeBudgetReport } from './ComputeBudget/Data/ComputeBudgetReport';
+import { UnitReport } from './ComputeBudget/Data/UnitReport';
 import type { BorrowedModels } from './ComputeBudget/BorrowedModels';
 import type { ComputeTarget } from './ComputeBudget/Data/ComputeTarget';
 import type { Step } from './Step';
@@ -106,7 +106,7 @@ export class PipelineWorker {
         const controller = new AbortController();
         this.running = controller;
         try {
-            const answer = await this.budget.request(step.requirements);
+            const answer = await this.budget.askToRun(step.needs);
             if (answer.isRefused()) {
                 this.logger.info('[PipelineWorker] budget refused the unit', { step: step.key, reason: answer.reason });
 
@@ -114,7 +114,7 @@ export class PipelineWorker {
             }
             if (answer.isDeferred()) {
                 this.logger.info('[PipelineWorker] budget deferred the unit', { step: step.key, reason: answer.reason });
-                await this.waitInterruptibly(answer.getUntil(), controller.signal);
+                await this.waitInterruptibly(answer.getRetryAfter(), controller.signal);
 
                 return UnitOutcome.Deferred;
             }
@@ -161,7 +161,7 @@ export class PipelineWorker {
             });
         }
 
-        await this.budget.report(step.key, ComputeBudgetReport.create(this.clock.now() - startedAtMs, succeeded));
+        await this.budget.recordFinishedUnit(step.key, UnitReport.create(this.clock.now() - startedAtMs, succeeded));
     }
 
     /** The single waiting path of the worker: the budget's until promise,
