@@ -75,12 +75,13 @@ export class ComputeBudget {
         return BudgetAnswer.deferred(DeferredReason.DutyCyclePause, until);
     }
 
-    /** The wait cause becomes the until promise: the charger is re-asked on
-     * the interval (the battery listener lands with the device fix), the
-     * session by re-asking too (the live capture lands with lot (e)). */
+    /** The wait cause becomes the until promise: the charger through the
+     * device state reader (battery-state event, or its guard delay when the
+     * listener is unavailable), the session by re-asking on the interval (the
+     * live capture lands with lot (e)). */
     private async waitPromiseOf(decision: PaceDecision): Promise<void> {
         if (decision.waitCause === PaceWaitCause.Charging) {
-            return this.clock.sleep(ComputeBudget.MODE_RETRY_DELAY_MS);
+            return this.deviceStateReader.whenCharging();
         }
 
         return this.clock.sleep(ComputeBudget.MODE_RETRY_DELAY_MS);

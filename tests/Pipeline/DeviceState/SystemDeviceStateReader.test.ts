@@ -2,8 +2,9 @@
  * SystemDeviceStateReader: thermal through the device-status module facade,
  * charging and power saver through expo-battery (mocked), recording through
  * RecordingStatus. whenCharging resolves on the battery-state event, on an
- * already-charging initial reading, or after the guard delay when the
- * listener is unavailable (the subscription is always removed).
+ * already-charging initial reading, or after the guard delay - and the
+ * subscription is removed exactly once in every case, including when the
+ * guard delay wins while the listener is registered.
  */
 
 import { BatteryState } from 'expo-battery';
@@ -163,7 +164,7 @@ describe('SystemDeviceStateReader', () => {
             captured.listener({ batteryState: BatteryState.CHARGING });
             await wait;
 
-            expect(remove).toHaveBeenCalled();
+            expect(remove).toHaveBeenCalledTimes(1);
         });
 
         it('resolves from the initial reading on an already-charging phone', async () => {
@@ -174,7 +175,20 @@ describe('SystemDeviceStateReader', () => {
 
             await reader.whenCharging();
 
-            expect(remove).toHaveBeenCalled();
+            expect(remove).toHaveBeenCalledTimes(1);
+        });
+
+        it('removes the subscription when the guard delay wins while the listener is registered', async () => {
+            const remove = jest.fn();
+            addBatteryStateListener.mockImplementation(() => ({ remove }));
+            getBatteryStateAsync.mockResolvedValue(BatteryState.UNPLUGGED);
+            const clock = new RecordingClock();
+            const reader = makeReader(clock);
+
+            await reader.whenCharging();
+
+            expect(clock.sleeps).toEqual([30000]);
+            expect(remove).toHaveBeenCalledTimes(1);
         });
 
         it('still resolves after the guard delay when the listener is unavailable', async () => {
