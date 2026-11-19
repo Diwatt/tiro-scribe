@@ -1,5 +1,5 @@
 id: no-rust-as-conversion
-language: TypeScript
+language: TSX
 severity: error
 message: "Symfony style: as*() is a Rust idiom - use getDurationMs() or a verb naming the outcome"
 files:

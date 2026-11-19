@@ -1,5 +1,5 @@
 id: no-rust-into-conversion
-language: TypeScript
+language: TSX
 severity: error
 message: "Symfony style: into* is a Rust idiom - name the destination (splitIntoPhrases, getChunks)"
 files:
