@@ -13,7 +13,7 @@ import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
 import { StepGraph } from '@/Pipeline/StepGraph';
 import { StepQueue } from '@/Pipeline/StepQueue';
 import { PipelineWorker } from '@/Pipeline/PipelineWorker';
-import { BackgroundComputeBudget } from '@/Pipeline/ComputeBudget/BackgroundComputeBudget';
+import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
 import { ModelCache } from '@/Pipeline/ComputeBudget/ModelCache';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
@@ -97,12 +97,12 @@ export class PipelineRunner {
         ]);
         const queue = new StepQueue(registry, this.queueItemRepository, this.encounterRepository, Container.get(ProcessingProfile));
         await queue.ensureQueueForEncounter(encounter);
-        const budget = new BackgroundComputeBudget(
+        const budget = new ComputeBudget(
             Container.get(SystemDeviceStateReader),
             new PaceRules(Container.get(PaceSettings)),
             Container.get(SystemClock),
             // SAFETY: dev wiring - no accelerator probe exists yet, every unit grants on cpu
-            new UnitProvisioner(models, async () => false, Container.get(SystemClock), BackgroundComputeBudget.MEMORY_RETRY_DELAY_MS),
+            new UnitProvisioner(models, async () => false, Container.get(SystemClock), ComputeBudget.MEMORY_RETRY_DELAY_MS),
             this.logger,
         );
         const worker = new PipelineWorker(

@@ -27,8 +27,8 @@ ce que la classe fait) :
 
 | Avant | Après |
 |---|---|
-| `DosedComputeBudget` / `NowComputeBudget` | **`BackgroundComputeBudget`** / **`OnDemandComputeBudget`** |
-| `BudgetPolicy` | **`PaceRules`** : `determinePace(state) → PaceDecision { pace, reason }`, `getPauseAfter(pace, unitDurationMs)` |
+| `DosedComputeBudget` / `NowComputeBudget` | **`BackgroundComputeBudget`** / **`OnDemandComputeBudget`**, puis fusionnés en une seule **`ComputeBudget`** : `askToRun(needs, mode)` porte le mode (`Background` / `Now` / `Live` / `OnCharge`) et `PaceRules.determinePace(state, mode)` décide |
+| `BudgetPolicy` | **`PaceRules`** : `determinePace(state, mode) → PaceDecision` (run / wait / refuse), `getPauseAfter(pace, unitDurationMs)` |
 | `BudgetRegime` | **`Pace`** (Full / Normal / Gentle / Paused) |
 | `BudgetPreferences` | **`PaceSettings`** (le réglage Gentle pendant séance) |
 | `request` / `report` | **`askToRun(needs)`** / **`settleFinishedUnit(report)`** |
@@ -41,9 +41,10 @@ ce que la classe fait) :
 | `RecordingWatch` | **`RecordingStatus`** |
 | `pauseDueMs` / `deferPauseDue` | **`pauseOwedMs`** / **`deferOwedPause`** |
 
-La raison de refus ne se re-dérive plus : `PaceRules.determinePace` rend le pace ET
-sa raison, le budget lit `choice.pace` / `choice.reason` et ne refait jamais les
-tests thermique/enregistrement (les tests de raisons passent contre `PaceRules`).
+La raison ne se re-dérive plus : `PaceRules.determinePace(state, mode)` rend une
+`PaceDecision` unique (run / wait / refuse, raison lisible une fois), le budget
+l'enregistre et ne refait jamais les tests thermique/enregistrement/batterie (les
+tests de raisons passent contre `PaceRules`).
 
 ---
 
@@ -150,7 +151,7 @@ d'abord :
 
 Seuils [À CALER], constantes de classe de `PaceRules` :
 `BATTERY_DOWNGRADE_LEVEL` = 0,5 ; `BATTERY_RESERVED_FOR_RECORDING_LEVEL` = 0,5 ;
-`BATTERY_LOW_LEVEL` = 0,2 ; `BATTERY_CRITICAL_LEVEL` = 0,1 (dossier `OnDemand`).
+`BATTERY_LOW_LEVEL` = 0,2 ; `BATTERY_CRITICAL_LEVEL` = 0,1 (`PaceRules`).
 Un test par ligne de table (suite `PaceRules.test.ts`, lignes `charging`, `battery
 level`, `battery reserve`, `refusal reasons`).
 
