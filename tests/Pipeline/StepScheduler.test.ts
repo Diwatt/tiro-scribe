@@ -20,7 +20,7 @@ import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AsrEngine } from '@/InferenceModel/Asr';
 import { PcmSampleConverter } from '@/Math';
-import { AsrStep, StepQueue, StepGraph, StepScheduler, VadStep, WindowingStep, DefaultThrottlePreferences, ThrottlePolicy, ThrottleStopToken } from '@/Pipeline';
+import { AsrStep, StepQueue, StepGraph, StepScheduler, VadStep, WindowingStep, DefaultBudgetPreferences, BudgetPolicy, ThrottleStopToken } from '@/Pipeline';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
@@ -29,7 +29,7 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../helpers/mikroOrm';
-import { FakeDeviceSignals, FakeSchedulerClock, nominalSnapshot } from './Throttle/ThrottleTestHarness';
+import { FakeDeviceSignals, FakeBudgetClock, nominalSnapshot } from './ComputeBudget/ComputeBudgetTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
 
@@ -89,7 +89,7 @@ describe('StepScheduler', () => {
     const buildScheduler = (extraSteps: readonly Step[] = []): { scheduler: StepScheduler; asrStep: AsrStep } => {
         const steps = buildRealSteps();
         const registry = new StepGraph([...steps, ...extraSteps]);
-        const clock = new FakeSchedulerClock();
+        const clock = new FakeBudgetClock();
         const signals = new FakeDeviceSignals(nominalSnapshot());
 
         return {
@@ -99,7 +99,7 @@ describe('StepScheduler', () => {
                 encounterRepository,
                 makeLogger(),
                 signals,
-                new ThrottlePolicy(new DefaultThrottlePreferences()),
+                new BudgetPolicy(new DefaultBudgetPreferences()),
                 clock,
             ),
             asrStep: steps[2] as AsrStep,

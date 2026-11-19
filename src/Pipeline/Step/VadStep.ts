@@ -10,7 +10,7 @@ import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository
 import { AsrInputSource } from '../AsrInputSource';
 import type { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
 import { PipelineTimings } from '../PipelineTimings';
-import type { ThrottleStopToken } from '../Throttle/ThrottleStopToken';
+import type { ThrottleStopToken } from '../ComputeBudget/ThrottleStopToken';
 import type { Step } from './Step';
 import { StepResult } from './StepResult';
 

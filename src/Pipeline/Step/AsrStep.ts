@@ -13,7 +13,7 @@ import type { PcmSampleConverter } from '@/Math';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { RecordingSampleReader } from '../RecordingSampleReader';
-import type { ThrottleStopToken } from '../Throttle/ThrottleStopToken';
+import type { ThrottleStopToken } from '../ComputeBudget/ThrottleStopToken';
 import type { AsrEngineFactory } from './AsrEngineFactory';
 import type { Step } from './Step';
 import { StepResult } from './StepResult';

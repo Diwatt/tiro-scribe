@@ -7,17 +7,17 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { Step } from './Step';
 import type { StepGraph } from './StepGraph';
-import type { DeviceSignals } from './Throttle/DeviceSignals';
-import type { SchedulerClock } from './Throttle/SchedulerClock';
-import type { ThrottlePolicy } from './Throttle/ThrottlePolicy';
-import { ThrottleRegime } from './Throttle/ThrottleRegime';
-import { ThrottleStopToken } from './Throttle/ThrottleStopToken';
+import type { DeviceSignals } from './ComputeBudget/DeviceSignals';
+import type { BudgetClock } from './ComputeBudget/BudgetClock';
+import type { BudgetPolicy } from './ComputeBudget/BudgetPolicy';
+import { BudgetRegime } from './ComputeBudget/BudgetRegime';
+import { ThrottleStopToken } from './ComputeBudget/ThrottleStopToken';
 
 /**
  * StepScheduler - claims the next processable QueueItem whose step has a ready
  * unit, runs it and checkpoints through the step (cursor inside the step's Unit
  * of Work). The duty cycle (docs/plan-pipeline-live-differe.md § 4): before
- * every unit the device signals set the regime through ThrottlePolicy — Paused
+ * every unit the device signals set the regime through BudgetPolicy — Paused
  * stops the loop, the dosed modes measure the unit's duration and pause
  * proportionally through the injected clock. runAllProcessableNow skips the
  * budget but still respects the now rules (Severe-or-worse and the recording
@@ -35,8 +35,8 @@ export class StepScheduler {
         private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
         private readonly signals: DeviceSignals,
-        private readonly policy: ThrottlePolicy,
-        private readonly clock: SchedulerClock,
+        private readonly policy: BudgetPolicy,
+        private readonly clock: BudgetClock,
     ) {}
 
     /** Asks the running step to stop between units and the loop to drain no
@@ -111,14 +111,14 @@ export class StepScheduler {
 
     /** One reading of the device signals per unit: null means the loop stops
      * (Paused regime in the dosed mode, refused now rules in the now mode). */
-    private async currentRegimeOf(ignoresBudget: boolean): Promise<ThrottleRegime | null> {
+    private async currentRegimeOf(ignoresBudget: boolean): Promise<BudgetRegime | null> {
         const snapshot = await this.signals.getSnapshot();
         if (ignoresBudget) {
-            return this.policy.isNowRunAllowed(snapshot) ? ThrottleRegime.Full : null;
+            return this.policy.isNowRunAllowed(snapshot) ? BudgetRegime.Full : null;
         }
 
         const regime = this.policy.regimeOf(snapshot);
-        if (regime === ThrottleRegime.Paused) {
+        if (regime === BudgetRegime.Paused) {
             return null;
         }
 
@@ -127,8 +127,8 @@ export class StepScheduler {
 
     /** Duty cycle: the pause after a unit is that unit's measured duration
      * times the regime factor, capped by the policy. Full never waits. */
-    private async pauseBetweenUnits(regime: ThrottleRegime, unitDurationMs: number): Promise<void> {
-        if (regime === ThrottleRegime.Full) {
+    private async pauseBetweenUnits(regime: BudgetRegime, unitDurationMs: number): Promise<void> {
+        if (regime === BudgetRegime.Full) {
             return;
         }
         const pauseMs = this.policy.getPauseMsOf(regime, unitDurationMs);

@@ -6,7 +6,7 @@ import type { QueueItem } from '@/Entity/QueueItem';
 import { StepKey } from '@/Entity/StepKey';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
-import type { ThrottleStopToken } from '../Throttle/ThrottleStopToken';
+import type { ThrottleStopToken } from '../ComputeBudget/ThrottleStopToken';
 import type { Step } from './Step';
 import { StepResult } from './StepResult';
 
