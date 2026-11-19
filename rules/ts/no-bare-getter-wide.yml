@@ -1,7 +1,7 @@
 id: no-bare-getter-wide
 language: TypeScript
 severity: warning
-message: "Possible bare getter: zero-arg method with a return this.field somewhere - verify it deserves getXXX() (or is*/has*)"
+message: "Possible pass-through getter: a zero-arg method with a return this.field somewhere - an immutable value is a public readonly property read directly; a getXXX()/isXXX() method is kept only for private mutable or computed values"
 files:
   - "src/**"
   - "app/**"
