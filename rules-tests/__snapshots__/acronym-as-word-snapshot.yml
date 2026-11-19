@@ -1,0 +1,22 @@
+id: acronym-as-word
+snapshots:
+  "class ASRStep {}":
+    labels:
+    - source: ASRStep
+      style: primary
+      start: 6
+      end: 13
+    - source: class ASRStep {}
+      style: secondary
+      start: 0
+      end: 16
+  "class Loader { public loadHTTPUrl() { return 0; } }":
+    labels:
+    - source: loadHTTPUrl
+      style: primary
+      start: 22
+      end: 33
+    - source: public loadHTTPUrl() { return 0; }
+      style: secondary
+      start: 15
+      end: 49
