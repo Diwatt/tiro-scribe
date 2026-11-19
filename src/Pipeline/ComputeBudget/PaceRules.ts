@@ -40,10 +40,10 @@ export class PaceRules {
     public determinePace(state: DeviceState): PaceChoice {
         const pacing = this.getPacingOf(state);
         if (pacing !== Pace.Paused) {
-            return PaceChoice.create(pacing, null);
+            return new PaceChoice(pacing, null);
         }
 
-        return PaceChoice.create(pacing, this.getRefusalReasonOf(state));
+        return new PaceChoice(pacing, this.getRefusalReasonOf(state));
     }
 
     /** The refusal reason of a Paused pacing; a non-paused pacing carries

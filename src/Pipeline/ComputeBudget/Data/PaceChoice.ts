@@ -13,10 +13,6 @@ export class PaceChoice {
         public readonly reason: RefusedReason | null,
     ) {}
 
-    public static create(pace: Pace, reason: RefusedReason | null): PaceChoice {
-        return new PaceChoice(pace, reason);
-    }
-
     public getRefusedReason(): RefusedReason {
         if (this.reason == null) {
             throw new PipelineException('PaceChoice carries no refusal reason outside a paused pacing');
