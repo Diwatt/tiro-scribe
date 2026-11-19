@@ -1,11 +1,11 @@
 /**
- * ExpoDeviceSignals: thermal through the thermal-status module facade, charging
+ * ExpoDeviceSignals: thermal through the device-status module facade, charging
  * and power saver through expo-battery (mocked), recording through
  * RecordingWatch.
  */
 
 import { BatteryState } from 'expo-battery';
-import { DeviceThermalStatus, ThermalStatus as ModuleThermalStatus, ThermalStatusLevel } from 'thermal-status';
+import { DeviceStatus, ThermalStatus as ModuleThermalStatus, ThermalStatusLevel } from 'device-status';
 import { ExpoDeviceSignals } from '@/Pipeline/Throttle/ExpoDeviceSignals';
 import { ThermalStatus } from '@/Pipeline/Throttle/ThermalStatus';
 import { RecordingWatch } from '@/Pipeline/Throttle/RecordingWatch';
@@ -20,7 +20,7 @@ const { getPowerStateAsync } = jest.requireMock('expo-battery') as {
 };
 
 /** A facade fake that answers a fixed module snapshot. */
-class FakeThermalStatusFacade extends DeviceThermalStatus {
+class FakeDeviceStatusFacade extends DeviceStatus {
     public constructor(private readonly level: ThermalStatusLevel, private readonly measuredHeadroom: number | null) {
         super();
     }
@@ -40,7 +40,7 @@ describe('ExpoDeviceSignals', () => {
     });
 
     it('maps the module level onto the pipeline thermal status', async () => {
-        const signals = new ExpoDeviceSignals(recordingWatch, new FakeThermalStatusFacade(ThermalStatusLevel.Moderate, null));
+        const signals = new ExpoDeviceSignals(recordingWatch, new FakeDeviceStatusFacade(ThermalStatusLevel.Moderate, null));
 
         const snapshot = await signals.getSnapshot();
 
@@ -48,7 +48,7 @@ describe('ExpoDeviceSignals', () => {
     });
 
     it('keeps a measured headroom as measured (Android)', async () => {
-        const signals = new ExpoDeviceSignals(recordingWatch, new FakeThermalStatusFacade(ThermalStatusLevel.Light, 0.42));
+        const signals = new ExpoDeviceSignals(recordingWatch, new FakeDeviceStatusFacade(ThermalStatusLevel.Light, 0.42));
 
         const snapshot = await signals.getSnapshot();
 
@@ -57,7 +57,7 @@ describe('ExpoDeviceSignals', () => {
 
     it('charging is true when charging or full', async () => {
         getPowerStateAsync.mockResolvedValue({ batteryState: BatteryState.CHARGING, lowPowerMode: false });
-        const signals = new ExpoDeviceSignals(recordingWatch, new FakeThermalStatusFacade(ThermalStatusLevel.Nominal, null));
+        const signals = new ExpoDeviceSignals(recordingWatch, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
 
         const snapshot = await signals.getSnapshot();
 
@@ -66,7 +66,7 @@ describe('ExpoDeviceSignals', () => {
 
     it('the power saver reaches the snapshot (policy downgrade input)', async () => {
         getPowerStateAsync.mockResolvedValue({ batteryState: BatteryState.FULL, lowPowerMode: true });
-        const signals = new ExpoDeviceSignals(recordingWatch, new FakeThermalStatusFacade(ThermalStatusLevel.Nominal, null));
+        const signals = new ExpoDeviceSignals(recordingWatch, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
 
         const snapshot = await signals.getSnapshot();
 
@@ -74,7 +74,7 @@ describe('ExpoDeviceSignals', () => {
     });
 
     it('recording follows the watch', async () => {
-        const signals = new ExpoDeviceSignals(recordingWatch, new FakeThermalStatusFacade(ThermalStatusLevel.Nominal, null));
+        const signals = new ExpoDeviceSignals(recordingWatch, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
 
         recordingWatch.startRecording();
         const whileRecording = await signals.getSnapshot();
