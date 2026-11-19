@@ -1,8 +1,8 @@
-export { MelSpectrogramExtractor } from './MelSpectrogramExtractor';
-export type { MelSpectrogramExtractorInterface } from './MelSpectrogramExtractor';
+export { NativeMelSpectrogramExtractor } from './MelSpectrogramExtractor';
+export type { MelSpectrogramExtractor } from './MelSpectrogramExtractor';
 export { MelSpectrogram } from './MelSpectrogram';
 export { LogMelSpectrogramOptions } from './LogMelSpectrogramOptions';
 export { MelFilterBankOptions } from './MelFilterBankOptions';
 export { MelGeometryOptions } from './MelGeometryOptions';
-export { MelSpectrogramModule } from './MelSpectrogramModule';
-export type { MelSpectrogramModuleInterface } from './MelSpectrogramModule';
+export { NitroMelSpectrogramModule } from './MelSpectrogramModule';
+export type { MelSpectrogramModule } from './MelSpectrogramModule';

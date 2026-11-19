@@ -12,15 +12,15 @@
 import { SpectrogramException } from '@/Exception';
 import { MelFilterBankOptions } from '@/InferenceModel/Spectrogram';
 import { MelSpectrogram } from '@/InferenceModel/Spectrogram';
-import type { MelSpectrogramExtractorInterface } from '@/InferenceModel/Spectrogram';
+import type { MelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
 import { SpeakerMelSpectrogramExtractor } from '@/InferenceModel/Speaker/SpeakerMelSpectrogramExtractor';
 import { PcmSampleConverter } from '@/Math';
 
-const makeMelExtractor = (spectrogram: MelSpectrogram): MelSpectrogramExtractorInterface =>
+const makeMelExtractor = (spectrogram: MelSpectrogram): MelSpectrogramExtractor =>
     ({
         extractLogMelSpectrogram: jest.fn(),
         extractMelFilterBank: jest.fn().mockResolvedValue(spectrogram),
-    }) as unknown as MelSpectrogramExtractorInterface;
+    }) as unknown as MelSpectrogramExtractor;
 
 describe('SpeakerMelSpectrogramExtractor', () => {
     it('converts float PCM to int16 and hands it to the native extractor', async () => {

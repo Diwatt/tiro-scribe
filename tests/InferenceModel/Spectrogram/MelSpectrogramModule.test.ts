@@ -1,6 +1,6 @@
-import { LogMelSpectrogramOptions, MelFilterBankOptions, MelSpectrogramModule } from '@/InferenceModel/Spectrogram';
+import { LogMelSpectrogramOptions, MelFilterBankOptions, NitroMelSpectrogramModule } from '@/InferenceModel/Spectrogram';
 
-describe('MelSpectrogramModule', () => {
+describe('NitroMelSpectrogramModule', () => {
     let mockHybrid: { computeLogMelSpectrogram: jest.Mock; computeMelFilterBank: jest.Mock };
 
     jest.mock('mel-spectrogram', () => ({
@@ -12,7 +12,7 @@ describe('MelSpectrogramModule', () => {
             computeLogMelSpectrogram: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
             computeMelFilterBank: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
         };
-        const module = new MelSpectrogramModule();
+        const module = new NitroMelSpectrogramModule();
         const options = LogMelSpectrogramOptions.create(16000, 2, 10, 25, 0.97);
 
         await module.computeLogMelSpectrogram(options, new Uint8Array([1, 0, 0, 1]));
@@ -33,7 +33,7 @@ describe('MelSpectrogramModule', () => {
             computeLogMelSpectrogram: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
             computeMelFilterBank: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
         };
-        const module = new MelSpectrogramModule();
+        const module = new NitroMelSpectrogramModule();
         const options = MelFilterBankOptions.create(16000, 4, 10, 25);
 
         await module.computeMelFilterBank(options, new Uint8Array([255, 255, 0, 2]));

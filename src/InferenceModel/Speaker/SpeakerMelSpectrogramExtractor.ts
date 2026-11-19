@@ -3,8 +3,8 @@ import { SpectrogramException } from '@/Exception';
 import { PcmSampleConverter } from '@/Math';
 import { MelFilterBankOptions } from '../Spectrogram';
 import type { MelSpectrogram } from '../Spectrogram';
-import type { MelSpectrogramExtractorInterface } from '../Spectrogram';
-import { MelSpectrogramExtractor } from '../Spectrogram';
+import type { MelSpectrogramExtractor } from '../Spectrogram';
+import { NativeMelSpectrogramExtractor } from '../Spectrogram';
 
 /**
  * SpeakerMelSpectrogramExtractor - PCM float32 in, the mel spectrogram the
@@ -17,7 +17,7 @@ import { MelSpectrogramExtractor } from '../Spectrogram';
  */
 export class SpeakerMelSpectrogramExtractor {
     public constructor(
-        private readonly melExtractor: MelSpectrogramExtractorInterface,
+        private readonly melExtractor: MelSpectrogramExtractor,
         private readonly sampleConverter: PcmSampleConverter,
         private readonly options: MelFilterBankOptions = MelFilterBankOptions.create(),
     ) {}
@@ -64,5 +64,5 @@ export class SpeakerMelSpectrogramExtractor {
 
 Container.register(
     SpeakerMelSpectrogramExtractor,
-    () => new SpeakerMelSpectrogramExtractor(Container.get(MelSpectrogramExtractor), Container.get(PcmSampleConverter)),
+    () => new SpeakerMelSpectrogramExtractor(Container.get(NativeMelSpectrogramExtractor), Container.get(PcmSampleConverter)),
 );

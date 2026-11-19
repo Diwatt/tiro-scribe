@@ -73,13 +73,13 @@ export class Runtime {
             }
             case 'asr': {
                 const { Asr } = await import('./Model/Asr');
-                const { MelSpectrogramExtractor } = await import('./Spectrogram');
+                const { NativeMelSpectrogramExtractor } = await import('./Spectrogram');
 
                 return new Asr(
                     this.downloader,
                     await this.createExecuTorchRuntime(),
                     this.logger,
-                    Container.get(MelSpectrogramExtractor),
+                    Container.get(NativeMelSpectrogramExtractor),
                     Container.get(PcmSampleConverter),
                 );
             }

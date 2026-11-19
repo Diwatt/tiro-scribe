@@ -3,10 +3,10 @@ import { SpectrogramException } from '@/Exception';
 import type { MelFilterBankOptions } from './MelFilterBankOptions';
 import { MelSpectrogram } from './MelSpectrogram';
 import type { LogMelSpectrogramOptions } from './LogMelSpectrogramOptions';
-import type { MelSpectrogramModuleInterface } from './MelSpectrogramModule';
-import { MelSpectrogramModule } from './MelSpectrogramModule';
+import type { MelSpectrogramModule } from './MelSpectrogramModule';
+import { NitroMelSpectrogramModule } from './MelSpectrogramModule';
 
-export interface MelSpectrogramExtractorInterface {
+export interface MelSpectrogramExtractor {
     extractLogMelSpectrogram(
         pcm16Samples: Int16Array,
         options: LogMelSpectrogramOptions,
@@ -15,18 +15,18 @@ export interface MelSpectrogramExtractorInterface {
 }
 
 /**
- * MelSpectrogramExtractor – extracts mel spectrograms from 16-bit mono PCM
+ * NativeMelSpectrogramExtractor – extracts mel spectrograms from 16-bit mono PCM
  * through the native MelSpectrogram module. PCM leaves as little-endian
  * bytes; spectrograms come back row-major inside a MelSpectrogram.
  */
-export class MelSpectrogramExtractor implements MelSpectrogramExtractorInterface {
-    public constructor(private readonly nativeModule: MelSpectrogramModuleInterface) {}
+export class NativeMelSpectrogramExtractor implements MelSpectrogramExtractor {
+    public constructor(private readonly nativeModule: MelSpectrogramModule) {}
 
     public async extractLogMelSpectrogram(
         pcm16Samples: Int16Array,
         options: LogMelSpectrogramOptions,
     ): Promise<MelSpectrogram> {
-        const pcm16Bytes = MelSpectrogramExtractor.toLittleEndianBytes(pcm16Samples);
+        const pcm16Bytes = NativeMelSpectrogramExtractor.toLittleEndianBytes(pcm16Samples);
         const payload = await this.nativeModule.computeLogMelSpectrogram(options, pcm16Bytes);
 
         return MelSpectrogram.fromNative(payload, options.nbBands);
@@ -36,7 +36,7 @@ export class MelSpectrogramExtractor implements MelSpectrogramExtractorInterface
         pcm16Samples: Int16Array,
         options: MelFilterBankOptions,
     ): Promise<MelSpectrogram> {
-        const pcm16Bytes = MelSpectrogramExtractor.toLittleEndianBytes(pcm16Samples);
+        const pcm16Bytes = NativeMelSpectrogramExtractor.toLittleEndianBytes(pcm16Samples);
         const payload = await this.nativeModule.computeMelFilterBank(options, pcm16Bytes);
 
         return MelSpectrogram.fromNative(payload, options.nbBands);
@@ -51,4 +51,4 @@ export class MelSpectrogramExtractor implements MelSpectrogramExtractorInterface
     }
 }
 
-Container.register(MelSpectrogramExtractor, () => new MelSpectrogramExtractor(Container.get(MelSpectrogramModule)));
+Container.register(NativeMelSpectrogramExtractor, () => new NativeMelSpectrogramExtractor(Container.get(NitroMelSpectrogramModule)));
