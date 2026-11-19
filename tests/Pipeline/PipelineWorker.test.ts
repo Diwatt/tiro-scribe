@@ -332,7 +332,7 @@ describe('PipelineWorker', () => {
             killed.asrStep.runUnit(
                 encounter.getUuid(),
                 asr.getProcessingOffset(),
-                ComputeTarget.create(ExecutionBackend.Cpu),
+                new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
                 BorrowedModels.create(new Map([[AsrStep.MODEL_ID, killedEngine]])),
                 new AbortController().signal,
             ),
