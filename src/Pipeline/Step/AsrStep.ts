@@ -74,7 +74,7 @@ export class AsrStep implements Step {
             return cursor;
         }
 
-        const reader = await RecordingSampleReader.open(this.encryptedPathOf(encounter), this.sampleConverter);
+        const reader = await RecordingSampleReader.open(this.getEncryptedPathOf(encounter), this.sampleConverter);
         try {
             let newCursor = cursor;
             for (const window of remaining) {
@@ -184,7 +184,7 @@ export class AsrStep implements Step {
         return encounter;
     }
 
-    private encryptedPathOf(encounter: Encounter): string {
+    private getEncryptedPathOf(encounter: Encounter): string {
         const encryptedPath = encounter.getEncryptedAudioPaths()[0];
         if (encryptedPath == null || encryptedPath === '') {
             throw new PipelineException(`The encounter ${encounter.getUuid()} carries no encrypted audio path`);

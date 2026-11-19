@@ -36,7 +36,7 @@ export class NowComputeBudget extends AbstractComputeBudget {
             return BudgetAnswer.refused(RefusedReason.RecordingInProgress);
         }
 
-        return this.grantedOf(needs, snapshot);
+        return this.grant(needs, snapshot);
     }
 
     public async report(stepKey: StepKey, outcome: ComputeBudgetReport): Promise<void> {
