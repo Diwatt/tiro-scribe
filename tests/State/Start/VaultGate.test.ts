@@ -21,7 +21,7 @@ jest.mock('@/Database/Database', () => ({
 
 jest.mock('@/Database/SqlCipherConnection', () => ({
     SqlCipherConnection: {
-        databaseFileExists: jest.fn(),
+        exists: jest.fn(),
         deleteDatabaseFiles: jest.fn(),
     },
 }));
@@ -37,34 +37,34 @@ describe(VaultGate, () => {
     beforeEach(() => {
         jest.clearAllMocks();
         mockKeyfile.exists = jest.fn().mockResolvedValue(false);
-        jest.mocked(SqlCipherConnection.databaseFileExists).mockResolvedValue(false);
+        jest.mocked(SqlCipherConnection.exists).mockResolvedValue(false);
     });
 
     describe('getBootRoute', () => {
         it('routes to unlock when the keyfile and the database are both present', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(true);
-            jest.mocked(SqlCipherConnection.databaseFileExists).mockResolvedValue(true);
+            jest.mocked(SqlCipherConnection.exists).mockResolvedValue(true);
 
             expect(await createGate().getBootRoute()).toBe(VaultBootRoute.Unlock);
         });
 
         it('routes to first install when nothing is on disk', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(false);
-            jest.mocked(SqlCipherConnection.databaseFileExists).mockResolvedValue(false);
+            jest.mocked(SqlCipherConnection.exists).mockResolvedValue(false);
 
             expect(await createGate().getBootRoute()).toBe(VaultBootRoute.FirstInstall);
         });
 
         it('routes to recovery for a database without its keyfile (setup killed mid-onboarding)', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(false);
-            jest.mocked(SqlCipherConnection.databaseFileExists).mockResolvedValue(true);
+            jest.mocked(SqlCipherConnection.exists).mockResolvedValue(true);
 
             expect(await createGate().getBootRoute()).toBe(VaultBootRoute.Recovery);
         });
 
         it('routes to recovery for a keyfile without its database', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(true);
-            jest.mocked(SqlCipherConnection.databaseFileExists).mockResolvedValue(false);
+            jest.mocked(SqlCipherConnection.exists).mockResolvedValue(false);
 
             expect(await createGate().getBootRoute()).toBe(VaultBootRoute.Recovery);
         });
@@ -90,7 +90,7 @@ describe(VaultGate, () => {
         });
 
         it('refuses to create a vault when the database file already exists', async () => {
-            jest.mocked(SqlCipherConnection.databaseFileExists).mockResolvedValue(true);
+            jest.mocked(SqlCipherConnection.exists).mockResolvedValue(true);
 
             await expect(createGate().createVault()).rejects.toBeInstanceOf(VaultAlreadyPresentException);
             expect(Database.initialize).not.toHaveBeenCalled();
@@ -99,7 +99,7 @@ describe(VaultGate, () => {
         });
 
         it('creates a new vault after an explicit reset wiped the existing files', async () => {
-            jest.mocked(SqlCipherConnection.databaseFileExists).mockResolvedValueOnce(true);
+            jest.mocked(SqlCipherConnection.exists).mockResolvedValueOnce(true);
 
             const gate = createGate();
             await expect(gate.createVault()).rejects.toBeInstanceOf(VaultAlreadyPresentException);

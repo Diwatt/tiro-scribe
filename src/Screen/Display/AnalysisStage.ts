@@ -12,7 +12,7 @@ export class AnalysisStage {
         return new AnalysisStage(title, detail, state);
     }
 
-    public needsAnswer(): boolean {
+    public isAsking(): boolean {
         return this.state === StageState.Ask;
     }
 }

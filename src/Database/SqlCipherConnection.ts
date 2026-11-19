@@ -33,7 +33,7 @@ export class SqlCipherConnection {
     }
 
     /** Whether the encrypted database file exists on disk (recovery-path check). */
-    public static async databaseFileExists(databaseName: string): Promise<boolean> {
+    public static async exists(databaseName: string): Promise<boolean> {
         return SqlCipherConnection.databaseFile(databaseName).exists;
     }
 

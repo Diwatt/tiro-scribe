@@ -1,0 +1,22 @@
+id: boolean-method-prefix
+snapshots:
+  "class Session { public getIsIncognito(): boolean { return true; } }":
+    labels:
+    - source: "public getIsIncognito(): boolean { return true; }"
+      style: primary
+      start: 16
+      end: 65
+    - source: ": boolean"
+      style: secondary
+      start: 39
+      end: 48
+  "class Turn { public needsAnswer(): boolean { return true; } }":
+    labels:
+    - source: "public needsAnswer(): boolean { return true; }"
+      style: primary
+      start: 13
+      end: 59
+    - source: ": boolean"
+      style: secondary
+      start: 33
+      end: 42

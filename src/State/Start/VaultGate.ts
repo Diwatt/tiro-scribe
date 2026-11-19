@@ -35,7 +35,7 @@ export class VaultGate {
 
     public async getBootRoute(): Promise<VaultBootRoute> {
         const hasKeyfile = await this.keyfile.exists();
-        const hasDatabase = await SqlCipherConnection.databaseFileExists(this.appConfig.databaseName);
+        const hasDatabase = await SqlCipherConnection.exists(this.appConfig.databaseName);
         if (hasKeyfile !== hasDatabase) {
             this.logger.debug('[VaultGate] orphaned vault state detected', { hasKeyfile, hasDatabase });
 
@@ -62,7 +62,7 @@ export class VaultGate {
         the only copy of the session data and is never silently replaced. */
     private async refuseExistingVaultFiles(): Promise<void> {
         const hasKeyfile = await this.keyfile.exists();
-        const hasDatabase = await SqlCipherConnection.databaseFileExists(this.appConfig.databaseName);
+        const hasDatabase = await SqlCipherConnection.exists(this.appConfig.databaseName);
         if (hasKeyfile || hasDatabase) {
             this.logger.error('[VaultGate] refused to create a vault over existing files', { hasKeyfile, hasDatabase });
             throw new VaultAlreadyPresentException(
