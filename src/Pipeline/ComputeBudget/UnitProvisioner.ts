@@ -1,9 +1,9 @@
-import type { DeviceSignalSnapshot } from '../DeviceSignals/DeviceSignalSnapshot';
+import type { DeviceState } from '../DeviceState/DeviceState';
 import type { Clock } from '../Clock';
 import { BudgetAnswer, DeferredReason } from './Data/BudgetAnswer';
 import { ComputeTarget, ExecutionBackend } from './Data/ComputeTarget';
-import type { StepRequirements } from './Data/StepRequirements';
-import type { LoadedModelStore } from './LoadedModelStore';
+import type { StepNeeds } from './Data/StepNeeds';
+import type { ModelCache } from './ModelCache';
 
 /**
  * UnitProvisioner - the grant path shared by every budget, instead of an
@@ -15,27 +15,27 @@ import type { LoadedModelStore } from './LoadedModelStore';
  */
 export class UnitProvisioner {
     public constructor(
-        private readonly models: LoadedModelStore,
+        private readonly models: ModelCache,
         private readonly isAcceleratorAvailable: () => Promise<boolean>,
         private readonly clock: Clock,
         private readonly memoryRetryDelayMs: number,
     ) {}
 
-    public async provision(needs: StepRequirements, snapshot: DeviceSignalSnapshot): Promise<BudgetAnswer> {
-        const isMemoryOk = await this.models.ensureLoaded(needs, snapshot.memory);
+    public async provision(needs: StepNeeds, state: DeviceState): Promise<BudgetAnswer> {
+        const isMemoryOk = await this.models.loadWithinKnownMemory(needs, state.memory);
         if (!isMemoryOk) {
             return BudgetAnswer.deferred(DeferredReason.MemoryInsufficient, this.clock.sleep(this.memoryRetryDelayMs));
         }
 
-        return BudgetAnswer.granted(await this.getTargetOf(needs), this.models.borrow(needs.modelId));
+        return BudgetAnswer.granted(await this.getTargetOf(needs), this.models.lend(needs.modelId));
     }
 
     /** Ends the borrow of a reported unit: the store may evict again. */
-    public releaseBorrow(): void {
-        this.models.releaseBorrow();
+    public takeBackLoans(): void {
+        this.models.takeBackLoans();
     }
 
-    private async getTargetOf(needs: StepRequirements): Promise<ComputeTarget> {
+    private async getTargetOf(needs: StepNeeds): Promise<ComputeTarget> {
         if (!needs.canUseAccelerator || !(await this.isAcceleratorAvailable())) {
             return ComputeTarget.create(ExecutionBackend.Cpu);
         }

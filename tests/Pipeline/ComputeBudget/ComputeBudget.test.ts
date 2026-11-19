@@ -10,25 +10,25 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { StepKey } from '@/Entity/StepKey';
 import type { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
-import { ComputeBudgetReport } from '@/Pipeline/ComputeBudget/Data/ComputeBudgetReport';
-import { DeferredComputeBudget } from '@/Pipeline/ComputeBudget/DeferredComputeBudget';
-import { NowComputeBudget } from '@/Pipeline/ComputeBudget/NowComputeBudget';
-import { LoadedModelStore, type ModelLoader } from '@/Pipeline/ComputeBudget/LoadedModelStore';
+import { UnitReport } from '@/Pipeline/ComputeBudget/Data/UnitReport';
+import { BackgroundComputeBudget } from '@/Pipeline/ComputeBudget/BackgroundComputeBudget';
+import { OnDemandComputeBudget } from '@/Pipeline/ComputeBudget/OnDemandComputeBudget';
+import { ModelCache, type ModelLoader } from '@/Pipeline/ComputeBudget/ModelCache';
 import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
 import { DeferredReason, RefusedReason } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import { ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
-import { StepRequirements } from '@/Pipeline/ComputeBudget/Data/StepRequirements';
-import { BudgetPolicyDecisionMaker } from '@/Pipeline/ComputeBudget/BudgetPolicyDecisionMaker';
-import { BudgetPreferences } from '@/Pipeline/ComputeBudget/Data/BudgetPreferences';
-import { ThermalStatus } from '@/Pipeline/DeviceSignals/ThermalStatus';
-import { DeviceSignalSnapshot } from '@/Pipeline/DeviceSignals/DeviceSignalSnapshot';
-import { FakeClock, FakeDeviceSignals, memoryOf, nominalSnapshot, roomyMemory } from './ComputeBudgetTestHarness';
+import { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
+import { PaceRules } from '@/Pipeline/ComputeBudget/PaceRules';
+import { PaceSettings } from '@/Pipeline/ComputeBudget/Data/PaceSettings';
+import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
+import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
+import { FakeClock, FakeDeviceStateReader, memoryOf, nominalState, roomyMemory } from './ComputeBudgetTestHarness';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
-const noModelNeeds = (): StepRequirements => StepRequirements.create(null, 0, false);
-const asrNeeds = (): StepRequirements => StepRequirements.create('asr-model', 2_000_000_000, false);
-const heavyRequirements = (): StepRequirements => StepRequirements.create('model-b', 2_500_000_000, false);
+const noModelNeeds = (): StepNeeds => StepNeeds.create(null, 0, false);
+const asrNeeds = (): StepNeeds => StepNeeds.create('asr-model', 2_000_000_000, false);
+const heavyRequirements = (): StepNeeds => StepNeeds.create('model-b', 2_500_000_000, false);
 
 class CountingLoader implements ModelLoader {
     public readonly nbLoadsPerModel = new Map<string, number>();
@@ -42,92 +42,92 @@ class CountingLoader implements ModelLoader {
     public async unload(): Promise<void> {}
 }
 
-const preferencesOf = (isGentleDuringRecordingEnabled: boolean): BudgetPreferences => new BudgetPreferences(isGentleDuringRecordingEnabled);
+const preferencesOf = (isGentleDuringRecordingEnabled: boolean): PaceSettings => new PaceSettings(isGentleDuringRecordingEnabled);
 
-const gentleSnapshot = (): DeviceSignalSnapshot => {
-    return DeviceSignalSnapshot.create(ThermalStatus.Light, null, false, true, false, roomyMemory());
+const gentleState = (): DeviceState => {
+    return DeviceState.create(ThermalStatus.Light, null, false, true, false, roomyMemory());
 };
 
 describe('ComputeBudget', () => {
     describe('the duty-cycle pause', () => {
         it('a Gentle 20 s unit defers the next request by 20 s (the required fake-clock test)', async () => {
             const clock = new FakeClock();
-            const signals = new FakeDeviceSignals(gentleSnapshot());
-            const budget = new DeferredComputeBudget(
+            const signals = new FakeDeviceStateReader(gentleState());
+            const budget = new BackgroundComputeBudget(
                 signals,
-                new BudgetPolicyDecisionMaker(preferencesOf(true)),
+                new PaceRules(preferencesOf(true)),
                 clock,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, clock, DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, BackgroundComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            const granted = await budget.request(noModelNeeds());
+            const granted = await budget.askToRun(noModelNeeds());
             expect(granted.isGranted()).toBe(true);
-            await budget.report(StepKey.Vad, ComputeBudgetReport.create(20000, true));
+            await budget.recordFinishedUnit(StepKey.Vad, UnitReport.create(20000, true));
 
-            const deferred = await budget.request(noModelNeeds());
+            const deferred = await budget.askToRun(noModelNeeds());
 
             expect(deferred.isDeferred()).toBe(true);
             expect(deferred.reason).toBe(DeferredReason.DutyCyclePause);
-            await deferred.getUntil();
+            await deferred.getRetryAfter();
             expect(clock.pauses).toEqual([20000]);
         });
 
         it('the pause is capped at 30 s', async () => {
             const clock = new FakeClock();
-            const signals = new FakeDeviceSignals(gentleSnapshot());
-            const budget = new DeferredComputeBudget(
+            const signals = new FakeDeviceStateReader(gentleState());
+            const budget = new BackgroundComputeBudget(
                 signals,
-                new BudgetPolicyDecisionMaker(preferencesOf(true)),
+                new PaceRules(preferencesOf(true)),
                 clock,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, clock, DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, BackgroundComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            await budget.request(noModelNeeds());
-            await budget.report(StepKey.Vad, ComputeBudgetReport.create(60000, true));
+            await budget.askToRun(noModelNeeds());
+            await budget.recordFinishedUnit(StepKey.Vad, UnitReport.create(60000, true));
 
-            const deferred = await budget.request(noModelNeeds());
+            const deferred = await budget.askToRun(noModelNeeds());
 
             expect(deferred.isDeferred()).toBe(true);
-            await deferred.getUntil();
-            expect(clock.pauses).toEqual([BudgetPolicyDecisionMaker.MAX_PAUSE_MS]);
+            await deferred.getRetryAfter();
+            expect(clock.pauses).toEqual([PaceRules.MAX_PAUSE_MS]);
         });
 
         it('a unit in the Normal regime defers the next request by 10 % of its duration', async () => {
             const clock = new FakeClock();
-            const signals = new FakeDeviceSignals(nominalSnapshot());
-            const budget = new DeferredComputeBudget(
+            const signals = new FakeDeviceStateReader(nominalState());
+            const budget = new BackgroundComputeBudget(
                 signals,
-                new BudgetPolicyDecisionMaker(preferencesOf(true)),
+                new PaceRules(preferencesOf(true)),
                 clock,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, clock, DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, BackgroundComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            await budget.request(noModelNeeds());
-            await budget.report(StepKey.Vad, ComputeBudgetReport.create(10000, true));
+            await budget.askToRun(noModelNeeds());
+            await budget.recordFinishedUnit(StepKey.Vad, UnitReport.create(10000, true));
 
-            const deferred = await budget.request(noModelNeeds());
+            const deferred = await budget.askToRun(noModelNeeds());
 
             expect(deferred.isDeferred()).toBe(true);
-            await deferred.getUntil();
+            await deferred.getRetryAfter();
             expect(clock.pauses).toEqual([1000]);
         });
 
         it('the now budget never defers for a pause', async () => {
             const clock = new FakeClock();
-            const signals = new FakeDeviceSignals(nominalSnapshot());
-            const budget = new NowComputeBudget(
+            const signals = new FakeDeviceStateReader(nominalState());
+            const budget = new OnDemandComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, clock, NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, OnDemandComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            const granted = await budget.request(noModelNeeds());
-            await budget.report(StepKey.Vad, ComputeBudgetReport.create(20000, true));
+            const granted = await budget.askToRun(noModelNeeds());
+            await budget.recordFinishedUnit(StepKey.Vad, UnitReport.create(20000, true));
 
-            const next = await budget.request(noModelNeeds());
+            const next = await budget.askToRun(noModelNeeds());
 
             expect(granted.isGranted()).toBe(true);
             expect(next.isGranted()).toBe(true);
@@ -136,33 +136,33 @@ describe('ComputeBudget', () => {
     });
 
     describe('the now rules', () => {
-        it('the now budget refuses a Severe-or-worse snapshot', async () => {
-            const signals = new FakeDeviceSignals(
-                DeviceSignalSnapshot.create(ThermalStatus.Severe, null, false, true, false, roomyMemory()),
+        it('the now budget refuses a Severe-or-worse state', async () => {
+            const signals = new FakeDeviceStateReader(
+                DeviceState.create(ThermalStatus.Severe, null, false, true, false, roomyMemory()),
             );
-            const budget = new NowComputeBudget(
+            const budget = new OnDemandComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), OnDemandComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            const answer = await budget.request(noModelNeeds());
+            const answer = await budget.askToRun(noModelNeeds());
 
             expect(answer.isRefused()).toBe(true);
             expect(answer.reason).toBe(RefusedReason.ThermalSevereOrWorse);
         });
 
         it('the now budget refuses while a recording is in progress', async () => {
-            const signals = new FakeDeviceSignals(
-                DeviceSignalSnapshot.create(ThermalStatus.Nominal, null, true, true, false, roomyMemory()),
+            const signals = new FakeDeviceStateReader(
+                DeviceState.create(ThermalStatus.Nominal, null, true, true, false, roomyMemory()),
             );
-            const budget = new NowComputeBudget(
+            const budget = new OnDemandComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), OnDemandComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            const answer = await budget.request(noModelNeeds());
+            const answer = await budget.askToRun(noModelNeeds());
 
             expect(answer.isRefused()).toBe(true);
             expect(answer.reason).toBe(RefusedReason.RecordingInProgress);
@@ -172,16 +172,16 @@ describe('ComputeBudget', () => {
     describe('the model and memory checks', () => {
         it('a missing model loads once and stays loaded across requests', async () => {
             const loader = new CountingLoader();
-            const signals = new FakeDeviceSignals(nominalSnapshot());
-            const budget = new NowComputeBudget(
+            const signals = new FakeDeviceStateReader(nominalState());
+            const budget = new OnDemandComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), OnDemandComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            const granted = await budget.request(asrNeeds());
+            const granted = await budget.askToRun(asrNeeds());
             const models = granted.getModels();
-            const regranted = await budget.request(asrNeeds());
+            const regranted = await budget.askToRun(asrNeeds());
 
             expect(granted.isGranted()).toBe(true);
             expect(loader.nbLoadsPerModel.get('asr-model')).toBe(1);
@@ -192,16 +192,16 @@ describe('ComputeBudget', () => {
 
         it('a known memory-short reading defers without loading the model', async () => {
             const loader = new CountingLoader();
-            const signals = new FakeDeviceSignals(
-                DeviceSignalSnapshot.create(ThermalStatus.Nominal, null, false, true, false, memoryOf(1_000_000_000)),
+            const signals = new FakeDeviceStateReader(
+                DeviceState.create(ThermalStatus.Nominal, null, false, true, false, memoryOf(1_000_000_000)),
             );
-            const budget = new NowComputeBudget(
+            const budget = new OnDemandComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), OnDemandComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            const answer = await budget.request(asrNeeds());
+            const answer = await budget.askToRun(asrNeeds());
 
             expect(answer.isDeferred()).toBe(true);
             expect(answer.reason).toBe(DeferredReason.MemoryInsufficient);
@@ -210,16 +210,16 @@ describe('ComputeBudget', () => {
 
         it('an unknown memory reading never blocks a load', async () => {
             const loader = new CountingLoader();
-            const signals = new FakeDeviceSignals(
-                DeviceSignalSnapshot.create(ThermalStatus.Nominal, null, false, true, false, null),
+            const signals = new FakeDeviceStateReader(
+                DeviceState.create(ThermalStatus.Nominal, null, false, true, false, null),
             );
-            const budget = new NowComputeBudget(
+            const budget = new OnDemandComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), OnDemandComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            const answer = await budget.request(asrNeeds());
+            const answer = await budget.askToRun(asrNeeds());
 
             expect(answer.isGranted()).toBe(true);
             expect(loader.nbLoadsPerModel.get('asr-model')).toBe(1);
@@ -227,36 +227,36 @@ describe('ComputeBudget', () => {
 
         it('a borrowed model is never evicted before the report, and may be after', async () => {
             const loader = new CountingLoader();
-            const signals = new FakeDeviceSignals(
-                DeviceSignalSnapshot.create(ThermalStatus.Nominal, null, false, true, false, memoryOf(2_400_000_000)),
+            const signals = new FakeDeviceStateReader(
+                DeviceState.create(ThermalStatus.Nominal, null, false, true, false, memoryOf(2_400_000_000)),
             );
-            const budget = new NowComputeBudget(
+            const budget = new OnDemandComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), OnDemandComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            const grantedA = await budget.request(StepRequirements.create('model-a', 2_000_000_000, false));
+            const grantedA = await budget.askToRun(StepNeeds.create('model-a', 2_000_000_000, false));
             expect(grantedA.isGranted()).toBe(true);
 
             // while model-a is borrowed, model-b does not fit and model-a must not be evicted to make room
-            const deferredB = await budget.request(heavyRequirements());
+            const deferredB = await budget.askToRun(heavyRequirements());
             expect(deferredB.isDeferred()).toBe(true);
             expect(deferredB.reason).toBe(DeferredReason.MemoryInsufficient);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
 
             // the borrow keeps model-a loaded: it re-grants without reloading
-            const reGrantedA = await budget.request(StepRequirements.create('model-a', 2_000_000_000, false));
+            const reGrantedA = await budget.askToRun(StepNeeds.create('model-a', 2_000_000_000, false));
             expect(reGrantedA.isGranted()).toBe(true);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
 
             // after the report the borrow ends: model-b's demand evicts model-a
-            await budget.report(StepKey.Vad, ComputeBudgetReport.create(1000, true));
-            const deferredBAgain = await budget.request(heavyRequirements());
+            await budget.recordFinishedUnit(StepKey.Vad, UnitReport.create(1000, true));
+            const deferredBAgain = await budget.askToRun(heavyRequirements());
             expect(deferredBAgain.isDeferred()).toBe(true);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
 
-            const grantedAAgain = await budget.request(StepRequirements.create('model-a', 2_000_000_000, false));
+            const grantedAAgain = await budget.askToRun(StepNeeds.create('model-a', 2_000_000_000, false));
             expect(grantedAAgain.isGranted()).toBe(true);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(2);
         });
@@ -264,43 +264,43 @@ describe('ComputeBudget', () => {
 
     describe('the compute target', () => {
         it('the accelerator is taken when the step declares it possible and it is available', async () => {
-            const signals = new FakeDeviceSignals(nominalSnapshot());
-            const budget = new NowComputeBudget(
+            const signals = new FakeDeviceStateReader(nominalState());
+            const budget = new OnDemandComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => true, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => true, new FakeClock(), OnDemandComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            const answer = await budget.request(StepRequirements.create(null, 0, true));
+            const answer = await budget.askToRun(StepNeeds.create(null, 0, true));
 
             expect(answer.isGranted()).toBe(true);
             expect(answer.getTarget().backend).toBe(ExecutionBackend.Accelerator);
         });
 
         it('an accelerator demand with no available accelerator still grants on cpu', async () => {
-            const signals = new FakeDeviceSignals(nominalSnapshot());
-            const budget = new NowComputeBudget(
+            const signals = new FakeDeviceStateReader(nominalState());
+            const budget = new OnDemandComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), OnDemandComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            const answer = await budget.request(StepRequirements.create(null, 0, true));
+            const answer = await budget.askToRun(StepNeeds.create(null, 0, true));
 
             expect(answer.isGranted()).toBe(true);
             expect(answer.getTarget().backend).toBe(ExecutionBackend.Cpu);
         });
 
         it('a step without the accelerator possibility never reaches the probe', async () => {
-            const signals = new FakeDeviceSignals(nominalSnapshot());
+            const signals = new FakeDeviceStateReader(nominalState());
             const probe = jest.fn(async () => true);
-            const budget = new NowComputeBudget(
+            const budget = new OnDemandComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), probe, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), probe, new FakeClock(), OnDemandComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            const answer = await budget.request(StepRequirements.create(null, 0, false));
+            const answer = await budget.askToRun(StepNeeds.create(null, 0, false));
 
             expect(answer.isGranted()).toBe(true);
             expect(answer.getTarget().backend).toBe(ExecutionBackend.Cpu);
@@ -308,14 +308,14 @@ describe('ComputeBudget', () => {
         });
 
         it('the target always carries the only allowed thread count', async () => {
-            const signals = new FakeDeviceSignals(nominalSnapshot());
-            const budget = new NowComputeBudget(
+            const signals = new FakeDeviceStateReader(nominalState());
+            const budget = new OnDemandComputeBudget(
                 signals,
-                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => true, new FakeClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => true, new FakeClock(), OnDemandComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
-            const answer = await budget.request(StepRequirements.create(null, 0, true));
+            const answer = await budget.askToRun(StepNeeds.create(null, 0, true));
 
             expect(answer.getTarget().threads).toBe('default');
         });

@@ -1,14 +1,14 @@
-import { RecordingWatch } from '@/Pipeline/DeviceSignals/RecordingWatch';
+import { RecordingStatus } from '@/Pipeline/DeviceState/RecordingStatus';
 
-describe('RecordingWatch', () => {
+describe('RecordingStatus', () => {
     it('starts not recording', () => {
-        const watch = new RecordingWatch();
+        const watch = new RecordingStatus();
 
         expect(watch.isRecordingInProgress()).toBe(false);
     });
 
     it('startRecording flips the flag on', () => {
-        const watch = new RecordingWatch();
+        const watch = new RecordingStatus();
 
         watch.startRecording();
 
@@ -16,7 +16,7 @@ describe('RecordingWatch', () => {
     });
 
     it('stopRecording flips the flag back off', () => {
-        const watch = new RecordingWatch();
+        const watch = new RecordingStatus();
         watch.startRecording();
 
         watch.stopRecording();
