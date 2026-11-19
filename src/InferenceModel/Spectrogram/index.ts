@@ -3,6 +3,6 @@ export type { MelSpectrogramExtractor } from './MelSpectrogramExtractor';
 export { MelSpectrogram } from './MelSpectrogram';
 export { LogMelSpectrogramOptions } from './LogMelSpectrogramOptions';
 export { MelFilterBankOptions } from './MelFilterBankOptions';
-export { MelGeometryOptions } from './MelGeometryOptions';
+export { AbstractMelGeometryOptions } from './AbstractMelGeometryOptions';
 export { NitroMelSpectrogramModule } from './MelSpectrogramModule';
 export type { MelSpectrogramModule } from './MelSpectrogramModule';

@@ -1,13 +1,13 @@
 import { AudioFormat } from '@/Core/AudioFormat';
 import { SpectrogramException } from '@/Exception';
-import { MelGeometryOptions } from './MelGeometryOptions';
+import { AbstractMelGeometryOptions } from './AbstractMelGeometryOptions';
 
 /**
  * LogMelSpectrogramOptions – geometry of the normalized log-mel spectrogram
  * (ASR reference): 16 kHz, 10 ms shift, 25 ms window, 128 mel bands, 0.97
  * preemphasis.
  */
-export class LogMelSpectrogramOptions extends MelGeometryOptions {
+export class LogMelSpectrogramOptions extends AbstractMelGeometryOptions {
     public static readonly DEFAULT_SAMPLE_RATE_HZ = AudioFormat.SAMPLE_RATE_HZ;
     public static readonly DEFAULT_NB_BANDS = 128;
     public static readonly DEFAULT_FRAME_SHIFT_MS = 10;

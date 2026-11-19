@@ -1,11 +1,11 @@
 import { AudioFormat } from '@/Core/AudioFormat';
-import { MelGeometryOptions } from './MelGeometryOptions';
+import { AbstractMelGeometryOptions } from './AbstractMelGeometryOptions';
 
 /**
  * MelFilterBankOptions – geometry of the mel filter bank (speaker reference,
  * Kaldi-style fbank): 16 kHz, 10 ms shift, 25 ms window, 80 bands.
  */
-export class MelFilterBankOptions extends MelGeometryOptions {
+export class MelFilterBankOptions extends AbstractMelGeometryOptions {
     public static readonly DEFAULT_SAMPLE_RATE_HZ = AudioFormat.SAMPLE_RATE_HZ;
     public static readonly DEFAULT_NB_BANDS = 80;
     public static readonly DEFAULT_FRAME_SHIFT_MS = 10;

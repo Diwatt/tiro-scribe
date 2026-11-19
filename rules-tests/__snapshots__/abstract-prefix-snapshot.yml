@@ -1,0 +1,12 @@
+id: abstract-prefix
+snapshots:
+  "abstract class MelGeometryOptions {}":
+    labels:
+    - source: abstract class MelGeometryOptions {}
+      style: primary
+      start: 0
+      end: 36
+    - source: MelGeometryOptions
+      style: secondary
+      start: 15
+      end: 33
