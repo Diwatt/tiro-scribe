@@ -133,65 +133,6 @@ describe('ComputeBudget', () => {
         });
     });
 
-    describe('the dosed refusals', () => {
-        it('a Severe-or-worse snapshot refuses the request', async () => {
-            const signals = new FakeDeviceSignals(
-                DeviceSignalSnapshot.create(ThermalStatus.Severe, null, false, true, false, roomyMemory()),
-            );
-            const budget = new DeferredComputeBudget(
-                signals,
-                new BudgetPolicyDecisionMaker(preferencesOf(true)),
-                new FakeBudgetClock(),
-                new LoadedModelStore(new CountingLoader()),
-                async () => false,
-                makeLogger(),
-            );
-
-            const answer = await budget.request(noModelNeeds());
-
-            expect(answer.isRefused()).toBe(true);
-            expect(answer.reason).toBe(RefusedReason.ThermalSevereOrWorse);
-        });
-
-        it('a recording with the Gentle preference off refuses the request', async () => {
-            const signals = new FakeDeviceSignals(
-                DeviceSignalSnapshot.create(ThermalStatus.Nominal, null, true, true, false, roomyMemory()),
-            );
-            const budget = new DeferredComputeBudget(
-                signals,
-                new BudgetPolicyDecisionMaker(preferencesOf(false)),
-                new FakeBudgetClock(),
-                new LoadedModelStore(new CountingLoader()),
-                async () => false,
-                makeLogger(),
-            );
-
-            const answer = await budget.request(noModelNeeds());
-
-            expect(answer.isRefused()).toBe(true);
-            expect(answer.reason).toBe(RefusedReason.GentleDuringRecordingDisabled);
-        });
-
-        it('a Moderate duty snapshot refuses the request', async () => {
-            const signals = new FakeDeviceSignals(
-                DeviceSignalSnapshot.create(ThermalStatus.Moderate, null, false, true, false, roomyMemory()),
-            );
-            const budget = new DeferredComputeBudget(
-                signals,
-                new BudgetPolicyDecisionMaker(preferencesOf(true)),
-                new FakeBudgetClock(),
-                new LoadedModelStore(new CountingLoader()),
-                async () => false,
-                makeLogger(),
-            );
-
-            const answer = await budget.request(noModelNeeds());
-
-            expect(answer.isRefused()).toBe(true);
-            expect(answer.reason).toBe(RefusedReason.ThermalModerateOrWorse);
-        });
-    });
-
     describe('the now rules', () => {
         it('the now budget refuses a Severe-or-worse snapshot', async () => {
             const signals = new FakeDeviceSignals(

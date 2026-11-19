@@ -1,10 +1,9 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import type { StepKey } from '@/Entity/StepKey';
 import type { BudgetClock } from './BudgetClock';
-import { BudgetAnswer, DeferredReason, RefusedReason } from './Data/BudgetAnswer';
+import { BudgetAnswer, DeferredReason } from './Data/BudgetAnswer';
 import { AbstractComputeBudget } from './AbstractComputeBudget';
 import type { ComputeBudgetReport } from './Data/ComputeBudgetReport';
-import type { DeviceSignalSnapshot } from '../DeviceSignals/DeviceSignalSnapshot';
 import type { LoadedModelStore } from './LoadedModelStore';
 import type { BudgetPolicyDecisionMaker } from './BudgetPolicyDecisionMaker';
 import { BudgetPacing } from './Data/BudgetPacing';
@@ -35,26 +34,26 @@ export class DeferredComputeBudget extends AbstractComputeBudget {
         super(signals, models, isAcceleratorAvailable, logger);
     }
 
-    public async request(requirements: StepRequirements): Promise<BudgetAnswer> {
+    public async request(needs: StepRequirements): Promise<BudgetAnswer> {
         const snapshot = await this.signals.getSnapshot();
-        const refusalReason = this.getRefusalReasonOf(snapshot);
-        if (refusalReason != null) {
-            return BudgetAnswer.refused(refusalReason);
+        const choice = this.policy.choosePace(snapshot);
+        if (choice.pace === BudgetPacing.Paused) {
+            return BudgetAnswer.refused(choice.getRefusedReason());
         }
         if (this.pauseDueMs > 0) {
             return this.deferPauseDue();
         }
 
-        this.pacingOfLastUnit = this.policy.getPacingOf(snapshot);
+        this.pacingOfLastUnit = choice.pace;
 
-        return this.grant(requirements, snapshot);
+        return this.grant(needs, snapshot);
     }
 
     public async report(stepKey: StepKey, outcome: ComputeBudgetReport): Promise<void> {
         this.models.releaseBorrow();
         this.pauseDueMs = this.pacingOfLastUnit == null
             ? 0
-            : this.policy.computePauseMs(this.pacingOfLastUnit, outcome.durationMs);
+            : this.policy.getPauseAfter(this.pacingOfLastUnit, outcome.durationMs);
         this.pacingOfLastUnit = null;
         this.logger.debug('[DeferredComputeBudget] unit reported', {
             step: stepKey,
@@ -66,23 +65,6 @@ export class DeferredComputeBudget extends AbstractComputeBudget {
 
     protected memoryRetryDelay(): Promise<void> {
         return this.clock.wait(DeferredComputeBudget.MEMORY_RETRY_DELAY_MS);
-    }
-
-    /** The pacing's refusal, null when the loop may continue. */
-    private getRefusalReasonOf(snapshot: DeviceSignalSnapshot): RefusedReason | null {
-        if (this.policy.getPacingOf(snapshot) !== BudgetPacing.Paused) {
-            return null;
-        }
-        if (snapshot.isThermalSevereOrWorse()) {
-            return RefusedReason.ThermalSevereOrWorse;
-        }
-        if (snapshot.isRecordingInProgress) {
-            return snapshot.isThermalLightOrWorse()
-                ? RefusedReason.ThermalLightOrWorse
-                : RefusedReason.GentleDuringRecordingDisabled;
-        }
-
-        return RefusedReason.ThermalModerateOrWorse;
     }
 
     /** One way to wait: the pause becomes an until promise, consumed once. */

@@ -45,6 +45,7 @@ export { ExpoDeviceSignals } from './DeviceSignals/ExpoDeviceSignals';
 export { LoadedModelStore } from './ComputeBudget/LoadedModelStore';
 export type { ModelLoader } from './ComputeBudget/LoadedModelStore';
 export { NowComputeBudget } from './ComputeBudget/NowComputeBudget';
+export { PaceChoice } from './ComputeBudget/Data/PaceChoice';
 export { RecordingWatch } from './DeviceSignals/RecordingWatch';
 export { SystemBudgetClock } from './ComputeBudget/SystemBudgetClock';
 export { ThermalStatus } from './DeviceSignals/ThermalStatus';

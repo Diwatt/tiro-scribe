@@ -1,7 +1,9 @@
 import type { DeviceSignalSnapshot } from '../DeviceSignals/DeviceSignalSnapshot';
 import { ThermalStatus } from '../DeviceSignals/ThermalStatus';
+import { RefusedReason } from './Data/BudgetAnswer';
 import { BudgetPacing } from './Data/BudgetPacing';
 import type { BudgetPreferences } from './Data/BudgetPreferences';
+import { PaceChoice } from './Data/PaceChoice';
 
 /**
  * BudgetPolicyDecisionMaker - the decision table from the phone signals to a duty-cycle
@@ -22,7 +24,33 @@ export class BudgetPolicyDecisionMaker {
 
     public constructor(private readonly preferences: BudgetPreferences) {}
 
-    public getPacingOf(snapshot: DeviceSignalSnapshot): BudgetPacing {
+    /** The single pace decision with its refusal reason: the budget reads
+     * the choice and never re-derives a refusal. */
+    public choosePace(snapshot: DeviceSignalSnapshot): PaceChoice {
+        const pacing = this.getPacingOf(snapshot);
+        if (pacing !== BudgetPacing.Paused) {
+            return PaceChoice.create(pacing, null);
+        }
+
+        return PaceChoice.create(pacing, this.getRefusalReasonOf(snapshot));
+    }
+
+    /** The refusal reason of a Paused pacing; a non-paused pacing carries
+     * no reason. */
+    private getRefusalReasonOf(snapshot: DeviceSignalSnapshot): RefusedReason {
+        if (snapshot.isThermalSevereOrWorse()) {
+            return RefusedReason.ThermalSevereOrWorse;
+        }
+        if (snapshot.isRecordingInProgress) {
+            return snapshot.isThermalLightOrWorse()
+                ? RefusedReason.ThermalLightOrWorse
+                : RefusedReason.GentleDuringRecordingDisabled;
+        }
+
+        return RefusedReason.ThermalModerateOrWorse;
+    }
+
+    private getPacingOf(snapshot: DeviceSignalSnapshot): BudgetPacing {
         if (snapshot.isThermalSevereOrWorse()) {
             return BudgetPacing.Paused;
         }
@@ -37,7 +65,7 @@ export class BudgetPolicyDecisionMaker {
      * pacing factor (Gentle 1.0 means half of the time active), capped at
      * MAX_PAUSE_MS. Full and Paused never wait (the scheduler stops the queue
      * before asking a Paused pause). */
-    public computePauseMs(pacing: BudgetPacing, lastUnitDurationMs: number): number {
+    public getPauseAfter(pacing: BudgetPacing, lastUnitDurationMs: number): number {
         if (pacing === BudgetPacing.Gentle) {
             return this.getCappedPauseOf(lastUnitDurationMs, BudgetPolicyDecisionMaker.GENTLE_FACTOR);
         }
