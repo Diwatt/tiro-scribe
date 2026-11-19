@@ -45,7 +45,7 @@ export class DosedComputeBudget extends AbstractComputeBudget {
             return this.deferredPauseDueOf();
         }
 
-        this.regimeOfLastUnit = this.policy.regimeOf(snapshot);
+        this.regimeOfLastUnit = this.policy.getRegimeOf(snapshot);
 
         return this.grantedOf(needs, snapshot);
     }
@@ -70,7 +70,7 @@ export class DosedComputeBudget extends AbstractComputeBudget {
 
     /** The regime's refusal, null when the loop may continue. */
     private refusalReasonOf(snapshot: DeviceSignalSnapshot): RefusedReason | null {
-        if (this.policy.regimeOf(snapshot) !== BudgetRegime.Paused) {
+        if (this.policy.getRegimeOf(snapshot) !== BudgetRegime.Paused) {
             return null;
         }
         if (snapshot.isThermalSevereOrWorse()) {

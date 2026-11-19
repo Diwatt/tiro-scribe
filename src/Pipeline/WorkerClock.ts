@@ -2,5 +2,5 @@
  * budget report. The budget owns its own clock type; the worker only
  * measures. */
 export interface WorkerClock {
-    nowMs(): number;
+    getNowMs(): number;
 }

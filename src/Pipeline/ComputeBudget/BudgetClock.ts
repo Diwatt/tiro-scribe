@@ -4,7 +4,7 @@
  * fake clock (the required test: a 20 s unit in Gentle pauses 20 s).
  */
 export interface BudgetClock {
-    nowMs(): number;
+    getNowMs(): number;
 
     wait(durationMs: number): Promise<void>;
 }
