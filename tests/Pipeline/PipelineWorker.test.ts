@@ -19,13 +19,13 @@ import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
-import { AsrStep, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, BudgetPreferences, BudgetPolicyDecisionMaker } from '@/Pipeline';
+import { AsrStep, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, PaceSettings, PaceRules } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
-import { LoadedModelStore } from '@/Pipeline/ComputeBudget/LoadedModelStore';
+import { ModelCache } from '@/Pipeline/ComputeBudget/ModelCache';
 import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
-import { DeferredComputeBudget } from '@/Pipeline/ComputeBudget/DeferredComputeBudget';
+import { BackgroundComputeBudget } from '@/Pipeline/ComputeBudget/BackgroundComputeBudget';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -34,7 +34,7 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../helpers/mikroOrm';
-import { FakeClock, FakeDeviceSignals, nominalSnapshot } from './ComputeBudget/ComputeBudgetTestHarness';
+import { FakeClock, FakeDeviceStateReader, nominalState } from './ComputeBudget/ComputeBudgetTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
 
@@ -104,11 +104,11 @@ describe('PipelineWorker', () => {
                 registry,
                 queueItemRepository,
                 encounterRepository,
-                new DeferredComputeBudget(
-                    new FakeDeviceSignals(nominalSnapshot()),
-                    new BudgetPolicyDecisionMaker(new BudgetPreferences(false)),
+                new BackgroundComputeBudget(
+                    new FakeDeviceStateReader(nominalState()),
+                    new PaceRules(new PaceSettings(false)),
                     new FakeClock(),
-                    new UnitProvisioner(new LoadedModelStore(new TestModelLoader()), async () => false, new FakeClock(), DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
+                    new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new FakeClock(), BackgroundComputeBudget.MEMORY_RETRY_DELAY_MS),
                     makeLogger(),
                 ),
                 new FakeClock(),

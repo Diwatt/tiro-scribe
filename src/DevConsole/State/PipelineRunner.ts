@@ -6,16 +6,16 @@ import { NoActiveTherapistException } from '@/Exception';
 import { WhisperTranscriber } from '@/InferenceModel/Asr';
 import { Runtime } from '@/InferenceModel/Runtime';
 import { PcmSampleConverter } from '@/Math';
-import { AudioCutterPolicy, BudgetPreferences, ExpoDeviceSignals, SystemClock, BudgetPolicyDecisionMaker } from '@/Pipeline';
+import { AudioCutterPolicy, PaceSettings, ExpoDeviceStateReader, SystemClock, PaceRules } from '@/Pipeline';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
 import { StepGraph } from '@/Pipeline/StepGraph';
 import { StepQueue } from '@/Pipeline/StepQueue';
 import { PipelineWorker } from '@/Pipeline/PipelineWorker';
-import { DeferredComputeBudget } from '@/Pipeline/ComputeBudget/DeferredComputeBudget';
+import { BackgroundComputeBudget } from '@/Pipeline/ComputeBudget/BackgroundComputeBudget';
 import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
-import { LoadedModelStore } from '@/Pipeline/ComputeBudget/LoadedModelStore';
+import { ModelCache } from '@/Pipeline/ComputeBudget/ModelCache';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
@@ -28,7 +28,7 @@ import { RuntimeModelLoader } from '../Pipeline/RuntimeModelLoader';
  * PipelineRunner – DEV ONLY, the socle-lot demonstration: runs the pipeline
  * worker (vad → plan → asr per window, checkpoint + resume) over an encrypted
  * recording through the compute budget guichet. The engines are loaded once by
- * the LoadedModelStore and kept across units; the thermal policy uses the
+ * the ModelCache and kept across units; the thermal policy uses the
  * frozen turbo window (the grouping stays disabled until the WER validation).
  */
 export class PipelineRunner {
@@ -89,7 +89,7 @@ export class PipelineRunner {
 
     private async processQueueFor(encounter: Encounter): Promise<number> {
         const cutterPolicy = AudioCutterPolicy.createForAsr(WhisperTranscriber.WINDOW_MS);
-        const models = new LoadedModelStore(new RuntimeModelLoader(this.runtime));
+        const models = new ModelCache(new RuntimeModelLoader(this.runtime));
         const registry = new StepGraph([
             new VadStep(this.sampleConverter, cutterPolicy, this.spokenPhraseRepository, this.encounterRepository, this.logger),
             new WindowingStep(this.spokenPhraseRepository, this.asrWindowRepository, this.logger),
@@ -97,12 +97,12 @@ export class PipelineRunner {
         ]);
         const queue = new StepQueue(registry, this.queueItemRepository, this.encounterRepository);
         await queue.ensureQueueForEncounter(encounter);
-        const budget = new DeferredComputeBudget(
-            Container.get(ExpoDeviceSignals),
-            new BudgetPolicyDecisionMaker(Container.get(BudgetPreferences)),
+        const budget = new BackgroundComputeBudget(
+            Container.get(ExpoDeviceStateReader),
+            new PaceRules(Container.get(PaceSettings)),
             Container.get(SystemClock),
             // SAFETY: dev wiring - no accelerator probe exists yet, every unit grants on cpu
-            new UnitProvisioner(models, async () => false, Container.get(SystemClock), DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
+            new UnitProvisioner(models, async () => false, Container.get(SystemClock), BackgroundComputeBudget.MEMORY_RETRY_DELAY_MS),
             this.logger,
         );
         const worker = new PipelineWorker(

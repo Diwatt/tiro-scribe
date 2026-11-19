@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 /**
  * Compute-budget frontier - the pipeline and the steps import from
  * ComputeBudget/ only the guichet contract and its answer types: the
- * ComputeBudget interface (with its report), StepRequirements, BudgetAnswer,
+ * ComputeBudget interface (with its report), StepNeeds, BudgetAnswer,
  * ComputeTarget and BorrowedModels. Every device decision (signals, policy,
  * pacing, model cache, clocks) lives behind the budget and never crosses.
  */
@@ -20,8 +20,8 @@ const PIPELINE_SOURCES = [
 
 const ALLOWED_COMPUTE_BUDGET_IMPORTS = [
     'ComputeBudget/ComputeBudget',
-    'ComputeBudget/Data/ComputeBudgetReport',
-    'ComputeBudget/Data/StepRequirements',
+    'ComputeBudget/Data/UnitReport',
+    'ComputeBudget/Data/StepNeeds',
     'ComputeBudget/Data/BudgetAnswer',
     'ComputeBudget/Data/ComputeTarget',
     'ComputeBudget/BorrowedModels',
@@ -30,7 +30,7 @@ const ALLOWED_COMPUTE_BUDGET_IMPORTS = [
 const violationsOf = (content: string): string[] => {
     const importedLines = content
         .split('\n')
-        .filter((line) => /from '\.\/ComputeBudget\//.test(line) || /from '\.\.\/ComputeBudget\//.test(line) || /from '\.\/DeviceSignals\//.test(line) || /from '\.\.\/DeviceSignals\//.test(line));
+        .filter((line) => /from '\.\/ComputeBudget\//.test(line) || /from '\.\.\/ComputeBudget\//.test(line) || /from '\.\/DeviceState\//.test(line) || /from '\.\.\/DeviceState\//.test(line));
 
     return importedLines.filter((line) => !ALLOWED_COMPUTE_BUDGET_IMPORTS.some((allowed) => line.includes(allowed)));
 };
@@ -44,18 +44,18 @@ describe('compute-budget frontier', () => {
 
     it('flags the leaks the check exists for', () => {
         const offending = [
-            "import { BudgetPolicyDecisionMaker } from '../ComputeBudget/BudgetPolicyDecisionMaker';",
-            "import { LoadedModelStore } from './ComputeBudget/LoadedModelStore';",
-            "import { DosedComputeBudget } from '../ComputeBudget/DeferredComputeBudget';",
-            "import type { DeviceSignals } from '../DeviceSignals/DeviceSignals';",
-            "import { RecordingWatch } from '../DeviceSignals/RecordingWatch';",
-            "import { ThermalStatus } from './DeviceSignals/ThermalStatus';",
+            "import { PaceRules } from '../ComputeBudget/PaceRules';",
+            "import { ModelCache } from './ComputeBudget/ModelCache';",
+            "import { DosedComputeBudget } from '../ComputeBudget/BackgroundComputeBudget';",
+            "import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';",
+            "import { RecordingStatus } from '../DeviceState/RecordingStatus';",
+            "import { ThermalStatus } from './DeviceState/ThermalStatus';",
         ];
 
         for (const source of offending) {
             expect(violationsOf(source)).not.toEqual([]);
         }
-        expect(violationsOf("import { StepRequirements } from '../ComputeBudget/Data/StepRequirements';")).toEqual([]);
+        expect(violationsOf("import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';")).toEqual([]);
         expect(violationsOf("import type { BorrowedModels } from './ComputeBudget/BorrowedModels';")).toEqual([]);
     });
 });

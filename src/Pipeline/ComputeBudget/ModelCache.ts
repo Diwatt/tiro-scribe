@@ -1,6 +1,6 @@
 import { BorrowedModels } from './BorrowedModels';
-import type { DeviceMemorySignal } from '../DeviceSignals/DeviceMemorySignal';
-import type { StepRequirements } from './Data/StepRequirements';
+import type { DeviceMemorySignal } from '../DeviceState/DeviceMemorySignal';
+import type { StepNeeds } from './Data/StepNeeds';
 
 /** Loads a model by id on the budget's behalf and releases it at eviction:
  * the store keeps the loaded model until it can evict it. */
@@ -11,36 +11,36 @@ export interface ModelLoader {
 }
 
 /**
- * LoadedModelStore - the model lifecycle behind the budget (plan § 6): load
+ * ModelCache - the model lifecycle behind the budget (plan § 6): load
  * on first demand, hand out frozen borrows, evict only what is not borrowed.
  * Memory is judged from the caller's signal reading; a null (unknown) reading
  * never blocks a load - the thresholds are calibrated on device.
  */
-export class LoadedModelStore {
+export class ModelCache {
     private readonly loaded = new Map<string, unknown>();
     private readonly borrowed = new Set<string>();
 
     public constructor(private readonly loader: ModelLoader) {}
 
-    public async ensureLoaded(requirements: StepRequirements, memory: DeviceMemorySignal | null): Promise<boolean> {
-        if (requirements.modelId == null || this.loaded.has(requirements.modelId)) {
+    public async loadWithinKnownMemory(needs: StepNeeds, memory: DeviceMemorySignal | null): Promise<boolean> {
+        if (needs.modelId == null || this.loaded.has(needs.modelId)) {
             return true;
         }
-        if (this.isKnownToBeShortOf(requirements.estimatedRamBytes, memory)) {
+        if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
             await this.evictUnborrowed();
             // SAFETY: same reading - eviction can only free memory; a load that still fails the reading is deferred
-            if (this.isKnownToBeShortOf(requirements.estimatedRamBytes, memory)) {
+            if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
                 return false;
             }
         }
-        this.loaded.set(requirements.modelId, await this.loader.load(requirements.modelId));
+        this.loaded.set(needs.modelId, await this.loader.load(needs.modelId));
 
         return true;
     }
 
     /** The frozen borrow of one grant: nothing it holds can be evicted until
-     * releaseBorrow. */
-    public borrow(modelId: string | null): BorrowedModels {
+     * takeBackLoans. */
+    public lend(modelId: string | null): BorrowedModels {
         if (modelId != null) {
             this.borrowed.add(modelId);
         }
@@ -49,7 +49,7 @@ export class LoadedModelStore {
     }
 
     /** Ends the borrow: the store may evict again. */
-    public releaseBorrow(): void {
+    public takeBackLoans(): void {
         this.borrowed.clear();
     }
 

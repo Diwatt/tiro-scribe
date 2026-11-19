@@ -1,14 +1,14 @@
 import { Container } from '@/Core/Container';
 
 /**
- * BudgetPreferences - the user-facing settings the throttle policy reads,
+ * PaceSettings - the user-facing settings the throttle policy reads,
  * shipped as a value: Gentle during a recording is disabled until the
  * activation criterion is validated on the target device (a real ten-minute
  * recording under a Gentle treatment with zero missing samples). The settings
- * UI builds its own BudgetPreferences over this decision.
+ * UI builds its own PaceSettings over this decision.
  */
-export class BudgetPreferences {
+export class PaceSettings {
     public constructor(public readonly isGentleDuringRecordingEnabled: boolean) {}
 }
 
-Container.register(BudgetPreferences, () => new BudgetPreferences(false));
+Container.register(PaceSettings, () => new PaceSettings(false));

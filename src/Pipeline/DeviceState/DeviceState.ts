@@ -2,13 +2,13 @@ import type { DeviceMemorySignal } from './DeviceMemorySignal';
 import { ThermalStatus } from './ThermalStatus';
 
 /**
- * DeviceSignalSnapshot - one reading of the phone signals the budget consumes:
+ * DeviceState - one reading of the phone signals the budget consumes:
  * thermal status and headroom, the memory reading, charging and power saver,
  * the recording state. thermalHeadroom is normalized (0 = cool, 1.0 = the
  * SEVERE threshold) and null where the platform does not expose it; memory is
  * null where the module could not answer - unknown readings never block.
  */
-export class DeviceSignalSnapshot {
+export class DeviceState {
     private constructor(
         public readonly thermalStatus: ThermalStatus,
         public readonly thermalHeadroom: number | null,
@@ -25,8 +25,8 @@ export class DeviceSignalSnapshot {
         isCharging: boolean,
         isPowerSaverActive: boolean,
         memory: DeviceMemorySignal | null,
-    ): DeviceSignalSnapshot {
-        return new DeviceSignalSnapshot(
+    ): DeviceState {
+        return new DeviceState(
             thermalStatus,
             thermalHeadroom,
             isRecordingInProgress,

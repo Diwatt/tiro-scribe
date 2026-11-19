@@ -7,7 +7,7 @@ import { CursorUnit } from '@/Entity/CursorUnit';
 import type { StepKey } from '@/Entity/StepKey';
 import type { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
 import type { ComputeTarget } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
-import { StepRequirements } from '@/Pipeline/ComputeBudget/Data/StepRequirements';
+import { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
 import type { Step } from '@/Pipeline/Step';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 
@@ -149,7 +149,7 @@ export class FakeStep implements Step {
     public nbRunCalls = 0;
     public nbClearCalls = 0;
     public readonly isCoveredByExistingTranscription = false;
-    public readonly requirements = StepRequirements.create(null, 0, false);
+    public readonly needs = StepNeeds.create(null, 0, false);
 
     public constructor(
         public readonly key: StepKey,

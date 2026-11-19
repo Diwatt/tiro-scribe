@@ -181,7 +181,7 @@ describe('AsrStep', () => {
     it('declares its model needs to the budget', () => {
         const step = makeStep();
 
-        expect(step.requirements.modelId).toBe(AsrStep.MODEL_ID);
-        expect(step.requirements.canUseAccelerator).toBe(false);
+        expect(step.needs.modelId).toBe(AsrStep.MODEL_ID);
+        expect(step.needs.canUseAccelerator).toBe(false);
     });
 });
