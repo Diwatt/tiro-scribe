@@ -202,7 +202,7 @@ describe('StepQueue', () => {
 
             await queue.invalidateStep(encounter.getUuid(), StepKey.Asr);
 
-            // the legacy chain produced nothing: the whole vad branch is rebuilt
+            // the chain produced nothing: the whole vad branch is rebuilt
             for (const runner of [vad, plan, asr]) {
                 expect(runner.nbClearCalls).toBe(1);
             }

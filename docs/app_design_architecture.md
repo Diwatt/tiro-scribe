@@ -91,7 +91,7 @@ On each PCM buffer, two virtual paths:
   applies every migration above the stored version, each inside one transaction that also bumps
   `user_version` (a killed boot keeps either both or neither), and replays nothing on an up-to-date
   database. The MikroORM Migrator is deliberately not used (`@mikro-orm/migrations` not installed;
-  it expects migration files shipped in the bundle). Migration 1 = `LegacyQueueItemsPurge`
+  it expects migration files shipped in the bundle). Migration 1 = `PrePipelineQueueItemsPurge`
   (pre-step-pipeline `queue_items` rows purged, never converted — the per-step unique index would
   collide otherwise; see docs/plan-pipeline-live-differe.md § 7.1).
 - **Encryption:** the SQLite file is SQLCipher-encrypted (expo-sqlite SQLCipher build). The RAM-held key is applied as the **very first statement** of the connection (`PRAGMA key`, `SqlCipherConnection`), then probed with `PRAGMA schema_version` so a wrong key fails with SQLITE_NOTADB instead of surfacing later inside the ORM bootstrap. The key is random and never persisted in clear: the keyfile carries it encrypted under a password-derived key and under a recovery-code-derived key (PBKDF2-SHA256, `DatabaseKeyfile`, cf. docs/AUTH_GATED_BOOT.md). Build invariants (cipher active, FTS5 present) are verified on dev startups only.

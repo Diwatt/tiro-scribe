@@ -135,7 +135,7 @@ export class QueueItem extends QueueItemSchema.class {
         return this.metadata;
     }
 
-    /** Deprecated: the legacy pipeline stage column, kept read-only for old databases. */
+    /** Deprecated: the pre-pipeline stage column, kept read-only for old databases. */
     public getPipelineStage(): PipelineStage {
         return this.pipelineStage;
     }
@@ -208,7 +208,7 @@ export class QueueItem extends QueueItemSchema.class {
         this.metadata = value;
     }
 
-    /** Deprecated: the legacy pipeline stage column, nothing new may write it. */
+    /** Deprecated: the pre-pipeline stage column, nothing new may write it. */
     public setPipelineStage(value: PipelineStage): void {
         this.pipelineStage = value;
     }
