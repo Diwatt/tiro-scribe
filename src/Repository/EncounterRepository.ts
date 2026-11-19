@@ -1,14 +1,13 @@
+import type { EntityName, EntityRepository } from '@mikro-orm/core';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import type { EntityRepository, EntityName } from '@mikro-orm/core';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Encounter } from '@/Entity/Encounter';
-import { Therapist } from '@/Entity/Therapist';
-import type { SpeechTurn } from '@/Entity/Transcription';
-import type { Transcription } from '@/Entity/Transcription';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
+import { Therapist } from '@/Entity/Therapist';
+import type { SpeechTurn, Transcription } from '@/Entity/Transcription';
 import { EncounterNotFound } from '@/Exception/EncounterNotFound';
 import { AbstractRepository } from './AbstractRepository';
 
@@ -188,6 +187,39 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return this.transcriptionRepository.findOne({ encounterId: encounter.uuid });
     }
 
+    /** Deletes the transcription row of the encounter: an invalidation replay
+     * starts from an empty row, so stale turns never survive a model change. */
+    public async deleteTranscriptionOf(encounterId: string): Promise<void> {
+        await this.transcriptionRepository.nativeDelete({ encounterId });
+    }
+
+    /** Finds or creates the transcription row and replaces the turns of one
+     * window: the asr step's window checkpoint. A replay replaces the turns of
+     * a window by range, never duplicating. */
+    public async replaceWindowTurns(
+        encounter: Encounter,
+        modelName: string,
+        modelVersion: string,
+        windowIndex: number,
+        turns: SpeechTurn[],
+    ): Promise<void> {
+        const existing = await this.findTranscriptionOf(encounter);
+        const row =
+            existing ??
+            this.transcriptionRepository.create({
+                encounterId: encounter.getUuid(),
+                modelName,
+                modelVersion,
+                speechTurns: [],
+            });
+        row.setModelName(modelName);
+        row.setModelVersion(modelVersion);
+        row.replaceWindowTurns(windowIndex, turns);
+        const em = this.getEntityManager();
+        em.persist(row);
+        await em.flush();
+    }
+
     /** Whether a transcription row exists for the encounter. */
     public async existsTranscriptionOf(encounterId: string): Promise<boolean> {
         return (await this.transcriptionRepository.findOne({ encounterId })) !== null;
@@ -210,7 +242,9 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
      * Encounter -> Repository -> Transcription -> Encounter and break schema discovery;
      * the repository is therefore resolved by entity name. */
     private get transcriptionRepository(): EntityRepository<Transcription> {
-        return this.getEntityManager().getRepository<Transcription>('Transcription' as unknown as EntityName<Transcription>);
+        return this.getEntityManager().getRepository<Transcription>(
+            'Transcription' as unknown as EntityName<Transcription>,
+        );
     }
 
     private get logger(): AppLogger {

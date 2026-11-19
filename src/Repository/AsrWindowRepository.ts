@@ -11,6 +11,10 @@ export class AsrWindowRepository extends AbstractRepository<AsrWindow> {
         return this.find({ encounterId }, { orderBy: { windowIndex: 'asc' } });
     }
 
+    public async findAtIndex(encounterId: string, windowIndex: number): Promise<AsrWindow | null> {
+        return this.findOne({ encounterId, windowIndex });
+    }
+
     public async existsAtIndex(encounterId: string, windowIndex: number): Promise<boolean> {
         return (await this.findOne({ encounterId, windowIndex })) != null;
     }
