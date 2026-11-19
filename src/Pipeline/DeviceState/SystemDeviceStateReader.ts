@@ -62,36 +62,45 @@ export class SystemDeviceStateReader implements DeviceStateReader {
      * plugged never transitions), on the next battery-state event, or after
      * the guard delay when the listener is unavailable (docs.expo.dev/
      * versions/latest/sdk/battery: addBatteryStateListener,
-     * getBatteryStateAsync). The subscription is always removed. */
+     * getBatteryStateAsync). The subscription is removed in every case: an
+     * event, the initial reading, or a guard delay that wins the race. */
     public async whenCharging(): Promise<void> {
-        const chargingEvent = new Promise<void>((resolve) => {
-            let subscription: Battery.Subscription | null = null;
-            const settle = (): void => {
-                subscription?.remove();
-                resolve();
-            };
-            try {
-                subscription = Battery.addBatteryStateListener(({ batteryState }) => {
-                    if (SystemDeviceStateReader.isChargingOf(batteryState)) {
-                        settle();
+        let subscription: Battery.Subscription | null = null;
+        try {
+            await Promise.race([
+                new Promise<void>((resolve) => {
+                    const settle = (): void => {
+                        subscription?.remove();
+                        subscription = null;
+                        resolve();
+                    };
+                    try {
+                        subscription = Battery.addBatteryStateListener(({ batteryState }) => {
+                            if (SystemDeviceStateReader.isChargingOf(batteryState)) {
+                                settle();
+                            }
+                        });
+                    } catch {
+                        // listener unavailable (Expo Go, missing native module): the
+                        // guard delay alone resolves the wait
                     }
-                });
-            } catch {
-                // listener unavailable (Expo Go, missing native module): the
-                // guard delay alone resolves the wait
-            }
-            Battery.getBatteryStateAsync()
-                .then((batteryState) => {
-                    if (SystemDeviceStateReader.isChargingOf(batteryState)) {
-                        settle();
-                    }
-                })
-                .catch(() => {
-                    // initial reading failed: the event or the guard delay decides
-                });
-        });
-
-        await Promise.race([chargingEvent, this.clock.sleep(SystemDeviceStateReader.CHARGING_WAIT_FALLBACK_MS)]);
+                    Battery.getBatteryStateAsync()
+                        .then((batteryState) => {
+                            if (SystemDeviceStateReader.isChargingOf(batteryState)) {
+                                settle();
+                            }
+                        })
+                        .catch(() => {
+                            // initial reading failed: the event or the guard delay decides
+                        });
+                }),
+                this.clock.sleep(SystemDeviceStateReader.CHARGING_WAIT_FALLBACK_MS),
+            ]);
+        } finally {
+            // SAFETY: the closures above may hold an open subscription; the null seen here is the control-flow view only
+            (subscription as Battery.Subscription | null)?.remove();
+            subscription = null;
+        }
     }
 
     private static isChargingOf(batteryState: Battery.BatteryState): boolean {

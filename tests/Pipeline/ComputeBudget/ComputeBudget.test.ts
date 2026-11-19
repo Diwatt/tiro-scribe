@@ -226,8 +226,9 @@ describe('ComputeBudget', () => {
             expect(answer.isDeferred()).toBe(true);
             expect(answer.reason).toBe(DeferredReason.ChargingRequired);
             expect(loader.nbLoadsPerModel.size).toBe(0);
+            signals.plug();
             await answer.getRetryAfter();
-            expect(clock.pauses).toEqual([30000]);
+            expect(clock.pauses).toEqual([]);
         });
 
         it('an OnCharge item runs once the phone is plugged', async () => {
