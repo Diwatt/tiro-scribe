@@ -8,7 +8,7 @@ import type { PcmSampleConverter } from '@/Math';
  * samples requested out of one open decrypted recording, strictly sequentially:
  * samples read past the request stay in a carry buffer for the next read, so
  * the recording is consumed once even when windows are transcribed one by one.
- * Every request starts at or after the consumed position - never backwards.
+ * Every request starts at or after the read position - never backwards.
  */
 export class RecordingSampleReader {
     public static async open(encryptedPath: string, sampleConverter: PcmSampleConverter): Promise<RecordingSampleReader> {
@@ -50,9 +50,9 @@ export class RecordingSampleReader {
         return slice;
     }
 
-    /** The sample position the stream is consumed up to: the consumer judges
-     * a rewind against it (a rewind needs a fresh reader). */
-    public getConsumedStartSample(): number {
+    /** The sample position the stream was read up to: the consumer judges a
+     * reopen against it (past it, the reader is re-opened, never rewound). */
+    public getReadPosition(): number {
         return this.carryStart;
     }
 

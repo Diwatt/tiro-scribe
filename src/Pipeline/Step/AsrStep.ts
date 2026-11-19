@@ -85,7 +85,7 @@ export class AsrStep implements Step {
         }
 
         const startSample = Math.round(AudioFormat.getNbSamplesOf(window.getStartMs()));
-        await this.rewindReaderIfBehind(encounterId, startSample);
+        await this.reopenReaderIfPast(encounterId, startSample);
         const reader = await this.getOpenReader(encounterId, encounter);
         await this.transcribeWindow(encounter, engine, language, reader, window, startSample);
 
@@ -200,12 +200,12 @@ export class AsrStep implements Step {
         return encounter;
     }
 
-    /** A retry of an already-read window rewinds, another encounter's unit
-     * cross-reads: both close the held reader, the next open restarts the
-     * recording from its beginning (the reader is strictly sequential). */
-    private async rewindReaderIfBehind(encounterId: string, startSample: number): Promise<void> {
+    /** A window behind the read position, or another encounter's unit: both
+     * close the held reader and the next open restarts the recording from its
+     * beginning - the reader never rewinds. */
+    private async reopenReaderIfPast(encounterId: string, startSample: number): Promise<void> {
         const isAnotherEncounter = this.reader != null && this.readerEncounterId !== encounterId;
-        const isBehind = this.reader != null && this.reader.getConsumedStartSample() > startSample;
+        const isBehind = this.reader != null && this.reader.getReadPosition() > startSample;
         if (isAnotherEncounter || isBehind) {
             await this.releaseResources();
         }
