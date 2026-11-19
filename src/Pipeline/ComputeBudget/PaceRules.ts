@@ -44,9 +44,9 @@ export class PaceRules {
      * and never re-derives a refusal. */
     public determinePace(state: DeviceState, mode: ExecutionMode): PaceDecision {
         if (mode === ExecutionMode.Now) {
-            return this.nowDecisionOf(state);
+            return this.getNowDecisionOf(state);
         }
-        const decision = this.paceOf(state);
+        const decision = this.getPaceOf(state);
         if (!decision.isRun()) {
             return decision;
         }
@@ -66,10 +66,10 @@ export class PaceRules {
      * before asking a Paused pause). */
     public getPauseAfter(pace: Pace, lastUnitDurationMs: number): number {
         if (pace === Pace.Gentle) {
-            return this.cappedPauseOf(lastUnitDurationMs, PaceRules.GENTLE_FACTOR);
+            return this.getCappedPauseOf(lastUnitDurationMs, PaceRules.GENTLE_FACTOR);
         }
         if (pace === Pace.Normal) {
-            return this.cappedPauseOf(lastUnitDurationMs, PaceRules.NORMAL_FACTOR);
+            return this.getCappedPauseOf(lastUnitDurationMs, PaceRules.NORMAL_FACTOR);
         }
 
         return 0;
@@ -80,7 +80,7 @@ export class PaceRules {
      * Severe-or-worse, the recording priority and a nearly dead battery still
      * refuse (a user demand must not kill the phone). Full carries no duty
      * pause, so a granted now unit never waits. */
-    private nowDecisionOf(state: DeviceState): PaceDecision {
+    private getNowDecisionOf(state: DeviceState): PaceDecision {
         if (state.isThermalSevereOrWorse()) {
             return PaceDecision.refuse(RefusedReason.ThermalSevereOrWorse);
         }
@@ -94,22 +94,22 @@ export class PaceRules {
         return PaceDecision.run(Pace.Full);
     }
 
-    private paceOf(state: DeviceState): PaceDecision {
+    private getPaceOf(state: DeviceState): PaceDecision {
         if (state.isThermalSevereOrWorse()) {
             return PaceDecision.refuse(RefusedReason.ThermalSevereOrWorse);
         }
         if (state.isRecordingInProgress) {
-            return this.paceWhileRecording(state);
+            return this.getPaceWhileRecording(state);
         }
 
-        return this.paceWhileIdle(state);
+        return this.getPaceWhileIdle(state);
     }
 
-    private cappedPauseOf(lastUnitDurationMs: number, factor: number): number {
+    private getCappedPauseOf(lastUnitDurationMs: number, factor: number): number {
         return Math.min(Math.round(lastUnitDurationMs * factor), PaceRules.MAX_PAUSE_MS);
     }
 
-    private paceWhileRecording(state: DeviceState): PaceDecision {
+    private getPaceWhileRecording(state: DeviceState): PaceDecision {
         if (state.isThermalLightOrWorse()) {
             return PaceDecision.refuse(RefusedReason.ThermalLightOrWorse);
         }
@@ -123,11 +123,11 @@ export class PaceRules {
             return PaceDecision.refuse(RefusedReason.GentleDuringRecordingDisabled);
         }
 
-        return this.slowDownIfStrained(state, Pace.Gentle);
+        return this.getStrainedDecisionOf(state, Pace.Gentle);
     }
 
-    private paceWhileIdle(state: DeviceState): PaceDecision {
-        const thermalDecision = this.thermalPaceWhileIdle(state);
+    private getPaceWhileIdle(state: DeviceState): PaceDecision {
+        const thermalDecision = this.getThermalPaceWhileIdle(state);
         if (thermalDecision.isRefuse()) {
             return thermalDecision;
         }
@@ -138,15 +138,15 @@ export class PaceRules {
             return thermalDecision.getPace() === Pace.Normal ? PaceDecision.run(Pace.Full) : thermalDecision;
         }
 
-        return this.applyBatteryLimits(state, thermalDecision.getPace());
+        return this.getBatteryLimitedDecisionOf(state, thermalDecision.getPace());
     }
 
-    private thermalPaceWhileIdle(state: DeviceState): PaceDecision {
+    private getThermalPaceWhileIdle(state: DeviceState): PaceDecision {
         if (state.thermalStatus === ThermalStatus.Nominal) {
-            return this.slowDownIfStrained(state, Pace.Normal);
+            return this.getStrainedDecisionOf(state, Pace.Normal);
         }
         if (state.thermalStatus === ThermalStatus.Light) {
-            return this.slowDownIfStrained(state, Pace.Gentle);
+            return this.getStrainedDecisionOf(state, Pace.Gentle);
         }
 
         return PaceDecision.refuse(RefusedReason.ThermalModerateOrWorse);
@@ -155,12 +155,12 @@ export class PaceRules {
     /** On battery: one level down between the downgrade and the low level,
      * Paused under the low level; an unknown level never adjusts. A battery
      * pause carries the battery reason, never a thermal one. */
-    private applyBatteryLimits(state: DeviceState, pace: Pace): PaceDecision {
+    private getBatteryLimitedDecisionOf(state: DeviceState, pace: Pace): PaceDecision {
         if (state.isOnBatteryBelow(PaceRules.BATTERY_LOW_LEVEL)) {
             return PaceDecision.refuse(RefusedReason.BatteryLow);
         }
         if (state.isOnBatteryBelow(PaceRules.BATTERY_DOWNGRADE_LEVEL)) {
-            return PaceRules.slowedDownDecision(PaceRules.slowDownOneLevel(pace), RefusedReason.BatteryLow);
+            return PaceRules.getSlowedDownDecision(PaceRules.getOneLevelDown(pace), RefusedReason.BatteryLow);
         }
 
         return PaceDecision.run(pace);
@@ -170,32 +170,32 @@ export class PaceRules {
      * past the downgrade threshold or the power saver is on: slow before the
      * next level is crossed. A strain that pauses carries its own reason -
      * the headroom or the power saver, never a thermal or battery level. */
-    private slowDownIfStrained(state: DeviceState, pace: Pace): PaceDecision {
+    private getStrainedDecisionOf(state: DeviceState, pace: Pace): PaceDecision {
         if (!this.isStrained(state)) {
             return PaceDecision.run(pace);
         }
 
-        return PaceRules.slowedDownDecision(PaceRules.slowDownOneLevel(pace), PaceRules.strainReasonOf(state));
+        return PaceRules.getSlowedDownDecision(PaceRules.getOneLevelDown(pace), PaceRules.getStrainReasonOf(state));
     }
 
     private isStrained(state: DeviceState): boolean {
         return state.hasThermalHeadroomAbove(PaceRules.HEADROOM_DOWNGRADE_THRESHOLD) || state.isPowerSaverActive;
     }
 
-    private static strainReasonOf(state: DeviceState): RefusedReason {
+    private static getStrainReasonOf(state: DeviceState): RefusedReason {
         return state.hasThermalHeadroomAbove(PaceRules.HEADROOM_DOWNGRADE_THRESHOLD)
             ? RefusedReason.ThermalHeadroomStrained
             : RefusedReason.PowerSaverActive;
     }
 
     /** The single one-level slow-down: Normal -> Gentle, Gentle -> Paused. */
-    private static slowDownOneLevel(pace: Pace): Pace {
+    private static getOneLevelDown(pace: Pace): Pace {
         return pace === Pace.Normal ? Pace.Gentle : Pace.Paused;
     }
 
     /** A slowed-down pace stays runnable on Gentle; reaching Paused carries
      * the caller's reason. */
-    private static slowedDownDecision(slowedPace: Pace, reason: RefusedReason): PaceDecision {
+    private static getSlowedDownDecision(slowedPace: Pace, reason: RefusedReason): PaceDecision {
         return slowedPace === Pace.Paused ? PaceDecision.refuse(reason) : PaceDecision.run(slowedPace);
     }
 }
