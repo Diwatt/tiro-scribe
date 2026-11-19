@@ -45,7 +45,7 @@ class CountingLoader implements ModelLoader {
 const preferencesOf = (isGentleDuringRecordingEnabled: boolean): PaceSettings => new PaceSettings(isGentleDuringRecordingEnabled);
 
 const gentleState = (): DeviceState => {
-    return DeviceState.create(ThermalStatus.Light, null, false, false, false, 1.0, roomyMemory());
+    return new DeviceState(ThermalStatus.Light, null, false, false, false, 1.0, roomyMemory());
 };
 
 describe('ComputeBudget', () => {
@@ -138,7 +138,7 @@ describe('ComputeBudget', () => {
     describe('the battery rules', () => {
         it('a duty battery under the low level refuses with the battery reason', async () => {
             const signals = new FakeDeviceStateReader(
-                DeviceState.create(ThermalStatus.Nominal, null, false, false, false, 0.1, roomyMemory()),
+                new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.1, roomyMemory()),
             );
             const budget = new BackgroundComputeBudget(
                 signals,
@@ -156,7 +156,7 @@ describe('ComputeBudget', () => {
 
         it('the now budget refuses below the critical battery level', async () => {
             const signals = new FakeDeviceStateReader(
-                DeviceState.create(ThermalStatus.Nominal, null, false, false, false, 0.05, roomyMemory()),
+                new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.05, roomyMemory()),
             );
             const budget = new OnDemandComputeBudget(
                 signals,
@@ -172,7 +172,7 @@ describe('ComputeBudget', () => {
 
         it('the now budget ignores the battery level while charging', async () => {
             const signals = new FakeDeviceStateReader(
-                DeviceState.create(ThermalStatus.Nominal, null, false, true, false, 0.05, roomyMemory()),
+                new DeviceState(ThermalStatus.Nominal, null, false, true, false, 0.05, roomyMemory()),
             );
             const budget = new OnDemandComputeBudget(
                 signals,
@@ -187,7 +187,7 @@ describe('ComputeBudget', () => {
 
         it('the now budget never adjusts on an unknown battery level', async () => {
             const signals = new FakeDeviceStateReader(
-                DeviceState.create(ThermalStatus.Nominal, null, false, false, false, null, roomyMemory()),
+                new DeviceState(ThermalStatus.Nominal, null, false, false, false, null, roomyMemory()),
             );
             const budget = new OnDemandComputeBudget(
                 signals,
@@ -204,7 +204,7 @@ describe('ComputeBudget', () => {
     describe('the now rules', () => {
         it('the now budget refuses a Severe-or-worse state', async () => {
             const signals = new FakeDeviceStateReader(
-                DeviceState.create(ThermalStatus.Severe, null, false, false, false, 1.0, roomyMemory()),
+                new DeviceState(ThermalStatus.Severe, null, false, false, false, 1.0, roomyMemory()),
             );
             const budget = new OnDemandComputeBudget(
                 signals,
@@ -220,7 +220,7 @@ describe('ComputeBudget', () => {
 
         it('the now budget refuses while a recording is in progress', async () => {
             const signals = new FakeDeviceStateReader(
-                DeviceState.create(ThermalStatus.Nominal, null, true, false, false, 1.0, roomyMemory()),
+                new DeviceState(ThermalStatus.Nominal, null, true, false, false, 1.0, roomyMemory()),
             );
             const budget = new OnDemandComputeBudget(
                 signals,
@@ -259,7 +259,7 @@ describe('ComputeBudget', () => {
         it('a known memory-short reading defers without loading the model', async () => {
             const loader = new CountingLoader();
             const signals = new FakeDeviceStateReader(
-                DeviceState.create(ThermalStatus.Nominal, null, false, false, false, 1.0, memoryOf(1_000_000_000)),
+                new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, memoryOf(1_000_000_000)),
             );
             const budget = new OnDemandComputeBudget(
                 signals,
@@ -277,7 +277,7 @@ describe('ComputeBudget', () => {
         it('an unknown memory reading never blocks a load', async () => {
             const loader = new CountingLoader();
             const signals = new FakeDeviceStateReader(
-                DeviceState.create(ThermalStatus.Nominal, null, false, false, false, 1.0, null),
+                new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, null),
             );
             const budget = new OnDemandComputeBudget(
                 signals,
@@ -294,7 +294,7 @@ describe('ComputeBudget', () => {
         it('a borrowed model is never evicted before the report, and may be after', async () => {
             const loader = new CountingLoader();
             const signals = new FakeDeviceStateReader(
-                DeviceState.create(ThermalStatus.Nominal, null, false, false, false, 1.0, memoryOf(2_400_000_000)),
+                new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, memoryOf(2_400_000_000)),
             );
             const budget = new OnDemandComputeBudget(
                 signals,

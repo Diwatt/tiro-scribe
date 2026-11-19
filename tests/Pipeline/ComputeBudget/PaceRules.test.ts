@@ -18,7 +18,7 @@ const stateOf = (
     isCharging: boolean,
     isPowerSaverActive: boolean,
     batteryLevel: number | null,
-): DeviceState => DeviceState.create(thermalStatus, headroom, isRecordingInProgress, isCharging, isPowerSaverActive, batteryLevel, null);
+): DeviceState => new DeviceState(thermalStatus, headroom, isRecordingInProgress, isCharging, isPowerSaverActive, batteryLevel, null);
 
 describe('PaceRules', () => {
     describe('outside a recording, thermal', () => {
