@@ -158,7 +158,7 @@ export class FakeStep implements Step {
         public readonly modelVersion = 'fake@1',
         private readonly isReady: (encounterId: string, fromOffset: number) => Promise<boolean> = async (_encounterId, fromOffset) => fromOffset < 1,
         private readonly hasProducedOutput: (encounterId: string) => Promise<boolean> = async () => false,
-        needs: StepNeeds = new StepNeeds(null, 0, false, false),
+        needs: StepNeeds = new StepNeeds({ modelId: null, estimatedRamBytes: 0, canUseAccelerator: false }),
     ) {
         this.needs = needs;
     }

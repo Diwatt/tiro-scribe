@@ -14,6 +14,7 @@ export enum DeferredReason {
     DutyCyclePause = 'duty-cycle-pause',
     MemoryInsufficient = 'memory-insufficient',
     ChargingRequired = 'charging-required',
+    WaitingForRecording = 'waiting-for-recording',
 }
 
 /** Why a request was refused: reason values serve the logs only, never a decision. */

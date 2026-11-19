@@ -33,6 +33,8 @@ export { SystemClock } from './SystemClock';
 export { PaceRules } from './ComputeBudget/PaceRules';
 export { Pace } from './ComputeBudget/Data/Pace';
 export { PaceSettings } from './ComputeBudget/Data/PaceSettings';
+export { ProcessingProfile } from './ProcessingProfile';
+export { ProcessingProfileKind } from './ProcessingProfile';
 export { BorrowedModels } from './ComputeBudget/BorrowedModels';
 export type { ComputeBudget } from './ComputeBudget/ComputeBudget';
 export { UnitReport } from './ComputeBudget/Data/UnitReport';

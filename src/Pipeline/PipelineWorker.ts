@@ -106,7 +106,7 @@ export class PipelineWorker {
         const controller = new AbortController();
         this.running = controller;
         try {
-            const answer = await this.budget.askToRun(step.needs);
+            const answer = await this.budget.askToRun(step.needs, item.getExecutionMode());
             if (answer.isRefused()) {
                 this.logger.info('[PipelineWorker] budget refused the unit', { step: step.key, reason: answer.reason });
 

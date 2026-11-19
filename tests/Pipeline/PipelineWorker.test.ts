@@ -19,7 +19,7 @@ import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
-import { AsrStep, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, PaceSettings, PaceRules } from '@/Pipeline';
+import { AsrStep, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, PaceSettings, PaceRules, ProcessingProfile } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
@@ -158,7 +158,7 @@ describe('PipelineWorker', () => {
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         asrWindowRepository = em.getRepository(AsrWindow) as unknown as AsrWindowRepository;
         engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
-        await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository).ensureQueueForEncounter(encounter);
+        await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
         await em.flush();
 
         // Every open gets a fresh reader: each step opens the recording on its own, as in production.
@@ -285,7 +285,7 @@ describe('PipelineWorker', () => {
                 return fromOffset < 1 && (asr?.getProcessingOffset() ?? 0) > 0;
             },
         );
-        await new StepQueue(new StepGraph([...buildRealSteps(), enrichment]), queueItemRepository, encounterRepository).ensureQueueForEncounter(
+        await new StepQueue(new StepGraph([...buildRealSteps(), enrichment]), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(
             encounter,
         );
         expect(await queueItemRepository.find({ encounterId: encounter.getUuid() })).toHaveLength(4);
@@ -383,7 +383,7 @@ describe('PipelineWorker', () => {
             const expectedTurns = await persistedTurns();
             expect(expectedTurns.length).toBe(2);
 
-            await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository).ensureQueueForEncounter(encounter);
+            await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
 
             for (const step of [StepKey.Vad, StepKey.Windowing, StepKey.Asr]) {
                 const item = await itemOf(step);
@@ -400,7 +400,7 @@ describe('PipelineWorker', () => {
 
         it('replaces the whole transcript when asr is invalidated on an already-transcribed encounter', async () => {
             await seedExistingTranscript();
-            const queue = new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository);
+            const queue = new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default());
             await queue.ensureQueueForEncounter(encounter);
 
             await queue.invalidateStep(encounter.getUuid(), StepKey.Asr);

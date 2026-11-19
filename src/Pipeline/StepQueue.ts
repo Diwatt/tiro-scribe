@@ -1,5 +1,4 @@
 import type { Encounter } from '@/Entity/Encounter';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import type { StepKey } from '@/Entity/StepKey';
@@ -7,6 +6,7 @@ import type { Transcription } from '@/Entity/Transcription';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { StepGraph } from './StepGraph';
+import type { ProcessingProfile } from './ProcessingProfile';
 
 /**
  * StepQueue - creates the QueueItem of every registered step for an
@@ -14,7 +14,9 @@ import type { StepGraph } from './StepGraph';
  * backfills existing encounters so a step added later gets its item too. The
  * record step has no item: the recorder owns its own state. Steps and their
  * cursor units come from the injected StepGraph — the queue knows no step
- * by name. Owns the invalidation reset: a model-version change rewinds the
+ * by name. The execution mode written on each item comes from the injected
+ * ProcessingProfile (plan § 3): one source of truth per item, the budget
+ * applies it. Owns the invalidation reset: a model-version change rewinds the
  * changed step and every declared descendant.
  */
 export class StepQueue {
@@ -22,6 +24,7 @@ export class StepQueue {
         private readonly graph: StepGraph,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly encounterRepository: EncounterRepository,
+        private readonly profile: ProcessingProfile,
     ) {}
 
     public async ensureQueueForEncounter(encounter: Encounter): Promise<void> {
@@ -38,7 +41,7 @@ export class StepQueue {
                 encounter.getEncryptedAudioPaths()[0] ?? '',
                 step.key,
                 step.cursorUnit,
-                step.needs.isOnChargeOnly ? ExecutionMode.OnCharge : ExecutionMode.Background,
+                this.profile.getModeOf(step.key),
             );
             // An already-transcribed encounter never re-runs its already-covered
             // steps: only an invalidation (which replaces the whole transcript)

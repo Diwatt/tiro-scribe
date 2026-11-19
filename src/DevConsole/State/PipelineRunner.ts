@@ -6,7 +6,7 @@ import { NoActiveTherapistException } from '@/Exception';
 import { WhisperTranscriber } from '@/InferenceModel/Asr';
 import { Runtime } from '@/InferenceModel/Runtime';
 import { PcmSampleConverter } from '@/Math';
-import { AudioCutterPolicy, PaceSettings, ExpoDeviceStateReader, SystemClock, PaceRules } from '@/Pipeline';
+import { AudioCutterPolicy, PaceSettings, ExpoDeviceStateReader, SystemClock, PaceRules, ProcessingProfile } from '@/Pipeline';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
@@ -95,7 +95,7 @@ export class PipelineRunner {
             new WindowingStep(this.spokenPhraseRepository, this.asrWindowRepository, this.logger),
             new AsrStep(this.sampleConverter, this.asrWindowRepository, this.encounterRepository, this.logger),
         ]);
-        const queue = new StepQueue(registry, this.queueItemRepository, this.encounterRepository);
+        const queue = new StepQueue(registry, this.queueItemRepository, this.encounterRepository, Container.get(ProcessingProfile));
         await queue.ensureQueueForEncounter(encounter);
         const budget = new BackgroundComputeBudget(
             Container.get(ExpoDeviceStateReader),

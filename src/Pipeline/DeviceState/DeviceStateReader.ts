@@ -7,4 +7,10 @@ import type { DeviceState } from './DeviceState';
  */
 export interface DeviceStateReader {
     read(): Promise<DeviceState>;
+
+    /** Resolves once the phone is charging (checked first - an already
+     * plugged phone never transitions), on the next battery-state event, or
+     * after the implementation's guard delay when the platform listener is
+     * unavailable. Always resolves: the deferred unit re-asks after it. */
+    whenCharging(): Promise<void>;
 }
