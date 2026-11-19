@@ -50,6 +50,12 @@ export class RecordingSampleReader {
         return slice;
     }
 
+    /** The sample position the stream is consumed up to: the consumer judges
+     * a rewind against it (a rewind needs a fresh reader). */
+    public getConsumedStartSample(): number {
+        return this.carryStart;
+    }
+
     public async close(): Promise<void> {
         await this.reader.close();
         this.dropCarriedSamples();

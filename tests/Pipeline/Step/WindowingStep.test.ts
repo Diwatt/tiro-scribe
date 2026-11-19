@@ -64,14 +64,16 @@ describe('WindowingStep', () => {
         return windows.map((window) => [window.getWindowIndex(), window.getStartMs(), window.getEndMs()]);
     };
 
-    it('emits one window per speech run and reports no ready unit once covered', async () => {
+    it('emits one window per unit and reports no ready unit once covered', async () => {
         await addRun(0, 5000);
         await addRun(6000, 11000);
 
         await expect(step.isUnitReady(encounter.getUuid(), 0)).resolves.toBe(true);
-        const newCursor = await runSlot(0);
+        const firstCursor = await runSlot(0);
+        const secondCursor = await runSlot(firstCursor);
 
-        expect(newCursor).toBe(2);
+        expect(firstCursor).toBe(1);
+        expect(secondCursor).toBe(2);
         expect(await windowBounds()).toEqual([
             [0, 0, 5000],
             [1, 6000, 11000],

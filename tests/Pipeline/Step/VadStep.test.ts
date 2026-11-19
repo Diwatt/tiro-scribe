@@ -1,8 +1,8 @@
 /**
- * VadStep tests: the deferred vad pass persists the phrase map with a
- * checkpoint per closed run, and a mid-stream kill resumes with ONE full
- * sequential replay — the card ends up identical to an uninterrupted run, to
- * the millisecond, and the total reads stay linear (never one read per run).
+ * VadStep tests: the deferred vad pass persists ONE closed run per unit (the
+ * worker consults the budget between runs), and every unit replays the stream
+ * from the beginning (deterministic VAD rebuild) — the card ends up identical
+ * to an uninterrupted run, to the millisecond.
  */
 
 import { ENTITY_CLASSES } from '@/Entity';
@@ -30,6 +30,7 @@ jest.mock('secure-recorder', () => ({
 }));
 
 const mockReader = { current: null as StepTestReader | null };
+const openReaders: StepTestReader[] = [];
 
 const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
 const CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
@@ -78,26 +79,41 @@ describe('VadStep', () => {
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
         vad = new StepTestVad(SPEC_PROBABILITIES);
         step = new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger());
-        mockReader.current = new StepTestReader(CHUNKS);
-        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => Promise.resolve(mockReader.current?.asReader()));
+        openReaders.length = 0;
+        // Every open gets a fresh reader: each unit re-opens the recording on its own, as in production.
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {
+            const reader = new StepTestReader(CHUNKS);
+            openReaders.push(reader);
+            mockReader.current = reader;
+
+            return Promise.resolve(reader.asReader());
+        });
     });
 
     afterEach(async () => {
         await orm.close(true);
     });
 
-    it('persists one speech run per closed cut and covers the whole file', async () => {
-        const coveredMs = await runSlot(step, vad, 0);
+    it('persists one closed run per unit and covers the whole file over consecutive units', async () => {
+        const firstCursor = await runSlot(step, vad, 0);
 
-        const runs = await persistedRuns();
-        expect(runs.length).toBeGreaterThanOrEqual(1);
-        for (const run of runs) {
-            expect(run.endMs).toBeGreaterThan(run.startMs);
-            expect(run.endMs).toBeLessThanOrEqual(STREAM_DURATION_MS);
-        }
-        // the pass covered the whole stream: the cursor is its duration
-        expect(coveredMs).toBe(STREAM_DURATION_MS);
+        // one unit: exactly one run persisted, the cursor sits on its end
+        expect((await persistedRuns()).length).toBe(1);
+        expect(firstCursor).toBeGreaterThan(0);
+        expect(firstCursor).toBeLessThan(STREAM_DURATION_MS);
         expect(vad.reset).toHaveBeenCalled();
+
+        let cursor = firstCursor;
+        while (cursor < STREAM_DURATION_MS) {
+            const next = await runSlot(step, vad, cursor);
+            if (next === cursor) {
+                throw new Error('the vad unit stopped advancing');
+            }
+            cursor = next;
+        }
+
+        // the units together covered the whole stream: the cursor is its duration
+        expect(cursor).toBe(STREAM_DURATION_MS);
     });
 
     it('a unit is ready while the file is not covered, and none once covered', async () => {
@@ -109,7 +125,7 @@ describe('VadStep', () => {
     });
 
     describe('resume after a mid-stream kill', () => {
-        it('replays the stream once and ends with the exact uninterrupted card', async () => {
+        it('replays the stream per unit and ends with the exact uninterrupted card', async () => {
             const referenceVad = new StepTestVad(SPEC_PROBABILITIES);
             const referenceStep = new VadStep(
                 new PcmSampleConverter(),
@@ -118,16 +134,17 @@ describe('VadStep', () => {
                 encounterRepository,
                 makeLogger(),
             );
-            mockReader.current = new StepTestReader(CHUNKS);
-            (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => Promise.resolve(mockReader.current?.asReader()));
-            await runSlot(referenceStep, referenceVad, 0);
+            let referenceCursor = 0;
+            while (referenceCursor < STREAM_DURATION_MS) {
+                referenceCursor = await runSlot(referenceStep, referenceVad, referenceCursor);
+            }
             const expected = await persistedRuns();
 
-            // Fresh tables, a vad killed mid-second-run, then the resume.
+            // Fresh tables, a vad killed before any run closes: the unit persists nothing.
             await orm.em.nativeDelete(SpokenPhrase, {});
             await orm.em.flush();
 
-            const killedVad = new StepTestVad(SPEC_PROBABILITIES, 150);
+            const killedVad = new StepTestVad(SPEC_PROBABILITIES, 30);
             const killedStep = new VadStep(
                 new PcmSampleConverter(),
                 TEST_POLICY,
@@ -135,23 +152,34 @@ describe('VadStep', () => {
                 encounterRepository,
                 makeLogger(),
             );
-            mockReader.current = new StepTestReader(CHUNKS);
-            const killedReader = mockReader.current;
+            const killedReader = new StepTestReader(CHUNKS);
             (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => Promise.resolve(killedReader.asReader()));
             await expect(runSlot(killedStep, killedVad, 0)).rejects.toThrow('vad killed mid-stream');
-            // the interrupted pass already persisted the runs it closed before dying
-            expect((await persistedRuns()).length).toBeGreaterThan(0);
+            expect(await persistedRuns()).toEqual([]);
+            expect(killedReader.servedBytes).toBeLessThan(STREAM_BYTES);
 
-            mockReader.current = new StepTestReader(CHUNKS);
-            const resumeReader = mockReader.current;
-            (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => Promise.resolve(resumeReader.asReader()));
-            await runSlot(step, vad, 0);
+            // the resume replays the stream once per unit until the file is covered
+            const resumeReaders: StepTestReader[] = [];
+            (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {
+                const reader = new StepTestReader(CHUNKS);
+                resumeReaders.push(reader);
+
+                return Promise.resolve(reader.asReader());
+            });
+            let cursor = 0;
+            while (cursor < STREAM_DURATION_MS) {
+                const next = await runSlot(step, vad, cursor);
+                if (next === cursor) {
+                    throw new Error('the vad unit stopped advancing');
+                }
+                cursor = next;
+            }
 
             expect(await persistedRuns()).toEqual(expected);
-
-            // One full sequential replay for the resume: exactly the stream bytes, never one read per run.
-            expect(resumeReader.servedBytes).toBe(STREAM_BYTES);
-            expect(killedReader.servedBytes).toBeLessThan(STREAM_BYTES);
+            // one replay per unit: every unit opened its own reader, and the closing unit read the whole stream
+            expect(resumeReaders).toHaveLength(expected.length + 1); // one closing unit past the last run
+            const closingReader = resumeReaders[resumeReaders.length - 1];
+            expect(closingReader.servedBytes).toBe(STREAM_BYTES);
         });
     });
 });

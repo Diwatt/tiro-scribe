@@ -11,6 +11,7 @@ import { ENTITY_CLASSES } from '@/Entity';
 import { AsrWindow } from '@/Entity/AsrWindow';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { StepKey } from '@/Entity/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
@@ -21,6 +22,9 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
 import { AsrStep, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, PaceSettings, PaceRules, ProcessingProfile } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
+import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
+import type { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
+import type { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
 import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { ModelCache } from '@/Pipeline/ComputeBudget/ModelCache';
@@ -33,10 +37,14 @@ import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
+import type { Clock } from '@/Pipeline/Clock';
+import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
+import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
 import { createTestOrm } from '../helpers/mikroOrm';
-import { FakeClock, FakeDeviceStateReader, nominalState } from './ComputeBudget/ComputeBudgetTestHarness';
+import { FakeClock, FakeDeviceStateReader, roomyMemory, nominalState } from './ComputeBudget/ComputeBudgetTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
+import { UnitReport } from '@/Pipeline/ComputeBudget/Data/UnitReport';
 
 jest.mock('secure-recorder', () => ({
     SecureRecorder: {
@@ -55,6 +63,47 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
 
 /** The scripted ASR engine the TestModelLoader hands out as the borrowed asr model. */
 const engineRef = { current: new StepTestEngine(Array.from({ length: 20 }, (_, index) => `turn ${index}`)) };
+
+/** Counts the budget calls the worker makes: one ask and one settle per unit. */
+class CountingBudget implements ComputeBudget {
+    public nbAsks = 0;
+    public readonly nbSettlesPerStep = new Map<StepKey, number>();
+
+    public constructor(private readonly delegate: ComputeBudget) {}
+
+    public async askToRun(needs: StepNeeds, mode: ExecutionMode): Promise<BudgetAnswer> {
+        this.nbAsks += 1;
+
+        return this.delegate.askToRun(needs, mode);
+    }
+
+    public async settleFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void> {
+        this.nbSettlesPerStep.set(stepKey, (this.nbSettlesPerStep.get(stepKey) ?? 0) + 1);
+
+        return this.delegate.settleFinishedUnit(stepKey, outcome);
+    }
+}
+
+/** A clock stepped forward a fixed amount on every now() call: every unit
+ * then measures exactly one step, so the Gentle pause is deterministic. */
+class SteppingClock implements Clock {
+    public readonly pauses: number[] = [];
+    private nbNowCalls = 0;
+
+    public constructor(private readonly stepMs: number) {}
+
+    public now(): number {
+        this.nbNowCalls += 1;
+
+        return this.nbNowCalls * this.stepMs;
+    }
+
+    public async sleep(durationMs: number): Promise<void> {
+        this.pauses.push(durationMs);
+    }
+}
+
+const gentleState = (): DeviceState => new DeviceState(ThermalStatus.Light, null, false, false, false, 1.0, roomyMemory());
 
 /** Loads the scripted engines the steps borrow from the budget. */
 class TestModelLoader implements ModelLoader {
@@ -173,12 +222,12 @@ describe('PipelineWorker', () => {
         await orm.close(true);
     });
 
-    it('runs the whole chain once and completes every step with its model version', async () => {
+    it('runs the whole chain once, one unit per window, and completes every step with its model version', async () => {
         const { worker } = buildWorker();
 
         const nbUnits = await worker.processPending();
 
-        expect(nbUnits).toBe(3);
+        expect(nbUnits).toBe(13); // 5 vad units (4 runs + the closing one) + 4 windowing + 4 asr
         const vad = await itemOf(StepKey.Vad);
         const plan = await itemOf(StepKey.Windowing);
         const asr = await itemOf(StepKey.Asr);
@@ -203,7 +252,7 @@ describe('PipelineWorker', () => {
 
         const nbUnits = await buildWorker().worker.processPending();
 
-        expect(nbUnits).toBe(3);
+        expect(nbUnits).toBe(13);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getNbRetries()).toBe(2);
     });
@@ -229,6 +278,56 @@ describe('PipelineWorker', () => {
         expect((await persistedTurns()).map((turn) => turn.windowIndex)).toEqual([0]);
     });
 
+    it('consults the budget once per asr window: three gentle windows grant three times and owe three pauses', async () => {
+        // the vad and windowing steps are already done: exactly three windows to transcribe
+        const windowsMs = [[0, 1000], [1000, 2000], [2000, 3000]] as const;
+        for (const [index, [startMs, endMs]] of windowsMs.entries()) {
+            await orm.em.persist(AsrWindow.create(encounter.getUuid(), index, startMs, endMs));
+            await orm.em.persist(SpokenPhrase.create(encounter.getUuid(), startMs, endMs, VadStep.MODEL_VERSION));
+        }
+        const vadItem = await itemOf(StepKey.Vad);
+        vadItem.setStatus(QueueItemStatus.Completed);
+        vadItem.setProcessingOffset(STREAM_DURATION_MS);
+        const planItem = await itemOf(StepKey.Windowing);
+        planItem.setStatus(QueueItemStatus.Completed);
+        planItem.setProcessingOffset(windowsMs.length);
+        await orm.em.flush();
+
+        const unitMs = 20000;
+        const clock = new SteppingClock(unitMs);
+        const budget = new CountingBudget(
+            new BackgroundComputeBudget(
+                new FakeDeviceStateReader(gentleState()),
+                new PaceRules(new PaceSettings(false)),
+                clock,
+                new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, BackgroundComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            ),
+        );
+        const worker = new PipelineWorker(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, budget, clock, makeLogger());
+
+        const nbUnits = await worker.processPending();
+
+        // one budget call per window: the duty cycle consults the device between
+        // windows, and a deferred answer hands the claim back so the next pick
+        // can run again
+        expect(nbUnits).toBe(3);
+        expect(budget.nbSettlesPerStep.get(StepKey.Asr)).toBe(3);
+        expect(await persistedTurns()).toHaveLength(3);
+        // every window in Gentle owes its full duration back: two pauses were
+        // paid between the windows, the third stays owed for the next pass
+        expect(clock.pauses).toEqual([unitMs, unitMs]);
+    });
+
+    it('releases the step resources when the pass drains', async () => {
+        const spyStep = new FakeStep(StepKey.Prosody, [], CursorUnit.Ms, 'spy@1', async () => false);
+        const { worker } = buildWorker([spyStep]);
+
+        await worker.processPending();
+
+        expect(spyStep.nbReleaseCalls).toBe(1);
+    });
+
     it('completes the asr item only once its upstream windowing step completed', async () => {
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
@@ -252,7 +351,7 @@ describe('PipelineWorker', () => {
         const nbUnits = await worker.processPending();
 
         // vad + plan succeeded; asr attempted until its retry budget ran out
-        expect(nbUnits).toBe(5);
+        expect(nbUnits).toBe(12);
         const asr = await itemOf(StepKey.Asr);
         expect(asr.getStatus()).toBe(QueueItemStatus.Failed);
         expect(asr.getNbRetries()).toBe(3);
@@ -315,13 +414,15 @@ describe('PipelineWorker', () => {
 
         await resetPipelineState();
 
-        // killed run: vad and plan go through, then the process dies inside the asr unit
+        // killed run: the upstream steps drain unit by unit, then the process
+        // dies inside the asr unit before anything was checkpointed
         const killedEngine = new StepTestEngine(ALL_WINDOW_TEXTS);
-        killedEngine.failFromCall = 2;
+        killedEngine.failFromCall = 1;
         engineRef.current = killedEngine;
         const killed = buildWorker();
-        await killed.worker.processNext(); // vad
-        await killed.worker.processNext(); // plan
+        while ((await itemOf(StepKey.Windowing)).getStatus() !== QueueItemStatus.Completed) {
+            await killed.worker.processNext();
+        }
 
         // the claim is persisted, the unit dies, and the worker catch never runs: the process is gone
         const asr = await itemOf(StepKey.Asr);
@@ -339,22 +440,21 @@ describe('PipelineWorker', () => {
         ).rejects.toThrow('engine killed mid-window');
 
         expect(asr.getStatus()).toBe(QueueItemStatus.Running);
-        // the interrupted slot already persisted the windows it finished
-        expect((await persistedTurns()).map((turn) => turn.windowIndex)).toEqual([0]);
+        // the interrupted unit persists nothing
+        expect(await persistedTurns()).toEqual([]);
 
-        // resume: the orphan claim is reset, the slot replays idempotently (the turns of a
-        // window are replaced by range), and the card ends up exactly the uninterrupted one
+        // resume: the orphan claim is reset and the drain re-runs the whole asr step
         const resumeEngine = new StepTestEngine(ALL_WINDOW_TEXTS);
         engineRef.current = resumeEngine;
         const nbUnits = await buildWorker().worker.processPending();
 
-        expect(nbUnits).toBe(1);
+        expect(nbUnits).toBe(expected.length);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getNbRetries()).toBe(0);
         expect(asr.getErrorMessage()).toBe('');
         expect(await persistedTurns()).toEqual(expected);
-        // the interrupted engine transcribed window 0 exactly once; the replay re-ran the interrupted slot
-        expect(killedEngine.calls).toHaveLength(1);
+        // the killed engine never transcribed a window; the resume re-ran them all
+        expect(killedEngine.calls).toHaveLength(0);
         expect(resumeEngine.calls).toHaveLength(expected.length);
     });
 
@@ -416,7 +516,7 @@ describe('PipelineWorker', () => {
 
             const nbUnits = await buildWorker().worker.processPending();
 
-            expect(nbUnits).toBe(3);
+            expect(nbUnits).toBe(13);
             const turns = await persistedTurns();
             expect(turns.length).toBeGreaterThan(0);
             for (const turn of turns) {

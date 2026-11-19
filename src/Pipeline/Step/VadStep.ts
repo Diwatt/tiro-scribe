@@ -19,13 +19,12 @@ import type { Step } from './Step';
 /**
  * VadStep - the deferred vad pass: pulls the encrypted recording through the
  * exact production stack (VadWindowFramer + Silero VAD + AudioCutter) and
- * persists every closed run as a SpokenPhrase. The pull is deterministic from a
- * fresh VAD state, so a resume replays the stream from the beginning once -
- * inputs already persisted (endMs <= cursor) are discarded, later ones are
- * written - and the final card is identical to an uninterrupted run, to the
- * millisecond. The cursor is the covered file duration: the pass always pulls
- * the whole stream, so "the file is not covered yet" is the persisted judge of
- * a ready unit.
+ * persists ONE closed run per unit (the budget consults the device between
+ * runs). The pull is deterministic from a fresh VAD state, so every unit
+ * replays the stream from the beginning - inputs already persisted (endMs <=
+ * cursor) are discarded - and the final card is identical to an uninterrupted
+ * run, to the millisecond. The cursor is the covered duration: "the file is
+ * not covered yet" is the persisted judge of a ready unit.
  */
 export class VadStep implements Step {
     public static readonly MODEL_ID = 'vad-silero-v5';
@@ -73,14 +72,16 @@ export class VadStep implements Step {
         const encounter = await this.requireEncounter(encounterId);
         const inputSource = new AsrInputSource(vad, this.sampleConverter, this.cutterPolicy);
         const timings = new PipelineTimings();
+        let newCursor = encounter.getTotalDuration(); // no run left beyond the cursor: the unit is done
 
         for await (const asrInput of inputSource.pull(this.getEncryptedPathOf(encounter), timings)) {
             if (asrInput.endMs <= cursor) {
                 continue; // already persisted before the interruption: replayed only to rebuild the VAD state
             }
             if (signal.aborted) {
-                return cursor; // aborted: the interrupted pass persists nothing more, the replay is idempotent
+                return cursor; // aborted: the interrupted unit persists nothing, the replay is idempotent
             }
+            // one unit: the first closed run past the cursor
             // the deterministic bounds replace the rows of the same range, so a replay never duplicates a run
             await this.spokenPhraseRepository.replacePhrasesStartingBetween(
                 encounterId,
@@ -88,17 +89,23 @@ export class VadStep implements Step {
                 asrInput.endMs,
                 [SpokenPhrase.create(encounterId, asrInput.startMs, asrInput.endMs, this.modelVersion)],
             );
+            newCursor = asrInput.endMs;
+            break;
         }
 
-        this.logger.debug('[VadStep] pass done', {
+        this.logger.debug('[VadStep] unit done', {
             encounterUuid: encounterId,
-            coveredMs: encounter.getTotalDuration(),
+            coveredMs: newCursor,
             decryptMs: timings.getDecryptMs(),
             vadMs: timings.getVadMs(),
         });
 
-        return encounter.getTotalDuration();
+        return newCursor;
     }
+
+    /** Nothing is held open across units: every unit rebuilds the VAD state
+     * from the recording, the source of truth. */
+    public async releaseResources(): Promise<void> {}
 
     /** The phrase map is rebuilt from the recording, the source of truth: an
      * invalidation replay deletes the rows and re-pulls the whole stream. */
