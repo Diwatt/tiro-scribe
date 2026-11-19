@@ -27,10 +27,10 @@ export class BudgetPolicy {
             return BudgetRegime.Paused;
         }
         if (snapshot.isRecordingInProgress) {
-            return this.recordingRegimeOf(snapshot);
+            return this.getRecordingRegimeOf(snapshot);
         }
 
-        return this.dutyRegimeOf(snapshot);
+        return this.getDutyRegimeOf(snapshot);
     }
 
     public isNowRunAllowed(snapshot: DeviceSignalSnapshot): boolean {
@@ -43,20 +43,20 @@ export class BudgetPolicy {
      * before asking a Paused pause). */
     public getPauseMsOf(regime: BudgetRegime, lastUnitDurationMs: number): number {
         if (regime === BudgetRegime.Gentle) {
-            return this.cappedPauseOf(lastUnitDurationMs, BudgetPolicy.GENTLE_FACTOR);
+            return this.getCappedPauseOf(lastUnitDurationMs, BudgetPolicy.GENTLE_FACTOR);
         }
         if (regime === BudgetRegime.Normal) {
-            return this.cappedPauseOf(lastUnitDurationMs, BudgetPolicy.NORMAL_FACTOR);
+            return this.getCappedPauseOf(lastUnitDurationMs, BudgetPolicy.NORMAL_FACTOR);
         }
 
         return 0;
     }
 
-    private cappedPauseOf(lastUnitDurationMs: number, factor: number): number {
+    private getCappedPauseOf(lastUnitDurationMs: number, factor: number): number {
         return Math.min(Math.round(lastUnitDurationMs * factor), BudgetPolicy.MAX_PAUSE_MS);
     }
 
-    private recordingRegimeOf(snapshot: DeviceSignalSnapshot): BudgetRegime {
+    private getRecordingRegimeOf(snapshot: DeviceSignalSnapshot): BudgetRegime {
         if (snapshot.isThermalLightOrWorse()) {
             return BudgetRegime.Paused;
         }
@@ -64,15 +64,15 @@ export class BudgetPolicy {
             return BudgetRegime.Paused;
         }
 
-        return this.downgradedOf(snapshot, BudgetRegime.Gentle);
+        return this.getDowngradedRegimeOf(snapshot, BudgetRegime.Gentle);
     }
 
-    private dutyRegimeOf(snapshot: DeviceSignalSnapshot): BudgetRegime {
+    private getDutyRegimeOf(snapshot: DeviceSignalSnapshot): BudgetRegime {
         if (snapshot.thermalStatus === ThermalStatus.Nominal) {
-            return this.downgradedOf(snapshot, BudgetRegime.Normal);
+            return this.getDowngradedRegimeOf(snapshot, BudgetRegime.Normal);
         }
         if (snapshot.thermalStatus === ThermalStatus.Light) {
-            return this.downgradedOf(snapshot, BudgetRegime.Gentle);
+            return this.getDowngradedRegimeOf(snapshot, BudgetRegime.Gentle);
         }
 
         return BudgetRegime.Paused;
@@ -81,7 +81,7 @@ export class BudgetPolicy {
     /** One level down (Normal -> Gentle -> Paused) when the headroom rises
      * past the downgrade threshold or the power saver is on: slow before the
      * next level is crossed. */
-    private downgradedOf(snapshot: DeviceSignalSnapshot, regime: BudgetRegime): BudgetRegime {
+    private getDowngradedRegimeOf(snapshot: DeviceSignalSnapshot, regime: BudgetRegime): BudgetRegime {
         const isHeadroomStrained = snapshot.hasThermalHeadroomAbove(BudgetPolicy.HEADROOM_DOWNGRADE_THRESHOLD);
         const isStrained = isHeadroomStrained || snapshot.isPowerSaverActive;
         if (!isStrained) {

@@ -28,16 +28,16 @@ export abstract class AbstractComputeBudget implements ComputeBudget {
 
     public abstract report(stepKey: StepKey, outcome: ComputeBudgetReport): Promise<void>;
 
-    protected async grantedOf(needs: UnitNeeds, snapshot: DeviceSignalSnapshot): Promise<BudgetAnswer> {
+    protected async grant(needs: UnitNeeds, snapshot: DeviceSignalSnapshot): Promise<BudgetAnswer> {
         const isMemoryOk = await this.models.ensureLoaded(needs, snapshot.memory);
         if (!isMemoryOk) {
             return BudgetAnswer.deferred(DeferredReason.MemoryInsufficient, this.memoryRetryDelay());
         }
 
-        return BudgetAnswer.granted(await this.targetOf(needs), this.models.borrow(needs.modelId));
+        return BudgetAnswer.granted(await this.getTargetOf(needs), this.models.borrow(needs.modelId));
     }
 
-    protected async targetOf(needs: UnitNeeds): Promise<ComputeTarget> {
+    protected async getTargetOf(needs: UnitNeeds): Promise<ComputeTarget> {
         if (!needs.canUseAccelerator || !(await this.isAcceleratorAvailable())) {
             return ComputeTarget.create(ExecutionBackend.Cpu);
         }

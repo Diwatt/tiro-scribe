@@ -28,7 +28,7 @@ export class StepQueue {
 
     public async ensureQueueForEncounter(encounter: Encounter): Promise<void> {
         const existingTranscription = await this.encounterRepository.findTranscriptionOf(encounter);
-        const transcriptionStamp = existingTranscription == null ? null : StepQueue.modelStampOf(existingTranscription);
+        const transcriptionStamp = existingTranscription == null ? null : StepQueue.getModelStampOf(existingTranscription);
 
         for (const step of this.graph.getSteps()) {
             const existing = await this.queueItemRepository.findByEncounterAndStep(encounter.getUuid(), step.key);
@@ -55,7 +55,7 @@ export class StepQueue {
 
     /** The artifact stamp of a pre-pipeline transcript (or a placeholder when
      * the row carries no identity). */
-    private static modelStampOf(transcription: Transcription): string {
+    private static getModelStampOf(transcription: Transcription): string {
         const modelName = transcription.getModelName();
         const modelVersion = transcription.getModelVersion();
 
@@ -78,7 +78,7 @@ export class StepQueue {
      * its persisted output, every touched item goes back to a zero cursor
      * without consumed retries, in one flush. */
     public async invalidateStep(encounterId: string, step: StepKey): Promise<void> {
-        const toReset = await this.stepsToRewind(encounterId, step);
+        const toReset = await this.getStepsToRewind(encounterId, step);
         for (const key of toReset) {
             const stepToReset = this.graph.getStep(key);
             if (stepToReset == null) {
@@ -103,7 +103,7 @@ export class StepQueue {
     /** The step plus its descendants, plus the declared ancestors walked back
      * only while they produced nothing (a chain that produced nothing is rebuilt from the
      * source of truth, a produced one keeps its upstream output). */
-    private async stepsToRewind(encounterId: string, key: StepKey): Promise<readonly StepKey[]> {
+    private async getStepsToRewind(encounterId: string, key: StepKey): Promise<readonly StepKey[]> {
         const toReset = new Set<StepKey>(this.graph.computeStepsToReset(key));
         const pendingUpstream: StepKey[] = [...(this.graph.getStep(key)?.dependsOn ?? [])];
         while (pendingUpstream.length > 0) {

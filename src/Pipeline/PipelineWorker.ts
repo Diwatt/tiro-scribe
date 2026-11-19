@@ -114,7 +114,7 @@ export class PipelineWorker {
             }
             if (answer.isDeferred()) {
                 this.logger.info('[PipelineWorker] budget deferred the unit', { step: step.key, reason: answer.reason });
-                await this.interruptibleWaitOf(answer.getUntil(), controller.signal);
+                await this.waitInterruptibly(answer.getUntil(), controller.signal);
 
                 return UnitOutcome.Deferred;
             }
@@ -142,9 +142,9 @@ export class PipelineWorker {
             item.setProcessingOffset(newCursor);
             item.setModelVersion(step.modelVersion);
             const isStepComplete = !(await step.isUnitReady(encounter.getUuid(), newCursor));
-            const haveAllDependenciesFinished = await this.haveAllDependenciesFinished(encounter.getUuid(), step.dependsOn);
+            const hasAllDependenciesFinished = await this.hasAllDependenciesFinished(encounter.getUuid(), step.dependsOn);
             item.setStatus(
-                isStepComplete && haveAllDependenciesFinished ? QueueItemStatus.Completed : QueueItemStatus.Pending,
+                isStepComplete && hasAllDependenciesFinished ? QueueItemStatus.Completed : QueueItemStatus.Pending,
             );
             await this.queueItemRepository.getEntityManager().flush();
         } catch (error: unknown) {
@@ -166,7 +166,7 @@ export class PipelineWorker {
 
     /** The single waiting path of the worker: the budget's until promise,
      * interrupted by a stop request. */
-    private async interruptibleWaitOf(until: Promise<void>, signal: AbortSignal): Promise<void> {
+    private async waitInterruptibly(until: Promise<void>, signal: AbortSignal): Promise<void> {
         let onAbort: (() => void) | null = null;
         const interrupted = new Promise<void>((resolve) => {
             onAbort = () => resolve();
@@ -188,7 +188,7 @@ export class PipelineWorker {
         await this.queueItemRepository.getEntityManager().flush();
     }
 
-    private async haveAllDependenciesFinished(encounterId: string, dependsOn: readonly StepKey[]): Promise<boolean> {
+    private async hasAllDependenciesFinished(encounterId: string, dependsOn: readonly StepKey[]): Promise<boolean> {
         for (const dependency of dependsOn) {
             const item = await this.queueItemRepository.findByEncounterAndStep(encounterId, dependency);
             if (item?.getStatus() !== QueueItemStatus.Completed) {
