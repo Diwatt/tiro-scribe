@@ -60,6 +60,21 @@ export class PaceRules {
         return decision;
     }
 
+    /** Duty cycle: the pause after a unit is that unit's duration times the
+     * pace factor (Gentle 1.0 means half of the time active), capped at
+     * MAX_PAUSE_MS. Full and Paused never wait (the scheduler stops the queue
+     * before asking a Paused pause). */
+    public getPauseAfter(pace: Pace, lastUnitDurationMs: number): number {
+        if (pace === Pace.Gentle) {
+            return this.cappedPauseOf(lastUnitDurationMs, PaceRules.GENTLE_FACTOR);
+        }
+        if (pace === Pace.Normal) {
+            return this.cappedPauseOf(lastUnitDurationMs, PaceRules.NORMAL_FACTOR);
+        }
+
+        return 0;
+    }
+
     /** The now decision of an explicit user demand: the pace and the owed
      * pause are skipped but the unit never bypasses everything (plan § 4) -
      * Severe-or-worse, the recording priority and a nearly dead battery still
@@ -88,21 +103,6 @@ export class PaceRules {
         }
 
         return this.paceWhileIdle(state);
-    }
-
-    /** Duty cycle: the pause after a unit is that unit's duration times the
-     * pace factor (Gentle 1.0 means half of the time active), capped at
-     * MAX_PAUSE_MS. Full and Paused never wait (the scheduler stops the queue
-     * before asking a Paused pause). */
-    public getPauseAfter(pace: Pace, lastUnitDurationMs: number): number {
-        if (pace === Pace.Gentle) {
-            return this.cappedPauseOf(lastUnitDurationMs, PaceRules.GENTLE_FACTOR);
-        }
-        if (pace === Pace.Normal) {
-            return this.cappedPauseOf(lastUnitDurationMs, PaceRules.NORMAL_FACTOR);
-        }
-
-        return 0;
     }
 
     private cappedPauseOf(lastUnitDurationMs: number, factor: number): number {

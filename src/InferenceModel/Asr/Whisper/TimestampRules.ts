@@ -66,10 +66,6 @@ export class TimestampRules {
         );
     }
 
-    private isTimestamp(tokens: readonly number[], index: number): boolean {
-        return tokens[index] >= this.modelSettings.timestampBeginId;
-    }
-
     /** The grammar state decode_step_policy reads, derived from the generated
      * tokens with the same semantics as allowedRegions (HF counts the
      * penultimate token as a timestamp while fewer than two were generated). */
@@ -88,6 +84,10 @@ export class TimestampRules {
             isFirstGeneratedStep,
             mode === TimestampsMode.WithTimestamps,
         );
+    }
+
+    private isTimestamp(tokens: readonly number[], index: number): boolean {
+        return tokens[index] >= this.modelSettings.timestampBeginId;
     }
 
     private lastProducedTimestamp(tokens: readonly number[]): number | null {
