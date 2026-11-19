@@ -23,13 +23,12 @@ import { PcmSampleConverter } from '@/Math';
 import { AsrStep, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, PaceSettings, PaceRules, ProcessingProfile } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
-import type { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import type { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
 import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { ModelCache } from '@/Pipeline/ComputeBudget/ModelCache';
 import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
-import { BackgroundComputeBudget } from '@/Pipeline/ComputeBudget/BackgroundComputeBudget';
+import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -65,22 +64,20 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
 const engineRef = { current: new StepTestEngine(Array.from({ length: 20 }, (_, index) => `turn ${index}`)) };
 
 /** Counts the budget calls the worker makes: one ask and one settle per unit. */
-class CountingBudget implements ComputeBudget {
+class CountingBudget extends ComputeBudget {
     public nbAsks = 0;
     public readonly nbSettlesPerStep = new Map<StepKey, number>();
-
-    public constructor(private readonly delegate: ComputeBudget) {}
 
     public async askToRun(needs: StepNeeds, mode: ExecutionMode): Promise<BudgetAnswer> {
         this.nbAsks += 1;
 
-        return this.delegate.askToRun(needs, mode);
+        return super.askToRun(needs, mode);
     }
 
     public async settleFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void> {
         this.nbSettlesPerStep.set(stepKey, (this.nbSettlesPerStep.get(stepKey) ?? 0) + 1);
 
-        return this.delegate.settleFinishedUnit(stepKey, outcome);
+        return super.settleFinishedUnit(stepKey, outcome);
     }
 }
 
@@ -153,11 +150,11 @@ describe('PipelineWorker', () => {
                 registry,
                 queueItemRepository,
                 encounterRepository,
-                new BackgroundComputeBudget(
+                new ComputeBudget(
                     new FakeDeviceStateReader(nominalState()),
                     new PaceRules(new PaceSettings(false)),
                     new FakeClock(),
-                    new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new FakeClock(), BackgroundComputeBudget.MEMORY_RETRY_DELAY_MS),
+                    new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                     makeLogger(),
                 ),
                 new FakeClock(),
@@ -296,13 +293,11 @@ describe('PipelineWorker', () => {
         const unitMs = 20000;
         const clock = new SteppingClock(unitMs);
         const budget = new CountingBudget(
-            new BackgroundComputeBudget(
-                new FakeDeviceStateReader(gentleState()),
-                new PaceRules(new PaceSettings(false)),
-                clock,
-                new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, BackgroundComputeBudget.MEMORY_RETRY_DELAY_MS),
-                makeLogger(),
-            ),
+            new FakeDeviceStateReader(gentleState()),
+            new PaceRules(new PaceSettings(false)),
+            clock,
+            new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+            makeLogger(),
         );
         const worker = new PipelineWorker(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, budget, clock, makeLogger());
 

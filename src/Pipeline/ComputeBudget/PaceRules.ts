@@ -1,8 +1,9 @@
 import type { DeviceState } from '../DeviceState/DeviceState';
 import { ThermalStatus } from '../DeviceState/ThermalStatus';
-import { RefusedReason } from './Data/BudgetAnswer';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { DeferredReason, RefusedReason } from './Data/BudgetAnswer';
 import { Pace } from './Data/Pace';
-import { PaceDecision } from './Data/PaceDecision';
+import { PaceDecision, PaceWaitCause } from './Data/PaceDecision';
 import type { PaceSettings } from './Data/PaceSettings';
 
 /**
@@ -35,12 +36,52 @@ export class PaceRules {
 
     public constructor(private readonly settings: PaceSettings) {}
 
-    /** The single pace decision with its refusal reason: the branch that
-     * pauses names its own reason - the budget reads the decision and never
-     * re-derives a refusal. */
-    public determinePace(state: DeviceState): PaceDecision {
+    /** The single pace decision with its reason: the pacing rules first, then
+     * the execution mode rules on a runnable pace - a Now item skips the duty
+     * cycle but never bypasses everything, a Live item outside a recording
+     * waits for the next session, an OnCharge item waits for the charger. The
+     * branch that pauses names its own reason - the budget reads the decision
+     * and never re-derives a refusal. */
+    public determinePace(state: DeviceState, mode: ExecutionMode): PaceDecision {
+        if (mode === ExecutionMode.Now) {
+            return this.getNowDecisionOf(state);
+        }
+        const decision = this.getStandardDecisionOf(state);
+        if (!decision.isRun()) {
+            return decision;
+        }
+        if (mode === ExecutionMode.Live && !state.isRecordingInProgress) {
+            return PaceDecision.wait(DeferredReason.WaitingForRecording, PaceWaitCause.Recording);
+        }
+        if (mode === ExecutionMode.OnCharge && !state.isCharging) {
+            return PaceDecision.wait(DeferredReason.ChargingRequired, PaceWaitCause.Charging);
+        }
+
+        return decision;
+    }
+
+    /** The now decision of an explicit user demand: the pacing and the owed
+     * pause are skipped but the unit never bypasses everything (plan § 4) -
+     * Severe-or-worse, the recording priority and a nearly dead battery still
+     * refuse (a user demand must not kill the phone). Full carries no duty
+     * pause, so a granted now unit never waits. */
+    private getNowDecisionOf(state: DeviceState): PaceDecision {
         if (state.isThermalSevereOrWorse()) {
-            return new PaceDecision(Pace.Paused, RefusedReason.ThermalSevereOrWorse);
+            return PaceDecision.refuse(RefusedReason.ThermalSevereOrWorse);
+        }
+        if (state.isRecordingInProgress) {
+            return PaceDecision.refuse(RefusedReason.RecordingInProgress);
+        }
+        if (state.isOnBatteryBelow(PaceRules.BATTERY_CRITICAL_LEVEL)) {
+            return PaceDecision.refuse(RefusedReason.BatteryLow);
+        }
+
+        return PaceDecision.run(Pace.Full);
+    }
+
+    private getStandardDecisionOf(state: DeviceState): PaceDecision {
+        if (state.isThermalSevereOrWorse()) {
+            return PaceDecision.refuse(RefusedReason.ThermalSevereOrWorse);
         }
         if (state.isRecordingInProgress) {
             return this.getRecordingDecisionOf(state);
@@ -70,16 +111,16 @@ export class PaceRules {
 
     private getRecordingDecisionOf(state: DeviceState): PaceDecision {
         if (state.isThermalLightOrWorse()) {
-            return new PaceDecision(Pace.Paused, RefusedReason.ThermalLightOrWorse);
+            return PaceDecision.refuse(RefusedReason.ThermalLightOrWorse);
         }
         // The recording must hold through the session: on a low battery the
         // duty pipeline pauses regardless of the Gentle setting. Charging
         // clears the reserve and the thermal rules apply alone.
         if (state.isOnBatteryBelow(PaceRules.BATTERY_RESERVED_FOR_RECORDING_LEVEL)) {
-            return new PaceDecision(Pace.Paused, RefusedReason.BatteryReservedForRecording);
+            return PaceDecision.refuse(RefusedReason.BatteryReservedForRecording);
         }
         if (!this.settings.isGentleDuringRecordingEnabled) {
-            return new PaceDecision(Pace.Paused, RefusedReason.GentleDuringRecordingDisabled);
+            return PaceDecision.refuse(RefusedReason.GentleDuringRecordingDisabled);
         }
 
         return this.getDowngradedDecisionOf(state, Pace.Gentle);
@@ -87,17 +128,17 @@ export class PaceRules {
 
     private getDutyDecisionOf(state: DeviceState): PaceDecision {
         const thermalDecision = this.getThermalDutyDecisionOf(state);
-        if (thermalDecision.pace === Pace.Paused) {
+        if (thermalDecision.isRefuse()) {
             return thermalDecision;
         }
         if (state.isCharging) {
             // Full is the plugged, thermally nominal duty path: the strain
             // downgrade already turned a stressed Normal into Gentle, so it
             // never reaches Full.
-            return thermalDecision.pace === Pace.Normal ? new PaceDecision(Pace.Full, null) : thermalDecision;
+            return thermalDecision.getPace() === Pace.Normal ? PaceDecision.run(Pace.Full) : thermalDecision;
         }
 
-        return this.getBatteryAdjustedDecisionOf(state, thermalDecision.pace);
+        return this.getBatteryAdjustedDecisionOf(state, thermalDecision.getPace());
     }
 
     private getThermalDutyDecisionOf(state: DeviceState): PaceDecision {
@@ -108,7 +149,7 @@ export class PaceRules {
             return this.getDowngradedDecisionOf(state, Pace.Gentle);
         }
 
-        return new PaceDecision(Pace.Paused, RefusedReason.ThermalModerateOrWorse);
+        return PaceDecision.refuse(RefusedReason.ThermalModerateOrWorse);
     }
 
     /** On battery: one level down between the downgrade and the low level,
@@ -116,13 +157,13 @@ export class PaceRules {
      * pause carries the battery reason, never a thermal one. */
     private getBatteryAdjustedDecisionOf(state: DeviceState, pace: Pace): PaceDecision {
         if (state.isOnBatteryBelow(PaceRules.BATTERY_LOW_LEVEL)) {
-            return new PaceDecision(Pace.Paused, RefusedReason.BatteryLow);
+            return PaceDecision.refuse(RefusedReason.BatteryLow);
         }
         if (state.isOnBatteryBelow(PaceRules.BATTERY_DOWNGRADE_LEVEL)) {
             return PaceRules.downgradeOneLevelDecision(pace);
         }
 
-        return new PaceDecision(pace, null);
+        return PaceDecision.run(pace);
     }
 
     /** One level down (Normal -> Gentle -> Paused) when the headroom rises
@@ -131,13 +172,13 @@ export class PaceRules {
      * the headroom or the power saver, never a thermal or battery level. */
     private getDowngradedDecisionOf(state: DeviceState, pace: Pace): PaceDecision {
         if (!this.isStrained(state)) {
-            return new PaceDecision(pace, null);
+            return PaceDecision.run(pace);
         }
         if (pace === Pace.Normal) {
-            return new PaceDecision(Pace.Gentle, null);
+            return PaceDecision.run(Pace.Gentle);
         }
 
-        return new PaceDecision(Pace.Paused, PaceRules.getStrainReasonOf(state));
+        return PaceDecision.refuse(PaceRules.getStrainReasonOf(state));
     }
 
     private isStrained(state: DeviceState): boolean {
@@ -154,9 +195,9 @@ export class PaceRules {
      * Paused carries the battery reason. */
     private static downgradeOneLevelDecision(pace: Pace): PaceDecision {
         if (pace === Pace.Normal) {
-            return new PaceDecision(Pace.Gentle, null);
+            return PaceDecision.run(Pace.Gentle);
         }
 
-        return new PaceDecision(Pace.Paused, RefusedReason.BatteryLow);
+        return PaceDecision.refuse(RefusedReason.BatteryLow);
     }
 }

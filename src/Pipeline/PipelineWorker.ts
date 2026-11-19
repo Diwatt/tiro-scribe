@@ -6,7 +6,7 @@ import type { StepKey } from '@/Entity/StepKey';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { Clock } from './Clock';
-import type { ComputeBudget } from './ComputeBudget/ComputeBudget';
+import { ComputeBudget } from './ComputeBudget/ComputeBudget';
 import { UnitReport } from './ComputeBudget/Data/UnitReport';
 import type { BorrowedModels } from './ComputeBudget/BorrowedModels';
 import type { ComputeTarget } from './ComputeBudget/Data/ComputeTarget';
