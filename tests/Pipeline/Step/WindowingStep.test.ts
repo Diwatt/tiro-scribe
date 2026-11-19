@@ -14,7 +14,7 @@ import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { MikroORM } from '@mikro-orm/sql';
 import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
 import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
-import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/ComputeTarget';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { createTestOrm } from '../../helpers/mikroOrm';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
@@ -100,6 +100,6 @@ describe('WindowingStep', () => {
     });
 
     it('declares no model need: the planner runs no inference', () => {
-        expect(step.needs.modelId).toBeNull();
+        expect(step.requirements.modelId).toBeNull();
     });
 });

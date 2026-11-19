@@ -6,14 +6,14 @@ import { NoActiveTherapistException } from '@/Exception';
 import { WhisperTranscriber } from '@/InferenceModel/Asr';
 import { Runtime } from '@/InferenceModel/Runtime';
 import { PcmSampleConverter } from '@/Math';
-import { AudioCutterPolicy, DefaultBudgetPreferences, ExpoDeviceSignals, SystemBudgetClock, BudgetPolicy } from '@/Pipeline';
+import { AudioCutterPolicy, BudgetPreferences, ExpoDeviceSignals, SystemBudgetClock, BudgetPolicyDecisionMaker } from '@/Pipeline';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
 import { StepGraph } from '@/Pipeline/StepGraph';
 import { StepQueue } from '@/Pipeline/StepQueue';
 import { PipelineWorker } from '@/Pipeline/PipelineWorker';
-import { DosedComputeBudget } from '@/Pipeline/ComputeBudget/DosedComputeBudget';
+import { DeferredComputeBudget } from '@/Pipeline/ComputeBudget/DeferredComputeBudget';
 import { LoadedModelStore } from '@/Pipeline/ComputeBudget/LoadedModelStore';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -96,9 +96,9 @@ export class PipelineRunner {
         ]);
         const queue = new StepQueue(registry, this.queueItemRepository, this.encounterRepository);
         await queue.ensureQueueForEncounter(encounter);
-        const budget = new DosedComputeBudget(
+        const budget = new DeferredComputeBudget(
             Container.get(ExpoDeviceSignals),
-            new BudgetPolicy(Container.get(DefaultBudgetPreferences)),
+            new BudgetPolicyDecisionMaker(Container.get(BudgetPreferences)),
             Container.get(SystemBudgetClock),
             models,
             // SAFETY: dev wiring - no accelerator probe exists yet, every unit grants on cpu

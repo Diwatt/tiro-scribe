@@ -24,7 +24,7 @@ import type { DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
-import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/ComputeTarget';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../../helpers/mikroOrm';
@@ -181,7 +181,7 @@ describe('AsrStep', () => {
     it('declares its model needs to the budget', () => {
         const step = makeStep();
 
-        expect(step.needs.modelId).toBe(AsrStep.MODEL_ID);
-        expect(step.needs.canUseAccelerator).toBe(false);
+        expect(step.requirements.modelId).toBe(AsrStep.MODEL_ID);
+        expect(step.requirements.canUseAccelerator).toBe(false);
     });
 });

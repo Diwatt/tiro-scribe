@@ -19,12 +19,12 @@ import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
-import { AsrStep, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, DefaultBudgetPreferences, BudgetPolicy } from '@/Pipeline';
+import { AsrStep, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, BudgetPreferences, BudgetPolicyDecisionMaker } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
-import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/ComputeTarget';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { LoadedModelStore } from '@/Pipeline/ComputeBudget/LoadedModelStore';
-import { DosedComputeBudget } from '@/Pipeline/ComputeBudget/DosedComputeBudget';
+import { DeferredComputeBudget } from '@/Pipeline/ComputeBudget/DeferredComputeBudget';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -103,9 +103,9 @@ describe('PipelineWorker', () => {
                 registry,
                 queueItemRepository,
                 encounterRepository,
-                new DosedComputeBudget(
+                new DeferredComputeBudget(
                     new FakeDeviceSignals(nominalSnapshot()),
-                    new BudgetPolicy(new DefaultBudgetPreferences()),
+                    new BudgetPolicyDecisionMaker(new BudgetPreferences(false)),
                     new FakeBudgetClock(),
                     new LoadedModelStore(new TestModelLoader()),
                     async () => false,
