@@ -1,5 +1,5 @@
 id: no-rust-new-factory
-language: TypeScript
+language: TSX
 severity: error
 message: "Symfony style: Foo.new() is a Rust idiom - use a static factory Foo.create(...)"
 files:

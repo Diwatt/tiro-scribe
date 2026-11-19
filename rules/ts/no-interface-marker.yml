@@ -1,5 +1,5 @@
 id: no-interface-marker
-language: TypeScript
+language: TSX
 severity: error
 message: "TypeScript style (ts.dev/style): do not mark interfaces - no I prefix, no Interface suffix; name the contract after its role (Clock, DeviceStateReader)"
 files:

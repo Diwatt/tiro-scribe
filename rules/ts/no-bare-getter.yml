@@ -1,5 +1,5 @@
 id: no-bare-getter
-language: TypeScript
+language: TSX
 severity: error
 message: "Pass-through getter: an immutable value is a public readonly property read directly (state.isCharging); a method exists only for private mutable or computed values and is then named getXXX() (is*/has* for booleans)"
 files:
