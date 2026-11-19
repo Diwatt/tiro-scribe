@@ -17,15 +17,15 @@ type NativeOs = (typeof NATIVE_OS_VALUES)[number];
 
 const NATIVE_OS: readonly NativeOs[] = [...NATIVE_OS_VALUES];
 
-export type PlatformRequirements = {
+export interface PlatformRequirements {
     minRamGigabytes: number;
     minSemver: string;
-};
+}
 
-export type CompatibilityMatrix = {
+export interface CompatibilityMatrix {
     ios: PlatformRequirements;
     android: PlatformRequirements;
-};
+}
 
 export const DEFAULT_MATRIX: CompatibilityMatrix = {
     ios: { minRamGigabytes: 1.5, minSemver: '12.0.0' },
