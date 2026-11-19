@@ -1,14 +1,13 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { AsrWindow } from '@/Entity/AsrWindow';
 import { CursorUnit } from '@/Entity/CursorUnit';
-import type { Encounter } from '@/Entity/Encounter';
-import type { QueueItem } from '@/Entity/QueueItem';
 import { StepKey } from '@/Entity/StepKey';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
-import type { ThrottleStopToken } from '../ComputeBudget/ThrottleStopToken';
+import type { BorrowedModels } from '../ComputeBudget/BorrowedModels';
+import type { ComputeTarget } from '../ComputeBudget/ComputeTarget';
+import { UnitNeeds } from '../ComputeBudget/UnitNeeds';
 import type { Step } from './Step';
-import { StepResult } from './StepResult';
 
 /**
  * WindowingStep - the asr window planner over the vad phrase map: emits one
@@ -27,6 +26,7 @@ export class WindowingStep implements Step {
     public readonly cursorUnit = CursorUnit.WindowIndex;
     public readonly modelVersion = WindowingStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
+    public readonly needs: UnitNeeds = UnitNeeds.create(null, 0, false);
 
     public constructor(
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
@@ -44,38 +44,36 @@ export class WindowingStep implements Step {
         return nbPhrases > fromOffset;
     }
 
-    public async run(
-        encounter: Encounter,
-        queueItem: QueueItem,
-        fromOffset: number,
-        stopToken: ThrottleStopToken,
-    ): Promise<StepResult> {
-        const phrases = await this.spokenPhraseRepository.findByEncounter(encounter.getUuid());
+    public async runUnit(
+        encounterId: string,
+        cursor: number,
+        _target: ComputeTarget,
+        _models: BorrowedModels,
+        signal: AbortSignal,
+    ): Promise<number> {
+        if (signal.aborted) {
+            return cursor; // aborted before anything was emitted
+        }
+        const phrases = await this.spokenPhraseRepository.findByEncounter(encounterId);
         const em = this.asrWindowRepository.getEntityManager();
 
-        let windowIndex = fromOffset;
+        let windowIndex = cursor;
         for (; windowIndex < phrases.length; windowIndex++) {
-            if (stopToken.isStopRequested()) {
-                break;
-            }
             const phrase = phrases[windowIndex];
             if (phrase == null) {
                 break;
             }
-            em.persist(AsrWindow.create(encounter.getUuid(), windowIndex, phrase.getStartMs(), phrase.getEndMs()));
+            em.persist(AsrWindow.create(encounterId, windowIndex, phrase.getStartMs(), phrase.getEndMs()));
         }
 
-        queueItem.setProcessingOffset(windowIndex);
-        queueItem.setModelVersion(this.modelVersion);
-        queueItem.setProgressPercent(phrases.length > 0 ? Math.round((windowIndex / phrases.length) * 100) : queueItem.getProgressPercent());
-        await em.flush(); // every emitted window + the cursor in one Unit of Work
+        await em.flush(); // every emitted window in one Unit of Work; the cursor follows with the worker's checkpoint
 
         this.logger.debug('[WindowingStep] windows emitted', {
-            encounterUuid: encounter.getUuid(),
+            encounterUuid: encounterId,
             nbWindows: windowIndex,
         });
 
-        return StepResult.create(windowIndex, windowIndex >= phrases.length);
+        return windowIndex;
     }
 
     /** Windows are never rewritten, only deleted: an invalidation replay

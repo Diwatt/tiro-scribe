@@ -1,0 +1,201 @@
+import type { AppLogger } from '@/Core/AppLogger';
+import type { Encounter } from '@/Entity/Encounter';
+import type { QueueItem } from '@/Entity/QueueItem';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import type { StepKey } from '@/Entity/StepKey';
+import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import { WorkerClock } from './WorkerClock';
+import type { ComputeBudget } from './ComputeBudget/ComputeBudget';
+import { ComputeBudgetReport } from './ComputeBudget/ComputeBudget';
+import type { BorrowedModels } from './ComputeBudget/BorrowedModels';
+import type { ComputeTarget } from './ComputeBudget/ComputeTarget';
+import type { Step } from './Step';
+import type { StepGraph } from './StepGraph';
+
+/** How one picked unit ended: the loop counts Ran, keeps looping on Deferred
+ * and stops on Stopped or Idle. */
+enum UnitOutcome {
+    Ran = 'ran',
+    Deferred = 'deferred',
+    Stopped = 'stopped',
+    Idle = 'idle',
+}
+
+/**
+ * PipelineWorker - drains the processable units of the step graph, one unit
+ * per budget call (docs/plan-compute-budget.md § 5): it asks the budget, runs
+ * a granted unit with an AbortSignal, waits a deferred answer interruptibly
+ * and stops on a refusal. It decides nothing about the device - reason values
+ * serve the logs only. The worker checkpoints the returned cursor on the queue
+ * item; a replay is idempotent per window/range, so a crash between the
+ * step's output flush and this cursor flush never duplicates a result.
+ */
+export class PipelineWorker {
+    private stopRequested = false;
+    private running: AbortController | null = null;
+
+    public constructor(
+        private readonly graph: StepGraph,
+        private readonly queueItemRepository: QueueItemRepository,
+        private readonly encounterRepository: EncounterRepository,
+        private readonly budget: ComputeBudget,
+        private readonly clock: WorkerClock,
+        private readonly logger: AppLogger,
+    ) {}
+
+    /** Asks the loop to stop after the running unit and aborts the running one
+     * between its inner steps; used when a recording starts. */
+    public requestStop(): void {
+        this.stopRequested = true;
+        this.running?.abort();
+    }
+
+    /** Drains every processable unit under the budget; returns the number of units run. */
+    public async processPending(): Promise<number> {
+        const nbOrphans = await this.queueItemRepository.resetOrphanClaims();
+        if (nbOrphans > 0) {
+            this.logger.warn('[PipelineWorker] orphan claims reset to pending', { nbOrphans });
+        }
+
+        let nbUnits = 0;
+        for (;;) {
+            const outcome = await this.pickAndRun();
+            if (outcome !== UnitOutcome.Ran && outcome !== UnitOutcome.Deferred) {
+                break;
+            }
+            if (outcome === UnitOutcome.Ran) {
+                nbUnits += 1;
+            }
+        }
+
+        return nbUnits;
+    }
+
+    /** Claims and runs ONE processable unit; false when nothing ran. */
+    public async processNext(): Promise<boolean> {
+        return (await this.pickAndRun()) === UnitOutcome.Ran;
+    }
+
+    private async pickAndRun(): Promise<UnitOutcome> {
+        if (this.stopRequested) {
+            return UnitOutcome.Stopped;
+        }
+        const candidates = await this.queueItemRepository.findProcessable();
+        for (const item of candidates) {
+            const step = this.graph.getStep(item.getStep());
+            if (step == null) {
+                continue; // queued step whose implementation is not in the graph yet
+            }
+            if (!(await step.isUnitReady(item.getEncounterId(), item.getProcessingOffset()))) {
+                continue;
+            }
+            const encounter = await this.encounterRepository.findOne({ uuid: item.getEncounterId() });
+            if (encounter == null) {
+                continue;
+            }
+            await this.claim(item);
+
+            return this.runClaimed(step, encounter, item);
+        }
+
+        return UnitOutcome.Idle;
+    }
+
+    private async runClaimed(step: Step, encounter: Encounter, item: QueueItem): Promise<UnitOutcome> {
+        const controller = new AbortController();
+        this.running = controller;
+        try {
+            const answer = await this.budget.request(step.needs);
+            if (answer.isRefused()) {
+                this.logger.info('[PipelineWorker] budget refused the unit', { step: step.key, reason: answer.reason });
+
+                return UnitOutcome.Stopped;
+            }
+            if (answer.isDeferred()) {
+                this.logger.info('[PipelineWorker] budget deferred the unit', { step: step.key, reason: answer.reason });
+                await this.interruptibleWaitOf(answer.getUntil(), controller.signal);
+
+                return UnitOutcome.Deferred;
+            }
+
+            await this.runGranted(step, encounter, item, answer.getTarget(), answer.getModels(), controller.signal);
+
+            return UnitOutcome.Ran;
+        } finally {
+            this.running = null;
+        }
+    }
+
+    private async runGranted(
+        step: Step,
+        encounter: Encounter,
+        item: QueueItem,
+        target: ComputeTarget,
+        models: BorrowedModels,
+        signal: AbortSignal,
+    ): Promise<void> {
+        const startedAtMs = this.clock.nowMs();
+        let succeeded = true;
+        try {
+            const newCursor = await step.runUnit(encounter.getUuid(), item.getProcessingOffset(), target, models, signal);
+            item.setProcessingOffset(newCursor);
+            item.setModelVersion(step.modelVersion);
+            const isStepComplete = !(await step.isUnitReady(encounter.getUuid(), newCursor));
+            const haveAllDependenciesFinished = await this.haveAllDependenciesFinished(encounter.getUuid(), step.dependsOn);
+            item.setStatus(
+                isStepComplete && haveAllDependenciesFinished ? QueueItemStatus.Completed : QueueItemStatus.Pending,
+            );
+            await this.queueItemRepository.getEntityManager().flush();
+        } catch (error: unknown) {
+            succeeded = false;
+            const message = error instanceof Error ? error.message : String(error);
+            item.setStatus(QueueItemStatus.Failed);
+            item.setErrorMessage(message);
+            item.setNbRetries(item.getNbRetries() + 1);
+            await this.queueItemRepository.getEntityManager().flush();
+            this.logger.error('[PipelineWorker] unit failed', {
+                step: step.key,
+                encounterUuid: encounter.getUuid(),
+                message,
+            });
+        }
+
+        await this.budget.report(step.key, ComputeBudgetReport.create(this.clock.nowMs() - startedAtMs, succeeded));
+    }
+
+    /** The single waiting path of the worker: the budget's until promise,
+     * interrupted by a stop request. */
+    private async interruptibleWaitOf(until: Promise<void>, signal: AbortSignal): Promise<void> {
+        let onAbort: (() => void) | null = null;
+        const interrupted = new Promise<void>((resolve) => {
+            onAbort = () => resolve();
+            signal.addEventListener('abort', onAbort, { once: true });
+        });
+
+        try {
+            await Promise.race([until, interrupted]);
+        } finally {
+            if (onAbort != null) {
+                signal.removeEventListener('abort', onAbort);
+            }
+        }
+    }
+
+    private async claim(item: QueueItem): Promise<void> {
+        item.setStatus(QueueItemStatus.Running);
+        item.setErrorMessage('');
+        await this.queueItemRepository.getEntityManager().flush();
+    }
+
+    private async haveAllDependenciesFinished(encounterId: string, dependsOn: readonly StepKey[]): Promise<boolean> {
+        for (const dependency of dependsOn) {
+            const item = await this.queueItemRepository.findByEncounterAndStep(encounterId, dependency);
+            if (item?.getStatus() !== QueueItemStatus.Completed) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

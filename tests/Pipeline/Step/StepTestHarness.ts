@@ -4,10 +4,10 @@ import type { AsrEngine, AsrEngineProfile, AsrTranscribeOptions } from '@/Infere
 import { AsrEngineIdentity, AsrTranscribeReport, AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
 import type { Vad, VadConfig } from '@/InferenceModel/Model';
 import { CursorUnit } from '@/Entity/CursorUnit';
-import type { Encounter } from '@/Entity/Encounter';
 import type { StepKey } from '@/Entity/StepKey';
-import type { QueueItem } from '@/Entity/QueueItem';
-import { StepResult } from '@/Pipeline/Step/StepResult';
+import type { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
+import type { ComputeTarget } from '@/Pipeline/ComputeBudget/ComputeTarget';
+import { UnitNeeds } from '@/Pipeline/ComputeBudget/UnitNeeds';
 import type { Step } from '@/Pipeline/Step';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 
@@ -125,18 +125,6 @@ export class StepTestEngine implements AsrEngine {
     }
 }
 
-export class StepTestEngineFactory {
-    public constructor(private readonly engine: StepTestEngine) {}
-
-    public getModelIdentity(): AsrEngineIdentity {
-        return this.engine.getProfile().identity;
-    }
-
-    public async create(): Promise<AsrEngine> {
-        return this.engine;
-    }
-}
-
 /** Builds the encrypted-stream chunks: every 32 ms window carries the
  * probability of the spec (the samples themselves are unused by the fake VAD). */
 export const makeStreamChunks = (probabilities: readonly number[], windowsPerChunk: number): Uint8Array[] => {
@@ -155,19 +143,20 @@ export const streamEndMs = (nbWindows: number): number => nbWindows * WINDOW_MS;
 export const msToSamples = (durationMs: number): number => Math.round(AudioFormat.nbSamplesOf(durationMs));
 
 /** A scripted step for the graph tests: declares key, dependencies, cursor
- * unit and model version, counts its runs and output clears, and never
- * persists output (the scheduler flushes the item itself). */
+ * unit, model version and needs, counts its unit runs and output clears, and
+ * never persists output (the worker flushes the item itself). */
 export class FakeStep implements Step {
     public nbRunCalls = 0;
     public nbClearCalls = 0;
     public readonly isCoveredByExistingTranscription = false;
+    public readonly needs = UnitNeeds.create(null, 0, false);
 
     public constructor(
         public readonly key: StepKey,
         public readonly dependsOn: readonly StepKey[] = [],
         public readonly cursorUnit: CursorUnit = CursorUnit.Ms,
         public readonly modelVersion = 'fake@1',
-        private readonly isReady: (encounterId: string, fromOffset: number) => Promise<boolean> = async () => true,
+        private readonly isReady: (encounterId: string, fromOffset: number) => Promise<boolean> = async (_encounterId, fromOffset) => fromOffset < 1,
         private readonly hasProducedOutput: (encounterId: string) => Promise<boolean> = async () => false,
     ) {}
 
@@ -179,13 +168,17 @@ export class FakeStep implements Step {
         return this.hasProducedOutput(encounterId);
     }
 
-    public async run(_encounter: Encounter, queueItem: QueueItem, fromOffset: number): Promise<StepResult> {
+    /** One unit advances the cursor by one; the worker checkpoints it. */
+    public async runUnit(
+        _encounterId: string,
+        cursor: number,
+        _target: ComputeTarget,
+        _models: BorrowedModels,
+        _signal: AbortSignal,
+    ): Promise<number> {
         this.nbRunCalls += 1;
-        const newOffset = fromOffset + 1;
-        queueItem.setProcessingOffset(newOffset);
-        queueItem.setModelVersion(this.modelVersion);
 
-        return StepResult.create(newOffset, true);
+        return cursor + 1;
     }
 
     public async clearOutput(): Promise<void> {

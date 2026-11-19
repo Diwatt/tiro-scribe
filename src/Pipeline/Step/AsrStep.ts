@@ -4,7 +4,7 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import type { AsrWindow } from '@/Entity/AsrWindow';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
-import type { QueueItem } from '@/Entity/QueueItem';
+import { PipelineException } from '@/Exception';
 import { StepKey } from '@/Entity/StepKey';
 import { SpeechTurn, Transcription } from '@/Entity/Transcription';
 import type { AsrEngine, AsrEngineIdentity, AsrTranscription } from '@/InferenceModel/Asr';
@@ -13,38 +13,42 @@ import type { PcmSampleConverter } from '@/Math';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { RecordingSampleReader } from '../RecordingSampleReader';
-import type { ThrottleStopToken } from '../ComputeBudget/ThrottleStopToken';
-import type { AsrEngineFactory } from './AsrEngineFactory';
+import type { BorrowedModels } from '../ComputeBudget/BorrowedModels';
+import type { ComputeTarget } from '../ComputeBudget/ComputeTarget';
+import { UnitNeeds } from '../ComputeBudget/UnitNeeds';
 import type { Step } from './Step';
-import { StepResult } from './StepResult';
 
 /**
- * AsrStep - the per-window ASR pass: one engine session (created, initialized,
- * disposed here) transcribes every planned window from the resume cursor. The
- * recording is opened ONCE per session and consumed sequentially — a resume
- * makes a single pass to reach the cursor, never one read per window — and the
- * speechTurns of a window plus the advanced cursor are persisted in one Unit of
- * Work, so a crash either keeps both or neither.
+ * AsrStep - the per-window ASR pass: one slot opens the recording ONCE and
+ * transcribes every planned window from the resume cursor over ONE sequential
+ * read; the engine is borrowed from the budget (loaded once, kept across
+ * slots) and never created nor disposed here. The turns of a window are
+ * persisted per window; the worker checkpoints the cursor after the slot, and
+ * a replay replaces the turns of a window by range, so a crash never
+ * duplicates a result.
  */
 export class AsrStep implements Step {
+    public static readonly MODEL_ID = 'asr-whisper-large-v3-turbo-int8';
+    /** The artifact identity the dev wiring declares: the queue items'
+     * invalidation key. The engine instance reports the same at runtime and it
+     * is what the transcription row carries. */
+    public static readonly MODEL_VERSION = 'whisper-large-v3-turbo-int8@8da8w-v2';
+    /** [TO BE CALIBRATED ON DEVICE] quantized encoder plus decoder plus mel buffers. */
+    public static readonly ESTIMATED_RAM_BYTES = 1_600_000_000;
+
     public readonly key = StepKey.Asr;
     public readonly dependsOn: readonly StepKey[] = [StepKey.Windowing];
     public readonly cursorUnit = CursorUnit.WindowIndex;
-    /** The artifact identity the engine factory declares: the queue items'
-     * invalidation key. The engine instance reports the same at runtime and it
-     * is what the transcription row carries. */
-    public readonly modelVersion: string;
+    public readonly modelVersion = AsrStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
+    public readonly needs: UnitNeeds = UnitNeeds.create(AsrStep.MODEL_ID, AsrStep.ESTIMATED_RAM_BYTES, false);
 
     public constructor(
-        private readonly engineFactory: AsrEngineFactory,
         private readonly sampleConverter: PcmSampleConverter,
         private readonly asrWindowRepository: AsrWindowRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
-    ) {
-        this.modelVersion = engineFactory.getModelIdentity().getStamp();
-    }
+    ) {}
 
     public async hasPersistedOutput(encounterId: string): Promise<boolean> {
         return this.encounterRepository.existsTranscriptionOf(encounterId);
@@ -54,40 +58,36 @@ export class AsrStep implements Step {
         return this.asrWindowRepository.existsAtIndex(encounterId, fromOffset);
     }
 
-    public async run(
-        encounter: Encounter,
-        queueItem: QueueItem,
-        fromOffset: number,
-        stopToken: ThrottleStopToken,
-    ): Promise<StepResult> {
-        const windows = await this.asrWindowRepository.findByEncounter(encounter.getUuid());
-        const remaining = windows.slice(fromOffset);
+    public async runUnit(
+        encounterId: string,
+        cursor: number,
+        _target: ComputeTarget,
+        models: BorrowedModels,
+        signal: AbortSignal,
+    ): Promise<number> {
+        const encounter = await this.requireEncounter(encounterId);
+        const engine = models.get<AsrEngine>(AsrStep.MODEL_ID);
+        const language = encounter.getLanguageTag() ?? Encounter.DEFAULT_LANGUAGE_TAG;
+        const windows = await this.asrWindowRepository.findByEncounter(encounterId);
+        const remaining = windows.slice(cursor);
         if (remaining.length === 0) {
-            return StepResult.create(fromOffset, true);
+            return cursor;
         }
 
-        const engine = await this.engineFactory.create();
-        await engine.initialize();
-        const language = encounter.getLanguageTag() ?? Encounter.DEFAULT_LANGUAGE_TAG;
-
-        const reader = await RecordingSampleReader.open(queueItem.getEncryptedAudioPath(), this.sampleConverter);
+        const reader = await RecordingSampleReader.open(this.encryptedPathOf(encounter), this.sampleConverter);
         try {
-            let newOffset = fromOffset;
-            let isComplete = true;
-
+            let newCursor = cursor;
             for (const window of remaining) {
-                if (stopToken.isStopRequested()) {
-                    isComplete = false; // stopped between windows: the cursor stays at the finished one
-                    break;
+                if (signal.aborted) {
+                    return newCursor; // aborted between windows: nothing more is persisted
                 }
-                await this.transcribeWindow(encounter, queueItem, engine, language, reader, window, windows.length);
-                newOffset = window.getWindowIndex() + 1;
+                await this.transcribeWindow(encounter, engine, language, reader, window);
+                newCursor = window.getWindowIndex() + 1;
             }
 
-            return StepResult.create(newOffset, isComplete);
+            return newCursor;
         } finally {
             await reader.close();
-            await engine.dispose();
         }
     }
 
@@ -115,15 +115,14 @@ export class AsrStep implements Step {
         );
     }
 
-    /** The window checkpoint: the turns and the advanced cursor land in one
-     * Unit of Work, so a crash either keeps both or neither. */
+    /** The window checkpoint: only the step's output. The worker checkpoints
+     * the cursor on the queue item after the slot; a replay replaces the turns
+     * of a window by range, never duplicating. */
     private async checkpointWindow(
         encounter: Encounter,
-        queueItem: QueueItem,
         identity: AsrEngineIdentity,
         turns: SpeechTurn[],
         window: AsrWindow,
-        nbWindows: number,
     ): Promise<void> {
         const existing = await this.encounterRepository.findTranscriptionOf(encounter);
         const row =
@@ -140,25 +139,20 @@ export class AsrStep implements Step {
 
         const em = this.asrWindowRepository.getEntityManager();
         em.persist(row);
-        queueItem.setProcessingOffset(window.getWindowIndex() + 1);
-        queueItem.setModelVersion(this.modelVersion);
-        queueItem.setProgressPercent(Math.round(((window.getWindowIndex() + 1) / nbWindows) * 100));
         await em.flush();
     }
 
     private async transcribeWindow(
         encounter: Encounter,
-        queueItem: QueueItem,
         engine: AsrEngine,
         language: string,
         reader: RecordingSampleReader,
         window: AsrWindow,
-        nbWindows: number,
     ): Promise<void> {
         const startedAt = Date.now();
         const transcription = await this.transcribeWindowAudio(engine, language, reader, window);
         const turns = this.buildWindowTurns(window, transcription);
-        await this.checkpointWindow(encounter, queueItem, engine.getProfile().identity, turns, window, nbWindows);
+        await this.checkpointWindow(encounter, engine.getProfile().identity, turns, window);
 
         this.logger.debug('[AsrStep] window transcribed', {
             encounterUuid: encounter.getUuid(),
@@ -179,5 +173,23 @@ export class AsrStep implements Step {
         const samples = await reader.read(startSample, endSample);
 
         return engine.transcribe(samples, new AsrTranscribeOptions(language));
+    }
+
+    private async requireEncounter(encounterId: string): Promise<Encounter> {
+        const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
+        if (encounter == null) {
+            throw new PipelineException(`The asr step found no encounter ${encounterId}`);
+        }
+
+        return encounter;
+    }
+
+    private encryptedPathOf(encounter: Encounter): string {
+        const encryptedPath = encounter.getEncryptedAudioPaths()[0];
+        if (encryptedPath == null || encryptedPath === '') {
+            throw new PipelineException(`The encounter ${encounter.getUuid()} carries no encrypted audio path`);
+        }
+
+        return encryptedPath;
     }
 }

@@ -8,21 +8,19 @@
 import { ENTITY_CLASSES } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
 import { StepKey } from '@/Entity/StepKey';
-import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
+import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import type { MikroORM } from '@mikro-orm/sql';
 import { PcmSampleConverter } from '@/Math';
 import { VadStep } from '@/Pipeline/Step/VadStep';
-import { ThrottleStopToken } from '@/Pipeline/ComputeBudget/ThrottleStopToken';
+import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
 import { TEST_POLICY, StepTestReader, StepTestVad, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './StepTestHarness';
-import { CursorUnit } from '@/Entity/CursorUnit';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 
 jest.mock('secure-recorder', () => ({
@@ -36,34 +34,34 @@ const mockReader = { current: null as StepTestReader | null };
 const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
 const CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
 const STREAM_BYTES = CHUNKS.reduce((total, chunk) => total + chunk.length, 0);
-
-const makeQueueItem = (encounter: Encounter): QueueItem => {
-    const item = QueueItem.createForStep(
-        encounter.getUuid(),
-        '/audio/session.dat',
-        StepKey.Vad,
-        CursorUnit.Ms,
-        ExecutionMode.Background,
-    );
-    item.setStatus(QueueItemStatus.Pending);
-
-    return item;
-};
+const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * WINDOW_MS;
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
 describe('VadStep', () => {
     let orm: InstanceType<typeof MikroORM>;
     let encounter: Encounter;
-    let item: QueueItem;
     let vad: StepTestVad;
     let step: VadStep;
     let spokenPhraseRepository: SpokenPhraseRepository;
+    let encounterRepository: EncounterRepository;
 
     const persistedRuns = async (): Promise<Array<{ startMs: number; endMs: number }>> => {
         const runs = await spokenPhraseRepository.findByEncounter(encounter.getUuid());
 
         return runs.map((run) => ({ startMs: run.getStartMs(), endMs: run.getEndMs() }));
+    };
+
+    const runSlot = async (vadStep: VadStep, testVad: StepTestVad, cursor: number): Promise<number> => {
+        const models = BorrowedModels.create(new Map([[VadStep.MODEL_ID, testVad.asVad()]]));
+
+        return vadStep.runUnit(
+            encounter.getUuid(),
+            cursor,
+            ComputeTarget.create(ExecutionBackend.Cpu),
+            models,
+            new AbortController().signal,
+        );
     };
 
     beforeEach(async () => {
@@ -72,20 +70,14 @@ describe('VadStep', () => {
         const therapist = new Therapist({});
         await em.persist(therapist);
         encounter = new Encounter({ encryptedAudioPaths: ['/audio/session.dat'], therapistId: therapist.uuid });
+        encounter.setTotalDuration(STREAM_DURATION_MS);
         await em.persist(encounter);
-        item = makeQueueItem(encounter);
-        await em.persist(item);
         await em.flush();
 
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
+        encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
         vad = new StepTestVad(SPEC_PROBABILITIES);
-        step = new VadStep(
-            () => Promise.resolve(vad.asVad()),
-            new PcmSampleConverter(),
-            TEST_POLICY,
-            spokenPhraseRepository,
-            makeLogger(),
-        );
+        step = new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger());
         mockReader.current = new StepTestReader(CHUNKS);
         (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => Promise.resolve(mockReader.current?.asReader()));
     });
@@ -94,66 +86,66 @@ describe('VadStep', () => {
         await orm.close(true);
     });
 
-    it('persists one speech run per closed cut and leaves the cursor at the last end', async () => {
-        const outcome = await step.run(encounter, item, item.getProcessingOffset(), new ThrottleStopToken());
+    it('persists one speech run per closed cut and covers the whole file', async () => {
+        const coveredMs = await runSlot(step, vad, 0);
 
         const runs = await persistedRuns();
         expect(runs.length).toBeGreaterThanOrEqual(1);
         for (const run of runs) {
             expect(run.endMs).toBeGreaterThan(run.startMs);
-            expect(run.endMs).toBeLessThanOrEqual(SPEC_PROBABILITIES.length * WINDOW_MS);
+            expect(run.endMs).toBeLessThanOrEqual(STREAM_DURATION_MS);
         }
-        expect(outcome.newOffset).toBe(runs[runs.length - 1].endMs);
-        expect(outcome.isStepComplete).toBe(true);
-        expect(item.getProcessingOffset()).toBe(outcome.newOffset);
-        expect(item.getModelVersion()).toBe(VadStep.MODEL_VERSION);
+        // the pass covered the whole stream: the cursor is its duration
+        expect(coveredMs).toBe(STREAM_DURATION_MS);
         expect(vad.reset).toHaveBeenCalled();
     });
 
-    it('is always ready: the pass itself decides from the stream', async () => {
+    it('a unit is ready while the file is not covered, and none once covered', async () => {
         await expect(step.isUnitReady(encounter.getUuid(), 0)).resolves.toBe(true);
+
+        await runSlot(step, vad, 0);
+
+        await expect(step.isUnitReady(encounter.getUuid(), STREAM_DURATION_MS)).resolves.toBe(false);
     });
 
     describe('resume after a mid-stream kill', () => {
         it('replays the stream once and ends with the exact uninterrupted card', async () => {
             const referenceVad = new StepTestVad(SPEC_PROBABILITIES);
             const referenceStep = new VadStep(
-                () => Promise.resolve(referenceVad.asVad()),
                 new PcmSampleConverter(),
                 TEST_POLICY,
                 spokenPhraseRepository,
+                encounterRepository,
                 makeLogger(),
             );
             mockReader.current = new StepTestReader(CHUNKS);
             (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => Promise.resolve(mockReader.current?.asReader()));
-            await referenceStep.run(encounter, item, 0, new ThrottleStopToken());
+            await runSlot(referenceStep, referenceVad, 0);
             const expected = await persistedRuns();
 
             // Fresh tables, a vad killed mid-second-run, then the resume.
             await orm.em.nativeDelete(SpokenPhrase, {});
-            item.setStatus(QueueItemStatus.Pending);
-            item.setProcessingOffset(0);
             await orm.em.flush();
 
             const killedVad = new StepTestVad(SPEC_PROBABILITIES, 150);
             const killedStep = new VadStep(
-                () => Promise.resolve(killedVad.asVad()),
                 new PcmSampleConverter(),
                 TEST_POLICY,
                 spokenPhraseRepository,
+                encounterRepository,
                 makeLogger(),
             );
             mockReader.current = new StepTestReader(CHUNKS);
             const killedReader = mockReader.current;
             (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => Promise.resolve(killedReader.asReader()));
-            await expect(killedStep.run(encounter, item, item.getProcessingOffset(), new ThrottleStopToken())).rejects.toThrow('vad killed mid-stream');
-            const interruptedOffset = item.getProcessingOffset();
-            expect(interruptedOffset).toBeGreaterThan(0);
+            await expect(runSlot(killedStep, killedVad, 0)).rejects.toThrow('vad killed mid-stream');
+            // the interrupted pass already persisted the runs it closed before dying
+            expect((await persistedRuns()).length).toBeGreaterThan(0);
 
             mockReader.current = new StepTestReader(CHUNKS);
             const resumeReader = mockReader.current;
             (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => Promise.resolve(resumeReader.asReader()));
-            await step.run(encounter, item, item.getProcessingOffset(), new ThrottleStopToken());
+            await runSlot(step, vad, 0);
 
             expect(await persistedRuns()).toEqual(expected);
 
