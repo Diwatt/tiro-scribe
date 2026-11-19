@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 /**
  * Compute-budget frontier - the pipeline and the steps import from
  * ComputeBudget/ only the guichet contract and its answer types: the
- * ComputeBudget interface (with its report), UnitNeeds, BudgetAnswer,
+ * ComputeBudget interface (with its report), StepRequirements, BudgetAnswer,
  * ComputeTarget and BorrowedModels. Every device decision (signals, policy,
- * regimes, model store, clocks) lives behind the budget and never crosses.
+ * pacing, model cache, clocks) lives behind the budget and never crosses.
  */
 
 const PIPELINE_SOURCES = [
@@ -20,9 +20,10 @@ const PIPELINE_SOURCES = [
 
 const ALLOWED_COMPUTE_BUDGET_IMPORTS = [
     'ComputeBudget/ComputeBudget',
-    'ComputeBudget/UnitNeeds',
-    'ComputeBudget/BudgetAnswer',
-    'ComputeBudget/ComputeTarget',
+    'ComputeBudget/Data/ComputeBudgetReport',
+    'ComputeBudget/Data/StepRequirements',
+    'ComputeBudget/Data/BudgetAnswer',
+    'ComputeBudget/Data/ComputeTarget',
     'ComputeBudget/BorrowedModels',
 ] as const;
 
@@ -43,9 +44,9 @@ describe('compute-budget frontier', () => {
 
     it('flags the leaks the check exists for', () => {
         const offending = [
-            "import { BudgetPolicy } from '../ComputeBudget/BudgetPolicy';",
+            "import { BudgetPolicyDecisionMaker } from '../ComputeBudget/BudgetPolicyDecisionMaker';",
             "import { LoadedModelStore } from './ComputeBudget/LoadedModelStore';",
-            "import { DosedComputeBudget } from '../ComputeBudget/DosedComputeBudget';",
+            "import { DosedComputeBudget } from '../ComputeBudget/DeferredComputeBudget';",
             "import type { DeviceSignals } from '../DeviceSignals/DeviceSignals';",
             "import { RecordingWatch } from '../DeviceSignals/RecordingWatch';",
             "import { ThermalStatus } from './DeviceSignals/ThermalStatus';",
@@ -54,7 +55,7 @@ describe('compute-budget frontier', () => {
         for (const source of offending) {
             expect(violationsOf(source)).not.toEqual([]);
         }
-        expect(violationsOf("import { UnitNeeds } from '../ComputeBudget/UnitNeeds';")).toEqual([]);
+        expect(violationsOf("import { StepRequirements } from '../ComputeBudget/Data/StepRequirements';")).toEqual([]);
         expect(violationsOf("import type { BorrowedModels } from './ComputeBudget/BorrowedModels';")).toEqual([]);
     });
 });

@@ -1,11 +1,11 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import type { StepKey } from '@/Entity/StepKey';
 import type { BudgetClock } from './BudgetClock';
-import { BudgetAnswer, RefusedReason } from './BudgetAnswer';
+import { BudgetAnswer, RefusedReason } from './Data/BudgetAnswer';
 import { AbstractComputeBudget } from './AbstractComputeBudget';
-import type { ComputeBudgetReport } from './ComputeBudget';
+import type { ComputeBudgetReport } from './Data/ComputeBudgetReport';
 import type { LoadedModelStore } from './LoadedModelStore';
-import type { UnitNeeds } from './UnitNeeds';
+import type { StepRequirements } from './Data/StepRequirements';
 import type { DeviceSignals } from '../DeviceSignals/DeviceSignals';
 
 /**
@@ -27,7 +27,7 @@ export class NowComputeBudget extends AbstractComputeBudget {
         super(signals, models, isAcceleratorAvailable, logger);
     }
 
-    public async request(needs: UnitNeeds): Promise<BudgetAnswer> {
+    public async request(requirements: StepRequirements): Promise<BudgetAnswer> {
         const snapshot = await this.signals.getSnapshot();
         if (snapshot.isThermalSevereOrWorse()) {
             return BudgetAnswer.refused(RefusedReason.ThermalSevereOrWorse);
@@ -36,7 +36,7 @@ export class NowComputeBudget extends AbstractComputeBudget {
             return BudgetAnswer.refused(RefusedReason.RecordingInProgress);
         }
 
-        return this.grant(needs, snapshot);
+        return this.grant(requirements, snapshot);
     }
 
     public async report(stepKey: StepKey, outcome: ComputeBudgetReport): Promise<void> {

@@ -1,18 +1,7 @@
 import type { StepKey } from '@/Entity/StepKey';
-import type { BudgetAnswer } from './BudgetAnswer';
-import type { UnitNeeds } from './UnitNeeds';
-
-/** Duration and outcome of one executed unit, recorded at the report. */
-export class ComputeBudgetReport {
-    private constructor(
-        public readonly durationMs: number,
-        public readonly succeeded: boolean,
-    ) {}
-
-    public static create(durationMs: number, succeeded: boolean): ComputeBudgetReport {
-        return new ComputeBudgetReport(durationMs, succeeded);
-    }
-}
+import type { BudgetAnswer } from './Data/BudgetAnswer';
+import type { ComputeBudgetReport } from './Data/ComputeBudgetReport';
+import type { StepRequirements } from './Data/StepRequirements';
 
 /**
  * ComputeBudget - the guichet the pipeline worker asks before every unit: can
@@ -22,7 +11,7 @@ export class ComputeBudgetReport {
  * duty-cycle pause surfaces at the next request as a deferred answer.
  */
 export interface ComputeBudget {
-    request(needs: UnitNeeds): Promise<BudgetAnswer>;
+    request(requirements: StepRequirements): Promise<BudgetAnswer>;
 
     report(stepKey: StepKey, outcome: ComputeBudgetReport): Promise<void>;
 }
