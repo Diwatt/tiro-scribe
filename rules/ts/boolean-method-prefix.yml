@@ -19,4 +19,4 @@ rule:
     - not:
         has:
           field: name
-          regex: '^(is|has|can|should|supports|contains|exists|equals)([A-Z]|$)'
+          regex: '^(is|has|can|should|supports|contains|exists|equals)([A-Z0-9]|$)'
