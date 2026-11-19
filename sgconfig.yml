@@ -1,5 +1,10 @@
 ruleDirs:
   - rules
 
+# One rule set for both TypeScript and TSX: .ts files are parsed with the
+# TSX parser (ast-grep sgconfig reference, languageGlobs).
+languageGlobs:
+  tsx: ["*.ts"]
+
 testConfigs:
   - testDir: rules-tests

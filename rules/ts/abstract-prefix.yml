@@ -1,5 +1,5 @@
 id: abstract-prefix
-language: TypeScript
+language: TSX
 severity: error
 message: "Symfony style (Coding Standards): an abstract class name starts with Abstract"
 files:

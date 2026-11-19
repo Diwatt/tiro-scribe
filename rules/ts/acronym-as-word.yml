@@ -1,5 +1,5 @@
 id: acronym-as-word
-language: TypeScript
+language: TSX
 severity: warning
 message: "TypeScript style (ts.dev/style): write acronyms as words in declared names (loadHttpUrl, AsrStep), except platform names and CONSTANT_CASE constants"
 files:

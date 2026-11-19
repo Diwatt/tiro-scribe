@@ -1,5 +1,5 @@
 id: no-rust-try-conversion
-language: TypeScript
+language: TSX
 severity: error
 message: "Symfony style: try* is a Rust idiom - throw a domain Exception or use an is*/has* predicate"
 files:

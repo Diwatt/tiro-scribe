@@ -1,5 +1,5 @@
 id: no-rust-vocabulary
-language: TypeScript
+language: TSX
 severity: error
 message: "Symfony style: Rust vocabulary - Outcome -> Result, borrow/lend/takeBack -> reserve/release"
 files:

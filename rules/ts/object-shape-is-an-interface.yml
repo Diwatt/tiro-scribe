@@ -1,5 +1,5 @@
 id: object-shape-is-an-interface
-language: TypeScript
+language: TSX
 severity: error
 message: "TypeScript style (ts.dev/style): an object shape is declared with an interface, not a type alias of an object literal (type stays for unions and aliases)"
 files:
