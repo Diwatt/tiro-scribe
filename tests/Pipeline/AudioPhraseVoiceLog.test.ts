@@ -3,7 +3,7 @@ import { AudioPhraseVoiceLog } from '../../src/Pipeline/Cut/AudioPhraseVoiceLog'
 
 const SAMPLE_RATE_HZ = 16000;
 const WINDOW_SAMPLES = 512;
-const POLICY = AudioCutterPolicy.forAsr(30000);
+const POLICY = AudioCutterPolicy.createForAsr(30000);
 const WINDOW_MS = (WINDOW_SAMPLES / SAMPLE_RATE_HZ) * 1000;
 const GAP_WINDOWS = Math.ceil(POLICY.speechGapMs / WINDOW_MS);
 

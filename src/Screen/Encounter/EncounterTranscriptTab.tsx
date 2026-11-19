@@ -13,7 +13,7 @@ interface Props {
 export function EncounterTranscriptTab({ lines }: Props): React.JSX.Element {
     const { LL, locale } = useLocalization();
     const cueLabel = (cue: TurnCue): string => {
-        const seconds = DecimalLabel.seconds(cue.durationMs, locale);
+        const seconds = DecimalLabel.formatSeconds(cue.durationMs, locale);
         switch (cue.kind) {
             case TurnCueKind.Overlap:
                 return LL.encounterDetail.overlap({ seconds });
@@ -61,10 +61,10 @@ export function EncounterTranscriptTab({ lines }: Props): React.JSX.Element {
                                                 // biome-ignore lint/suspicious/noArrayIndexKey: segments keep their reading order
                                                 key={segmentIndex}
                                                 label={LL.encounterDetail.pauseShort({
-                                                    seconds: DecimalLabel.seconds(segment.durationMs, locale),
+                                                    seconds: DecimalLabel.formatSeconds(segment.durationMs, locale),
                                                 })}
                                                 accessibilityLabel={LL.encounterDetail.pauseLong({
-                                                    seconds: DecimalLabel.seconds(segment.durationMs, locale),
+                                                    seconds: DecimalLabel.formatSeconds(segment.durationMs, locale),
                                                 })}
                                             />
                                         ) : (

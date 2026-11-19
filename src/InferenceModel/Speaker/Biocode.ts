@@ -23,14 +23,14 @@ export class Biocode {
      * @param threshold - Cosine similarity threshold (calibrated default, see DEFAULT_MATCH_THRESHOLD)
      */
     public matches(other: Biocode, threshold: number = Biocode.DEFAULT_MATCH_THRESHOLD): boolean {
-        return this.similarityTo(other) >= threshold;
+        return this.getSimilarityTo(other) >= threshold;
     }
 
     /**
      * Cosine similarity to another Biocode.
      * @returns similarity score in [-1, 1] (in practice 0–1 for normalized vectors)
      */
-    public similarityTo(other: Biocode): number {
+    public getSimilarityTo(other: Biocode): number {
         const v1 = this.projectedVector;
         const v2 = other.projectedVector;
 

@@ -57,7 +57,7 @@ export class EncounterSample {
             '02:47',
             TurnTiming.create(TurnCue.create(TurnCueKind.ResponseDelay, 1100), PaceNote.create(PaceKind.Fast, 172)),
         ),
-        TranscriptLine.create(Speaker.Therapist, 'And at the weekend, do you', '03:12', TurnTiming.interrupted()),
+        TranscriptLine.create(Speaker.Therapist, 'And at the weekend, do you', '03:12', TurnTiming.createInterrupted()),
         TranscriptLine.create(
             Speaker.Patient,
             'The weekend is the same, I see people.',
@@ -89,9 +89,9 @@ export class EncounterSample {
             2,
         ),
         [RejectedMeasure.create(RejectedMeasureKind.Pause, 38, 38000, '41:10')],
-        EncounterSample.pitch(),
+        EncounterSample.getPitch(),
         VoiceTrack.create([118, 131, 158, 144, 124, 101, 78, 92, 136, 152, 141], 0, 180),
-        EncounterSample.intensity(),
+        EncounterSample.getIntensity(),
         EncounterSample.DURATION_MINUTES,
     );
 
@@ -104,13 +104,13 @@ export class EncounterSample {
             RejectedMeasure.create(RejectedMeasureKind.Pause, 41, 41000, '18:02'),
             RejectedMeasure.create(RejectedMeasureKind.Pace, 410),
         ],
-        EncounterSample.pitch(),
+        EncounterSample.getPitch(),
         VoiceTrack.create([128, 140, 133, 121, 137, 142, 129, 118, 131, 139, 135], 0, 180),
-        EncounterSample.intensity(),
+        EncounterSample.getIntensity(),
         EncounterSample.DURATION_MINUTES,
     );
 
-    private static intensity(): VoiceTrack {
+    private static getIntensity(): VoiceTrack {
         const values = Array.from({ length: 52 }, (_, index) => 62 - 18 * Math.sin((index / 51) * Math.PI) + (index % 5) * 1.5);
 
         return VoiceTrack.create(values, 30, 75);
@@ -174,7 +174,7 @@ export class EncounterSample {
         ];
     }
 
-    private static pitch(): VoiceTrack {
+    private static getPitch(): VoiceTrack {
         const values = Array.from(
             { length: 52 },
             (_, index) => 192 - 22 * Math.exp(-(((index - 27) / 9) ** 2)) + ((index * 7) % 9) - 4,

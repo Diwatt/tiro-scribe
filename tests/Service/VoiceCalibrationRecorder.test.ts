@@ -172,7 +172,7 @@ describe('VoiceCalibrationRecorder', () => {
         const fakeRecorder = createFakeRecorder();
         const recorder = new VoiceCalibrationRecorder(mockLogger, (_: string) => fakeRecorder);
 
-        const expectedSamples = AudioFormat.nbSamplesOf(1000); // 1s
+        const expectedSamples = AudioFormat.getNbSamplesOf(1000); // 1s
         await recorder.capture(1000);
         const pcm = await recorder.getPcm();
 

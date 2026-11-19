@@ -11,7 +11,7 @@ import { EncounterDiarizer } from './EncounterDiarizer';
 /**
  * EncounterDiarizerFactory - loads the vad capability through the Runtime and
  * wires it into an AsrInputSource with the diarization policy (short
- * single-voice phrases, AudioCutterPolicy.forDiarization() — decoupled from
+ * single-voice phrases, AudioCutterPolicy.createForDiarization() — decoupled from
  * the ASR input window) feeding an EncounterDiarizer with the speaker vector
  * extractor.
  */
@@ -24,7 +24,7 @@ export class EncounterDiarizerFactory {
 
     public async create(): Promise<EncounterDiarizer> {
         const vad = await this.runtime.getModel<Vad>(Vad.CAPABILITY);
-        const inputSource = new AsrInputSource(vad, this.sampleConverter, AudioCutterPolicy.forDiarization());
+        const inputSource = new AsrInputSource(vad, this.sampleConverter, AudioCutterPolicy.createForDiarization());
 
         return new EncounterDiarizer(
             inputSource,

@@ -25,7 +25,7 @@ import { StreamTranscriber } from '../../src/Pipeline/Transcribe/StreamTranscrib
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
 const WINDOW_MS = 32;
-const CUTTER_POLICY = AudioCutterPolicy.forAsr(30000);
+const CUTTER_POLICY = AudioCutterPolicy.createForAsr(30000);
 const MAX_INPUT_SAMPLES = (CUTTER_POLICY.maxRunMs * SAMPLE_RATE_HZ) / 1000;
 const SILENCE_AMPLITUDE = 0;
 const SPEECH_AMPLITUDE = 1000;

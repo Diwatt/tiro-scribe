@@ -33,7 +33,7 @@ describe('ProjectionMatrix determinism (diarization self-match repro)', () => {
         const reloadedMatrix = factory.create(MASTER_KEY, 512);
         const replayBiocode = new BiocodeFactory().create(speakerVector, reloadedMatrix);
 
-        const similarity = replayBiocode.similarityTo(enrollBiocode);
+        const similarity = replayBiocode.getSimilarityTo(enrollBiocode);
         expect(similarity).toBeGreaterThan(0.999);
     });
 });

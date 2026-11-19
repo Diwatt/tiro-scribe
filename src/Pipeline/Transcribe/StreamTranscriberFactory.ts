@@ -28,7 +28,7 @@ export class StreamTranscriberFactory {
         const inputSource = new AsrInputSource(
             vad,
             this.sampleConverter,
-            AudioCutterPolicy.forAsr(engine.getProfile().maxAudioMs),
+            AudioCutterPolicy.createForAsr(engine.getProfile().maxAudioMs),
         );
 
         return new StreamTranscriber(inputSource, engine, this.logger);

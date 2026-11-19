@@ -21,7 +21,7 @@ const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
 const VOICED = 0.9;
 const SILENT = 0.05;
-const CUTTER_POLICY = AudioCutterPolicy.forAsr(30000);
+const CUTTER_POLICY = AudioCutterPolicy.createForAsr(30000);
 const MAX_RUN_SAMPLES = (CUTTER_POLICY.maxRunMs * SAMPLE_RATE_HZ) / 1000;
 const ENCODING_STRIDE = 1000;
 const ENCODING_OFFSET = 7;
@@ -84,7 +84,7 @@ const runStream = (blocks: readonly ProbabilityBlock[]): AsrRunInput[] => {
             collected.push(input);
         }
     }
-    const finalInput = cutter.endOfStream();
+    const finalInput = cutter.flushOpenPhrase();
     if (finalInput !== null) {
         collected.push(finalInput);
     }

@@ -110,7 +110,7 @@ export class Asr extends AbstractModel implements InferenceModel {
         const decoderStartedAtMs = Date.now();
         const decoded = pipeline.decoder.decode(encoded[0]);
         const decoderMs = Date.now() - decoderStartedAtMs;
-        const languageTag = pipeline.vocabulary.languageTagOf(decoded.tokenIds[0] ?? -1);
+        const languageTag = pipeline.vocabulary.getLanguageTagOf(decoded.tokenIds[0] ?? -1);
         const text = pipeline.vocabulary.decode(decoded.tokenIds);
         const totalMs = Date.now() - startedAtMs;
 

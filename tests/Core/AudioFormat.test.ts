@@ -7,14 +7,14 @@ describe(AudioFormat, () => {
     });
 
     it('converts samples to milliseconds and back', () => {
-        expect(AudioFormat.durationMsOf(16_000)).toBe(1000);
-        expect(AudioFormat.durationMsOf(0)).toBe(0);
-        expect(AudioFormat.nbSamplesOf(1000)).toBe(16_000);
-        expect(AudioFormat.nbSamplesOf(0)).toBe(0);
+        expect(AudioFormat.getDurationMsOf(16_000)).toBe(1000);
+        expect(AudioFormat.getDurationMsOf(0)).toBe(0);
+        expect(AudioFormat.getNbSamplesOf(1000)).toBe(16_000);
+        expect(AudioFormat.getNbSamplesOf(0)).toBe(0);
     });
 
     it('round-trips durations through samples without loss', () => {
-        expect(AudioFormat.durationMsOf(AudioFormat.nbSamplesOf(13_488))).toBe(13_488);
-        expect(AudioFormat.nbSamplesOf(AudioFormat.durationMsOf(481_600))).toBe(481_600);
+        expect(AudioFormat.getDurationMsOf(AudioFormat.getNbSamplesOf(13_488))).toBe(13_488);
+        expect(AudioFormat.getNbSamplesOf(AudioFormat.getDurationMsOf(481_600))).toBe(481_600);
     });
 });

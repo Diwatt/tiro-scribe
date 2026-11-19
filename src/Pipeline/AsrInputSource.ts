@@ -29,7 +29,7 @@ export class AsrInputSource {
         const config = this.vad.getConfig();
         this.vad.reset();
         const framer = this.buildFramer(config);
-        const cutter = AudioCutter.forVadConfig(config, this.cutterPolicy);
+        const cutter = AudioCutter.createForVadConfig(config, this.cutterPolicy);
         const reader = await this.openReader(encryptedPath);
         const pullStartedAt = Date.now();
 
@@ -82,7 +82,7 @@ export class AsrInputSource {
         framer.takeLeftover();
         timings.addDecrypt(Date.now() - pullStartedAt - timings.getPhasesMs());
 
-        const finalInput = cutter.endOfStream();
+        const finalInput = cutter.flushOpenPhrase();
         if (finalInput !== null) {
             yield finalInput;
         }

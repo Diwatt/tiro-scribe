@@ -43,8 +43,8 @@ describe('AsrVocabulary', () => {
     it('maps emitted language tokens to their tag', () => {
         const vocabulary = createVocabulary();
 
-        expect(vocabulary.languageTagOf(PIECES.indexOf('<|fr|>'))).toBe('fr');
-        expect(vocabulary.languageTagOf(PIECES.indexOf('<|en|>'))).toBe('en');
+        expect(vocabulary.getLanguageTagOf(PIECES.indexOf('<|fr|>'))).toBe('fr');
+        expect(vocabulary.getLanguageTagOf(PIECES.indexOf('<|en|>'))).toBe('en');
     });
 
     it('returns no tag for text, control or out-of-range ids', () => {
@@ -52,10 +52,10 @@ describe('AsrVocabulary', () => {
         const textTokenId = PIECES.findIndex((piece) => !piece.startsWith('<'));
 
         expect(textTokenId).toBeGreaterThan(0);
-        expect(vocabulary.languageTagOf(textTokenId)).toBeNull();
-        expect(vocabulary.languageTagOf(PIECES.indexOf('<|predict_lang|>'))).toBeNull();
-        expect(vocabulary.languageTagOf(-1)).toBeNull();
-        expect(vocabulary.languageTagOf(PIECES.length)).toBeNull();
+        expect(vocabulary.getLanguageTagOf(textTokenId)).toBeNull();
+        expect(vocabulary.getLanguageTagOf(PIECES.indexOf('<|predict_lang|>'))).toBeNull();
+        expect(vocabulary.getLanguageTagOf(-1)).toBeNull();
+        expect(vocabulary.getLanguageTagOf(PIECES.length)).toBeNull();
     });
 
     it('strips an emitted language token from the decoded text', () => {

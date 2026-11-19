@@ -27,7 +27,7 @@ const WINDOW_MS = 32;
 const VOICED = 0.9;
 const SILENT = 0.05;
 const PIT = 0.1;
-const CUTTER_POLICY = AudioCutterPolicy.forAsr(30000);
+const CUTTER_POLICY = AudioCutterPolicy.createForAsr(30000);
 const MAX_RUN_SAMPLES = (CUTTER_POLICY.maxRunMs * SAMPLE_RATE_HZ) / 1000;
 
 type ProbabilityBlock = readonly [probability: number, nbWindows: number];
@@ -106,7 +106,7 @@ const runScenario = (
             collected.push(input);
         }
     }
-    const finalInput = cutter.endOfStream();
+    const finalInput = cutter.flushOpenPhrase();
     if (finalInput !== null) {
         collected.push(finalInput);
     }
@@ -149,7 +149,7 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
 
             feedWindows(cutter, 20, (index) => binaryWindow(false), SILENT);
 
-            expect(cutter.endOfStream()).toBeNull();
+            expect(cutter.flushOpenPhrase()).toBeNull();
         });
 
         it('should return nothing on the opening voiced window', () => {
@@ -248,7 +248,7 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
             expect(feedWindows(cutter, 30, () => binaryWindow(false), SILENT, 70)).toEqual([]);
             expect(feedWindows(cutter, 50, () => binaryWindow(true), VOICED, 100)).toEqual([]);
 
-            const input = cutter.endOfStream();
+            const input = cutter.flushOpenPhrase();
             expect(input).not.toBeNull();
             expect(input?.getSegments()).toHaveLength(1);
             expect(windowCountOf(input as AsrRunInput)).toBe(136);
@@ -311,7 +311,7 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
             feedWindows(cutter, 100, () => binaryWindow(true), VOICED);
             cutter.reset();
 
-            expect(cutter.endOfStream()).toBeNull();
+            expect(cutter.flushOpenPhrase()).toBeNull();
             expect(feedWindows(cutter, 10, () => binaryWindow(false), SILENT)).toEqual([]);
         });
     });
@@ -319,7 +319,7 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
     describe('I - Interface Tests', () => {
         it('should assemble its full cutting stack from the VAD config', () => {
             const config = { windowSamples: WINDOW_SAMPLES, sampleRateHz: SAMPLE_RATE_HZ } as VadConfig;
-            const cutter = AudioCutter.forVadConfig(config, CUTTER_POLICY);
+            const cutter = AudioCutter.createForVadConfig(config, CUTTER_POLICY);
             const collected: AsrRunInput[] = [];
             const scenario = probabilitiesOf([[SILENT, 60], [VOICED, 100], [SILENT, 3]]);
 
@@ -329,7 +329,7 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
                     collected.push(input);
                 }
             });
-            const finalInput = cutter.endOfStream();
+            const finalInput = cutter.flushOpenPhrase();
             if (finalInput !== null) {
                 collected.push(finalInput);
             }

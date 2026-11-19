@@ -68,7 +68,7 @@ export class TokenRules {
         if (chosenTokenId < 0) {
             throw new AsrException('Whisper decode step found no allowed token: the rules forbid the whole vocabulary');
         }
-        const logProbability = this.logProbabilityOf(chosenScore, timestamps.logSumExp, isTimestampDominant);
+        const logProbability = this.getLogProbabilityOf(chosenScore, timestamps.logSumExp, isTimestampDominant);
         this.decision.prepare(chosenTokenId, logProbability);
 
         return this.decision;
@@ -93,7 +93,7 @@ export class TokenRules {
      * carries its whole region as one already-summed mass. When the gate
      * closed the text side, its candidates leave the sum like in the
      * reference, which zeroes the region. */
-    private logProbabilityOf(chosenScore: number, timestampsLogSumExp: number, isTimestampDominant: boolean): number {
+    private getLogProbabilityOf(chosenScore: number, timestampsLogSumExp: number, isTimestampDominant: boolean): number {
         let weightSum = 0;
         if (!isTimestampDominant) {
             for (const score of this.candidateScores) {

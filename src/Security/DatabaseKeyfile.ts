@@ -37,7 +37,7 @@ export class DatabaseKeyfile {
     });
 
     public async exists(): Promise<boolean> {
-        return DatabaseKeyfile.file().exists;
+        return DatabaseKeyfile.getFile().exists;
     }
 
     /** Parses and validates keyfile JSON from disk; throws on invalid JSON, shape or version. */
@@ -64,7 +64,7 @@ export class DatabaseKeyfile {
     }
 
     public async read(): Promise<DatabaseKeyfileData> {
-        const raw = await DatabaseKeyfile.file().text();
+        const raw = await DatabaseKeyfile.getFile().text();
 
         return this.parse(raw);
     }
@@ -74,7 +74,7 @@ export class DatabaseKeyfile {
      * keyfile path (cf. docs/AUTH_GATED_BOOT.md — a torn keyfile would brick
      * the next boot). */
     public async write(content: DatabaseKeyfileData): Promise<void> {
-        const target = DatabaseKeyfile.file();
+        const target = DatabaseKeyfile.getFile();
         // the new file-system API does not create parents on write: the SQLite
         // folder normally exists (expo-sqlite made it with the database), but the
         // keyfile must not depend on that ordering
@@ -86,12 +86,12 @@ export class DatabaseKeyfile {
 
     /** Removes the keyfile and any leftover temp file (recovery path only). */
     public async delete(): Promise<void> {
-        const keyfileUri = DatabaseKeyfile.file().uri;
+        const keyfileUri = DatabaseKeyfile.getFile().uri;
         FileEraser.eraseIfPresent(keyfileUri);
         FileEraser.eraseIfPresent(`${keyfileUri}.tmp`);
     }
 
-    private static file(): File {
+    private static getFile(): File {
         return new File(Paths.document, 'SQLite', DatabaseKeyfile.FILE_NAME);
     }
 }

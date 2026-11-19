@@ -36,8 +36,8 @@ export class AudioFileEncryptor {
         private readonly logger: AppLogger,
     ) {}
 
-    public static durationFromSamples(nbSamples: number): number {
-        return AudioFormat.durationMsOf(nbSamples);
+    public static getDurationMsFromSamples(nbSamples: number): number {
+        return AudioFormat.getDurationMsOf(nbSamples);
     }
 
     public static durationFromMono16kPcmBytes(nbBytes: number): number {

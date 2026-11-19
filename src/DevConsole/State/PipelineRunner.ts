@@ -87,7 +87,7 @@ export class PipelineRunner {
     }
 
     private async processQueueFor(encounter: Encounter): Promise<number> {
-        const cutterPolicy = AudioCutterPolicy.forAsr(WhisperTranscriber.WINDOW_MS);
+        const cutterPolicy = AudioCutterPolicy.createForAsr(WhisperTranscriber.WINDOW_MS);
         const models = new LoadedModelStore(new RuntimeModelLoader(this.runtime));
         const registry = new StepGraph([
             new VadStep(this.sampleConverter, cutterPolicy, this.spokenPhraseRepository, this.encounterRepository, this.logger),

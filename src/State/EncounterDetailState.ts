@@ -65,7 +65,7 @@ export class EncounterDetailState {
             EncounterDetailState.formatTitle(encounter.getCreatedAt()),
             `${durationMinutes} min`,
             EncounterDetailState.toLines(speechTurns),
-            EncounterDetailState.neutralVoice(durationMinutes),
+            EncounterDetailState.createNeutralVoice(durationMinutes),
             true,
         );
     }
@@ -77,12 +77,12 @@ export class EncounterDetailState {
             '',
             '',
             [],
-            EncounterDetailState.neutralVoice(0),
+            EncounterDetailState.createNeutralVoice(0),
             true,
         );
     }
 
-    private static emptyTrack(): VoiceTrack {
+    private static createEmptyTrack(): VoiceTrack {
         return VoiceTrack.create([], 0, 0);
     }
 
@@ -98,15 +98,15 @@ export class EncounterDetailState {
         return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
     }
 
-    private static neutralVoice(durationMinutes: number): EncounterVoice {
+    private static createNeutralVoice(durationMinutes: number): EncounterVoice {
         return EncounterVoice.create(
             HabitStatus.create(0, 0, false),
             [],
             null,
             [],
-            EncounterDetailState.emptyTrack(),
-            EncounterDetailState.emptyTrack(),
-            EncounterDetailState.emptyTrack(),
+            EncounterDetailState.createEmptyTrack(),
+            EncounterDetailState.createEmptyTrack(),
+            EncounterDetailState.createEmptyTrack(),
             durationMinutes,
         );
     }

@@ -140,7 +140,7 @@ export const makeStreamChunks = (probabilities: readonly number[], windowsPerChu
 
 export const streamEndMs = (nbWindows: number): number => nbWindows * WINDOW_MS;
 
-export const msToSamples = (durationMs: number): number => Math.round(AudioFormat.nbSamplesOf(durationMs));
+export const msToSamples = (durationMs: number): number => Math.round(AudioFormat.getNbSamplesOf(durationMs));
 
 /** A scripted step for the graph tests: declares key, dependencies, cursor
  * unit, model version and needs, counts its unit runs and output clears, and

@@ -64,11 +64,11 @@ const createEncryptor = (headerBytes: Uint8Array = buildWavHeaderBytes(16_000, 1
 describe('AudioFileEncryptor duration computation', () => {
     describe('durationFromSamples', () => {
         it('converts 16 000 samples (one second at 16 kHz) to 1 000 ms', () => {
-            expect(AudioFileEncryptor.durationFromSamples(16_000)).toBe(1_000);
+            expect(AudioFileEncryptor.getDurationMsFromSamples(16_000)).toBe(1_000);
         });
 
         it('converts a zero-length input to 0 ms', () => {
-            expect(AudioFileEncryptor.durationFromSamples(0)).toBe(0);
+            expect(AudioFileEncryptor.getDurationMsFromSamples(0)).toBe(0);
         });
     });
 

@@ -74,7 +74,7 @@ export class SpeechToTextBenchmark {
             }
 
             const audioDurationMs = Math.round(
-                AudioFormat.durationMsOf(audio.length),
+                AudioFormat.getDurationMsOf(audio.length),
             );
 
             const loadStartedAtMs = Date.now();

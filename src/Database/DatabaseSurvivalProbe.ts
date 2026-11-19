@@ -18,8 +18,8 @@ export class DatabaseSurvivalProbe {
             await database.execAsync(`PRAGMA key = "x'${dbKeyHex}'"`);
             await database.execAsync('CREATE TABLE IF NOT EXISTS probe_survival (id TEXT PRIMARY KEY, at TEXT)');
             await database.runAsync('INSERT OR REPLACE INTO probe_survival (id, at) VALUES (?, ?)', [
-                DatabaseSurvivalProbe.markerId(),
-                DatabaseSurvivalProbe.markerId(),
+                DatabaseSurvivalProbe.getMarkerId(),
+                DatabaseSurvivalProbe.getMarkerId(),
             ]);
             const markers = await database.getFirstAsync<{ nb: number }>('SELECT count(*) AS nb FROM probe_survival');
             const therapists = await database
@@ -41,7 +41,7 @@ export class DatabaseSurvivalProbe {
         }
     }
 
-    private static markerId(): string {
+    private static getMarkerId(): string {
         return `probe-${Date.now().toString(36)}`;
     }
 }
