@@ -39,9 +39,9 @@ export class OnDemandComputeBudget implements ComputeBudget {
         return this.provisioner.provision(needs, state);
     }
 
-    public async recordFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void> {
+    public async settleFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void> {
         this.provisioner.takeBackLoans();
-        this.logger.debug('[OnDemandComputeBudget] unit reported', {
+        this.logger.debug('[OnDemandComputeBudget] unit settled', {
             step: stepKey,
             durationMs: outcome.durationMs,
             succeeded: outcome.succeeded,
