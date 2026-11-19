@@ -51,10 +51,10 @@ export class VadStep implements Step {
         private readonly logger: AppLogger,
     ) {}
 
-    public async isUnitReady(encounterId: string, fromOffset: number): Promise<boolean> {
+    public async isUnitReady(encounterId: string, cursor: number): Promise<boolean> {
         const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
 
-        return encounter != null && encounter.getTotalDuration() > fromOffset;
+        return encounter != null && encounter.getTotalDuration() > cursor;
     }
 
     public async hasPersistedOutput(encounterId: string): Promise<boolean> {

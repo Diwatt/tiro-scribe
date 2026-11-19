@@ -38,10 +38,10 @@ export class WindowingStep implements Step {
         return this.asrWindowRepository.existsAtIndex(encounterId, 0);
     }
 
-    public async isUnitReady(encounterId: string, fromOffset: number): Promise<boolean> {
+    public async isUnitReady(encounterId: string, cursor: number): Promise<boolean> {
         const nbPhrases = await this.spokenPhraseRepository.count({ encounterId });
 
-        return nbPhrases > fromOffset;
+        return nbPhrases > cursor;
     }
 
     public async runUnit(

@@ -373,10 +373,10 @@ describe('PipelineWorker', () => {
             [StepKey.Asr],
             CursorUnit.ClipIndex,
             'enrich@1',
-            async (encounterId, fromOffset) => {
+            async (encounterId, cursor) => {
                 const asr = await queueItemRepository.findByEncounterAndStep(encounterId, StepKey.Asr);
 
-                return fromOffset < 1 && (asr?.getProcessingOffset() ?? 0) > 0;
+                return cursor < 1 && (asr?.getProcessingOffset() ?? 0) > 0;
             },
         );
         await new StepQueue(new StepGraph([...buildRealSteps(), enrichment]), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(

@@ -136,9 +136,9 @@ describe('SystemDeviceStateReader', () => {
     it('recording follows the watch', async () => {
         const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
 
-        recordingStatus.startRecording();
+        recordingStatus.markRecordingStarted();
         const whileRecording = await reader.read();
-        recordingStatus.stopRecording();
+        recordingStatus.markRecordingStopped();
         const afterStop = await reader.read();
 
         expect(whileRecording.isRecordingInProgress).toBe(true);
