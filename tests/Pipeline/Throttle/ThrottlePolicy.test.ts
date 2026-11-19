@@ -2,7 +2,8 @@
  * ThrottlePolicy tests: one test per decision-table row (docs/plan-pipeline-
  * live-differe.md § 4) — thermal levels outside and during a recording, the
  * Gentle opt-in during a recording, the now-mode gate, and the one-level
- * downgrade for low thermal headroom or active power saver.
+ * downgrade once the headroom passes the downgrade threshold or under power
+ * saver.
  */
 
 import type { ThrottlePreferences } from '@/Pipeline';
@@ -81,19 +82,16 @@ describe('ThrottlePolicy', () => {
     });
 
     describe('one-level downgrade', () => {
-        it('downgrades normal to gentle below the headroom threshold', () => {
-            const lowHeadroom = ThrottlePolicy.LOW_HEADROOM - 0.1;
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Nominal, lowHeadroom, false, false))).toBe(ThrottleRegime.Gentle);
+        it('downgrades normal to gentle past the headroom threshold (0.9)', () => {
+            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Nominal, 0.9, false, false))).toBe(ThrottleRegime.Gentle);
         });
 
-        it('downgrades gentle to paused below the headroom threshold during a recording', () => {
-            const lowHeadroom = ThrottlePolicy.LOW_HEADROOM - 0.1;
-            expect(policyWith(true).regimeOf(snapshotOf(ThermalStatus.Nominal, lowHeadroom, true, false))).toBe(ThrottleRegime.Paused);
+        it('keeps the regime well below the headroom threshold (0.1)', () => {
+            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Nominal, 0.1, false, false))).toBe(ThrottleRegime.Normal);
         });
 
-        it('keeps the regime above the headroom threshold', () => {
-            const highHeadroom = ThrottlePolicy.LOW_HEADROOM + 0.1;
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Nominal, highHeadroom, false, false))).toBe(ThrottleRegime.Normal);
+        it('downgrades gentle to paused past the headroom threshold during a recording', () => {
+            expect(policyWith(true).regimeOf(snapshotOf(ThermalStatus.Nominal, 0.9, true, false))).toBe(ThrottleRegime.Paused);
         });
 
         it('downgrades normal to gentle under power saver', () => {

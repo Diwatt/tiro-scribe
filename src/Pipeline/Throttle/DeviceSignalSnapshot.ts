@@ -2,9 +2,9 @@ import { ThermalStatus } from './ThermalStatus';
 
 /**
  * DeviceSignalSnapshot - one reading of the phone signals the throttle policy
- * consumes. thermalHeadroom is normalized (1.0 = the SEVERE threshold) and
- * null where the platform does not expose it (Android below API 31; iOS has
- * no equivalent).
+ * consumes. thermalHeadroom is normalized (0 = cool, 1.0 = the SEVERE
+ * threshold) and null where the platform does not expose it (Android below
+ * API 31; iOS has no equivalent).
  */
 export class DeviceSignalSnapshot {
     private constructor(
@@ -37,7 +37,7 @@ export class DeviceSignalSnapshot {
         return this.thermalStatus !== ThermalStatus.Nominal;
     }
 
-    public hasThermalHeadroomBelow(headroom: number): boolean {
-        return this.thermalHeadroom != null && this.thermalHeadroom < headroom;
+    public hasThermalHeadroomAbove(threshold: number): boolean {
+        return this.thermalHeadroom != null && this.thermalHeadroom > threshold;
     }
 }
