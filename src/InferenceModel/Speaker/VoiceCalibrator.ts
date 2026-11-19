@@ -39,7 +39,7 @@ export class VoiceCalibrator {
         } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : undefined;
             const errorStack = error instanceof Error ? error.stack : undefined;
-            type WithOriginalError = { originalError?: unknown };
+            interface WithOriginalError { originalError?: unknown };
             const originalError = (error as WithOriginalError).originalError;
             const originalErrorStack = originalError instanceof Error ? originalError.stack : undefined;
 
@@ -72,7 +72,7 @@ export class VoiceCalibrator {
         } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : undefined;
             const errorStack = error instanceof Error ? error.stack : undefined;
-            type WithOriginalError = { originalError?: unknown };
+            interface WithOriginalError { originalError?: unknown };
             const originalError = (error as WithOriginalError).originalError;
             const originalErrorStack = originalError instanceof Error ? originalError.stack : undefined;
 

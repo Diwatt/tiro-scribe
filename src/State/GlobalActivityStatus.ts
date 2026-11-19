@@ -15,11 +15,11 @@ export enum ActivityStatus {
     Error = 'error',
 }
 
-export type GlobalActivityState = {
+export interface GlobalActivityState {
     status: ActivityStatus;
     message: string;
     icon?: React.ReactNode;
-};
+}
 
 export class GlobalActivityStatus {
     /**

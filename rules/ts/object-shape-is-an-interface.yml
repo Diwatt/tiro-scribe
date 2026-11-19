@@ -1,0 +1,15 @@
+id: object-shape-is-an-interface
+language: TypeScript
+severity: error
+message: "TypeScript style (ts.dev/style): an object shape is declared with an interface, not a type alias of an object literal (type stays for unions and aliases)"
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+  - "src/Localization/i18n-types.ts"
+rule:
+  kind: type_alias_declaration
+  has:
+    field: value
+    kind: object_type

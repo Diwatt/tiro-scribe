@@ -1,0 +1,12 @@
+id: object-shape-is-an-interface
+snapshots:
+  "type Point = { x: number; y: number };":
+    labels:
+    - source: "type Point = { x: number; y: number };"
+      style: primary
+      start: 0
+      end: 38
+    - source: "{ x: number; y: number }"
+      style: secondary
+      start: 13
+      end: 37
