@@ -1,4 +1,5 @@
 export { TimedText } from '../InferenceModel/Asr';
+export { AsrInputPull } from './AsrInputPull';
 export { AsrInputSource } from './AsrInputSource';
 export { AsrRunInput } from './Cut/AsrRunInput';
 export { AsrRunInputBuilder } from './Cut/AsrRunInputBuilder';
