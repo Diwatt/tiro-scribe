@@ -1,0 +1,22 @@
+id: no-interface-marker
+snapshots:
+  "interface ClockInterface { now(): number; }":
+    labels:
+    - source: "interface ClockInterface { now(): number; }"
+      style: primary
+      start: 0
+      end: 43
+    - source: ClockInterface
+      style: secondary
+      start: 10
+      end: 24
+  "interface IClock { now(): number; }":
+    labels:
+    - source: "interface IClock { now(): number; }"
+      style: primary
+      start: 0
+      end: 35
+    - source: IClock
+      style: secondary
+      start: 10
+      end: 16
