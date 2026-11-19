@@ -1,5 +1,5 @@
 /**
- * TherapistRepository: session check and login orchestration over MasterKeyVault.
+ * TherapistRepository: session status over the therapist row and MasterKeyVault.
  * Dependencies are resolved lazily from the Container (the ORM instantiates repositories itself).
  */
 
@@ -7,10 +7,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Therapist } from '@/Entity/Therapist';
-import type { Cryptography } from '@/Security/Cryptography';
 import { MasterKeyVault, VaultKeyPresence } from '@/Security/MasterKeyVault';
-import { RecoveryCode } from '@/Security/RecoveryCode';
-import { TherapistAccount } from '@/Security/TherapistAccount';
 import { AbstractRepository } from './AbstractRepository';
 
 /** Access status over the therapist row and the keychain: routing must never
@@ -55,23 +52,6 @@ export class TherapistRepository extends AbstractRepository<Therapist> {
         }
 
         return presence === VaultKeyPresence.Present ? TherapistAccessStatus.Active : TherapistAccessStatus.KeyMissing;
-    }
-
-    /** Attempts login: unlocks therapist, stores master key in vault if valid. */
-    public async login(password: string, crypto: Cryptography): Promise<boolean> {
-        const therapist = await this.findSingle();
-        if (therapist == null) {
-            return false;
-        }
-
-        const forge = new TherapistAccount(crypto, new RecoveryCode());
-        const masterKey = forge.unlock(therapist, password);
-        if (masterKey == null) {
-            return false;
-        }
-
-        await this.vault.save(therapist.uuid, masterKey);
-        return true;
     }
 
     private async findSingle(): Promise<Therapist | null> {
