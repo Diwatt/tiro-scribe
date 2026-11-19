@@ -1,0 +1,8 @@
+id: no-rust-try-conversion
+valid:
+  - "try { decode(frame); } catch (error) { throw new ValidationException(error); }"
+  - "const canParse = isParsable(rawLine);"
+invalid:
+  - "class VoiceCalibration { tryParse(rawLine) { return 0; } }"
+  - "function tryParse(rawLine) { return 0; }"
+  - "const parsed = tryParse(rawLine);"

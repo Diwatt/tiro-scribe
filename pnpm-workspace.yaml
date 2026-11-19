@@ -23,6 +23,7 @@ allowBuilds:
   tree-sitter: true
   tree-sitter-javascript: true
   tree-sitter-typescript: true
+  "@ast-grep/cli": true
   "@fails-components/webtransport-transport-http3-quiche": true
 
 overrides:

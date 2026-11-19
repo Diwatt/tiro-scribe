@@ -1,0 +1,14 @@
+id: no-rust-as-conversion
+snapshots:
+  "class SampleSpan { asMs() { return 0; } }":
+    labels:
+    - source: asMs
+      style: primary
+      start: 19
+      end: 23
+  const milliseconds = asMs(sampleSpan);:
+    labels:
+    - source: asMs
+      style: primary
+      start: 21
+      end: 25

@@ -1,0 +1,13 @@
+id: no-rust-into-conversion
+valid:
+  - "const splitPhrases = splitIntoPhrases(rawPcm);"
+  - "const label = 'convert this into PascalCase';"
+invalid:
+  - "const chunks = intoChunks(rawPcm);"
+  - "const phrases = audioCutter.intoChunks(rawPcm);"
+  - "class AudioCutter { intoChunks(rawPcm) { return []; } }"
+  - "class AudioCutter { private intoChunks = (rawPcm) => []; }"
+  - "interface CutterContract { intoChunks(rawPcm): AudioPhrase[]; }"
+  - "const cutter = { intoChunks(rawPcm) { return []; } };"
+  - "function intoChunks(rawPcm) { return []; }"
+  - "const intoPhrases = (rawPcm) => [];"

@@ -1,0 +1,7 @@
+id: no-rust-new-factory
+valid:
+  - "const created = Stream.create(rawChunks);"
+  - "const stamped = new Date();"
+invalid:
+  - "class Stream { static new(rawChunks) { return new Stream(rawChunks); } }"
+  - "const stream = Stream.new(rawChunks);"
