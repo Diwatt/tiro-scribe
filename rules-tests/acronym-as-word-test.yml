@@ -1,0 +1,8 @@
+id: acronym-as-word
+valid:
+  - "class AsrStep {}"
+  - "class Pace { public static readonly MAX_PAUSE_MS = 30000; }"
+  - "const at = date.toISOString();"
+invalid:
+  - "class ASRStep {}"
+  - "class Loader { public loadHTTPUrl() { return 0; } }"
