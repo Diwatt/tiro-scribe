@@ -10,7 +10,7 @@ import { RecordingStatus } from './RecordingStatus';
 import { ThermalStatusMapper } from './ThermalStatusMapper';
 
 /**
- * ExpoDeviceStateReader - the DeviceStateReader implementation: thermal level and
+ * SystemDeviceStateReader - the DeviceStateReader implementation: thermal level and
  * headroom plus the memory reading from the device-status native module,
  * charging, power saver and battery level from expo-battery, the recording
  * state from RecordingStatus. The native side rate-limits the measured headroom
@@ -20,7 +20,7 @@ import { ThermalStatusMapper } from './ThermalStatusMapper';
  * Android, docs.expo.dev/versions/latest/sdk/battery) if a cached state ever
  * needs push updates - the per-unit pull makes it unnecessary today.
  */
-export class ExpoDeviceStateReader implements DeviceStateReader {
+export class SystemDeviceStateReader implements DeviceStateReader {
     /** The guard delay of whenCharging when the platform listener is
      * unavailable: the deferred unit re-asks after it. */
     private static readonly CHARGING_WAIT_FALLBACK_MS = 30000;
@@ -45,9 +45,9 @@ export class ExpoDeviceStateReader implements DeviceStateReader {
             ThermalStatusMapper.map(thermalReading.level),
             thermalReading.headroom,
             this.recordingStatus.isRecordingInProgress(),
-            ExpoDeviceStateReader.isChargingOf(powerState.batteryState),
+            SystemDeviceStateReader.isChargingOf(powerState.batteryState),
             powerState.lowPowerMode === true,
-            ExpoDeviceStateReader.batteryLevelOf(batteryLevel),
+            SystemDeviceStateReader.batteryLevelOf(batteryLevel),
             memoryReading == null
                 ? null
                 : new DeviceMemory(
@@ -72,7 +72,7 @@ export class ExpoDeviceStateReader implements DeviceStateReader {
             };
             try {
                 subscription = Battery.addBatteryStateListener(({ batteryState }) => {
-                    if (ExpoDeviceStateReader.isChargingOf(batteryState)) {
+                    if (SystemDeviceStateReader.isChargingOf(batteryState)) {
                         settle();
                     }
                 });
@@ -82,7 +82,7 @@ export class ExpoDeviceStateReader implements DeviceStateReader {
             }
             Battery.getBatteryStateAsync()
                 .then((batteryState) => {
-                    if (ExpoDeviceStateReader.isChargingOf(batteryState)) {
+                    if (SystemDeviceStateReader.isChargingOf(batteryState)) {
                         settle();
                     }
                 })
@@ -91,7 +91,7 @@ export class ExpoDeviceStateReader implements DeviceStateReader {
                 });
         });
 
-        await Promise.race([chargingEvent, this.clock.sleep(ExpoDeviceStateReader.CHARGING_WAIT_FALLBACK_MS)]);
+        await Promise.race([chargingEvent, this.clock.sleep(SystemDeviceStateReader.CHARGING_WAIT_FALLBACK_MS)]);
     }
 
     private static isChargingOf(batteryState: Battery.BatteryState): boolean {
@@ -106,4 +106,4 @@ export class ExpoDeviceStateReader implements DeviceStateReader {
     }
 }
 
-Container.register(ExpoDeviceStateReader, () => new ExpoDeviceStateReader(Container.get(RecordingStatus), DeviceStatusModule, Container.get(SystemClock)));
+Container.register(SystemDeviceStateReader, () => new SystemDeviceStateReader(Container.get(RecordingStatus), DeviceStatusModule, Container.get(SystemClock)));

@@ -1,5 +1,5 @@
 /**
- * ExpoDeviceStateReader: thermal through the device-status module facade,
+ * SystemDeviceStateReader: thermal through the device-status module facade,
  * charging and power saver through expo-battery (mocked), recording through
  * RecordingStatus. whenCharging resolves on the battery-state event, on an
  * already-charging initial reading, or after the guard delay when the
@@ -8,7 +8,7 @@
 
 import { BatteryState } from 'expo-battery';
 import { DeviceStatus, ThermalStatus as ModuleThermalStatus, ThermalStatusLevel } from 'device-status';
-import { ExpoDeviceStateReader } from '@/Pipeline/DeviceState/ExpoDeviceStateReader';
+import { SystemDeviceStateReader } from '@/Pipeline/DeviceState/SystemDeviceStateReader';
 import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
 import { RecordingStatus } from '@/Pipeline/DeviceState/RecordingStatus';
 import type { Clock } from '@/Pipeline/Clock';
@@ -63,11 +63,11 @@ class RecordingClock implements Clock {
     }
 }
 
-describe('ExpoDeviceStateReader', () => {
+describe('SystemDeviceStateReader', () => {
     let recordingStatus: RecordingStatus;
 
-    const makeReader = (clock: Clock): ExpoDeviceStateReader =>
-        new ExpoDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null), clock);
+    const makeReader = (clock: Clock): SystemDeviceStateReader =>
+        new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null), clock);
 
     beforeEach(() => {
         recordingStatus = new RecordingStatus();
@@ -81,7 +81,7 @@ describe('ExpoDeviceStateReader', () => {
     });
 
     it('maps the module level onto the pipeline thermal status', async () => {
-        const reader = new ExpoDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Moderate, null));
+        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Moderate, null));
 
         const state = await reader.read();
 
@@ -90,7 +90,7 @@ describe('ExpoDeviceStateReader', () => {
 
     it('keeps the battery level as a 0-1 reading', async () => {
         getBatteryLevelAsync.mockResolvedValue(0.42);
-        const reader = new ExpoDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
+        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
 
         const state = await reader.read();
 
@@ -99,7 +99,7 @@ describe('ExpoDeviceStateReader', () => {
 
     it('lands the unknown battery level (-1) as null', async () => {
         getBatteryLevelAsync.mockResolvedValue(-1);
-        const reader = new ExpoDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
+        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
 
         const state = await reader.read();
 
@@ -107,7 +107,7 @@ describe('ExpoDeviceStateReader', () => {
     });
 
     it('keeps a measured headroom as measured (Android)', async () => {
-        const reader = new ExpoDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Light, 0.42));
+        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Light, 0.42));
 
         const state = await reader.read();
 
@@ -116,7 +116,7 @@ describe('ExpoDeviceStateReader', () => {
 
     it('charging is true when charging or full', async () => {
         getPowerStateAsync.mockResolvedValue({ batteryState: BatteryState.CHARGING, lowPowerMode: false });
-        const reader = new ExpoDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
+        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
 
         const state = await reader.read();
 
@@ -125,7 +125,7 @@ describe('ExpoDeviceStateReader', () => {
 
     it('the power saver reaches the state (policy downgrade input)', async () => {
         getPowerStateAsync.mockResolvedValue({ batteryState: BatteryState.FULL, lowPowerMode: true });
-        const reader = new ExpoDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
+        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
 
         const state = await reader.read();
 
@@ -133,7 +133,7 @@ describe('ExpoDeviceStateReader', () => {
     });
 
     it('recording follows the watch', async () => {
-        const reader = new ExpoDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
+        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
 
         recordingStatus.startRecording();
         const whileRecording = await reader.read();
