@@ -21,6 +21,7 @@ export { InvalidMasterKeyException } from './InvalidMasterKeyException';
 export { NoActiveRecordingError, RecordingFilePathNotAvailableError } from './NoActiveRecordingError';
 export { NoActiveSubscriptionError } from './NoActiveSubscriptionError';
 export { PipelineException } from './PipelineException';
+export { InsufficientMemoryException } from './InsufficientMemoryException';
 export { PitchException } from './PitchException';
 export type { RecordingError } from './RecordingError';
 export { RecordingErrorType } from './RecordingErrorType';

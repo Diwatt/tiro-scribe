@@ -17,8 +17,7 @@ type Violation = { location: string; message: string };
 const BANNED_IDIOMS: readonly NamingRule[] = [
     { id: 'new-factory', pattern: /\.new\(|\bstatic\s+new\b/, replacement: 'static factory Foo.create(...)' },
     { id: 'into-conversion', pattern: /\binto[A-Z]/, replacement: 'destination verb (splitIntoPhrases, getChunks)' },
-    // SAFETY: ModelCache.tryLoadWithinKnownMemory answers false on a known-short reading - the one reviewed try* exception
-    { id: 'try-conversion', pattern: /\btry(?!LoadWithinKnownMemory)[A-Z]/, replacement: 'domain Exception or is*/has*/can* predicate' },
+    { id: 'try-conversion', pattern: /\btry[A-Z]/, replacement: 'domain Exception or is*/has*/can* predicate' },
     { id: 'as-conversion', pattern: /\bas[A-Z][A-Za-z]*\(/, replacement: 'getDurationMs() or destination verb' },
     { id: 'unwrap', pattern: /\bunwrap/, replacement: 'domain Exception, never unwrap' },
 ];

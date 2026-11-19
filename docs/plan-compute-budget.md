@@ -33,7 +33,7 @@ ce que la classe fait) :
 | `BudgetPreferences` | **`PaceSettings`** (le réglage Gentle pendant séance) |
 | `request` / `report` | **`askToRun(needs)`** / **`settleFinishedUnit(report)`** |
 | `ComputeBudgetReport` | **`UnitReport`** ; `getUntil` → **`getRetryAfter`** |
-| `LoadedModelStore` | **`ModelCache`** : `tryLoadWithinKnownMemory`, `reserve`, `releaseReservations` |
+| `LoadedModelStore` | **`ModelCache`** : `load` (lève `InsufficientMemoryException`), `reserve`, `releaseReservations` |
 | `AbstractComputeBudget` (héritage) | **`UnitProvisioner`** (composition) : `provision(needs, state)` |
 | `BudgetClock` + `WorkerClock` | une seule **`Clock`** (`now()` / `sleep()`), implémentée par `SystemClock` |
 | `DeviceSignals` / `ExpoDeviceSignals` | **`DeviceStateReader`** / **`SystemDeviceStateReader`** (`read()`) |
@@ -293,7 +293,8 @@ if (answer.isGranted()) {
 Les étapes ne chargent ni ne déchargent elles-mêmes :
 
 - charger au premier `Granted` d'une étape dont `modelId` n'est pas encore
-  résolu (`ModelCache.tryLoadWithinKnownMemory`) ;
+  résolu (`ModelCache.load`, qui lève `InsufficientMemoryException` quand la
+  mémoire connue reste en deçà du besoin après éviction) ;
 - décharger sur inactivité ou à la demande du budget (pression mémoire,
   enregistrement sur téléphone à RAM limitée — `ModelCache.releaseReservations` puis éviction) ;
 - jamais un modèle emprunté (§ 5, `ReservedModels`) ;

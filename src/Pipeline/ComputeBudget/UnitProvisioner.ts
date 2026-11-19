@@ -1,6 +1,7 @@
 import type { DeviceState } from '../DeviceState/DeviceState';
 import type { DeviceMemory } from '../DeviceState/DeviceMemory';
 import type { Clock } from '../Clock';
+import { InsufficientMemoryException } from '@/Exception';
 import { BudgetAnswer, DeferredReason } from './Data/BudgetAnswer';
 import { ComputeTarget, ExecutionBackend } from './Data/ComputeTarget';
 import type { StepNeeds } from './Data/StepNeeds';
@@ -25,9 +26,14 @@ export class UnitProvisioner {
     ) {}
 
     public async provision(needs: StepNeeds, state: DeviceState): Promise<BudgetAnswer> {
-        const isMemoryOk = await this.models.tryLoadWithinKnownMemory(needs, state.memory);
-        if (!isMemoryOk) {
-            return BudgetAnswer.deferred(DeferredReason.MemoryInsufficient, this.clock.sleep(this.memoryRetryDelayMs));
+        try {
+            await this.models.load(needs, state.memory);
+        } catch (error) {
+            if (error instanceof InsufficientMemoryException) {
+                return BudgetAnswer.deferred(DeferredReason.MemoryInsufficient, this.clock.sleep(this.memoryRetryDelayMs));
+            }
+
+            throw error;
         }
 
         return BudgetAnswer.granted(await this.getTargetOf(needs), this.models.reserve(needs.modelId));
