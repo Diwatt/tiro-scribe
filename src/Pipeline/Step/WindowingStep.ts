@@ -4,9 +4,9 @@ import { CursorUnit } from '@/Entity/CursorUnit';
 import { StepKey } from '@/Entity/StepKey';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
-import type { ReservedModels } from '../ComputeBudget/ReservedModels';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
+import type { ReservedModels } from '../ComputeBudget/ReservedModels';
 import type { Step } from './Step';
 
 /**
@@ -77,7 +77,9 @@ export class WindowingStep implements Step {
     }
 
     /** Nothing is held open across units: the planner only reads persisted rows. */
-    public async releaseResources(): Promise<void> {}
+    public async releaseResources(): Promise<void> {
+        // no resource to release: the planner only reads persisted rows
+    }
 
     /** Windows are never rewritten, only deleted: an invalidation replay
      * re-emits the whole list from the (new) phrase map. */
