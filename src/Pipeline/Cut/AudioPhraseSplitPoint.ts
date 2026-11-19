@@ -31,7 +31,7 @@ export class AudioPhraseSplitPoint {
         let bestScore = Number.POSITIVE_INFINITY;
         for (let frame = searchStart; frame < nbWindows; frame += 1) {
             const score = this.policy.frameScore(
-                AudioPhraseSplitPoint.rootMeanSquare(storedWindows[frame].samples),
+                AudioPhraseSplitPoint.getRootMeanSquare(storedWindows[frame].samples),
                 storedWindows[frame].isVoiced,
             );
             if (score < bestScore) {
@@ -51,7 +51,7 @@ export class AudioPhraseSplitPoint {
         return Math.floor((ms / 1000) * this.sampleRateHz);
     }
 
-    private static rootMeanSquare(samples: Float32Array): number {
+    private static getRootMeanSquare(samples: Float32Array): number {
         if (samples.length === 0) {
             return 0;
         }

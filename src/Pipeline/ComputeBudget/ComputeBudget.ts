@@ -43,7 +43,7 @@ export class ComputeBudget {
             return BudgetAnswer.refused(decision.readRefusedReason());
         }
         if (decision.isWait()) {
-            return BudgetAnswer.deferred(decision.readWaitReason(), this.waitPromiseOf(decision));
+            return BudgetAnswer.deferred(decision.readWaitReason(), this.getWaitPromiseOf(decision));
         }
         if (this.pauseOwedMs > 0) {
             return this.deferOwedPause();
@@ -79,7 +79,7 @@ export class ComputeBudget {
      * device state reader (battery-state event, or its guard delay when the
      * listener is unavailable), the session by re-asking on the interval (the
      * live capture lands with lot (e)). */
-    private async waitPromiseOf(decision: PaceDecision): Promise<void> {
+    private async getWaitPromiseOf(decision: PaceDecision): Promise<void> {
         if (decision.waitCause === PaceWaitCause.Charging) {
             return this.deviceStateReader.whenCharging();
         }

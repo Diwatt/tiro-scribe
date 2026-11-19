@@ -1,4 +1,5 @@
 import type { AppLogger } from '@/Core/AppLogger';
+import type { TimedText } from '@/InferenceModel/Asr';
 import type {
     BiocodeFactory,
     SpeakerVector,
@@ -7,7 +8,6 @@ import type {
 } from '@/InferenceModel/Speaker';
 import type { AsrInputSource } from '../AsrInputSource';
 import { PipelineTimings } from '../PipelineTimings';
-import type { TimedText } from '@/InferenceModel/Asr';
 import { AttributedTimedText } from './AttributedTimedText';
 import { PhraseSpeaker } from './PhraseSpeaker';
 import { SpeakerTimeline } from './SpeakerTimeline';
@@ -121,7 +121,7 @@ export class EncounterDiarizer {
             startMs,
             endMs,
             similarity: EncounterDiarizer.roundThousandths(similarity),
-            vectorNorm: EncounterDiarizer.roundTenThousandths(EncounterDiarizer.squaredSum(speakerVector.vector)),
+            vectorNorm: EncounterDiarizer.roundTenThousandths(EncounterDiarizer.getSquaredSum(speakerVector.vector)),
             speakerLabel,
         });
     }
@@ -140,7 +140,7 @@ export class EncounterDiarizer {
             : EncounterDiarizer.PATIENT;
     }
 
-    private static squaredSum(vector: number[]): number {
+    private static getSquaredSum(vector: number[]): number {
         let sum = 0;
         for (const value of vector) {
             sum += value * value;
