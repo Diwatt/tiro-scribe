@@ -19,8 +19,8 @@ import { ExecutionBackend } from '@/Pipeline/ComputeBudget/ComputeTarget';
 import { UnitNeeds } from '@/Pipeline/ComputeBudget/UnitNeeds';
 import { BudgetPolicy } from '@/Pipeline/ComputeBudget/BudgetPolicy';
 import type { BudgetPreferences } from '@/Pipeline/ComputeBudget/BudgetPreferences';
-import { ThermalStatus } from '@/Pipeline/ComputeBudget/ThermalStatus';
-import { DeviceSignalSnapshot } from '@/Pipeline/ComputeBudget/DeviceSignalSnapshot';
+import { ThermalStatus } from '@/Pipeline/DeviceSignals/ThermalStatus';
+import { DeviceSignalSnapshot } from '@/Pipeline/DeviceSignals/DeviceSignalSnapshot';
 import { FakeBudgetClock, FakeDeviceSignals, memoryOf, nominalSnapshot, roomyMemory } from './ComputeBudgetTestHarness';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);

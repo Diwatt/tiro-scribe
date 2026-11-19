@@ -3,8 +3,8 @@ import type { StepKey } from '@/Entity/StepKey';
 import { BudgetAnswer, DeferredReason } from './BudgetAnswer';
 import type { ComputeBudget, ComputeBudgetReport } from './ComputeBudget';
 import { ComputeTarget, ExecutionBackend } from './ComputeTarget';
-import type { DeviceSignalSnapshot } from './DeviceSignalSnapshot';
-import type { DeviceSignals } from './DeviceSignals';
+import type { DeviceSignalSnapshot } from '../DeviceSignals/DeviceSignalSnapshot';
+import type { DeviceSignals } from '../DeviceSignals/DeviceSignals';
 import type { LoadedModelStore } from './LoadedModelStore';
 import type { UnitNeeds } from './UnitNeeds';
 

@@ -1,5 +1,5 @@
-import type { DeviceSignalSnapshot } from './DeviceSignalSnapshot';
-import { ThermalStatus } from './ThermalStatus';
+import type { DeviceSignalSnapshot } from '../DeviceSignals/DeviceSignalSnapshot';
+import { ThermalStatus } from '../DeviceSignals/ThermalStatus';
 import type { BudgetPreferences } from './BudgetPreferences';
 import { BudgetRegime } from './BudgetRegime';
 

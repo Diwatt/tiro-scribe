@@ -27,9 +27,11 @@ const ALLOWED_COMPUTE_BUDGET_IMPORTS = [
 ] as const;
 
 const violationsOf = (content: string): string[] => {
-    const computeBudgetImportLines = content.split('\n').filter((line) => /from '\.\/ComputeBudget\//.test(line) || /from '\.\.\/ComputeBudget\//.test(line));
+    const importedLines = content
+        .split('\n')
+        .filter((line) => /from '\.\/ComputeBudget\//.test(line) || /from '\.\.\/ComputeBudget\//.test(line) || /from '\.\/DeviceSignals\//.test(line) || /from '\.\.\/DeviceSignals\//.test(line));
 
-    return computeBudgetImportLines.filter((line) => !ALLOWED_COMPUTE_BUDGET_IMPORTS.some((allowed) => line.includes(allowed)));
+    return importedLines.filter((line) => !ALLOWED_COMPUTE_BUDGET_IMPORTS.some((allowed) => line.includes(allowed)));
 };
 
 describe('compute-budget frontier', () => {
@@ -43,9 +45,10 @@ describe('compute-budget frontier', () => {
         const offending = [
             "import { BudgetPolicy } from '../ComputeBudget/BudgetPolicy';",
             "import { LoadedModelStore } from './ComputeBudget/LoadedModelStore';",
-            "import type { DeviceSignals } from '../ComputeBudget/DeviceSignals';",
             "import { DosedComputeBudget } from '../ComputeBudget/DosedComputeBudget';",
-            "import { RecordingWatch } from '../ComputeBudget/RecordingWatch';",
+            "import type { DeviceSignals } from '../DeviceSignals/DeviceSignals';",
+            "import { RecordingWatch } from '../DeviceSignals/RecordingWatch';",
+            "import { ThermalStatus } from './DeviceSignals/ThermalStatus';",
         ];
 
         for (const source of offending) {
