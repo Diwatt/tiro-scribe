@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 
 /**
  * Compute-budget frontier - the pipeline and the steps import from
  * ComputeBudget/ only the guichet class and its answer types: ComputeBudget
  * (with its report), StepNeeds, BudgetAnswer, ComputeTarget and
  * BorrowedModels. Every device decision (signals, pace rules, model cache,
- * clocks) lives behind the budget and never crosses.
+ * clocks) lives behind the budget and never crosses. The vocabulary guard
+ * keeps the folder's naming clean too: no pacing, policy or choice survives
+ * in it - the pace rules decide, the budget carries the decision.
  */
 
 const PIPELINE_SOURCES = [
@@ -35,11 +38,33 @@ const violationsOf = (content: string): string[] => {
     return importedLines.filter((line) => !ALLOWED_COMPUTE_BUDGET_IMPORTS.some((allowed) => line.includes(allowed)));
 };
 
+const FORBIDDEN_WORDS = /pacing|policy|choice/i;
+
+const computeBudgetSources = (): string[] => {
+    return readdirSync('src/Pipeline/ComputeBudget', { recursive: true, encoding: 'utf-8' })
+        .filter((path) => path.endsWith('.ts'))
+        .map((path) => `src/Pipeline/ComputeBudget/${path}`);
+};
+
 describe('compute-budget frontier', () => {
     it.each(PIPELINE_SOURCES)('keeps %s importing only the guichet contract', (path) => {
         const content = readFileSync(path, 'utf-8');
 
         expect(violationsOf(content)).toEqual([]);
+    });
+
+    it('keeps the pace vocabulary in the folder: no pacing, policy or choice anywhere', () => {
+        const offenders: string[] = [];
+        for (const path of computeBudgetSources()) {
+            const lines = readFileSync(path, 'utf-8').split('\n');
+            lines.forEach((line, index) => {
+                if (FORBIDDEN_WORDS.test(line)) {
+                    offenders.push(`${path}:${index + 1} ${line.trim()}`);
+                }
+            });
+        }
+
+        expect(offenders).toEqual([]);
     });
 
     it('flags the leaks the check exists for', () => {
