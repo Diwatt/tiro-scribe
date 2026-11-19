@@ -1,5 +1,5 @@
 import { BorrowedModels } from './BorrowedModels';
-import type { DeviceMemorySignal } from '../DeviceState/DeviceMemorySignal';
+import type { DeviceMemory } from '../DeviceState/DeviceMemory';
 import type { StepNeeds } from './Data/StepNeeds';
 
 /** Loads a model by id on the budget's behalf and releases it at eviction:
@@ -22,7 +22,7 @@ export class ModelCache {
 
     public constructor(private readonly loader: ModelLoader) {}
 
-    public async loadWithinKnownMemory(needs: StepNeeds, memory: DeviceMemorySignal | null): Promise<boolean> {
+    public async tryLoadWithinKnownMemory(needs: StepNeeds, memory: DeviceMemory | null): Promise<boolean> {
         if (needs.modelId == null || this.loaded.has(needs.modelId)) {
             return true;
         }
@@ -63,7 +63,7 @@ export class ModelCache {
         }
     }
 
-    private isKnownToBeShortOf(estimatedRamBytes: number, memory: DeviceMemorySignal | null): boolean {
+    private isKnownToBeShortOf(estimatedRamBytes: number, memory: DeviceMemory | null): boolean {
         return memory?.isKnownToBeBelow(estimatedRamBytes) ?? false;
     }
 }
