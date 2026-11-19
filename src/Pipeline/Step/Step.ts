@@ -35,11 +35,12 @@ export interface Step {
      * persisted state (per-unit dependency: asr runs as soon as its window row
      * exists, even while the upstream step item is still pending). */
     isUnitReady(encounterId: string, fromOffset: number): Promise<boolean>;
-    /** Runs ONE unit - the remaining work of this slot - from the cursor and
-     * returns the new one. The step checks signal.aborted between its inner
-     * steps: an aborted inner step persists nothing, and the slot it opens and
-     * closes stays one sequential read. The worker checkpoints the returned
-     * cursor on the queue item. */
+    /** Runs ONE unit - one cursor step: one vad phrase, one planned window,
+     * one asr window - from the cursor and returns the new one. One unit per
+     * call is what lets the worker consult the budget between units, so the
+     * duty cycle paces every window. The step checks signal.aborted before
+     * touching anything: an aborted unit persists nothing. The worker
+     * checkpoints the returned cursor on the queue item. */
     runUnit(
         encounterId: string,
         cursor: number,
@@ -47,6 +48,9 @@ export interface Step {
         models: BorrowedModels,
         signal: AbortSignal,
     ): Promise<number>;
+    /** Closes what the step holds open across units (asr: the recording
+     * reader): the worker releases it when the pass stops or drains. */
+    releaseResources(): Promise<void>;
     /** Deletes the step's persisted output for the encounter, before an
      * invalidation replay (model-version change) re-runs it from cursor zero. */
     clearOutput(encounterId: string): Promise<void>;

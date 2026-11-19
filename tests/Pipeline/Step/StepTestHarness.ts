@@ -25,8 +25,11 @@ export const SILENCE_PROBABILITY = 0.1;
 export const TEST_POLICY = new AudioCutterPolicy(2000, 200, 50, 100, 200, 50, 0.5, 0.35, 1);
 
 export class StepTestVad {
-    public reset = jest.fn();
+    public reset = jest.fn((): void => {
+        this.windowIndex = 0;
+    });
     public run: jest.Mock;
+    private windowIndex = 0;
 
     public constructor(private readonly probabilities: readonly number[], private readonly failAtCall: number = -1) {
         this.run = jest.fn(async (): Promise<number> => {
@@ -34,8 +37,13 @@ export class StepTestVad {
             if (this.failAtCall === callIndex) {
                 throw new Error('vad killed mid-stream');
             }
+            // deterministic from a fresh VAD state: every unit re-runs the same
+            // windows from the reset, so the probabilities stay window-aligned
+            // across the unit replays (the production model re-computes them)
+            const probability = this.probabilities[this.windowIndex] ?? SILENCE_PROBABILITY;
+            this.windowIndex += 1;
 
-            return this.probabilities[callIndex - 1] ?? SILENCE_PROBABILITY;
+            return probability;
         });
     }
 
@@ -148,6 +156,7 @@ export const msToSamples = (durationMs: number): number => Math.round(AudioForma
 export class FakeStep implements Step {
     public nbRunCalls = 0;
     public nbClearCalls = 0;
+    public nbReleaseCalls = 0;
     public readonly isCoveredByExistingTranscription = false;
     public readonly needs: StepNeeds;
 
@@ -186,6 +195,10 @@ export class FakeStep implements Step {
 
     public async clearOutput(): Promise<void> {
         this.nbClearCalls += 1;
+    }
+
+    public async releaseResources(): Promise<void> {
+        this.nbReleaseCalls += 1;
     }
 }
 

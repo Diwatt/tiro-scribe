@@ -19,11 +19,13 @@ import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import type { Step } from './Step';
 
 /**
- * AsrStep - the per-window ASR pass: one slot opens the recording ONCE and
- * transcribes every planned window from the resume cursor over ONE sequential
- * read; the engine is borrowed from the budget (loaded once, kept across
- * slots) and never created nor disposed here. The turns of a window are
- * persisted per window; the worker checkpoints the cursor after the slot, and
+ * AsrStep - the per-window ASR pass: ONE window per unit (the budget consults
+ * the device between windows), over a recording reader held open across the
+ * consecutive units of a pass - the carry cursor follows the sequential reads,
+ * so the recording is decrypted once and the worker releases it when the pass
+ * stops or drains. The engine is borrowed from the budget (loaded once, kept
+ * across slots) and never created nor disposed here. The turns of a window are
+ * persisted per window; the worker checkpoints the cursor after the unit, and
  * a replay replaces the turns of a window by range, so a crash never
  * duplicates a result.
  */
@@ -42,6 +44,8 @@ export class AsrStep implements Step {
     public readonly modelVersion = AsrStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
     public readonly needs: StepNeeds = new StepNeeds({ modelId: AsrStep.MODEL_ID, estimatedRamBytes: AsrStep.ESTIMATED_RAM_BYTES, canUseAccelerator: false });
+
+    private reader: RecordingSampleReader | null = null;
 
     public constructor(
         private readonly sampleConverter: PcmSampleConverter,
@@ -65,36 +69,43 @@ export class AsrStep implements Step {
         models: BorrowedModels,
         signal: AbortSignal,
     ): Promise<number> {
+        if (signal.aborted) {
+            return cursor; // aborted before anything: the unit persists nothing
+        }
         const encounter = await this.requireEncounter(encounterId);
         const engine = models.get<AsrEngine>(AsrStep.MODEL_ID);
         const language = encounter.getLanguageTag() ?? Encounter.DEFAULT_LANGUAGE_TAG;
         const windows = await this.asrWindowRepository.findByEncounter(encounterId);
-        const remaining = windows.slice(cursor);
-        if (remaining.length === 0) {
-            return cursor;
+        const window = windows[cursor];
+        if (window == null) {
+            return cursor; // nothing left beyond the cursor: the unit is done
         }
 
-        const reader = await RecordingSampleReader.open(this.getEncryptedPathOf(encounter), this.sampleConverter);
-        try {
-            let newCursor = cursor;
-            for (const window of remaining) {
-                if (signal.aborted) {
-                    return newCursor; // aborted between windows: nothing more is persisted
-                }
-                await this.transcribeWindow(encounter, engine, language, reader, window);
-                newCursor = window.getWindowIndex() + 1;
-            }
+        const startSample = Math.round(AudioFormat.getNbSamplesOf(window.getStartMs()));
+        await this.rewindReaderIfBehind(startSample);
+        const reader = await this.getOpenReader(encounter);
+        await this.transcribeWindow(encounter, engine, language, reader, window, startSample);
 
-            return newCursor;
-        } finally {
-            await reader.close();
+        return window.getWindowIndex() + 1;
+    }
+
+    /** The recording reader held open across units: the worker releases it
+     * when the pass stops or drains. */
+    public async releaseResources(): Promise<void> {
+        if (this.reader == null) {
+            return;
         }
+        const reader = this.reader;
+        this.reader = null;
+        await reader.close();
     }
 
     /** The transcription row holds every turn of every window: an invalidation
      * replay starts from an empty row, so stale turns of dropped windows never
-     * survive a model change. */
+     * survive a model change. The reader is released first: the replayed
+     * windows restart from the beginning of the recording. */
     public async clearOutput(encounterId: string): Promise<void> {
+        await this.releaseResources();
         await this.asrWindowRepository.getEntityManager().nativeDelete(Transcription, { encounterId });
     }
 
@@ -148,9 +159,10 @@ export class AsrStep implements Step {
         language: string,
         reader: RecordingSampleReader,
         window: AsrWindow,
+        startSample: number,
     ): Promise<void> {
         const startedAt = Date.now();
-        const transcription = await this.transcribeWindowAudio(engine, language, reader, window);
+        const transcription = await this.transcribeWindowAudio(engine, language, reader, window, startSample);
         const turns = this.buildWindowTurns(window, transcription);
         await this.checkpointWindow(encounter, engine.getProfile().identity, turns, window);
 
@@ -167,8 +179,8 @@ export class AsrStep implements Step {
         language: string,
         reader: RecordingSampleReader,
         window: AsrWindow,
+        startSample: number,
     ): Promise<AsrTranscription> {
-        const startSample = Math.round(AudioFormat.getNbSamplesOf(window.getStartMs()));
         const endSample = Math.round(AudioFormat.getNbSamplesOf(window.getEndMs()));
         const samples = await reader.read(startSample, endSample);
 
@@ -182,6 +194,23 @@ export class AsrStep implements Step {
         }
 
         return encounter;
+    }
+
+    /** A retry of an already-read window rewinds: the reader is strictly
+     * sequential, so the unit re-opens it and re-reads from the start of the
+     * recording (the retry path, rare by design). */
+    private async rewindReaderIfBehind(startSample: number): Promise<void> {
+        if (this.reader != null && this.reader.getConsumedStartSample() > startSample) {
+            await this.releaseResources();
+        }
+    }
+
+    private async getOpenReader(encounter: Encounter): Promise<RecordingSampleReader> {
+        if (this.reader == null) {
+            this.reader = await RecordingSampleReader.open(this.getEncryptedPathOf(encounter), this.sampleConverter);
+        }
+
+        return this.reader;
     }
 
     private getEncryptedPathOf(encounter: Encounter): string {

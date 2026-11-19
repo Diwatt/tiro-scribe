@@ -58,6 +58,16 @@ describe('RecordingSampleReader', () => {
         expect(mockReader.current?.servedBytes).toBe(SAMPLE_VALUES.length * PcmSampleConverter.BYTES_PER_SAMPLE);
     });
 
+    it('exposes the consumed start so a consumer judges its rewinds', async () => {
+        const reader = await openReaderOver([SAMPLE_VALUES]);
+
+        expect(reader.getConsumedStartSample()).toBe(0);
+        await reader.read(0, 2);
+        expect(reader.getConsumedStartSample()).toBe(2);
+        await reader.read(4, 5);
+        expect(reader.getConsumedStartSample()).toBe(5);
+    });
+
     it('rejects a range starting behind the consumed position', async () => {
         const reader = await openReaderOver([SAMPLE_VALUES]);
 
