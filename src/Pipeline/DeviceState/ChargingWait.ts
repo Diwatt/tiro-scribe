@@ -1,0 +1,68 @@
+import * as Battery from 'expo-battery';
+
+/**
+ * ChargingWait - one wait for the phone to start charging, behind the
+ * SystemDeviceStateReader.whenCharging contract: settled resolves on the first
+ * charging signal (the initial reading - a phone already plugged never
+ * transitions - or a battery-state event) and dispose removes the subscription
+ * whatever the outcome. Listener unavailability (Expo Go, missing native
+ * module) and a failed initial reading leave the wait to the caller's guard
+ * delay (docs.expo.dev/versions/latest/sdk/battery: addBatteryStateListener,
+ * getBatteryStateAsync).
+ */
+export class ChargingWait {
+    public readonly settled: Promise<void>;
+
+    private subscription: Battery.Subscription | null = null;
+    private resolveSettled: (() => void) | null = null;
+
+    private constructor(private readonly isChargingOf: (batteryState: Battery.BatteryState) => boolean) {
+        this.settled = new Promise<void>((resolve) => {
+            this.resolveSettled = resolve;
+        });
+    }
+
+    /** Opens the battery-state subscription and checks the initial reading. */
+    public static start(isChargingOf: (batteryState: Battery.BatteryState) => boolean): ChargingWait {
+        const wait = new ChargingWait(isChargingOf);
+        wait.listen();
+        void wait.readInitial();
+
+        return wait;
+    }
+
+    /** Removes the subscription in every exit path: the charging event, the
+     * initial reading or a guard delay that won the race. */
+    public dispose(): void {
+        this.subscription?.remove();
+        this.subscription = null;
+    }
+
+    private listen(): void {
+        try {
+            this.subscription = Battery.addBatteryStateListener(({ batteryState }) => {
+                if (this.isChargingOf(batteryState)) {
+                    this.settle();
+                }
+            });
+        } catch {
+            // listener unavailable (Expo Go, missing native module): the caller's guard delay alone resolves the wait
+        }
+    }
+
+    private async readInitial(): Promise<void> {
+        try {
+            if (this.isChargingOf(await Battery.getBatteryStateAsync())) {
+                this.settle();
+            }
+        } catch {
+            // initial reading failed: the event or the guard delay decides
+        }
+    }
+
+    private settle(): void {
+        this.subscription?.remove();
+        this.subscription = null;
+        this.resolveSettled?.();
+    }
+}
