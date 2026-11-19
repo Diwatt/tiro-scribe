@@ -23,12 +23,12 @@ export interface Step {
     /** Whether an old EncounterTranscribe row already covers this step: on the
      * backfill of an already-transcribed encounter the queue item is created
      * Completed and the step never re-runs — only an invalidation replays it. */
-    readonly isCoveredByLegacyPull: boolean;
+    readonly isCoveredByExistingTranscription: boolean;
     /** Whether the step has persisted output for the encounter: the queue's
      * invalidation walks the upstream steps back only while they produced
-     * nothing, so a legacy chain is rebuilt from the source of truth while a
+     * nothing, so a chain that produced nothing is rebuilt from the source of truth while a
      * fully produced one keeps its upstream output untouched. */
-    hasOutput(encounterId: string): Promise<boolean>;
+    hasPersistedOutput(encounterId: string): Promise<boolean>;
     /** Whether one unit exists beyond the cursor, judged from the upstream
      * persisted state (per-unit dependency: asr runs as soon as its window row
      * exists, even while the upstream step item is still pending). */

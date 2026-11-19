@@ -15,7 +15,7 @@ import { Encounter } from './Encounter';
     (0-1): 1 = one measured voice span, diluted when the unit straddles speakers or its label
     was deduced, 0 when attributed from a stream that held no measurable voice.
     windowIndex is the planned ASR window that produced the unit (the per-window
-    checkpoint key); legacy whole-stream runs store 0. */
+    checkpoint key); pre-pipeline whole-stream runs store 0. */
 export class SpeechTurn {
     public static readonly UNATTRIBUTED_SPEAKER_LABEL = 'unattributed';
 
@@ -97,7 +97,7 @@ export class Transcription extends TranscriptionSchema.class {
 
     /** Replaces the speechTurns of one planned ASR window, keeping the whole
      * list in reading order: replaying a window never duplicates its units, and
-     * legacy whole-stream turns (no windowIndex in the stored JSON) are kept. */
+     * pre-pipeline whole-stream turns (no windowIndex in the stored JSON) are kept. */
     public replaceWindowTurns(windowIndex: number, turns: SpeechTurn[]): void {
         const kept = this.turnsOutsideWindow(windowIndex);
         this.speechTurns = Transcription.inReadingOrder([...kept, ...turns]);

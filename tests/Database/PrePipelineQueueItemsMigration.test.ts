@@ -1,10 +1,10 @@
 /**
- * LegacyQueueItemsMigration tests: what a pre-step-pipeline phone runs at boot
+ * PrePipelineQueueItemsMigration tests: what a pre-step-pipeline phone runs at boot
  * — the versioned purge migration (queue_items rows of the FixtureLoader era),
- * then the additive schema.update(). The legacy transcript rows are legitimate
+ * then the additive schema.update(). The transcript rows are legitimate
  * data: they must survive untouched, the backfill marks their encounters
  * Completed. The purge plus the unique index is exactly the combination the
- * bare update() could not do (the defaulting step column collided every legacy
+ * bare update() could not do (the defaulting step column collided every pre-pipeline
  * row of one encounter onto the index).
  */
 
@@ -14,7 +14,7 @@ import { QueueItem } from '@/Entity/QueueItem';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { StepKey } from '@/Entity/StepKey';
 import type { AppLogger } from '@/Core/AppLogger';
-import { LegacyQueueItemsPurge } from '@/Database/LegacyQueueItemsPurge';
+import { PrePipelineQueueItemsPurge } from '@/Database/PrePipelineQueueItemsPurge';
 import { SchemaMigrator } from '@/Database/SchemaMigrator';
 import initSqlJs from 'sql.js';
 import { MikroORM, SqliteDriver } from '@mikro-orm/sql';
@@ -41,7 +41,7 @@ async function createOrm(entities: Parameters<typeof MikroORM.init>[0]['entities
     });
 }
 
-const describeLegacyBase = async () => {
+const describePrePipelineBase = async () => {
     // The untouched parent tables come from the real generated schema: the lot
     // never changed them, so their DDL is exactly what HEAD had.
     const reference = await createOrm(ENTITY_CLASSES);
@@ -69,8 +69,8 @@ const describeLegacyBase = async () => {
     // windowIndex key), produced by the same encounter whose queue items are purged.
     await orm.schema.execute(
         `insert into transcriptions (uuid, encounter_id_uuid, model_name, model_version, speech_turns)
-         values ('legacy-transcript-1', 'encounter-1', 'whisper-large-v3-turbo-int8', '8da8w-v2',
-           '[{"id":"legacy-turn-1","startTime":0,"endTime":1200,"text":"ancient turn one","speakerLabel":"unattributed","confidence":0.9}]')`,
+         values ('pre-pipeline-transcript-1', 'encounter-1', 'whisper-large-v3-turbo-int8', '8da8w-v2',
+           '[{"id":"turn-1","startTime":0,"endTime":1200,"text":"ancient turn one","speakerLabel":"unattributed","confidence":0.9}]')`,
     );
     // The purged data: FixtureLoader queue items, never wired to a processing step.
     await orm.schema.execute(
@@ -83,14 +83,14 @@ const describeLegacyBase = async () => {
     return orm;
 };
 
-describe('LegacyQueueItemsMigration', () => {
-    it('purges the legacy queue items, updates additively and keeps the legitimate rows', async () => {
-        const orm = await describeLegacyBase();
+describe('PrePipelineQueueItemsMigration', () => {
+    it('purges the pre-pipeline queue items, updates additively and keeps the legitimate rows', async () => {
+        const orm = await describePrePipelineBase();
         const logger = makeLogger();
 
-        await new SchemaMigrator(orm.em, [new LegacyQueueItemsPurge()], logger).run();
+        await new SchemaMigrator(orm.em, [new PrePipelineQueueItemsPurge()], logger).run();
 
-        expect((await orm.em.execute('pragma user_version'))[0].user_version).toBe(LegacyQueueItemsPurge.VERSION);
+        expect((await orm.em.execute('pragma user_version'))[0].user_version).toBe(PrePipelineQueueItemsPurge.VERSION);
 
         const updateSql = (await orm.schema.getUpdateSchemaSQL()).toLowerCase();
         // Additive only: SQLite cannot rebuild a populated table safely — any
@@ -107,17 +107,17 @@ describe('LegacyQueueItemsMigration', () => {
 
         await orm.schema.update();
 
-        // The legacy items are purged, the transcript and its encounter intact.
+        // The pre-pipeline items are purged, the transcript and its encounter intact.
         expect(await orm.em.execute(`select * from queue_items`)).toHaveLength(0);
-        const legacyTurns = await orm.em.execute(
-            `select speech_turns, model_name, model_version from transcriptions where uuid = 'legacy-transcript-1'`,
+        const turnRows = await orm.em.execute(
+            `select speech_turns, model_name, model_version from transcriptions where uuid = 'pre-pipeline-transcript-1'`,
         );
-        expect(legacyTurns).toHaveLength(1);
-        const storedTurns = JSON.parse(legacyTurns[0].speech_turns) as Array<Record<string, unknown>>;
+        expect(turnRows).toHaveLength(1);
+        const storedTurns = JSON.parse(turnRows[0].speech_turns) as Array<Record<string, unknown>>;
         expect(storedTurns).toHaveLength(1);
         expect(storedTurns[0].text).toBe('ancient turn one');
         expect(storedTurns[0].windowIndex).toBeUndefined();
-        expect(legacyTurns[0].model_name).toBe('whisper-large-v3-turbo-int8');
+        expect(turnRows[0].model_name).toBe('whisper-large-v3-turbo-int8');
 
         const createdTables = await orm.em.execute(`select name from sqlite_master where type = 'table'`);
         expect(createdTables.map((table: Record<string, unknown>) => table.name)).toEqual(
@@ -145,9 +145,9 @@ describe('LegacyQueueItemsMigration', () => {
     });
 
     it('replays nothing on the second boot', async () => {
-        const orm = await describeLegacyBase();
+        const orm = await describePrePipelineBase();
         const logger = makeLogger();
-        const migrator = new SchemaMigrator(orm.em, [new LegacyQueueItemsPurge()], logger);
+        const migrator = new SchemaMigrator(orm.em, [new PrePipelineQueueItemsPurge()], logger);
 
         await migrator.run();
         await orm.schema.update();
@@ -155,8 +155,8 @@ describe('LegacyQueueItemsMigration', () => {
 
         await migrator.run();
 
-        expect(versionAfterFirstBoot).toBe(LegacyQueueItemsPurge.VERSION);
-        expect((await orm.em.execute('pragma user_version'))[0].user_version).toBe(LegacyQueueItemsPurge.VERSION);
+        expect(versionAfterFirstBoot).toBe(PrePipelineQueueItemsPurge.VERSION);
+        expect((await orm.em.execute('pragma user_version'))[0].user_version).toBe(PrePipelineQueueItemsPurge.VERSION);
         expect(await orm.em.execute(`select * from queue_items`)).toHaveLength(0);
         expect(logger.info).toHaveBeenCalledTimes(1); // the purge logged once, the replay stayed silent
         await orm.close(true);
