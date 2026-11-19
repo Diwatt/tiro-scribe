@@ -2,13 +2,6 @@ import { Container } from '@/Core/Container';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import type { StepKey } from '@/Entity/StepKey';
 
-/** The processing profiles the queue can follow (plan-pipeline-live-differe.md § 3). */
-export enum ProcessingProfileKind {
-    Default = 'default',
-    LowEndPhone = 'low-end-phone',
-    Now = 'now',
-}
-
 /**
  * ProcessingProfile - which execution mode every step follows (plan § 3): the
  * user setting and the device tier choose the profile, the queue writes the
@@ -21,37 +14,30 @@ export enum ProcessingProfileKind {
  * make getModeOf vary per step.
  */
 export class ProcessingProfile {
-    /** Build through the named factories - the constructor exists for the
-     * Container registration only. */
-    public constructor(private readonly kind: ProcessingProfileKind) {}
+    /** Build through the named factories - the parameterless constructor
+     * builds the shipped default and exists for the Container registration. */
+    public constructor(private readonly modeOf: (stepKey: StepKey) => ExecutionMode = () => ExecutionMode.Background) {}
 
     /** The shipped profile: everything deferred, dosed by the budget. */
     public static default(): ProcessingProfile {
-        return new ProcessingProfile(ProcessingProfileKind.Default);
+        return new ProcessingProfile(() => ExecutionMode.Background);
     }
 
     /** The constrained phone profile: nothing runs off the charger. */
     public static lowEndPhone(): ProcessingProfile {
-        return new ProcessingProfile(ProcessingProfileKind.LowEndPhone);
+        return new ProcessingProfile(() => ExecutionMode.OnCharge);
     }
 
     /** The explicit user demand: everything on-demand for this session. */
     public static now(): ProcessingProfile {
-        return new ProcessingProfile(ProcessingProfileKind.Now);
+        return new ProcessingProfile(() => ExecutionMode.Now);
     }
 
     public getModeOf(_stepKey: StepKey): ExecutionMode {
         // The per-step mapping of the plan's Default profile (vad and
         // windowing live) lands with lot (e); today every step follows the
         // profile's single mode.
-        switch (this.kind) {
-            case ProcessingProfileKind.LowEndPhone:
-                return ExecutionMode.OnCharge;
-            case ProcessingProfileKind.Now:
-                return ExecutionMode.Now;
-            case ProcessingProfileKind.Default:
-                return ExecutionMode.Background;
-        }
+        return this.modeOf(_stepKey);
     }
 }
 

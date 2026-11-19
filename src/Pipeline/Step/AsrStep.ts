@@ -58,8 +58,8 @@ export class AsrStep implements Step {
         return this.encounterRepository.existsTranscriptionOf(encounterId);
     }
 
-    public async isUnitReady(encounterId: string, fromOffset: number): Promise<boolean> {
-        return this.asrWindowRepository.existsAtIndex(encounterId, fromOffset);
+    public async isUnitReady(encounterId: string, cursor: number): Promise<boolean> {
+        return this.asrWindowRepository.existsAtIndex(encounterId, cursor);
     }
 
     public async runUnit(

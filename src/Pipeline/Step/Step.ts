@@ -34,7 +34,7 @@ export interface Step {
     /** Whether one unit exists beyond the cursor, judged from the upstream
      * persisted state (per-unit dependency: asr runs as soon as its window row
      * exists, even while the upstream step item is still pending). */
-    isUnitReady(encounterId: string, fromOffset: number): Promise<boolean>;
+    isUnitReady(encounterId: string, cursor: number): Promise<boolean>;
     /** Runs ONE unit - one cursor step: one vad phrase, one planned window,
      * one asr window - from the cursor and returns the new one. One unit per
      * call is what lets the worker consult the budget between units, so the

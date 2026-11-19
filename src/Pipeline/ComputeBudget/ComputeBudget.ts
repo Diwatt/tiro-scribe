@@ -14,7 +14,7 @@ import type { UnitProvisioner } from './UnitProvisioner';
 /**
  * ComputeBudget - the guichet the pipeline worker asks before every unit
  * (docs/plan-compute-budget.md § 5): can the phone afford this unit, and how.
- * The pace rules decide - the duty-cycle pacing from the device signals and
+ * The pace rules decide - the duty-cycle pace from the device signals and
  * the execution mode written by the processing profile - and the budget turns
  * a wait cause into an until promise, surfaces the owed duty-cycle pause and
  * asks the unit provisioner for the model and memory checks. The worker knows
@@ -30,7 +30,7 @@ export class ComputeBudget {
 
     public constructor(
         private readonly deviceStateReader: DeviceStateReader,
-        private readonly policy: PaceRules,
+        private readonly paceRules: PaceRules,
         private readonly clock: Clock,
         private readonly provisioner: UnitProvisioner,
         private readonly logger: AppLogger,
@@ -38,7 +38,7 @@ export class ComputeBudget {
 
     public async askToRun(needs: StepNeeds, mode: ExecutionMode): Promise<BudgetAnswer> {
         const state = await this.deviceStateReader.read();
-        const decision = this.policy.determinePace(state, mode);
+        const decision = this.paceRules.determinePace(state, mode);
         if (decision.isRefuse()) {
             return BudgetAnswer.refused(decision.readRefusedReason());
         }
@@ -57,7 +57,7 @@ export class ComputeBudget {
     public async settleFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void> {
         this.provisioner.takeBackLoans();
         this.pauseOwedMs =
-            this.paceOfLastUnit == null ? 0 : this.policy.getPauseAfter(this.paceOfLastUnit, outcome.durationMs);
+            this.paceOfLastUnit == null ? 0 : this.paceRules.getPauseAfter(this.paceOfLastUnit, outcome.durationMs);
         this.paceOfLastUnit = null;
         this.logger.debug('[ComputeBudget] unit settled', {
             step: stepKey,

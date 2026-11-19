@@ -7,19 +7,19 @@ describe('RecordingStatus', () => {
         expect(watch.isRecordingInProgress()).toBe(false);
     });
 
-    it('startRecording flips the flag on', () => {
+    it('markRecordingStarted flips the flag on', () => {
         const watch = new RecordingStatus();
 
-        watch.startRecording();
+        watch.markRecordingStarted();
 
         expect(watch.isRecordingInProgress()).toBe(true);
     });
 
-    it('stopRecording flips the flag back off', () => {
+    it('markRecordingStopped flips the flag back off', () => {
         const watch = new RecordingStatus();
-        watch.startRecording();
+        watch.markRecordingStarted();
 
-        watch.stopRecording();
+        watch.markRecordingStopped();
 
         expect(watch.isRecordingInProgress()).toBe(false);
     });
