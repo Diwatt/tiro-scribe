@@ -15,7 +15,7 @@ import type { StepGraph } from './StepGraph';
 
 /** How one picked unit ended: the loop counts Ran, keeps looping on Deferred
  * and stops on Stopped or Idle. */
-enum UnitRunResult {
+export enum UnitRunResult {
     Ran = 'ran',
     Deferred = 'deferred',
     Stopped = 'stopped',
@@ -76,14 +76,15 @@ export class PipelineWorker {
         return nbUnits;
     }
 
-    /** Claims and runs ONE processable unit; false when nothing ran. */
-    public async processNext(): Promise<boolean> {
+    /** Claims and runs ONE processable unit; the caller reads the outcome —
+     * Idle and Stopped already release the resources the steps held open. */
+    public async processNext(): Promise<UnitRunResult> {
         const result = await this.pickAndRun();
         if (result === UnitRunResult.Stopped || result === UnitRunResult.Idle) {
             await this.releaseStepResources();
         }
 
-        return result === UnitRunResult.Ran;
+        return result;
     }
 
     /** The pass stopped or drained: the steps close what they held open across

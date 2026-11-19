@@ -213,21 +213,23 @@ export class EncounterTranscribe {
         });
     }
 
-    /** Reloads the last persisted transcription into the state after a JS reload wiped it. */
-    private async restoreLastTranscription(): Promise<boolean> {
+    /** Reloads the last persisted transcription into the state after a JS reload
+     * wiped it; nothing to restore (no encounter, empty transcription, no audio
+     * path) is a silent no-op. */
+    private async restoreLastTranscription(): Promise<void> {
         const encounter = await this.encounterRepository.findLatest();
         if (encounter === null) {
-            return false;
+            return;
         }
 
         const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
         if (transcription === null || transcription.getSpeechTurns().length === 0) {
-            return false;
+            return;
         }
 
         const encryptedPath = encounter.getEncryptedAudioPaths()[0] ?? null;
         if (encryptedPath === null) {
-            return false;
+            return;
         }
 
         this.lastTranscribedPath = encryptedPath;
@@ -240,8 +242,6 @@ export class EncounterTranscribe {
             encounterUuid: encounter.getUuid(),
             nbSpeechTurns: transcription.getSpeechTurns().length,
         });
-
-        return true;
     }
 
     private static createDefaultDatPath(): string {

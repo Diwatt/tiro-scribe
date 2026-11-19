@@ -291,7 +291,7 @@ describe('DownloadTaskExecutor', () => {
     });
 
     describe('cancel', () => {
-        it('should return false when not in downloading state', () => {
+        it('should be a no-op when not in downloading state', () => {
             const config = makeConfig([makeFile()]);
             const executor = new DownloadTaskExecutor(
                 mockLogger,
@@ -301,7 +301,10 @@ describe('DownloadTaskExecutor', () => {
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
             );
 
-            expect(executor.cancel()).toBe(false);
+            executor.cancel();
+
+            expect(executor.getState()).toBe(DownloadState.Completed);
+            expect(executor.getError()).toBeUndefined();
         });
 
         it('should cancel an in-progress download with a cancellation error', async () => {
@@ -319,9 +322,8 @@ describe('DownloadTaskExecutor', () => {
             startPromise.catch(() => {});
             await waitForExecutorState(executor, DownloadState.Downloading);
 
-            const wasCancelled = executor.cancel();
+            executor.cancel();
 
-            expect(wasCancelled).toBe(true);
             expect(executor.getState()).toBe(DownloadState.Cancelled);
             expect(executor.getError()).toBe('Download cancelled by user');
         });

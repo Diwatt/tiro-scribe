@@ -35,16 +35,13 @@ export class DownloadTaskExecutor {
     }
 
     /**
-     * Cancel the download if it's currently downloading.
-     * @returns true if cancelled, false if not in a cancellable state
+     * Cancel the download; a no-op when not downloading.
      */
-    public cancel(): boolean {
+    public cancel(): void {
         if (this.isDownloading()) {
             this.setState(DownloadState.Cancelled);
             this.setError(DownloadTaskExecutor.CANCELLATION_ERROR_MESSAGE);
-            return true;
         }
-        return false;
     }
 
     public get capability(): string {

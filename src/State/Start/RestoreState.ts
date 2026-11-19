@@ -11,6 +11,7 @@ import { observable } from '@legendapp/state';
 import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { VaultRestoreException, VaultRestoreFailure } from '@/Exception';
 import { Localization } from '@/Localization';
 import { TherapistRepository } from '@/Repository';
 import { MasterKeyVault, RecoveryCode, TherapistAccount } from '@/Security';
@@ -53,14 +54,13 @@ export class RestoreState extends AbstractState {
         this.logger.debug('[RestoreState] restore success');
     }
 
-    /** Unwraps the master key and opens the session; false (with the error set) when the restore cannot proceed. */
-    private async restoreSession(): Promise<boolean> {
-        const ll = this.localization.getLL();
+    /** Unwraps the master key and opens the session; throws VaultRestoreException
+     * when the restore cannot proceed — runRestore maps the failure to the
+     * localized error. */
+    private async restoreSession(): Promise<void> {
         const therapist = await this.repository.findCurrent();
         if (therapist == null) {
-            this.error.set(ll.restoreVault.errorNoVault());
-
-            return false;
+            throw new VaultRestoreException(VaultRestoreFailure.NoVault, 'No therapist row exists on this device');
         }
 
         let masterKey: string;
@@ -75,9 +75,11 @@ export class RestoreState extends AbstractState {
             this.logger.debug('[RestoreState] recovery code rejected', {
                 error: error instanceof Error ? error.message : String(error),
             });
-            this.error.set(ll.restoreVault.errorInvalidCode());
-
-            return false;
+            throw new VaultRestoreException(
+                VaultRestoreFailure.InvalidCode,
+                'The recovery code does not decrypt the master key',
+                error instanceof Error ? error : undefined,
+            );
         }
 
         try {
@@ -87,18 +89,37 @@ export class RestoreState extends AbstractState {
             this.logger.error('[RestoreState] restore persistence failed', {
                 error: error instanceof Error ? error.message : String(error),
             });
-            this.error.set(ll.restoreVault.errorGeneric());
+            throw new VaultRestoreException(
+                VaultRestoreFailure.PersistenceFailed,
+                'Restoring the master key failed to persist',
+                error instanceof Error ? error : undefined,
+            );
+        }
+    }
 
-            return false;
+    private getLocalizedErrorOf(failure: VaultRestoreFailure): string {
+        const ll = this.localization.getLL();
+        if (failure === VaultRestoreFailure.NoVault) {
+            return ll.restoreVault.errorNoVault();
+        }
+        if (failure === VaultRestoreFailure.InvalidCode) {
+            return ll.restoreVault.errorInvalidCode();
         }
 
-        return true;
+        return ll.restoreVault.errorGeneric();
     }
 
     private async runRestore(): Promise<void> {
         this.error.set(undefined);
-        if (!(await this.restoreSession())) {
-            return;
+        try {
+            await this.restoreSession();
+        } catch (error: unknown) {
+            if (error instanceof VaultRestoreException) {
+                this.error.set(this.getLocalizedErrorOf(error.failure));
+
+                return;
+            }
+            throw error;
         }
 
         await this.openMainScreen();
