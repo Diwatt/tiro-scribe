@@ -1,109 +1,192 @@
 /**
- * PaceRules tests: one test per decision-table row (docs/plan-pipeline-
- * live-differe.md § 4) — thermal levels outside and during a recording, the
- * Gentle opt-in during a recording, the one-level downgrade once the headroom
- * passes the downgrade threshold or under power saver, the refusal reason
- * carried by each paused choice, and the duty-cycle pause factors.
+ * PaceRules tests: one test per decision-table row (docs/plan-pipeline-live-
+ * differe.md § 4) — thermal levels outside and during a recording, the Gentle
+ * opt-in during a recording, the one-level downgrade once the headroom passes
+ * the downgrade threshold or under power saver, the charging and battery
+ * rows, the refusal reason carried by each paused choice, and the duty-cycle
+ * pause factors.
  */
 
 import { DeviceState, ThermalStatus, PaceSettings, PaceRules, Pace, RefusedReason } from '@/Pipeline';
 
-const policyWith = (isGentleDuringRecordingEnabled: boolean): PaceRules => new PaceRules(new PaceSettings(isGentleDuringRecordingEnabled));
+const rulesWith = (isGentleDuringRecordingEnabled: boolean): PaceRules => new PaceRules(new PaceSettings(isGentleDuringRecordingEnabled));
 
 const stateOf = (
     thermalStatus: ThermalStatus,
     headroom: number | null,
     isRecordingInProgress: boolean,
+    isCharging: boolean,
     isPowerSaverActive: boolean,
-): DeviceState => DeviceState.create(thermalStatus, headroom, isRecordingInProgress, false, isPowerSaverActive, null);
+    batteryLevel: number | null,
+): DeviceState => DeviceState.create(thermalStatus, headroom, isRecordingInProgress, isCharging, isPowerSaverActive, batteryLevel, null);
 
 describe('PaceRules', () => {
-    describe('outside a recording', () => {
+    describe('outside a recording, thermal', () => {
         it('pauses on critical thermal', () => {
-            expect(policyWith(false).choosePace(stateOf(ThermalStatus.Critical, null, false, false)).pace).toBe(Pace.Paused);
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Critical, null, false, false, false, null)).pace).toBe(Pace.Paused);
         });
 
         it('pauses on shutdown thermal', () => {
-            expect(policyWith(false).choosePace(stateOf(ThermalStatus.Shutdown, null, false, false)).pace).toBe(Pace.Paused);
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Shutdown, null, false, false, false, null)).pace).toBe(Pace.Paused);
         });
 
         it('pauses on severe thermal', () => {
-            expect(policyWith(false).choosePace(stateOf(ThermalStatus.Severe, null, false, false)).pace).toBe(Pace.Paused);
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Severe, null, false, false, false, null)).pace).toBe(Pace.Paused);
         });
 
         it('pauses on moderate thermal', () => {
-            expect(policyWith(false).choosePace(stateOf(ThermalStatus.Moderate, null, false, false)).pace).toBe(Pace.Paused);
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Moderate, null, false, false, false, null)).pace).toBe(Pace.Paused);
         });
 
         it('runs gentle on light thermal', () => {
-            expect(policyWith(false).choosePace(stateOf(ThermalStatus.Light, null, false, false)).pace).toBe(Pace.Gentle);
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Light, null, false, false, false, null)).pace).toBe(Pace.Gentle);
         });
 
         it('runs normal on nominal thermal', () => {
-            expect(policyWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, false, false)).pace).toBe(Pace.Normal);
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, false, false, false, null)).pace).toBe(Pace.Normal);
+        });
+    });
+
+    describe('outside a recording, charging', () => {
+        it('reaches Full when charging on a nominal thermal (the only duty Full path)', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, false, true, false, null)).pace).toBe(Pace.Full);
+        });
+
+        it('never reaches Full on a light thermal even when charging', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Light, null, false, true, false, null)).pace).toBe(Pace.Gentle);
+        });
+
+        it('pauses on moderate thermal even when charging', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Moderate, null, false, true, false, null)).pace).toBe(Pace.Paused);
+        });
+
+        it('does not reach Full when charging on a nominal thermal past the headroom threshold', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, 0.9, false, true, false, null)).pace).toBe(Pace.Gentle);
+        });
+
+        it('ignores the battery level while charging even near empty', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, false, true, false, 0.05)).pace).toBe(Pace.Full);
+        });
+    });
+
+    describe('outside a recording, battery level', () => {
+        it('keeps the pacing above the downgrade level', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, false, false, false, 0.8)).pace).toBe(Pace.Normal);
+        });
+
+        it('downgrades one level between the downgrade and the low level', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, false, false, false, 0.35)).pace).toBe(Pace.Gentle);
+        });
+
+        it('downgrades gentle to paused between the downgrade and the low level', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Light, null, false, false, false, 0.35)).pace).toBe(Pace.Paused);
+        });
+
+        it('pauses under the low level', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, false, false, false, 0.1)).pace).toBe(Pace.Paused);
+        });
+
+        it('never adjusts on an unknown battery level', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, false, false, false, null)).pace).toBe(Pace.Normal);
+        });
+
+        it('pauses under the low level even on light thermal', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Light, null, false, false, false, 0.1)).pace).toBe(Pace.Paused);
+        });
+    });
+
+    describe('outside a recording, one-level downgrade', () => {
+        it('downgrades normal to gentle past the headroom threshold (0.9)', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, 0.9, false, false, false, null)).pace).toBe(Pace.Gentle);
+        });
+
+        it('keeps the pace well below the headroom threshold (0.1)', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, 0.1, false, false, false, null)).pace).toBe(Pace.Normal);
+        });
+
+        it('downgrades gentle to paused past the headroom threshold during a recording', () => {
+            expect(rulesWith(true).choosePace(stateOf(ThermalStatus.Nominal, 0.9, true, false, false, null)).pace).toBe(Pace.Paused);
+        });
+
+        it('downgrades normal to gentle under power saver', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, false, false, true, null)).pace).toBe(Pace.Gentle);
+        });
+
+        it('downgrades gentle to paused under power saver', () => {
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Light, null, false, false, true, null)).pace).toBe(Pace.Paused);
         });
     });
 
     describe('during a recording', () => {
         it('pauses by default (the gentle setting ships disabled)', () => {
-            expect(policyWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, true, false)).pace).toBe(Pace.Paused);
+            expect(rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, true, false, false, null)).pace).toBe(Pace.Paused);
         });
 
         it('runs gentle on nominal thermal when the setting is enabled', () => {
-            expect(policyWith(true).choosePace(stateOf(ThermalStatus.Nominal, null, true, false)).pace).toBe(Pace.Gentle);
+            expect(rulesWith(true).choosePace(stateOf(ThermalStatus.Nominal, null, true, false, false, null)).pace).toBe(Pace.Gentle);
         });
 
         it('pauses on light thermal even when the setting is enabled', () => {
-            expect(policyWith(true).choosePace(stateOf(ThermalStatus.Light, null, true, false)).pace).toBe(Pace.Paused);
+            expect(rulesWith(true).choosePace(stateOf(ThermalStatus.Light, null, true, false, false, null)).pace).toBe(Pace.Paused);
         });
     });
 
-    describe('one-level downgrade', () => {
-        it('downgrades normal to gentle past the headroom threshold (0.9)', () => {
-            expect(policyWith(false).choosePace(stateOf(ThermalStatus.Nominal, 0.9, false, false)).pace).toBe(Pace.Gentle);
+    describe('during a recording, battery reserve', () => {
+        it('pauses under the reserved level even with the gentle setting enabled', () => {
+            expect(rulesWith(true).choosePace(stateOf(ThermalStatus.Nominal, null, true, false, false, 0.4)).pace).toBe(Pace.Paused);
         });
 
-        it('keeps the pace well below the headroom threshold (0.1)', () => {
-            expect(policyWith(false).choosePace(stateOf(ThermalStatus.Nominal, 0.1, false, false)).pace).toBe(Pace.Normal);
+        it('keeps the gentle pacing above the reserved level', () => {
+            expect(rulesWith(true).choosePace(stateOf(ThermalStatus.Nominal, null, true, false, false, 0.6)).pace).toBe(Pace.Gentle);
         });
 
-        it('downgrades gentle to paused past the headroom threshold during a recording', () => {
-            expect(policyWith(true).choosePace(stateOf(ThermalStatus.Nominal, 0.9, true, false)).pace).toBe(Pace.Paused);
+        it('ignores the reserve while charging', () => {
+            expect(rulesWith(true).choosePace(stateOf(ThermalStatus.Nominal, null, true, true, false, 0.1)).pace).toBe(Pace.Gentle);
         });
 
-        it('downgrades normal to gentle under power saver', () => {
-            expect(policyWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, false, true)).pace).toBe(Pace.Gentle);
-        });
-
-        it('downgrades gentle to paused under power saver', () => {
-            expect(policyWith(false).choosePace(stateOf(ThermalStatus.Light, null, false, true)).pace).toBe(Pace.Paused);
+        it('the thermal pause wins over the reserve (light thermal, low battery)', () => {
+            expect(rulesWith(true).choosePace(stateOf(ThermalStatus.Light, null, true, false, false, 0.4)).pace).toBe(Pace.Paused);
         });
     });
 
     describe('the refusal reasons', () => {
-        it('a Severe-or-worse state pauses with its thermal reason', () => {
-            const choice = policyWith(true).choosePace(stateOf(ThermalStatus.Severe, null, false, false));
+        it('a Severe-or-worse snapshot pauses with its thermal reason', () => {
+            const choice = rulesWith(true).choosePace(stateOf(ThermalStatus.Severe, null, false, false, false, null));
 
             expect(choice.pace).toBe(Pace.Paused);
             expect(choice.reason).toBe(RefusedReason.ThermalSevereOrWorse);
         });
 
-        it('a recording with the Gentle preference off pauses with the preference reason', () => {
-            const choice = policyWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, true, false));
+        it('a recording with the Gentle setting off pauses with the setting reason', () => {
+            const choice = rulesWith(false).choosePace(stateOf(ThermalStatus.Nominal, null, true, false, false, null));
 
             expect(choice.pace).toBe(Pace.Paused);
             expect(choice.reason).toBe(RefusedReason.GentleDuringRecordingDisabled);
         });
 
-        it('a recording on light thermal pauses with its thermal reason even with the preference on', () => {
-            const choice = policyWith(true).choosePace(stateOf(ThermalStatus.Light, null, true, false));
+        it('a recording under the reserved level pauses with the battery reason', () => {
+            const choice = rulesWith(true).choosePace(stateOf(ThermalStatus.Nominal, null, true, false, false, 0.4));
+
+            expect(choice.pace).toBe(Pace.Paused);
+            expect(choice.reason).toBe(RefusedReason.BatteryReservedForRecording);
+        });
+
+        it('a recording on light thermal pauses with its thermal reason even with a low battery', () => {
+            const choice = rulesWith(true).choosePace(stateOf(ThermalStatus.Light, null, true, false, false, 0.4));
 
             expect(choice.pace).toBe(Pace.Paused);
             expect(choice.reason).toBe(RefusedReason.ThermalLightOrWorse);
         });
 
-        it('a Moderate duty state pauses with its thermal reason', () => {
-            const choice = policyWith(true).choosePace(stateOf(ThermalStatus.Moderate, null, false, false));
+        it('a duty snapshot under the low level pauses with the battery reason', () => {
+            const choice = rulesWith(true).choosePace(stateOf(ThermalStatus.Nominal, null, false, false, false, 0.1));
+
+            expect(choice.pace).toBe(Pace.Paused);
+            expect(choice.reason).toBe(RefusedReason.BatteryLow);
+        });
+
+        it('a Moderate duty snapshot pauses with its thermal reason', () => {
+            const choice = rulesWith(true).choosePace(stateOf(ThermalStatus.Moderate, null, false, false, false, null));
 
             expect(choice.pace).toBe(Pace.Paused);
             expect(choice.reason).toBe(RefusedReason.ThermalModerateOrWorse);
@@ -112,23 +195,23 @@ describe('PaceRules', () => {
 
     describe('pause durations (duty cycle)', () => {
         it('pauses gentle for the full duration of the last unit', () => {
-            expect(policyWith(false).getPauseAfter(Pace.Gentle, 20000)).toBe(20000);
+            expect(rulesWith(false).getPauseAfter(Pace.Gentle, 20000)).toBe(20000);
         });
 
         it('pauses normal for a tenth of the last unit', () => {
-            expect(policyWith(false).getPauseAfter(Pace.Normal, 20000)).toBe(2000);
+            expect(rulesWith(false).getPauseAfter(Pace.Normal, 20000)).toBe(2000);
         });
 
         it('caps the pause at MAX_PAUSE_MS', () => {
-            expect(policyWith(false).getPauseAfter(Pace.Gentle, 60000)).toBe(PaceRules.MAX_PAUSE_MS);
+            expect(rulesWith(false).getPauseAfter(Pace.Gentle, 60000)).toBe(PaceRules.MAX_PAUSE_MS);
         });
 
         it('never waits on full', () => {
-            expect(policyWith(false).getPauseAfter(Pace.Full, 20000)).toBe(0);
+            expect(rulesWith(false).getPauseAfter(Pace.Full, 20000)).toBe(0);
         });
 
         it('never waits on paused', () => {
-            expect(policyWith(false).getPauseAfter(Pace.Paused, 20000)).toBe(0);
+            expect(rulesWith(false).getPauseAfter(Pace.Paused, 20000)).toBe(0);
         });
     });
 });

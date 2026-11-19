@@ -22,6 +22,8 @@ export enum RefusedReason {
     ThermalLightOrWorse = 'thermal-light-or-worse',
     RecordingInProgress = 'recording-in-progress',
     GentleDuringRecordingDisabled = 'gentle-during-recording-disabled',
+    BatteryLow = 'battery-low',
+    BatteryReservedForRecording = 'battery-reserved-for-recording',
 }
 
 /**

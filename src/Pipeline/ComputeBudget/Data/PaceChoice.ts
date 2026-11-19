@@ -1,6 +1,6 @@
 import { PipelineException } from '@/Exception';
-import type { Pace } from './Pace';
 import type { RefusedReason } from './BudgetAnswer';
+import type { Pace } from './Pace';
 
 /**
  * PaceChoice - the policy's single decision: the duty-cycle pacing for the
