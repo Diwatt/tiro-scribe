@@ -33,7 +33,7 @@ export class BackgroundComputeBudget implements ComputeBudget {
 
     public async askToRun(needs: StepNeeds): Promise<BudgetAnswer> {
         const state = await this.deviceStateReader.read();
-        const choice = this.policy.choosePace(state);
+        const choice = this.policy.determinePace(state);
         if (choice.pace === Pace.Paused) {
             return BudgetAnswer.refused(choice.getRefusedReason());
         }
