@@ -6,9 +6,9 @@
 
 import { BatteryState } from 'expo-battery';
 import { DeviceStatus, ThermalStatus as ModuleThermalStatus, ThermalStatusLevel } from 'device-status';
-import { ExpoDeviceSignals } from '@/Pipeline/ComputeBudget/ExpoDeviceSignals';
-import { ThermalStatus } from '@/Pipeline/ComputeBudget/ThermalStatus';
-import { RecordingWatch } from '@/Pipeline/ComputeBudget/RecordingWatch';
+import { ExpoDeviceSignals } from '@/Pipeline/DeviceSignals/ExpoDeviceSignals';
+import { ThermalStatus } from '@/Pipeline/DeviceSignals/ThermalStatus';
+import { RecordingWatch } from '@/Pipeline/DeviceSignals/RecordingWatch';
 
 jest.mock('expo-battery', () => ({
     BatteryState: { UNKNOWN: 0, UNPLUGGED: 1, CHARGING: 2, FULL: 3 },

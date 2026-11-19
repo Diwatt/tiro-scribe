@@ -6,7 +6,7 @@ import { AbstractComputeBudget } from './AbstractComputeBudget';
 import type { ComputeBudgetReport } from './ComputeBudget';
 import type { LoadedModelStore } from './LoadedModelStore';
 import type { UnitNeeds } from './UnitNeeds';
-import type { DeviceSignals } from './DeviceSignals';
+import type { DeviceSignals } from '../DeviceSignals/DeviceSignals';
 
 /**
  * NowComputeBudget - the budget of an explicit user demand: it ignores the

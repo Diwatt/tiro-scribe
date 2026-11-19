@@ -4,12 +4,12 @@ import type { BudgetClock } from './BudgetClock';
 import { BudgetAnswer, DeferredReason, RefusedReason } from './BudgetAnswer';
 import { AbstractComputeBudget } from './AbstractComputeBudget';
 import type { ComputeBudgetReport } from './ComputeBudget';
-import type { DeviceSignalSnapshot } from './DeviceSignalSnapshot';
+import type { DeviceSignalSnapshot } from '../DeviceSignals/DeviceSignalSnapshot';
 import type { LoadedModelStore } from './LoadedModelStore';
 import type { BudgetPolicy } from './BudgetPolicy';
 import { BudgetRegime } from './BudgetRegime';
 import type { UnitNeeds } from './UnitNeeds';
-import type { DeviceSignals } from './DeviceSignals';
+import type { DeviceSignals } from '../DeviceSignals/DeviceSignals';
 
 /**
  * DosedComputeBudget - the budget of the deferred pipeline: the duty-cycle
