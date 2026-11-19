@@ -3,7 +3,7 @@
  * duty-cycle pause surfaces as a deferred answer at the next request, a
  * memory-short reading defers without loading the model, the accelerator is
  * only taken when possible AND available, threads stay 'default', and a
- * borrowed model is never evicted before the report. One fake clock, one
+ * reserved model is never evicted before the report. One fake clock, one
  * counting loader: no real model, no real time.
  */
 
@@ -421,7 +421,7 @@ describe('ComputeBudget', () => {
             expect(loader.nbLoadsPerModel.get('asr-model')).toBe(1);
         });
 
-        it('a borrowed model is never evicted before the report, and may be after', async () => {
+        it('a reserved model is never evicted before the report, and may be after', async () => {
             const loader = new CountingLoader();
             const signals = new FakeDeviceStateReader(
                 new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, memoryOf(2_400_000_000)),
@@ -437,18 +437,18 @@ describe('ComputeBudget', () => {
             const grantedA = await budget.askToRun(new StepNeeds({ modelId: 'model-a', estimatedRamBytes: 2_000_000_000, canUseAccelerator: false }), ExecutionMode.Now);
             expect(grantedA.isGranted()).toBe(true);
 
-            // while model-a is borrowed, model-b does not fit and model-a must not be evicted to make room
+            // while model-a is reserved, model-b does not fit and model-a must not be evicted to make room
             const deferredB = await budget.askToRun(heavyRequirements(), ExecutionMode.Now);
             expect(deferredB.isDeferred()).toBe(true);
             expect(deferredB.reason).toBe(DeferredReason.MemoryInsufficient);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
 
-            // the borrow keeps model-a loaded: it re-grants without reloading
+            // the reserve keeps model-a loaded: it re-grants without reloading
             const reGrantedA = await budget.askToRun(new StepNeeds({ modelId: 'model-a', estimatedRamBytes: 2_000_000_000, canUseAccelerator: false }), ExecutionMode.Now);
             expect(reGrantedA.isGranted()).toBe(true);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
 
-            // after the report the borrow ends: model-b's demand evicts model-a
+            // after the report the reserve ends: model-b's demand evicts model-a
             await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(1000, true));
             const deferredBAgain = await budget.askToRun(heavyRequirements(), ExecutionMode.Now);
             expect(deferredBAgain.isDeferred()).toBe(true);

@@ -4,7 +4,7 @@ import { CursorUnit } from '@/Entity/CursorUnit';
 import { StepKey } from '@/Entity/StepKey';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
-import type { BorrowedModels } from '../ComputeBudget/BorrowedModels';
+import type { ReservedModels } from '../ComputeBudget/ReservedModels';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import type { Step } from './Step';
@@ -48,7 +48,7 @@ export class WindowingStep implements Step {
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
-        _models: BorrowedModels,
+        _models: ReservedModels,
         signal: AbortSignal,
     ): Promise<number> {
         if (signal.aborted) {

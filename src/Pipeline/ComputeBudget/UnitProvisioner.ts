@@ -30,12 +30,12 @@ export class UnitProvisioner {
             return BudgetAnswer.deferred(DeferredReason.MemoryInsufficient, this.clock.sleep(this.memoryRetryDelayMs));
         }
 
-        return BudgetAnswer.granted(await this.getTargetOf(needs), this.models.lend(needs.modelId));
+        return BudgetAnswer.granted(await this.getTargetOf(needs), this.models.reserve(needs.modelId));
     }
 
-    /** Ends the borrow of a settled unit: the cache may evict again. */
-    public takeBackLoans(): void {
-        this.models.takeBackLoans();
+    /** Ends the reservation of a settled unit: the cache may evict again. */
+    public releaseReservations(): void {
+        this.models.releaseReservations();
     }
 
     private async getTargetOf(needs: StepNeeds): Promise<ComputeTarget> {

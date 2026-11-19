@@ -8,14 +8,14 @@ import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { Clock } from './Clock';
 import { ComputeBudget } from './ComputeBudget/ComputeBudget';
 import { UnitReport } from './ComputeBudget/Data/UnitReport';
-import type { BorrowedModels } from './ComputeBudget/BorrowedModels';
+import type { ReservedModels } from './ComputeBudget/ReservedModels';
 import type { ComputeTarget } from './ComputeBudget/Data/ComputeTarget';
 import type { Step } from './Step';
 import type { StepGraph } from './StepGraph';
 
 /** How one picked unit ended: the loop counts Ran, keeps looping on Deferred
  * and stops on Stopped or Idle. */
-enum UnitOutcome {
+enum UnitRunResult {
     Ran = 'ran',
     Deferred = 'deferred',
     Stopped = 'stopped',
@@ -61,11 +61,11 @@ export class PipelineWorker {
         let nbUnits = 0;
         try {
             for (;;) {
-                const outcome = await this.pickAndRun();
-                if (outcome !== UnitOutcome.Ran && outcome !== UnitOutcome.Deferred) {
+                const result = await this.pickAndRun();
+                if (result !== UnitRunResult.Ran && result !== UnitRunResult.Deferred) {
                     break;
                 }
-                if (outcome === UnitOutcome.Ran) {
+                if (result === UnitRunResult.Ran) {
                     nbUnits += 1;
                 }
             }
@@ -78,12 +78,12 @@ export class PipelineWorker {
 
     /** Claims and runs ONE processable unit; false when nothing ran. */
     public async processNext(): Promise<boolean> {
-        const outcome = await this.pickAndRun();
-        if (outcome === UnitOutcome.Stopped || outcome === UnitOutcome.Idle) {
+        const result = await this.pickAndRun();
+        if (result === UnitRunResult.Stopped || result === UnitRunResult.Idle) {
             await this.releaseStepResources();
         }
 
-        return outcome === UnitOutcome.Ran;
+        return result === UnitRunResult.Ran;
     }
 
     /** The pass stopped or drained: the steps close what they held open across
@@ -94,9 +94,9 @@ export class PipelineWorker {
         }
     }
 
-    private async pickAndRun(): Promise<UnitOutcome> {
+    private async pickAndRun(): Promise<UnitRunResult> {
         if (this.stopRequested) {
-            return UnitOutcome.Stopped;
+            return UnitRunResult.Stopped;
         }
         const candidates = await this.queueItemRepository.findProcessable();
         for (const item of candidates) {
@@ -116,10 +116,10 @@ export class PipelineWorker {
             return this.runClaimed(step, encounter, item);
         }
 
-        return UnitOutcome.Idle;
+        return UnitRunResult.Idle;
     }
 
-    private async runClaimed(step: Step, encounter: Encounter, item: QueueItem): Promise<UnitOutcome> {
+    private async runClaimed(step: Step, encounter: Encounter, item: QueueItem): Promise<UnitRunResult> {
         const controller = new AbortController();
         this.running = controller;
         try {
@@ -128,19 +128,19 @@ export class PipelineWorker {
                 this.logger.info('[PipelineWorker] budget refused the unit', { step: step.key, reason: answer.reason });
                 await this.unclaim(item);
 
-                return UnitOutcome.Stopped;
+                return UnitRunResult.Stopped;
             }
             if (answer.isDeferred()) {
                 this.logger.info('[PipelineWorker] budget deferred the unit', { step: step.key, reason: answer.reason });
                 await this.unclaim(item);
                 await this.waitInterruptibly(answer.getRetryAfter(), controller.signal);
 
-                return UnitOutcome.Deferred;
+                return UnitRunResult.Deferred;
             }
 
             await this.runGranted(step, encounter, item, answer.getTarget(), answer.getModels(), controller.signal);
 
-            return UnitOutcome.Ran;
+            return UnitRunResult.Ran;
         } finally {
             this.running = null;
         }
@@ -159,7 +159,7 @@ export class PipelineWorker {
         encounter: Encounter,
         item: QueueItem,
         target: ComputeTarget,
-        models: BorrowedModels,
+        models: ReservedModels,
         signal: AbortSignal,
     ): Promise<void> {
         const startedAtMs = this.clock.now();
