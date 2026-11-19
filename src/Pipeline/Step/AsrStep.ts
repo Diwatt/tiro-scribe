@@ -21,8 +21,10 @@ import type { Step } from './Step';
 /**
  * AsrStep - the per-window ASR pass: ONE window per unit (the budget consults
  * the device between windows), over a recording reader held open across the
- * consecutive units of a pass - the carry cursor follows the sequential reads,
- * so the recording is decrypted once and the worker releases it when the pass
+ * consecutive units of a pass. The reader belongs to ONE encounter: another
+ * encounter's unit closes it and the next unit re-opens its own recording,
+ * from the beginning. The carry cursor follows the sequential reads, so a
+ * pass decrypts its recording once and the worker releases it when the pass
  * stops or drains. The engine is reserved from the budget (loaded once, kept
  * across slots) and never created nor disposed here. The turns of a window are
  * persisted per window; the worker checkpoints the cursor after the unit, and
@@ -46,6 +48,7 @@ export class AsrStep implements Step {
     public readonly needs: StepNeeds = new StepNeeds({ modelId: AsrStep.MODEL_ID, estimatedRamBytes: AsrStep.ESTIMATED_RAM_BYTES, canUseAccelerator: false });
 
     private reader: RecordingSampleReader | null = null;
+    private readerEncounterId: string | null = null;
 
     public constructor(
         private readonly sampleConverter: PcmSampleConverter,
@@ -82,8 +85,8 @@ export class AsrStep implements Step {
         }
 
         const startSample = Math.round(AudioFormat.getNbSamplesOf(window.getStartMs()));
-        await this.rewindReaderIfBehind(startSample);
-        const reader = await this.getOpenReader(encounter);
+        await this.rewindReaderIfBehind(encounterId, startSample);
+        const reader = await this.getOpenReader(encounterId, encounter);
         await this.transcribeWindow(encounter, engine, language, reader, window, startSample);
 
         return window.getWindowIndex() + 1;
@@ -97,6 +100,7 @@ export class AsrStep implements Step {
         }
         const reader = this.reader;
         this.reader = null;
+        this.readerEncounterId = null;
         await reader.close();
     }
 
@@ -196,18 +200,21 @@ export class AsrStep implements Step {
         return encounter;
     }
 
-    /** A retry of an already-read window rewinds: the reader is strictly
-     * sequential, so the unit re-opens it and re-reads from the start of the
-     * recording (the retry path, rare by design). */
-    private async rewindReaderIfBehind(startSample: number): Promise<void> {
-        if (this.reader != null && this.reader.getConsumedStartSample() > startSample) {
+    /** A retry of an already-read window rewinds, another encounter's unit
+     * cross-reads: both close the held reader, the next open restarts the
+     * recording from its beginning (the reader is strictly sequential). */
+    private async rewindReaderIfBehind(encounterId: string, startSample: number): Promise<void> {
+        const isAnotherEncounter = this.reader != null && this.readerEncounterId !== encounterId;
+        const isBehind = this.reader != null && this.reader.getConsumedStartSample() > startSample;
+        if (isAnotherEncounter || isBehind) {
             await this.releaseResources();
         }
     }
 
-    private async getOpenReader(encounter: Encounter): Promise<RecordingSampleReader> {
+    private async getOpenReader(encounterId: string, encounter: Encounter): Promise<RecordingSampleReader> {
         if (this.reader == null) {
             this.reader = await RecordingSampleReader.open(this.getEncryptedPathOf(encounter), this.sampleConverter);
+            this.readerEncounterId = encounterId;
         }
 
         return this.reader;
