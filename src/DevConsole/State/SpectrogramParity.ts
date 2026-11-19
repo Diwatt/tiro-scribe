@@ -5,8 +5,8 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Asr } from '@/InferenceModel/Model';
 import { AsrMelSpectrogram } from '@/InferenceModel/Asr';
-import { LogMelSpectrogramOptions, MelSpectrogram, MelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
-import type { MelSpectrogramExtractorInterface } from '@/InferenceModel/Spectrogram';
+import { LogMelSpectrogramOptions, MelSpectrogram, NativeMelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
+import type { MelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
 import { AudioFileReader } from '../Ingest/AudioFileReader';
 import { SourceIngestException } from '../Ingest/SourceIngestException';
 import { SpectrogramParityResult, SpectrogramParityVerdict } from '../Data/SpectrogramParityResult';
@@ -17,7 +17,7 @@ import { PcmSampleConverter } from '@/Math';
 /**
  * SpectrogramParity – Dev-console golden test (C2): runs the same PCM through the
  * validated JS log-mel oracle (AsrMelSpectrogram + MelNormalizer) and through the
- * native MelSpectrogramExtractor, then compares the two spectrograms. A PASS
+ * native NativeMelSpectrogramExtractor, then compares the two spectrograms. A PASS
  * here authorizes wiring the models to the native front-end; a FAIL blocks it.
  */
 export class SpectrogramParity {
@@ -39,7 +39,7 @@ export class SpectrogramParity {
         private readonly segmentExtractor: AudioSegmentExtractor = Container.get(AudioSegmentExtractor),
         private readonly converter: PcmSampleConverter = Container.get(PcmSampleConverter),
         private readonly fileReader: AudioFileReader = Container.get(AudioFileReader),
-        private readonly extractor: MelSpectrogramExtractorInterface = Container.get(MelSpectrogramExtractor),
+        private readonly extractor: MelSpectrogramExtractor = Container.get(NativeMelSpectrogramExtractor),
     ) {}
 
     public get isLoading(): boolean {
@@ -172,6 +172,6 @@ Container.register(
             Container.get(AudioSegmentExtractor),
             Container.get(PcmSampleConverter),
             Container.get(AudioFileReader),
-            Container.get(MelSpectrogramExtractor),
+            Container.get(NativeMelSpectrogramExtractor),
         ),
 );

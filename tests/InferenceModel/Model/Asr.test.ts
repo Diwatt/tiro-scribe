@@ -13,7 +13,7 @@ import type {
 import type { Downloader } from '@/InferenceModel/Downloader';
 import { ModelArtifact } from '@/InferenceModel/Download/ModelArtifact';
 import { MelSpectrogram } from '@/InferenceModel/Spectrogram';
-import type { MelSpectrogramExtractorInterface } from '@/InferenceModel/Spectrogram';
+import type { MelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
 import { PcmSampleConverter } from '@/Math';
 import { AsrException } from '@/Exception';
 import type { AppLogger } from '@/Core/AppLogger';
@@ -176,14 +176,14 @@ const makeSpectrogram = (pcm16SampleCount: number): MelSpectrogram => {
     return MelSpectrogram.create(values, NUM_MELS);
 };
 
-const createExtractor = (): MelSpectrogramExtractorInterface => ({
+const createExtractor = (): MelSpectrogramExtractor => ({
     extractLogMelSpectrogram: jest.fn(async (pcm16Samples: Int16Array) => makeSpectrogram(pcm16Samples.length)),
     extractMelFilterBank: jest.fn(),
 });
 
 interface RecognizerHarness {
     readonly recognizer: Asr;
-    readonly extractor: MelSpectrogramExtractorInterface;
+    readonly extractor: MelSpectrogramExtractor;
     readonly backend: FakeBackend;
     readonly downloader: { ensureDownloaded: jest.Mock; getArtifact: jest.Mock };
     readonly encoderInputs: Float32Array[];

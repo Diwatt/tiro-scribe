@@ -1,0 +1,18 @@
+id: no-interface-marker-tsx
+language: TSX
+severity: error
+message: "TypeScript style (ts.dev/style): do not mark interfaces - no I prefix, no Interface suffix; name the contract after its role (Clock, DeviceStateReader)"
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+  - "src/Localization/i18n-types.ts"
+rule:
+  kind: interface_declaration
+  has:
+    field: name
+    kind: type_identifier
+    any:
+      - regex: '^I[A-Z]'
+      - regex: 'Interface$'
