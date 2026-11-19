@@ -1,5 +1,5 @@
 import type { DeviceSignalSnapshot } from '../DeviceSignals/DeviceSignalSnapshot';
-import type { BudgetClock } from './BudgetClock';
+import type { Clock } from '../Clock';
 import { BudgetAnswer, DeferredReason } from './Data/BudgetAnswer';
 import { ComputeTarget, ExecutionBackend } from './Data/ComputeTarget';
 import type { StepRequirements } from './Data/StepRequirements';
@@ -17,14 +17,14 @@ export class UnitProvisioner {
     public constructor(
         private readonly models: LoadedModelStore,
         private readonly isAcceleratorAvailable: () => Promise<boolean>,
-        private readonly clock: BudgetClock,
+        private readonly clock: Clock,
         private readonly memoryRetryDelayMs: number,
     ) {}
 
     public async provision(needs: StepRequirements, snapshot: DeviceSignalSnapshot): Promise<BudgetAnswer> {
         const isMemoryOk = await this.models.ensureLoaded(needs, snapshot.memory);
         if (!isMemoryOk) {
-            return BudgetAnswer.deferred(DeferredReason.MemoryInsufficient, this.clock.wait(this.memoryRetryDelayMs));
+            return BudgetAnswer.deferred(DeferredReason.MemoryInsufficient, this.clock.sleep(this.memoryRetryDelayMs));
         }
 
         return BudgetAnswer.granted(await this.getTargetOf(needs), this.models.borrow(needs.modelId));

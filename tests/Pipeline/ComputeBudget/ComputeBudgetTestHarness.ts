@@ -1,23 +1,23 @@
 import { DeviceMemorySignal } from '@/Pipeline/DeviceSignals/DeviceMemorySignal';
 import { DeviceSignalSnapshot } from '@/Pipeline/DeviceSignals/DeviceSignalSnapshot';
 import type { DeviceSignals } from '@/Pipeline/DeviceSignals/DeviceSignals';
-import type { BudgetClock } from '@/Pipeline/ComputeBudget/BudgetClock';
+import type { Clock } from '@/Pipeline/Clock';
 import { ThermalStatus } from '@/Pipeline/DeviceSignals/ThermalStatus';
 
 /**
- * ComputeBudgetTestHarness - fakes shared by the throttle suites: a fake clock
- * recording the pauses and a device signals stub whose snapshot the test sets
- * per case.
+ * ComputeBudgetTestHarness - fakes shared by the throttle suites: a fake
+ * clock recording the sleeps (and serving the worker's measurements) and a
+ * device signals stub whose snapshot the test sets per case.
  */
-export class FakeBudgetClock implements BudgetClock {
+export class FakeClock implements Clock {
     public readonly pauses: number[] = [];
-    private now = 0;
+    private nowMs = 0;
 
-    public getNowMs(): number {
-        return this.now;
+    public now(): number {
+        return this.nowMs;
     }
 
-    public async wait(durationMs: number): Promise<void> {
+    public async sleep(durationMs: number): Promise<void> {
         this.pauses.push(durationMs);
     }
 }

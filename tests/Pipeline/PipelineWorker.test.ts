@@ -34,7 +34,7 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../helpers/mikroOrm';
-import { FakeBudgetClock, FakeDeviceSignals, nominalSnapshot } from './ComputeBudget/ComputeBudgetTestHarness';
+import { FakeClock, FakeDeviceSignals, nominalSnapshot } from './ComputeBudget/ComputeBudgetTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
 
@@ -107,11 +107,11 @@ describe('PipelineWorker', () => {
                 new DeferredComputeBudget(
                     new FakeDeviceSignals(nominalSnapshot()),
                     new BudgetPolicyDecisionMaker(new BudgetPreferences(false)),
-                    new FakeBudgetClock(),
-                    new UnitProvisioner(new LoadedModelStore(new TestModelLoader()), async () => false, new FakeBudgetClock(), DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
+                    new FakeClock(),
+                    new UnitProvisioner(new LoadedModelStore(new TestModelLoader()), async () => false, new FakeClock(), DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
                     makeLogger(),
                 ),
-                new FakeBudgetClock(),
+                new FakeClock(),
                 makeLogger(),
             ),
             asrStep: steps[2] as AsrStep,
