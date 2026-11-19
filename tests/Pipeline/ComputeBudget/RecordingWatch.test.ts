@@ -1,4 +1,4 @@
-import { RecordingWatch } from '@/Pipeline/Throttle/RecordingWatch';
+import { RecordingWatch } from '@/Pipeline/ComputeBudget/RecordingWatch';
 
 describe('RecordingWatch', () => {
     it('starts not recording', () => {

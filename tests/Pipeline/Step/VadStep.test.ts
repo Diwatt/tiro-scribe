@@ -18,7 +18,7 @@ import { createTestOrm } from '../../helpers/mikroOrm';
 import type { MikroORM } from '@mikro-orm/sql';
 import { PcmSampleConverter } from '@/Math';
 import { VadStep } from '@/Pipeline/Step/VadStep';
-import { ThrottleStopToken } from '@/Pipeline/Throttle/ThrottleStopToken';
+import { ThrottleStopToken } from '@/Pipeline/ComputeBudget/ThrottleStopToken';
 import type { AppLogger } from '@/Core/AppLogger';
 import { TEST_POLICY, StepTestReader, StepTestVad, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './StepTestHarness';
 import { CursorUnit } from '@/Entity/CursorUnit';

@@ -15,23 +15,23 @@ import { Therapist } from '@/Entity/Therapist';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { DefaultThrottlePreferences, StepGraph, StepQueue, StepScheduler, ThrottlePolicy } from '@/Pipeline';
+import { DefaultBudgetPreferences, StepGraph, StepQueue, StepScheduler, BudgetPolicy } from '@/Pipeline';
 import type { Step } from '@/Pipeline/Step';
 import { StepResult } from '@/Pipeline/Step/StepResult';
-import { DeviceSignalSnapshot } from '@/Pipeline/Throttle/DeviceSignalSnapshot';
-import { ThermalStatus } from '@/Pipeline/Throttle/ThermalStatus';
+import { DeviceSignalSnapshot } from '@/Pipeline/ComputeBudget/DeviceSignalSnapshot';
+import { ThermalStatus } from '@/Pipeline/ComputeBudget/ThermalStatus';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../../helpers/mikroOrm';
-import { FakeDeviceSignals, FakeSchedulerClock, nominalSnapshot } from './ThrottleTestHarness';
+import { FakeBudgetClock, FakeDeviceSignals, nominalSnapshot, roomyMemory } from './ComputeBudgetTestHarness';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
 const lightSnapshot = (): DeviceSignalSnapshot => {
-    return DeviceSignalSnapshot.create(ThermalStatus.Light, null, false, true, false);
+    return DeviceSignalSnapshot.create(ThermalStatus.Light, null, false, true, false, roomyMemory());
 };
 
 const severeSnapshot = (): DeviceSignalSnapshot => {
-    return DeviceSignalSnapshot.create(ThermalStatus.Severe, null, false, true, false);
+    return DeviceSignalSnapshot.create(ThermalStatus.Severe, null, false, true, false, roomyMemory());
 };
 
 /** A step of nbUnits units of unitDurationMs each: every run advances the fake
@@ -50,7 +50,7 @@ class CountingStep implements Step {
     public constructor(
         private readonly nbUnits: number,
         private readonly unitDurationMs: number,
-        private readonly clock: FakeSchedulerClock,
+        private readonly clock: FakeBudgetClock,
     ) {}
 
     public async hasPersistedOutput(): Promise<boolean> {
@@ -79,7 +79,7 @@ describe('SchedulerDutyCycle', () => {
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
     let encounter: Encounter;
-    let clock: FakeSchedulerClock;
+    let clock: FakeBudgetClock;
     let signals: FakeDeviceSignals;
 
     const buildScheduler = (step: Step): StepScheduler => {
@@ -91,7 +91,7 @@ describe('SchedulerDutyCycle', () => {
             encounterRepository,
             makeLogger(),
             signals,
-            new ThrottlePolicy(new DefaultThrottlePreferences()),
+            new BudgetPolicy(new DefaultBudgetPreferences()),
             clock,
         );
     };
@@ -103,7 +103,7 @@ describe('SchedulerDutyCycle', () => {
 
     beforeEach(async () => {
         orm = await createTestOrm(ENTITY_CLASSES);
-        clock = new FakeSchedulerClock();
+        clock = new FakeBudgetClock();
         signals = new FakeDeviceSignals(nominalSnapshot());
         const em = orm.em;
         const therapist = new Therapist({});

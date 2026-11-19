@@ -1,11 +1,11 @@
 import { Container } from '@/Core/Container';
-import type { SchedulerClock } from './SchedulerClock';
+import type { BudgetClock } from './BudgetClock';
 
 /**
- * SystemSchedulerClock - the real SchedulerClock over the system monotonic
+ * SystemBudgetClock - the real BudgetClock over the system monotonic
  * clock and a settled timeout.
  */
-export class SystemSchedulerClock implements SchedulerClock {
+export class SystemBudgetClock implements BudgetClock {
     public nowMs(): number {
         return Date.now();
     }
@@ -21,4 +21,4 @@ export class SystemSchedulerClock implements SchedulerClock {
     }
 }
 
-Container.register(SystemSchedulerClock, () => new SystemSchedulerClock());
+Container.register(SystemBudgetClock, () => new SystemBudgetClock());
