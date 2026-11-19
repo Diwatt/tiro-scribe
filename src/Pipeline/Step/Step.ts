@@ -35,12 +35,15 @@ export interface Step {
      * persisted state (per-unit dependency: asr runs as soon as its window row
      * exists, even while the upstream step item is still pending). */
     isUnitReady(encounterId: string, cursor: number): Promise<boolean>;
-    /** Runs ONE unit - one cursor step: one vad phrase, one planned window,
-     * one asr window - from the cursor and returns the new one. One unit per
-     * call is what lets the worker consult the budget between units, so the
-     * duty cycle paces every window. The step checks signal.aborted before
-     * touching anything: an aborted unit persists nothing. The worker
-     * checkpoints the returned cursor on the queue item. */
+    /** Runs ONE unit - the per-step unit size: one vad unit covers one audio
+     * slice (VadStep.UNIT_SLICE_MS, ~60 s, calibrated on device) and persists
+     * every run the slice closed; one windowing unit emits EVERY window whose
+     * bounds are fixed past the cursor (row planning only, negligible
+     * compute); one asr unit is ONE window (the inference worth pacing). One
+     * unit per call is what lets the worker consult the budget between units.
+     * The step checks signal.aborted before touching anything: an aborted
+     * unit persists nothing. The worker checkpoints the returned cursor on
+     * the queue item. */
     runUnit(
         encounterId: string,
         cursor: number,

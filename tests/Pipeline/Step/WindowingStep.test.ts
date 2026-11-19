@@ -1,6 +1,7 @@
 /**
- * WindowingStep tests: windows are emitted incrementally from the speech runs,
- * never rewritten, and the step completes when every run has a window.
+ * WindowingStep tests: one unit emits every window whose bounds are fixed,
+ * incrementally on resume, never rewritten; the step completes when every run
+ * has a window.
  */
 
 import { ENTITY_CLASSES } from '@/Entity';
@@ -64,16 +65,14 @@ describe('WindowingStep', () => {
         return windows.map((window) => [window.getWindowIndex(), window.getStartMs(), window.getEndMs()]);
     };
 
-    it('emits one window per unit and reports no ready unit once covered', async () => {
+    it('emits every fixed window in one unit and reports no ready unit once covered', async () => {
         await addRun(0, 5000);
         await addRun(6000, 11000);
 
         await expect(step.isUnitReady(encounter.getUuid(), 0)).resolves.toBe(true);
-        const firstCursor = await runSlot(0);
-        const secondCursor = await runSlot(firstCursor);
+        const onlyCursor = await runSlot(0);
 
-        expect(firstCursor).toBe(1);
-        expect(secondCursor).toBe(2);
+        expect(onlyCursor).toBe(2);
         expect(await windowBounds()).toEqual([
             [0, 0, 5000],
             [1, 6000, 11000],

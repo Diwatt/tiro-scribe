@@ -10,9 +10,10 @@ import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import type { Step } from './Step';
 
 /**
- * WindowingStep - the asr window planner over the vad phrase map: emits one
- * AsrWindow per SpokenPhrase whose bounds are fixed, up to the vad cursor, without
- * ever rewriting an emitted window (the live lot (e) prerequisite). The fills of
+ * WindowingStep - the asr window planner over the vad phrase map: one unit
+ * emits EVERY AsrWindow whose bounds are fixed past the cursor, without ever
+ * rewriting an emitted window (the live lot (e) prerequisite) - the planner
+ * only re-arranges persisted rows, its compute is negligible. The fills of
  * several runs into one <=30 s window are the packing acceleration, disabled
  * until the WER validation (frozen decision) — one run per window until then.
  */
@@ -55,21 +56,24 @@ export class WindowingStep implements Step {
             return cursor; // aborted before anything was emitted
         }
         const phrases = await this.spokenPhraseRepository.findByEncounter(encounterId);
-        const phrase = phrases[cursor];
-        if (phrase == null) {
-            return cursor; // no run beyond the cursor: the unit is done
+        if (phrases.length <= cursor) {
+            return cursor; // no fixed bounds beyond the cursor: the unit is done
         }
 
+        // one unit: every window whose bounds are fixed past the cursor
         const em = this.asrWindowRepository.getEntityManager();
-        em.persist(AsrWindow.create(encounterId, cursor, phrase.getStartMs(), phrase.getEndMs()));
-        await em.flush(); // one window per unit; the cursor follows with the worker's checkpoint
+        for (const [offset, phrase] of phrases.slice(cursor).entries()) {
+            em.persist(AsrWindow.create(encounterId, cursor + offset, phrase.getStartMs(), phrase.getEndMs()));
+        }
+        await em.flush(); // the worker checkpoints the cursor after the unit
 
-        this.logger.debug('[WindowingStep] window emitted', {
+        this.logger.debug('[WindowingStep] windows emitted', {
             encounterUuid: encounterId,
-            windowIndex: cursor,
+            fromWindowIndex: cursor,
+            nbWindows: phrases.length - cursor,
         });
 
-        return cursor + 1;
+        return phrases.length;
     }
 
     /** Nothing is held open across units: the planner only reads persisted rows. */
