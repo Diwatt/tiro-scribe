@@ -36,7 +36,7 @@ ce que la classe fait) :
 | `LoadedModelStore` | **`ModelCache`** : `tryLoadWithinKnownMemory`, `lend`, `takeBackLoans` |
 | `AbstractComputeBudget` (héritage) | **`UnitProvisioner`** (composition) : `provision(needs, state)` |
 | `BudgetClock` + `WorkerClock` | une seule **`Clock`** (`now()` / `sleep()`), implémentée par `SystemClock` |
-| `DeviceSignals` / `ExpoDeviceSignals` | **`DeviceStateReader`** / **`ExpoDeviceStateReader`** (`read()`) |
+| `DeviceSignals` / `ExpoDeviceSignals` | **`DeviceStateReader`** / **`SystemDeviceStateReader`** (`read()`) |
 | `DeviceSignalSnapshot` | **`DeviceState`** ; dossier `DeviceSignals/` → **`DeviceState/`** |
 | `RecordingWatch` | **`RecordingStatus`** |
 | `pauseDueMs` / `deferPauseDue` | **`pauseOwedMs`** / **`deferOwedPause`** |
