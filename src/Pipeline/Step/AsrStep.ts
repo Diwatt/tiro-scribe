@@ -13,6 +13,7 @@ import type { PcmSampleConverter } from '@/Math';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { RecordingSampleReader } from '../RecordingSampleReader';
+import type { ThrottleStopToken } from '../Throttle/ThrottleStopToken';
 import type { AsrEngineFactory } from './AsrEngineFactory';
 import type { Step } from './Step';
 import { StepResult } from './StepResult';
@@ -53,7 +54,12 @@ export class AsrStep implements Step {
         return this.asrWindowRepository.existsAtIndex(encounterId, fromOffset);
     }
 
-    public async run(encounter: Encounter, queueItem: QueueItem, fromOffset: number): Promise<StepResult> {
+    public async run(
+        encounter: Encounter,
+        queueItem: QueueItem,
+        fromOffset: number,
+        stopToken: ThrottleStopToken,
+    ): Promise<StepResult> {
         const windows = await this.asrWindowRepository.findByEncounter(encounter.getUuid());
         const remaining = windows.slice(fromOffset);
         if (remaining.length === 0) {
@@ -67,13 +73,18 @@ export class AsrStep implements Step {
         const reader = await RecordingSampleReader.open(queueItem.getEncryptedAudioPath(), this.sampleConverter);
         try {
             let newOffset = fromOffset;
+            let isComplete = true;
 
             for (const window of remaining) {
+                if (stopToken.isStopRequested()) {
+                    isComplete = false; // stopped between windows: the cursor stays at the finished one
+                    break;
+                }
                 await this.transcribeWindow(encounter, queueItem, engine, language, reader, window, windows.length);
                 newOffset = window.getWindowIndex() + 1;
             }
 
-            return StepResult.create(newOffset, true);
+            return StepResult.create(newOffset, isComplete);
         } finally {
             await reader.close();
             await engine.dispose();

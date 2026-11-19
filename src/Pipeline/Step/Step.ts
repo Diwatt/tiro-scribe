@@ -2,6 +2,7 @@ import type { CursorUnit } from '@/Entity/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import type { QueueItem } from '@/Entity/QueueItem';
 import type { StepKey } from '@/Entity/StepKey';
+import type { ThrottleStopToken } from '../Throttle/ThrottleStopToken';
 import type { StepResult } from './StepResult';
 
 /**
@@ -34,8 +35,15 @@ export interface Step {
      * exists, even while the upstream step item is still pending). */
     isUnitReady(encounterId: string, fromOffset: number): Promise<boolean>;
     /** Runs units from the cursor and returns the new one plus whether the
-     * step has covered everything that exists so far. */
-    run(encounter: Encounter, queueItem: QueueItem, fromOffset: number): Promise<StepResult>;
+     * step has covered everything that exists so far. A stop request stops the
+     * step between units: the cursor stays at the finished unit and the replay
+     * resumes exactly there. */
+    run(
+        encounter: Encounter,
+        queueItem: QueueItem,
+        fromOffset: number,
+        stopToken: ThrottleStopToken,
+    ): Promise<StepResult>;
     /** Deletes the step's persisted output for the encounter, before an
      * invalidation replay (model-version change) re-runs it from cursor zero. */
     clearOutput(encounterId: string): Promise<void>;

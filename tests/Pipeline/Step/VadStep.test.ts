@@ -18,6 +18,7 @@ import { createTestOrm } from '../../helpers/mikroOrm';
 import type { MikroORM } from '@mikro-orm/sql';
 import { PcmSampleConverter } from '@/Math';
 import { VadStep } from '@/Pipeline/Step/VadStep';
+import { ThrottleStopToken } from '@/Pipeline/Throttle/ThrottleStopToken';
 import type { AppLogger } from '@/Core/AppLogger';
 import { TEST_POLICY, StepTestReader, StepTestVad, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './StepTestHarness';
 import { CursorUnit } from '@/Entity/CursorUnit';
@@ -94,7 +95,7 @@ describe('VadStep', () => {
     });
 
     it('persists one speech run per closed cut and leaves the cursor at the last end', async () => {
-        const outcome = await step.run(encounter, item, item.getProcessingOffset());
+        const outcome = await step.run(encounter, item, item.getProcessingOffset(), new ThrottleStopToken());
 
         const runs = await persistedRuns();
         expect(runs.length).toBeGreaterThanOrEqual(1);
@@ -125,7 +126,7 @@ describe('VadStep', () => {
             );
             mockReader.current = new StepTestReader(CHUNKS);
             (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => Promise.resolve(mockReader.current?.asReader()));
-            await referenceStep.run(encounter, item, 0);
+            await referenceStep.run(encounter, item, 0, new ThrottleStopToken());
             const expected = await persistedRuns();
 
             // Fresh tables, a vad killed mid-second-run, then the resume.
@@ -145,14 +146,14 @@ describe('VadStep', () => {
             mockReader.current = new StepTestReader(CHUNKS);
             const killedReader = mockReader.current;
             (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => Promise.resolve(killedReader.asReader()));
-            await expect(killedStep.run(encounter, item, item.getProcessingOffset())).rejects.toThrow('vad killed mid-stream');
+            await expect(killedStep.run(encounter, item, item.getProcessingOffset(), new ThrottleStopToken())).rejects.toThrow('vad killed mid-stream');
             const interruptedOffset = item.getProcessingOffset();
             expect(interruptedOffset).toBeGreaterThan(0);
 
             mockReader.current = new StepTestReader(CHUNKS);
             const resumeReader = mockReader.current;
             (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => Promise.resolve(resumeReader.asReader()));
-            await step.run(encounter, item, item.getProcessingOffset());
+            await step.run(encounter, item, item.getProcessingOffset(), new ThrottleStopToken());
 
             expect(await persistedRuns()).toEqual(expected);
 

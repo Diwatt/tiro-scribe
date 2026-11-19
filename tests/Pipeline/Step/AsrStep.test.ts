@@ -23,6 +23,7 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
+import { ThrottleStopToken } from '@/Pipeline/Throttle/ThrottleStopToken';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../../helpers/mikroOrm';
@@ -93,7 +94,7 @@ describe('AsrStep', () => {
         const disposeSpy = jest.spyOn(engine, 'dispose');
         const step = makeStep(engine);
 
-        const outcome = await step.run(encounter, item, 0);
+        const outcome = await step.run(encounter, item, 0, new ThrottleStopToken());
 
         expect(outcome.newOffset).toBe(3);
         expect(outcome.isStepComplete).toBe(true);
@@ -113,7 +114,7 @@ describe('AsrStep', () => {
 
     it('never re-transcribes finished windows on resume and ends with the uninterrupted transcript', async () => {
         const referenceEngine = new StepTestEngine(['one', 'two', 'three']);
-        await makeStep(referenceEngine).run(encounter, item, 0);
+        await makeStep(referenceEngine).run(encounter, item, 0, new ThrottleStopToken());
         const expected = (await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? [];
 
         // Fresh transcription + cursor 0: the engine dies during window 2.
@@ -123,13 +124,13 @@ describe('AsrStep', () => {
 
         const killedEngine = new StepTestEngine(['one', 'two', 'three']);
         killedEngine.failAtCall = 2;
-        await expect(makeStep(killedEngine).run(encounter, item, 0)).rejects.toThrow('engine killed mid-window');
+        await expect(makeStep(killedEngine).run(encounter, item, 0, new ThrottleStopToken())).rejects.toThrow('engine killed mid-window');
         expect(item.getProcessingOffset()).toBe(1);
         const afterKill = (await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? [];
         expect(afterKill.map((turn) => turn.windowIndex)).toEqual([0]);
 
         const resumeEngine = new StepTestEngine(['two', 'three']);
-        await makeStep(resumeEngine).run(encounter, item, item.getProcessingOffset());
+        await makeStep(resumeEngine).run(encounter, item, item.getProcessingOffset(), new ThrottleStopToken());
 
         const turns = (await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? [];
         expect(turns.map((turn) => [turn.windowIndex, turn.text])).toEqual(expected.map((turn) => [turn.windowIndex, turn.text]));
@@ -152,7 +153,7 @@ describe('AsrStep', () => {
             return originalFlush();
         });
 
-        await expect(step.run(encounter, item, 0)).rejects.toThrow('checkpoint flush failed');
+        await expect(step.run(encounter, item, 0, new ThrottleStopToken())).rejects.toThrow('checkpoint flush failed');
         flushSpy.mockRestore();
 
         // The database never saw the second checkpoint: the persisted cursor and turns stop at window 0,
@@ -172,6 +173,6 @@ describe('AsrStep', () => {
         await orm.em.flush();
 
         const engine = new StepTestEngine(['one']);
-        await expect(makeStep(engine).run(encounter, item, 0)).rejects.toBeInstanceOf(PipelineException);
+        await expect(makeStep(engine).run(encounter, item, 0, new ThrottleStopToken())).rejects.toBeInstanceOf(PipelineException);
     });
 });
