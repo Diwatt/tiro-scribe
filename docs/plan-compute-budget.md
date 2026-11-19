@@ -3,16 +3,18 @@
 Statut : document de conception. Codé et testé : les sections 2 à 7 (policy, signaux,
 scheduler dosé — commits `2ac0569`, `573a3b8` ; module `device-status` avec les signaux
 mémoire — `6488692` ; le guichet — `9090427` ; le worker et les étapes derrière le
-contrat — `10e5cac`). Le test d'architecture de la frontière est
-`tests/Architecture/ComputeBudgetFrontier.test.ts`. Les décisions thermiques elles-mêmes
-ne changent pas (plan pipeline § 4, décisions du 19/11).
+contrat — `10e5cac`). Resynchronisé sur les noms finaux : une seule décision de pace
+avec sa raison (`88af97f`), UnitProvisioner au lieu de l'abstract (`dd65a41`), horloge
+unique (`4670d06`), renommages lisibles (`309b036`). Le test d'architecture de la
+frontière est `tests/Architecture/ComputeBudgetFrontier.test.ts`. Les décisions
+dhermiques elles-mêmes ne changent pas (plan pipeline § 4, décisions du 19/11).
 
 Noms retenus (règle : on lit le nom, on sait ce que la classe fait) :
 
 | Avant | Après |
 |---|---|
 | AdmissionGate | **ComputeBudget** : décide si le téléphone peut se permettre une unité, et comment |
-| UnitRequirements | **UnitNeeds** : ce qu'une unité exige (modèle, mémoire, accélérateur possible) |
+| UnitRequirements | **StepNeeds** : ce qu'une unité exige (modèle, mémoire, accélérateur possible) — `step.needs` |
 | Decision (Run / Wait / Stop) | **BudgetAnswer** : Granted / Deferred / Refused |
 | ExecutionProfile | **ComputeTarget** (cpu / accelerator, threads : 'default') |
 | ModelLease | **BorrowedModels** |
@@ -20,14 +22,28 @@ Noms retenus (règle : on lit le nom, on sait ce que la classe fait) :
 | dossier `Throttle/` | **`ComputeBudget/`** |
 | module `thermal-status` | **`device-status`** |
 
-Renommages internes proposés (même règle, veto possible) : `ThrottlePolicy` →
-**`BudgetPolicy`** (la table des § 2), `ThrottleRegime` → **`BudgetRegime`**
-(Full/Normal/Gentle/Paused), `ThrottlePreferences` → **`BudgetPreferences`**
-(le réglage Gentle pendant séance), `SchedulerClock` → **`BudgetClock`** (le
-temps du budget : mesure des durées et construction des `Deferred`).
-`DeviceSignals`, `DeviceSignalSnapshot`, `RecordingWatch`,
-`ThermalStatusMapper`, les classes `Thermal*` du module natif disent déjà ce
-qu'elles font : inchangés.
+Renommages réalisés (série `88af97f` → `309b036`, règle : on lit le nom, on sait
+ce que la classe fait) :
+
+| Avant | Après |
+|---|---|
+| `DosedComputeBudget` / `NowComputeBudget` | **`BackgroundComputeBudget`** / **`OnDemandComputeBudget`** |
+| `BudgetPolicy` | **`PaceRules`** : `choosePace(state) → PaceChoice { pace, reason }`, `getPauseAfter(pace, unitDurationMs)` |
+| `BudgetRegime` | **`Pace`** (Full / Normal / Gentle / Paused) |
+| `BudgetPreferences` | **`PaceSettings`** (le réglage Gentle pendant séance) |
+| `request` / `report` | **`askToRun(needs)`** / **`recordFinishedUnit(report)`** |
+| `ComputeBudgetReport` | **`UnitReport`** ; `getUntil` → **`getRetryAfter`** |
+| `LoadedModelStore` | **`ModelCache`** : `loadWithinKnownMemory`, `lend`, `takeBackLoans` |
+| `AbstractComputeBudget` (héritage) | **`UnitProvisioner`** (composition) : `provision(needs, state)` |
+| `BudgetClock` + `WorkerClock` | une seule **`Clock`** (`now()` / `sleep()`), implémentée par `SystemClock` |
+| `DeviceSignals` / `ExpoDeviceSignals` | **`DeviceStateReader`** / **`ExpoDeviceStateReader`** (`read()`) |
+| `DeviceSignalSnapshot` | **`DeviceState`** ; dossier `DeviceSignals/` → **`DeviceState/`** |
+| `RecordingWatch` | **`RecordingStatus`** |
+| `pauseDueMs` / `deferPauseDue` | **`pauseOwedMs`** / **`deferOwedPause`** |
+
+La raison de refus ne se re-dérive plus : `PaceRules.choosePace` rend le pace ET
+sa raison, le budget lit `choice.pace` / `choice.reason` et ne refait jamais les
+tests thermique/enregistrement (les tests de raisons passent contre `PaceRules`).
 
 ---
 
@@ -35,7 +51,7 @@ qu'elles font : inchangés.
 
 Le dosage a glissé dans le pipeline d'inférence :
 
-- `StepScheduler` lit les `DeviceSignals`, interroge la policy, mesure les
+- `PipelineWorker` lit les `DeviceStateReader`, interroge les PaceRules, mesure les
   durées et calcule les pauses : il orchestre **et** dose.
 - Le contrat `Step.run(...)` exposait un `ThrottleStopToken` : les étapes
   connaissaient un concept de throttle.
@@ -77,7 +93,7 @@ flowchart TD
     full --> nextUnit[Exécuter l'unité suivante]
     gentle --> strainQ{Headroom au-dessus de 0,35 ou économie d'énergie ?}
     normal --> strainQ
-    strainQ -- non --> pauseDue[Pause due - reportée au request suivant]
+    strainQ -- non --> pauseDue[Pause due - reportée au askToRun suivant]
     strainQ -- oui --> downgraded[Un palier vers le bas - Normal devient Gentle, Gentle devient STOP]
     downgraded --> pauseDueOrStop
     run[Exécuter l'unité - besoins : modèle, mémoire, cible]
@@ -102,8 +118,8 @@ facteurs : Gentle = 1,0 (50 % d'activité) ; Normal = 0,1
 plafond : 30 s
 ```
 
-La pause due est enregistrée au moment du `report` et sort au **`request`
-suivant** sous forme de `Deferred` (une seule façon d'attendre, § 5).
+La pause due est enregistrée au moment du `recordFinishedUnit` et sort au
+**`askToRun` suivant** sous forme de `Deferred` (une seule façon d'attendre, § 5).
 
 Sources des seuils : décisions du 19/11 (table thermique à deux niveaux, now
 pas un bypass, duty cycle proportionnel). Le facteur Gentle et le plafond
@@ -133,9 +149,11 @@ Les seuils (disponible contre `estimatedRamBytes`) sont **[À TESTER]** :
 | Composant | Lit | Décide | Doit décider |
 |---|---|---|---|
 | Module `device-status` | thermique natif, mémoire, batterie | rien (source) | rien (source) |
+| `DeviceStateReader` | lit l'état de l'appareil une fois par unité | rien | rien |
+| `PaceRules` | l'état lu | le pace et sa raison de refus | le pace |
 | ComputeBudget | tout le § 2 + § 3 | Granted / Deferred / Refused, backend, cycle de vie des modèles, pause due | tout |
 | PipelineWorker | la réponse du budget | rien : il exécute Granted, attend Deferred, s'arrête sur Refused — `reason` ne sert qu'au log | rien |
-| Steps (vad, fenêtrage, asr) | leur `AbortSignal`, leur `ComputeTarget`, leurs `BorrowedModels` | finir l'unité en cours et rendre la main | rien de budget |
+| Steps (vad, fenêtrage, asr) | leur `AbortSignal`, leur `ComputeTarget`, leurs `BorrowedModels` | finir l'unité en cours et rendre la main | rien du budget |
 
 Le worker ne lit jamais `reason` pour décider, seulement pour le log.
 
@@ -144,7 +162,7 @@ Le worker ne lit jamais `reason` pour décider, seulement pour le log.
 ```ts
 /** Le descripteur statique d'une étape, déclaré une fois : aucune donnée
  * thermique ni batterie ne traverse ce type. */
-export class UnitNeeds {
+export class StepNeeds {
     public constructor(
         public readonly modelId: string | null,  // null : l'unité n'exige pas de modèle
         public readonly estimatedRamBytes: number,
@@ -172,10 +190,10 @@ export class ComputeTarget {
     public readonly threads: 'default';
 }
 
-/** Les modèles chargés que l'unité emprunte, accès typé models.get(...).
- * Le budget ne décharge jamais un modèle emprunté : l'emprunt se termine au
- * report (test : pression mémoire pendant une unité -> pas de déchargement
- * avant report, possible après). */
+/** Les modèles chargés que l'unité emprunte, accès typé via models.get(...).
+ * Le budget ne décharge jamais un modèle emprunté : l'emprunt se termine à
+ * recordFinishedUnit (test : pression mémoire pendant une unité -> pas de
+ * déchargement avant recordFinishedUnit, possible après). */
 export class BorrowedModels { /* ... */ }
 
 export class BudgetAnswer {
@@ -190,28 +208,28 @@ export class BudgetAnswer {
 
 /** Le guichet. Le worker ne connaît que cette interface. */
 export interface ComputeBudget {
-    request(needs: UnitNeeds): Promise<BudgetAnswer>;
-    /** Enregistre la durée et l'issue, sans jamais attendre ; clôt
-     * l'emprunt de modèles et enregistre la pause due. */
-    report(stepKey: StepKey, outcome: { durationMs: number; succeeded: boolean }): Promise<void>;
+    askToRun(needs: StepNeeds): Promise<BudgetAnswer>;
+    /** Enregistre la durée et l'issue, sans jamais attendre ; rend
+     * les modèles empruntés et enregistre la pause due. */
+    recordFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void>;
 }
 ```
 
 - La boucle du worker se lit ainsi :
 
 ```ts
-const answer = await computeBudget.request(step.needs);
+const answer = await computeBudget.askToRun(step.needs);
 if (answer.isGranted()) {
     await step.runUnit(encounterId, cursor, answer.target, answer.models, signal);
-    computeBudget.report(step.key, { durationMs, succeeded });
+    computeBudget.recordFinishedUnit(step.key, UnitReport.create(durationMs, succeeded));
 }
 ```
 
-- **Une seule façon d'attendre** : `report` n'attend jamais. La pause du duty
-  cycle sort du `request` suivant sous forme de `Deferred` ; le worker fait
+- **Une seule façon d'attendre** : `recordFinishedUnit` n'attend jamais. La pause du duty
+  cycle sort du `askToRun` suivant sous forme de `Deferred` ; le worker fait
   `await Promise.race([until, abort.signal])` puis redemande. Un seul chemin
   d'attente, toujours interruptible. L'arrêt est porté par le worker :
-  `requestStop` aborte l'unité en cours et arrête la boucle sans redemander au
+  `requestStop` interrompt l'unité en cours et arrête la boucle sans redemander au
   guichet.
 - **Le now** est un autre ComputeBudget derrière la même interface : il ignore
   le budget, refuse toujours Severe-or-worse et l'enregistrement.
@@ -230,9 +248,9 @@ if (answer.isGranted()) {
 Les étapes ne chargent ni ne déchargent elles-mêmes :
 
 - charger au premier `Granted` d'une étape dont `modelId` n'est pas encore
-  résolu ;
+  résolu (`ModelCache.loadWithinKnownMemory`) ;
 - décharger sur inactivité ou à la demande du budget (pression mémoire,
-  enregistrement sur téléphone à RAM limitée) ;
+  enregistrement sur téléphone à RAM limitée — `ModelCache.takeBackLoans` puis éviction) ;
 - jamais un modèle emprunté (§ 5, `BorrowedModels`) ;
 - la mémoire disponible entre dans la décision **avant** tout chargement.
 
@@ -253,17 +271,18 @@ Mécanique, par-dessus des tests verts, en commits séparés :
    plus les signaux mémoire (`availableBytes`, `totalBytes`,
    `isLowRamDevice`) — Kotlin + Swift isomorphes, tests.
 2. **Le budget** : `ComputeBudget/` (interface + `BudgetAnswer` +
-   `ComputeTarget` + `UnitNeeds` + `BorrowedModels` + policy/régime/clock
-   renommés) — tous les tests de comportement passent contre le budget, plus
+   `ComputeTarget` + `StepNeeds` + `BorrowedModels` + `PaceRules` +
+   `UnitProvisioner` + `ModelCache` + la `Clock` unique) — tous les tests de
+   comportement passent contre le budget, plus
    les nouveaux : mémoire insuffisante → `Deferred` sans charger le modèle ;
    accélérateur demandé mais indisponible → `Granted` sur cpu ;
    `threads !== 'default'` → rejeté ; pression mémoire pendant une unité →
-   pas de déchargement avant `report`.
+   pas de déchargement avant `recordFinishedUnit`.
 3. **Le worker et les étapes** : `PipelineWorker.processPending()`,
    `runUnit(encounterId, cursor, target, models, signal)` avec `AbortSignal`,
    checkpoint par retour de curseur, test d'architecture (le pipeline et les
    étapes n'importent de `ComputeBudget/` que l'interface et les types
-   `UnitNeeds` / `BudgetAnswer` / `ComputeTarget` / `BorrowedModels`).
+   `StepNeeds` / `BudgetAnswer` / `ComputeTarget` / `BorrowedModels`).
 
 ## 9. Ce que ce document ne change pas
 
