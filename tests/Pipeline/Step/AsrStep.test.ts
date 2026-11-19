@@ -42,12 +42,16 @@ jest.mock('secure-recorder', () => ({
 const WINDOW_BOUNDS_MS = [[0, 1000], [1000, 2000], [2000, 3000]] as const;
 const STREAM_CHUNKS = makeStreamChunks(Array.from({ length: 94 }, () => 0.1), 32);
 const STREAM_BYTES = STREAM_CHUNKS.reduce((total, chunk) => total + chunk.length, 0);
+/** The other encounter's recording: 32 windows (1024 ms) only, so a
+ * cross-read of its window bounds onto the wrong stream fails loudly. */
+const OTHER_STREAM_CHUNKS = makeStreamChunks(Array.from({ length: 32 }, () => 0.1), 32);
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
 describe('AsrStep', () => {
     let orm: InstanceType<typeof MikroORM>;
     let encounter: Encounter;
+    let encounterB: Encounter;
     let item: QueueItem;
     let asrWindowRepository: AsrWindowRepository;
     let encounterRepository: EncounterRepository;
@@ -59,6 +63,8 @@ describe('AsrStep', () => {
         await em.persist(therapist);
         encounter = new Encounter({ encryptedAudioPaths: ['/audio/session.dat'], therapistId: therapist.uuid, languageTag: 'fr' });
         await em.persist(encounter);
+        encounterB = new Encounter({ encryptedAudioPaths: ['/audio/other.dat'], therapistId: therapist.uuid, languageTag: 'fr' });
+        await em.persist(encounterB);
         item = QueueItem.createForStep(
             encounter.getUuid(),
             '/audio/session.dat',
@@ -71,13 +77,14 @@ describe('AsrStep', () => {
         for (const [index, [startMs, endMs]] of WINDOW_BOUNDS_MS.entries()) {
             await em.persist(AsrWindow.create(encounter.getUuid(), index, startMs, endMs));
         }
+        await em.persist(AsrWindow.create(encounterB.getUuid(), 0, 0, 1000));
         await em.flush();
 
         asrWindowRepository = em.getRepository(AsrWindow) as unknown as AsrWindowRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
         // Every open gets a fresh reader: each step run opens the recording on its own, as in production.
-        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {
-            const reader = new StepTestReader(STREAM_CHUNKS);
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation((_path: string) => {
+            const reader = new StepTestReader(_path === '/audio/other.dat' ? OTHER_STREAM_CHUNKS : STREAM_CHUNKS);
             mockReader.current = reader;
 
             return Promise.resolve(reader.asReader());
@@ -203,6 +210,41 @@ describe('AsrStep', () => {
 
         const engine = new StepTestEngine(['one']);
         await expect(runSlot(makeStep(), engine, 0)).rejects.toBeInstanceOf(PipelineException);
+    });
+
+    it('reads each encounter from its own recording: alternating units never cross the audio', async () => {
+        const engine = new StepTestEngine(['a-one', 'b-one', 'a-two']);
+        const step = makeStep();
+        const models = ReservedModels.create(new Map([[AsrStep.MODEL_ID, engine]]));
+        const runUnit = (enc: Encounter, cursor: number): Promise<number> =>
+            step.runUnit(
+                enc.getUuid(),
+                cursor,
+                new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
+                models,
+                new AbortController().signal,
+            );
+
+        await runUnit(encounter, 0); // opens the reader of A
+        await runUnit(encounterB, 0); // another encounter: closes A's reader, opens B's
+        await runUnit(encounter, 1); // back to A: closes B's reader, re-opens A's from the beginning
+
+        const turnsOf = async (enc: Encounter): Promise<Array<[number, string]>> =>
+            ((await encounterRepository.findTranscriptionOf(enc))?.getSpeechTurns() ?? []).map((turn) => [turn.windowIndex, turn.text]);
+        await expect(turnsOf(encounter)).resolves.toEqual([[0, 'a-one'], [1, 'a-two']]);
+        await expect(turnsOf(encounterB)).resolves.toEqual([[0, 'b-one']]);
+        // three opens: A, then B (the binding closed A's reader), then A again
+        expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(3);
+        // every window was read with its own audio length, from its own stream
+        expect(engine.calls.map((call) => call.durationMs)).toEqual([1000, 1000, 1000]);
+
+        // releaseResources and clearOutput close the held reader, whichever encounter owns it
+        const closeSpy = jest.spyOn(mockReader.current as StepTestReader, 'close');
+        await step.releaseResources();
+        expect(closeSpy).toHaveBeenCalled();
+        await step.clearOutput(encounterB.getUuid());
+        expect(await encounterRepository.existsTranscriptionOf(encounterB.getUuid())).toBe(false);
+        expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(3);
     });
 
     it('declares its model needs to the budget', () => {
