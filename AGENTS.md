@@ -27,7 +27,7 @@ Stay concise: no code duplication, only the decisions and their rationale.
 
 ### Language
 
-Chat output addressed to the user is **French** — chat, explanations, questions, plans, summaries, commit messages, branch names. Never produce English prose in the chat.
+Chat output addressed to the user is **French** — chat, explanations, questions, plans, summaries. Never produce English prose in the chat. Commit messages and branch names are **English**.
 
 **No French in the code, ever.** Everything that lives inside the codebase is **English only**: identifiers, comments, JSDoc, exception messages, log strings, user-facing literals (these also go through `Localization/`), and any README or doc file placed inside code folders (`src/**`, `tests/**`, `modules/**`, `ios/**`, `android/**`, `plugins/**`). Exception: a doc the user explicitly asks for in French — it then lives in `docs/`, never inside code folders.
 
@@ -131,7 +131,7 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 
 ### Tooling & Formatting
 
-- **NO terminal formatting** — DO NOT run `pnpm run biome` or `pnpm run lint`. User handles formatting via `Shift+Alt+S`
+- **NO terminal formatting** — DO NOT run `pnpm run biome` or `pnpm run lint`. User handles formatting via `Shift+Alt+S`. Exception: `pnpm run naming:check` / `naming:test` are naming guards, not formatting — the agent runs them (see Naming Style)
 - **NO ignore Biome errors** — Fix styling, import, or typing issues before finalizing
 
 ### Architecture
@@ -241,14 +241,14 @@ The iOS (Swift) and Android (Kotlin) implementations MUST be structurally identi
 ### Bench artifacts (bench-metrics-v1)
 - Every bench run writes its numbers to a standard `metrics.jsonl` (one JSON line per measurement: `run_id`, `metric`, `value`, `unit`, `labels`) plus a `meta.json` (device, models + MD5, protocol, thermal); tensor dumps go to standard `.npy`
 - Producers: DevConsole bench cards (`BenchMetrics`), `tools/bench/score_free_decode_v3.py`, `tools/bench/compare_tensors.py --out`
-- Comparisons are DuckDB SQL recipes (`tools/bench/README.md`) or the versioned tools above — NEVER a new ad-hoc compare script or a bespoke binary/JSON format
+- ALL bench analysis goes through DuckDB SQL (`tools/bench/README.md`): comparisons, aggregations, regression checks, report queries. If a query is missing, add it to the versioned SQL recipes there — NEVER write a one-off Python/JS analysis script, a bespoke binary/JSON format, or manual jq/grep pipelines over `metrics.jsonl`
 
 ### Biome
 - Unified toolchain for linting and formatting
 - Enforces: formatting, naming, imports, visibility
 - **Line width: 120 columns** (`lineWidth: 120`), never format or wrap at 80
 - **Important:** Do not ignore errors flagged by Biome. Fix styling, import, or typing issues before finalizing code
-- **NO Terminal Formatting:** DO NOT run `pnpm run biome` or `pnpm run lint`. The user handles formatting locally via `Shift+Alt+S`
+- **NO Terminal Formatting:** DO NOT run `pnpm run biome` or `pnpm run lint`. The user handles formatting locally via `Shift+Alt+S`. Exception: `pnpm run naming:check` / `naming:test` (naming guards, not formatting) — see the Naming Style section
 
 ### MikroORM
 - ORM over Expo SQLite (kysely-expo dialect), Doctrine-style: Data Mapper, Unit of Work, Identity Map
@@ -348,6 +348,30 @@ The iOS (Swift) and Android (Kotlin) implementations MUST be structurally identi
 - **Getters carry the verb:** a value getter reads `getExpiresAt()`, never `expiresAt()`; boolean predicates stay `is*`/`has*`
 - **Enums over literal unions:** for discriminants/tags, prefer a TypeScript enum (PascalCase members, values = wire tags) over a union of string literals (`ExecuTorchDimensionKind.Constant`, not `'constant'`)
 - **Method verbs describe the real contract:** no generic domain verbs — name the destination and the purpose (`fillUntilDelimiter`, not `readNext`). A callee never borrows the caller's vocabulary
+
+### Naming Style — Symfony, not Rust
+
+Class and method naming follows the official Symfony coding standards and Doctrine conventions (sources at the end of this section). Never transpose Rust idioms — enforced at AST level by ast-grep (`pnpm run naming:check`, rules in `rules/ts` + `rules/tsx`, fixtures in `rules-tests`), with `tests/Architecture/NamingStyle.test.ts` as a suite-level safety net.
+
+- **Agent self-check:** whenever a task touched `src/**` or `app/**`, the agent runs `pnpm run naming:check` before handing back and fixes every finding. Run `pnpm run naming:test` when files under `rules/` or `rules-tests/` changed.
+
+| Rust idiom | Convention here | Enforcement |
+|---|---|---|
+| `Foo.new()` / `static new` | Static factory `Foo.create(...)` | ast-grep |
+| `into_chunks()`, `intoChunks()` | Verb naming the destination (`splitIntoPhrases`, `getChunks`) | ast-grep |
+| `try_parse()`, `tryParse()` | Throw a domain Exception, or an `is*`/`has*` predicate | ast-grep |
+| `as_ms()`, `asMs()` | `getXXX()` naming the outcome (`getDurationMs()`) | ast-grep |
+| `unwrap()`, `unwrapOr()` | Exceptions with descriptive messages, never unwrap | ast-grep |
+| Bare getter `durationMs() { return this.durationMs; }` | `getXXX()` (`is*`/`has*` for booleans, `to*` allowed, accessors `get x()` allowed) — `no-bare-getter` (strict) + `no-bare-getter-wide` (computed bodies, warning) | ast-grep |
+| `trait SpeakerMatcher` | `SpeakerMatcherInterface` | review only |
+| Repository `fetchByEmail` | Doctrine style: `findByEmail()`, `findOneById()`, `persist()`, `flush()` | review only |
+
+Only the ast-grep rows fail `pnpm run naming:check`; the review-only rows are semantic naming choices that guide the name at design time and rely on review.
+
+Sources (official):
+- [Symfony Coding Standards — Naming Conventions](https://symfony.com/doc/current/contributing/code/standards.html): camelCase for methods (`hasSession()`), `Abstract` prefix, `Interface`/`Exception` suffixes, one class per file, public → protected → private method order
+- [Symfony Conventions — Naming a Method](https://symfony.com/doc/current/contributing/code/conventions.html): the `get`/`set`/`has`/`replace`/`remove`/`clear`/`isEmpty`/`add`/`register`/`count` method families (`getXXX()`, `hasXXX()`, `getXXXs()`...)
+- [Doctrine ORM — Working with Objects](https://www.doctrine-project.org/projects/doctrine-orm/en/current/reference/working-with-objects.html): `findBy()`/`findOneBy()`/`countBy` magic finders (`findByEmail()`, `findOneByNickname()`), `persist()`/`flush()` Unit of Work semantics
 
 ### Audio pipeline glossary
 
