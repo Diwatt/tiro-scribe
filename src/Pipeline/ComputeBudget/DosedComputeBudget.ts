@@ -37,17 +37,17 @@ export class DosedComputeBudget extends AbstractComputeBudget {
 
     public async request(needs: UnitNeeds): Promise<BudgetAnswer> {
         const snapshot = await this.signals.getSnapshot();
-        const refusalReason = this.refusalReasonOf(snapshot);
+        const refusalReason = this.getRefusalReasonOf(snapshot);
         if (refusalReason != null) {
             return BudgetAnswer.refused(refusalReason);
         }
         if (this.pauseDueMs > 0) {
-            return this.deferredPauseDueOf();
+            return this.deferPauseDue();
         }
 
         this.regimeOfLastUnit = this.policy.getRegimeOf(snapshot);
 
-        return this.grantedOf(needs, snapshot);
+        return this.grant(needs, snapshot);
     }
 
     public async report(stepKey: StepKey, outcome: ComputeBudgetReport): Promise<void> {
@@ -69,7 +69,7 @@ export class DosedComputeBudget extends AbstractComputeBudget {
     }
 
     /** The regime's refusal, null when the loop may continue. */
-    private refusalReasonOf(snapshot: DeviceSignalSnapshot): RefusedReason | null {
+    private getRefusalReasonOf(snapshot: DeviceSignalSnapshot): RefusedReason | null {
         if (this.policy.getRegimeOf(snapshot) !== BudgetRegime.Paused) {
             return null;
         }
@@ -86,7 +86,7 @@ export class DosedComputeBudget extends AbstractComputeBudget {
     }
 
     /** One way to wait: the pause becomes an until promise, consumed once. */
-    private deferredPauseDueOf(): BudgetAnswer {
+    private deferPauseDue(): BudgetAnswer {
         const until = this.clock.wait(this.pauseDueMs);
         this.pauseDueMs = 0;
 

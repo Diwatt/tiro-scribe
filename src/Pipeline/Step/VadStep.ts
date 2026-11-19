@@ -70,7 +70,7 @@ export class VadStep implements Step {
         const inputSource = new AsrInputSource(vad, this.sampleConverter, this.cutterPolicy);
         const timings = new PipelineTimings();
 
-        for await (const asrInput of inputSource.pull(this.encryptedPathOf(encounter), timings)) {
+        for await (const asrInput of inputSource.pull(this.getEncryptedPathOf(encounter), timings)) {
             if (asrInput.endMs <= cursor) {
                 continue; // already persisted before the interruption: replayed only to rebuild the VAD state
             }
@@ -111,7 +111,7 @@ export class VadStep implements Step {
         return encounter;
     }
 
-    private encryptedPathOf(encounter: Encounter): string {
+    private getEncryptedPathOf(encounter: Encounter): string {
         const encryptedPath = encounter.getEncryptedAudioPaths()[0];
         if (encryptedPath == null || encryptedPath === '') {
             throw new PipelineException(`The encounter ${encounter.getUuid()} carries no encrypted audio path`);
