@@ -59,7 +59,7 @@ export class SystemVerifier {
             const raw = expr.slice(operator.length);
             const expected = this.parseRawValue(raw);
 
-            if (!this.compare(operator, actual, expected)) {
+            if (!this.isSatisfied(operator, actual, expected)) {
                 this.logger.debug(
                     `[SystemVerifier] Requirement failed for ${path}: actual=${String(actual)} operator=${operator} expected=${String(
                         expected,
@@ -131,9 +131,9 @@ export class SystemVerifier {
      * - For equality operators (==, !=) we use strict equality semantics.
      * - For ordering operators, attempt numeric coercion and compare numerically.
      */
-    private compare(op: string, actual: unknown, expected: unknown): boolean {
+    private isSatisfied(op: string, actual: unknown, expected: unknown): boolean {
         if (op === '==' || op === '!=') {
-            const eq = this.strictEqual(actual, expected);
+            const eq = this.isSame(actual, expected);
             return op === '==' ? eq : !eq;
         }
 
@@ -178,7 +178,7 @@ export class SystemVerifier {
         return null;
     }
 
-    private strictEqual(a: unknown, b: unknown): boolean {
+    private isSame(a: unknown, b: unknown): boolean {
         if (a === b) {
             return true;
         }

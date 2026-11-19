@@ -21,7 +21,7 @@ interface Props {
 /** Per-encounter analysis steps; asks the therapist to confirm an unknown voice. */
 export function AnalysisScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const isAsking = props.stages.some((stage) => stage.needsAnswer());
+    const isAsking = props.stages.some((stage) => stage.isAsking());
 
     return (
         <ScreenFrame>
@@ -36,7 +36,7 @@ export function AnalysisScreen(props: Props): React.JSX.Element {
                         </View>
                         <View style={STYLES.flex}>
                             <Text style={STYLES.title}>{stage.title}</Text>
-                            <Text style={[STYLES.detail, stage.needsAnswer() && STYLES.detailAsk]}>{stage.detail}</Text>
+                            <Text style={[STYLES.detail, stage.isAsking() && STYLES.detailAsk]}>{stage.detail}</Text>
                         </View>
                     </View>
                 ))}

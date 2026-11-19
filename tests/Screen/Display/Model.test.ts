@@ -74,8 +74,8 @@ describe('TranscriptLine', () => {
 
 describe('AnalysisStage', () => {
     it('needs an answer only when asking', () => {
-        expect(AnalysisStage.create('Recognition', '', StageState.Ask).needsAnswer()).toBe(true);
-        expect(AnalysisStage.create('Transcription', '', StageState.Done).needsAnswer()).toBe(false);
+        expect(AnalysisStage.create('Recognition', '', StageState.Ask).isAsking()).toBe(true);
+        expect(AnalysisStage.create('Transcription', '', StageState.Done).isAsking()).toBe(false);
     });
 });
 

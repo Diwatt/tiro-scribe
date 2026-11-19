@@ -47,7 +47,7 @@ export class HomeState {
             return;
         }
 
-        const modelsReady = await this.areModelsReady();
+        const modelsReady = await this.isAllModelsReady();
         if (!modelsReady) {
             // Check Wi-Fi status and determine next action
             await this.checkWifiAndProceed();
@@ -74,7 +74,7 @@ export class HomeState {
     /**
      * Check if all required models are already downloaded.
      */
-    public async areModelsReady(): Promise<boolean> {
+    public async isAllModelsReady(): Promise<boolean> {
         return this.modelSetup.isSetup();
     }
 

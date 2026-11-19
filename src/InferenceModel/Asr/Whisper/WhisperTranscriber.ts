@@ -203,7 +203,7 @@ export class WhisperTranscriber {
         return null;
     }
 
-    private blockRepeats(tail: readonly number[], period: number, nbRepetitions: number): boolean {
+    private isRepeatingBlock(tail: readonly number[], period: number, nbRepetitions: number): boolean {
         const nbRequiredTokens = period * nbRepetitions;
         if (tail.length < nbRequiredTokens) {
             return false;
@@ -227,7 +227,7 @@ export class WhisperTranscriber {
         let bestRepetitions = 1;
         for (let period = 1; period <= WhisperTranscriber.LOOP_REVIEW_TOKENS / 2; period++) {
             let repetitions = 1;
-            while (this.blockRepeats(tail, period, repetitions + 1)) {
+            while (this.isRepeatingBlock(tail, period, repetitions + 1)) {
                 repetitions += 1;
             }
             if (repetitions > bestRepetitions) {
@@ -248,7 +248,7 @@ export class WhisperTranscriber {
             return;
         }
         let nbRepetitions = 1;
-        while (this.blockRepeats(tail, period, nbRepetitions + 1)) {
+        while (this.isRepeatingBlock(tail, period, nbRepetitions + 1)) {
             nbRepetitions += 1;
         }
         const nbDroppedTokens = period * (nbRepetitions - 1);
