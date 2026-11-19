@@ -26,7 +26,7 @@ export class ChargingWait {
     public static start(isChargingOf: (batteryState: Battery.BatteryState) => boolean): ChargingWait {
         const wait = new ChargingWait(isChargingOf);
         wait.listen();
-        void wait.readInitial();
+        wait.readInitial();
 
         return wait;
     }
@@ -50,14 +50,19 @@ export class ChargingWait {
         }
     }
 
-    private async readInitial(): Promise<void> {
-        try {
-            if (this.isChargingOf(await Battery.getBatteryStateAsync())) {
-                this.settle();
-            }
-        } catch {
-            // initial reading failed: the event or the guard delay decides
-        }
+    /** A phone already plugged never transitions: the initial reading settles
+     * the wait on the spot; a failed reading is left to the event or the guard
+     * delay. */
+    private readInitial(): void {
+        Battery.getBatteryStateAsync()
+            .then((batteryState) => {
+                if (this.isChargingOf(batteryState)) {
+                    this.settle();
+                }
+            })
+            .catch(() => {
+                // initial reading failed: the event or the guard delay decides
+            });
     }
 
     private settle(): void {
