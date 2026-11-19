@@ -31,7 +31,7 @@ export class StepGraph {
                 }
             }
         }
-        this.orderedSteps = StepGraph.inDependencyOrder(steps);
+        this.orderedSteps = StepGraph.getInDependencyOrder(steps);
     }
 
     /** The registered step of a key, undefined for a key no step declares. */
@@ -68,7 +68,7 @@ export class StepGraph {
 
     /** Orders the steps so every step comes after its dependencies (Kahn's
      * algorithm); a step never ordered means the declared graph has a cycle. */
-    private static inDependencyOrder(steps: readonly Step[]): readonly Step[] {
+    private static getInDependencyOrder(steps: readonly Step[]): readonly Step[] {
         const nbUnmetDependencies = new Map<StepKey, number>();
         const consumersOf = new Map<StepKey, StepKey[]>();
         for (const step of steps) {

@@ -34,14 +34,14 @@ export class SqlCipherConnection {
 
     /** Whether the encrypted database file exists on disk (recovery-path check). */
     public static async exists(databaseName: string): Promise<boolean> {
-        return SqlCipherConnection.databaseFile(databaseName).exists;
+        return SqlCipherConnection.getDatabaseFile(databaseName).exists;
     }
 
     /** Deletes the database file and its WAL/SHM sidecars — recovery path only:
      * a stale WAL left behind would corrupt the next database created under the
      * same name. Idempotent: sidecars may simply not exist. */
     public static async deleteDatabaseFiles(databaseName: string): Promise<void> {
-        const basePath = SqlCipherConnection.databaseFile(databaseName).uri;
+        const basePath = SqlCipherConnection.getDatabaseFile(databaseName).uri;
         FileEraser.eraseIfPresent(basePath);
         FileEraser.eraseIfPresent(`${basePath}-wal`);
         FileEraser.eraseIfPresent(`${basePath}-shm`);
@@ -83,7 +83,7 @@ export class SqlCipherConnection {
         }
     }
 
-    private static databaseFile(databaseName: string): File {
+    private static getDatabaseFile(databaseName: string): File {
         return new File(Paths.document, 'SQLite', databaseName);
     }
 }
