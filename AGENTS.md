@@ -349,29 +349,40 @@ The iOS (Swift) and Android (Kotlin) implementations MUST be structurally identi
 - **Enums over literal unions:** for discriminants/tags, prefer a TypeScript enum (PascalCase members, values = wire tags) over a union of string literals (`ExecuTorchDimensionKind.Constant`, not `'constant'`)
 - **Method verbs describe the real contract:** no generic domain verbs — name the destination and the purpose (`fillUntilDelimiter`, not `readNext`). A callee never borrows the caller's vocabulary
 
-### Naming Style — Symfony, not Rust
+### Naming Style — TypeScript first, Symfony to fill the gaps
 
-Class and method naming follows the official Symfony coding standards and Doctrine conventions (sources at the end of this section). Never transpose Rust idioms — enforced at AST level by ast-grep (`pnpm run naming:check`, rules in `rules/ts` + `rules/tsx`, fixtures in `rules-tests`), with `tests/Architecture/NamingStyle.test.ts` as a suite-level safety net.
+Precedence: **project rule > TypeScript style guide ([ts.dev/style](https://ts.dev/style)) > Symfony coding standards**. Where the TypeScript guide has a rule, it wins over Symfony; Symfony fills what TypeScript does not cover; an explicit project rule below wins over both. Never transpose Rust idioms. Enforced at AST level by ast-grep (`pnpm run naming:check`, rules in `rules/ts` + `rules/tsx`, fixtures in `rules-tests`), with `tests/Architecture/NamingStyle.test.ts` as a suite-level safety net.
 
 - **Agent self-check:** whenever a task touched `src/**` or `app/**`, the agent runs `pnpm run naming:check` before handing back and fixes every finding. Run `pnpm run naming:test` when files under `rules/` or `rules-tests/` changed.
+- **Exceptions:** never a method or class name inside a rule. A legitimate exception is an inline `// ast-grep-ignore: <rule-id>` on the line above, with its reason.
+- **Severity:** rules marked *warning* are being migrated; each flips to *error* in the commit that clears its last finding.
 
-| Rust idiom | Convention here | Enforcement |
-|---|---|---|
-| `Foo.new()` / `static new` | Static factory `Foo.create(...)` | ast-grep |
-| `into_chunks()`, `intoChunks()` | Verb naming the destination (`splitIntoPhrases`, `getChunks`) | ast-grep |
-| `try_parse()`, `tryParse()` | Throw a domain Exception, or an `is*`/`has*` predicate | ast-grep |
-| `as_ms()`, `asMs()` | `getXXX()` naming the outcome (`getDurationMs()`) | ast-grep |
-| `unwrap()`, `unwrapOr()` | Exceptions with descriptive messages, never unwrap | ast-grep |
-| Bare getter `durationMs() { return this.durationMs; }` | `getXXX()` (`is*`/`has*` for booleans, `to*` allowed, accessors `get x()` allowed) — `no-bare-getter` (strict) + `no-bare-getter-wide` (computed bodies, warning) | ast-grep |
-| `trait SpeakerMatcher` | `SpeakerMatcherInterface` | review only |
-| Repository `fetchByEmail` | Doctrine style: `findByEmail()`, `findOneById()`, `persist()`, `flush()` | review only |
-
-Only the ast-grep rows fail `pnpm run naming:check`; the review-only rows are semantic naming choices that guide the name at design time and rely on review.
+| Rule | Source |
+|---|---|
+| **Visibility** — always explicit `public` / `protected` / `private`, including `public readonly` (Biome `useConsistentMemberAccessibility`). Deviates on purpose from ts.dev, which drops the `public` keyword | project |
+| **Immutable data** — a value that never changes is a `public readonly` property read directly (`state.isCharging`, `decision.pace`, `needs.modelId`); no pass-through getter. A method exists only for a private mutable value (`recordingStatus.isRecordingInProgress()`) or a computed one (`paceRules.getPauseAfter(...)`). MikroORM entities keep their get/set. Enforced by ast-grep `no-bare-getter` (+ `-wide`, warning) | project + ts.dev (no pass-through accessors) |
+| **`readonly`** — every property never reassigned outside the constructor is `readonly` | ts.dev (review) |
+| **Interface names** — no `I` prefix, no `Interface` suffix; the contract is named after its role (`Clock`, `DeviceStateReader`). ast-grep `no-interface-marker` bans `^I[A-Z]` and `Interface$` | ts.dev |
+| **Object shapes** — an `interface`, not a `type` alias of an object literal; `type` stays for unions and aliases. ast-grep `object-shape-is-an-interface` (warning) | ts.dev |
+| **Private members** — no leading/trailing underscore, no `#private` field. ast-grep `no-underscore-member` | ts.dev |
+| **Acronyms** — written as words in declared names (`loadHttpUrl`, `AsrStep`), except platform names (`toISOString`) and CONSTANT_CASE constants. ast-grep `acronym-as-word` (warning) | ts.dev |
+| **Enum values** — PascalCase (`Pace.Gentle`). Deviates on purpose from ts.dev CONSTANT_CASE | project (review) |
+| **`*Kind` suffix** — kept on purpose: domain vocabulary, decision of F. | project (review) |
+| **Method verbs** — the `get`/`set`/`has`/`is`/`add`/`remove`/`clear`/`count`/`register` families | Symfony Conventions (review) |
+| **Booleans** — a method answering a boolean is `is*`/`has*`/`can*`/`should*`/`supports*`/`contains*`/`exists*`/`equals*` (`getIsIncognito` → `isIncognito`). ast-grep `boolean-method-prefix` (warning) | Symfony Conventions |
+| **Repositories** — Doctrine style: `findByEmail()`, `findOneById()`, `persist()`, `flush()` | Doctrine ORM (review) |
+| **Abstract / exceptions** — `Abstract` prefix for abstract classes (`AbstractMelGeometryOptions`), `Exception` suffix. ast-grep `abstract-prefix` | Symfony Coding Standards |
+| **Member order** — public → protected → private, checked by the TypeScript compiler API in `NamingStyle.test.ts` | Symfony Coding Standards |
+| **Factories** — `Foo.create(...)` or the constructor, never `Foo.new()`. ast-grep `no-rust-new-factory` | Symfony |
+| **Failures** — throw a domain exception (`ModelCache.load` raises `InsufficientMemoryException`); no `try*()` answering a boolean, no `unwrap()`. No rule encodes a method name — an inline `ast-grep-ignore` with its reason instead. ast-grep `no-rust-try-conversion`, `no-rust-unwrap` | Symfony |
+| **Conversions** — a verb naming the destination or `getXXX()`, never `into*()` / `as*()`. ast-grep `no-rust-into-conversion`, `no-rust-as-conversion` | Symfony |
+| **Rust vocabulary** — `Outcome` → `Result` (`UnitOutcome` → `UnitRunResult`); `borrow`/`lend`/`takeBack` → `reserve`/`release` (`BorrowedModels` → `ReservedModels`, `ModelCache.reserve()`, `releaseReservations()`). ast-grep `no-rust-vocabulary` (warning) | Symfony (Lock component vocabulary) |
 
 Sources (official):
-- [Symfony Coding Standards — Naming Conventions](https://symfony.com/doc/current/contributing/code/standards.html): camelCase for methods (`hasSession()`), `Abstract` prefix, `Interface`/`Exception` suffixes, one class per file, public → protected → private method order
-- [Symfony Conventions — Naming a Method](https://symfony.com/doc/current/contributing/code/conventions.html): the `get`/`set`/`has`/`replace`/`remove`/`clear`/`isEmpty`/`add`/`register`/`count` method families (`getXXX()`, `hasXXX()`, `getXXXs()`...)
-- [Doctrine ORM — Working with Objects](https://www.doctrine-project.org/projects/doctrine-orm/en/current/reference/working-with-objects.html): `findBy()`/`findOneBy()`/`countBy` magic finders (`findByEmail()`, `findOneByNickname()`), `persist()`/`flush()` Unit of Work semantics
+- [Google TypeScript Style Guide](https://ts.dev/style): no marked interfaces, interfaces for object types, `readonly`, no underscore / `#private`, acronyms as words, no pass-through accessors
+- [Symfony Coding Standards — Naming Conventions](https://symfony.com/doc/current/contributing/code/standards.html): `Abstract` prefix, `Exception` suffix, one class per file, public → protected → private order
+- [Symfony Conventions — Naming a Method](https://symfony.com/doc/current/contributing/code/conventions.html): the `get`/`set`/`has`/`is`/`replace`/`remove`/`clear`/`add`/`register`/`count` method families
+- [Doctrine ORM — Working with Objects](https://www.doctrine-project.org/projects/doctrine-orm/en/current/reference/working-with-objects.html): `findBy()`/`findOneBy()` finders, `persist()`/`flush()` Unit of Work semantics
 
 ### Audio pipeline glossary
 
