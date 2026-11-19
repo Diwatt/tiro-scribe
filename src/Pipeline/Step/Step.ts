@@ -2,7 +2,7 @@ import type { CursorUnit } from '@/Entity/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import type { QueueItem } from '@/Entity/QueueItem';
 import type { StepKey } from '@/Entity/StepKey';
-import type { ThrottleStopToken } from '../Throttle/ThrottleStopToken';
+import type { ThrottleStopToken } from '../ComputeBudget/ThrottleStopToken';
 import type { StepResult } from './StepResult';
 
 /**

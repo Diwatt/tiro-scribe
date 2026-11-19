@@ -23,7 +23,7 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
-import { ThrottleStopToken } from '@/Pipeline/Throttle/ThrottleStopToken';
+import { ThrottleStopToken } from '@/Pipeline/ComputeBudget/ThrottleStopToken';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../../helpers/mikroOrm';

@@ -17,7 +17,7 @@ import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { MikroORM } from '@mikro-orm/sql';
 import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
-import { ThrottleStopToken } from '@/Pipeline/Throttle/ThrottleStopToken';
+import { ThrottleStopToken } from '@/Pipeline/ComputeBudget/ThrottleStopToken';
 import { createTestOrm } from '../../helpers/mikroOrm';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
