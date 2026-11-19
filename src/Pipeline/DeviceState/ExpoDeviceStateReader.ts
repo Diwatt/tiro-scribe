@@ -42,7 +42,7 @@ export class ExpoDeviceStateReader implements DeviceStateReader {
             ExpoDeviceStateReader.batteryLevelOf(batteryLevel),
             memoryReading == null
                 ? null
-                : DeviceMemorySignal.create(
+                : new DeviceMemorySignal(
                       memoryReading.availableBytes,
                       memoryReading.totalBytes,
                       memoryReading.isLowRamDevice,

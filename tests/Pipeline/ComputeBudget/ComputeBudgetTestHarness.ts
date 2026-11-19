@@ -44,8 +44,8 @@ export const nominalState = (): DeviceState => {
     return new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, roomyMemory());
 };
 
-export const roomyMemory = (): DeviceMemorySignal => DeviceMemorySignal.create(8_000_000_000, 16_000_000_000, false);
+export const roomyMemory = (): DeviceMemorySignal => new DeviceMemorySignal(8_000_000_000, 16_000_000_000, false);
 
 export const memoryOf = (availableBytes: number): DeviceMemorySignal => {
-    return DeviceMemorySignal.create(availableBytes, 16_000_000_000, false);
+    return new DeviceMemorySignal(availableBytes, 16_000_000_000, false);
 };

@@ -1,26 +1,19 @@
 /**
- * DeviceMemorySignal - the pipeline's memory reading: what the process could
+ * DeviceMemorySignal - the phone's memory reading: what the process could
  * still allocate, the device total, the platform low-RAM classification
- * (reported by Android, estimated on iOS). null = unknown reading (the
- * platform could not answer): an unknown reading never blocks a decision,
- * only a known-short one does.
+ * (reported by Android, estimated on iOS). Every field is concrete: a signal
+ * always describes a known reading - when the platform could not answer, the
+ * reading is absent (DeviceState.memory is null) and an absent reading never
+ * blocks a decision, only a known-short one does.
  */
 export class DeviceMemorySignal {
-    private constructor(
-        public readonly availableBytes: number | null,
-        public readonly totalBytes: number | null,
-        public readonly isLowRamDevice: boolean | null,
+    public constructor(
+        public readonly availableBytes: number,
+        public readonly totalBytes: number,
+        public readonly isLowRamDevice: boolean,
     ) {}
 
-    public static create(
-        availableBytes: number | null,
-        totalBytes: number | null,
-        isLowRamDevice: boolean | null,
-    ): DeviceMemorySignal {
-        return new DeviceMemorySignal(availableBytes, totalBytes, isLowRamDevice);
-    }
-
     public isKnownToBeBelow(bytes: number): boolean {
-        return this.availableBytes != null && this.availableBytes < bytes;
+        return this.availableBytes < bytes;
     }
 }
