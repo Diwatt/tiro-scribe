@@ -55,26 +55,25 @@ export class WindowingStep implements Step {
             return cursor; // aborted before anything was emitted
         }
         const phrases = await this.spokenPhraseRepository.findByEncounter(encounterId);
-        const em = this.asrWindowRepository.getEntityManager();
-
-        let windowIndex = cursor;
-        for (; windowIndex < phrases.length; windowIndex++) {
-            const phrase = phrases[windowIndex];
-            if (phrase == null) {
-                break;
-            }
-            em.persist(AsrWindow.create(encounterId, windowIndex, phrase.getStartMs(), phrase.getEndMs()));
+        const phrase = phrases[cursor];
+        if (phrase == null) {
+            return cursor; // no run beyond the cursor: the unit is done
         }
 
-        await em.flush(); // every emitted window in one Unit of Work; the cursor follows with the worker's checkpoint
+        const em = this.asrWindowRepository.getEntityManager();
+        em.persist(AsrWindow.create(encounterId, cursor, phrase.getStartMs(), phrase.getEndMs()));
+        await em.flush(); // one window per unit; the cursor follows with the worker's checkpoint
 
-        this.logger.debug('[WindowingStep] windows emitted', {
+        this.logger.debug('[WindowingStep] window emitted', {
             encounterUuid: encounterId,
-            nbWindows: windowIndex,
+            windowIndex: cursor,
         });
 
-        return windowIndex;
+        return cursor + 1;
     }
+
+    /** Nothing is held open across units: the planner only reads persisted rows. */
+    public async releaseResources(): Promise<void> {}
 
     /** Windows are never rewritten, only deleted: an invalidation replay
      * re-emits the whole list from the (new) phrase map. */

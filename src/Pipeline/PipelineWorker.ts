@@ -59,14 +59,18 @@ export class PipelineWorker {
         }
 
         let nbUnits = 0;
-        for (;;) {
-            const outcome = await this.pickAndRun();
-            if (outcome !== UnitOutcome.Ran && outcome !== UnitOutcome.Deferred) {
-                break;
+        try {
+            for (;;) {
+                const outcome = await this.pickAndRun();
+                if (outcome !== UnitOutcome.Ran && outcome !== UnitOutcome.Deferred) {
+                    break;
+                }
+                if (outcome === UnitOutcome.Ran) {
+                    nbUnits += 1;
+                }
             }
-            if (outcome === UnitOutcome.Ran) {
-                nbUnits += 1;
-            }
+        } finally {
+            await this.releaseStepResources();
         }
 
         return nbUnits;
@@ -74,7 +78,20 @@ export class PipelineWorker {
 
     /** Claims and runs ONE processable unit; false when nothing ran. */
     public async processNext(): Promise<boolean> {
-        return (await this.pickAndRun()) === UnitOutcome.Ran;
+        const outcome = await this.pickAndRun();
+        if (outcome === UnitOutcome.Stopped || outcome === UnitOutcome.Idle) {
+            await this.releaseStepResources();
+        }
+
+        return outcome === UnitOutcome.Ran;
+    }
+
+    /** The pass stopped or drained: the steps close what they held open across
+     * units (the asr recording reader), so no reader survives a pause. */
+    private async releaseStepResources(): Promise<void> {
+        for (const step of this.graph.getSteps()) {
+            await step.releaseResources();
+        }
     }
 
     private async pickAndRun(): Promise<UnitOutcome> {
@@ -109,11 +126,13 @@ export class PipelineWorker {
             const answer = await this.budget.askToRun(step.needs, item.getExecutionMode());
             if (answer.isRefused()) {
                 this.logger.info('[PipelineWorker] budget refused the unit', { step: step.key, reason: answer.reason });
+                await this.unclaim(item);
 
                 return UnitOutcome.Stopped;
             }
             if (answer.isDeferred()) {
                 this.logger.info('[PipelineWorker] budget deferred the unit', { step: step.key, reason: answer.reason });
+                await this.unclaim(item);
                 await this.waitInterruptibly(answer.getRetryAfter(), controller.signal);
 
                 return UnitOutcome.Deferred;
@@ -125,6 +144,14 @@ export class PipelineWorker {
         } finally {
             this.running = null;
         }
+    }
+
+    /** Returns the claimed item to pending: the unit did not run (deferred or
+     * refused), so the next pick can claim it again - a claimed-but-not-run
+     * item would sit invisible until the orphan reset. */
+    private async unclaim(item: QueueItem): Promise<void> {
+        item.setStatus(QueueItemStatus.Pending);
+        await this.queueItemRepository.getEntityManager().flush();
     }
 
     private async runGranted(
