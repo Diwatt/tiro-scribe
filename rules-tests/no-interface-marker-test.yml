@@ -1,0 +1,8 @@
+id: no-interface-marker
+valid:
+  - "interface Clock { now(): number; }"
+  - "interface DeviceStateReader { read(): Promise<DeviceState>; }"
+  - "interface Icon { name: string; }"
+invalid:
+  - "interface IClock { now(): number; }"
+  - "interface ClockInterface { now(): number; }"
