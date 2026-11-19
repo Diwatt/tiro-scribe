@@ -13,7 +13,7 @@ import type { PcmSampleConverter } from '@/Math';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { RecordingSampleReader } from '../RecordingSampleReader';
-import type { BorrowedModels } from '../ComputeBudget/BorrowedModels';
+import type { ReservedModels } from '../ComputeBudget/ReservedModels';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import type { Step } from './Step';
@@ -23,7 +23,7 @@ import type { Step } from './Step';
  * the device between windows), over a recording reader held open across the
  * consecutive units of a pass - the carry cursor follows the sequential reads,
  * so the recording is decrypted once and the worker releases it when the pass
- * stops or drains. The engine is borrowed from the budget (loaded once, kept
+ * stops or drains. The engine is reserved from the budget (loaded once, kept
  * across slots) and never created nor disposed here. The turns of a window are
  * persisted per window; the worker checkpoints the cursor after the unit, and
  * a replay replaces the turns of a window by range, so a crash never
@@ -66,7 +66,7 @@ export class AsrStep implements Step {
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
-        models: BorrowedModels,
+        models: ReservedModels,
         signal: AbortSignal,
     ): Promise<number> {
         if (signal.aborted) {

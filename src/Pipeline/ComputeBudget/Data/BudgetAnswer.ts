@@ -1,5 +1,5 @@
 import { PipelineException } from '@/Exception';
-import type { BorrowedModels } from '../BorrowedModels';
+import type { ReservedModels } from '../ReservedModels';
 import type { ComputeTarget } from './ComputeTarget';
 
 /** The three possible outcomes of a budget request. */
@@ -32,7 +32,7 @@ export enum RefusedReason {
 
 /**
  * BudgetAnswer - the guichet's answer to one unit request: granted (run on
- * the target with the borrowed models), deferred (an until promise built by
+ * the target with the reserved models), deferred (an until promise built by
  * the budget - duty-cycle pause, memory) or refused (the loop stops). The
  * worker reads the answer, never a device event.
  */
@@ -40,12 +40,12 @@ export class BudgetAnswer {
     private constructor(
         public readonly kind: AnswerKind,
         private readonly target: ComputeTarget | null,
-        private readonly models: BorrowedModels | null,
+        private readonly models: ReservedModels | null,
         public readonly reason: DeferredReason | RefusedReason | null,
         private readonly until: Promise<void> | null,
     ) {}
 
-    public static granted(target: ComputeTarget, models: BorrowedModels): BudgetAnswer {
+    public static granted(target: ComputeTarget, models: ReservedModels): BudgetAnswer {
         return new BudgetAnswer(AnswerKind.Granted, target, models, null, null);
     }
 
@@ -77,9 +77,9 @@ export class BudgetAnswer {
         return this.target;
     }
 
-    public getModels(): BorrowedModels {
+    public getModels(): ReservedModels {
         if (this.models == null) {
-            throw new PipelineException('BudgetAnswer carries no BorrowedModels outside a granted answer');
+            throw new PipelineException('BudgetAnswer carries no ReservedModels outside a granted answer');
         }
 
         return this.models;

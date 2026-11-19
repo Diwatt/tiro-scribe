@@ -1,0 +1,26 @@
+id: no-rust-vocabulary
+snapshots:
+  "class BorrowedModels {}":
+    labels:
+    - source: BorrowedModels
+      style: primary
+      start: 6
+      end: 20
+  "class ModelCache { public lend(id: string) { return id; } public takeBackLoans() {} }":
+    labels:
+    - source: lend
+      style: primary
+      start: 26
+      end: 30
+  "enum UnitOutcome { Ran = 'ran' }":
+    labels:
+    - source: UnitOutcome
+      style: primary
+      start: 5
+      end: 16
+  "function settle(outcome: UnitReport) { return outcome; }":
+    labels:
+    - source: outcome
+      style: primary
+      start: 16
+      end: 23

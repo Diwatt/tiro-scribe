@@ -34,7 +34,7 @@ export { PaceRules } from './ComputeBudget/PaceRules';
 export { Pace } from './ComputeBudget/Data/Pace';
 export { PaceSettings } from './ComputeBudget/Data/PaceSettings';
 export { ProcessingProfile } from './ProcessingProfile';
-export { BorrowedModels } from './ComputeBudget/BorrowedModels';
+export { ReservedModels } from './ComputeBudget/ReservedModels';
 export { ComputeBudget } from './ComputeBudget/ComputeBudget';
 export { UnitReport } from './ComputeBudget/Data/UnitReport';
 export { ComputeTarget, ExecutionBackend } from './ComputeBudget/Data/ComputeTarget';

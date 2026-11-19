@@ -1,4 +1,4 @@
-import { BorrowedModels } from './BorrowedModels';
+import { ReservedModels } from './ReservedModels';
 import type { DeviceMemory } from '../DeviceState/DeviceMemory';
 import type { StepNeeds } from './Data/StepNeeds';
 
@@ -12,13 +12,14 @@ export interface ModelLoader {
 
 /**
  * ModelCache - the model lifecycle behind the budget (plan § 6): load
- * on first demand, hand out frozen borrows, evict only what is not borrowed.
- * Memory is judged from the caller's signal reading; a null (unknown) reading
- * never blocks a load - the thresholds are calibrated on device.
+ * on first demand, hand out frozen reservations, evict only what is not
+ * reserved. Memory is judged from the caller's signal reading; a null
+ * (unknown) reading never blocks a load - the thresholds are calibrated on
+ * device.
  */
 export class ModelCache {
     private readonly loaded = new Map<string, unknown>();
-    private readonly borrowed = new Set<string>();
+    private readonly reserved = new Set<string>();
 
     public constructor(private readonly loader: ModelLoader) {}
 
@@ -27,7 +28,7 @@ export class ModelCache {
             return true;
         }
         if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
-            await this.evictUnborrowed();
+            await this.evictUnreserved();
             // SAFETY: same reading - eviction can only free memory; a load that still fails the reading is deferred
             if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
                 return false;
@@ -38,24 +39,24 @@ export class ModelCache {
         return true;
     }
 
-    /** The frozen borrow of one grant: nothing it holds can be evicted until
-     * takeBackLoans. */
-    public lend(modelId: string | null): BorrowedModels {
+    /** The frozen reservation of one grant: nothing it holds can be evicted
+     * until releaseReservations. */
+    public reserve(modelId: string | null): ReservedModels {
         if (modelId != null) {
-            this.borrowed.add(modelId);
+            this.reserved.add(modelId);
         }
 
-        return BorrowedModels.create(this.loaded);
+        return ReservedModels.create(this.loaded);
     }
 
-    /** Ends the borrow: the store may evict again. */
-    public takeBackLoans(): void {
-        this.borrowed.clear();
+    /** Ends the reservation: the store may evict again. */
+    public releaseReservations(): void {
+        this.reserved.clear();
     }
 
-    private async evictUnborrowed(): Promise<void> {
+    private async evictUnreserved(): Promise<void> {
         for (const [modelId, model] of [...this.loaded.entries()]) {
-            if (this.borrowed.has(modelId)) {
+            if (this.reserved.has(modelId)) {
                 continue;
             }
             this.loaded.delete(modelId);

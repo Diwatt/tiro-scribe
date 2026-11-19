@@ -1,6 +1,6 @@
 import type { CursorUnit } from '@/Entity/CursorUnit';
 import type { StepKey } from '@/Entity/StepKey';
-import type { BorrowedModels } from '../ComputeBudget/BorrowedModels';
+import type { ReservedModels } from '../ComputeBudget/ReservedModels';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import type { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 
@@ -45,7 +45,7 @@ export interface Step {
         encounterId: string,
         cursor: number,
         target: ComputeTarget,
-        models: BorrowedModels,
+        models: ReservedModels,
         signal: AbortSignal,
     ): Promise<number>;
     /** Closes what the step holds open across units (asr: the recording

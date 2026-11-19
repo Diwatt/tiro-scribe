@@ -8,7 +8,7 @@ import type { Vad } from '@/InferenceModel/Model';
 import type { PcmSampleConverter } from '@/Math';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
-import type { BorrowedModels } from '../ComputeBudget/BorrowedModels';
+import type { ReservedModels } from '../ComputeBudget/ReservedModels';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import { AsrInputSource } from '../AsrInputSource';
@@ -65,7 +65,7 @@ export class VadStep implements Step {
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
-        models: BorrowedModels,
+        models: ReservedModels,
         signal: AbortSignal,
     ): Promise<number> {
         const vad = models.get<Vad>(VadStep.MODEL_ID);

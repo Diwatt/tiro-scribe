@@ -5,7 +5,7 @@ import { AsrEngineIdentity, AsrTranscribeReport, AsrTranscription, SpeechSegment
 import type { Vad, VadConfig } from '@/InferenceModel/Model';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import type { StepKey } from '@/Entity/StepKey';
-import type { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
+import type { ReservedModels } from '@/Pipeline/ComputeBudget/ReservedModels';
 import type { ComputeTarget } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
 import type { Step } from '@/Pipeline/Step';
@@ -185,7 +185,7 @@ export class FakeStep implements Step {
         _encounterId: string,
         cursor: number,
         _target: ComputeTarget,
-        _models: BorrowedModels,
+        _models: ReservedModels,
         _signal: AbortSignal,
     ): Promise<number> {
         this.nbRunCalls += 1;

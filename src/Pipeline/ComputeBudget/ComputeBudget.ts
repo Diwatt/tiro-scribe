@@ -54,15 +54,15 @@ export class ComputeBudget {
         return this.provisioner.provision(needs, state);
     }
 
-    public async settleFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void> {
-        this.provisioner.takeBackLoans();
+    public async settleFinishedUnit(stepKey: StepKey, result: UnitReport): Promise<void> {
+        this.provisioner.releaseReservations();
         this.pauseOwedMs =
-            this.paceOfLastUnit == null ? 0 : this.paceRules.getPauseAfter(this.paceOfLastUnit, outcome.durationMs);
+            this.paceOfLastUnit == null ? 0 : this.paceRules.getPauseAfter(this.paceOfLastUnit, result.durationMs);
         this.paceOfLastUnit = null;
         this.logger.debug('[ComputeBudget] unit settled', {
             step: stepKey,
-            durationMs: outcome.durationMs,
-            succeeded: outcome.succeeded,
+            durationMs: result.durationMs,
+            succeeded: result.succeeded,
             pauseOwedMs: this.pauseOwedMs,
         });
     }
