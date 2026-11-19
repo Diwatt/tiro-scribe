@@ -24,7 +24,7 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
-import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
+import { ReservedModels } from '@/Pipeline/ComputeBudget/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { MikroORM } from '@mikro-orm/sql';
@@ -92,7 +92,7 @@ describe('AsrStep', () => {
         new AsrStep(new PcmSampleConverter(), asrWindowRepository, encounterRepository, makeLogger());
 
     const runSlot = async (step: AsrStep, engine: AsrEngine, cursor: number): Promise<number> => {
-        const models = BorrowedModels.create(new Map([[AsrStep.MODEL_ID, engine]]));
+        const models = ReservedModels.create(new Map([[AsrStep.MODEL_ID, engine]]));
 
         return step.runUnit(
             encounter.getUuid(),
@@ -103,7 +103,7 @@ describe('AsrStep', () => {
         );
     };
 
-    it('transcribes one window per unit, holds the reader open and never disposes the borrowed engine', async () => {
+    it('transcribes one window per unit, holds the reader open and never disposes the reserved engine', async () => {
         const engine = new StepTestEngine(['one', 'two', 'three']);
         const disposeSpy = jest.spyOn(engine, 'dispose');
         const step = makeStep();
@@ -113,7 +113,7 @@ describe('AsrStep', () => {
         // one unit per call: the worker checkpoints between them and consults the budget again
         expect(cursors).toEqual([1, 2, 3]);
         expect(engine.calls.map((call) => call.durationMs)).toEqual([1000, 1000, 1000]);
-        // the engine is borrowed: its lifecycle belongs to the budget, not to the unit
+        // the engine is reserved: its lifecycle belongs to the budget, not to the unit
         expect(disposeSpy).not.toHaveBeenCalled();
         // the reader stayed open across the three units: one open, blocks read = stream size
         expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(1);

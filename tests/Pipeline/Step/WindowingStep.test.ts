@@ -13,7 +13,7 @@ import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { MikroORM } from '@mikro-orm/sql';
 import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
-import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
+import { ReservedModels } from '@/Pipeline/ComputeBudget/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { createTestOrm } from '../../helpers/mikroOrm';
 
@@ -53,7 +53,7 @@ describe('WindowingStep', () => {
             encounter.getUuid(),
             cursor,
             new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
-            BorrowedModels.create(new Map()),
+            ReservedModels.create(new Map()),
             new AbortController().signal,
         );
     };

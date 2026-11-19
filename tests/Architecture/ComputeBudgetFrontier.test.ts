@@ -5,7 +5,7 @@ import { readdirSync } from 'node:fs';
  * Compute-budget frontier - the pipeline and the steps import from
  * ComputeBudget/ only the guichet class and its answer types: ComputeBudget
  * (with its report), StepNeeds, BudgetAnswer, ComputeTarget and
- * BorrowedModels. Every device decision (signals, pace rules, model cache,
+ * ReservedModels. Every device decision (signals, pace rules, model cache,
  * clocks) lives behind the budget and never crosses. The vocabulary guard
  * keeps the folder's naming clean too: no pacing, policy or choice survives
  * in it - the pace rules decide, the budget carries the decision.
@@ -27,7 +27,7 @@ const ALLOWED_COMPUTE_BUDGET_IMPORTS = [
     'ComputeBudget/Data/StepNeeds',
     'ComputeBudget/Data/BudgetAnswer',
     'ComputeBudget/Data/ComputeTarget',
-    'ComputeBudget/BorrowedModels',
+    'ComputeBudget/ReservedModels',
 ] as const;
 
 const violationsOf = (content: string): string[] => {
@@ -81,6 +81,6 @@ describe('compute-budget frontier', () => {
             expect(violationsOf(source)).not.toEqual([]);
         }
         expect(violationsOf("import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';")).toEqual([]);
-        expect(violationsOf("import type { BorrowedModels } from './ComputeBudget/BorrowedModels';")).toEqual([]);
+        expect(violationsOf("import type { ReservedModels } from './ComputeBudget/ReservedModels';")).toEqual([]);
     });
 });

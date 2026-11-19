@@ -17,7 +17,7 @@ Noms retenus (règle : on lit le nom, on sait ce que la classe fait) :
 | UnitRequirements | **StepNeeds** : ce qu'une unité exige (modèle, mémoire, accélérateur possible) — `step.needs` |
 | Decision (Run / Wait / Stop) | **BudgetAnswer** : Granted / Deferred / Refused |
 | ExecutionProfile | **ComputeTarget** (cpu / accelerator, threads : 'default') |
-| ModelLease | **BorrowedModels** |
+| ModelLease | **ReservedModels** |
 | StepScheduler | **PipelineWorker** : fait tourner la file, unité par unité |
 | dossier `Throttle/` | **`ComputeBudget/`** |
 | module `thermal-status` | **`device-status`** |
@@ -33,7 +33,7 @@ ce que la classe fait) :
 | `BudgetPreferences` | **`PaceSettings`** (le réglage Gentle pendant séance) |
 | `request` / `report` | **`askToRun(needs)`** / **`settleFinishedUnit(report)`** |
 | `ComputeBudgetReport` | **`UnitReport`** ; `getUntil` → **`getRetryAfter`** |
-| `LoadedModelStore` | **`ModelCache`** : `tryLoadWithinKnownMemory`, `lend`, `takeBackLoans` |
+| `LoadedModelStore` | **`ModelCache`** : `tryLoadWithinKnownMemory`, `reserve`, `releaseReservations` |
 | `AbstractComputeBudget` (héritage) | **`UnitProvisioner`** (composition) : `provision(needs, state)` |
 | `BudgetClock` + `WorkerClock` | une seule **`Clock`** (`now()` / `sleep()`), implémentée par `SystemClock` |
 | `DeviceSignals` / `ExpoDeviceSignals` | **`DeviceStateReader`** / **`SystemDeviceStateReader`** (`read()`) |
@@ -190,7 +190,7 @@ Les seuils (disponible contre `estimatedRamBytes`) sont **[À TESTER]** :
 | `PaceRules` | l'état lu | le pace et sa raison de refus | le pace |
 | ComputeBudget | tout le § 2 + § 3 | Granted / Deferred / Refused, backend, cycle de vie des modèles, pause due | tout |
 | PipelineWorker | la réponse du budget | rien : il exécute Granted, attend Deferred, s'arrête sur Refused — `reason` ne sert qu'au log | rien |
-| Steps (vad, fenêtrage, asr) | leur `AbortSignal`, leur `ComputeTarget`, leurs `BorrowedModels` | finir l'unité en cours et rendre la main | rien du budget |
+| Steps (vad, fenêtrage, asr) | leur `AbortSignal`, leur `ComputeTarget`, leurs `ReservedModels` | finir l'unité en cours et rendre la main | rien du budget |
 
 Le worker ne lit jamais `reason` pour décider, seulement pour le log.
 
@@ -234,10 +234,10 @@ export class ComputeTarget {
  * Le budget ne décharge jamais un modèle emprunté : l'emprunt se termine à
  * settleFinishedUnit (test : pression mémoire pendant une unité -> pas de
  * déchargement avant settleFinishedUnit, possible après). */
-export class BorrowedModels { /* ... */ }
+export class ReservedModels { /* ... */ }
 
 export class BudgetAnswer {
-    public static granted(target: ComputeTarget, models: BorrowedModels): BudgetAnswer;
+    public static granted(target: ComputeTarget, models: ReservedModels): BudgetAnswer;
     /** until : la promesse construite par le budget (délai, branchement, fin
      * d'enregistrement, refroidissement) - aucun événement d'appareil hors de
      * ComputeBudget/. */
@@ -295,8 +295,8 @@ Les étapes ne chargent ni ne déchargent elles-mêmes :
 - charger au premier `Granted` d'une étape dont `modelId` n'est pas encore
   résolu (`ModelCache.tryLoadWithinKnownMemory`) ;
 - décharger sur inactivité ou à la demande du budget (pression mémoire,
-  enregistrement sur téléphone à RAM limitée — `ModelCache.takeBackLoans` puis éviction) ;
-- jamais un modèle emprunté (§ 5, `BorrowedModels`) ;
+  enregistrement sur téléphone à RAM limitée — `ModelCache.releaseReservations` puis éviction) ;
+- jamais un modèle emprunté (§ 5, `ReservedModels`) ;
 - la mémoire disponible entre dans la décision **avant** tout chargement.
 
 ## 7. Le module de signaux de l'appareil
@@ -316,7 +316,7 @@ Mécanique, par-dessus des tests verts, en commits séparés :
    plus les signaux mémoire (`availableBytes`, `totalBytes`,
    `isLowRamDevice`) — Kotlin + Swift isomorphes, tests.
 2. **Le budget** : `ComputeBudget/` (interface + `BudgetAnswer` +
-   `ComputeTarget` + `StepNeeds` + `BorrowedModels` + `PaceRules` +
+   `ComputeTarget` + `StepNeeds` + `ReservedModels` + `PaceRules` +
    `UnitProvisioner` + `ModelCache` + la `Clock` unique) — tous les tests de
    comportement passent contre le budget, plus
    les nouveaux : mémoire insuffisante → `Deferred` sans charger le modèle ;
@@ -330,7 +330,7 @@ Mécanique, par-dessus des tests verts, en commits séparés :
    `runUnit(encounterId, cursor, target, models, signal)` avec `AbortSignal`,
    checkpoint par retour de curseur, test d'architecture (le pipeline et les
    étapes n'importent de `ComputeBudget/` que l'interface et les types
-   `StepNeeds` / `BudgetAnswer` / `ComputeTarget` / `BorrowedModels`).
+   `StepNeeds` / `BudgetAnswer` / `ComputeTarget` / `ReservedModels`).
 
 ## 9. Ce que ce document ne change pas
 

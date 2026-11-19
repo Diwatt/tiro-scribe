@@ -1,0 +1,18 @@
+id: no-rust-vocabulary-tsx
+language: TSX
+severity: error
+message: "Symfony style: Rust vocabulary - Outcome -> Result, borrow/lend/takeBack -> reserve/release"
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+  - "src/Localization/i18n-types.ts"
+rule:
+  any:
+    - kind: type_identifier
+      regex: 'Outcome|Borrow|Lend'
+    - kind: property_identifier
+      regex: '^(outcome|borrow|lend|takeBack)'
+    - kind: identifier
+      regex: '^outcome$|Outcome|^borrowed'

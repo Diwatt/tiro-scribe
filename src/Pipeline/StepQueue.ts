@@ -5,8 +5,8 @@ import type { StepKey } from '@/Entity/StepKey';
 import type { Transcription } from '@/Entity/Transcription';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import type { StepGraph } from './StepGraph';
 import type { ProcessingProfile } from './ProcessingProfile';
+import type { StepGraph } from './StepGraph';
 
 /**
  * StepQueue - creates the QueueItem of every registered step for an
@@ -29,7 +29,8 @@ export class StepQueue {
 
     public async ensureQueueForEncounter(encounter: Encounter): Promise<void> {
         const existingTranscription = await this.encounterRepository.findTranscriptionOf(encounter);
-        const transcriptionStamp = existingTranscription == null ? null : StepQueue.getModelStampOf(existingTranscription);
+        const transcriptionStamp =
+            existingTranscription == null ? null : StepQueue.getModelStampOf(existingTranscription);
 
         for (const step of this.graph.getSteps()) {
             const existing = await this.queueItemRepository.findByEncounterAndStep(encounter.getUuid(), step.key);

@@ -1,0 +1,10 @@
+id: no-rust-vocabulary
+valid:
+  - "class UnitRunResult {}"
+  - "const result = await budget.settle(stepKey);"
+  - "class ModelCache { public reserve(id: string) { return id; } }"
+invalid:
+  - "enum UnitOutcome { Ran = 'ran' }"
+  - "class ModelCache { public lend(id: string) { return id; } public takeBackLoans() {} }"
+  - "class BorrowedModels {}"
+  - "function settle(outcome: UnitReport) { return outcome; }"

@@ -24,7 +24,7 @@ import { AsrStep, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, 
 import type { ModelLoader } from '@/Pipeline';
 import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import type { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
-import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
+import { ReservedModels } from '@/Pipeline/ComputeBudget/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { ModelCache } from '@/Pipeline/ComputeBudget/ModelCache';
 import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
@@ -60,7 +60,7 @@ const ALL_WINDOW_TEXTS = Array.from({ length: 20 }, (_, index) => `turn ${index}
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
-/** The scripted ASR engine the TestModelLoader hands out as the borrowed asr model. */
+/** The scripted ASR engine the TestModelLoader hands out as the reserved asr model. */
 const engineRef = { current: new StepTestEngine(Array.from({ length: 20 }, (_, index) => `turn ${index}`)) };
 
 /** Counts the budget calls the worker makes: one ask and one settle per unit. */
@@ -102,7 +102,7 @@ class SteppingClock implements Clock {
 
 const gentleState = (): DeviceState => new DeviceState(ThermalStatus.Light, null, false, false, false, 1.0, roomyMemory());
 
-/** Loads the scripted engines the steps borrow from the budget. */
+/** Loads the scripted engines the steps reserve from the budget. */
 class TestModelLoader implements ModelLoader {
     public async load(modelId: string): Promise<unknown> {
         if (modelId === VadStep.MODEL_ID) {
@@ -429,7 +429,7 @@ describe('PipelineWorker', () => {
                 encounter.getUuid(),
                 asr.getProcessingOffset(),
                 new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
-                BorrowedModels.create(new Map([[AsrStep.MODEL_ID, killedEngine]])),
+                ReservedModels.create(new Map([[AsrStep.MODEL_ID, killedEngine]])),
                 new AbortController().signal,
             ),
         ).rejects.toThrow('engine killed mid-window');
