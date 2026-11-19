@@ -103,14 +103,6 @@ export class Transcription extends TranscriptionSchema.class {
         this.speechTurns = Transcription.inReadingOrder([...kept, ...turns]);
     }
 
-    private static inReadingOrder(turns: SpeechTurn[]): SpeechTurn[] {
-        return [...turns].sort((first, second) => first.startTime - second.startTime);
-    }
-
-    private turnsOutsideWindow(windowIndex: number): SpeechTurn[] {
-        return this.speechTurns.filter((turn) => turn.windowIndex !== windowIndex);
-    }
-
     public setEncounterId(value: string): void {
         this.encounterId = value;
     }
@@ -129,6 +121,14 @@ export class Transcription extends TranscriptionSchema.class {
 
     public setUuid(value: string): void {
         this.uuid = value;
+    }
+
+    private static inReadingOrder(turns: SpeechTurn[]): SpeechTurn[] {
+        return [...turns].sort((first, second) => first.startTime - second.startTime);
+    }
+
+    private turnsOutsideWindow(windowIndex: number): SpeechTurn[] {
+        return this.speechTurns.filter((turn) => turn.windowIndex !== windowIndex);
     }
 }
 
