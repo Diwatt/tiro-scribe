@@ -95,6 +95,7 @@ export class Encounter extends EncounterSchema.class {
         return this.encryptedAudioPaths;
     }
 
+    // ast-grep-ignore: boolean-method-prefix — MikroORM persists the isIncognito column; the getter cannot share its name
     public getIsIncognito(): boolean {
         return this.isIncognito;
     }

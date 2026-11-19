@@ -1,0 +1,7 @@
+id: boolean-method-prefix
+valid:
+  - "class Recorder { public isRecordingInProgress(): boolean { return true; } }"
+  - "class Store { public async hasModel(id: string): Promise<boolean> { return true; } }"
+invalid:
+  - "class Session { public getIsIncognito(): boolean { return true; } }"
+  - "class Turn { public needsAnswer(): boolean { return true; } }"

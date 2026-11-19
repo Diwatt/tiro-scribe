@@ -44,23 +44,23 @@ describe('Biocode', () => {
         expect(similarity).toBeCloseTo(0.0, 5);
     });
 
-    it('matches with default threshold', () => {
+    it('isSimilarTo with default threshold', () => {
         const vector1 = [1, 0, 0];
         const vector2 = [0.9, 0.1, 0];
         const biocode1 = new Biocode(vector1, 0.9, dayjs.utc());
         const biocode2 = new Biocode(vector2, 0.9, dayjs.utc());
 
-        expect(biocode1.matches(biocode2)).toBe(true);
+        expect(biocode1.isSimilarTo(biocode2)).toBe(true);
     });
 
-    it('matches with custom threshold', () => {
+    it('isSimilarTo with custom threshold', () => {
         const vector1 = [1, 0, 0];
         const vector2 = [0.5, 0.5, 0];
         const biocode1 = new Biocode(vector1, 0.9, dayjs.utc());
         const biocode2 = new Biocode(vector2, 0.9, dayjs.utc());
 
-        expect(biocode1.matches(biocode2, 0.7)).toBe(true);
-        expect(biocode1.matches(biocode2, 0.9)).toBe(false);
+        expect(biocode1.isSimilarTo(biocode2, 0.7)).toBe(true);
+        expect(biocode1.isSimilarTo(biocode2, 0.9)).toBe(false);
     });
 
     it('throws error for vector length mismatch', () => {

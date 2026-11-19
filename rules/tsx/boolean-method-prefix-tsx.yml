@@ -1,0 +1,22 @@
+id: boolean-method-prefix-tsx
+language: TSX
+severity: warning
+message: "Symfony style (Conventions - Naming a Method): a method answering a boolean is named is*/has*/can* (isGranted, hasSession)"
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+  - "src/Localization/i18n-types.ts"
+rule:
+  all:
+    - kind: method_definition
+    - has:
+        field: return_type
+        any:
+          - regex: ':\s*boolean$'
+          - regex: ':\s*Promise<boolean>$'
+    - not:
+        has:
+          field: name
+          regex: '^(is|has|can|should|supports|contains|exists|equals)([A-Z]|$)'

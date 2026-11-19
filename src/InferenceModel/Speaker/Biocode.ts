@@ -22,7 +22,7 @@ export class Biocode {
      * @param other - Biocode to compare against
      * @param threshold - Cosine similarity threshold (calibrated default, see DEFAULT_MATCH_THRESHOLD)
      */
-    public matches(other: Biocode, threshold: number = Biocode.DEFAULT_MATCH_THRESHOLD): boolean {
+    public isSimilarTo(other: Biocode, threshold: number = Biocode.DEFAULT_MATCH_THRESHOLD): boolean {
         return this.getSimilarityTo(other) >= threshold;
     }
 
