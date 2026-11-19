@@ -38,9 +38,10 @@ export class FakeDeviceStateReader implements DeviceStateReader {
     }
 }
 
-/** Nominal, plugged, no power saver, no recording, roomy memory: the dosed baseline. */
+/** Nominal, on a full battery, no power saver, no recording, roomy memory:
+ * the dosed baseline. */
 export const nominalState = (): DeviceState => {
-    return DeviceState.create(ThermalStatus.Nominal, null, false, true, false, roomyMemory());
+    return DeviceState.create(ThermalStatus.Nominal, null, false, false, false, 1.0, roomyMemory());
 };
 
 export const roomyMemory = (): DeviceMemorySignal => DeviceMemorySignal.create(8_000_000_000, 16_000_000_000, false);
