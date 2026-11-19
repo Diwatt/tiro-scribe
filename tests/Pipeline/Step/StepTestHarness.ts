@@ -149,7 +149,7 @@ export class FakeStep implements Step {
     public nbRunCalls = 0;
     public nbClearCalls = 0;
     public readonly isCoveredByExistingTranscription = false;
-    public readonly needs = StepNeeds.create(null, 0, false);
+    public readonly needs = new StepNeeds(null, 0, false);
 
     public constructor(
         public readonly key: StepKey,
