@@ -23,6 +23,7 @@ export class DayjsType extends Type<Dayjs, string> {
         return value.toISOString();
     }
 
+    // ast-grep-ignore: acronym-as-word — the method name is imposed by the MikroORM Type contract (override)
     public convertToJSValue(value: string, _platform: Platform, _context?: TransformContext): Dayjs {
         if (value == null) {
             return null as unknown as Dayjs;
