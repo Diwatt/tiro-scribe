@@ -1,5 +1,5 @@
 import * as Battery from 'expo-battery';
-import { type DeviceThermalStatus, DeviceThermalStatusModule } from 'thermal-status';
+import { type DeviceStatus, DeviceStatusModule } from 'device-status';
 import { Container } from '@/Core/Container';
 import { DeviceSignalSnapshot } from './DeviceSignalSnapshot';
 import type { DeviceSignals } from './DeviceSignals';
@@ -8,7 +8,7 @@ import { ThermalStatusMapper } from './ThermalStatusMapper';
 
 /**
  * ExpoDeviceSignals - the DeviceSignals implementation: thermal level and
- * headroom from the thermal-status native module, charging and power saver
+ * headroom from the device-status native module, charging and power saver
  * from expo-battery, the recording state from RecordingWatch. The native side
  * rate-limits the measured headroom (at most one system call per second), so
  * a snapshot per scheduler unit stays cheap.
@@ -17,12 +17,12 @@ export class ExpoDeviceSignals implements DeviceSignals {
     public constructor(
         private readonly recordingWatch: RecordingWatch,
         // SAFETY: default is the module facade; tests inject a fake
-        private readonly thermalStatus: DeviceThermalStatus = DeviceThermalStatusModule,
+        private readonly deviceStatus: DeviceStatus = DeviceStatusModule,
     ) {}
 
     public async getSnapshot(): Promise<DeviceSignalSnapshot> {
         const [thermalStatus, powerState] = await Promise.all([
-            this.thermalStatus.getSnapshot(),
+            this.deviceStatus.getSnapshot(),
             Battery.getPowerStateAsync(),
         ]);
 
