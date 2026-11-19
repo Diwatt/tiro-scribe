@@ -22,9 +22,9 @@ export interface UseLocalizationReturn {
 export class Localization {
     public static readonly DEFAULT_LOCALE: Locales = 'en';
 
-    private static readonly dictionaries: Record<Locales, Translations> = INITIAL_DICTIONARIES;
-
     public static readonly SUPPORTED_LOCALES: Locales[] = ['en', 'fr'];
+
+    private static readonly dictionaries: Record<Locales, Translations> = INITIAL_DICTIONARIES;
 
     private static readonly translationCache: Partial<Record<Locales, TranslationFunctions>> =
         Localization.createEmptyTranslationCache();

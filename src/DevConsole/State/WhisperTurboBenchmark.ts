@@ -20,15 +20,15 @@ import { AudioSegmentExtractor } from '../Ingest/AudioSegmentExtractor';
  * adb (`/proc/<pid>/status` VmHWM + Threads) at the end of the run.
  */
 export class WhisperTurboBenchmark {
+    /** Thermal break between the two decoding modes so the second one starts
+     * from a cool SoC — a 10 min wall-clock pause, injected shorter in tests. */
+    public static readonly COOLDOWN_BETWEEN_MODES_MS = 600_000;
     private static readonly DEFAULT_ENCODER_FILE = 'turbo_encode_xnnpack_8da8w-v2.pte';
     private static readonly DEFAULT_STATE_FILE = 'turbo_state_xnnpack_8da8w-v2.pte';
     private static readonly DEFAULT_FIXTURE_FILE = 'device_teacher_forcing.json';
     /** Run archive written next to the inputs: per-window encode stats in execution
      * order (thermal-drift analysis, bench 3.4). */
     private static readonly RESULTS_FILE = 'whisper_bench_results.json';
-    /** Thermal break between the two decoding modes so the second one starts
-     * from a cool SoC — a 10 min wall-clock pause, injected shorter in tests. */
-    public static readonly COOLDOWN_BETWEEN_MODES_MS = 600_000;
 
     public readonly state$ = observable(WhisperTurboBenchmarkSnapshot.create());
 

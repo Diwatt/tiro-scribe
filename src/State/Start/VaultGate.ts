@@ -58,6 +58,13 @@ export class VaultGate {
         await this.appStartup.run();
     }
 
+    /** Recovery: removes the orphaned database (with WAL/SHM sidecars) and any
+     * keyfile leftovers so the next vault creation starts truly from zero. */
+    public async resetVaultFiles(): Promise<void> {
+        await SqlCipherConnection.deleteDatabaseFiles(this.appConfig.databaseName);
+        await this.keyfile.delete();
+    }
+
     /** Defense in depth: a vault already on disk (keyfile or database) may hold
         the only copy of the session data and is never silently replaced. */
     private async refuseExistingVaultFiles(): Promise<void> {
@@ -70,13 +77,6 @@ export class VaultGate {
                 { hasKeyfile, hasDatabase },
             );
         }
-    }
-
-    /** Recovery: removes the orphaned database (with WAL/SHM sidecars) and any
-     * keyfile leftovers so the next vault creation starts truly from zero. */
-    public async resetVaultFiles(): Promise<void> {
-        await SqlCipherConnection.deleteDatabaseFiles(this.appConfig.databaseName);
-        await this.keyfile.delete();
     }
 }
 

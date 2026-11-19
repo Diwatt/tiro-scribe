@@ -132,17 +132,6 @@ export class ModelArtifactStorage {
     }
 
     /**
-     * Convert a relative storage path (e.g. "artifacts/foo.onnx") into a full
-     * file URI.  The conversion logic lives here so that the expo-file-system
-     * dependency is confined to a single class and can be mocked easily in tests.
-     */
-    private toAbsoluteUri(relativePath: string): string {
-        const segments = relativePath.split('/');
-        const file = new File(Paths.document, ...segments);
-        return file.uri;
-    }
-
-    /**
      * Checks if all files for a model configuration have been downloaded.
      *
      * @param config - The model configuration
@@ -162,6 +151,17 @@ export class ModelArtifactStorage {
             }
         }
         return true;
+    }
+
+    /**
+     * Converts a relative path to an absolute
+     * file URI.  The conversion logic lives here so that the expo-file-system
+     * dependency is confined to a single class and can be mocked easily in tests.
+     */
+    private toAbsoluteUri(relativePath: string): string {
+        const segments = relativePath.split('/');
+        const file = new File(Paths.document, ...segments);
+        return file.uri;
     }
 
     /**

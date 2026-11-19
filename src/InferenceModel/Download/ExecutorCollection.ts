@@ -10,12 +10,12 @@ import type { DownloadTaskExecutor } from './DownloadTaskExecutor';
 import { DownloadState } from './Type';
 
 export class ExecutorCollection {
-    private readonly executors: DownloadTaskExecutor[] = [];
     public readonly isDownloading$: Observable<boolean>;
     public readonly currentCapability$: Observable<string | undefined>;
     public readonly currentFileName$: Observable<string | undefined>;
     public readonly currentFileProgress$: Observable<number>;
     public readonly currentCapabilityProgress$: Observable<number>;
+    private readonly executors: DownloadTaskExecutor[] = [];
     private disposeFns: (() => void)[] = [];
 
     public constructor() {
@@ -41,6 +41,16 @@ export class ExecutorCollection {
         }
 
         this.updateComputed();
+    }
+
+    /**
+     * Clean up subscriptions.
+     */
+    public dispose(): void {
+        for (const dispose of this.disposeFns) {
+            dispose();
+        }
+        this.disposeFns = [];
     }
 
     private updateComputed(): void {
@@ -70,15 +80,5 @@ export class ExecutorCollection {
         this.currentFileName$.set(activeExecutor?.currentFileName$.get());
         this.currentFileProgress$.set(activeExecutor?.currentFileProgress$.get() ?? 0);
         this.currentCapabilityProgress$.set(activeExecutor?.progress$.get() ?? 0);
-    }
-
-    /**
-     * Clean up subscriptions.
-     */
-    public dispose(): void {
-        for (const dispose of this.disposeFns) {
-            dispose();
-        }
-        this.disposeFns = [];
     }
 }

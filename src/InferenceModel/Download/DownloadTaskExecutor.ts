@@ -94,13 +94,6 @@ export class DownloadTaskExecutor {
     }
 
     /**
-     * Total bytes for all files in this executor's model config.
-     */
-    private get totalBytes(): number {
-        return this.modelConfig.files.reduce((sum, file) => sum + file.sizeBytes, 0);
-    }
-
-    /**
      * Check if executor is in downloading state.
      */
     public isDownloading(): boolean {
@@ -197,5 +190,12 @@ export class DownloadTaskExecutor {
      */
     private setState(state: DownloadState): void {
         this.state$.set(state);
+    }
+
+    /**
+     * Total bytes for all files in this executor's model config.
+     */
+    private get totalBytes(): number {
+        return this.modelConfig.files.reduce((sum, file) => sum + file.sizeBytes, 0);
     }
 }

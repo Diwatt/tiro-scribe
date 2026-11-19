@@ -26,15 +26,6 @@ export enum TherapistAccessStatus {
 }
 
 export class TherapistRepository extends AbstractRepository<Therapist> {
-    private get logger(): AppLogger {
-        return Container.get(AppLogger);
-    }
-
-    private get vault(): MasterKeyVault {
-        return Container.get(MasterKeyVault);
-    }
-
-    /** The single therapist record, or undefined when none exists. */
     public async findCurrent(): Promise<Therapist | undefined> {
         const therapist = await this.findSingle();
         this.logger.debug('[TherapistRepository] therapist query done', {
@@ -87,6 +78,14 @@ export class TherapistRepository extends AbstractRepository<Therapist> {
         // v7: findAll takes a single options object; findOne rejects an empty where
         const [therapist] = await this.findAll({ where: {}, limit: 1 });
         return therapist ?? null;
+    }
+
+    private get logger(): AppLogger {
+        return Container.get(AppLogger);
+    }
+
+    private get vault(): MasterKeyVault {
+        return Container.get(MasterKeyVault);
     }
 }
 

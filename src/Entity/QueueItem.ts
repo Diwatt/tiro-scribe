@@ -76,31 +76,6 @@ export class QueueItem extends QueueItemSchema.class {
         Object.assign(this, QueueItem.initialValues(), data);
     }
 
-    /** The defaults of a new item, computed per construction: fresh uuid and
-     * timestamps, a pending background vad item under the retry budget. */
-    private static initialValues(): Partial<QueueItem> {
-        return {
-            uuid: uuidv4(),
-            createdAt: dayjs.utc(),
-            encounterId: '',
-            encryptedAudioPath: '',
-            errorMessage: '',
-            maxRetries: QueueItem.DEFAULT_MAX_RETRIES,
-            metadata: {},
-            pipelineStage: PipelineStage.Waiting,
-            step: StepKey.Vad,
-            cursorUnit: CursorUnit.Ms,
-            modelVersion: '',
-            executionMode: ExecutionMode.Background,
-            priority: QueueItem.DEFAULT_PRIORITY,
-            processingOffset: 0,
-            progressPercent: 0,
-            nbRetries: 0,
-            status: QueueItemStatus.Pending,
-            updatedAt: dayjs.utc(),
-        };
-    }
-
     public get isProcessable(): boolean {
         if (this.status === QueueItemStatus.Pending) {
             return true;
@@ -273,6 +248,31 @@ export class QueueItem extends QueueItemSchema.class {
         item.executionMode = executionMode;
 
         return item;
+    }
+
+    /** The defaults of a new item, computed per construction: fresh uuid and
+     * timestamps, a pending background vad item under the retry budget. */
+    private static initialValues(): Partial<QueueItem> {
+        return {
+            uuid: uuidv4(),
+            createdAt: dayjs.utc(),
+            encounterId: '',
+            encryptedAudioPath: '',
+            errorMessage: '',
+            maxRetries: QueueItem.DEFAULT_MAX_RETRIES,
+            metadata: {},
+            pipelineStage: PipelineStage.Waiting,
+            step: StepKey.Vad,
+            cursorUnit: CursorUnit.Ms,
+            modelVersion: '',
+            executionMode: ExecutionMode.Background,
+            priority: QueueItem.DEFAULT_PRIORITY,
+            processingOffset: 0,
+            progressPercent: 0,
+            nbRetries: 0,
+            status: QueueItemStatus.Pending,
+            updatedAt: dayjs.utc(),
+        };
     }
 }
 

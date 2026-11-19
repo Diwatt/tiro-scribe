@@ -15,10 +15,6 @@ import { AbstractRepository } from './AbstractRepository';
 dayjs.extend(utc);
 
 export class EncounterRepository extends AbstractRepository<Encounter> {
-    private get logger(): AppLogger {
-        return Container.get(AppLogger);
-    }
-
     /**
      * Transition an encounter to a new status, optionally updating duration.
      *
@@ -211,6 +207,10 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
      * the repository is therefore resolved by entity name. */
     private get transcriptionRepository(): EntityRepository<Transcription> {
         return this.getEntityManager().getRepository<Transcription>('Transcription' as unknown as EntityName<Transcription>);
+    }
+
+    private get logger(): AppLogger {
+        return Container.get(AppLogger);
     }
 }
 

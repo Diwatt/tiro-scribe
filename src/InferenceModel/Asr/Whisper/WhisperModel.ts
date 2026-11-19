@@ -20,14 +20,14 @@ import { TokenScores } from './TokenScores';
  * WhisperTranscriber through TokenRules.
  */
 export class WhisperModel {
+    /** The frozen model input: 30 s of float samples at 16 kHz. */
+    public static readonly WAVEFORM_SAMPLES = 480_000;
     private static readonly ENCODER_METHOD = 'forward';
     private static readonly FILL_METHOD = 'fill_cross_kv';
     private static readonly STEP_METHOD = 'decode_step';
     /** Legacy marker of the pre-17/11 export (token choice in-graph): such a
      * bundle is refused at load, the choice lives in TypeScript. */
     private static readonly POLICY_METHOD = 'decode_step_policy';
-    /** The frozen model input: 30 s of float samples at 16 kHz. */
-    public static readonly WAVEFORM_SAMPLES = 480_000;
     private static readonly SEEK_SHAPE: readonly number[] = [1];
     private static readonly TOKEN_SHAPE: readonly number[] = [1, 1];
 

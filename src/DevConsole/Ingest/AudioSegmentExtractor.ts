@@ -24,8 +24,8 @@ export class AudioSegmentExtractor {
     public async extract(audioPath: string, segment: AudioSegment): Promise<Float32Array> {
         const fullPcm = await this.readFullPcm(audioPath);
 
-        const startSample = Math.floor(AudioFormat.nbSamplesOf(segment.startMs));
-        const endSample = Math.floor(AudioFormat.nbSamplesOf(segment.endMs));
+        const startSample = Math.floor(AudioFormat.getNbSamplesOf(segment.startMs));
+        const endSample = Math.floor(AudioFormat.getNbSamplesOf(segment.endMs));
         const segmentLength = endSample - startSample;
 
         if (fullPcm.length < startSample) {
