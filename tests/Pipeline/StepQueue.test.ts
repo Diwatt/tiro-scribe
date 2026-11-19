@@ -16,7 +16,7 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { StepQueue } from '@/Pipeline/StepQueue';
 import { StepGraph } from '@/Pipeline/StepGraph';
-import { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
+import { ProcessingProfile } from '@/Pipeline/ProcessingProfile';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { MikroORM } from '@mikro-orm/sql';
@@ -29,8 +29,8 @@ describe('StepQueue', () => {
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
 
-    const makeQueue = (steps: readonly FakeStep[]): StepQueue =>
-        new StepQueue(new StepGraph(steps), queueItemRepository, encounterRepository);
+    const makeQueue = (steps: readonly FakeStep[], profile: ProcessingProfile = ProcessingProfile.default()): StepQueue =>
+        new StepQueue(new StepGraph(steps), queueItemRepository, encounterRepository, profile);
 
     const scheduledSteps = (): FakeStep[] => [
         new FakeStep(StepKey.Vad, [], CursorUnit.Ms),
@@ -84,13 +84,16 @@ describe('StepQueue', () => {
         }
     });
 
-    it('creates an OnCharge item for a step that declares onChargeOnly', async () => {
-        const chargingStep = new FakeStep(StepKey.Asr, [], CursorUnit.WindowIndex, 'fake@1', undefined, undefined, new StepNeeds('asr-model', 2_000_000_000, false, true));
-        await makeQueue([chargingStep]).ensureQueueForEncounter(encounter);
+    it('writes OnCharge on every item under the low-end-phone profile', async () => {
+        await makeQueue(scheduledSteps(), ProcessingProfile.lowEndPhone()).ensureQueueForEncounter(encounter);
 
-        const item = await itemOf(StepKey.Asr);
+        const vad = await itemOf(StepKey.Vad);
+        const plan = await itemOf(StepKey.Windowing);
+        const asr = await itemOf(StepKey.Asr);
 
-        expect(item.getExecutionMode()).toBe(ExecutionMode.OnCharge);
+        expect(vad.getExecutionMode()).toBe(ExecutionMode.OnCharge);
+        expect(plan.getExecutionMode()).toBe(ExecutionMode.OnCharge);
+        expect(asr.getExecutionMode()).toBe(ExecutionMode.OnCharge);
     });
 
     it('is idempotent: a second pass neither duplicates nor overwrites live state', async () => {

@@ -1,6 +1,8 @@
 import { type DeviceStatus, DeviceStatusModule } from 'device-status';
 import * as Battery from 'expo-battery';
 import { Container } from '@/Core/Container';
+import { SystemClock } from '@/Pipeline/SystemClock';
+import type { Clock } from '../Clock';
 import { DeviceMemorySignal } from './DeviceMemorySignal';
 import { DeviceState } from './DeviceState';
 import type { DeviceStateReader } from './DeviceStateReader';
@@ -19,10 +21,16 @@ import { ThermalStatusMapper } from './ThermalStatusMapper';
  * needs push updates - the per-unit pull makes it unnecessary today.
  */
 export class ExpoDeviceStateReader implements DeviceStateReader {
+    /** The guard delay of whenCharging when the platform listener is
+     * unavailable: the deferred unit re-asks after it. */
+    private static readonly CHARGING_WAIT_FALLBACK_MS = 30000;
+
     public constructor(
         private readonly recordingStatus: RecordingStatus,
         // SAFETY: default is the module facade; tests inject a fake
         private readonly deviceStatus: DeviceStatus = DeviceStatusModule,
+        // SAFETY: default is the system clock; tests inject a fake
+        private readonly clock: Clock = Container.get(SystemClock),
     ) {}
 
     public async read(): Promise<DeviceState> {
@@ -50,6 +58,42 @@ export class ExpoDeviceStateReader implements DeviceStateReader {
         );
     }
 
+    /** Resolves once the phone is charging (checked first - a phone already
+     * plugged never transitions), on the next battery-state event, or after
+     * the guard delay when the listener is unavailable (docs.expo.dev/
+     * versions/latest/sdk/battery: addBatteryStateListener,
+     * getBatteryStateAsync). The subscription is always removed. */
+    public async whenCharging(): Promise<void> {
+        const chargingEvent = new Promise<void>((resolve) => {
+            let subscription: Battery.Subscription | null = null;
+            const settle = (): void => {
+                subscription?.remove();
+                resolve();
+            };
+            try {
+                subscription = Battery.addBatteryStateListener(({ batteryState }) => {
+                    if (ExpoDeviceStateReader.isChargingOf(batteryState)) {
+                        settle();
+                    }
+                });
+            } catch {
+                // listener unavailable (Expo Go, missing native module): the
+                // guard delay alone resolves the wait
+            }
+            Battery.getBatteryStateAsync()
+                .then((batteryState) => {
+                    if (ExpoDeviceStateReader.isChargingOf(batteryState)) {
+                        settle();
+                    }
+                })
+                .catch(() => {
+                    // initial reading failed: the event or the guard delay decides
+                });
+        });
+
+        await Promise.race([chargingEvent, this.clock.sleep(ExpoDeviceStateReader.CHARGING_WAIT_FALLBACK_MS)]);
+    }
+
     private static isChargingOf(batteryState: Battery.BatteryState): boolean {
         return batteryState === Battery.BatteryState.CHARGING || batteryState === Battery.BatteryState.FULL;
     }
@@ -62,4 +106,4 @@ export class ExpoDeviceStateReader implements DeviceStateReader {
     }
 }
 
-Container.register(ExpoDeviceStateReader, () => new ExpoDeviceStateReader(Container.get(RecordingStatus)));
+Container.register(ExpoDeviceStateReader, () => new ExpoDeviceStateReader(Container.get(RecordingStatus), DeviceStatusModule, Container.get(SystemClock)));
