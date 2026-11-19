@@ -365,7 +365,7 @@ Precedence: **project rule > TypeScript style guide ([ts.dev/style](https://ts.d
 | **Interface names** — no `I` prefix, no `Interface` suffix; the contract is named after its role (`Clock`, `DeviceStateReader`). ast-grep `no-interface-marker` bans `^I[A-Z]` and `Interface$` | ts.dev |
 | **Object shapes** — an `interface`, not a `type` alias of an object literal; `type` stays for unions and aliases. ast-grep `object-shape-is-an-interface` (warning) | ts.dev |
 | **Private members** — no leading/trailing underscore, no `#private` field. ast-grep `no-underscore-member` | ts.dev |
-| **Acronyms** — written as words in declared names (`loadHttpUrl`, `AsrStep`), except platform names (`toISOString`) and CONSTANT_CASE constants. ast-grep `acronym-as-word` (warning) | ts.dev |
+| **Acronyms** — written as words in declared names (`loadHttpUrl`, `AsrStep`), except platform names (`toISOString`) and CONSTANT_CASE constants. ast-grep `acronym-as-word` (error) | ts.dev |
 | **Enum values** — PascalCase (`Pace.Gentle`). Deviates on purpose from ts.dev CONSTANT_CASE | project (review) |
 | **`*Kind` suffix** — kept on purpose: domain vocabulary, decision of F. | project (review) |
 | **Method verbs** — the `get`/`set`/`has`/`is`/`add`/`remove`/`clear`/`count`/`register` families | Symfony Conventions (review) |
