@@ -30,7 +30,7 @@ describe('Biocode', () => {
         const biocode1 = new Biocode(vector1, 0.9, dayjs.utc());
         const biocode2 = new Biocode(vector2, 0.9, dayjs.utc());
 
-        const similarity = biocode1.similarityTo(biocode2);
+        const similarity = biocode1.getSimilarityTo(biocode2);
         expect(similarity).toBeCloseTo(1.0, 5);
     });
 
@@ -40,7 +40,7 @@ describe('Biocode', () => {
         const biocode1 = new Biocode(vector1, 0.9, dayjs.utc());
         const biocode2 = new Biocode(vector2, 0.9, dayjs.utc());
 
-        const similarity = biocode1.similarityTo(biocode2);
+        const similarity = biocode1.getSimilarityTo(biocode2);
         expect(similarity).toBeCloseTo(0.0, 5);
     });
 
@@ -69,7 +69,7 @@ describe('Biocode', () => {
         const biocode1 = new Biocode(vector1, 0.9, dayjs.utc());
         const biocode2 = new Biocode(vector2, 0.9, dayjs.utc());
 
-        expect(() => biocode1.similarityTo(biocode2)).toThrow('Vector length mismatch');
+        expect(() => biocode1.getSimilarityTo(biocode2)).toThrow('Vector length mismatch');
     });
 
     it('handles zero magnitude vectors', () => {
@@ -78,7 +78,7 @@ describe('Biocode', () => {
         const biocode1 = new Biocode(vector1, 0.9, dayjs.utc());
         const biocode2 = new Biocode(vector2, 0.9, dayjs.utc());
 
-        const similarity = biocode1.similarityTo(biocode2);
+        const similarity = biocode1.getSimilarityTo(biocode2);
         expect(similarity).toBe(0);
     });
 });

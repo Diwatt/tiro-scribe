@@ -101,7 +101,7 @@ export class WhisperTextDecoder {
         let index = 0;
         while (index < bytes.length) {
             const first = bytes[index];
-            const nbBytes = WhisperTextDecoder.nbBytesOfSequence(first);
+            const nbBytes = WhisperTextDecoder.getNbBytesOfSequence(first);
             if (nbBytes === 0 || index + nbBytes > bytes.length) {
                 decoded += WhisperTextDecoder.REPLACEMENT_CHARACTER;
                 index += 1;
@@ -120,7 +120,7 @@ export class WhisperTextDecoder {
         return decoded;
     }
 
-    private static nbBytesOfSequence(first: number): number {
+    private static getNbBytesOfSequence(first: number): number {
         if (first < 0x80) {
             return 1;
         }

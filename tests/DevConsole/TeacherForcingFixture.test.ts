@@ -21,8 +21,8 @@ describe(TeacherForcingFixture, () => {
         const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
 
         expect(fixture.suppressTokens).toEqual([1, 2, 3]);
-        expect(fixture.windowNames(TimestampsMode.WithoutTimestamps)).toEqual(['window_01', 'window_02']);
-        expect(fixture.windowNames(TimestampsMode.WithTimestamps)).toEqual(['window_01']);
+        expect(fixture.getWindowNames(TimestampsMode.WithoutTimestamps)).toEqual(['window_01', 'window_02']);
+        expect(fixture.getWindowNames(TimestampsMode.WithTimestamps)).toEqual(['window_01']);
     });
 
     it('exposes the segments of a window', () => {
@@ -38,9 +38,9 @@ describe(TeacherForcingFixture, () => {
             JSON.stringify({ ...VALID_FIXTURE, modes: { notimestamps: VALID_FIXTURE.modes.notimestamps } }),
         );
 
-        expect(fixture.modeNames()).toEqual(['notimestamps', 'timestamps']);
-        expect(singleMode.modeNames()).toEqual(['notimestamps']);
-        expect(singleMode.windowNames(TimestampsMode.WithTimestamps)).toEqual([]);
+        expect(fixture.getModeNames()).toEqual(['notimestamps', 'timestamps']);
+        expect(singleMode.getModeNames()).toEqual(['notimestamps']);
+        expect(singleMode.getWindowNames(TimestampsMode.WithTimestamps)).toEqual([]);
     });
 
     it('accepts a fixture declaring a single mode', () => {
@@ -48,7 +48,7 @@ describe(TeacherForcingFixture, () => {
             JSON.stringify({ ...VALID_FIXTURE, modes: { timestamps: VALID_FIXTURE.modes.timestamps } }),
         );
 
-        expect(singleMode.modeNames()).toEqual(['timestamps']);
+        expect(singleMode.getModeNames()).toEqual(['timestamps']);
         expect(singleMode.segments('window_01', TimestampsMode.WithTimestamps)[0].tokens).toContain(50257);
     });
 

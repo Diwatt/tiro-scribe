@@ -84,7 +84,7 @@ export class WhisperFreeDecodeBenchmark {
             const loadLatencyMs = Date.now() - loadStartedAtMs;
             const identity = engine.getProfile().identity;
 
-            const runId = WhisperFreeDecodeBenchmark.runId();
+            const runId = WhisperFreeDecodeBenchmark.getRunId();
             const documentsRoot = Paths.document.uri.replace('file://', '');
             BenchMetrics.begin(runId, `${documentsRoot}bench/${runId}/metrics.jsonl`);
 
@@ -100,14 +100,14 @@ export class WhisperFreeDecodeBenchmark {
                     new AsrTranscribeOptions(WhisperFreeDecodeBenchmark.LANGUAGE),
                 );
                 const wallMs = Date.now() - startedAtMs;
-                const audioMs = AudioFormat.durationMsOf(waveform.length);
+                const audioMs = AudioFormat.getDurationMsOf(waveform.length);
                 audioDurationMs += audioMs;
                 totalWallMs += wallMs;
                 windowResults.push(
                     new WhisperFreeDecodeWindowResult(
                         window,
                         audioMs,
-                        WhisperFreeDecodeBenchmark.textOf(transcription.segments),
+                        WhisperFreeDecodeBenchmark.getTextOf(transcription.segments),
                         transcription.segments,
                         transcription.report.nbGeneratedTokens,
                         transcription.report.nbDecodeSteps,
@@ -179,7 +179,7 @@ export class WhisperFreeDecodeBenchmark {
         this.state$.error.set(null);
     }
 
-    private static textOf(segments: readonly { text: string }[]): string {
+    private static getTextOf(segments: readonly { text: string }[]): string {
         return segments
             .map((segment) => segment.text.trim())
             .filter(Boolean)
@@ -219,7 +219,7 @@ export class WhisperFreeDecodeBenchmark {
         return path.split('/').pop() ?? path;
     }
 
-    private static runId(): string {
+    private static getRunId(): string {
         const now = new Date();
         const pad = (value: number): string => String(value).padStart(2, '0');
         const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}T${pad(now.getHours())}${pad(now.getMinutes())}`;

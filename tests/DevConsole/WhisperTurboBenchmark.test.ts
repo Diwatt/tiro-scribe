@@ -75,8 +75,8 @@ function createFakeRunner(): WhisperTurboRunner {
     const window = WhisperTurboWindowResult.create('window_01', 1, 1, 1, 3, 3, 3, TimingStats.create([1]));
     const runner = {
         load: jest.fn().mockResolvedValue(1234),
-        encoderBackends: jest.fn().mockReturnValue('forward: xnnpack'),
-        stateBackends: jest.fn().mockReturnValue('forward: xnnpack'),
+        getEncoderBackends: jest.fn().mockReturnValue('forward: xnnpack'),
+        getStateBackends: jest.fn().mockReturnValue('forward: xnnpack'),
         beginMode: jest.fn(),
         runWindow: jest.fn().mockReturnValue(window),
         endMode: jest.fn().mockImplementation((mode: string) => makeModeResult(mode)),

@@ -109,7 +109,7 @@ const makeDiarizer = (specs: WindowSpec[], embedder = makeEmbedder()): {
     const reader = new FakeReader([makeChunk(specs)]);
     jest.spyOn(SecureRecorder, 'openDecryptedStream').mockResolvedValue(reader as unknown as DecryptedStreamReader);
 
-    const inputSource = new AsrInputSource(vad as never, new PcmSampleConverter(), AudioCutterPolicy.forDiarization());
+    const inputSource = new AsrInputSource(vad as never, new PcmSampleConverter(), AudioCutterPolicy.createForDiarization());
     const diarizer = new EncounterDiarizer(
         inputSource,
         embedder as never,

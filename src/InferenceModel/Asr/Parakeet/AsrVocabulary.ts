@@ -29,7 +29,7 @@ export class AsrVocabulary {
     }
 
     /** The language tag of an emitted token (`<|fr|>` -> 'fr'); null for non-language tokens. */
-    public languageTagOf(tokenId: number): string | null {
+    public getLanguageTagOf(tokenId: number): string | null {
         const piece = this.pieces[tokenId];
         if (piece === undefined || !AsrVocabulary.isLanguagePiece(piece)) {
             return null;

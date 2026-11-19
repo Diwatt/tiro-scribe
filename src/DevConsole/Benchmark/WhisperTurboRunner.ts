@@ -67,11 +67,11 @@ export class WhisperTurboRunner {
         return loadMs;
     }
 
-    public encoderBackends(): string {
+    public getEncoderBackends(): string {
         return this.formatBackends(this.requireEncoder().backends);
     }
 
-    public stateBackends(): string {
+    public getStateBackends(): string {
         return this.formatBackends(this.requireState().backends);
     }
 

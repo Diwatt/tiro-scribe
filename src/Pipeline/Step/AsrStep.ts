@@ -168,8 +168,8 @@ export class AsrStep implements Step {
         reader: RecordingSampleReader,
         window: AsrWindow,
     ): Promise<AsrTranscription> {
-        const startSample = Math.round(AudioFormat.nbSamplesOf(window.getStartMs()));
-        const endSample = Math.round(AudioFormat.nbSamplesOf(window.getEndMs()));
+        const startSample = Math.round(AudioFormat.getNbSamplesOf(window.getStartMs()));
+        const endSample = Math.round(AudioFormat.getNbSamplesOf(window.getEndMs()));
         const samples = await reader.read(startSample, endSample);
 
         return engine.transcribe(samples, new AsrTranscribeOptions(language));

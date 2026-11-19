@@ -16,7 +16,7 @@ import { SpeakerTimeline } from './SpeakerTimeline';
  * EncounterDiarizer - second pipeline pass: attributes dated text units to
  * the therapist or the patient. The stream replays through its own
  * AsrInputSource with the diarization policy (short single-voice phrases,
- * AudioCutterPolicy.forDiarization()), so voiceprints never mix voices the
+ * AudioCutterPolicy.createForDiarization()), so voiceprints never mix voices the
  * way a full ASR window would; every phrase is embedded with CAM++, projected
  * with the therapist's matrix and compared to the enrolled therapist biocode
  * at the calibrated match threshold — below the threshold is the patient
@@ -83,7 +83,7 @@ export class EncounterDiarizer {
                 embeddingMs += Date.now() - embeddingStartedAt;
 
                 const phraseBiocode = this.biocodeFactory.create(speakerVector, voiceReference.projectionMatrix);
-                const similarity = phraseBiocode.similarityTo(voiceReference.biocode);
+                const similarity = phraseBiocode.getSimilarityTo(voiceReference.biocode);
                 const speakerLabel = this.speakerLabelFor(similarity);
                 const voiceprintMs = (segment.nbSamples / asrInput.getSampleRateHz()) * 1000;
                 phraseSpeakers.push(

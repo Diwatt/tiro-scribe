@@ -43,7 +43,7 @@ export class ParakeetEngine implements AsrEngine {
         ParakeetEngine.validateAudio(audio, this.getProfile().maxAudioMs);
         ParakeetEngine.validateLanguage(options.language);
         const metric = await this.asr.run(audio);
-        const durationMs = Math.round(AudioFormat.durationMsOf(audio.length));
+        const durationMs = Math.round(AudioFormat.getDurationMsOf(audio.length));
         const segment = new SpeechSegment(0, durationMs, metric.text, ParakeetEngine.GREEDY_CONFIDENCE);
 
         return new AsrTranscription(
@@ -66,7 +66,7 @@ export class ParakeetEngine implements AsrEngine {
     }
 
     private static validateAudio(audio: Float32Array, maxAudioMs: number): void {
-        const durationMs = AudioFormat.durationMsOf(audio.length);
+        const durationMs = AudioFormat.getDurationMsOf(audio.length);
         if (durationMs > maxAudioMs) {
             throw new AsrException(
                 `Parakeet accepts at most ${maxAudioMs} ms of audio, got ${Math.round(durationMs)} ms`,

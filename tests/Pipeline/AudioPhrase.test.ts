@@ -22,7 +22,7 @@ const SAMPLE_RATE_HZ = 16000;
 const WINDOW_MS = 32;
 const VOICED = 0.9;
 const SILENT = 0.05;
-const POLICY = AudioCutterPolicy.forAsr(30000);
+const POLICY = AudioCutterPolicy.createForAsr(30000);
 const SMALL_MAX_POLICY = new AudioCutterPolicy(640, 96, 64, 512, 960, 64, 0.5, 0.35, 1);
 
 const makeRun = (policy: AudioCutterPolicy = POLICY): AudioPhrase =>

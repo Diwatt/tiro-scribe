@@ -77,11 +77,11 @@ export class TeacherForcingFixture {
     }
 
     /** The modes the fixture declares, in benchmark execution order. */
-    public modeNames(): TimestampsMode[] {
+    public getModeNames(): TimestampsMode[] {
         return TeacherForcingFixture.MODE_NAMES.filter((mode) => this.modes[mode] != null);
     }
 
-    public windowNames(mode: TimestampsMode): string[] {
+    public getWindowNames(mode: TimestampsMode): string[] {
         return Object.keys(this.modes[mode] ?? {}).sort();
     }
 

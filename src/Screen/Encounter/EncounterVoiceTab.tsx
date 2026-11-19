@@ -26,7 +26,7 @@ export function EncounterVoiceTab({ voice }: Props): React.JSX.Element {
     const { status, jointShift } = voice;
     const hasHabit = status.hasHabit();
     const rejectedLabel = (rejected: RejectedMeasure): string => {
-        const seconds = DecimalLabel.seconds(rejected.durationMs, locale);
+        const seconds = DecimalLabel.formatSeconds(rejected.durationMs, locale);
         switch (rejected.kind) {
             case RejectedMeasureKind.Pitch:
                 return LL.encounterDetail.rejectedPitch({ hertz: rejected.value, seconds });

@@ -43,7 +43,7 @@ describe('TurnTiming', () => {
     });
 
     it('marks an interrupted turn', () => {
-        expect(TurnTiming.interrupted().isInterrupted).toBe(true);
+        expect(TurnTiming.createInterrupted().isInterrupted).toBe(true);
     });
 });
 
@@ -82,6 +82,6 @@ describe('DecimalLabel', () => {
     });
 
     it('turns milliseconds into seconds with one decimal', () => {
-        expect(DecimalLabel.seconds(2400, 'en')).toBe('2.4');
+        expect(DecimalLabel.formatSeconds(2400, 'en')).toBe('2.4');
     });
 });
