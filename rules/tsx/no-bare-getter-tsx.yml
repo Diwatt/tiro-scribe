@@ -1,7 +1,7 @@
 id: no-bare-getter-tsx
 language: TSX
 severity: error
-message: "Symfony style: a zero-arg method returning this.field is a getter - name it getXXX() (or is*/has* for booleans, per Symfony Conventions)"
+message: "Pass-through getter: an immutable value is a public readonly property read directly (state.isCharging); a method exists only for private mutable or computed values and is then named getXXX() (is*/has* for booleans)"
 files:
   - "src/**"
   - "app/**"
