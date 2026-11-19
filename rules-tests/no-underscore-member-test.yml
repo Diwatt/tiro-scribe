@@ -1,0 +1,9 @@
+id: no-underscore-member
+valid:
+  - "class Answer { private readonly target: Target | null = null; }"
+  - "class Answer { public constructor(private readonly target: Target) {} }"
+  - "function run(_unused: number) { return 0; }"
+invalid:
+  - "class Answer { private readonly _target: Target | null = null; }"
+  - "class Answer { public constructor(private readonly _target: Target) {} }"
+  - "class Answer { #target = 0; }"

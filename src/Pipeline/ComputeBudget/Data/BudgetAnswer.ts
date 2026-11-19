@@ -39,10 +39,10 @@ export enum RefusedReason {
 export class BudgetAnswer {
     private constructor(
         public readonly kind: AnswerKind,
-        private readonly _target: ComputeTarget | null,
-        private readonly _models: BorrowedModels | null,
+        private readonly target: ComputeTarget | null,
+        private readonly models: BorrowedModels | null,
         public readonly reason: DeferredReason | RefusedReason | null,
-        private readonly _until: Promise<void> | null,
+        private readonly until: Promise<void> | null,
     ) {}
 
     public static granted(target: ComputeTarget, models: BorrowedModels): BudgetAnswer {
@@ -70,26 +70,26 @@ export class BudgetAnswer {
     }
 
     public getTarget(): ComputeTarget {
-        if (this._target == null) {
+        if (this.target == null) {
             throw new PipelineException('BudgetAnswer carries no ComputeTarget outside a granted answer');
         }
 
-        return this._target;
+        return this.target;
     }
 
     public getModels(): BorrowedModels {
-        if (this._models == null) {
+        if (this.models == null) {
             throw new PipelineException('BudgetAnswer carries no BorrowedModels outside a granted answer');
         }
 
-        return this._models;
+        return this.models;
     }
 
     public getRetryAfter(): Promise<void> {
-        if (this._until == null) {
+        if (this.until == null) {
             throw new PipelineException('BudgetAnswer carries no until promise outside a deferred answer');
         }
 
-        return this._until;
+        return this.until;
     }
 }

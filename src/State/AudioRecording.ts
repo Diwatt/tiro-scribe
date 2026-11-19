@@ -28,8 +28,8 @@ export class AudioRecording {
     public readonly encounterUuid: Observable<string | null> = observable(null);
     public readonly isPaused: Observable<boolean> = observable(false);
 
-    private readonly _isRecording$: ObservableComputed<boolean>;
-    private readonly _formattedDuration$: ObservableComputed<string>;
+    public readonly isRecording$: ObservableComputed<boolean>;
+    public readonly formattedDuration$: ObservableComputed<string>;
 
     private durationIntervalId: ReturnType<typeof setInterval> | null = null;
     private recordingStartTime: number | null = null;
@@ -39,17 +39,13 @@ export class AudioRecording {
         private readonly recorder: EncounterRecorder,
         private readonly logger: AppLogger,
     ) {
-        this._isRecording$ = computed(() => {
+        this.isRecording$ = computed(() => {
             return this.state.get() === RecorderState.Recording;
         });
 
-        this._formattedDuration$ = computed(() => {
+        this.formattedDuration$ = computed(() => {
             return AudioRecording.formatDuration(this.durationMs.get());
         });
-    }
-
-    public get isRecording$(): ObservableComputed<boolean> {
-        return this._isRecording$;
     }
 
     public get isPaused$(): ObservableComputed<boolean> {
@@ -58,10 +54,6 @@ export class AudioRecording {
 
     public get encounterUuid$(): ObservableComputed<string | null> {
         return computed(() => this.encounterUuid.get());
-    }
-
-    public get formattedDuration$(): ObservableComputed<string> {
-        return this._formattedDuration$;
     }
 
     public async start(): Promise<void> {

@@ -1,0 +1,32 @@
+id: no-underscore-member
+snapshots:
+  "class Answer { #target = 0; }":
+    labels:
+    - source: "#target"
+      style: primary
+      start: 15
+      end: 22
+  "class Answer { private readonly _target: Target | null = null; }":
+    labels:
+    - source: _target
+      style: primary
+      start: 32
+      end: 39
+    - source: "private readonly _target: Target | null = null"
+      style: secondary
+      start: 15
+      end: 61
+  "class Answer { public constructor(private readonly _target: Target) {} }":
+    labels:
+    - source: _target
+      style: primary
+      start: 51
+      end: 58
+    - source: private
+      style: secondary
+      start: 34
+      end: 41
+    - source: "private readonly _target: Target"
+      style: secondary
+      start: 34
+      end: 66

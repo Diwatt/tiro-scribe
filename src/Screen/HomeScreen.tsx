@@ -14,7 +14,7 @@ export const Home = observer((): React.JSX.Element => {
     const { LL, locale } = useLocalization();
     const homeState = Container.get(HomeState);
     const executors = homeState.executors.get();
-    const isDownloading = executors.isDownloading.get();
+    const isDownloading = executors.isDownloading$.get();
     const currentCapability = executors.currentCapability$.get();
     const currentCapabilityProgress = executors.currentCapabilityProgress$.get();
     const setupModalVisible = homeState.setupModalVisible.get();
