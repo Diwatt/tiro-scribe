@@ -25,41 +25,41 @@ const snapshotOf = (
 describe('BudgetPolicy', () => {
     describe('outside a recording', () => {
         it('pauses on critical thermal', () => {
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Critical, null, false, false))).toBe(BudgetRegime.Paused);
+            expect(policyWith(false).getRegimeOf(snapshotOf(ThermalStatus.Critical, null, false, false))).toBe(BudgetRegime.Paused);
         });
 
         it('pauses on shutdown thermal', () => {
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Shutdown, null, false, false))).toBe(BudgetRegime.Paused);
+            expect(policyWith(false).getRegimeOf(snapshotOf(ThermalStatus.Shutdown, null, false, false))).toBe(BudgetRegime.Paused);
         });
 
         it('pauses on severe thermal', () => {
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Severe, null, false, false))).toBe(BudgetRegime.Paused);
+            expect(policyWith(false).getRegimeOf(snapshotOf(ThermalStatus.Severe, null, false, false))).toBe(BudgetRegime.Paused);
         });
 
         it('pauses on moderate thermal', () => {
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Moderate, null, false, false))).toBe(BudgetRegime.Paused);
+            expect(policyWith(false).getRegimeOf(snapshotOf(ThermalStatus.Moderate, null, false, false))).toBe(BudgetRegime.Paused);
         });
 
         it('runs gentle on light thermal', () => {
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Light, null, false, false))).toBe(BudgetRegime.Gentle);
+            expect(policyWith(false).getRegimeOf(snapshotOf(ThermalStatus.Light, null, false, false))).toBe(BudgetRegime.Gentle);
         });
 
         it('runs normal on nominal thermal', () => {
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Nominal, null, false, false))).toBe(BudgetRegime.Normal);
+            expect(policyWith(false).getRegimeOf(snapshotOf(ThermalStatus.Nominal, null, false, false))).toBe(BudgetRegime.Normal);
         });
     });
 
     describe('during a recording', () => {
         it('pauses by default (the gentle setting ships disabled)', () => {
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Nominal, null, true, false))).toBe(BudgetRegime.Paused);
+            expect(policyWith(false).getRegimeOf(snapshotOf(ThermalStatus.Nominal, null, true, false))).toBe(BudgetRegime.Paused);
         });
 
         it('runs gentle on nominal thermal when the setting is enabled', () => {
-            expect(policyWith(true).regimeOf(snapshotOf(ThermalStatus.Nominal, null, true, false))).toBe(BudgetRegime.Gentle);
+            expect(policyWith(true).getRegimeOf(snapshotOf(ThermalStatus.Nominal, null, true, false))).toBe(BudgetRegime.Gentle);
         });
 
         it('pauses on light thermal even when the setting is enabled', () => {
-            expect(policyWith(true).regimeOf(snapshotOf(ThermalStatus.Light, null, true, false))).toBe(BudgetRegime.Paused);
+            expect(policyWith(true).getRegimeOf(snapshotOf(ThermalStatus.Light, null, true, false))).toBe(BudgetRegime.Paused);
         });
     });
 
@@ -83,23 +83,23 @@ describe('BudgetPolicy', () => {
 
     describe('one-level downgrade', () => {
         it('downgrades normal to gentle past the headroom threshold (0.9)', () => {
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Nominal, 0.9, false, false))).toBe(BudgetRegime.Gentle);
+            expect(policyWith(false).getRegimeOf(snapshotOf(ThermalStatus.Nominal, 0.9, false, false))).toBe(BudgetRegime.Gentle);
         });
 
         it('keeps the regime well below the headroom threshold (0.1)', () => {
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Nominal, 0.1, false, false))).toBe(BudgetRegime.Normal);
+            expect(policyWith(false).getRegimeOf(snapshotOf(ThermalStatus.Nominal, 0.1, false, false))).toBe(BudgetRegime.Normal);
         });
 
         it('downgrades gentle to paused past the headroom threshold during a recording', () => {
-            expect(policyWith(true).regimeOf(snapshotOf(ThermalStatus.Nominal, 0.9, true, false))).toBe(BudgetRegime.Paused);
+            expect(policyWith(true).getRegimeOf(snapshotOf(ThermalStatus.Nominal, 0.9, true, false))).toBe(BudgetRegime.Paused);
         });
 
         it('downgrades normal to gentle under power saver', () => {
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Nominal, null, false, true))).toBe(BudgetRegime.Gentle);
+            expect(policyWith(false).getRegimeOf(snapshotOf(ThermalStatus.Nominal, null, false, true))).toBe(BudgetRegime.Gentle);
         });
 
         it('downgrades gentle to paused under power saver', () => {
-            expect(policyWith(false).regimeOf(snapshotOf(ThermalStatus.Light, null, false, true))).toBe(BudgetRegime.Paused);
+            expect(policyWith(false).getRegimeOf(snapshotOf(ThermalStatus.Light, null, false, true))).toBe(BudgetRegime.Paused);
         });
     });
 

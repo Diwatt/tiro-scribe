@@ -22,7 +22,7 @@ export class BudgetPolicy {
 
     public constructor(private readonly preferences: BudgetPreferences) {}
 
-    public regimeOf(snapshot: DeviceSignalSnapshot): BudgetRegime {
+    public getRegimeOf(snapshot: DeviceSignalSnapshot): BudgetRegime {
         if (snapshot.isThermalSevereOrWorse()) {
             return BudgetRegime.Paused;
         }

@@ -135,7 +135,7 @@ export class PipelineWorker {
         models: BorrowedModels,
         signal: AbortSignal,
     ): Promise<void> {
-        const startedAtMs = this.clock.nowMs();
+        const startedAtMs = this.clock.getNowMs();
         let succeeded = true;
         try {
             const newCursor = await step.runUnit(encounter.getUuid(), item.getProcessingOffset(), target, models, signal);
@@ -161,7 +161,7 @@ export class PipelineWorker {
             });
         }
 
-        await this.budget.report(step.key, ComputeBudgetReport.create(this.clock.nowMs() - startedAtMs, succeeded));
+        await this.budget.report(step.key, ComputeBudgetReport.create(this.clock.getNowMs() - startedAtMs, succeeded));
     }
 
     /** The single waiting path of the worker: the budget's until promise,
