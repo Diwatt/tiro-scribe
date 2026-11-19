@@ -104,9 +104,12 @@ flowchart TD
     strainQ -- non --> pauseDue[Pause due - reportée au askToRun suivant]
     strainQ -- oui --> downgraded[Un palier vers le bas - Normal devient Gentle, Gentle devient STOP]
     downgraded --> pauseDueOrStop
-    run[Exécuter l'unité - besoins : modèle, mémoire, cible]
-    pauseDue --> needsQ{Modèle requis et non chargé ?}
-    run --> nextUnit
+    run[Exécuter l'unité - besoins : mode d'exécution, modèle, mémoire, cible]
+    pauseDue --> chargeQ{Étape onChargeOnly et sur batterie ?}
+    chargeQ -- oui --> deferredCharge[DEFERRED - ChargingRequired, réessai périodique (30 s)]
+    chargeQ -- non --> needsQ{Modèle requis et non chargé ?}
+    deferredCharge --> nextUnit
+    run --> chargeQ
     needsQ -- oui --> memQ{Mémoire disponible suffisante ?}
     memQ -- oui --> granted[Granted - le budget charge le modèle]
     memQ -- non --> deferredMem[DEFERRED - MemoryInsufficient, sans charger le modèle]
@@ -193,13 +196,16 @@ Le worker ne lit jamais `reason` pour décider, seulement pour le log.
 ## 5. Le contrat
 
 ```ts
-/** Le descripteur statique d'une étape, déclaré une fois : aucune donnée
- * thermique ni batterie ne traverse ce type. */
+/** Le descripteur statique d'une étape, déclaré une fois : ce qu'elle exige
+ * du téléphone (modèle, plancher mémoire, accélérateur possible) et son régime
+ * d'exécution (onChargeOnly : seulement branché). Aucune donnée thermique ni
+ * batterie ne traverse ce type - le budget décide, l'étape déclare. */
 export class StepNeeds {
     public constructor(
         public readonly modelId: string | null,  // null : l'unité n'exige pas de modèle
         public readonly estimatedRamBytes: number,
         public readonly canUseAccelerator: boolean,
+        public readonly isOnChargeOnly: boolean,
     ) {}
 }
 
@@ -271,6 +277,11 @@ if (answer.isGranted()) {
   décodage, entre les blocs de VAD). Une unité avortée ne persiste rien.
 - **Continuité de lecture** : un lecteur séquentiel par créneau, `release()`
   pour rendre la main — inchangé.
+- **Mode d'exécution onCharge par étape** : l'étape déclare `isOnChargeOnly`
+  dans son `StepNeeds`, la file enregistre l'item `onCharge`, et le budget
+  difère (`Deferred - ChargingRequired`, réessai périodique de 30 s — les
+  signaux sont en pull, pas d'événement « branchement ») tant que le téléphone
+  n'est pas branché, sans charger le modèle. Le worker ne lit jamais le mode.
 - **Checkpoint** : `runUnit` retourne le nouveau curseur, le worker le
   persiste sur le QueueItem. Un crash entre le flush des outputs (étape) et
   le flush du curseur (worker) est sûr : rejouer une unité ne duplique jamais
@@ -311,7 +322,9 @@ Mécanique, par-dessus des tests verts, en commits séparés :
    accélérateur demandé mais indisponible → `Granted` sur cpu ;
    `threads !== 'default'` → rejeté ; pression mémoire pendant une unité →
    pas de déchargement avant `settleFinishedUnit` ; chaque ligne de la table
-   batterie (dont branché mais thermique Light → pas de Full).
+   batterie (dont branché mais thermique Light → pas de Full) ; une étape
+   `onChargeOnly` sur batterie → `Deferred - ChargingRequired` sans charger le
+   modèle, branchée → Granted, et l'item `QueueItem` porte le mode déclaré.
 3. **Le worker et les étapes** : `PipelineWorker.processPending()`,
    `runUnit(encounterId, cursor, target, models, signal)` avec `AbortSignal`,
    checkpoint par retour de curseur, test d'architecture (le pipeline et les

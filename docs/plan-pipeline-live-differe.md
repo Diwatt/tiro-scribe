@@ -76,6 +76,10 @@ Ce qui choisit le profil : le **réglage utilisateur** (préférence explicite),
 **capacités de l'appareil** (RAM disponible — VmHWM 2,6-2,7 Go **[VÉRIFIÉ]** fixe le
 plancher d'entrée de gamme), et l'**action ponctuelle** (« transcrire maintenant » passe
 tout en `now` pour cette séance). Le mode vit sur le QueueItem de chaque étape (§ 6).
+Implémenté : l'étape déclare `isOnChargeOnly` dans son `StepNeeds`, la file enregistre
+l'item `onCharge`, et le budget difère (`Deferred - ChargingRequired`, réessai périodique
+de 30 s) une étape `onChargeOnly` tant que le téléphone n'est pas branché — le worker ne
+lit jamais le mode, seul le budget décide.
 Le profil par défaut fait démarrer l'ASR **pendant la séance** : les fenêtres émises
 progressivement par `windowing` (§ 1) sont traitées en `background` dosé, pas seulement
 après l'enregistrement.

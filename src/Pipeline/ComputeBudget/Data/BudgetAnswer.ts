@@ -13,6 +13,7 @@ export enum AnswerKind {
 export enum DeferredReason {
     DutyCyclePause = 'duty-cycle-pause',
     MemoryInsufficient = 'memory-insufficient',
+    ChargingRequired = 'charging-required',
 }
 
 /** Why a request was refused: reason values serve the logs only, never a decision. */
