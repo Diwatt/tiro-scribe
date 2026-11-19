@@ -18,8 +18,6 @@ import type { StepGraph } from './StepGraph';
  * changed step and every declared descendant.
  */
 export class StepQueue {
-    private static readonly DEFAULT_EXECUTION_MODE = ExecutionMode.Background;
-
     public constructor(
         private readonly graph: StepGraph,
         private readonly queueItemRepository: QueueItemRepository,
@@ -40,7 +38,7 @@ export class StepQueue {
                 encounter.getEncryptedAudioPaths()[0] ?? '',
                 step.key,
                 step.cursorUnit,
-                StepQueue.DEFAULT_EXECUTION_MODE,
+                step.needs.isOnChargeOnly ? ExecutionMode.OnCharge : ExecutionMode.Background,
             );
             // An already-transcribed encounter never re-runs its already-covered
             // steps: only an invalidation (which replaces the whole transcript)

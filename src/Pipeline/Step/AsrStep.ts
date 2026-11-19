@@ -41,7 +41,7 @@ export class AsrStep implements Step {
     public readonly cursorUnit = CursorUnit.WindowIndex;
     public readonly modelVersion = AsrStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
-    public readonly needs: StepNeeds = new StepNeeds(AsrStep.MODEL_ID, AsrStep.ESTIMATED_RAM_BYTES, false);
+    public readonly needs: StepNeeds = new StepNeeds(AsrStep.MODEL_ID, AsrStep.ESTIMATED_RAM_BYTES, false, false);
 
     public constructor(
         private readonly sampleConverter: PcmSampleConverter,
