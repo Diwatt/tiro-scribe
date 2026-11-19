@@ -1,0 +1,6 @@
+id: abstract-prefix
+valid:
+  - "abstract class AbstractRepository {}"
+  - "class MelGeometry {}"
+invalid:
+  - "abstract class MelGeometryOptions {}"

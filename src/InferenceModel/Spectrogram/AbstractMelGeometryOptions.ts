@@ -1,10 +1,10 @@
 import { SpectrogramException } from '@/Exception';
 
 /**
- * MelGeometryOptions – shared frame geometry of mel computations: sample rate,
+ * AbstractMelGeometryOptions – shared frame geometry of mel computations: sample rate,
  * band count, frame shift and frame length in milliseconds.
  */
-export abstract class MelGeometryOptions {
+export abstract class AbstractMelGeometryOptions {
     protected constructor(
         public readonly sampleRateHz: number,
         public readonly nbBands: number,
