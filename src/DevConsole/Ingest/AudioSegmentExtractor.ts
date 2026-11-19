@@ -1,5 +1,5 @@
-import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
+import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import type { AudioSegment } from '../Data/AudioSegment';
 import { AudioFileReader } from './AudioFileReader';

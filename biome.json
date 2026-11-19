@@ -102,6 +102,11 @@
 							{
 								"selector": { "kind": "variable" },
 								"formats": ["camelCase", "PascalCase"]
+							},
+							{
+								"selector": { "kind": "objectLiteralProperty" },
+								"match": "(.*)",
+								"formats": ["camelCase", "snake_case"]
 							}
 						]
 					}
