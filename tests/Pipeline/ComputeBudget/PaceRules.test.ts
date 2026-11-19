@@ -191,6 +191,25 @@ describe('PaceRules', () => {
             expect(choice.pace).toBe(Pace.Paused);
             expect(choice.reason).toBe(RefusedReason.ThermalModerateOrWorse);
         });
+
+        it('a strained nominal duty on battery downgrades to Paused with the battery reason, not a thermal one', () => {
+            // the power saver strains the nominal thermal to Gentle, then the 30 %
+            // battery downgrades it to Paused: the pause is the battery's, not the
+            // thermal level's
+            const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Nominal, null, false, false, true, 0.3));
+
+            expect(choice.pace).toBe(Pace.Paused);
+            expect(choice.reason).toBe(RefusedReason.BatteryLow);
+        });
+
+        it('a gentle recording pace past the headroom threshold pauses with the headroom reason, not the setting one', () => {
+            // the gentle setting is enabled: the pause comes from the strained
+            // headroom, not from a disabled setting
+            const choice = rulesWith(true).determinePace(stateOf(ThermalStatus.Nominal, 0.9, true, false, false, null));
+
+            expect(choice.pace).toBe(Pace.Paused);
+            expect(choice.reason).toBe(RefusedReason.ThermalHeadroomStrained);
+        });
     });
 
     describe('pause durations (duty cycle)', () => {
