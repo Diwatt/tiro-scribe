@@ -1,0 +1,171 @@
+import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
+import { SecureRecorder } from 'secure-recorder';
+import { AudioFormat } from '@/Core/AudioFormat';
+import type { Vad, VadConfig } from '@/InferenceModel/Model';
+import type { PcmSampleConverter } from '@/Math';
+import type { AsrRunInput } from './Cut/AsrRunInput';
+import { AudioCutter } from './Cut/AudioCutter';
+import type { AudioCutterPolicy } from './Cut/AudioCutterPolicy';
+import { VadWindowFramer } from './Cut/VadWindowFramer';
+import type { PipelineTimings } from './PipelineTimings';
+
+/**
+ * AsrInputPull - the recording pull of one deferred pass, held open across
+ * units: each call consumes one decrypted chunk through the exact production
+ * stack (VadWindowFramer + Silero VAD + AudioCutter) and returns the run
+ * inputs that chunk closed. The VAD state, the framer leftover and the open
+ * phrase survive between calls, so the card is identical to an uninterrupted
+ * run; the covered audio is tracked in samples, so the caller paces its units
+ * by audio time. The pull belongs to one recording: any internal error closes
+ * it, and the consumer replays from the beginning once per interruption (a
+ * fresh pull is deterministic from a fresh VAD state).
+ */
+export class AsrInputPull {
+    public static async open(
+        vad: Vad,
+        sampleConverter: PcmSampleConverter,
+        cutterPolicy: AudioCutterPolicy,
+        encryptedPath: string,
+    ): Promise<AsrInputPull> {
+        vad.reset();
+        const config: VadConfig = vad.getConfig();
+
+        return new AsrInputPull(
+            vad,
+            await SecureRecorder.openDecryptedStream(encryptedPath),
+            sampleConverter,
+            new VadWindowFramer(config.windowSamples),
+            AudioCutter.createForVadConfig(config, cutterPolicy),
+        );
+    }
+
+    private isDone = false;
+    private isTailDone = false;
+    private nbCoveredSamples = 0;
+    private iterator: AsyncIterableIterator<DecryptedChunk> | null;
+
+    private constructor(
+        private readonly vad: Vad,
+        private readonly reader: DecryptedStreamReader,
+        private readonly sampleConverter: PcmSampleConverter,
+        private readonly framer: VadWindowFramer,
+        private readonly cutter: AudioCutter,
+    ) {
+        this.iterator = reader[Symbol.asyncIterator]();
+    }
+
+    /** The audio the pull consumed so far, in milliseconds. */
+    public getCoveredMs(): number {
+        return AudioFormat.getDurationMsOf(this.nbCoveredSamples);
+    }
+
+    public isExhausted(): boolean {
+        return this.isDone;
+    }
+
+    public isClosed(): boolean {
+        return this.iterator === null;
+    }
+
+    /** Consumes ONE decrypted chunk through the VAD pipeline and returns the
+     * run inputs it closed; empty once the stream is exhausted. Any internal
+     * error closes the pull before rethrowing. */
+    public async pullChunk(timings: PipelineTimings): Promise<AsrRunInput[]> {
+        if (this.isClosed() || this.isDone) {
+            return [];
+        }
+        const callStartedAt = Date.now();
+        const phasesBefore = timings.getPhasesMs();
+        try {
+            const next = await this.readNext();
+            if (next == null) {
+                this.isDone = true;
+
+                return [];
+            }
+
+            return await this.runChunk(next, timings, callStartedAt, phasesBefore);
+        } catch (error: unknown) {
+            await this.close();
+            throw error;
+        }
+    }
+
+    /** Flushes the framing leftover and the open phrase at the end of the
+     * stream; once per pull. */
+    public async flushTail(timings: PipelineTimings): Promise<AsrRunInput[]> {
+        if (!this.isDone || this.isTailDone) {
+            return [];
+        }
+        this.isTailDone = true;
+        const callStartedAt = Date.now();
+        const phasesBefore = timings.getPhasesMs();
+        const finalInput = this.cutter.flushOpenPhrase();
+        timings.addDecrypt(Date.now() - callStartedAt - (timings.getPhasesMs() - phasesBefore));
+
+        return finalInput == null ? [] : [finalInput];
+    }
+
+    public async close(): Promise<void> {
+        if (this.iterator === null) {
+            return;
+        }
+        this.iterator = null;
+        await this.reader.close();
+    }
+
+    private async readNext(): Promise<DecryptedChunk | null> {
+        const iterator = this.iterator;
+        if (iterator == null) {
+            return null;
+        }
+        const next = await iterator.next();
+
+        return next.done === true || next.value == null ? null : next.value;
+    }
+
+    private async runChunk(
+        chunk: DecryptedChunk,
+        timings: PipelineTimings,
+        callStartedAt: number,
+        phasesBefore: number,
+    ): Promise<AsrRunInput[]> {
+        const samples = this.convertChunk(chunk, timings);
+        this.nbCoveredSamples += samples.length;
+        const runs: AsrRunInput[] = [];
+        for (const vadWindow of this.framer.frame(samples)) {
+            const speechProbability = await this.runVad(vadWindow, timings);
+            const asrInput = this.cutOnVadWindow(vadWindow, speechProbability, timings);
+            if (asrInput !== null) {
+                runs.push(asrInput);
+            }
+        }
+        timings.addDecrypt(Date.now() - callStartedAt - (timings.getPhasesMs() - phasesBefore));
+
+        return runs;
+    }
+
+    private convertChunk(chunk: DecryptedChunk, timings: PipelineTimings): Float32Array {
+        const startedAt = Date.now();
+        const samples = this.sampleConverter.int16ToFloat32(this.sampleConverter.bytesToInt16(chunk.data));
+        timings.addConvert(Date.now() - startedAt);
+
+        return samples;
+    }
+
+    private async runVad(vadWindow: Float32Array, timings: PipelineTimings): Promise<number> {
+        const startedAt = Date.now();
+        const probability = await this.vad.run(vadWindow);
+        timings.addVad(Date.now() - startedAt);
+
+        return probability;
+    }
+
+    private cutOnVadWindow(vadWindow: Float32Array, speechProbability: number, timings: PipelineTimings): AsrRunInput | null {
+        const startedAt = Date.now();
+        const asrInput = this.cutter.cut(vadWindow, speechProbability);
+        timings.addCut(Date.now() - startedAt);
+
+        return asrInput;
+    }
+}
