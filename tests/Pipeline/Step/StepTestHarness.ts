@@ -160,7 +160,7 @@ export const msToSamples = (durationMs: number): number => Math.round(AudioForma
 export class FakeStep implements Step {
     public nbRunCalls = 0;
     public nbClearCalls = 0;
-    public readonly isCoveredByLegacyPull = false;
+    public readonly isCoveredByExistingTranscription = false;
 
     public constructor(
         public readonly key: StepKey,
@@ -175,7 +175,7 @@ export class FakeStep implements Step {
         return this.isReady(encounterId, fromOffset);
     }
 
-    public async hasOutput(encounterId: string): Promise<boolean> {
+    public async hasPersistedOutput(encounterId: string): Promise<boolean> {
         return this.hasProducedOutput(encounterId);
     }
 

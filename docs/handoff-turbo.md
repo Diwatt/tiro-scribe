@@ -70,8 +70,8 @@ remplissage derrière réglage ; lots ci-dessous.
    nom d'étape — `StepGraphNeutrality` l'interdit), reprise par curseur (checkpoint par
    fenêtre dans un seul Unit of Work), **migration versionnée** (PRAGMA `user_version`,
    `SchemaMigrator`, migration 1 = purge des items pré-pipeline — le sync additif seul
-   échouait sur l'index unique avec les lignes legacy), **backfill des séances déjà
-   transcrites** (items `Completed` via `isCoveredByLegacyPull`, jamais retranscrites au
+   échouait sur l'index unique avec les lignes pré-pipeline), **backfill des séances déjà
+   transcrites** (items `Completed` via `isCoveredByExistingTranscription`, jamais retranscrites au
    backfill ; retranscription uniquement par invalidation, qui remonte les ancêtres sans
    sortie via `hasOutput`), `RecordingSampleReader` (lecture séquentielle extraite
    d'AsrStep), démo DevConsole (`PipelineRunner`). `pnpm check` vert : **1189 passés /
@@ -260,7 +260,7 @@ Parakeet) — déjà cadrés.
 - `tools/` versionné (export, bench, fixtures ; `requirements.txt` figé ; `tools/.venv` créé,
   `__pycache__/` et `tools/.venv/` ignorés). Les artefacts lourds restent dans `fixtures-local/`.
 - Vert = `pnpm check` (tsc + jest) : **1189 passés / 6 ignorés** (18/11 nuit,
-  après le lot (a) socle + migrations + backfill legacy) ; chiffres antérieurs :
+  après le lot (a) socle + migrations + backfill des séances transcrites) ; chiffres antérieurs :
   1136/6 après l'archivage du lot threadpool, 1147/6 avec le lot complet,
   1132/6 à `1da885f`.
 - Outillage device (18/11) : doctor **`pnpm dev <sub>`** (`scripts/DeviceDoctor.ts`

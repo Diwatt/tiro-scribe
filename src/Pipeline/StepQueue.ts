@@ -27,8 +27,8 @@ export class StepQueue {
     ) {}
 
     public async ensureQueueForEncounter(encounter: Encounter): Promise<void> {
-        const legacyTranscription = await this.encounterRepository.findTranscriptionOf(encounter);
-        const legacyStamp = legacyTranscription == null ? null : StepQueue.legacyStampOf(legacyTranscription);
+        const existingTranscription = await this.encounterRepository.findTranscriptionOf(encounter);
+        const transcriptionStamp = existingTranscription == null ? null : StepQueue.modelStampOf(existingTranscription);
 
         for (const step of this.graph.getSteps()) {
             const existing = await this.queueItemRepository.findByEncounterAndStep(encounter.getUuid(), step.key);
@@ -42,24 +42,24 @@ export class StepQueue {
                 step.cursorUnit,
                 StepQueue.DEFAULT_EXECUTION_MODE,
             );
-            // An already-transcribed encounter never re-runs its legacy-covered
+            // An already-transcribed encounter never re-runs its already-covered
             // steps: only an invalidation (which replaces the whole transcript)
-            // replays them — legacy turns never mix with new ones.
-            if (legacyStamp != null && step.isCoveredByLegacyPull) {
+            // replays them — pre-pipeline turns never mix with new ones.
+            if (transcriptionStamp != null && step.isCoveredByExistingTranscription) {
                 item.setStatus(QueueItemStatus.Completed);
-                item.setModelVersion(legacyStamp);
+                item.setModelVersion(transcriptionStamp);
             }
             await this.queueItemRepository.persist(item);
         }
     }
 
     /** The artifact stamp of a pre-pipeline transcript (or a placeholder when
-     * the legacy row carries no identity). */
-    private static legacyStampOf(transcription: Transcription): string {
+     * the row carries no identity). */
+    private static modelStampOf(transcription: Transcription): string {
         const modelName = transcription.getModelName();
         const modelVersion = transcription.getModelVersion();
 
-        return modelName !== '' && modelVersion !== '' ? `${modelName}@${modelVersion}` : 'legacy@unknown';
+        return modelName !== '' && modelVersion !== '' ? `${modelName}@${modelVersion}` : 'unknown@unknown';
     }
 
     /** Creates the missing items of every registered step for every encounter:
@@ -73,7 +73,7 @@ export class StepQueue {
     }
 
     /** Rewinds one step, its declared descendants and the upstream steps that
-     * produced nothing (a legacy chain is rebuilt from the source of truth,
+     * produced nothing (a chain that produced nothing is rebuilt from the source of truth,
      * a fully produced one keeps its upstream output): each touched step clears
      * its persisted output, every touched item goes back to a zero cursor
      * without consumed retries, in one flush. */
@@ -101,7 +101,7 @@ export class StepQueue {
     }
 
     /** The step plus its descendants, plus the declared ancestors walked back
-     * only while they produced nothing (a legacy chain is rebuilt from the
+     * only while they produced nothing (a chain that produced nothing is rebuilt from the
      * source of truth, a produced one keeps its upstream output). */
     private async stepsToRewind(encounterId: string, key: StepKey): Promise<readonly StepKey[]> {
         const toReset = new Set<StepKey>(this.graph.computeStepsToReset(key));
@@ -112,7 +112,7 @@ export class StepQueue {
                 continue;
             }
             const upstreamStep = this.graph.getStep(upstream);
-            if (upstreamStep == null || (await upstreamStep.hasOutput(encounterId))) {
+            if (upstreamStep == null || (await upstreamStep.hasPersistedOutput(encounterId))) {
                 continue; // produced: its output stays, and so does everything behind it
             }
             toReset.add(upstream);

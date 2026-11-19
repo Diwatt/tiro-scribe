@@ -31,7 +31,7 @@ export class VadStep implements Step {
     public readonly dependsOn: readonly StepKey[] = [];
     public readonly cursorUnit = CursorUnit.Ms;
     public readonly modelVersion = VadStep.MODEL_VERSION;
-    public readonly isCoveredByLegacyPull = true;
+    public readonly isCoveredByExistingTranscription = true;
 
     public constructor(
         private readonly vadProvider: () => Promise<Vad>,
@@ -46,7 +46,7 @@ export class VadStep implements Step {
         return true;
     }
 
-    public async hasOutput(encounterId: string): Promise<boolean> {
+    public async hasPersistedOutput(encounterId: string): Promise<boolean> {
         return (await this.spokenPhraseRepository.count({ encounterId })) > 0;
     }
 

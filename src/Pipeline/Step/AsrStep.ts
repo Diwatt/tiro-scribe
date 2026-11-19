@@ -33,7 +33,7 @@ export class AsrStep implements Step {
      * invalidation key. The engine instance reports the same at runtime and it
      * is what the transcription row carries. */
     public readonly modelVersion: string;
-    public readonly isCoveredByLegacyPull = true;
+    public readonly isCoveredByExistingTranscription = true;
 
     public constructor(
         private readonly engineFactory: AsrEngineFactory,
@@ -45,7 +45,7 @@ export class AsrStep implements Step {
         this.modelVersion = engineFactory.getModelIdentity().getStamp();
     }
 
-    public async hasOutput(encounterId: string): Promise<boolean> {
+    public async hasPersistedOutput(encounterId: string): Promise<boolean> {
         return this.encounterRepository.existsTranscriptionOf(encounterId);
     }
 

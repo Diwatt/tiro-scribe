@@ -2,7 +2,7 @@ import type { EntityManager } from '@mikro-orm/sql';
 import type { SchemaMigration } from './SchemaMigration';
 
 /**
- * LegacyQueueItemsPurge - schema migration 1: the pre-step-pipeline queue_items
+ * PrePipelineQueueItemsPurge - schema migration 1: the pre-step-pipeline queue_items
  * rows were never wired to a processing step (FixtureLoader jobs of the
  * transcribe → anonymize → sync era), and every row of one encounter would
  * collide on the per-step unique index once the step column defaults in —
@@ -10,10 +10,10 @@ import type { SchemaMigration } from './SchemaMigration';
  * the step queue backfill marks already-transcribed encounters Completed
  * instead of re-running them.
  */
-export class LegacyQueueItemsPurge implements SchemaMigration {
+export class PrePipelineQueueItemsPurge implements SchemaMigration {
     public static readonly VERSION = 1;
 
-    public readonly version = LegacyQueueItemsPurge.VERSION;
+    public readonly version = PrePipelineQueueItemsPurge.VERSION;
     public readonly description = 'purge the pre-step-pipeline queue_items rows';
 
     public async run(entityManager: EntityManager): Promise<void> {

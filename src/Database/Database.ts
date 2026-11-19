@@ -12,7 +12,7 @@ import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { DatabaseException } from '@/Exception';
-import { LegacyQueueItemsPurge } from './LegacyQueueItemsPurge';
+import { PrePipelineQueueItemsPurge } from './PrePipelineQueueItemsPurge';
 import { SchemaMigrator } from './SchemaMigrator';
 import { SqlCipherConnection } from './SqlCipherConnection';
 
@@ -55,7 +55,7 @@ export class Database {
         });
         // The versioned migrations (purges, backfills) run before the additive
         // sync: an update that would collide with the stored rows must never see them.
-        await new SchemaMigrator(orm.em, [new LegacyQueueItemsPurge()], Container.get(AppLogger)).run();
+        await new SchemaMigrator(orm.em, [new PrePipelineQueueItemsPurge()], Container.get(AppLogger)).run();
         // safe: true keeps the schema sync additive — without it MikroORM drops tables
         // it does not know (probe_survival, future raw tables) on every boot.
         await orm.schema.update({ safe: true });

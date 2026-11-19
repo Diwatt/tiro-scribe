@@ -326,28 +326,28 @@ describe('StepScheduler', () => {
         expect(resumeEngine.calls).toHaveLength(expected.length - 1);
     });
 
-    describe('legacy transcribed encounter (the pre-pipeline phone)', () => {
-        const seedLegacyTranscript = async (): Promise<void> => {
-            // A legacy whole-stream transcript: the stored JSON carries no windowIndex key.
-            const legacyTurns = [
-                { id: 'legacy-turn-1', startTime: 0, endTime: 1200, text: 'ancient turn one', speakerLabel: 'unattributed', confidence: 0.9 },
-                { id: 'legacy-turn-2', startTime: 1300, endTime: 2600, text: 'ancient turn two', speakerLabel: 'unattributed', confidence: 0.9 },
+    describe('already-transcribed encounter (the pre-pipeline phone)', () => {
+        const seedExistingTranscript = async (): Promise<void> => {
+            // A whole-stream transcript from before the pipeline: the stored JSON carries no windowIndex key.
+            const existingTurns = [
+                { id: 'turn-1', startTime: 0, endTime: 1200, text: 'ancient turn one', speakerLabel: 'unattributed', confidence: 0.9 },
+                { id: 'turn-2', startTime: 1300, endTime: 2600, text: 'ancient turn two', speakerLabel: 'unattributed', confidence: 0.9 },
             ] as Transcription['speechTurns'];
             await orm.em.persist(
                 new Transcription({
                     encounterId: encounter.getUuid(),
                     modelName: 'whisper-large-v3-turbo-int8',
                     modelVersion: '8da8w-v2',
-                    speechTurns: legacyTurns,
+                    speechTurns: existingTurns,
                 }),
             );
             await orm.em.flush();
-            // The legacy items of the pre-pipeline schema were purged by the migration.
+            // The pre-pipeline items of the old schema were purged by the migration.
             await orm.em.nativeDelete(QueueItem, {});
         };
 
         it('never re-runs a transcribed encounter: the backfill creates the covered steps Completed', async () => {
-            await seedLegacyTranscript();
+            await seedExistingTranscript();
             const expectedTurns = await persistedTurns();
             expect(expectedTurns.length).toBe(2);
 
@@ -362,18 +362,18 @@ describe('StepScheduler', () => {
             const nbUnits = await buildScheduler().scheduler.runAllProcessable();
 
             expect(nbUnits).toBe(0);
-            // The legacy turns stay exactly as stored: nothing mixed in, nothing re-run.
+            // The existing turns stay exactly as stored: nothing mixed in, nothing re-run.
             expect(await persistedTurns()).toEqual(expectedTurns);
         });
 
-        it('replaces the whole transcript when asr is invalidated on a legacy encounter', async () => {
-            await seedLegacyTranscript();
+        it('replaces the whole transcript when asr is invalidated on an already-transcribed encounter', async () => {
+            await seedExistingTranscript();
             const queue = new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository);
             await queue.ensureQueueForEncounter(encounter);
 
             await queue.invalidateStep(encounter.getUuid(), StepKey.Asr);
 
-            // The legacy chain produced nothing: the whole chain is rewound, the legacy
+            // The chain produced nothing: the whole chain is rewound, the existing
             // transcript row is gone (the asr clearOutput), the steps re-run from zero.
             for (const step of [StepKey.Vad, StepKey.Windowing, StepKey.Asr]) {
                 const item = await itemOf(step);

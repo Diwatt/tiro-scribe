@@ -25,7 +25,7 @@ export class WindowingStep implements Step {
     public readonly dependsOn: readonly StepKey[] = [StepKey.Vad];
     public readonly cursorUnit = CursorUnit.WindowIndex;
     public readonly modelVersion = WindowingStep.MODEL_VERSION;
-    public readonly isCoveredByLegacyPull = true;
+    public readonly isCoveredByExistingTranscription = true;
 
     public constructor(
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
@@ -33,7 +33,7 @@ export class WindowingStep implements Step {
         private readonly logger: AppLogger,
     ) {}
 
-    public async hasOutput(encounterId: string): Promise<boolean> {
+    public async hasPersistedOutput(encounterId: string): Promise<boolean> {
         return this.asrWindowRepository.existsAtIndex(encounterId, 0);
     }
 

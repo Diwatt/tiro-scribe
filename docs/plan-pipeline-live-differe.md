@@ -161,9 +161,9 @@ Changements de schéma (réalisés au lot (a)) :
 - **Sort des QueueItem existants** : purge one-shot par la migration versionnée 1 (§ 7.1) — les
   lignes pré-pipeline n'étaient branchées à aucun traitement (seule source : `FixtureLoader`).
 - **Séances déjà transcrites (backfill)** : l'ancienne chaîne `EncounterTranscribe` a produit une
-  transcription complète — l'étape le déclare (`isCoveredByLegacyPull`) et la file crée ses items
-  **Completed**, `modelVersion` = `Transcription.modelName@modelVersion` (ou `legacy@unknown`).
-  Ces séances **ne retranscrivent jamais au backfill** : les turns legacy (sans `windowIndex`)
+  transcription complète — l'étape le déclare (`isCoveredByExistingTranscription`) et la file crée ses items
+  **Completed**, `modelVersion` = `Transcription.modelName@modelVersion` (ou `unknown@unknown`).
+  Ces séances **ne retranscrivent jamais au backfill** : les turns pré-pipeline (sans `windowIndex`)
   ne se mélangent jamais aux nouveaux. Une retranscription passe uniquement par l'invalidation
   (§ 7), qui remplace toute la transcription.
 - **Schéma additif suffisant ?** Oui pour les colonnes et les tables nouvelles — mais PAS pour
@@ -175,8 +175,8 @@ Changements de schéma (réalisés au lot (a)) :
 Chaque sortie porte la `modelVersion` qui l'a produit (SpeechTurn, carte, VoiceFrames). Le
 rembobinage est **calculé depuis le graphe déclaré** (`StepGraph.computeStepsToReset` : l'étape
 et tous ses descendants), pas écrit dans une table : changer une version remet à zéro toute la
-chaîne aval. Le rewind remonte aussi les **ancêtres qui n'ont rien produit** (`hasOutput` par
-séance) — une chaîne legacy (backfill Completed, sorties absentes) est reconstruite depuis la
+chaîne aval. Le rewind remonte aussi les **ancêtres qui n'ont rien produit** (`hasPersistedOutput` par
+séance) — une chaîne sans sortie (backfill Completed, sorties absentes) est reconstruite depuis la
 source de vérité, une chaîne produite garde son amont. Chaque étape touchée efface sa table
 typée (`clearOutput`), chaque item repasse Pending/curseur 0 sans consommer de retry, un seul
 flush. Cas types (le calcul couvre ces cas, la table est une illustration) :
@@ -202,11 +202,11 @@ dans **une transaction qui incrément aussi `user_version`** — un boot tué ga
 migration et sa version, soit l'ancien état ; rejouer une base à jour n'applique rien ;
 - puis `schema.update({ safe: true })` reste le chemin **additif** (colonnes, tables,
 index) — jamais de reconstruction ;
-- migration 1 = `LegacyQueueItemsPurge` : si `queue_items` n'a pas la colonne `step`, purge des
+- migration 1 = `PrePipelineQueueItemsPurge` : si `queue_items` n'a pas la colonne `step`, purge des
 lignes pré-pipeline (jamais de conversion), pour que l'index unique se crée sans conflit.
 
 Registre des étapes : chaque `Step` est auto-décrit (`key`, `dependsOn`, `cursorUnit`,
-`modelVersion`, `isCoveredByLegacyPull`, `hasOutput`, `isUnitReady`, `run`, `clearOutput`) et le
+`modelVersion`, `isCoveredByExistingTranscription`, `hasPersistedOutput`, `isUnitReady`, `run`, `clearOutput`) et le
 `StepGraph` valide le graphe au démarrage (doublon, dépendance inconnue, cycle) et fournit
 l'ordre et la closure d'invalidation. Le scheduler et la file ne connaissent aucune étape par
 son nom — un test d'architecture (`StepGraphNeutrality`) l'interdit — et
