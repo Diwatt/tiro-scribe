@@ -14,6 +14,7 @@ import { ComputeBudgetReport } from '@/Pipeline/ComputeBudget/Data/ComputeBudget
 import { DeferredComputeBudget } from '@/Pipeline/ComputeBudget/DeferredComputeBudget';
 import { NowComputeBudget } from '@/Pipeline/ComputeBudget/NowComputeBudget';
 import { LoadedModelStore, type ModelLoader } from '@/Pipeline/ComputeBudget/LoadedModelStore';
+import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
 import { DeferredReason, RefusedReason } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import { ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { StepRequirements } from '@/Pipeline/ComputeBudget/Data/StepRequirements';
@@ -56,8 +57,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new BudgetPolicyDecisionMaker(preferencesOf(true)),
                 clock,
-                new LoadedModelStore(new CountingLoader()),
-                async () => false,
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, clock, DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -80,8 +80,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new BudgetPolicyDecisionMaker(preferencesOf(true)),
                 clock,
-                new LoadedModelStore(new CountingLoader()),
-                async () => false,
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, clock, DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -102,8 +101,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new BudgetPolicyDecisionMaker(preferencesOf(true)),
                 clock,
-                new LoadedModelStore(new CountingLoader()),
-                async () => false,
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, clock, DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -120,7 +118,11 @@ describe('ComputeBudget', () => {
         it('the now budget never defers for a pause', async () => {
             const clock = new FakeBudgetClock();
             const signals = new FakeDeviceSignals(nominalSnapshot());
-            const budget = new NowComputeBudget(signals, clock, new LoadedModelStore(new CountingLoader()), async () => false, makeLogger());
+            const budget = new NowComputeBudget(
+                signals,
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, clock, NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
 
             const granted = await budget.request(noModelNeeds());
             await budget.report(StepKey.Vad, ComputeBudgetReport.create(20000, true));
@@ -138,7 +140,11 @@ describe('ComputeBudget', () => {
             const signals = new FakeDeviceSignals(
                 DeviceSignalSnapshot.create(ThermalStatus.Severe, null, false, true, false, roomyMemory()),
             );
-            const budget = new NowComputeBudget(signals, new FakeBudgetClock(), new LoadedModelStore(new CountingLoader()), async () => false, makeLogger());
+            const budget = new NowComputeBudget(
+                signals,
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
 
             const answer = await budget.request(noModelNeeds());
 
@@ -150,7 +156,11 @@ describe('ComputeBudget', () => {
             const signals = new FakeDeviceSignals(
                 DeviceSignalSnapshot.create(ThermalStatus.Nominal, null, true, true, false, roomyMemory()),
             );
-            const budget = new NowComputeBudget(signals, new FakeBudgetClock(), new LoadedModelStore(new CountingLoader()), async () => false, makeLogger());
+            const budget = new NowComputeBudget(
+                signals,
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
 
             const answer = await budget.request(noModelNeeds());
 
@@ -163,7 +173,11 @@ describe('ComputeBudget', () => {
         it('a missing model loads once and stays loaded across requests', async () => {
             const loader = new CountingLoader();
             const signals = new FakeDeviceSignals(nominalSnapshot());
-            const budget = new NowComputeBudget(signals, new FakeBudgetClock(), new LoadedModelStore(loader), async () => false, makeLogger());
+            const budget = new NowComputeBudget(
+                signals,
+                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
 
             const granted = await budget.request(asrNeeds());
             const models = granted.getModels();
@@ -181,7 +195,11 @@ describe('ComputeBudget', () => {
             const signals = new FakeDeviceSignals(
                 DeviceSignalSnapshot.create(ThermalStatus.Nominal, null, false, true, false, memoryOf(1_000_000_000)),
             );
-            const budget = new NowComputeBudget(signals, new FakeBudgetClock(), new LoadedModelStore(loader), async () => false, makeLogger());
+            const budget = new NowComputeBudget(
+                signals,
+                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
 
             const answer = await budget.request(asrNeeds());
 
@@ -195,7 +213,11 @@ describe('ComputeBudget', () => {
             const signals = new FakeDeviceSignals(
                 DeviceSignalSnapshot.create(ThermalStatus.Nominal, null, false, true, false, null),
             );
-            const budget = new NowComputeBudget(signals, new FakeBudgetClock(), new LoadedModelStore(loader), async () => false, makeLogger());
+            const budget = new NowComputeBudget(
+                signals,
+                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
 
             const answer = await budget.request(asrNeeds());
 
@@ -208,7 +230,11 @@ describe('ComputeBudget', () => {
             const signals = new FakeDeviceSignals(
                 DeviceSignalSnapshot.create(ThermalStatus.Nominal, null, false, true, false, memoryOf(2_400_000_000)),
             );
-            const budget = new NowComputeBudget(signals, new FakeBudgetClock(), new LoadedModelStore(loader), async () => false, makeLogger());
+            const budget = new NowComputeBudget(
+                signals,
+                new UnitProvisioner(new LoadedModelStore(loader), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
 
             const grantedA = await budget.request(StepRequirements.create('model-a', 2_000_000_000, false));
             expect(grantedA.isGranted()).toBe(true);
@@ -239,7 +265,11 @@ describe('ComputeBudget', () => {
     describe('the compute target', () => {
         it('the accelerator is taken when the step declares it possible and it is available', async () => {
             const signals = new FakeDeviceSignals(nominalSnapshot());
-            const budget = new NowComputeBudget(signals, new FakeBudgetClock(), new LoadedModelStore(new CountingLoader()), async () => true, makeLogger());
+            const budget = new NowComputeBudget(
+                signals,
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => true, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
 
             const answer = await budget.request(StepRequirements.create(null, 0, true));
 
@@ -249,7 +279,11 @@ describe('ComputeBudget', () => {
 
         it('an accelerator demand with no available accelerator still grants on cpu', async () => {
             const signals = new FakeDeviceSignals(nominalSnapshot());
-            const budget = new NowComputeBudget(signals, new FakeBudgetClock(), new LoadedModelStore(new CountingLoader()), async () => false, makeLogger());
+            const budget = new NowComputeBudget(
+                signals,
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => false, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
 
             const answer = await budget.request(StepRequirements.create(null, 0, true));
 
@@ -260,7 +294,11 @@ describe('ComputeBudget', () => {
         it('a step without the accelerator possibility never reaches the probe', async () => {
             const signals = new FakeDeviceSignals(nominalSnapshot());
             const probe = jest.fn(async () => true);
-            const budget = new NowComputeBudget(signals, new FakeBudgetClock(), new LoadedModelStore(new CountingLoader()), probe, makeLogger());
+            const budget = new NowComputeBudget(
+                signals,
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), probe, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
 
             const answer = await budget.request(StepRequirements.create(null, 0, false));
 
@@ -271,7 +309,11 @@ describe('ComputeBudget', () => {
 
         it('the target always carries the only allowed thread count', async () => {
             const signals = new FakeDeviceSignals(nominalSnapshot());
-            const budget = new NowComputeBudget(signals, new FakeBudgetClock(), new LoadedModelStore(new CountingLoader()), async () => true, makeLogger());
+            const budget = new NowComputeBudget(
+                signals,
+                new UnitProvisioner(new LoadedModelStore(new CountingLoader()), async () => true, new FakeBudgetClock(), NowComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
 
             const answer = await budget.request(StepRequirements.create(null, 0, true));
 
