@@ -224,7 +224,7 @@ describe('PipelineWorker', () => {
 
         const nbUnits = await worker.processPending();
 
-        expect(nbUnits).toBe(13); // 5 vad units (4 runs + the closing one) + 4 windowing + 4 asr
+        expect(nbUnits).toBe(9); // 1 vad slice unit (the stream fits one slice, runs and tail included) + 4 windowing + 4 asr
         const vad = await itemOf(StepKey.Vad);
         const plan = await itemOf(StepKey.Windowing);
         const asr = await itemOf(StepKey.Asr);
@@ -249,7 +249,7 @@ describe('PipelineWorker', () => {
 
         const nbUnits = await buildWorker().worker.processPending();
 
-        expect(nbUnits).toBe(13);
+        expect(nbUnits).toBe(9);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getNbRetries()).toBe(2);
     });
@@ -346,7 +346,7 @@ describe('PipelineWorker', () => {
         const nbUnits = await worker.processPending();
 
         // vad + plan succeeded; asr attempted until its retry budget ran out
-        expect(nbUnits).toBe(12);
+        expect(nbUnits).toBe(8);
         const asr = await itemOf(StepKey.Asr);
         expect(asr.getStatus()).toBe(QueueItemStatus.Failed);
         expect(asr.getNbRetries()).toBe(3);
@@ -511,7 +511,7 @@ describe('PipelineWorker', () => {
 
             const nbUnits = await buildWorker().worker.processPending();
 
-            expect(nbUnits).toBe(13);
+            expect(nbUnits).toBe(9);
             const turns = await persistedTurns();
             expect(turns.length).toBeGreaterThan(0);
             for (const turn of turns) {
