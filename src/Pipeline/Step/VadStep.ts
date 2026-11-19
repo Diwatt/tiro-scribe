@@ -1,98 +1,122 @@
 import type { AppLogger } from '@/Core/AppLogger';
-import { CursorUnit } from '@/Entity/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
-import type { QueueItem } from '@/Entity/QueueItem';
+import { CursorUnit } from '@/Entity/CursorUnit';
+import { PipelineException } from '@/Exception';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { StepKey } from '@/Entity/StepKey';
 import type { Vad } from '@/InferenceModel/Model';
 import type { PcmSampleConverter } from '@/Math';
+import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
+import type { BorrowedModels } from '../ComputeBudget/BorrowedModels';
+import type { ComputeTarget } from '../ComputeBudget/ComputeTarget';
+import { UnitNeeds } from '../ComputeBudget/UnitNeeds';
 import { AsrInputSource } from '../AsrInputSource';
 import type { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
 import { PipelineTimings } from '../PipelineTimings';
-import type { ThrottleStopToken } from '../ComputeBudget/ThrottleStopToken';
 import type { Step } from './Step';
-import { StepResult } from './StepResult';
 
 /**
  * VadStep - the deferred vad pass: pulls the encrypted recording through the
  * exact production stack (VadWindowFramer + Silero VAD + AudioCutter) and
  * persists every closed run as a SpokenPhrase. The pull is deterministic from a
- * fresh VAD state, so a resume replays the stream from the beginning once —
+ * fresh VAD state, so a resume replays the stream from the beginning once -
  * inputs already persisted (endMs <= cursor) are discarded, later ones are
- * written — and the final card is identical to an uninterrupted run, to the
- * millisecond. The cursor is the end of the last closed run, and each checkpoint
- * writes the run and the cursor in one Unit of Work.
+ * written - and the final card is identical to an uninterrupted run, to the
+ * millisecond. The cursor is the covered file duration: the pass always pulls
+ * the whole stream, so "the file is not covered yet" is the persisted judge of
+ * a ready unit.
  */
 export class VadStep implements Step {
-    /** Constant until the model catalogue carries the artifact identity (T2). */
+    public static readonly MODEL_ID = 'vad-silero-v5';
     public static readonly MODEL_VERSION = 'silero-vad@5';
+    /** [TO BE CALIBRATED ON DEVICE] runtime plus model headroom. */
+    public static readonly ESTIMATED_RAM_BYTES = 64_000_000;
 
     public readonly key = StepKey.Vad;
     public readonly dependsOn: readonly StepKey[] = [];
     public readonly cursorUnit = CursorUnit.Ms;
     public readonly modelVersion = VadStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
+    public readonly needs: UnitNeeds = UnitNeeds.create(VadStep.MODEL_ID, VadStep.ESTIMATED_RAM_BYTES, false);
 
     public constructor(
-        private readonly vadProvider: () => Promise<Vad>,
         private readonly sampleConverter: PcmSampleConverter,
         private readonly cutterPolicy: AudioCutterPolicy,
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
+        private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
     ) {}
 
-    /** The pass itself decides from the stream, not from a cursor. */
-    public async isUnitReady(_encounterId: string, _fromOffset: number): Promise<boolean> {
-        return true;
+    public async isUnitReady(encounterId: string, fromOffset: number): Promise<boolean> {
+        const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
+
+        return encounter != null && encounter.getTotalDuration() > fromOffset;
     }
 
     public async hasPersistedOutput(encounterId: string): Promise<boolean> {
         return (await this.spokenPhraseRepository.count({ encounterId })) > 0;
     }
 
-    public async run(
-        encounter: Encounter,
-        queueItem: QueueItem,
-        fromOffset: number,
-        stopToken: ThrottleStopToken,
-    ): Promise<StepResult> {
-        const vad = await this.vadProvider();
+    public async runUnit(
+        encounterId: string,
+        cursor: number,
+        _target: ComputeTarget,
+        models: BorrowedModels,
+        signal: AbortSignal,
+    ): Promise<number> {
+        const vad = models.get<Vad>(VadStep.MODEL_ID);
+        const encounter = await this.requireEncounter(encounterId);
         const inputSource = new AsrInputSource(vad, this.sampleConverter, this.cutterPolicy);
         const timings = new PipelineTimings();
-        let newOffset = fromOffset;
-        let isComplete = true;
 
-        for await (const asrInput of inputSource.pull(queueItem.getEncryptedAudioPath(), timings)) {
-            if (asrInput.endMs <= fromOffset) {
+        for await (const asrInput of inputSource.pull(this.encryptedPathOf(encounter), timings)) {
+            if (asrInput.endMs <= cursor) {
                 continue; // already persisted before the interruption: replayed only to rebuild the VAD state
             }
-            if (stopToken.isStopRequested()) {
-                isComplete = false; // the replay re-pulls the stream from the start, so stopping here is safe
-                break;
+            if (signal.aborted) {
+                return cursor; // aborted: the interrupted pass persists nothing more, the replay is idempotent
             }
-            const run = SpokenPhrase.create(encounter.getUuid(), asrInput.startMs, asrInput.endMs, this.modelVersion);
-            const em = this.spokenPhraseRepository.getEntityManager();
-            em.persist(run);
-            queueItem.setProcessingOffset(asrInput.endMs);
-            queueItem.setModelVersion(this.modelVersion);
-            await em.flush(); // one run + the cursor in one Unit of Work
-            newOffset = asrInput.endMs;
+            // the deterministic bounds replace the rows of the same range, so a replay never duplicates a run
+            await this.spokenPhraseRepository.replacePhrasesStartingBetween(
+                encounterId,
+                asrInput.startMs,
+                asrInput.endMs,
+                [SpokenPhrase.create(encounterId, asrInput.startMs, asrInput.endMs, this.modelVersion)],
+            );
         }
 
         this.logger.debug('[VadStep] pass done', {
-            encounterUuid: encounter.getUuid(),
-            cursorMs: newOffset,
+            encounterUuid: encounterId,
+            coveredMs: encounter.getTotalDuration(),
             decryptMs: timings.getDecryptMs(),
             vadMs: timings.getVadMs(),
         });
 
-        return StepResult.create(newOffset, isComplete);
+        return encounter.getTotalDuration();
     }
 
     /** The phrase map is rebuilt from the recording, the source of truth: an
      * invalidation replay deletes the rows and re-pulls the whole stream. */
     public async clearOutput(encounterId: string): Promise<void> {
         await this.spokenPhraseRepository.getEntityManager().nativeDelete(SpokenPhrase, { encounterId });
+    }
+
+    private async requireEncounter(encounterId: string): Promise<Encounter> {
+        const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
+        if (encounter == null) {
+            throw new PipelineException(`The vad step found no encounter ${encounterId}`);
+        }
+
+        return encounter;
+    }
+
+    private encryptedPathOf(encounter: Encounter): string {
+        const encryptedPath = encounter.getEncryptedAudioPaths()[0];
+        if (encryptedPath == null || encryptedPath === '') {
+            throw new PipelineException(`The encounter ${encounter.getUuid()} carries no encrypted audio path`);
+        }
+
+        return encryptedPath;
     }
 }

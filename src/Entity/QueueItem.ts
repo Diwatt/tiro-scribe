@@ -3,7 +3,7 @@
  * (one item per encounter+step, unique index). Tracks the step, the execution
  * mode and the resume cursor (processingOffset in cursorUnit) so a killed run
  * resumes where it stopped. Created by StepQueue, claimed and checkpointed
- * by StepScheduler.
+ * by PipelineWorker.
  */
 
 import { defineEntity, p } from '@mikro-orm/core';

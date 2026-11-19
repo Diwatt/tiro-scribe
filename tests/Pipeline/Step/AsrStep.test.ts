@@ -1,8 +1,8 @@
 /**
- * AsrStep tests: one engine session transcribes every planned window from the
- * resume cursor over ONE sequential stream pass; turns + cursor are persisted
- * in one Unit of Work per window; a mid-window kill resumes at the failed
- * window and never re-transcribes finished ones.
+ * AsrStep tests: one slot transcribes every planned window from the resume
+ * cursor over ONE sequential stream read, borrowing the engine from the
+ * budget; the turns are persisted per window and a mid-window kill resumes
+ * idempotently (the turns of a window are replaced, never duplicated).
  */
 
 import { ENTITY_CLASSES } from '@/Entity';
@@ -15,7 +15,7 @@ import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
-import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import type { AsrEngine } from '@/InferenceModel/Asr';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PipelineException } from '@/Exception';
@@ -23,11 +23,12 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
-import { ThrottleStopToken } from '@/Pipeline/ComputeBudget/ThrottleStopToken';
+import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../../helpers/mikroOrm';
-import { StepTestEngine, StepTestEngineFactory, StepTestReader, makeStreamChunks } from './StepTestHarness';
+import { StepTestEngine, StepTestReader, makeStreamChunks } from './StepTestHarness';
 
 const mockReader = { current: null as StepTestReader | null };
 
@@ -48,7 +49,6 @@ describe('AsrStep', () => {
     let item: QueueItem;
     let asrWindowRepository: AsrWindowRepository;
     let encounterRepository: EncounterRepository;
-    let queueItemRepository: QueueItemRepository;
 
     beforeEach(async () => {
         orm = await createTestOrm(ENTITY_CLASSES);
@@ -73,7 +73,6 @@ describe('AsrStep', () => {
 
         asrWindowRepository = em.getRepository(AsrWindow) as unknown as AsrWindowRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
-        queueItemRepository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
         // Every open gets a fresh reader: each step run opens the recording on its own, as in production.
         (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {
             const reader = new StepTestReader(STREAM_CHUNKS);
@@ -86,23 +85,32 @@ describe('AsrStep', () => {
         await orm.close(true);
     });
 
-    const makeStep = (engine: StepTestEngine): AsrStep =>
-        new AsrStep(new StepTestEngineFactory(engine), new PcmSampleConverter(), asrWindowRepository, encounterRepository, makeLogger());
+    const makeStep = (): AsrStep =>
+        new AsrStep(new PcmSampleConverter(), asrWindowRepository, encounterRepository, makeLogger());
 
-    it('transcribes every window once and checkpoints turns + cursor per window', async () => {
+    const runSlot = async (step: AsrStep, engine: AsrEngine, cursor: number): Promise<number> => {
+        const models = BorrowedModels.create(new Map([[AsrStep.MODEL_ID, engine]]));
+
+        return step.runUnit(
+            encounter.getUuid(),
+            cursor,
+            ComputeTarget.create(ExecutionBackend.Cpu),
+            models,
+            new AbortController().signal,
+        );
+    };
+
+    it('transcribes every window once, persists the turns per window and never disposes the borrowed engine', async () => {
         const engine = new StepTestEngine(['one', 'two', 'three']);
         const disposeSpy = jest.spyOn(engine, 'dispose');
-        const step = makeStep(engine);
+        const step = makeStep();
 
-        const outcome = await step.run(encounter, item, 0, new ThrottleStopToken());
+        const newCursor = await runSlot(step, engine, 0);
 
-        expect(outcome.newOffset).toBe(3);
-        expect(outcome.isStepComplete).toBe(true);
-        expect(item.getProcessingOffset()).toBe(3);
-        expect(item.getModelVersion()).toBe(engine.getProfile().identity.getStamp());
-        expect(item.getProgressPercent()).toBe(100);
+        expect(newCursor).toBe(3);
         expect(engine.calls.map((call) => call.durationMs)).toEqual([1000, 1000, 1000]);
-        expect(disposeSpy).toHaveBeenCalledTimes(1);
+        // the engine is borrowed: its lifecycle belongs to the budget, not to the slot
+        expect(disposeSpy).not.toHaveBeenCalled();
 
         const row = await encounterRepository.findTranscriptionOf(encounter);
         expect(row).not.toBeNull();
@@ -114,23 +122,21 @@ describe('AsrStep', () => {
 
     it('never re-transcribes finished windows on resume and ends with the uninterrupted transcript', async () => {
         const referenceEngine = new StepTestEngine(['one', 'two', 'three']);
-        await makeStep(referenceEngine).run(encounter, item, 0, new ThrottleStopToken());
+        await runSlot(makeStep(), referenceEngine, 0);
         const expected = (await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? [];
 
         // Fresh transcription + cursor 0: the engine dies during window 2.
         await orm.em.nativeDelete(Transcription, {});
-        item.setProcessingOffset(0);
         await orm.em.flush();
 
         const killedEngine = new StepTestEngine(['one', 'two', 'three']);
         killedEngine.failAtCall = 2;
-        await expect(makeStep(killedEngine).run(encounter, item, 0, new ThrottleStopToken())).rejects.toThrow('engine killed mid-window');
-        expect(item.getProcessingOffset()).toBe(1);
+        await expect(runSlot(makeStep(), killedEngine, 0)).rejects.toThrow('engine killed mid-window');
         const afterKill = (await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? [];
         expect(afterKill.map((turn) => turn.windowIndex)).toEqual([0]);
 
         const resumeEngine = new StepTestEngine(['two', 'three']);
-        await makeStep(resumeEngine).run(encounter, item, item.getProcessingOffset(), new ThrottleStopToken());
+        await runSlot(makeStep(), resumeEngine, 1);
 
         const turns = (await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? [];
         expect(turns.map((turn) => [turn.windowIndex, turn.text])).toEqual(expected.map((turn) => [turn.windowIndex, turn.text]));
@@ -139,9 +145,9 @@ describe('AsrStep', () => {
         expect(resumeEngine.calls).toHaveLength(2);
     });
 
-    it('keeps the persisted cursor at the last finished window when the checkpoint flush fails', async () => {
+    it('keeps the persisted turns at the last finished window when the checkpoint flush fails', async () => {
         const engine = new StepTestEngine(['one', 'two', 'three']);
-        const step = makeStep(engine);
+        const step = makeStep();
         let flushCount = 0;
         const originalFlush = orm.em.flush.bind(orm.em);
         const flushSpy = jest.spyOn(orm.em, 'flush').mockImplementation(async () => {
@@ -153,14 +159,12 @@ describe('AsrStep', () => {
             return originalFlush();
         });
 
-        await expect(step.run(encounter, item, 0, new ThrottleStopToken())).rejects.toThrow('checkpoint flush failed');
+        await expect(runSlot(step, engine, 0)).rejects.toThrow('checkpoint flush failed');
         flushSpy.mockRestore();
 
-        // The database never saw the second checkpoint: the persisted cursor and turns stop at window 0,
-        // even though the in-memory entity was already mutated (a killed process restarts from what is stored).
+        // The database never saw the second checkpoint: the persisted turns stop at window 0
+        // (the cursor checkpoint belongs to the worker, after the slot).
         const freshEm = orm.em.fork();
-        const persisted = await freshEm.findOne(QueueItem, { encounterId: encounter.getUuid(), step: StepKey.Asr });
-        expect(persisted?.getProcessingOffset()).toBe(1);
         const freshRow = await freshEm.findOne(Transcription, { encounterId: encounter.getUuid() });
         expect((freshRow?.getSpeechTurns() ?? []).map((turn) => turn.windowIndex)).toEqual([0]);
     });
@@ -169,10 +173,15 @@ describe('AsrStep', () => {
         await orm.em.nativeDelete(AsrWindow, {});
         await orm.em.persist(AsrWindow.create(encounter.getUuid(), 0, 0, 5000));
         await orm.em.flush();
-        item.setProcessingOffset(0);
-        await orm.em.flush();
 
         const engine = new StepTestEngine(['one']);
-        await expect(makeStep(engine).run(encounter, item, 0, new ThrottleStopToken())).rejects.toBeInstanceOf(PipelineException);
+        await expect(runSlot(makeStep(), engine, 0)).rejects.toBeInstanceOf(PipelineException);
+    });
+
+    it('declares its model needs to the budget', () => {
+        const step = makeStep();
+
+        expect(step.needs.modelId).toBe(AsrStep.MODEL_ID);
+        expect(step.needs.canUseAccelerator).toBe(false);
     });
 });

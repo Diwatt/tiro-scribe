@@ -1,10 +1,10 @@
 /**
- * StepScheduler tests: the claim/run/checkpoint loop over the real steps.
+ * PipelineWorker tests: the claim/run/checkpoint loop over the real steps.
  * Orphan Running claims reset without consuming a retry; units are gated per
  * cursor (asr runs as soon as its window row exists, even with plan pending);
  * an item only completes when its upstream step completed; a failed unit
  * consumes one retry per attempt; and a mid-window kill resumes into the exact
- * uninterrupted transcript, every window transcribed exactly once.
+ * uninterrupted transcript, replaying the interrupted slot idempotently.
  */
 
 import { ENTITY_CLASSES } from '@/Entity';
@@ -18,18 +18,22 @@ import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
-import type { AsrEngine } from '@/InferenceModel/Asr';
 import { PcmSampleConverter } from '@/Math';
-import { AsrStep, StepQueue, StepGraph, StepScheduler, VadStep, WindowingStep, DefaultBudgetPreferences, BudgetPolicy, ThrottleStopToken } from '@/Pipeline';
+import { AsrStep, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, DefaultBudgetPreferences, BudgetPolicy } from '@/Pipeline';
+import type { ModelLoader } from '@/Pipeline';
+import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/ComputeTarget';
+import { LoadedModelStore } from '@/Pipeline/ComputeBudget/LoadedModelStore';
+import { DosedComputeBudget } from '@/Pipeline/ComputeBudget/DosedComputeBudget';
+import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../helpers/mikroOrm';
-import { FakeDeviceSignals, FakeBudgetClock, nominalSnapshot } from './ComputeBudget/ComputeBudgetTestHarness';
+import { FakeBudgetClock, FakeDeviceSignals, nominalSnapshot } from './ComputeBudget/ComputeBudgetTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
 
@@ -42,19 +46,38 @@ jest.mock('secure-recorder', () => ({
 const mockReader = { current: null as StepTestReader | null };
 
 const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
+const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * WINDOW_MS;
 const STREAM_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
 const ALL_WINDOW_TEXTS = Array.from({ length: 20 }, (_, index) => `turn ${index}`);
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
-describe('StepScheduler', () => {
+/** The scripted ASR engine the TestModelLoader hands out as the borrowed asr model. */
+const engineRef = { current: new StepTestEngine(Array.from({ length: 20 }, (_, index) => `turn ${index}`)) };
+
+/** Loads the scripted engines the steps borrow from the budget. */
+class TestModelLoader implements ModelLoader {
+    public async load(modelId: string): Promise<unknown> {
+        if (modelId === VadStep.MODEL_ID) {
+            return new StepTestVad(SPEC_PROBABILITIES).asVad();
+        }
+        if (modelId === AsrStep.MODEL_ID) {
+            return engineRef.current;
+        }
+
+        throw new Error(`no test model for ${modelId}`);
+    }
+
+    public async unload(): Promise<void> {}
+}
+
+describe('PipelineWorker', () => {
     let orm: InstanceType<typeof MikroORM>;
     let encounter: Encounter;
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
     let asrWindowRepository: AsrWindowRepository;
-    let engineRef: { current: StepTestEngine };
 
     const itemOf = async (step: StepKey): Promise<QueueItem> => {
         const item = await queueItemRepository.findByEncounterAndStep(encounter.getUuid(), step);
@@ -66,41 +89,30 @@ describe('StepScheduler', () => {
     };
 
     const buildRealSteps = (): Step[] => [
-        new VadStep(
-            () => Promise.resolve(new StepTestVad(SPEC_PROBABILITIES).asVad()),
-            new PcmSampleConverter(),
-            TEST_POLICY,
-            spokenPhraseRepository,
-            makeLogger(),
-        ),
+        new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
         new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
-        new AsrStep(
-            {
-                getModelIdentity: () => engineRef.current.getProfile().identity,
-                create: (): Promise<AsrEngine> => Promise.resolve(engineRef.current),
-            },
-            new PcmSampleConverter(),
-            asrWindowRepository,
-            encounterRepository,
-            makeLogger(),
-        ),
+        new AsrStep(new PcmSampleConverter(), asrWindowRepository, encounterRepository, makeLogger()),
     ];
 
-    const buildScheduler = (extraSteps: readonly Step[] = []): { scheduler: StepScheduler; asrStep: AsrStep } => {
+    const buildWorker = (extraSteps: readonly Step[] = []): { worker: PipelineWorker; asrStep: AsrStep } => {
         const steps = buildRealSteps();
         const registry = new StepGraph([...steps, ...extraSteps]);
-        const clock = new FakeBudgetClock();
-        const signals = new FakeDeviceSignals(nominalSnapshot());
 
         return {
-            scheduler: new StepScheduler(
+            worker: new PipelineWorker(
                 registry,
                 queueItemRepository,
                 encounterRepository,
+                new DosedComputeBudget(
+                    new FakeDeviceSignals(nominalSnapshot()),
+                    new BudgetPolicy(new DefaultBudgetPreferences()),
+                    new FakeBudgetClock(),
+                    new LoadedModelStore(new TestModelLoader()),
+                    async () => false,
+                    makeLogger(),
+                ),
+                new FakeBudgetClock(),
                 makeLogger(),
-                signals,
-                new BudgetPolicy(new DefaultBudgetPreferences()),
-                clock,
             ),
             asrStep: steps[2] as AsrStep,
         };
@@ -137,6 +149,7 @@ describe('StepScheduler', () => {
         const therapist = new Therapist({});
         await em.persist(therapist);
         encounter = new Encounter({ encryptedAudioPaths: ['/audio/session.dat'], therapistId: therapist.uuid, languageTag: 'fr' });
+        encounter.setTotalDuration(STREAM_DURATION_MS);
         await em.persist(encounter);
         await em.flush();
 
@@ -144,7 +157,7 @@ describe('StepScheduler', () => {
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         asrWindowRepository = em.getRepository(AsrWindow) as unknown as AsrWindowRepository;
-        engineRef = { current: new StepTestEngine(ALL_WINDOW_TEXTS) };
+        engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
         await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository).ensureQueueForEncounter(encounter);
         await em.flush();
 
@@ -161,9 +174,9 @@ describe('StepScheduler', () => {
     });
 
     it('runs the whole chain once and completes every step with its model version', async () => {
-        const { scheduler } = buildScheduler();
+        const { worker } = buildWorker();
 
-        const nbUnits = await scheduler.runAllProcessable();
+        const nbUnits = await worker.processPending();
 
         expect(nbUnits).toBe(3);
         const vad = await itemOf(StepKey.Vad);
@@ -174,8 +187,7 @@ describe('StepScheduler', () => {
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(vad.getModelVersion()).toBe(VadStep.MODEL_VERSION);
         expect(plan.getModelVersion()).toBe(WindowingStep.MODEL_VERSION);
-        expect(asr.getModelVersion()).toBe(engineRef.current.getProfile().identity.getStamp());
-        expect(asr.getProgressPercent()).toBe(100);
+        expect(asr.getModelVersion()).toBe(AsrStep.MODEL_VERSION);
 
         const windows = await asrWindowRepository.findByEncounter(encounter.getUuid());
         const turns = await persistedTurns();
@@ -189,7 +201,7 @@ describe('StepScheduler', () => {
         asr.setNbRetries(2);
         await orm.em.flush();
 
-        const nbUnits = await buildScheduler().scheduler.runAllProcessable();
+        const nbUnits = await buildWorker().worker.processPending();
 
         expect(nbUnits).toBe(3);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
@@ -199,11 +211,11 @@ describe('StepScheduler', () => {
     it('runs the asr unit as soon as its window exists at the cursor, even with the windowing step still pending', async () => {
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
-        vad.setProcessingOffset(SPEC_PROBABILITIES.length * WINDOW_MS);
+        vad.setProcessingOffset(STREAM_DURATION_MS);
         await orm.em.persist(AsrWindow.create(encounter.getUuid(), 0, 0, 1000));
         await orm.em.flush();
 
-        const nbUnits = await buildScheduler().scheduler.runAllProcessable();
+        const nbUnits = await buildWorker().worker.processPending();
 
         // plan had nothing to emit (no speech runs yet): only the asr unit ran
         expect(nbUnits).toBe(1);
@@ -224,7 +236,7 @@ describe('StepScheduler', () => {
         await orm.em.persist(SpokenPhrase.create(encounter.getUuid(), 0, 1000, VadStep.MODEL_VERSION));
         await orm.em.flush();
 
-        await buildScheduler().scheduler.runAllProcessable();
+        await buildWorker().worker.processPending();
 
         expect((await itemOf(StepKey.Windowing)).getStatus()).toBe(QueueItemStatus.Completed);
         const asr = await itemOf(StepKey.Asr);
@@ -235,9 +247,9 @@ describe('StepScheduler', () => {
     it('marks the item failed and consumes one retry per failed attempt until the budget is out', async () => {
         engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
         engineRef.current.failFromCall = 1;
-        const { scheduler } = buildScheduler();
+        const { worker } = buildWorker();
 
-        const nbUnits = await scheduler.runAllProcessable();
+        const nbUnits = await worker.processPending();
 
         // vad + plan succeeded; asr attempted until its retry budget ran out
         expect(nbUnits).toBe(5);
@@ -252,7 +264,7 @@ describe('StepScheduler', () => {
 
     it('schedules and runs a step added to the registry later, without redoing anything else', async () => {
         // the encounter is processed end to end with the three known steps
-        await buildScheduler().scheduler.runAllProcessable();
+        await buildWorker().worker.processPending();
         const vadItem = await itemOf(StepKey.Vad);
         const asrItem = await itemOf(StepKey.Asr);
         const vadOffsetBefore = vadItem.getProcessingOffset();
@@ -260,16 +272,17 @@ describe('StepScheduler', () => {
         const expectedTurns = await persistedTurns();
         expect(expectedTurns.length).toBeGreaterThan(0);
 
-        // a later build registers an enrichment step consuming the asr output
+        // a later build registers an enrichment step consuming the asr output: its single unit
+        // is ready once the asr cursor moved, and it completes after it caught up
         const enrichment = new FakeStep(
             StepKey.Prosody,
             [StepKey.Asr],
             CursorUnit.ClipIndex,
             'enrich@1',
-            async (encounterId) => {
+            async (encounterId, fromOffset) => {
                 const asr = await queueItemRepository.findByEncounterAndStep(encounterId, StepKey.Asr);
 
-                return (asr?.getProcessingOffset() ?? 0) > 0;
+                return fromOffset < 1 && (asr?.getProcessingOffset() ?? 0) > 0;
             },
         );
         await new StepQueue(new StepGraph([...buildRealSteps(), enrichment]), queueItemRepository, encounterRepository).ensureQueueForEncounter(
@@ -277,7 +290,7 @@ describe('StepScheduler', () => {
         );
         expect(await queueItemRepository.find({ encounterId: encounter.getUuid() })).toHaveLength(4);
 
-        const nbUnits = await buildScheduler([enrichment]).scheduler.runAllProcessable();
+        const nbUnits = await buildWorker([enrichment]).worker.processPending();
 
         // only the added step ran: the processed steps are not processable anymore
         expect(nbUnits).toBe(1);
@@ -296,7 +309,7 @@ describe('StepScheduler', () => {
 
     it('ends with the exact uninterrupted transcript after a mid-window kill and resume', async () => {
         // reference: the full uninterrupted pass
-        await buildScheduler().scheduler.runAllProcessable();
+        await buildWorker().worker.processPending();
         const expected = await persistedTurns();
         expect(expected.length).toBeGreaterThan(1);
 
@@ -306,35 +319,43 @@ describe('StepScheduler', () => {
         const killedEngine = new StepTestEngine(ALL_WINDOW_TEXTS);
         killedEngine.failFromCall = 2;
         engineRef.current = killedEngine;
-        const killed = buildScheduler();
-        await killed.scheduler.runNextProcessable(); // vad
-        await killed.scheduler.runNextProcessable(); // plan
+        const killed = buildWorker();
+        await killed.worker.processNext(); // vad
+        await killed.worker.processNext(); // plan
 
-        // the claim is persisted, the unit dies, and the scheduler catch never runs: the process is gone
+        // the claim is persisted, the unit dies, and the worker catch never runs: the process is gone
         const asr = await itemOf(StepKey.Asr);
         asr.setStatus(QueueItemStatus.Running);
         asr.setErrorMessage('');
         await orm.em.flush();
-        await expect(killed.asrStep.run(encounter, asr, asr.getProcessingOffset(), new ThrottleStopToken())).rejects.toThrow('engine killed mid-window');
+        await expect(
+            killed.asrStep.runUnit(
+                encounter.getUuid(),
+                asr.getProcessingOffset(),
+                ComputeTarget.create(ExecutionBackend.Cpu),
+                BorrowedModels.create(new Map([[AsrStep.MODEL_ID, killedEngine]])),
+                new AbortController().signal,
+            ),
+        ).rejects.toThrow('engine killed mid-window');
 
         expect(asr.getStatus()).toBe(QueueItemStatus.Running);
-        expect(asr.getProcessingOffset()).toBe(1);
+        // the interrupted slot already persisted the windows it finished
         expect((await persistedTurns()).map((turn) => turn.windowIndex)).toEqual([0]);
 
-        // resume: the orphan claim is reset, the finished windows are never redone; the texts start
-        // at window 1, the same way a real engine would re-read the same audio for the same windows
-        const resumeEngine = new StepTestEngine(ALL_WINDOW_TEXTS.slice(1));
+        // resume: the orphan claim is reset, the slot replays idempotently (the turns of a
+        // window are replaced by range), and the card ends up exactly the uninterrupted one
+        const resumeEngine = new StepTestEngine(ALL_WINDOW_TEXTS);
         engineRef.current = resumeEngine;
-        const nbUnits = await buildScheduler().scheduler.runAllProcessable();
+        const nbUnits = await buildWorker().worker.processPending();
 
         expect(nbUnits).toBe(1);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getNbRetries()).toBe(0);
         expect(asr.getErrorMessage()).toBe('');
         expect(await persistedTurns()).toEqual(expected);
-        // window 0 was transcribed exactly once across the whole scenario
+        // the interrupted engine transcribed window 0 exactly once; the replay re-ran the interrupted slot
         expect(killedEngine.calls).toHaveLength(1);
-        expect(resumeEngine.calls).toHaveLength(expected.length - 1);
+        expect(resumeEngine.calls).toHaveLength(expected.length);
     });
 
     describe('already-transcribed encounter (the pre-pipeline phone)', () => {
@@ -370,7 +391,7 @@ describe('StepScheduler', () => {
                 expect(item.getModelVersion()).toBe('whisper-large-v3-turbo-int8@8da8w-v2');
             }
 
-            const nbUnits = await buildScheduler().scheduler.runAllProcessable();
+            const nbUnits = await buildWorker().worker.processPending();
 
             expect(nbUnits).toBe(0);
             // The existing turns stay exactly as stored: nothing mixed in, nothing re-run.
@@ -393,7 +414,7 @@ describe('StepScheduler', () => {
                 expect(item.getModelVersion()).toBe('');
             }
 
-            const nbUnits = await buildScheduler().scheduler.runAllProcessable();
+            const nbUnits = await buildWorker().worker.processPending();
 
             expect(nbUnits).toBe(3);
             const turns = await persistedTurns();

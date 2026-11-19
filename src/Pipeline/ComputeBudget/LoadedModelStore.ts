@@ -2,10 +2,12 @@ import { BorrowedModels } from './BorrowedModels';
 import type { DeviceMemorySignal } from './DeviceMemorySignal';
 import type { UnitNeeds } from './UnitNeeds';
 
-/** Loads a model by id on the budget's behalf: the store keeps the loaded
- * model until it can evict it. */
+/** Loads a model by id on the budget's behalf and releases it at eviction:
+ * the store keeps the loaded model until it can evict it. */
 export interface ModelLoader {
     load(modelId: string): Promise<unknown>;
+
+    unload(modelId: string, model: unknown): Promise<void>;
 }
 
 /**
@@ -25,7 +27,7 @@ export class LoadedModelStore {
             return true;
         }
         if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
-            this.evictUnborrowed();
+            await this.evictUnborrowed();
             // SAFETY: same reading - eviction can only free memory; a load that still fails the reading is deferred
             if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
                 return false;
@@ -55,11 +57,13 @@ export class LoadedModelStore {
         return this.loaded.has(modelId);
     }
 
-    public evictUnborrowed(): void {
-        for (const modelId of [...this.loaded.keys()]) {
-            if (!this.borrowed.has(modelId)) {
-                this.loaded.delete(modelId);
+    public async evictUnborrowed(): Promise<void> {
+        for (const [modelId, model] of [...this.loaded.entries()]) {
+            if (this.borrowed.has(modelId)) {
+                continue;
             }
+            this.loaded.delete(modelId);
+            await this.loader.unload(modelId, model);
         }
     }
 
