@@ -24,6 +24,7 @@ import type { ModelLoader } from '@/Pipeline';
 import { BorrowedModels } from '@/Pipeline/ComputeBudget/BorrowedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { LoadedModelStore } from '@/Pipeline/ComputeBudget/LoadedModelStore';
+import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
 import { DeferredComputeBudget } from '@/Pipeline/ComputeBudget/DeferredComputeBudget';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
@@ -107,8 +108,7 @@ describe('PipelineWorker', () => {
                     new FakeDeviceSignals(nominalSnapshot()),
                     new BudgetPolicyDecisionMaker(new BudgetPreferences(false)),
                     new FakeBudgetClock(),
-                    new LoadedModelStore(new TestModelLoader()),
-                    async () => false,
+                    new UnitProvisioner(new LoadedModelStore(new TestModelLoader()), async () => false, new FakeBudgetClock(), DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
                     makeLogger(),
                 ),
                 new FakeBudgetClock(),

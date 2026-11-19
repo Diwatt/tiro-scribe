@@ -14,6 +14,7 @@ import { StepGraph } from '@/Pipeline/StepGraph';
 import { StepQueue } from '@/Pipeline/StepQueue';
 import { PipelineWorker } from '@/Pipeline/PipelineWorker';
 import { DeferredComputeBudget } from '@/Pipeline/ComputeBudget/DeferredComputeBudget';
+import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
 import { LoadedModelStore } from '@/Pipeline/ComputeBudget/LoadedModelStore';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -100,9 +101,8 @@ export class PipelineRunner {
             Container.get(ExpoDeviceSignals),
             new BudgetPolicyDecisionMaker(Container.get(BudgetPreferences)),
             Container.get(SystemBudgetClock),
-            models,
             // SAFETY: dev wiring - no accelerator probe exists yet, every unit grants on cpu
-            async () => false,
+            new UnitProvisioner(models, async () => false, Container.get(SystemBudgetClock), DeferredComputeBudget.MEMORY_RETRY_DELAY_MS),
             this.logger,
         );
         const worker = new PipelineWorker(
