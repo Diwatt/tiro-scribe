@@ -26,7 +26,7 @@ export class WindowingStep implements Step {
     public readonly cursorUnit = CursorUnit.WindowIndex;
     public readonly modelVersion = WindowingStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
-    public readonly needs: StepNeeds = new StepNeeds(null, 0, false);
+    public readonly needs: StepNeeds = new StepNeeds(null, 0, false, false);
 
     public constructor(
         private readonly spokenPhraseRepository: SpokenPhraseRepository,

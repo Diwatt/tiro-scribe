@@ -26,9 +26,9 @@ import { FakeClock, FakeDeviceStateReader, memoryOf, nominalState, roomyMemory }
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
-const noModelNeeds = (): StepNeeds => new StepNeeds(null, 0, false);
-const asrNeeds = (): StepNeeds => new StepNeeds('asr-model', 2_000_000_000, false);
-const heavyRequirements = (): StepNeeds => new StepNeeds('model-b', 2_500_000_000, false);
+const noModelNeeds = (): StepNeeds => new StepNeeds(null, 0, false, false);
+const asrNeeds = (): StepNeeds => new StepNeeds('asr-model', 2_000_000_000, false, false);
+const heavyRequirements = (): StepNeeds => new StepNeeds('model-b', 2_500_000_000, false, false);
 
 class CountingLoader implements ModelLoader {
     public readonly nbLoadsPerModel = new Map<string, number>();
@@ -201,6 +201,63 @@ describe('ComputeBudget', () => {
         });
     });
 
+    describe('the onCharge rule', () => {
+        it('defers an onCharge-only step while on battery without loading its model', async () => {
+            const loader = new CountingLoader();
+            const signals = new FakeDeviceStateReader(
+                new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, roomyMemory()),
+            );
+            const clock = new FakeClock();
+            const budget = new BackgroundComputeBudget(
+                signals,
+                new PaceRules(preferencesOf(true)),
+                clock,
+                new UnitProvisioner(new ModelCache(loader), async () => false, clock, BackgroundComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
+
+            const answer = await budget.askToRun(new StepNeeds('asr-model', 2_000_000_000, false, true));
+
+            expect(answer.isDeferred()).toBe(true);
+            expect(answer.reason).toBe(DeferredReason.ChargingRequired);
+            expect(loader.nbLoadsPerModel.size).toBe(0);
+            await answer.getRetryAfter();
+            expect(clock.pauses).toEqual([UnitProvisioner.CHARGING_RETRY_DELAY_MS]);
+        });
+
+        it('runs an onCharge-only step while charging', async () => {
+            const signals = new FakeDeviceStateReader(
+                new DeviceState(ThermalStatus.Nominal, null, false, true, false, 1.0, roomyMemory()),
+            );
+            const budget = new OnDemandComputeBudget(
+                signals,
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), OnDemandComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
+
+            const answer = await budget.askToRun(new StepNeeds('asr-model', 2_000_000_000, false, true));
+
+            expect(answer.isGranted()).toBe(true);
+        });
+
+        it('a background step ignores the charging state', async () => {
+            const signals = new FakeDeviceStateReader(
+                new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, roomyMemory()),
+            );
+            const budget = new BackgroundComputeBudget(
+                signals,
+                new PaceRules(preferencesOf(true)),
+                new FakeClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), BackgroundComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
+
+            const answer = await budget.askToRun(new StepNeeds(null, 0, false, false));
+
+            expect(answer.isGranted()).toBe(true);
+        });
+    });
+
     describe('the now rules', () => {
         it('the now budget refuses a Severe-or-worse state', async () => {
             const signals = new FakeDeviceStateReader(
@@ -302,7 +359,7 @@ describe('ComputeBudget', () => {
                 makeLogger(),
             );
 
-            const grantedA = await budget.askToRun(new StepNeeds('model-a', 2_000_000_000, false));
+            const grantedA = await budget.askToRun(new StepNeeds('model-a', 2_000_000_000, false, false));
             expect(grantedA.isGranted()).toBe(true);
 
             // while model-a is borrowed, model-b does not fit and model-a must not be evicted to make room
@@ -312,7 +369,7 @@ describe('ComputeBudget', () => {
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
 
             // the borrow keeps model-a loaded: it re-grants without reloading
-            const reGrantedA = await budget.askToRun(new StepNeeds('model-a', 2_000_000_000, false));
+            const reGrantedA = await budget.askToRun(new StepNeeds('model-a', 2_000_000_000, false, false));
             expect(reGrantedA.isGranted()).toBe(true);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
 
@@ -322,7 +379,7 @@ describe('ComputeBudget', () => {
             expect(deferredBAgain.isDeferred()).toBe(true);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
 
-            const grantedAAgain = await budget.askToRun(new StepNeeds('model-a', 2_000_000_000, false));
+            const grantedAAgain = await budget.askToRun(new StepNeeds('model-a', 2_000_000_000, false, false));
             expect(grantedAAgain.isGranted()).toBe(true);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(2);
         });
@@ -337,7 +394,7 @@ describe('ComputeBudget', () => {
                 makeLogger(),
             );
 
-            const answer = await budget.askToRun(new StepNeeds(null, 0, true));
+            const answer = await budget.askToRun(new StepNeeds(null, 0, true, false));
 
             expect(answer.isGranted()).toBe(true);
             expect(answer.getTarget().backend).toBe(ExecutionBackend.Accelerator);
@@ -351,7 +408,7 @@ describe('ComputeBudget', () => {
                 makeLogger(),
             );
 
-            const answer = await budget.askToRun(new StepNeeds(null, 0, true));
+            const answer = await budget.askToRun(new StepNeeds(null, 0, true, false));
 
             expect(answer.isGranted()).toBe(true);
             expect(answer.getTarget().backend).toBe(ExecutionBackend.Cpu);
@@ -366,7 +423,7 @@ describe('ComputeBudget', () => {
                 makeLogger(),
             );
 
-            const answer = await budget.askToRun(new StepNeeds(null, 0, false));
+            const answer = await budget.askToRun(new StepNeeds(null, 0, false, false));
 
             expect(answer.isGranted()).toBe(true);
             expect(answer.getTarget().backend).toBe(ExecutionBackend.Cpu);
@@ -381,7 +438,7 @@ describe('ComputeBudget', () => {
                 makeLogger(),
             );
 
-            const answer = await budget.askToRun(new StepNeeds(null, 0, true));
+            const answer = await budget.askToRun(new StepNeeds(null, 0, true, false));
 
             expect(answer.getTarget().threads).toBe('default');
         });

@@ -7,13 +7,18 @@ import type { ModelCache } from './ModelCache';
 
 /**
  * UnitProvisioner - the grant path shared by every budget, instead of an
- * abstract base class: before a grant the demanded model must be loadable
- * within the known memory reading (unknown readings never block), the
- * accelerator is taken only when the step declares it possible and the
- * platform probe answers available, everything else runs on cpu. A memory
- * shortage defers with the budget's retry delay.
+ * abstract base class: an onCharge-only step defers until the phone is
+ * charging, the demanded model must be loadable within the known memory
+ * reading (unknown readings never block), the accelerator is taken only when
+ * the step declares it possible and the platform probe answers available,
+ * everything else runs on cpu. A memory shortage defers with the budget's
+ * retry delay.
  */
 export class UnitProvisioner {
+    /** No charging event exists (the device state is pulled): an onCharge
+     * step re-asks at this period until the phone is plugged. */
+    public static readonly CHARGING_RETRY_DELAY_MS = 30000;
+
     public constructor(
         private readonly models: ModelCache,
         private readonly isAcceleratorAvailable: () => Promise<boolean>,
@@ -22,6 +27,9 @@ export class UnitProvisioner {
     ) {}
 
     public async provision(needs: StepNeeds, state: DeviceState): Promise<BudgetAnswer> {
+        if (needs.isOnChargeOnly && !state.isCharging) {
+            return BudgetAnswer.deferred(DeferredReason.ChargingRequired, this.clock.sleep(UnitProvisioner.CHARGING_RETRY_DELAY_MS));
+        }
         const isMemoryOk = await this.models.loadWithinKnownMemory(needs, state.memory);
         if (!isMemoryOk) {
             return BudgetAnswer.deferred(DeferredReason.MemoryInsufficient, this.clock.sleep(this.memoryRetryDelayMs));

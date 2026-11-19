@@ -16,6 +16,7 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { StepQueue } from '@/Pipeline/StepQueue';
 import { StepGraph } from '@/Pipeline/StepGraph';
+import { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { MikroORM } from '@mikro-orm/sql';
@@ -81,6 +82,15 @@ describe('StepQueue', () => {
             expect(item.getProcessingOffset()).toBe(0);
             expect(item.getNbRetries()).toBe(0);
         }
+    });
+
+    it('creates an OnCharge item for a step that declares onChargeOnly', async () => {
+        const chargingStep = new FakeStep(StepKey.Asr, [], CursorUnit.WindowIndex, 'fake@1', undefined, undefined, new StepNeeds('asr-model', 2_000_000_000, false, true));
+        await makeQueue([chargingStep]).ensureQueueForEncounter(encounter);
+
+        const item = await itemOf(StepKey.Asr);
+
+        expect(item.getExecutionMode()).toBe(ExecutionMode.OnCharge);
     });
 
     it('is idempotent: a second pass neither duplicates nor overwrites live state', async () => {
