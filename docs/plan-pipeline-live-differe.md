@@ -91,23 +91,25 @@ du graphe inchangé.
 - Signaux : thermique (Android `PowerManager.getCurrentThermalStatus` /
   `getThermalHeadroom` ; iOS `ProcessInfo.thermalState`), niveau et charge de batterie,
   mode économie d'énergie, enregistrement en cours, app au premier plan, utilisateur actif.
-- **Régimes = durée des pauses entre unités** : après un encode, pause `p` ; entre des lots
-  de N pas de décodage, pause `p/2`. Table de décision simple :
+- **Régimes = pauses entre unités, proportionnelles au travail** (duty cycle, décisions du
+  19/11) : la pause après une unité est la durée de cette unité × facteur du régime
+  (Gentle × 1,0 soit 50 % d'activité ; Normal × 0,1), plafonnée à 30 s — jamais un délai
+  fixe. La table de décision complète (arrêt → enregistrement / now / thermique → pause
+  due → besoins de l'unité → Granted/Deferred/Refused) vit dans
+  `plan-compute-budget.md` (§ 2), avec les règles « now n'est pas un bypass » et la
+  mémoire avant tout chargement de modèle. Règle qui ne change pas :
 
-| État du téléphone | Pause entre fenêtres |
+| État du téléphone | Traitement |
 |---|---|
-| thermique nominal + en charge + app fermée (nuit) | 0 s (pleine puissance) |
-| thermique nominal + sur batterie + app ouverte | 30 s |
-| thermique FAIR | 90 s |
-| SERIOUS+ / économie d'énergie | pause totale (pas d'ASR) |
-| **enregistrement en cours** | pause totale — **valeur initiale prudente** ; cible = régime doux pendant la séance (pauses longues, thermique nominal uniquement, **arrêt immédiat si l'écriture chiffrée prend du retard**) |
+| SERIOUS+ / économie d'énergie | refusé (pas d'unité) |
+| **enregistrement en cours** | refusé — **valeur initiale prudente** ; cible = régime doux pendant la séance (thermique nominal uniquement, **arrêt immédiat si l'écriture chiffrée prend du retard**) |
 
 **Critère d'activation du régime doux pendant l'enregistrement** [À TESTER, télémétrie
 fournie par le lot e] : sur une séance complète enregistrée en régime doux, **zéro trou
 marqué et zéro retard d'écriture** (latence d'écriture de chunk sous un seuil défini au
 lot e) **et thermique nominal du début à la fin**. Tant que ce critère n'est pas mesuré
-sur une vraie séance, la pause totale reste la règle pendant l'enregistrement.
-(valeurs initiales **[À TESTER]**, à caler sur la chauffe mesurée : +60 % d'encodeur
+sur une vraie séance, le refus reste la règle pendant l'enregistrement.
+(facteurs initiaux **[À TESTER]**, à caler sur la chauffe mesurée : +60 % d'encodeur
 vers w13 sans pause.)
 
 - Encode et décode d'une fenêtre restent enchaînés **en mémoire seulement** : les encodings
@@ -131,8 +133,9 @@ Whisper turbo ≈ **2,7 Go en RAM** (VmHWM mesuré 2,6-2,7 Go **[VÉRIFIÉ]**) p
 - **Téléphone à RAM limitée** (profil « vieux téléphone ») : charger Whisper pendant
   l'enregistrement peut tuer l'app → interdit ; ASR seulement en `onCharge`/`now`, le
   modèle est chargé à l'ouverture du créneau et déchargé à la fin.
-- **L'ordonnanceur porte le cycle de vie** (`ensureLoaded` au claim d'une unité `asr`,
-  `maybeUnload` en fin de créneau) — jamais les étapes elles-mêmes.
+- **Le budget porte le cycle de vie** (`LoadedModelStore` : charge au premier besoin,
+  ne décharge jamais un modèle emprunté, évicte les non-empruntés sur pression mémoire)
+  — jamais les étapes elles-mêmes ; contrat détaillé dans `plan-compute-budget.md` (§ 6).
 - **[À TESTER]** : coût résiduel après déchargement (fuites natives), temps de
   re-charge à chaud, VmHWM réel sur un téléphone < 4 Go de RAM libre. Suivi VmRSS
   pendant tout le lot d (le chiffre d'entrée de gamme).

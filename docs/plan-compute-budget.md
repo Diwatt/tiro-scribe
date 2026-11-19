@@ -1,10 +1,11 @@
 # ComputeBudget — arbre de décision et frontière d'isolation
 
-Statut : document de conception. Codé et testé (policy, signaux, scheduler
-dosé — commits `2ac0569`, `573a3b8`) : les sections 2 à 4. Le contrat du
-guichet d'admission et le refactor (sections 5 à 8) sont validés, en cours de
-codage en commits séparés. Les décisions thermiques elles-mêmes ne changent
-pas (plan pipeline § 4, décisions du 19/11).
+Statut : document de conception. Codé et testé : les sections 2 à 7 (policy, signaux,
+scheduler dosé — commits `2ac0569`, `573a3b8` ; module `device-status` avec les signaux
+mémoire — `6488692` ; le guichet — `9090427` ; le worker et les étapes derrière le
+contrat — `10e5cac`). Le test d'architecture de la frontière est
+`tests/Architecture/ComputeBudgetFrontier.test.ts`. Les décisions thermiques elles-mêmes
+ne changent pas (plan pipeline § 4, décisions du 19/11).
 
 Noms retenus (règle : on lit le nom, on sait ce que la classe fait) :
 
@@ -209,7 +210,9 @@ if (answer.isGranted()) {
 - **Une seule façon d'attendre** : `report` n'attend jamais. La pause du duty
   cycle sort du `request` suivant sous forme de `Deferred` ; le worker fait
   `await Promise.race([until, abort.signal])` puis redemande. Un seul chemin
-  d'attente, toujours interruptible.
+  d'attente, toujours interruptible. L'arrêt est porté par le worker :
+  `requestStop` aborte l'unité en cours et arrête la boucle sans redemander au
+  guichet.
 - **Le now** est un autre ComputeBudget derrière la même interface : il ignore
   le budget, refuse toujours Severe-or-worse et l'enregistrement.
 - **AbortSignal standard pendant l'unité** : un appel = une unité, donc
