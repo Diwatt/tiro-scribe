@@ -28,7 +28,7 @@ ce que la classe fait) :
 | Avant | Après |
 |---|---|
 | `DosedComputeBudget` / `NowComputeBudget` | **`BackgroundComputeBudget`** / **`OnDemandComputeBudget`** |
-| `BudgetPolicy` | **`PaceRules`** : `choosePace(state) → PaceChoice { pace, reason }`, `getPauseAfter(pace, unitDurationMs)` |
+| `BudgetPolicy` | **`PaceRules`** : `determinePace(state) → PaceChoice { pace, reason }`, `getPauseAfter(pace, unitDurationMs)` |
 | `BudgetRegime` | **`Pace`** (Full / Normal / Gentle / Paused) |
 | `BudgetPreferences` | **`PaceSettings`** (le réglage Gentle pendant séance) |
 | `request` / `report` | **`askToRun(needs)`** / **`settleFinishedUnit(report)`** |
@@ -41,7 +41,7 @@ ce que la classe fait) :
 | `RecordingWatch` | **`RecordingStatus`** |
 | `pauseDueMs` / `deferPauseDue` | **`pauseOwedMs`** / **`deferOwedPause`** |
 
-La raison de refus ne se re-dérive plus : `PaceRules.choosePace` rend le pace ET
+La raison de refus ne se re-dérive plus : `PaceRules.determinePace` rend le pace ET
 sa raison, le budget lit `choice.pace` / `choice.reason` et ne refait jamais les
 tests thermique/enregistrement (les tests de raisons passent contre `PaceRules`).
 

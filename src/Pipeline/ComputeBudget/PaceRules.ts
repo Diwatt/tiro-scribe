@@ -37,7 +37,7 @@ export class PaceRules {
 
     /** The single pace decision with its refusal reason: the budget reads
      * the choice and never re-derives a refusal. */
-    public choosePace(state: DeviceState): PaceChoice {
+    public determinePace(state: DeviceState): PaceChoice {
         const pacing = this.getPacingOf(state);
         if (pacing !== Pace.Paused) {
             return PaceChoice.create(pacing, null);
