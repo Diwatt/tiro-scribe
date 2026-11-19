@@ -13,10 +13,12 @@ import { RecordingStatus } from '@/Pipeline/DeviceState/RecordingStatus';
 jest.mock('expo-battery', () => ({
     BatteryState: { UNKNOWN: 0, UNPLUGGED: 1, CHARGING: 2, FULL: 3 },
     getPowerStateAsync: jest.fn(),
+    getBatteryLevelAsync: jest.fn(),
 }));
 
-const { getPowerStateAsync } = jest.requireMock('expo-battery') as {
+const { getPowerStateAsync, getBatteryLevelAsync } = jest.requireMock('expo-battery') as {
     getPowerStateAsync: jest.Mock;
+    getBatteryLevelAsync: jest.Mock;
 };
 
 /** A facade fake that answers a fixed module state. */
@@ -36,7 +38,9 @@ describe('ExpoDeviceStateReader', () => {
     beforeEach(() => {
         recordingStatus = new RecordingStatus();
         getPowerStateAsync.mockReset();
+        getBatteryLevelAsync.mockReset();
         getPowerStateAsync.mockResolvedValue({ batteryState: BatteryState.UNPLUGGED, lowPowerMode: false });
+        getBatteryLevelAsync.mockResolvedValue(0.8);
     });
 
     it('maps the module level onto the pipeline thermal status', async () => {
@@ -45,6 +49,24 @@ describe('ExpoDeviceStateReader', () => {
         const state = await reader.read();
 
         expect(state.thermalStatus).toBe(ThermalStatus.Moderate);
+    });
+
+    it('keeps the battery level as a 0-1 reading', async () => {
+        getBatteryLevelAsync.mockResolvedValue(0.42);
+        const reader = new ExpoDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
+
+        const state = await reader.read();
+
+        expect(state.batteryLevel).toBe(0.42);
+    });
+
+    it('lands the unknown battery level (-1) as null', async () => {
+        getBatteryLevelAsync.mockResolvedValue(-1);
+        const reader = new ExpoDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
+
+        const state = await reader.read();
+
+        expect(state.batteryLevel).toBeNull();
     });
 
     it('keeps a measured headroom as measured (Android)', async () => {

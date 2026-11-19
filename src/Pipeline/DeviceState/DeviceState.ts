@@ -4,9 +4,11 @@ import { ThermalStatus } from './ThermalStatus';
 /**
  * DeviceState - one reading of the phone signals the budget consumes:
  * thermal status and headroom, the memory reading, charging and power saver,
- * the recording state. thermalHeadroom is normalized (0 = cool, 1.0 = the
- * SEVERE threshold) and null where the platform does not expose it; memory is
- * null where the module could not answer - unknown readings never block.
+ * the battery level, the recording state. thermalHeadroom is normalized (0 =
+ * cool, 1.0 = the SEVERE threshold) and null where the platform does not
+ * expose it; batteryLevel is 0-1 and null where the platform could not answer;
+ * memory is null where the module could not answer - unknown readings never
+ * block.
  */
 export class DeviceState {
     private constructor(
@@ -15,6 +17,7 @@ export class DeviceState {
         public readonly isRecordingInProgress: boolean,
         public readonly isCharging: boolean,
         public readonly isPowerSaverActive: boolean,
+        public readonly batteryLevel: number | null,
         public readonly memory: DeviceMemorySignal | null,
     ) {}
 
@@ -24,6 +27,7 @@ export class DeviceState {
         isRecordingInProgress: boolean,
         isCharging: boolean,
         isPowerSaverActive: boolean,
+        batteryLevel: number | null,
         memory: DeviceMemorySignal | null,
     ): DeviceState {
         return new DeviceState(
@@ -32,6 +36,7 @@ export class DeviceState {
             isRecordingInProgress,
             isCharging,
             isPowerSaverActive,
+            batteryLevel,
             memory,
         );
     }
@@ -50,5 +55,11 @@ export class DeviceState {
 
     public hasThermalHeadroomAbove(threshold: number): boolean {
         return this.thermalHeadroom != null && this.thermalHeadroom > threshold;
+    }
+
+    /** On battery (not charging) and below the level: an unknown level never
+     * triggers the rule. */
+    public isOnBatteryBelow(level: number): boolean {
+        return !this.isCharging && this.batteryLevel != null && this.batteryLevel < level;
     }
 }

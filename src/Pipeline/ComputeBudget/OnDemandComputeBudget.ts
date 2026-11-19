@@ -1,18 +1,19 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import type { StepKey } from '@/Entity/StepKey';
+import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';
 import type { ComputeBudget } from './ComputeBudget';
 import { BudgetAnswer, RefusedReason } from './Data/BudgetAnswer';
-import type { UnitReport } from './Data/UnitReport';
 import type { StepNeeds } from './Data/StepNeeds';
-import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';
+import type { UnitReport } from './Data/UnitReport';
+import { PaceRules } from './PaceRules';
 import type { UnitProvisioner } from './UnitProvisioner';
 
 /**
  * OnDemandComputeBudget - the budget of an explicit user demand: it ignores the
- * duty cycle and the pacing but never bypasses everything - Severe-or-worse
- * and the recording priority still refuse. Same unit provisioner (model and
- * memory checks) as the dosed budget; no pause is ever due, a memory shortage
- * retries shortly.
+ * duty cycle and the pacing but never bypasses everything - Severe-or-worse,
+ * the recording priority and a critical battery still refuse (a user demand
+ * must not kill the phone). Same unit provisioner (model and memory checks) as
+ * the dosed budget; no pause is ever due, a memory shortage retries shortly.
  */
 export class OnDemandComputeBudget implements ComputeBudget {
     public static readonly MEMORY_RETRY_DELAY_MS = 1000;
@@ -30,6 +31,9 @@ export class OnDemandComputeBudget implements ComputeBudget {
         }
         if (state.isRecordingInProgress) {
             return BudgetAnswer.refused(RefusedReason.RecordingInProgress);
+        }
+        if (state.isOnBatteryBelow(PaceRules.BATTERY_CRITICAL_LEVEL)) {
+            return BudgetAnswer.refused(RefusedReason.BatteryLow);
         }
 
         return this.provisioner.provision(needs, state);

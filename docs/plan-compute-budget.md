@@ -64,10 +64,10 @@ possible.
 
 ## 2. L'arbre de décision complet
 
-Un seul arbre, du haut vers le bas : arrêt → enregistrement / now / thermique
-(régime) → pause du duty cycle due → besoins de l'unité (modèle, mémoire,
-cible) → Granted. La pause est toujours proportionnelle à l'unité écoulée
-(duty cycle), jamais un délai fixe.
+Un seul arbre, du haut vers le bas : arrêt → enregistrement / now → thermique
+(régime) → batterie (branché / niveau) → pause du duty cycle due → besoins de
+l'unité (modèle, mémoire, cible) → Granted. La pause est toujours
+proportionnelle à l'unité écoulée (duty cycle), jamais un délai fixe.
 
 ```mermaid
 flowchart TD
@@ -75,12 +75,14 @@ flowchart TD
     stopQ -- oui --> stop[REFUSED - l'unité courante finit, reprise au curseur]
     stopQ -- non --> recNowQ{Enregistrement ou now ?}
 
-    recNowQ -- now + Severe ou enregistrement --> stop
+    recNowQ -- now + Severe, enregistrement ou batterie < 10 % --> stop
     recNowQ -- now sinon --> full[Full - aucune pause]
 
     recNowQ -- enregistrement --> recLightQ{Thermique Light ou pire ?}
     recLightQ -- oui --> stop
-    recLightQ -- non --> prefQ{Réglage Gentle pendant séance ?}
+    recLightQ -- non --> recBatQ{"Sur batterie < 50 % ?"}
+    recBatQ -- oui --> stopReserve[REFUSED - BatteryReservedForRecording]
+    recBatQ -- non --> prefQ{Réglage Gentle pendant séance ?}
     prefQ -- non --> stop
     prefQ -- oui --> gentle[Gentle]
 
@@ -88,7 +90,13 @@ flowchart TD
     dutyModQ -- oui --> stop
     dutyModQ -- non --> dutyLightQ{Thermique Light ?}
     dutyLightQ -- oui --> gentle
-    dutyLightQ -- non --> normal[Normal]
+    dutyLightQ -- non --> dutyPlugQ{Branché ?}
+    dutyPlugQ -- oui --> full
+    dutyPlugQ -- non --> dutyBatQ{"Niveau batterie ?"}
+    dutyBatQ -- "inconnu ou >= 50 %" --> normal[Normal]
+    dutyBatQ -- "20 à 50 %" --> dutyBatDown[Un palier vers le bas]
+    dutyBatDown --> gentle
+    dutyBatQ -- "< 20 %" --> stopBat[REFUSED - BatteryLow]
 
     full --> nextUnit[Exécuter l'unité suivante]
     gentle --> strainQ{Headroom au-dessus de 0,35 ou économie d'énergie ?}
@@ -121,9 +129,34 @@ plafond : 30 s
 La pause due est enregistrée au moment du `recordFinishedUnit` et sort au
 **`askToRun` suivant** sous forme de `Deferred` (une seule façon d'attendre, § 5).
 
+Règles batterie (niveau 0-1 lu via expo-battery `getBatteryLevelAsync`, `-1` =
+inconnu → null → **jamais bloquant** ; `addBatteryLevelListener` existe dans la
+doc expo-battery si un état en cache veut des push un jour — le pull par unité
+le rend inutile aujourd'hui) — la thermique reste prioritaire et appliquée
+d'abord :
+
+| Situation | Effet |
+|---|---|
+| branché + thermique nominal | **Full** — le seul chemin vers Full hors « maintenant » |
+| branché + thermique Light ou pire | pas de Full : les règles thermiques seules (test : branché mais Light → pas de Full) |
+| sur batterie ≥ 50 % | pacing thermique inchangé |
+| sur batterie 20 à 50 % | un palier vers le bas (Normal → Gentle, Gentle → Paused) |
+| sur batterie < 20 % | Paused, raison `BatteryLow` |
+| enregistrement, sur batterie < 50 % | Paused, raison `BatteryReservedForRecording` — la séance doit tenir jusqu'au bout ; branché → les règles thermiques seules s'appliquent |
+| « maintenant », sur batterie < 10 % | Refused (`BatteryLow`) — une demande explicite ne doit pas tuer le téléphone |
+
+Seuils [À CALER], constantes de classe de `PaceRules` :
+`BATTERY_DOWNGRADE_LEVEL` = 0,5 ; `BATTERY_RESERVED_FOR_RECORDING_LEVEL` = 0,5 ;
+`BATTERY_LOW_LEVEL` = 0,2 ; `BATTERY_CRITICAL_LEVEL` = 0,1 (dossier `OnDemand`).
+Un test par ligne de table (suite `PaceRules.test.ts`, lignes `charging`, `battery
+level`, `battery reserve`, `refusal reasons`).
+
 Sources des seuils : décisions du 19/11 (table thermique à deux niveaux, now
 pas un bypass, duty cycle proportionnel). Le facteur Gentle et le plafond
-seront calés par la passe device (27 fenêtres par régime).
+seront calés par la passe device (27 fenêtres par régime). La passe device
+relève aussi **le % de batterie consommé par fenêtre pour chaque régime**
+(niveau lu au début et à la fin de chaque run, sur batterie) — c'est la donnée
+qui calera les seuils batterie ci-dessus.
 
 ## 3. La mémoire dans la décision
 
@@ -277,7 +310,8 @@ Mécanique, par-dessus des tests verts, en commits séparés :
    les nouveaux : mémoire insuffisante → `Deferred` sans charger le modèle ;
    accélérateur demandé mais indisponible → `Granted` sur cpu ;
    `threads !== 'default'` → rejeté ; pression mémoire pendant une unité →
-   pas de déchargement avant `recordFinishedUnit`.
+   pas de déchargement avant `recordFinishedUnit` ; chaque ligne de la table
+   batterie (dont branché mais thermique Light → pas de Full).
 3. **Le worker et les étapes** : `PipelineWorker.processPending()`,
    `runUnit(encounterId, cursor, target, models, signal)` avec `AbortSignal`,
    checkpoint par retour de curseur, test d'architecture (le pipeline et les

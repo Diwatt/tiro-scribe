@@ -89,7 +89,8 @@ du graphe inchangé.
 - L'ordonnanceur choisit la prochaine unité de travail : dépendances satisfaites ∧ mode de
   l'étape ∧ état du téléphone. Unité ASR = **une fenêtre**.
 - Signaux : thermique (Android `PowerManager.getCurrentThermalStatus` /
-  `getThermalHeadroom` ; iOS `ProcessInfo.thermalState`), niveau et charge de batterie,
+  `getThermalHeadroom` ; iOS `ProcessInfo.thermalState`), **niveau de batterie**
+  (expo-battery `getBatteryLevelAsync`, 0-1, inconnu = `-1` → null), charge,
   mode économie d'énergie, enregistrement en cours, app au premier plan, utilisateur actif.
 - **Régimes = pauses entre unités, proportionnelles au travail** (duty cycle, décisions du
   19/11) : la pause après une unité est la durée de cette unité × facteur du régime
@@ -102,7 +103,8 @@ du graphe inchangé.
 | État du téléphone | Traitement |
 |---|---|
 | SERIOUS+ / économie d'énergie | refusé (pas d'unité) |
-| **enregistrement en cours** | refusé — **valeur initiale prudente** ; cible = régime doux pendant la séance (thermique nominal uniquement, **arrêt immédiat si l'écriture chiffrée prend du retard**) |
+| **enregistrement en cours** | refusé — **valeur initiale prudente** ; cible = régime doux pendant la séance (thermique nominal uniquement, **arrêt immédiat si l'écriture chiffrée prend du retard**) ; sur batterie < 50 % → refusé quelle que soit l'option (`BatteryReservedForRecording` — la séance doit tenir), branché → règle thermique seule |
+| sur batterie < 20 % hors enregistrement | régime Paused (`BatteryLow`) ; « maintenant » refuse sous 10 % — une demande ne doit pas tuer le téléphone |
 
 **Critère d'activation du régime doux pendant l'enregistrement** [À TESTER, télémétrie
 fournie par le lot e] : sur une séance complète enregistrée en régime doux, **zéro trou
