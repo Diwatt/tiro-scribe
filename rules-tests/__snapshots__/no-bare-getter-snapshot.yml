@@ -1,0 +1,44 @@
+id: no-bare-getter
+snapshots:
+  "class Span { complete() { return this.complete; } }":
+    labels:
+    - source: complete() { return this.complete; }
+      style: primary
+      start: 13
+      end: 49
+    - source: ()
+      style: secondary
+      start: 21
+      end: 23
+    - source: "{ return this.complete; }"
+      style: secondary
+      start: 24
+      end: 49
+  "class Span { durationMs(): number { return this.durationMs; } }":
+    labels:
+    - source: "durationMs(): number { return this.durationMs; }"
+      style: primary
+      start: 13
+      end: 61
+    - source: ()
+      style: secondary
+      start: 23
+      end: 25
+    - source: "{ return this.durationMs; }"
+      style: secondary
+      start: 34
+      end: 61
+  "class Span { private span(): number { return this.durationMs; } }":
+    labels:
+    - source: "private span(): number { return this.durationMs; }"
+      style: primary
+      start: 13
+      end: 63
+    - source: ()
+      style: secondary
+      start: 25
+      end: 27
+    - source: "{ return this.durationMs; }"
+      style: secondary
+      start: 36
+      end: 63

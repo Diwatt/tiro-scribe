@@ -1,0 +1,8 @@
+id: no-rust-as-conversion
+valid:
+  - "const duration = sampleSpan.getDurationMs();"
+  - "const config = settings as RecordingConfig;"
+  - "const frozen = values as const;"
+invalid:
+  - "class SampleSpan { asMs() { return 0; } }"
+  - "const milliseconds = asMs(sampleSpan);"

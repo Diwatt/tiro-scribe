@@ -1,0 +1,15 @@
+id: no-rust-unwrap
+language: TypeScript
+severity: error
+message: "Symfony style: unwrap is a Rust idiom - throw a domain Exception"
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+rule:
+  any:
+    - kind: identifier
+      regex: "^unwrap"
+    - kind: property_identifier
+      regex: "^unwrap"

@@ -1,0 +1,14 @@
+id: no-rust-new-factory
+snapshots:
+  "class Stream { static new(rawChunks) { return new Stream(rawChunks); } }":
+    labels:
+    - source: new
+      style: primary
+      start: 22
+      end: 25
+  const stream = Stream.new(rawChunks);:
+    labels:
+    - source: new
+      style: primary
+      start: 22
+      end: 25
