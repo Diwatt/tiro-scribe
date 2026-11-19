@@ -7,9 +7,9 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { WorkerClock } from './WorkerClock';
 import type { ComputeBudget } from './ComputeBudget/ComputeBudget';
-import { ComputeBudgetReport } from './ComputeBudget/ComputeBudget';
+import { ComputeBudgetReport } from './ComputeBudget/Data/ComputeBudgetReport';
 import type { BorrowedModels } from './ComputeBudget/BorrowedModels';
-import type { ComputeTarget } from './ComputeBudget/ComputeTarget';
+import type { ComputeTarget } from './ComputeBudget/Data/ComputeTarget';
 import type { Step } from './Step';
 import type { StepGraph } from './StepGraph';
 
@@ -106,7 +106,7 @@ export class PipelineWorker {
         const controller = new AbortController();
         this.running = controller;
         try {
-            const answer = await this.budget.request(step.needs);
+            const answer = await this.budget.request(step.requirements);
             if (answer.isRefused()) {
                 this.logger.info('[PipelineWorker] budget refused the unit', { step: step.key, reason: answer.reason });
 

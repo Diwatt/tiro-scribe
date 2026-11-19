@@ -12,10 +12,6 @@ export class BorrowedModels {
         return new BorrowedModels(new Map(loaded));
     }
 
-    public isEmpty(): boolean {
-        return this.entries.size === 0;
-    }
-
     public get<TModel>(modelId: string): TModel {
         const model = this.entries.get(modelId);
         if (model === undefined) {

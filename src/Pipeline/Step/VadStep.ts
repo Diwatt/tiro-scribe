@@ -9,8 +9,8 @@ import type { PcmSampleConverter } from '@/Math';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { BorrowedModels } from '../ComputeBudget/BorrowedModels';
-import type { ComputeTarget } from '../ComputeBudget/ComputeTarget';
-import { UnitNeeds } from '../ComputeBudget/UnitNeeds';
+import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
+import { StepRequirements } from '../ComputeBudget/Data/StepRequirements';
 import { AsrInputSource } from '../AsrInputSource';
 import type { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
 import { PipelineTimings } from '../PipelineTimings';
@@ -38,7 +38,7 @@ export class VadStep implements Step {
     public readonly cursorUnit = CursorUnit.Ms;
     public readonly modelVersion = VadStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
-    public readonly needs: UnitNeeds = UnitNeeds.create(VadStep.MODEL_ID, VadStep.ESTIMATED_RAM_BYTES, false);
+    public readonly requirements: StepRequirements = StepRequirements.create(VadStep.MODEL_ID, VadStep.ESTIMATED_RAM_BYTES, false);
 
     public constructor(
         private readonly sampleConverter: PcmSampleConverter,

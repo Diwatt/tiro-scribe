@@ -14,8 +14,8 @@ import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { RecordingSampleReader } from '../RecordingSampleReader';
 import type { BorrowedModels } from '../ComputeBudget/BorrowedModels';
-import type { ComputeTarget } from '../ComputeBudget/ComputeTarget';
-import { UnitNeeds } from '../ComputeBudget/UnitNeeds';
+import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
+import { StepRequirements } from '../ComputeBudget/Data/StepRequirements';
 import type { Step } from './Step';
 
 /**
@@ -41,7 +41,7 @@ export class AsrStep implements Step {
     public readonly cursorUnit = CursorUnit.WindowIndex;
     public readonly modelVersion = AsrStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
-    public readonly needs: UnitNeeds = UnitNeeds.create(AsrStep.MODEL_ID, AsrStep.ESTIMATED_RAM_BYTES, false);
+    public readonly requirements: StepRequirements = StepRequirements.create(AsrStep.MODEL_ID, AsrStep.ESTIMATED_RAM_BYTES, false);
 
     public constructor(
         private readonly sampleConverter: PcmSampleConverter,

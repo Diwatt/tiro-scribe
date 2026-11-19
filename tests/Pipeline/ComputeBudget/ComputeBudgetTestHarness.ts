@@ -5,9 +5,9 @@ import type { BudgetClock } from '@/Pipeline/ComputeBudget/BudgetClock';
 import { ThermalStatus } from '@/Pipeline/DeviceSignals/ThermalStatus';
 
 /**
- * ComputeBudgetTestHarness - fakes shared by the throttle suites: a manual clock
- * (advance + recorded pauses) and a device signals stub whose snapshot the
- * test sets per case.
+ * ComputeBudgetTestHarness - fakes shared by the throttle suites: a fake clock
+ * recording the pauses and a device signals stub whose snapshot the test sets
+ * per case.
  */
 export class FakeBudgetClock implements BudgetClock {
     public readonly pauses: number[] = [];
@@ -17,13 +17,8 @@ export class FakeBudgetClock implements BudgetClock {
         return this.now;
     }
 
-    public advance(durationMs: number): void {
-        this.now += durationMs;
-    }
-
     public async wait(durationMs: number): Promise<void> {
         this.pauses.push(durationMs);
-        this.now += durationMs;
     }
 }
 

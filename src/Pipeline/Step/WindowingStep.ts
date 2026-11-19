@@ -5,8 +5,8 @@ import { StepKey } from '@/Entity/StepKey';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { BorrowedModels } from '../ComputeBudget/BorrowedModels';
-import type { ComputeTarget } from '../ComputeBudget/ComputeTarget';
-import { UnitNeeds } from '../ComputeBudget/UnitNeeds';
+import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
+import { StepRequirements } from '../ComputeBudget/Data/StepRequirements';
 import type { Step } from './Step';
 
 /**
@@ -26,7 +26,7 @@ export class WindowingStep implements Step {
     public readonly cursorUnit = CursorUnit.WindowIndex;
     public readonly modelVersion = WindowingStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
-    public readonly needs: UnitNeeds = UnitNeeds.create(null, 0, false);
+    public readonly requirements: StepRequirements = StepRequirements.create(null, 0, false);
 
     public constructor(
         private readonly spokenPhraseRepository: SpokenPhraseRepository,

@@ -1,6 +1,6 @@
 import { BorrowedModels } from './BorrowedModels';
 import type { DeviceMemorySignal } from '../DeviceSignals/DeviceMemorySignal';
-import type { UnitNeeds } from './UnitNeeds';
+import type { StepRequirements } from './Data/StepRequirements';
 
 /** Loads a model by id on the budget's behalf and releases it at eviction:
  * the store keeps the loaded model until it can evict it. */
@@ -22,18 +22,18 @@ export class LoadedModelStore {
 
     public constructor(private readonly loader: ModelLoader) {}
 
-    public async ensureLoaded(needs: UnitNeeds, memory: DeviceMemorySignal | null): Promise<boolean> {
-        if (needs.modelId == null || this.loaded.has(needs.modelId)) {
+    public async ensureLoaded(requirements: StepRequirements, memory: DeviceMemorySignal | null): Promise<boolean> {
+        if (requirements.modelId == null || this.loaded.has(requirements.modelId)) {
             return true;
         }
-        if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
+        if (this.isKnownToBeShortOf(requirements.estimatedRamBytes, memory)) {
             await this.evictUnborrowed();
             // SAFETY: same reading - eviction can only free memory; a load that still fails the reading is deferred
-            if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
+            if (this.isKnownToBeShortOf(requirements.estimatedRamBytes, memory)) {
                 return false;
             }
         }
-        this.loaded.set(needs.modelId, await this.loader.load(needs.modelId));
+        this.loaded.set(requirements.modelId, await this.loader.load(requirements.modelId));
 
         return true;
     }
@@ -53,11 +53,7 @@ export class LoadedModelStore {
         this.borrowed.clear();
     }
 
-    public isLoaded(modelId: string): boolean {
-        return this.loaded.has(modelId);
-    }
-
-    public async evictUnborrowed(): Promise<void> {
+    private async evictUnborrowed(): Promise<void> {
         for (const [modelId, model] of [...this.loaded.entries()]) {
             if (this.borrowed.has(modelId)) {
                 continue;
@@ -68,6 +64,6 @@ export class LoadedModelStore {
     }
 
     private isKnownToBeShortOf(estimatedRamBytes: number, memory: DeviceMemorySignal | null): boolean {
-        return memory != null && memory.isKnownToBeBelow(estimatedRamBytes);
+        return memory?.isKnownToBeBelow(estimatedRamBytes) ?? false;
     }
 }

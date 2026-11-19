@@ -1,14 +1,14 @@
 import type { CursorUnit } from '@/Entity/CursorUnit';
 import type { StepKey } from '@/Entity/StepKey';
 import type { BorrowedModels } from '../ComputeBudget/BorrowedModels';
-import type { ComputeTarget } from '../ComputeBudget/ComputeTarget';
-import type { UnitNeeds } from '../ComputeBudget/UnitNeeds';
+import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
+import type { StepRequirements } from '../ComputeBudget/Data/StepRequirements';
 
 /**
  * Step - the contract one pipeline step implements (docs/plan-pipeline-
  * live-differe.md § 1). A step is self-describing: its key, its upstream
  * dependencies (graph keys), its cursor unit, its model version and its
- * UnitNeeds, so the worker and the queue never hard-code a step name - adding
+ * StepRequirements, so the worker and the queue never hard-code a step name - adding
  * a step means adding it to the StepGraph, nothing else. The step persists its
  * own output; the worker checkpoints the cursor on the queue item, and a
  * replay is idempotent per window/range.
@@ -21,7 +21,7 @@ export interface Step {
     readonly cursorUnit: CursorUnit;
     readonly modelVersion: string;
     /** What one unit demands from the device: the budget decides, the step only states. */
-    readonly needs: UnitNeeds;
+    readonly requirements: StepRequirements;
     /** Whether an old EncounterTranscribe row already covers this step: on the
      * backfill of an already-transcribed encounter the queue item is created
      * Completed and the step never re-runs — only an invalidation replays it. */

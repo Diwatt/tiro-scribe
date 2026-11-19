@@ -1,5 +1,5 @@
 import { PipelineException } from '@/Exception';
-import type { BorrowedModels } from './BorrowedModels';
+import type { BorrowedModels } from '../BorrowedModels';
 import type { ComputeTarget } from './ComputeTarget';
 
 /** The three possible outcomes of a budget request. */

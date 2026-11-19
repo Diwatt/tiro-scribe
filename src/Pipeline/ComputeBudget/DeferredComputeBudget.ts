@@ -1,32 +1,32 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import type { StepKey } from '@/Entity/StepKey';
 import type { BudgetClock } from './BudgetClock';
-import { BudgetAnswer, DeferredReason, RefusedReason } from './BudgetAnswer';
+import { BudgetAnswer, DeferredReason, RefusedReason } from './Data/BudgetAnswer';
 import { AbstractComputeBudget } from './AbstractComputeBudget';
-import type { ComputeBudgetReport } from './ComputeBudget';
+import type { ComputeBudgetReport } from './Data/ComputeBudgetReport';
 import type { DeviceSignalSnapshot } from '../DeviceSignals/DeviceSignalSnapshot';
 import type { LoadedModelStore } from './LoadedModelStore';
-import type { BudgetPolicy } from './BudgetPolicy';
-import { BudgetRegime } from './BudgetRegime';
-import type { UnitNeeds } from './UnitNeeds';
+import type { BudgetPolicyDecisionMaker } from './BudgetPolicyDecisionMaker';
+import { BudgetPacing } from './Data/BudgetPacing';
+import type { StepRequirements } from './Data/StepRequirements';
 import type { DeviceSignals } from '../DeviceSignals/DeviceSignals';
 
 /**
- * DosedComputeBudget - the budget of the deferred pipeline: the duty-cycle
- * regime from the device signals (BudgetPolicy, docs/plan-pipeline-live-
+ * DeferredComputeBudget - the budget of the deferred pipeline: the duty-cycle
+ * pacing from the device signals (BudgetPolicyDecisionMaker, docs/plan-pipeline-live-
  * differe.md § 4), the pause due surfaced as a deferred answer at the next
  * request, the model and memory checks before any grant. Refused stops the
  * loop; reason values serve the logs only.
  */
-export class DosedComputeBudget extends AbstractComputeBudget {
+export class DeferredComputeBudget extends AbstractComputeBudget {
     private static readonly MEMORY_RETRY_DELAY_MS = 5000;
 
     private pauseDueMs = 0;
-    private regimeOfLastUnit: BudgetRegime | null = null;
+    private pacingOfLastUnit: BudgetPacing | null = null;
 
     public constructor(
         signals: DeviceSignals,
-        private readonly policy: BudgetPolicy,
+        private readonly policy: BudgetPolicyDecisionMaker,
         private readonly clock: BudgetClock,
         models: LoadedModelStore,
         isAcceleratorAvailable: () => Promise<boolean>,
@@ -35,7 +35,7 @@ export class DosedComputeBudget extends AbstractComputeBudget {
         super(signals, models, isAcceleratorAvailable, logger);
     }
 
-    public async request(needs: UnitNeeds): Promise<BudgetAnswer> {
+    public async request(requirements: StepRequirements): Promise<BudgetAnswer> {
         const snapshot = await this.signals.getSnapshot();
         const refusalReason = this.getRefusalReasonOf(snapshot);
         if (refusalReason != null) {
@@ -45,18 +45,18 @@ export class DosedComputeBudget extends AbstractComputeBudget {
             return this.deferPauseDue();
         }
 
-        this.regimeOfLastUnit = this.policy.getRegimeOf(snapshot);
+        this.pacingOfLastUnit = this.policy.getPacingOf(snapshot);
 
-        return this.grant(needs, snapshot);
+        return this.grant(requirements, snapshot);
     }
 
     public async report(stepKey: StepKey, outcome: ComputeBudgetReport): Promise<void> {
         this.models.releaseBorrow();
-        this.pauseDueMs = this.regimeOfLastUnit == null
+        this.pauseDueMs = this.pacingOfLastUnit == null
             ? 0
-            : this.policy.getPauseMsOf(this.regimeOfLastUnit, outcome.durationMs);
-        this.regimeOfLastUnit = null;
-        this.logger.debug('[DosedComputeBudget] unit reported', {
+            : this.policy.computePauseMs(this.pacingOfLastUnit, outcome.durationMs);
+        this.pacingOfLastUnit = null;
+        this.logger.debug('[DeferredComputeBudget] unit reported', {
             step: stepKey,
             durationMs: outcome.durationMs,
             succeeded: outcome.succeeded,
@@ -65,12 +65,12 @@ export class DosedComputeBudget extends AbstractComputeBudget {
     }
 
     protected memoryRetryDelay(): Promise<void> {
-        return this.clock.wait(DosedComputeBudget.MEMORY_RETRY_DELAY_MS);
+        return this.clock.wait(DeferredComputeBudget.MEMORY_RETRY_DELAY_MS);
     }
 
-    /** The regime's refusal, null when the loop may continue. */
+    /** The pacing's refusal, null when the loop may continue. */
     private getRefusalReasonOf(snapshot: DeviceSignalSnapshot): RefusedReason | null {
-        if (this.policy.getRegimeOf(snapshot) !== BudgetRegime.Paused) {
+        if (this.policy.getPacingOf(snapshot) !== BudgetPacing.Paused) {
             return null;
         }
         if (snapshot.isThermalSevereOrWorse()) {
