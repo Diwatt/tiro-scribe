@@ -3,32 +3,9 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { NoActiveTherapistException } from '@/Exception';
-import { WhisperTranscriber } from '@/InferenceModel/Asr';
-import { Runtime } from '@/InferenceModel/Runtime';
-import { PcmSampleConverter } from '@/Math';
-import {
-    AudioCutterPolicy,
-    EncounterRecordingReader,
-    PaceRules,
-    PaceSettings,
-    ProcessingProfile,
-    RuntimeModelLoader,
-    SystemClock,
-    SystemDeviceStateReader,
-} from '@/Pipeline';
-import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
-import { ModelCache } from '@/Pipeline/ComputeBudget/ModelCache';
-import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
-import { PipelineWorker } from '@/Pipeline/PipelineWorker';
-import { AsrStep } from '@/Pipeline/Step/AsrStep';
-import { VadStep } from '@/Pipeline/Step/VadStep';
-import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
-import { StepGraph } from '@/Pipeline/StepGraph';
-import { StepInvalidator } from '@/Pipeline/StepInvalidator';
-import { StepQueue } from '@/Pipeline/StepQueue';
+import { PipelineAssembly } from '@/Pipeline';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
 import { PipelineRunSnapshot } from '../Data/PipelineRunSnapshot';
@@ -36,19 +13,16 @@ import { PipelineRunSnapshot } from '../Data/PipelineRunSnapshot';
 /**
  * PipelineRunner – DEV ONLY, the socle-lot demonstration: runs the pipeline
  * worker (vad → plan → asr per window, checkpoint + resume) over an encrypted
- * recording through the compute budget guichet. The engines are loaded once by
- * the ModelCache and kept across units; the thermal policy uses the
- * frozen turbo window (the grouping stays disabled until the WER validation).
+ * recording through the compute budget guichet. The socle itself is the shared
+ * PipelineAssembly - the same composition the app boots - the runner only
+ * drives it for one encounter and measures the run.
  */
 export class PipelineRunner {
     public readonly state$ = observable(PipelineRunSnapshot.create());
 
     public constructor(
-        private readonly runtime: Runtime,
-        private readonly sampleConverter: PcmSampleConverter,
         private readonly encounterRepository: EncounterRepository,
         private readonly therapistRepository: TherapistRepository,
-        private readonly queueItemRepository: QueueItemRepository,
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly asrWindowRepository: AsrWindowRepository,
         private readonly logger: AppLogger,
@@ -100,56 +74,11 @@ export class PipelineRunner {
     }
 
     private async processQueueFor(encounter: Encounter): Promise<number> {
-        const cutterPolicy = AudioCutterPolicy.createForAsr(WhisperTranscriber.WINDOW_MS);
-        const models = new ModelCache(new RuntimeModelLoader(this.runtime));
-        const registry = new StepGraph([
-            new VadStep(
-                this.sampleConverter,
-                cutterPolicy,
-                this.spokenPhraseRepository,
-                this.encounterRepository,
-                this.logger,
-            ),
-            new WindowingStep(this.spokenPhraseRepository, this.asrWindowRepository, this.logger),
-            new AsrStep(
-                this.sampleConverter,
-                new EncounterRecordingReader(this.sampleConverter),
-                this.asrWindowRepository,
-                this.encounterRepository,
-                this.logger,
-            ),
-        ]);
-        const queue = new StepQueue(
-            registry,
-            this.queueItemRepository,
-            this.encounterRepository,
-            Container.get(ProcessingProfile),
-        );
-        await queue.ensureQueueForEncounter(encounter);
-        await new StepInvalidator(registry, this.queueItemRepository).invalidateOutdatedSteps();
-        const budget = new ComputeBudget(
-            Container.get(SystemDeviceStateReader),
-            new PaceRules(Container.get(PaceSettings)),
-            Container.get(SystemClock),
-            // SAFETY: dev wiring - no accelerator probe exists yet, every unit grants on cpu
-            new UnitProvisioner(
-                models,
-                async () => false,
-                Container.get(SystemClock),
-                ComputeBudget.RETRY_DELAY_MS,
-            ),
-            this.logger,
-        );
-        const worker = new PipelineWorker(
-            registry,
-            this.queueItemRepository,
-            this.encounterRepository,
-            budget,
-            Container.get(SystemClock),
-            this.logger,
-        );
+        const assembly = Container.get(PipelineAssembly);
+        await assembly.queue.ensureQueueForEncounter(encounter);
+        await assembly.invalidator.invalidateOutdatedSteps();
 
-        return worker.processPending();
+        return assembly.worker.processPending();
     }
 }
 
@@ -157,11 +86,8 @@ Container.register(
     PipelineRunner,
     () =>
         new PipelineRunner(
-            Container.get(Runtime),
-            Container.get(PcmSampleConverter),
             Container.get(EncounterRepository),
             Container.get(TherapistRepository),
-            Container.get(QueueItemRepository),
             Container.get(SpokenPhraseRepository),
             Container.get(AsrWindowRepository),
             Container.get(AppLogger),
