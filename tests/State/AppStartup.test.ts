@@ -27,6 +27,7 @@ const makeExecutorStub = () => ({
 describe('AppStartup', () => {
     let activityStatus: GlobalActivityStatus;
     let orchestrator: AppStartup;
+    const pipelineStart = jest.fn();
 
     const makeOrchestrator = (): AppStartup =>
         new AppStartup(
@@ -37,6 +38,7 @@ describe('AppStartup', () => {
             mockTherapistRepository.getAccessStatus,
             Container.get(Localization),
             mockLogger as unknown as AppLogger,
+            pipelineStart,
         );
 
     beforeEach(() => {
@@ -56,6 +58,7 @@ describe('AppStartup', () => {
         mockLogger.info.mockReset();
         mockLogger.warn.mockReset();
         mockLogger.error.mockReset();
+        pipelineStart.mockReset();
 
         orchestrator = makeOrchestrator();
     });
@@ -145,6 +148,22 @@ describe('AppStartup', () => {
 
         await orchestrator.run();
         expect(orchestrator.stateObservable.get()).toBe(StartupState.Ready);
+    });
+
+    it('starts the pipeline when the session is active', async () => {
+        mockTherapistRepository.getAccessStatus.mockResolvedValue(TherapistAccessStatus.Active);
+
+        await orchestrator.run();
+
+        expect(pipelineStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('never starts the pipeline without an active session', async () => {
+        mockTherapistRepository.getAccessStatus.mockResolvedValue(TherapistAccessStatus.NoTherapist);
+
+        await orchestrator.run();
+
+        expect(pipelineStart).not.toHaveBeenCalled();
     });
 
     it('routes to Restore when the key is gone from an accessible keychain, never onboarding', async () => {

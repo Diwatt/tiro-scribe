@@ -10,6 +10,7 @@ import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
 import { Downloader } from '@/InferenceModel/Downloader';
+import { PipelineLifecycle } from '@/Pipeline';
 import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import type { DownloadTaskExecutor } from '../InferenceModel/Download/DownloadTaskExecutor';
 import { DownloadState } from '../InferenceModel/Download/Type';
@@ -47,6 +48,7 @@ export class AppStartup {
         private readonly getAccessStatus: () => Promise<TherapistAccessStatus>,
         private readonly localization: Localization,
         private readonly logger: AppLogger,
+        private readonly pipelineStart: () => void,
     ) {
         this.state = observable<StartupState>(initialState);
     }
@@ -85,6 +87,7 @@ export class AppStartup {
         switch (status) {
             case TherapistAccessStatus.Active:
                 this.state.set(StartupState.Ready);
+                this.pipelineStart();
                 return;
             case TherapistAccessStatus.KeyMissing:
                 this.state.set(StartupState.Restore);
@@ -188,5 +191,10 @@ Container.register(
             () => Container.get(TherapistRepository).getAccessStatus(),
             Container.get(Localization),
             Container.get(AppLogger),
+            // lazy: the pipeline resolves the repositories that only exist
+            // after Database.initialize (the unlock reached Active)
+            () => {
+                void Container.get(PipelineLifecycle).start();
+            },
         ),
 );

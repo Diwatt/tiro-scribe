@@ -12,6 +12,7 @@ import {
     PaceRules,
     PaceSettings,
     ProcessingProfile,
+    RuntimeModelLoader,
     SystemClock,
     SystemDeviceStateReader,
 } from '@/Pipeline';
@@ -31,7 +32,6 @@ import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
 import { PipelineRunSnapshot } from '../Data/PipelineRunSnapshot';
-import { RuntimeModelLoader } from '../Pipeline/RuntimeModelLoader';
 
 /**
  * PipelineRunner – DEV ONLY, the socle-lot demonstration: runs the pipeline

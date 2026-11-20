@@ -10,15 +10,15 @@ import {
 } from '@/InferenceModel/Asr';
 
 /**
- * WhisperBenchEngineFactory – BENCH WIRING ONLY. Assembles the production
- * WhisperEngine over the app's real ExecuTorch backend (react-native-executorch,
- * dynamic import so test graphs never pull the native module) from the fixture
- * assets pushed by hand into Documents (generation_config.json, added_tokens.json,
- * vocab.json next to the pushed programs): every id comes from the model's own
- * files, the suppression list is the model's own — exactly what the Mac
- * reference decoded with.
- * Production never builds engines through DevConsole: the model catalog and
- * HardwareGuard (T2) will own engine construction on the AsrEngine contract.
+ * WhisperBenchEngineFactory – the shared engine construction until the model
+ * catalogue (T2) owns it. Assembles the production WhisperEngine over the
+ * app's real ExecuTorch backend (react-native-executorch, dynamic import so
+ * test graphs never pull the native module) from the fixture assets pushed by
+ * hand into Documents (generation_config.json, added_tokens.json, vocab.json
+ * next to the pushed programs): every id comes from the model's own files, the
+ * suppression list is the model's own — exactly what the Mac reference
+ * decoded with. The bench (DevConsole) and the app pipeline both build their
+ * engines through it on the AsrEngine contract.
  */
 export class WhisperBenchEngineFactory {
     /** Identity of the record turbo bundle this bench exercises. */

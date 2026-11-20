@@ -49,6 +49,12 @@ export class PipelineWorker {
         this.running?.abort();
     }
 
+    /** Clears a requested stop: the loop may drain again (the recording
+     * stopped, the vault unlocked again). */
+    public resume(): void {
+        this.stopRequested = false;
+    }
+
     /** Drains every processable unit under the budget; returns the number of units run. */
     public async processPending(): Promise<number> {
         const nbOrphans = await this.queueItemRepository.resetOrphanClaims();
