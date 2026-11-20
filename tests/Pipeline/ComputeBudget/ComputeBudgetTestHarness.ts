@@ -38,6 +38,11 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         return this.state;
     }
 
+    /** Whether a charger wait is currently held: a drain reached it and waits. */
+    public get isHoldingForCharging(): boolean {
+        return this.chargingListeners.length > 0;
+    }
+
     /** The recorded wait: every registered listener resolves when the test
      * plugs the phone (plug()). */
     public whenCharging(): Promise<void> {
