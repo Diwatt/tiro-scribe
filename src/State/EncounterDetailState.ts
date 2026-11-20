@@ -4,8 +4,9 @@ import { Speaker } from '@/Components/Kit';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
-import { Encounter, SpeechTurn, Transcription } from '@/Entity';
+import { Encounter, QueueItem, SpeechTurn, Transcription } from '@/Entity';
 import { EncounterNotFound } from '@/Exception';
+import { QueueStatus, QueueStatusKind } from '@/Pipeline';
 import { EncounterVoice, HabitStatus, TranscriptLine, VoiceTrack } from '@/Screen/Display';
 import { EncounterDetailSnapshot } from './EncounterDetailSnapshot';
 
@@ -44,9 +45,17 @@ export class EncounterDetailState {
             }
             const transcription = await entityManager.getRepository(Transcription).findOne({ encounterId: uuid });
             const speechTurns = transcription?.getSpeechTurns() ?? [];
+            // The queue decides the state, never the presence of a transcript
+            // row: the asr step writes it window by window.
+            const queueItems = await entityManager.getRepository(QueueItem).find({ encounterId: uuid });
+            const queueStatus = QueueStatus.derive(queueItems).kind;
 
-            this.snapshot$.set(EncounterDetailState.buildSnapshot(encounter, speechTurns));
-            this.logger.debug('[EncounterDetailState] loaded', { uuid, nbSpeechTurns: speechTurns.length });
+            this.snapshot$.set(EncounterDetailState.buildSnapshot(encounter, speechTurns, queueStatus));
+            this.logger.debug('[EncounterDetailState] loaded', {
+                uuid,
+                nbSpeechTurns: speechTurns.length,
+                queueStatus,
+            });
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
             this.snapshot$.error.set(message);
@@ -56,7 +65,11 @@ export class EncounterDetailState {
         }
     }
 
-    private static buildSnapshot(encounter: Encounter, speechTurns: ReadonlyArray<SpeechTurn>): EncounterDetailSnapshot {
+    private static buildSnapshot(
+        encounter: Encounter,
+        speechTurns: ReadonlyArray<SpeechTurn>,
+        queueStatus: QueueStatusKind,
+    ): EncounterDetailSnapshot {
         const durationMinutes = Math.round(encounter.getTotalDuration() / EncounterDetailState.MS_PER_MINUTE);
 
         return EncounterDetailSnapshot.create(
@@ -67,6 +80,8 @@ export class EncounterDetailState {
             EncounterDetailState.toLines(speechTurns),
             EncounterDetailState.createNeutralVoice(durationMinutes),
             true,
+            null,
+            queueStatus,
         );
     }
 
