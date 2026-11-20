@@ -1,9 +1,9 @@
 /**
  * StepQueue tests: one pending background item per registered step, the
  * cursor unit each runner declares, a second pass that neither duplicates nor
- * overwrites live state, a startup backfill that gives existing encounters
- * their missing items, and the invalidation reset (step + declared
- * descendants, nothing else).
+ * overwrites live state, and a startup backfill that gives existing
+ * encounters their missing items. The invalidation walk lives in
+ * StepInvalidator.test.ts.
  */
 
 import { ENTITY_CLASSES } from '@/Entity';
@@ -127,105 +127,5 @@ describe('StepQueue', () => {
         expect(await queueItemRepository.find({ encounterId: encounter.getUuid() })).toHaveLength(3);
         const encounters = await encounterRepository.listAll();
         expect(encounters).toHaveLength(1);
-    });
-
-    describe('invalidateStep', () => {
-        const fourStepQueue = (): FakeStep[] => {
-            const vad = new FakeStep(StepKey.Vad, [], CursorUnit.Ms);
-            const plan = new FakeStep(StepKey.Windowing, [StepKey.Vad], CursorUnit.WindowIndex);
-            const asr = new FakeStep(StepKey.Asr, [StepKey.Windowing], CursorUnit.WindowIndex);
-            const prosody = new FakeStep(StepKey.Prosody, [], CursorUnit.Ms);
-
-            return [vad, plan, asr, prosody];
-        };
-
-        const rewind = async (items: readonly QueueItem[]): Promise<void> => {
-            for (const [index, item] of items.entries()) {
-                item.setStatus(index % 2 === 0 ? QueueItemStatus.Completed : QueueItemStatus.Running);
-                item.setProcessingOffset(index + 1);
-                item.setNbRetries(index);
-                item.setErrorMessage(index % 2 === 0 ? '' : 'stale failure');
-                item.setModelVersion('fake@0');
-            }
-            await orm.em.flush();
-        };
-
-        it('resets the changed step and every declared descendant, and nothing else', async () => {
-            const steps = fourStepQueue();
-            const [vad, plan, asr, prosody] = steps;
-            const queue = makeQueue(steps);
-            await queue.ensureQueueForEncounter(encounter);
-            const vadItem = await itemOf(StepKey.Vad);
-            const planItem = await itemOf(StepKey.Windowing);
-            const asrItem = await itemOf(StepKey.Asr);
-            const prosodyItem = await itemOf(StepKey.Prosody);
-            await rewind([vadItem, planItem, asrItem, prosodyItem]);
-
-            await queue.invalidateStep(encounter.getUuid(), StepKey.Vad);
-
-            // the whole vad branch is cleared and rewound, in declared order
-            for (const runner of [vad, plan, asr]) {
-                expect(runner.nbClearCalls).toBe(1);
-            }
-            expect(prosody.nbClearCalls).toBe(0);
-            for (const item of [vadItem, planItem, asrItem]) {
-                expect(item.getStatus()).toBe(QueueItemStatus.Pending);
-                expect(item.getProcessingOffset()).toBe(0);
-                expect(item.getNbRetries()).toBe(0);
-                expect(item.getErrorMessage()).toBe('');
-                expect(item.getModelVersion()).toBe('');
-            }
-            // the independent head is untouched
-            expect(prosodyItem.getStatus()).toBe(QueueItemStatus.Running);
-            expect(prosodyItem.getProcessingOffset()).toBe(4);
-            expect(prosodyItem.getNbRetries()).toBe(3);
-            expect(prosodyItem.getErrorMessage()).toBe('stale failure');
-            expect(prosodyItem.getModelVersion()).toBe('fake@0');
-        });
-
-        it('keeps the produced upstream output when invalidating asr', async () => {
-            const steps = fourStepQueue();
-            const [, , , prosody] = steps;
-            const queue = makeQueue(steps);
-            await queue.ensureQueueForEncounter(encounter);
-            const vadItem = await itemOf(StepKey.Vad);
-            const planItem = await itemOf(StepKey.Windowing);
-            const asrItem = await itemOf(StepKey.Asr);
-            const prosodyItem = await itemOf(StepKey.Prosody);
-            await rewind([vadItem, planItem, asrItem, prosodyItem]);
-
-            await queue.invalidateStep(encounter.getUuid(), StepKey.Asr);
-
-            expect(asrItem.getStatus()).toBe(QueueItemStatus.Pending);
-            expect(asrItem.getProcessingOffset()).toBe(0);
-            expect(prosody.nbClearCalls).toBe(0);
-            expect(prosodyItem.getProcessingOffset()).toBe(4);
-        });
-
-        it('rewinds the upstream steps that produced nothing when invalidating asr', async () => {
-            const steps = fourStepQueue();
-            const [vad, plan, asr, prosody] = steps;
-            const queue = makeQueue(steps);
-            await queue.ensureQueueForEncounter(encounter);
-            const vadItem = await itemOf(StepKey.Vad);
-            const planItem = await itemOf(StepKey.Windowing);
-            const asrItem = await itemOf(StepKey.Asr);
-            const prosodyItem = await itemOf(StepKey.Prosody);
-            await rewind([vadItem, planItem, asrItem, prosodyItem]);
-
-            await queue.invalidateStep(encounter.getUuid(), StepKey.Asr);
-
-            // the chain produced nothing: the whole vad branch is rebuilt
-            for (const runner of [vad, plan, asr]) {
-                expect(runner.nbClearCalls).toBe(1);
-            }
-            for (const item of [vadItem, planItem, asrItem]) {
-                expect(item.getStatus()).toBe(QueueItemStatus.Pending);
-                expect(item.getProcessingOffset()).toBe(0);
-            }
-            // the independent head is untouched
-            expect(prosody.nbClearCalls).toBe(0);
-            expect(prosodyItem.getProcessingOffset()).toBe(4);
-        });
     });
 });
