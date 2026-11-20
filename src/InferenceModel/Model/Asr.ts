@@ -39,7 +39,7 @@ export class Asr extends AbstractModel implements InferenceModel {
     /** Longest audio a single run() accepts: the frozen mel input frames at the
      * mel frame shift. Upstream cutting must never hand more than this. */
     public static readonly MAX_AUDIO_MS = Asr.FIXED_MEL_FRAMES * LogMelSpectrogramOptions.DEFAULT_FRAME_SHIFT_MS;
-    /** Identity of the deployed model bundle, stamped into each StreamTranscription. */
+    /** Identity of the deployed model bundle, stamped into every transcription row. */
     public static readonly MODEL_NAME = 'parakeet-tdt-0.6b-v3-int8';
     public static readonly MODEL_VERSION = '3.1';
     private static readonly LOG_MEL_OPTIONS = LogMelSpectrogramOptions.create();

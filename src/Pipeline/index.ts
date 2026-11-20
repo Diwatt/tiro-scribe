@@ -58,6 +58,3 @@ export { StepGraph } from './StepGraph';
 export { StepInvalidator } from './StepInvalidator';
 export { StepQueue } from './StepQueue';
 export { SystemClock } from './SystemClock';
-export { StreamTranscriber } from './Transcribe/StreamTranscriber';
-export { StreamTranscriberFactory } from './Transcribe/StreamTranscriberFactory';
-export { StreamTranscription } from './Transcribe/StreamTranscription';

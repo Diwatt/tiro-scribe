@@ -3,11 +3,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, IconButton, SegmentedButtons, Snackbar, Surface, Text, useTheme } from 'react-native-paper';
-import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import type { ExtendedTheme } from '@/theme/AppTheme';
 import { AudioState } from '../State/AudioState';
-import { EncounterTranscribe } from '../State/EncounterTranscribe';
 import { SpectrogramBench } from '../State/SpectrogramBench';
 import { SpectrogramParity } from '../State/SpectrogramParity';
 import { SpeechToTextBenchmark } from '../State/SpeechToTextBenchmark';
@@ -16,7 +14,6 @@ import { WhisperFreeDecodeBenchmark } from '../State/WhisperFreeDecodeBenchmark'
 import { WhisperTurboBenchmark } from '../State/WhisperTurboBenchmark';
 import { AsrBenchmarkCard } from './AsrBenchmarkCard';
 import { AudioFilesCard } from './AudioFilesCard';
-import { EncounterTranscribeCard } from './EncounterTranscribeCard';
 import { SourceDirectoryCard } from './SourceDirectoryCard';
 import { SpectrogramBenchCard } from './SpectrogramBenchCard';
 import { SpectrogramParityCard } from './SpectrogramParityCard';
@@ -25,12 +22,10 @@ import { VadPitchSmokeCard } from './VadPitchSmokeCard';
 import { WhisperFreeDecodeCard } from './WhisperFreeDecodeCard';
 import { WhisperTurboBenchCard } from './WhisperTurboBenchCard';
 
-type DevConsoleTab = 'psy' | 'encounters' | 'benchmark' | 'ingest';
+type DevConsoleTab = 'psy' | 'benchmark' | 'ingest';
 
 const TAB_DESCRIPTIONS: Record<DevConsoleTab, string> = {
     psy: 'Voice ID: enroll the therapist profile from a recording segment, then encounters can be attributed to that voice',
-    encounters:
-        'Run an encrypted encounter recording (.dat) through the pull pipeline: native decryption, VAD segmentation, Parakeet ASR',
     benchmark:
         'Model benchmarks on device: ASR transcription latency (RTF), VAD/Pitch smoke checks, spectrogram latency and native/JS parity',
     ingest: 'Fixture tooling: scan a device directory, encrypt raw audio into encrypted .dat fixtures, load encounter fixtures',
@@ -44,7 +39,6 @@ export const AudioScreen = observer((): React.JSX.Element => {
     const spectrogramParity = Container.get(SpectrogramParity);
     const asrBenchmark = Container.get(SpeechToTextBenchmark);
     const vadPitchSmoke = Container.get(VadPitchSmoke);
-    const encounterTranscribe = Container.get(EncounterTranscribe);
     const whisperTurboBenchmark = Container.get(WhisperTurboBenchmark);
     const whisperFreeDecodeBenchmark = Container.get(WhisperFreeDecodeBenchmark);
 
@@ -72,10 +66,6 @@ export const AudioScreen = observer((): React.JSX.Element => {
     const parityFiltersPath = spectrogramParity.filtersPath$.get();
     const paritySnapshot = spectrogramParity.state$.get();
 
-    const encounterDatPath = encounterTranscribe.datPath$.get();
-    const encounterSnapshot = encounterTranscribe.state$.get();
-    const encounterUuid = encounterTranscribe.encounterUuid$.get();
-
     const searchParams = useLocalSearchParams<{ autorun?: string }>();
     const autorunAsr = searchParams.autorun === 'asr';
     const autorunSmoke = searchParams.autorun === '1' || searchParams.autorun === 'smoke';
@@ -100,10 +90,6 @@ export const AudioScreen = observer((): React.JSX.Element => {
         spectrogramParity.run().catch(() => undefined);
     }, [spectrogramParity]);
 
-    const runEncounterTranscribe = React.useCallback((): void => {
-        encounterTranscribe.runFromForm().catch(() => undefined);
-    }, [encounterTranscribe]);
-
     const runWhisperTurboBench = React.useCallback((): void => {
         whisperTurboBenchmark.runFromDefaults().catch(() => undefined);
     }, [whisperTurboBenchmark]);
@@ -111,17 +97,6 @@ export const AudioScreen = observer((): React.JSX.Element => {
     const runWhisperFreeDecode = React.useCallback((): void => {
         whisperFreeDecodeBenchmark.runFromDefaults().catch(() => undefined);
     }, [whisperFreeDecodeBenchmark]);
-
-    const runEncounterDiarize = React.useCallback((): void => {
-        encounterTranscribe.diarizeLast().catch(() => undefined);
-    }, [encounterTranscribe]);
-
-    const handleOpenEncounterDetail = (): void => {
-        const encounterUuid = encounterTranscribe.encounterUuid$.get();
-        if (encounterUuid !== null) {
-            Container.get(AppRouter).push(`/main/encounter/${encounterUuid}`);
-        }
-    };
 
     React.useEffect(() => {
         if (autorunSmoke && !vadPitchSmoke.isLoading) {
@@ -156,7 +131,6 @@ export const AudioScreen = observer((): React.JSX.Element => {
     const handleSmokeWavPathChange = (path: string): void => vadPitchSmoke.setVoiceWavPath(path);
     const handleParityWavPathChange = (path: string): void => spectrogramParity.setWavPath(path);
     const handleParityFiltersPathChange = (path: string): void => spectrogramParity.setFiltersPath(path);
-    const handleEncounterDatPathChange = (path: string): void => encounterTranscribe.setDatPath(path);
     const handleDismissNotification = (): void => state.dismissNotification();
     const handleLoadFixture = (encryptedPath: string, durationMs: number): void => {
         state.loadEncounterFixture(encryptedPath, durationMs);
@@ -283,7 +257,6 @@ export const AudioScreen = observer((): React.JSX.Element => {
                     onValueChange={handleTabValueChange}
                     buttons={[
                         { value: 'psy', label: 'Psy' },
-                        { value: 'encounters', label: 'Encounters' },
                         { value: 'benchmark', label: 'Benchmark' },
                         { value: 'ingest', label: 'Ingest' },
                     ]}
@@ -308,22 +281,6 @@ export const AudioScreen = observer((): React.JSX.Element => {
                         onSegmentStartChange={handleSegmentStartChange}
                         onSegmentEndChange={handleSegmentEndChange}
                         onCreate={handleCreateTherapistFromAudio}
-                    />
-                )}
-
-                {activeTab === 'encounters' && (
-                    <EncounterTranscribeCard
-                        datPath={encounterDatPath}
-                        isLoading={encounterSnapshot.isLoading}
-                        speechTurns={encounterSnapshot.speechTurns}
-                        diarized={encounterSnapshot.diarized}
-                        elapsedMs={encounterSnapshot.elapsedMs}
-                        timings={encounterSnapshot.timings}
-                        error={encounterSnapshot.error}
-                        onDatPathChange={handleEncounterDatPathChange}
-                        onTranscribe={runEncounterTranscribe}
-                        onDiarize={runEncounterDiarize}
-                        onOpenDetail={encounterUuid === null ? undefined : handleOpenEncounterDetail}
                     />
                 )}
 
