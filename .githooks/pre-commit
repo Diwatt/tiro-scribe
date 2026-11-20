@@ -1,0 +1,43 @@
+#!/bin/sh
+# Refuses a commit that stages a file listed in .never-stage (F. maintains
+# that file). The deliberate bypass is `git commit --no-verify`.
+
+NEVER_STAGE=.never-stage
+
+staged=$(git diff --cached --name-only) || exit 1
+if [ -z "$staged" ] || [ ! -f "$NEVER_STAGE" ]; then
+    exit 0
+fi
+
+matchesFile=$(mktemp)
+status=0
+while IFS= read -r pattern || [ -n "$pattern" ]; do
+    firstChar=$(printf '%s' "$pattern" | cut -c 1)
+    if [ -z "$pattern" ] || [ "$firstChar" = "#" ]; then
+        continue
+    fi
+    # A directory pattern (a trailing slash or glob) guards everything under it.
+    prefix=$(printf '%s' "$pattern" | sed -e 's/\*.*//' -e 's#/$##')
+    printf '%s\n' "$staged" | while IFS= read -r file; do
+        case $file in
+            "$pattern")
+                printf '%s\n' "$file"
+                ;;
+            "$prefix"/*)
+                if [ -n "$prefix" ]; then
+                    printf '%s\n' "$file"
+                fi
+                ;;
+        esac
+    done > "$matchesFile"
+    if [ -s "$matchesFile" ]; then
+        status=1
+        echo >&2 "COMMIT REFUSED: a staged file matches a never-stage pattern"
+        echo >&2 "  pattern: $pattern"
+        sed 's/^/  staged:  /' "$matchesFile" >&2
+        echo >&2 "Unstage it (git restore --staged <path>) or bypass with --no-verify (F. only)."
+    fi
+done < "$NEVER_STAGE"
+rm -f "$matchesFile"
+
+exit $status
