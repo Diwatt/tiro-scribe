@@ -147,4 +147,61 @@ describe('QueueItem', () => {
             expect(item.getErrorMessage()).toBe('transcription failed');
         });
     });
+
+    describe('claim', () => {
+        it('takes the item Running and clears the stale error', () => {
+            const item = new QueueItem({ encounterId: 'encounter-1' });
+            item.setErrorMessage('stale failure');
+
+            item.claim();
+
+            expect(item.getStatus()).toBe(QueueItemStatus.Running);
+            expect(item.getErrorMessage()).toBe('');
+        });
+    });
+
+    describe('release', () => {
+        it('returns the claimed item to Pending', () => {
+            const item = new QueueItem({ encounterId: 'encounter-1' });
+            item.claim();
+
+            item.release();
+
+            expect(item.getStatus()).toBe(QueueItemStatus.Pending);
+        });
+    });
+
+    describe('checkpoint', () => {
+        it('completes the item when the step is complete', () => {
+            const item = new QueueItem({ encounterId: 'encounter-1' });
+
+            item.checkpoint(3, 'asr@1', true);
+
+            expect(item.getProcessingOffset()).toBe(3);
+            expect(item.getModelVersion()).toBe('asr@1');
+            expect(item.getStatus()).toBe(QueueItemStatus.Completed);
+        });
+
+        it('keeps the item pending when the step still has work', () => {
+            const item = new QueueItem({ encounterId: 'encounter-1' });
+            item.setStatus(QueueItemStatus.Running);
+
+            item.checkpoint(3, 'asr@1', false);
+
+            expect(item.getProcessingOffset()).toBe(3);
+            expect(item.getStatus()).toBe(QueueItemStatus.Pending);
+        });
+    });
+
+    describe('markAsFailed', () => {
+        it('fails the item with the message and consumes one retry', () => {
+            const item = new QueueItem({ encounterId: 'encounter-1' });
+
+            item.markAsFailed('window read failed');
+
+            expect(item.getStatus()).toBe(QueueItemStatus.Failed);
+            expect(item.getErrorMessage()).toBe('window read failed');
+            expect(item.getNbRetries()).toBe(1);
+        });
+    });
 });

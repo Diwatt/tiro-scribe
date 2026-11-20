@@ -15,4 +15,9 @@ export abstract class AbstractRepository<TEntity extends object> extends EntityR
     public async exists(primaryKey: string): Promise<boolean> {
         return (await this.findOne(primaryKey as never)) != null;
     }
+
+    /** Flushes the unit of work this repository fronts for its aggregate. */
+    public async flush(): Promise<void> {
+        await this.getEntityManager().flush();
+    }
 }
