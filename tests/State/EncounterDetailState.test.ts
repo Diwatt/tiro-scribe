@@ -7,21 +7,27 @@ jest.mock('@/Core/Container', () => ({
 
 const mockEncounterRepository = { findOne: jest.fn() };
 const mockTranscriptionRepository = { findOne: jest.fn() };
+const mockQueueItemRepository = { find: jest.fn() };
 
 jest.mock('@/Database/Database', () => ({
     Database: {
         getEntityManager: () => ({
             getRepository: (entityClass: { name: string }) =>
-                entityClass.name === 'Encounter' ? mockEncounterRepository : mockTranscriptionRepository,
+                entityClass.name === 'Encounter'
+                    ? mockEncounterRepository
+                    : entityClass.name === 'QueueItem'
+                      ? mockQueueItemRepository
+                      : mockTranscriptionRepository,
         }),
     },
 }));
 
 import { Speaker } from '@/Components/Kit';
 import { AppLogger } from '@/Core/AppLogger';
+import { QueueStatusKind } from '@/Pipeline';
 import { EncounterDetailState } from '@/State/EncounterDetailState';
 import dayjs from 'dayjs';
-import { Encounter, SpeechTurn, Transcription } from '@/Entity';
+import { Encounter, QueueItem, QueueItemStatus, SpeechTurn, StepKey, Transcription } from '@/Entity';
 
 const mockLogger = {
     debug: jest.fn(),
@@ -47,6 +53,7 @@ const loadWithTurns = async (speechTurns: SpeechTurn[]): Promise<EncounterDetail
     mockTranscriptionRepository.findOne.mockResolvedValue(
         new Transcription({ encounterId: ENCOUNTER_UUID, speechTurns }),
     );
+    mockQueueItemRepository.find.mockResolvedValue([]);
     const state = new EncounterDetailState(mockLogger);
     await state.load(ENCOUNTER_UUID);
 
@@ -120,13 +127,46 @@ describe('EncounterDetailState', () => {
         it('keeps empty lines when the encounter has no transcription yet', async () => {
             mockEncounterRepository.findOne.mockResolvedValue(makeEncounter());
             mockTranscriptionRepository.findOne.mockResolvedValue(null);
+            mockQueueItemRepository.find.mockResolvedValue([]);
             const state = new EncounterDetailState(mockLogger);
             await state.load(ENCOUNTER_UUID);
 
             const snapshot = state.snapshot$.get();
             expect(snapshot.lines).toHaveLength(0);
+            expect(snapshot.queueStatus).toBe(QueueStatusKind.Waiting);
             expect(snapshot.error).toBeNull();
             expect(snapshot.isLoading).toBe(false);
+        });
+
+        it('a half-processed queue shows the encounter processing, never transcribed', async () => {
+            mockEncounterRepository.findOne.mockResolvedValue(makeEncounter());
+            mockTranscriptionRepository.findOne.mockResolvedValue(
+                new Transcription({ encounterId: ENCOUNTER_UUID, speechTurns: [makeSpeechTurn('patient', 10_000, 'Rather better.')] }),
+            );
+            mockQueueItemRepository.find.mockResolvedValue([
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Vad, status: QueueItemStatus.Completed }),
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Windowing, status: QueueItemStatus.Pending }),
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Asr, status: QueueItemStatus.Pending }),
+            ]);
+            const state = new EncounterDetailState(mockLogger);
+            await state.load(ENCOUNTER_UUID);
+
+            const snapshot = state.snapshot$.get();
+            expect(snapshot.queueStatus).toBe(QueueStatusKind.Processing);
+        });
+
+        it('a fully completed queue shows the encounter transcribed', async () => {
+            mockEncounterRepository.findOne.mockResolvedValue(makeEncounter());
+            mockTranscriptionRepository.findOne.mockResolvedValue(null);
+            mockQueueItemRepository.find.mockResolvedValue([
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Vad, status: QueueItemStatus.Completed }),
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Windowing, status: QueueItemStatus.Completed }),
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Asr, status: QueueItemStatus.Completed }),
+            ]);
+            const state = new EncounterDetailState(mockLogger);
+            await state.load(ENCOUNTER_UUID);
+
+            expect(state.snapshot$.get().queueStatus).toBe(QueueStatusKind.Transcribed);
         });
 
         it('reports a missing encounter as a snapshot error', async () => {

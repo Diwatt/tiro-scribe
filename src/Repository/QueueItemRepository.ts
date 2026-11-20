@@ -21,6 +21,12 @@ export class QueueItemRepository extends AbstractRepository<QueueItem> {
         return true;
     }
 
+    /** Every queue item of one encounter, any status: the UI derives the
+     * encounter's processing state from them. */
+    public async findByEncounter(encounterId: string): Promise<QueueItem[]> {
+        return this.find({ encounterId });
+    }
+
     /** Every queue item, any status: the startup walks read the stamps. */
     public async listAll(): Promise<QueueItem[]> {
         return this.find({});
