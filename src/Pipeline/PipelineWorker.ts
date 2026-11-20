@@ -91,18 +91,6 @@ export class PipelineWorker {
         return nbUnits;
     }
 
-    /** Claims and runs ONE processable unit; the caller reads the outcome —
-     * Idle and Stopped already release the resources the steps held open. */
-    public async processNext(): Promise<UnitRunResult> {
-        this.lastRefusalCause = null;
-        const result = await this.pickAndRun();
-        if (result === UnitRunResult.Stopped || result === UnitRunResult.Idle) {
-            await this.releaseStepResources();
-        }
-
-        return result;
-    }
-
     /** The pass stopped or drained: the steps close what they held open across
      * units (the asr recording reader), so no reader survives a pause. */
     private async releaseStepResources(): Promise<void> {

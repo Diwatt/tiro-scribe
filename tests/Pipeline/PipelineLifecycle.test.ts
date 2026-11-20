@@ -49,7 +49,7 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { createTestOrm } from '../helpers/mikroOrm';
-import { FakeClock, FakeDeviceStateReader, nominalState, roomyMemory } from './ComputeBudget/ComputeBudgetTestHarness';
+import { FakeClock, FakeDeviceStateReader, GatedClock, nominalState, roomyMemory } from './ComputeBudget/ComputeBudgetTestHarness';
 import { StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './Step/StepTestHarness';
 
 jest.mock('secure-recorder', () => ({
@@ -100,38 +100,6 @@ class CountingWorker extends PipelineWorker {
         } finally {
             this.active -= 1;
         }
-    }
-}
-
-/** The duty-cycle waits hold until the test releases them: a deterministic
- * mid-drain interruption point. open() makes the waits resolve at once, for
- * the unrestricted resume. */
-class GatedClock implements Clock {
-    private readonly gates: Array<() => void> = [];
-    private nbNowCalls = 0;
-    private isOpen = false;
-
-    public now(): number {
-        this.nbNowCalls += 1;
-
-        return this.nbNowCalls * 1_000;
-    }
-
-    public async sleep(_durationMs: number): Promise<void> {
-        if (this.isOpen) {
-            return;
-        }
-        await new Promise<void>((resolve) => {
-            this.gates.push(resolve);
-        });
-    }
-
-    public open(): void {
-        this.isOpen = true;
-        for (const release of this.gates) {
-            release();
-        }
-        this.gates.length = 0;
     }
 }
 
