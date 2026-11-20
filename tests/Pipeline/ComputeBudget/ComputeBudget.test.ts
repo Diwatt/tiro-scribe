@@ -3,7 +3,7 @@
  * duty-cycle pause surfaces as a deferred answer at the next request, a
  * memory-short reading defers without loading the model, the accelerator is
  * only taken when possible AND available, threads stay 'default', and a
- * reserved model is never evicted before the report. One fake clock, one
+ * reserved model is never evicted before the report. One manual clock, one
  * counting loader: no real model, no real time.
  */
 
@@ -22,9 +22,12 @@ import { PaceRules } from '@/Pipeline/ComputeBudget/PaceRules';
 import { PaceSettings } from '@/Pipeline/ComputeBudget/Data/PaceSettings';
 import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
 import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
-import { FakeClock, FakeDeviceStateReader, memoryOf, nominalState, roomyMemory } from './ComputeBudgetTestHarness';
+import { ManualClock, FakeDeviceStateReader, memoryOf, nominalState, roomyMemory } from './ComputeBudgetTestHarness';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+
+const pendingDurations = (clock: ManualClock): readonly number[] =>
+    clock.getPendingSleeps().map((sleep) => sleep.durationMs);
 
 const noModelNeeds = (): StepNeeds => new StepNeeds({ modelId: null, estimatedRamBytes: 0, canUseAccelerator: false });
 const asrNeeds = (): StepNeeds => new StepNeeds({ modelId: 'asr-model', estimatedRamBytes: 2_000_000_000, canUseAccelerator: false });
@@ -62,8 +65,8 @@ const gentleState = (): DeviceState => {
 
 describe('ComputeBudget', () => {
     describe('the duty-cycle pause', () => {
-        it('a Gentle 20 s unit defers the next request by 20 s (the required fake-clock test)', async () => {
-            const clock = new FakeClock();
+        it('a Gentle 20 s unit defers the next request by 20 s (the required manual-clock test)', async () => {
+            const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(gentleState());
             const budget = new ComputeBudget(
                 signals,
@@ -81,12 +84,11 @@ describe('ComputeBudget', () => {
 
             expect(deferred.isDeferred()).toBe(true);
             expect(deferred.reason).toBe(DeferredReason.DutyCyclePause);
-            await deferred.getRetryAfter();
-            expect(clock.pauses).toEqual([20000]);
+            expect(pendingDurations(clock)).toEqual([20000]);
         });
 
         it('the pause is capped at 30 s', async () => {
-            const clock = new FakeClock();
+            const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(gentleState());
             const budget = new ComputeBudget(
                 signals,
@@ -102,12 +104,11 @@ describe('ComputeBudget', () => {
             const deferred = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
             expect(deferred.isDeferred()).toBe(true);
-            await deferred.getRetryAfter();
-            expect(clock.pauses).toEqual([PaceRules.MAX_PAUSE_MS]);
+            expect(pendingDurations(clock)).toEqual([PaceRules.MAX_PAUSE_MS]);
         });
 
         it('a unit in the Normal regime defers the next request by 10 % of its duration', async () => {
-            const clock = new FakeClock();
+            const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(nominalState());
             const budget = new ComputeBudget(
                 signals,
@@ -123,17 +124,16 @@ describe('ComputeBudget', () => {
             const deferred = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
             expect(deferred.isDeferred()).toBe(true);
-            await deferred.getRetryAfter();
-            expect(clock.pauses).toEqual([1000]);
+            expect(pendingDurations(clock)).toEqual([1000]);
         });
 
         it('the now budget never defers for a pause', async () => {
-            const clock = new FakeClock();
+            const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(nominalState());
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
+                new ManualClock(),
                 new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
@@ -145,7 +145,7 @@ describe('ComputeBudget', () => {
 
             expect(granted.isGranted()).toBe(true);
             expect(next.isGranted()).toBe(true);
-            expect(clock.pauses).toEqual([]);
+            expect(pendingDurations(clock)).toEqual([]);
         });
     });
 
@@ -157,8 +157,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -175,8 +175,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -193,8 +193,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -210,8 +210,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -224,7 +224,7 @@ describe('ComputeBudget', () => {
     describe('the execution mode rules', () => {
         it('an OnCharge item on battery defers without loading its model', async () => {
             const loader = new CountingLoader();
-            const clock = new FakeClock();
+            const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(nominalState());
             const budget = new ComputeBudget(
                 signals,
@@ -241,7 +241,7 @@ describe('ComputeBudget', () => {
             expect(loader.nbLoadsPerModel.size).toBe(0);
             signals.plug();
             await answer.getRetryAfter();
-            expect(clock.pauses).toEqual([]);
+            expect(pendingDurations(clock)).toEqual([]);
         });
 
         it('an OnCharge item runs once the phone is plugged', async () => {
@@ -249,8 +249,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -268,8 +268,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -287,8 +287,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -298,7 +298,7 @@ describe('ComputeBudget', () => {
         });
 
         it('a Live item outside a recording defers until the next session', async () => {
-            const clock = new FakeClock();
+            const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(nominalState());
             const budget = new ComputeBudget(
                 signals,
@@ -312,8 +312,7 @@ describe('ComputeBudget', () => {
 
             expect(answer.isDeferred()).toBe(true);
             expect(answer.reason).toBe(DeferredReason.WaitingForRecording);
-            await answer.getRetryAfter();
-            expect(clock.pauses).toEqual([30000]);
+            expect(pendingDurations(clock)).toEqual([30000]);
         });
 
         it('a Live item inside a recording runs', async () => {
@@ -323,8 +322,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -342,8 +341,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -360,8 +359,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -379,8 +378,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -403,8 +402,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -416,7 +415,7 @@ describe('ComputeBudget', () => {
         });
 
         it('a model the loader reports unavailable defers with the retry delay', async () => {
-            const clock = new FakeClock();
+            const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(nominalState());
             const budget = new ComputeBudget(
                 signals,
@@ -430,8 +429,7 @@ describe('ComputeBudget', () => {
 
             expect(answer.isDeferred()).toBe(true);
             expect(answer.reason).toBe(DeferredReason.ModelUnavailable);
-            await answer.getRetryAfter();
-            expect(clock.pauses).toEqual([ComputeBudget.MEMORY_RETRY_DELAY_MS]);
+            expect(pendingDurations(clock)).toEqual([ComputeBudget.MEMORY_RETRY_DELAY_MS]);
         });
 
         it('an unknown memory reading never blocks a load', async () => {
@@ -442,8 +440,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -461,8 +459,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -498,8 +496,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => true, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => true, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -514,8 +512,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -531,8 +529,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), probe, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), probe, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -548,8 +546,8 @@ describe('ComputeBudget', () => {
             const budget = new ComputeBudget(
                 signals,
                 new PaceRules(preferencesOf(true)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => true, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => true, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
