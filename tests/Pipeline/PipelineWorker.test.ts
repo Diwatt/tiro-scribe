@@ -20,7 +20,7 @@ import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
-import { AsrStep, EncounterRecordingReader, StepQueue, StepGraph, PipelineWorker, VadStep, WindowingStep, PaceSettings, PaceRules, ProcessingProfile } from '@/Pipeline';
+import { AsrStep, EncounterRecordingReader, StepQueue, StepGraph, StepInvalidator, PipelineWorker, VadStep, WindowingStep, PaceSettings, PaceRules, ProcessingProfile } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import type { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
@@ -495,10 +495,11 @@ describe('PipelineWorker', () => {
 
         it('replaces the whole transcript when asr is invalidated on an already-transcribed encounter', async () => {
             await seedExistingTranscript();
-            const queue = new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default());
+            const graph = new StepGraph(buildRealSteps());
+            const queue = new StepQueue(graph, queueItemRepository, encounterRepository, ProcessingProfile.default());
             await queue.ensureQueueForEncounter(encounter);
 
-            await queue.invalidateStep(encounter.getUuid(), StepKey.Asr);
+            await new StepInvalidator(graph, queueItemRepository).invalidateStep(encounter.getUuid(), StepKey.Asr);
 
             // The chain produced nothing: the whole chain is rewound, the existing
             // transcript row is gone (the asr clearOutput), the steps re-run from zero.
