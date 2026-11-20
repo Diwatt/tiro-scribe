@@ -43,6 +43,7 @@ export { PhraseSpeaker } from './Diarize/PhraseSpeaker';
 export { SpeakerOverlap } from './Diarize/SpeakerOverlap';
 export { SpeakerTimeline } from './Diarize/SpeakerTimeline';
 export { EncounterRecordingReader } from './EncounterRecordingReader';
+export { PipelineAssembly } from './PipelineAssembly';
 export { PipelineLifecycle } from './PipelineLifecycle';
 export { PipelinePhase, PipelineTimings } from './PipelineTimings';
 export { PipelineWorker, UnitRunResult } from './PipelineWorker';
