@@ -19,6 +19,8 @@ import { SecureRecorder } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
+import { EncounterRecorder } from '@/Service/EncounterRecorder';
+import { RecordingStatus } from '@/Pipeline';
 import {
     AsrStep,
     AudioCutterPolicy,
@@ -34,6 +36,7 @@ import {
     WindowingStep,
 } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
+import type { Clock } from '@/Pipeline/Clock';
 import { PipelineWorker } from '@/Pipeline/PipelineWorker';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { ModelCache } from '@/Pipeline/ComputeBudget/ModelCache';
@@ -41,6 +44,7 @@ import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { createTestOrm } from '../helpers/mikroOrm';
 import { FakeClock, FakeDeviceStateReader, nominalState } from './ComputeBudget/ComputeBudgetTestHarness';
@@ -49,6 +53,7 @@ import { StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIP
 jest.mock('secure-recorder', () => ({
     SecureRecorder: {
         openDecryptedStream: jest.fn((): Promise<DecryptedStreamReader> => Promise.resolve({} as DecryptedStreamReader)),
+        hasPermission: jest.fn(async (): Promise<boolean> => true),
     },
 }));
 
@@ -94,6 +99,38 @@ class CountingWorker extends PipelineWorker {
     }
 }
 
+/** The duty-cycle waits hold until the test releases them: a deterministic
+ * mid-drain interruption point. open() makes the waits resolve at once, for
+ * the unrestricted resume. */
+class GatedClock implements Clock {
+    private readonly gates: Array<() => void> = [];
+    private nbNowCalls = 0;
+    private isOpen = false;
+
+    public now(): number {
+        this.nbNowCalls += 1;
+
+        return this.nbNowCalls * 1_000;
+    }
+
+    public async sleep(_durationMs: number): Promise<void> {
+        if (this.isOpen) {
+            return;
+        }
+        await new Promise<void>((resolve) => {
+            this.gates.push(resolve);
+        });
+    }
+
+    public open(): void {
+        this.isOpen = true;
+        for (const release of this.gates) {
+            release();
+        }
+        this.gates.length = 0;
+    }
+}
+
 describe('PipelineLifecycle', () => {
     let orm: InstanceType<typeof MikroORM>;
     let therapist: Therapist;
@@ -114,7 +151,7 @@ describe('PipelineLifecycle', () => {
         return item;
     };
 
-    const buildLifecycle = (): void => {
+    const buildLifecycle = (clock: Clock = new FakeClock()): void => {
         const steps = [
             new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
             new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
@@ -129,11 +166,11 @@ describe('PipelineLifecycle', () => {
             new ComputeBudget(
                 new FakeDeviceStateReader(nominalState()),
                 new PaceRules(new PaceSettings(false)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
+                clock,
+                new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             ),
-            new FakeClock(),
+            clock,
             makeLogger(),
         );
         lifecycle = new PipelineLifecycle(queue, new StepInvalidator(registry, queueItemRepository), worker, encounterRepository, queueItemRepository, makeLogger());
@@ -229,5 +266,54 @@ describe('PipelineLifecycle', () => {
         await lifecycle.wake('/audio/unknown-uuid');
 
         expect(worker.maxActive).toBe(0);
+    });
+
+    it('a recording that starts mid-drain stops the worker, the stop resumes from the cursors', async () => {
+        const clock = new GatedClock();
+        buildLifecycle(clock);
+        const recordingStatus = new RecordingStatus();
+        const capture = {
+            initialize: jest.fn(async (): Promise<void> => {}),
+            start: jest.fn(async (): Promise<void> => {}),
+            stop: jest.fn(async (): Promise<string> => '/audio/capture.dat'),
+            dispose: jest.fn(),
+            filePath: '/audio/capture.dat',
+        } as unknown as SecureRecorder;
+        const recorder = new EncounterRecorder(
+            encounterRepository,
+            { findCurrent: jest.fn(async (): Promise<Therapist | null> => therapist) } as unknown as TherapistRepository,
+            () => capture,
+            recordingStatus,
+            lifecycle,
+            makeLogger(),
+        );
+
+        // the drain runs and gates on the first duty-cycle wait
+        await lifecycle.start();
+        // the capture opens mid-drain: the recorder marks the session and pauses the pipeline
+        await recorder.start();
+        clock.open();
+        await lifecycle.whenIdle();
+
+        // nothing corrupted by the interruption: no failed item, the flag still held
+        expect(recordingStatus.isRecordingInProgress()).toBe(true);
+        for (const encounter of encounters) {
+            expect((await itemOf(encounter, StepKey.Asr)).getStatus()).not.toBe(QueueItemStatus.Failed);
+        }
+
+        // the recording stops: the recorder wakes the pipeline, the cursors carry the resume
+        await recorder.stop(5_000);
+        clock.open();
+        await lifecycle.wake(encounters[0].getUuid());
+        await lifecycle.whenIdle();
+
+        expect(recordingStatus.isRecordingInProgress()).toBe(false);
+        for (const encounter of encounters) {
+            expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+            const windowIndexes = await windowIndexesOf(encounter);
+            expect(windowIndexes.length).toBeGreaterThan(0);
+            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+        }
+        expect(worker.maxActive).toBe(1);
     });
 });
