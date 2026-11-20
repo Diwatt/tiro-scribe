@@ -1,8 +1,6 @@
-import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { PipelineWorker } from './PipelineWorker';
 import { StepInvalidator } from './StepInvalidator';
 import { StepQueue } from './StepQueue';
@@ -17,25 +15,21 @@ import { StepQueue } from './StepQueue';
  * processed exactly once by one loop. Device strain never stops the drain:
  * the worker holds inside the budget's wait until the phone can run again,
  * and a refusal (a running recording) waits for the wake the recorder sends
- * at the end of the session.
+ * at the end of the session. The lifecycle publishes no state of its own:
+ * one drain-finished event carries the unit count, and whoever needs the
+ * queue's waiting count reads the repository itself.
  */
 export class PipelineLifecycle {
-    /** The encounters whose queue still holds work: the home screen reads it. */
-    public readonly nbWaiting$ = observable(0);
-    /** Whether a drain is running: the home screen reads it. */
-    public readonly processing$ = observable(false);
-
     private loopRunning = false;
     private workPending = false;
     private loop: Promise<void> | null = null;
-    private nbUnitsOfLastDrain = 0;
+    private readonly drainFinishedListeners = new Set<(nbUnits: number) => void>();
 
     public constructor(
         private readonly queue: StepQueue,
         private readonly invalidator: StepInvalidator,
         private readonly worker: PipelineWorker,
         private readonly encounterRepository: EncounterRepository,
-        private readonly queueItemRepository: QueueItemRepository,
         private readonly logger: AppLogger,
     ) {}
 
@@ -46,7 +40,6 @@ export class PipelineLifecycle {
         try {
             await this.queue.ensureQueueForEveryEncounter();
             await this.invalidator.invalidateOutdatedSteps();
-            await this.refreshWaiting();
         } catch (error: unknown) {
             this.logger.error('[PipelineLifecycle] start failed', { message: PipelineLifecycle.messageOf(error) });
 
@@ -74,7 +67,6 @@ export class PipelineLifecycle {
                 return;
             }
             await this.queue.ensureQueueForEncounter(encounter);
-            await this.refreshWaiting();
         } catch (error: unknown) {
             this.logger.error('[PipelineLifecycle] wake failed', {
                 encounterUuid,
@@ -101,9 +93,14 @@ export class PipelineLifecycle {
         }
     }
 
-    /** The units the last completed drain ran: the dev runner reads it. */
-    public getNbUnitsOfLastDrain(): number {
-        return this.nbUnitsOfLastDrain;
+    /** Subscribes to the drain-finished event: the listener receives the
+     * number of units the drain ran; the returned function unsubscribes. */
+    public onDrainFinished(listener: (nbUnits: number) => void): () => void {
+        this.drainFinishedListeners.add(listener);
+
+        return () => {
+            this.drainFinishedListeners.delete(listener);
+        };
     }
 
     private requestDrain(): void {
@@ -116,26 +113,27 @@ export class PipelineLifecycle {
     }
 
     private async drainUntilDone(): Promise<void> {
-        this.processing$.set(true);
-        this.nbUnitsOfLastDrain = 0;
+        let nbUnits = 0;
         try {
             while (this.workPending) {
                 this.workPending = false;
-                this.nbUnitsOfLastDrain += await this.worker.processPending();
-                await this.refreshWaiting();
+                nbUnits += await this.worker.processPending();
             }
         } catch (error: unknown) {
             this.logger.error('[PipelineLifecycle] drain failed', { message: PipelineLifecycle.messageOf(error) });
         } finally {
             this.loopRunning = false;
             this.loop = null;
-            this.processing$.set(false);
-            await this.refreshWaiting();
         }
+        this.notifyDrainFinished(nbUnits);
     }
 
-    private async refreshWaiting(): Promise<void> {
-        this.nbWaiting$.set(await this.queueItemRepository.countEncountersWithUnfinishedWork());
+    /** Notified before the drain's promise resolves: a subscriber that
+     * awaits whenIdle() always reads an up-to-date count. */
+    private notifyDrainFinished(nbUnits: number): void {
+        for (const listener of this.drainFinishedListeners) {
+            listener(nbUnits);
+        }
     }
 
     private static messageOf(error: unknown): string {
@@ -151,7 +149,6 @@ Container.register(
             Container.get(StepInvalidator),
             Container.get(PipelineWorker),
             Container.get(EncounterRepository),
-            Container.get(QueueItemRepository),
             Container.get(AppLogger),
         ),
 );

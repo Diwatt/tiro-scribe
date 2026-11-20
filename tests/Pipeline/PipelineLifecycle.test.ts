@@ -153,7 +153,6 @@ describe('PipelineLifecycle', () => {
             new StepInvalidator(registry, queueItemRepository),
             worker,
             encounterRepository,
-            queueItemRepository,
             makeLogger(),
         );
     };
@@ -215,8 +214,24 @@ describe('PipelineLifecycle', () => {
             expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
         }
         expect(worker.maxActive).toBe(1);
-        expect(lifecycle.nbWaiting$.get()).toBe(0);
-        expect(lifecycle.processing$.get()).toBe(false);
+        expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
+    });
+
+    it('publishes the drained unit count through onDrainFinished, unsubscribable', async () => {
+        const counts: number[] = [];
+        const unsubscribe = lifecycle.onDrainFinished((nbUnits) => {
+            counts.push(nbUnits);
+        });
+
+        await lifecycle.start();
+        await lifecycle.whenIdle();
+        expect(counts.length).toBe(1);
+        expect(counts[0]).toBeGreaterThan(0);
+
+        unsubscribe();
+        await lifecycle.wake(encounters[0].getUuid());
+        await lifecycle.whenIdle();
+        expect(counts.length).toBe(1);
     });
 
     it('concurrent start() and wake() drain through one loop', async () => {
@@ -343,7 +358,7 @@ describe('PipelineLifecycle', () => {
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
         }
-        expect(lifecycle.nbWaiting$.get()).toBe(0);
+        expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
     });
 
     it('a thermal-strain drain holds on the cooling delay, then finishes', async () => {
@@ -384,6 +399,6 @@ describe('PipelineLifecycle', () => {
 
         expect(worker.nbCalls).toBe(1);
         expect((await itemOf(encounters[0], StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
-        expect(lifecycle.nbWaiting$.get()).toBeGreaterThan(0);
+        expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBeGreaterThan(0);
     });
 });
