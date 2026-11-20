@@ -171,7 +171,7 @@ Container.register(
                 new ModelCache(new RuntimeModelLoader(Container.get(Runtime))),
                 async () => false,
                 Container.get(SystemClock),
-                ComputeBudget.MEMORY_RETRY_DELAY_MS,
+                ComputeBudget.RETRY_DELAY_MS,
             ),
             Container.get(AppLogger),
         );

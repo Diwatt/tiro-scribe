@@ -1,7 +1,7 @@
 import { InsufficientMemoryException } from '@/Exception';
-import { ReservedModels } from './ReservedModels';
 import type { DeviceMemory } from '../DeviceState/DeviceMemory';
 import type { StepNeeds } from './Data/StepNeeds';
+import { ReservedModels } from './ReservedModels';
 
 /** Loads a model by id on the budget's behalf and releases it at eviction:
  * the store keeps the loaded model until it can evict it. */
@@ -20,6 +20,8 @@ export interface ModelLoader {
  *
  * @throws InsufficientMemoryException when the known available memory stays
  * below the unit's demand even after evicting every unreserved model.
+ * @throws ModelUnavailableException when the loader reports the model as
+ * unavailable - the budget defers, the queue item never fails.
  */
 export class ModelCache {
     private readonly loaded = new Map<string, unknown>();

@@ -8,6 +8,7 @@
  */
 
 import type { AppLogger } from '@/Core/AppLogger';
+import { ModelUnavailableException } from '@/Exception';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { StepKey } from '@/Entity/StepKey';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
@@ -41,6 +42,18 @@ class CountingLoader implements ModelLoader {
     public async unload(): Promise<void> {}
 }
 
+class UnavailableForAsrLoader implements ModelLoader {
+    public async load(modelId: string): Promise<unknown> {
+        if (modelId === 'asr-model') {
+            throw new ModelUnavailableException('The model asr-model is not available: no wiring loads it');
+        }
+
+        return { modelId };
+    }
+
+    public async unload(): Promise<void> {}
+}
+
 const preferencesOf = (isGentleDuringRecordingEnabled: boolean): PaceSettings => new PaceSettings(isGentleDuringRecordingEnabled);
 
 const gentleState = (): DeviceState => {
@@ -56,7 +69,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 clock,
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -79,7 +92,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 clock,
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -100,7 +113,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 clock,
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -121,7 +134,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -145,7 +158,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -163,7 +176,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -181,7 +194,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -198,7 +211,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -217,7 +230,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 clock,
-                new UnitProvisioner(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(loader), async () => false, clock, ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -237,7 +250,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -256,7 +269,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -275,7 +288,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -291,7 +304,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 clock,
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -311,7 +324,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -330,7 +343,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -348,7 +361,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -367,7 +380,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -391,7 +404,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -400,6 +413,25 @@ describe('ComputeBudget', () => {
             expect(answer.isDeferred()).toBe(true);
             expect(answer.reason).toBe(DeferredReason.MemoryInsufficient);
             expect(loader.nbLoadsPerModel.has('asr-model')).toBe(false);
+        });
+
+        it('a model the loader reports unavailable defers with the retry delay', async () => {
+            const clock = new FakeClock();
+            const signals = new FakeDeviceStateReader(nominalState());
+            const budget = new ComputeBudget(
+                signals,
+                new PaceRules(preferencesOf(true)),
+                clock,
+                new UnitProvisioner(new ModelCache(new UnavailableForAsrLoader()), async () => false, clock, ComputeBudget.RETRY_DELAY_MS),
+                makeLogger(),
+            );
+
+            const answer = await budget.askToRun(asrNeeds(), ExecutionMode.Now);
+
+            expect(answer.isDeferred()).toBe(true);
+            expect(answer.reason).toBe(DeferredReason.ModelUnavailable);
+            await answer.getRetryAfter();
+            expect(clock.pauses).toEqual([ComputeBudget.RETRY_DELAY_MS]);
         });
 
         it('an unknown memory reading never blocks a load', async () => {
@@ -411,7 +443,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -430,7 +462,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -467,7 +499,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => true, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => true, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -483,7 +515,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -500,7 +532,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), probe, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), probe, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -517,7 +549,7 @@ describe('ComputeBudget', () => {
                 signals,
                 new PaceRules(preferencesOf(true)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => true, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => true, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             );
 
