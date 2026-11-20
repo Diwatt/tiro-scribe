@@ -87,6 +87,9 @@ export class StepTestEngine implements AsrEngine {
     public failAtCall = -1;
     /** Fails this call and every later one: the engine stays dead for the rest of the run. */
     public failFromCall = -1;
+    /** The test sets it to advance the manual clock inside a transcription:
+     * the unit then lasts exactly what the test advanced, explicitly. */
+    public onWindowTranscribed: (() => void) | null = null;
     public readonly identity: AsrEngineIdentity;
     public readonly profile: AsrEngineProfile;
     private transcribeMock: jest.Mock;
@@ -105,6 +108,7 @@ export class StepTestEngine implements AsrEngine {
             }
             const durationMs = Math.round((audio.length / SAMPLE_RATE_HZ) * 1000);
             this.calls.push({ durationMs });
+            this.onWindowTranscribed?.();
             const text = this.windowTexts[callIndex - 1] ?? '';
 
             return new AsrTranscription(

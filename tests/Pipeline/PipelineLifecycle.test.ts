@@ -49,7 +49,7 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { createTestOrm } from '../helpers/mikroOrm';
-import { FakeClock, FakeDeviceStateReader, GatedClock, nominalState, roomyMemory } from './ComputeBudget/ComputeBudgetTestHarness';
+import { ManualClock, FakeDeviceStateReader, nominalState, roomyMemory } from './ComputeBudget/ComputeBudgetTestHarness';
 import { StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './Step/StepTestHarness';
 
 jest.mock('secure-recorder', () => ({
@@ -124,7 +124,7 @@ describe('PipelineLifecycle', () => {
     };
 
     const buildLifecycle = (
-        clock: Clock = new FakeClock(),
+        clock: Clock = new ManualClock(),
         deviceStateReader: DeviceStateReader = new FakeDeviceStateReader(nominalState()),
     ): void => {
         const steps = [
@@ -163,11 +163,6 @@ describe('PipelineLifecycle', () => {
         return (row?.getSpeechTurns() ?? []).map((turn) => turn.windowIndex);
     };
 
-    /** Yields until the microtask queue let the drain reach its wait. */
-    const tick = async (): Promise<void> => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-    };
-
     beforeEach(async () => {
         orm = await createTestOrm(ENTITY_CLASSES);
         const em = orm.em;
@@ -194,6 +189,9 @@ describe('PipelineLifecycle', () => {
 
             return Promise.resolve(reader.asReader());
         });
+
+        // the transcription hook of the shared engine is per-test: reset it
+        engine.onWindowTranscribed = null;
 
         buildLifecycle();
     });
@@ -247,15 +245,23 @@ describe('PipelineLifecycle', () => {
     });
 
     it('a dev-console wake during an app drain joins the one loop, nothing runs twice', async () => {
-        const clock = new GatedClock();
+        const clock = new ManualClock();
         buildLifecycle(clock);
+        // every asr window transcription lasts what the test advances: the
+        // drain holds on its first duty-cycle pause
+        engine.onWindowTranscribed = () => {
+            clock.advance(20_000);
+        };
 
-        // the app drain runs and holds on the first duty-cycle wait
+        const hold = clock.whenHolding();
+        // the app drain runs and holds on the first duty-cycle pause
         await lifecycle.start();
+        const held = await hold;
 
-        // the dev runner wakes mid-drain: the loop re-drains on exit, never in parallel
+        // the dev runner wakes mid-hold: the loop re-drains on exit, never in parallel
         await lifecycle.wake(encounters[1].getUuid());
-        clock.open();
+        engine.onWindowTranscribed = null; // the remaining units last nothing
+        clock.advance(held.durationMs);
         await lifecycle.whenIdle();
 
         expect(worker.maxActive).toBe(1);
@@ -291,7 +297,7 @@ describe('PipelineLifecycle', () => {
     });
 
     it('a recording that starts mid-drain stops the worker, the stop resumes from the cursors', async () => {
-        const clock = new GatedClock();
+        const clock = new ManualClock();
         buildLifecycle(clock);
         const recordingStatus = new RecordingStatus();
         const capture = {
@@ -310,11 +316,21 @@ describe('PipelineLifecycle', () => {
             makeLogger(),
         );
 
-        // the drain runs and gates on the first duty-cycle wait
+        // every asr window transcription lasts what the test advances: the
+        // drain holds on its first duty-cycle pause
+        engine.onWindowTranscribed = () => {
+            clock.advance(20_000);
+        };
+
+        const hold = clock.whenHolding();
+        // the drain runs and holds on the first duty-cycle pause
         await lifecycle.start();
-        // the capture opens mid-drain: the recorder marks the session and pauses the pipeline
+        const held = await hold;
+        // the remaining units last nothing: once the stop releases the drain,
+        // no further transcription may hold it on a pause nobody advances
+        engine.onWindowTranscribed = null;
+        // the capture opens mid-hold: the recorder marks the session and pauses the pipeline
         await recorder.start();
-        clock.open();
         await lifecycle.whenIdle();
 
         // nothing corrupted by the interruption: no failed item, the flag still held
@@ -325,7 +341,6 @@ describe('PipelineLifecycle', () => {
 
         // the recording stops: the recorder wakes the pipeline, the cursors carry the resume
         await recorder.stop(5_000);
-        clock.open();
         await lifecycle.wake(encounters[0].getUuid());
         await lifecycle.whenIdle();
 
@@ -342,13 +357,12 @@ describe('PipelineLifecycle', () => {
     it('a battery-low drain holds inside the budget until the charger, then finishes', async () => {
         const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
-        buildLifecycle(new FakeClock(), deviceStateReader);
+        buildLifecycle(new ManualClock(), deviceStateReader);
 
         // the drain holds inside the budget's charger wait: one consultation, nothing ran
+        const hold = deviceStateReader.whenHoldingForCharging();
         await lifecycle.start();
-        while (!deviceStateReader.isHoldingForCharging) {
-            await tick();
-        }
+        await hold;
         expect((await itemOf(encounters[0], StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
         expect(worker.nbCalls).toBe(1);
 
@@ -362,21 +376,21 @@ describe('PipelineLifecycle', () => {
     });
 
     it('a thermal-strain drain holds on the cooling delay, then finishes', async () => {
-        const clock = new GatedClock();
+        const clock = new ManualClock();
         const severe = new DeviceState(ThermalStatus.Severe, null, false, false, false, 1.0, roomyMemory());
         const deviceStateReader = new FakeDeviceStateReader(severe);
         buildLifecycle(clock, deviceStateReader);
 
         // the drain holds on the cooling delay: one consultation, nothing ran
+        const hold = clock.whenHolding();
         await lifecycle.start();
-        while (!clock.isHolding) {
-            await tick();
-        }
+        const held = await hold;
+        expect(held.durationMs).toBeGreaterThan(0);
         expect((await itemOf(encounters[0], StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
         expect(worker.nbCalls).toBe(1);
 
         deviceStateReader.setState(nominalState());
-        clock.open(); // the cooling delay is over: the same drain finishes the queue
+        clock.advance(held.durationMs); // the cooling delay is over: the same drain finishes the queue
         await lifecycle.whenIdle();
 
         for (const encounter of encounters) {
@@ -387,12 +401,11 @@ describe('PipelineLifecycle', () => {
     it('a stop() during a budget wait exits at once and never re-drains', async () => {
         const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
-        buildLifecycle(new FakeClock(), deviceStateReader);
+        buildLifecycle(new ManualClock(), deviceStateReader);
 
+        const hold = deviceStateReader.whenHoldingForCharging();
         await lifecycle.start();
-        while (!deviceStateReader.isHoldingForCharging) {
-            await tick();
-        }
+        await hold;
         const stop = lifecycle.stop();
         deviceStateReader.plug(); // even a charger lift after the stop never re-drains
         await stop;
