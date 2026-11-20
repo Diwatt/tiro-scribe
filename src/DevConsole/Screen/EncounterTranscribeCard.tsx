@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, Text, TextInput, useTheme } from 'react-native-paper';
 import { ThemedIcon } from '@/Components';
 import type { SpeechTurn } from '@/Entity';
-import type { PipelineTimings } from '@/Pipeline';
+import { PipelinePhase, type PipelineTimings } from '@/Pipeline';
 import type { ExtendedTheme } from '@/theme/AppTheme';
 
 dayjs.extend(utc);
@@ -108,8 +108,8 @@ export const EncounterTranscribeCard = ({
                 )}
                 {timings != null && (
                     <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 4 }}>
-                        decrypt {timings.getDecryptMs()} ms · convert {timings.getConvertMs()} ms · vad{' '}
-                        {timings.getVadMs()} ms · cut {timings.getCutMs()} ms · asr {timings.getAsrMs()} ms
+                        decrypt {timings.getMs(PipelinePhase.Decrypt)} ms · convert {timings.getMs(PipelinePhase.Convert)} ms · vad{' '}
+                        {timings.getMs(PipelinePhase.Vad)} ms · cut {timings.getMs(PipelinePhase.Cut)} ms · asr {timings.getMs(PipelinePhase.Asr)} ms
                     </Text>
                 )}
                 {speechTurns.length > 0 && (

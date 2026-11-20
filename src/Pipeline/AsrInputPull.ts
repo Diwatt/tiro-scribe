@@ -7,7 +7,7 @@ import type { AsrRunInput } from './Cut/AsrRunInput';
 import { AudioCutter } from './Cut/AudioCutter';
 import type { AudioCutterPolicy } from './Cut/AudioCutterPolicy';
 import { VadWindowFramer } from './Cut/VadWindowFramer';
-import type { PipelineTimings } from './PipelineTimings';
+import { PipelinePhase, type PipelineTimings } from './PipelineTimings';
 
 /**
  * AsrInputPull - the recording pull of one deferred pass, held open across
@@ -101,7 +101,7 @@ export class AsrInputPull {
         const callStartedAt = Date.now();
         const phasesBefore = timings.getPhasesMs();
         const finalInput = this.cutter.flushOpenPhrase();
-        timings.addDecrypt(Date.now() - callStartedAt - (timings.getPhasesMs() - phasesBefore));
+        timings.attributeRemainderToDecrypt(callStartedAt, phasesBefore);
 
         return finalInput == null ? [] : [finalInput];
     }
@@ -140,7 +140,7 @@ export class AsrInputPull {
                 runs.push(asrInput);
             }
         }
-        timings.addDecrypt(Date.now() - callStartedAt - (timings.getPhasesMs() - phasesBefore));
+        timings.attributeRemainderToDecrypt(callStartedAt, phasesBefore);
 
         return runs;
     }
@@ -148,7 +148,7 @@ export class AsrInputPull {
     private convertChunk(chunk: DecryptedChunk, timings: PipelineTimings): Float32Array {
         const startedAt = Date.now();
         const samples = this.sampleConverter.int16ToFloat32(this.sampleConverter.bytesToInt16(chunk.data));
-        timings.addConvert(Date.now() - startedAt);
+        timings.add(PipelinePhase.Convert, Date.now() - startedAt);
 
         return samples;
     }
@@ -156,7 +156,7 @@ export class AsrInputPull {
     private async runVad(vadWindow: Float32Array, timings: PipelineTimings): Promise<number> {
         const startedAt = Date.now();
         const probability = await this.vad.run(vadWindow);
-        timings.addVad(Date.now() - startedAt);
+        timings.add(PipelinePhase.Vad, Date.now() - startedAt);
 
         return probability;
     }
@@ -164,7 +164,7 @@ export class AsrInputPull {
     private cutOnVadWindow(vadWindow: Float32Array, speechProbability: number, timings: PipelineTimings): AsrRunInput | null {
         const startedAt = Date.now();
         const asrInput = this.cutter.cut(vadWindow, speechProbability);
-        timings.addCut(Date.now() - startedAt);
+        timings.add(PipelinePhase.Cut, Date.now() - startedAt);
 
         return asrInput;
     }

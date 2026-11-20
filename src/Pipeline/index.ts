@@ -19,7 +19,7 @@ export { PhraseSpeaker } from './Diarize/PhraseSpeaker';
 export { SpeakerOverlap } from './Diarize/SpeakerOverlap';
 export { SpeakerTimeline } from './Diarize/SpeakerTimeline';
 export { EncounterRecordingReader } from './EncounterRecordingReader';
-export { PipelineTimings } from './PipelineTimings';
+export { PipelinePhase, PipelineTimings } from './PipelineTimings';
 export { RecordingSampleReader } from './RecordingSampleReader';
 export type { Step } from './Step';
 export type { AsrEngineFactory } from './Step/AsrEngineFactory';
