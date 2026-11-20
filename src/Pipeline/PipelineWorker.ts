@@ -189,8 +189,13 @@ export class PipelineWorker {
     }
 
     /** The single waiting path of the worker: the budget's until promise,
-     * interrupted by a stop request. */
+     * interrupted by a stop request. A stop asked while the claim or its
+     * flush was still running has already aborted the signal: the wait
+     * returns at once instead of listening for an event that never fires. */
     private async waitInterruptibly(until: Promise<void>, signal: AbortSignal): Promise<void> {
+        if (signal.aborted) {
+            return;
+        }
         let onAbort: (() => void) | null = null;
         const interrupted = new Promise<void>((resolve) => {
             onAbort = () => resolve();
