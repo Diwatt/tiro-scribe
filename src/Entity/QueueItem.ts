@@ -232,6 +232,34 @@ export class QueueItem extends QueueItemSchema.class {
         this.uuid = value;
     }
 
+    /** The worker takes the item: Running, with the stale error cleared. */
+    public claim(): void {
+        this.setStatus(QueueItemStatus.Running);
+        this.setErrorMessage('');
+    }
+
+    /** The claimed unit did not run (deferred or refused): back to Pending so
+     * the next pick can claim it again - a claimed-but-not-run item would sit
+     * invisible until the orphan reset. */
+    public release(): void {
+        this.setStatus(QueueItemStatus.Pending);
+    }
+
+    /** The settled unit: the cursor advances and the step either completes or
+     * stays Pending for its next unit. */
+    public checkpoint(newCursor: number, modelVersion: string, isComplete: boolean): void {
+        this.setProcessingOffset(newCursor);
+        this.setModelVersion(modelVersion);
+        this.setStatus(isComplete ? QueueItemStatus.Completed : QueueItemStatus.Pending);
+    }
+
+    /** One failed attempt: Failed with the message and one consumed retry. */
+    public markAsFailed(message: string): void {
+        this.setStatus(QueueItemStatus.Failed);
+        this.setErrorMessage(message);
+        this.setNbRetries(this.getNbRetries() + 1);
+    }
+
     public static createForStep(
         encounterId: string,
         encryptedAudioPath: string,
