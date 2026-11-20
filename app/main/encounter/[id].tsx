@@ -11,7 +11,7 @@ import { Text, useTheme } from 'react-native-paper';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { EncounterDetailScreen } from '@/Screen/Encounter/EncounterDetailScreen';
-import { EncounterTab } from '@/Screen/Display';
+import { EncounterDetailDisplay, EncounterTab } from '@/Screen/Display';
 import { EncounterDetailState } from '@/State/EncounterDetailState';
 import type { ExtendedTheme } from '@/theme/AppTheme';
 
@@ -19,6 +19,7 @@ function EncounterDetailRoute(): React.JSX.Element {
     const theme = useTheme<ExtendedTheme>();
     const { id } = useLocalSearchParams<{ id?: string }>();
     const state = Container.get(EncounterDetailState);
+    const display = Container.get(EncounterDetailDisplay);
     const snapshot = state.snapshot$.get();
     const [selectedTab, setSelectedTab] = useState<EncounterTab>(EncounterTab.Transcript);
     // Route-level navigation IO (not business logic): trigger the load once per id.
@@ -51,11 +52,11 @@ function EncounterDetailRoute(): React.JSX.Element {
 
     return (
         <EncounterDetailScreen
-            patientName={snapshot.patientName}
-            title={snapshot.title}
-            duration={snapshot.duration}
-            lines={snapshot.lines}
-            voice={snapshot.voice}
+            patientName={display.patientName()}
+            title={snapshot.encounter === null ? '' : display.titleOf(snapshot.encounter.getCreatedAt())}
+            duration={display.durationOf(snapshot.encounter?.getTotalDuration() ?? 0)}
+            lines={display.linesOf(snapshot.speechTurns)}
+            voice={display.neutralVoiceOf(snapshot.encounter?.getTotalDuration() ?? 0)}
             selectedTab={selectedTab}
             onSelectTab={setSelectedTab}
             onBack={() => Container.get(AppRouter).back()}
