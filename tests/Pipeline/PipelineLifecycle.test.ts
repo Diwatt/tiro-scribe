@@ -36,7 +36,9 @@ import {
     WindowingStep,
 } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
+import { DeviceState, ThermalStatus } from '@/Pipeline';
 import type { Clock } from '@/Pipeline/Clock';
+import type { DeviceStateReader } from '@/Pipeline/DeviceState/DeviceStateReader';
 import { PipelineWorker } from '@/Pipeline/PipelineWorker';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { ModelCache } from '@/Pipeline/ComputeBudget/ModelCache';
@@ -47,7 +49,7 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { createTestOrm } from '../helpers/mikroOrm';
-import { FakeClock, FakeDeviceStateReader, nominalState } from './ComputeBudget/ComputeBudgetTestHarness';
+import { FakeClock, FakeDeviceStateReader, nominalState, roomyMemory } from './ComputeBudget/ComputeBudgetTestHarness';
 import { StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './Step/StepTestHarness';
 
 jest.mock('secure-recorder', () => ({
@@ -87,10 +89,12 @@ class TestModelLoader implements ModelLoader {
 class CountingWorker extends PipelineWorker {
     public active = 0;
     public maxActive = 0;
+    public nbCalls = 0;
 
     public async processPending(): Promise<number> {
         this.active += 1;
         this.maxActive = Math.max(this.maxActive, this.active);
+        this.nbCalls += 1;
         try {
             return await super.processPending();
         } finally {
@@ -151,7 +155,10 @@ describe('PipelineLifecycle', () => {
         return item;
     };
 
-    const buildLifecycle = (clock: Clock = new FakeClock()): void => {
+    const buildLifecycle = (
+        clock: Clock = new FakeClock(),
+        deviceStateReader: DeviceStateReader = new FakeDeviceStateReader(nominalState()),
+    ): void => {
         const steps = [
             new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
             new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
@@ -164,7 +171,7 @@ describe('PipelineLifecycle', () => {
             queueItemRepository,
             encounterRepository,
             new ComputeBudget(
-                new FakeDeviceStateReader(nominalState()),
+                deviceStateReader,
                 new PaceRules(new PaceSettings(false)),
                 clock,
                 new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
@@ -173,13 +180,43 @@ describe('PipelineLifecycle', () => {
             clock,
             makeLogger(),
         );
-        lifecycle = new PipelineLifecycle(queue, new StepInvalidator(registry, queueItemRepository), worker, encounterRepository, queueItemRepository, makeLogger());
+        lifecycle = new PipelineLifecycle(
+            queue,
+            new StepInvalidator(registry, queueItemRepository),
+            worker,
+            encounterRepository,
+            queueItemRepository,
+            clock,
+            deviceStateReader,
+            makeLogger(),
+        );
     };
 
     const windowIndexesOf = async (encounter: Encounter): Promise<number[]> => {
         const row = await encounterRepository.findTranscriptionOf(encounter);
 
         return (row?.getSpeechTurns() ?? []).map((turn) => turn.windowIndex);
+    };
+
+    /** Resolves once the current drain stopped running: a refusal leaves it
+     * in its rearm wait with the processing flag already down. */
+    const whenProcessingStops = async (): Promise<void> => {
+        while (lifecycle.processing$.get()) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+    };
+
+    /** Resolves once every drain chain ran out: a refusal rearms a follow-up
+     * loop, so the test keeps asking until no drain runs and none launches. */
+    const whenFullyIdle = async (): Promise<void> => {
+        for (;;) {
+            const nbCallsBefore = worker.nbCalls;
+            await lifecycle.whenIdle();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            if (worker.nbCalls === nbCallsBefore && !lifecycle.processing$.get()) {
+                return;
+            }
+        }
     };
 
     beforeEach(async () => {
@@ -335,5 +372,62 @@ describe('PipelineLifecycle', () => {
             expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
         }
         expect(worker.maxActive).toBe(1);
+    });
+
+    it('a battery refusal rearms on the charger and the queue drains out', async () => {
+        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
+        const deviceStateReader = new FakeDeviceStateReader(lowBattery);
+        buildLifecycle(new FakeClock(), deviceStateReader);
+
+        // the refusal stops the drain before any unit: the rearm holds on the charger
+        await lifecycle.start();
+        await whenProcessingStops();
+        expect((await itemOf(encounters[0], StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
+        expect(worker.nbCalls).toBe(1);
+
+        deviceStateReader.plug(); // the charger lifts the cause: the drain rearms and finishes
+        await whenFullyIdle();
+
+        expect(worker.nbCalls).toBe(2);
+        for (const encounter of encounters) {
+            expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+        }
+        expect(lifecycle.nbWaiting$.get()).toBe(0);
+    });
+
+    it('a thermal refusal rearms after the constant delay and drains out', async () => {
+        const clock = new GatedClock();
+        const severe = new DeviceState(ThermalStatus.Severe, null, false, false, false, 1.0, roomyMemory());
+        const deviceStateReader = new FakeDeviceStateReader(severe);
+        buildLifecycle(clock, deviceStateReader);
+
+        // the refusal stops the drain before any unit: the rearm holds on the delay
+        await lifecycle.start();
+        await whenProcessingStops();
+        expect(worker.nbCalls).toBe(1);
+
+        deviceStateReader.setState(nominalState());
+        clock.open(); // the delay is over: the drain rearms and finishes
+        await whenFullyIdle();
+
+        expect(worker.nbCalls).toBe(2);
+        for (const encounter of encounters) {
+            expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+        }
+    });
+
+    it('a stop() during the rearm wait cancels it: nothing re-drains', async () => {
+        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
+        const deviceStateReader = new FakeDeviceStateReader(lowBattery);
+        buildLifecycle(new FakeClock(), deviceStateReader);
+
+        await lifecycle.start(); // the refusal rearms on the charger
+        const stop = lifecycle.stop(); // the explicit stop cancels the rearm
+        deviceStateReader.plug(); // the charger lifts the cause: the cancelled rearm stays out
+        await stop;
+
+        expect(worker.nbCalls).toBe(1);
+        expect(lifecycle.processing$.get()).toBe(false);
+        expect(lifecycle.nbWaiting$.get()).toBeGreaterThan(0);
     });
 });

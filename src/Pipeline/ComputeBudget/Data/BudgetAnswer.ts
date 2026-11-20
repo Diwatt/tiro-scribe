@@ -93,4 +93,13 @@ export class BudgetAnswer {
 
         return this.until;
     }
+
+    /** The refusal's reason: only a refused answer carries one. */
+    public getRefusedReason(): RefusedReason {
+        if (this.kind !== AnswerKind.Refused) {
+            throw new PipelineException('BudgetAnswer carries no refused reason outside a refused answer');
+        }
+
+        return this.reason as RefusedReason;
+    }
 }
