@@ -47,6 +47,7 @@ export { PipelineLifecycle } from './PipelineLifecycle';
 export { PipelinePhase, PipelineTimings } from './PipelineTimings';
 export { PipelineWorker, UnitRunResult } from './PipelineWorker';
 export { ProcessingProfile } from './ProcessingProfile';
+export { QueueStatus, QueueStatusKind } from './QueueStatus';
 export { RecordingSampleReader } from './RecordingSampleReader';
 export type { Step } from './Step';
 export type { AsrEngineFactory } from './Step/AsrEngineFactory';

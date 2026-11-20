@@ -1,4 +1,5 @@
 import type { EncounterVoice, TranscriptLine } from '@/Screen/Display';
+import { QueueStatusKind } from '@/Pipeline';
 
 /** Dataclass holding the observable snapshot of {@link EncounterDetailState}. */
 export class EncounterDetailSnapshot {
@@ -11,6 +12,7 @@ export class EncounterDetailSnapshot {
         public readonly voice: EncounterVoice,
         public readonly isLoading: boolean,
         public readonly error: string | null,
+        public readonly queueStatus: QueueStatusKind,
     ) {}
 
     public static create(
@@ -22,7 +24,8 @@ export class EncounterDetailSnapshot {
         voice: EncounterVoice,
         isLoading = false,
         error: string | null = null,
+        queueStatus: QueueStatusKind = QueueStatusKind.Waiting,
     ): EncounterDetailSnapshot {
-        return new EncounterDetailSnapshot(patientName, rank, title, duration, lines, voice, isLoading, error);
+        return new EncounterDetailSnapshot(patientName, rank, title, duration, lines, voice, isLoading, error, queueStatus);
     }
 }
