@@ -73,13 +73,23 @@ export class PipelineRunner {
         }
     }
 
-    /** The lifecycle drives the drain: wake enqueues the encounter into the
-     * single loop, whenIdle resolves with the queue drained out. */
+    /** The lifecycle drives the drain: the runner subscribes to the
+     * drain-finished events, wake enqueues the encounter into the single
+     * loop and whenIdle resolves with the queue drained out - the last
+     * notification lands before that, so the count is complete. */
     private async processQueueFor(encounter: Encounter): Promise<number> {
-        await this.lifecycle.wake(encounter.getUuid());
-        await this.lifecycle.whenIdle();
+        let nbUnits = 0;
+        const unsubscribe = this.lifecycle.onDrainFinished((units) => {
+            nbUnits += units;
+        });
+        try {
+            await this.lifecycle.wake(encounter.getUuid());
+            await this.lifecycle.whenIdle();
+        } finally {
+            unsubscribe();
+        }
 
-        return this.lifecycle.getNbUnitsOfLastDrain();
+        return nbUnits;
     }
 }
 
