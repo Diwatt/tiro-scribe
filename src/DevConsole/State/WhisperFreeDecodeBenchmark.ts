@@ -7,7 +7,7 @@ import { Container } from '@/Core/Container';
 import { AsrTranscribeOptions, WhisperEngine } from '@/InferenceModel/Asr';
 import { BenchDecryptProbe, BenchDecryptProbeResult } from '../Benchmark/BenchDecryptProbe';
 import { BenchMetrics } from '../Benchmark/BenchMetrics';
-import { WhisperBenchEngineFactory } from '../Benchmark/WhisperBenchEngineFactory';
+import { WhisperBenchEngineFactory } from '@/Pipeline';
 import { WhisperFreeDecodeResult } from '../Data/WhisperFreeDecodeResult';
 import { WhisperFreeDecodeSnapshot } from '../Data/WhisperFreeDecodeSnapshot';
 import { WhisperFreeDecodeWindowResult } from '../Data/WhisperFreeDecodeWindowResult';

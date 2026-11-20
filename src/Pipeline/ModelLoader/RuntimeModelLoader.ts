@@ -2,7 +2,7 @@ import type { AsrEngine } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Model';
 import { PipelineException } from '@/Exception';
 import { Runtime } from '@/InferenceModel/Runtime';
-import type { ModelLoader } from '@/Pipeline';
+import type { ModelLoader } from '../ComputeBudget/ModelCache';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { WhisperBenchAsrEngineFactory } from './WhisperBenchAsrEngineFactory';

@@ -20,7 +20,6 @@ export { AudioSegmentExtractor } from './Ingest/AudioSegmentExtractor';
 export { PcmDecoder } from './Ingest/PcmDecoder';
 export { SourceIngestException } from './Ingest/SourceIngestException';
 export { WavHeader } from './Ingest/WavHeader';
-export { WhisperBenchAsrEngineFactory } from './Pipeline/WhisperBenchAsrEngineFactory';
 export { AudioScreen } from './Screen/AudioScreen';
 export { AudioState } from './State/AudioState';
 export { EncounterTranscribe } from './State/EncounterTranscribe';
