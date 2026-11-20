@@ -3,10 +3,11 @@ import type { Dayjs } from 'dayjs';
 import { Speaker } from '@/Components/Kit';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Database } from '@/Database/Database';
-import { Encounter, QueueItem, SpeechTurn, Transcription } from '@/Entity';
+import { Encounter, SpeechTurn } from '@/Entity';
 import { EncounterNotFound } from '@/Exception';
 import { QueueStatus, QueueStatusKind } from '@/Pipeline';
+import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterVoice, HabitStatus, TranscriptLine, VoiceTrack } from '@/Screen/Display';
 import { EncounterDetailSnapshot } from './EncounterDetailSnapshot';
 
@@ -27,7 +28,11 @@ export class EncounterDetailState {
     // Starts as loading: the fiche has no content until the first load resolves.
     public readonly snapshot$ = observable(EncounterDetailState.createEmptySnapshot());
 
-    public constructor(private readonly logger: AppLogger = Container.get(AppLogger)) {}
+    public constructor(
+        private readonly logger: AppLogger,
+        private readonly encounterRepository: EncounterRepository,
+        private readonly queueItemRepository: QueueItemRepository,
+    ) {}
 
     public get isLoading(): boolean {
         return this.snapshot$.isLoading.get();
@@ -38,16 +43,15 @@ export class EncounterDetailState {
         this.snapshot$.error.set(null);
 
         try {
-            const entityManager = Database.getEntityManager();
-            const encounter = await entityManager.getRepository(Encounter).findOne({ uuid });
+            const encounter = await this.encounterRepository.findOne({ uuid });
             if (encounter === null) {
                 throw new EncounterNotFound(uuid);
             }
-            const transcription = await entityManager.getRepository(Transcription).findOne({ encounterId: uuid });
+            const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
             const speechTurns = transcription?.getSpeechTurns() ?? [];
             // The queue decides the state, never the presence of a transcript
             // row: the asr step writes it window by window.
-            const queueItems = await entityManager.getRepository(QueueItem).find({ encounterId: uuid });
+            const queueItems = await this.queueItemRepository.findByEncounter(uuid);
             const queueStatus = QueueStatus.derive(queueItems).kind;
 
             this.snapshot$.set(EncounterDetailState.buildSnapshot(encounter, speechTurns, queueStatus));
@@ -141,4 +145,12 @@ export class EncounterDetailState {
     }
 }
 
-Container.register(EncounterDetailState, () => new EncounterDetailState());
+Container.register(
+    EncounterDetailState,
+    () =>
+        new EncounterDetailState(
+            Container.get(AppLogger),
+            Container.get(EncounterRepository),
+            Container.get(QueueItemRepository),
+        ),
+);
