@@ -27,6 +27,9 @@ import { UnitProvisioner } from './UnitProvisioner';
 export class ComputeBudget {
     public static readonly MEMORY_RETRY_DELAY_MS = 5000;
     private static readonly MODE_RETRY_DELAY_MS = 30000;
+    // TO CALIBRATE: the cooling delay rearms a deferred device-strain wait
+    // (thermal, power saver) - the device proof pass tunes it.
+    private static readonly COOLING_RETRY_DELAY_MS = 60000;
 
     private pauseOwedMs = 0;
     private paceOfLastUnit: Pace | null = null;
@@ -85,6 +88,9 @@ export class ComputeBudget {
     private async waitPromiseOf(decision: PaceDecision): Promise<void> {
         if (decision.waitCause === PaceWaitCause.Charging) {
             return this.deviceStateReader.whenCharging();
+        }
+        if (decision.waitCause === PaceWaitCause.Cooling) {
+            return this.clock.sleep(ComputeBudget.COOLING_RETRY_DELAY_MS);
         }
 
         return this.clock.sleep(ComputeBudget.MODE_RETRY_DELAY_MS);

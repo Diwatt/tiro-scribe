@@ -23,7 +23,7 @@ describe('PaceDecision', () => {
         });
 
         it('carries the refuse kind', () => {
-            const decision = PaceDecision.refuse(RefusedReason.ThermalSevereOrWorse);
+            const decision = PaceDecision.refuse(RefusedReason.RecordingInProgress);
             expect(decision.kind).toBe(PaceDecisionKind.Refuse);
             expect(decision.isRefuse()).toBe(true);
         });
@@ -32,7 +32,7 @@ describe('PaceDecision', () => {
     describe('getPace', () => {
         it('throws outside a run decision', () => {
             expect(() => PaceDecision.wait(DeferredReason.DutyCyclePause, PaceWaitCause.Recording).getPace()).toThrow();
-            expect(() => PaceDecision.refuse(RefusedReason.BatteryLow).getPace()).toThrow();
+            expect(() => PaceDecision.refuse(RefusedReason.RecordingInProgress).getPace()).toThrow();
         });
     });
 
@@ -50,18 +50,18 @@ describe('PaceDecision', () => {
 
         it('throws outside a wait decision', () => {
             expect(() => PaceDecision.run(Pace.Full).readWaitReason()).toThrow();
-            expect(() => PaceDecision.refuse(RefusedReason.BatteryLow).readWaitReason()).toThrow();
+            expect(() => PaceDecision.refuse(RefusedReason.RecordingInProgress).readWaitReason()).toThrow();
         });
     });
 
     describe('readRefusedReason', () => {
         it('returns the reason once', () => {
-            const decision = PaceDecision.refuse(RefusedReason.ThermalSevereOrWorse);
-            expect(decision.readRefusedReason()).toBe(RefusedReason.ThermalSevereOrWorse);
+            const decision = PaceDecision.refuse(RefusedReason.RecordingInProgress);
+            expect(decision.readRefusedReason()).toBe(RefusedReason.RecordingInProgress);
         });
 
         it('throws on a second read', () => {
-            const decision = PaceDecision.refuse(RefusedReason.ThermalSevereOrWorse);
+            const decision = PaceDecision.refuse(RefusedReason.RecordingInProgress);
             decision.readRefusedReason();
             expect(() => decision.readRefusedReason()).toThrow();
         });

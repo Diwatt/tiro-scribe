@@ -1,6 +1,5 @@
 import { PipelineException } from '@/Exception';
-import type { DeferredReason } from './BudgetAnswer';
-import { RefusedReason } from './BudgetAnswer';
+import type { DeferredReason, RefusedReason } from './BudgetAnswer';
 import type { Pace } from './Pace';
 
 /** How a decision resolves: run a pace, wait with a cause the budget turns
@@ -12,9 +11,11 @@ export enum PaceDecisionKind {
 }
 
 /** Why a run decision waits: the budget turns the cause into the until
- * promise (the charger through the device state reader, the session). */
+ * promise (the charger through the device state reader, the session, a
+ * cooling delay while the phone sheds its heat). */
 export enum PaceWaitCause {
     Charging = 'charging',
+    Cooling = 'cooling',
     Recording = 'recording',
 }
 
@@ -82,7 +83,9 @@ export class PaceDecision {
     /** The refusal reason, for the logs only: read once. */
     public readRefusedReason(): RefusedReason {
         if (this.kind !== PaceDecisionKind.Refuse) {
-            throw new PipelineException(`PaceDecision carries no refusal reason outside a refuse decision (${this.kind})`);
+            throw new PipelineException(
+                `PaceDecision carries no refusal reason outside a refuse decision (${this.kind})`,
+            );
         }
         if (this.isRefusedReasonRead) {
             throw new PipelineException('PaceDecision exposes its refusal reason once');
