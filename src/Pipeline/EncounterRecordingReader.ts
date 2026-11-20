@@ -1,4 +1,5 @@
-import type { PcmSampleConverter } from '@/Math';
+import { Container } from '@/Core/Container';
+import { PcmSampleConverter } from '@/Math';
 import { RecordingSampleReader } from './RecordingSampleReader';
 
 /**
@@ -42,3 +43,5 @@ export class EncounterRecordingReader {
         await reader.close();
     }
 }
+
+Container.register(EncounterRecordingReader, () => new EncounterRecordingReader(Container.get(PcmSampleConverter)));

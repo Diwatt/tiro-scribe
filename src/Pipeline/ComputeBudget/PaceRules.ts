@@ -1,10 +1,11 @@
+import { Container } from '@/Core/Container';
 import type { DeviceState } from '../DeviceState/DeviceState';
 import { ThermalStatus } from '../DeviceState/ThermalStatus';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { DeferredReason, RefusedReason } from './Data/BudgetAnswer';
 import { Pace } from './Data/Pace';
 import { PaceDecision, PaceWaitCause } from './Data/PaceDecision';
-import type { PaceSettings } from './Data/PaceSettings';
+import { PaceSettings } from './Data/PaceSettings';
 
 /**
  * PaceRules - the decision table from the phone state to a pace (docs/
@@ -199,3 +200,5 @@ export class PaceRules {
         return slowedPace === Pace.Paused ? PaceDecision.refuse(reason) : PaceDecision.run(slowedPace);
     }
 }
+
+Container.register(PaceRules, () => new PaceRules(Container.get(PaceSettings)));

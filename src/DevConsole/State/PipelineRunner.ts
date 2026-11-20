@@ -3,7 +3,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { NoActiveTherapistException } from '@/Exception';
-import { PipelineAssembly } from '@/Pipeline';
+import { PipelineLifecycle } from '@/Pipeline';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
@@ -11,11 +11,10 @@ import { TherapistRepository } from '@/Repository/TherapistRepository';
 import { PipelineRunSnapshot } from '../Data/PipelineRunSnapshot';
 
 /**
- * PipelineRunner – DEV ONLY, the socle-lot demonstration: runs the pipeline
- * worker (vad → plan → asr per window, checkpoint + resume) over an encrypted
- * recording through the compute budget guichet. The socle itself is the shared
- * PipelineAssembly - the same composition the app boots - the runner only
- * drives it for one encounter and measures the run.
+ * PipelineRunner – DEV ONLY, the socle-lot demonstration: drives the shared
+ * PipelineLifecycle (the same single loop the app runs) for one encounter and
+ * measures the run. It never touches the worker directly: the lifecycle owns
+ * the drain, so a dev run can never open a second loop over the app's one.
  */
 export class PipelineRunner {
     public readonly state$ = observable(PipelineRunSnapshot.create());
@@ -25,6 +24,7 @@ export class PipelineRunner {
         private readonly therapistRepository: TherapistRepository,
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly asrWindowRepository: AsrWindowRepository,
+        private readonly lifecycle: PipelineLifecycle,
         private readonly logger: AppLogger,
     ) {}
 
@@ -73,12 +73,13 @@ export class PipelineRunner {
         }
     }
 
+    /** The lifecycle drives the drain: wake enqueues the encounter into the
+     * single loop, whenIdle resolves with the queue drained out. */
     private async processQueueFor(encounter: Encounter): Promise<number> {
-        const assembly = Container.get(PipelineAssembly);
-        await assembly.queue.ensureQueueForEncounter(encounter);
-        await assembly.invalidator.invalidateOutdatedSteps();
+        await this.lifecycle.wake(encounter.getUuid());
+        await this.lifecycle.whenIdle();
 
-        return assembly.worker.processPending();
+        return this.lifecycle.getNbUnitsOfLastDrain();
     }
 }
 
@@ -90,6 +91,7 @@ Container.register(
             Container.get(TherapistRepository),
             Container.get(SpokenPhraseRepository),
             Container.get(AsrWindowRepository),
+            Container.get(PipelineLifecycle),
             Container.get(AppLogger),
         ),
 );
