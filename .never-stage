@@ -1,0 +1,6 @@
+# Files git must never commit — enforced by .githooks/pre-commit.
+# Maintained by F. One pattern per line: an exact path, or a directory
+# prefix ending with "/" (a trailing "**" is accepted). Empty lines and
+# lines starting with # are ignored.
+.agents/
+.tmp-bench/
