@@ -136,7 +136,7 @@ describe('PipelineLifecycle', () => {
             new FakeClock(),
             makeLogger(),
         );
-        lifecycle = new PipelineLifecycle(queue, new StepInvalidator(registry, queueItemRepository), worker, encounterRepository, makeLogger());
+        lifecycle = new PipelineLifecycle(queue, new StepInvalidator(registry, queueItemRepository), worker, encounterRepository, queueItemRepository, makeLogger());
     };
 
     const windowIndexesOf = async (encounter: Encounter): Promise<number[]> => {
@@ -191,6 +191,8 @@ describe('PipelineLifecycle', () => {
             expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
         }
         expect(worker.maxActive).toBe(1);
+        expect(lifecycle.nbWaiting$.get()).toBe(0);
+        expect(lifecycle.processing$.get()).toBe(false);
     });
 
     it('concurrent start() and wake() drain through one loop', async () => {

@@ -27,6 +27,22 @@ export class QueueItemRepository extends AbstractRepository<QueueItem> {
         return this.find({ encounterId });
     }
 
+    /** The encounters whose queue still holds work (pending, running or
+     * failed): the home screen derives the waiting count from it. Three plain
+     * status queries merged in code, like findProcessable. */
+    public async countEncountersWithUnfinishedWork(): Promise<number> {
+        const [pending, running, failed] = await Promise.all([
+            this.find({ status: QueueItemStatus.Pending }),
+            this.find({ status: QueueItemStatus.Running }),
+            this.find({ status: QueueItemStatus.Failed }),
+        ]);
+        const encounterIds = new Set<string>(
+            [...pending, ...running, ...failed].map((item) => item.getEncounterId()),
+        );
+
+        return encounterIds.size;
+    }
+
     /** Every queue item, any status: the startup walks read the stamps. */
     public async listAll(): Promise<QueueItem[]> {
         return this.find({});

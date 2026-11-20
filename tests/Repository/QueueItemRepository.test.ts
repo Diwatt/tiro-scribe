@@ -100,4 +100,31 @@ describe('QueueItemRepository', () => {
         expect((await stepOf(StepKey.Vad))?.isProcessable).toBe(true);
         expect((await stepOf(StepKey.Windowing))?.isProcessable).toBe(false);
     });
+
+    it('countEncountersWithUnfinishedWork counts each encounter once and skips completed queues', async () => {
+        const therapist2 = new Therapist({});
+        await orm.em.persist(therapist2);
+        const doneEncounter = new Encounter({ encryptedAudioPaths: ['/audio/done.dat'], therapistId: therapist2.uuid });
+        await orm.em.persist(doneEncounter);
+        await orm.em.flush();
+
+        const pending = makeItem(StepKey.Vad, '2026-01-01T00:00:00Z');
+        const running = makeItem(StepKey.Windowing, '2026-01-02T00:00:00Z');
+        running.setStatus(QueueItemStatus.Running);
+        await repository.persist(pending);
+        await repository.persist(running);
+        for (const step of [StepKey.Vad, StepKey.Windowing, StepKey.Asr]) {
+            const item = QueueItem.createForStep(
+                doneEncounter.getUuid(),
+                '/audio/done.dat',
+                step,
+                CursorUnit.WindowIndex,
+                ExecutionMode.Background,
+            );
+            item.setStatus(QueueItemStatus.Completed);
+            await repository.persist(item);
+        }
+
+        expect(await repository.countEncountersWithUnfinishedWork()).toBe(1);
+    });
 });

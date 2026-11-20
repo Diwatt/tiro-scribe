@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
+import { PipelineLifecycle } from '@/Pipeline';
 import { useLocalization } from '@/Localization';
 import { HomeState } from '@/State/HomeState';
 import { EncounterSample } from './Encounter/EncounterSample';
@@ -13,6 +14,8 @@ import { EncountersHomeScreen } from './Encounter/EncountersHomeScreen';
 export const Home = observer((): React.JSX.Element => {
     const { LL, locale } = useLocalization();
     const homeState = Container.get(HomeState);
+    const pipelineLifecycle = Container.get(PipelineLifecycle);
+    const nbWaitingEncounters = pipelineLifecycle.nbWaiting$.get();
     const executors = homeState.executors.get();
     const isDownloading = executors.isDownloading$.get();
     const currentCapability = executors.currentCapability$.get();
@@ -34,6 +37,7 @@ export const Home = observer((): React.JSX.Element => {
             <EncountersHomeScreen
                 dateLabel={dateLabel}
                 recent={[EncounterSample.PREVIEW]}
+                nbWaitingEncounters={nbWaitingEncounters}
                 onOpenEncounter={(id) => Container.get(AppRouter).push(`/main/transcript/${id}`)}
                 isSetupNeeded={setupBannerVisible && !isDownloading}
                 downloadLabel={
