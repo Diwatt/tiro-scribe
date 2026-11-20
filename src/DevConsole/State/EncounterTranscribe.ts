@@ -10,6 +10,7 @@ import {
     TimedText,
     EncounterDiarizer,
     EncounterDiarizerFactory,
+    PipelinePhase,
     SpeakerTimeline,
     StreamTranscriberFactory,
 } from '@/Pipeline';
@@ -81,9 +82,9 @@ export class EncounterTranscribe {
             this.logger.debug('[EncounterTranscribe] done', {
                 nbSpeechTurns: transcription.speechTurns.length,
                 elapsedMs,
-                decryptMs: transcription.timings.getDecryptMs(),
-                vadMs: transcription.timings.getVadMs(),
-                asrMs: transcription.timings.getAsrMs(),
+                decryptMs: transcription.timings.getMs(PipelinePhase.Decrypt),
+                vadMs: transcription.timings.getMs(PipelinePhase.Vad),
+                asrMs: transcription.timings.getMs(PipelinePhase.Asr),
             });
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);

@@ -1,61 +1,47 @@
+/** The phases one pull-pipeline run measures: the enum values are the keys
+ * the logs and the benches report. */
+export enum PipelinePhase {
+    Asr = 'asr',
+    Convert = 'convert',
+    Cut = 'cut',
+    Decrypt = 'decrypt',
+    Vad = 'vad',
+}
+
 /**
  * PipelineTimings - cumulative wall-clock cost of the pull-pipeline phases
- * across one StreamTranscriber run: native chunk decryption, PCM conversion,
- * per-window VAD, speech cutting and ASR runs.
+ * across one run: native chunk decryption, PCM conversion, per-window VAD,
+ * speech cutting and ASR. It owns the timing math: a caller measures with
+ * Date.now() and hands the duration over, and the decrypt remainder (pull
+ * wall time minus the measured JS phases) is attributed by the class.
  */
 export class PipelineTimings {
-    private asrMs = 0;
-    private convertMs = 0;
-    private cutMs = 0;
-    private decryptMs = 0;
-    private vadMs = 0;
+    private readonly durationMsByPhase: Map<PipelinePhase, number> = new Map();
 
-    public addAsr(durationMs: number): void {
-        this.asrMs += durationMs;
+    public add(phase: PipelinePhase, durationMs: number): void {
+        this.durationMsByPhase.set(phase, (this.durationMsByPhase.get(phase) ?? 0) + durationMs);
     }
 
-    public addConvert(durationMs: number): void {
-        this.convertMs += durationMs;
+    /** The pull-loop wall time whose measured JS phases are subtracted: the
+     * remainder is the native decrypt, the bridge and the reader close. */
+    public attributeRemainderToDecrypt(pullStartedAtMs: number, phasesMsAtStart: number): void {
+        this.add(PipelinePhase.Decrypt, Date.now() - pullStartedAtMs - (this.getPhasesMs() - phasesMsAtStart));
     }
 
-    public addCut(durationMs: number): void {
-        this.cutMs += durationMs;
-    }
-
-    /** Pull-loop wall time minus measured JS phases: native decrypt, bridge and reader close. */
-    public addDecrypt(durationMs: number): void {
-        this.decryptMs += durationMs;
-    }
-
-    public addVad(durationMs: number): void {
-        this.vadMs += durationMs;
-    }
-
-    public getAsrMs(): number {
-        return this.asrMs;
-    }
-
-    public getConvertMs(): number {
-        return this.convertMs;
-    }
-
-    public getCutMs(): number {
-        return this.cutMs;
-    }
-
-    public getDecryptMs(): number {
-        return this.decryptMs;
+    public getMs(phase: PipelinePhase): number {
+        return this.durationMsByPhase.get(phase) ?? 0;
     }
 
     public getPhasesMs(): number {
-        return this.asrMs + this.convertMs + this.cutMs + this.vadMs;
+        return (
+            this.getMs(PipelinePhase.Asr) +
+            this.getMs(PipelinePhase.Convert) +
+            this.getMs(PipelinePhase.Cut) +
+            this.getMs(PipelinePhase.Vad)
+        );
     }
 
     public getTotalMs(): number {
-        return this.decryptMs + this.getPhasesMs();
-    }
-
-    public getVadMs(): number {
-        return this.vadMs;
+        return this.getPhasesMs() + this.getMs(PipelinePhase.Decrypt);
     }
 }

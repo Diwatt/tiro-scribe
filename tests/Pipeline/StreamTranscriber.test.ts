@@ -17,6 +17,7 @@ import type { Vad } from '@/InferenceModel/Model';
 import { PcmSampleConverter } from '@/Math';
 import { AudioCutterPolicy } from '../../src/Pipeline/Cut/AudioCutterPolicy';
 import { AsrInputSource } from '../../src/Pipeline/AsrInputSource';
+import { PipelinePhase } from '../../src/Pipeline/PipelineTimings';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 import type { StreamTranscription } from '../../src/Pipeline/Transcribe/StreamTranscription';
@@ -212,12 +213,12 @@ describe('StreamTranscriber - ZOMBIE Tests', () => {
 
             const { transcription } = await transcribeSpecs(specs, [163], [TRANSCRIPT_ONE]);
 
-            expect(transcription.timings.getDecryptMs()).toBeGreaterThanOrEqual(0);
-            expect(transcription.timings.getConvertMs()).toBeGreaterThanOrEqual(0);
-            expect(transcription.timings.getVadMs()).toBeGreaterThanOrEqual(0);
-            expect(transcription.timings.getCutMs()).toBeGreaterThanOrEqual(0);
-            expect(transcription.timings.getAsrMs()).toBeGreaterThanOrEqual(0);
-            expect(transcription.timings.getTotalMs()).toBeGreaterThanOrEqual(transcription.timings.getAsrMs());
+            expect(transcription.timings.getMs(PipelinePhase.Decrypt)).toBeGreaterThanOrEqual(0);
+            expect(transcription.timings.getMs(PipelinePhase.Convert)).toBeGreaterThanOrEqual(0);
+            expect(transcription.timings.getMs(PipelinePhase.Vad)).toBeGreaterThanOrEqual(0);
+            expect(transcription.timings.getMs(PipelinePhase.Cut)).toBeGreaterThanOrEqual(0);
+            expect(transcription.timings.getMs(PipelinePhase.Asr)).toBeGreaterThanOrEqual(0);
+            expect(transcription.timings.getTotalMs()).toBeGreaterThanOrEqual(transcription.timings.getMs(PipelinePhase.Asr));
             expect(transcription.asrModelName).toBe(FAKE_IDENTITY.name);
             expect(transcription.asrModelVersion).toBe(FAKE_IDENTITY.version);
         });

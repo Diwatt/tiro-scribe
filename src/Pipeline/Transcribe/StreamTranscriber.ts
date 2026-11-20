@@ -5,7 +5,7 @@ import { AsrTranscribeOptions } from '@/InferenceModel/Asr';
 import { v4 as uuidv4 } from 'uuid';
 import type { AsrInputSource } from '../AsrInputSource';
 import type { AsrRunInput } from '../Cut/AsrRunInput';
-import { PipelineTimings } from '../PipelineTimings';
+import { PipelinePhase, PipelineTimings } from '../PipelineTimings';
 import { StreamTranscription } from './StreamTranscription';
 
 /**
@@ -33,11 +33,11 @@ export class StreamTranscriber {
 
         this.logger.debug('[StreamTranscriber] done', {
             nbSpeechTurns: speechTurns.length,
-            decryptMs: timings.getDecryptMs(),
-            convertMs: timings.getConvertMs(),
-            vadMs: timings.getVadMs(),
-            cutMs: timings.getCutMs(),
-            asrMs: timings.getAsrMs(),
+            decryptMs: timings.getMs(PipelinePhase.Decrypt),
+            convertMs: timings.getMs(PipelinePhase.Convert),
+            vadMs: timings.getMs(PipelinePhase.Vad),
+            cutMs: timings.getMs(PipelinePhase.Cut),
+            asrMs: timings.getMs(PipelinePhase.Asr),
         });
 
         const identity = this.engine.getProfile().identity;
@@ -65,7 +65,7 @@ export class StreamTranscriber {
         const options = new AsrTranscribeOptions(language);
         const asrStartedAt = Date.now();
         const transcription = await this.engine.transcribe(asrInput.getSamples(), options);
-        timings.addAsr(Date.now() - asrStartedAt);
+        timings.add(PipelinePhase.Asr, Date.now() - asrStartedAt);
 
         return this.speechTurnsFor(asrInput, transcription);
     }

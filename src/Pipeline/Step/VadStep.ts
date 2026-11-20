@@ -14,7 +14,7 @@ import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import { AsrInputPull } from '../AsrInputPull';
 import type { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
 import type { AsrRunInput } from '../Cut/AsrRunInput';
-import { PipelineTimings } from '../PipelineTimings';
+import { PipelinePhase, PipelineTimings } from '../PipelineTimings';
 import type { Step } from './Step';
 
 /**
@@ -115,8 +115,8 @@ export class VadStep implements Step {
             encounterUuid: encounterId,
             coveredMs: newCursor,
             nbRuns: runs.length,
-            decryptMs: timings.getDecryptMs(),
-            vadMs: timings.getVadMs(),
+            decryptMs: timings.getMs(PipelinePhase.Decrypt),
+            vadMs: timings.getMs(PipelinePhase.Vad),
         });
 
         return newCursor;

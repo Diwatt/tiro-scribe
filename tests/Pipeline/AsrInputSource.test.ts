@@ -16,7 +16,7 @@ import type { AsrRunInput } from '../../src/Pipeline/Cut/AsrRunInput';
 import type { Vad } from '@/InferenceModel/Model';
 import { PcmSampleConverter } from '@/Math';
 import { AudioCutterPolicy } from '../../src/Pipeline/Cut/AudioCutterPolicy';
-import { PipelineTimings } from '../../src/Pipeline/PipelineTimings';
+import { PipelinePhase, PipelineTimings } from '../../src/Pipeline/PipelineTimings';
 import { AsrInputSource } from '../../src/Pipeline/AsrInputSource';
 
 const WINDOW_SAMPLES = 512;
@@ -126,10 +126,10 @@ describe('AsrInputSource', () => {
         }
 
         expect(inputs).toHaveLength(1);
-        expect(timings.getConvertMs()).toBeGreaterThanOrEqual(0);
-        expect(timings.getVadMs()).toBeGreaterThanOrEqual(0);
-        expect(timings.getCutMs()).toBeGreaterThanOrEqual(0);
-        expect(timings.getDecryptMs()).toBeGreaterThanOrEqual(0);
+        expect(timings.getMs(PipelinePhase.Convert)).toBeGreaterThanOrEqual(0);
+        expect(timings.getMs(PipelinePhase.Vad)).toBeGreaterThanOrEqual(0);
+        expect(timings.getMs(PipelinePhase.Cut)).toBeGreaterThanOrEqual(0);
+        expect(timings.getMs(PipelinePhase.Decrypt)).toBeGreaterThanOrEqual(0);
         expect(reader.close).toHaveBeenCalledTimes(1);
     });
 
