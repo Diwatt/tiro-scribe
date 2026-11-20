@@ -1,5 +1,6 @@
 import type { AsrEngine } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Model';
+import { Container } from '@/Core/Container';
 import { ModelUnavailableException } from '@/Exception';
 import { Runtime } from '@/InferenceModel/Runtime';
 import type { ModelLoader } from '../ComputeBudget/ModelCache';
@@ -36,3 +37,5 @@ export class RuntimeModelLoader implements ModelLoader {
         }
     }
 }
+
+Container.register(RuntimeModelLoader, () => new RuntimeModelLoader(Container.get(Runtime)));

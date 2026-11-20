@@ -1,7 +1,8 @@
+import { Container } from '@/Core/Container';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import type { StepKey } from '@/Entity/StepKey';
-import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import type { StepGraph } from './StepGraph';
+import { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import { StepGraph } from './StepGraph';
 
 /**
  * StepInvalidator - the invalidation walk of the declared step graph: a
@@ -97,3 +98,8 @@ export class StepInvalidator {
         return [...toReset];
     }
 }
+
+Container.register(
+    StepInvalidator,
+    () => new StepInvalidator(Container.get(StepGraph), Container.get(QueueItemRepository)),
+);

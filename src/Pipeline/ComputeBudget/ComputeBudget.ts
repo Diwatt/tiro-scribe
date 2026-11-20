@@ -1,15 +1,18 @@
-import type { AppLogger } from '@/Core/AppLogger';
-import type { ExecutionMode } from '@/Entity/ExecutionMode';
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
 import type { StepKey } from '@/Entity/StepKey';
 import type { Clock } from '../Clock';
+import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
 import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';
+import { SystemClock } from '../SystemClock';
 import { BudgetAnswer, DeferredReason } from './Data/BudgetAnswer';
-import type { Pace } from './Data/Pace';
-import { type PaceDecision, PaceWaitCause } from './Data/PaceDecision';
+import { Pace } from './Data/Pace';
+import { PaceDecision, PaceWaitCause } from './Data/PaceDecision';
 import type { StepNeeds } from './Data/StepNeeds';
 import type { UnitReport } from './Data/UnitReport';
-import type { PaceRules } from './PaceRules';
-import type { UnitProvisioner } from './UnitProvisioner';
+import { PaceRules } from './PaceRules';
+import { UnitProvisioner } from './UnitProvisioner';
 
 /**
  * ComputeBudget - the guichet the pipeline worker asks before every unit
@@ -22,7 +25,7 @@ import type { UnitProvisioner } from './UnitProvisioner';
  * the duty-cycle pause surfaces at the next askToRun as a deferred answer.
  */
 export class ComputeBudget {
-    public static readonly RETRY_DELAY_MS = 5000;
+    public static readonly MEMORY_RETRY_DELAY_MS = 5000;
     private static readonly MODE_RETRY_DELAY_MS = 30000;
 
     private pauseOwedMs = 0;
@@ -43,7 +46,7 @@ export class ComputeBudget {
             return BudgetAnswer.refused(decision.readRefusedReason());
         }
         if (decision.isWait()) {
-            return BudgetAnswer.deferred(decision.readWaitReason(), this.getWaitPromiseOf(decision));
+            return BudgetAnswer.deferred(decision.readWaitReason(), this.waitPromiseOf(decision));
         }
         if (this.pauseOwedMs > 0) {
             return this.deferOwedPause();
@@ -79,7 +82,7 @@ export class ComputeBudget {
      * device state reader (battery-state event, or its guard delay when the
      * listener is unavailable), the session by re-asking on the interval (the
      * live capture lands with lot (e)). */
-    private async getWaitPromiseOf(decision: PaceDecision): Promise<void> {
+    private async waitPromiseOf(decision: PaceDecision): Promise<void> {
         if (decision.waitCause === PaceWaitCause.Charging) {
             return this.deviceStateReader.whenCharging();
         }
@@ -87,3 +90,15 @@ export class ComputeBudget {
         return this.clock.sleep(ComputeBudget.MODE_RETRY_DELAY_MS);
     }
 }
+
+Container.register(
+    ComputeBudget,
+    () =>
+        new ComputeBudget(
+            Container.get(SystemDeviceStateReader),
+            Container.get(PaceRules),
+            Container.get(SystemClock),
+            Container.get(UnitProvisioner),
+            Container.get(AppLogger),
+        ),
+);

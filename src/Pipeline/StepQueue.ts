@@ -1,11 +1,13 @@
+import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import type { StepKey } from '@/Entity/StepKey';
 import type { Transcription } from '@/Entity/Transcription';
-import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import type { ProcessingProfile } from './ProcessingProfile';
-import type { StepGraph } from './StepGraph';
+import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import { ProcessingProfile } from './ProcessingProfile';
+import { StepGraph } from './StepGraph';
 
 /**
  * StepQueue - creates the QueueItem of every registered step for an
@@ -73,3 +75,14 @@ export class StepQueue {
         }
     }
 }
+
+Container.register(
+    StepQueue,
+    () =>
+        new StepQueue(
+            Container.get(StepGraph),
+            Container.get(QueueItemRepository),
+            Container.get(EncounterRepository),
+            Container.get(ProcessingProfile),
+        ),
+);

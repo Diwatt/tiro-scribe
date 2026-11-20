@@ -1,5 +1,7 @@
+import { Container } from '@/Core/Container';
 import { InsufficientMemoryException } from '@/Exception';
 import type { DeviceMemory } from '../DeviceState/DeviceMemory';
+import { RuntimeModelLoader } from '../ModelLoader/RuntimeModelLoader';
 import type { StepNeeds } from './Data/StepNeeds';
 import { ReservedModels } from './ReservedModels';
 
@@ -74,3 +76,5 @@ export class ModelCache {
         return memory?.isKnownToBeBelow(estimatedRamBytes) ?? false;
     }
 }
+
+Container.register(ModelCache, () => new ModelCache(Container.get(RuntimeModelLoader)));

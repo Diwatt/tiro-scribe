@@ -1,4 +1,6 @@
-import type { AsrWindow } from '@/Entity/AsrWindow';
+import { Container } from '@/Core/Container';
+import { Database } from '@/Database/Database';
+import { AsrWindow } from '@/Entity/AsrWindow';
 import { AbstractRepository } from './AbstractRepository';
 
 /**
@@ -23,3 +25,5 @@ export class AsrWindowRepository extends AbstractRepository<AsrWindow> {
         return this.count({ encounterId });
     }
 }
+
+Container.register(AsrWindowRepository, () => Database.getEntityManager().getRepository(AsrWindow));

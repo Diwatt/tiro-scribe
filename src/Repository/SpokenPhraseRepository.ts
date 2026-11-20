@@ -1,3 +1,5 @@
+import { Container } from '@/Core/Container';
+import { Database } from '@/Database/Database';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { AbstractRepository } from './AbstractRepository';
 
@@ -43,3 +45,5 @@ export class SpokenPhraseRepository extends AbstractRepository<SpokenPhrase> {
         return last?.getEndMs() ?? 0;
     }
 }
+
+Container.register(SpokenPhraseRepository, () => Database.getEntityManager().getRepository(SpokenPhrase));

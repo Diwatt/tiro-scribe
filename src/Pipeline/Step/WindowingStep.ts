@@ -1,9 +1,10 @@
-import type { AppLogger } from '@/Core/AppLogger';
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
 import { AsrWindow } from '@/Entity/AsrWindow';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { StepKey } from '@/Entity/StepKey';
-import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
-import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
+import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import type { ReservedModels } from '../ComputeBudget/ReservedModels';
@@ -87,3 +88,13 @@ export class WindowingStep implements Step {
         await this.asrWindowRepository.getEntityManager().nativeDelete(AsrWindow, { encounterId });
     }
 }
+
+Container.register(
+    WindowingStep,
+    () =>
+        new WindowingStep(
+            Container.get(SpokenPhraseRepository),
+            Container.get(AsrWindowRepository),
+            Container.get(AppLogger),
+        ),
+);

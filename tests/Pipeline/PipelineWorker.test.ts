@@ -168,7 +168,7 @@ describe('PipelineWorker', () => {
                     new FakeDeviceStateReader(nominalState()),
                     new PaceRules(new PaceSettings(false)),
                     new FakeClock(),
-                    new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
+                    new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                     makeLogger(),
                 ),
                 new FakeClock(),
@@ -255,7 +255,7 @@ describe('PipelineWorker', () => {
                 new FakeDeviceStateReader(nominalState()),
                 new PaceRules(new PaceSettings(false)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             ),
             new FakeClock(),
@@ -355,7 +355,7 @@ describe('PipelineWorker', () => {
             new FakeDeviceStateReader(gentleState()),
             new PaceRules(new PaceSettings(false)),
             clock,
-            new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.RETRY_DELAY_MS),
+            new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
             makeLogger(),
         );
         const worker = new PipelineWorker(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, budget, clock, makeLogger());

@@ -1,10 +1,13 @@
+import { Container } from '@/Core/Container';
 import { InsufficientMemoryException, ModelUnavailableException } from '@/Exception';
 import type { Clock } from '../Clock';
 import type { DeviceState } from '../DeviceState/DeviceState';
+import { SystemClock } from '../SystemClock';
+import { ComputeBudget } from './ComputeBudget';
 import { BudgetAnswer, DeferredReason } from './Data/BudgetAnswer';
 import { ComputeTarget, ExecutionBackend } from './Data/ComputeTarget';
 import type { StepNeeds } from './Data/StepNeeds';
-import type { ModelCache } from './ModelCache';
+import { ModelCache } from './ModelCache';
 
 /**
  * UnitProvisioner - the grant path shared by every budget, instead of an
@@ -56,3 +59,15 @@ export class UnitProvisioner {
         return new ComputeTarget(ExecutionBackend.Accelerator, ComputeTarget.DEFAULT_THREADS);
     }
 }
+
+// TODO(gpu backend): no accelerator probe exists yet - every unit grants on cpu until then
+Container.register(
+    UnitProvisioner,
+    () =>
+        new UnitProvisioner(
+            Container.get(ModelCache),
+            async () => false,
+            Container.get(SystemClock),
+            ComputeBudget.MEMORY_RETRY_DELAY_MS,
+        ),
+);

@@ -1,15 +1,17 @@
-import type { AppLogger } from '@/Core/AppLogger';
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import type { QueueItem } from '@/Entity/QueueItem';
-import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { Clock } from './Clock';
 import { ComputeBudget } from './ComputeBudget/ComputeBudget';
 import { UnitReport } from './ComputeBudget/Data/UnitReport';
 import type { ReservedModels } from './ComputeBudget/ReservedModels';
 import type { ComputeTarget } from './ComputeBudget/Data/ComputeTarget';
 import type { Step } from './Step';
-import type { StepGraph } from './StepGraph';
+import { StepGraph } from './StepGraph';
+import { SystemClock } from './SystemClock';
 
 /** How one picked unit ended: the loop counts Ran, keeps looping on Deferred
  * and stops on Stopped or Idle. */
@@ -206,3 +208,16 @@ export class PipelineWorker {
         }
     }
 }
+
+Container.register(
+    PipelineWorker,
+    () =>
+        new PipelineWorker(
+            Container.get(StepGraph),
+            Container.get(QueueItemRepository),
+            Container.get(EncounterRepository),
+            Container.get(ComputeBudget),
+            Container.get(SystemClock),
+            Container.get(AppLogger),
+        ),
+);
