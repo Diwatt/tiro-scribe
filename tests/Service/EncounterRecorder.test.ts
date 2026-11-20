@@ -1,0 +1,111 @@
+/**
+ * EncounterRecorder tests: the recorder flips RecordingStatus around the
+ * physical capture - marked before the capture opens, reset on every exit
+ * path (failed start, stop, cleanup) - pauses the pipeline at the start and
+ * wakes it for the encounter at the stop.
+ */
+
+import { SecureRecorder } from 'secure-recorder';
+import type { AppLogger } from '@/Core/AppLogger';
+import { Encounter } from '@/Entity/Encounter';
+import { EncounterStatus } from '@/Entity/EncounterStatus';
+import { Therapist } from '@/Entity/Therapist';
+import { NoActiveRecordingError, NoActiveTherapistException } from '@/Exception';
+import { RecordingStatus } from '@/Pipeline';
+import type { PipelineLifecycle } from '@/Pipeline';
+import { EncounterRecorder } from '@/Service/EncounterRecorder';
+import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { TherapistRepository } from '@/Repository/TherapistRepository';
+
+jest.mock('secure-recorder', () => ({
+    SecureRecorder: {
+        hasPermission: jest.fn(async (): Promise<boolean> => true),
+        requestPermission: jest.fn(async (): Promise<boolean> => true),
+    },
+}));
+
+const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+
+const makeSecureRecorder = (): SecureRecorder =>
+    ({
+        initialize: jest.fn(async (): Promise<void> => {}),
+        start: jest.fn(async (): Promise<void> => {}),
+        pause: jest.fn(async (): Promise<void> => {}),
+        resume: jest.fn(async (): Promise<string> => '/audio/session.dat'),
+        stop: jest.fn(async (): Promise<string> => '/audio/session.dat'),
+        dispose: jest.fn(),
+        filePath: '/audio/session.dat',
+    }) as unknown as SecureRecorder;
+
+const makeEncounterRepository = (): EncounterRepository =>
+    ({
+        persist: jest.fn(async (_encounter: Encounter): Promise<void> => {}),
+        updateStatus: jest.fn(async (): Promise<void> => {}),
+    }) as unknown as EncounterRepository;
+
+describe('EncounterRecorder', () => {
+    let recorder: EncounterRecorder;
+    let secureRecorder: SecureRecorder;
+    let recordingStatus: RecordingStatus;
+    let pipeline: PipelineLifecycle;
+    let encounterRepository: EncounterRepository;
+    let therapistRepository: TherapistRepository;
+
+    beforeEach(() => {
+        secureRecorder = makeSecureRecorder();
+        recordingStatus = new RecordingStatus();
+        encounterRepository = makeEncounterRepository();
+        therapistRepository = { findCurrent: jest.fn(async (): Promise<Therapist | null> => new Therapist({})) } as unknown as TherapistRepository;
+        pipeline = { pauseForRecording: jest.fn(), wake: jest.fn(async (): Promise<void> => {}) } as unknown as PipelineLifecycle;
+        recorder = new EncounterRecorder(
+            encounterRepository,
+            therapistRepository,
+            () => secureRecorder,
+            recordingStatus,
+            pipeline,
+            makeLogger(),
+        );
+    });
+
+    it('start marks the recording in progress and pauses the pipeline', async () => {
+        await recorder.start();
+
+        expect(recordingStatus.isRecordingInProgress()).toBe(true);
+        expect(pipeline.pauseForRecording).toHaveBeenCalledTimes(1);
+        expect(encounterRepository.persist).toHaveBeenCalledTimes(1);
+    });
+
+    it('a failed start resets the flag', async () => {
+        (therapistRepository.findCurrent as jest.Mock).mockResolvedValue(null);
+
+        await expect(recorder.start()).rejects.toThrow(NoActiveTherapistException);
+
+        expect(recordingStatus.isRecordingInProgress()).toBe(false);
+    });
+
+    it('stop marks the encounter ToProcess, resets the flag and wakes the pipeline for it', async () => {
+        const encounterUuid = await recorder.start();
+
+        const filePath = await recorder.stop(5000);
+
+        expect(filePath).toBe('/audio/session.dat');
+        expect(encounterRepository.updateStatus).toHaveBeenCalledWith(expect.anything(), EncounterStatus.ToProcess, 5000);
+        expect(recordingStatus.isRecordingInProgress()).toBe(false);
+        expect(pipeline.wake).toHaveBeenCalledWith(encounterUuid);
+    });
+
+    it('stop without a recording throws and leaves the flag untouched', async () => {
+        await expect(recorder.stop(0)).rejects.toThrow(NoActiveRecordingError);
+
+        expect(recordingStatus.isRecordingInProgress()).toBe(false);
+        expect(pipeline.wake).not.toHaveBeenCalled();
+    });
+
+    it('cleanup resets the flag', async () => {
+        await recorder.start();
+
+        recorder.cleanup();
+
+        expect(recordingStatus.isRecordingInProgress()).toBe(false);
+    });
+});

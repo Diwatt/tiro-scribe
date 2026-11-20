@@ -7,6 +7,7 @@ import type { Therapist } from '@/Entity/Therapist';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { NoActiveRecordingError, NoActiveTherapistException, RecordingFilePathNotAvailableError } from '@/Exception';
 import { RecordingPermissionError } from '@/Exception/RecordingPermissionError';
+import { PipelineLifecycle, RecordingStatus } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
 
@@ -32,6 +33,8 @@ export class EncounterRecorder {
         private readonly encounterRepository: EncounterRepository,
         private readonly therapistRepository: TherapistRepository,
         private readonly secureRecorderFactory: SecureRecorderFactory,
+        private readonly recordingStatus: RecordingStatus,
+        private readonly pipeline: PipelineLifecycle,
         private readonly logger: AppLogger,
     ) {}
 
@@ -40,38 +43,48 @@ export class EncounterRecorder {
 
         await this.ensurePermission();
 
-        const therapist = await this.getTherapist();
+        // Marked before the capture opens: while the running unit finishes,
+        // the budget already refuses to starve the recording. A failed start
+        // resets the flag.
+        this.recordingStatus.markRecordingStarted();
+        this.pipeline.pauseForRecording();
+        try {
+            const therapist = await this.getTherapist();
 
-        // Create encounter in memory first (not persisted yet)
-        const encounter = Encounter.create(therapist.getUuid());
+            // Create encounter in memory first (not persisted yet)
+            const encounter = Encounter.create(therapist.getUuid());
 
-        const sessionId = encounter.getSessionId();
-        const recorder = this.secureRecorderFactory(sessionId);
+            const sessionId = encounter.getSessionId();
+            const recorder = this.secureRecorderFactory(sessionId);
 
-        await recorder.initialize();
-        await recorder.start();
+            await recorder.initialize();
+            await recorder.start();
 
-        const filePath = recorder.filePath;
-        if (filePath === null) {
-            throw new RecordingFilePathNotAvailableError();
+            const filePath = recorder.filePath;
+            if (filePath === null) {
+                throw new RecordingFilePathNotAvailableError();
+            }
+            // Add file path to encounter before persisting
+            encounter.addEncryptedAudioPath(filePath);
+
+            // Persist encounter once with all initial data
+            await this.encounterRepository.persist(encounter);
+
+            this.logger.debug('Recording started and encounter persisted', {
+                sessionId,
+                encounterUuid: encounter.getUuid(),
+                therapistId: therapist.getUuid(),
+                filePath,
+            });
+
+            this.encounter = encounter;
+            this.secureRecorder = recorder;
+
+            return encounter.getUuid();
+        } catch (error: unknown) {
+            this.recordingStatus.markRecordingStopped();
+            throw error;
         }
-        // Add file path to encounter before persisting
-        encounter.addEncryptedAudioPath(filePath);
-
-        // Persist encounter once with all initial data
-        await this.encounterRepository.persist(encounter);
-
-        this.logger.debug('Recording started and encounter persisted', {
-            sessionId,
-            encounterUuid: encounter.getUuid(),
-            therapistId: therapist.getUuid(),
-            filePath,
-        });
-
-        this.encounter = encounter;
-        this.secureRecorder = recorder;
-
-        return encounter.getUuid();
     }
 
     public async getFilePath(): Promise<string> {
@@ -130,6 +143,8 @@ export class EncounterRecorder {
         const encounter = this.getEncounter();
         await this.encounterRepository.updateStatus(encounter, EncounterStatus.ToProcess, durationMs);
         this.disposeRecorder();
+        this.recordingStatus.markRecordingStopped();
+        void this.pipeline.wake(encounter.getUuid());
 
         return filePath;
     }
@@ -137,6 +152,7 @@ export class EncounterRecorder {
     public cleanup(): void {
         this.logger.debug('Cleaning up');
         this.disposeRecorder();
+        this.recordingStatus.markRecordingStopped();
         this.encounter = null;
         this.therapist = null;
     }
@@ -206,6 +222,8 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(TherapistRepository),
             (sessionId: string) => new SecureRecorderModule(sessionId),
+            Container.get(RecordingStatus),
+            Container.get(PipelineLifecycle),
             Container.get(AppLogger),
         ),
 );
