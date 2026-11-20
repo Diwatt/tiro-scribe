@@ -16,11 +16,14 @@ import { PaceSettings } from './Data/PaceSettings';
  * threshold) or an active power saver downgrades one level before the next
  * level is crossed. Charging with a nominal thermal reaches Full - the only
  * Full path of the duty pipeline; on battery the level adjusts the thermal
- * pace (one level down under the downgrade level, Paused under the low
- * level; an unknown level never adjusts). During a recording a battery under
- * the reserved level pauses the pipeline - the recording must hold through the
- * session. The now mode ignores the budget but still respects Severe-or-worse
- * and the recording priority. The factors and the battery thresholds are tuned
+ * pace (one level down under the downgrade level, a charger wait under the
+ * low level; an unknown level never adjusts). During a recording a battery
+ * under the reserved level holds the pipeline on the charger - the recording
+ * must hold through the session. Device strain (thermal, battery, power
+ * saver) waits, it never refuses: the charger or the cooling delay lifts it.
+ * Only a recording in progress refuses - its end wakes the queue. The now
+ * mode ignores the budget but still respects Severe-or-worse and the
+ * recording priority. The factors and the battery thresholds are tuned
  * by the device proof protocol, not by hand.
  */
 export class PaceRules {
@@ -78,18 +81,18 @@ export class PaceRules {
 
     /** The now decision of an explicit user demand: the pace and the owed
      * pause are skipped but the unit never bypasses everything (plan § 4) -
-     * Severe-or-worse, the recording priority and a nearly dead battery still
-     * refuse (a user demand must not kill the phone). Full carries no duty
-     * pause, so a granted now unit never waits. */
+     * a strained device waits, a running recording refuses (a user demand
+     * must not kill the phone). Full carries no duty pause, so a granted
+     * now unit never waits. */
     private getNowDecisionOf(state: DeviceState): PaceDecision {
         if (state.isThermalSevereOrWorse()) {
-            return PaceDecision.refuse(RefusedReason.ThermalSevereOrWorse);
+            return PaceDecision.wait(DeferredReason.ThermalSevereOrWorse, PaceWaitCause.Cooling);
         }
         if (state.isRecordingInProgress) {
             return PaceDecision.refuse(RefusedReason.RecordingInProgress);
         }
         if (state.isOnBatteryBelow(PaceRules.BATTERY_CRITICAL_LEVEL)) {
-            return PaceDecision.refuse(RefusedReason.BatteryLow);
+            return PaceDecision.wait(DeferredReason.BatteryLow, PaceWaitCause.Charging);
         }
 
         return PaceDecision.run(Pace.Full);
@@ -97,7 +100,7 @@ export class PaceRules {
 
     private getPaceOf(state: DeviceState): PaceDecision {
         if (state.isThermalSevereOrWorse()) {
-            return PaceDecision.refuse(RefusedReason.ThermalSevereOrWorse);
+            return PaceDecision.wait(DeferredReason.ThermalSevereOrWorse, PaceWaitCause.Cooling);
         }
         if (state.isRecordingInProgress) {
             return this.getPaceWhileRecording(state);
@@ -112,13 +115,13 @@ export class PaceRules {
 
     private getPaceWhileRecording(state: DeviceState): PaceDecision {
         if (state.isThermalLightOrWorse()) {
-            return PaceDecision.refuse(RefusedReason.ThermalLightOrWorse);
+            return PaceDecision.wait(DeferredReason.ThermalLightOrWorse, PaceWaitCause.Cooling);
         }
         // The recording must hold through the session: on a low battery the
-        // duty pipeline pauses regardless of the Gentle setting. Charging
-        // clears the reserve and the thermal rules apply alone.
+        // duty pipeline holds on the charger regardless of the Gentle setting.
+        // Charging clears the reserve and the thermal rules apply alone.
         if (state.isOnBatteryBelow(PaceRules.BATTERY_RESERVED_FOR_RECORDING_LEVEL)) {
-            return PaceDecision.refuse(RefusedReason.BatteryReservedForRecording);
+            return PaceDecision.wait(DeferredReason.BatteryReservedForRecording, PaceWaitCause.Charging);
         }
         if (!this.settings.isGentleDuringRecordingEnabled) {
             return PaceDecision.refuse(RefusedReason.GentleDuringRecordingDisabled);
@@ -129,7 +132,7 @@ export class PaceRules {
 
     private getPaceWhileIdle(state: DeviceState): PaceDecision {
         const thermalDecision = this.getThermalPaceWhileIdle(state);
-        if (thermalDecision.isRefuse()) {
+        if (thermalDecision.isWait()) {
             return thermalDecision;
         }
         if (state.isCharging) {
@@ -150,18 +153,24 @@ export class PaceRules {
             return this.getStrainedDecisionOf(state, Pace.Gentle);
         }
 
-        return PaceDecision.refuse(RefusedReason.ThermalModerateOrWorse);
+        return PaceDecision.wait(DeferredReason.ThermalModerateOrWorse, PaceWaitCause.Cooling);
     }
 
     /** On battery: one level down between the downgrade and the low level,
-     * Paused under the low level; an unknown level never adjusts. A battery
-     * pause carries the battery reason, never a thermal one. */
+     * a charger wait under the low level; an unknown level never adjusts. A
+     * battery hold carries the battery reason on the charger cause - the
+     * charger lifts it, never a cooling delay. */
     private getBatteryLimitedDecisionOf(state: DeviceState, pace: Pace): PaceDecision {
         if (state.isOnBatteryBelow(PaceRules.BATTERY_LOW_LEVEL)) {
-            return PaceDecision.refuse(RefusedReason.BatteryLow);
+            return PaceDecision.wait(DeferredReason.BatteryLow, PaceWaitCause.Charging);
         }
         if (state.isOnBatteryBelow(PaceRules.BATTERY_DOWNGRADE_LEVEL)) {
-            return PaceRules.getSlowedDownDecision(PaceRules.getOneLevelDown(pace), RefusedReason.BatteryLow);
+            const slowedPace = PaceRules.getOneLevelDown(pace);
+            if (slowedPace === Pace.Paused) {
+                return PaceDecision.wait(DeferredReason.BatteryLow, PaceWaitCause.Charging);
+            }
+
+            return PaceDecision.run(slowedPace);
         }
 
         return PaceDecision.run(pace);
@@ -169,8 +178,9 @@ export class PaceRules {
 
     /** One level down (Normal -> Gentle -> Paused) when the headroom rises
      * past the downgrade threshold or the power saver is on: slow before the
-     * next level is crossed. A strain that pauses carries its own reason -
-     * the headroom or the power saver, never a thermal or battery level. */
+     * next level is crossed. A strain that reaches Paused waits on its own
+     * cause - the headroom or the power saver, never a thermal or battery
+     * level. */
     private getStrainedDecisionOf(state: DeviceState, pace: Pace): PaceDecision {
         if (!this.isStrained(state)) {
             return PaceDecision.run(pace);
@@ -183,10 +193,10 @@ export class PaceRules {
         return state.hasThermalHeadroomAbove(PaceRules.HEADROOM_DOWNGRADE_THRESHOLD) || state.isPowerSaverActive;
     }
 
-    private static getStrainReasonOf(state: DeviceState): RefusedReason {
+    private static getStrainReasonOf(state: DeviceState): DeferredReason {
         return state.hasThermalHeadroomAbove(PaceRules.HEADROOM_DOWNGRADE_THRESHOLD)
-            ? RefusedReason.ThermalHeadroomStrained
-            : RefusedReason.PowerSaverActive;
+            ? DeferredReason.ThermalHeadroomStrained
+            : DeferredReason.PowerSaverActive;
     }
 
     /** The single one-level slow-down: Normal -> Gentle, Gentle -> Paused. */
@@ -194,10 +204,10 @@ export class PaceRules {
         return pace === Pace.Normal ? Pace.Gentle : Pace.Paused;
     }
 
-    /** A slowed-down pace stays runnable on Gentle; reaching Paused carries
-     * the caller's reason. */
-    private static getSlowedDownDecision(slowedPace: Pace, reason: RefusedReason): PaceDecision {
-        return slowedPace === Pace.Paused ? PaceDecision.refuse(reason) : PaceDecision.run(slowedPace);
+    /** A slowed-down pace stays runnable on Gentle; reaching Paused waits on
+     * the caller's strain cause until the device cools down. */
+    private static getSlowedDownDecision(slowedPace: Pace, reason: DeferredReason): PaceDecision {
+        return slowedPace === Pace.Paused ? PaceDecision.wait(reason, PaceWaitCause.Cooling) : PaceDecision.run(slowedPace);
     }
 }
 

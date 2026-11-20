@@ -150,7 +150,7 @@ describe('ComputeBudget', () => {
     });
 
     describe('the battery rules', () => {
-        it('a duty battery under the low level refuses with the battery reason', async () => {
+        it('a duty battery under the low level defers on the charger with the battery reason', async () => {
             const signals = new FakeDeviceStateReader(
                 new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.1, roomyMemory()),
             );
@@ -164,11 +164,11 @@ describe('ComputeBudget', () => {
 
             const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
-            expect(answer.isRefused()).toBe(true);
-            expect(answer.reason).toBe(RefusedReason.BatteryLow);
+            expect(answer.isDeferred()).toBe(true);
+            expect(answer.reason).toBe(DeferredReason.BatteryLow);
         });
 
-        it('the now budget refuses below the critical battery level', async () => {
+        it('the now budget defers on the charger below the critical battery level', async () => {
             const signals = new FakeDeviceStateReader(
                 new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.05, roomyMemory()),
             );
@@ -182,8 +182,8 @@ describe('ComputeBudget', () => {
 
             const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Now);
 
-            expect(answer.isRefused()).toBe(true);
-            expect(answer.reason).toBe(RefusedReason.BatteryLow);
+            expect(answer.isDeferred()).toBe(true);
+            expect(answer.reason).toBe(DeferredReason.BatteryLow);
         });
 
         it('the now budget ignores the battery level while charging', async () => {
@@ -335,7 +335,7 @@ describe('ComputeBudget', () => {
     });
 
     describe('the now rules', () => {
-        it('the now budget refuses a Severe-or-worse state', async () => {
+        it('the now budget defers on cooling past a Severe-or-worse state', async () => {
             const signals = new FakeDeviceStateReader(
                 new DeviceState(ThermalStatus.Severe, null, false, false, false, 1.0, roomyMemory()),
             );
@@ -349,8 +349,8 @@ describe('ComputeBudget', () => {
 
             const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Now);
 
-            expect(answer.isRefused()).toBe(true);
-            expect(answer.reason).toBe(RefusedReason.ThermalSevereOrWorse);
+            expect(answer.isDeferred()).toBe(true);
+            expect(answer.reason).toBe(DeferredReason.ThermalSevereOrWorse);
         });
 
         it('the now budget refuses while a recording is in progress', async () => {

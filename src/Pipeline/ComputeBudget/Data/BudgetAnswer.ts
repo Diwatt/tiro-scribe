@@ -16,19 +16,19 @@ export enum DeferredReason {
     ModelUnavailable = 'model-unavailable',
     ChargingRequired = 'charging-required',
     WaitingForRecording = 'waiting-for-recording',
-}
-
-/** Why a request was refused: reason values serve the logs only, never a decision. */
-export enum RefusedReason {
+    BatteryLow = 'battery-low',
+    BatteryReservedForRecording = 'battery-reserved-for-recording',
     ThermalSevereOrWorse = 'thermal-severe-or-worse',
     ThermalModerateOrWorse = 'thermal-moderate-or-worse',
     ThermalLightOrWorse = 'thermal-light-or-worse',
     ThermalHeadroomStrained = 'thermal-headroom-strained',
     PowerSaverActive = 'power-saver-active',
+}
+
+/** Why a request was refused: reason values serve the logs only, never a decision. */
+export enum RefusedReason {
     RecordingInProgress = 'recording-in-progress',
     GentleDuringRecordingDisabled = 'gentle-during-recording-disabled',
-    BatteryLow = 'battery-low',
-    BatteryReservedForRecording = 'battery-reserved-for-recording',
 }
 
 /**
