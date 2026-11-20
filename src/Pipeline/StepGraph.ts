@@ -1,6 +1,10 @@
+import { Container } from '@/Core/Container';
 import type { StepKey } from '@/Entity/StepKey';
 import { PipelineException } from '@/Exception';
+import { AsrStep } from './Step/AsrStep';
 import type { Step } from './Step';
+import { VadStep } from './Step/VadStep';
+import { WindowingStep } from './Step/WindowingStep';
 
 /**
  * StepGraph - the declared step graph (docs/plan-pipeline-live-differe.md
@@ -102,3 +106,8 @@ export class StepGraph {
         return ordered;
     }
 }
+
+Container.register(
+    StepGraph,
+    () => new StepGraph([Container.get(VadStep), Container.get(WindowingStep), Container.get(AsrStep)]),
+);

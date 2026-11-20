@@ -1,18 +1,20 @@
-import type { AppLogger } from '@/Core/AppLogger';
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { PipelineException } from '@/Exception';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { StepKey } from '@/Entity/StepKey';
+import { WhisperTranscriber } from '@/InferenceModel/Asr';
 import type { Vad } from '@/InferenceModel/Model';
-import type { PcmSampleConverter } from '@/Math';
-import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
+import { PcmSampleConverter } from '@/Math';
+import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { ReservedModels } from '../ComputeBudget/ReservedModels';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import { AsrInputPull } from '../AsrInputPull';
-import type { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
+import { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
 import type { AsrRunInput } from '../Cut/AsrRunInput';
 import { PipelinePhase, PipelineTimings } from '../PipelineTimings';
 import type { Step } from './Step';
@@ -175,3 +177,15 @@ export class VadStep implements Step {
         return encryptedPath;
     }
 }
+
+Container.register(
+    VadStep,
+    () =>
+        new VadStep(
+            Container.get(PcmSampleConverter),
+            AudioCutterPolicy.createForAsr(WhisperTranscriber.WINDOW_MS),
+            Container.get(SpokenPhraseRepository),
+            Container.get(EncounterRepository),
+            Container.get(AppLogger),
+        ),
+);

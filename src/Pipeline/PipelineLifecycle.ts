@@ -3,10 +3,9 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { PipelineAssembly } from './PipelineAssembly';
-import type { PipelineWorker } from './PipelineWorker';
-import type { StepInvalidator } from './StepInvalidator';
-import type { StepQueue } from './StepQueue';
+import { PipelineWorker } from './PipelineWorker';
+import { StepInvalidator } from './StepInvalidator';
+import { StepQueue } from './StepQueue';
 
 /**
  * PipelineLifecycle - the single owner of the pipeline's life in the app:
@@ -26,6 +25,7 @@ export class PipelineLifecycle {
     private loopRunning = false;
     private workPending = false;
     private loop: Promise<void> | null = null;
+    private nbUnitsOfLastDrain = 0;
 
     public constructor(
         private readonly queue: StepQueue,
@@ -97,6 +97,11 @@ export class PipelineLifecycle {
         }
     }
 
+    /** The units the last completed drain ran: the dev runner reads it. */
+    public getNbUnitsOfLastDrain(): number {
+        return this.nbUnitsOfLastDrain;
+    }
+
     private requestDrain(): void {
         this.workPending = true;
         if (this.loopRunning) {
@@ -108,10 +113,11 @@ export class PipelineLifecycle {
 
     private async drainUntilDone(): Promise<void> {
         this.processing$.set(true);
+        this.nbUnitsOfLastDrain = 0;
         try {
             while (this.workPending) {
                 this.workPending = false;
-                await this.worker.processPending();
+                this.nbUnitsOfLastDrain += await this.worker.processPending();
                 await this.refreshWaiting();
             }
         } catch (error: unknown) {
@@ -135,16 +141,13 @@ export class PipelineLifecycle {
 
 Container.register(
     PipelineLifecycle,
-    () => {
-        const assembly = Container.get(PipelineAssembly);
-
-        return new PipelineLifecycle(
-            assembly.queue,
-            assembly.invalidator,
-            assembly.worker,
+    () =>
+        new PipelineLifecycle(
+            Container.get(StepQueue),
+            Container.get(StepInvalidator),
+            Container.get(PipelineWorker),
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),
             Container.get(AppLogger),
-        );
-    },
+        ),
 );

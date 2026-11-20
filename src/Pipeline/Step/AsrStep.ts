@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
-import type { AppLogger } from '@/Core/AppLogger';
+import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
+import { Container } from '@/Core/Container';
 import type { AsrWindow } from '@/Entity/AsrWindow';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
@@ -9,9 +10,9 @@ import { SpeechTurn } from '@/Entity/Transcription';
 import { PipelineException } from '@/Exception';
 import type { AsrEngine, AsrTranscription } from '@/InferenceModel/Asr';
 import { AsrTranscribeOptions } from '@/InferenceModel/Asr';
-import type { PcmSampleConverter } from '@/Math';
-import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
-import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import { PcmSampleConverter } from '@/Math';
+import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import type { ReservedModels } from '../ComputeBudget/ReservedModels';
@@ -183,3 +184,15 @@ export class AsrStep implements Step {
         return encryptedPath;
     }
 }
+
+Container.register(
+    AsrStep,
+    () =>
+        new AsrStep(
+            Container.get(PcmSampleConverter),
+            Container.get(EncounterRecordingReader),
+            Container.get(AsrWindowRepository),
+            Container.get(EncounterRepository),
+            Container.get(AppLogger),
+        ),
+);

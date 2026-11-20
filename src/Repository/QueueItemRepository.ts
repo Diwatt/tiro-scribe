@@ -1,4 +1,6 @@
-import type { QueueItem } from '@/Entity/QueueItem';
+import { Container } from '@/Core/Container';
+import { Database } from '@/Database/Database';
+import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import type { StepKey } from '@/Entity/StepKey';
 import { AbstractRepository } from './AbstractRepository';
@@ -81,3 +83,5 @@ export class QueueItemRepository extends AbstractRepository<QueueItem> {
         return orphans.length;
     }
 }
+
+Container.register(QueueItemRepository, () => Database.getEntityManager().getRepository(QueueItem));

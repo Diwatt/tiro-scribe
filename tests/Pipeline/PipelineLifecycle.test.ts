@@ -167,7 +167,7 @@ describe('PipelineLifecycle', () => {
                 new FakeDeviceStateReader(nominalState()),
                 new PaceRules(new PaceSettings(false)),
                 clock,
-                new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             ),
             clock,
