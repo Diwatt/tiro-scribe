@@ -130,7 +130,7 @@ describe('PipelineLifecycle', () => {
                 new FakeDeviceStateReader(nominalState()),
                 new PaceRules(new PaceSettings(false)),
                 new FakeClock(),
-                new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                 makeLogger(),
             ),
             new FakeClock(),

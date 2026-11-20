@@ -13,6 +13,7 @@ export enum AnswerKind {
 export enum DeferredReason {
     DutyCyclePause = 'duty-cycle-pause',
     MemoryInsufficient = 'memory-insufficient',
+    ModelUnavailable = 'model-unavailable',
     ChargingRequired = 'charging-required',
     WaitingForRecording = 'waiting-for-recording',
 }
