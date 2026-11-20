@@ -6,7 +6,6 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { Clock } from './Clock';
 import { ComputeBudget } from './ComputeBudget/ComputeBudget';
-import type { RefusedReason } from './ComputeBudget/Data/BudgetAnswer';
 import type { ComputeTarget } from './ComputeBudget/Data/ComputeTarget';
 import { UnitReport } from './ComputeBudget/Data/UnitReport';
 import type { ReservedModels } from './ComputeBudget/ReservedModels';
@@ -35,7 +34,6 @@ export enum UnitRunResult {
 export class PipelineWorker {
     private stopRequested = false;
     private running: AbortController | null = null;
-    private lastRefusalCause: RefusedReason | null = null;
 
     public constructor(
         private readonly graph: StepGraph,
@@ -59,15 +57,8 @@ export class PipelineWorker {
         this.stopRequested = false;
     }
 
-    /** The cause of the last refusal of the current drain, null when the
-     * drain stopped for another reason: the lifecycle rearms on it. */
-    public getLastRefusalCause(): RefusedReason | null {
-        return this.lastRefusalCause;
-    }
-
     /** Drains every processable unit under the budget; returns the number of units run. */
     public async processPending(): Promise<number> {
-        this.lastRefusalCause = null;
         const nbOrphans = await this.queueItemRepository.resetOrphanClaims();
         if (nbOrphans > 0) {
             this.logger.warn('[PipelineWorker] orphan claims reset to pending', { nbOrphans });
@@ -132,7 +123,6 @@ export class PipelineWorker {
             const answer = await this.budget.askToRun(step.needs, item.getExecutionMode());
             if (answer.isRefused()) {
                 this.logger.info('[PipelineWorker] budget refused the unit', { step: step.key, reason: answer.reason });
-                this.lastRefusalCause = answer.getRefusedReason();
                 item.release();
                 await this.queueItemRepository.flush();
 
