@@ -1,8 +1,6 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import type { Encounter } from '@/Entity/Encounter';
 import type { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import type { StepKey } from '@/Entity/StepKey';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { Clock } from './Clock';
@@ -112,7 +110,8 @@ export class PipelineWorker {
             if (encounter == null) {
                 continue;
             }
-            await this.claim(item);
+            item.claim();
+            await this.queueItemRepository.flush();
 
             return this.runClaimed(step, encounter, item);
         }
@@ -127,13 +126,15 @@ export class PipelineWorker {
             const answer = await this.budget.askToRun(step.needs, item.getExecutionMode());
             if (answer.isRefused()) {
                 this.logger.info('[PipelineWorker] budget refused the unit', { step: step.key, reason: answer.reason });
-                await this.unclaim(item);
+                item.release();
+                await this.queueItemRepository.flush();
 
                 return UnitRunResult.Stopped;
             }
             if (answer.isDeferred()) {
                 this.logger.info('[PipelineWorker] budget deferred the unit', { step: step.key, reason: answer.reason });
-                await this.unclaim(item);
+                item.release();
+                await this.queueItemRepository.flush();
                 await this.waitInterruptibly(answer.getRetryAfter(), controller.signal);
 
                 return UnitRunResult.Deferred;
@@ -145,14 +146,6 @@ export class PipelineWorker {
         } finally {
             this.running = null;
         }
-    }
-
-    /** Returns the claimed item to pending: the unit did not run (deferred or
-     * refused), so the next pick can claim it again - a claimed-but-not-run
-     * item would sit invisible until the orphan reset. */
-    private async unclaim(item: QueueItem): Promise<void> {
-        item.setStatus(QueueItemStatus.Pending);
-        await this.queueItemRepository.getEntityManager().flush();
     }
 
     private async runGranted(
@@ -167,21 +160,18 @@ export class PipelineWorker {
         let succeeded = true;
         try {
             const newCursor = await step.runUnit(encounter.getUuid(), item.getProcessingOffset(), target, models, signal);
-            item.setProcessingOffset(newCursor);
-            item.setModelVersion(step.modelVersion);
             const isStepComplete = !(await step.isUnitReady(encounter.getUuid(), newCursor));
-            const hasAllDependenciesFinished = await this.hasAllDependenciesFinished(encounter.getUuid(), step.dependsOn);
-            item.setStatus(
-                isStepComplete && hasAllDependenciesFinished ? QueueItemStatus.Completed : QueueItemStatus.Pending,
+            const isEveryDependencyCompleted = await this.queueItemRepository.isEveryDependencyCompleted(
+                encounter.getUuid(),
+                step.dependsOn,
             );
-            await this.queueItemRepository.getEntityManager().flush();
+            item.checkpoint(newCursor, step.modelVersion, isStepComplete && isEveryDependencyCompleted);
+            await this.queueItemRepository.flush();
         } catch (error: unknown) {
             succeeded = false;
             const message = error instanceof Error ? error.message : String(error);
-            item.setStatus(QueueItemStatus.Failed);
-            item.setErrorMessage(message);
-            item.setNbRetries(item.getNbRetries() + 1);
-            await this.queueItemRepository.getEntityManager().flush();
+            item.markAsFailed(message);
+            await this.queueItemRepository.flush();
             this.logger.error('[PipelineWorker] unit failed', {
                 step: step.key,
                 encounterUuid: encounter.getUuid(),
@@ -208,22 +198,5 @@ export class PipelineWorker {
                 signal.removeEventListener('abort', onAbort);
             }
         }
-    }
-
-    private async claim(item: QueueItem): Promise<void> {
-        item.setStatus(QueueItemStatus.Running);
-        item.setErrorMessage('');
-        await this.queueItemRepository.getEntityManager().flush();
-    }
-
-    private async hasAllDependenciesFinished(encounterId: string, dependsOn: readonly StepKey[]): Promise<boolean> {
-        for (const dependency of dependsOn) {
-            const item = await this.queueItemRepository.findByEncounterAndStep(encounterId, dependency);
-            if (item?.getStatus() !== QueueItemStatus.Completed) {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

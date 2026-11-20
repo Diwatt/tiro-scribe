@@ -8,6 +8,19 @@ export class QueueItemRepository extends AbstractRepository<QueueItem> {
         return this.findOne({ encounterId, step });
     }
 
+    /** True when every queued step the item depends on is Completed: a step
+     * never completes while an upstream step still has work. */
+    public async isEveryDependencyCompleted(encounterId: string, stepKeys: readonly StepKey[]): Promise<boolean> {
+        for (const stepKey of stepKeys) {
+            const item = await this.findByEncounterAndStep(encounterId, stepKey);
+            if (item?.getStatus() !== QueueItemStatus.Completed) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** Pending items and failed items still under their retry limit, in
      * scheduling order (priority first, then creation order). Two plain status
      * queries merged in code: the ORM's `$`-prefixed operators would trip the
