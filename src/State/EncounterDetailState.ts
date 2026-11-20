@@ -3,9 +3,9 @@ import type { Dayjs } from 'dayjs';
 import { Speaker } from '@/Components/Kit';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Encounter, SpeechTurn } from '@/Entity';
+import type { Encounter, SpeechTurn } from '@/Entity';
 import { EncounterNotFound } from '@/Exception';
-import { QueueStatus, QueueStatusKind } from '@/Pipeline';
+import { PipelineLifecycle, QueueStatus, type QueueStatusKind } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterVoice, HabitStatus, TranscriptLine, VoiceTrack } from '@/Screen/Display';
@@ -28,10 +28,13 @@ export class EncounterDetailState {
     // Starts as loading: the fiche has no content until the first load resolves.
     public readonly snapshot$ = observable(EncounterDetailState.createEmptySnapshot());
 
+    private stopRefreshing: (() => void) | null = null;
+
     public constructor(
         private readonly logger: AppLogger,
         private readonly encounterRepository: EncounterRepository,
         private readonly queueItemRepository: QueueItemRepository,
+        private readonly pipelineLifecycle: PipelineLifecycle,
     ) {}
 
     public get isLoading(): boolean {
@@ -39,7 +42,29 @@ export class EncounterDetailState {
     }
 
     public async load(uuid: string): Promise<void> {
-        this.snapshot$.isLoading.set(true);
+        await this.refresh(uuid, true);
+        this.listenForDrainFinished(uuid);
+    }
+
+    /** The fiche closes: the state stops listening to the pipeline (the
+     * screen calls it when it unmounts). */
+    public dispose(): void {
+        this.stopRefreshing?.();
+        this.stopRefreshing = null;
+    }
+
+    /** While the fiche is open, a finished drain rereads the queue (and the
+     * transcript it wrote) silently: no loading flash, the fiche follows the
+     * processing without being reopened. */
+    private listenForDrainFinished(uuid: string): void {
+        this.stopRefreshing?.();
+        this.stopRefreshing = this.pipelineLifecycle.onDrainFinished(() => {
+            void this.refresh(uuid, false);
+        });
+    }
+
+    private async refresh(uuid: string, isLoading: boolean): Promise<void> {
+        this.snapshot$.isLoading.set(isLoading);
         this.snapshot$.error.set(null);
 
         try {
@@ -71,7 +96,7 @@ export class EncounterDetailState {
 
     private static buildSnapshot(
         encounter: Encounter,
-        speechTurns: ReadonlyArray<SpeechTurn>,
+        speechTurns: readonly SpeechTurn[],
         queueStatus: QueueStatusKind,
     ): EncounterDetailSnapshot {
         const durationMinutes = Math.round(encounter.getTotalDuration() / EncounterDetailState.MS_PER_MINUTE);
@@ -130,7 +155,7 @@ export class EncounterDetailState {
         );
     }
 
-    private static toLines(speechTurns: ReadonlyArray<SpeechTurn>): ReadonlyArray<TranscriptLine> {
+    private static toLines(speechTurns: readonly SpeechTurn[]): readonly TranscriptLine[] {
         return speechTurns.map((speechTurn) =>
             TranscriptLine.create(
                 EncounterDetailState.toSpeaker(speechTurn.speakerLabel),
@@ -152,5 +177,6 @@ Container.register(
             Container.get(AppLogger),
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),
+            Container.get(PipelineLifecycle),
         ),
 );

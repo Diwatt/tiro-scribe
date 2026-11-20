@@ -8,6 +8,7 @@ jest.mock('@/Core/Container', () => ({
 import { Speaker } from '@/Components/Kit';
 import { AppLogger } from '@/Core/AppLogger';
 import { QueueStatusKind } from '@/Pipeline';
+import type { PipelineLifecycle } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterDetailState } from '@/State/EncounterDetailState';
@@ -30,6 +31,25 @@ const queueItemRepositoryMock = {
     findByEncounter: jest.fn(),
 };
 
+let drainFinishedListener: ((nbUnits: number) => void) | null = null;
+let unsubscribeDrainFinished: jest.Mock | null = null;
+
+const pipelineLifecycleMock = (): PipelineLifecycle =>
+    ({
+        onDrainFinished: jest.fn((listener: (nbUnits: number) => void): (() => void) => {
+            drainFinishedListener = listener;
+            unsubscribeDrainFinished = jest.fn(() => {
+                drainFinishedListener = null;
+            });
+
+            return unsubscribeDrainFinished;
+        }),
+    }) as unknown as PipelineLifecycle;
+
+const tick = async (): Promise<void> => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
 const ENCOUNTER_UUID = '11111111-2222-3333-4444-555555555555';
 
 const makeEncounter = (): Encounter =>
@@ -47,6 +67,7 @@ const buildState = (): EncounterDetailState =>
         mockLogger,
         encounterRepositoryMock as unknown as EncounterRepository,
         queueItemRepositoryMock as unknown as QueueItemRepository,
+        pipelineLifecycleMock(),
     );
 
 const loadWithTurns = async (speechTurns: SpeechTurn[]): Promise<EncounterDetailState> => {
@@ -188,6 +209,45 @@ describe('EncounterDetailState', () => {
             const snapshot = state.snapshot$.get();
             expect(snapshot.error).toBe('disk failure');
             expect(snapshot.isLoading).toBe(false);
+        });
+
+        it('a finished drain rereads the queue without reopening the fiche', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Vad, status: QueueItemStatus.Completed }),
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Windowing, status: QueueItemStatus.Pending }),
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Asr, status: QueueItemStatus.Pending }),
+            ]);
+            const state = buildState();
+            await state.load(ENCOUNTER_UUID);
+            expect(state.snapshot$.get().queueStatus).toBe(QueueStatusKind.Processing);
+
+            // the drain finishes while the fiche stays open: the same queue now reads completed
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Vad, status: QueueItemStatus.Completed }),
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Windowing, status: QueueItemStatus.Completed }),
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Asr, status: QueueItemStatus.Completed }),
+            ]);
+            drainFinishedListener?.(0);
+            await tick();
+
+            expect(state.snapshot$.get().queueStatus).toBe(QueueStatusKind.Transcribed);
+            expect(state.snapshot$.get().isLoading).toBe(false);
+        });
+
+        it('dispose stops listening to the pipeline', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            const state = buildState();
+            await state.load(ENCOUNTER_UUID);
+            expect(drainFinishedListener).not.toBeNull();
+
+            state.dispose();
+
+            expect(unsubscribeDrainFinished).toHaveBeenCalled();
+            expect(drainFinishedListener).toBeNull();
         });
     });
 });
