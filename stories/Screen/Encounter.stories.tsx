@@ -50,7 +50,6 @@ function Detail({ initialTab, voice }: DetailProps): React.JSX.Element {
     return (
         <EncounterDetailScreen
             patientName={EncounterSample.PATIENT_NAME}
-            rank={EncounterSample.RANK}
             title={EncounterSample.TITLE}
             duration={`${EncounterSample.DURATION_MINUTES} min`}
             lines={EncounterSample.LINES}

@@ -52,7 +52,6 @@ function EncounterDetailRoute(): React.JSX.Element {
     return (
         <EncounterDetailScreen
             patientName={snapshot.patientName}
-            rank={snapshot.rank}
             title={snapshot.title}
             duration={snapshot.duration}
             lines={snapshot.lines}

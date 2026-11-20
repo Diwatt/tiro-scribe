@@ -1,15 +1,21 @@
 import { observable } from '@legendapp/state';
-import type { Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
+import type { Duration } from 'dayjs/plugin/duration';
+import duration from 'dayjs/plugin/duration';
 import { Speaker } from '@/Components/Kit';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter, SpeechTurn } from '@/Entity';
 import { EncounterNotFound } from '@/Exception';
+import type { TranslationFunctions } from '@/Localization';
+import { Localization } from '@/Localization';
 import { PipelineLifecycle, QueueStatus, type QueueStatusKind } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterVoice, HabitStatus, TranscriptLine, VoiceTrack } from '@/Screen/Display';
 import { EncounterDetailSnapshot } from './EncounterDetailSnapshot';
+
+dayjs.extend(duration);
 
 /**
  * EncounterDetailState – ViewModel for the encounter fiche: loads the Encounter
@@ -17,12 +23,6 @@ import { EncounterDetailSnapshot } from './EncounterDetailSnapshot';
  * the screen model (transcript lines + neutral voice tab until prosody lands).
  */
 export class EncounterDetailState {
-    public static readonly DEFAULT_PATIENT_NAME = 'Subject';
-    public static readonly MS_PER_MINUTE = 60_000;
-    public static readonly MS_PER_SECOND = 1_000;
-    public static readonly RANK = 1;
-    public static readonly SECONDS_PER_MINUTE = 60;
-
     private static readonly THERAPIST_LABEL = 'therapist';
 
     // Starts as loading: the fiche has no content until the first load resolves.
@@ -35,6 +35,7 @@ export class EncounterDetailState {
         private readonly encounterRepository: EncounterRepository,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly pipelineLifecycle: PipelineLifecycle,
+        private readonly localization: Localization,
     ) {}
 
     public get isLoading(): boolean {
@@ -79,7 +80,9 @@ export class EncounterDetailState {
             const queueItems = await this.queueItemRepository.findByEncounter(uuid);
             const queueStatus = QueueStatus.derive(queueItems).kind;
 
-            this.snapshot$.set(EncounterDetailState.buildSnapshot(encounter, speechTurns, queueStatus));
+            this.snapshot$.set(
+                EncounterDetailState.buildSnapshot(this.translationFunctions(), encounter, speechTurns, queueStatus),
+            );
             this.logger.debug('[EncounterDetailState] loaded', {
                 uuid,
                 nbSpeechTurns: speechTurns.length,
@@ -94,18 +97,23 @@ export class EncounterDetailState {
         }
     }
 
+    private translationFunctions(): TranslationFunctions {
+        return this.localization.getTranslationFunctions(this.localization.getLocale());
+    }
+
     private static buildSnapshot(
+        ll: TranslationFunctions,
         encounter: Encounter,
         speechTurns: readonly SpeechTurn[],
         queueStatus: QueueStatusKind,
     ): EncounterDetailSnapshot {
-        const durationMinutes = Math.round(encounter.getTotalDuration() / EncounterDetailState.MS_PER_MINUTE);
+        const totalDuration = dayjs.duration(encounter.getTotalDuration());
+        const durationMinutes = EncounterDetailState.minutesOf(totalDuration);
 
         return EncounterDetailSnapshot.create(
-            EncounterDetailState.DEFAULT_PATIENT_NAME,
-            EncounterDetailState.RANK,
-            EncounterDetailState.formatTitle(encounter.getCreatedAt()),
-            `${durationMinutes} min`,
+            ll.encounterDetail.defaultPatientName(),
+            encounter.getCreatedAt().format(ll.encounterDetail.titleFormat()),
+            ll.encounterDetail.durationMinutes({ nb: durationMinutes }),
             EncounterDetailState.toLines(speechTurns),
             EncounterDetailState.createNeutralVoice(durationMinutes),
             true,
@@ -115,31 +123,11 @@ export class EncounterDetailState {
     }
 
     private static createEmptySnapshot(): EncounterDetailSnapshot {
-        return EncounterDetailSnapshot.create(
-            EncounterDetailState.DEFAULT_PATIENT_NAME,
-            0,
-            '',
-            '',
-            [],
-            EncounterDetailState.createNeutralVoice(0),
-            true,
-        );
+        return EncounterDetailSnapshot.create('', '', '', [], EncounterDetailState.createNeutralVoice(0), true);
     }
 
     private static createEmptyTrack(): VoiceTrack {
         return VoiceTrack.create([], 0, 0);
-    }
-
-    private static formatTitle(createdAt: Dayjs): string {
-        return createdAt.format('dddd D MMM · HH:mm');
-    }
-
-    private static formatTurnTime(startTimeMs: number): string {
-        const totalSeconds = Math.floor(startTimeMs / EncounterDetailState.MS_PER_SECOND);
-        const minutes = Math.floor(totalSeconds / EncounterDetailState.SECONDS_PER_MINUTE);
-        const seconds = totalSeconds % EncounterDetailState.SECONDS_PER_MINUTE;
-
-        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
     }
 
     private static createNeutralVoice(durationMinutes: number): EncounterVoice {
@@ -165,6 +153,20 @@ export class EncounterDetailState {
         );
     }
 
+    /** The turn offset mm:ss, minutes allowed above 59: the plugin's format
+     * reads modulo (61 min reads 01), so the total comes from the hours. */
+    private static formatTurnTime(startTimeMs: number): string {
+        const total = dayjs.duration(startTimeMs);
+        const minutes = EncounterDetailState.minutesOf(total);
+
+        return `${String(minutes).padStart(2, '0')}:${total.format('ss')}`;
+    }
+
+    /** The minutes a duration spans: the hours brought back to minutes. */
+    private static minutesOf(total: Duration): number {
+        return total.hours() * 60 + total.minutes();
+    }
+
     private static toSpeaker(speakerLabel: string): Speaker {
         return speakerLabel === EncounterDetailState.THERAPIST_LABEL ? Speaker.Therapist : Speaker.Patient;
     }
@@ -178,5 +180,6 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),
             Container.get(PipelineLifecycle),
+            Container.get(Localization),
         ),
 );
