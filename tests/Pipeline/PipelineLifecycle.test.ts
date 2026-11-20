@@ -244,6 +244,26 @@ describe('PipelineLifecycle', () => {
         expect(worker.maxActive).toBe(1);
     });
 
+    it('a dev-console wake during an app drain joins the one loop, nothing runs twice', async () => {
+        const clock = new GatedClock();
+        buildLifecycle(clock);
+
+        // the app drain runs and holds on the first duty-cycle wait
+        await lifecycle.start();
+
+        // the dev runner wakes mid-drain: the loop re-drains on exit, never in parallel
+        await lifecycle.wake(encounters[1].getUuid());
+        clock.open();
+        await lifecycle.whenIdle();
+
+        expect(worker.maxActive).toBe(1);
+        for (const encounter of encounters) {
+            expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+            const windowIndexes = await windowIndexesOf(encounter);
+            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+        }
+    });
+
     it('stop() during a drain resolves with the loop out, a wake resumes', async () => {
         await lifecycle.start();
         await lifecycle.stop();
