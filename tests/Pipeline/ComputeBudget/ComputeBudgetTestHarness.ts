@@ -76,3 +76,47 @@ export const roomyMemory = (): DeviceMemory => new DeviceMemory(8_000_000_000, 1
 export const memoryOf = (availableBytes: number): DeviceMemory => {
     return new DeviceMemory(availableBytes, 16_000_000_000, false);
 };
+
+/** A clock whose waits hold until the test releases them: a deterministic
+ * interruption point inside a drain. open() releases everything at once for
+ * the unrestricted resume; releaseOne() advances a drain by exactly one wait
+ * and keeps the clock closed. */
+export class GatedClock implements Clock {
+    private readonly gates: Array<() => void> = [];
+    private nbNowCalls = 0;
+    private isOpen = false;
+
+    public now(): number {
+        this.nbNowCalls += 1;
+
+        return this.nbNowCalls * 1_000;
+    }
+
+    public async sleep(_durationMs: number): Promise<void> {
+        if (this.isOpen) {
+            return;
+        }
+        await new Promise<void>((resolve) => {
+            this.gates.push(resolve);
+        });
+    }
+
+    /** Whether a wait is currently held: a drain reached it and waits. */
+    public get isHolding(): boolean {
+        return this.gates.length > 0;
+    }
+
+    public open(): void {
+        this.isOpen = true;
+        for (const release of this.gates) {
+            release();
+        }
+        this.gates.length = 0;
+    }
+
+    /** Releases exactly one held wait and keeps the clock closed. */
+    public releaseOne(): void {
+        const release = this.gates.shift();
+        release?.();
+    }
+}
