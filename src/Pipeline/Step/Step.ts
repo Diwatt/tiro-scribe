@@ -1,8 +1,8 @@
 import type { CursorUnit } from '@/Entity/CursorUnit';
 import type { StepKey } from '@/Entity/StepKey';
-import type { ReservedModels } from '../ComputeBudget/ReservedModels';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import type { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
+import type { ReservedModels } from '../ComputeBudget/ReservedModels';
 
 /**
  * Step - the contract one pipeline step implements (docs/plan-pipeline-
@@ -22,7 +22,7 @@ export interface Step {
     readonly modelVersion: string;
     /** What one unit demands from the device: the budget decides, the step only states. */
     readonly needs: StepNeeds;
-    /** Whether an old EncounterTranscribe row already covers this step: on the
+    /** Whether an existing transcription row already covers this step: on the
      * backfill of an already-transcribed encounter the queue item is created
      * Completed and the step never re-runs — only an invalidation replays it. */
     readonly isCoveredByExistingTranscription: boolean;
