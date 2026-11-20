@@ -3,9 +3,14 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import type { Clock } from './Clock';
+import { RefusedReason } from './ComputeBudget/Data/BudgetAnswer';
+import type { DeviceStateReader } from './DeviceState/DeviceStateReader';
+import { SystemDeviceStateReader } from './DeviceState/SystemDeviceStateReader';
 import { PipelineWorker } from './PipelineWorker';
 import { StepInvalidator } from './StepInvalidator';
 import { StepQueue } from './StepQueue';
+import { SystemClock } from './SystemClock';
 
 /**
  * PipelineLifecycle - the single owner of the pipeline's life in the app:
@@ -14,9 +19,16 @@ import { StepQueue } from './StepQueue';
  * pauseForRecording() stops the drain while a recording runs; stop() stops
  * it cleanly. start() and wake() never run a second loop: they set the work
  * flag and the running loop re-drains on exit, so every pending encounter is
- * processed exactly once by one loop.
+ * processed exactly once by one loop. A drain that a budget refusal stopped
+ * rearms on its own: the charger for the battery causes, a constant delay
+ * otherwise - a stop() or a recording cancels the rearm.
  */
 export class PipelineLifecycle {
+    /** [TO BE CALIBRATED ON DEVICE] the delay that rearms a drain after a
+     * refusal no device event can lift (thermal, power saver, a model the
+     * catalogue still misses). */
+    public static readonly REARM_DELAY_MS = 60_000;
+
     /** The encounters whose queue still holds work: the home screen reads it. */
     public readonly nbWaiting$ = observable(0);
     /** Whether a drain is running: the home screen reads it. */
@@ -26,6 +38,7 @@ export class PipelineLifecycle {
     private workPending = false;
     private loop: Promise<void> | null = null;
     private nbUnitsOfLastDrain = 0;
+    private isStopRequested = false;
 
     public constructor(
         private readonly queue: StepQueue,
@@ -33,6 +46,8 @@ export class PipelineLifecycle {
         private readonly worker: PipelineWorker,
         private readonly encounterRepository: EncounterRepository,
         private readonly queueItemRepository: QueueItemRepository,
+        private readonly clock: Clock,
+        private readonly deviceStateReader: DeviceStateReader,
         private readonly logger: AppLogger,
     ) {}
 
@@ -49,12 +64,15 @@ export class PipelineLifecycle {
 
             return;
         }
+        this.isStopRequested = false;
         this.worker.resume();
         this.requestDrain();
     }
 
-    /** The loop may drain again: the recording stopped. */
+    /** The drain stops while a recording runs: the recording keeps the phone
+     * for itself, and the next wake resumes from the cursors. */
     public pauseForRecording(): void {
+        this.isStopRequested = true;
         this.worker.requestStop();
     }
 
@@ -79,13 +97,16 @@ export class PipelineLifecycle {
 
             return;
         }
+        this.isStopRequested = false;
         this.worker.resume();
         this.requestDrain();
     }
 
     /** Requests the stop and resolves once the loop drained out (the caller
-     * releases nothing: the worker releases the steps' resources itself). */
+     * releases nothing: the worker releases the steps' resources itself). A
+     * rearmed drain cancels: an explicit stop waits for the user. */
     public async stop(): Promise<void> {
+        this.isStopRequested = true;
         this.worker.requestStop();
         await this.whenIdle();
     }
@@ -114,11 +135,17 @@ export class PipelineLifecycle {
     private async drainUntilDone(): Promise<void> {
         this.processing$.set(true);
         this.nbUnitsOfLastDrain = 0;
+        let refusalCause: RefusedReason | null = null;
         try {
             while (this.workPending) {
                 this.workPending = false;
                 this.nbUnitsOfLastDrain += await this.worker.processPending();
                 await this.refreshWaiting();
+                const cause = this.worker.getLastRefusalCause();
+                if (cause != null && !this.isStopRequested) {
+                    refusalCause = cause;
+                    break;
+                }
             }
         } catch (error: unknown) {
             this.logger.error('[PipelineLifecycle] drain failed', { message: PipelineLifecycle.messageOf(error) });
@@ -128,6 +155,28 @@ export class PipelineLifecycle {
             this.processing$.set(false);
             await this.refreshWaiting();
         }
+        if (refusalCause != null) {
+            await this.waitForRearmConditionOf(refusalCause);
+            if (!this.isStopRequested) {
+                this.requestDrain();
+            }
+        }
+    }
+
+    /** The refusal's cause may lift by itself: the charger for the battery
+     * causes, a constant delay for every other one (thermal, power saver, a
+     * missing model). */
+    private async waitForRearmConditionOf(cause: RefusedReason): Promise<void> {
+        if (PipelineLifecycle.isChargingCauseOf(cause)) {
+            await this.deviceStateReader.whenCharging();
+
+            return;
+        }
+        await this.clock.sleep(PipelineLifecycle.REARM_DELAY_MS);
+    }
+
+    private static isChargingCauseOf(cause: RefusedReason): boolean {
+        return cause === RefusedReason.BatteryLow || cause === RefusedReason.BatteryReservedForRecording;
     }
 
     private async refreshWaiting(): Promise<void> {
@@ -148,6 +197,8 @@ Container.register(
             Container.get(PipelineWorker),
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),
+            Container.get(SystemClock),
+            Container.get(SystemDeviceStateReader),
             Container.get(AppLogger),
         ),
 );
