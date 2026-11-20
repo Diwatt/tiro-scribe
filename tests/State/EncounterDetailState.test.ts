@@ -12,6 +12,7 @@ import type { PipelineLifecycle } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterDetailState } from '@/State/EncounterDetailState';
+import { Localization } from '@/Localization';
 import dayjs from 'dayjs';
 import { Encounter, QueueItem, QueueItemStatus, SpeechTurn, StepKey, Transcription } from '@/Entity';
 
@@ -68,6 +69,7 @@ const buildState = (): EncounterDetailState =>
         encounterRepositoryMock as unknown as EncounterRepository,
         queueItemRepositoryMock as unknown as QueueItemRepository,
         pipelineLifecycleMock(),
+        new Localization(),
     );
 
 const loadWithTurns = async (speechTurns: SpeechTurn[]): Promise<EncounterDetailState> => {
@@ -136,11 +138,10 @@ describe('EncounterDetailState', () => {
             expect(snapshot.duration).toBe('52 min');
         });
 
-        it('titles the fiche from the encounter creation date with rank 1', async () => {
+        it('titles the fiche from the encounter creation date', async () => {
             const state = await loadWithTurns([]);
 
             const snapshot = state.snapshot$.get();
-            expect(snapshot.rank).toBe(1);
             expect(snapshot.patientName).toBe('Subject');
             expect(snapshot.title).toBe('Wednesday 4 Nov · 10:30');
         });

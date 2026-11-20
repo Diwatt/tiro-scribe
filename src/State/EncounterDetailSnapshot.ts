@@ -5,7 +5,6 @@ import { QueueStatusKind } from '@/Pipeline';
 export class EncounterDetailSnapshot {
     private constructor(
         public readonly patientName: string,
-        public readonly rank: number,
         public readonly title: string,
         public readonly duration: string,
         public readonly lines: ReadonlyArray<TranscriptLine>,
@@ -17,7 +16,6 @@ export class EncounterDetailSnapshot {
 
     public static create(
         patientName: string,
-        rank: number,
         title: string,
         duration: string,
         lines: ReadonlyArray<TranscriptLine>,
@@ -26,6 +24,6 @@ export class EncounterDetailSnapshot {
         error: string | null = null,
         queueStatus: QueueStatusKind = QueueStatusKind.Waiting,
     ): EncounterDetailSnapshot {
-        return new EncounterDetailSnapshot(patientName, rank, title, duration, lines, voice, isLoading, error, queueStatus);
+        return new EncounterDetailSnapshot(patientName, title, duration, lines, voice, isLoading, error, queueStatus);
     }
 }

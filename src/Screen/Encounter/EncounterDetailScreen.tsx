@@ -11,7 +11,6 @@ import { EncounterVoiceTab } from './EncounterVoiceTab';
 
 interface Props {
     patientName: string;
-    rank: number;
     title: string;
     duration: string;
     lines: ReadonlyArray<TranscriptLine>;
@@ -46,7 +45,6 @@ export function EncounterDetailScreen(props: Props): React.JSX.Element {
             <View style={STYLES.heading}>
                 <View style={STYLES.tags}>
                     <Tag label={props.patientName} />
-                    <Text style={TypeScale.CAPTION}>{LL.encounter.nth({ rank: props.rank })}</Text>
                 </View>
                 <Text style={TypeScale.TITLE} accessibilityRole="header">
                     {props.title}

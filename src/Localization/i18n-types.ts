@@ -810,6 +810,16 @@ type RootTranslation = {
         footnote: string;
     };
     encounterDetail: {
+        /** Subject */
+        defaultPatientName: string;
+        /**
+         * {nb} min
+         *
+         * @param {unknown} nb
+         */
+        durationMinutes: RequiredParams<'nb'>;
+        /** dddd D MMM · HH:mm (a dayjs format template) */
+        titleFormat: string;
         /** View */
         tabsLabel: string;
         /** Transcript */
@@ -1769,6 +1779,9 @@ export type TranslationFunctions = {
         footnote: () => LocalizedString;
     };
     encounterDetail: {
+        defaultPatientName: () => LocalizedString;
+        durationMinutes: (arg: { nb: unknown }) => LocalizedString;
+        titleFormat: () => LocalizedString;
         /** View */
         tabsLabel: () => LocalizedString;
         /** Transcript */

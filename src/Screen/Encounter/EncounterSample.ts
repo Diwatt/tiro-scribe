@@ -27,7 +27,6 @@ import {
 export class EncounterSample {
     public static readonly DURATION_MINUTES = 52;
     public static readonly ID = 'sample';
-    public static readonly RANK = 12;
     public static readonly PATIENT_NAME = 'Subject Lotus';
     public static readonly TITLE = 'Wednesday 4 Nov. · 10:30';
 

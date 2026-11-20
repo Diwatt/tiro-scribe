@@ -444,6 +444,9 @@ const fr: Translation = {
         footnote: 'Votre empreinte vocale ne quitte pas ce téléphone',
     },
     encounterDetail: {
+        defaultPatientName: 'Sujet',
+        durationMinutes: '{nb} min',
+        titleFormat: 'dddd D MMMM · HH:mm',
         tabsLabel: 'Vue',
         tabTranscript: 'Transcription',
         tabVoice: 'Voix',
