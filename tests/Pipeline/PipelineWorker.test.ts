@@ -8,6 +8,7 @@
  */
 
 import { ENTITY_CLASSES } from '@/Entity';
+import { ModelUnavailableException } from '@/Exception';
 import { AsrWindow } from '@/Entity/AsrWindow';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
@@ -20,7 +21,7 @@ import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
-import { AsrStep, EncounterRecordingReader, StepQueue, StepGraph, StepInvalidator, PipelineWorker, VadStep, WindowingStep, PaceSettings, PaceRules, ProcessingProfile } from '@/Pipeline';
+import { AsrStep, EncounterRecordingReader, StepQueue, StepGraph, StepInvalidator, PipelineWorker, UnitRunResult, VadStep, WindowingStep, PaceSettings, PaceRules, ProcessingProfile } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import type { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
@@ -118,6 +119,19 @@ class TestModelLoader implements ModelLoader {
     public async unload(): Promise<void> {}
 }
 
+/** The asr model arrives late: the loader reports it unavailable until switched. */
+class FlakyAsrLoader extends TestModelLoader {
+    public isAsrAvailable = false;
+
+    public async load(modelId: string): Promise<unknown> {
+        if (modelId === AsrStep.MODEL_ID && !this.isAsrAvailable) {
+            throw new ModelUnavailableException('The model asr-model is not available: no wiring loads it');
+        }
+
+        return super.load(modelId);
+    }
+}
+
 describe('PipelineWorker', () => {
     let orm: InstanceType<typeof MikroORM>;
     let encounter: Encounter;
@@ -154,7 +168,7 @@ describe('PipelineWorker', () => {
                     new FakeDeviceStateReader(nominalState()),
                     new PaceRules(new PaceSettings(false)),
                     new FakeClock(),
-                    new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                    new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
                     makeLogger(),
                 ),
                 new FakeClock(),
@@ -227,6 +241,41 @@ describe('PipelineWorker', () => {
 
         worker.resume();
         expect(await worker.processPending()).toBe(6);
+    });
+
+    it('a missing model defers the unit without consuming a retry, the model arriving later completes it', async () => {
+        const loader = new FlakyAsrLoader();
+        const steps = buildRealSteps();
+        const registry = new StepGraph(steps);
+        const worker = new PipelineWorker(
+            registry,
+            queueItemRepository,
+            encounterRepository,
+            new ComputeBudget(
+                new FakeDeviceStateReader(nominalState()),
+                new PaceRules(new PaceSettings(false)),
+                new FakeClock(),
+                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.RETRY_DELAY_MS),
+                makeLogger(),
+            ),
+            new FakeClock(),
+            makeLogger(),
+        );
+
+        // the upstream units run; the asr unit keeps deferring
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+            await worker.processNext();
+        }
+        const asr = await itemOf(StepKey.Asr);
+        expect(asr.getStatus()).toBe(QueueItemStatus.Pending);
+        expect(asr.getNbRetries()).toBe(0);
+        expect(asr.getErrorMessage()).toBe('');
+
+        loader.isAsrAvailable = true;
+        expect(await worker.processPending()).toBe(4);
+        const completed = await itemOf(StepKey.Asr);
+        expect(completed.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(completed.getNbRetries()).toBe(0);
     });
 
     it('runs the whole chain once over the per-step unit sizes and completes every step with its model version', async () => {
@@ -306,7 +355,7 @@ describe('PipelineWorker', () => {
             new FakeDeviceStateReader(gentleState()),
             new PaceRules(new PaceSettings(false)),
             clock,
-            new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+            new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.RETRY_DELAY_MS),
             makeLogger(),
         );
         const worker = new PipelineWorker(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, budget, clock, makeLogger());

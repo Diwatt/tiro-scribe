@@ -45,7 +45,7 @@ export { SpeakerTimeline } from './Diarize/SpeakerTimeline';
 export { EncounterRecordingReader } from './EncounterRecordingReader';
 export { PipelineLifecycle } from './PipelineLifecycle';
 export { PipelinePhase, PipelineTimings } from './PipelineTimings';
-export { PipelineWorker } from './PipelineWorker';
+export { PipelineWorker, UnitRunResult } from './PipelineWorker';
 export { ProcessingProfile } from './ProcessingProfile';
 export { RecordingSampleReader } from './RecordingSampleReader';
 export type { Step } from './Step';

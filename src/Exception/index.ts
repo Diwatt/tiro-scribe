@@ -22,6 +22,7 @@ export { NoActiveRecordingError, RecordingFilePathNotAvailableError } from './No
 export { NoActiveSubscriptionError } from './NoActiveSubscriptionError';
 export { PipelineException } from './PipelineException';
 export { InsufficientMemoryException } from './InsufficientMemoryException';
+export { ModelUnavailableException } from './ModelUnavailableException';
 export { PitchException } from './PitchException';
 export type { RecordingError } from './RecordingError';
 export { RecordingErrorType } from './RecordingErrorType';

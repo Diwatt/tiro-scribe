@@ -1,6 +1,6 @@
 import type { AsrEngine } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Model';
-import { PipelineException } from '@/Exception';
+import { ModelUnavailableException } from '@/Exception';
 import { Runtime } from '@/InferenceModel/Runtime';
 import type { ModelLoader } from '../ComputeBudget/ModelCache';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
@@ -27,7 +27,7 @@ export class RuntimeModelLoader implements ModelLoader {
             return engine;
         }
 
-        throw new PipelineException(`No dev engine wiring is registered for model ${modelId}`);
+        throw new ModelUnavailableException(`The model ${modelId} is not available: no wiring loads it`);
     }
 
     public async unload(modelId: string, model: unknown): Promise<void> {

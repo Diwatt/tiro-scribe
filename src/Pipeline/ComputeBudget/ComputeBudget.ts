@@ -1,14 +1,14 @@
 import type { AppLogger } from '@/Core/AppLogger';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
+import type { ExecutionMode } from '@/Entity/ExecutionMode';
 import type { StepKey } from '@/Entity/StepKey';
 import type { Clock } from '../Clock';
 import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';
 import { BudgetAnswer, DeferredReason } from './Data/BudgetAnswer';
-import { Pace } from './Data/Pace';
-import { PaceDecision, PaceWaitCause } from './Data/PaceDecision';
+import type { Pace } from './Data/Pace';
+import { type PaceDecision, PaceWaitCause } from './Data/PaceDecision';
 import type { StepNeeds } from './Data/StepNeeds';
 import type { UnitReport } from './Data/UnitReport';
-import { PaceRules } from './PaceRules';
+import type { PaceRules } from './PaceRules';
 import type { UnitProvisioner } from './UnitProvisioner';
 
 /**
@@ -22,7 +22,7 @@ import type { UnitProvisioner } from './UnitProvisioner';
  * the duty-cycle pause surfaces at the next askToRun as a deferred answer.
  */
 export class ComputeBudget {
-    public static readonly MEMORY_RETRY_DELAY_MS = 5000;
+    public static readonly RETRY_DELAY_MS = 5000;
     private static readonly MODE_RETRY_DELAY_MS = 30000;
 
     private pauseOwedMs = 0;

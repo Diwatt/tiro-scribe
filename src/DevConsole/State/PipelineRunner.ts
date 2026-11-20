@@ -136,7 +136,7 @@ export class PipelineRunner {
                 models,
                 async () => false,
                 Container.get(SystemClock),
-                ComputeBudget.MEMORY_RETRY_DELAY_MS,
+                ComputeBudget.RETRY_DELAY_MS,
             ),
             this.logger,
         );
