@@ -14,6 +14,8 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { ExecutorCollection } from '@/InferenceModel/Download/ExecutorCollection';
 import { Setup } from '@/InferenceModel/Setup';
+import { PipelineLifecycle } from '@/Pipeline';
+import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { WifiVerifier } from '@/Service/WifiVerifier';
 
 export class HomeState {
@@ -22,6 +24,9 @@ export class HomeState {
     public readonly setupBannerVisible: Observable<boolean> = observable(false);
     public readonly downloadSizeMB: Observable<number> = observable(0);
     public readonly initialized: Observable<boolean> = observable(false);
+    /** The encounters whose queue still holds work, counted from the queue
+     * repository at construction and on every pipeline drain-finished event. */
+    public readonly nbWaitingEncounters: Observable<number> = observable(0);
 
     private readonly wifiVerifier: WifiVerifier;
     private wifiCheckInterval: ReturnType<typeof setInterval> | null = null;
@@ -31,8 +36,14 @@ export class HomeState {
         private readonly logger: AppLogger,
         private readonly appRouter: AppRouter,
         private readonly modelSetup: Setup,
+        private readonly queueItemRepository: QueueItemRepository,
+        private readonly pipelineLifecycle: PipelineLifecycle,
     ) {
         this.wifiVerifier = new WifiVerifier();
+        this.pipelineLifecycle.onDrainFinished(() => {
+            void this.refreshNbWaitingEncounters();
+        });
+        void this.refreshNbWaitingEncounters();
     }
 
     /**
@@ -138,6 +149,15 @@ export class HomeState {
         }
     }
 
+    private async refreshNbWaitingEncounters(): Promise<void> {
+        try {
+            this.nbWaitingEncounters.set(await this.queueItemRepository.countEncountersWithUnfinishedWork());
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.error('[HomeState] waiting count failed', { message });
+        }
+    }
+
     /**
      * Start periodically checking for Wi-Fi connectivity.
      * When Wi-Fi becomes available, automatically begins the model download.
@@ -170,6 +190,14 @@ export class HomeState {
 /**
  * Register HomeState in the app Container.
  */
-Container.register(HomeState, () => {
-    return new HomeState(Container.get(AppLogger), Container.get(AppRouter), Container.get(Setup));
-});
+Container.register(
+    HomeState,
+    () =>
+        new HomeState(
+            Container.get(AppLogger),
+            Container.get(AppRouter),
+            Container.get(Setup),
+            Container.get(QueueItemRepository),
+            Container.get(PipelineLifecycle),
+        ),
+);
