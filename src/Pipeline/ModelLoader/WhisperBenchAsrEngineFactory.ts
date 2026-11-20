@@ -1,8 +1,8 @@
 import { Paths } from 'expo-file-system';
 import type { AsrEngine } from '@/InferenceModel/Asr';
 import { AsrEngineIdentity } from '@/InferenceModel/Asr';
-import type { AsrEngineFactory } from '@/Pipeline';
-import { WhisperBenchEngineFactory } from '../Benchmark/WhisperBenchEngineFactory';
+import type { AsrEngineFactory } from '../Step/AsrEngineFactory';
+import { WhisperBenchEngineFactory } from './WhisperBenchEngineFactory';
 
 /**
  * WhisperBenchAsrEngineFactory - DEV WIRING ONLY: adapts the bench Whisper

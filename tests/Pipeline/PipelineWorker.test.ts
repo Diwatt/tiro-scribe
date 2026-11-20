@@ -219,6 +219,16 @@ describe('PipelineWorker', () => {
         await orm.close(true);
     });
 
+    it('resume() clears a requested stop so the queue drains again', async () => {
+        const { worker } = buildWorker();
+
+        worker.requestStop();
+        expect(await worker.processPending()).toBe(0);
+
+        worker.resume();
+        expect(await worker.processPending()).toBe(6);
+    });
+
     it('runs the whole chain once over the per-step unit sizes and completes every step with its model version', async () => {
         const { worker } = buildWorker();
 
