@@ -41,7 +41,7 @@ import type { Clock } from '@/Pipeline/Clock';
 import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
 import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
 import { createTestOrm } from '../helpers/mikroOrm';
-import { FakeClock, FakeDeviceStateReader, roomyMemory, nominalState } from './ComputeBudget/ComputeBudgetTestHarness';
+import { FakeClock, FakeDeviceStateReader, GatedClock, roomyMemory, nominalState } from './ComputeBudget/ComputeBudgetTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
 import { UnitReport } from '@/Pipeline/ComputeBudget/Data/UnitReport';
@@ -155,7 +155,7 @@ describe('PipelineWorker', () => {
         new AsrStep(new PcmSampleConverter(), new EncounterRecordingReader(new PcmSampleConverter()), asrWindowRepository, encounterRepository, makeLogger()),
     ];
 
-    const buildWorker = (extraSteps: readonly Step[] = []): { worker: PipelineWorker; asrStep: AsrStep } => {
+    const buildWorker = (extraSteps: readonly Step[] = [], clock: Clock = new FakeClock()): { worker: PipelineWorker; asrStep: AsrStep } => {
         const steps = buildRealSteps();
         const registry = new StepGraph([...steps, ...extraSteps]);
 
@@ -167,11 +167,11 @@ describe('PipelineWorker', () => {
                 new ComputeBudget(
                     new FakeDeviceStateReader(nominalState()),
                     new PaceRules(new PaceSettings(false)),
-                    new FakeClock(),
-                    new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                    clock,
+                    new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                     makeLogger(),
                 ),
-                new FakeClock(),
+                clock,
                 makeLogger(),
             ),
             asrStep: steps[2] as AsrStep,
@@ -245,6 +245,7 @@ describe('PipelineWorker', () => {
 
     it('a missing model defers the unit without consuming a retry, the model arriving later completes it', async () => {
         const loader = new FlakyAsrLoader();
+        const clock = new GatedClock();
         const steps = buildRealSteps();
         const registry = new StepGraph(steps);
         const worker = new PipelineWorker(
@@ -254,17 +255,20 @@ describe('PipelineWorker', () => {
             new ComputeBudget(
                 new FakeDeviceStateReader(nominalState()),
                 new PaceRules(new PaceSettings(false)),
-                new FakeClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new FakeClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                clock,
+                new UnitProvisioner(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             ),
-            new FakeClock(),
+            clock,
             makeLogger(),
         );
 
-        // the upstream units run; the asr unit keeps deferring
-        for (let attempt = 0; attempt < 5; attempt += 1) {
-            await worker.processNext();
+        // the drain advances one wait per release until the asr unit defers on
+        // the missing model and holds on the retry wait
+        const drained = worker.processPending();
+        while (!clock.isHolding) {
+            clock.releaseOne();
+            await new Promise((resolve) => setTimeout(resolve, 0));
         }
         const asr = await itemOf(StepKey.Asr);
         expect(asr.getStatus()).toBe(QueueItemStatus.Pending);
@@ -272,7 +276,8 @@ describe('PipelineWorker', () => {
         expect(asr.getErrorMessage()).toBe('');
 
         loader.isAsrAvailable = true;
-        expect(await worker.processPending()).toBe(4);
+        clock.open(); // every wait releases: the model loads and the drain completes
+        expect(await drained).toBe(6); // 1 vad slice unit + 1 windowing unit + 4 asr windows
         const completed = await itemOf(StepKey.Asr);
         expect(completed.getStatus()).toBe(QueueItemStatus.Completed);
         expect(completed.getNbRetries()).toBe(0);
@@ -468,15 +473,20 @@ describe('PipelineWorker', () => {
 
         await resetPipelineState();
 
-        // killed run: the upstream steps drain unit by unit, then the process
+        // killed run: the drain advances one wait per release, and the process
         // dies inside the asr unit before anything was checkpointed
         const killedEngine = new StepTestEngine(ALL_WINDOW_TEXTS);
         killedEngine.failFromCall = 1;
         engineRef.current = killedEngine;
-        const killed = buildWorker();
+        const killedClock = new GatedClock();
+        const killed = buildWorker([], killedClock);
+        const drain = killed.worker.processPending();
         while ((await itemOf(StepKey.Windowing)).getStatus() !== QueueItemStatus.Completed) {
-            await killed.worker.processNext();
+            killedClock.releaseOne();
+            await new Promise((resolve) => setTimeout(resolve, 0));
         }
+        killed.worker.requestStop(); // the held wait aborts: the drain exits before the asr
+        await drain;
 
         // the claim is persisted, the unit dies, and the worker catch never runs: the process is gone
         const asr = await itemOf(StepKey.Asr);
