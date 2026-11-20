@@ -1,7 +1,6 @@
 import type { Encounter } from '@/Entity/Encounter';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import type { StepKey } from '@/Entity/StepKey';
 import type { Transcription } from '@/Entity/Transcription';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
@@ -14,10 +13,10 @@ import type { StepGraph } from './StepGraph';
  * backfills existing encounters so a step added later gets its item too. The
  * record step has no item: the recorder owns its own state. Steps and their
  * cursor units come from the injected StepGraph — the queue knows no step
- * by name. The execution mode written on each item comes from the injected
+ * The execution mode written on each item comes from the injected
  * ProcessingProfile (plan § 3): one source of truth per item, the budget
- * applies it. Owns the invalidation reset: a model-version change rewinds the
- * changed step and every declared descendant.
+ * applies it. The invalidation walk (model-version change, corrupted output)
+ * lives in StepInvalidator.
  */
 export class StepQueue {
     public constructor(
@@ -72,55 +71,5 @@ export class StepQueue {
         for (const encounter of encounters) {
             await this.ensureQueueForEncounter(encounter);
         }
-    }
-
-    /** Rewinds one step, its declared descendants and the upstream steps that
-     * produced nothing (a chain that produced nothing is rebuilt from the source of truth,
-     * a fully produced one keeps its upstream output): each touched step clears
-     * its persisted output, every touched item goes back to a zero cursor
-     * without consumed retries, in one flush. */
-    public async invalidateStep(encounterId: string, step: StepKey): Promise<void> {
-        const toReset = await this.getStepsToRewind(encounterId, step);
-        for (const key of toReset) {
-            const stepToReset = this.graph.getStep(key);
-            if (stepToReset == null) {
-                continue;
-            }
-            await stepToReset.clearOutput(encounterId);
-        }
-        for (const key of toReset) {
-            const item = await this.queueItemRepository.findByEncounterAndStep(encounterId, key);
-            if (item == null) {
-                continue;
-            }
-            item.setStatus(QueueItemStatus.Pending);
-            item.setProcessingOffset(0);
-            item.setNbRetries(0);
-            item.setErrorMessage('');
-            item.setModelVersion('');
-        }
-        await this.queueItemRepository.getEntityManager().flush();
-    }
-
-    /** The step plus its descendants, plus the declared ancestors walked back
-     * only while they produced nothing (a chain that produced nothing is rebuilt from the
-     * source of truth, a produced one keeps its upstream output). */
-    private async getStepsToRewind(encounterId: string, key: StepKey): Promise<readonly StepKey[]> {
-        const toReset = new Set<StepKey>(this.graph.computeStepsToReset(key));
-        const pendingUpstream: StepKey[] = [...(this.graph.getStep(key)?.dependsOn ?? [])];
-        while (pendingUpstream.length > 0) {
-            const upstream = pendingUpstream.shift() as StepKey;
-            if (toReset.has(upstream)) {
-                continue;
-            }
-            const upstreamStep = this.graph.getStep(upstream);
-            if (upstreamStep == null || (await upstreamStep.hasPersistedOutput(encounterId))) {
-                continue; // produced: its output stays, and so does everything behind it
-            }
-            toReset.add(upstream);
-            pendingUpstream.push(...(upstreamStep.dependsOn ?? []));
-        }
-
-        return [...toReset];
     }
 }

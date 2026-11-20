@@ -21,6 +21,11 @@ export class QueueItemRepository extends AbstractRepository<QueueItem> {
         return true;
     }
 
+    /** Every queue item, any status: the startup walks read the stamps. */
+    public async listAll(): Promise<QueueItem[]> {
+        return this.find({});
+    }
+
     /** Pending items and failed items still under their retry limit, in
      * scheduling order (priority first, then creation order). Two plain status
      * queries merged in code: the ORM's `$`-prefixed operators would trip the
