@@ -1,31 +1,12 @@
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { WhisperTranscriber } from '@/InferenceModel/Asr';
-import { Runtime } from '@/InferenceModel/Runtime';
-import { PcmSampleConverter } from '@/Math';
-import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
-import { ComputeBudget } from './ComputeBudget/ComputeBudget';
-import { PaceSettings } from './ComputeBudget/Data/PaceSettings';
-import { ModelCache } from './ComputeBudget/ModelCache';
-import { PaceRules } from './ComputeBudget/PaceRules';
-import { UnitProvisioner } from './ComputeBudget/UnitProvisioner';
-import { AudioCutterPolicy } from './Cut/AudioCutterPolicy';
-import { SystemDeviceStateReader } from './DeviceState/SystemDeviceStateReader';
-import { EncounterRecordingReader } from './EncounterRecordingReader';
-import { RuntimeModelLoader } from './ModelLoader/RuntimeModelLoader';
-import { PipelineWorker } from './PipelineWorker';
-import { ProcessingProfile } from './ProcessingProfile';
-import { AsrStep } from './Step/AsrStep';
-import { VadStep } from './Step/VadStep';
-import { WindowingStep } from './Step/WindowingStep';
-import { StepGraph } from './StepGraph';
-import { StepInvalidator } from './StepInvalidator';
-import { StepQueue } from './StepQueue';
-import { SystemClock } from './SystemClock';
+import { PipelineAssembly } from './PipelineAssembly';
+import type { PipelineWorker } from './PipelineWorker';
+import type { StepInvalidator } from './StepInvalidator';
+import type { StepQueue } from './StepQueue';
 
 /**
  * PipelineLifecycle - the single owner of the pipeline's life in the app:
@@ -152,59 +133,18 @@ export class PipelineLifecycle {
     }
 }
 
-Container.register(PipelineLifecycle, () => {
-    const registry = new StepGraph([
-        new VadStep(
-            Container.get(PcmSampleConverter),
-            AudioCutterPolicy.createForAsr(WhisperTranscriber.WINDOW_MS),
-            Container.get(SpokenPhraseRepository),
-            Container.get(EncounterRepository),
-            Container.get(AppLogger),
-        ),
-        new WindowingStep(
-            Container.get(SpokenPhraseRepository),
-            Container.get(AsrWindowRepository),
-            Container.get(AppLogger),
-        ),
-        new AsrStep(
-            Container.get(PcmSampleConverter),
-            new EncounterRecordingReader(Container.get(PcmSampleConverter)),
-            Container.get(AsrWindowRepository),
-            Container.get(EncounterRepository),
-            Container.get(AppLogger),
-        ),
-    ]);
-    const queueItemRepository = Container.get(QueueItemRepository);
-    const encounterRepository = Container.get(EncounterRepository);
-    const queue = new StepQueue(registry, queueItemRepository, encounterRepository, Container.get(ProcessingProfile));
-    const budget = new ComputeBudget(
-        Container.get(SystemDeviceStateReader),
-        new PaceRules(Container.get(PaceSettings)),
-        Container.get(SystemClock),
-        // SAFETY: no accelerator probe exists yet, every unit grants on cpu
-        new UnitProvisioner(
-            new ModelCache(new RuntimeModelLoader(Container.get(Runtime))),
-            async () => false,
-            Container.get(SystemClock),
-            ComputeBudget.RETRY_DELAY_MS,
-        ),
-        Container.get(AppLogger),
-    );
-    const worker = new PipelineWorker(
-        registry,
-        queueItemRepository,
-        encounterRepository,
-        budget,
-        Container.get(SystemClock),
-        Container.get(AppLogger),
-    );
+Container.register(
+    PipelineLifecycle,
+    () => {
+        const assembly = Container.get(PipelineAssembly);
 
-    return new PipelineLifecycle(
-        queue,
-        new StepInvalidator(registry, queueItemRepository),
-        worker,
-        encounterRepository,
-        queueItemRepository,
-        Container.get(AppLogger),
-    );
-});
+        return new PipelineLifecycle(
+            assembly.queue,
+            assembly.invalidator,
+            assembly.worker,
+            Container.get(EncounterRepository),
+            Container.get(QueueItemRepository),
+            Container.get(AppLogger),
+        );
+    },
+);
