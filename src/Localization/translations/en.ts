@@ -444,6 +444,9 @@ const en: BaseTranslation = {
         footnote: 'Your voice print never leaves this phone',
     },
     encounterDetail: {
+        defaultPatientName: 'Subject',
+        durationMinutes: '{nb} min',
+        titleFormat: 'dddd D MMM · HH:mm',
         tabsLabel: 'View',
         tabTranscript: 'Transcript',
         tabVoice: 'Voice',

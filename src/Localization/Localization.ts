@@ -4,6 +4,8 @@
  */
 
 import { Container } from '@/Core/Container';
+import dayjs from 'dayjs';
+import 'dayjs/locale/fr';
 import type { Locales, TranslationFunctions, Translations } from './i18n-types';
 import { en } from './translations/en';
 import { fr } from './translations/fr';
@@ -33,6 +35,8 @@ export class Localization {
 
     public constructor() {
         this.locale = this.getDeviceLocale();
+        // The date-time wording (fiche titles, timestamps) follows the app locale
+        dayjs.locale(this.locale);
     }
 
     public getDeviceLocale(): Locales {
