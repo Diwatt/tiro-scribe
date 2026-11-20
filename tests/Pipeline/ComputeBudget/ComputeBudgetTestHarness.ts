@@ -5,26 +5,119 @@ import type { Clock } from '@/Pipeline/Clock';
 import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
 
 /**
- * ComputeBudgetTestHarness - fakes shared by the throttle suites: a fake
- * clock recording the sleeps (and serving the worker's measurements) and a
- * device signals stub whose state the test sets per case.
+ * ComputeBudgetTestHarness - fakes shared by the throttle suites: one manual
+ * clock (in the spirit of Symfony's MockClock: the time never moves on its
+ * own) and a device signals stub whose state the test sets per case.
  */
-export class FakeClock implements Clock {
-    public readonly pauses: number[] = [];
-    private nowMs = 0;
+export class PendingSleep {
+    public readonly settled: Promise<void>;
+    public readonly durationMs: number;
+    public readonly deadlineMs: number;
+    private release: (() => void) | null = null;
 
-    public now(): number {
-        return this.nowMs;
+    private constructor(durationMs: number, deadlineMs: number) {
+        this.durationMs = durationMs;
+        this.deadlineMs = deadlineMs;
+        this.settled = new Promise<void>((resolve) => {
+            this.release = resolve;
+        });
     }
 
-    public async sleep(durationMs: number): Promise<void> {
-        this.pauses.push(durationMs);
+    public static after(currentTimeMs: number, durationMs: number): PendingSleep {
+        return new PendingSleep(durationMs, currentTimeMs + durationMs);
+    }
+
+    /** Whether the deadline is reached at the given time. */
+    public isDueAt(currentTimeMs: number): boolean {
+        return this.deadlineMs <= currentTimeMs;
+    }
+
+    public expire(): void {
+        const release = this.release;
+        this.release = null;
+        release?.();
+    }
+}
+
+/** The single manual test clock: now() only moves through advance(), sleep()
+ * holds until its deadline is reached, and advance() expires every due sleep,
+ * earliest deadline first. A zero-length sleep (or one whose deadline already
+ * passed) resolves at once, like the real clock. The rendez-vous methods
+ * (whenSleepRequested, whenHolding) replace the hold polling: a test waits
+ * for the drain to reach its wait instead of probing for it. */
+export class ManualClock implements Clock {
+    private currentTimeMs = 0;
+    private readonly sleeps: PendingSleep[] = [];
+    private readonly requestedListeners: Array<(sleep: PendingSleep) => void> = [];
+    private readonly holdingListeners: Array<(sleep: PendingSleep) => void> = [];
+
+    public now(): number {
+        return this.currentTimeMs;
+    }
+
+    public sleep(durationMs: number): Promise<void> {
+        const sleep = PendingSleep.after(this.currentTimeMs, durationMs);
+        this.sleeps.push(sleep);
+        if (sleep.isDueAt(this.currentTimeMs)) {
+            this.expireDueSleeps();
+
+            return sleep.settled;
+        }
+        this.resolveListeners(this.requestedListeners, sleep);
+        this.resolveListeners(this.holdingListeners, sleep);
+
+        return sleep.settled;
+    }
+
+    /** Advances the time and expires every due sleep, earliest deadline first. */
+    public advance(durationMs: number): void {
+        this.currentTimeMs += durationMs;
+        this.expireDueSleeps();
+    }
+
+    /** The sleeps the clock still holds: the duty-cycle tests read them. */
+    public getPendingSleeps(): readonly PendingSleep[] {
+        return [...this.sleeps];
+    }
+
+    /** Resolves on the next sleep the drain records, even a zero-length one:
+     * the step-by-step landmark of a drain. */
+    public whenSleepRequested(): Promise<PendingSleep> {
+        return new Promise((resolve) => {
+            this.requestedListeners.push(resolve);
+        });
+    }
+
+    /** Resolves on the next sleep of a positive duration: the drain is held. */
+    public whenHolding(): Promise<PendingSleep> {
+        return new Promise((resolve) => {
+            this.holdingListeners.push(resolve);
+        });
+    }
+
+    private expireDueSleeps(): void {
+        const due = this.sleeps
+            .filter((sleep) => sleep.isDueAt(this.currentTimeMs))
+            .sort((first, second) => first.deadlineMs - second.deadlineMs);
+        for (const sleep of due) {
+            const index = this.sleeps.indexOf(sleep);
+            this.sleeps.splice(index, 1);
+            sleep.expire();
+        }
+    }
+
+    private resolveListeners(listeners: Array<(sleep: PendingSleep) => void>, sleep: PendingSleep): void {
+        for (const listener of listeners) {
+            listener(sleep);
+        }
+        listeners.length = 0;
     }
 }
 
 export class FakeDeviceStateReader implements DeviceStateReader {
     private state: DeviceState;
     private chargingListeners: Array<() => void> = [];
+    private holdingListeners: Array<() => void> = [];
 
     public constructor(state: DeviceState) {
         this.state = state;
@@ -38,16 +131,21 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         return this.state;
     }
 
-    /** Whether a charger wait is currently held: a drain reached it and waits. */
-    public get isHoldingForCharging(): boolean {
-        return this.chargingListeners.length > 0;
-    }
-
     /** The recorded wait: every registered listener resolves when the test
      * plugs the phone (plug()). */
     public whenCharging(): Promise<void> {
+        this.resolveListeners(this.holdingListeners);
+
         return new Promise((resolve) => {
             this.chargingListeners.push(resolve);
+        });
+    }
+
+    /** Resolves when the drain registers a charger wait: the deterministic
+     * rendez-vous of the hold tests. */
+    public whenHoldingForCharging(): Promise<void> {
+        return new Promise((resolve) => {
+            this.holdingListeners.push(resolve);
         });
     }
 
@@ -62,11 +160,14 @@ export class FakeDeviceStateReader implements DeviceStateReader {
             this.state.batteryLevel,
             this.state.memory,
         );
-        const listeners = this.chargingListeners;
-        this.chargingListeners = [];
+        this.resolveListeners(this.chargingListeners);
+    }
+
+    private resolveListeners(listeners: Array<() => void>): void {
         for (const listener of listeners) {
             listener();
         }
+        listeners.length = 0;
     }
 }
 
@@ -81,47 +182,3 @@ export const roomyMemory = (): DeviceMemory => new DeviceMemory(8_000_000_000, 1
 export const memoryOf = (availableBytes: number): DeviceMemory => {
     return new DeviceMemory(availableBytes, 16_000_000_000, false);
 };
-
-/** A clock whose waits hold until the test releases them: a deterministic
- * interruption point inside a drain. open() releases everything at once for
- * the unrestricted resume; releaseOne() advances a drain by exactly one wait
- * and keeps the clock closed. */
-export class GatedClock implements Clock {
-    private readonly gates: Array<() => void> = [];
-    private nbNowCalls = 0;
-    private isOpen = false;
-
-    public now(): number {
-        this.nbNowCalls += 1;
-
-        return this.nbNowCalls * 1_000;
-    }
-
-    public async sleep(_durationMs: number): Promise<void> {
-        if (this.isOpen) {
-            return;
-        }
-        await new Promise<void>((resolve) => {
-            this.gates.push(resolve);
-        });
-    }
-
-    /** Whether a wait is currently held: a drain reached it and waits. */
-    public get isHolding(): boolean {
-        return this.gates.length > 0;
-    }
-
-    public open(): void {
-        this.isOpen = true;
-        for (const release of this.gates) {
-            release();
-        }
-        this.gates.length = 0;
-    }
-
-    /** Releases exactly one held wait and keeps the clock closed. */
-    public releaseOne(): void {
-        const release = this.gates.shift();
-        release?.();
-    }
-}
