@@ -4,30 +4,30 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, Text, TextInput, useTheme } from 'react-native-paper';
 import { ThemedIcon } from '@/Components';
 import type { ExtendedTheme } from '@/theme/AppTheme';
-import type { SpeechToTextBenchmarkResult } from '../Data/SpeechToTextBenchmarkResult';
+import type { AsrBenchmarkResult } from '../Data/AsrBenchmarkResult';
 
 const MicButtonIcon = ThemedIcon.create({ icon: Mic, size: 18, colorToken: 'onPrimary' });
 
 interface Props {
     readonly wavPath: string;
-    readonly language: string;
+    readonly languageTag: string;
     readonly isLoading: boolean;
     readonly error: string | null;
-    readonly result: SpeechToTextBenchmarkResult | null;
+    readonly result: AsrBenchmarkResult | null;
     readonly onWavPathChange: (path: string) => void;
-    readonly onLanguageChange: (language: string) => void;
-    readonly onTranscribe: () => void;
+    readonly onLanguageTagChange: (languageTag: string) => void;
+    readonly onRun: () => void;
 }
 
 export const AsrBenchmarkCard = ({
     wavPath,
-    language,
+    languageTag,
     isLoading,
     error,
     result,
     onWavPathChange,
-    onLanguageChange,
-    onTranscribe,
+    onLanguageTagChange,
+    onRun,
 }: Props): React.JSX.Element => {
     const theme = useTheme<ExtendedTheme>();
 
@@ -35,11 +35,10 @@ export const AsrBenchmarkCard = ({
         <Card>
             <Card.Content>
                 <Text variant="titleSmall" style={{ marginBottom: 8 }}>
-                    ASR Benchmark (P3: Parakeet-TDT via InferenceModelRegistry)
+                    ASR benchmark (Parakeet-TDT)
                 </Text>
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
-                    Decrypt-free smoke test: wav 16 kHz mono → Parakeet transcription with the native mel front-end
-                    (model downloaded from the catalog on first run)
+                    Times model load and transcription of an unencrypted 16 kHz mono WAV (model downloaded on first run)
                 </Text>
                 <TextInput
                     mode="outlined"
@@ -48,21 +47,21 @@ export const AsrBenchmarkCard = ({
                     onChangeText={onWavPathChange}
                     style={{ marginBottom: 12 }}
                 />
-                <View style={STYLES.segmentRow}>
+                <View style={STYLES.inputRow}>
                     <TextInput
                         mode="outlined"
                         label="Language"
-                        value={language}
-                        onChangeText={onLanguageChange}
-                        style={STYLES.segmentInput}
+                        value={languageTag}
+                        onChangeText={onLanguageTagChange}
+                        style={STYLES.rowItem}
                     />
                     <Button
                         mode="contained"
-                        onPress={onTranscribe}
+                        onPress={onRun}
                         loading={isLoading}
-                        disabled={isLoading || wavPath.length === 0 || language.length === 0}
+                        disabled={isLoading || wavPath.length === 0 || languageTag.length === 0}
                         icon={MicButtonIcon}
-                        style={STYLES.segmentInput}
+                        style={STYLES.rowItem}
                     >
                         Transcribe
                     </Button>
@@ -73,10 +72,10 @@ export const AsrBenchmarkCard = ({
                     </Text>
                 )}
                 {result != null && (
-                    <View style={STYLES.benchmarkResults}>
+                    <View style={STYLES.results}>
                         <Text variant="bodySmall">
-                            Load {result.loadLatencyMs} ms, transcribe {result.latencyMs} ms for{' '}
-                            {result.audioDurationMs} ms audio (RTF {result.rtf.toFixed(3)})
+                            Load {result.loadMs} ms, transcribe {result.transcribeMs} ms for{' '}
+                            {result.audioDurationMs} ms audio (RTF {result.realTimeFactor.toFixed(3)})
                         </Text>
                         <Text variant="bodyMedium">{result.transcript}</Text>
                     </View>
@@ -87,14 +86,14 @@ export const AsrBenchmarkCard = ({
 };
 
 const STYLES = StyleSheet.create({
-    benchmarkResults: {
+    results: {
         gap: 4,
         marginTop: 8,
     },
-    segmentInput: {
+    rowItem: {
         flex: 1,
     },
-    segmentRow: {
+    inputRow: {
         flexDirection: 'row',
         gap: 12,
         marginBottom: 12,

@@ -1,6 +1,6 @@
 import type { WhisperFreeDecodeResult } from './WhisperFreeDecodeResult';
 
-/** Observable snapshot of {@link WhisperFreeDecodeBenchmark}. */
+/** Observable state of {@link WhisperFreeDecodeState}; the result grows window by window. */
 export class WhisperFreeDecodeSnapshot {
     public constructor(
         public readonly isLoading: boolean = false,

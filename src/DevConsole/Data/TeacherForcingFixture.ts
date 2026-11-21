@@ -1,92 +1,78 @@
 import { z } from 'zod';
 import { TimestampsMode } from '@/InferenceModel/Asr';
-import { FixtureException } from '../Fixture/FixtureException';
+import { FixtureException } from '../Exception/FixtureException';
+
+export type TeacherForcingSegment = z.infer<typeof TeacherForcingFixture.SEGMENT_SCHEMA>;
+export type TeacherForcingWindows = z.infer<typeof TeacherForcingFixture.WINDOWS_SCHEMA>;
 
 /**
- * TeacherForcingFixture – Zod boundary over the device teacher-forcing
- * fixtures (fixtures-local/device_teacher_forcing.json, pushed over adb).
- * The file is untrusted: everything crosses through this schema before the
- * runner touches it. Each segment replays one reference decoding segment:
- * the mel seek it started at and the full token list consumed by
- * decode_step (prompt tokens first, the final EOS only when the last
- * predicted token was EOS).
+ * Reference token streams the teacher-forcing benchmark replays, parsed from the pushed
+ * device_teacher_forcing.json. Each segment is one decoder pass: the mel seek it started at and every token
+ * fed to decode_step (prompt first).
  */
-
-const SEGMENT = z.object({
-    seek: z.number().int().nonnegative(),
-    tokens: z.array(z.number().int().nonnegative()).min(1),
-});
-
-const MODE = z.record(z.string(), z.array(SEGMENT));
-
-const ENCODERS = z.object({
-    encoder: z.string().min(1),
-    state: z.string().min(1),
-});
-
-const MODES = z
-    .object({
-        notimestamps: MODE.optional(),
-        timestamps: MODE.optional(),
-    })
-    .refine((modes) => modes.notimestamps != null || modes.timestamps != null, {
-        message: 'at least one mode must be declared',
-    });
-
-const FIXTURE = z.object({
-    suppress_tokens: z.array(z.number().int().nonnegative()),
-    encoders: ENCODERS,
-    modes: MODES,
-});
-
-export type TeacherForcingSegment = z.infer<typeof TeacherForcingFixture.SEGMENT>;
-export type TeacherForcingMode = z.infer<typeof TeacherForcingFixture.MODE>;
-
 export class TeacherForcingFixture {
-    public static readonly SEGMENT = SEGMENT;
-    public static readonly MODE = MODE;
-    public static readonly FIXTURE = FIXTURE;
-    /** Benchmark execution order. */
-    private static readonly MODE_NAMES: readonly TimestampsMode[] = [TimestampsMode.WithoutTimestamps, TimestampsMode.WithTimestamps];
+    public static readonly SEGMENT_SCHEMA = z.object({
+        seek: z.number().int().nonnegative(),
+        tokens: z.array(z.number().int().nonnegative()).min(1),
+    });
+    public static readonly WINDOWS_SCHEMA = z.record(z.string(), z.array(TeacherForcingFixture.SEGMENT_SCHEMA));
+    public static readonly FILE_SCHEMA = z.object({
+        suppress_tokens: z.array(z.number().int().nonnegative()),
+        encoders: z.object({ encoder: z.string().min(1), state: z.string().min(1) }),
+        modes: z
+            .object({
+                notimestamps: TeacherForcingFixture.WINDOWS_SCHEMA.optional(),
+                timestamps: TeacherForcingFixture.WINDOWS_SCHEMA.optional(),
+            })
+            .refine((modes) => modes.notimestamps != null || modes.timestamps != null, {
+                message: 'at least one mode must be declared',
+            }),
+    });
+    private static readonly EXECUTION_ORDER: readonly TimestampsMode[] = [
+        TimestampsMode.WithoutTimestamps,
+        TimestampsMode.WithTimestamps,
+    ];
 
     public constructor(
         public readonly suppressTokens: readonly number[],
-        public readonly referenceEncoderPath: string,
-        public readonly referenceStatePath: string,
-        private readonly modes: Readonly<Partial<Record<TimestampsMode, TeacherForcingMode>>>,
+        public readonly referenceEncoderFileName: string,
+        public readonly referenceStateFileName: string,
+        private readonly windowsByMode: Readonly<Partial<Record<TimestampsMode, TeacherForcingWindows>>>,
     ) {}
 
-    public static parse(raw: string): TeacherForcingFixture {
-        let parsed: unknown;
+    /** @throws {FixtureException} When the file is not JSON or does not match the schema. */
+    public static parse(json: string): TeacherForcingFixture {
+        let payload: unknown;
         try {
-            parsed = JSON.parse(raw);
+            payload = JSON.parse(json);
         } catch {
             throw new FixtureException('Teacher-forcing fixture is not valid JSON', 'FIXTURE_MALFORMED');
         }
-        const result = TeacherForcingFixture.FIXTURE.safeParse(parsed);
-        if (!result.success) {
-            throw new FixtureException(`Invalid teacher-forcing fixture: ${result.error.message}`, 'FIXTURE_INVALID');
+        const parsed = TeacherForcingFixture.FILE_SCHEMA.safeParse(payload);
+        if (!parsed.success) {
+            throw new FixtureException(`Invalid teacher-forcing fixture: ${parsed.error.message}`, 'FIXTURE_INVALID');
         }
 
         return new TeacherForcingFixture(
-            result.data.suppress_tokens,
-            result.data.encoders.encoder,
-            result.data.encoders.state,
-            result.data.modes,
+            parsed.data.suppress_tokens,
+            TeacherForcingFixture.getFileName(parsed.data.encoders.encoder),
+            TeacherForcingFixture.getFileName(parsed.data.encoders.state),
+            parsed.data.modes,
         );
     }
 
-    /** The modes the fixture declares, in benchmark execution order. */
-    public getModeNames(): TimestampsMode[] {
-        return TeacherForcingFixture.MODE_NAMES.filter((mode) => this.modes[mode] != null);
+    /** The modes the fixture declares, in execution order. */
+    public getTimestampsModes(): TimestampsMode[] {
+        return TeacherForcingFixture.EXECUTION_ORDER.filter((mode) => this.windowsByMode[mode] != null);
     }
 
     public getWindowNames(mode: TimestampsMode): string[] {
-        return Object.keys(this.modes[mode] ?? {}).sort();
+        return Object.keys(this.windowsByMode[mode] ?? {}).sort();
     }
 
-    public segments(windowName: string, mode: TimestampsMode): readonly TeacherForcingSegment[] {
-        const segments = (this.modes[mode] ?? {})[windowName];
+    /** @throws {FixtureException} When the window is absent for this mode. */
+    public getSegments(windowName: string, mode: TimestampsMode): readonly TeacherForcingSegment[] {
+        const segments = (this.windowsByMode[mode] ?? {})[windowName];
         if (segments == null) {
             throw new FixtureException(
                 `Teacher-forcing fixture has no segments for '${windowName}' (${mode})`,
@@ -97,10 +83,7 @@ export class TeacherForcingFixture {
         return segments;
     }
 
-    /** The .pte files the reference was generated with, by base name. */
-    public referenceFileNames(): { readonly encoder: string; readonly state: string } {
-        const baseName = (path: string): string => path.split('/').pop() ?? path;
-
-        return { encoder: baseName(this.referenceEncoderPath), state: baseName(this.referenceStatePath) };
+    private static getFileName(path: string): string {
+        return path.split('/').pop() ?? path;
     }
 }

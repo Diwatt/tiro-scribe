@@ -1,4 +1,4 @@
-import { FixtureException } from '@/DevConsole/Fixture/FixtureException';
+import { FixtureException } from '@/DevConsole/Exception/FixtureException';
 import { TeacherForcingFixture } from '@/DevConsole/Data/TeacherForcingFixture';
 import { TimestampsMode } from '@/InferenceModel/Asr';
 
@@ -28,18 +28,18 @@ describe(TeacherForcingFixture, () => {
     it('exposes the segments of a window', () => {
         const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
 
-        expect(fixture.segments('window_01', TimestampsMode.WithoutTimestamps)).toEqual([{ seek: 0, tokens: [50258, 50265, 50360, 50364, 5] }]);
-        expect(fixture.segments('window_01', TimestampsMode.WithTimestamps)[0].tokens).toContain(50257);
+        expect(fixture.getSegments('window_01', TimestampsMode.WithoutTimestamps)).toEqual([{ seek: 0, tokens: [50258, 50265, 50360, 50364, 5] }]);
+        expect(fixture.getSegments('window_01', TimestampsMode.WithTimestamps)[0].tokens).toContain(50257);
     });
 
-    it('exposes the modes it declares in benchmark execution order', () => {
+    it('exposes the modes it declares in execution order', () => {
         const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
         const singleMode = TeacherForcingFixture.parse(
             JSON.stringify({ ...VALID_FIXTURE, modes: { notimestamps: VALID_FIXTURE.modes.notimestamps } }),
         );
 
-        expect(fixture.getModeNames()).toEqual(['notimestamps', 'timestamps']);
-        expect(singleMode.getModeNames()).toEqual(['notimestamps']);
+        expect(fixture.getTimestampsModes()).toEqual(['notimestamps', 'timestamps']);
+        expect(singleMode.getTimestampsModes()).toEqual(['notimestamps']);
         expect(singleMode.getWindowNames(TimestampsMode.WithTimestamps)).toEqual([]);
     });
 
@@ -48,8 +48,17 @@ describe(TeacherForcingFixture, () => {
             JSON.stringify({ ...VALID_FIXTURE, modes: { timestamps: VALID_FIXTURE.modes.timestamps } }),
         );
 
-        expect(singleMode.getModeNames()).toEqual(['timestamps']);
-        expect(singleMode.segments('window_01', TimestampsMode.WithTimestamps)[0].tokens).toContain(50257);
+        expect(singleMode.getTimestampsModes()).toEqual(['timestamps']);
+        expect(singleMode.getSegments('window_01', TimestampsMode.WithTimestamps)[0].tokens).toContain(50257);
+    });
+
+    it('exposes the reference .pte file names without their directory', () => {
+        const fixture = TeacherForcingFixture.parse(
+            JSON.stringify({ ...VALID_FIXTURE, encoders: { encoder: '/tmp/export/a.pte', state: 'b.pte' } }),
+        );
+
+        expect(fixture.referenceEncoderFileName).toBe('a.pte');
+        expect(fixture.referenceStateFileName).toBe('b.pte');
     });
 
     it('rejects a fixture with no mode at all', () => {
@@ -72,6 +81,6 @@ describe(TeacherForcingFixture, () => {
     it('throws on an unknown window', () => {
         const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
 
-        expect(() => fixture.segments('window_99', TimestampsMode.WithoutTimestamps)).toThrow(FixtureException);
+        expect(() => fixture.getSegments('window_99', TimestampsMode.WithoutTimestamps)).toThrow(FixtureException);
     });
 });

@@ -14,7 +14,7 @@ export enum SmokeCheckId {
     PitchSilence = 'pitch-silence',
 }
 
-/** One smoke line item: a capability check with its live status and metrics summary. */
+/** One row of the VAD/Pitch smoke test: what is checked, its status, the measured values and why it failed. */
 export class SmokeCheck {
     private constructor(
         public readonly id: SmokeCheckId,

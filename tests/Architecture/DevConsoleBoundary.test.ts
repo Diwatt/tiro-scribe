@@ -14,7 +14,7 @@ const BANNED_ROOT = 'src/DevConsole';
 const ALLOWED_FILES = new Set(['app/dev-console.tsx']);
 const IMPORT_SPECIFIER = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
 
-type SourceFile = { path: string; content: string };
+type FileStat = { path: string; content: string };
 
 const isSourceFile = (path: string): boolean => /\.(ts|tsx)$/.test(path);
 
@@ -59,7 +59,7 @@ const resolvesIntoDevConsole = (file: string, specifier: string): boolean => {
     return resolved === BANNED_ROOT || resolved.startsWith(`${BANNED_ROOT}/`);
 };
 
-const findDevConsoleImports = (files: readonly SourceFile[]): string[] => {
+const findDevConsoleImports = (files: readonly FileStat[]): string[] => {
     const violations: string[] = [];
     for (const file of files) {
         if (isInsideBannedRoot(file.path) || ALLOWED_FILES.has(file.path)) {
@@ -73,8 +73,8 @@ const findDevConsoleImports = (files: readonly SourceFile[]): string[] => {
     return violations;
 };
 
-const readRepoSourceFiles = (): SourceFile[] => {
-    const files: SourceFile[] = [];
+const readRepoSourceFiles = (): FileStat[] => {
+    const files: FileStat[] = [];
     for (const root of SOURCE_ROOTS) {
         for (const path of collectSourceFiles(root)) {
             files.push({ path, content: readFileSync(path, 'utf-8') });
@@ -84,18 +84,18 @@ const readRepoSourceFiles = (): SourceFile[] => {
     return files;
 };
 
-const VIOLATION_SAMPLES: readonly SourceFile[] = [
-    { path: 'src/Screen/index.ts', content: "export { AudioScreen } from '@/DevConsole';\n" },
-    { path: 'src/State/Some.ts', content: "import { Bench } from '@/DevConsole/State/WhisperFreeDecodeBenchmark';\n" },
+const VIOLATION_SAMPLES: readonly FileStat[] = [
+    { path: 'src/Screen/index.ts', content: "export { DevConsoleScreen } from '@/DevConsole';\n" },
+    { path: 'src/State/Some.ts', content: "import { Bench } from '@/DevConsole/State/WhisperFreeDecodeState';\n" },
     { path: 'src/State/Climb.ts', content: "import { Bench } from '../DevConsole/Data/WhisperFreeDecodeResult';\n" },
-    { path: 'src/State/Dynamic.ts', content: "const m = import('@/DevConsole/Benchmark/WhisperTurboRunner');\n" },
+    { path: 'src/State/Dynamic.ts', content: "const m = import('@/DevConsole/Benchmark/WhisperTeacherForcedDecoder');\n" },
 ];
 
-const CLEAN_SAMPLES: readonly SourceFile[] = [
+const CLEAN_SAMPLES: readonly FileStat[] = [
     { path: 'src/DevConsole/State/Bench.ts', content: "import { WhisperModel } from '@/InferenceModel/Asr';\n" },
     { path: 'src/State/Fine.ts', content: "import { Database } from '@/Database/Database';\n" },
     { path: 'src/State/Sibling.ts', content: "import { Entity } from '../Entity/Entity';\n" },
-    { path: 'app/dev-console.tsx', content: "import { AudioScreen } from '@/DevConsole';\n" },
+    { path: 'app/dev-console.tsx', content: "import { DevConsoleScreen } from '@/DevConsole';\n" },
     { path: 'src/State/DevString.ts', content: "const label = 'not an import: @/DevConsole';\n" },
 ];
 

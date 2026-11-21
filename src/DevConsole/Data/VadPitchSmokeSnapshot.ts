@@ -1,23 +1,15 @@
-import { SmokeCheck, SmokeCheckStatus } from './SmokeCheck';
+import { type SmokeCheck, SmokeCheckStatus } from './SmokeCheck';
 
-/** Dataclass holding the observable snapshot of {@link VadPitchSmoke}. */
+/** Observable state of {@link VadPitchSmokeState}. */
 export class VadPitchSmokeSnapshot {
-    private constructor(
-        public readonly isLoading: boolean,
-        public readonly checks: SmokeCheck[],
-        public readonly error: string | null,
+    public constructor(
+        public readonly checks: readonly SmokeCheck[] = [],
+        public readonly isLoading: boolean = false,
+        public readonly error: string | null = null,
     ) {}
 
-    public static create(
-        checks: SmokeCheck[] = [],
-        isLoading = false,
-        error: string | null = null,
-    ): VadPitchSmokeSnapshot {
-        return new VadPitchSmokeSnapshot(isLoading, checks, error);
-    }
-
     /** Failed as soon as one check failed, passed only when every check passed. */
-    public get verdict(): SmokeCheckStatus {
+    public getVerdict(): SmokeCheckStatus {
         if (this.checks.some((check) => check.status === SmokeCheckStatus.Failed)) {
             return SmokeCheckStatus.Failed;
         }
