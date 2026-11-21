@@ -67,7 +67,7 @@ internal class Session(
       sessionId = sessionId,
       outputFile = outputFile,
       recordingTimer = recordingTimer,
-      onStop = { stop() },
+      onStop = { stop().filePath },
       onLimitReached = onLimitReached
     )
 
@@ -131,7 +131,7 @@ internal class Session(
    * @return File path where encrypted audio is written
    * @throws NoRecordingException if not currently recording
    */
-  override fun pause(): String {
+  override fun pause(): Session.RecordedAudio {
     if (!recordingTimer.isActive) {
       throw expo.modules.securerecorder.exception.NoRecordingException()
     }
@@ -145,13 +145,15 @@ internal class Session(
       captureSource.stopRecording()
     }
 
-    // Flush buffered audio to disk (encryption stream stays open)
+    // Flush buffered audio to disk (encryption stream stays open), then report
+    // the audio duration written so far - same measurement basis as stop()
     encryptionStream.flush()
+    val measuredDurationMs = encryptionStream.getPlaintextByteCount() * 1000 / audioConfig.bytesPerSecond
 
     // Deactivate state
     recordingTimer.deactivate()
 
-    return outputFile.absolutePath
+    return RecordedAudio(filePath = outputFile.absolutePath, measuredDurationMs = measuredDurationMs)
   }
 
   /**
@@ -183,7 +185,7 @@ internal class Session(
    * @return File path where encrypted audio was written
    * @throws Exception if finalization fails
    */
-  override fun stop(): String {
+  override fun stop(): Session.RecordedAudio {
     // Cancel recording job
     val job = recordingJob
     if (job != null) {
@@ -196,15 +198,18 @@ internal class Session(
       captureSource.stopRecording()
     }
 
-    // Close encryption stream safely
+    // The measured audio duration is the plaintext the stream actually wrote,
+    // not the wall clock of the caller
+    var measuredDurationMs = 0L
     if (::encryptionStream.isInitialized) {
       encryptionStream.close()
+      measuredDurationMs = encryptionStream.getPlaintextByteCount() * 1000 / audioConfig.bytesPerSecond
     }
 
     // Deactivate state
     recordingTimer.deactivate()
 
-    return outputFile.absolutePath
+    return RecordedAudio(filePath = outputFile.absolutePath, measuredDurationMs = measuredDurationMs)
   }
 
   /**
@@ -253,5 +258,10 @@ internal class Session(
     internal val sessionId: String,
     internal val filePath: String,
     internal val isActive: Boolean
+  )
+
+  data class RecordedAudio(
+    internal val filePath: String,
+    internal val measuredDurationMs: Long
   )
 }

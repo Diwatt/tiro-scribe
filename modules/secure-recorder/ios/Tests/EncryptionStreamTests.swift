@@ -75,6 +75,18 @@ class EncryptionStreamTests: XCTestCase {
 
   // MARK: - write() tests
 
+  func testPlaintextByteCountTracksEveryWrittenByteAcrossChunkBoundariesAndClose() throws {
+    try encryptionStream.initialize()
+    XCTAssertEqual(0, encryptionStream.getPlaintextByteCount())
+
+    try encryptionStream.write(data: Data(repeating: 0x11, count: 700))
+    try encryptionStream.write(data: Data(repeating: 0x22, count: 700))
+    XCTAssertEqual(1400, encryptionStream.getPlaintextByteCount(), "Bytes still buffered count as written")
+
+    encryptionStream.close()
+    XCTAssertEqual(1400, encryptionStream.getPlaintextByteCount())
+  }
+
   func testWriteEncryptsDataCorrectly() throws {
     let plaintext = "Hello, World!".data(using: .utf8)!
 

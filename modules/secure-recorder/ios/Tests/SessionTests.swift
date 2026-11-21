@@ -84,9 +84,9 @@ class SessionTests: XCTestCase {
   func testPauseAfterStartReturnsFilePathAndDeactivatesSession() throws {
     _ = try session.start(keyAlias: "test-key-alias")
 
-    let filePath = try session.pause()
+    let recordedAudio = try session.pause()
 
-    XCTAssertEqual(outputFile.path, filePath, "pause should return the output file path")
+    XCTAssertEqual(outputFile.path, recordedAudio.filePath, "pause should return the output file path")
     XCTAssertFalse(session.getInfo().isActive, "Session should be inactive after pause")
   }
 
@@ -104,10 +104,47 @@ class SessionTests: XCTestCase {
   func testStopAfterStartReturnsFilePathAndDeactivatesSession() throws {
     _ = try session.start(keyAlias: "test-key-alias")
 
-    let filePath = try session.stop()
+    let recordedAudio = try session.stop()
 
-    XCTAssertEqual(outputFile.path, filePath, "stop should return the output file path")
+    XCTAssertEqual(outputFile.path, recordedAudio.filePath, "stop should return the output file path")
     XCTAssertFalse(session.getInfo().isActive, "Session should be inactive after stop")
+  }
+
+  func testStopReportsTheFilePathAndTheMeasuredDurationOfThePlaintextTheStreamWrote() throws {
+    let mockStream = MockEncryptionStream()
+    mockStream.plaintextByteCount = 64_000
+    session = createSession(encryptionStreamFactory: { _, _ in mockStream })
+    _ = try session.start(keyAlias: "test-key-alias")
+
+    let recordedAudio = try session.stop()
+
+    XCTAssertEqual(outputFile.path, recordedAudio.filePath, "stop should return the output file path")
+    XCTAssertEqual(
+      2_000,
+      recordedAudio.measuredDurationMs,
+      "measured duration is the plaintext byte count divided by the capture bytes per millisecond"
+    )
+  }
+
+  func testStopMeasuresThePlaintextAccumulatedAcrossPauseAndResume() throws {
+    let mockStream = MockEncryptionStream()
+    session = createSession(encryptionStreamFactory: { _, _ in mockStream })
+    _ = try session.start(keyAlias: "test-key-alias")
+    mockStream.plaintextByteCount = 32_000
+
+    let recordedAudio = try session.pause()
+
+    XCTAssertEqual(1_000, recordedAudio.measuredDurationMs, "pause reports the duration written so far")
+    mockStream.plaintextByteCount = 96_000
+    _ = try session.resume()
+
+    let recordedAudioAtStop = try session.stop()
+
+    XCTAssertEqual(
+      3_000,
+      recordedAudioAtStop.measuredDurationMs,
+      "the counter read at stop covers everything written before the pause"
+    )
   }
 
   func testPauseThrowsWhenNotRecording() {
@@ -152,7 +189,9 @@ class SessionTests: XCTestCase {
 
   // MARK: - Helpers
 
-  private func createSession() -> Session {
+  private func createSession(
+    encryptionStreamFactory: ((Data, URL) throws -> EncryptionStreamProtocol)? = nil
+  ) -> Session {
     let audioRecorder = AudioRecorder(
       audioConfig: audioConfig,
       sessionFactory: { MockAudioSession() },
@@ -166,7 +205,10 @@ class SessionTests: XCTestCase {
       captureSourceFactory: { _ in
         MicrophoneCaptureSource(record: try audioRecorder.start(), audioRecorder: audioRecorder)
       },
-      audioConfig: audioConfig
+      audioConfig: audioConfig,
+      encryptionStreamFactory: encryptionStreamFactory ?? { kek, targetFile in
+        EncryptionStream(kek: kek, outputFile: targetFile)
+      }
     )
   }
 }

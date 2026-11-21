@@ -52,11 +52,13 @@ public class SecureRecorderModule: Module {
     }
     
     AsyncFunction("stop") {
-      return try await self.stop()
+      let recordedAudio = try await self.stop()
+      return ["filePath": recordedAudio.filePath, "measuredDurationMs": recordedAudio.measuredDurationMs] as [String: Any]
     }
     
     AsyncFunction("pause") {
-      return try await self.pause()
+      let recordedAudio = try await self.pause()
+      return ["filePath": recordedAudio.filePath, "measuredDurationMs": recordedAudio.measuredDurationMs] as [String: Any]
     }
     
     AsyncFunction("resume") {
@@ -196,19 +198,19 @@ public class SecureRecorderModule: Module {
     }
   }
   
-  private func stop() async throws -> String {
+  private func stop() async throws -> Session.RecordedAudio {
     guard let session = currentSession else {
       throw SecureRecorderError.noRecordingInProgress
     }
     let sessionInfo = session.getInfo()
 
     do {
-      let filePath = try session.stop()
+      let recordedAudio = try session.stop()
       currentSession = nil
 
-      emitStatusChanged(state: .stopped, sessionId: sessionInfo.sessionId, filePath: filePath, reason: .userStopped)
+      emitStatusChanged(state: .stopped, sessionId: sessionInfo.sessionId, filePath: recordedAudio.filePath, reason: .userStopped)
 
-      return filePath
+      return recordedAudio
     } catch let error as SecureRecorderError {
       cleanupSession()
       throw error
@@ -218,7 +220,7 @@ public class SecureRecorderModule: Module {
     }
   }
   
-  private func pause() async throws -> String {
+  private func pause() async throws -> Session.RecordedAudio {
     guard isRecording() else {
       throw SecureRecorderError.noRecordingInProgress
     }
@@ -226,9 +228,9 @@ public class SecureRecorderModule: Module {
     let sessionInfo = session.getInfo()
 
     do {
-      let filePath = try session.pause()
-      emitStatusChanged(state: .paused, sessionId: sessionInfo.sessionId, filePath: filePath)
-      return filePath
+      let recordedAudio = try session.pause()
+      emitStatusChanged(state: .paused, sessionId: sessionInfo.sessionId, filePath: recordedAudio.filePath)
+      return recordedAudio
     } catch let error as SecureRecorderError {
       throw error
     } catch {

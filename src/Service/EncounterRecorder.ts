@@ -3,8 +3,8 @@ import { SecureRecorder as SecureRecorderModule } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Encounter } from '@/Entity/Encounter';
-import type { Therapist } from '@/Entity/Therapist';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
+import type { Therapist } from '@/Entity/Therapist';
 import { NoActiveRecordingError, NoActiveTherapistException, RecordingFilePathNotAvailableError } from '@/Exception';
 import { RecordingPermissionError } from '@/Exception/RecordingPermissionError';
 import { PipelineLifecycle, RecordingStatus } from '@/Pipeline';
@@ -99,17 +99,20 @@ export class EncounterRecorder {
         return paths[0];
     }
 
-    public async pause(durationMs: number): Promise<void> {
+    /** Pauses the recording: the persisted encounter duration is the audio the
+     * recording actually carries so far, measured by the native encryption
+     * stream - never a caller-provided wall clock. */
+    public async pause(): Promise<void> {
         this.logger.debug('Pausing recording');
 
         if (!this.secureRecorder) {
             throw new NoActiveRecordingError();
         }
 
-        // Pause keeps the file open — 1 encounter = 1 file
-        await this.secureRecorder.pause();
+        const { measuredDurationMs } = await this.secureRecorder.pause();
 
-        await this.encounterRepository.updateStatus(this.getEncounter(), EncounterStatus.Paused, durationMs);
+        // Pause keeps the file open — 1 encounter = 1 file
+        await this.encounterRepository.updateStatus(this.getEncounter(), EncounterStatus.Paused, measuredDurationMs);
     }
 
     public async resume(): Promise<string> {
@@ -131,17 +134,20 @@ export class EncounterRecorder {
         return filePath;
     }
 
-    public async stop(durationMs: number): Promise<string> {
+    /** Stops the recording: the persisted encounter duration is the audio the
+     * recording actually carries, measured by the native encryption stream -
+     * never a caller-provided wall clock. */
+    public async stop(): Promise<string> {
         this.logger.debug('Stopping recording');
 
         if (!this.secureRecorder) {
             throw new NoActiveRecordingError();
         }
 
-        const filePath = await this.secureRecorder.stop();
+        const { filePath, measuredDurationMs } = await this.secureRecorder.stop();
 
         const encounter = this.getEncounter();
-        await this.encounterRepository.updateStatus(encounter, EncounterStatus.ToProcess, durationMs);
+        await this.encounterRepository.updateStatus(encounter, EncounterStatus.ToProcess, measuredDurationMs);
         this.disposeRecorder();
         this.recordingStatus.markRecordingStopped();
         this.pipeline.processNewEncounter(encounter.getUuid());

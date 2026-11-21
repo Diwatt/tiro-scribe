@@ -14,7 +14,7 @@ import { StepKey } from '@/Entity/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
-import type { DecryptedStreamReader } from 'secure-recorder';
+import type { DecryptedStreamReader, RecordedAudio } from 'secure-recorder';
 import { SecureRecorder } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import type { AppLogger } from '@/Core/AppLogger';
@@ -307,7 +307,7 @@ describe('PipelineLifecycle', () => {
         const capture = {
             initialize: jest.fn(async (): Promise<void> => {}),
             start: jest.fn(async (): Promise<void> => {}),
-            stop: jest.fn(async (): Promise<string> => '/audio/capture.dat'),
+            stop: jest.fn(async (): Promise<RecordedAudio> => ({ filePath: '/audio/capture.dat', measuredDurationMs: 5_000 })),
             dispose: jest.fn(),
             filePath: '/audio/capture.dat',
         } as unknown as SecureRecorder;
@@ -344,7 +344,7 @@ describe('PipelineLifecycle', () => {
         }
 
         // the recording stops: the recorder wakes the pipeline, the cursors carry the resume
-        await recorder.stop(5_000);
+        await recorder.stop();
         lifecycle.processNewEncounter(encounters[0].getUuid());
         await lifecycle.whenIdle();
 

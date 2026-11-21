@@ -20,6 +20,7 @@ class MockEncryptionStream: EncryptionStreamProtocol {
   var shouldThrowOnWrite = false
   var shouldThrowOnInitialize = false
   var shouldThrowOnFlush = false
+  var plaintextByteCount = 0
 
   func initialize() throws {
     initializeCallCount += 1
@@ -31,6 +32,7 @@ class MockEncryptionStream: EncryptionStreamProtocol {
   func write(data: Data) throws {
     writeCallCount += 1
     writeData.append(data)
+    plaintextByteCount += data.count
     if shouldThrowOnWrite {
       throw SecureRecorderError.recordingFailed("Mock write error")
     }
@@ -47,12 +49,17 @@ class MockEncryptionStream: EncryptionStreamProtocol {
     closeCallCount += 1
   }
 
+  func getPlaintextByteCount() -> Int {
+    return plaintextByteCount
+  }
+
   func reset() {
     writeCallCount = 0
     writeData = []
     initializeCallCount = 0
     closeCallCount = 0
     flushCallCount = 0
+    plaintextByteCount = 0
     shouldThrowOnWrite = false
     shouldThrowOnInitialize = false
     shouldThrowOnFlush = false

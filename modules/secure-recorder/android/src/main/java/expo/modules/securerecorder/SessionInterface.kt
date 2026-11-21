@@ -8,11 +8,11 @@ internal interface SessionInterface {
 
   fun start(keyAlias: String): String
 
-  fun pause(): String
+  fun pause(): Session.RecordedAudio
 
   fun resume(): String
 
-  fun stop(): String
+  fun stop(): Session.RecordedAudio
 
   fun cleanup()
 

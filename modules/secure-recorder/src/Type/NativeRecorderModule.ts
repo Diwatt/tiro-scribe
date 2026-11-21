@@ -1,5 +1,6 @@
-import type { RecordingStatus } from './RecordingStatus';
 import type { DecryptedChunk } from './DecryptedChunk';
+import type { RecordingStatus } from './RecordingStatus';
+import type { RecordedAudio } from './SecureRecorderModule';
 
 /**
  * Interface for native recorder module operations.
@@ -7,9 +8,9 @@ import type { DecryptedChunk } from './DecryptedChunk';
  */
 export interface NativeRecorderModule {
     start(sessionId: string): Promise<string>;
-    pause(): Promise<string>;
+    pause(): Promise<RecordedAudio>;
     resume(): Promise<string>;
-    stop(): Promise<string>;
+    stop(): Promise<RecordedAudio>;
     getStatus(): Promise<RecordingStatus>;
     hasPermission(): Promise<boolean>;
     openDecryptedStream(encryptedPath: string): Promise<string>;
