@@ -1,7 +1,7 @@
 import { PipelineException } from '@/Exception';
-import type { VadConfig } from '@/InferenceModel/Model';
-import type { AsrRunInput } from './AsrRunInput';
-import { AsrRunInputBuilder } from './AsrRunInputBuilder';
+import type { VadConfig } from '@/InferenceModel/Vad';
+import type { CutPhrase } from './CutPhrase';
+import { CutPhraseBuilder } from './CutPhraseBuilder';
 import type { AudioCutterPolicy } from './AudioCutterPolicy';
 import { AudioPhrase } from './AudioPhrase';
 import { AudioPhraseSplitPoint } from './AudioPhraseSplitPoint';
@@ -43,7 +43,7 @@ export class AudioCutter {
      * Listen to one VAD window with its speech probability; returns the phrase
      * input that closes on this window, null otherwise.
      */
-    public cut(window: Float32Array, speechProbability: number): AsrRunInput | null {
+    public cut(window: Float32Array, speechProbability: number): CutPhrase | null {
         if (window.length !== this.windowSamples) {
             throw new PipelineException(
                 `AudioCutter expects ${this.windowSamples} samples per window, got ${window.length}`,
@@ -62,7 +62,7 @@ export class AudioCutter {
     /** Flushes the phrase still open at the end of the stream (including a
      * residual fragment below the minimum window — it can only be the tail
      * of an energy cut, which rule 5 allows to stand alone). */
-    public flushOpenPhrase(): AsrRunInput | null {
+    public flushOpenPhrase(): CutPhrase | null {
         return this.phrase.flushAll();
     }
 
@@ -72,7 +72,7 @@ export class AudioCutter {
             config.windowSamples,
             policy,
             new AudioPhrase(
-                new AsrRunInputBuilder(config.windowSamples, config.sampleRateHz),
+                new CutPhraseBuilder(config.windowSamples, config.sampleRateHz),
                 new AudioPhraseVoiceLog(policy, config.sampleRateHz, config.windowSamples),
                 config.windowSamples,
                 config.sampleRateHz,
@@ -89,7 +89,7 @@ export class AudioCutter {
         this.state = AudioCutterState.WaitingForVoice;
     }
 
-    private waitForVoice(window: Float32Array, speechProbability: number): AsrRunInput | null {
+    private waitForVoice(window: Float32Array, speechProbability: number): CutPhrase | null {
         if (speechProbability < this.policy.voicedThreshold) {
             this.preRoll.addWindow(window);
 
@@ -103,7 +103,7 @@ export class AudioCutter {
         return null;
     }
 
-    private collectVoice(window: Float32Array, speechProbability: number): AsrRunInput | null {
+    private collectVoice(window: Float32Array, speechProbability: number): CutPhrase | null {
         this.phrase.append(window, speechProbability);
 
         return this.cutWhenBoundaryReached();
@@ -111,7 +111,7 @@ export class AudioCutter {
 
     /** Cuts the phrase as soon as a real pause closes a large-enough spoken phrase,
         or splits it at the quietest frame once the policy max phrase is full. */
-    private cutWhenBoundaryReached(): AsrRunInput | null {
+    private cutWhenBoundaryReached(): CutPhrase | null {
         const runMs = this.phrase.getDurationMs();
         const hasClosingGap = this.phrase.hasClosingGap();
         if (runMs >= this.policy.maxRunMs) {
@@ -121,19 +121,19 @@ export class AudioCutter {
         return hasClosingGap && runMs >= this.policy.minRunMs ? this.cutAtSilence() : null;
     }
 
-    private cutAtSilence(): AsrRunInput | null {
+    private cutAtSilence(): CutPhrase | null {
         const asrInput = this.phrase.cutAtLastSilence(this.preRoll.capacity, this.policy.maxRunMs);
         this.closeRun();
 
         return asrInput;
     }
 
-    private cutAtEnergyMinimum(): AsrRunInput | null {
+    private cutAtEnergyMinimum(): CutPhrase | null {
         return this.phrase.splitAtQuietestFrame(this.runSplitPoint);
     }
 
     private closeRun(): void {
-        this.preRoll.replaceWindows(this.phrase.closeForNextRun(this.preRoll.capacity));
+        this.preRoll.replaceWindows(this.phrase.closeForNextPhrase(this.preRoll.capacity));
         this.state = AudioCutterState.WaitingForVoice;
     }
 }

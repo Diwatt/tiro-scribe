@@ -8,7 +8,10 @@ import { readFileSync } from 'node:fs';
  * member access, no key equality test.
  */
 
-const STEP_AGNOSTIC_FILES = ['src/Pipeline/PipelineWorker.ts', 'src/Pipeline/StepQueue.ts'] as const;
+const STEP_AGNOSTIC_FILES = [
+    'src/Pipeline/Orchestration/PipelineWorker.ts',
+    'src/Pipeline/Orchestration/StepQueue.ts',
+] as const;
 
 const FORBIDDEN_PATTERNS: readonly [string, RegExp][] = [
     ['a switch statement', /\bswitch\s*\(/],

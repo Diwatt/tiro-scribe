@@ -5,17 +5,17 @@ import type {
     SpeakerVector,
     SpeakerVectorExtractor,
     TherapistVoiceReference,
-} from '@/InferenceModel/Speaker';
-import type { AsrInputSource } from '../AsrInputSource';
+} from '@/InferenceModel/SpeakerRecognition';
+import type { RecordingCutter } from '../Cut/RecordingCutter';
 import { PipelineTimings } from '../PipelineTimings';
-import { AttributedTimedText } from './AttributedTimedText';
-import { PhraseSpeaker } from './PhraseSpeaker';
+import { SpeakerLabeledText } from './SpeakerLabeledText';
+import { SpeakerLabeledPhrase } from './SpeakerLabeledPhrase';
 import { SpeakerTimeline } from './SpeakerTimeline';
 
 /**
  * EncounterDiarizer - second pipeline pass: attributes dated text units to
  * the therapist or the patient. The stream replays through its own
- * AsrInputSource with the diarization policy (short single-voice phrases,
+ * RecordingCutter with the diarization policy (short single-voice phrases,
  * AudioCutterPolicy.createForDiarization()), so voiceprints never mix voices the
  * way a full ASR window would; every phrase is embedded with CAM++, projected
  * with the therapist's matrix and compared to the enrolled therapist biocode
@@ -31,7 +31,7 @@ export class EncounterDiarizer {
     public static readonly PATIENT = 'patient';
 
     public constructor(
-        private readonly inputSource: AsrInputSource,
+        private readonly inputSource: RecordingCutter,
         private readonly speakerVectorExtractor: SpeakerVectorExtractor,
         private readonly biocodeFactory: BiocodeFactory,
         private readonly logger: AppLogger,
@@ -46,11 +46,11 @@ export class EncounterDiarizer {
         timedTexts: readonly TimedText[],
         encryptedPath: string,
         voiceReference: TherapistVoiceReference,
-    ): Promise<AttributedTimedText[]> {
+    ): Promise<SpeakerLabeledText[]> {
         const timeline = await this.buildTimeline(encryptedPath, voiceReference);
         const attributed = timeline.getPhraseSpeakers().length
             ? timedTexts.map((timedText) => timeline.attribute(timedText))
-            : timedTexts.map((timedText) => new AttributedTimedText(timedText, EncounterDiarizer.PATIENT, 0));
+            : timedTexts.map((timedText) => new SpeakerLabeledText(timedText, EncounterDiarizer.PATIENT, 0));
         const nbTherapistTexts = attributed.filter((unit) => unit.speakerLabel === EncounterDiarizer.THERAPIST).length;
         const nbDilutedTexts = attributed.filter(
             (unit) => unit.speakerConfidence < SpeakerTimeline.MEASURED_CONFIDENCE,
@@ -71,10 +71,10 @@ export class EncounterDiarizer {
         encryptedPath: string,
         voiceReference: TherapistVoiceReference,
     ): Promise<SpeakerTimeline> {
-        const phraseSpeakers: PhraseSpeaker[] = [];
+        const phraseSpeakers: SpeakerLabeledPhrase[] = [];
         let embeddingMs = 0;
 
-        for await (const asrInput of this.inputSource.pull(encryptedPath, new PipelineTimings())) {
+        for await (const asrInput of this.inputSource.cutAll(encryptedPath, new PipelineTimings())) {
             for (const segment of asrInput.getSegments()) {
                 const embeddingStartedAt = Date.now();
                 const speakerVector = await this.speakerVectorExtractor.extract(
@@ -87,7 +87,7 @@ export class EncounterDiarizer {
                 const speakerLabel = this.speakerLabelFor(similarity);
                 const voiceprintMs = (segment.nbSamples / asrInput.getSampleRateHz()) * 1000;
                 phraseSpeakers.push(
-                    new PhraseSpeaker(
+                    new SpeakerLabeledPhrase(
                         segment.startMs,
                         segment.endMs,
                         speakerLabel,

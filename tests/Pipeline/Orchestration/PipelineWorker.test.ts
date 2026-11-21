@@ -1,0 +1,596 @@
+/**
+ * PipelineWorker tests: the claim/run/checkpoint loop over the real steps.
+ * Orphan Running claims reset without consuming a retry; units are gated per
+ * cursor (asr runs as soon as its window row exists, even with plan pending);
+ * an item only completes when its upstream step completed; a failed unit
+ * consumes one retry per attempt; and a mid-window kill resumes into the exact
+ * uninterrupted transcript, replaying the interrupted slot idempotently.
+ */
+
+import { ENTITY_CLASSES } from '@/Entity';
+import { ModelUnavailableException } from '@/Exception';
+import { AsrWindow } from '@/Entity/AsrWindow';
+import { CursorUnit } from '@/Entity/CursorUnit';
+import { Encounter } from '@/Entity/Encounter';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { StepKey } from '@/Entity/StepKey';
+import { QueueItem } from '@/Entity/QueueItem';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { SpokenPhrase } from '@/Entity/SpokenPhrase';
+import { Therapist } from '@/Entity/Therapist';
+import { Transcription } from '@/Entity/Transcription';
+import type { AppLogger } from '@/Core/AppLogger';
+import { PcmSampleConverter } from '@/Math';
+import { AsrStep, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, UnitRunResult, VadStep, WindowingStep, PaceSettings, PaceRules, CooldownPause, ThermalAndPowerSaverSlowdown, ProcessingProfile } from '@/Pipeline';
+import type { ModelLoader } from '@/Pipeline';
+import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
+import type { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
+import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
+import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
+import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
+import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
+import { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
+import { SecureRecorder } from 'secure-recorder';
+import type { DecryptedStreamReader } from 'secure-recorder';
+import type { MikroORM } from '@mikro-orm/sql';
+import type { Clock } from '@/Pipeline/Clock';
+import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
+import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
+import { createTestOrm } from '../../helpers/mikroOrm';
+import { ManualClock, FakeDeviceStateReader, roomyMemory, nominalState } from '../ComputeBudget/ComputeBudgetTestHarness';
+import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from '../Step/StepTestHarness';
+import type { Step } from '@/Pipeline/Step';
+import { UnitReport } from '@/Pipeline/ComputeBudget/Data/UnitReport';
+
+jest.mock('secure-recorder', () => ({
+    SecureRecorder: {
+        openDecryptedStream: jest.fn((): Promise<DecryptedStreamReader> => Promise.resolve(mockReader.current?.asReader() as DecryptedStreamReader)),
+    },
+}));
+
+const mockReader = { current: null as StepTestReader | null };
+
+const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
+const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * WINDOW_MS;
+const STREAM_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
+const ALL_WINDOW_TEXTS = Array.from({ length: 20 }, (_, index) => `turn ${index}`);
+
+const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+
+/** The scripted ASR engine the TestModelLoader hands out as the reserved asr model. */
+const engineRef = { current: new StepTestEngine(Array.from({ length: 20 }, (_, index) => `turn ${index}`)) };
+
+/** Counts the budget calls the worker makes: one ask and one settle per unit. */
+class CountingBudget extends ComputeBudget {
+    public nbAsks = 0;
+    public readonly nbSettlesPerStep = new Map<StepKey, number>();
+
+    public async askToRun(needs: StepNeeds, mode: ExecutionMode): Promise<BudgetAnswer> {
+        this.nbAsks += 1;
+
+        return super.askToRun(needs, mode);
+    }
+
+    public async settleFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void> {
+        this.nbSettlesPerStep.set(stepKey, (this.nbSettlesPerStep.get(stepKey) ?? 0) + 1);
+
+        return super.settleFinishedUnit(stepKey, outcome);
+    }
+}
+
+const gentleState = (): DeviceState => new DeviceState(ThermalStatus.Light, null, false, false, false, 1.0, roomyMemory());
+
+/** Loads the scripted engines the steps reserve from the budget. */
+class TestModelLoader implements ModelLoader {
+    public async load(modelId: string): Promise<unknown> {
+        if (modelId === VadStep.MODEL_ID) {
+            return new StepTestVad(SPEC_PROBABILITIES).asVad();
+        }
+        if (modelId === AsrStep.MODEL_ID) {
+            return engineRef.current;
+        }
+
+        throw new Error(`no test model for ${modelId}`);
+    }
+
+    public async unload(): Promise<void> {}
+}
+
+/** The asr model arrives late: the loader reports it unavailable until switched. */
+class FlakyAsrLoader extends TestModelLoader {
+    public isAsrAvailable = false;
+
+    public async load(modelId: string): Promise<unknown> {
+        if (modelId === AsrStep.MODEL_ID && !this.isAsrAvailable) {
+            throw new ModelUnavailableException('The model asr-model is not available: no wiring loads it');
+        }
+
+        return super.load(modelId);
+    }
+}
+
+describe('PipelineWorker', () => {
+    let orm: InstanceType<typeof MikroORM>;
+    let encounter: Encounter;
+    let queueItemRepository: QueueItemRepository;
+    let encounterRepository: EncounterRepository;
+    let spokenPhraseRepository: SpokenPhraseRepository;
+    let asrWindowRepository: AsrWindowRepository;
+
+    const itemOf = async (step: StepKey): Promise<QueueItem> => {
+        const item = await queueItemRepository.findByEncounterAndStep(encounter.getUuid(), step);
+        if (item == null) {
+            throw new Error(`missing queue item for step ${step}`);
+        }
+
+        return item;
+    };
+
+    const buildRealSteps = (): Step[] => [
+        new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
+        new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
+        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrWindowRepository, encounterRepository, makeLogger()),
+    ];
+
+    const buildWorker = (extraSteps: readonly Step[] = [], clock: Clock = new ManualClock()): { worker: PipelineWorker; asrStep: AsrStep } => {
+        const steps = buildRealSteps();
+        const registry = new StepGraph([...steps, ...extraSteps]);
+
+        return {
+            worker: new PipelineWorker(
+                registry,
+                queueItemRepository,
+                encounterRepository,
+                new ComputeBudget(
+                    new FakeDeviceStateReader(nominalState()),
+                    new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+                    clock,
+                    new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                    makeLogger(),
+                ),
+                clock,
+                makeLogger(),
+            ),
+            asrStep: steps[2] as AsrStep,
+        };
+    };
+
+    const persistedTurns = async (): Promise<Array<{ windowIndex: number; text: string; startMs: number; endMs: number }>> => {
+        const row = await encounterRepository.findTranscriptionOf(encounter);
+
+        return (row?.getSpeechTurns() ?? []).map((turn) => ({
+            windowIndex: turn.windowIndex,
+            text: turn.text,
+            startMs: turn.startTime,
+            endMs: turn.endTime,
+        }));
+    };
+
+    const resetPipelineState = async (): Promise<void> => {
+        await orm.em.nativeDelete(SpokenPhrase, {});
+        await orm.em.nativeDelete(AsrWindow, {});
+        await orm.em.nativeDelete(Transcription, {});
+        for (const step of [StepKey.Vad, StepKey.Windowing, StepKey.Asr]) {
+            const item = await itemOf(step);
+            item.setStatus(QueueItemStatus.Pending);
+            item.setProcessingOffset(0);
+            item.setNbRetries(0);
+            item.setErrorMessage('');
+        }
+        await orm.em.flush();
+    };
+
+    beforeEach(async () => {
+        orm = await createTestOrm(ENTITY_CLASSES);
+        const em = orm.em;
+        const therapist = new Therapist({});
+        await em.persist(therapist);
+        encounter = new Encounter({ encryptedAudioPaths: ['/audio/session.dat'], therapistId: therapist.uuid, languageTag: 'fr' });
+        encounter.setTotalDuration(STREAM_DURATION_MS);
+        await em.persist(encounter);
+        await em.flush();
+
+        queueItemRepository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
+        encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
+        spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
+        asrWindowRepository = em.getRepository(AsrWindow) as unknown as AsrWindowRepository;
+        engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
+        await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
+        await em.flush();
+
+        // Every open gets a fresh reader: each step opens the recording on its own, as in production.
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {
+            const reader = new StepTestReader(STREAM_CHUNKS);
+
+            return Promise.resolve(reader.asReader());
+        });
+    });
+
+    afterEach(async () => {
+        await orm.close(true);
+    });
+
+    it('resume() clears a requested stop so the queue drains again', async () => {
+        const { worker } = buildWorker();
+
+        worker.requestStop();
+        expect(await worker.processPending()).toBe(0);
+
+        worker.resume();
+        expect(await worker.processPending()).toBe(6);
+    });
+
+    it('a missing model holds the unit without consuming a retry, the model arriving later completes it', async () => {
+        const loader = new FlakyAsrLoader();
+        const clock = new ManualClock();
+        const steps = buildRealSteps();
+        const registry = new StepGraph(steps);
+        const worker = new PipelineWorker(
+            registry,
+            queueItemRepository,
+            encounterRepository,
+            new ComputeBudget(
+                new FakeDeviceStateReader(nominalState()),
+                new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+                clock,
+                new UnitProvisioner(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            ),
+            clock,
+            makeLogger(),
+        );
+
+        // the drain reaches the asr unit: it waits on the missing model and
+        // holds on the retry wait (the zero-length duty pauses pass on their own)
+        const hold = clock.whenHolding();
+        const drained = worker.processPending();
+        const held = await hold;
+        expect(held.durationMs).toBe(ComputeBudget.MEMORY_RETRY_DELAY_MS);
+        const asr = await itemOf(StepKey.Asr);
+        expect(asr.getStatus()).toBe(QueueItemStatus.Pending);
+        expect(asr.getNbRetries()).toBe(0);
+        expect(asr.getErrorMessage()).toBe('');
+
+        loader.isAsrAvailable = true;
+        clock.advance(held.durationMs); // the retry wait is over: the model loads and the drain completes
+        expect(await drained).toBe(6); // 1 vad slice unit + 1 windowing unit + 4 asr windows
+        const completed = await itemOf(StepKey.Asr);
+        expect(completed.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(completed.getNbRetries()).toBe(0);
+    });
+
+    it('runs the whole chain once over the per-step unit sizes and completes every step with its model version', async () => {
+        const { worker } = buildWorker();
+
+        const nbUnits = await worker.processPending();
+
+        expect(nbUnits).toBe(6); // 1 vad slice unit (the stream fits one slice) + 1 windowing unit (all fixed windows) + 4 asr windows
+        const vad = await itemOf(StepKey.Vad);
+        const plan = await itemOf(StepKey.Windowing);
+        const asr = await itemOf(StepKey.Asr);
+        expect(vad.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(plan.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(vad.getModelVersion()).toBe(VadStep.MODEL_VERSION);
+        expect(plan.getModelVersion()).toBe(WindowingStep.MODEL_VERSION);
+        expect(asr.getModelVersion()).toBe(AsrStep.MODEL_VERSION);
+
+        const windows = await asrWindowRepository.findByEncounter(encounter.getUuid());
+        const turns = await persistedTurns();
+        expect(windows.length).toBeGreaterThan(0);
+        expect(turns.map((turn) => turn.windowIndex)).toEqual(windows.map((window) => window.getWindowIndex()));
+    });
+
+    it('resets an orphan Running claim without consuming a retry, then runs the unit', async () => {
+        const asr = await itemOf(StepKey.Asr);
+        asr.setStatus(QueueItemStatus.Running);
+        asr.setNbRetries(2);
+        await orm.em.flush();
+
+        const nbUnits = await buildWorker().worker.processPending();
+
+        expect(nbUnits).toBe(6);
+        expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(asr.getNbRetries()).toBe(2);
+    });
+
+    it('runs the asr unit as soon as its window exists at the cursor, even with the windowing step still pending', async () => {
+        const vad = await itemOf(StepKey.Vad);
+        vad.setStatus(QueueItemStatus.Completed);
+        vad.setProcessingOffset(STREAM_DURATION_MS);
+        await orm.em.persist(AsrWindow.create(encounter.getUuid(), 0, 0, 1000));
+        await orm.em.flush();
+
+        const nbUnits = await buildWorker().worker.processPending();
+
+        // plan had nothing to emit (no speech runs yet): only the asr unit ran
+        expect(nbUnits).toBe(1);
+        const plan = await itemOf(StepKey.Windowing);
+        const asr = await itemOf(StepKey.Asr);
+        expect(plan.getStatus()).toBe(QueueItemStatus.Pending);
+        // the unit ran to completion, but the upstream windowing step is not done: the item stays pending
+        expect(asr.getStatus()).toBe(QueueItemStatus.Pending);
+        expect(asr.getProcessingOffset()).toBe(1);
+        expect(asr.getErrorMessage()).toBe('');
+        expect((await persistedTurns()).map((turn) => turn.windowIndex)).toEqual([0]);
+    });
+
+    it('consults the budget once per asr window: three gentle windows grant three times and owe three pauses', async () => {
+        // the vad and windowing steps are already done: exactly three windows to transcribe
+        const windowsMs = [[0, 1000], [1000, 2000], [2000, 3000]] as const;
+        for (const [index, [startMs, endMs]] of windowsMs.entries()) {
+            await orm.em.persist(AsrWindow.create(encounter.getUuid(), index, startMs, endMs));
+            await orm.em.persist(SpokenPhrase.create(encounter.getUuid(), startMs, endMs, VadStep.MODEL_VERSION));
+        }
+        const vadItem = await itemOf(StepKey.Vad);
+        vadItem.setStatus(QueueItemStatus.Completed);
+        vadItem.setProcessingOffset(STREAM_DURATION_MS);
+        const planItem = await itemOf(StepKey.Windowing);
+        planItem.setStatus(QueueItemStatus.Completed);
+        planItem.setProcessingOffset(windowsMs.length);
+        await orm.em.flush();
+
+        const unitMs = 20000;
+        const clock = new ManualClock();
+        // each window transcription lasts exactly what the test advances: a
+        // 20 s unit in Gentle owes its full duration back as a pause
+        engineRef.current.onWindowTranscribed = () => {
+            clock.advance(unitMs);
+        };
+        const budget = new CountingBudget(
+            new FakeDeviceStateReader(gentleState()),
+            new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+            clock,
+            new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+            makeLogger(),
+        );
+        const worker = new PipelineWorker(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, budget, clock, makeLogger());
+
+        const firstHold = clock.whenHolding();
+        const drained = worker.processPending();
+        const first = await firstHold;
+        const secondHold = clock.whenHolding();
+        clock.advance(first.durationMs); // the first window's pause is paid
+        const second = await secondHold;
+        clock.advance(second.durationMs); // the second window's pause is paid
+        const nbUnits = await drained;
+
+        // one budget call per window: the duty cycle consults the device between
+        // windows, and a waiting answer hands the claim back so the next pick
+        // can run again
+        expect(nbUnits).toBe(3);
+        expect(budget.nbSettlesPerStep.get(StepKey.Asr)).toBe(3);
+        expect(await persistedTurns()).toHaveLength(3);
+        // every window in Gentle owes its full duration back: two pauses were
+        // paid between the windows, the third stays owed for the next pass
+        expect([first, second].map((sleep) => sleep.durationMs)).toEqual([unitMs, unitMs]);
+        expect(clock.getPendingSleeps()).toEqual([]);
+    });
+
+    it('releases the step resources when the pass drains', async () => {
+        const spyStep = new FakeStep(StepKey.Prosody, [], CursorUnit.Ms, 'spy@1', async () => false);
+        const { worker } = buildWorker([spyStep]);
+
+        await worker.processPending();
+
+        expect(spyStep.nbReleaseCalls).toBe(1);
+    });
+
+    it('completes the asr item only once its upstream windowing step completed', async () => {
+        const vad = await itemOf(StepKey.Vad);
+        vad.setStatus(QueueItemStatus.Completed);
+        vad.setProcessingOffset(1000);
+        await orm.em.persist(SpokenPhrase.create(encounter.getUuid(), 0, 1000, VadStep.MODEL_VERSION));
+        await orm.em.flush();
+
+        await buildWorker().worker.processPending();
+
+        expect((await itemOf(StepKey.Windowing)).getStatus()).toBe(QueueItemStatus.Completed);
+        const asr = await itemOf(StepKey.Asr);
+        expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(asr.getProcessingOffset()).toBe(1);
+    });
+
+    it('marks the item failed and consumes one retry per failed attempt until the budget is out', async () => {
+        engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
+        engineRef.current.failFromCall = 1;
+        const { worker } = buildWorker();
+
+        const nbUnits = await worker.processPending();
+
+        // vad + plan succeeded; asr attempted until its retry budget ran out
+        expect(nbUnits).toBe(5);
+        const asr = await itemOf(StepKey.Asr);
+        expect(asr.getStatus()).toBe(QueueItemStatus.Failed);
+        expect(asr.getNbRetries()).toBe(3);
+        expect(asr.getErrorMessage()).toBe('engine killed mid-window');
+        // the first window never checkpointed: nothing was transcribed, the cursor did not move
+        expect(asr.getProcessingOffset()).toBe(0);
+        expect(await persistedTurns()).toEqual([]);
+    });
+
+    it('schedules and runs a step added to the registry later, without redoing anything else', async () => {
+        // the encounter is processed end to end with the three known steps
+        await buildWorker().worker.processPending();
+        const vadItem = await itemOf(StepKey.Vad);
+        const asrItem = await itemOf(StepKey.Asr);
+        const vadOffsetBefore = vadItem.getProcessingOffset();
+        const asrOffsetBefore = asrItem.getProcessingOffset();
+        const expectedTurns = await persistedTurns();
+        expect(expectedTurns.length).toBeGreaterThan(0);
+
+        // a later build registers an enrichment step consuming the asr output: its single unit
+        // is ready once the asr cursor moved, and it completes after it caught up
+        const enrichment = new FakeStep(
+            StepKey.Prosody,
+            [StepKey.Asr],
+            CursorUnit.ClipIndex,
+            'enrich@1',
+            async (encounterId, cursor) => {
+                const asr = await queueItemRepository.findByEncounterAndStep(encounterId, StepKey.Asr);
+
+                return cursor < 1 && (asr?.getProcessingOffset() ?? 0) > 0;
+            },
+        );
+        await new StepQueue(new StepGraph([...buildRealSteps(), enrichment]), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(
+            encounter,
+        );
+        expect(await queueItemRepository.find({ encounterId: encounter.getUuid() })).toHaveLength(4);
+
+        const nbUnits = await buildWorker([enrichment]).worker.processPending();
+
+        // only the added step ran: the processed steps are not processable anymore
+        expect(nbUnits).toBe(1);
+        expect(enrichment.nbRunCalls).toBe(1);
+        const enrichmentItem = await itemOf(StepKey.Prosody);
+        expect(enrichmentItem.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(enrichmentItem.getModelVersion()).toBe('enrich@1');
+        expect(enrichmentItem.getCursorUnit()).toBe(CursorUnit.ClipIndex);
+        // the processed steps were neither re-run nor rewound
+        expect(vadItem.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(vadItem.getProcessingOffset()).toBe(vadOffsetBefore);
+        expect(asrItem.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(asrItem.getProcessingOffset()).toBe(asrOffsetBefore);
+        expect(await persistedTurns()).toEqual(expectedTurns);
+    });
+
+    it('ends with the exact uninterrupted transcript after a mid-window kill and resume', async () => {
+        // reference: the full uninterrupted pass
+        await buildWorker().worker.processPending();
+        const expected = await persistedTurns();
+        expect(expected.length).toBeGreaterThan(1);
+
+        await resetPipelineState();
+
+        // killed run: the process dies inside the asr unit before anything was
+        // checkpointed. The crashed drain carries only vad and windowing - the
+        // asr step is not in its graph, so the asr item stays exactly as the
+        // dead process left it (no requestStop, no clean exit: a crash)
+        const killedEngine = new StepTestEngine(ALL_WINDOW_TEXTS);
+        killedEngine.failFromCall = 1;
+        engineRef.current = killedEngine;
+        const steps = buildRealSteps();
+        const killed = new PipelineWorker(
+            new StepGraph([steps[0] as VadStep, steps[1] as WindowingStep]),
+            queueItemRepository,
+            encounterRepository,
+            new ComputeBudget(
+                new FakeDeviceStateReader(nominalState()),
+                new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+                new ManualClock(),
+                new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            ),
+            new ManualClock(),
+            makeLogger(),
+        );
+        await killed.processPending();
+
+        // the claim is persisted, the unit dies, and the worker catch never runs: the process is gone
+        const asr = await itemOf(StepKey.Asr);
+        asr.setStatus(QueueItemStatus.Running);
+        asr.setErrorMessage('');
+        await orm.em.flush();
+        await expect(
+            (steps[2] as AsrStep).runUnit(
+                encounter.getUuid(),
+                asr.getProcessingOffset(),
+                new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
+                ReservedModels.create(new Map([[AsrStep.MODEL_ID, killedEngine]])),
+                new AbortController().signal,
+            ),
+        ).rejects.toThrow('engine killed mid-window');
+
+        expect(asr.getStatus()).toBe(QueueItemStatus.Running);
+        // the interrupted unit persists nothing
+        expect(await persistedTurns()).toEqual([]);
+
+        // resume: the orphan claim is reset and the drain re-runs the whole asr step
+        const resumeEngine = new StepTestEngine(ALL_WINDOW_TEXTS);
+        engineRef.current = resumeEngine;
+        const nbUnits = await buildWorker().worker.processPending();
+
+        expect(nbUnits).toBe(expected.length);
+        expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(asr.getNbRetries()).toBe(0);
+        expect(asr.getErrorMessage()).toBe('');
+        expect(await persistedTurns()).toEqual(expected);
+        // the killed engine never transcribed a window; the resume re-ran them all
+        expect(killedEngine.calls).toHaveLength(0);
+        expect(resumeEngine.calls).toHaveLength(expected.length);
+    });
+
+    describe('already-transcribed encounter (the pre-pipeline phone)', () => {
+        const seedExistingTranscript = async (): Promise<void> => {
+            // A whole-stream transcript from before the pipeline: the stored JSON carries no windowIndex key.
+            const existingTurns = [
+                { id: 'turn-1', startTime: 0, endTime: 1200, text: 'ancient turn one', speakerLabel: 'unattributed', confidence: 0.9 },
+                { id: 'turn-2', startTime: 1300, endTime: 2600, text: 'ancient turn two', speakerLabel: 'unattributed', confidence: 0.9 },
+            ] as Transcription['speechTurns'];
+            await orm.em.persist(
+                new Transcription({
+                    encounterId: encounter.getUuid(),
+                    modelName: 'whisper-large-v3-turbo-int8',
+                    modelVersion: '8da8w-v2',
+                    speechTurns: existingTurns,
+                }),
+            );
+            await orm.em.flush();
+            // The pre-pipeline items of the old schema were purged by the migration.
+            await orm.em.nativeDelete(QueueItem, {});
+        };
+
+        it('never re-runs a transcribed encounter: the backfill creates the covered steps Completed', async () => {
+            await seedExistingTranscript();
+            const expectedTurns = await persistedTurns();
+            expect(expectedTurns.length).toBe(2);
+
+            await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
+
+            for (const step of [StepKey.Vad, StepKey.Windowing, StepKey.Asr]) {
+                const item = await itemOf(step);
+                expect(item.getStatus()).toBe(QueueItemStatus.Completed);
+                expect(item.getModelVersion()).toBe('whisper-large-v3-turbo-int8@8da8w-v2');
+            }
+
+            const nbUnits = await buildWorker().worker.processPending();
+
+            expect(nbUnits).toBe(0);
+            // The existing turns stay exactly as stored: nothing mixed in, nothing re-run.
+            expect(await persistedTurns()).toEqual(expectedTurns);
+        });
+
+        it('replaces the whole transcript when asr is invalidated on an already-transcribed encounter', async () => {
+            await seedExistingTranscript();
+            const graph = new StepGraph(buildRealSteps());
+            const queue = new StepQueue(graph, queueItemRepository, encounterRepository, ProcessingProfile.default());
+            await queue.ensureQueueForEncounter(encounter);
+
+            await new StepInvalidator(graph, queueItemRepository).invalidateStep(encounter.getUuid(), StepKey.Asr);
+
+            // The chain produced nothing: the whole chain is rewound, the existing
+            // transcript row is gone (the asr clearOutput), the steps re-run from zero.
+            for (const step of [StepKey.Vad, StepKey.Windowing, StepKey.Asr]) {
+                const item = await itemOf(step);
+                expect(item.getStatus()).toBe(QueueItemStatus.Pending);
+                expect(item.getProcessingOffset()).toBe(0);
+                expect(item.getModelVersion()).toBe('');
+            }
+
+            const nbUnits = await buildWorker().worker.processPending();
+
+            expect(nbUnits).toBe(6);
+            const turns = await persistedTurns();
+            expect(turns.length).toBeGreaterThan(0);
+            for (const turn of turns) {
+                expect(turn.windowIndex).not.toBeNull();
+                expect(turn.windowIndex).toBeDefined();
+            }
+            expect((await itemOf(StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+        });
+    });
+});

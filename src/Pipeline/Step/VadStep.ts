@@ -6,28 +6,28 @@ import { PipelineException } from '@/Exception';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { StepKey } from '@/Entity/StepKey';
 import { WhisperTranscriber } from '@/InferenceModel/Asr';
-import type { Vad } from '@/InferenceModel/Model';
+import type { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
-import type { ReservedModels } from '../ComputeBudget/ReservedModels';
+import type { ReservedModels } from '../ModelLoading/ReservedModels';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
-import { AsrInputPull } from '../AsrInputPull';
+import { ResumableRecordingCut } from '../Cut/ResumableRecordingCut';
 import { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
-import type { AsrRunInput } from '../Cut/AsrRunInput';
+import type { CutPhrase } from '../Cut/CutPhrase';
 import { PipelinePhase, PipelineTimings } from '../PipelineTimings';
 import type { Step } from './Step';
 
 /**
- * VadStep - the deferred vad pass: pulls the encrypted recording through the
+ * VadStep - the background vad pass: cuts the encrypted recording through the
  * exact production stack (VadWindowFramer + Silero VAD + AudioCutter) with the
- * pull held open across units (AsrInputPull). One unit covers one audio slice
- * of unitSliceMs (~60 s, calibrated on device), persisting every run the slice
- * closed; the covered audio is the cursor. The pull belongs to ONE encounter:
- * another encounter's unit closes it and the next unit re-opens its own
- * recording. The pass replays from the beginning once per interruption - a
- * fresh pull is deterministic from a fresh VAD state, already persisted runs
+ * cut held open across units (ResumableRecordingCut). One unit covers one audio
+ * slice of unitSliceMs (~60 s, calibrated on device), persisting every run the
+ * slice closed; the covered audio is the cursor. The cut belongs to ONE
+ * encounter: another encounter's unit closes it and the next unit re-opens its
+ * own recording. The pass replays from the beginning once per interruption - a
+ * fresh cut is deterministic from a fresh VAD state, already persisted runs
  * (endMs <= cursor) are skipped, and the final card is identical to an
  * uninterrupted run, to the millisecond.
  */
@@ -50,8 +50,8 @@ export class VadStep implements Step {
         canUseAccelerator: false,
     });
 
-    private pull: AsrInputPull | null = null;
-    private pullEncounterId: string | null = null;
+    private recordingCut: ResumableRecordingCut | null = null;
+    private recordingCutEncounterId: string | null = null;
 
     public constructor(
         private readonly sampleConverter: PcmSampleConverter,
@@ -81,22 +81,22 @@ export class VadStep implements Step {
     ): Promise<number> {
         const vad = models.get<Vad>(VadStep.MODEL_ID);
         const encounter = await this.requireEncounter(encounterId);
-        const pull = await this.getOpenPull(encounter, vad);
+        const recordingCut = await this.getOpenCut(encounter, vad);
         const timings = new PipelineTimings();
         const sliceEndMs = cursor + this.unitSliceMs;
-        const runs: AsrRunInput[] = [];
+        const runs: CutPhrase[] = [];
 
-        while (!pull.isExhausted() && pull.getCoveredMs() < sliceEndMs) {
+        while (!recordingCut.isExhausted() && recordingCut.getCoveredMs() < sliceEndMs) {
             if (signal.aborted) {
                 // aborted: the consumed audio is discarded, the unit persists
-                // nothing and a fresh pull replays the stream deterministically
+                // nothing and a fresh cut replays the stream deterministically
                 await this.releaseResources();
 
                 return cursor;
             }
-            runs.push(...(await pull.pullChunk(timings)));
+            runs.push(...(await recordingCut.cutNextChunk(timings)));
         }
-        runs.push(...(await pull.flushTail(timings)));
+        runs.push(...(await recordingCut.cutRemainder(timings)));
 
         for (const asrInput of runs) {
             if (asrInput.endMs <= cursor) {
@@ -111,7 +111,7 @@ export class VadStep implements Step {
             );
         }
 
-        const newCursor = pull.isExhausted() ? encounter.getTotalDuration() : Math.max(cursor, pull.getCoveredMs());
+        const newCursor = recordingCut.isExhausted() ? encounter.getTotalDuration() : Math.max(cursor, recordingCut.getCoveredMs());
 
         this.logger.debug('[VadStep] unit done', {
             encounterUuid: encounterId,
@@ -124,39 +124,44 @@ export class VadStep implements Step {
         return newCursor;
     }
 
-    /** The open pull of the pass: the worker releases it when the pass stops
+    /** The open cut of the pass: the worker releases it when the pass stops
      * or drains, and the next pass replays from the recording's beginning. */
     public async releaseResources(): Promise<void> {
-        if (this.pull == null) {
+        if (this.recordingCut == null) {
             return;
         }
-        const pull = this.pull;
-        this.pull = null;
-        this.pullEncounterId = null;
-        await pull.close();
+        const recordingCut = this.recordingCut;
+        this.recordingCut = null;
+        this.recordingCutEncounterId = null;
+        await recordingCut.close();
     }
 
     /** The phrase map is rebuilt from the recording, the source of truth: an
-     * invalidation replay releases the open pull, deletes the rows and
-     * re-pulls the whole stream. */
+     * invalidation replay releases the open cut, deletes the rows and
+     * replays the whole stream. */
     public async clearOutput(encounterId: string): Promise<void> {
         await this.releaseResources();
         await this.spokenPhraseRepository.getEntityManager().nativeDelete(SpokenPhrase, { encounterId });
     }
 
-    /** The pull belongs to one encounter: another encounter's unit or a pull
+    /** The cut belongs to one encounter: another encounter's unit or a cut
      * closed by an internal error drops the held one. */
-    private async getOpenPull(encounter: Encounter, vad: Vad): Promise<AsrInputPull> {
-        const isAnotherEncounter = this.pull != null && this.pullEncounterId !== encounter.getUuid();
-        if (isAnotherEncounter || (this.pull?.isClosed() ?? false)) {
+    private async getOpenCut(encounter: Encounter, vad: Vad): Promise<ResumableRecordingCut> {
+        const isAnotherEncounter = this.recordingCut != null && this.recordingCutEncounterId !== encounter.getUuid();
+        if (isAnotherEncounter || (this.recordingCut?.isClosed() ?? false)) {
             await this.releaseResources();
         }
-        if (this.pull == null) {
-            this.pull = await AsrInputPull.open(vad, this.sampleConverter, this.cutterPolicy, this.getEncryptedPathOf(encounter));
-            this.pullEncounterId = encounter.getUuid();
+        if (this.recordingCut == null) {
+            this.recordingCut = await ResumableRecordingCut.open(
+                vad,
+                this.sampleConverter,
+                this.cutterPolicy,
+                this.getEncryptedPathOf(encounter),
+            );
+            this.recordingCutEncounterId = encounter.getUuid();
         }
 
-        return this.pull;
+        return this.recordingCut;
     }
 
     private async requireEncounter(encounterId: string): Promise<Encounter> {

@@ -18,7 +18,7 @@ import { createTestOrm } from '../../helpers/mikroOrm';
 import type { MikroORM } from '@mikro-orm/sql';
 import { PcmSampleConverter } from '@/Math';
 import { VadStep } from '@/Pipeline/Step/VadStep';
-import { ReservedModels } from '@/Pipeline/ComputeBudget/ReservedModels';
+import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
 import { TEST_POLICY, StepTestReader, StepTestVad, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './StepTestHarness';

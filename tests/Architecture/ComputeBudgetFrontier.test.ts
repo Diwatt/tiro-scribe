@@ -2,40 +2,48 @@ import { readFileSync } from 'node:fs';
 import { readdirSync } from 'node:fs';
 
 /**
- * Compute-budget frontier - the pipeline and the steps import from
- * ComputeBudget/ only the guichet class and its answer types: ComputeBudget
- * (with its report), StepNeeds, BudgetAnswer, ComputeTarget and
- * ReservedModels. Every device decision (signals, pace rules, model cache,
- * clocks) lives behind the budget and never crosses. The vocabulary guard
- * keeps the folder's naming clean too: no pacing, policy or choice survives
- * in it - the pace rules decide, the budget carries the decision.
+ * Compute-budget frontier - the pipeline and the steps import from the
+ * budget folders only the guichet classes and their answer types:
+ * ComputeBudget (with its report), StepNeeds, BudgetAnswer, ComputeTarget
+ * and ReservedModels. Every device decision (signals, pace rules, model
+ * cache, clocks) lives behind the budget and never crosses. The vocabulary
+ * guard keeps the folder's naming clean too: no pacing, policy or choice
+ * survives in it - the pace rules decide, the budget carries the decision.
  */
 
 const PIPELINE_SOURCES = [
-    'src/Pipeline/PipelineWorker.ts',
-    'src/Pipeline/StepQueue.ts',
-    'src/Pipeline/StepGraph.ts',
+    'src/Pipeline/Orchestration/PipelineWorker.ts',
+    'src/Pipeline/Orchestration/StepQueue.ts',
+    'src/Pipeline/Orchestration/StepGraph.ts',
     'src/Pipeline/Step/Step.ts',
     'src/Pipeline/Step/AsrStep.ts',
     'src/Pipeline/Step/VadStep.ts',
     'src/Pipeline/Step/WindowingStep.ts',
 ] as const;
 
-const ALLOWED_COMPUTE_BUDGET_IMPORTS = [
+const ALLOWED_BUDGET_IMPORTS = [
     'ComputeBudget/ComputeBudget',
     'ComputeBudget/Data/UnitReport',
     'ComputeBudget/Data/StepNeeds',
     'ComputeBudget/Data/BudgetAnswer',
     'ComputeBudget/Data/ComputeTarget',
-    'ComputeBudget/ReservedModels',
+    'ModelLoading/ReservedModels',
 ] as const;
 
 const violationsOf = (content: string): string[] => {
     const importedLines = content
         .split('\n')
-        .filter((line) => /from '\.\/ComputeBudget\//.test(line) || /from '\.\.\/ComputeBudget\//.test(line) || /from '\.\/DeviceState\//.test(line) || /from '\.\.\/DeviceState\//.test(line));
+        .filter(
+            (line) =>
+                /from '\.\/ComputeBudget\//.test(line) ||
+                /from '\.\.\/ComputeBudget\//.test(line) ||
+                /from '\.\/ModelLoading\//.test(line) ||
+                /from '\.\.\/ModelLoading\//.test(line) ||
+                /from '\.\/DeviceState\//.test(line) ||
+                /from '\.\.\/DeviceState\//.test(line),
+        );
 
-    return importedLines.filter((line) => !ALLOWED_COMPUTE_BUDGET_IMPORTS.some((allowed) => line.includes(allowed)));
+    return importedLines.filter((line) => !ALLOWED_BUDGET_IMPORTS.some((allowed) => line.includes(allowed)));
 };
 
 const FORBIDDEN_WORDS = /pacing|policy|choice/i;
@@ -70,7 +78,7 @@ describe('compute-budget frontier', () => {
     it('flags the leaks the check exists for', () => {
         const offending = [
             "import { PaceRules } from '../ComputeBudget/PaceRules';",
-            "import { ModelCache } from './ComputeBudget/ModelCache';",
+            "import { ModelCache } from './ModelLoading/ModelCache';",
             "import { PaceDecision } from './ComputeBudget/Data/PaceDecision';",
             "import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';",
             "import { RecordingStatus } from '../DeviceState/RecordingStatus';",
@@ -81,6 +89,6 @@ describe('compute-budget frontier', () => {
             expect(violationsOf(source)).not.toEqual([]);
         }
         expect(violationsOf("import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';")).toEqual([]);
-        expect(violationsOf("import type { ReservedModels } from './ComputeBudget/ReservedModels';")).toEqual([]);
+        expect(violationsOf("import type { ReservedModels } from '../ModelLoading/ReservedModels';")).toEqual([]);
     });
 });

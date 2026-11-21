@@ -3,7 +3,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Encounter } from '@/Entity';
 import { EncounterNotFound } from '@/Exception';
-import { PipelineLifecycle, QueueStatus, QueueStatusKind } from '@/Pipeline';
+import { PipelineLifecycle, EncounterProcessingStatus, EncounterProcessingStatusKind } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterDetailSnapshot } from './EncounterDetailSnapshot';
@@ -67,7 +67,7 @@ export class EncounterDetailState {
             // The queue decides the state, never the presence of a transcript
             // row: the asr step writes it window by window.
             const queueItems = await this.queueItemRepository.findByEncounter(uuid);
-            const queueStatus = QueueStatus.derive(queueItems).kind;
+            const queueStatus = EncounterProcessingStatus.fromQueueItems(queueItems).kind;
 
             this.snapshot$.set(new EncounterDetailSnapshot(encounter, speechTurns, queueStatus));
             this.logger.debug('[EncounterDetailState] loaded', {

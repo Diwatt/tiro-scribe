@@ -1,6 +1,6 @@
 /**
  * PipelineRunner tests: the dev runner drives the shared PipelineLifecycle -
- * subscribe to the drain-finished events, wake with the encounter, then
+ * subscribe to the drain-finished events, processNewEncounter with the encounter, then
  * whenIdle - and never opens its own drain, so a dev run can never run a
  * second loop over the app's one. The events carry the unit count.
  */
@@ -19,7 +19,7 @@ const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
 describe('PipelineRunner', () => {
-    it('drains through the lifecycle: subscribe, wake with the encounter then whenIdle', async () => {
+    it('drains through the lifecycle: subscribe, processNewEncounter with the encounter then whenIdle', async () => {
         const therapist = { getUuid: (): string => 'therapist-1' } as Therapist;
         const encounter = { getUuid: (): string => 'encounter-1' } as Encounter;
         const callOrder: string[] = [];
@@ -33,8 +33,8 @@ describe('PipelineRunner', () => {
                     drainListeners.splice(drainListeners.indexOf(listener), 1);
                 };
             }),
-            wake: jest.fn((encounterUuid: string): void => {
-                callOrder.push('wake');
+            processNewEncounter: jest.fn((encounterUuid: string): void => {
+                callOrder.push('processNewEncounter');
                 expect(encounterUuid).toBe('encounter-1');
             }),
             whenIdle: jest.fn(async (): Promise<void> => {
@@ -56,7 +56,7 @@ describe('PipelineRunner', () => {
 
         await runner.run('/audio/session.dat');
 
-        expect(callOrder).toEqual(['subscribe', 'wake', 'whenIdle']);
+        expect(callOrder).toEqual(['subscribe', 'processNewEncounter', 'whenIdle']);
         expect(runner.state$.get().status).toBe('done');
         expect(runner.state$.get().nbUnits).toBe(7);
         expect(runner.state$.get().isLoading).toBe(false);
@@ -65,7 +65,7 @@ describe('PipelineRunner', () => {
 
     it('reports the failure and leaves the lifecycle out when the encounter fails to resolve', async () => {
         const lifecycle = {
-            wake: jest.fn((): void => {}),
+            processNewEncounter: jest.fn((): void => {}),
             whenIdle: jest.fn(async (): Promise<void> => {}),
         } as unknown as PipelineLifecycle;
 
@@ -80,7 +80,7 @@ describe('PipelineRunner', () => {
 
         await runner.run('/audio/session.dat');
 
-        expect(lifecycle.wake).not.toHaveBeenCalled();
+        expect(lifecycle.processNewEncounter).not.toHaveBeenCalled();
         expect(runner.state$.get().status).toBe('failed');
     });
 });

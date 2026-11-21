@@ -1,6 +1,6 @@
 import { PipelineException } from '@/Exception';
-import type { AsrRunInput } from './AsrRunInput';
-import type { AsrRunInputBuilder } from './AsrRunInputBuilder';
+import type { CutPhrase } from './CutPhrase';
+import type { CutPhraseBuilder } from './CutPhraseBuilder';
 import type { AudioPhraseSplitPoint } from './AudioPhraseSplitPoint';
 import type { AudioPhraseVoiceLog } from './AudioPhraseVoiceLog';
 import { AudioPhraseWindow } from './AudioPhraseWindow';
@@ -12,14 +12,14 @@ import { AudioPhraseWindow } from './AudioPhraseWindow';
  * boundaries — bounded by real pauses, or split at its quietest frame when a
  * long phrase outgrows the ASR's frozen input. It opens on the voice onset
  * with its pre-roll padding, grows one VAD window at a time, and flushing it
- * produces one AsrRunInput; closing hands the trailing padding back for the
+ * produces one CutPhrase; closing hands the trailing padding back for the
  * next phrase.
  */
 export class AudioPhrase {
     private endSample = 0;
 
     public constructor(
-        private readonly builder: AsrRunInputBuilder,
+        private readonly builder: CutPhraseBuilder,
         private readonly voiceLog: AudioPhraseVoiceLog,
         private readonly windowSamples: number,
         private readonly sampleRateHz: number,
@@ -38,7 +38,7 @@ export class AudioPhrase {
     }
 
     /** Hands the trailing padding windows back for the next run, then clears the run. */
-    public closeForNextRun(trailingPaddingWindows: number): readonly Float32Array[] {
+    public closeForNextPhrase(trailingPaddingWindows: number): readonly Float32Array[] {
         const paddingWindows = this.builder.copyTailWindows(trailingPaddingWindows);
         this.reset();
 
@@ -47,7 +47,7 @@ export class AudioPhrase {
 
     /** Cuts the run at the last silence frame minus the trailing padding the
         next run keeps, never past the max run. */
-    public cutAtLastSilence(trailingPaddingWindows: number, maxRunMs: number): AsrRunInput | null {
+    public cutAtLastSilence(trailingPaddingWindows: number, maxRunMs: number): CutPhrase | null {
         const endSample = Math.min(
             this.endSample - (this.voiceLog.getNbTrailingSilentWindows() - trailingPaddingWindows) * this.windowSamples,
             this.builder.getFirstStoredStreamSample() + this.toSamples(maxRunMs),
@@ -56,7 +56,7 @@ export class AudioPhrase {
         return this.cutBefore(endSample);
     }
 
-    public flushAll(): AsrRunInput | null {
+    public flushAll(): CutPhrase | null {
         return this.builder.flushAll();
     }
 
@@ -76,7 +76,7 @@ export class AudioPhrase {
 
     /** Splits the run at the quietest frame of the energy search tail; the
         voice log tail stays for the continuation run. */
-    public splitAtQuietestFrame(splitPoint: AudioPhraseSplitPoint): AsrRunInput | null {
+    public splitAtQuietestFrame(splitPoint: AudioPhraseSplitPoint): CutPhrase | null {
         const nbWindows = splitPoint.getNbWindowsBeforeCut(this.getCandidateWindows());
         const asrInput = this.builder.flushThrough(nbWindows);
         this.voiceLog.keepFrom(nbWindows);
@@ -118,7 +118,7 @@ export class AudioPhrase {
         this.voiceLog.appendProbability(speechProbability);
     }
 
-    private cutBefore(endSample: number): AsrRunInput | null {
+    private cutBefore(endSample: number): CutPhrase | null {
         const nbWindows = Math.max(
             0,
             Math.floor((endSample - this.builder.getFirstStoredStreamSample()) / this.windowSamples),

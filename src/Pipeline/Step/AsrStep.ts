@@ -9,20 +9,20 @@ import { StepKey } from '@/Entity/StepKey';
 import { SpeechTurn } from '@/Entity/Transcription';
 import { PipelineException } from '@/Exception';
 import type { AsrEngine, AsrTranscription } from '@/InferenceModel/Asr';
-import { AsrTranscribeOptions } from '@/InferenceModel/Asr';
+import { AsrTranscriptionOptions } from '@/InferenceModel/Asr';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
-import type { ReservedModels } from '../ComputeBudget/ReservedModels';
-import { EncounterRecordingReader } from '../EncounterRecordingReader';
-import type { RecordingSampleReader } from '../RecordingSampleReader';
+import type { ReservedModels } from '../ModelLoading/ReservedModels';
+import { RecordingReaderCache } from '../Recording/RecordingReaderCache';
+import type { RecordingSampleReader } from '../Recording/RecordingSampleReader';
 import type { Step } from './Step';
 
 /**
  * AsrStep - the per-window ASR pass: ONE window per unit (the budget consults
  * the device between windows), over the recording reader held open across the
- * consecutive units of a pass (EncounterRecordingReader, tied to ONE
+ * consecutive units of a pass (RecordingReaderCache, tied to ONE
  * encounter). The carry cursor follows the sequential reads, so a pass
  * decrypts its recording once and the worker releases it when the pass stops
  * or drains. The engine is reserved from the budget (loaded once, kept across
@@ -52,7 +52,7 @@ export class AsrStep implements Step {
     });
 
     public constructor(
-        private readonly heldReader: EncounterRecordingReader,
+        private readonly heldReader: RecordingReaderCache,
         private readonly asrWindowRepository: AsrWindowRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
@@ -85,7 +85,7 @@ export class AsrStep implements Step {
         }
 
         const startSample = Math.round(AudioFormat.getNbSamplesOf(window.getStartMs()));
-        const reader = await this.heldReader.readerFor(encounterId, this.getEncryptedPathOf(encounter), startSample);
+        const reader = await this.heldReader.getReaderFor(encounterId, this.getEncryptedPathOf(encounter), startSample);
         await this.transcribeWindow(encounter, engine, language, reader, window, startSample);
 
         return window.getWindowIndex() + 1;
@@ -134,7 +134,7 @@ export class AsrStep implements Step {
         const startedAt = Date.now();
         const endSample = Math.round(AudioFormat.getNbSamplesOf(window.getEndMs()));
         const samples = await reader.read(startSample, endSample);
-        const transcription = await engine.transcribe(samples, new AsrTranscribeOptions(language));
+        const transcription = await engine.transcribe(samples, new AsrTranscriptionOptions(language));
         const turns = this.buildWindowTurns(window, transcription);
         const identity = engine.getProfile().identity;
         await this.encounterRepository.replaceWindowTurns(
@@ -176,7 +176,7 @@ Container.register(
     AsrStep,
     () =>
         new AsrStep(
-            Container.get(EncounterRecordingReader),
+            Container.get(RecordingReaderCache),
             Container.get(AsrWindowRepository),
             Container.get(EncounterRepository),
             Container.get(AppLogger),

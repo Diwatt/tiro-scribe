@@ -83,7 +83,7 @@ export class PipelineRunner {
             nbUnits += units;
         });
         try {
-            this.lifecycle.wake(encounter.getUuid());
+            this.lifecycle.processNewEncounter(encounter.getUuid());
             await this.lifecycle.whenIdle();
         } finally {
             unsubscribe();

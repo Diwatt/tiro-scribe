@@ -6,7 +6,7 @@ jest.mock('@/Core/Container', () => ({
 }));
 
 import { AppLogger } from '@/Core/AppLogger';
-import { QueueStatusKind } from '@/Pipeline';
+import { EncounterProcessingStatusKind } from '@/Pipeline';
 import type { PipelineLifecycle } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
@@ -93,7 +93,7 @@ describe('EncounterDetailState', () => {
             expect(snapshot.speechTurns[0].speakerLabel).toBe('therapist');
             expect(snapshot.speechTurns[0].text).toBe('How has the week been?');
             expect(snapshot.speechTurns[0].startTime).toBe(134_000);
-            expect(snapshot.queueStatus).toBe(QueueStatusKind.Waiting);
+            expect(snapshot.queueStatus).toBe(EncounterProcessingStatusKind.Waiting);
         });
 
         it('keeps empty turns when the encounter has no transcription yet', async () => {
@@ -105,7 +105,7 @@ describe('EncounterDetailState', () => {
 
             const snapshot = state.snapshot$.get();
             expect(snapshot.speechTurns).toHaveLength(0);
-            expect(snapshot.queueStatus).toBe(QueueStatusKind.Waiting);
+            expect(snapshot.queueStatus).toBe(EncounterProcessingStatusKind.Waiting);
             expect(snapshot.error).toBeNull();
             expect(snapshot.isLoading).toBe(false);
         });
@@ -123,7 +123,7 @@ describe('EncounterDetailState', () => {
             const state = buildState();
             await state.load(ENCOUNTER_UUID);
 
-            expect(state.snapshot$.get().queueStatus).toBe(QueueStatusKind.Processing);
+            expect(state.snapshot$.get().queueStatus).toBe(EncounterProcessingStatusKind.Processing);
         });
 
         it('a fully completed queue shows the encounter transcribed', async () => {
@@ -138,7 +138,7 @@ describe('EncounterDetailState', () => {
 
             await state.load(ENCOUNTER_UUID);
 
-            expect(state.snapshot$.get().queueStatus).toBe(QueueStatusKind.Transcribed);
+            expect(state.snapshot$.get().queueStatus).toBe(EncounterProcessingStatusKind.Transcribed);
         });
 
         it('reports a missing encounter as a snapshot error', async () => {
@@ -171,7 +171,7 @@ describe('EncounterDetailState', () => {
             ]);
             const state = buildState();
             await state.load(ENCOUNTER_UUID);
-            expect(state.snapshot$.get().queueStatus).toBe(QueueStatusKind.Processing);
+            expect(state.snapshot$.get().queueStatus).toBe(EncounterProcessingStatusKind.Processing);
 
             // the drain finishes while the fiche stays open: the same queue now reads completed
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([
@@ -182,7 +182,7 @@ describe('EncounterDetailState', () => {
             drainFinishedListener?.(0);
             await tick();
 
-            expect(state.snapshot$.get().queueStatus).toBe(QueueStatusKind.Transcribed);
+            expect(state.snapshot$.get().queueStatus).toBe(EncounterProcessingStatusKind.Transcribed);
             expect(state.snapshot$.get().isLoading).toBe(false);
         });
 

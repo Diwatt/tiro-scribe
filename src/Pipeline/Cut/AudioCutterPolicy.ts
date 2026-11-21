@@ -84,7 +84,7 @@ export class AudioCutterPolicy {
 
     /** Ranks candidate cut frames for the energy split: a non-voiced frame
      * beats any voiced frame at equal loudness. */
-    public frameScore(rootMeanSquare: number, isVoiced: boolean): number {
+    public getFrameScore(rootMeanSquare: number, isVoiced: boolean): number {
         return rootMeanSquare + (isVoiced ? this.voicedEnergyPenalty : 0);
     }
 }
