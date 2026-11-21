@@ -144,7 +144,7 @@ export class EncounterRecorder {
         await this.encounterRepository.updateStatus(encounter, EncounterStatus.ToProcess, durationMs);
         this.disposeRecorder();
         this.recordingStatus.markRecordingStopped();
-        this.pipeline.wake(encounter.getUuid());
+        this.pipeline.processNewEncounter(encounter.getUuid());
 
         return filePath;
     }

@@ -2,7 +2,7 @@ import type { CursorUnit } from '@/Entity/CursorUnit';
 import type { StepKey } from '@/Entity/StepKey';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import type { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
-import type { ReservedModels } from '../ComputeBudget/ReservedModels';
+import type { ReservedModels } from '../ModelLoading/ReservedModels';
 
 /**
  * Step - the contract one pipeline step implements (docs/plan-pipeline-

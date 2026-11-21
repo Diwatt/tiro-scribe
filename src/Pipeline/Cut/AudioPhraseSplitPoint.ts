@@ -30,7 +30,7 @@ export class AudioPhraseSplitPoint {
         let bestFrame = nbWindows - 1;
         let bestScore = Number.POSITIVE_INFINITY;
         for (let frame = searchStart; frame < nbWindows; frame += 1) {
-            const score = this.policy.frameScore(
+            const score = this.policy.getFrameScore(
                 AudioPhraseSplitPoint.getRootMeanSquare(storedWindows[frame].samples),
                 storedWindows[frame].isVoiced,
             );

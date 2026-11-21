@@ -24,8 +24,8 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
-import { EncounterRecordingReader } from '@/Pipeline/EncounterRecordingReader';
-import { ReservedModels } from '@/Pipeline/ComputeBudget/ReservedModels';
+import { RecordingReaderCache } from '@/Pipeline/Recording/RecordingReaderCache';
+import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { MikroORM } from '@mikro-orm/sql';
@@ -98,7 +98,7 @@ describe('AsrStep', () => {
 
     const makeStep = (): AsrStep =>
         new AsrStep(
-            new EncounterRecordingReader(new PcmSampleConverter()),
+            new RecordingReaderCache(new PcmSampleConverter()),
             asrWindowRepository,
             encounterRepository,
             makeLogger(),

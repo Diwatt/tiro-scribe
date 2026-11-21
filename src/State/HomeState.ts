@@ -12,14 +12,14 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { ExecutorCollection } from '@/InferenceModel/Download/ExecutorCollection';
-import { Setup } from '@/InferenceModel/Setup';
+import { ActiveModelDownloads } from '@/InferenceModel/Installation/ActiveModelDownloads';
+import { Installer } from '@/InferenceModel/Installation/Installer';
 import { PipelineLifecycle } from '@/Pipeline';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { WifiVerifier } from '@/Service/WifiVerifier';
 
 export class HomeState {
-    public readonly executors: Observable<ExecutorCollection> = observable(new ExecutorCollection());
+    public readonly executors: Observable<ActiveModelDownloads> = observable(new ActiveModelDownloads());
     public readonly setupModalVisible: Observable<boolean> = observable(false);
     public readonly setupBannerVisible: Observable<boolean> = observable(false);
     public readonly downloadSizeMB: Observable<number> = observable(0);
@@ -35,7 +35,7 @@ export class HomeState {
     public constructor(
         private readonly logger: AppLogger,
         private readonly appRouter: AppRouter,
-        private readonly modelSetup: Setup,
+        private readonly modelSetup: Installer,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly pipelineLifecycle: PipelineLifecycle,
     ) {
@@ -86,7 +86,7 @@ export class HomeState {
      * Check if all required models are already downloaded.
      */
     public async isAllModelsReady(): Promise<boolean> {
-        return this.modelSetup.isSetup();
+        return this.modelSetup.isInstalled();
     }
 
     /**
@@ -196,7 +196,7 @@ Container.register(
         new HomeState(
             Container.get(AppLogger),
             Container.get(AppRouter),
-            Container.get(Setup),
+            Container.get(Installer),
             Container.get(QueueItemRepository),
             Container.get(PipelineLifecycle),
         ),

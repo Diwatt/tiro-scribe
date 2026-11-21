@@ -56,7 +56,7 @@ describe('EncounterRecorder', () => {
         recordingStatus = new RecordingStatus();
         encounterRepository = makeEncounterRepository();
         therapistRepository = { findCurrent: jest.fn(async (): Promise<Therapist | null> => new Therapist({})) } as unknown as TherapistRepository;
-        pipeline = { pauseForRecording: jest.fn(), wake: jest.fn((): void => {}) } as unknown as PipelineLifecycle;
+        pipeline = { pauseForRecording: jest.fn(), processNewEncounter: jest.fn((): void => {}) } as unknown as PipelineLifecycle;
         recorder = new EncounterRecorder(
             encounterRepository,
             therapistRepository,
@@ -91,14 +91,14 @@ describe('EncounterRecorder', () => {
         expect(filePath).toBe('/audio/session.dat');
         expect(encounterRepository.updateStatus).toHaveBeenCalledWith(expect.anything(), EncounterStatus.ToProcess, 5000);
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
-        expect(pipeline.wake).toHaveBeenCalledWith(encounterUuid);
+        expect(pipeline.processNewEncounter).toHaveBeenCalledWith(encounterUuid);
     });
 
     it('stop without a recording throws and leaves the flag untouched', async () => {
         await expect(recorder.stop(0)).rejects.toThrow(NoActiveRecordingError);
 
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
-        expect(pipeline.wake).not.toHaveBeenCalled();
+        expect(pipeline.processNewEncounter).not.toHaveBeenCalled();
     });
 
     it('cleanup resets the flag', async () => {

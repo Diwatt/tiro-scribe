@@ -1,0 +1,49 @@
+import type { Vad } from '@/InferenceModel/Vad';
+import type { PcmSampleConverter } from '@/Math';
+import { ResumableRecordingCut } from './ResumableRecordingCut';
+import type { CutPhrase } from './CutPhrase';
+import type { AudioCutterPolicy } from './AudioCutterPolicy';
+import type { PipelineTimings } from '../PipelineTimings';
+
+/**
+ * RecordingCutter - the shared cut path of every pass: opens the encrypted
+ * recording, decrypts and converts chunks, frames them into VAD windows and
+ * hands out each CutPhrase the AudioCutter closes. Two lifecycles over the
+ * same stack: cutAll() is the one-shot generator of the live passes (always
+ * closed, even when the consumer stops early), open() is the open cut of
+ * the background pass (ResumableRecordingCut, held across units, closed by its owner).
+ * The caller owns the PipelineTimings it passes in (decrypt, convert, vad and
+ * cut are tracked here; pass a throwaway instance when not tracked).
+ */
+export class RecordingCutter {
+    public constructor(
+        private readonly vad: Vad,
+        private readonly sampleConverter: PcmSampleConverter,
+        private readonly cutterPolicy: AudioCutterPolicy,
+    ) {}
+
+    /** The open cut of one recording: the background pass holds it across units
+        and closes it when the pass stops or drains. */
+    public async open(encryptedPath: string): Promise<ResumableRecordingCut> {
+        return ResumableRecordingCut.open(this.vad, this.sampleConverter, this.cutterPolicy, encryptedPath);
+    }
+
+    /** Cuts the whole recording through the VAD framing pipeline and
+        yields every CutPhrase the cutter closes; the reader is always
+        closed, even when the consumer stops early. */
+    public async *cutAll(encryptedPath: string, timings: PipelineTimings): AsyncGenerator<CutPhrase> {
+        const recordingCut = await this.open(encryptedPath);
+        try {
+            while (!recordingCut.isExhausted()) {
+                for (const asrInput of await recordingCut.cutNextChunk(timings)) {
+                    yield asrInput;
+                }
+            }
+            for (const asrInput of await recordingCut.cutRemainder(timings)) {
+                yield asrInput;
+            }
+        } finally {
+            await recordingCut.close();
+        }
+    }
+}

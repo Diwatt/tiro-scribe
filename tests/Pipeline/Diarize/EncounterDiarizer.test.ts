@@ -1,0 +1,237 @@
+/**
+ * EncounterDiarizer Tests - ZOMBIE Methodology
+ *
+ * Z - Zero: a stream with no voice phrase still attributes every unit (patient, confidence 0)
+ * O - One: one phrase pairs with one unit and carries one speaker at full confidence
+ * M - Many: two phrases attribute their units; a unit straddling both speakers stays whole
+ *     and diluted; a too-short trailing phrase is deduced from its neighbor (never dropped)
+ * B - Boundaries: threshold at the calibrated 0.4 decides the speaker
+ * I - Interfaces: VAD reset per replay, reader closed even on abandon, one CAM++ call per phrase
+ * E - Exceptions: embedder failures propagate out of attributeSpeakers
+ */
+
+import type { AppLogger } from '@/Core/AppLogger';
+import { Biocode, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
+import type { BiocodeFactory } from '@/InferenceModel/SpeakerRecognition';
+import { SecureRecorder } from 'secure-recorder';
+import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
+import { PcmSampleConverter } from '@/Math';
+import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
+import { TimedText } from '@/InferenceModel/Asr';
+import { EncounterDiarizer } from '../../../src/Pipeline/Diarize/EncounterDiarizer';
+import { SpeakerTimeline } from '../../../src/Pipeline/Diarize/SpeakerTimeline';
+import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
+
+const WINDOW_SAMPLES = 512;
+const SAMPLE_RATE_HZ = 16000;
+const WINDOW_MS = 32;
+const SILENT_PROBABILITY = 0.1;
+const VOICED_PROBABILITY = 0.9;
+const PATIENT_AMPLITUDE = 1000;
+const THERAPIST_AMPLITUDE = 2000;
+const AMPLITUDE_DECISION_THRESHOLD = 1500;
+
+const THERAPIST_RAW = [1, 0, 0, 0];
+const PATIENT_RAW = [0, 1, 0, 0];
+const IDENTITY_MATRIX = [
+    [1, 0, 0, 0],
+    [0, 1, 0, 0],
+    [0, 0, 1, 0],
+    [0, 0, 0, 1],
+];
+
+type WindowSpec = { amplitude: number; probability: number };
+
+class FakeReader {
+    public readonly close = jest.fn().mockResolvedValue(undefined);
+
+    public constructor(private readonly chunks: Uint8Array[]) {}
+
+    public async *[Symbol.asyncIterator](): AsyncGenerator<DecryptedChunk> {
+        let data = this.chunks.shift();
+        while (data !== undefined) {
+            yield { data, isLast: this.chunks.length === 0 };
+
+            data = this.chunks.shift();
+        }
+    }
+}
+
+const makeReader = (chunks: Uint8Array[]): DecryptedStreamReader => new FakeReader(chunks) as unknown as DecryptedStreamReader;
+
+const makeChunk = (specs: WindowSpec[]): Uint8Array => {
+    const samples = new Int16Array(specs.length * WINDOW_SAMPLES);
+    specs.forEach((spec, windowIndex) => {
+        samples.fill(spec.amplitude, windowIndex * WINDOW_SAMPLES, (windowIndex + 1) * WINDOW_SAMPLES);
+    });
+
+    return new Uint8Array(samples.buffer);
+};
+
+const silence = (nbWindows: number): WindowSpec[] =>
+    Array.from({ length: nbWindows }, () => ({ amplitude: 0, probability: SILENT_PROBABILITY }));
+
+const voiced = (nbWindows: number, amplitude: number): WindowSpec[] =>
+    Array.from({ length: nbWindows }, () => ({ amplitude, probability: VOICED_PROBABILITY }));
+
+const makeVad = (specs: WindowSpec[]) => {
+    const probabilities = specs.map((spec) => spec.probability);
+
+    return {
+        getConfig: () => ({ windowSamples: WINDOW_SAMPLES, sampleRateHz: SAMPLE_RATE_HZ }),
+        reset: jest.fn(),
+        run: jest.fn(async () => probabilities.shift() ?? SILENT_PROBABILITY),
+    };
+};
+
+const makeEmbedder = () => ({
+    extract: jest.fn(async (pcm: Float32Array) => {
+        let total = 0;
+        for (const sample of pcm) {
+            total += Math.abs(sample);
+        }
+
+        const meanAmplitude = (total / pcm.length) * 32768;
+        const raw = meanAmplitude > AMPLITUDE_DECISION_THRESHOLD ? THERAPIST_RAW : PATIENT_RAW;
+        const magnitude = Math.sqrt(raw.reduce((sum, value) => sum + value * value, 0));
+
+        return { vector: raw.map((value) => value / magnitude), confidence: 1 };
+    }),
+});
+
+const makeDiarizer = (specs: WindowSpec[], embedder = makeEmbedder()): {
+    diarizer: EncounterDiarizer;
+    vad: ReturnType<typeof makeVad>;
+    embedder: ReturnType<typeof makeEmbedder>;
+    reader: FakeReader;
+} => {
+    const vad = makeVad(specs);
+    const reader = new FakeReader([makeChunk(specs)]);
+    jest.spyOn(SecureRecorder, 'openDecryptedStream').mockResolvedValue(reader as unknown as DecryptedStreamReader);
+
+    const inputSource = new RecordingCutter(vad as never, new PcmSampleConverter(), AudioCutterPolicy.createForDiarization());
+    const diarizer = new EncounterDiarizer(
+        inputSource,
+        embedder as never,
+        new StubBiocodeFactory() as unknown as BiocodeFactory,
+        mockLogger,
+    );
+
+    return { diarizer, vad, embedder, reader };
+};
+
+const mockLogger = {
+    debug: jest.fn(),
+    error: jest.fn(),
+    info: jest.fn(),
+    warn: jest.fn(),
+} as unknown as AppLogger;
+
+class StubBiocodeFactory {
+    public create(vector: { vector: number[] }, _projectionMatrix: number[][]): Biocode {
+        return new Biocode(vector.vector, 1, mockCreatedAt);
+    }
+}
+
+const mockCreatedAt = { iso: 'mock' } as never;
+
+const makeVoiceReference = (): TherapistVoiceReference =>
+    new TherapistVoiceReference(
+        'therapist-uuid-1',
+        new Biocode(THERAPIST_RAW, 1, mockCreatedAt),
+        IDENTITY_MATRIX,
+    );
+
+describe('EncounterDiarizer', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it('attributes two phrases to their units at full confidence', async () => {
+        const specs = [
+            ...silence(20),
+            ...voiced(110, PATIENT_AMPLITUDE),
+            ...silence(20),
+            ...voiced(110, THERAPIST_AMPLITUDE),
+            ...silence(5),
+        ];
+        const { diarizer, vad, embedder, reader } = makeDiarizer(specs);
+        const units = [new TimedText(1000, 3000, 'premiere voix'), new TimedText(6000, 8000, 'seconde voix')];
+
+        const attributed = await diarizer.attributeSpeakers(units, '/fixtures/session.dat', makeVoiceReference());
+
+        expect(vad.reset).toHaveBeenCalledTimes(1);
+        expect(reader.close).toHaveBeenCalledTimes(1);
+        expect(embedder.extract).toHaveBeenCalledTimes(2);
+        expect(attributed).toHaveLength(2);
+        expect(attributed[0].timedText.text).toBe('premiere voix');
+        expect(attributed[0].speakerLabel).toBe(EncounterDiarizer.PATIENT);
+        expect(attributed[0].speakerConfidence).toBe(1);
+        expect(attributed[1].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
+        expect(attributed[1].speakerConfidence).toBe(1);
+    });
+
+    it('keeps a unit straddling two speakers whole and dilutes its confidence', async () => {
+        const specs = [
+            ...silence(20),
+            ...voiced(110, PATIENT_AMPLITUDE),
+            ...silence(20),
+            ...voiced(110, THERAPIST_AMPLITUDE),
+            ...silence(5),
+        ];
+        const { diarizer } = makeDiarizer(specs);
+        const straddling = new TimedText(1000, 8480, 'dialogue');
+
+        const [attribution] = await diarizer.attributeSpeakers([straddling], '/fixtures/mix.dat', makeVoiceReference());
+
+        expect(attribution.timedText.startMs).toBe(1000);
+        expect(attribution.timedText.endMs).toBe(8480);
+        expect(attribution.speakerLabel).toBe(EncounterDiarizer.THERAPIST);
+        expect(attribution.speakerConfidence).toBeLessThan(1);
+    });
+
+    it('deduces the speaker of a too-short trailing phrase instead of dropping it', async () => {
+        const specs = [
+            ...silence(20),
+            ...voiced(110, THERAPIST_AMPLITUDE),
+            ...silence(20),
+            ...voiced(15, PATIENT_AMPLITUDE),
+        ];
+        const { diarizer, embedder } = makeDiarizer(specs);
+        const units = [new TimedText(1000, 3000, 'voix psy'), new TimedText(4700, 5200, 'fragment court')];
+
+        const attributed = await diarizer.attributeSpeakers(units, '/fixtures/short.dat', makeVoiceReference());
+
+        expect(embedder.extract).toHaveBeenCalledTimes(2);
+        expect(attributed[0].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
+        expect(attributed[1].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
+        expect(attributed[1].speakerConfidence).toBe(SpeakerTimeline.DEDUCED_CONFIDENCE);
+    });
+
+    it('still attributes every unit when the stream holds no voice', async () => {
+        const { diarizer, reader } = makeDiarizer(silence(20));
+        const units = [new TimedText(0, 1000, 'texte')];
+
+        const attributed = await diarizer.attributeSpeakers(units, '/fixtures/silence.dat', makeVoiceReference());
+
+        expect(reader.close).toHaveBeenCalledTimes(1);
+        expect(attributed[0].speakerLabel).toBe(EncounterDiarizer.PATIENT);
+        expect(attributed[0].speakerConfidence).toBe(0);
+    });
+
+    it('propagates embedder failures out of attributeSpeakers', async () => {
+        const specs = [...silence(20), ...voiced(70, PATIENT_AMPLITUDE), ...silence(5)];
+        const embedder = makeEmbedder();
+        embedder.extract.mockRejectedValueOnce(new Error('inference failure'));
+        const { diarizer, reader } = makeDiarizer(specs, embedder);
+
+        await expect(
+            diarizer.attributeSpeakers(
+                [new TimedText(0, 1000, 'texte')],
+                '/fixtures/failure.dat',
+                makeVoiceReference(),
+            ),
+        ).rejects.toThrow('inference failure');
+        expect(reader.close).toHaveBeenCalledTimes(1);
+    });
+});

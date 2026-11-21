@@ -15,7 +15,7 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { StepKey } from '@/Entity/StepKey';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Therapist } from '@/Entity/Therapist';
-import type { Setup } from '@/InferenceModel/Setup';
+import type { Installer } from '@/InferenceModel/Installation/Installer';
 import { PipelineLifecycle } from '@/Pipeline';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { HomeState } from '@/State/HomeState';
@@ -61,7 +61,7 @@ describe('HomeState', () => {
         homeState = new HomeState(
             makeLogger(),
             {} as AppRouter,
-            {} as Setup,
+            {} as Installer,
             queueItemRepository,
             lifecycle,
         );
