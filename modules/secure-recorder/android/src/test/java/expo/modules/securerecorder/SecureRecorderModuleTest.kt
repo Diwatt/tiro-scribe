@@ -274,13 +274,14 @@ class SecureRecorderModuleTest {
   }
 
   @Test
-  fun `stop returns the file path and emits a stopped event with the user_stopped reason`() {
+  fun `stop returns the file path, the measured duration and emits a stopped event with the user_stopped reason`() {
     startModuleSession()
     emittedEvents.clear()
 
-    val filePath = module.stop()
+    val recordedAudio = module.stop()
 
-    assertEquals("/data/out.dat", filePath)
+    assertEquals("/data/out.dat", recordedAudio.filePath)
+    assertEquals(2_000L, recordedAudio.measuredDurationMs)
     assertEquals(1, emittedEvents.size)
     val event = emittedEvents.first()
     assertEquals("onRecordingStatusChanged", event.first)
@@ -332,14 +333,15 @@ class SecureRecorderModuleTest {
   }
 
   @Test
-  fun `pause returns the file path and emits a paused event`() {
+  fun `pause returns the file path, the measured duration and emits a paused event`() {
     startModuleSession()
-    every { mockSession.pause() } returns "/data/out.dat"
-    emittedEvents.clear()
+    every { mockSession.pause() } returns Session.RecordedAudio(filePath = "/data/out.dat", measuredDurationMs = 1_000L)
 
-    val filePath = module.pause()
+    val recordedAudio = module.pause()
 
-    assertEquals("/data/out.dat", filePath)
+    assertEquals("/data/out.dat", recordedAudio.filePath)
+    assertEquals(1_000L, recordedAudio.measuredDurationMs)
+
     assertEquals(1, emittedEvents.size)
     val event = emittedEvents.first()
     assertEquals("paused", event.second["state"])
@@ -434,7 +436,7 @@ class SecureRecorderModuleTest {
 
   private fun startModuleSession(paused: Boolean = false) {
     every { mockSession.start(any()) } returns "/data/out.dat"
-    every { mockSession.stop() } returns "/data/out.dat"
+    every { mockSession.stop() } returns Session.RecordedAudio(filePath = "/data/out.dat", measuredDurationMs = 2_000L)
     every { mockSession.getInfo() } returns Session.SessionInfo("session-1", "/data/out.dat", !paused)
     module.start("session-1")
     if (!paused) {

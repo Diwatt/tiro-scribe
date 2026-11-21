@@ -51,6 +51,19 @@ class EncryptionStreamTest {
   }
 
   @Test
+  fun `plaintext byte count tracks every written byte across chunk boundaries and close`() {
+    encryptionStream.initialize()
+    assertEquals(0L, encryptionStream.getPlaintextByteCount())
+
+    encryptionStream.write(ByteArray(700) { 0x11 })
+    encryptionStream.write(ByteArray(700) { 0x22 })
+    assertEquals("Bytes still buffered count as written", 1400L, encryptionStream.getPlaintextByteCount())
+
+    encryptionStream.close()
+    assertEquals(1400L, encryptionStream.getPlaintextByteCount())
+  }
+
+  @Test
   fun `initialize creates output file with the v2 header`() {
     assertFalse("File should not exist initially", outputFile.exists())
 

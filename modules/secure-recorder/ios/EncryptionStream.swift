@@ -33,6 +33,7 @@ class EncryptionStream {
   private var fileUuid = Data()
   private var blockIndex = 0
   private var isTerminated = false
+  private var plaintextByteCount = 0
 
   private static let encryptionChunkSize = 16 * 1024 // 16KB
 
@@ -88,6 +89,7 @@ class EncryptionStream {
     }
 
     inputBuffer.append(data)
+    plaintextByteCount += data.count
 
     if inputBuffer.count >= Self.encryptionChunkSize {
       try flushBufferToDisk(isLast: false)
@@ -127,6 +129,11 @@ class EncryptionStream {
     isTerminated = true
     fileHandle?.closeFile()
     fileHandle = nil
+  }
+
+  /// Plaintext bytes written so far: the audio duration the file actually carries.
+  internal func getPlaintextByteCount() -> Int {
+    return plaintextByteCount
   }
 
   private func flushBufferToDisk(isLast: Bool) throws {

@@ -91,7 +91,7 @@ export class AudioRecording {
         this.logger.debug('⏸️ [AudioRecording] pause called');
 
         try {
-            await this.recorder.pause(this.durationMs.get());
+            await this.recorder.pause();
             this.stopDurationTicker();
             this.isPaused.set(true);
 
@@ -139,7 +139,7 @@ export class AudioRecording {
             this.stopDurationTicker();
 
             const finalDuration = this.durationMs.get();
-            const filePath = await this.recorder.stop(finalDuration);
+            const filePath = await this.recorder.stop();
 
             this.state.set(RecorderState.Stopped);
             this.isPaused.set(false);

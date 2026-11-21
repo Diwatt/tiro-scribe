@@ -19,7 +19,12 @@ class AudioConfig {
   internal let sampleRate: Double = 16000.0
   internal let channelCount: Int = 1
   internal let bitDepth: Int = 16
-  
+
+  /// Plaintext bytes captured per second at the capture format (16 kHz mono 16-bit).
+  internal var bytesPerSecond: Int {
+    Int(sampleRate) * (bitDepth / 8)
+  }
+
   internal lazy var bufferSize: Int = {
     // Calculate reasonable buffer size for 16kHz audio
     // Target: ~10ms buffer (160 frames at 16kHz)

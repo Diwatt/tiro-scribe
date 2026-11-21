@@ -54,13 +54,13 @@ export class VoiceCalibrationRecorder {
             // record for the requested duration
             await Timer.sleep(durationMs);
 
-            const encryptedFilePath = await recorder.stop();
-            this.logger.info('[VoiceCalibrationRecorder] recording stopped', { sessionId, encryptedFilePath });
+            const recordedAudio = await recorder.stop();
+            this.logger.info('[VoiceCalibrationRecorder] recording stopped', { sessionId, filePath: recordedAudio.filePath });
 
-            this._lastEncryptedFilePath = encryptedFilePath;
-            this._lastDurationMs = durationMs;
+            this._lastEncryptedFilePath = recordedAudio.filePath;
+            this._lastDurationMs = recordedAudio.measuredDurationMs;
 
-            return encryptedFilePath;
+            return recordedAudio.filePath;
         } catch (error: unknown) {
             this.logger.error('Voice calibration capture failed.', {
                 sessionId,

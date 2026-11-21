@@ -10,4 +10,7 @@ interface EncryptionStreamInterface {
   fun write(data: ByteArray)
   fun flush()
   fun close()
+
+  /** Plaintext bytes written so far: the audio duration the file actually carries. */
+  fun getPlaintextByteCount(): Long
 }

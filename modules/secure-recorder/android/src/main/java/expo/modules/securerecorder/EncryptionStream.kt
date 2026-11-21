@@ -43,6 +43,7 @@ class EncryptionStream(
   private lateinit var fileUuid: ByteArray
   private var blockIndex = 0
   private var isTerminated = false
+  private var plaintextByteCount = 0L
 
   companion object {
     private const val ENCRYPTION_CHUNK_SIZE = 16 * 1024 // 16KB
@@ -90,6 +91,7 @@ class EncryptionStream(
     check(::fileOutputStream.isInitialized) { "Encryption stream not initialized" }
 
     inputBuffer.write(data)
+    plaintextByteCount += data.size
 
     if (inputBuffer.size() >= ENCRYPTION_CHUNK_SIZE) {
       flushBufferToDisk(isLast = false)
@@ -126,6 +128,11 @@ class EncryptionStream(
     } catch (e: Exception) {
       // Already closed, ignore
     }
+  }
+
+  /** Plaintext bytes written so far: the audio duration the file actually carries. */
+  override fun getPlaintextByteCount(): Long {
+    return plaintextByteCount
   }
 
   private fun flushBufferToDisk(isLast: Boolean) {

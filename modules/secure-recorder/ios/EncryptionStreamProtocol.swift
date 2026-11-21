@@ -10,6 +10,9 @@ internal protocol EncryptionStreamProtocol {
   func write(data: Data) throws
   func flush() throws
   func close()
+
+  /// Plaintext bytes written so far: the audio duration the file actually carries.
+  func getPlaintextByteCount() -> Int
 }
 
 extension EncryptionStream: EncryptionStreamProtocol {}

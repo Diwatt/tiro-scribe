@@ -8,4 +8,4 @@ export { RecorderState } from './RecorderState';
 export { SecureRecorder, SecureRecorder as default } from './SecureRecorder';
 export type { DecryptedChunk, RecordingStatus } from './SecureRecorderModule';
 export { StopReason } from './StopReason';
-export type { SecureRecorderError } from './Type';
+export type { SecureRecorderError, RecordedAudio } from './Type';

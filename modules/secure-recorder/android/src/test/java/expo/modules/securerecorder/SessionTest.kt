@@ -103,9 +103,9 @@ class SessionTest {
   fun `stop on a never started session returns the file path without touching audio or encryption`() {
     val session = createSession()
 
-    val filePath = session.stop()
+    val recordedAudio = session.stop()
 
-    assertEquals(outputFile.absolutePath, filePath)
+    assertEquals(outputFile.absolutePath, recordedAudio.filePath)
     verify(exactly = 0) { mockAudioRecord.state }
     verify(exactly = 0) { mockEncryptionStream.close() }
     assertFalse(session.recordingTimer.isActive)
@@ -267,13 +267,34 @@ class SessionTest {
   // MARK: - Stop
 
   @Test
-  fun `stop returns the output file path`() {
+  fun `stop reports the file path and the measured duration of the plaintext the stream wrote`() {
+    every { mockEncryptionStream.getPlaintextByteCount() } returns 64_000L
     val session = createSession()
     session.start("test-alias")
 
-    val filePath = session.stop()
+    val recordedAudio = session.stop()
 
-    assertEquals(outputFile.absolutePath, filePath)
+    assertEquals(outputFile.absolutePath, recordedAudio.filePath)
+    assertEquals(2_000L, recordedAudio.measuredDurationMs)
+  }
+
+  @Test
+  fun `stop measures the plaintext accumulated across pause and resume`() {
+    var plaintextByteCount = 0L
+    every { mockEncryptionStream.getPlaintextByteCount() } answers { plaintextByteCount }
+    val session = createSession()
+    session.start("test-alias")
+    plaintextByteCount = 32_000L
+
+    val recordedAudio = session.pause()
+
+    assertEquals("pause reports the duration written so far", 1_000L, recordedAudio.measuredDurationMs)
+    plaintextByteCount = 96_000L
+    session.resume()
+
+    val recordedAudioAtStop = session.stop()
+
+    assertEquals("The counter read at stop covers everything written before the pause", 3_000L, recordedAudioAtStop.measuredDurationMs)
   }
 
   @Test
@@ -338,9 +359,9 @@ class SessionTest {
     session.start("test-alias")
     session.stop()
 
-    val filePath = session.stop()
+    val recordedAudio = session.stop()
 
-    assertEquals(outputFile.absolutePath, filePath)
+    assertEquals(outputFile.absolutePath, recordedAudio.filePath)
     assertFalse(session.recordingTimer.isActive)
   }
 
@@ -350,9 +371,9 @@ class SessionTest {
     session.start("test-alias")
     session.pause()
 
-    val filePath = session.stop()
+    val recordedAudio = session.stop()
 
-    assertEquals(outputFile.absolutePath, filePath)
+    assertEquals(outputFile.absolutePath, recordedAudio.filePath)
     verify(exactly = 1) { mockEncryptionStream.close() }
     verify(exactly = 1) { mockEncryptionStream.flush() }
   }
@@ -376,9 +397,9 @@ class SessionTest {
     val session = createSession()
     session.start("test-alias")
 
-    val filePath = session.pause()
+    val recordedAudio = session.pause()
 
-    assertEquals(outputFile.absolutePath, filePath)
+    assertEquals(outputFile.absolutePath, recordedAudio.filePath)
     verify(exactly = 1) { mockEncryptionStream.flush() }
     verify(exactly = 0) { mockEncryptionStream.close() }
   }

@@ -60,7 +60,7 @@ describe('VoiceCalibrationRecorder', () => {
         // rest of values can be zero, we only assert first two positions
         fakeChunks.push(new Uint8Array(int16.buffer));
 
-        const fakeRecorder = createFakeRecorder();
+        const fakeRecorder = createFakeRecorder({ measuredDurationMs: 1 });
         const recorder = new VoiceCalibrationRecorder(mockLogger, (_: string) => fakeRecorder);
         await recorder.capture(1); // 1ms -> 16 samples
         const pcm = await recorder.getPcm();
@@ -78,7 +78,7 @@ describe('VoiceCalibrationRecorder', () => {
         );
         expect(mockLogger.info).toHaveBeenCalledWith(
             '[VoiceCalibrationRecorder] recording stopped',
-            expect.objectContaining({ sessionId: expect.any(String), encryptedFilePath: expect.any(String) }),
+            expect.objectContaining({ sessionId: expect.any(String), filePath: expect.any(String) }),
         );
         expect(mockLogger.debug).toHaveBeenCalledWith(
             '[VoiceCalibrationRecorder] decryption chunk',
@@ -106,7 +106,7 @@ describe('VoiceCalibrationRecorder', () => {
         const int16 = new Int16Array(16);
         fakeChunks.push(new Uint8Array(int16.buffer));
 
-        const fakeRecorder = createFakeRecorder();
+        const fakeRecorder = createFakeRecorder({ measuredDurationMs: 1 });
         const recorder = new VoiceCalibrationRecorder(mockLogger, (_: string) => fakeRecorder);
 
         await recorder.capture(1);
@@ -148,7 +148,7 @@ describe('VoiceCalibrationRecorder', () => {
         int16[1] = -100;
         fakeChunks.push(new Uint8Array(int16.buffer));
 
-        const fakeRecorder = createFakeRecorder();
+        const fakeRecorder = createFakeRecorder({ measuredDurationMs: 100 });
         const recorder = new VoiceCalibrationRecorder(mockLogger, (_: string) => fakeRecorder);
 
         await recorder.capture(100); // 100ms -> 1600 samples expected

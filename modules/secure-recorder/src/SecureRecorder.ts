@@ -4,7 +4,7 @@ import { ErrorCode } from './ErrorCode';
 import { ErrorNormalizer } from './ErrorNormalizer';
 import { PermissionManager } from './PermissionManager';
 import { RecorderState } from './RecorderState';
-import { type RecordingStatus, SecureRecorderModule } from './SecureRecorderModule';
+import { type RecordingStatus, SecureRecorderModule, type RecordedAudio } from './SecureRecorderModule';
 import type { EventEmitter, NativeRecorderModule, SecureRecorderError, StatusChangeEvent } from './Type';
 
 // Re-export for convenience
@@ -31,7 +31,7 @@ export type { DecryptedChunk } from './SecureRecorderModule';
  *
  * await recorder.start();
  * // ... recording ...
- * const filePath = await recorder.stop();
+ * const { filePath, measuredDurationMs } = await recorder.stop();
  * ```
  */
 export class SecureRecorder {
@@ -177,14 +177,14 @@ export class SecureRecorder {
      * @returns Promise that resolves to the absolute path of the encrypted file
      * @throws {SecureRecorderError} If no recording is active or pausing fails
      */
-    public async pause(): Promise<string> {
+    public async pause(): Promise<RecordedAudio> {
         if (this.state !== RecorderState.Recording) {
             throw this.createError(ErrorCode.NoRecordingInProgress, 'No recording is currently in progress');
         }
 
         try {
-            const filePath = await this.nativeModule.pause();
-            return filePath;
+            const recordedAudio = await this.nativeModule.pause();
+            return recordedAudio;
         } catch (error) {
             const normalizedError = this.errorNormalizer.normalize(error);
             this.handleError(normalizedError);
@@ -222,15 +222,17 @@ export class SecureRecorder {
      * @returns Promise that resolves to the absolute path of the encrypted file
      * @throws {SecureRecorderError} If no recording is active or stopping fails
      */
-    public async stop(): Promise<string> {
+    /** Stops the recording and hands back the encrypted file plus the audio
+     * duration it actually carries (measured by the native encryption stream). */
+    public async stop(): Promise<RecordedAudio> {
         if (this.state !== RecorderState.Recording && this.state !== RecorderState.Paused) {
             throw this.createError(ErrorCode.NoRecordingInProgress, 'No recording is currently in progress');
         }
 
         try {
-            const filePath = await this.nativeModule.stop();
+            const recordedAudio = await this.nativeModule.stop();
             // State will be updated via event listener
-            return filePath;
+            return recordedAudio;
         } catch (error) {
             const normalizedError = this.errorNormalizer.normalize(error);
             this.handleError(normalizedError);
