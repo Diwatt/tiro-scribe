@@ -7,15 +7,14 @@ import type { Observable } from '@legendapp/state';
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Localization } from '@/Localization';
-import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
 import { Downloader } from '@/InferenceModel/Downloader';
+import { Localization } from '@/Localization';
 import { PipelineLifecycle } from '@/Pipeline';
+import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
 import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import type { DownloadTaskExecutor } from '../InferenceModel/Download/DownloadTaskExecutor';
 import { DownloadState } from '../InferenceModel/Download/Type';
-import type { TranslationFunctions } from '../Localization/i18n-types';
-import { TherapistRepository, TherapistAccessStatus } from '../Repository/TherapistRepository';
+import { TherapistAccessStatus, TherapistRepository } from '../Repository/TherapistRepository';
 import { ActivityStatus } from './GlobalActivityStatus';
 
 export enum StartupState {
@@ -100,7 +99,7 @@ export class AppStartup {
         }
 
         this.state.set(StartupState.Onboarding);
-        this.downloadSpeakerId(bootStart);
+        await this.downloadSpeakerId(bootStart);
     }
 
     public get stateObservable(): Observable<StartupState> {
@@ -109,7 +108,8 @@ export class AppStartup {
 
     /** Start Cam++ model download in background so it is ready before voice calibration step. */
     private async downloadSpeakerId(bootStart: number): Promise<void> {
-        this.setSpeakerStatus(ActivityStatus.Pending, this.ll.download.speakerModel());
+        const ll = this.localization.getLL();
+        this.setSpeakerStatus(ActivityStatus.Pending, ll.download.speakerModel());
 
         let executor: DownloadTaskExecutor;
         try {
@@ -122,7 +122,7 @@ export class AppStartup {
         // update UI as progress events arrive
         executor.progress$.onChange(({ value: progress }) => {
             const percentage = Math.round(progress);
-            this.setSpeakerStatus(ActivityStatus.Pending, `${this.ll.download.speakerModel()} ${percentage}%`);
+            this.setSpeakerStatus(ActivityStatus.Pending, `${ll.download.speakerModel()} ${percentage}%`);
         });
 
         // watch state changes, plus the state that may already be terminal
@@ -144,13 +144,10 @@ export class AppStartup {
         }
     }
 
-    private get ll(): TranslationFunctions {
-        return this.localization.getLL();
-    }
-
     private markSpeakerDownloadFailed(error: unknown, errorDetails?: unknown): void {
+        const ll = this.localization.getLL();
         this.logger.error('Speaker model download failed', { error, errorDetails });
-        this.setSpeakerStatus(ActivityStatus.Error, this.ll.download.speakerModelError());
+        this.setSpeakerStatus(ActivityStatus.Error, ll.download.speakerModelError());
     }
 
     private setSpeakerStatus(status: ActivityStatus, message: string, autoHideDelayMs?: number): void {
@@ -159,12 +156,13 @@ export class AppStartup {
 
     /** Shows the success bar, never before the minimum startup delay elapsed. */
     private showSpeakerDownloadSuccess(bootStart: number): void {
+        const ll = this.localization.getLL();
         const elapsedMs = Date.now() - bootStart;
         const remainingDelayMs = Math.max(0, AppStartup.STARTUP_DELAY_MS - elapsedMs);
         const show = (): void => {
             this.setSpeakerStatus(
                 ActivityStatus.Success,
-                this.ll.download.speakerModelSuccess(),
+                ll.download.speakerModelSuccess(),
                 AppStartup.AUTO_HIDE_DELAY_MS,
             );
         };
