@@ -163,7 +163,9 @@ class SessionTests: XCTestCase {
       sessionId: "test-session",
       outputFile: outputFile,
       keyManager: mockKeyManager,
-      audioRecorder: audioRecorder,
+      captureSourceFactory: { _ in
+        MicrophoneCaptureSource(record: try audioRecorder.start(), audioRecorder: audioRecorder)
+      },
       audioConfig: audioConfig
     )
   }

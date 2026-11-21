@@ -12,6 +12,12 @@ export interface NativeSecureRecorderModule {
     stop(): Promise<string>;
     getStatus(): Promise<RecordingStatus>;
     hasPermission(): Promise<boolean>;
+    /** DEV ONLY: replays a 16 kHz mono 16-bit PCM wav through the real
+     *  recording path (Session, encryption and Pipeline unchanged). The release
+     *  build registers the function too but refuses with INITIALIZATION_FAILED. */
+    installSyntheticMicrophone(wavPath: string, playbackSpeed: number): Promise<void>;
+    /** DEV ONLY: restores the microphone after installSyntheticMicrophone. */
+    uninstallSyntheticMicrophone(): Promise<void>;
     openDecryptedStream(encryptedPath: string): Promise<string>;
     readNextChunk(readerId: string): Promise<DecryptedChunk>;
     closeDecryptedStream(readerId: string): Promise<void>;

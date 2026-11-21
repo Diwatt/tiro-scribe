@@ -4,18 +4,18 @@ import AVFoundation
 /**
  * Handles audio data processing pipeline for iOS/iPadOS
  * 
- * Processes audio data from AudioRecord, encrypts it, and writes to disk.
+ * Processes audio data from the capture source, encrypts it, and writes to disk.
  * Checks recording limits (duration and file size) in loop iterations to prevent
  * exceeding memory constraints during streaming decryption.
  * 
  * ISOMORPHIC: Matches Android Pipeline architecture
  * - Loop-based processing (process() function)
- * - Actively reads from AudioRecord in loop (pull-based)
+ * - Actively reads from the capture source in loop (pull-based)
  * - Limit checking in loop iteration
  * - Uses FileManager.attributesOfItem[.size] for file size
  */
 class Pipeline {
-  private let audioRecord: AudioRecordProtocol
+  private let captureSource: CaptureSource
   private let encryptionStream: EncryptionStreamProtocol
   private let audioConfig: AudioConfig
   private let outputFile: URL
@@ -25,7 +25,7 @@ class Pipeline {
   private let onError: (String) -> Void
   
   internal init(
-    audioRecord: AudioRecordProtocol,
+    captureSource: CaptureSource,
     encryptionStream: EncryptionStreamProtocol,
     audioConfig: AudioConfig,
     outputFile: URL,
@@ -34,7 +34,7 @@ class Pipeline {
     onLimitReached: @escaping (StopReason) -> Void,
     onError: @escaping (String) -> Void
   ) {
-    self.audioRecord = audioRecord
+    self.captureSource = captureSource
     self.encryptionStream = encryptionStream
     self.audioConfig = audioConfig
     self.outputFile = outputFile
@@ -77,8 +77,8 @@ class Pipeline {
         }
       }
 
-      // Read audio data from AudioRecord (isomorphic: matches Android audioRecord.read())
-      let bytesRead = audioRecord.read(buffer, offset: 0, size: audioConfig.bufferSize)
+      // Read audio data from the capture source (isomorphic: matches Android captureSource.read())
+      let bytesRead = captureSource.read(buffer, offset: 0, size: audioConfig.bufferSize)
       let now = Date()
       let elapsedSinceStart = now.timeIntervalSince(startTime)
       print("[SecureRecorder][Pipeline] iter=\(iteration) bytesRead=\(bytesRead) elapsed=\(elapsedSinceStart)s")

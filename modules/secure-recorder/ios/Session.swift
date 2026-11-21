@@ -11,7 +11,8 @@ import AVFoundation
  * iOS/iPadOS SPECIFICITY:
  * - Uses Swift async/await for asynchronous operations
  * - start() throws SecureRecorderError
- * - Uses AVAudioEngine/AVAudioInputNode (via AudioRecorder)
+ * - Reads its bytes through the CaptureSource boundary (the microphone by
+ *   default, a WAV replay when the dev installer wired one)
  * - Separate initializeEventHandler() method (needed for weak self capture)
  * - getInfo() returns tuple (sessionId, filePath, isActive)
  * - Explicitly removes existing file before recording (FileManager.removeItem)
@@ -19,14 +20,14 @@ import AVFoundation
  */
 class Session {
   private let keyManager: KeyManagerProtocol
-  private let audioRecorder: AudioRecorder
+  private let captureSourceFactory: (String) throws -> CaptureSource
   private let audioConfig: AudioConfig
   private let limiter: LimitRegistryProtocol
   private let onLimitReached: ((StopReason, String, String) async -> Void)?
   private let sessionId: String
   private let outputFile: URL
   private var encryptionStream: EncryptionStreamProtocol!
-  private var audioRecord: AudioRecord!
+  private var captureSource: CaptureSource!
   private var eventHandler: EventHandler!
   private var pipeline: Pipeline?
   private var recordingJob: Task<Void, Never>?
@@ -37,7 +38,7 @@ class Session {
     sessionId: String,
     outputFile: URL,
     keyManager: KeyManagerProtocol,
-    audioRecorder: AudioRecorder,
+    captureSourceFactory: @escaping (String) throws -> CaptureSource,
     audioConfig: AudioConfig,
     limiter: LimitRegistry = LimitRegistry(),
     onLimitReached: ((StopReason, String, String) async -> Void)? = nil
@@ -45,7 +46,7 @@ class Session {
     self.sessionId = sessionId
     self.outputFile = outputFile
     self.keyManager = keyManager
-    self.audioRecorder = audioRecorder
+    self.captureSourceFactory = captureSourceFactory
     self.audioConfig = audioConfig
     self.limiter = limiter
     self.onLimitReached = onLimitReached
@@ -98,14 +99,17 @@ class Session {
    * Creates pipeline, starts audio recording, and launches processing loop.
    */
   private func startAudioCapture() throws {
-    audioRecord = try audioRecorder.start()
+    // Start the capture source (the microphone, or the dev synthetic source)
+    let source = try captureSourceFactory(sessionId)
+    try source.startRecording()
+    captureSource = source
     
     initializeEventHandler()
     
     recordingTimer.activate()
     
     pipeline = Pipeline(
-      audioRecord: audioRecord,
+      captureSource: source,
       encryptionStream: encryptionStream,
       audioConfig: audioConfig,
       outputFile: outputFile,
@@ -118,8 +122,6 @@ class Session {
         self?.eventHandler.onError(message: message)
       }
     )
-    
-    try audioRecord.startRecording()
     
     guard let pipelineRef = pipeline else {
       recordingTimer.deactivate()
@@ -147,9 +149,9 @@ class Session {
     recordingJob?.cancel()
     recordingJob = nil
 
-    // Stop audio recording
-    if audioRecord != nil {
-      audioRecorder.stop(record: audioRecord)
+    // Stop the capture source
+    if captureSource != nil {
+      captureSource.stopRecording()
     }
 
     // Flush buffered audio to disk (encryption stream stays open)
@@ -157,7 +159,7 @@ class Session {
 
     recordingTimer.deactivate()
     pipeline = nil
-    audioRecord = nil
+    captureSource = nil
     
     return outputFile.path
   }
@@ -193,9 +195,14 @@ class Session {
   internal func stop() throws -> String {
     let stopTs = Date()
     print("[SecureRecorder][Session] stop requested, sessionId=\(sessionId) at \(stopTs)")
-    // Stop audio recording (isomorphic: matches Android AudioRecorder.stop())
-    if audioRecord != nil {
-      audioRecorder.stop(record: audioRecord)
+    // Cancel the recording job first: no pipeline write races the stream close
+    // (isomorphic: matches Android Session.stop())
+    recordingJob?.cancel()
+    recordingJob = nil
+
+    // Stop the capture source
+    if captureSource != nil {
+      captureSource.stopRecording()
     }
     
     // Close encryption stream safely
@@ -206,10 +213,7 @@ class Session {
     // Deactivate timer
     recordingTimer.deactivate()
 
-    recordingJob?.cancel()
-    recordingJob = nil
-
-    audioRecord = nil
+    captureSource = nil
     pipeline = nil
     
     return outputFile.path
@@ -220,8 +224,11 @@ class Session {
    * Safe to call even if session wasn't fully initialized
    */
   internal func cleanup() {
-    if audioRecord != nil {
-      audioRecorder.stop(record: audioRecord)
+    recordingJob?.cancel()
+    recordingJob = nil
+
+    if captureSource != nil {
+      captureSource.stopRecording()
     }
     
     // Close encryption stream safely
@@ -230,9 +237,7 @@ class Session {
     }
     
     recordingTimer.deactivate()
-    recordingJob?.cancel()
-    recordingJob = nil
-    audioRecord = nil
+    captureSource = nil
     pipeline = nil
   }
   

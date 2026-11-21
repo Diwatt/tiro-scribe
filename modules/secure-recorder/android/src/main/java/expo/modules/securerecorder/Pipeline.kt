@@ -1,6 +1,5 @@
 package expo.modules.securerecorder
 
-import android.media.AudioRecord
 import android.util.Log
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -9,18 +8,18 @@ import java.io.File
 /**
  * Handles audio data processing pipeline for Android
  * 
- * Processes audio data from AudioRecord, encrypts it, and writes to disk.
+ * Processes audio data from the sample source, encrypts it, and writes to disk.
  * Checks recording limits (duration and file size) in loop iterations to prevent
  * exceeding memory constraints during streaming decryption.
  * 
  * ANDROID SPECIFICITY:
  * - Coroutine-based loop (process() suspend function)
- * - Actively reads from AudioRecord in loop (pull-based)
+ * - Actively reads from the sample source in loop (pull-based)
  * - Limit checking in loop iteration
  * - Uses File.length() for file size
  */
-class Pipeline(
-  private val audioRecord: AudioRecord,
+internal class Pipeline(
+  private val captureSource: CaptureSource,
   private val encryptionStream: EncryptionStreamInterface,
   private val audioConfig: AudioConfig,
   private val outputFile: File,
@@ -54,7 +53,7 @@ class Pipeline(
           return
         }
         
-        val bytesRead = audioRecord.read(buffer, 0, buffer.size)
+        val bytesRead = captureSource.read(buffer, 0, buffer.size)
         val now = System.currentTimeMillis()
         val elapsedSinceStart = now - startTime
         Log.d("SecureRecorder", "Pipeline iter=$iteration bytesRead=$bytesRead elapsed=${elapsedSinceStart}ms")

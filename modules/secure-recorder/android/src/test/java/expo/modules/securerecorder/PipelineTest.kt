@@ -1,6 +1,5 @@
 package expo.modules.securerecorder
 
-import android.media.AudioRecord
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -23,13 +22,13 @@ import java.io.File
  *
  * The loop is bounded deterministically through RecordingTimerInterface.isActive
  * returning a finite sequence, so every test runs to completion without sleeps or
- * real concurrency. All dependencies sit behind interfaces or the AudioRecord boundary.
+ * real concurrency. All dependencies sit behind interfaces or the CaptureSource boundary.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PipelineTest {
 
-  private lateinit var mockAudioRecord: AudioRecord
+  private lateinit var mockCaptureSource: CaptureSource
   private lateinit var mockEncryptionStream: EncryptionStreamInterface
   private lateinit var audioConfig: AudioConfig
   private lateinit var outputFile: File
@@ -40,7 +39,7 @@ class PipelineTest {
 
   @Before
   fun setup() {
-    mockAudioRecord = mockk(relaxed = true)
+    mockCaptureSource = mockk(relaxed = true)
     mockEncryptionStream = mockk(relaxed = true)
     audioConfig = AudioConfig()
 
@@ -67,12 +66,12 @@ class PipelineTest {
   @Test
   fun `process reads audio and stops when the timer deactivates`() = runBlocking {
     every { mockRecordingTimer.isActive } returnsMany listOf(true, false)
-    every { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 512
+    every { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 512
 
     createPipeline().process()
 
     verify(exactly = 1) { mockLimiter.getLimits() }
-    verify(exactly = 1) { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) }
+    verify(exactly = 1) { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) }
     verify(exactly = 1) { mockEncryptionStream.write(any<ByteArray>()) }
   }
 
@@ -86,7 +85,7 @@ class PipelineTest {
     assertEquals(StopReason.DURATION_LIMIT, limitReachedReason)
     verify(exactly = 1) { mockLimiter.getLimits() }
     verify(exactly = 1) { mockRecordingTimer.getElapsedTime() }
-    verify(exactly = 0) { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) }
+    verify(exactly = 0) { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) }
   }
 
   @Test
@@ -94,12 +93,12 @@ class PipelineTest {
     every { mockLimiter.getLimits() } returns listOf(Limit.Duration(500L))
     every { mockRecordingTimer.getElapsedTime() } returns 100L
     every { mockRecordingTimer.isActive } returnsMany listOf(true, true, false)
-    every { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 512
+    every { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 512
 
     createPipeline().process()
 
     assertNull(limitReachedReason)
-    verify(exactly = 2) { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) }
+    verify(exactly = 2) { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) }
     verify(exactly = 2) { mockEncryptionStream.write(any<ByteArray>()) }
   }
 
@@ -112,7 +111,7 @@ class PipelineTest {
 
     assertEquals(StopReason.FILE_SIZE_LIMIT, limitReachedReason)
     verify(exactly = 1) { mockLimiter.getLimits() }
-    verify(exactly = 0) { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) }
+    verify(exactly = 0) { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) }
   }
 
   @Test
@@ -120,18 +119,18 @@ class PipelineTest {
     outputFile.writeBytes(ByteArray(10))
     every { mockLimiter.getLimits() } returns listOf(Limit.FileSize(20L))
     every { mockRecordingTimer.isActive } returnsMany listOf(true, true, false)
-    every { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 512
+    every { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 512
 
     createPipeline().process()
 
     assertNull(limitReachedReason)
-    verify(exactly = 2) { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) }
+    verify(exactly = 2) { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) }
   }
 
   @Test
   fun `process writes the audio buffer content to the encryption stream`() = runBlocking {
     every { mockRecordingTimer.isActive } returnsMany listOf(true, false)
-    every { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 512
+    every { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 512
     val written = slot<ByteArray>()
     every { mockEncryptionStream.write(capture(written)) } just runs
 
@@ -143,23 +142,23 @@ class PipelineTest {
   @Test
   fun `process reports an error and stops when the audio read fails`() = runBlocking {
     every { mockRecordingTimer.isActive } returns true
-    every { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns -1
+    every { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns -1
 
     createPipeline().process()
 
     assertEquals("AudioRecord read error: -1", errorMessage)
-    verify(exactly = 1) { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) }
+    verify(exactly = 1) { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) }
     verify(exactly = 0) { mockEncryptionStream.write(any<ByteArray>()) }
   }
 
   @Test
   fun `process ignores empty reads without writing or reporting errors`() = runBlocking {
     every { mockRecordingTimer.isActive } returnsMany listOf(true, false)
-    every { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 0
+    every { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 0
 
     createPipeline().process()
 
-    verify(exactly = 1) { mockAudioRecord.read(any<ByteArray>(), any<Int>(), any<Int>()) }
+    verify(exactly = 1) { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) }
     verify(exactly = 0) { mockEncryptionStream.write(any<ByteArray>()) }
     assertNull(errorMessage)
   }
@@ -176,7 +175,7 @@ class PipelineTest {
 
   private fun createPipeline(): Pipeline {
     return Pipeline(
-      audioRecord = mockAudioRecord,
+      captureSource = mockCaptureSource,
       encryptionStream = mockEncryptionStream,
       audioConfig = audioConfig,
       outputFile = outputFile,

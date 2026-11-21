@@ -145,12 +145,16 @@ class MockRecordingTimer: RecordingTimerProtocol {
 
 // MARK: - Mock AudioRecord (Pipeline seam)
 
-class MockAudioRecord: AudioRecordProtocol {
+class MockAudioRecord: CaptureSource {
   var readResults: [Int] = []
   var readPayload = Data()
   var readCallCount = 0
   var lastReadOffset: Int?
   var lastReadSize: Int?
+
+  func startRecording() {}
+
+  func stopRecording() {}
 
   func read(_ buffer: UnsafeMutablePointer<UInt8>, offset: Int, size: Int) -> Int {
     readCallCount += 1

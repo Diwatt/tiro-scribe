@@ -230,7 +230,7 @@ class PipelineTests: XCTestCase {
 
   private func createPipeline() -> Pipeline {
     return Pipeline(
-      audioRecord: mockAudioRecord,
+      captureSource: mockAudioRecord,
       encryptionStream: mockEncryptionStream,
       audioConfig: audioConfig,
       outputFile: outputFile,
