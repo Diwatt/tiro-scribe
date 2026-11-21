@@ -45,6 +45,8 @@ export class E2eScenarioState {
 
     private runScenario(scenario: E2eScenario): Promise<ScenarioResult> {
         switch (scenario) {
+            case E2eScenario.VadChunkingDiagnosis:
+                return this.scenarioRunner.runVadChunkingDiagnosis();
             case E2eScenario.CompleteTranscription:
                 return this.scenarioRunner.runCompleteTranscription();
             case E2eScenario.SecondRecordingDuringDrain:

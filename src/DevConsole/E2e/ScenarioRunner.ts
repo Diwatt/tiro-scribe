@@ -5,6 +5,9 @@ import { Container } from '@/Core/Container';
 import type { Encounter, SpeechTurn } from '@/Entity';
 import type { AsrWindow } from '@/Entity/AsrWindow';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
+import { Vad } from '@/InferenceModel/Vad';
+import { PcmSampleConverter } from '@/Math';
 import { EncounterProcessingStatus, PipelineLifecycle, ThermalStatus } from '@/Pipeline';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -23,6 +26,7 @@ import { RecordedFixture } from './RecordedFixture';
 import { ScenarioResult } from './ScenarioResult';
 import { ScenarioRunDirectory } from './ScenarioRunDirectory';
 import { TranscriptAssertion } from './TranscriptAssertion';
+import { VadChunkingDiagnosis } from './VadChunkingDiagnosis';
 import { WindowBoundsAssertion } from './WindowBoundsAssertion';
 import { WindowText } from './WindowText';
 
@@ -178,6 +182,24 @@ export class ScenarioRunner {
         });
     }
 
+    /** Cuts the fixture PCM through the production stack twice - one continuous chunk vs decrypted-size chunks;
+     * identical bounds prove the golden-reference segmentation does not depend on chunk boundaries. */
+    public async runVadChunkingDiagnosis(): Promise<ScenarioResult> {
+        return this.runScenario(E2eScenario.VadChunkingDiagnosis, async (runDirectory) => {
+            const vad = await Container.get(InferenceModelRegistry).getModel<Vad>(Vad.CAPABILITY);
+            const fixturePcm = await CaptureAssertion.readFixturePcm(
+                ScenarioRunner.getDocumentsPath(ScenarioRunner.FIXTURE_WAV_FILE),
+            );
+            const diagnosis = new VadChunkingDiagnosis(Container.get(PcmSampleConverter));
+            const continuous = await diagnosis.cutWithOneChunk(vad, fixturePcm);
+            const chunked = await diagnosis.cutWithDecryptedChunks(vad, fixturePcm);
+            runDirectory.recordMetric('nb_phrases_continuous', continuous.length, 'count');
+            runDirectory.recordMetric('nb_phrases_chunked', chunked.length, 'count');
+
+            return diagnosis.evaluate(continuous, chunked);
+        });
+    }
+
     /** Opens the run directory, runs the scenario body and writes metrics.jsonl and verdict.json. */
     private async runScenario(
         scenario: E2eScenario,
@@ -277,6 +299,7 @@ export class ScenarioRunner {
             new AssertionResult('encounter', true, encounter.getUuid()),
             ...new WindowBoundsAssertion(reference.expectedBounds, windows).evaluate(),
             ...new TranscriptAssertion(reference.expectedTexts, windowTexts).evaluate(),
+            new AssertionResult('transcriptFull', true, WindowText.fullTranscriptOf(windowTexts)),
             new AssertionResult(
                 'queueTranscribed',
                 processingStatus.isTranscribed,
