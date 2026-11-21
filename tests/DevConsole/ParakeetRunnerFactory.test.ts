@@ -1,12 +1,12 @@
-import { Asr } from '@/InferenceModel/Model';
-import { AsrRunMetric } from '@/InferenceModel/Model/AsrRunMetric';
+import { ParakeetAsrModel } from '@/InferenceModel/Asr';
+import { ParakeetRunResult } from '@/InferenceModel/Asr/Parakeet/ParakeetRunResult';
 import { ParakeetRunnerFactory } from '@/DevConsole/Benchmark/ParakeetRunnerFactory';
-import type { Runtime } from '@/InferenceModel/Runtime';
+import type { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
 
 const makeModel = (): { run: jest.Mock; dispose: jest.Mock } => ({
     run: jest
         .fn()
-        .mockResolvedValue(new AsrRunMetric('Atomes et matière.', [12, 13, 14, 15], [0, 0, 0, 0], 1, 2, 3, 6, 4, 3)),
+        .mockResolvedValue(new ParakeetRunResult('Atomes et matière.', [12, 13, 14, 15], [0, 0, 0, 0], 1, 2, 3, 6, 4, 3)),
     dispose: jest.fn().mockResolvedValue(undefined),
 });
 
@@ -14,7 +14,7 @@ const makeFactory = (model: ReturnType<typeof makeModel>): {
     factory: ParakeetRunnerFactory;
     runtime: { getModel: jest.Mock };
 } => {
-    const runtime = { getModel: jest.fn().mockResolvedValue(model) } as unknown as Runtime;
+    const runtime = { getModel: jest.fn().mockResolvedValue(model) } as unknown as InferenceModelRegistry;
     const factory = new ParakeetRunnerFactory(runtime);
 
     return { factory, runtime: runtime as unknown as { getModel: jest.Mock } };
@@ -28,7 +28,7 @@ describe('ParakeetRunnerFactory', () => {
         const runner = await factory.create();
 
         expect(runtime.getModel).toHaveBeenCalledTimes(1);
-        expect(runtime.getModel).toHaveBeenCalledWith(Asr.CAPABILITY);
+        expect(runtime.getModel).toHaveBeenCalledWith(ParakeetAsrModel.CAPABILITY);
         expect(runner).toBeDefined();
     });
 

@@ -2,10 +2,11 @@ import { observable } from '@legendapp/state';
 import { Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Pitch, PitchEstimate, Vad } from '@/InferenceModel/Model';
-import type { PitchConfig } from '@/InferenceModel/Model/PitchConfig';
-import type { VadConfig } from '@/InferenceModel/Model/VadConfig';
-import { Runtime } from '@/InferenceModel/Runtime';
+import { PitchEstimate, Pitch } from '@/InferenceModel/Pitch';
+import { Vad } from '@/InferenceModel/Vad';
+import type { PitchConfig } from '@/InferenceModel/Pitch/PitchConfig';
+import type { VadConfig } from '@/InferenceModel/Vad/VadConfig';
+import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Data/SmokeCheck';
 import { VadPitchSmokeSnapshot } from '../Data/VadPitchSmokeSnapshot';
 import { AudioSegmentExtractor } from '../Ingest/AudioSegmentExtractor';
@@ -14,7 +15,7 @@ import { SourceIngestException } from '../Ingest/SourceIngestException';
 /**
  * VadPitchSmoke – Dev-console smoke runner for the VAD and Pitch capabilities.
  *
- * Loads the real bundles through the Runtime (download included) and runs them
+ * Loads the real bundles through the InferenceModelRegistry (download included) and runs them
  * on calibrated PCM: TTS speech from the device documents folder, pure silence
  * and synthetic 220/440/880 Hz tones generated on device. Each check reports
  * pass/fail with its metrics so a defective model is caught on the console
@@ -40,7 +41,7 @@ export class VadPitchSmoke {
 
     public constructor(
         private readonly logger: AppLogger = Container.get(AppLogger),
-        private readonly runtime: Runtime = Container.get(Runtime),
+        private readonly runtime: InferenceModelRegistry = Container.get(InferenceModelRegistry),
         private readonly segmentExtractor: AudioSegmentExtractor = Container.get(AudioSegmentExtractor),
     ) {}
 
@@ -300,7 +301,7 @@ Container.register(
     () =>
         new VadPitchSmoke(
             Container.get(AppLogger),
-            Container.get(Runtime),
+            Container.get(InferenceModelRegistry),
             Container.get(AudioSegmentExtractor),
         ),
 );

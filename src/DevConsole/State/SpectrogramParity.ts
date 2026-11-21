@@ -3,7 +3,7 @@ import { Paths } from 'expo-file-system';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Asr } from '@/InferenceModel/Model';
+import { ParakeetAsrModel } from '@/InferenceModel/Asr';
 import { AsrMelSpectrogram } from '@/InferenceModel/Asr';
 import { LogMelSpectrogramOptions, MelSpectrogram, NativeMelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
 import type { MelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';

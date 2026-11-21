@@ -7,13 +7,13 @@ import type { Observable } from '@legendapp/state';
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Downloader } from '@/InferenceModel/Downloader';
+import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { Localization } from '@/Localization';
 import { PipelineLifecycle } from '@/Pipeline';
 import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
 import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
-import type { DownloadTaskExecutor } from '../InferenceModel/Download/DownloadTaskExecutor';
-import { DownloadState } from '../InferenceModel/Download/Type';
+import type { ModelDownload } from '../InferenceModel/Installation/ModelDownload';
+import { DownloadState } from '../InferenceModel/Installation/DownloadState';
 import { TherapistAccessStatus, TherapistRepository } from '../Repository/TherapistRepository';
 import { ActivityStatus } from './GlobalActivityStatus';
 
@@ -111,7 +111,7 @@ export class AppStartup {
         const ll = this.localization.getLL();
         this.setSpeakerStatus(ActivityStatus.Pending, ll.download.speakerModel());
 
-        let executor: DownloadTaskExecutor;
+        let executor: ModelDownload;
         try {
             executor = await this.downloader.download('speaker_id');
         } catch (err) {
@@ -134,7 +134,7 @@ export class AppStartup {
 
     /** Surfaces success or failure of the speaker download; covers the
         already-terminal case before our subscription fired. */
-    private handleDownloadState(executor: DownloadTaskExecutor, state: DownloadState, bootStart: number): void {
+    private handleDownloadState(executor: ModelDownload, state: DownloadState, bootStart: number): void {
         if (state === DownloadState.Completed) {
             this.showSpeakerDownloadSuccess(bootStart);
             return;

@@ -1,8 +1,8 @@
 import { Container } from '@/Core/Container';
 import { Cryptography } from '@/Security';
 import { ProjectionMatrixFactory } from '@/Math/ProjectionMatrixFactory';
-import { BiocodeFactory } from '@/InferenceModel/Speaker';
-import { SpeakerVector } from '@/InferenceModel/Speaker';
+import { BiocodeFactory } from '@/InferenceModel/SpeakerRecognition';
+import { SpeakerVector } from '@/InferenceModel/SpeakerRecognition';
 
 /**
  * Reproduction of the device diarization self-match failure: the same master

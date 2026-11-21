@@ -66,7 +66,7 @@ describe('AppConfig', () => {
     describe('prod path (__DEV__ false, env already baked in by Expo)', () => {
         // SAFETY: babel-preset-expo (plugins/inline-env-vars.js:47) inlines every
         // process.env.EXPO_PUBLIC_* read at transform time, so under jest the prod branch
-        // of parseEnv always sees its fallbacks. Runtime process.env mutations only reach
+        // of parseEnv always sees its fallbacks. Run-time process.env mutations only reach
         // the dev branch (zod parses the whole process.env object dynamically).
         beforeEach(() => {
             (global as unknown as { __DEV__: boolean }).__DEV__ = false;

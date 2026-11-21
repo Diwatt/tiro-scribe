@@ -1,0 +1,10 @@
+export { Biocode } from './Biocode';
+export { BiocodeFactory } from './BiocodeFactory';
+export { BiocodeGenerator } from './BiocodeGenerator';
+export { SpeakerId } from './SpeakerId';
+export { SpeakerIdConfig } from './SpeakerIdConfig';
+export { SpeakerMelSpectrogramExtractor } from './SpeakerMelSpectrogramExtractor';
+export { SpeakerVector } from './SpeakerVector';
+export { SpeakerVectorExtractor } from './SpeakerVectorExtractor';
+export { TherapistVoiceReference } from './TherapistVoiceReference';
+export { VoiceCalibrator } from './VoiceCalibrator';

@@ -152,11 +152,11 @@ type RootTranslation = {
         initializingAi: string;
         /** Processing will be delayed until artifacts are ready. */
         processingDelayed: string;
-        /** Setup incomplete */
+        /** Installer incomplete */
         setupBannerTitle: string;
         /** Transcription unavailable */
         setupBannerSubtitle: string;
-        /** Setup */
+        /** Installer */
         setupButton: string;
         /** Dismiss */
         dismissButton: string;
@@ -1121,11 +1121,11 @@ export type TranslationFunctions = {
         initializingAi: () => LocalizedString;
         /** Processing will be delayed until artifacts are ready. */
         processingDelayed: () => LocalizedString;
-        /** Setup incomplete */
+        /** Installer incomplete */
         setupBannerTitle: () => LocalizedString;
         /** Transcription unavailable */
         setupBannerSubtitle: () => LocalizedString;
-        /** Setup */
+        /** Installer */
         setupButton: () => LocalizedString;
         /** Dismiss */
         dismissButton: () => LocalizedString;

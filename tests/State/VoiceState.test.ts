@@ -7,13 +7,13 @@ import { VoiceState } from '@/State/Onboarding/VoiceState';
 import type { PendingTherapistProvider } from '@/State/Onboarding/OnboardingStep';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
-import { Downloader } from '@/InferenceModel/Downloader';
-import { DownloadState } from '@/InferenceModel/Download/Type';
+import { Downloader } from '@/InferenceModel/Installation/Downloader';
+import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
 import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import { AppConfig } from '@/Core/AppConfig';
-import { VoiceCalibrator } from '@/InferenceModel/Speaker/VoiceCalibrator';
-import { Biocode } from '@/InferenceModel/Speaker/Biocode';
+import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
+import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
 
 jest.mock('@/Core/Container', () => ({
     Container: { get: jest.fn(), register: jest.fn() },
