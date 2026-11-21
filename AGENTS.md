@@ -384,6 +384,14 @@ Sources (official):
 - [Symfony Conventions — Naming a Method](https://symfony.com/doc/current/contributing/code/conventions.html): the `get`/`set`/`has`/`is`/`replace`/`remove`/`clear`/`add`/`register`/`count` method families
 - [Doctrine ORM — Working with Objects](https://www.doctrine-project.org/projects/doctrine-orm/en/current/reference/working-with-objects.html): `findBy()`/`findOneBy()` finders, `persist()`/`flush()` Unit of Work semantics
 
+### Inference & pipeline reserved words
+
+One word, one meaning (plan `docs/plan-nommage-inference-pipeline.md` § 1):
+**Step** = one step of the pipeline graph; **Run** = the verb execute; **Profile** = the processing
+profile; **Runtime** = ExecuTorch; **Asr** = the generic ASR contract; **now** = the time;
+**Model** = a loaded inference model. A folder answers one question, named by a noun, never a verb.
+No loose words alone: `Manager`, `Processor`, `Collection`, `Setup`, `Type`.
+
 ### Audio pipeline glossary
 
 Two families that must never blend — audio-cutting classes use the `Audio*` prefix, transcript concepts the `Speech*` prefix:
