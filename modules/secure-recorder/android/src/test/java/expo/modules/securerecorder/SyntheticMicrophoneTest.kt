@@ -132,6 +132,111 @@ class SyntheticMicrophoneTest {
   }
 
   @Test
+  fun `an orchestration cut short by a deadline writes exactly what it read across a LIST chunk and a silent head`() {
+    val pcm = buildPcmWithSilentHead(silenceBytes = 4096, voicedBytes = 123904)
+    writeWavWithInfoChunk(wavFile, pcm)
+    val factory = SyntheticMicrophoneFactory.fromWav(wavFile.absolutePath, 100.0)
+    val source = factory.create("session-1")
+    source.startRecording()
+
+    val deadline = System.currentTimeMillis() + 30
+    val encryptionStream = EncryptionStream(kek, datFile)
+    encryptionStream.initialize()
+    val buffer = ByteArray(1024)
+    val collected = mutableListOf<Byte>()
+    while (System.currentTimeMillis() < deadline) {
+      val read = source.read(buffer, 0, buffer.size)
+      if (read > 0) {
+        for (index in 0 until read) {
+          collected.add(buffer[index])
+        }
+        encryptionStream.write(buffer.copyOfRange(0, read))
+      }
+    }
+    source.stopRecording()
+    encryptionStream.close()
+
+    val decrypted = mutableListOf<Byte>()
+    val reader = StreamDecryptionManager(kek, datFile)
+    while (true) {
+      val chunk = reader.readNext() ?: break
+      for (byte in chunk.data) {
+        decrypted.add(byte)
+      }
+      if (chunk.isLast) {
+        break
+      }
+    }
+
+    assertTrue(
+      "the truncated capture must cross the silent head into the voice, got ${collected.size} bytes",
+      collected.size > 4096,
+    )
+    assertTrue("the deadline must cut before the file ends, got ${collected.size} bytes", collected.size < pcm.size)
+    assertArrayEquals("the decrypted dat must be the exact data-chunk prefix it read", pcm.copyOf(collected.size), collected.toByteArray())
+    assertArrayEquals("the dat must hold exactly the bytes the session read", collected.toByteArray(), decrypted.toByteArray())
+  }
+
+  /** Silent digital head first (what a real recording opens with), then non-zero voice-like bytes. */
+  private fun buildPcmWithSilentHead(silenceBytes: Int, voicedBytes: Int): ByteArray {
+    val pcm = ByteArray(silenceBytes + voicedBytes)
+    for (index in 0 until voicedBytes) {
+      pcm[silenceBytes + index] = ((index % 253) + 1).toByte()
+    }
+    return pcm
+  }
+
+  /** The ffmpeg-shaped WAV under test: a LIST/INFO chunk sits between fmt and
+   * data, byte-for-byte like lavf63 writes it - the ISFT payload is
+   * NUL-terminated and padded to even INSIDE the declared LIST size, so data
+   * follows with no extra word pad. */
+  private fun writeWavWithInfoChunk(target: File, pcm: ByteArray) {
+    val infoPayload = mutableListOf<Byte>()
+    putAscii(infoPayload, "INFO")
+    putAscii(infoPayload, "ISFT")
+    putLittleEndianUInt32(infoPayload, 13L)
+    putAscii(infoPayload, "Lavf63.1.102")
+    infoPayload.add(0)
+    infoPayload.add(0)
+
+    val bytes = mutableListOf<Byte>()
+    putAscii(bytes, "RIFF")
+    putLittleEndianUInt32(bytes, 44L + infoPayload.size + pcm.size)
+    putAscii(bytes, "WAVE")
+    putAscii(bytes, "fmt ")
+    putLittleEndianUInt32(bytes, 16L)
+    putLittleEndianUInt16(bytes, 1)
+    putLittleEndianUInt16(bytes, 1)
+    putLittleEndianUInt32(bytes, 16000L)
+    putLittleEndianUInt32(bytes, 32000L)
+    putLittleEndianUInt16(bytes, 2)
+    putLittleEndianUInt16(bytes, 16)
+    putAscii(bytes, "LIST")
+    putLittleEndianUInt32(bytes, infoPayload.size.toLong())
+    bytes.addAll(infoPayload)
+    putAscii(bytes, "data")
+    putLittleEndianUInt32(bytes, pcm.size.toLong())
+    bytes.addAll(pcm.toList())
+    target.writeBytes(bytes.toByteArray())
+  }
+
+  private fun putAscii(target: MutableList<Byte>, text: String) {
+    text.toByteArray(Charsets.US_ASCII).forEach { byte -> target.add(byte) }
+  }
+
+  private fun putLittleEndianUInt16(target: MutableList<Byte>, value: Int) {
+    target.add((value and 0xFF).toByte())
+    target.add(((value shr 8) and 0xFF).toByte())
+  }
+
+  private fun putLittleEndianUInt32(target: MutableList<Byte>, value: Long) {
+    target.add((value and 0xFF).toByte())
+    target.add(((value shr 8) and 0xFF).toByte())
+    target.add(((value shr 16) and 0xFF).toByte())
+    target.add(((value shr 24) and 0xFF).toByte())
+  }
+
+  @Test
   fun `fromWav refuses a wav that is not pcm 16-bit mono 16 kHz`() {
     val wrongRate = File.createTempFile("test_synthetic_rate_", ".wav")
     wrongRate.deleteOnExit()
