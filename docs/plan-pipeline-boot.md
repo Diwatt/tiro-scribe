@@ -21,7 +21,7 @@ download du modèle speaker en fond au boot. Un boot en `Onboarding` (première 
 ne démarre pas le worker ; `Ready` seul démarre.
 
 Nouvelle classe du domaine pipeline — **`PipelineLifecycle`** — seule responsable du vivage.
-API : `start()`, `pauseForRecording()`, `wake(encounterUuid)`, `stop()`. `start()` fait, dans
+API : `start()`, `pauseForRecording()`, `processNewEncounter(encounterUuid)`, `stop()`. `start()` fait, dans
 l'ordre :
 
 1. `StepQueue.ensureQueueForEveryEncounter()` (backfill des séances déjà en base)
@@ -29,7 +29,7 @@ l'ordre :
    les stamps legacy ne sont jamais auto-invalidés)
 3. la boucle du `PipelineWorker` (`processPending` en drain interruptible)
 
-**Une seule boucle, jamais deux** : `start()` et `wake()` ne relancent pas une boucle déjà
+**Une seule boucle, jamais deux** : `start()` et `processNewEncounter()` ne relancent pas une boucle déjà
 active — si elle tourne, ils signalent du travail nouveau et la boucle re-draine à sa sortie
  courante. Appel fire-and-forget depuis `AppStartup` : ne bloque pas le routage, erreur loggée,
 jamais bloquante pour l'app. Le wiring est celui du `PipelineRunner` dev : `StepGraph` (vad,
@@ -58,7 +58,7 @@ que `InsufficientMemoryException` → `Deferred(MemoryInsufficient)`.
   `RecordingStatus` n'a AUCUN appelant aujourd'hui — ce branchement l'active
   (`SystemDeviceStateReader` le lit déjà).
 - **Fin d'enregistrement** : `EncounterRecorder.stop()` → `markRecordingStopped()` →
-  `deferredTranscription.wake(encounterUuid)` : `ensureQueueForEncounter` puis relance de la
+  `deferredTranscription.processNewEncounter(encounterUuid)` : `ensureQueueForEncounter` puis relance de la
   boucle (une seule règle de boucle, cf. § 1). Le statut `ToProcess` écrit au stop reste la
   source « à traiter ». Pause/resume : la séance n'est pas finie, le worker ne se réveille pas au
   resume.
@@ -78,7 +78,7 @@ que `InsufficientMemoryException` → `Deferred(MemoryInsufficient)`.
 
 L'ancien chemin n'a qu'un utilisateur : la DevConsole. **La diarization reste** (fonction métier
 en attente de branchement, pas une couche de compatibilité) : `EncounterDiarizer*`,
-`SpeakerTimeline`, `PhraseSpeaker`, `AttributedTimedText`, `SpeakerOverlap`,
+`SpeakerTimeline`, `AttributedPhrase`, `AttributedTimedText`, `SpeakerOverlap`,
 `AudioCutterPolicy.createForDiarization`, et `AsrInputSource` tant que la diarisation l'utilise
 (consommateur restant : `EncounterDiarizerFactory`). Le lot suivant sera la diarization en étapes
 du graphe.
@@ -110,7 +110,7 @@ du graphe.
 
 1. **Boot avec 2 séances en attente** → `start()` : les deux transcrites, items `Completed`,
    boucle sortie en `Idle`.
-2. **Une seule boucle** : `start()` + `wake()` concurrents → un seul worker actif, toutes les
+2. **Une seule boucle** : `start()` + `processNewEncounter()` concurrents → un seul worker actif, toutes les
    séances traitées une fois.
 3. **Modèle absent** → aucune tâche `Failed`, `nbRetries` inchangé (answer `Deferred(
    ModelUnavailable)`) ; modèle présent ensuite → traitement normal.

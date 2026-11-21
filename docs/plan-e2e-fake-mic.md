@@ -105,8 +105,8 @@ détecte par `lifecycle.whenIdle()` — jamais par sondage.
   déverrouillage — le YAML redéverrouille avec le secret** ; reprise par les
   curseurs ; verdict = transcript identique au run de référence (a).
 - **(d)** Modèle absent : la carte déplace le `.pte` → le loader signale
-  l'indisponibilité → `DeferredReason.ModelUnavailable` (chemin déjà
-  implémenté : Deferred sans consommer de retry) ; verdict = 0 `Failed`,
+  l'indisponibilité → `WaitReason.ModelUnavailable` (chemin déjà
+  implémenté : attente sans consommer de retry) ; verdict = 0 `Failed`,
   `nbRetries` inchangé. **La restauration du `.pte` se fait dans un `finally`**
   même si le scénario échoue — **un test jest le prouve** (le scénario en
   échec simulé laisse le fichier en place). Restauration → drain jusqu'à Idle.

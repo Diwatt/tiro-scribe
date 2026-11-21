@@ -31,7 +31,7 @@
    - « should throw on NaN values » asserté `not.toThrow()` (`AudioFeatureExtractor.test.ts:261`)
    - « uses cached parsed value » sans aucune vérification de cache (`AppConfig.test.ts:34`)
    - « checkPermission should update hasPermission observable » : la même assertion dupliquée 2×, l'observable jamais lu (`VoiceState.test.ts:178-194`)
-   - « transition Pending → Downloading → Completed » : l'état est déjà `Completed` avant `start()` (`DownloadTaskExecutor.test.ts:209`)
+   - « transition Pending → Downloading → Completed » : l'état est déjà `Completed` avant `start()` (`ModelDownload.test.ts:209`)
 2. **Le mock remplace l'unité testée** : `QueueItem.test.ts` **recopie** la logique `isProcessable` dans le test ; stub `@legendapp/state` dupliqué ~55 lignes ×2 ; `mockBiocodeFactory` qui est un vrai factory ; mock `metadataFromReaderLike` qui réimplémente la logique prod.
 3. **Restauration d'état dans le corps du test au lieu de `afterEach`** : `AppConfig.isDev`, `Database.instance`, `metadata.getColumnDefaults`, `Device.isDevice` (le guard `if (!hasOwnProperty)` ne re-définit jamais après la première mutation → dépendance d'ordre réelle), fake timers non restaurés sur échec.
 
@@ -89,22 +89,22 @@
 | Priorité | Fichier:ligne | Règle | Constat | Correction proposée |
 |---|---|---|---|---|
 | **CRITICAL** | `Model/ChecksumVerifier.test.ts` (entier) | struct-* | Doublon intégral avec crypto **mocké** (`mockHash`) → asserts sur le mock, pas le SHA-256 ; dérive garantie entre les 2 suites | Supprimer ce fichier ; porter le seul scénario manquant (« close sur erreur mid-read », L168-182) dans `Download/ChecksumVerifier.test.ts` |
-| **HIGH** | `Model/DownloadTaskExecutor.test.ts:209-225` | struct-* | « should transition through Pending → Downloading → Completed » : l'état est **déjà `Completed` avant `start()`** (mock `createCompleted`) — aucune transition observée | Queue réelle en `Pending`, collecter les états via `executor.state$` avant `start()` |
-| **HIGH** | `Model/DownloadTaskExecutor.test.ts:380-393` | cov-* | `cancel()` : seule la branche `false` testée. Le chemin réel (cancel pendant `Downloading` → `Cancelled`) jamais couvert | Promise éternelle + `cancel()` + attendre `DownloadState.Cancelled` + `getError()` |
-| **HIGH** | `Runtime.test.ts:58-107` | cov-* | Branches non testées de `Runtime.load` : fallback `downloader.download`, throw « not available », throw « Unknown model capability » ; `runRaw` après `release` | 4 tests, et remplacer les accès `(runtime as any).sessions` |
+| **HIGH** | `Model/ModelDownload.test.ts:209-225` | struct-* | « should transition through Pending → Downloading → Completed » : l'état est **déjà `Completed` avant `start()`** (mock `createCompleted`) — aucune transition observée | Queue réelle en `Pending`, collecter les états via `executor.state$` avant `start()` |
+| **HIGH** | `Model/ModelDownload.test.ts:380-393` | cov-* | `cancel()` : seule la branche `false` testée. Le chemin réel (cancel pendant `Downloading` → `Cancelled`) jamais couvert | Promise éternelle + `cancel()` + attendre `DownloadState.Cancelled` + `getError()` |
+| **HIGH** | `InferenceModelRegistry.test.ts:58-107` | cov-* | Branches non testées de `InferenceModelRegistry.load` : fallback `downloader.download`, throw « not available », throw « Unknown model capability » ; `runRaw` après `release` | 4 tests, et remplacer les accès `(runtime as any).sessions` |
 | **MEDIUM** | `Speaker/SpeakerEmbedder.test.ts:61-69` | assert-* | Normalisation unitaire et `confidence = clamp(magnitude, 0, 1)` jamais assertées — le cœur métier | Assert `closeTo(0.267…)` et `confidence toBeCloseTo(0.374)` ; + vecteur nul |
 | **MEDIUM** | `Speaker/SpeakerEmbedder.test.ts:54-59` | struct-* | Le rejet vient du mock `getModel`, pas d'un état non initialisé — nom mensonger | Renommer « wraps runtime failure… » |
 | **MEDIUM** | `Speaker/SpeakerVector.test.ts` | cov-* | 223 lignes pour une classe data de 6 lignes ; tests de sémantique JS (`typeof`, `Array.isArray`) | Réduire à ~4 tests réels |
-| **MEDIUM** | `Speaker/SpeakerProcessor.test.ts:73-81` | struct-* | « without touching disk » : aucune assertion disque — duplication affaiblie. `mockBiocodeFactory` = vrai factory | Supprimer ; renommer la variable |
+| **MEDIUM** | `Speaker/BiocodeGenerator.test.ts:73-81` | struct-* | « without touching disk » : aucune assertion disque — duplication affaiblie. `mockBiocodeFactory` = vrai factory | Supprimer ; renommer la variable |
 | **MEDIUM** | `Model/FileDownloader.test.ts:172-182` | cov-* | Le regex matcherait aussi le message wrappé — le rethrow n'est pas distingué du wrap | Ancre : `rejects.toThrow(/^Download completed but file does not exist/)` |
 | **LOW** | `Speaker/VoiceCalibrator.test.ts:50, 22-44` | assert-* | Import `SecureRecorder` inutilisé ; mock `Container` mort (deps injectées) | Supprimer |
-| **LOW** | `Runtime.test.ts:36` | assert-* | Import inutilisé | Supprimer |
-| **LOW** | `Model/DownloadTaskExecutor.test.ts:31-48` | mock-* | Mocks de module redondants avec fakes déjà injectés | Ne garder que le mock `FileDownloader` |
+| **LOW** | `InferenceModelRegistry.test.ts:36` | assert-* | Import inutilisé | Supprimer |
+| **LOW** | `Model/ModelDownload.test.ts:31-48` | mock-* | Mocks de module redondants avec fakes déjà injectés | Ne garder que le mock `FileDownloader` |
 | **LOW** | `Model/InferenceModelDownloader.test.ts:467-501` | cov-* | Zombie tautologique (le mock renvoie ce qu'on lui a dit) | Supprimer |
 
 ### Patterns récurrents
 1. En-têtes méthodologiques non tenus par le contenu (ZOMBIE, « contract focused », transitions).
-2. Doubles incohérents du même collaborateur (`Runtime` mocké avec 2 contrats différents selon les fichiers).
+2. Doubles incohérents du même collaborateur (`InferenceModelRegistry` mocké avec 2 contrats différents selon les fichiers).
 3. Empilement « mock de module + injection constructeur ».
 
 ---
@@ -199,7 +199,7 @@
 ### Patterns récurrents
 1. Tests fantômes (nom ≠ corps).
 2. Duplication de fixtures au lieu de factories (DevConsole montre la bonne voie).
-3. Setup en double couche (registre puis spy sur le même mock).
+3. InferenceModelInstaller en double couche (registre puis spy sur le même mock).
 
 ---
 
@@ -211,10 +211,10 @@
 3. Couvrir `CryptoEngine` (round-trip, mauvaise clé, format, déterminisme) **avant** la migration GCM (P0).
 4. Réactiver les 3 skips Math (propriété biocode) — si rouge, investiguer.
 5. Dé-skiper `OnboardingState` ; réécrire `Encounter`/`QueueItem` sur les vraies entités.
-6. Réparer le test de transition `DownloadTaskExecutor` + couvrir `cancel()` en cours + 4 chemins d'erreur `Runtime`.
+6. Réparer le test de transition `ModelDownload` + couvrir `cancel()` en cours + 4 chemins d'erreur `InferenceModelRegistry`.
 
 **Vague B — Honnêteté des tests (HIGH, ~1,5 j)**
-Renommer/assert les tests fantômes (Database `:188`, QueryCompiler, ProjectionMatrixFactory, AudioFeatureExtractor, AppConfig, VoiceState permissions/reset, DownloadTaskExecutor transition), inverser les contrats dangereux (`not.toThrow` sur gardes manquantes), `try/catch` SchemaValidator, hooks `afterEach` pour les restaurations en corps de test.
+Renommer/assert les tests fantômes (Database `:188`, QueryCompiler, ProjectionMatrixFactory, AudioFeatureExtractor, AppConfig, VoiceState permissions/reset, ModelDownload transition), inverser les contrats dangereux (`not.toThrow` sur gardes manquantes), `try/catch` SchemaValidator, hooks `afterEach` pour les restaurations en corps de test.
 
 **Vague C — Hygiène (~1 j)**
 Supprimer les doublons (FieldDecorator, blocs Z≡E, MetadataReader vs Writer, GlobalActivityStatus), extraire le stub Legend-State partagé, factories (`fakeRecorder` ×7), mocks morts, tests de lib tierce.

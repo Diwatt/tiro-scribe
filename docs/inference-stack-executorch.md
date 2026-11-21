@@ -135,7 +135,7 @@ Notes :
 
 ## 5. CAM++ : comment un audio devient une signature de locuteur
 
-`SpeakerId` est le pendant simple du duo précédent : **un** programme, **une** sortie.
+`SpeakerEmbeddingModel` est le pendant simple du duo précédent : **un** programme, **une** sortie.
 
 ```
 PCM 16 kHz (fenêtre figée de 500 frames mel ≈ 5 s)
@@ -210,10 +210,10 @@ après le test.
 |---|---|---|---|---|
 | **Défaut (4 threads)** | **1540 ms** | 1474/1571 | 416 ms | 0.077 |
 | Backend=1 | 1512 ms | 1479/1541 | 424 ms | 0.077 |
-| Runtime=2 | 2135 ms | 1992/2217 | 353 ms | 0.096 |
-| Runtime=3 | 1753 ms | 1726/1788 | 409 ms | 0.084 |
-| Runtime=6 | 1575 ms | 1549/1619 | 463 ms | 0.080 |
-| Runtime=1 | 3142 ms | 3080/3345 | 369 ms | 0.131 |
+| InferenceModelRegistry=2 | 2135 ms | 1992/2217 | 353 ms | 0.096 |
+| InferenceModelRegistry=3 | 1753 ms | 1726/1788 | 409 ms | 0.084 |
+| InferenceModelRegistry=6 | 1575 ms | 1549/1619 | 463 ms | 0.080 |
+| InferenceModelRegistry=1 | 3142 ms | 3080/3345 | 369 ms | 0.131 |
 | Both=1 | 3203 ms | 3174/3427 | 360 ms | 0.134 |
 
 - **Aucune valeur ne bat 4 threads** (runtime:6 est dans le bruit, +2 %).
@@ -249,8 +249,8 @@ après le test.
 |---|---|
 | `InferenceModel` | Contrats communs (`initialize`/`dispose`/`isReady`/`run`) ; chaque modèle gère lui-même son bundle ExecuTorch. |
 | `Asr` | Pipeline ASR complet (§4) : 3 programmes + vocabulaire + filtres mel. |
-| `SpeakerId` | Pipeline locuteur (§5) : 1 programme + config yaml validée (`SpeakerIdConfig`). |
-| `SpeakerIdConfig` | Paramètres CAM++ lus du `config.yaml` du bundle (dim embedding, bandes mel, fréquence, tailles de frame), validés par Zod. |
+| `SpeakerEmbeddingModel` | Pipeline locuteur (§5) : 1 programme + config yaml validée (`SpeakerEmbeddingModelConfig`). |
+| `SpeakerEmbeddingModelConfig` | Paramètres CAM++ lus du `config.yaml` du bundle (dim embedding, bandes mel, fréquence, tailles de frame), validés par Zod. |
 
 ### Couche Parakeet (`Parakeet/`) — les pièces du pipeline ASR en TS pur
 
@@ -268,30 +268,30 @@ fichiers identifiés par un **rôle générique** (`encoder`, `decoder`, `joint`
 
 | Classe | Rôle |
 |---|---|
-| `Downloader` | Point d'entrée : `ensureDownloaded(capability)` (bloque jusqu'à complet) et `getArtifact(capability, role)` → un `ModelArtifact`. |
+| `ModelArtifactDownloader` | Point d'entrée : `ensureDownloaded(capability)` (bloque jusqu'à complet) et `getArtifact(capability, role)` → un `ModelArtifact`. |
 | `ModelArtifact` | Un fichier téléchargé : `getUri()` (chemin pour le natif), `getText()` (contenu texte). |
 | `ModelArtifactStorage` | Où vivent les fichiers sur disque, résolution rôle → fichier. |
-| `DownloadTaskManager` / `DownloadTaskExecutor` / `ExecutorCollection` | File de téléchargements, suivi d'état/progression par tâche. |
+| `ModelDownloadQueue` / `ModelDownload` / `ActiveModelDownloads` | File de téléchargements, suivi d'état/progression par tâche. |
 | `FileDownloader` | Transport HTTP d'un fichier. |
 | `ChecksumVerifier` | Vérifie l'intégrité (hash) après téléchargement. |
-| `ConfigProvider` | Récupère et valide la spec d'une capability. |
+| `InferenceModelConfigProvider` | Récupère et valide la spec d'une capability. |
 
 ### Couche locuteur (`Speaker/`) — au-dessus de CAM++
 
 | Classe | Rôle |
 |---|---|
-| `SpeakerEmbedder` | PCM → features → `SpeakerId` → `SpeakerVector` normalisé. |
+| `SpeakerEmbedder` | PCM → features → `SpeakerEmbeddingModel` → `SpeakerVector` normalisé. |
 | `SpeakerVector` | Embedding normalisé + confiance (magnitude brute bornée à 1). |
 | `BiocodeFactory` | Projection de l'embedding par la matrice dérivée du secret → `Biocode`. |
 | `Biocode` | Vecteur projeté + matching par cosinus (seuil 0.85). |
-| `SpeakerProcessor` / `VoiceCalibrator` | Orchestration métier (calibration de la voix du thérapeute, traitement de segments). |
+| `BiocodeGenerator` / `VoiceCalibrator` | Orchestration métier (calibration de la voix du thérapeute, traitement de segments). |
 
-### Le registre (`Runtime.ts`, `Setup.ts`)
+### Le registre (`InferenceModelRegistry.ts`, `InferenceModelInstaller.ts`)
 
-- `Runtime` : **registre**, pas un modèle. `load(capability)` instancie le bon
+- `InferenceModelRegistry` : **registre**, pas un modèle. `load(capability)` instancie le bon
   pipeline (factory par capability, imports dynamiques), `getModel<T>()` le rend,
   `dispose()` libère tout.
-- `Setup` : la liste des capabilities à pré-télécharger au démarrage.
+- `InferenceModelInstaller` : la liste des capabilities à pré-télécharger au démarrage.
 
 ---
 
@@ -301,8 +301,8 @@ fichiers identifiés par un **rôle générique** (`encoder`, `decoder`, `joint`
    front-end figé (mêmes paramètres que l'entraînement).
 2. Déclarer le bundle dans la spec (rôles génériques : `encoder`, `config`, …),
    l'héberger, noter son checksum.
-3. Écrire une classe pipeline dans `Model/` (hériter d'`AbstractModel`,
+3. Écrire une classe pipeline dans `Model/` (hériter d'`AbstractInferenceModel`,
    fenêtres figées par constantes de classe, artefacts validés par Zod).
-4. L'enregistrer dans la factory de `Runtime.createModel`.
+4. L'enregistrer dans la factory de `InferenceModelRegistry.createModel`.
 5. Benchmarker RTF/WER sur device avant de le rendre par défaut — un modèle n'est
    « mieux » que mesuré sur un Pixel réel, jamais sur le papier.

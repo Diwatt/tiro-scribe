@@ -42,7 +42,7 @@ scalaire (= cosinus après normalisation).
 ## 3. Intégration runtime (capability `embed`)
 
 Même pattern que `asr` / `speaker_id` : entrée catalogue (mock puis HF), rôles
-`encoder` (+ `config` : dims, queryPrefix, formes), `Runtime.getModel('embed')`, export
+`encoder` (+ `config` : dims, queryPrefix, formes), `InferenceModelRegistry.getModel('embed')`, export
 **int8 + `XnnpackPartitioner`** (leçon décodeur P3).
 
 - **Export multi-formes avec attention_mask** : un chunk moyen (~25 s de parole) fait
@@ -57,7 +57,7 @@ Même pattern que `asr` / `speaker_id` : entrée catalogue (mock puis HF), rôle
   decoder/joint) — la « bit-parité cos 1.0 » est impossible. Gate = **cosinus ≥ 0,99 vs
   fp32** ET **stabilité du classement** (même top-k que fp32 sur le jeu d'évaluation —
   construit en étape 1, avant tout export, cf. §10).
-- Métrique : même discipline que `AsrRunMetric` (latence par batch) + bench sur
+- Métrique : même discipline que `ParakeetRunResult` (latence par batch) + bench sur
   `psycho_tcc_16k.wav` (entretien réel à deux voix, ~50 min) — les tours de
   parole thérapeute/patiente collent au chunking §4, et la durée extrapole à
   une séance de 4 h. `entretien_clinique_lea_16k.wav` (~13 min) sert de
@@ -194,7 +194,7 @@ Rôles du LLM : (a) reformuler la question en requête(s) d'embedding multi-thè
   leur catalogue : à confirmer à l'ouverture du spike.)
 - **RAM** : fichiers Ollama (E2B 4,6-7,5 GB) = tailles serveur ; en int4 texte-seul,
   estimation ≈ 2,5 GB (E2B) — à mesurer. Conflit avec l'ASR (572 MB) sur device 6 GB →
-  **phase dédiée avec déchargement de l'ASR** (prérequis `Runtime.unload(capability)` à
+  **phase dédiée avec déchargement de l'ASR** (prérequis `InferenceModelRegistry.unload(capability)` à
   créer) ou gate `HardwareGuard` ≥ 8 GB.
 - **Périmètre de sortie — citations obligatoires** : « la mère est mentionnée en termes
   culpabilisés » est de l'interprétation clinique produite par un modèle de 2B → **hors
@@ -271,5 +271,5 @@ Rôles du LLM : (a) reformuler la question en requête(s) d'embedding multi-thè
 | 5 | `TranscriptChunker` (mono-locuteur, contexte tour précédent, longueur min) + ingestion post-transcription (P4) | bench RTF sur `psycho_tcc_16k.wav` |
 | 6 | Hybride lexical FTS5 + RRF (lexical = bonus de classement) | gain recall@k mesuré vs dense seul |
 | 7 | Recherche phase 1 + timeline DevConsole (2 modes) | « évolution sur N séances » correcte, séances sans thème signalées |
-| 8 | Spike Gemma 4 **E2B** via `useLLM` (react-native-executorch) + `Runtime.unload` | LLM chargé aux côtés / après l'ASR sur device 6-8 GB |
+| 8 | Spike Gemma 4 **E2B** via `useLLM` (react-native-executorch) + `InferenceModelRegistry.unload` | LLM chargé aux côtés / après l'ASR sur device 6-8 GB |
 | 9 | Synthèse bout-en-bout **à citations vérifiées** | critère P4 + **avis MDR** avant toute livraison |
