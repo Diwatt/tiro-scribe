@@ -25,6 +25,9 @@ export interface NativeSecureRecorderModule {
     installSyntheticMicrophone(wavPath: string, playbackSpeed: number): Promise<void>;
     /** DEV ONLY: restores the microphone after installSyntheticMicrophone. */
     uninstallSyntheticMicrophone(): Promise<void>;
+    /** The audio duration an encrypted recording actually carries, in
+     * milliseconds, walked from its sealed frames without decrypting. */
+    measureRecordedAudio(encryptedPath: string): Promise<number>;
     openDecryptedStream(encryptedPath: string): Promise<string>;
     readNextChunk(readerId: string): Promise<DecryptedChunk>;
     closeDecryptedStream(readerId: string): Promise<void>;

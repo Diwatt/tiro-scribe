@@ -11,6 +11,7 @@ import expo.modules.securerecorder.exception.*
 import expo.modules.securerecorder.synthetic.SyntheticMicrophoneInstaller
 import java.io.File
 import java.io.FileInputStream
+import java.io.RandomAccessFile
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -120,6 +121,10 @@ class SecureRecorderModule(
 
     AsyncFunction("uninstallSyntheticMicrophone") {
       uninstallSyntheticMicrophone()
+    }
+
+    AsyncFunction("measureRecordedAudio") { encryptedPath: String ->
+      measureRecordedAudio(encryptedPath)
     }
 
     AsyncFunction("openDecryptedStream") { encryptedPath: String ->
@@ -419,6 +424,20 @@ class SecureRecorderModule(
         throw InitializationException("Failed to skip $byteCount bytes before encryption")
       }
       skipped += step
+    }
+  }
+
+  /** The audio duration in milliseconds an encrypted recording actually
+   * carries, measured by walking its sealed frames without decrypting: a
+   * crashed session reports the audio that reached the disk. */
+  internal fun measureRecordedAudio(encryptedPath: String): Long {
+    val encryptedFile = File(encryptedPath)
+    if (!encryptedFile.exists()) {
+      throw InitializationException("Encrypted file not found: $encryptedPath")
+    }
+
+    RandomAccessFile(encryptedFile, "r").use { reader ->
+      return RecordedAudioMeasurer.measureDurationMs(reader, audioConfig.bytesPerSecond)
     }
   }
 

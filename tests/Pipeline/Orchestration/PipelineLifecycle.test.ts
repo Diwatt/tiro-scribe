@@ -42,6 +42,7 @@ import { DeviceState, ThermalStatus } from '@/Pipeline';
 import type { Clock } from '@/Pipeline/Clock';
 import type { DeviceStateReader } from '@/Pipeline/DeviceState/DeviceStateReader';
 import { PipelineWorker } from '@/Pipeline/Orchestration/PipelineWorker';
+import type { RecordingRecovery } from '@/Pipeline/Orchestration/RecordingRecovery';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
@@ -111,6 +112,7 @@ describe('PipelineLifecycle', () => {
     let encounters: Encounter[];
     let worker: CountingWorker;
     let lifecycle: PipelineLifecycle;
+    let recordingRecovery: { recoverInterruptedRecordings: ReturnType<typeof jest.fn> };
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
@@ -150,7 +152,9 @@ describe('PipelineLifecycle', () => {
             clock,
             makeLogger(),
         );
+        recordingRecovery = { recoverInterruptedRecordings: jest.fn(async (): Promise<void> => {}) };
         lifecycle = new PipelineLifecycle(
+            recordingRecovery as unknown as RecordingRecovery,
             queue,
             new StepInvalidator(registry, queueItemRepository),
             worker,
@@ -200,6 +204,13 @@ describe('PipelineLifecycle', () => {
 
     afterEach(async () => {
         await orm.close(true);
+    });
+
+    it('start() recovers the recordings a crash left Recording before the backfill', async () => {
+        lifecycle.start();
+        await lifecycle.whenIdle();
+
+        expect(recordingRecovery.recoverInterruptedRecordings).toHaveBeenCalledTimes(1);
     });
 
     it('start() processes every pending encounter exactly once', async () => {

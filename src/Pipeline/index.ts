@@ -45,6 +45,7 @@ export { RecordingReaderCache } from './Recording/RecordingReaderCache';
 export { RegistryModelLoader } from './ModelLoading/RegistryModelLoader';
 export { DocumentsWhisperEngineFactory } from './ModelLoading/DocumentsWhisperEngineFactory';
 export { PipelineLifecycle } from './Orchestration/PipelineLifecycle';
+export { RecordingRecovery } from './Orchestration/RecordingRecovery';
 export { PipelinePhase, PipelineTimings } from './PipelineTimings';
 export { PipelineWorker, UnitRunResult } from './Orchestration/PipelineWorker';
 export { ProcessingProfile } from './Orchestration/ProcessingProfile';

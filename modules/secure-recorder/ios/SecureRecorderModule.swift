@@ -89,6 +89,10 @@ public class SecureRecorderModule: Module {
       #endif
     }
 
+    AsyncFunction("measureRecordedAudio") { (encryptedPath: String) -> Int in
+      return try self.measureRecordedAudio(encryptedPath: encryptedPath)
+    }
+
     AsyncFunction("openDecryptedStream") { (encryptedPath: String) -> String in
       return try await self.openDecryptedStream(encryptedPath: encryptedPath)
     }
@@ -289,6 +293,27 @@ public class SecureRecorderModule: Module {
     return appSupportDir.appendingPathComponent("\(sessionId).dat")
   }
   
+  /**
+   * The audio duration in milliseconds an encrypted recording actually
+   * carries, measured by walking its sealed frames without decrypting: a
+   * crashed session reports the audio that reached the disk.
+   */
+  private func measureRecordedAudio(encryptedPath: String) throws -> Int {
+    let fileManager = FileManager.default
+    guard fileManager.fileExists(atPath: encryptedPath) else {
+      throw SecureRecorderError.initializationFailed("Encrypted file not found: \(encryptedPath)")
+    }
+
+    guard let reader = FileHandle(forReadingAtPath: encryptedPath) else {
+      throw SecureRecorderError.initializationFailed("Encrypted file cannot be opened: \(encryptedPath)")
+    }
+    defer {
+      try? reader.close()
+    }
+
+    return RecordedAudioMeasurer.measureDurationMs(of: reader, bytesPerSecond: audioConfig.bytesPerSecond)
+  }
+
   /**
    * Opens a pull reader on an encrypted audio file: readNextChunk() returns
    * each decrypted block in stream order until the reader is exhausted.

@@ -1,6 +1,7 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { RecordingRecovery } from './RecordingRecovery';
 import { PipelineWorker } from './PipelineWorker';
 import { StepInvalidator } from './StepInvalidator';
 import { StepQueue } from './StepQueue';
@@ -31,6 +32,7 @@ export class PipelineLifecycle {
     private pendingWork: Promise<void> = Promise.resolve();
 
     public constructor(
+        private readonly recordingRecovery: RecordingRecovery,
         private readonly queue: StepQueue,
         private readonly invalidator: StepInvalidator,
         private readonly worker: PipelineWorker,
@@ -103,6 +105,10 @@ export class PipelineLifecycle {
 
     private async boot(): Promise<void> {
         try {
+            // A crash leaves the encounter Recording with a stale duration:
+            // the file's real audio duration becomes the encounter's before
+            // the queue backfill picks the encounter up.
+            await this.recordingRecovery.recoverInterruptedRecordings();
             await this.queue.ensureQueueForEveryEncounter();
             await this.invalidator.invalidateOutdatedSteps();
         } catch (error: unknown) {
@@ -168,6 +174,7 @@ Container.register(
     PipelineLifecycle,
     () =>
         new PipelineLifecycle(
+            Container.get(RecordingRecovery),
             Container.get(StepQueue),
             Container.get(StepInvalidator),
             Container.get(PipelineWorker),

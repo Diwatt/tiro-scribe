@@ -27,6 +27,18 @@ class SealedAudioBlock {
   internal static let tagLength = 16
   internal static let minimumSize = nonceLength + tagLength
 
+  /// The framed wrapped data key the header carries: nonce + 256-bit key + tag.
+  internal static let wrappedDataKeyLength = nonceLength + 32 + tagLength
+
+  /// The whole v2 prologue: magic + version + uuid + framed wrapped data key.
+  internal static let headerTotalLength = headerLength + sizeHeaderLength + wrappedDataKeyLength
+
+  /// The capture pipeline never seals more plaintext than one chunk per block.
+  internal static let maxPlaintextLength = 16 * 1024
+
+  /// The biggest framed block a valid file can carry: nonce + plaintext + tag.
+  internal static let maxFrameSize = nonceLength + maxPlaintextLength + tagLength
+
   internal static let magic = Data("TSV2".utf8)
   internal static let formatVersion: UInt8 = 2
   internal static let uuidLength = 16
