@@ -23,7 +23,7 @@ import { ThermalStatusMapper } from './ThermalStatusMapper';
  */
 export class SystemDeviceStateReader implements DeviceStateReader {
     /** The guard delay of whenCharging when the platform listener is
-     * unavailable: the deferred unit re-asks after it. */
+     * unavailable: the waiting unit re-asks after it. */
     private static readonly CHARGING_WAIT_FALLBACK_MS = 30000;
 
     public constructor(
@@ -43,7 +43,7 @@ export class SystemDeviceStateReader implements DeviceStateReader {
         ]);
 
         return new DeviceState(
-            ThermalStatusMapper.map(thermalReading.level),
+            ThermalStatusMapper.toThermalStatus(thermalReading.level),
             thermalReading.headroom,
             this.recordingStatus.isRecordingInProgress(),
             SystemDeviceStateReader.isChargingOf(powerState.batteryState),

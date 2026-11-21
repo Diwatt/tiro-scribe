@@ -17,7 +17,7 @@ export class ThermalStatusMapper {
         [5, ThermalStatus.Shutdown],
     ]);
 
-    public static map(level: ThermalStatusLevel): ThermalStatus {
+    public static toThermalStatus(level: ThermalStatusLevel): ThermalStatus {
         const pipelineStatus = ThermalStatusMapper.PIPELINE_STATUS_BY_LEVEL.get(level);
         if (pipelineStatus === undefined) {
             throw new Error(`No pipeline thermal status maps the module level ${level}`);

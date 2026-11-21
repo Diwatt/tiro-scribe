@@ -14,7 +14,7 @@ import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { MikroORM } from '@mikro-orm/sql';
 import { WindowingStep } from '@/Pipeline/Step/WindowingStep';
-import { ReservedModels } from '@/Pipeline/ComputeBudget/ReservedModels';
+import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { createTestOrm } from '../../helpers/mikroOrm';
 

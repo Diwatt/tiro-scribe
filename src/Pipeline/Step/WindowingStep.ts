@@ -7,7 +7,7 @@ import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
-import type { ReservedModels } from '../ComputeBudget/ReservedModels';
+import type { ReservedModels } from '../ModelLoading/ReservedModels';
 import type { Step } from './Step';
 
 /**

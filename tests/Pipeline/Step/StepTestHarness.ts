@@ -1,11 +1,11 @@
 import { AudioCutterPolicy } from '@/Pipeline';
 import { AudioFormat } from '@/Core/AudioFormat';
-import type { AsrEngine, AsrEngineProfile, AsrTranscribeOptions } from '@/InferenceModel/Asr';
-import { AsrEngineIdentity, AsrTranscribeReport, AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
-import type { Vad, VadConfig } from '@/InferenceModel/Model';
+import type { AsrEngine, AsrEngineSpec, AsrTranscriptionOptions } from '@/InferenceModel/Asr';
+import { AsrEngineIdentity, AsrTranscriptionReport, AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
+import type { Vad, VadConfig } from '@/InferenceModel/Vad';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import type { StepKey } from '@/Entity/StepKey';
-import type { ReservedModels } from '@/Pipeline/ComputeBudget/ReservedModels';
+import type { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
 import type { ComputeTarget } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
 import type { Step } from '@/Pipeline/Step';
@@ -91,7 +91,7 @@ export class StepTestEngine implements AsrEngine {
      * the unit then lasts exactly what the test advanced, explicitly. */
     public onWindowTranscribed: (() => void) | null = null;
     public readonly identity: AsrEngineIdentity;
-    public readonly profile: AsrEngineProfile;
+    public readonly profile: AsrEngineSpec;
     private transcribeMock: jest.Mock;
 
     public constructor(
@@ -100,8 +100,8 @@ export class StepTestEngine implements AsrEngine {
         maxAudioMs = 30_000,
     ) {
         this.identity = new AsrEngineIdentity(identityName, '9.9');
-        this.profile = { identity: this.identity, maxAudioMs, hasTimestamps: false } as AsrEngineProfile;
-        this.transcribeMock = jest.fn(async (audio: Float32Array, _options: AsrTranscribeOptions): Promise<AsrTranscription> => {
+        this.profile = { identity: this.identity, maxAudioMs, hasTimestamps: false } as AsrEngineSpec;
+        this.transcribeMock = jest.fn(async (audio: Float32Array, _options: AsrTranscriptionOptions): Promise<AsrTranscription> => {
             const callIndex = this.transcribeMock.mock.calls.length;
             if (this.failAtCall === callIndex || (this.failFromCall >= 0 && callIndex >= this.failFromCall)) {
                 throw new Error('engine killed mid-window');
@@ -115,12 +115,12 @@ export class StepTestEngine implements AsrEngine {
                 [new SpeechSegment(0, durationMs, text, 0.9)],
                 'fr',
                 [10 + callIndex, 11 + callIndex],
-                new AsrTranscribeReport(1, 1, 2, 0, false, 0, null, 1, 2, 3),
+                new AsrTranscriptionReport(1, 1, 2, 0, false, 0, null, 1, 2, 3),
             );
         });
     }
 
-    public getProfile(): AsrEngineProfile {
+    public getProfile(): AsrEngineSpec {
         return this.profile;
     }
 
@@ -132,7 +132,7 @@ export class StepTestEngine implements AsrEngine {
 
     public async dispose(): Promise<void> {}
 
-    public async transcribe(audio: Float32Array, options: AsrTranscribeOptions): Promise<AsrTranscription> {
+    public async transcribe(audio: Float32Array, options: AsrTranscriptionOptions): Promise<AsrTranscription> {
         return this.transcribeMock(audio, options);
     }
 }
