@@ -69,7 +69,7 @@ export class EncounterDetailState {
             const queueItems = await this.queueItemRepository.findByEncounter(uuid);
             const queueStatus = QueueStatus.derive(queueItems).kind;
 
-            this.snapshot$.set(EncounterDetailSnapshot.create(encounter, speechTurns, queueStatus));
+            this.snapshot$.set(new EncounterDetailSnapshot(encounter, speechTurns, queueStatus));
             this.logger.debug('[EncounterDetailState] loaded', {
                 uuid,
                 nbSpeechTurns: speechTurns.length,
