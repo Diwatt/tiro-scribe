@@ -4,10 +4,10 @@ import type { Clock } from '../Clock';
 import type { DeviceState } from '../DeviceState/DeviceState';
 import { SystemClock } from '../SystemClock';
 import { ComputeBudget } from './ComputeBudget';
-import { BudgetAnswer, DeferredReason } from './Data/BudgetAnswer';
+import { BudgetAnswer, WaitReason } from './Data/BudgetAnswer';
 import { ComputeTarget, ExecutionBackend } from './Data/ComputeTarget';
 import type { StepNeeds } from './Data/StepNeeds';
-import { ModelCache } from './ModelCache';
+import { ModelCache } from '../ModelLoading/ModelCache';
 
 /**
  * UnitProvisioner - prepares what an admitted unit needs to run, shared by
@@ -18,7 +18,7 @@ import { ModelCache } from './ModelCache';
  * platform probe answers available, everything else on cpu. It prepares, it
  * never schedules: WHEN a unit may run is the budget's decision (the
  * execution mode travels with askToRun). A memory shortage or a model the
- * loader reports unavailable defers with the budget's retry delay - neither
+ * loader reports unavailable waits with the budget's retry delay - neither
  * consumes a retry; any other load failure is a real error and propagates.
  */
 export class UnitProvisioner {
@@ -34,10 +34,10 @@ export class UnitProvisioner {
             await this.models.load(needs, state.memory);
         } catch (error) {
             if (error instanceof InsufficientMemoryException) {
-                return BudgetAnswer.deferred(DeferredReason.MemoryInsufficient, this.clock.sleep(this.retryDelayMs));
+                return BudgetAnswer.waiting(WaitReason.MemoryInsufficient, this.clock.sleep(this.retryDelayMs));
             }
             if (error instanceof ModelUnavailableException) {
-                return BudgetAnswer.deferred(DeferredReason.ModelUnavailable, this.clock.sleep(this.retryDelayMs));
+                return BudgetAnswer.waiting(WaitReason.ModelUnavailable, this.clock.sleep(this.retryDelayMs));
             }
 
             throw error;
