@@ -143,7 +143,7 @@
 				"noForEach": "warn",
 				"noUselessStringConcat": "error",
 				"noUselessUndefinedInitialization": "error",
-				"noVoid": "error",
+				"noVoid": "off",
 				"useLiteralKeys": "error",
 				"useOptionalChain": "error"
 			},
@@ -172,6 +172,10 @@
 			"performance": {
 				"noAccumulatingSpread": "warn",
 				"noJsxPropsBind": "info"
+			},
+			"nursery": {
+				"noFloatingPromises": "warn",
+				"noMeaninglessVoidOperator": "error"
 			}
 		}
 	},
