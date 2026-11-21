@@ -10,16 +10,16 @@ import type { StepNeeds } from './Data/StepNeeds';
 import { ModelCache } from './ModelCache';
 
 /**
- * UnitProvisioner - the grant path shared by every budget, instead of an
- * abstract base class: it prepares what an admitted unit needs - the demanded
- * model must be loadable within the known memory reading (unknown readings
- * never block), the accelerator is taken only when the step declares it
- * possible and the platform probe answers available, everything else runs on
- * It prepares, it never schedules: WHEN a unit may run is the budget's
- * decision (the execution mode travels with askToRun). A memory shortage or
- * a model the loader reports unavailable defers with the budget's retry
- * delay - neither consumes a retry; any other load failure is a real error
- * and propagates.
+ * UnitProvisioner - prepares what an admitted unit needs to run, shared by
+ * every budget instead of an abstract base class: the demanded model must
+ * load within the known memory reading (unknown readings never block) and
+ * stays reserved until the unit settles; the compute target answers where it
+ * runs - the accelerator only when the step declares it possible and the
+ * platform probe answers available, everything else on cpu. It prepares, it
+ * never schedules: WHEN a unit may run is the budget's decision (the
+ * execution mode travels with askToRun). A memory shortage or a model the
+ * loader reports unavailable defers with the budget's retry delay - neither
+ * consumes a retry; any other load failure is a real error and propagates.
  */
 export class UnitProvisioner {
     public constructor(
