@@ -4,14 +4,14 @@
 
 import { createContext, useContext } from 'react';
 
-import type { SpeakerProcessor } from '../InferenceModel/Speaker/SpeakerProcessor';
+import type { BiocodeGenerator } from '../InferenceModel/SpeakerRecognition/BiocodeGenerator';
 
 /**
  * Types only—the speaker processor is not loaded at app start.
  * Transcript, Biocode, NER will be wired when those features are added.
  */
 export interface ServicesContextType {
-    speakerProcessor: SpeakerProcessor | null;
+    speakerProcessor: BiocodeGenerator | null;
 }
 
 export const ServicesContext = createContext<ServicesContextType>({

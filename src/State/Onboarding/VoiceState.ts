@@ -6,9 +6,9 @@ import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import { VoiceCalibrator } from '@/Service';
-import type { DownloadTaskExecutor } from '@/InferenceModel/Download/DownloadTaskExecutor';
-import { DownloadState } from '@/InferenceModel/Download/Type';
-import { Downloader } from '@/InferenceModel/Downloader';
+import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
+import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
+import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { EventLoop } from '@/Util/EventLoop';
@@ -22,7 +22,7 @@ export class VoiceState extends AbstractState {
     public readonly isSpeakerModelReady = observable<boolean>(false);
     public readonly speakerModelProgress = observable<number>(0);
 
-    private modelDownloadExecutor: DownloadTaskExecutor | null = null;
+    private modelDownloadExecutor: ModelDownload | null = null;
     private pendingTherapistProvider: PendingTherapistProvider | null = null;
     private onCalibrationSuccess?: () => void;
 

@@ -10,7 +10,7 @@ export enum StatusState {
     Ready = 'ready',
     Processing = 'processing',
     BatchWaiting = 'batch_waiting',
-    Setup = 'setup',
+    Installer = 'setup',
     Error = 'error',
     Warning = 'warning',
 }

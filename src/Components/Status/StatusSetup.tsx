@@ -26,7 +26,7 @@ export function StatusSetup({
             title="AI Configuration"
             subtitle={modelName ? `Downloading model ${modelName}...` : undefined}
             icon={<Wrench size={24} color={statusColors.text} />}
-            state={StatusState.Setup}
+            state={StatusState.Installer}
         >
             {downloadProgress !== undefined && (
                 <View style={STYLES.progressContainer}>

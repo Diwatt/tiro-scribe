@@ -10,7 +10,7 @@ import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { DownloadQueueRepository } from '@/Repository/DownloadQueueRepository';
-import type { DownloadTask } from '../InferenceModel/Download/Type';
+import type { DownloadTask } from '../InferenceModel/Installation/DownloadTask';
 import { DownloadQueueStatus } from './DownloadQueueStatus';
 
 dayjs.extend(utc);

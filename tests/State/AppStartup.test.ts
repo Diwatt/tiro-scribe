@@ -3,8 +3,8 @@ import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { AppStartup, StartupState } from '@/State/AppStartup';
 import { GlobalActivityStatus, ActivityStatus } from '@/State/GlobalActivityStatus';
-import { Downloader } from '@/InferenceModel/Downloader';
-import { DownloadState } from '@/InferenceModel/Download/Type';
+import { Downloader } from '@/InferenceModel/Installation/Downloader';
+import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
 import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
 import { TherapistAccessStatus } from '@/Repository/TherapistRepository';
 

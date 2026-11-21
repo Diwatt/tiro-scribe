@@ -35,7 +35,7 @@ export const AsrBenchmarkCard = ({
         <Card>
             <Card.Content>
                 <Text variant="titleSmall" style={{ marginBottom: 8 }}>
-                    ASR Benchmark (P3: Parakeet-TDT via Runtime)
+                    ASR Benchmark (P3: Parakeet-TDT via InferenceModelRegistry)
                 </Text>
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
                     Decrypt-free smoke test: wav 16 kHz mono → Parakeet transcription with the native mel front-end

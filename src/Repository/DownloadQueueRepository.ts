@@ -1,6 +1,6 @@
 import { DownloadQueue } from '@/Entity/DownloadQueue';
 import { DownloadQueueStatus } from '@/Entity/DownloadQueueStatus';
-import type { QueueStats } from '@/InferenceModel/Download/Type';
+import type { ModelDownloadQueueStats } from '@/InferenceModel/Installation/ModelDownloadQueueStats';
 import { AbstractRepository } from './AbstractRepository';
 
 export class DownloadQueueRepository extends AbstractRepository<DownloadQueue> {
@@ -34,9 +34,9 @@ export class DownloadQueueRepository extends AbstractRepository<DownloadQueue> {
         return [...pending, ...failed.filter((item) => item.getNbRetries() < item.getMaxRetries())];
     }
 
-    public async getStats(): Promise<QueueStats> {
+    public async getStats(): Promise<ModelDownloadQueueStats> {
         const allItems = await this.findAll();
-        const stats: QueueStats = { total: 0, pending: 0, active: 0, completed: 0, failed: 0 };
+        const stats: ModelDownloadQueueStats = { total: 0, pending: 0, active: 0, completed: 0, failed: 0 };
         for (const item of allItems) {
             stats.total++;
             if (item.getStatus() === DownloadQueueStatus.Pending || item.getStatus() === DownloadQueueStatus.Paused) {
