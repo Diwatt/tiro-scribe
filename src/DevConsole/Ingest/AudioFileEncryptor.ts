@@ -1,34 +1,23 @@
 import * as Crypto from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
 import { SecureRecorder } from 'secure-recorder';
-import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
+import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import { PcmSampleConverter } from '@/Math';
-import { AudioIngest } from '../Data/AudioIngest';
-import { SourceFile } from '../Data/SourceFile';
+import { AudioEncryptionResult } from '../Data/AudioEncryptionResult';
+import { FileStat } from '../Data/FileStat';
+import { AudioIngestException } from '../Exception/AudioIngestException';
 import { AudioFileReader } from './AudioFileReader';
-import { AudioSegmentExtractor } from './AudioSegmentExtractor';
-import { SourceIngestException } from './SourceIngestException';
 import { WavHeader } from './WavHeader';
 
 /**
- * AudioFileEncryptor – Encrypts raw audio files into the app's native format.
- *
- * WAV files are encrypted natively from their PCM data chunk (the RIFF header
- * is skipped through the native offset parameter), so multi-hundred-MB files
- * never enter the JS heap; only canonical mono 16 kHz 16-bit PCM WAVs are
- * accepted. Raw PCM files are encrypted directly. The resulting .dat file is
- * indistinguishable from a recorded file.
- *
- * Uses SecureRecorder.encryptFile under the hood.
- *
- * DEV ONLY. Not for production use.
+ * Encrypts a raw audio file (16 kHz mono s16le WAV or headerless PCM) into a .dat file identical to a recorded one.
+ * Encryption runs natively from the PCM data offset, so large files never enter the JS heap.
  */
 export class AudioFileEncryptor {
-    /** RIFF headers (fmt + optional LIST chunks before data) stay far below this bound. */
-    public static readonly WAV_HEADER_READ_BYTES = 1024;
-    /** Raw PCM sources are assumed s16le mono 16 kHz (scanner convention): 16 000 samples/s × 2 bytes. */
+    /** Upper bound of a RIFF header (fmt + optional LIST chunks before data). */
+    public static readonly WAV_HEADER_MAX_BYTES = 1024;
     private static readonly PCM_BYTES_PER_MS = AudioFormat.SAMPLES_PER_MS * PcmSampleConverter.BYTES_PER_SAMPLE;
 
     public constructor(
@@ -36,94 +25,82 @@ export class AudioFileEncryptor {
         private readonly logger: AppLogger,
     ) {}
 
-    public static getDurationMsFromSamples(nbSamples: number): number {
-        return AudioFormat.getDurationMsOf(nbSamples);
-    }
-
-    public static durationFromMono16kPcmBytes(nbBytes: number): number {
+    /** Duration of 16 kHz mono s16le PCM bytes. */
+    public static getDurationMsOfPcmBytes(nbBytes: number): number {
         return nbBytes / AudioFileEncryptor.PCM_BYTES_PER_MS;
     }
 
-    /** The native SecureRecorder expects bare POSIX paths, not file:// URIs. */
+    /** SecureRecorder takes bare POSIX paths, not file:// URIs. */
     public static toNativePath(path: string): string {
         return path.replace(/^file:\/\//, '');
     }
 
-    public async encrypt(inputPath: string): Promise<AudioIngest> {
-        const outputPath = this.buildOutputPath();
-        const input = new File(AudioFileReader.toFileUri(inputPath));
-        if (!input.exists) {
-            throw new SourceIngestException(`Input file not found: ${inputPath}`, 'INPUT_FILE_MISSING');
+    public async encrypt(sourcePath: string): Promise<AudioEncryptionResult> {
+        const encryptedPath = this.createEncryptedPath();
+        const source = new File(AudioFileReader.toFileUri(sourcePath));
+        if (!source.exists) {
+            throw new AudioIngestException(`Input file not found: ${sourcePath}`, 'INPUT_FILE_MISSING');
         }
 
-        const inputSizeBytes = input.size;
-        const isWav = inputPath.toLowerCase().endsWith('.wav');
+        const sourceSizeBytes = source.size;
+        const isWav = sourcePath.toLowerCase().endsWith('.wav');
         let durationMs: number;
 
         try {
-            if (isWav) {
-                const dataOffset = await this.readWavDataOffset(inputPath);
-                await SecureRecorder.encryptFile(AudioFileEncryptor.toNativePath(inputPath), outputPath, dataOffset);
-                durationMs = AudioFileEncryptor.durationFromMono16kPcmBytes(inputSizeBytes - dataOffset);
-            } else {
-                await SecureRecorder.encryptFile(AudioFileEncryptor.toNativePath(inputPath), outputPath, 0);
-                durationMs = AudioFileEncryptor.durationFromMono16kPcmBytes(inputSizeBytes);
-            }
+            const pcmOffset = isWav ? await this.readWavPcmOffset(sourcePath) : 0;
+            await SecureRecorder.encryptFile(AudioFileEncryptor.toNativePath(sourcePath), encryptedPath, pcmOffset);
+            durationMs = AudioFileEncryptor.getDurationMsOfPcmBytes(sourceSizeBytes - pcmOffset);
         } catch (error: unknown) {
+            if (error instanceof AudioIngestException) {
+                throw error;
+            }
             const message = error instanceof Error ? error.message : String(error);
-            throw new SourceIngestException(
+            throw new AudioIngestException(
                 `Encryption failed: ${message}`,
                 'ENCRYPTION_FAILED',
                 error instanceof Error ? error : undefined,
             );
         }
 
-        const output = new File(AudioFileReader.toFileUri(outputPath));
-        const outputSizeBytes = output.exists ? output.size : 0;
+        const encrypted = new File(AudioFileReader.toFileUri(encryptedPath));
+        const encryptedSizeBytes = encrypted.exists ? encrypted.size : 0;
+        this.logger.debug('AudioFileEncryptor: encrypted file', { sourcePath, encryptedPath, isWav, durationMs });
 
-        const inputFile = new SourceFile(inputPath, inputSizeBytes);
-        const outputFile = new SourceFile(outputPath, outputSizeBytes);
-
-        this.logger.debug('AudioFileEncryptor: encrypted file', {
-            inputPath,
-            outputPath,
-            isWav,
+        return new AudioEncryptionResult(
+            new FileStat(sourcePath, sourceSizeBytes),
+            new FileStat(encryptedPath, encryptedSizeBytes),
             durationMs,
-        });
-
-        return new AudioIngest(inputFile, outputFile, durationMs);
+        );
     }
 
-    public async encryptAll(paths: string[]): Promise<AudioIngest[]> {
-        const results: AudioIngest[] = [];
-
-        for (const path of paths) {
-            const result = await this.encrypt(path);
-            results.push(result);
+    public async encryptAll(sourcePaths: readonly string[]): Promise<AudioEncryptionResult[]> {
+        const results: AudioEncryptionResult[] = [];
+        for (const sourcePath of sourcePaths) {
+            results.push(await this.encrypt(sourcePath));
         }
 
         return results;
     }
 
-    private buildOutputPath(): string {
+    private createEncryptedPath(): string {
         const randomSuffix = Crypto.randomUUID().split('-')[0];
-        const fixtureId = `fixture_${randomSuffix}`;
 
-        return AudioFileEncryptor.toNativePath(`${Paths.document.uri}${fixtureId}.dat`);
+        return AudioFileEncryptor.toNativePath(`${Paths.document.uri}fixture_${randomSuffix}.dat`);
     }
 
-    /** Reads only the RIFF header and returns the PCM data offset, after validating the canonical recording format. */
-    private async readWavDataOffset(inputPath: string): Promise<number> {
-        const headerBytes = await this.fileReader.readRange(inputPath, 0, AudioFileEncryptor.WAV_HEADER_READ_BYTES);
+    /** Reads only the RIFF header, checks the format is 16 kHz mono 16-bit PCM and returns where the samples start. */
+    private async readWavPcmOffset(sourcePath: string): Promise<number> {
+        const headerBytes = await this.fileReader.readRange(sourcePath, 0, AudioFileEncryptor.WAV_HEADER_MAX_BYTES);
         const header = WavHeader.fromBytes(headerBytes);
-        const isCanonical =
-            header.isPcm &&
-            header.isSupportedBitDepth &&
-            header.channels === WavHeader.MONO_CHANNELS &&
-            header.sampleRate === AudioFormat.SAMPLE_RATE_HZ;
-        if (!isCanonical) {
-            throw new SourceIngestException(
-                `Unsupported WAV format: ${header.sampleRate} Hz, ${header.channels} channel(s), ${header.bitsPerSample}-bit. Resample to 16 kHz mono 16-bit PCM first.`,
+        const isRecordingFormat =
+            header.isPcm() &&
+            header.hasSupportedBitDepth() &&
+            header.nbChannels === WavHeader.NB_CHANNELS_MONO &&
+            header.sampleRateHz === AudioFormat.SAMPLE_RATE_HZ;
+        if (!isRecordingFormat) {
+            throw new AudioIngestException(
+                `Unsupported WAV format: ${header.sampleRateHz} Hz, ${header.nbChannels} channel(s), ` +
+                    `${header.bitsPerSample}-bit. Resample to 16 kHz mono 16-bit PCM first.`,
                 'UNSUPPORTED_WAV_FORMAT',
             );
         }

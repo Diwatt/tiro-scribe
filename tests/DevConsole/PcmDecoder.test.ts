@@ -8,18 +8,18 @@ jest.mock('@/Core/Container', () => ({
 import { AppLogger } from '@/Core/AppLogger';
 import { PcmDecoder } from '@/DevConsole/Ingest/PcmDecoder';
 import { PcmSampleConverter } from '@/Math';
-import { SourceIngestException } from '@/DevConsole/Ingest/SourceIngestException';
+import { AudioIngestException } from '@/DevConsole/Exception/AudioIngestException';
 
 const createLogger = (): AppLogger =>
     ({ debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }) as unknown as AppLogger;
 
-const buildWavBytes = (channels: number, sampleRate: number, samples: number[]): Uint8Array => {
+const buildWavBytes = (nbChannels: number, sampleRateHz: number, samples: number[]): Uint8Array => {
     const dataSize = samples.length * 2;
     const bytes = new Uint8Array(44 + dataSize);
     const view = new DataView(bytes.buffer);
     const writeAscii = (offset: number, text: string): void => {
-        for (let i = 0; i < text.length; i++) {
-            view.setUint8(offset + i, text.charCodeAt(i));
+        for (let index = 0; index < text.length; index++) {
+            view.setUint8(offset + index, text.charCodeAt(index));
         }
     };
 
@@ -29,10 +29,10 @@ const buildWavBytes = (channels: number, sampleRate: number, samples: number[]):
     writeAscii(12, 'fmt ');
     view.setUint32(16, 16, true);
     view.setUint16(20, 1, true);
-    view.setUint16(22, channels, true);
-    view.setUint32(24, sampleRate, true);
-    view.setUint32(28, sampleRate * channels * 2, true);
-    view.setUint16(32, channels * 2, true);
+    view.setUint16(22, nbChannels, true);
+    view.setUint32(24, sampleRateHz, true);
+    view.setUint32(28, sampleRateHz * nbChannels * 2, true);
+    view.setUint16(32, nbChannels * 2, true);
     view.setUint16(34, 16, true);
     writeAscii(36, 'data');
     view.setUint32(40, dataSize, true);
@@ -84,8 +84,31 @@ describe('PcmDecoder', () => {
             const decoder = new PcmDecoder(createLogger(), new PcmSampleConverter());
             const unknownBytes = Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 
-            expect(() => decoder.decode(unknownBytes, '/audio/file.txt')).toThrow(SourceIngestException);
+            expect(() => decoder.decode(unknownBytes, '/audio/file.txt')).toThrow(AudioIngestException);
             expect(() => decoder.decode(unknownBytes, '/audio/file.txt')).toThrow(/UNSUPPORTED_AUDIO_FORMAT|Unsupported audio format/);
+        });
+
+        it('rejects a WAV that is not PCM format 1', () => {
+            const decoder = new PcmDecoder(createLogger(), new PcmSampleConverter());
+            const bytes = buildWavBytes(1, 16_000, [0]);
+            new DataView(bytes.buffer).setUint16(20, 3, true);
+
+            expect(() => decoder.decode(bytes, '/audio/file.wav')).toThrow('Unsupported WAV format: 3');
+        });
+
+        it('rejects a WAV that is not 16-bit', () => {
+            const decoder = new PcmDecoder(createLogger(), new PcmSampleConverter());
+            const bytes = buildWavBytes(1, 16_000, [0]);
+            new DataView(bytes.buffer).setUint16(34, 24, true);
+
+            expect(() => decoder.decode(bytes, '/audio/file.wav')).toThrow('Unsupported bit depth: 24');
+        });
+
+        it('rejects a WAV with more than two channels', () => {
+            const decoder = new PcmDecoder(createLogger(), new PcmSampleConverter());
+            const bytes = buildWavBytes(6, 16_000, [0, 0, 0, 0, 0, 0]);
+
+            expect(() => decoder.decode(bytes, '/audio/file.wav')).toThrow('Unsupported channel count: 6');
         });
     });
 });

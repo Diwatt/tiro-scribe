@@ -19,12 +19,11 @@ export const WhisperFreeDecodeCard = ({ isLoading, status, error, result, onRun 
         <Card>
             <Card.Content>
                 <Text variant="titleSmall" style={{ marginBottom: 8 }}>
-                    Whisper free decode bench (T1: production loop, timestamps)
+                    Whisper free-decode benchmark (production decoding loop)
                 </Text>
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
-                    27 podcast windows through the production WhisperEngine (timestamps prompt, ratio-5 loop guard).
-                    Fresh process expected: relaunch the app first. The archive lands next to the windows; peak RSS and
-                    threads come from adb afterwards.
+                    Transcribes the 27 podcast windows with the production WhisperEngine. Relaunch the app first for a fresh
+                    process. Results are written next to the windows; read peak RSS and threads from adb afterwards.
                 </Text>
                 <Button mode="contained" onPress={onRun} loading={isLoading} disabled={isLoading}>
                     Run 27-window free decode
@@ -42,17 +41,17 @@ export const WhisperFreeDecodeCard = ({ isLoading, status, error, result, onRun 
                 {result != null && (
                     <View style={STYLES.results}>
                         <Text variant="bodySmall">
-                            {result.identityName} {result.identityVersion} — load {Math.round(result.loadLatencyMs)} ms
-                            — [{result.encoderFile} + {result.stateFile}]
+                            {result.engineName} {result.engineVersion} — load {Math.round(result.loadMs)} ms
+                            — [{result.encoderFileName} + {result.stateFileName}]
                         </Text>
                         <Text variant="bodySmall">
-                            RTF {result.rtf.toFixed(3)} ({Math.round(result.wallMs)} ms / {Math.round(result.audioDurationMs)} ms
+                            RTF {result.realTimeFactor.toFixed(3)} ({Math.round(result.wallMs)} ms / {Math.round(result.audioDurationMs)} ms
                             audio) — {result.nbLoopBreaks} loop break(s)
                         </Text>
                         {result.windows.map((window) => (
-                            <Text key={window.window} variant="bodySmall" style={{ color: theme.colors.outline }}>
-                                w{String(window.window).padStart(2, '0')}: {window.nbGeneratedTokens} tok,{' '}
-                                {window.nbDecodeSteps} steps, RTF {window.rtf.toFixed(2)}, enc{' '}
+                            <Text key={window.windowNumber} variant="bodySmall" style={{ color: theme.colors.outline }}>
+                                w{String(window.windowNumber).padStart(2, '0')}: {window.nbGeneratedTokens} tok,{' '}
+                                {window.nbDecodeSteps} steps, RTF {window.realTimeFactor.toFixed(2)}, enc{' '}
                                 {Math.round(window.encodeMs)} ms, dec {Math.round(window.decodeMs)} ms
                                 {window.nbLoopBreaks > 0 ? `, loop@${window.loopBreakMs ?? '?'}ms` : ''}
                                 {window.isTruncated ? ', truncated' : ''}

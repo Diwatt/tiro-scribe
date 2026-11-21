@@ -1,18 +1,10 @@
-import { SpectrogramParityResult } from './SpectrogramParityResult';
+import type { SpectrogramParityResult } from './SpectrogramParityResult';
 
-/** Dataclass holding the observable snapshot of {@link SpectrogramParity}. */
+/** Observable state of {@link SpectrogramParityState}. */
 export class SpectrogramParitySnapshot {
-    private constructor(
-        public readonly isLoading: boolean,
-        public readonly result: SpectrogramParityResult | null,
-        public readonly error: string | null,
+    public constructor(
+        public readonly isLoading: boolean = false,
+        public readonly result: SpectrogramParityResult | null = null,
+        public readonly error: string | null = null,
     ) {}
-
-    public static create(
-        result: SpectrogramParityResult | null = null,
-        isLoading = false,
-        error: string | null = null,
-    ): SpectrogramParitySnapshot {
-        return new SpectrogramParitySnapshot(isLoading, result, error);
-    }
 }

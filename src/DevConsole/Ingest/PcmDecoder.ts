@@ -2,118 +2,98 @@ import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import { PcmSampleConverter } from '@/Math';
+import { AudioIngestException } from '../Exception/AudioIngestException';
 import { AudioResampler } from './AudioResampler';
-import { SourceIngestException } from './SourceIngestException';
 import { WavHeader } from './WavHeader';
 
 /**
- * PcmDecoder – Detects the audio byte format (WAV or raw PCM), validates it
- * and decodes it to normalized Float32Array PCM at the target sample rate.
- * Single responsibility: bytes in, mono 16 kHz float PCM out.
- *
- * Stereo WAVs are mixed to mono. Non-16kHz WAVs are resampled.
- *
- * DEV ONLY. Not for production use.
+ * Decodes WAV or headerless s16le PCM bytes to 16 kHz mono float samples in [-1, 1]. Stereo WAVs are downmixed,
+ * other sample rates resampled.
  */
 export class PcmDecoder {
-    public static readonly TARGET_SAMPLE_RATE = AudioFormat.SAMPLE_RATE_HZ;
+    public static readonly TARGET_SAMPLE_RATE_HZ = AudioFormat.SAMPLE_RATE_HZ;
+    private static readonly RAW_PCM_EXTENSIONS: readonly string[] = ['.pcm', '.raw'];
 
     public constructor(
         private readonly logger: AppLogger,
         private readonly sampleConverter: PcmSampleConverter,
     ) {}
 
+    /** @throws {AudioIngestException} When the bytes are neither a supported WAV nor a .pcm/.raw file. */
     public decode(bytes: Uint8Array, path: string): Float32Array {
-        if (this.isWavFile(bytes)) {
-            return this.parseWavToPcm(bytes);
+        if (PcmDecoder.hasWavSignature(bytes)) {
+            return this.decodeWav(bytes);
         }
 
-        if (this.isRawPcmFile(path)) {
-            return this.parseRawPcmToFloat32(bytes);
+        if (PcmDecoder.hasRawPcmExtension(path)) {
+            return this.sampleConverter.int16ToFloat32(PcmDecoder.viewAsInt16(bytes));
         }
 
-        throw new SourceIngestException(
+        throw new AudioIngestException(
             `Unsupported audio format: ${path}. Only WAV and raw PCM (.pcm, .raw) are supported.`,
             'UNSUPPORTED_AUDIO_FORMAT',
         );
     }
 
-    private isRawPcmFile(path: string): boolean {
-        const lower = path.toLowerCase();
-        return lower.endsWith('.pcm') || lower.endsWith('.raw');
-    }
-
-    private isWavFile(bytes: Uint8Array): boolean {
-        return (
-            bytes.length >= 12 &&
-            bytes[0] === 0x52 &&
-            bytes[1] === 0x49 &&
-            bytes[2] === 0x46 &&
-            bytes[3] === 0x46 && // "RIFF"
-            bytes[8] === 0x57 &&
-            bytes[9] === 0x41 &&
-            bytes[10] === 0x56 &&
-            bytes[11] === 0x45 // "WAVE"
-        );
-    }
-
-    private parseWavToPcm(bytes: Uint8Array): Float32Array {
+    private decodeWav(bytes: Uint8Array): Float32Array {
         const header = WavHeader.fromBytes(bytes);
 
-        if (!header.isPcm) {
-            throw new SourceIngestException(
+        if (!header.isPcm()) {
+            throw new AudioIngestException(
                 `Unsupported WAV format: ${header.audioFormat} (only PCM format 1 is supported)`,
                 'UNSUPPORTED_WAV_FORMAT',
             );
         }
 
-        if (!header.isSupportedBitDepth) {
-            throw new SourceIngestException(
+        if (!header.hasSupportedBitDepth()) {
+            throw new AudioIngestException(
                 `Unsupported bit depth: ${header.bitsPerSample} (only 16-bit is supported)`,
                 'UNSUPPORTED_BIT_DEPTH',
             );
         }
 
-        if (!header.isSupportedChannels) {
-            throw new SourceIngestException(
-                `Unsupported channel count: ${header.channels} (only mono or stereo is supported)`,
+        if (!header.isMonoOrStereo()) {
+            throw new AudioIngestException(
+                `Unsupported channel count: ${header.nbChannels} (only mono or stereo is supported)`,
                 'UNSUPPORTED_CHANNEL_COUNT',
             );
         }
 
-        const pcmData = bytes.subarray(header.dataOffset, header.dataOffset + header.dataSize);
-        const int16Array = new Int16Array(
-            pcmData.buffer,
-            pcmData.byteOffset,
-            pcmData.length / PcmSampleConverter.BYTES_PER_SAMPLE,
+        const samples = PcmDecoder.viewAsInt16(
+            bytes.subarray(header.dataOffset, header.dataOffset + header.dataSizeBytes),
         );
+        const mono =
+            header.nbChannels === WavHeader.NB_CHANNELS_MONO
+                ? this.sampleConverter.int16ToFloat32(samples)
+                : this.sampleConverter.stereoToMono(samples);
 
-        let floatPcm: Float32Array;
-
-        if (header.channels === WavHeader.MONO_CHANNELS) {
-            floatPcm = this.sampleConverter.int16ToFloat32(int16Array);
-        } else {
-            floatPcm = this.sampleConverter.stereoToMono(int16Array);
+        if (header.sampleRateHz === PcmDecoder.TARGET_SAMPLE_RATE_HZ) {
+            return mono;
         }
+        this.logger.info('PcmDecoder: resampling WAV', {
+            fromRateHz: header.sampleRateHz,
+            toRateHz: PcmDecoder.TARGET_SAMPLE_RATE_HZ,
+        });
 
-        if (header.sampleRate !== PcmDecoder.TARGET_SAMPLE_RATE) {
-            this.logger.info('PcmDecoder: resampling WAV', {
-                fromRate: header.sampleRate,
-                toRate: PcmDecoder.TARGET_SAMPLE_RATE,
-            });
-            return AudioResampler.resample(floatPcm, header.sampleRate, PcmDecoder.TARGET_SAMPLE_RATE);
-        }
-
-        return floatPcm;
+        return AudioResampler.resample(mono, header.sampleRateHz, PcmDecoder.TARGET_SAMPLE_RATE_HZ);
     }
 
-    private parseRawPcmToFloat32(bytes: Uint8Array): Float32Array {
-        const int16Array = new Int16Array(
-            bytes.buffer,
-            bytes.byteOffset,
-            bytes.length / PcmSampleConverter.BYTES_PER_SAMPLE,
-        );
-        return this.sampleConverter.int16ToFloat32(int16Array);
+    /** "RIFF" at bytes 0-3 and "WAVE" at bytes 8-11. */
+    private static hasWavSignature(bytes: Uint8Array): boolean {
+        const ascii = (start: number): string =>
+            String.fromCharCode(bytes[start], bytes[start + 1], bytes[start + 2], bytes[start + 3]);
+
+        return bytes.length >= 12 && ascii(0) === 'RIFF' && ascii(8) === 'WAVE';
+    }
+
+    private static hasRawPcmExtension(path: string): boolean {
+        const lowerPath = path.toLowerCase();
+
+        return PcmDecoder.RAW_PCM_EXTENSIONS.some((extension) => lowerPath.endsWith(extension));
+    }
+
+    private static viewAsInt16(bytes: Uint8Array): Int16Array {
+        return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / PcmSampleConverter.BYTES_PER_SAMPLE);
     }
 }
 

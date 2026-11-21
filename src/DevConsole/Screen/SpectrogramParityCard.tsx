@@ -38,11 +38,11 @@ export const SpectrogramParityCard = ({
         <Card>
             <Card.Content>
                 <Text variant="titleSmall" style={{ marginBottom: 8 }}>
-                    Front-End Parity (C2: native bridge vs JS oracle)
+                    Spectrogram parity (native vs JS log-mel)
                 </Text>
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
-                    Runs the same PCM through the JS log-mel oracle and the native DSP bridge, then compares
-                    the feature matrices. A PASS authorizes wiring the models to the native front-end
+                    Computes the log-mel of the same audio in JS (validated reference) and natively, then compares them.
+                    Models switch to the native front-end only on PASS
                 </Text>
                 <TextInput
                     mode="outlined"
@@ -74,13 +74,13 @@ export const SpectrogramParityCard = ({
                             Verdict: {verdict?.toUpperCase()}
                         </Text>
                         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                            {`frames js ${result.nbJsFrames} / native ${result.nbNativeFrames}, compared ${result.comparedFrames}`}
+                            {`frames js ${result.nbJsFrames} / native ${result.nbNativeFrames}, compared ${result.nbComparedFrames}`}
                         </Text>
                         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                            {`max |diff| ${result.maxAbsDiff.toExponential(2)}, cosine ${result.cosineSimilarity.toFixed(6)}`}
+                            {`max |diff| ${result.maxAbsoluteDifference.toExponential(2)}, cosine ${result.cosineSimilarity.toFixed(6)}`}
                         </Text>
                         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                            {`native ${Math.round(result.nativeDurationMs)} ms`}
+                            {`native ${Math.round(result.nativeComputeMs)} ms`}
                         </Text>
                     </View>
                 )}

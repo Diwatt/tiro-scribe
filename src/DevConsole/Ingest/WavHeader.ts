@@ -1,82 +1,68 @@
-import { SourceIngestException } from './SourceIngestException';
+import { AudioIngestException } from '../Exception/AudioIngestException';
 
-/**
- * WavHeader – Parsed RIFF/WAVE file header.
- *
- * Immutable value object produced by {@link WavHeader.fromBytes}.
- * Only PCM format 1 with 16-bit samples is supported.
- *
- * DEV ONLY. Not for production use.
- */
+/** The fields of a RIFF/WAVE header the dev console needs: format, layout and where the PCM samples start. */
 export class WavHeader {
     public static readonly PCM_FORMAT = 1;
     public static readonly BITS_PER_SAMPLE = 16;
-    public static readonly MONO_CHANNELS = 1;
-    public static readonly STEREO_CHANNELS = 2;
+    public static readonly NB_CHANNELS_MONO = 1;
+    public static readonly NB_CHANNELS_STEREO = 2;
+    private static readonly RIFF_HEADER_BYTES = 12;
+    private static readonly CHUNK_HEADER_BYTES = 8;
 
     private constructor(
         public readonly audioFormat: number,
-        public readonly channels: number,
-        public readonly sampleRate: number,
+        public readonly nbChannels: number,
+        public readonly sampleRateHz: number,
         public readonly bitsPerSample: number,
         public readonly dataOffset: number,
-        public readonly dataSize: number,
+        public readonly dataSizeBytes: number,
     ) {}
 
-    /**
-     * Parse a WAV header from raw bytes.
-     *
-     * @throws {SourceIngestException} If the file is not a valid WAV or has no data chunk.
-     */
+    /** @throws {AudioIngestException} When no data chunk is found. */
     public static fromBytes(bytes: Uint8Array): WavHeader {
-        const dataView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-
-        let offset = 12; // Skip RIFF header
-
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        let offset = WavHeader.RIFF_HEADER_BYTES;
         let audioFormat = 0;
-        let channels = 0;
-        let sampleRate = 0;
+        let nbChannels = 0;
+        let sampleRateHz = 0;
         let bitsPerSample = 0;
-        let dataOffset = 0;
-        let dataSize = 0;
 
-        while (offset < bytes.byteLength - 8) {
+        while (offset + WavHeader.CHUNK_HEADER_BYTES <= bytes.byteLength) {
             const chunkId = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
-            const chunkSize = dataView.getUint32(offset + 4, true);
+            const chunkSize = view.getUint32(offset + 4, true);
 
             if (chunkId === 'fmt ') {
-                audioFormat = dataView.getUint16(offset + 8, true);
-                channels = dataView.getUint16(offset + 10, true);
-                sampleRate = dataView.getUint32(offset + 12, true);
-                bitsPerSample = dataView.getUint16(offset + 22, true);
+                audioFormat = view.getUint16(offset + 8, true);
+                nbChannels = view.getUint16(offset + 10, true);
+                sampleRateHz = view.getUint32(offset + 12, true);
+                bitsPerSample = view.getUint16(offset + 22, true);
             } else if (chunkId === 'data') {
-                dataOffset = offset + 8;
-                dataSize = chunkSize;
-                break;
+                return new WavHeader(
+                    audioFormat,
+                    nbChannels,
+                    sampleRateHz,
+                    bitsPerSample,
+                    offset + WavHeader.CHUNK_HEADER_BYTES,
+                    chunkSize,
+                );
             }
 
-            offset += 8 + chunkSize;
-            if (chunkSize % 2 === 1) {
-                offset += 1; // Pad byte
-            }
+            // Chunks are word-aligned: an odd size is followed by a pad byte.
+            offset += WavHeader.CHUNK_HEADER_BYTES + chunkSize + (chunkSize % 2);
         }
 
-        if (dataOffset === 0) {
-            throw new SourceIngestException('WAV file has no data chunk', 'INVALID_WAV_FILE');
-        }
-
-        return new WavHeader(audioFormat, channels, sampleRate, bitsPerSample, dataOffset, dataSize);
+        throw new AudioIngestException('WAV file has no data chunk', 'INVALID_WAV_FILE');
     }
 
-    public get isPcm(): boolean {
+    public isPcm(): boolean {
         return this.audioFormat === WavHeader.PCM_FORMAT;
     }
 
-    public get isSupportedBitDepth(): boolean {
+    public hasSupportedBitDepth(): boolean {
         return this.bitsPerSample === WavHeader.BITS_PER_SAMPLE;
     }
 
-    public get isSupportedChannels(): boolean {
-        return this.channels === WavHeader.MONO_CHANNELS || this.channels === WavHeader.STEREO_CHANNELS;
+    public isMonoOrStereo(): boolean {
+        return this.nbChannels === WavHeader.NB_CHANNELS_MONO || this.nbChannels === WavHeader.NB_CHANNELS_STEREO;
     }
 }

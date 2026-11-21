@@ -16,19 +16,13 @@ jest.mock('expo-crypto', () => ({
     randomUUID: jest.fn(() => 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'),
 }));
 
-jest.mock('@/DevConsole/Ingest/AudioSegmentExtractor', () => ({
-    AudioSegmentExtractor: {
-        SAMPLES_PER_MS: 16,
-    },
-}));
-
 // The gate's global mock replaces the whole module: restore the real one so the
 // class-based API runs against jest-expo's in-memory filesystem.
 jest.mock('expo-file-system', () => jest.requireActual('expo-file-system'));
 
 import { File, Paths } from 'expo-file-system';
 import { AudioFileEncryptor } from '@/DevConsole/Ingest/AudioFileEncryptor';
-import { SourceIngestException } from '@/DevConsole/Ingest/SourceIngestException';
+import { AudioIngestException } from '@/DevConsole/Exception/AudioIngestException';
 import type { AudioFileReader } from '@/DevConsole/Ingest/AudioFileReader';
 import { SecureRecorder } from 'secure-recorder';
 
@@ -61,28 +55,18 @@ const createEncryptor = (headerBytes: Uint8Array = buildWavHeaderBytes(16_000, 1
         { debug: jest.fn() } as never,
     );
 
-describe('AudioFileEncryptor duration computation', () => {
-    describe('durationFromSamples', () => {
-        it('converts 16 000 samples (one second at 16 kHz) to 1 000 ms', () => {
-            expect(AudioFileEncryptor.getDurationMsFromSamples(16_000)).toBe(1_000);
-        });
-
-        it('converts a zero-length input to 0 ms', () => {
-            expect(AudioFileEncryptor.getDurationMsFromSamples(0)).toBe(0);
-        });
-    });
-
-    describe('durationFromMono16kPcmBytes', () => {
+describe('AudioFileEncryptor', () => {
+    describe('getDurationMsOfPcmBytes', () => {
         it('converts 32 000 bytes (one second of s16le mono 16 kHz) to 1 000 ms', () => {
-            expect(AudioFileEncryptor.durationFromMono16kPcmBytes(32_000)).toBe(1_000);
+            expect(AudioFileEncryptor.getDurationMsOfPcmBytes(32_000)).toBe(1_000);
         });
 
         it('converts a zero-length input to 0 ms', () => {
-            expect(AudioFileEncryptor.durationFromMono16kPcmBytes(0)).toBe(0);
+            expect(AudioFileEncryptor.getDurationMsOfPcmBytes(0)).toBe(0);
         });
 
         it('converts a partial second proportionally', () => {
-            expect(AudioFileEncryptor.durationFromMono16kPcmBytes(16_000)).toBe(500);
+            expect(AudioFileEncryptor.getDurationMsOfPcmBytes(16_000)).toBe(500);
         });
     });
 
@@ -129,17 +113,18 @@ describe('AudioFileEncryptor duration computation', () => {
             expect(mockEncryptFile).toHaveBeenCalledTimes(1);
             expect(mockEncryptFile).toHaveBeenCalledWith(WAV_PATH, EXPECTED_OUTPUT_PATH, 44);
             expect(result.durationMs).toBe((INPUT_SIZE_BYTES - 44) / 32);
-            expect(result.inputFile.sizeBytes).toBe(INPUT_SIZE_BYTES);
-            expect(result.outputFile.path).toBe(EXPECTED_OUTPUT_PATH);
-            expect(result.outputFile.sizeBytes).toBe(OUTPUT_SIZE_BYTES);
+            expect(result.source.sizeBytes).toBe(INPUT_SIZE_BYTES);
+            expect(result.encrypted.path).toBe(EXPECTED_OUTPUT_PATH);
+            expect(result.encrypted.sizeBytes).toBe(OUTPUT_SIZE_BYTES);
         });
 
         it('rejects a non-canonical WAV (44,1 kHz stereo) with UNSUPPORTED_WAV_FORMAT', async () => {
             seedInput(WAV_PATH, 320_000);
             const encryptor = createEncryptor(buildWavHeaderBytes(44_100, 2, 16));
 
-            await expect(encryptor.encrypt(WAV_PATH)).rejects.toThrow(SourceIngestException);
+            await expect(encryptor.encrypt(WAV_PATH)).rejects.toThrow(AudioIngestException);
             await expect(encryptor.encrypt(WAV_PATH)).rejects.toThrow('Resample to 16 kHz mono 16-bit PCM first');
+            await expect(encryptor.encrypt(WAV_PATH)).rejects.toMatchObject({ code: 'UNSUPPORTED_WAV_FORMAT' });
 
             expect(mockEncryptFile).not.toHaveBeenCalled();
         });
@@ -157,7 +142,7 @@ describe('AudioFileEncryptor duration computation', () => {
         it('rejects with INPUT_FILE_MISSING when the input does not exist', async () => {
             const encryptor = createEncryptor();
 
-            await expect(encryptor.encrypt(WAV_PATH)).rejects.toThrow(SourceIngestException);
+            await expect(encryptor.encrypt(WAV_PATH)).rejects.toThrow(AudioIngestException);
             await expect(encryptor.encrypt(WAV_PATH)).rejects.toThrow('Input file not found');
 
             expect(mockEncryptFile).not.toHaveBeenCalled();
@@ -169,6 +154,26 @@ describe('AudioFileEncryptor duration computation', () => {
             const encryptor = createEncryptor();
 
             await expect(encryptor.encrypt(PCM_PATH)).rejects.toThrow('Encryption failed: No such file or directory');
+        });
+
+        it('reports a zero encrypted size when the native call wrote no file', async () => {
+            seedInput(PCM_PATH, 32_000);
+            const encryptor = createEncryptor();
+
+            const result = await encryptor.encrypt(PCM_PATH);
+
+            expect(result.encrypted.sizeBytes).toBe(0);
+        });
+
+        it('encrypts every given path in order', async () => {
+            seedInput(PCM_PATH, 32_000);
+            seedInput(WAV_PATH, INPUT_SIZE_BYTES);
+            const encryptor = createEncryptor();
+
+            const results = await encryptor.encryptAll([PCM_PATH, WAV_PATH]);
+
+            expect(results.map((result) => result.source.path)).toEqual([PCM_PATH, WAV_PATH]);
+            expect(mockEncryptFile).toHaveBeenCalledTimes(2);
         });
     });
 });
