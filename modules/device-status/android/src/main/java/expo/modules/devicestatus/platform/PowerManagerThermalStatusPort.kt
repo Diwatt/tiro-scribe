@@ -26,7 +26,7 @@ class PowerManagerThermalStatusPort(context: Context) : ThermalStatusPortInterfa
             return Double.NaN
         }
 
-        return powerManager.getThermalHeadroom(0)
+        return powerManager.getThermalHeadroom(0).toDouble()
     }
 
     override fun addRawStatusListener(listener: (Int) -> Unit) {
