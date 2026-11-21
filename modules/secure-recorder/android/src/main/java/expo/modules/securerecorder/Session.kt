@@ -1,6 +1,5 @@
 package expo.modules.securerecorder
 
-import android.media.AudioRecord
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,17 +24,18 @@ import javax.crypto.SecretKey
  * ANDROID SPECIFICITY:
  * - Uses Kotlin coroutines (CoroutineScope) for asynchronous operations
  * - start() is synchronous (no throws)
- * - Uses AudioRecord API (via AudioRecorder)
+ * - Reads its bytes through the CaptureSource boundary (the microphone by
+ *   default, a WAV replay when the dev installer wired one)
  * - EventHandler initialized inline in start()
  * - getInfo() returns SessionInfo data class
  * - File overwrites automatically (FileOutputStream)
  * - cleanup() has try-catch for best-effort cleanup
  */
-class Session(
+internal class Session(
   internal val sessionId: String,
   internal val outputFile: File,
   private val keyManager: KeyManagerInterface,
-  private val audioRecorder: AudioRecorder,
+  private val captureSourceFactory: (String) -> CaptureSource,
   private val audioConfig: AudioConfig,
   private val limiter: LimitRegistryInterface = LimitRegistry(),
   private val onLimitReached: (suspend (StopReason, String, String) -> Unit)? = null,
@@ -48,7 +48,7 @@ class Session(
   // SAFETY: internal for tests - limits and errors route through this handler
   internal lateinit var eventHandler: EventHandler
   private lateinit var encryptionStream: EncryptionStreamInterface
-  private lateinit var currentAudioRecord: AudioRecord
+  private lateinit var captureSource: CaptureSource
   internal var recordingJob: Job? = null
     private set
 
@@ -95,17 +95,16 @@ class Session(
    * Creates pipeline, starts audio recording, and launches processing coroutine.
    */
   private fun startAudioCapture() {
-    // Start audio recording
-    val audioRecord = audioRecorder.start()
-    audioRecord.startRecording()
-    currentAudioRecord = audioRecord
+    // Start the capture source (the microphone, or the dev synthetic source)
+    captureSource = captureSourceFactory(sessionId)
+    captureSource.startRecording()
 
     // Activate state
     recordingTimer.activate()
 
     // Create pipeline for audio processing
     val pipeline = Pipeline(
-      audioRecord = audioRecord,
+      captureSource = captureSource,
       encryptionStream = encryptionStream,
       audioConfig = audioConfig,
       outputFile = outputFile,
@@ -141,9 +140,9 @@ class Session(
     recordingJob?.cancel()
     recordingJob = null
 
-    // Stop audio recording
-    if (::currentAudioRecord.isInitialized) {
-      audioRecorder.stop(currentAudioRecord)
+    // Stop the capture source
+    if (::captureSource.isInitialized) {
+      captureSource.stopRecording()
     }
 
     // Flush buffered audio to disk (encryption stream stays open)
@@ -192,9 +191,9 @@ class Session(
       recordingJob = null
     }
 
-    // Stop audio recording
-    if (::currentAudioRecord.isInitialized) {
-      audioRecorder.stop(currentAudioRecord)
+    // Stop the capture source
+    if (::captureSource.isInitialized) {
+      captureSource.stopRecording()
     }
 
     // Close encryption stream safely
@@ -224,9 +223,9 @@ class Session(
       // Cancel entire scope to prevent resource leaks
       recordingScope.cancel()
 
-      // Stop audio recording
-      if (::currentAudioRecord.isInitialized) {
-        audioRecorder.stop(currentAudioRecord)
+      // Stop the capture source
+      if (::captureSource.isInitialized) {
+        captureSource.stopRecording()
       }
 
       // Close encryption stream safely

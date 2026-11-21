@@ -51,7 +51,7 @@ class EncryptFileTests: XCTestCase {
     defer {
       try? fileHandle.close()
     }
-    fileHandle.seek(toOffset: UInt64(offsetBytes))
+    try fileHandle.seek(toOffset: UInt64(offsetBytes))
 
     while let chunk = try? fileHandle.read(upToCount: 8192), !chunk.isEmpty {
       try encryptionStream.write(data: chunk)

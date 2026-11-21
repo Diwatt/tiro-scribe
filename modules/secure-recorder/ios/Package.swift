@@ -12,7 +12,10 @@ let package = Package(
       path: ".",
       exclude: [
         "Tests",
+        // Requires an Xcode target linking ExpoModulesCore (the module wraps
+        // Session in an Expo ModuleDefinition); the synthetic installer serves it.
         "SecureRecorderModule.swift",
+        "Synthetic/SyntheticMicrophoneInstaller.swift",
         "SecureRecorderModule-Bridging-Header.h"
       ]
     ),

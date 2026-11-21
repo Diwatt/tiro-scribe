@@ -32,6 +32,11 @@ public class SecureRecorderModule: Module {
   private lazy var audioConfig: AudioConfig = { AudioConfig() }()
   private lazy var audioRecorder: AudioRecorder = { AudioRecorder(audioConfig: audioConfig) }()
   private var currentSession: Session?
+  // Dev-only branch point: written by SyntheticMicrophoneInstaller only, read
+  // by the production start below so a dev build replays a WAV file through
+  // the exact production session. The runtime gates refuse to wire it on a
+  // non-debuggable app.
+  internal var captureSourceOverride: ((String) throws -> CaptureSource)? = nil
   // v2 alias: the envelope design wraps a per-file data key under this KEK,
   // so the key material itself is regenerated, not migrated.
   private let keyAlias = "secure_recorder_kek_v2"
@@ -64,6 +69,22 @@ public class SecureRecorderModule: Module {
     
     AsyncFunction("hasPermission") {
       return self.hasPermission()
+    }
+
+    // DEV-only tool, gated at runtime: registered in release too, where it
+    // refuses on a non-debuggable app (isomorphic module surface on every build).
+    AsyncFunction("installSyntheticMicrophone") { (wavPath: String, playbackSpeed: Double) -> Void in
+      #if DEBUG
+      try SyntheticMicrophoneInstaller.install(on: self, wavPath: wavPath, playbackSpeed: playbackSpeed)
+      #else
+      throw SecureRecorderError.initializationFailed("Synthetic microphone is only compiled into development builds")
+      #endif
+    }
+
+    AsyncFunction("uninstallSyntheticMicrophone") { () -> Void in
+      #if DEBUG
+      SyntheticMicrophoneInstaller.uninstall(from: self)
+      #endif
     }
 
     AsyncFunction("openDecryptedStream") { (encryptedPath: String) -> String in
@@ -145,12 +166,16 @@ public class SecureRecorderModule: Module {
         self.emitStatusChanged(state: .stopped, sessionId: sessionId, filePath: filePath, reason: reason)
       }
       
-      // Create new recording session with handler
+      // Create new recording session with handler; the mic is the default
+      // capture source, the dev override (when installed) takes its place
+      let captureSourceFactory = captureSourceOverride ?? { (_: String) throws -> CaptureSource in
+        MicrophoneCaptureSource(record: try self.audioRecorder.start(), audioRecorder: self.audioRecorder)
+      }
       let session = Session(
         sessionId: sessionId,
         outputFile: fileURL,
         keyManager: keyManager,
-        audioRecorder: audioRecorder,
+        captureSourceFactory: captureSourceFactory,
         audioConfig: audioConfig,
         onLimitReached: onLimitReached
       )
@@ -346,7 +371,7 @@ public class SecureRecorderModule: Module {
       defer {
         try? fileHandle.close()
       }
-      fileHandle.seek(toOffset: UInt64(offsetBytes))
+      try fileHandle.seek(toOffset: UInt64(offsetBytes))
 
       while let chunk = try? fileHandle.read(upToCount: 8192), !chunk.isEmpty {
         try encryptionStream.write(data: chunk)

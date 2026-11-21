@@ -38,6 +38,7 @@
     "test:kotlin": "if [ -d 'android' ] && [ -f 'android/gradlew' ]; then cd android && ./gradlew :secure-recorder:testDebugUnitTest; else echo 'Error: Android project not found'; exit 1; fi",
     "test:swift": "if [ -f 'modules/secure-recorder/ios/Package.swift' ]; then cd modules/secure-recorder/ios && xcodebuild test -scheme SecureRecorder-Package -destination 'platform=iOS Simulator,name=iPhone 17'; else echo 'Error: SecureRecorder package not found'; exit 1; fi",
     "test:all": "pnpm jest; pnpm run test:kotlin || true; pnpm run test:swift || true",
+    "proof:android": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/AndroidReleaseProof.ts",
     "naming:check": "ast-grep scan",
     "naming:test": "ast-grep test",
     "type-check": "tsc --noEmit",

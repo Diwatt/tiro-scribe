@@ -2,11 +2,13 @@ package expo.modules.securerecorder
 
 import android.Manifest
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.securerecorder.exception.*
+import expo.modules.securerecorder.synthetic.SyntheticMicrophoneInstaller
 import java.io.File
 import java.io.FileInputStream
 import java.util.UUID
@@ -44,17 +46,7 @@ class SecureRecorderModule(
   private val injectedContext: Context? = null,
   internal val keyManagerFactory: (Context) -> KeyManagerInterface = { context -> KeyManager(context) },
   internal val audioRecorderFactory: (AudioConfig) -> AudioRecorder = { audioConfig -> AudioRecorder(audioConfig) },
-  internal val audioConfigFactory: () -> AudioConfig = { AudioConfig() },
-  internal val sessionFactory: SessionFactory = SessionFactory { sessionId, outputFile, keyManager, audioRecorder, audioConfig, onLimitReached ->
-    Session(
-      sessionId = sessionId,
-      outputFile = outputFile,
-      keyManager = keyManager,
-      audioRecorder = audioRecorder,
-      audioConfig = audioConfig,
-      onLimitReached = onLimitReached
-    )
-  }
+  internal val audioConfigFactory: () -> AudioConfig = { AudioConfig() }
 ) : Module() {
   private val context: Context
     get() = injectedContext
@@ -63,6 +55,22 @@ class SecureRecorderModule(
   private val keyManager: KeyManagerInterface by lazy { keyManagerFactory(context) }
   private val audioRecorder: AudioRecorder by lazy { audioRecorderFactory(audioConfig) }
   private var currentSession: SessionInterface? = null
+
+  // Dev-only branch point: written by SyntheticMicrophoneInstaller only, read
+  // by start() so a dev build replays a WAV file through the exact production
+  // session. The gates refuse to wire it on a non-debuggable app.
+  internal var captureSourceOverride: ((String) -> CaptureSource)? = null
+
+  internal var sessionFactory: SessionFactory = SessionFactory { sessionId, outputFile, keyManager, captureSourceFactory, audioConfig, onLimitReached ->
+    Session(
+      sessionId = sessionId,
+      outputFile = outputFile,
+      keyManager = keyManager,
+      captureSourceFactory = captureSourceFactory,
+      audioConfig = audioConfig,
+      onLimitReached = onLimitReached
+    )
+  }
 
   // v2 alias: the key parameters changed (no device-lock requirement), and
   // AndroidKeyStore freezes them at creation time.
@@ -96,6 +104,14 @@ class SecureRecorderModule(
 
     AsyncFunction("hasPermission") {
       hasPermission()
+    }
+
+    AsyncFunction("installSyntheticMicrophone") { wavPath: String, playbackSpeed: Double ->
+      installSyntheticMicrophone(wavPath, playbackSpeed)
+    }
+
+    AsyncFunction("uninstallSyntheticMicrophone") {
+      uninstallSyntheticMicrophone()
     }
 
     AsyncFunction("openDecryptedStream") { encryptedPath: String ->
@@ -170,12 +186,16 @@ class SecureRecorderModule(
         emitStatusChanged(RecorderState.STOPPED, sessionId, filePath, reason)
       }
 
-      // Create new recording session with handler
+      // Create new recording session with handler; the mic is the default
+      // capture source, the dev override (when installed) takes its place
+      val captureSourceFactory = captureSourceOverride ?: { sessionId: String ->
+        MicrophoneCaptureSource(audioRecorder.start(), audioRecorder)
+      }
       val session = sessionFactory.create(
         sessionId = sessionId,
         outputFile = outputFile,
         keyManager = keyManager,
-        audioRecorder = audioRecorder,
+        captureSourceFactory = captureSourceFactory,
         audioConfig = audioConfig,
         onLimitReached = onLimitReached
       )
@@ -426,6 +446,29 @@ class SecureRecorderModule(
       throw e
     } catch (e: Exception) {
       throw InitializationException("Failed to encrypt bytes: ${e.message}", e)
+    }
+  }
+
+  /** True when the app runs with the debuggable flag: the synthetic capture
+   * refuses a release app. */
+  internal fun isAppDebuggable(): Boolean {
+    return (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+  }
+
+  /** DEV ONLY: feeds the capture from a WAV replay instead of the microphone.
+   * First of the two independent gates: refuses a non-debuggable app. */
+  internal fun installSyntheticMicrophone(wavPath: String, playbackSpeed: Double) {
+    if (!isAppDebuggable()) {
+      throw InitializationException("Synthetic microphone is only compiled into development builds")
+    }
+    SyntheticMicrophoneInstaller.install(this, wavPath, playbackSpeed)
+  }
+
+  /** DEV ONLY: restores the microphone; a silent no-op on a non-debuggable app
+   * (isomorphic with the iOS release path). */
+  internal fun uninstallSyntheticMicrophone() {
+    if (isAppDebuggable()) {
+      SyntheticMicrophoneInstaller.uninstall(this)
     }
   }
 

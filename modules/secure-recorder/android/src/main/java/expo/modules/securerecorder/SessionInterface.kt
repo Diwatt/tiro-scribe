@@ -3,7 +3,7 @@ package expo.modules.securerecorder
 /**
  * Contract between SecureRecorderModule and a recording session (testability seam).
  */
-interface SessionInterface {
+internal interface SessionInterface {
   val recordingTimer: RecordingTimerInterface
 
   fun start(keyAlias: String): String

@@ -3,11 +3,13 @@ package expo.modules.securerecorder
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import expo.modules.securerecorder.exception.InitializationException
 import expo.modules.securerecorder.exception.KeyStoreException
 import expo.modules.securerecorder.exception.NoRecordingException
 import expo.modules.securerecorder.exception.PermissionDeniedException
 import expo.modules.securerecorder.exception.RecordingInProgressException
+import expo.modules.securerecorder.synthetic.SyntheticMicrophoneInstaller
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -76,14 +78,14 @@ class SecureRecorderModuleTest {
         injectedContext = androidContext,
         keyManagerFactory = { mockKeyManager },
         audioConfigFactory = { AudioConfig() },
-        audioRecorderFactory = { audioConfig -> AudioRecorder(audioConfig) },
-        sessionFactory = mockSessionFactory
+        audioRecorderFactory = { audioConfig -> AudioRecorder(audioConfig) }
       )
     ) {
       every { sendEvent(any<String>(), any<Map<String, Any?>>()) } answers {
         emittedEvents.add(firstArg<String>() to secondArg<Map<String, Any?>>())
       }
     }
+    module.sessionFactory = mockSessionFactory
 
     emittedEvents.clear()
   }
@@ -157,6 +159,63 @@ class SecureRecorderModuleTest {
     module.start("session-1")
 
     assertSame(mockKeyManager, keyManagerSlot.captured)
+  }
+
+  @Test
+  fun `start feeds the capture from the installed captureSourceOverride`() {
+    val overrideSource = mockk<CaptureSource>(relaxed = true) {
+      every { read(any<ByteArray>(), any(), any()) } answers { Thread.sleep(20); 0 }
+    }
+    // SAFETY: a mockk spy is a state copy - the default sessionFactory lambda
+    // captured the original instance, so the override must be set on it before spying.
+    val realModule = SecureRecorderModule(
+      injectedContext = androidContext,
+      keyManagerFactory = { mockKeyManager },
+    )
+    realModule.captureSourceOverride = { overrideSource }
+    val overrideModule = spyk(realModule) {
+      every { sendEvent(any<String>(), any<Map<String, Any?>>()) } answers { }
+    }
+
+    overrideModule.start("session-1")
+
+    verify(exactly = 1) { overrideSource.startRecording() }
+    overrideModule.stop()
+  }
+
+  @Test
+  fun `installSyntheticMicrophone refuses on a non-debuggable app and leaves the override unwired`() {
+    // Robolectric starts with the debuggable flag set: a release app clears it.
+    androidContext.applicationInfo.flags = androidContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE.inv()
+    val exception = assertThrows(InitializationException::class.java) {
+      module.installSyntheticMicrophone("/tmp/capture.wav", 1.0)
+    }
+
+    assertEquals("Synthetic microphone is only compiled into development builds", exception.message)
+    assertNull(module.captureSourceOverride)
+  }
+
+  @Test
+  fun `the synthetic installer refuses on a non-debuggable app even when called directly`() {
+    androidContext.applicationInfo.flags = androidContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE.inv()
+    val exception = assertThrows(InitializationException::class.java) {
+      SyntheticMicrophoneInstaller.install(module, "/tmp/capture.wav", 1.0)
+    }
+
+    assertEquals("Synthetic microphone is only compiled into development builds", exception.message)
+    assertNull(module.captureSourceOverride)
+  }
+
+  @Test
+  fun `installSyntheticMicrophone passes the gate on a debuggable app and reaches the installer`() {
+    androidContext.applicationInfo.flags = androidContext.applicationInfo.flags or ApplicationInfo.FLAG_DEBUGGABLE
+    val notAWav = File(androidContext.filesDir, "not_a_wav.bin").also { it.writeText("not a wav") }
+
+    val exception = assertThrows(InitializationException::class.java) {
+      module.installSyntheticMicrophone(notAWav.absolutePath, 1.0)
+    }
+
+    assertEquals("Synthetic microphone is not a RIFF/WAVE file: ${notAWav.name}", exception.message)
   }
 
   @Test

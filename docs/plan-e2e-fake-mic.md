@@ -3,8 +3,9 @@
 Statut : conception corrigée (relecture F. du 21/11), en attente du go
 d'implémentation. Audio de l'oracle : `podcast_16k.wav` (jamais d'audio
 clinique). Le pipeline entier est le chemin réel ; seules deux sources mentent,
-toutes deux exclues des builds release : le micro (natif, §1) et l'état du
-téléphone (TS, §2-e).
+toutes deux verrouillées aux builds dev : le micro (natif, §1 — dossier
+`synthetic/`, double gate d'exécution côté Android, `#if DEBUG` strippé côté
+iOS) et l'état du téléphone (TS, §2-e).
 
 ## 0. Oracle — fenêtres, extrait court, référence
 
@@ -49,22 +50,26 @@ dans le module `secure-recorder` : lit le WAV poussé sur l'appareil
 `EncryptionStream` → `.dat` au format identique. Deux cadences : temps réel et
 accélérée (facteur entier, par ex. ×10).
 
-**Sélection sans code de prod.** Le choix se fait **côté natif** : une méthode
-debug-only du module, `useSyntheticSource(path, speedFactor)` (et
-`clearSyntheticSource()`), absente du protocole release. La carte DevConsole
-l'appelle **avant** `EncounterRecorder.start()` et la remet à zéro **après**
-(au `finally`). Aucune branche dans `EncounterRecorder`, aucune trace dans le
-TS de production : le chemin JS de prod ne sait rien du faux micro ; les
-prochains `start()` natifs lisent le fichier au lieu du micro, tout le reste
+**Sélection sans code de prod.** Le choix se fait **côté natif** : les
+fonctions du module `installSyntheticMicrophone(wavPath, playbackSpeed)` (et
+`uninstallSyntheticMicrophone()`), refusées par le protocole sur une app non
+debuggable. La carte DevConsole les appelle **avant** `EncounterRecorder.start()`
+et remet à zéro **après** (au `finally`). Aucune branche dans `EncounterRecorder`, aucun
+appel dans le chemin JS de production : les prochains `start()` natifs lisent
+le fichier au lieu du micro, tout le reste
 (Session, chunks, chiffrement) est inchangé. Invariant oracle : la cadence ne
 change pas les octets poussés → ni le chunking déchiffré, ni le VAD, ni les
 tokens.
 
-**Sécurité (bloquant).** Le fichier source n'est **pas membre des cibles
-release** : exclus du `sourceSets` debug-only côté Gradle, retiré de la cible
-app côté Xcode (membre de compilation Debug uniquement) — une exclusion de
-build, pas un `if`. Preuve de build versionnée : un script qui construit la
-release et démontre l'absence du symbole `SyntheticMicrophone` du binaire.
+**Sécurité (bloquant).** Le code d'émulation vit dans un dossier dédié
+(`synthetic/` sur les deux plateformes) mais **shippe compilé** ; la garantie
+est un **double gate d'exécution** : les fonctions du module refusent si l'app
+n'est pas debuggable (`FLAG_DEBUGGABLE`, pas `BuildConfig.DEBUG` — non fiable
+pour une librairie), et l'installateur revérifie le même flag, donc un appel
+natif direct tombe sur le second verrou. Preuve versionnée : `pnpm
+proof:android` lance les tests unitaires **du variant release**, qui exercent
+les deux refus. iOS reste strippé (`#if DEBUG`) : rien dans le binaire, la
+preuve `nm` de la phase mesures reste valable.
 
 **Tests.** Suite native du module : le faux micro alimente
 l'`EncryptionStream` → le `.dat` re-déchiffré séquentiellement restitue
@@ -73,22 +78,23 @@ exactement les échantillons du WAV (un test Kotlin, un test Swift — lancer vi
 que l'interface `SecureRecorder`).
 
 **Fini quand.** Un enregistrement lancé par `EncounterRecorder.start()` avec
-le faux micro produit un `.dat` dont la restitution est exacte ; la release ne
-contient pas la classe ; `clearSyntheticSource()` rend le micro réel.
+le faux micro produit un `.dat` dont la restitution est exacte ; la release
+refuse le faux micro (double gate, prouvé par les tests du variant release) ;
+`uninstallSyntheticMicrophone()` rend le micro réel.
 
 ## 2. Carte DevConsole « E2E pipeline » — scénarios et verdicts
 
 **Ce qui change.** Une carte `E2ePipeline` dans `src/DevConsole/` (boundary
 existante : rien hors `src/DevConsole` n'importe le dev, entrée unique
 `app/dev-console.tsx`). Un bouton par scénario ; chaque scénario est une
-orchestration TS qui pilote le chemin réel — `useSyntheticSource` puis
+orchestration TS qui pilote le chemin réel — `installSyntheticMicrophone` puis
 `EncounterRecorder.start/stop`, `PipelineLifecycle`, le catalogue de modèles —
 et écrit dans `files/e2e/<run-id>/` : `metrics.jsonl` (bench-metrics-v1) +
 `verdict.json` (assertions machine, lisible par le script Argent). La fin se
 détecte par `lifecycle.whenIdle()` — jamais par sondage.
 
 - **(a)** Séance complète sur l'extrait, accéléré ×10 : verdict = 3 fenêtres,
-  0 diff tokens, statuts accueil (`HomeState`) et fiche (`QueueStatus`
+  0 diff tokens, statuts accueil (`HomeState`) et fiche (`EncounterProcessingStatus`
   « transcrite ») corrects.
 - **(b)** Temps réel : la séance 1 démarre accélérée (le drain tourne vite),
   la séance 2 démarre **pendant le drain** en temps réel →
@@ -194,7 +200,7 @@ dans le YAML).
 
 ## Ordre des commits
 
-1. Faux micro natif + suites natives + preuve d'exclusion release.
+1. Faux micro natif + suites natives + preuve de refus release.
 2. `Container.renew` (la seule addition au socle) + carte E2E + scénarios
    (a)–(e) + `FakeDeviceStateReader` + verdicts + leurs tests jest.
 3. Mesures (`JsFreezeProbe` + métriques du scénario a).
