@@ -612,7 +612,7 @@ class SessionTest {
       sessionId = "test-session",
       outputFile = outputFile,
       keyManager = mockKeyManager,
-      audioRecorder = audioRecorder,
+      captureSourceFactory = { _ -> MicrophoneCaptureSource(audioRecorder.start(), audioRecorder) },
       audioConfig = audioConfig,
       limiter = mockLimiter,
       onLimitReached = onLimitReached,

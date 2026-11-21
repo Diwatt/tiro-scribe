@@ -55,6 +55,16 @@ class NativeSecureRecorder implements NativeSecureRecorderModule {
         return this.getNativeModule().then((nativeModule) => nativeModule.hasPermission());
     }
 
+    /** DEV ONLY: see NativeSecureRecorderModule.installSyntheticMicrophone. */
+    public async installSyntheticMicrophone(wavPath: string, playbackSpeed: number): Promise<void> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.installSyntheticMicrophone(wavPath, playbackSpeed));
+    }
+
+    /** DEV ONLY: see NativeSecureRecorderModule.uninstallSyntheticMicrophone. */
+    public async uninstallSyntheticMicrophone(): Promise<void> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.uninstallSyntheticMicrophone());
+    }
+
     public async openDecryptedStream(encryptedPath: string): Promise<string> {
         return this.getNativeModule().then((nativeModule) => nativeModule.openDecryptedStream(encryptedPath));
     }
