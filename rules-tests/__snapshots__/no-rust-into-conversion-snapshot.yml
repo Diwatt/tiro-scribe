@@ -12,6 +12,16 @@ snapshots:
       style: primary
       start: 28
       end: 38
+  "class GraphBuilder { public intoGraph(): Graph { return new Graph(); } }":
+    labels:
+    - source: "public intoGraph(): Graph { return new Graph(); }"
+      style: primary
+      start: 21
+      end: 70
+    - source: intoGraph
+      style: secondary
+      start: 28
+      end: 37
   const chunks = intoChunks(rawPcm);:
     labels:
     - source: intoChunks
@@ -24,6 +34,16 @@ snapshots:
       style: primary
       start: 17
       end: 27
+  "const intoPhrases = (pcm: Float32Array): Phrase[] => [];":
+    labels:
+    - source: "intoPhrases = (pcm: Float32Array): Phrase[] => []"
+      style: primary
+      start: 6
+      end: 55
+    - source: intoPhrases
+      style: secondary
+      start: 6
+      end: 17
   "const intoPhrases = (rawPcm) => [];":
     labels:
     - source: intoPhrases
@@ -36,6 +56,16 @@ snapshots:
       style: primary
       start: 28
       end: 38
+  "function intoChunks(pcm: Float32Array): Chunk[] { return []; }":
+    labels:
+    - source: "function intoChunks(pcm: Float32Array): Chunk[] { return []; }"
+      style: primary
+      start: 0
+      end: 62
+    - source: intoChunks
+      style: secondary
+      start: 9
+      end: 19
   "function intoChunks(rawPcm) { return []; }":
     labels:
     - source: intoChunks

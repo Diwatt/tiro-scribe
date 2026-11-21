@@ -1,6 +1,8 @@
 id: no-rust-unwrap
 valid:
-  - "const orDefault = maybe.getOrElse(defaultValue);"
+  - "const value = option.unwrapOr(defaultValue);"
+  - "const fallback = result.unwrap();"
 invalid:
-  - "class DecodedOption { unwrap() { return 0; } unwrapOr(fallback) { return fallback; } }"
-  - "const value = maybe.unwrapOr(defaultValue);"
+  - "class Option { public unwrap(): Value { throw new Error('missing'); } }"
+  - "function unwrap(): Value { throw new Error('missing'); }"
+  - "const unwrap = (): Value => { throw new Error('missing'); };"

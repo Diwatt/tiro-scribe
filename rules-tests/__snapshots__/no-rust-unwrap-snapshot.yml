@@ -6,9 +6,39 @@ snapshots:
       style: primary
       start: 22
       end: 28
+  "class Option { public unwrap(): Value { throw new Error('missing'); } }":
+    labels:
+    - source: "public unwrap(): Value { throw new Error('missing'); }"
+      style: primary
+      start: 15
+      end: 69
+    - source: unwrap
+      style: secondary
+      start: 22
+      end: 28
+  "const unwrap = (): Value => { throw new Error('missing'); };":
+    labels:
+    - source: "unwrap = (): Value => { throw new Error('missing'); }"
+      style: primary
+      start: 6
+      end: 59
+    - source: unwrap
+      style: secondary
+      start: 6
+      end: 12
   const value = maybe.unwrapOr(defaultValue);:
     labels:
     - source: unwrapOr
       style: primary
       start: 20
       end: 28
+  "function unwrap(): Value { throw new Error('missing'); }":
+    labels:
+    - source: "function unwrap(): Value { throw new Error('missing'); }"
+      style: primary
+      start: 0
+      end: 56
+    - source: unwrap
+      style: secondary
+      start: 9
+      end: 15

@@ -6,9 +6,49 @@ snapshots:
       style: primary
       start: 19
       end: 23
+  "class SampleSpan { public asMs(): number { return 0; } }":
+    labels:
+    - source: "public asMs(): number { return 0; }"
+      style: primary
+      start: 19
+      end: 54
+    - source: asMs
+      style: secondary
+      start: 26
+      end: 30
+  "const asMs = (span: SampleSpan): number => 0;":
+    labels:
+    - source: "asMs = (span: SampleSpan): number => 0"
+      style: primary
+      start: 6
+      end: 44
+    - source: asMs
+      style: secondary
+      start: 6
+      end: 10
   const milliseconds = asMs(sampleSpan);:
     labels:
     - source: asMs
       style: primary
       start: 21
       end: 25
+  "function asMs(span: SampleSpan): number { return 0; }":
+    labels:
+    - source: "function asMs(span: SampleSpan): number { return 0; }"
+      style: primary
+      start: 0
+      end: 53
+    - source: asMs
+      style: secondary
+      start: 9
+      end: 13
+  "interface SpanOptions { asMs: number; }":
+    labels:
+    - source: "asMs: number"
+      style: primary
+      start: 24
+      end: 36
+    - source: asMs
+      style: secondary
+      start: 24
+      end: 28
