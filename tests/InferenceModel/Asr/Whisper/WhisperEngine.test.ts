@@ -1,14 +1,14 @@
 import { AsrException } from '@/Exception';
 import {
     AsrEngineIdentity,
-    AsrTranscribeOptions,
+    AsrTranscriptionOptions,
     WhisperEngine,
     WhisperModel,
     WhisperModelSettings,
-    WhisperTextDecoder,
+    WhisperTokenDecoder,
     WhisperTranscriber,
 } from '@/InferenceModel/Asr';
-import { WhisperTestBackend } from '../../helpers/WhisperTestBackend';
+import { WhisperTestBackend } from '../../../helpers/WhisperTestBackend';
 
 const EOS_TOKEN = 50257;
 
@@ -35,7 +35,7 @@ const IDENTITY = new AsrEngineIdentity('whisper-large-v3-turbo-int8', '3.4');
 const makeEngine = async (backend: WhisperTestBackend): Promise<WhisperEngine> => {
     const engine = new WhisperEngine(
         new WhisperModel(backend),
-        WhisperTextDecoder.fromAssets(VOCAB, ADDED_TOKENS),
+        WhisperTokenDecoder.fromAssets(VOCAB, ADDED_TOKENS),
         makeModelSettings(),
         IDENTITY,
         '/tmp/whisper-turbo-encode.pte',
@@ -64,7 +64,7 @@ describe(WhisperEngine, () => {
 
         const transcription = await engine.transcribe(
             new Float32Array(16_000), // one second of audio, the engine pads the rest
-            new AsrTranscribeOptions('fr'),
+            new AsrTranscriptionOptions('fr'),
         );
 
         expect(transcription.segments).toHaveLength(2);
@@ -91,7 +91,7 @@ describe(WhisperEngine, () => {
         backend.tokensToEmit = [0, 0, 50365, ...fillerTail];
         const engine = await makeEngine(backend);
 
-        const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscribeOptions('fr'));
+        const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscriptionOptions('fr'));
 
         expect(transcription.report.isTruncated).toBe(true);
         expect(transcription.report.nbLoopBreaks).toBe(0);
@@ -105,7 +105,7 @@ describe(WhisperEngine, () => {
         backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, 50415, ...new Array<number>(40).fill(300)];
         const engine = await makeEngine(backend);
 
-        const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscribeOptions('fr'));
+        const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscriptionOptions('fr'));
 
         expect(transcription.report.nbLoopBreaks).toBe(1);
         expect(transcription.report.loopBreakMs).toBe(1000);
@@ -125,7 +125,7 @@ describe(WhisperEngine, () => {
     it('rejects audio longer than the 30 s window', async () => {
         const engine = await makeEngine(new WhisperTestBackend());
 
-        await expect(engine.transcribe(new Float32Array(480_001), new AsrTranscribeOptions('fr'))).rejects.toThrow(
+        await expect(engine.transcribe(new Float32Array(480_001), new AsrTranscriptionOptions('fr'))).rejects.toThrow(
             AsrException,
         );
     });
@@ -133,7 +133,7 @@ describe(WhisperEngine, () => {
     it('refuses a language the model bundle does not carry', async () => {
         const engine = await makeEngine(new WhisperTestBackend());
 
-        await expect(engine.transcribe(new Float32Array(0), new AsrTranscribeOptions('de'))).rejects.toThrow(
+        await expect(engine.transcribe(new Float32Array(0), new AsrTranscriptionOptions('de'))).rejects.toThrow(
             AsrException,
         );
     });
@@ -142,7 +142,7 @@ describe(WhisperEngine, () => {
         const backend = new WhisperTestBackend();
         const engine = new WhisperEngine(
             new WhisperModel(backend),
-            WhisperTextDecoder.fromAssets(VOCAB, ADDED_TOKENS),
+            WhisperTokenDecoder.fromAssets(VOCAB, ADDED_TOKENS),
             makeModelSettings(),
             IDENTITY,
             '/tmp/whisper-turbo-encode.pte',
@@ -150,7 +150,7 @@ describe(WhisperEngine, () => {
         );
 
         expect(await engine.isReady()).toBe(false);
-        await expect(engine.transcribe(new Float32Array(0), new AsrTranscribeOptions('fr'))).rejects.toThrow(
+        await expect(engine.transcribe(new Float32Array(0), new AsrTranscriptionOptions('fr'))).rejects.toThrow(
             AsrException,
         );
 
@@ -159,7 +159,7 @@ describe(WhisperEngine, () => {
 
         await engine.dispose();
         expect(await engine.isReady()).toBe(false);
-        await expect(engine.transcribe(new Float32Array(0), new AsrTranscribeOptions('fr'))).rejects.toThrow(
+        await expect(engine.transcribe(new Float32Array(0), new AsrTranscriptionOptions('fr'))).rejects.toThrow(
             AsrException,
         );
     });

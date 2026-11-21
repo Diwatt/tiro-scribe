@@ -2,15 +2,15 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import { AsrException } from '@/Exception';
 import { FixedLengthBuffer } from '@/InferenceModel/ExecuTorch';
 import type { AsrEngine } from '../AsrEngine';
-import type { AsrEngineIdentity } from '../Engine/AsrEngineIdentity';
-import { AsrEngineProfile } from '../Engine/AsrEngineProfile';
-import type { AsrTranscribeOptions } from '../Engine/AsrTranscribeOptions';
-import { AsrTranscribeReport } from '../Engine/AsrTranscribeReport';
-import { AsrTranscription } from '../Engine/AsrTranscription';
-import { TokenRules } from './TokenRules';
+import type { AsrEngineIdentity } from '../Contract/AsrEngineIdentity';
+import { AsrEngineSpec } from '../Contract/AsrEngineSpec';
+import type { AsrTranscriptionOptions } from '../Contract/AsrTranscriptionOptions';
+import { AsrTranscriptionReport } from '../Contract/AsrTranscriptionReport';
+import { AsrTranscription } from '../Contract/AsrTranscription';
+import { NextTokenRules } from './Decoding/NextTokenRules';
 import { WhisperModel } from './WhisperModel';
 import type { WhisperModelSettings } from './WhisperModelSettings';
-import type { WhisperTextDecoder } from './WhisperTextDecoder';
+import type { WhisperTokenDecoder } from './WhisperTokenDecoder';
 import { WhisperTranscriber } from './WhisperTranscriber';
 
 /**
@@ -28,7 +28,7 @@ export class WhisperEngine implements AsrEngine {
 
     public constructor(
         private readonly model: WhisperModel,
-        private readonly textDecoder: WhisperTextDecoder,
+        private readonly textDecoder: WhisperTokenDecoder,
         private readonly modelSettings: WhisperModelSettings,
         private readonly identity: AsrEngineIdentity,
         private readonly encoderPath: string,
@@ -40,8 +40,8 @@ export class WhisperEngine implements AsrEngine {
         this.model.dispose();
     }
 
-    public getProfile(): AsrEngineProfile {
-        return new AsrEngineProfile(this.identity, WhisperEngine.MAX_AUDIO_MS, true);
+    public getProfile(): AsrEngineSpec {
+        return new AsrEngineSpec(this.identity, WhisperEngine.MAX_AUDIO_MS, true);
     }
 
     public async initialize(): Promise<void> {
@@ -53,7 +53,7 @@ export class WhisperEngine implements AsrEngine {
             this.model,
             this.textDecoder,
             this.modelSettings,
-            new TokenRules(this.modelSettings),
+            new NextTokenRules(this.modelSettings),
         );
     }
 
@@ -61,7 +61,7 @@ export class WhisperEngine implements AsrEngine {
         return this.transcriber != null;
     }
 
-    public async transcribe(audio: Float32Array, options: AsrTranscribeOptions): Promise<AsrTranscription> {
+    public async transcribe(audio: Float32Array, options: AsrTranscriptionOptions): Promise<AsrTranscription> {
         const transcriber = this.requireTranscriber();
         const startedAtMs = Date.now();
         WhisperEngine.validateAudioLength(audio);
@@ -76,7 +76,7 @@ export class WhisperEngine implements AsrEngine {
             run.segments,
             options.language,
             run.tokenIds,
-            new AsrTranscribeReport(
+            new AsrTranscriptionReport(
                 1,
                 run.nbDecodeSteps,
                 run.nbGeneratedTokens,

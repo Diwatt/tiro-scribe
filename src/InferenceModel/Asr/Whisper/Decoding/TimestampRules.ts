@@ -1,6 +1,6 @@
-import { GrammarState } from './GrammarState';
-import { NextTokenZones } from './NextTokenZones';
-import type { WhisperModelSettings } from './WhisperModelSettings';
+import { NextTokenRuleInput } from './NextTokenRuleInput';
+import { AllowedNextTokens } from './AllowedNextTokens';
+import type { WhisperModelSettings } from '../WhisperModelSettings';
 
 /**
  * TimestampsMode - which prompt family a window decodes with: timestamps
@@ -30,17 +30,17 @@ export class TimestampRules {
      * segment (two timestamps in a row) is followed by text only; an open
      * segment (opened by the last timestamp) may only be closed by EOS or a
      * later timestamp; and an emitted timestamp cannot recur. */
-    public allowedRegions(
+    public getAllowedRanges(
         generatedTokens: readonly number[],
         isFirstGeneratedStep: boolean,
         nbTokens: number,
-    ): NextTokenZones {
+    ): AllowedNextTokens {
         const lastIsTimestamp = this.isTimestamp(generatedTokens, generatedTokens.length - 1);
         const penultimateIsTimestamp =
             generatedTokens.length < 2 || this.isTimestamp(generatedTokens, generatedTokens.length - 2);
         const isSegmentOpen = lastIsTimestamp && !penultimateIsTimestamp;
         if (isFirstGeneratedStep) {
-            return new NextTokenZones(
+            return new AllowedNextTokens(
                 0,
                 0,
                 this.modelSettings.timestampBeginId,
@@ -48,7 +48,7 @@ export class TimestampRules {
             );
         }
         if (lastIsTimestamp && penultimateIsTimestamp) {
-            return new NextTokenZones(0, Math.min(this.modelSettings.timestampBeginId, nbTokens), 0, 0);
+            return new AllowedNextTokens(0, Math.min(this.modelSettings.timestampBeginId, nbTokens), 0, 0);
         }
         const latestTimestamp = this.lastProducedTimestamp(generatedTokens);
         const timestampsFirstId =
@@ -58,7 +58,7 @@ export class TimestampRules {
                   ? latestTimestamp
                   : latestTimestamp + 1;
 
-        return new NextTokenZones(
+        return new AllowedNextTokens(
             isSegmentOpen ? this.modelSettings.eosId : 0,
             Math.min(this.modelSettings.timestampBeginId, nbTokens),
             timestampsFirstId,
@@ -69,15 +69,15 @@ export class TimestampRules {
     /** The grammar state decode_step_policy reads, derived from the generated
      * tokens with the same semantics as allowedRegions (HF counts the
      * penultimate token as a timestamp while fewer than two were generated). */
-    public grammarStateFor(
+    public computeGrammarState(
         generatedTokens: readonly number[],
         isFirstGeneratedStep: boolean,
         mode: TimestampsMode,
-    ): GrammarState {
+    ): NextTokenRuleInput {
         const lastIsTimestamp = generatedTokens.length >= 1 && this.isTimestamp(generatedTokens, generatedTokens.length - 1);
         const penultimateIsTimestamp = generatedTokens.length < 2 || this.isTimestamp(generatedTokens, generatedTokens.length - 2);
         const lastTimestampId = this.lastProducedTimestamp(generatedTokens);
-        return new GrammarState(
+        return new NextTokenRuleInput(
             lastIsTimestamp,
             penultimateIsTimestamp,
             lastTimestampId === null ? -1 : lastTimestampId,

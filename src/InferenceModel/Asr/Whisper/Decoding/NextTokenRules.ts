@@ -1,13 +1,13 @@
 import { AsrException } from '@/Exception';
 import { ForbiddenTokens } from './ForbiddenTokens';
-import { NextTokenDecision } from './NextTokenDecision';
-import { NextTokenZones } from './NextTokenZones';
+import { ChosenToken } from './ChosenToken';
+import { AllowedNextTokens } from './AllowedNextTokens';
 import { TimestampRules, TimestampsMode } from './TimestampRules';
-import type { TokenScores } from './TokenScores';
-import type { WhisperModelSettings } from './WhisperModelSettings';
+import type { NextTokenScores } from './NextTokenScores';
+import type { WhisperModelSettings } from '../WhisperModelSettings';
 
 /**
- * TokenRules – Decides in ONE pass over the model scores which token comes
+ * NextTokenRules – Decides in ONE pass over the model scores which token comes
  * next and how sure the model is. The timestamp grammar carves the allowed
  * regions out of the vocabulary, the scan reads each allowed region once, the
  * mass gate compares the timestamp region against the best text token, and
@@ -17,7 +17,7 @@ import type { WhisperModelSettings } from './WhisperModelSettings';
  * applied to the pick only. The candidate buffers and the returned decision
  * are reused between steps: nothing is allocated per token.
  */
-export class TokenRules {
+export class NextTokenRules {
     /** Scores further than this from the best one carry a weight below e^-20
      * each in the confidence: leaving them out shifts the result by at most
      * nbTokens x e^-20 (about 1.1e-4 relative on the 51,866-token vocabulary). */
@@ -26,26 +26,26 @@ export class TokenRules {
 
     private readonly candidateIds: number[] = [];
     private readonly candidateScores: number[] = [];
-    private readonly decision = new NextTokenDecision();
+    private readonly decision = new ChosenToken();
     private readonly forbiddenTokens: ForbiddenTokens;
     private readonly timestampRules: TimestampRules;
 
     public constructor(private readonly modelSettings: WhisperModelSettings) {
         this.forbiddenTokens = new ForbiddenTokens(modelSettings);
         this.timestampRules = new TimestampRules(modelSettings);
-        TokenRules.validateLayout(modelSettings);
+        NextTokenRules.validateLayout(modelSettings);
     }
 
     public decideNextToken(
-        scores: TokenScores,
+        scores: NextTokenScores,
         generatedTokens: readonly number[],
         isFirstGeneratedStep: boolean,
         mode: TimestampsMode,
-    ): NextTokenDecision {
+    ): ChosenToken {
         const zones =
             mode === TimestampsMode.WithTimestamps
-                ? this.timestampRules.allowedRegions(generatedTokens, isFirstGeneratedStep, scores.getNbTokens())
-                : NextTokenZones.wholeVocabulary(scores.getNbTokens());
+                ? this.timestampRules.getAllowedRanges(generatedTokens, isFirstGeneratedStep, scores.getNbTokens())
+                : AllowedNextTokens.allowAll(scores.getNbTokens());
         this.candidateIds.length = 0;
         this.candidateScores.length = 0;
         const text = this.scanTextRegion(scores.values, zones, isFirstGeneratedStep, mode);
@@ -75,7 +75,7 @@ export class TokenRules {
     }
 
     private keepClosest(bestScore: number): void {
-        const cutoff = bestScore - TokenRules.CONFIDENCE_CUTOFF;
+        const cutoff = bestScore - NextTokenRules.CONFIDENCE_CUTOFF;
         let nbKept = 0;
         for (let index = 0; index < this.candidateIds.length; index++) {
             if (this.candidateScores[index] > cutoff) {
@@ -97,7 +97,7 @@ export class TokenRules {
         let weightSum = 0;
         if (!isTimestampDominant) {
             for (const score of this.candidateScores) {
-                if (score > chosenScore - TokenRules.CONFIDENCE_CUTOFF) {
+                if (score > chosenScore - NextTokenRules.CONFIDENCE_CUTOFF) {
                     weightSum += Math.exp(score - chosenScore);
                 }
             }
@@ -123,7 +123,7 @@ export class TokenRules {
 
     private scanTextRegion(
         values: Float32Array,
-        zones: NextTokenZones,
+        zones: AllowedNextTokens,
         isFirstGeneratedStep: boolean,
         mode: TimestampsMode,
     ): {
@@ -131,9 +131,9 @@ export class TokenRules {
         bestTextId: number;
         bestTextScore: number;
     } {
-        const suppressLookup = this.forbiddenTokens.suppressLookupFor(values.length);
+        const suppressLookup = this.forbiddenTokens.getSuppressedTokenLookup(values.length);
         const beginSuppressLookup = isFirstGeneratedStep
-            ? this.forbiddenTokens.beginSuppressLookupFor(values.length)
+            ? this.forbiddenTokens.getBeginSuppressedTokenLookup(values.length)
             : null;
         const isTimestampsMode = mode === TimestampsMode.WithTimestamps;
         const noTimestampsId = this.modelSettings.noTimestampsId;
@@ -157,10 +157,10 @@ export class TokenRules {
                 bestTextScore = score;
                 bestTextId = tokenId;
             }
-            if (score > bestTextScore - TokenRules.CONFIDENCE_CUTOFF) {
+            if (score > bestTextScore - NextTokenRules.CONFIDENCE_CUTOFF) {
                 this.candidateIds.push(tokenId);
                 this.candidateScores.push(score);
-                if (this.candidateIds.length === TokenRules.CANDIDATE_REVIEW_LIMIT) {
+                if (this.candidateIds.length === NextTokenRules.CANDIDATE_REVIEW_LIMIT) {
                     this.keepClosest(bestTextScore);
                 }
             }
@@ -171,7 +171,7 @@ export class TokenRules {
 
     private scanTimestampRegion(
         values: Float32Array,
-        zones: NextTokenZones,
+        zones: AllowedNextTokens,
     ): {
         bestTimestampId: number;
         bestTimestampScore: number;

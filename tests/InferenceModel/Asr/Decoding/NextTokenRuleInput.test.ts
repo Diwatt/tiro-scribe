@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { GrammarState, TimestampRules, TimestampsMode, WhisperModelSettings } from '@/InferenceModel/Asr';
+import { NextTokenRuleInput, TimestampRules, TimestampsMode, WhisperModelSettings } from '@/InferenceModel/Asr';
 
-const FIXTURE_PATH = path.join(__dirname, '..', '..', '..', 'tools', 'fixtures', 'grammar_states_v3.json');
-const MODEL_DIR = path.join(__dirname, '..', '..', '..', 'fixtures-local', 'models', 'whisper-large-v3-turbo');
+const FIXTURE_PATH = path.join(__dirname, '..', '..', '..', '..', 'tools', 'fixtures', 'grammar_states_v3.json');
+const MODEL_DIR = path.join(__dirname, '..', '..', '..', '..', 'fixtures-local', 'models', 'whisper-large-v3-turbo');
 
 type ExportedState = [number, number, number, number, number];
 type ExportedWindow = { window: number; tokenIds: number[]; states: ExportedState[] };
@@ -15,14 +15,14 @@ const settings = WhisperModelSettings.fromAssets(
 );
 const rules = new TimestampRules(settings);
 
-const readState = (grammar: GrammarState): number[] => Array.from(grammar.toTensorInput()).map(Number);
+const readState = (grammar: NextTokenRuleInput): number[] => Array.from(grammar.toTensorInput()).map(Number);
 
-describe(GrammarState, () => {
+describe(NextTokenRuleInput, () => {
     it('matches the export on the two opening steps: first choice forces the initial timestamps, text follows', () => {
         const window = fixture.windows[0];
-        const first = rules.grammarStateFor([], true, TimestampsMode.WithTimestamps);
+        const first = rules.computeGrammarState([], true, TimestampsMode.WithTimestamps);
         expect(readState(first)).toEqual(window.states[0]);
-        const second = rules.grammarStateFor([window.tokenIds[0]], false, TimestampsMode.WithTimestamps);
+        const second = rules.computeGrammarState([window.tokenIds[0]], false, TimestampsMode.WithTimestamps);
         expect(readState(second)).toEqual(window.states[1]);
     });
 
@@ -31,7 +31,7 @@ describe(GrammarState, () => {
         for (const window of fixture.windows) {
             const generated: number[] = [];
             window.states.forEach((expected, index) => {
-                const grammar = rules.grammarStateFor(generated, index === 0, TimestampsMode.WithTimestamps);
+                const grammar = rules.computeGrammarState(generated, index === 0, TimestampsMode.WithTimestamps);
                 const computed = readState(grammar);
                 if (computed.some((value, position) => value !== expected[position])) {
                     const label = `w${String(window.window).padStart(2, '0')}@${index}`;
@@ -44,7 +44,7 @@ describe(GrammarState, () => {
     });
 
     it('flags the notimestamps mode in the state', () => {
-        const grammar = rules.grammarStateFor([100, 200], false, TimestampsMode.WithoutTimestamps);
+        const grammar = rules.computeGrammarState([100, 200], false, TimestampsMode.WithoutTimestamps);
         expect(grammar.timestampsMode).toBe(false);
     });
 });

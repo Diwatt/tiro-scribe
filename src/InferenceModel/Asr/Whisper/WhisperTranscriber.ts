@@ -1,11 +1,11 @@
 import { AsrException } from '@/Exception';
 import { SpeechSegment } from '../Transcript/SpeechSegment';
-import { TimestampsMode } from './TimestampRules';
-import type { TokenRules } from './TokenRules';
+import { TimestampsMode } from './Decoding/TimestampRules';
+import type { NextTokenRules } from './Decoding/NextTokenRules';
 import { WhisperModel } from './WhisperModel';
 import type { WhisperModelSettings } from './WhisperModelSettings';
-import { WhisperRun } from './WhisperRun';
-import type { WhisperTextDecoder } from './WhisperTextDecoder';
+import { WhisperTranscriptionResult } from './WhisperTranscriptionResult';
+import type { WhisperTokenDecoder } from './WhisperTokenDecoder';
 
 /**
  * WhisperTranscriber – Turns one 30 s window of speech into dated transcript
@@ -13,7 +13,7 @@ import type { WhisperTextDecoder } from './WhisperTextDecoder';
  * again and again until the transcript ends, the model memory is full or the
  * tail turns into a stuck loop. The token rules (grammar, mass gate,
  * suppressions, confidence) run in TypeScript in one pass over the raw scores
- * (TokenRules); this class drives the loop, re-cuts the stream into segments
+ * (NextTokenRules); this class drives the loop, re-cuts the stream into segments
  * at the timestamp tokens and applies the sequence-level loop guards. The
  * transcript language is imposed,
  * never guessed. Every segment carries the mean token probability the model
@@ -43,18 +43,18 @@ export class WhisperTranscriber {
 
     public constructor(
         private readonly model: WhisperModel,
-        private readonly textDecoder: WhisperTextDecoder,
+        private readonly textDecoder: WhisperTokenDecoder,
         private readonly modelSettings: WhisperModelSettings,
-        private readonly tokenRules: TokenRules,
+        private readonly tokenRules: NextTokenRules,
     ) {}
 
     /** Transcribes one 30 s window into a dated transcript; the transcript
      * language is imposed, never guessed. */
-    public transcribe(waveform: Float32Array, languageTag: string): WhisperRun {
+    public transcribe(waveform: Float32Array, languageTag: string): WhisperTranscriptionResult {
         this.validateWaveform(waveform);
         const generated = this.generateTokens(waveform, languageTag);
 
-        return new WhisperRun(
+        return new WhisperTranscriptionResult(
             this.segmentsFromTokens(generated.tokenIds, generated.tokenLogProbs, generated.isLoopBroken),
             generated.nbGeneratedTokens,
             generated.nbSpecialTokens,
@@ -84,7 +84,7 @@ export class WhisperTranscriber {
         encodeMs: number;
         decodeMs: number;
     } {
-        const prompt = this.modelSettings.transcribePrompt(languageTag);
+        const prompt = this.modelSettings.buildTranscribePrompt(languageTag);
         // the model memory holds the prompt and the generated tail: its real
         // capacity, read from the loaded bundle, is the hard ceiling on tokens
         const nbMaxGeneratedTokens = this.model.getNbMemorySlots() - prompt.length;
@@ -95,14 +95,14 @@ export class WhisperTranscriber {
         const encodings = this.model.encode(waveform);
         const encodeMs = Date.now() - encodeStartedAtMs;
         const decodeStartedAtMs = Date.now();
-        this.model.memorizeAudio(encodings);
+        this.model.prepareDecoding(encodings);
 
         // prime the prompt; its final step emits the first generated token
         let nbDecodeSteps = 0;
         let lastGenerated: number | null = null;
         for (let position = 0; position < prompt.length; position++) {
             const picked = this.tokenRules.decideNextToken(
-                this.model.scoreNextTokens(prompt[position], position),
+                this.model.computeNextTokenScores(prompt[position], position),
                 generatedTail,
                 true,
                 TimestampsMode.WithTimestamps,
@@ -143,7 +143,7 @@ export class WhisperTranscriber {
                 };
             }
             const picked = this.tokenRules.decideNextToken(
-                this.model.scoreNextTokens(lastGenerated as number, position),
+                this.model.computeNextTokenScores(lastGenerated as number, position),
                 generatedTail,
                 false,
                 TimestampsMode.WithTimestamps,

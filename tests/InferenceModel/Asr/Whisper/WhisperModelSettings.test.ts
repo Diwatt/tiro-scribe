@@ -3,7 +3,7 @@ import path from 'node:path';
 import { AsrException } from '@/Exception';
 import { WhisperModelSettings } from '@/InferenceModel/Asr';
 
-const MODEL_DIR = path.join(__dirname, '..', '..', '..', 'fixtures-local', 'models', 'whisper-large-v3-turbo');
+const MODEL_DIR = path.join(__dirname, '..', '..', '..', '..', 'fixtures-local', 'models', 'whisper-large-v3-turbo');
 
 const readJson = (fileName: string): unknown => JSON.parse(readFileSync(path.join(MODEL_DIR, fileName), 'utf-8'));
 
@@ -19,20 +19,20 @@ describe(WhisperModelSettings, () => {
         expect(tokens.suppressTokens).toContain(50258);
         expect(tokens.beginSuppressTokens).toEqual([220, 50257]);
         expect(tokens.maxInitialTimestampIndex).toBe(50);
-        expect(tokens.languageId('fr')).toBe(50265);
+        expect(tokens.getLanguageTokenId('fr')).toBe(50265);
         expect(tokens.transcribeTaskId).toBe(50360);
     });
 
     it('builds the timestamps-mode transcribe prompt from the config ids', () => {
         const tokens = WhisperModelSettings.fromAssets(readJson('generation_config.json'), readJson('added_tokens.json'));
 
-        expect(tokens.transcribePrompt('fr')).toEqual([50258, 50265, 50360]);
+        expect(tokens.buildTranscribePrompt('fr')).toEqual([50258, 50265, 50360]);
     });
 
     it('rejects an unknown language tag', () => {
         const tokens = WhisperModelSettings.fromAssets(readJson('generation_config.json'), readJson('added_tokens.json'));
 
-        expect(() => tokens.languageId('klingon')).toThrow(AsrException);
+        expect(() => tokens.getLanguageTokenId('klingon')).toThrow(AsrException);
     });
 
     it('rejects a generation config missing the suppression rules', () => {

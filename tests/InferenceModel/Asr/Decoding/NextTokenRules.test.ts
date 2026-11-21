@@ -1,4 +1,4 @@
-import { NextTokenZones, TimestampsMode, TokenRules, TokenScores, WhisperModelSettings } from '@/InferenceModel/Asr';
+import { AllowedNextTokens, TimestampsMode, NextTokenRules, NextTokenScores, WhisperModelSettings } from '@/InferenceModel/Asr';
 
 const VOCAB = 50_500; // wide enough for TS_BEGIN + MAX_INITIAL_TIMESTAMP_INDEX + 1
 const TS_BEGIN = 50365;
@@ -8,8 +8,8 @@ const MAX_INITIAL_TIMESTAMP_INDEX = 50;
 
 type ScoreValues = Readonly<Record<number, number>>;
 
-const makeScores = (values: ScoreValues): TokenScores => {
-    const scores = new TokenScores(new Float32Array(VOCAB).fill(-1));
+const makeScores = (values: ScoreValues): NextTokenScores => {
+    const scores = new NextTokenScores(new Float32Array(VOCAB).fill(-1));
     for (const [tokenId, value] of Object.entries(values)) {
         scores.values[Number(tokenId)] = value;
     }
@@ -17,12 +17,12 @@ const makeScores = (values: ScoreValues): TokenScores => {
     return scores;
 };
 
-const makeRules = (suppressTokens: readonly number[] = []): TokenRules =>
-    new TokenRules(
+const makeRules = (suppressTokens: readonly number[] = []): NextTokenRules =>
+    new NextTokenRules(
         new WhisperModelSettings(EOS, 50258, NOTIMESTAMPS, TS_BEGIN, suppressTokens, [220, EOS], MAX_INITIAL_TIMESTAMP_INDEX, { fr: 50265 }, 50360),
     );
 
-describe(TokenRules, () => {
+describe(NextTokenRules, () => {
     it('masks suppress tokens in notimestamps mode and keeps the rest intact', () => {
         const rules = makeRules([123, 456]);
         const scores = makeScores({ 123: 5.0, 200: 4.0 });
@@ -147,7 +147,7 @@ describe(TokenRules, () => {
 
     it('leaves the score array untouched', () => {
         const rules = makeRules([2000]);
-        const scores = new TokenScores(new Float32Array(10).fill(-1));
+        const scores = new NextTokenScores(new Float32Array(10).fill(-1));
         scores.values[5] = 4.0;
 
         expect(rules.decideNextToken(scores, [], false, TimestampsMode.WithoutTimestamps).token).toBe(5);
@@ -161,7 +161,7 @@ describe(TokenRules, () => {
 
     it('throws when the rules forbid the whole vocabulary', () => {
         const rules = makeRules(Array.from({ length: TS_BEGIN }, (_, tokenId) => tokenId));
-        const scores = new TokenScores(new Float32Array(VOCAB).fill(-1));
+        const scores = new NextTokenScores(new Float32Array(VOCAB).fill(-1));
 
         expect(() => rules.decideNextToken(scores, [TS_BEGIN + 10, TS_BEGIN + 20], false, TimestampsMode.WithTimestamps)).toThrow(
             /no allowed token/,
@@ -176,7 +176,7 @@ describe(TokenRules, () => {
     });
 
     it('closes the timestamp side for a whole-vocabulary zone', () => {
-        const zones = NextTokenZones.wholeVocabulary(10);
+        const zones = AllowedNextTokens.allowAll(10);
 
         expect(zones.textEndId).toBe(10);
         expect(zones.timestampsFirstId).toBe(0);
@@ -184,7 +184,7 @@ describe(TokenRules, () => {
     });
 });
 
-describe('TokenRules equivalence with the retired chain', () => {
+describe('NextTokenRules equivalence with the retired chain', () => {
     /** Exact copy of the retired chain, straight from the reference semantics
      * of fixtures-local/whisper_decode.py apply_logit_processors: grammar
      * regions masked to -Infinity, mass gate read on log_softmax, suppression
@@ -302,14 +302,14 @@ describe('TokenRules equivalence with the retired chain', () => {
         };
     };
 
-    const randomScores = (regime: 'flat' | 'peaked' | 'ramp' | 'spiky', draw: () => number): TokenScores => {
+    const randomScores = (regime: 'flat' | 'peaked' | 'ramp' | 'spiky', draw: () => number): NextTokenScores => {
         const values = new Float32Array(VOCAB);
         if (regime === 'ramp') {
             for (let id = 0; id < VOCAB; id++) {
                 values[id] = -5 + (10 * id) / VOCAB + draw() * 0.01;
             }
 
-            return new TokenScores(values);
+            return new NextTokenScores(values);
         }
         for (let id = 0; id < VOCAB; id++) {
             values[id] = regime === 'flat' ? draw() * 0.5 - 4 : draw() * 2 - 9;
@@ -324,7 +324,7 @@ describe('TokenRules equivalence with the retired chain', () => {
             }
         }
 
-        return new TokenScores(values);
+        return new NextTokenScores(values);
     };
 
     const states = [

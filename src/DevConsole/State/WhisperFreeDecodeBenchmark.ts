@@ -4,10 +4,10 @@ import { File, Paths } from 'expo-file-system';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { AsrTranscribeOptions, WhisperEngine } from '@/InferenceModel/Asr';
+import { AsrTranscriptionOptions, WhisperEngine } from '@/InferenceModel/Asr';
 import { BenchDecryptProbe, BenchDecryptProbeResult } from '../Benchmark/BenchDecryptProbe';
 import { BenchMetrics } from '../Benchmark/BenchMetrics';
-import { WhisperBenchEngineFactory } from '@/Pipeline';
+import { DocumentsWhisperEngineFactory } from '@/Pipeline';
 import { WhisperFreeDecodeResult } from '../Data/WhisperFreeDecodeResult';
 import { WhisperFreeDecodeSnapshot } from '../Data/WhisperFreeDecodeSnapshot';
 import { WhisperFreeDecodeWindowResult } from '../Data/WhisperFreeDecodeWindowResult';
@@ -40,7 +40,7 @@ export class WhisperFreeDecodeBenchmark {
     public constructor(
         private readonly logger: AppLogger = Container.get(AppLogger),
         private readonly segmentExtractor: AudioSegmentExtractor = Container.get(AudioSegmentExtractor),
-        private readonly engineFactory: WhisperBenchEngineFactory = Container.get(WhisperBenchEngineFactory),
+        private readonly engineFactory: DocumentsWhisperEngineFactory = Container.get(DocumentsWhisperEngineFactory),
     ) {}
 
     public get isLoading(): boolean {
@@ -97,7 +97,7 @@ export class WhisperFreeDecodeBenchmark {
                 const startedAtMs = Date.now();
                 const transcription = await engine.transcribe(
                     waveform,
-                    new AsrTranscribeOptions(WhisperFreeDecodeBenchmark.LANGUAGE),
+                    new AsrTranscriptionOptions(WhisperFreeDecodeBenchmark.LANGUAGE),
                 );
                 const wallMs = Date.now() - startedAtMs;
                 const audioMs = AudioFormat.getDurationMsOf(waveform.length);
@@ -279,6 +279,6 @@ Container.register(
         new WhisperFreeDecodeBenchmark(
             Container.get(AppLogger),
             Container.get(AudioSegmentExtractor),
-            Container.get(WhisperBenchEngineFactory),
+            Container.get(DocumentsWhisperEngineFactory),
         ),
 );

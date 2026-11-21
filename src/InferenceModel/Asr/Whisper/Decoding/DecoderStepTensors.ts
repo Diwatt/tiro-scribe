@@ -1,11 +1,11 @@
 /**
- * NextTokenStep – The reusable buffers of one model step: the token fed to the
+ * DecoderStepTensors – The reusable buffers of one model step: the token fed to the
  * model, where it sits in the model's memory, which memory slot is written,
  * which slots are still read, and where the raw scores of the next token land.
  * Allocated once, rewritten between calls: nothing is allocated per step.
  * WhisperModel rebuilds the native wrappers around them for every call.
  */
-export class NextTokenStep {
+export class DecoderStepTensors {
     private readonly activeMask: Float32Array;
     private readonly position: BigInt64Array;
     private readonly scoresDestination: Float32Array;
