@@ -1,0 +1,8 @@
+{
+    "extractAudioMs": 64680,
+    "windows": [
+        { "window": 1, "startMs": 664, "endMs": 14152, "text": "Hello there. General greeting." },
+        { "window": 2, "startMs": 14264, "endMs": 44224, "text": "Second window text." },
+        { "window": 3, "startMs": 44224, "endMs": 64552, "text": "Third window text." }
+    ]
+}
