@@ -1,6 +1,6 @@
 import { PipelineException } from '@/Exception';
 import type { DeferredReason, RefusedReason } from './BudgetAnswer';
-import type { Pace } from './Pace';
+import { Pace } from './Pace';
 
 /** How a decision resolves: run a pace, wait with a cause the budget turns
  * into an until promise, or refuse. */
@@ -44,6 +44,15 @@ export class PaceDecision {
 
     public static refuse(reason: RefusedReason): PaceDecision {
         return new PaceDecision(PaceDecisionKind.Refuse, null, null, null, reason);
+    }
+
+    /** One pace level down (Normal -> Gentle, Gentle -> Paused): a slowed
+     * pace stays runnable on Gentle, reaching Paused waits on the given
+     * cause. The reason names what slowed the pace down. */
+    public static slowedDown(pace: Pace, reason: DeferredReason, cause: PaceWaitCause): PaceDecision {
+        const slowedPace = pace === Pace.Normal ? Pace.Gentle : Pace.Paused;
+
+        return slowedPace === Pace.Paused ? PaceDecision.wait(reason, cause) : PaceDecision.run(slowedPace);
     }
 
     public isRun(): boolean {

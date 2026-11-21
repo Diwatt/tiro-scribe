@@ -3,14 +3,27 @@
  * differe.md § 4) — thermal levels outside and during a recording, the Gentle
  * opt-in during a recording, the one-level downgrade once the headroom passes
  * the downgrade threshold or under power saver, the charging and battery
- * rows, the wait reason and cause carried by each held choice, the refusal
- * kept for the recording rows, and the duty-cycle pause factors.
+ * rows, the wait reason and cause carried by each held choice, and the
+ * refusal kept for the recording rows. The pause arithmetic lives in
+ * DutyPause, the strain overlay in StrainDowngrade.
  */
 
-import { DeviceState, ThermalStatus, PaceSettings, PaceRules, Pace, DeferredReason, RefusedReason, PaceWaitCause } from '@/Pipeline';
+import {
+    DeviceState,
+    ThermalStatus,
+    PaceSettings,
+    PaceRules,
+    Pace,
+    DeferredReason,
+    RefusedReason,
+    PaceWaitCause,
+    DutyPause,
+    StrainDowngrade,
+} from '@/Pipeline';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 
-const rulesWith = (isGentleDuringRecordingEnabled: boolean): PaceRules => new PaceRules(new PaceSettings(isGentleDuringRecordingEnabled));
+const rulesWith = (isGentleDuringRecordingEnabled: boolean): PaceRules =>
+    new PaceRules(new PaceSettings(isGentleDuringRecordingEnabled), new DutyPause(), new StrainDowngrade());
 
 const stateOf = (
     thermalStatus: ThermalStatus,
@@ -275,25 +288,9 @@ describe('PaceRules', () => {
         });
     });
 
-    describe('pause durations (duty cycle)', () => {
-        it('pauses gentle for the full duration of the last unit', () => {
+    describe('pause delegation', () => {
+        it('delegates the duty-cycle pause to DutyPause', () => {
             expect(rulesWith(false).getPauseAfter(Pace.Gentle, 20000)).toBe(20000);
-        });
-
-        it('pauses normal for a tenth of the last unit', () => {
-            expect(rulesWith(false).getPauseAfter(Pace.Normal, 20000)).toBe(2000);
-        });
-
-        it('caps the pause at MAX_PAUSE_MS', () => {
-            expect(rulesWith(false).getPauseAfter(Pace.Gentle, 60000)).toBe(PaceRules.MAX_PAUSE_MS);
-        });
-
-        it('never waits on full', () => {
-            expect(rulesWith(false).getPauseAfter(Pace.Full, 20000)).toBe(0);
-        });
-
-        it('never waits on paused', () => {
-            expect(rulesWith(false).getPauseAfter(Pace.Paused, 20000)).toBe(0);
         });
     });
 });

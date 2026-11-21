@@ -98,7 +98,6 @@ describe('AsrStep', () => {
 
     const makeStep = (): AsrStep =>
         new AsrStep(
-            new PcmSampleConverter(),
             new EncounterRecordingReader(new PcmSampleConverter()),
             asrWindowRepository,
             encounterRepository,

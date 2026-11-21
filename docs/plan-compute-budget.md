@@ -188,6 +188,8 @@ Les seuils (disponible contre `estimatedRamBytes`) sont **[À TESTER]** :
 | Module `device-status` | thermique natif, mémoire, batterie | rien (source) | rien (source) |
 | `DeviceStateReader` | lit l'état de l'appareil une fois par unité | rien | rien |
 | `PaceRules` | l'état lu | le pace et sa raison de refus | le pace |
+| `StrainDowngrade` | l'état lu | le downgrade d'un palier sous tension (headroom, power saver) | le palier de tension |
+| `DutyPause` | — | l'arithmétique de la pause duty-cycle | les facteurs et le cap |
 | ComputeBudget | tout le § 2 + § 3 | Granted / Deferred / Refused, backend, cycle de vie des modèles, pause due | tout |
 | PipelineWorker | la réponse du budget | rien : il exécute Granted, attend Deferred, s'arrête sur Refused — `reason` ne sert qu'au log | rien |
 | Steps (vad, fenêtrage, asr) | leur `AbortSignal`, leur `ComputeTarget`, leurs `ReservedModels` | finir l'unité en cours et rendre la main | rien du budget |

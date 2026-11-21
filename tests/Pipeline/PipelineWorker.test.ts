@@ -21,7 +21,7 @@ import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
-import { AsrStep, EncounterRecordingReader, StepQueue, StepGraph, StepInvalidator, PipelineWorker, UnitRunResult, VadStep, WindowingStep, PaceSettings, PaceRules, ProcessingProfile } from '@/Pipeline';
+import { AsrStep, EncounterRecordingReader, StepQueue, StepGraph, StepInvalidator, PipelineWorker, UnitRunResult, VadStep, WindowingStep, PaceSettings, PaceRules, DutyPause, StrainDowngrade, ProcessingProfile } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import type { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
@@ -133,7 +133,7 @@ describe('PipelineWorker', () => {
     const buildRealSteps = (): Step[] => [
         new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
         new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
-        new AsrStep(new PcmSampleConverter(), new EncounterRecordingReader(new PcmSampleConverter()), asrWindowRepository, encounterRepository, makeLogger()),
+        new AsrStep(new EncounterRecordingReader(new PcmSampleConverter()), asrWindowRepository, encounterRepository, makeLogger()),
     ];
 
     const buildWorker = (extraSteps: readonly Step[] = [], clock: Clock = new ManualClock()): { worker: PipelineWorker; asrStep: AsrStep } => {
@@ -147,7 +147,7 @@ describe('PipelineWorker', () => {
                 encounterRepository,
                 new ComputeBudget(
                     new FakeDeviceStateReader(nominalState()),
-                    new PaceRules(new PaceSettings(false)),
+                    new PaceRules(new PaceSettings(false), new DutyPause(), new StrainDowngrade()),
                     clock,
                     new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                     makeLogger(),
@@ -235,7 +235,7 @@ describe('PipelineWorker', () => {
             encounterRepository,
             new ComputeBudget(
                 new FakeDeviceStateReader(nominalState()),
-                new PaceRules(new PaceSettings(false)),
+                new PaceRules(new PaceSettings(false), new DutyPause(), new StrainDowngrade()),
                 clock,
                 new UnitProvisioner(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
@@ -343,7 +343,7 @@ describe('PipelineWorker', () => {
         };
         const budget = new CountingBudget(
             new FakeDeviceStateReader(gentleState()),
-            new PaceRules(new PaceSettings(false)),
+            new PaceRules(new PaceSettings(false), new DutyPause(), new StrainDowngrade()),
             clock,
             new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
             makeLogger(),
@@ -480,7 +480,7 @@ describe('PipelineWorker', () => {
             encounterRepository,
             new ComputeBudget(
                 new FakeDeviceStateReader(nominalState()),
-                new PaceRules(new PaceSettings(false)),
+                new PaceRules(new PaceSettings(false), new DutyPause(), new StrainDowngrade()),
                 new ManualClock(),
                 new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),

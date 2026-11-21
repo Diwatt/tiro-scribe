@@ -10,7 +10,6 @@ import { SpeechTurn } from '@/Entity/Transcription';
 import { PipelineException } from '@/Exception';
 import type { AsrEngine, AsrTranscription } from '@/InferenceModel/Asr';
 import { AsrTranscribeOptions } from '@/InferenceModel/Asr';
-import { PcmSampleConverter } from '@/Math';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
@@ -53,7 +52,6 @@ export class AsrStep implements Step {
     });
 
     public constructor(
-        private readonly sampleConverter: PcmSampleConverter,
         private readonly heldReader: EncounterRecordingReader,
         private readonly asrWindowRepository: AsrWindowRepository,
         private readonly encounterRepository: EncounterRepository,
@@ -134,7 +132,9 @@ export class AsrStep implements Step {
         startSample: number,
     ): Promise<void> {
         const startedAt = Date.now();
-        const transcription = await this.transcribeWindowAudio(engine, language, reader, window, startSample);
+        const endSample = Math.round(AudioFormat.getNbSamplesOf(window.getEndMs()));
+        const samples = await reader.read(startSample, endSample);
+        const transcription = await engine.transcribe(samples, new AsrTranscribeOptions(language));
         const turns = this.buildWindowTurns(window, transcription);
         const identity = engine.getProfile().identity;
         await this.encounterRepository.replaceWindowTurns(
@@ -151,19 +151,6 @@ export class AsrStep implements Step {
             nbTurns: turns.length,
             transcribeMs: Date.now() - startedAt,
         });
-    }
-
-    private async transcribeWindowAudio(
-        engine: AsrEngine,
-        language: string,
-        reader: RecordingSampleReader,
-        window: AsrWindow,
-        startSample: number,
-    ): Promise<AsrTranscription> {
-        const endSample = Math.round(AudioFormat.getNbSamplesOf(window.getEndMs()));
-        const samples = await reader.read(startSample, endSample);
-
-        return engine.transcribe(samples, new AsrTranscribeOptions(language));
     }
 
     private async requireEncounter(encounterId: string): Promise<Encounter> {
@@ -189,7 +176,6 @@ Container.register(
     AsrStep,
     () =>
         new AsrStep(
-            Container.get(PcmSampleConverter),
             Container.get(EncounterRecordingReader),
             Container.get(AsrWindowRepository),
             Container.get(EncounterRepository),

@@ -1,8 +1,8 @@
 import { Container } from '@/Core/Container';
 import type { StepKey } from '@/Entity/StepKey';
 import { PipelineException } from '@/Exception';
-import { AsrStep } from './Step/AsrStep';
 import type { Step } from './Step';
+import { AsrStep } from './Step/AsrStep';
 import { VadStep } from './Step/VadStep';
 import { WindowingStep } from './Step/WindowingStep';
 

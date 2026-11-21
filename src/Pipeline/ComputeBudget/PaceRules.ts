@@ -1,36 +1,32 @@
 import { Container } from '@/Core/Container';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
 import type { DeviceState } from '../DeviceState/DeviceState';
 import { ThermalStatus } from '../DeviceState/ThermalStatus';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { DeferredReason, RefusedReason } from './Data/BudgetAnswer';
 import { Pace } from './Data/Pace';
 import { PaceDecision, PaceWaitCause } from './Data/PaceDecision';
 import { PaceSettings } from './Data/PaceSettings';
+import { DutyPause } from './DutyPause';
+import { StrainDowngrade } from './StrainDowngrade';
 
 /**
  * PaceRules - the decision table from the phone state to a pace (docs/
  * plan-pipeline-live-differe.md § 4). Outside a recording the thermal level
  * sets the base pace; during a recording only Gentle (opt-in, measured
- * activation criterion) or a pause is allowed. A thermal headroom rising past
- * the downgrade threshold (Android API 31+, 0 = cool, 1.0 = the SEVERE
- * threshold) or an active power saver downgrades one level before the next
- * level is crossed. Charging with a nominal thermal reaches Full - the only
- * Full path of the duty pipeline; on battery the level adjusts the thermal
- * pace (one level down under the downgrade level, a charger wait under the
- * low level; an unknown level never adjusts). During a recording a battery
- * under the reserved level holds the pipeline on the charger - the recording
- * must hold through the session. Device strain (thermal, battery, power
- * saver) waits, it never refuses: the charger or the cooling delay lifts it.
+ * activation criterion) or a pause is allowed. Charging with a nominal
+ * thermal reaches Full - the only Full path of the duty pipeline; on battery
+ * the level adjusts the thermal pace (one level down under the downgrade
+ * level, a charger wait under the low level; an unknown level never adjusts).
+ * During a recording a battery under the reserved level holds the pipeline on
+ * the charger - the recording must hold through the session. Device strain
+ * (thermal, battery, power saver) waits, it never refuses: the charger or the
+ * cooling delay lifts it - the one-level strain overlay is StrainDowngrade.
  * Only a recording in progress refuses - its end wakes the queue. The now
  * mode ignores the budget but still respects Severe-or-worse and the
- * recording priority. The factors and the battery thresholds are tuned
- * by the device proof protocol, not by hand.
+ * recording priority. The battery thresholds are tuned by the device proof
+ * protocol, not by hand; the duty-cycle pause arithmetic is DutyPause.
  */
 export class PaceRules {
-    public static readonly GENTLE_FACTOR = 1.0;
-    public static readonly NORMAL_FACTOR = 0.1;
-    public static readonly MAX_PAUSE_MS = 30000;
-    public static readonly HEADROOM_DOWNGRADE_THRESHOLD = 0.35;
     // TO CALIBRATE: battery thresholds (level 0-1 via expo-battery) - the
     // device proof pass measures the drain per window per pace to tune them.
     public static readonly BATTERY_DOWNGRADE_LEVEL = 0.5;
@@ -38,7 +34,11 @@ export class PaceRules {
     public static readonly BATTERY_LOW_LEVEL = 0.2;
     public static readonly BATTERY_CRITICAL_LEVEL = 0.1;
 
-    public constructor(private readonly settings: PaceSettings) {}
+    public constructor(
+        private readonly settings: PaceSettings,
+        private readonly dutyPause: DutyPause,
+        private readonly strainDowngrade: StrainDowngrade,
+    ) {}
 
     /** The single pace decision with its reason: the pace rules first, then
      * the execution mode rules on a runnable pace - a Now item skips the duty
@@ -64,19 +64,10 @@ export class PaceRules {
         return decision;
     }
 
-    /** Duty cycle: the pause after a unit is that unit's duration times the
-     * pace factor (Gentle 1.0 means half of the time active), capped at
-     * MAX_PAUSE_MS. Full and Paused never wait (the scheduler stops the queue
-     * before asking a Paused pause). */
+    /** Duty cycle: see DutyPause - Full and Paused never wait (the scheduler
+     * stops the queue before asking a Paused pause). */
     public getPauseAfter(pace: Pace, lastUnitDurationMs: number): number {
-        if (pace === Pace.Gentle) {
-            return this.getCappedPauseOf(lastUnitDurationMs, PaceRules.GENTLE_FACTOR);
-        }
-        if (pace === Pace.Normal) {
-            return this.getCappedPauseOf(lastUnitDurationMs, PaceRules.NORMAL_FACTOR);
-        }
-
-        return 0;
+        return this.dutyPause.getPauseAfter(pace, lastUnitDurationMs);
     }
 
     /** The now decision of an explicit user demand: the pace and the owed
@@ -109,10 +100,6 @@ export class PaceRules {
         return this.getPaceWhileIdle(state);
     }
 
-    private getCappedPauseOf(lastUnitDurationMs: number, factor: number): number {
-        return Math.min(Math.round(lastUnitDurationMs * factor), PaceRules.MAX_PAUSE_MS);
-    }
-
     private getPaceWhileRecording(state: DeviceState): PaceDecision {
         if (state.isThermalLightOrWorse()) {
             return PaceDecision.wait(DeferredReason.ThermalLightOrWorse, PaceWaitCause.Cooling);
@@ -127,7 +114,7 @@ export class PaceRules {
             return PaceDecision.refuse(RefusedReason.GentleDuringRecordingDisabled);
         }
 
-        return this.getStrainedDecisionOf(state, Pace.Gentle);
+        return this.strainDowngrade.applyTo(state, Pace.Gentle);
     }
 
     private getPaceWhileIdle(state: DeviceState): PaceDecision {
@@ -147,10 +134,10 @@ export class PaceRules {
 
     private getThermalPaceWhileIdle(state: DeviceState): PaceDecision {
         if (state.thermalStatus === ThermalStatus.Nominal) {
-            return this.getStrainedDecisionOf(state, Pace.Normal);
+            return this.strainDowngrade.applyTo(state, Pace.Normal);
         }
         if (state.thermalStatus === ThermalStatus.Light) {
-            return this.getStrainedDecisionOf(state, Pace.Gentle);
+            return this.strainDowngrade.applyTo(state, Pace.Gentle);
         }
 
         return PaceDecision.wait(DeferredReason.ThermalModerateOrWorse, PaceWaitCause.Cooling);
@@ -165,50 +152,14 @@ export class PaceRules {
             return PaceDecision.wait(DeferredReason.BatteryLow, PaceWaitCause.Charging);
         }
         if (state.isOnBatteryBelow(PaceRules.BATTERY_DOWNGRADE_LEVEL)) {
-            const slowedPace = PaceRules.getOneLevelDown(pace);
-            if (slowedPace === Pace.Paused) {
-                return PaceDecision.wait(DeferredReason.BatteryLow, PaceWaitCause.Charging);
-            }
-
-            return PaceDecision.run(slowedPace);
+            return PaceDecision.slowedDown(pace, DeferredReason.BatteryLow, PaceWaitCause.Charging);
         }
 
         return PaceDecision.run(pace);
     }
-
-    /** One level down (Normal -> Gentle -> Paused) when the headroom rises
-     * past the downgrade threshold or the power saver is on: slow before the
-     * next level is crossed. A strain that reaches Paused waits on its own
-     * cause - the headroom or the power saver, never a thermal or battery
-     * level. */
-    private getStrainedDecisionOf(state: DeviceState, pace: Pace): PaceDecision {
-        if (!this.isStrained(state)) {
-            return PaceDecision.run(pace);
-        }
-
-        return PaceRules.getSlowedDownDecision(PaceRules.getOneLevelDown(pace), PaceRules.getStrainReasonOf(state));
-    }
-
-    private isStrained(state: DeviceState): boolean {
-        return state.hasThermalHeadroomAbove(PaceRules.HEADROOM_DOWNGRADE_THRESHOLD) || state.isPowerSaverActive;
-    }
-
-    private static getStrainReasonOf(state: DeviceState): DeferredReason {
-        return state.hasThermalHeadroomAbove(PaceRules.HEADROOM_DOWNGRADE_THRESHOLD)
-            ? DeferredReason.ThermalHeadroomStrained
-            : DeferredReason.PowerSaverActive;
-    }
-
-    /** The single one-level slow-down: Normal -> Gentle, Gentle -> Paused. */
-    private static getOneLevelDown(pace: Pace): Pace {
-        return pace === Pace.Normal ? Pace.Gentle : Pace.Paused;
-    }
-
-    /** A slowed-down pace stays runnable on Gentle; reaching Paused waits on
-     * the caller's strain cause until the device cools down. */
-    private static getSlowedDownDecision(slowedPace: Pace, reason: DeferredReason): PaceDecision {
-        return slowedPace === Pace.Paused ? PaceDecision.wait(reason, PaceWaitCause.Cooling) : PaceDecision.run(slowedPace);
-    }
 }
 
-Container.register(PaceRules, () => new PaceRules(Container.get(PaceSettings)));
+Container.register(
+    PaceRules,
+    () => new PaceRules(Container.get(PaceSettings), Container.get(DutyPause), Container.get(StrainDowngrade)),
+);

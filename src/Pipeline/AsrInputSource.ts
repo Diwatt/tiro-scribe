@@ -1,9 +1,9 @@
 import type { Vad } from '@/InferenceModel/Model';
 import type { PcmSampleConverter } from '@/Math';
+import { AsrInputPull } from './AsrInputPull';
 import type { AsrRunInput } from './Cut/AsrRunInput';
 import type { AudioCutterPolicy } from './Cut/AudioCutterPolicy';
 import type { PipelineTimings } from './PipelineTimings';
-import { AsrInputPull } from './AsrInputPull';
 
 /**
  * AsrInputSource - the shared pull path of every pass: opens the encrypted
