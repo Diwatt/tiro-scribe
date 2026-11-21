@@ -83,7 +83,7 @@ export const VadPitchSmokeCard = ({
         <Card>
             <Card.Content>
                 <Text variant="titleSmall" style={{ marginBottom: 8 }}>
-                    VAD + Pitch Smoke (P3: real bundles via Runtime)
+                    VAD + Pitch Smoke (P3: real bundles via InferenceModelRegistry)
                 </Text>
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
                     Loads the real ExecuTorch bundles (download on first run) and checks them on calibrated PCM:

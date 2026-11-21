@@ -4,7 +4,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { Therapist } from '@/Entity/Therapist';
-import { VoiceCalibrator } from '@/InferenceModel/Speaker/VoiceCalibrator';
+import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
 import { TherapistAccount } from '@/Security/TherapistAccount';

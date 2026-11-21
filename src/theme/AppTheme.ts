@@ -299,7 +299,7 @@ export const STATUS_STATE_TO_COLOR_KEY: Record<StatusState, keyof ExtendedColors
     [StatusState.Ready]: 'statusIdle',
     [StatusState.Processing]: 'statusProcessing',
     [StatusState.BatchWaiting]: 'statusBatchWaiting',
-    [StatusState.Setup]: 'statusSetup',
+    [StatusState.Installer]: 'statusSetup',
     [StatusState.Error]: 'statusError',
     [StatusState.Warning]: 'statusWarning',
 };

@@ -4,7 +4,7 @@ import { TimedText } from './TimedText';
  * SpeechSegment - one dated piece of an AsrTranscription: bounds and text
  * relative to the handed audio plus the token confidence the engine measured
  * for it (1 for a greedy decode). The pipeline offsets the bounds by the
- * AsrRunInput start to land on the absolute stream clock.
+ * CutPhrase start to land on the absolute stream clock.
  */
 export class SpeechSegment extends TimedText {
     public constructor(

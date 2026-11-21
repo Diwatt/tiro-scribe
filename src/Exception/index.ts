@@ -3,7 +3,7 @@
  * Centralized export point for all exceptions and error types
  */
 
-export { SpeakerVectorExtractionError } from '../InferenceModel/Speaker/SpeakerVectorExtractionError';
+export { SpeakerVectorExtractionException } from './SpeakerVectorExtractionException';
 export { ApiClientException } from './ApiClientException';
 export { AsrException } from './AsrException';
 export { DatabaseException, NoActiveTherapistException } from './DatabaseException';

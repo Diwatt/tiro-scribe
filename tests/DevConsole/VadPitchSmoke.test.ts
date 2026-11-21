@@ -9,12 +9,12 @@ import { VadPitchSmoke } from '@/DevConsole/State/VadPitchSmoke';
 import { SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Data/SmokeCheck';
 import { AudioSegmentExtractor } from '@/DevConsole/Ingest/AudioSegmentExtractor';
 import { AppLogger } from '@/Core/AppLogger';
-import { PitchEstimate } from '@/InferenceModel/Model';
-import { PitchConfig } from '@/InferenceModel/Model/PitchConfig';
-import { VadConfig } from '@/InferenceModel/Model/VadConfig';
-import type { Pitch } from '@/InferenceModel/Model';
-import type { Vad } from '@/InferenceModel/Model';
-import type { Runtime } from '@/InferenceModel/Runtime';
+import { PitchEstimate } from '@/InferenceModel/Pitch';
+import { PitchConfig } from '@/InferenceModel/Pitch/PitchConfig';
+import { VadConfig } from '@/InferenceModel/Vad/VadConfig';
+import type { Pitch } from '@/InferenceModel/Pitch';
+import type { Vad } from '@/InferenceModel/Vad';
+import type { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
 
 const WAV_PATH = '/Documents/speech_thomas_16k.wav';
 const WINDOW_SAMPLES = 512;
@@ -62,7 +62,7 @@ function createFakePitch(errorRate: number): Pitch {
     } as unknown as Pitch;
 }
 
-function createFakeRuntime(vad: Vad, pitch: Pitch): Runtime {
+function createFakeRuntime(vad: Vad, pitch: Pitch): InferenceModelRegistry {
     return {
         getModel: jest.fn().mockImplementation(async (capability: string) => {
             if (capability === 'vad') {
@@ -73,7 +73,7 @@ function createFakeRuntime(vad: Vad, pitch: Pitch): Runtime {
             }
             throw new Error(`unexpected capability ${capability}`);
         }),
-    } as unknown as Runtime;
+    } as unknown as InferenceModelRegistry;
 }
 
 function createFakeExtractor(samples: number): AudioSegmentExtractor {
@@ -214,7 +214,7 @@ describe('VadPitchSmoke', () => {
     it('reports the error and stops loading when the vad model fails to load', async () => {
         const runtime = {
             getModel: jest.fn().mockRejectedValue(new Error('download failed')),
-        } as unknown as Runtime;
+        } as unknown as InferenceModelRegistry;
         const smoke = new VadPitchSmoke(createLogger(), runtime, createFakeExtractor(WINDOW_SAMPLES * 12));
 
         await expect(smoke.run(WAV_PATH)).rejects.toThrow('download failed');

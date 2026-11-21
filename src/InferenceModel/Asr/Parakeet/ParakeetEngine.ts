@@ -1,33 +1,33 @@
 import { AudioFormat } from '@/Core/AudioFormat';
 import { AsrException } from '@/Exception';
-import { Asr } from '../../Model/Asr';
+import { ParakeetAsrModel } from './ParakeetAsrModel';
 import type { AsrEngine } from '../AsrEngine';
-import { AsrEngineIdentity } from '../Engine/AsrEngineIdentity';
-import { AsrEngineProfile } from '../Engine/AsrEngineProfile';
-import type { AsrTranscribeOptions } from '../Engine/AsrTranscribeOptions';
-import { AsrTranscribeReport } from '../Engine/AsrTranscribeReport';
-import { AsrTranscription } from '../Engine/AsrTranscription';
+import { AsrEngineIdentity } from '../Contract/AsrEngineIdentity';
+import { AsrEngineSpec } from '../Contract/AsrEngineSpec';
+import type { AsrTranscriptionOptions } from '../Contract/AsrTranscriptionOptions';
+import { AsrTranscriptionReport } from '../Contract/AsrTranscriptionReport';
+import { AsrTranscription } from '../Contract/AsrTranscription';
 import { SpeechSegment } from '../Transcript/SpeechSegment';
 
 /**
- * ParakeetEngine - minimal AsrEngine adapter over the Parakeet-TDT Asr class,
+ * ParakeetEngine - minimal AsrEngine adapter over the Parakeet-TDT ParakeetAsrModel class,
  * keeping the pipeline engine-agnostic until the turbo/Whisper engines replace
  * it. Parakeet has no timestamps and only transcribes its prompt language, so
  * a call with any other language is refused; it yields one full-input segment
  * with the greedy confidence and the language probability is not measurable
- * (null). Asr.run pads the audio to the frozen mel input length itself.
+ * (null). ParakeetAsrModel.run pads the audio to the frozen mel input length itself.
  */
 export class ParakeetEngine implements AsrEngine {
     private static readonly GREEDY_CONFIDENCE = 1;
 
-    public constructor(private readonly asr: Asr) {}
+    public constructor(private readonly asr: ParakeetAsrModel) {}
 
     public async dispose(): Promise<void> {
         await this.asr.dispose();
     }
 
-    public getProfile(): AsrEngineProfile {
-        return new AsrEngineProfile(new AsrEngineIdentity(Asr.MODEL_NAME, Asr.MODEL_VERSION), Asr.MAX_AUDIO_MS, false);
+    public getProfile(): AsrEngineSpec {
+        return new AsrEngineSpec(new AsrEngineIdentity(ParakeetAsrModel.MODEL_NAME, ParakeetAsrModel.MODEL_VERSION), ParakeetAsrModel.MAX_AUDIO_MS, false);
     }
 
     public async initialize(): Promise<void> {
@@ -38,7 +38,7 @@ export class ParakeetEngine implements AsrEngine {
         return this.asr.isReady();
     }
 
-    public async transcribe(audio: Float32Array, options: AsrTranscribeOptions): Promise<AsrTranscription> {
+    public async transcribe(audio: Float32Array, options: AsrTranscriptionOptions): Promise<AsrTranscription> {
         const startedAtMs = Date.now();
         ParakeetEngine.validateAudio(audio, this.getProfile().maxAudioMs);
         ParakeetEngine.validateLanguage(options.language);
@@ -50,7 +50,7 @@ export class ParakeetEngine implements AsrEngine {
             [segment],
             metric.languageTag,
             metric.tokenIds,
-            new AsrTranscribeReport(
+            new AsrTranscriptionReport(
                 1,
                 metric.decoderSteps,
                 metric.tokenIds.length,
@@ -75,8 +75,8 @@ export class ParakeetEngine implements AsrEngine {
     }
 
     private static validateLanguage(language: string): void {
-        if (language !== Asr.PROMPT_LANGUAGE) {
-            throw new AsrException(`Parakeet only transcribes ${Asr.PROMPT_LANGUAGE}, got ${language}`);
+        if (language !== ParakeetAsrModel.PROMPT_LANGUAGE) {
+            throw new AsrException(`Parakeet only transcribes ${ParakeetAsrModel.PROMPT_LANGUAGE}, got ${language}`);
         }
     }
 }

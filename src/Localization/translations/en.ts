@@ -76,9 +76,9 @@ const en: BaseTranslation = {
     home: {
         initializingAi: 'Initializing inference engine…',
         processingDelayed: 'Processing will be delayed until artifacts are ready.',
-        setupBannerTitle: 'Setup incomplete',
+        setupBannerTitle: 'Installer incomplete',
         setupBannerSubtitle: 'Transcription unavailable',
-        setupButton: 'Setup',
+        setupButton: 'Installer',
         dismissButton: 'Dismiss',
         modalTitle: 'Important: Large Files Download',
         modalDownloadDescription: 'The app needs to download approximately {downloadSizeMB} MB of AI models to work offline.',

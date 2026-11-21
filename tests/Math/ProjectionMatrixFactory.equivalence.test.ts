@@ -166,7 +166,7 @@ describe.skip('ProjectionMatrixFactory - QR vs Gram-Schmidt Equivalence', () => 
     });
     
     it('should produce orthonormal matrices', () => {
-        // Setup
+        // Installer
         const crypto = new Cryptography();
         const masterKey = crypto.keyFromPassword('test-key-orthonormal', crypto.salt('test', 'projection'));
         const inputDim = 192;

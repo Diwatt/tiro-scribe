@@ -1,12 +1,12 @@
 import { ExecuTorchException } from '@/Exception';
-import type { InferenceModelFileRole } from '../Download/ModelArtifactStorage';
-import type { Downloader } from '../Downloader';
+import type { InferenceModelFileRole } from '../Installation/ModelArtifactStorage';
+import type { Downloader } from '../Installation/Downloader';
 import type { ExecuTorchProgram } from './ExecuTorchProgram';
 import type { ExecuTorchRunInput } from './ExecuTorchRunInput';
 import type { ExecuTorchRuntime } from './ExecuTorchRuntime';
 
 /**
- * ExecuTorchBundle – Runtime view of the downloaded bundle of one capability:
+ * ExecuTorchBundle – InferenceModelRegistry view of the downloaded bundle of one capability:
  * hydration of its programs, text artifact reads, program execution and
  * disposal. Owns every loaded program, so freeing the bundle frees all of them.
  */

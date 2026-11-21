@@ -2,7 +2,7 @@
  * VaultInaccessibleException - the OS keychain is temporarily unreadable
  * (« accessible after first unlock »): right after a reboot, or while the
  * device sleeps during night processing. Distinct from a missing key: the
- * caller must retry later or defer the work, never reset or re-onboard.
+ * caller must retry later, never reset or re-onboard.
  */
 
 import { TiroScribeException } from './TiroScribeException';

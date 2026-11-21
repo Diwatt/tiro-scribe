@@ -2,9 +2,9 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { SpeakerId } from '@/InferenceModel/Model';
-import { Runtime } from '@/InferenceModel/Runtime';
-import { Biocode, TherapistVoiceReference } from '@/InferenceModel/Speaker';
+import { SpeakerId } from '@/InferenceModel/SpeakerRecognition';
+import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
+import { Biocode, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { ProjectionMatrixFactory } from '@/Math/ProjectionMatrixFactory';
 import { TherapistRepository } from '@/Repository';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
@@ -22,7 +22,7 @@ export class TherapistEnrollment {
     public constructor(
         private readonly therapistRepository: TherapistRepository,
         private readonly masterKeyVault: MasterKeyVault,
-        private readonly runtime: Runtime,
+        private readonly runtime: InferenceModelRegistry,
         private readonly projectionMatrixFactory: ProjectionMatrixFactory,
         private readonly logger: AppLogger,
     ) {}
@@ -66,7 +66,7 @@ Container.register(
         new TherapistEnrollment(
             Container.get(TherapistRepository),
             Container.get(MasterKeyVault),
-            Container.get(Runtime),
+            Container.get(InferenceModelRegistry),
             Container.get(ProjectionMatrixFactory),
             Container.get(AppLogger),
         ),
