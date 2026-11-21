@@ -100,6 +100,11 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return this.find({}, { orderBy: { createdAt: 'asc' } });
     }
 
+    /** The encounters sitting in one status: the boot recovery scans the ones a crash left Recording. */
+    public async findByStatus(status: EncounterStatus): Promise<Encounter[]> {
+        return this.find({ status }, { orderBy: { createdAt: 'asc' } });
+    }
+
     /** Finds the encounter of a recording or creates it as ToProcess: the
      * entry point the pipeline queue needs before any step runs. */
     public async findOrCreateForRecording(encryptedPath: string, therapistId: string): Promise<Encounter> {

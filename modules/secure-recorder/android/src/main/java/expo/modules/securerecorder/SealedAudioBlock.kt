@@ -30,10 +30,22 @@ class SealedAudioBlock {
     public const val TAG_LENGTH: Int = 16
     public const val MINIMUM_SIZE: Int = NONCE_LENGTH + TAG_LENGTH
 
+    /** The framed wrapped data key the header carries: nonce + 256-bit key + tag. */
+    public const val WRAPPED_DATA_KEY_LENGTH: Int = NONCE_LENGTH + 32 + TAG_LENGTH
+
+    /** The capture pipeline never seals more plaintext than one chunk per block. */
+    public const val MAX_PLAINTEXT_LENGTH: Int = 16 * 1024
+
+    /** The biggest framed block a valid file can carry: nonce + plaintext + tag. */
+    public const val MAX_FRAME_SIZE: Int = NONCE_LENGTH + MAX_PLAINTEXT_LENGTH + TAG_LENGTH
+
     public val MAGIC: ByteArray = "TSV2".toByteArray(Charsets.US_ASCII)
     public const val FORMAT_VERSION: Int = 2
     public const val UUID_LENGTH: Int = 16
     public val HEADER_LENGTH: Int = MAGIC.size + 1 + UUID_LENGTH
+
+    /** The whole v2 prologue: magic + version + uuid + framed wrapped data key. */
+    public val HEADER_TOTAL_LENGTH: Int = HEADER_LENGTH + SIZE_HEADER_LENGTH + WRAPPED_DATA_KEY_LENGTH
 
     /** AAD binding the wrapped data key to this exact file and format. */
     public fun headerAad(uuid: ByteArray): ByteArray =

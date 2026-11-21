@@ -322,6 +322,12 @@ export class SecureRecorder {
         return await SecureRecorderModule.encryptBytes(data, outputPath);
     }
 
+    /** Measures the audio duration an encrypted recording actually carries, in
+     * milliseconds, by walking its sealed frames without decrypting. */
+    public static async measureRecordedAudio(encryptedPath: string): Promise<number> {
+        return await SecureRecorderModule.measureRecordedAudio(encryptedPath);
+    }
+
     private async syncState(): Promise<void> {
         const status = await this.nativeModule.getStatus();
         this.updateStateFromStatus(status);
