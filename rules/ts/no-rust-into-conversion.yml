@@ -9,7 +9,31 @@ ignores:
   - "src/Api/generated/**"
 rule:
   any:
-    - kind: identifier
-      regex: "^into[A-Z]"
-    - kind: property_identifier
-      regex: "^into[A-Z]"
+    - kind: method_definition
+      has:
+        field: name
+        regex: "^into[A-Z]"
+    - kind: abstract_method_signature
+      has:
+        field: name
+        regex: "^into[A-Z]"
+    - kind: method_signature
+      has:
+        field: name
+        regex: "^into[A-Z]"
+    - kind: property_signature
+      has:
+        field: name
+        regex: "^into[A-Z]"
+    - kind: public_field_definition
+      has:
+        field: name
+        regex: "^into[A-Z]"
+    - kind: function_declaration
+      has:
+        field: name
+        regex: "^into[A-Z]"
+    - kind: variable_declarator
+      has:
+        field: name
+        regex: "^into[A-Z]"

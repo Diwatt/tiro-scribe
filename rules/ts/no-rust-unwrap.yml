@@ -9,7 +9,31 @@ ignores:
   - "src/Api/generated/**"
 rule:
   any:
-    - kind: identifier
-      regex: "^unwrap"
-    - kind: property_identifier
-      regex: "^unwrap"
+    - kind: method_definition
+      has:
+        field: name
+        regex: "^unwrap"
+    - kind: abstract_method_signature
+      has:
+        field: name
+        regex: "^unwrap"
+    - kind: method_signature
+      has:
+        field: name
+        regex: "^unwrap"
+    - kind: property_signature
+      has:
+        field: name
+        regex: "^unwrap"
+    - kind: public_field_definition
+      has:
+        field: name
+        regex: "^unwrap"
+    - kind: function_declaration
+      has:
+        field: name
+        regex: "^unwrap"
+    - kind: variable_declarator
+      has:
+        field: name
+        regex: "^unwrap"
