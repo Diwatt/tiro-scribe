@@ -24,6 +24,7 @@ import { PcmSampleConverter } from '@/Math';
 import { AsrStep, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, UnitRunResult, VadStep, WindowingStep, PaceSettings, PaceRules, CooldownPause, ThermalAndPowerSaverSlowdown, ProcessingProfile } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
+import { BudgetAnswer as BudgetAnswerClass, RefusedReason } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import type { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
@@ -298,7 +299,7 @@ describe('PipelineWorker', () => {
         expect(asr.getNbRetries()).toBe(2);
     });
 
-    it('runs the asr unit as soon as its window exists at the cursor, even with the windowing step still pending', async () => {
+    it('runs the asr unit as soon as its window exists at the cursor, without waiting for the windowing step', async () => {
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
         vad.setProcessingOffset(STREAM_DURATION_MS);
@@ -307,13 +308,14 @@ describe('PipelineWorker', () => {
 
         const nbUnits = await buildWorker().worker.processPending();
 
-        // plan had nothing to emit (no speech runs yet): only the asr unit ran
+        // only the asr unit ran: the windowing step closed without a unit (the
+        // vad produced no phrase and never will), then the asr ran on its window
+        // and closed on the same drain - the truncated chain ends fully done
         expect(nbUnits).toBe(1);
         const plan = await itemOf(StepKey.Windowing);
         const asr = await itemOf(StepKey.Asr);
-        expect(plan.getStatus()).toBe(QueueItemStatus.Pending);
-        // the unit ran to completion, but the upstream windowing step is not done: the item stays pending
-        expect(asr.getStatus()).toBe(QueueItemStatus.Pending);
+        expect(plan.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getProcessingOffset()).toBe(1);
         expect(asr.getErrorMessage()).toBe('');
         expect((await persistedTurns()).map((turn) => turn.windowIndex)).toEqual([0]);
@@ -393,6 +395,72 @@ describe('PipelineWorker', () => {
         const asr = await itemOf(StepKey.Asr);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getProcessingOffset()).toBe(1);
+    });
+
+    it('completes a chain starved of upstream output without spending a unit, as a truncated recording needs', async () => {
+        // the 2e96b934 shape: the vad consumed a stream shorter than the declared
+        // duration (silence only), zero phrases came out, and windowing and asr
+        // must close instead of starving the home counter forever
+        const vad = await itemOf(StepKey.Vad);
+        vad.setStatus(QueueItemStatus.Completed);
+        vad.setProcessingOffset(STREAM_DURATION_MS);
+        await orm.em.flush();
+
+        const nbUnits = await buildWorker().worker.processPending();
+
+        expect(nbUnits).toBe(0);
+        expect((await itemOf(StepKey.Windowing)).getStatus()).toBe(QueueItemStatus.Completed);
+        expect((await itemOf(StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+        expect(await persistedTurns()).toHaveLength(0);
+        expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
+    });
+
+    it('never closes a downstream item without a unit when its upstream produced input', async () => {
+        // a finished vad with a non-empty phrase map is live input: windowing
+        // must RUN its planning unit, not be closed at a zero cursor
+        const vad = await itemOf(StepKey.Vad);
+        vad.setStatus(QueueItemStatus.Completed);
+        vad.setProcessingOffset(STREAM_DURATION_MS);
+        await orm.em.persist(SpokenPhrase.create(encounter.getUuid(), 0, 1000, VadStep.MODEL_VERSION));
+        await orm.em.flush();
+
+        const nbUnits = await buildWorker().worker.processPending();
+
+        expect(nbUnits).toBe(2);
+        const plan = await itemOf(StepKey.Windowing);
+        expect(plan.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(plan.getProcessingOffset()).toBe(1);
+        const asr = await itemOf(StepKey.Asr);
+        expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(asr.getProcessingOffset()).toBe(1);
+        expect(await persistedTurns()).toHaveLength(1);
+    });
+
+    it('keeps a downstream item pending while its upstream step has not completed', async () => {
+        const planItem = await itemOf(StepKey.Windowing);
+        planItem.setPriority(QueueItem.DEFAULT_PRIORITY + 1); // picked before its still-pending vad upstream
+        await orm.em.flush();
+        const refusingBudget = {
+            async askToRun(): Promise<BudgetAnswer> {
+                return BudgetAnswerClass.refused(RefusedReason.RecordingInProgress);
+            },
+            async settleFinishedUnit(): Promise<void> {},
+        };
+        const worker = new PipelineWorker(
+            new StepGraph(buildRealSteps()),
+            queueItemRepository,
+            encounterRepository,
+            refusingBudget as unknown as ComputeBudget,
+            new ManualClock(),
+            makeLogger(),
+        );
+
+        await worker.processPending();
+
+        // the starved-closure guard held: windowing stayed pending behind its
+        // upstream, and the refused vad claim went back to pending
+        expect((await itemOf(StepKey.Windowing)).getStatus()).toBe(QueueItemStatus.Pending);
+        expect((await itemOf(StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
     });
 
     it('marks the item failed and consumes one retry per failed attempt until the budget is out', async () => {
