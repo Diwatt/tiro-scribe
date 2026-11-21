@@ -25,6 +25,15 @@ export class Container {
         }
     }
 
+    /** Purges the cached instance and resolves the registered factory again:
+     * the wiring stays, only the singleton is rebuilt (a swapped dependency
+     * propagates to the chain holders). */
+    public static renew<T>(key: ClassType<T> | symbol): T {
+        Container.dependencies.delete(key);
+
+        return Container.get(key);
+    }
+
     private static getFactory<T>(key: ClassType<T> | symbol): () => T {
         const factory = Container.factories.get(key);
         if (!factory) {
