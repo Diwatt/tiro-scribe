@@ -1,0 +1,313 @@
+import { File, Paths } from 'expo-file-system';
+import { SecureRecorder } from 'secure-recorder';
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
+import type { Encounter, SpeechTurn } from '@/Entity';
+import type { AsrWindow } from '@/Entity/AsrWindow';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { EncounterProcessingStatus, PipelineLifecycle, ThermalStatus } from '@/Pipeline';
+import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import { EncounterRecorder } from '@/Service';
+import { HomeState } from '@/State/HomeState';
+import { E2eScenarioException } from '../Exception/E2eScenarioException';
+import { AssertionResult } from './AssertionResult';
+import { E2eScenario } from './E2eScenario';
+import { EncoderFileHider } from './EncoderFileHider';
+import { FakeDeviceStateInstaller } from './FakeDeviceStateInstaller';
+import { GoldenReference } from './GoldenReference';
+import { ScenarioResult } from './ScenarioResult';
+import { ScenarioRunDirectory } from './ScenarioRunDirectory';
+import { TranscriptAssertion } from './TranscriptAssertion';
+import { WindowBoundsAssertion } from './WindowBoundsAssertion';
+import { WindowText } from './WindowText';
+
+/**
+ * Runs the E2E scenarios on the real app path: a synthetic microphone plays the pushed WAV into
+ * EncounterRecorder, the PipelineLifecycle processes the queue, and the persisted windows and transcripts are
+ * asserted against the golden reference. Recorder and lifecycle are resolved from the container on every run,
+ * because {@link FakeDeviceStateInstaller} rebuilds them.
+ */
+export class ScenarioRunner {
+    private static readonly FIXTURE_WAV_FILE = 'podcast_extract_w03.wav';
+    private static readonly GOLDEN_REFERENCE_PATH = 'e2e-reference/e2e_reference_w03.json';
+    private static readonly ENCODER_FILE = 'turbo_encode_xnnpack_8da8w-v2.pte';
+    private static readonly PLAYBACK_SPEED_FAST = 10;
+    private static readonly PLAYBACK_SPEED_REAL_TIME = 1;
+    /** Audio duration of the pushed WAV, declared as the session duration whatever the playback speed. */
+    private static readonly FIXTURE_AUDIO_MS = 64_680;
+    /** Delay before the simulated condition is lifted, so the pipeline is already waiting on it. */
+    private static readonly SIMULATION_LIFT_DELAY_MS = 2000;
+    /** [TO CALIBRATE] Minimum scenario duration proving the thermal cool-down wait happened. */
+    private static readonly MIN_THERMAL_WAIT_MS = 55_000;
+    private static readonly LOW_BATTERY_LEVEL = 0.01;
+
+    public constructor(
+        private readonly asrWindowRepository: AsrWindowRepository,
+        private readonly encounterRepository: EncounterRepository,
+        private readonly queueItemRepository: QueueItemRepository,
+        private readonly logger: AppLogger,
+    ) {}
+
+    public async runCompleteTranscription(): Promise<ScenarioResult> {
+        return this.runScenario(E2eScenario.CompleteTranscription, async (runDirectory) => {
+            const reference = await this.readGoldenReference();
+            const encounter = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
+
+            return this.assertMatchesReference('complete', reference, encounter);
+        });
+    }
+
+    /** A second recording starts while the first is processed: the recorder pauses the drain, stop resumes it. */
+    public async runSecondRecordingDuringDrain(): Promise<ScenarioResult> {
+        return this.runScenario(E2eScenario.SecondRecordingDuringDrain, async (runDirectory) => {
+            const reference = await this.readGoldenReference();
+            let first: Encounter | null = null;
+            let second: Encounter | null = null;
+
+            const nbUnits = await this.countProcessedUnits(async () => {
+                first = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_FAST);
+                second = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_REAL_TIME);
+                await Container.get(PipelineLifecycle).whenIdle();
+            });
+            runDirectory.recordMetric('nb_units', nbUnits, 'count');
+
+            return [
+                ...(await this.assertMatchesReference('firstRecording', reference, ScenarioRunner.requireEncounter(first))),
+                ...(await this.assertMatchesReference('secondRecording', reference, ScenarioRunner.requireEncounter(second))),
+            ];
+        });
+    }
+
+    /** The encoder file is hidden during processing: the queue must wait, not fail or burn retries. */
+    public async runModelUnavailable(): Promise<ScenarioResult> {
+        return this.runScenario(E2eScenario.ModelUnavailable, async (runDirectory) => {
+            const reference = await this.readGoldenReference();
+            const hider = new EncoderFileHider(ScenarioRunner.getEncoderPath());
+            let encounter: Encounter | null = null;
+            let wasHiddenDuringRun = false;
+
+            await hider.runWhileHidden(async () => {
+                const nbUnits = await this.countProcessedUnits(async () => {
+                    encounter = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_FAST);
+                    wasHiddenDuringRun = await hider.isHidden();
+                    await Container.get(PipelineLifecycle).whenIdle();
+                });
+                runDirectory.recordMetric('nb_units', nbUnits, 'count');
+            });
+
+            const processed = ScenarioRunner.requireEncounter(encounter);
+            const queueItems = await this.queueItemRepository.findByEncounter(processed.getUuid());
+            const nbFailed = queueItems.filter((item) => item.getStatus() === QueueItemStatus.Failed).length;
+
+            return [
+                ...(await this.assertMatchesReference('modelUnavailable', reference, processed)),
+                new AssertionResult(
+                    'encoderHiddenDuringRun',
+                    wasHiddenDuringRun,
+                    `encoder hidden while processing: ${String(wasHiddenDuringRun)}`,
+                ),
+                new AssertionResult('encoderRestored', ScenarioRunner.isEncoderPresent(), 'restored after the run'),
+                new AssertionResult('noFailedQueueItems', nbFailed === 0, `${queueItems.length} items, ${nbFailed} failed`),
+                new AssertionResult(
+                    'noRetryConsumed',
+                    queueItems.every((item) => item.getNbRetries() === 0),
+                    `retries per item: ${queueItems.map((item) => item.getNbRetries()).join(', ') || 'none'}`,
+                ),
+            ];
+        });
+    }
+
+    /** Simulated Severe thermal status: processing must wait for the cool-down, then complete. */
+    public async runThermalWait(): Promise<ScenarioResult> {
+        return this.runScenario(E2eScenario.ThermalWait, async (runDirectory) => {
+            const reference = await this.readGoldenReference();
+            const startedAtMs = Date.now();
+
+            return new FakeDeviceStateInstaller(this.logger).runWithFake(async (fake) => {
+                fake.simulateThermalStatus(ThermalStatus.Severe);
+                ScenarioRunner.runAfterDelay(() => fake.clearSimulation());
+
+                const encounter = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
+                const waitedMs = Date.now() - startedAtMs;
+
+                return [
+                    ...(await this.assertMatchesReference('thermalWait', reference, encounter)),
+                    new AssertionResult(
+                        'coolDownWaitObserved',
+                        waitedMs >= ScenarioRunner.MIN_THERMAL_WAIT_MS,
+                        `processing completed after ${waitedMs} ms`,
+                    ),
+                ];
+            });
+        });
+    }
+
+    /** Simulated low battery: processing must wait for the charger, then complete. */
+    public async runChargingWait(): Promise<ScenarioResult> {
+        return this.runScenario(E2eScenario.ChargingWait, async (runDirectory) => {
+            const reference = await this.readGoldenReference();
+
+            return new FakeDeviceStateInstaller(this.logger).runWithFake(async (fake) => {
+                fake.simulateBatteryLevel(ScenarioRunner.LOW_BATTERY_LEVEL);
+                ScenarioRunner.runAfterDelay(() => fake.simulateChargerPlugged());
+
+                const encounter = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
+
+                return this.assertMatchesReference('chargingWait', reference, encounter);
+            });
+        });
+    }
+
+    /** Opens the run directory, runs the scenario body and writes metrics.jsonl and verdict.json. */
+    private async runScenario(
+        scenario: E2eScenario,
+        body: (runDirectory: ScenarioRunDirectory) => Promise<AssertionResult[]>,
+    ): Promise<ScenarioResult> {
+        const runDirectory = new ScenarioRunDirectory();
+        const runDirectoryPath = await runDirectory.open(scenario);
+        const startedAtMs = Date.now();
+        const result = new ScenarioResult(scenario, await body(runDirectory), runDirectoryPath);
+        runDirectory.recordMetric('scenario_wall_ms', Date.now() - startedAtMs, 'ms');
+        await runDirectory.close(result);
+        this.logger.info('[ScenarioRunner] scenario done', {
+            scenario,
+            isPassed: result.isPassed(),
+            runDirectoryPath,
+        });
+
+        return result;
+    }
+
+    /** Records the fixture, waits until the queue is processed, and records the processed unit count. */
+    private async recordAndProcess(runDirectory: ScenarioRunDirectory, playbackSpeed: number): Promise<Encounter> {
+        let encounter: Encounter | null = null;
+        const nbUnits = await this.countProcessedUnits(async () => {
+            encounter = await this.recordFixture(playbackSpeed);
+            await Container.get(PipelineLifecycle).whenIdle();
+        });
+        runDirectory.recordMetric('nb_units', nbUnits, 'count');
+
+        return ScenarioRunner.requireEncounter(encounter);
+    }
+
+    /** Plays the fixture WAV through the synthetic microphone into a real recording session. */
+    private async recordFixture(playbackSpeed: number): Promise<Encounter> {
+        await SecureRecorder.installSyntheticMicrophone(ScenarioRunner.getDocumentsPath(ScenarioRunner.FIXTURE_WAV_FILE), playbackSpeed);
+        const recorder = Container.get(EncounterRecorder);
+        try {
+            const encounterUuid = await recorder.start();
+            await recorder.stop(ScenarioRunner.FIXTURE_AUDIO_MS);
+            const encounter = await this.encounterRepository.findOne({ uuid: encounterUuid });
+            if (encounter == null) {
+                throw new E2eScenarioException(
+                    `The recording persisted no encounter (${encounterUuid})`,
+                    'ENCOUNTER_NOT_PERSISTED',
+                );
+            }
+
+            return encounter;
+        } finally {
+            await SecureRecorder.uninstallSyntheticMicrophone();
+        }
+    }
+
+    private async countProcessedUnits(action: () => Promise<void>): Promise<number> {
+        let nbUnits = 0;
+        const unsubscribe = Container.get(PipelineLifecycle).onDrainFinished((nbDrainedUnits) => {
+            nbUnits += nbDrainedUnits;
+        });
+        try {
+            await action();
+        } finally {
+            unsubscribe();
+        }
+
+        return nbUnits;
+    }
+
+    /** Window bounds, transcripts, queue status and the home counter of one encounter, prefixed with `label`. */
+    private async assertMatchesReference(
+        label: string,
+        reference: GoldenReference,
+        encounter: Encounter,
+    ): Promise<AssertionResult[]> {
+        const windows = await this.asrWindowRepository.findByEncounter(encounter.getUuid());
+        const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
+        const windowTexts = ScenarioRunner.getWindowTexts(transcription?.getSpeechTurns() ?? [], windows);
+        const queueItems = await this.queueItemRepository.findByEncounter(encounter.getUuid());
+        const processingStatus = EncounterProcessingStatus.fromQueueItems(queueItems);
+        const nbWaitingEncounters = Container.get(HomeState).nbWaitingEncounters.get();
+
+        return [
+            new AssertionResult('encounter', true, encounter.getUuid()),
+            ...new WindowBoundsAssertion(reference.expectedBounds, windows).evaluate(),
+            ...new TranscriptAssertion(reference.expectedTexts, windowTexts).evaluate(),
+            new AssertionResult(
+                'queueTranscribed',
+                processingStatus.isTranscribed,
+                `queue status: ${processingStatus.kind}`,
+            ),
+            new AssertionResult(
+                'noWaitingEncounterOnHome',
+                nbWaitingEncounters === 0,
+                `nbWaitingEncounters: ${nbWaitingEncounters}`,
+            ),
+        ].map((assertion) => assertion.withNamePrefix(label));
+    }
+
+    private async readGoldenReference(): Promise<GoldenReference> {
+        return GoldenReference.read(ScenarioRunner.getDocumentsPath(ScenarioRunner.GOLDEN_REFERENCE_PATH));
+    }
+
+    /** Joins the speech turns of each window in speaking order, numbered from 1 like the golden reference. */
+    private static getWindowTexts(turns: readonly SpeechTurn[], windows: readonly AsrWindow[]): WindowText[] {
+        return [...windows]
+            .sort((left, right) => left.getWindowIndex() - right.getWindowIndex())
+            .map((window) => {
+                const text = turns
+                    .filter((turn) => turn.windowIndex === window.getWindowIndex())
+                    .sort((left, right) => left.startTime - right.startTime)
+                    .map((turn) => turn.text)
+                    .join(' ');
+
+                return new WindowText(window.getWindowIndex() + 1, text);
+            });
+    }
+
+    private static requireEncounter(encounter: Encounter | null): Encounter {
+        if (encounter == null) {
+            throw new E2eScenarioException('The scenario produced no encounter', 'ENCOUNTER_NOT_PERSISTED');
+        }
+
+        return encounter;
+    }
+
+    private static isEncoderPresent(): boolean {
+        return new File(`file://${ScenarioRunner.getEncoderPath()}`).exists;
+    }
+
+    private static getEncoderPath(): string {
+        return ScenarioRunner.getDocumentsPath(ScenarioRunner.ENCODER_FILE);
+    }
+
+    private static getDocumentsPath(relativePath: string): string {
+        return `${Paths.document.uri.replace('file://', '')}${relativePath}`;
+    }
+
+    private static runAfterDelay(action: () => void): void {
+        setTimeout(action, ScenarioRunner.SIMULATION_LIFT_DELAY_MS);
+    }
+}
+
+Container.register(
+    ScenarioRunner,
+    () =>
+        new ScenarioRunner(
+            Container.get(AsrWindowRepository),
+            Container.get(EncounterRepository),
+            Container.get(QueueItemRepository),
+            Container.get(AppLogger),
+        ),
+);

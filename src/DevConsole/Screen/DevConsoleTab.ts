@@ -1,0 +1,42 @@
+export enum DevConsoleTabKey {
+    Psy = 'psy',
+    Benchmark = 'benchmark',
+    Ingest = 'ingest',
+    E2e = 'e2e',
+}
+
+/** One tab of the dev console: its key, segmented-button label and header description. */
+export class DevConsoleTab {
+    public static readonly ALL: readonly DevConsoleTab[] = [
+        new DevConsoleTab(
+            DevConsoleTabKey.Psy,
+            'Psy',
+            'Voice ID: enroll the dev therapist from a recording segment, so encounters can be attributed to that voice',
+        ),
+        new DevConsoleTab(
+            DevConsoleTabKey.Benchmark,
+            'Benchmark',
+            'On-device model benchmarks: ASR and Whisper timings (RTF), VAD/Pitch smoke test, spectrogram cost and parity',
+        ),
+        new DevConsoleTab(
+            DevConsoleTabKey.Ingest,
+            'Ingest',
+            'Fixtures: scan a device directory, encrypt raw audio to .dat files, seed encounters from them',
+        ),
+        new DevConsoleTab(
+            DevConsoleTabKey.E2e,
+            'E2E',
+            'E2E scenarios on the real pipeline: synthetic microphone, golden windows and transcripts, faked device state',
+        ),
+    ];
+
+    private constructor(
+        public readonly key: DevConsoleTabKey,
+        public readonly label: string,
+        public readonly description: string,
+    ) {}
+
+    public static getByKey(key: DevConsoleTabKey): DevConsoleTab {
+        return DevConsoleTab.ALL.find((tab) => tab.key === key) ?? DevConsoleTab.ALL[0];
+    }
+}

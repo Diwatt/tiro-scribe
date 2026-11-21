@@ -1,67 +1,75 @@
 /**
- * Dev console route – raw audio ingestion, encrypted fixtures and encounter
- * fixtures (DEV ONLY).
- *
- * Deep links land directly on this route and bypass the GateScreen boot
- * (app/index.tsx), so the route initializes the Database itself before
- * mounting AudioScreen. Idempotent: a normal boot already initialized it.
+ * Dev console route (dev builds only). Deep links skip the GateScreen boot, so the route opens the database itself;
+ * Metro blocks this file from release bundles (metro.config.js, proved by `pnpm proof:bundle`).
  */
 
-import { ActivityIndicator, Text, useTheme } from 'react-native-paper';
 import type React from 'react';
+import type { ComponentType } from 'react';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Text, useTheme } from 'react-native-paper';
+import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { ENTITY_CLASSES } from '@/Entity';
-import { AudioScreen } from '@/DevConsole';
-import { Container } from '@/Core/Container';
 import { Cryptography, DatabaseKeyfile } from '@/Security';
 
 export default function DevConsoleRoute(): React.JSX.Element {
+    return <DevConsoleLoader />;
+}
+
+function DevConsoleLoader(): React.JSX.Element {
     const theme = useTheme();
-    const [isDatabaseReady, setIsDatabaseReady] = useState(false);
+    const [devConsoleScreen, setDevConsoleScreen] = useState<ComponentType | null>(null);
     const [failureMessage, setFailureMessage] = useState<string | null>(null);
 
     useEffect(() => {
-        (async () => {
+        const bootstrap = async (): Promise<void> => {
+            // Reuse the in-memory key after a normal unlock; refuse a locked vault; create a key on a fresh install.
+            let databaseKey = '';
             try {
-                // Deep links bypass the GateScreen auth: reuse the RAM key when a normal
-                // boot already unlocked, refuse when the vault is still locked, create
-                // one on a fresh install.
-                let dbKey = '';
-                try {
-                    dbKey = Database.getDatabaseKey();
-                } catch {
-                    if (await Container.get(DatabaseKeyfile).exists()) {
-                        setFailureMessage('Database locked: unlock the app once before using the dev console.');
-                        return;
-                    }
-                    dbKey = Container.get(Cryptography).randomKey(32);
+                databaseKey = Database.getDatabaseKey();
+            } catch {
+                if (await Container.get(DatabaseKeyfile).exists()) {
+                    setFailureMessage('Database locked: unlock the app once before using the dev console.');
+                    return;
                 }
-
-                await Database.initialize({ entities: ENTITY_CLASSES, dbKey });
-                setIsDatabaseReady(true);
-            } catch (error: unknown) {
-                setFailureMessage(error instanceof Error ? error.message : String(error));
+                databaseKey = Container.get(Cryptography).randomKey(32);
             }
-        })();
+
+            await Database.initialize({ entities: ENTITY_CLASSES, dbKey: databaseKey });
+            // SAFETY: dynamic import on purpose: Metro blocks the DevConsole graph from release bundles.
+            const devConsole = await import('../src/DevConsole');
+            setDevConsoleScreen(devConsole.DevConsoleScreen);
+        };
+        bootstrap().catch((error: unknown) => {
+            setFailureMessage(error instanceof Error ? error.message : String(error));
+        });
     }, []);
 
-    if (!isDatabaseReady) {
+    if (failureMessage != null) {
         return (
             <View style={[STYLES.centered, { backgroundColor: theme.colors.background }]}>
-                {failureMessage == null ? (
-                    <ActivityIndicator size="large" color={theme.colors.primary} />
-                ) : (
-                    <Text variant="bodySmall" style={{ color: theme.colors.error, textAlign: 'center', marginHorizontal: 24 }}>
-                        {failureMessage}
-                    </Text>
-                )}
+                <Text
+                    variant="bodySmall"
+                    style={{ color: theme.colors.error, textAlign: 'center', marginHorizontal: 24 }}
+                >
+                    {failureMessage}
+                </Text>
             </View>
         );
     }
 
-    return <AudioScreen />;
+    if (devConsoleScreen == null) {
+        return (
+            <View style={[STYLES.centered, { backgroundColor: theme.colors.background }]}>
+                <ActivityIndicator size="large" color={theme.colors.primary} />
+            </View>
+        );
+    }
+
+    const Screen = devConsoleScreen;
+
+    return <Screen />;
 }
 
 const STYLES = StyleSheet.create({

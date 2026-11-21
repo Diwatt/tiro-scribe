@@ -1,0 +1,111 @@
+import { FakeDeviceStateReader } from '@/DevConsole/E2e/FakeDeviceStateReader';
+import type { DeviceStateReader } from '@/Pipeline';
+import { DeviceState, ThermalStatus } from '@/Pipeline';
+
+class RealReaderStandIn implements DeviceStateReader {
+    public nbChargingWaits = 0;
+
+    public async read(): Promise<DeviceState> {
+        return new DeviceState(ThermalStatus.Nominal, 0.5, false, false, false, 0.8, null);
+    }
+
+    public async whenCharging(): Promise<void> {
+        this.nbChargingWaits += 1;
+    }
+}
+
+const isSettled = async (promise: Promise<void>): Promise<boolean> => {
+    let isDone = false;
+    promise.then(() => {
+        isDone = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    return isDone;
+};
+
+describe(FakeDeviceStateReader, () => {
+    it('reads the real state when nothing is simulated', async () => {
+        const state = await new FakeDeviceStateReader(new RealReaderStandIn()).read();
+
+        expect(state.thermalStatus).toBe(ThermalStatus.Nominal);
+        expect(state.batteryLevel).toBe(0.8);
+        expect(state.isCharging).toBe(false);
+        expect(state.thermalHeadroom).toBe(0.5);
+    });
+
+    it('simulateThermalStatus overrides only the thermal status', async () => {
+        const fake = new FakeDeviceStateReader(new RealReaderStandIn());
+
+        fake.simulateThermalStatus(ThermalStatus.Severe);
+        const state = await fake.read();
+
+        expect(state.thermalStatus).toBe(ThermalStatus.Severe);
+        expect(state.batteryLevel).toBe(0.8);
+    });
+
+    it('simulateBatteryLevel overrides only the battery level', async () => {
+        const fake = new FakeDeviceStateReader(new RealReaderStandIn());
+
+        fake.simulateBatteryLevel(0.01);
+        const state = await fake.read();
+
+        expect(state.batteryLevel).toBe(0.01);
+        expect(state.thermalStatus).toBe(ThermalStatus.Nominal);
+    });
+
+    it('simulateChargerPlugged reports charging and releases pending waits', async () => {
+        const fake = new FakeDeviceStateReader(new RealReaderStandIn());
+        fake.simulateBatteryLevel(0.01);
+        const wait = fake.whenCharging();
+
+        fake.simulateChargerPlugged();
+
+        await expect(wait).resolves.toBeUndefined();
+        expect((await fake.read()).isCharging).toBe(true);
+    });
+
+    it('clearSimulation restores real readings and releases pending waits', async () => {
+        const fake = new FakeDeviceStateReader(new RealReaderStandIn());
+        fake.simulateThermalStatus(ThermalStatus.Critical);
+        fake.simulateBatteryLevel(0.01);
+        const wait = fake.whenCharging();
+
+        fake.clearSimulation();
+
+        await expect(wait).resolves.toBeUndefined();
+        const state = await fake.read();
+        expect(state.thermalStatus).toBe(ThermalStatus.Nominal);
+        expect(state.batteryLevel).toBe(0.8);
+    });
+
+    it('whenCharging resolves at once when the simulated charger is plugged', async () => {
+        const realReader = new RealReaderStandIn();
+        const fake = new FakeDeviceStateReader(realReader);
+        fake.simulateChargerPlugged();
+
+        await fake.whenCharging();
+
+        expect(realReader.nbChargingWaits).toBe(0);
+    });
+
+    it('whenCharging delegates to the real reader when the battery is not simulated', async () => {
+        const realReader = new RealReaderStandIn();
+
+        await new FakeDeviceStateReader(realReader).whenCharging();
+
+        expect(realReader.nbChargingWaits).toBe(1);
+    });
+
+    it('whenCharging stays pending while a low battery is simulated', async () => {
+        const realReader = new RealReaderStandIn();
+        const fake = new FakeDeviceStateReader(realReader);
+        fake.simulateBatteryLevel(0.01);
+
+        expect(await isSettled(fake.whenCharging())).toBe(false);
+        expect(realReader.nbChargingWaits).toBe(0);
+
+        fake.clearSimulation();
+    });
+});
