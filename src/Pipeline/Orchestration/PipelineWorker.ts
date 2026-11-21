@@ -101,6 +101,7 @@ export class PipelineWorker {
                 continue; // queued step whose implementation is not in the graph yet
             }
             if (!(await step.isUnitReady(item.getEncounterId(), item.getProcessingOffset()))) {
+                await this.completeItemWithoutUpstreamWork(step, item);
                 continue;
             }
             const encounter = await this.encounterRepository.findOne({ uuid: item.getEncounterId() });
@@ -114,6 +115,28 @@ export class PipelineWorker {
         }
 
         return UnitRunResult.Idle;
+    }
+
+    /** A step whose every dependency completed and whose unit is still not ready
+     * will never receive input: its upstream output is frozen (an invalidation
+     * rewinds the whole downstream chain), so the item completes without a unit.
+     * This is how an encounter whose recording stream ended shorter than its
+     * declared duration finishes as transcribed. */
+    private async completeItemWithoutUpstreamWork(step: Step, item: QueueItem): Promise<void> {
+        const isEveryDependencyCompleted = await this.queueItemRepository.isEveryDependencyCompleted(
+            item.getEncounterId(),
+            step.dependsOn,
+        );
+        if (!isEveryDependencyCompleted) {
+            return;
+        }
+        item.checkpoint(item.getProcessingOffset(), step.modelVersion, true);
+        await this.queueItemRepository.flush();
+        this.logger.info('[PipelineWorker] step completed without upstream work', {
+            step: step.key,
+            encounterUuid: item.getEncounterId(),
+            cursor: item.getProcessingOffset(),
+        });
     }
 
     private async runClaimed(step: Step, encounter: Encounter, item: QueueItem): Promise<UnitRunResult> {

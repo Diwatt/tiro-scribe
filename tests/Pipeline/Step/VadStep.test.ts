@@ -218,4 +218,35 @@ describe('VadStep', () => {
 
         await expect(step.isUnitReady(encounter.getUuid(), STREAM_DURATION_MS)).resolves.toBe(false);
     });
+
+    it('covers a stream that ends before its declared duration and logs the truncation', async () => {
+        const silentScript = Array.from({ length: 6 }, () => 0.05); // 6 windows = 192 ms of silence, the truncated-recording shape
+        const declaredMs = 64_680;
+        encounter.setTotalDuration(declaredMs);
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {
+            const reader = new StepTestReader(makeStreamChunks(silentScript, 16));
+
+            return Promise.resolve(reader.asReader());
+        });
+        const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
+        const truncatedStep = new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, logger, UNIT_SLICE_MS);
+
+        const cursor = await runSlot(truncatedStep, new StepTestVad(silentScript), encounter, 0);
+
+        // the covered audio is the truth: the unit ends exhausted at the declared cursor, zero phrases cut
+        expect(cursor).toBe(declaredMs);
+        expect(await persistedRunsOf(encounter)).toHaveLength(0);
+        expect(logger.error).toHaveBeenCalledTimes(1);
+        expect((logger.error as jest.Mock).mock.calls[0][0]).toBe('[VadStep] recording stream ended before its declared duration');
+    });
+
+    it('does not log a truncation when the stream covers its declared duration', async () => {
+        const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
+        const healthyStep = new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, logger, STREAM_DURATION_MS);
+
+        const cursor = await runSlot(healthyStep, new StepTestVad(SPEC_PROBABILITIES), encounter, 0);
+
+        expect(cursor).toBe(STREAM_DURATION_MS);
+        expect(logger.error).not.toHaveBeenCalled();
+    });
 });

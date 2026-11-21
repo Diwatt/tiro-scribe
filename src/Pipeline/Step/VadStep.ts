@@ -98,6 +98,16 @@ export class VadStep implements Step {
         }
         runs.push(...(await recordingCut.cutRemainder(timings)));
 
+        // a stream that ends before its declared duration is consumed in full:
+        // the covered audio is the truth, the declared duration is stale
+        if (recordingCut.isExhausted() && recordingCut.getCoveredMs() < encounter.getTotalDuration()) {
+            this.logger.error('[VadStep] recording stream ended before its declared duration', {
+                encounterUuid: encounterId,
+                coveredMs: recordingCut.getCoveredMs(),
+                declaredMs: encounter.getTotalDuration(),
+            });
+        }
+
         for (const asrInput of runs) {
             if (asrInput.endMs <= cursor) {
                 continue; // already persisted before the interruption: replayed only to rebuild the cut state
