@@ -8,7 +8,7 @@ import { ExecuTorchDimension } from '@/InferenceModel/ExecuTorch/ExecuTorchDimen
 import { ExecuTorchParameter } from '@/InferenceModel/ExecuTorch/ExecuTorchParameter';
 import { ExecuTorchProgram } from '@/InferenceModel/ExecuTorch/ExecuTorchProgram';
 import { WhisperModel } from '@/InferenceModel/Asr';
-import { WhisperTestBackend } from '../../helpers/WhisperTestBackend';
+import { WhisperTestBackend } from '../../../helpers/WhisperTestBackend';
 
 const NB_MEMORY_SLOTS = 256;
 const ENCODER_PATH = '/tmp/whisper-turbo-encode.pte';
@@ -88,7 +88,7 @@ describe(WhisperModel, () => {
         backend.tokensToEmit = [50395];
         const model = await makeModel(backend);
 
-        const scores = model.scoreNextTokens(50365, 12);
+        const scores = model.computeNextTokenScores(50365, 12);
 
         expect(scores.getNbTokens()).toBe(51_000);
         expect(scores.values[50395]).toBe(12);
@@ -101,8 +101,8 @@ describe(WhisperModel, () => {
         backend.tokensToEmit = [50395, 400];
         const model = await makeModel(backend);
 
-        const first = model.scoreNextTokens(50365, 0);
-        const second = model.scoreNextTokens(50395, 1);
+        const first = model.computeNextTokenScores(50365, 0);
+        const second = model.computeNextTokenScores(50395, 1);
 
         expect(second.values).toBe(first.values);
         expect(second.values[400]).toBe(12);
@@ -111,7 +111,7 @@ describe(WhisperModel, () => {
     it('refuses a position beyond the program memory', async () => {
         const model = await makeModel(new WhisperTestBackend());
 
-        expect(() => model.scoreNextTokens(100, NB_MEMORY_SLOTS)).toThrow(ExecuTorchException);
+        expect(() => model.computeNextTokenScores(100, NB_MEMORY_SLOTS)).toThrow(ExecuTorchException);
     });
 
     it('rejects a bundle whose token scores are not float32', async () => {

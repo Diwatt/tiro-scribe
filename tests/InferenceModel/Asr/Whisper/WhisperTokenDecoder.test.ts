@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { AsrException } from '@/Exception';
-import { WhisperTextDecoder } from '@/InferenceModel/Asr';
+import { WhisperTokenDecoder } from '@/InferenceModel/Asr';
 
-const MODEL_DIR = path.join(__dirname, '..', '..', '..', 'fixtures-local', 'models', 'whisper-large-v3-turbo');
+const MODEL_DIR = path.join(__dirname, '..', '..', '..', '..', 'fixtures-local', 'models', 'whisper-large-v3-turbo');
 const GOLDEN_PATH = path.join(__dirname, 'fixtures', 'whisper_decode_golden.json');
 
 interface GoldenCase {
@@ -21,9 +21,9 @@ interface GoldenFile {
 
 const readJson = (fileName: string): unknown => JSON.parse(readFileSync(path.join(MODEL_DIR, fileName), 'utf-8'));
 
-const makeTokenizer = (): WhisperTextDecoder => WhisperTextDecoder.fromAssets(readJson('vocab.json'), readJson('added_tokens.json'));
+const makeTokenizer = (): WhisperTokenDecoder => WhisperTokenDecoder.fromAssets(readJson('vocab.json'), readJson('added_tokens.json'));
 
-describe(WhisperTextDecoder, () => {
+describe(WhisperTokenDecoder, () => {
     it('reproduces the HuggingFace tokenizer byte-for-byte on the 40 device reference sequences', () => {
         const golden = JSON.parse(readFileSync(GOLDEN_PATH, 'utf-8')) as GoldenFile;
         const tokenizer = makeTokenizer();

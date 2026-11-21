@@ -1,8 +1,8 @@
-import { NextTokenStep } from '@/InferenceModel/Asr';
+import { DecoderStepTensors } from '@/InferenceModel/Asr';
 
-describe(NextTokenStep, () => {
+describe(DecoderStepTensors, () => {
     it('writes the fed token and its position', () => {
-        const nextTokenStep = new NextTokenStep(4, 3);
+        const nextTokenStep = new DecoderStepTensors(4, 3);
 
         nextTokenStep.prepare(50258, 2);
 
@@ -11,7 +11,7 @@ describe(NextTokenStep, () => {
     });
 
     it('marks only the current slot for writing', () => {
-        const nextTokenStep = new NextTokenStep(4, 3);
+        const nextTokenStep = new DecoderStepTensors(4, 3);
 
         nextTokenStep.prepare(1, 1);
         nextTokenStep.prepare(1, 2);
@@ -20,7 +20,7 @@ describe(NextTokenStep, () => {
     });
 
     it('marks every slot up to the position as live', () => {
-        const nextTokenStep = new NextTokenStep(4, 3);
+        const nextTokenStep = new DecoderStepTensors(4, 3);
 
         nextTokenStep.prepare(1, 2);
 
@@ -28,7 +28,7 @@ describe(NextTokenStep, () => {
     });
 
     it('drops the previous window slots when a new window restarts at position 0', () => {
-        const nextTokenStep = new NextTokenStep(4, 3);
+        const nextTokenStep = new DecoderStepTensors(4, 3);
         nextTokenStep.prepare(1, 3);
 
         nextTokenStep.prepare(1, 0);
@@ -37,6 +37,6 @@ describe(NextTokenStep, () => {
     });
 
     it('allocates the scores destination at the vocabulary size', () => {
-        expect(new NextTokenStep(4, 3).getScoresDestination()).toHaveLength(3);
+        expect(new DecoderStepTensors(4, 3).getScoresDestination()).toHaveLength(3);
     });
 });

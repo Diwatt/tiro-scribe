@@ -1,6 +1,6 @@
 import { AppLogger } from '@/Core/AppLogger';
-import { AsrEngineIdentity, AsrTranscribeOptions, AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
-import { AsrTranscribeReport } from '@/InferenceModel/Asr';
+import { AsrEngineIdentity, AsrTranscriptionOptions, AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
+import { AsrTranscriptionReport } from '@/InferenceModel/Asr';
 import { AudioSegmentExtractor } from '@/DevConsole/Ingest/AudioSegmentExtractor';
 import { WhisperEngine } from '@/InferenceModel/Asr';
 import { WhisperFreeDecodeBenchmark } from '@/DevConsole/State/WhisperFreeDecodeBenchmark';
@@ -76,7 +76,7 @@ const makeTranscription = (): AsrTranscription =>
         [new SpeechSegment(0, 1000, ' bonjour', 0.9)],
         'fr',
         [5, 6],
-        new AsrTranscribeReport(1, 3, 2, 0, false, 0, null, 10, 20, 30),
+        new AsrTranscriptionReport(1, 3, 2, 0, false, 0, null, 10, 20, 30),
     );
 
 describe(WhisperFreeDecodeBenchmark, () => {
@@ -130,7 +130,7 @@ describe(WhisperFreeDecodeBenchmark, () => {
         );
 
         expect(transcribe).toHaveBeenCalledTimes(2);
-        for (const [audio, options] of transcribe.mock.calls as Array<[Float32Array, AsrTranscribeOptions]>) {
+        for (const [audio, options] of transcribe.mock.calls as Array<[Float32Array, AsrTranscriptionOptions]>) {
             expect(audio).toHaveLength(ONE_SECOND_OF_SAMPLES);
             expect(options.language).toBe('fr');
         }

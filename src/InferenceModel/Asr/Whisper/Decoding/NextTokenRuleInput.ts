@@ -1,11 +1,11 @@
 /**
- * GrammarState - the five scalars describing where a Whisper decode stands for
+ * NextTokenRuleInput - the five scalars describing where a Whisper decode stands for
  * the next-token rules, derived from the generated tokens exactly like the
  * reference processors: with fewer than two generated tokens the penultimate
  * one counts as a timestamp, so a single leading timestamp is a CLOSED segment
  * and text follows. The next-token picker (C++) consumes the same five values.
  */
-export class GrammarState {
+export class NextTokenRuleInput {
     public constructor(
         public readonly lastIsTimestamp: boolean,
         public readonly penultimateIsTimestamp: boolean,

@@ -58,7 +58,7 @@ export class WhisperModelSettings {
         );
     }
 
-    public languageId(languageTag: string): number {
+    public getLanguageTokenId(languageTag: string): number {
         const languageId = this.languageIdByTag[languageTag];
         if (languageId === undefined) {
             throw new AsrException(`Whisper model has no language id for '${languageTag}'`);
@@ -68,8 +68,8 @@ export class WhisperModelSettings {
     }
 
     /** The decode prompt opening every window in timestamps mode: sot, language, transcribe task. */
-    public transcribePrompt(languageTag: string): readonly number[] {
-        return [this.sotId, this.languageId(languageTag), this.transcribeTaskId];
+    public buildTranscribePrompt(languageTag: string): readonly number[] {
+        return [this.sotId, this.getLanguageTokenId(languageTag), this.transcribeTaskId];
     }
 
     /** A copy of these settings holding the handed suppression list instead of

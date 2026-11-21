@@ -2,7 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { AsrException } from '@/Exception';
-import { TokenRules, WhisperModelSettings } from '@/InferenceModel/Asr';
+import { NextTokenRules, WhisperModelSettings } from '@/InferenceModel/Asr';
 import { WhisperTurboRunner } from './WhisperTurboRunner';
 
 /**
@@ -22,7 +22,7 @@ export class WhisperTurboRunnerFactory {
         return new WhisperTurboRunner(
             new ReactNativeExecuTorchBackend(),
             Container.get(AppLogger),
-            new TokenRules(await this.readModelSettings(suppressTokens)),
+            new NextTokenRules(await this.readModelSettings(suppressTokens)),
         );
     }
 

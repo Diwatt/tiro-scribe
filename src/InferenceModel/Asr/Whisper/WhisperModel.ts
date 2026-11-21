@@ -6,8 +6,8 @@ import type {
     ExecuTorchProgram,
     ExecuTorchTensor,
 } from '@/InferenceModel/ExecuTorch';
-import { NextTokenStep } from './NextTokenStep';
-import { TokenScores } from './TokenScores';
+import { DecoderStepTensors } from './Decoding/DecoderStepTensors';
+import { NextTokenScores } from './Decoding/NextTokenScores';
 
 /**
  * WhisperModel – The loaded Whisper model: one encoder program (audio to
@@ -17,7 +17,7 @@ import { TokenScores } from './TokenScores';
  * and one step returning the raw score of every possible next token
  * (decode_step). The memory stays inside the program between calls: a run is
  * strictly encode → memorize → steps. The token choice lives in
- * WhisperTranscriber through TokenRules.
+ * WhisperTranscriber through NextTokenRules.
  */
 export class WhisperModel {
     /** The frozen model input: 30 s of float samples at 16 kHz. */
@@ -36,7 +36,7 @@ export class WhisperModel {
     private encodingsDtype: ExecuTorchDType | null = null;
     private encodingsShape: readonly number[] | null = null;
     private nbMemorySlots: number | null = null;
-    private nextTokenStep: NextTokenStep | null = null;
+    private nextTokenStep: DecoderStepTensors | null = null;
     private scoresShape: readonly number[] | null = null;
 
     public constructor(private readonly backend: ExecuTorchBackend) {}
@@ -49,7 +49,7 @@ export class WhisperModel {
         this.encoderProgram = await this.backend.loadProgram(encoderPath);
         this.stateProgram = await this.backend.loadProgram(statePath);
         this.describePrograms();
-        this.nextTokenStep = new NextTokenStep(this.requireNbMemorySlots(), this.getNbScores());
+        this.nextTokenStep = new DecoderStepTensors(this.requireNbMemorySlots(), this.getNbScores());
     }
 
     /** Encodes the full window (float samples within [-1, 1]) and returns the encodings. */
@@ -89,7 +89,7 @@ export class WhisperModel {
     /** Writes the encodings into the in-program memory (`fill_cross_kv`).
      * Returns nothing: the no-copy contract — RNE would memcpy any declared
      * output (~196 MB per window) into JS for nothing. */
-    public memorizeAudio(encodings: Float32Array): void {
+    public prepareDecoding(encodings: Float32Array): void {
         const inputTensor = this.backend.createTensor(
             this.requireLoaded(this.encodingsDtype),
             this.requireLoadedShape(this.encodingsShape),
@@ -107,7 +107,7 @@ export class WhisperModel {
      * position and returns the score of every possible next token — the token
      * rules apply before any pick. The scores reuse one buffer: consume them
      * before the next step. */
-    public scoreNextTokens(token: number, position: number): TokenScores {
+    public computeNextTokenScores(token: number, position: number): NextTokenScores {
         const nbMemorySlots = this.requireNbMemorySlots();
         if (position >= nbMemorySlots) {
             throw new ExecuTorchException(
@@ -130,7 +130,7 @@ export class WhisperModel {
                 [scoresTensor],
             );
 
-            return new TokenScores(
+            return new NextTokenScores(
                 this.readInto(scoresTensor, nextTokenStep.getScoresDestination(), WhisperModel.STEP_METHOD),
             );
         } finally {
@@ -264,7 +264,7 @@ export class WhisperModel {
         return result as T;
     }
 
-    private requireNextTokenStep(): NextTokenStep {
+    private requireNextTokenStep(): DecoderStepTensors {
         if (this.nextTokenStep == null) {
             throw new ExecuTorchException('WhisperModel is not loaded: call load() first');
         }
