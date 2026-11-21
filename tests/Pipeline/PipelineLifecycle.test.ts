@@ -24,6 +24,7 @@ import { RecordingStatus } from '@/Pipeline';
 import {
     AsrStep,
     AudioCutterPolicy,
+    DutyPause,
     EncounterRecordingReader,
     PaceRules,
     PaceSettings,
@@ -32,6 +33,7 @@ import {
     StepGraph,
     StepInvalidator,
     StepQueue,
+    StrainDowngrade,
     VadStep,
     WindowingStep,
 } from '@/Pipeline';
@@ -130,7 +132,7 @@ describe('PipelineLifecycle', () => {
         const steps = [
             new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
             new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
-            new AsrStep(new PcmSampleConverter(), new EncounterRecordingReader(new PcmSampleConverter()), asrWindowRepository, encounterRepository, makeLogger()),
+            new AsrStep(new EncounterRecordingReader(new PcmSampleConverter()), asrWindowRepository, encounterRepository, makeLogger()),
         ];
         const registry = new StepGraph(steps);
         const queue = new StepQueue(registry, queueItemRepository, encounterRepository, ProcessingProfile.default());
@@ -140,7 +142,7 @@ describe('PipelineLifecycle', () => {
             encounterRepository,
             new ComputeBudget(
                 deviceStateReader,
-                new PaceRules(new PaceSettings(false)),
+                new PaceRules(new PaceSettings(false), new DutyPause(), new StrainDowngrade()),
                 clock,
                 new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
