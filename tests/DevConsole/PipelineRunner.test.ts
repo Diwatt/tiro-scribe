@@ -33,7 +33,7 @@ describe('PipelineRunner', () => {
                     drainListeners.splice(drainListeners.indexOf(listener), 1);
                 };
             }),
-            wake: jest.fn(async (encounterUuid: string): Promise<void> => {
+            wake: jest.fn((encounterUuid: string): void => {
                 callOrder.push('wake');
                 expect(encounterUuid).toBe('encounter-1');
             }),
@@ -65,7 +65,7 @@ describe('PipelineRunner', () => {
 
     it('reports the failure and leaves the lifecycle out when the encounter fails to resolve', async () => {
         const lifecycle = {
-            wake: jest.fn(async (): Promise<void> => {}),
+            wake: jest.fn((): void => {}),
             whenIdle: jest.fn(async (): Promise<void> => {}),
         } as unknown as PipelineLifecycle;
 

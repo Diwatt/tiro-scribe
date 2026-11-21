@@ -12,7 +12,9 @@ import { StepQueue } from './StepQueue';
  * pauseForRecording() stops the drain while a recording runs; stop() stops
  * it cleanly. start() and wake() never run a second loop: they set the work
  * flag and the running loop re-drains on exit, so every pending encounter is
- * processed exactly once by one loop. Device strain never stops the drain:
+ * processed exactly once by one loop. start() and wake() are fire-and-forget:
+ * they launch their work, log the failures and return at once - whoever needs
+ * the drained queue awaits whenIdle(). Device strain never stops the drain:
  * the worker holds inside the budget's wait until the phone can run again,
  * and a refusal (a running recording) waits for the wake the recorder sends
  * at the end of the session. The lifecycle publishes no state of its own:
@@ -24,6 +26,9 @@ export class PipelineLifecycle {
     private workPending = false;
     private loop: Promise<void> | null = null;
     private readonly drainFinishedListeners = new Set<(nbUnits: number) => void>();
+    /** The tail of the launch chain: whenIdle() awaits it to cover the work
+     * issued after the call. */
+    private pendingWork: Promise<void> = Promise.resolve();
 
     public constructor(
         private readonly queue: StepQueue,
@@ -33,20 +38,12 @@ export class PipelineLifecycle {
         private readonly logger: AppLogger,
     ) {}
 
-    /** Backfills the queue of every encounter, invalidates the outdated
-     * model versions and starts the first drain. The failures log and leave
-     * the app usable: the boot never waits on the pipeline. */
-    public async start(): Promise<void> {
-        try {
-            await this.queue.ensureQueueForEveryEncounter();
-            await this.invalidator.invalidateOutdatedSteps();
-        } catch (error: unknown) {
-            this.logger.error('[PipelineLifecycle] start failed', { message: PipelineLifecycle.messageOf(error) });
-
-            return;
-        }
-        this.worker.resume();
-        this.requestDrain();
+    /** Fire-and-forget: backfills the queue of every encounter, invalidates
+     * the outdated model versions and starts the first drain. Failures log
+     * and leave the app usable: the boot never waits on the pipeline, and
+     * whoever needs the drained queue awaits whenIdle(). */
+    public start(): void {
+        this.chainLaunch(this.boot());
     }
 
     /** The drain stops while a recording runs: the recording keeps the phone
@@ -55,28 +52,11 @@ export class PipelineLifecycle {
         this.worker.requestStop();
     }
 
-    /** Enqueues one encounter and resumes the loop. The enqueuing failures
+    /** Fire-and-forget: enqueues one encounter and resumes the loop. Failures
      * log and leave the encounter to the next drain: the item rows are the
      * source of truth. */
-    public async wake(encounterUuid: string): Promise<void> {
-        try {
-            const encounter = await this.encounterRepository.findOne({ uuid: encounterUuid });
-            if (encounter == null) {
-                this.logger.warn('[PipelineLifecycle] wake found no encounter', { encounterUuid });
-
-                return;
-            }
-            await this.queue.ensureQueueForEncounter(encounter);
-        } catch (error: unknown) {
-            this.logger.error('[PipelineLifecycle] wake failed', {
-                encounterUuid,
-                message: PipelineLifecycle.messageOf(error),
-            });
-
-            return;
-        }
-        this.worker.resume();
-        this.requestDrain();
+    public wake(encounterUuid: string): void {
+        this.chainLaunch(this.enqueueEncounter(encounterUuid));
     }
 
     /** Requests the stop and resolves once the loop drained out (the caller
@@ -86,8 +66,11 @@ export class PipelineLifecycle {
         await this.whenIdle();
     }
 
-    /** Resolves when no drain is running. */
+    /** Resolves when everything issued so far finished: the pending boots and
+     * enqueues (they never reject, they log their failures) and the drain
+     * they started. */
     public async whenIdle(): Promise<void> {
+        await this.pendingWork;
         if (this.loop != null) {
             await this.loop;
         }
@@ -112,6 +95,25 @@ export class PipelineLifecycle {
         this.loop = this.drainUntilDone();
     }
 
+    /** Appends a launch to the awaited work: whenIdle() resolves only once
+     * every launch issued so far finished. */
+    private chainLaunch(launch: Promise<void>): void {
+        this.pendingWork = this.pendingWork.then(() => launch);
+    }
+
+    private async boot(): Promise<void> {
+        try {
+            await this.queue.ensureQueueForEveryEncounter();
+            await this.invalidator.invalidateOutdatedSteps();
+        } catch (error: unknown) {
+            this.logger.error('[PipelineLifecycle] start failed', { message: PipelineLifecycle.messageOf(error) });
+
+            return;
+        }
+        this.worker.resume();
+        this.requestDrain();
+    }
+
     private async drainUntilDone(): Promise<void> {
         let nbUnits = 0;
         try {
@@ -126,6 +128,27 @@ export class PipelineLifecycle {
             this.loop = null;
         }
         this.notifyDrainFinished(nbUnits);
+    }
+
+    private async enqueueEncounter(encounterUuid: string): Promise<void> {
+        try {
+            const encounter = await this.encounterRepository.findOne({ uuid: encounterUuid });
+            if (encounter == null) {
+                this.logger.warn('[PipelineLifecycle] wake found no encounter', { encounterUuid });
+
+                return;
+            }
+            await this.queue.ensureQueueForEncounter(encounter);
+        } catch (error: unknown) {
+            this.logger.error('[PipelineLifecycle] wake failed', {
+                encounterUuid,
+                message: PipelineLifecycle.messageOf(error),
+            });
+
+            return;
+        }
+        this.worker.resume();
+        this.requestDrain();
     }
 
     /** Notified before the drain's promise resolves: a subscriber that

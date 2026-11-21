@@ -194,7 +194,7 @@ Container.register(
             // lazy: the pipeline resolves the repositories that only exist
             // after Database.initialize (the unlock reached Active)
             () => {
-                void Container.get(PipelineLifecycle).start();
+                Container.get(PipelineLifecycle).start();
             },
         ),
 );
