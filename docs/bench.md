@@ -74,7 +74,7 @@ bench : pas de flag Babel, pas de blocklist Metro, pas de réflexion.
   - lire l'intent TEST_LOOP + le numéro de scénario + l'URI du fichier de
     résultats (`intent.data`),
   - rapport device : `Build.MODEL/MANUFACTURER/VERSION.RELEASE/SDK_INT`,
-    `ActivityManager.MemoryInfo.totalMem`, `Runtime.availableProcessors()`,
+    `ActivityManager.MemoryInfo.totalMem`, `InferenceModelRegistry.availableProcessors()`,
   - pic RSS process : `/proc/self/status` → `VmHWM` (kB × 1024),
   - écrire le JSON de résultats via `contentResolver.openOutputStream(uri)`
     (accepte `file://` et `content://`) puis `activity.finish()`.
@@ -89,11 +89,11 @@ tests Jest co-locatés, barrel `index.ts` :
 | Classe | Rôle |
 |---|---|
 | `GameLoop` | orchestrateur du protocole complet ; chaque erreur produit quand même un JSON FAILED |
-| `DatabaseSession` | wipe des restes d'install précédente (keyfile + `Database.reset()`) puis `Database.initialize` sur clé RAM jamais persistée — **la DB est requise** : le Downloader persiste sa queue (`DownloadTaskManager` → `DownloadQueue`) |
+| `DatabaseSession` | wipe des restes d'install précédente (keyfile + `Database.reset()`) puis `Database.initialize` sur clé RAM jamais persistée — **la DB est requise** : le ModelArtifactDownloader persiste sa queue (`ModelDownloadQueue` → `DownloadQueue`) |
 | `Fixture` | WAV embarqué (asset) → PCM mono 16 kHz → chiffrement en session `.dat` via le vrai `SecureRecorder.encryptBytes` (clé hardware) — le pipeline réel est préservé ; le PCM décodé reste en RAM pour la phase voice ID |
 | `LaunchInfo` | TEST_LOOP ? scénario = nombre de passages mesurés (1..3, défaut 2, défaut Test Lab ne permet pas d'extras) |
 | `DeviceReport` | modèle, fabricant, version Android, API level, RAM totale, cœurs |
-| `ModelCatalog` | remplace le `ConfigProvider` API : catalogue embarqué (miroir de `db.json`) pour télécharger depuis HF sans backend |
+| `ModelCatalog` | remplace le `InferenceModelConfigProvider` API : catalogue embarqué (miroir de `db.json`) pour télécharger depuis HF sans backend |
 | `NativeBridge` | face JS du pont natif (`NativeModules.GameLoop`) |
 | `ModelDownloadMetric` | timings de téléchargement par capability (`vadMs`, `asrMs`, `speakerMs`, `totalMs`) — chronométré à part, jamais dans le RTF |
 | `PassMetric` / `MedianMetric` | RTF d'un passage = **(temps pipeline + `speakerMs`) / durée audio** ; phases : decryptMs, convertMs, vadMs, cutMs, asrMs, speakerMs ; médiane par composante |
@@ -103,12 +103,12 @@ tests Jest co-locatés, barrel `index.ts` :
 | `Result` | payload JSON versionnée (schéma ci-dessous) |
 
 Points d'intégration avec l'app :
-- téléchargements : `Container.get(Downloader).ensureDownloaded('vad' |
+- téléchargements : `Container.get(ModelArtifactDownloader).ensureDownloaded('vad' |
   'asr' | 'speaker_id')` ;
 - transcription : `Container.get(StreamTranscriberFactory).create()` puis
   `transcriber.transcribe(datPath)` (déchiffrement natif inclus) ;
 - voice ID : `Container.get(SpeakerVectorExtractor)` (deps :
-  `SpeakerMelSpectrogramExtractor` + `Runtime`, chargement lazy `SpeakerId.CAPABILITY`) ;
+  `SpeakerMelSpectrogramExtractor` + `InferenceModelRegistry`, chargement lazy `SpeakerEmbeddingModel.CAPABILITY`) ;
 - **capability speaker** : le modèle CAM++ est déjà sur le repo HF
   (`speaker_id/encoder.pte`, 29 190 784 octets, sha256
   `07ea7af2072ca3fe7960d18d1db7195d2be962e613f902f65dd845a0af928010` ;
@@ -192,7 +192,7 @@ adb logcat -s ReactNativeJS:V
 Rappel mémoire : l'app bench charge l'ASR complet — un AVD de 2 Go se fait
 tuer par lmkd, garder 4 Go (cf. AGENTS.md).
 
-## Setup Google Cloud / Firebase (une seule fois)
+## InferenceModelInstaller Google Cloud / Firebase (une seule fois)
 
 1. APIs : Cloud Testing (`testing.googleapis.com`) + Cloud Tool Results
    (`toolresults.googleapis.com`).
@@ -236,4 +236,4 @@ tuer par lmkd, garder 4 Go (cf. AGENTS.md).
    release sans trace bench : grep des manifests mergés, `processBenchManifest`
    vs `processReleaseMainManifest`).
 6. Scripts CI TS + workflow `device-bench.yml` (inputs inchangés).
-7. Setup GCP (section ci-dessus) puis premier run smoke sur Pixel 8.
+7. InferenceModelInstaller GCP (section ci-dessus) puis premier run smoke sur Pixel 8.

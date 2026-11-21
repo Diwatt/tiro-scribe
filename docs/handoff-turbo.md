@@ -40,7 +40,7 @@ lot 0 ne couvre que le décodage.
 
 ### Production actuelle
 
-- `decode_step` + `TokenRules.decideNextToken` en une passe (TS). Option C retirée :
+- `decode_step` + `NextTokenRules.decideNextToken` en une passe (TS). Option C retirée :
   export strip (`932df86`), code revert (`1ab7494`).
 - `.pte` state actif : `turbo_state_xnnpack_8da8w-v2.pte` — 440 042 728 octets, MD5
   `37d61394491643ce9610ce7648c2f29b` (no-policy, re-export 17/11, identique au
@@ -158,13 +158,13 @@ Parakeet) — déjà cadrés.
 
 ### Contrat ASR (à jour)
 
-- `AsrEngine` : la langue est **toujours imposée** (`AsrTranscribeOptions.language`) — plus de
+- `AsrEngine` : la langue est **toujours imposée** (`AsrTranscriptionOptions.language`) — plus de
   liste de candidates, plus de mode libre (ce qui a disqualifié Parakeet).
-- `AsrTranscribeReport(nbEncodes, nbDecodeSteps, nbGeneratedTokens, isTruncated, nbLoopBreaks,
+- `AsrTranscriptionReport(nbEncodes, nbDecodeSteps, nbGeneratedTokens, isTruncated, nbLoopBreaks,
   loopBreakMs, encodeMs, decodeMs, wallMs)` ; `AsrTranscription(segments, languageTag, tokenIds,
   report)`. `ParakeetEngine` mappe mel+encoder → encodeMs, decoder → decodeMs.
 - `SpeechSegment extends TimedText` + `confidence` = exp(moyenne des log-probs des tokens du
-  segment — lues en TS par `TokenRules`, une passe), ou `WhisperTranscriber.LOOP_BREAK_CONFIDENCE`
+  segment — lues en TS par `NextTokenRules`, une passe), ou `WhisperTranscriber.LOOP_BREAK_CONFIDENCE`
   (0,2) sur le segment d'une boucle coupée.
 - Garde anti-boucle : unique critère ratio tokens-distincts > 5 sur 32 tokens roulants ;
   coupe à l'occurrence unique du pattern (`cutRepeatedPattern`) ; `loopBreakMs` = temps du
@@ -477,7 +477,7 @@ relevés mémoire/thermiques début et fin, pull des archives.
   comptage natif doublé, corrigé puis retiré). Médianes sur 3 904 pas :
   **decode_step natif 68,0 ms (80,9 %) / lecture scores JS 0,0 ms (0,1 %) /
   decideNextToken 16,0 ms (19,0 %)** → gain maximal théorique ≈ 9,3 % du RTF
-  total, sous le critère d'arrêt des 10 % → **TokenRules reste en TS** (go F.).
+  total, sous le critère d'arrêt des 10 % → **NextTokenRules reste en TS** (go F.).
   TS conservé → réactivation prévue en V3, critère des 10 % retiré — ne pas
   relire ce verdict comme actuel. Parité 0 diff vs run du 16/11 matin ; WER 2,77 % vs Mac (w01 exclue, 3,26 %
   incluse) ; w16 : 0 coupe device (décision près du seuil). RTF 0,99/1,075 —
@@ -489,9 +489,9 @@ relevés mémoire/thermiques début et fin, pull des archives.
 - **[ARCHIVÉ — branche `archive/next-token-picker`, commit `06ad6df`, 22 fichiers,
   1 143 lignes]** Lot A : cœur C++ en miroir du TS (1 classe par fichier, même
   vocabulaire, zéro fonction libre, zéro constante module) :
-  `modules/next-token-picker/cpp/{WhisperModelSettings,GrammarState,
-  NextTokenDecision}.hpp` (structs), `{NextTokenZones,TimestampRules,
-  ForbiddenTokens,TokenRules}.{hpp,cpp}` ; confiance exacte logsumexp (pas
+  `modules/next-token-picker/cpp/{WhisperModelSettings,TimestampGrammarState,
+  ChosenToken}.hpp` (structs), `{AllowedTokenRanges,TimestampRules,
+  ForbiddenTokens,NextTokenRules}.{hpp,cpp}` ; confiance exacte logsumexp (pas
   d'approximation candidats — le CONFIDENCE_CUTOFF TS n'existe pas côté C++) ;
   validateLayout au constructeur ; ForbiddenTokens.prepare(nbScores) idempotent.
   Harnais de parité `tests/NextTokenPicker/` (binaire cmake,
@@ -544,21 +544,21 @@ relevés mémoire/thermiques début et fin, pull des archives.
   correspondances D+A listées dans le message ; note retry_count en TODO §2 — pas de migration).
 - **Étape 4 faite (15/11, commitée après corrections de F.)** :
   - `WhisperEngine` (`Asr/Whisper/WhisperEngine.ts`) — contrat `AsrEngine` : profil d'instance
-    (`AsrEngineIdentity` injectée, fin des statiques), langue imposée via `AsrTranscribeOptions`,
+    (`AsrEngineIdentity` injectée, fin des statiques), langue imposée via `AsrTranscriptionOptions`,
     audio paddé par le moteur (`FixedLengthBuffer.fit`, refus > 30 s), `AsrTranscription` complet.
-  - **Confiance mesurée** : `TokenScores.logProbabilityOf` (ln softmax du token choisi après
+  - **Confiance mesurée** : `NextTokenScores.logProbabilityOf` (ln softmax du token choisi après
     application des règles) ; un segment porte exp(moyenne des log-probabilités de ses tokens) —
     base du marquage « incertain », plus jamais 1 constant. `languageProbability` **retirée du
     contrat** (langue toujours imposée, rien à mesurer) — `AsrTranscription` = segments + langue + report.
   - **Boucle cassée** : la répétition est coupée du texte (une occurrence du bloc conservé) et le
-    segment concerné porte `WhisperTranscriber.LOOP_BREAK_CONFIDENCE` (0,2). `WhisperRun` : le
+    segment concerné porte `WhisperTranscriber.LOOP_BREAK_CONFIDENCE` (0,2). `WhisperTranscriptionResult` : le
     transcriber compte ses pas (priming + queue), le cap mémoire (`isTruncated`) et les gardes de
     boucle (`nbLoopBreaks`) ; `transcribe()` retourne le run.
   - Ids du bench : `WhisperTurboRunnerFactory` lit `generation_config.json` + `added_tokens.json`
     (Documents) via `WhisperModelSettings.fromAssets().withSuppressTokens()` — la suppression reste
     celle de la fixture. **Penser à pousser les 2 json dans Documents à côté des `.pte`.**
-  - Tests : `WhisperEngine.test.ts` (8), `WhisperTranscriber.test.ts` sur `WhisperRun` (texte coupé,
-    confiance 0,2), `TokenScores.logProbabilityOf` (3), harnais partagé
+  - Tests : `WhisperEngine.test.ts` (8), `WhisperTranscriber.test.ts` sur `WhisperTranscriptionResult` (texte coupé,
+    confiance 0,2), `NextTokenScores.logProbabilityOf` (3), harnais partagé
     `tests/helpers/WhisperTestBackend.ts` (backend .pte factice, émission programmable).
 - **Audit des gardes anti-boucle (15/11, à la demande de F.)** : script `fixtures-local/measure_loop_guards.py`
   (réplique 1:1 de la boucle TS sous les .pte int8 v2, double passe gardée/libre) →
@@ -570,7 +570,7 @@ relevés mémoire/thermiques début et fin, pull des archives.
   **Refonte décidée (go F.)** : garde bloc supprimée, pas de filet gzip (lib inutile sur téléphone),
   critère unique ratio tokens-distincts > 5 (`LOOP_COMPRESSION_RATIO`, ajustable), coupure à
   l'occurrence unique du motif, `LOOP_BREAK_CONFIDENCE` sur le segment, `isTruncated` vrai, et
-  **`loopBreakMs`** (temps du dernier timestamp) ajouté à `AsrTranscribeReport`/`WhisperRun` pour
+  **`loopBreakMs`** (temps du dernier timestamp) ajouté à `AsrTranscriptionReport`/`WhisperTranscriptionResult` pour
   repérer une boucle en milieu de fenêtre. Pistes conditionnelles (relance depuis le dernier
   timestamp, texte daté au-delà du VAD) notées en TODO M1. Seuils à revalider sur la référence
   continue et le corpus clinique.
@@ -625,7 +625,7 @@ relevés mémoire/thermiques début et fin, pull des archives.
 
 - **`AsrEngine` (étape 1 livrée 14/11)** — contrat moteur dans `src/InferenceModel/Asr/` (1 classe par
   fichier) : interface `AsrEngine` + dataclasses `AsrEngineIdentity`, `AsrEngineCapabilities` (identité
-  en instance — **fin des statiques** côté pipeline), `AsrTranscribeOptions`, `AsrTranscribeDiagnostics`,
+  en instance — **fin des statiques** côté pipeline), `AsrTranscriptionOptions`, `AsrTranscribeDiagnostics`,
   `AsrTranscription`.
 - **`SpeechSegment extends DatedText`** (ex-`AsrSegment` ; + `confidence`, ctor public — la factory
   redéfinie casse le static side TS2417) ; **`DatedText` déménagé** vers `src/InferenceModel/Asr/`
@@ -635,13 +635,13 @@ relevés mémoire/thermiques début et fin, pull des archives.
 - **`ParakeetEngine`** (`Asr/Parakeet/`) : adaptateur minimal sur l'`Asr` existant — lit les statiques
   `Asr.MODEL_NAME/VERSION/MAX_AUDIO_MS/PROMPT_LANGUAGE`, 1 segment pleine fenêtre confidence 1 greedy,
   langue sans probabilité (null), options ignorés. Supprimé en T4.
-- **`AsrTranscribeOptions`** — **langue imposée obligatoire** (`language`, décision 14/11 : plus de liste
+- **`AsrTranscriptionOptions`** — **langue imposée obligatoire** (`language`, décision 14/11 : plus de liste
   de candidates, plus de mode libre — le mode libre est ce qui a disqualifié Parakeet) ;
   `AsrEngineCapabilities` = { identity, maxAudioMs, timestamps } (languageTags supprimé).
 - **`StreamTranscriber` réécrit** : ctor `(inputSource, engine, logger)` — chaque `AsrRunInput` = 1 appel
   `transcribe(encryptedPath, language)`, chaque `SpeechSegment` → 1 `SpeechTurn` (asrInput.startMs + segment,
   confidence du segment), identité via `capabilities.identity`. **`StreamTranscriberFactory`** construit le
-  `ParakeetEngine` via Runtime et calibre `AudioCutterPolicy.forAsr(capabilities.maxAudioMs)`.
+  `ParakeetEngine` via InferenceModelRegistry et calibre `AudioCutterPolicy.forAsr(capabilities.maxAudioMs)`.
 - `TimedText` ({ startMs, endMs, text }) = contrat générique « texte daté » : ce que T1 produit
   (les segments datés de Whisper), et ce que la diarization découplée consomme déjà
   (`EncounterDiarizer.attributeSpeakers(TimedText[], path, voiceReference) → AttributedTimedText[]`).
@@ -653,7 +653,7 @@ relevés mémoire/thermiques début et fin, pull des archives.
 - **Code mort retiré (14/11)** : `AsrRunInput` ne porte plus `bucketTokenIdsPerSegment` / `toSpeechTurns` /
   `absoluteMsAt` / `segmentIndexAt` / `findSegmentAt` ; `Asr.ENCODER_FRAME_MS` n'a plus d'usage pipeline
   (la constante reste sur la classe, retirée en T4 avec Parakeet).
-- **Langue ASR (décision 14/11, validée)** : langue imposée obligatoire dans le contrat (`AsrTranscribeOptions.language`),
+- **Langue ASR (décision 14/11, validée)** : langue imposée obligatoire dans le contrat (`AsrTranscriptionOptions.language`),
   `ParakeetEngine` refuse toute langue ≠ `Asr.PROMPT_LANGUAGE`. **Modèle de données implémenté :**
   `Therapist.defaultLanguageTag` (défaut `fr` pour l'existant ; onboarding = un seul choix, `languages` retiré),
   `Encounter.languageTag` (défaut `fr` pour l'existant = langue du thérapeute ; préremplie depuis le
@@ -665,7 +665,7 @@ relevés mémoire/thermiques début et fin, pull des archives.
   bugs connus (accents cassés, ids en dur)** :
   1. ✅ décodeur libre (`WhisperFreeDecoder`) — fait ;
   2. ✅ **étape 2 — fait (14/11)** : ids lus depuis `generation_config.json` + `added_tokens.json`
-     (Zod → `AsrException`, tags de langue normalisés `<|fr|>` → `fr`, `transcribePrompt(languageTag)`),
+     (Zod → `AsrException`, tags de langue normalisés `<|fr|>` → `fr`, `buildTranscribePrompt(languageTag)`),
      processeurs paramétrés (plus aucun id en dur), `WhisperDecodeMode` enum (remplace l'union de strings),
      **WhisperTokenizer** BPE byte-level (alphabet GPT-2, UTF-8 décodé à la main — pas de TextDecoder
      sur Hermes, skip des added tokens). **Golden HF : 40 cas (2 modes × 20 fenêtres) générés par
@@ -676,8 +676,8 @@ relevés mémoire/thermiques début et fin, pull des archives.
   3. ✅ **étape 3 — faite (14/11)** : renommage par rôle métier (validé par F.) —
      `WhisperTranscriber` (ex-FreeDecoder, `transcribe(audio, langue)`), `WhisperModel`
      (ex-TurboPrograms, format vérifié en méthode privée), buffers du pas réutilisés entre les pas,
-     `WhisperTextDecoder`, `WhisperModelSettings`, `WordChoiceRules` + `TimestampRules` +
-     `ForbiddenTokens` + `TokenScores`, enum `TimestampsMode` (valeurs JSON inchangées) ;
+     `WhisperTokenDecoder`, `WhisperModelSettings`, `WordChoiceRules` + `TimestampRules` +
+     `ForbiddenTokens` + `NextTokenScores`, enum `TimestampsMode` (valeurs JSON inchangées) ;
      `WhisperSegment` supprimé → `TimedText`. Boucles : bloc de tokens répété + ratio de
      compression Whisper ; l'ancienne garde « même token ×12 » subsumée et supprimée.
      **Glossaire français : `docs/glossaire-asr.md`** (décision : phrases FR dans le glossaire,
@@ -691,14 +691,14 @@ relevés mémoire/thermiques début et fin, pull des archives.
 #### État du dépôt (14/11, fin d'après-midi — après renames finaux hors thread)
 
 - **Lot hors thread de F. (commité avec son accord implicite de vérification, `6920e26`)** : noms
-  finaux appliqués — `TokenRules` (ex-WordChoiceRules), `NextTokenStep` (ex-NextWordBuffers),
-  `TokenScores` (classe du pas, `pickBest()` dedans), `TimedText` (ex-DatedText, Transcript/),
-  `AttributedTimedText`, `AsrEngineProfile` (ex-Capabilities), `AsrTranscribeReport`
+  finaux appliqués — `NextTokenRules` (ex-WordChoiceRules), `DecodeStepBuffers` (ex-NextWordBuffers),
+  `NextTokenScores` (classe du pas, `pickBest()` dedans), `TimedText` (ex-DatedText, Transcript/),
+  `AttributedTimedText`, `AsrEngineCapabilities` (ex-Capabilities), `AsrTranscriptionReport`
   (ex-Diagnostics), `FixedLengthBuffer` côté ExecuTorch. Vocabulaire de référence appliqué :
   `memorizeAudio` (= fill_cross_kv), `scoreNextTokens` (= decode_step), `pickBest` (= argmax),
   plus de « logits » dans les identifiants (réservé aux correspondances/noms .pte).
 - **Fix masque séparé (`d96ca2d`)** : purge des positions actives entre deux fenêtres dans
-  `NextTokenStep.prepare` + test de non-régression deux-fenêtres (prouvé échouant sans le fix).
+  `DecodeStepBuffers.prepare` + test de non-régression deux-fenêtres (prouvé échouant sans le fix).
   **Bug d'alignement corrigé au même passage** : `blockRepeats` balaye le bloc
   (`offset < blockLength`), pas le total requis.
 - **Correspondances code ↔ .pte** : lignes sur chaque méthode renommée + table dans

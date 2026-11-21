@@ -142,7 +142,7 @@ option C (0 différence, RTF 0,93) est inatteignable de ce côté-là.
 | `fill_cross_kv` une fois vs encodings par pas | ×20 sur le pas ; pas de copie 7,7 Mo/token ; reset inter-fenêtres explicite (masques write/active) |
 | Mel dans le graphe vs hors graphe | contrat device trivial (480 000 floats) ; pas de pipeline mel JS/natif à maintenir |
 | Politique dans le graphe (`decode_step_policy`) vs logits→JS | pas de copie des scores, confiance exacte, 149,9 → 66,4 ms par pas mesurés |
-| Langue imposée `[SOT, fr, transcribe]` | contrat produit (AsrTranscribeOptions), pas de détection |
+| Langue imposée `[SOT, fr, transcribe]` | contrat produit (AsrTranscriptionOptions), pas de détection |
 | Cap 225 tokens vs 128 (SWM) | fenêtres denses ; SWM serait tronquant |
 | Masques write/active explicites vs causal implicite | purge garantie entre fenêtres (test de non-régression dédié) |
 
@@ -151,6 +151,6 @@ option C (0 différence, RTF 0,93) est inatteignable de ce côté-là.
 1. Export paire `8da4w-v2` (garde 40 %), validation Mac 27 fenêtres
    (cosine + harnais existant), bench Pixel protocole thermique.
 2. Bascule du bench teacher-forcing sur `decode_step_policy`, puis
-   suppression de `TokenRules`, `ForbiddenTokens`, `TokenScores`,
-   `NextTokenZones` (go déjà donné sur le principe, exécution en attente).
+   suppression de `NextTokenRules`, `ForbiddenTokens`, `NextTokenScores`,
+   `AllowedTokenRanges` (go déjà donné sur le principe, exécution en attente).
 3. Décision 8da8w vs 8da4w selon WER de la référence continue.

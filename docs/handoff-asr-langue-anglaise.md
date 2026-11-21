@@ -184,7 +184,7 @@ quelle pièce est fautive, avec preuves, et la correction proposée.
 `scripts/AndroidDev.ts` (AVD Pixel_8 + détection mort émulateur), `.env`
 (`EXPO_PUBLIC_CLEAR_DB_ON_LAUNCH=false`), fix FK dans `src/DevConsole/State/EncounterTranscribe.ts`
 (therapistId requis), machinery langue (`AsrVocabulary`, `TdtGreedyDecoderOptions.startTokenId`,
-`Asr.PROMPT_LANGUAGE='fr'`, `AsrRunMetric.languageTag`, `SpeechTurn.languageTag`, `StreamTranscriber`,
+`Asr.PROMPT_LANGUAGE='fr'`, `ParakeetRunResult.languageTag`, `SpeechTurn.languageTag`, `StreamTranscriber`,
 affichage DevConsole), `DatabaseSurvivalProbe` (sonde durabilité — à garder).
 
 ## 5. Bugs ouverts (bloquants à connaître)

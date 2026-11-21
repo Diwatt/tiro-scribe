@@ -29,7 +29,7 @@ code, non mesuré directement. **[NON VÉRIFIÉ]** = vraisemblable mais non vér
 | **Host object** | Un objet C++ « déguisé » en objet JavaScript via JSI. Ses méthodes s'exécutent en C++, sur le fil qui les appelle. |
 | **react-native-executorch (RNE)** | La bibliothèque qui encapsule le runtime ExecuTorch pour React Native : chargement des modèles, création des tenseurs, exécution. Notre fork est patché (cache mémoire partagé entre méthodes). |
 | **`.pte`** | Le fichier contenant un réseau de neurones compilé pour ExecuTorch (ici : l'encodeur, et le programme d'état avec deux méthodes). |
-| **Runtime ExecuTorch** | Le moteur C++ d'ExecuTorch qui exécute un `.pte` méthode par méthode. |
+| **InferenceModelRegistry ExecuTorch** | Le moteur C++ d'ExecuTorch qui exécute un `.pte` méthode par méthode. |
 | **XNNPACK** | La bibliothèque de calcul (kernels) qu'ExecuTorch utilise sur CPU : elle parallélise les multiplications de matrices sur plusieurs cœurs via un pool de fils. |
 | **Pool de fils XNNPACK** | Les fils de calcul créés par XNNPACK. Pendant `execute`, le fil appelant coordonne et le pool calcule. |
 | **Tenseur** | Un tableau multidimensionnel en mémoire native C++. Ici : l'audio, les encodings, les masques, les scores. |
@@ -96,17 +96,17 @@ sequenceDiagram
 
     loop chaque pas (~165 ms au plateau)
         T->>M: scoreNextTokens(token, position)
-        M->>M: NextTokenStep.prepare (masques JS réécrits)
+        M->>M: DecodeStepBuffers.prepare (masques JS réécrits)
         M->>J: tensor×5 (masques copiés) + execute('decode_step')
         J->>C: host fn execute (sync, ~85 ms)
         C->>X: 1 pas du décodeur (4 couches, cross-attention)
         X-->>C: 51 866 scores
         M->>M: getData → copie 207 Ko vers JS
-        T->>T: TokenRules.apply (interdits + grammaire timestamps)
+        T->>T: NextTokenRules.apply (interdits + grammaire timestamps)
         T->>T: pickBest (argmax) + logProbabilityOf (confiance)
     end
 
-    T-->>E: WhisperRun (segments datés + confiance)
+    T-->>E: WhisperTranscriptionResult (segments datés + confiance)
     E-->>B: AsrTranscription
     B->>B: met à jour le json d'archive + l'écran
     end
@@ -127,7 +127,7 @@ sequenceDiagram
 | 8 | **Memorize** : `WhisperModel.memorizeAudio` (`WhisperModel.ts:88`) → `execute('fill_cross_kv')` | TS + pont + C++ | JS | **sync (bloque)** | JS→natif : encodings 7,68 Mo (copiés dans un tenseur, puis *lus sur place* par le programme) | 1 tenseur natif 7,68 Mo, alloué + libéré par fenêtre | ~84 ms (12/11) |
 | 9 | Prompt : `WhisperModelSettings.transcribePrompt` (`WhisperModelSettings.ts:71`) = `[sot, `<|fr|>`, transcribe]` | TS | JS | sync | — | aucun | négligeable |
 | 10 | **Pas de décodage** : `WhisperTranscriber` boucle (`WhisperTranscriber.ts:110`) → `WhisperModel.scoreNextTokens` (`WhisperModel.ts:106`) | TS + pont + C++ | JS (pool XNNPACK pendant execute) | **sync à chaque pas** | JS→natif : masques 2×14,6 Ko + token/position ; natif→JS : scores 206,6 Ko | 5 tenseurs natifs par pas (libérés dans le `finally`) | **voir §2** |
-| 11 | Texte : `WhisperTextDecoder.decode` (BPE octets) + `segmentsFromTokens` (`WhisperTranscriber.ts:249`) | TS | JS | sync | — | chaînes + segments | négligeable (fin de fenêtre) |
+| 11 | Texte : `WhisperTokenDecoder.decode` (BPE octets) + `segmentsFromTokens` (`WhisperTranscriber.ts:249`) | TS | JS | sync | — | chaînes + segments | négligeable (fin de fenêtre) |
 | 12 | Retour : `AsrTranscription` → mise à jour `state$` → écran / json d'archive | TS | JS | async (écriture fichier) | — | json ~65 Ko | négligeable |
 
 Points notables **[VÉRIFIÉ]** :
@@ -139,7 +139,7 @@ Points notables **[VÉRIFIÉ]** :
   **aucune sortie** : déclarer une sortie ferait memcpy à RNE ~200 Mo vers JS pour rien
   (`WhisperModel.ts:85-87`).
 - Les buffers JS du pas (masques, scores) sont **réutilisés** entre les pas
-  (`NextTokenStep`, alloués une fois au `load`) ; seuls les **tenseurs natifs** sont recréés à
+  (`DecodeStepBuffers`, alloués une fois au `load`) ; seuls les **tenseurs natifs** sont recréés à
   chaque pas — 5 allocations + 5 libérations par token générés **[VÉRIFIÉ]** (`WhisperModel.ts:116-137`).
 
 ---
@@ -156,12 +156,12 @@ fenêtre ; instrumentation retirée après le run (MD5 vérifiés).
 
 | Sous-étape (fichier:ligne) | Que fait-elle | Passes sur les 51 866 scores | Coût **mesuré** par pas (plateau) | Mesure du matin, avant fusion |
 |---|---|---|---|---|
-| `NextTokenStep.prepare` (`NextTokenStep.ts:45`) | réécrit token, position, writeMask, activeMask (3 648 slots) | 0 | < 0,1 ms (inclus dans « tenseurs ») | < 0,1 ms |
+| `DecodeStepBuffers.prepare` (`DecodeStepBuffers.ts:45`) | réécrit token, position, writeMask, activeMask (3 648 slots) | 0 | < 0,1 ms (inclus dans « tenseurs ») | < 0,1 ms |
 | 5 × `backend.createTensor` (`WhisperModel.ts`) | alloue 5 tenseurs natifs ; `setData` memcpy : masques 2 × 14,6 Ko + token/position | 0 | **0,3–0,5 ms** | 0,3–0,5 ms |
 | `execute('decode_step')` (`WhisperModel.ts` → C++ `model.cpp`) | 1 pas du décodeur : 4 couches × (self-attn sur l'historique + cross-attn sur les 1500 frames) + tête de sortie sur le vocabulaire complet | 0 (tout est natif) | **75–79 ms** (≈ 59 %) | 84–89 ms |
 | `getData` des scores (`WhisperModel.ts` → `tensor.cpp`) | memcpy natif → JS des 206,6 Ko | 0 | 0,09–0,11 ms | 0,1–0,25 ms |
 | 5 × `tensor.dispose()` (`WhisperModel.ts`) | libère les tenseurs natifs | 0 | < 0,1 ms | < 0,1 ms |
-| `TokenRules.decideNextToken` (`TokenRules.ts`) — **une seule passe** | zones permises (grammaire timestamps), scan texte avec test d'appartenance des tokens supprimés + gate de masse (logsumexp ts vs max texte brut), scan ts + logsumexp, confiance par candidats à > max−20 | 1 passe texte + 2 courtes passes ts, `exp()` seulement sur ~1 500 ids ts + les candidats | **42–60 ms, moyenne pondérée ≈ 54 ms** (≈ 41 %) avant optimisation → **22,8 ms pondérée (7,9 à froid)** après (cf. ci-dessous) | 79 ms (règles 34 + softmax 37 + argmax 9) |
+| `NextTokenRules.decideNextToken` (`NextTokenRules.ts`) — **une seule passe** | zones permises (grammaire timestamps), scan texte avec test d'appartenance des tokens supprimés + gate de masse (logsumexp ts vs max texte brut), scan ts + logsumexp, confiance par candidats à > max−20 | 1 passe texte + 2 courtes passes ts, `exp()` seulement sur ~1 500 ids ts + les candidats | **42–60 ms, moyenne pondérée ≈ 54 ms** (≈ 41 %) avant optimisation → **22,8 ms pondérée (7,9 à froid)** après (cf. ci-dessous) | 79 ms (règles 34 + softmax 37 + argmax 9) |
 | Garde anti-boucle `isStuckLoop` (`WhisperTranscriber.ts`) | ratio de tokens distincts sur les 32 derniers | 0 (sur les tokens) | < 0,2 ms | < 0,2 ms |
 
 **Bilan du pas au plateau après optimisation (~104 ms)** **[VÉRIFIÉ]** : `execute` natif ≈ 78 ms
@@ -174,7 +174,7 @@ faisait ~5 comparaisons **et 2 appels de méthode par itération** (`isForbidden
 100 000 appels. L'optimisation remonte la table `Uint8Array` des tokens supprimés hors de la
 boucle (`ForbiddenTokens.suppressLookupFor` / `beginSuppressLookupFor`, accès direct), in-line
 le push de candidat (seul `keepClosest` survit, au plafond de 1 024), réutilise les buffers
-candidats (`candidateIds`/`candidateScores`) et la décision (`NextTokenDecision` mutable) :
+candidats (`candidateIds`/`candidateScores`) et la décision (`ChosenToken` mutable) :
 **plus aucune allocation JS par token**. Mesuré : politique **22,83 ms pondérée (7,87 ms à
 froid)** **[VÉRIFIÉ]**.
 
@@ -212,14 +212,14 @@ Ce qui a été ajouté dans le pas depuis le 12/11 (le teacher-forcing n'en avai
 
 1. **Politiques JS** : grammaire des timestamps + gate de masse HF (`TimestampRules`),
    confiance par candidats (> max − 20) pour `SpeechSegment.confidence`, argmax réel
-   (`TokenRules.decideNextToken` en une passe), gardes anti-boucle (< 0,2 ms). Fusion puis
+   (`NextTokenRules.decideNextToken` en une passe), gardes anti-boucle (< 0,2 ms). Fusion puis
    optimisation : 79 → 54 → 23 ms **[VÉRIFIÉ]** ; décisions inchangées à chaque étape (tokens
    identiques au token près, confiances à < 2e-05).
 2. **Le même `execute` coûte plus cher au plateau** : ~78 ms throttlé contre 52 ms « à froid »
    le 12/11. **[DÉDUIT]** l'écart est thermique : le run du 16/11 faisait suivre 27 fenêtres
    sans pause et le temps d'encode de son propre run montait de 9,0 à 14,5 s (+55 %) —
    signature d'un throttle. Le 12/11 mesurait 2 fenêtres seulement, sur un device frais.
-3. **Les buffers JS sont réutilisés** : `NextTokenStep` alloué une fois (déjà le cas au 12/11
+3. **Les buffers JS sont réutilisés** : `DecodeStepBuffers` alloué une fois (déjà le cas au 12/11
    pour la chaîne 3.4) ; depuis l'optimisation du 16/11 au soir, **plus aucune allocation JS
    par token** — tables de suppression, buffers candidats et décision réutilisés entre les pas
    **[VÉRIFIÉ]**. Les tenseurs natifs, eux, restent recréés par pas (5 × `createTensor` /
@@ -320,7 +320,7 @@ logits lus par pas aujourd'hui. Constantes du graphe : masque des suppressions,
 `timestampBeginId`/`eosId`/`maxInitialTimestampIndex`, `arange(vocab)` précalculé.
 
 **Ordre des règles — EXACTEMENT celui validé en (a′) contre `whisper_decode.py`** (celui de
-`TokenRules.scanTextRegion`/`scanTimestampRegion`) :
+`NextTokenRules.scanTextRegion`/`scanTimestampRegion`) :
 1. **Grammaire** : zones permises par l'état (texte / ts autorisés, premier pas restreint aux
 timestamps initiaux) ;
 2. **Règle de masse calculée avant les suppressions** : `logsumexp` brut sur la zone ts autorisée
@@ -370,7 +370,7 @@ coupe du motif = fonctions pures sur arrays ; Zod reste côté UI). P6.1 réduit
 teste plus nos classes, uniquement la chaîne Metro/plugin/JSI déjà prouvée par RNE. Résidus à
 confirmer au P6.1 : auto-workletisation de nos fonctions pures, coexistence avec
 `unstable_transformProfile: 'hermes-stable'` (repli : factory worklet qui instancie dans le
-worklet). Après C, les classes `TokenRules`/`ForbiddenTokens`/`TokenScores`/`NextTokenZones`
+worklet). Après C, les classes `NextTokenRules`/`ForbiddenTokens`/`NextTokenScores`/`AllowedTokenRanges`
 ont quitté le chemin device : le worklet porte encore moins d'état. Contrat `AsrEngine`
 inchangé en signature ; une transcription à la fois (un modèle, un worklet) à formaliser en
 commentaire. Relevé VmRSS périodique pendant tout le chantier (question ouverte §3).

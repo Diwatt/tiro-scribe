@@ -149,7 +149,7 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 - **Local-First:** No raw audio ever leaves the device
 - **Dual-Stream Processing:** DSP (measurement) + ASR (transcription) pipelines
 - **Two Operating Modes:** Standard (Clinical) vs Incognito (Bunker)
-- **Processing Pattern:** "Store now, process later" — deferred AI on charger
+- **Processing Pattern:** "Store now, process later" — background AI on charger
 - **NO Real-Time:** Never propose live feedback/transcription — the therapist never looks at the screen during a session; timestamps and streaming features serve post-processing only
 
 ### Core Principles
@@ -340,7 +340,7 @@ The iOS (Swift) and Android (Kotlin) implementations MUST be structurally identi
 | Generic types | `TName` | `TEntity`, `TId` |
 
 - No abbreviations (`pk`, `fk`). Use full words. Exceptions: `id`, `uid`
-- **Typed values keep their full name:** a local or parameter carries its type's full domain name (`asrInput` for an `AsrRunInput`), never a truncated generic (`input`, `run`, `data`) — shortening the name strips the meaning its type carries
+- **Typed values keep their full name:** a local or parameter carries its type's full domain name (`cutPhrase` for a `CutPhrase`), never a truncated generic (`input`, `run`, `data`) — shortening the name strips the meaning its type carries
 - Do not repeat the folder name in identifiers (e.g. in `Entity/`, use `primaryKey` not `entityPrimaryKey`)
 - **No plurals in type names:** a type grouping several things takes a singular role name (`Bootstrap`, never `RuntimeAssets`). Same for directories: `Tool/`, never `Tools/`
 - **Booleans read like sentences:** prefix boolean values with `is`/`has` (`isComplete`, `hasOverrides`)
@@ -396,11 +396,11 @@ No loose words alone: `Manager`, `Processor`, `Collection`, `Setup`, `Type`.
 
 Two families that must never blend — audio-cutting classes use the `Audio*` prefix, transcript concepts the `Speech*` prefix:
 
-Layout: `src/Pipeline` is split into `Cut/` (VAD framing, spoken phrase, `AsrRunInput`), `Transcribe/` (`StreamTranscriber*`) and `Diarize/` (`EncounterDiarizer*`); the shared pull path (`AsrInputSource`, `PipelineTimings`) and the barrel stay at the root — consumers import from `@/Pipeline`.
+Layout: `src/Pipeline` is split into `Orchestration/` (lifecycle, worker, queue, graph, profile), `Step/` (vad, windowing, asr), `Recording/` (decrypted reading of the encrypted recording), `Cut/` (VAD framing, audio phrase, `CutPhrase`), `Diarize/` (`EncounterDiarizer*`), `ComputeBudget/` (+ `Data/`), `ModelLoading/` and `DeviceState/`; `Clock`, `SystemClock` and `PipelineTimings` stay at the root — consumers import from `@/Pipeline`.
 
 - **VAD window**: the streaming unit (512 samples @ 16 kHz) framed by `VadWindowFramer`; its size comes from the VAD model config (`vad_args.window_samples`)
 - **Audio phrase** (`AudioPhrase`, `AudioPhraseVoiceLog`, `AudioPhraseSplitPoint`, `AudioPhraseWindow`): the spoken phrase the `AudioCutter` assembles between two cut boundaries — bounded by real pauses, or split at its quietest frame when it outgrows `AudioCutterPolicy.maxRunMs` — the ASR's frozen encoder input
-- **AsrRunInput**: the audio handed to ONE ASR inference call — one audio phrase flushed at a cut boundary
+- **CutPhrase**: the audio handed to ONE ASR inference call — one audio phrase flushed at a cut boundary
 - **SpeechTurn** (`src/Entity`): one transcribed utterance (text + stream bounds + speaker label) persisted with the transcription — transcript-level concept, never an audio object
 
 ### Logging

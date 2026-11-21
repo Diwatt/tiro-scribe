@@ -62,7 +62,7 @@ rythme). Méthode : runs A/B/C à 30 / 60 / 120 s sur la séance de référence,
 totale du run et les pauses réellement consultées (réponses du budget dans les logs) ; garder la
 plus grande tranche où le duty cycle reste visible dans la durée totale.
 
-### 4. `ESTIMATED_RAM_BYTES` — posés Asr 1,6 Go / Vad 64 Mo
+### 4. `ESTIMATED_RAM_BYTES` — posés Asr 1,6 Go / SileroVadModel 64 Mo
 
 L'estimation sert au `ModelCache` : trop basse, le cache admet une combinaison de modèles que
 lmkd tue ; trop haute, il décharge trop tôt. Mesure : `VmHWM` / `VmRSS` du process
@@ -86,5 +86,5 @@ point le plus haut + marge (la marge se fixe avec F. à la lumière des mesures,
 - Elle **produit les nombres** ; les seuils restent `[TO CALIBRATE]` dans le code jusqu'à la
   décision de F. Un changement de seuil = un commit dédié citant les mesures qui le justifient.
 - **Hors périmètre** : `GENTLE_FACTOR` / `NORMAL_FACTOR` / `MAX_PAUSE_MS`
-  (`DutyPause`) et `HEADROOM_DOWNGRADE_THRESHOLD` (`StrainDowngrade`) sont des
+  (`DutyCyclePause`) et `HEADROOM_DOWNGRADE_THRESHOLD` (`DeviceStrainSlowdown`) sont des
   choix de design, pas calibrés par cette passe.

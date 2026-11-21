@@ -8,13 +8,17 @@ ce que c'est sans ouvrir le fichier. La clarté prime sur la concision.
 ## 1. Principes
 
 1. **Un mot = un sens** (glossaire à ajouter dans `AGENTS.md`) :
-   **Step** = une étape du graphe du pipeline ; **Run** = le verbe exécuter ;
-   **Profile** = le profil de traitement ; **Runtime** = ExecuTorch ; **Asr** = le contrat
-   ASR générique ; **now** = l'heure ; **Model** = un modèle d'inférence chargé.
-2. **Un dossier = une question**, nommée par un nom, jamais un verbe (`Segmentation/`,
-   pas `Cut/`).
+   **Step** = une étape du graphe du pipeline ; **Run** = le verbe exécuter (une méthode `run` d'un modèle
+   reste `run`) ; **Profile** = le profil de traitement ; **InferenceModelRegistry** = ExecuTorch ; **Asr** = le contrat
+   ASR générique ; **now** = l'heure ; **Model** = un modèle d'inférence chargé ;
+   **Waiting** = une décision ou une réponse en attente (jamais « deferred ») ;
+   **WaitingFor** = ce qu'on attend : le chargeur, la fraîcheur, la fin de séance.
+2. **Un dossier = une question**, nommée par un nom, jamais un verbe (`Cut/`,
+   pas `Segmentation/`).
 3. **Pas de fichiers en vrac** à la racine d'un domaine quand ils ont un sous-domaine.
-4. **Pas de mots vides** seuls : `Manager`, `Processor`, `Collection`, `Setup`, `Type`.
+4. **Pas de mots vides** seuls : `Manager`, `Processor`, `Collection`, `Type`.
+   Un nom court qui reprend le sous-dossier est au contraire bon : `Installation/Installer`,
+   `Installation/ConfigProvider`, `Installation/Downloader`, `Vad/Vad`.
 
 ## 2. Arborescence cible
 
@@ -27,8 +31,8 @@ src/
 │   ├── Installation/                         télécharger et installer les modèles (ex-Download/)
 │   ├── ExecuTorch/                           le moteur d'exécution
 │   ├── Spectrogram/                          le front-end mel partagé
-│   ├── Vad/                                  Silero
-│   ├── Pitch/                                hauteur de voix
+│   ├── Vad/                                             Silero
+│   ├── Pitch/                                     hauteur de voix
 │   ├── SpeakerRecognition/                   empreinte de voix, biocode (ex-Speaker/)
 │   └── Asr/
 │       ├── AsrEngine                         le contrat
@@ -40,10 +44,10 @@ src/
 └── Pipeline/                                 le traitement d'une séance
     ├── Clock, SystemClock, PipelineTimings
     ├── Orchestration/                        qui tourne quand (cycle de vie, worker, file, graphe)
-    ├── Steps/                                les étapes du graphe (ex-Step/)
+    ├── Step/                                 les étapes du graphe
     ├── Recording/                            lire l'enregistrement chiffré
-    ├── Segmentation/                         où couper l'audio (ex-Cut/)
-    ├── Diarization/                          qui parle (ex-Diarize/)
+    ├── Cut/                                  où couper l'audio
+    ├── Diarize/                              qui parle
     ├── ComputeBudget/                        le téléphone peut-il se le permettre ?
     │   └── Data/
     ├── ModelLoading/                         charger et garder les modèles (ex-ModelLoader/)
@@ -51,37 +55,77 @@ src/
 ```
 
 Disparaissent : `InferenceModel/Model/` (chaque modèle rejoint sa capacité),
-`InferenceModel/Download/`, `Pipeline/Cut/`, `Pipeline/Diarize/`, `Pipeline/Step/`,
+`InferenceModel/Download/`, `Pipeline/Segmentation/`, `Pipeline/Diarization/`, `Pipeline/Steps/`,
 `Pipeline/ModelLoader/`, et les fichiers en vrac de `InferenceModel/` et `Pipeline/`.
 
 ## 3. Correspondance complète (classe par classe)
 
 `=` : inchangé. « déplacé de » : même nom, nouveau dossier.
 
+### Corrections du 21/11 (revue de F., déjà appliquées — font autorité sur les tableaux ci-dessous)
+
+| Avant (lot § 3) | Après (21/11) |
+|---|---|
+| `InferenceModelConfigProvider` | `ConfigProvider` |
+| `InferenceModelInstaller` | `Installer` |
+| `ModelArtifactDownloader` | `Downloader` |
+| `FileDownloader` | `HttpFileTransfer` |
+| `SileroVadModel` / `SileroVadModelConfig` | `Vad` / `VadConfig` |
+| `PitchModel` / `PitchModelConfig` | `Pitch` / `PitchConfig` |
+| `SpeakerEmbeddingModel` / `SpeakerEmbeddingModelConfig` | `SpeakerId` / `SpeakerIdConfig` |
+| `Vad.getSpeechProbability`, `Pitch.estimatePitch`, `SpeakerId.extractEmbedding` | les trois redeviennent `run` |
+| `AsrEngineCapabilities` | `AsrEngineSpec` |
+| `AsrEngineIdentity.getVersionStamp` | `getNameAndVersion` |
+| `AllowedTokenRanges` / `createWholeVocabulary` | `AllowedNextTokens` / `allowAll` |
+| `TimestampGrammarState` | `NextTokenRuleInput` |
+| `DecodeStepBuffers` | `DecoderStepTensors` |
+| `WhisperModel.cacheEncodedAudio` | `prepareDecoding` |
+| `Pipeline/Steps/` | `Pipeline/Step/` |
+| `Pipeline/Segmentation/` | `Pipeline/Cut/` |
+| `Pipeline/Diarization/` | `Pipeline/Diarize/` |
+| `DecryptedSampleReader` | `RecordingSampleReader` (retour au nom d'origine) |
+| `HeldRecordingReader` | `RecordingReaderCache` |
+| `RecordingPhraseDetectionSource` (`openDetection`, `detectAll`) | `RecordingCutter` (`open`, `cutAll`) |
+| `RecordingPhraseDetection` | `ResumableRecordingCut` (`cutNextChunk`, `cutRemainder`) |
+| `AttributedPhrase` / `AttributedTimedText` | `SpeakerLabeledPhrase` / `SpeakerLabeledText` |
+| `DutyCyclePause` | `CooldownPause` |
+| `DeviceStrainSlowdown` | `ThermalAndPowerSaverSlowdown` |
+| `WaitReason.ThermalHeadroomStrained` | `ThermalHeadroomLow` |
+| `AnswerKind.Deferred`, `isDeferred`, factory `deferred()` | `Waiting`, `isWaiting`, `waiting()` |
+| `PaceDecisionKind.Run` / `Wait` / `Refuse` | `Granted` / `Waiting` / `Refused` |
+| `DeferredReason`, `getDeferredReason` | `WaitReason`, `getWaitReason` |
+| `DeferralCause (Charging, Cooling, Recording)` | `WaitingFor (Charging, Cooling, RecordingEnd)` |
+| `UnitRunResult.Deferred` | `Waiting` |
+| `ComputeBudget.deferOwedPause` | `waitOwedPause` |
+| « deferred pass » | « background pass » |
+
+Les valeurs string des enums du budget ne sont jamais persistées : `QueueItem.status` n'écrit que
+`QueueItemStatus` (Pending / Running / Completed / Failed), les raisons ne servent que les logs.
+
 #### `InferenceModel/`
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `AbstractInferenceModel` | `AbstractModel` (`InferenceModel/Model/`) |  |
+| `AbstractInferenceModel` | `AbstractInferenceModel` (`InferenceModel/Model/`) |  |
 | `InferenceModel` | déplacé de `InferenceModel/Model/` |  |
-| `InferenceModelRegistry` | `Runtime` |  |
+| `InferenceModelRegistry` | `InferenceModelRegistry` |  |
 
 #### `InferenceModel/Installation/`
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `ActiveModelDownloads` | `ExecutorCollection` (`InferenceModel/Download/`) |  |
+| `ActiveModelDownloads` | `ActiveModelDownloads` (`InferenceModel/Download/`) |  |
 | `ChecksumVerifier` | déplacé de `InferenceModel/Download/` |  |
 | `DownloadState` | extrait de `Type.ts` |  |
 | `DownloadTask` | extrait de `Type.ts` |  |
 | `FileDownloader` | déplacé de `InferenceModel/Download/` |  |
-| `InferenceModelConfigProvider` | `ConfigProvider` (`InferenceModel/`) |  |
-| `InferenceModelInstaller` | `Setup` (`InferenceModel/`) | isSetup → isInstalled |
+| `ConfigProvider` | `ConfigProvider` (`InferenceModel/`) |  |
+| `Installer` | `InferenceModelInstaller` (`InferenceModel/`) |  |
 | `ModelArtifact` | déplacé de `InferenceModel/Download/` |  |
-| `ModelArtifactDownloader` | `Downloader` (`InferenceModel/`) |  |
+| `ModelArtifactDownloader` | `ModelArtifactDownloader` (`InferenceModel/`) |  |
 | `ModelArtifactStorage` | déplacé de `InferenceModel/Download/` |  |
-| `ModelDownload` | `DownloadTaskExecutor` (`InferenceModel/Download/`) |  |
-| `ModelDownloadQueue` | `DownloadTaskManager` (`InferenceModel/Download/`) |  |
+| `ModelDownload` | `ModelDownload` (`InferenceModel/Download/`) |  |
+| `ModelDownloadQueue` | `ModelDownloadQueue` (`InferenceModel/Download/`) |  |
 | `ModelDownloadQueueStats` | extrait de `Type.ts` |  |
 
 #### `InferenceModel/ExecuTorch/`
@@ -113,16 +157,16 @@ Disparaissent : `InferenceModel/Model/` (chaque modèle rejoint sa capacité),
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `SileroVadModel` | `Vad` (`InferenceModel/Model/`) | run → getSpeechProbability |
-| `SileroVadModelConfig` | `VadConfig` (`InferenceModel/Model/`) |  |
+| `Vad` | `SileroVadModel` (`InferenceModel/Model/`) |  |
+| `VadConfig` | `SileroVadModelConfig` (`InferenceModel/Model/`) |  |
 
 #### `InferenceModel/Pitch/`
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
 | `PitchEstimate` | déplacé de `InferenceModel/Model/` |  |
-| `PitchModel` | `Pitch` (`InferenceModel/Model/`) | run → estimatePitch |
-| `PitchModelConfig` | `PitchConfig` (`InferenceModel/Model/`) |  |
+| `Pitch` | `PitchModel` (`InferenceModel/Model/`) |  |
+| `PitchConfig` | `PitchModelConfig` (`InferenceModel/Model/`) |  |
 
 #### `InferenceModel/SpeakerRecognition/`
 
@@ -130,9 +174,9 @@ Disparaissent : `InferenceModel/Model/` (chaque modèle rejoint sa capacité),
 |---|---|---|
 | `Biocode` | déplacé de `InferenceModel/Speaker/` |  |
 | `BiocodeFactory` | déplacé de `InferenceModel/Speaker/` |  |
-| `BiocodeGenerator` | `SpeakerProcessor` (`InferenceModel/Speaker/`) | processAudio → generateFromAudio<br>createFromSpeakerVector → generateFromSpeakerVector |
-| `SpeakerEmbeddingModel` | `SpeakerId` (`InferenceModel/Model/`) | run → extractEmbedding |
-| `SpeakerEmbeddingModelConfig` | `SpeakerIdConfig` (`InferenceModel/Model/`) |  |
+| `BiocodeGenerator` | `BiocodeGenerator` (`InferenceModel/Speaker/`) | processAudio → generateFromAudio<br>createFromSpeakerVector → generateFromSpeakerVector |
+| `SpeakerId` | `SpeakerEmbeddingModel` (`InferenceModel/Model/`) |  |
+| `SpeakerIdConfig` | `SpeakerEmbeddingModelConfig` (`InferenceModel/Model/`) |  |
 | `SpeakerMelSpectrogramExtractor` | déplacé de `InferenceModel/Speaker/` |  |
 | `SpeakerVector` | déplacé de `InferenceModel/Speaker/` |  |
 | `SpeakerVectorExtractor` | déplacé de `InferenceModel/Speaker/` |  |
@@ -149,11 +193,11 @@ Disparaissent : `InferenceModel/Model/` (chaque modèle rejoint sa capacité),
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `AsrEngineCapabilities` | `AsrEngineProfile` (`InferenceModel/Asr/Engine/`) |  |
-| `AsrEngineIdentity` | déplacé de `InferenceModel/Asr/Engine/` | getStamp → getVersionStamp |
-| `AsrTranscription` | déplacé de `InferenceModel/Asr/Engine/` |  |
-| `AsrTranscriptionOptions` | `AsrTranscribeOptions` (`InferenceModel/Asr/Engine/`) |  |
-| `AsrTranscriptionReport` | `AsrTranscribeReport` (`InferenceModel/Asr/Engine/`) |  |
+| `AsrEngineSpec` | `AsrEngineCapabilities` (`InferenceModel/Asr/Contract/`) |  |
+| `AsrEngineIdentity` | déplacé de `InferenceModel/Asr/Contract/` | getStamp → getVersionStamp |
+| `AsrTranscription` | déplacé de `InferenceModel/Asr/Contract/` |  |
+| `AsrTranscriptionOptions` | `AsrTranscriptionOptions` (`InferenceModel/Asr/Contract/`) |  |
+| `AsrTranscriptionReport` | `AsrTranscriptionReport` (`InferenceModel/Asr/Contract/`) |  |
 
 #### `InferenceModel/Asr/Transcript/`
 
@@ -172,7 +216,7 @@ Disparaissent : `InferenceModel/Model/` (chaque modèle rejoint sa capacité),
 | `MelProjector` | = |  |
 | `ParakeetAsrModel` | `Asr` (`InferenceModel/Model/`) |  |
 | `ParakeetEngine` | = |  |
-| `ParakeetRunResult` | `AsrRunMetric` (`InferenceModel/Model/`) |  |
+| `ParakeetRunResult` | `ParakeetRunResult` (`InferenceModel/Model/`) |  |
 | `TdtGreedyDecoder` | = |  |
 | `TdtGreedyDecoderOptions` | = |  |
 
@@ -183,21 +227,21 @@ Disparaissent : `InferenceModel/Model/` (chaque modèle rejoint sa capacité),
 | `WhisperEngine` | = |  |
 | `WhisperModel` | = | memorizeAudio → cacheEncodedAudio<br>scoreNextTokens → computeNextTokenScores |
 | `WhisperModelSettings` | = | languageId → getLanguageTokenId<br>transcribePrompt → buildTranscribePrompt |
-| `WhisperTokenDecoder` | `WhisperTextDecoder` |  |
+| `WhisperTokenDecoder` | `WhisperTokenDecoder` |  |
 | `WhisperTranscriber` | = |  |
-| `WhisperTranscriptionResult` | `WhisperRun` |  |
+| `WhisperTranscriptionResult` | `WhisperTranscriptionResult` |  |
 
 #### `InferenceModel/Asr/Whisper/Decoding/`
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `AllowedTokenRanges` | `NextTokenZones` (`InferenceModel/Asr/Whisper/`) | wholeVocabulary → createWholeVocabulary |
-| `ChosenToken` | `NextTokenDecision` (`InferenceModel/Asr/Whisper/`) |  |
-| `DecodeStepBuffers` | `NextTokenStep` (`InferenceModel/Asr/Whisper/`) |  |
+| `AllowedNextTokens` | `AllowedTokenRanges` (`InferenceModel/Asr/Whisper/`) | createWholeVocabulary → allowAll |
+| `ChosenToken` | `ChosenToken` (`InferenceModel/Asr/Whisper/`) |  |
+| `DecoderStepTensors` | `DecodeStepBuffers` (`InferenceModel/Asr/Whisper/`) |  |
 | `ForbiddenTokens` | déplacé de `InferenceModel/Asr/Whisper/` | suppressLookupFor → getSuppressedTokenLookup<br>beginSuppressLookupFor → getBeginSuppressedTokenLookup |
-| `NextTokenRules` | `TokenRules` (`InferenceModel/Asr/Whisper/`) |  |
-| `NextTokenScores` | `TokenScores` (`InferenceModel/Asr/Whisper/`) |  |
-| `TimestampGrammarState` | `GrammarState` (`InferenceModel/Asr/Whisper/`) |  |
+| `NextTokenRules` | `NextTokenRules` (`InferenceModel/Asr/Whisper/`) |  |
+| `NextTokenScores` | `NextTokenScores` (`InferenceModel/Asr/Whisper/`) |  |
+| `NextTokenRuleInput` | `TimestampGrammarState` (`InferenceModel/Asr/Whisper/`) |  |
 | `TimestampRules` | déplacé de `InferenceModel/Asr/Whisper/` | allowedRegions → getAllowedRanges<br>grammarStateFor → computeGrammarState |
 
 #### `Exception/`
@@ -218,7 +262,7 @@ Disparaissent : `InferenceModel/Model/` (chaque modèle rejoint sa capacité),
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `EncounterProcessingStatus` | `QueueStatus` (`Pipeline/`) | derive → fromQueueItems<br>QueueStatusKind → EncounterProcessingStatusKind |
+| `EncounterProcessingStatus` | `EncounterProcessingStatus` (`Pipeline/`) | derive → fromQueueItems<br>EncounterProcessingStatusKind → EncounterProcessingStatusKind |
 | `PipelineLifecycle` | déplacé de `Pipeline/` | wake → processNewEncounter |
 | `PipelineWorker` | déplacé de `Pipeline/` |  |
 | `ProcessingProfile` | déplacé de `Pipeline/` | now → transcribeNow |
@@ -226,7 +270,7 @@ Disparaissent : `InferenceModel/Model/` (chaque modèle rejoint sa capacité),
 | `StepInvalidator` | déplacé de `Pipeline/` |  |
 | `StepQueue` | déplacé de `Pipeline/` |  |
 
-#### `Pipeline/Steps/`
+#### `Pipeline/Step/`
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
@@ -239,10 +283,10 @@ Disparaissent : `InferenceModel/Model/` (chaque modèle rejoint sa capacité),
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `DecryptedSampleReader` | `RecordingSampleReader` (`Pipeline/`) |  |
-| `HeldRecordingReader` | `EncounterRecordingReader` (`Pipeline/`) | readerFor → getReaderFor |
+| `RecordingSampleReader` | `RecordingSampleReader` — revenu au nom d'origine (un temps `DecryptedSampleReader`) |  |
+| `RecordingReaderCache` | `EncounterRecordingReader` (`Pipeline/`) | readerFor → getReaderFor |
 
-#### `Pipeline/Segmentation/`
+#### `Pipeline/Cut/`
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
@@ -256,16 +300,16 @@ Disparaissent : `InferenceModel/Model/` (chaque modèle rejoint sa capacité),
 | `CutPhrase` | `AsrRunInput` (`Pipeline/Cut/`) |  |
 | `CutPhraseBuilder` | `AsrRunInputBuilder` (`Pipeline/Cut/`) |  |
 | `PreRoll` | déplacé de `Pipeline/Cut/` |  |
-| `RecordingPhraseDetection` | `AsrInputPull` (`Pipeline/`) |  |
-| `RecordingPhraseDetectionSource` | `AsrInputSource` (`Pipeline/`) | openPull → openDetection<br>pull → detectAll |
+| `RecordingPhraseDetection` → `ResumableRecordingCut` (`pullChunk` → `cutNextChunk`, `flushTail` → `cutRemainder`) | `AsrInputPull` (`Pipeline/`) |  |
+| `RecordingCutter` | `AsrInputSource` (`Pipeline/`) | openPull → open<br>pull → cutAll |
 | `VadWindowFramer` | déplacé de `Pipeline/Cut/` |  |
 
-#### `Pipeline/Diarization/`
+#### `Pipeline/Diarize/`
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `AttributedPhrase` | `PhraseSpeaker` (`Pipeline/Diarize/`) |  |
-| `AttributedTimedText` | déplacé de `Pipeline/Diarize/` |  |
+| `SpeakerLabeledPhrase` | `PhraseSpeaker` (`Pipeline/Diarize/`) |  |
+| `SpeakerLabeledText` | déplacé de `Pipeline/Diarize/` |  |
 | `EncounterDiarizer` | déplacé de `Pipeline/Diarize/` |  |
 | `EncounterDiarizerFactory` | déplacé de `Pipeline/Diarize/` |  |
 | `SpeakerOverlap` | déplacé de `Pipeline/Diarize/` |  |
@@ -276,8 +320,8 @@ Disparaissent : `InferenceModel/Model/` (chaque modèle rejoint sa capacité),
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
 | `ComputeBudget` | = |  |
-| `DeviceStrainSlowdown` | `StrainDowngrade` |  |
-| `DutyCyclePause` | `DutyPause` |  |
+| `ThermalAndPowerSaverSlowdown` | `StrainDowngrade` |  |
+| `CooldownPause` | `DutyPause` |  |
 | `PaceRules` | = |  |
 | `UnitProvisioner` | = |  |
 
@@ -288,7 +332,7 @@ Disparaissent : `InferenceModel/Model/` (chaque modèle rejoint sa capacité),
 | `BudgetAnswer` | = |  |
 | `ComputeTarget` | = |  |
 | `Pace` | = |  |
-| `PaceDecision` | = | run/wait/refuse → granted/deferred/refused<br>isRun/isWait/isRefuse → isGranted/isDeferred/isRefused<br>readWaitReason/readRefusedReason → getDeferredReason/getRefusedReason<br>PaceWaitCause → DeferralCause |
+| `PaceDecision` | = | run/wait/refuse → granted/waiting/refused<br>isRun/isWait/isRefuse → isGranted/isWaiting/isRefused<br>getDeferredReason → getWaitReason<br>PaceWaitCause → WaitingFor (Charging, Cooling, RecordingEnd) |
 | `PaceSettings` | = |  |
 | `StepNeeds` | = |  |
 | `UnitReport` | = |  |

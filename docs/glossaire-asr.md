@@ -32,6 +32,9 @@ qui les portent. Une phrase chacun — le détail vit dans le code et dans
 | **WER** | Word Error Rate — le taux de mots faux d'une transcription, la mesure de qualité ASR. |
 | **RTF** | Real-Time Factor — la durée de calcul divisée par la durée d'audio : 0,1 = dix fois plus rapide que le son. |
 | **Diarisation** | Savoir qui parle quand : chaque segment de texte est attribué à un locuteur (thérapeute ou patient). |
+| **Cut (coupe)** | Découper l'enregistrement en phrases parlées aux pauses (`src/Pipeline/Cut/`) : chaque phrase audio coupée devient l'entrée d'une inférence ASR. |
+| **Waiting** | L'état d'une décision ou d'une réponse du budget qui attend au lieu de tourner — jamais « deferred ». |
+| **WaitingFor** | Ce qu'une attente attend : le chargeur (`Charging`), la fraîcheur du téléphone (`Cooling`), la fin de la séance (`RecordingEnd`). |
 | **ExecuTorch / .pte** | Le moteur qui fait tourner le modèle sur le téléphone, et le format de fichier du modèle exporté. |
 
 ## Correspondances code ↔ modèle (.pte)
@@ -39,11 +42,11 @@ qui les portent. Une phrase chacun — le détail vit dans le code et dans
 | Dans le code | Terme standard / machine |
 |---|---|
 | `WhisperModel.encode(audio)` | l'encoder du modèle (méthode `forward`) |
-| `WhisperModel.memorizeAudio(encodings)` | remplir le cache KV cross-attention (méthode `fill_cross_kv`) |
-| `WhisperModel.scoreNextTokens(token, position)` | une étape de décodage, renvoie les logits (méthode `decode_step`) |
-| `TokenRules.decideNextToken(scores, …)` | décodage glouton (argmax) + confiance : choisit le token et mesure sa probabilité en une seule passe |
-| `TokenScores` | les logits du pas : le score de chaque token du vocabulaire |
-| `NextTokenStep` | les entrées d'un pas : token, position, masques d'écriture et de vivacité |
+| `WhisperModel.prepareDecoding(encodings)` | remplir le cache KV cross-attention (méthode `fill_cross_kv`) |
+| `WhisperModel.computeNextTokenScores(token, position)` | une étape de décodage, renvoie les logits (méthode `decode_step`) |
+| `NextTokenRules.decideNextToken(scores, …)` | décodage glouton (argmax) + confiance : choisit le token et mesure sa probabilité en une seule passe |
+| `NextTokenScores` | les logits du pas : le score de chaque token du vocabulaire |
+| `DecoderStepTensors` | les entrées d'un pas : token, position, masques d'écriture et de vivacité |
 
 ## Les classes de l'app (famille Whisper, `src/InferenceModel/Asr/Whisper/`)
 
@@ -51,20 +54,20 @@ qui les portent. Une phrase chacun — le détail vit dans le code et dans
 |---|---|
 | `WhisperTranscriber` | Transcrit une fenêtre de 30 s en segments datés : encoder, générer mot à mot, découper par timestamps, arrêter à temps. |
 | `WhisperModel` | Le modèle chargé : le programme d'encodage + le programme à mémoire, et leurs trois opérations. |
-| `NextTokenStep` | Les réglages réutilisés d'une étape de génération à la suivante : quel token, où, quelles cases de mémoire. |
-| `WhisperTextDecoder` | Transforme les numéros de tokens en texte lisible, accents compris. |
+| `DecoderStepTensors` | Les réglages réutilisés d'une étape de génération à la suivante : quel token, où, quelles cases de mémoire. |
+| `WhisperTokenDecoder` | Transforme les numéros de tokens en texte lisible, accents compris. |
 | `WhisperModelSettings` | Les réglages et marqueurs lus dans les fichiers du modèle (EOS, timestamps, tokens interdits, langues). |
-| `TokenRules` | En une seule passe sur les scores : découpe les zones permises, applique la règle de masse, choisit le token et mesure sa confiance. |
+| `NextTokenRules` | En une seule passe sur les scores : découpe les zones permises, applique la règle de masse, choisit le token et mesure sa confiance. |
 | `TimestampRules` | La grammaire des timestamps : ouvrir, fermer, jamais revenir en arrière — rend les zones permises du vocabulaire. |
 | `ForbiddenTokens` | Les tokens que le modèle ne doit jamais produire (test d'appartenance, plus de masquage). |
-| `NextTokenZones` | Les deux plages de tokens permises pour un pas : côté texte et côté timestamps. |
-| `NextTokenDecision` | Le résultat d'un pas : le token choisi et sa probabilité (la confiance). |
-| `TokenScores` | Les scores bruts du pas, sans masquage : les règles les lisent en une passe. |
+| `AllowedNextTokens` | Les deux plages de tokens permises pour un pas : côté texte et côté timestamps. |
+| `ChosenToken` | Le résultat d'un pas : le token choisi et sa probabilité (la confiance). |
+| `NextTokenScores` | Les scores bruts du pas, sans masquage : les règles les lisent en une passe. |
 | `TimestampsMode` | Le mode demandé : transcription avec ou sans timestamps. |
 
 ## Le chemin d'un mot dans l'app
 
 1. Le cutter découpe l'audio en phrases parlées (`src/Pipeline/Cut/`).
 2. `WhisperTranscriber.transcribe(audio, langue)` fait tourner `WhisperModel`.
-3. `TokenRules` + `WhisperTextDecoder` produisent les segments datés.
+3. `NextTokenRules` + `WhisperTokenDecoder` produisent les segments datés.
 4. La diarisation attribue chaque segment à un locuteur (`src/Pipeline/Diarize/`).
