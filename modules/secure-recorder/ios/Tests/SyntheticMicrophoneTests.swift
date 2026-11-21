@@ -113,6 +113,53 @@ class SyntheticMicrophoneTests: XCTestCase {
     XCTAssertEqual(pcmBytes, decrypted)
   }
 
+  func testAnOrchestrationCutShortByADeadlineWritesExactlyWhatItReadAcrossAListChunkAndASilentHead() throws {
+    let pcm = SyntheticMicrophoneTests.buildPcmWithSilentHead(silenceBytes: 4096, voicedBytes: 123904)
+    try SyntheticMicrophoneTests.writeWavWithInfoChunk(to: wavFileURL, pcm: pcm)
+    let factory = try SyntheticMicrophoneFactory.fromWav(wavPath: wavFileURL.path, playbackSpeed: 100.0)
+    let source = factory.create(sessionId: "session-1")
+    source.startRecording()
+
+    let deadline = Date().addingTimeInterval(0.030)
+    let encryptionStream = EncryptionStream(kek: kek, outputFile: datFileURL)
+    try encryptionStream.initialize()
+    var collected = Data()
+    while Date() < deadline {
+      let chunk = readBytes(source, byteCount: 1024)
+      if !chunk.isEmpty {
+        collected.append(chunk)
+        try encryptionStream.write(data: chunk)
+      }
+    }
+    source.stopRecording()
+    encryptionStream.close()
+
+    var decrypted = Data()
+    let reader = StreamDecryptionManager(kek: kek, encryptedFile: datFileURL)
+    while true {
+      guard let decryptedChunk = try reader.readNext() else {
+        break
+      }
+      decrypted.append(decryptedChunk.data)
+      if decryptedChunk.isLast {
+        break
+      }
+    }
+
+    XCTAssertGreaterThan(
+      collected.count,
+      4096,
+      "the truncated capture must cross the silent head into the voice, got \(collected.count) bytes"
+    )
+    XCTAssertLessThan(
+      collected.count,
+      pcm.count,
+      "the deadline must cut before the file ends, got \(collected.count) bytes"
+    )
+    XCTAssertEqual(pcm.prefix(collected.count), collected, "the decrypted dat must be the exact data-chunk prefix it read")
+    XCTAssertEqual(collected, decrypted, "the dat must hold exactly the bytes the session read")
+  }
+
   func testFromWavRefusesAWavThatIsNotPcm16BitMono16Khz() throws {
     let wrongRateURL = FileManager.default.temporaryDirectory.appendingPathComponent("test_synthetic_rate_\(UUID().uuidString).wav")
     try writeWav(to: wrongRateURL, pcm: pcmBytes, sampleRate: 8000)
@@ -184,6 +231,67 @@ class SyntheticMicrophoneTests: XCTestCase {
     var fileData = Data(header)
     fileData.append(pcm)
     try fileData.write(to: target)
+  }
+
+  /** Silent digital head first (what a real recording opens with), then non-zero voice-like bytes. */
+  private static func buildPcmWithSilentHead(silenceBytes: Int, voicedBytes: Int) -> Data {
+    var pcm = Data(count: silenceBytes + voicedBytes)
+    for index in 0..<voicedBytes {
+      pcm[silenceBytes + index] = UInt8((index % 253) + 1)
+    }
+
+    return pcm
+  }
+
+  /** The ffmpeg-shaped WAV under test: a LIST/INFO chunk sits between fmt and
+   * data, byte-for-byte like lavf63 writes it - the ISFT payload is
+   * NUL-terminated and padded to even INSIDE the declared LIST size, so data
+   * follows with no extra word pad. */
+  private static func writeWavWithInfoChunk(to target: URL, pcm: Data) throws {
+    var infoPayload = [UInt8]()
+    putStaticAscii(&infoPayload, text: "INFO")
+    putStaticAscii(&infoPayload, text: "ISFT")
+    putStaticLittleEndianUInt32(&infoPayload, value: 13)
+    putStaticAscii(&infoPayload, text: "Lavf63.1.102")
+    infoPayload.append(0)
+    infoPayload.append(0)
+
+    var bytes = [UInt8]()
+    putStaticAscii(&bytes, text: "RIFF")
+    putStaticLittleEndianUInt32(&bytes, value: UInt64(44 + infoPayload.count + pcm.count))
+    putStaticAscii(&bytes, text: "WAVE")
+    putStaticAscii(&bytes, text: "fmt ")
+    putStaticLittleEndianUInt32(&bytes, value: 16)
+    putStaticLittleEndianUInt16(&bytes, value: 1)
+    putStaticLittleEndianUInt16(&bytes, value: 1)
+    putStaticLittleEndianUInt32(&bytes, value: 16000)
+    putStaticLittleEndianUInt32(&bytes, value: 32000)
+    putStaticLittleEndianUInt16(&bytes, value: 2)
+    putStaticLittleEndianUInt16(&bytes, value: 16)
+    putStaticAscii(&bytes, text: "LIST")
+    putStaticLittleEndianUInt32(&bytes, value: UInt64(infoPayload.count))
+    bytes.append(contentsOf: infoPayload)
+    putStaticAscii(&bytes, text: "data")
+    putStaticLittleEndianUInt32(&bytes, value: UInt64(pcm.count))
+    bytes.append(contentsOf: pcm)
+
+    try Data(bytes).write(to: target)
+  }
+
+  private static func putStaticAscii(_ target: inout [UInt8], text: String) {
+    target.append(contentsOf: text.utf8)
+  }
+
+  private static func putStaticLittleEndianUInt16(_ target: inout [UInt8], value: Int) {
+    target.append(UInt8(value & 0xFF))
+    target.append(UInt8((value >> 8) & 0xFF))
+  }
+
+  private static func putStaticLittleEndianUInt32(_ target: inout [UInt8], value: UInt64) {
+    target.append(UInt8(value & 0xFF))
+    target.append(UInt8((value >> 8) & 0xFF))
+    target.append(UInt8((value >> 16) & 0xFF))
+    target.append(UInt8((value >> 24) & 0xFF))
   }
 
   private func putAscii(_ target: inout [UInt8], offset: Int, text: String) {
