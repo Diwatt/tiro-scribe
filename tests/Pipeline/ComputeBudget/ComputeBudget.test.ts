@@ -1,7 +1,7 @@
 /**
  * The compute budget guichet (docs/plan-compute-budget.md § 2 and § 5): the
- * duty-cycle pause surfaces as a deferred answer at the next request, a
- * memory-short reading defers without loading the model, the accelerator is
+ * duty-cycle pause surfaces as a answer answer at the next request, a
+ * memory-short reading waits without loading the model, the accelerator is
  * only taken when possible AND available, threads stay 'default', and a
  * reserved model is never evicted before the report. One manual clock, one
  * counting loader: no real model, no real time.
@@ -13,15 +13,15 @@ import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { StepKey } from '@/Entity/StepKey';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { UnitReport } from '@/Pipeline/ComputeBudget/Data/UnitReport';
-import { ModelCache, type ModelLoader } from '@/Pipeline/ComputeBudget/ModelCache';
+import { ModelCache, type ModelLoader } from '@/Pipeline/ModelLoading/ModelCache';
 import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
-import { DeferredReason, RefusedReason } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
+import { WaitReason, RefusedReason } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import { ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
 import { PaceRules } from '@/Pipeline/ComputeBudget/PaceRules';
 import { PaceSettings } from '@/Pipeline/ComputeBudget/Data/PaceSettings';
-import { DutyPause } from '@/Pipeline/ComputeBudget/DutyPause';
-import { StrainDowngrade } from '@/Pipeline/ComputeBudget/StrainDowngrade';
+import { CooldownPause } from '@/Pipeline/ComputeBudget/CooldownPause';
+import { ThermalAndPowerSaverSlowdown } from '@/Pipeline/ComputeBudget/ThermalAndPowerSaverSlowdown';
 import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
 import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
 import { ManualClock, FakeDeviceStateReader, memoryOf, nominalState, roomyMemory } from './ComputeBudgetTestHarness';
@@ -62,7 +62,7 @@ class UnavailableForAsrLoader implements ModelLoader {
 const preferencesOf = (isGentleDuringRecordingEnabled: boolean): PaceSettings => new PaceSettings(isGentleDuringRecordingEnabled);
 
 const paceRulesOf = (isGentleDuringRecordingEnabled: boolean): PaceRules =>
-    new PaceRules(preferencesOf(isGentleDuringRecordingEnabled), new DutyPause(), new StrainDowngrade());
+    new PaceRules(preferencesOf(isGentleDuringRecordingEnabled), new CooldownPause(), new ThermalAndPowerSaverSlowdown());
 
 const gentleState = (): DeviceState => {
     return new DeviceState(ThermalStatus.Light, null, false, false, false, 1.0, roomyMemory());
@@ -70,7 +70,7 @@ const gentleState = (): DeviceState => {
 
 describe('ComputeBudget', () => {
     describe('the duty-cycle pause', () => {
-        it('a Gentle 20 s unit defers the next request by 20 s (the required manual-clock test)', async () => {
+        it('a Gentle 20 s unit waits 20 s before the next request (the required manual-clock test)', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(gentleState());
             const budget = new ComputeBudget(
@@ -85,10 +85,10 @@ describe('ComputeBudget', () => {
             expect(granted.isGranted()).toBe(true);
             await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(20000, true));
 
-            const deferred = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
+            const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
-            expect(deferred.isDeferred()).toBe(true);
-            expect(deferred.reason).toBe(DeferredReason.DutyCyclePause);
+            expect(answer.isWaiting()).toBe(true);
+            expect(answer.reason).toBe(WaitReason.CooldownPause);
             expect(pendingDurations(clock)).toEqual([20000]);
         });
 
@@ -106,13 +106,13 @@ describe('ComputeBudget', () => {
             await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
             await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(60000, true));
 
-            const deferred = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
+            const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
-            expect(deferred.isDeferred()).toBe(true);
-            expect(pendingDurations(clock)).toEqual([DutyPause.MAX_PAUSE_MS]);
+            expect(answer.isWaiting()).toBe(true);
+            expect(pendingDurations(clock)).toEqual([CooldownPause.MAX_PAUSE_MS]);
         });
 
-        it('a unit in the Normal regime defers the next request by 10 % of its duration', async () => {
+        it('a unit in the Normal regime waits 10 % of its duration before the next request', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(nominalState());
             const budget = new ComputeBudget(
@@ -126,13 +126,13 @@ describe('ComputeBudget', () => {
             await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
             await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(10000, true));
 
-            const deferred = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
+            const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
-            expect(deferred.isDeferred()).toBe(true);
+            expect(answer.isWaiting()).toBe(true);
             expect(pendingDurations(clock)).toEqual([1000]);
         });
 
-        it('the now budget never defers for a pause', async () => {
+        it('the now budget never waits for a pause', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(nominalState());
             const budget = new ComputeBudget(
@@ -155,7 +155,7 @@ describe('ComputeBudget', () => {
     });
 
     describe('the battery rules', () => {
-        it('a duty battery under the low level defers on the charger with the battery reason', async () => {
+        it('a duty battery under the low level waits on the charger with the battery reason', async () => {
             const signals = new FakeDeviceStateReader(
                 new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.1, roomyMemory()),
             );
@@ -169,11 +169,11 @@ describe('ComputeBudget', () => {
 
             const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
-            expect(answer.isDeferred()).toBe(true);
-            expect(answer.reason).toBe(DeferredReason.BatteryLow);
+            expect(answer.isWaiting()).toBe(true);
+            expect(answer.reason).toBe(WaitReason.BatteryLow);
         });
 
-        it('the now budget defers on the charger below the critical battery level', async () => {
+        it('the now budget waits on the charger below the critical battery level', async () => {
             const signals = new FakeDeviceStateReader(
                 new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.05, roomyMemory()),
             );
@@ -187,8 +187,8 @@ describe('ComputeBudget', () => {
 
             const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Now);
 
-            expect(answer.isDeferred()).toBe(true);
-            expect(answer.reason).toBe(DeferredReason.BatteryLow);
+            expect(answer.isWaiting()).toBe(true);
+            expect(answer.reason).toBe(WaitReason.BatteryLow);
         });
 
         it('the now budget ignores the battery level while charging', async () => {
@@ -227,7 +227,7 @@ describe('ComputeBudget', () => {
     });
 
     describe('the execution mode rules', () => {
-        it('an OnCharge item on battery defers without loading its model', async () => {
+        it('an OnCharge item on battery waits without loading its model', async () => {
             const loader = new CountingLoader();
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(nominalState());
@@ -241,8 +241,8 @@ describe('ComputeBudget', () => {
 
             const answer = await budget.askToRun(asrNeeds(), ExecutionMode.OnCharge);
 
-            expect(answer.isDeferred()).toBe(true);
-            expect(answer.reason).toBe(DeferredReason.ChargingRequired);
+            expect(answer.isWaiting()).toBe(true);
+            expect(answer.reason).toBe(WaitReason.ChargingRequired);
             expect(loader.nbLoadsPerModel.size).toBe(0);
             signals.plug();
             await answer.getRetryAfter();
@@ -259,8 +259,8 @@ describe('ComputeBudget', () => {
                 makeLogger(),
             );
 
-            const deferred = await budget.askToRun(asrNeeds(), ExecutionMode.OnCharge);
-            expect(deferred.isDeferred()).toBe(true);
+            const answer = await budget.askToRun(asrNeeds(), ExecutionMode.OnCharge);
+            expect(answer.isWaiting()).toBe(true);
             signals.plug();
 
             const granted = await budget.askToRun(asrNeeds(), ExecutionMode.OnCharge);
@@ -268,7 +268,7 @@ describe('ComputeBudget', () => {
             expect(granted.isGranted()).toBe(true);
         });
 
-        it('the QueueItem mode decides, not the needs: the same needs defer on OnCharge and run on Background', async () => {
+        it('the QueueItem mode decides, not the needs: the same needs wait on OnCharge and run on Background', async () => {
             const signals = new FakeDeviceStateReader(nominalState());
             const budget = new ComputeBudget(
                 signals,
@@ -278,9 +278,9 @@ describe('ComputeBudget', () => {
                 makeLogger(),
             );
 
-            const deferred = await budget.askToRun(asrNeeds(), ExecutionMode.OnCharge);
-            expect(deferred.isDeferred()).toBe(true);
-            expect(deferred.reason).toBe(DeferredReason.ChargingRequired);
+            const answer = await budget.askToRun(asrNeeds(), ExecutionMode.OnCharge);
+            expect(answer.isWaiting()).toBe(true);
+            expect(answer.reason).toBe(WaitReason.ChargingRequired);
 
             const granted = await budget.askToRun(asrNeeds(), ExecutionMode.Background);
 
@@ -302,7 +302,7 @@ describe('ComputeBudget', () => {
             expect(answer.isGranted()).toBe(true);
         });
 
-        it('a Live item outside a recording defers until the next session', async () => {
+        it('a Live item outside a recording waits until the next session', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(nominalState());
             const budget = new ComputeBudget(
@@ -315,8 +315,8 @@ describe('ComputeBudget', () => {
 
             const answer = await budget.askToRun(asrNeeds(), ExecutionMode.Live);
 
-            expect(answer.isDeferred()).toBe(true);
-            expect(answer.reason).toBe(DeferredReason.WaitingForRecording);
+            expect(answer.isWaiting()).toBe(true);
+            expect(answer.reason).toBe(WaitReason.WaitingForRecording);
             expect(pendingDurations(clock)).toEqual([30000]);
         });
 
@@ -339,7 +339,7 @@ describe('ComputeBudget', () => {
     });
 
     describe('the now rules', () => {
-        it('the now budget defers on cooling past a Severe-or-worse state', async () => {
+        it('the now budget waits on cooling past a Severe-or-worse state', async () => {
             const signals = new FakeDeviceStateReader(
                 new DeviceState(ThermalStatus.Severe, null, false, false, false, 1.0, roomyMemory()),
             );
@@ -353,8 +353,8 @@ describe('ComputeBudget', () => {
 
             const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Now);
 
-            expect(answer.isDeferred()).toBe(true);
-            expect(answer.reason).toBe(DeferredReason.ThermalSevereOrWorse);
+            expect(answer.isWaiting()).toBe(true);
+            expect(answer.reason).toBe(WaitReason.ThermalSevereOrWorse);
         });
 
         it('the now budget refuses while a recording is in progress', async () => {
@@ -399,7 +399,7 @@ describe('ComputeBudget', () => {
             expect(loader.nbLoadsPerModel.get('asr-model')).toBe(1);
         });
 
-        it('a known memory-short reading defers without loading the model', async () => {
+        it('a known memory-short reading waits without loading the model', async () => {
             const loader = new CountingLoader();
             const signals = new FakeDeviceStateReader(
                 new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, memoryOf(1_000_000_000)),
@@ -414,12 +414,12 @@ describe('ComputeBudget', () => {
 
             const answer = await budget.askToRun(asrNeeds(), ExecutionMode.Now);
 
-            expect(answer.isDeferred()).toBe(true);
-            expect(answer.reason).toBe(DeferredReason.MemoryInsufficient);
+            expect(answer.isWaiting()).toBe(true);
+            expect(answer.reason).toBe(WaitReason.MemoryInsufficient);
             expect(loader.nbLoadsPerModel.has('asr-model')).toBe(false);
         });
 
-        it('a model the loader reports unavailable defers with the retry delay', async () => {
+        it('a model the loader reports unavailable waits with the retry delay', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(nominalState());
             const budget = new ComputeBudget(
@@ -432,8 +432,8 @@ describe('ComputeBudget', () => {
 
             const answer = await budget.askToRun(asrNeeds(), ExecutionMode.Now);
 
-            expect(answer.isDeferred()).toBe(true);
-            expect(answer.reason).toBe(DeferredReason.ModelUnavailable);
+            expect(answer.isWaiting()).toBe(true);
+            expect(answer.reason).toBe(WaitReason.ModelUnavailable);
             expect(pendingDurations(clock)).toEqual([ComputeBudget.MEMORY_RETRY_DELAY_MS]);
         });
 
@@ -473,9 +473,9 @@ describe('ComputeBudget', () => {
             expect(grantedA.isGranted()).toBe(true);
 
             // while model-a is reserved, model-b does not fit and model-a must not be evicted to make room
-            const deferredB = await budget.askToRun(heavyRequirements(), ExecutionMode.Now);
-            expect(deferredB.isDeferred()).toBe(true);
-            expect(deferredB.reason).toBe(DeferredReason.MemoryInsufficient);
+            const answerB = await budget.askToRun(heavyRequirements(), ExecutionMode.Now);
+            expect(answerB.isWaiting()).toBe(true);
+            expect(answerB.reason).toBe(WaitReason.MemoryInsufficient);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
 
             // the reserve keeps model-a loaded: it re-grants without reloading
@@ -485,8 +485,8 @@ describe('ComputeBudget', () => {
 
             // after the report the reserve ends: model-b's demand evicts model-a
             await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(1000, true));
-            const deferredBAgain = await budget.askToRun(heavyRequirements(), ExecutionMode.Now);
-            expect(deferredBAgain.isDeferred()).toBe(true);
+            const answerBAgain = await budget.askToRun(heavyRequirements(), ExecutionMode.Now);
+            expect(answerBAgain.isWaiting()).toBe(true);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
 
             const grantedAAgain = await budget.askToRun(new StepNeeds({ modelId: 'model-a', estimatedRamBytes: 2_000_000_000, canUseAccelerator: false }), ExecutionMode.Now);

@@ -1,7 +1,7 @@
-import { DutyPause, Pace } from '@/Pipeline';
+import { CooldownPause, Pace } from '@/Pipeline';
 
-describe('DutyPause', () => {
-    const dutyPause = new DutyPause();
+describe('CooldownPause', () => {
+    const dutyPause = new CooldownPause();
 
     it('pauses gentle for the full duration of the last unit', () => {
         expect(dutyPause.getPauseAfter(Pace.Gentle, 20000)).toBe(20000);
@@ -12,7 +12,7 @@ describe('DutyPause', () => {
     });
 
     it('caps the pause at MAX_PAUSE_MS', () => {
-        expect(dutyPause.getPauseAfter(Pace.Gentle, 60000)).toBe(DutyPause.MAX_PAUSE_MS);
+        expect(dutyPause.getPauseAfter(Pace.Gentle, 60000)).toBe(CooldownPause.MAX_PAUSE_MS);
     });
 
     it('never waits on full', () => {

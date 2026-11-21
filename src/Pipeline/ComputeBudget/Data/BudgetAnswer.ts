@@ -1,17 +1,17 @@
 import { PipelineException } from '@/Exception';
-import type { ReservedModels } from '../ReservedModels';
+import type { ReservedModels } from '../../ModelLoading/ReservedModels';
 import type { ComputeTarget } from './ComputeTarget';
 
 /** The three possible outcomes of a budget request. */
 export enum AnswerKind {
     Granted = 'granted',
-    Deferred = 'deferred',
+    Waiting = 'waiting',
     Refused = 'refused',
 }
 
-/** Why a request was deferred: reason values serve the logs only, never a decision. */
-export enum DeferredReason {
-    DutyCyclePause = 'duty-cycle-pause',
+/** Why a request waits: reason values serve the logs only, never a decision. */
+export enum WaitReason {
+    CooldownPause = 'cooldown-pause',
     MemoryInsufficient = 'memory-insufficient',
     ModelUnavailable = 'model-unavailable',
     ChargingRequired = 'charging-required',
@@ -21,7 +21,7 @@ export enum DeferredReason {
     ThermalSevereOrWorse = 'thermal-severe-or-worse',
     ThermalModerateOrWorse = 'thermal-moderate-or-worse',
     ThermalLightOrWorse = 'thermal-light-or-worse',
-    ThermalHeadroomStrained = 'thermal-headroom-strained',
+    ThermalHeadroomLow = 'thermal-headroom-low',
     PowerSaverActive = 'power-saver-active',
 }
 
@@ -33,8 +33,8 @@ export enum RefusedReason {
 
 /**
  * BudgetAnswer - the guichet's answer to one unit request: granted (run on
- * the target with the reserved models), deferred (an until promise built by
- * the budget - duty-cycle pause, memory) or refused (the loop stops). The
+ * the target with the reserved models), waiting (an until promise built by
+ * the budget - cooldown pause, memory) or refused (the loop stops). The
  * worker reads the answer, never a device event.
  */
 export class BudgetAnswer {
@@ -42,7 +42,7 @@ export class BudgetAnswer {
         public readonly kind: AnswerKind,
         private readonly target: ComputeTarget | null,
         private readonly models: ReservedModels | null,
-        public readonly reason: DeferredReason | RefusedReason | null,
+        public readonly reason: WaitReason | RefusedReason | null,
         private readonly until: Promise<void> | null,
     ) {}
 
@@ -50,8 +50,8 @@ export class BudgetAnswer {
         return new BudgetAnswer(AnswerKind.Granted, target, models, null, null);
     }
 
-    public static deferred(reason: DeferredReason, until: Promise<void>): BudgetAnswer {
-        return new BudgetAnswer(AnswerKind.Deferred, null, null, reason, until);
+    public static waiting(reason: WaitReason, until: Promise<void>): BudgetAnswer {
+        return new BudgetAnswer(AnswerKind.Waiting, null, null, reason, until);
     }
 
     public static refused(reason: RefusedReason): BudgetAnswer {
@@ -62,8 +62,8 @@ export class BudgetAnswer {
         return this.kind === AnswerKind.Granted;
     }
 
-    public isDeferred(): boolean {
-        return this.kind === AnswerKind.Deferred;
+    public isWaiting(): boolean {
+        return this.kind === AnswerKind.Waiting;
     }
 
     public isRefused(): boolean {
@@ -88,7 +88,7 @@ export class BudgetAnswer {
 
     public getRetryAfter(): Promise<void> {
         if (this.until == null) {
-            throw new PipelineException('BudgetAnswer carries no until promise outside a deferred answer');
+            throw new PipelineException('BudgetAnswer carries no until promise outside a waiting answer');
         }
 
         return this.until;

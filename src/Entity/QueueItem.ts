@@ -238,7 +238,7 @@ export class QueueItem extends QueueItemSchema.class {
         this.setErrorMessage('');
     }
 
-    /** The claimed unit did not run (deferred or refused): back to Pending so
+    /** The claimed unit did not run (waiting or refused): back to Pending so
      * the next pick can claim it again - a claimed-but-not-run item would sit
      * invisible until the orphan reset. */
     public release(): void {

@@ -7,7 +7,7 @@ import { AbstractRepository } from './AbstractRepository';
  * SpokenPhraseRepository - owns the vad step's phrase map. Writes by time-slice
  * replacement: the phrases starting inside a slice are deleted, the new ones
  * inserted, in one Unit of Work — a re-detection that shifts bounds never
- * leaves stale or duplicated lines. The deferred pass writes phrase by phrase;
+ * leaves stale or duplicated lines. The background pass writes phrase by phrase;
  * the slice write is the live vad rewrite (lot e).
  */
 export class SpokenPhraseRepository extends AbstractRepository<SpokenPhrase> {
