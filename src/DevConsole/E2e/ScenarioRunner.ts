@@ -11,12 +11,15 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterRecorder } from '@/Service';
 import { HomeState } from '@/State/HomeState';
+import { Timer } from '@/Util/Timer';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
 import { AssertionResult } from './AssertionResult';
+import { CaptureAssertion } from './CaptureAssertion';
 import { E2eScenario } from './E2eScenario';
 import { EncoderFileHider } from './EncoderFileHider';
 import { FakeDeviceStateInstaller } from './FakeDeviceStateInstaller';
 import { GoldenReference } from './GoldenReference';
+import { RecordedFixture } from './RecordedFixture';
 import { ScenarioResult } from './ScenarioResult';
 import { ScenarioRunDirectory } from './ScenarioRunDirectory';
 import { TranscriptAssertion } from './TranscriptAssertion';
@@ -35,8 +38,10 @@ export class ScenarioRunner {
     private static readonly ENCODER_FILE = 'turbo_encode_xnnpack_8da8w-v2.pte';
     private static readonly PLAYBACK_SPEED_FAST = 10;
     private static readonly PLAYBACK_SPEED_REAL_TIME = 1;
-    /** Audio duration of the pushed WAV, declared as the session duration whatever the playback speed. */
+    /** Audio duration the fixture WAV carries; the replay spreads it over FIXTURE_AUDIO_MS / playbackSpeed. */
     private static readonly FIXTURE_AUDIO_MS = 64_680;
+    /** Wall-clock margin over the replay duration: the exhausted synthetic source returns 0 bytes, so the margin adds none. */
+    private static readonly CAPTURE_MARGIN_MS = 2000;
     /** Delay before the simulated condition is lifted, so the pipeline is already waiting on it. */
     private static readonly SIMULATION_LIFT_DELAY_MS = 2000;
     /** [TO CALIBRATE] Minimum scenario duration proving the thermal cool-down wait happened. */
@@ -53,9 +58,12 @@ export class ScenarioRunner {
     public async runCompleteTranscription(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.CompleteTranscription, async (runDirectory) => {
             const reference = await this.readGoldenReference();
-            const encounter = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
+            const fixture = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
 
-            return this.assertMatchesReference('complete', reference, encounter);
+            return [
+                ...fixture.prefixedAssertions('complete'),
+                ...(await this.assertMatchesReference('complete', reference, fixture.encounter)),
+            ];
         });
     }
 
@@ -63,8 +71,8 @@ export class ScenarioRunner {
     public async runSecondRecordingDuringDrain(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.SecondRecordingDuringDrain, async (runDirectory) => {
             const reference = await this.readGoldenReference();
-            let first: Encounter | null = null;
-            let second: Encounter | null = null;
+            let first: RecordedFixture | null = null;
+            let second: RecordedFixture | null = null;
 
             const nbUnits = await this.countProcessedUnits(async () => {
                 first = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_FAST);
@@ -72,10 +80,14 @@ export class ScenarioRunner {
                 await Container.get(PipelineLifecycle).whenIdle();
             });
             runDirectory.recordMetric('nb_units', nbUnits, 'count');
+            const firstFixture = ScenarioRunner.requireFixture(first);
+            const secondFixture = ScenarioRunner.requireFixture(second);
 
             return [
-                ...(await this.assertMatchesReference('firstRecording', reference, ScenarioRunner.requireEncounter(first))),
-                ...(await this.assertMatchesReference('secondRecording', reference, ScenarioRunner.requireEncounter(second))),
+                ...firstFixture.prefixedAssertions('firstRecording'),
+                ...secondFixture.prefixedAssertions('secondRecording'),
+                ...(await this.assertMatchesReference('firstRecording', reference, firstFixture.encounter)),
+                ...(await this.assertMatchesReference('secondRecording', reference, secondFixture.encounter)),
             ];
         });
     }
@@ -85,23 +97,25 @@ export class ScenarioRunner {
         return this.runScenario(E2eScenario.ModelUnavailable, async (runDirectory) => {
             const reference = await this.readGoldenReference();
             const hider = new EncoderFileHider(ScenarioRunner.getEncoderPath());
-            let encounter: Encounter | null = null;
+            let fixture: RecordedFixture | null = null;
             let wasHiddenDuringRun = false;
 
             await hider.runWhileHidden(async () => {
                 const nbUnits = await this.countProcessedUnits(async () => {
-                    encounter = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_FAST);
+                    fixture = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_FAST);
                     wasHiddenDuringRun = await hider.isHidden();
                     await Container.get(PipelineLifecycle).whenIdle();
                 });
                 runDirectory.recordMetric('nb_units', nbUnits, 'count');
             });
 
-            const processed = ScenarioRunner.requireEncounter(encounter);
+            const fixtureRecorded = ScenarioRunner.requireFixture(fixture);
+            const processed = fixtureRecorded.encounter;
             const queueItems = await this.queueItemRepository.findByEncounter(processed.getUuid());
             const nbFailed = queueItems.filter((item) => item.getStatus() === QueueItemStatus.Failed).length;
 
             return [
+                ...fixtureRecorded.prefixedAssertions('modelUnavailable'),
                 ...(await this.assertMatchesReference('modelUnavailable', reference, processed)),
                 new AssertionResult(
                     'encoderHiddenDuringRun',
@@ -129,11 +143,12 @@ export class ScenarioRunner {
                 fake.simulateThermalStatus(ThermalStatus.Severe);
                 ScenarioRunner.runAfterDelay(() => fake.clearSimulation());
 
-                const encounter = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
+                const fixture = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
                 const waitedMs = Date.now() - startedAtMs;
 
                 return [
-                    ...(await this.assertMatchesReference('thermalWait', reference, encounter)),
+                    ...fixture.prefixedAssertions('thermalWait'),
+                    ...(await this.assertMatchesReference('thermalWait', reference, fixture.encounter)),
                     new AssertionResult(
                         'coolDownWaitObserved',
                         waitedMs >= ScenarioRunner.MIN_THERMAL_WAIT_MS,
@@ -153,9 +168,12 @@ export class ScenarioRunner {
                 fake.simulateBatteryLevel(ScenarioRunner.LOW_BATTERY_LEVEL);
                 ScenarioRunner.runAfterDelay(() => fake.simulateChargerPlugged());
 
-                const encounter = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
+                const fixture = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
 
-                return this.assertMatchesReference('chargingWait', reference, encounter);
+                return [
+                    ...fixture.prefixedAssertions('chargingWait'),
+                    ...(await this.assertMatchesReference('chargingWait', reference, fixture.encounter)),
+                ];
             });
         });
     }
@@ -181,24 +199,25 @@ export class ScenarioRunner {
     }
 
     /** Records the fixture, waits until the queue is processed, and records the processed unit count. */
-    private async recordAndProcess(runDirectory: ScenarioRunDirectory, playbackSpeed: number): Promise<Encounter> {
-        let encounter: Encounter | null = null;
+    private async recordAndProcess(runDirectory: ScenarioRunDirectory, playbackSpeed: number): Promise<RecordedFixture> {
+        let fixture: RecordedFixture | null = null;
         const nbUnits = await this.countProcessedUnits(async () => {
-            encounter = await this.recordFixture(playbackSpeed);
+            fixture = await this.recordFixture(playbackSpeed);
             await Container.get(PipelineLifecycle).whenIdle();
         });
         runDirectory.recordMetric('nb_units', nbUnits, 'count');
 
-        return ScenarioRunner.requireEncounter(encounter);
+        return ScenarioRunner.requireFixture(fixture);
     }
 
     /** Plays the fixture WAV through the synthetic microphone into a real recording session. */
-    private async recordFixture(playbackSpeed: number): Promise<Encounter> {
+    private async recordFixture(playbackSpeed: number): Promise<RecordedFixture> {
         await SecureRecorder.installSyntheticMicrophone(ScenarioRunner.getDocumentsPath(ScenarioRunner.FIXTURE_WAV_FILE), playbackSpeed);
         const recorder = Container.get(EncounterRecorder);
         try {
             const encounterUuid = await recorder.start();
-            await recorder.stop(ScenarioRunner.FIXTURE_AUDIO_MS);
+            await Timer.sleep(ScenarioRunner.captureWallMs(playbackSpeed));
+            await recorder.stop();
             const encounter = await this.encounterRepository.findOne({ uuid: encounterUuid });
             if (encounter == null) {
                 throw new E2eScenarioException(
@@ -207,10 +226,24 @@ export class ScenarioRunner {
                 );
             }
 
-            return encounter;
+            return new RecordedFixture(encounter, await this.assertCaptureMatchesFixture(encounter));
         } finally {
             await SecureRecorder.uninstallSyntheticMicrophone();
         }
+    }
+
+    /** Wall time the replay needs at this speed, plus a margin: the exhausted synthetic source returns 0 bytes. */
+    private static captureWallMs(playbackSpeed: number): number {
+        return ScenarioRunner.FIXTURE_AUDIO_MS / playbackSpeed + ScenarioRunner.CAPTURE_MARGIN_MS;
+    }
+
+    /** The decrypted capture must equal the fixture WAV data channel exactly: size and SHA-256. */
+    private async assertCaptureMatchesFixture(encounter: Encounter): Promise<AssertionResult[]> {
+        const wavPath = ScenarioRunner.getDocumentsPath(ScenarioRunner.FIXTURE_WAV_FILE);
+        const expectedPcm = await CaptureAssertion.readFixturePcm(wavPath);
+        const capturedChunks = await CaptureAssertion.decryptRecordings(encounter.getEncryptedAudioPaths());
+
+        return new CaptureAssertion(expectedPcm, capturedChunks).evaluate();
     }
 
     private async countProcessedUnits(action: () => Promise<void>): Promise<number> {
@@ -276,12 +309,12 @@ export class ScenarioRunner {
             });
     }
 
-    private static requireEncounter(encounter: Encounter | null): Encounter {
-        if (encounter == null) {
-            throw new E2eScenarioException('The scenario produced no encounter', 'ENCOUNTER_NOT_PERSISTED');
+    private static requireFixture(fixture: RecordedFixture | null): RecordedFixture {
+        if (fixture == null) {
+            throw new E2eScenarioException('The scenario recorded no fixture', 'RECORDING_NOT_PERSISTED');
         }
 
-        return encounter;
+        return fixture;
     }
 
     private static isEncoderPresent(): boolean {
