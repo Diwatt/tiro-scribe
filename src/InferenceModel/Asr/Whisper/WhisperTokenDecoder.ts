@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { AsrException } from '@/Exception';
 
 /**
- * WhisperTextDecoder - byte-level BPE decoder of an exported Whisper model,
+ * WhisperTokenDecoder - byte-level BPE decoder of an exported Whisper model,
  * read from its own files (vocab.json + added_tokens.json) instead of a
  * borrowed vocabulary: Whisper encodes text as raw UTF-8 bytes (GPT-2 byte
  * alphabet), so accented French survives where a SentencePiece vocabulary
@@ -10,7 +10,7 @@ import { AsrException } from '@/Exception';
  * nothing — the decode loop consumes them itself. Encoding stays unused: the
  * transcribe prompt is pure special-token ids.
  */
-export class WhisperTextDecoder {
+export class WhisperTokenDecoder {
     private static readonly VOCAB_SCHEMA = z.record(z.string(), z.number());
     private static readonly ADDED_TOKENS_SCHEMA = z.record(z.string(), z.number());
     private static readonly REPLACEMENT_CHARACTER = '\uFFFD';
@@ -21,9 +21,9 @@ export class WhisperTextDecoder {
         private readonly byteByCharacter: Readonly<Record<string, number>>,
     ) {}
 
-    public static fromAssets(vocab: unknown, addedTokens: unknown): WhisperTextDecoder {
-        const parsedVocab = WhisperTextDecoder.VOCAB_SCHEMA.parse(vocab);
-        const parsedAdded = WhisperTextDecoder.ADDED_TOKENS_SCHEMA.parse(addedTokens);
+    public static fromAssets(vocab: unknown, addedTokens: unknown): WhisperTokenDecoder {
+        const parsedVocab = WhisperTokenDecoder.VOCAB_SCHEMA.parse(vocab);
+        const parsedAdded = WhisperTokenDecoder.ADDED_TOKENS_SCHEMA.parse(addedTokens);
         const tokenById: Record<number, string> = {};
         for (const [token, id] of Object.entries(parsedVocab)) {
             tokenById[id] = token;
@@ -33,7 +33,7 @@ export class WhisperTextDecoder {
             addedContentById[id] = content;
         }
 
-        return new WhisperTextDecoder(tokenById, addedContentById, WhisperTextDecoder.buildByteByCharacter());
+        return new WhisperTokenDecoder(tokenById, addedContentById, WhisperTokenDecoder.buildByteByCharacter());
     }
 
     public decode(tokenIds: readonly number[]): string {
@@ -101,15 +101,15 @@ export class WhisperTextDecoder {
         let index = 0;
         while (index < bytes.length) {
             const first = bytes[index];
-            const nbBytes = WhisperTextDecoder.getNbBytesOfSequence(first);
+            const nbBytes = WhisperTokenDecoder.getNbBytesOfSequence(first);
             if (nbBytes === 0 || index + nbBytes > bytes.length) {
-                decoded += WhisperTextDecoder.REPLACEMENT_CHARACTER;
+                decoded += WhisperTokenDecoder.REPLACEMENT_CHARACTER;
                 index += 1;
                 continue;
             }
-            const codePoint = WhisperTextDecoder.codePoint(bytes, index, nbBytes);
+            const codePoint = WhisperTokenDecoder.codePoint(bytes, index, nbBytes);
             if (codePoint === null) {
-                decoded += WhisperTextDecoder.REPLACEMENT_CHARACTER;
+                decoded += WhisperTokenDecoder.REPLACEMENT_CHARACTER;
                 index += 1;
                 continue;
             }

@@ -1,7 +1,7 @@
 import { WhisperTurboRunner } from '@/DevConsole/Benchmark/WhisperTurboRunner';
 import type { AppLogger } from '@/Core/AppLogger';
 import { ExecuTorchException } from '@/Exception';
-import { TimestampsMode, TokenRules, WhisperModelSettings } from '@/InferenceModel/Asr';
+import { TimestampsMode, NextTokenRules, WhisperModelSettings } from '@/InferenceModel/Asr';
 import { ExecuTorchDimension } from '@/InferenceModel/ExecuTorch/ExecuTorchDimension';
 import { ExecuTorchParameter } from '@/InferenceModel/ExecuTorch/ExecuTorchParameter';
 import { ExecuTorchProgram } from '@/InferenceModel/ExecuTorch/ExecuTorchProgram';
@@ -186,7 +186,7 @@ const createRunner = (backend: FakeBackend, suppressTokens: readonly number[] = 
     return new WhisperTurboRunner(
         backend,
         { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
-        new TokenRules(modelSettings),
+        new NextTokenRules(modelSettings),
     );
 };
 

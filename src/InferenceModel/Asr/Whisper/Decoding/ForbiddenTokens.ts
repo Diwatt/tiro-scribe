@@ -1,4 +1,4 @@
-import type { WhisperModelSettings } from './WhisperModelSettings';
+import type { WhisperModelSettings } from '../WhisperModelSettings';
 
 /**
  * ForbiddenTokens – The tokens Whisper must never emit: the config list
@@ -19,13 +19,13 @@ export class ForbiddenTokens {
     /** The lookup of the permanently suppressed tokens, read directly inside
      * the rules scan (a method call per id would dominate the pass). Built
      * once per engine; nbTokens sizes it on the first call. */
-    public suppressLookupFor(nbTokens: number): Uint8Array {
+    public getSuppressedTokenLookup(nbTokens: number): Uint8Array {
         return this.requireSuppressLookup(nbTokens);
     }
 
     /** The same for the first-step list (a blank and EOS): consulted only on
      * the first generated step. */
-    public beginSuppressLookupFor(nbTokens: number): Uint8Array {
+    public getBeginSuppressedTokenLookup(nbTokens: number): Uint8Array {
         return this.requireBeginSuppressLookup(nbTokens);
     }
 

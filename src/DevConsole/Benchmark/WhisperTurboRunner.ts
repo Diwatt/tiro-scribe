@@ -1,7 +1,7 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { ExecuTorchException } from '@/Exception';
-import type { TokenRules } from '@/InferenceModel/Asr';
-import { TimestampsMode, TokenScores } from '@/InferenceModel/Asr';
+import type { NextTokenRules } from '@/InferenceModel/Asr';
+import { TimestampsMode, NextTokenScores } from '@/InferenceModel/Asr';
 import type {
     ExecuTorchBackend,
     ExecuTorchDType,
@@ -50,7 +50,7 @@ export class WhisperTurboRunner {
     public constructor(
         private readonly backend: ExecuTorchBackend,
         private readonly logger: AppLogger,
-        private readonly tokenRules: TokenRules,
+        private readonly tokenRules: NextTokenRules,
     ) {}
 
     public async load(encoderPath: string, statePath: string): Promise<number> {
@@ -269,7 +269,7 @@ export class WhisperTurboRunner {
         );
         this.stepDurationsMs.push(performance.now() - startedAtMs);
 
-        const scores = new TokenScores(this.readFloat32(scoresTensor, WhisperTurboRunner.STEP_METHOD));
+        const scores = new NextTokenScores(this.readFloat32(scoresTensor, WhisperTurboRunner.STEP_METHOD));
         tokenTensor.dispose();
         positionTensor.dispose();
         writeMaskTensor.dispose();
