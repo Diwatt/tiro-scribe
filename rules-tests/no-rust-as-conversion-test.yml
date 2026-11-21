@@ -3,6 +3,9 @@ valid:
   - "const duration = sampleSpan.getDurationMs();"
   - "const config = settings as RecordingConfig;"
   - "const frozen = values as const;"
+  - "const totalMinutes = duration.asMinutes();"
 invalid:
-  - "class SampleSpan { asMs() { return 0; } }"
-  - "const milliseconds = asMs(sampleSpan);"
+  - "class SampleSpan { public asMs(): number { return 0; } }"
+  - "interface SpanOptions { asMs: number; }"
+  - "function asMs(span: SampleSpan): number { return 0; }"
+  - "const asMs = (span: SampleSpan): number => 0;"
