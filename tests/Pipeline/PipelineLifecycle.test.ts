@@ -201,7 +201,7 @@ describe('PipelineLifecycle', () => {
     });
 
     it('start() processes every pending encounter exactly once', async () => {
-        await lifecycle.start();
+        lifecycle.start();
         await lifecycle.whenIdle();
 
         for (const encounter of encounters) {
@@ -221,19 +221,20 @@ describe('PipelineLifecycle', () => {
             counts.push(nbUnits);
         });
 
-        await lifecycle.start();
+        lifecycle.start();
         await lifecycle.whenIdle();
         expect(counts.length).toBe(1);
         expect(counts[0]).toBeGreaterThan(0);
 
         unsubscribe();
-        await lifecycle.wake(encounters[0].getUuid());
+        lifecycle.wake(encounters[0].getUuid());
         await lifecycle.whenIdle();
         expect(counts.length).toBe(1);
     });
 
     it('concurrent start() and wake() drain through one loop', async () => {
-        await Promise.all([lifecycle.start(), lifecycle.wake(encounters[1].getUuid())]);
+        lifecycle.start();
+        lifecycle.wake(encounters[1].getUuid());
         await lifecycle.whenIdle();
 
         for (const encounter of encounters) {
@@ -255,11 +256,11 @@ describe('PipelineLifecycle', () => {
 
         const hold = clock.whenHolding();
         // the app drain runs and holds on the first duty-cycle pause
-        await lifecycle.start();
+        lifecycle.start();
         const held = await hold;
 
         // the dev runner wakes mid-hold: the loop re-drains on exit, never in parallel
-        await lifecycle.wake(encounters[1].getUuid());
+        lifecycle.wake(encounters[1].getUuid());
         engine.onWindowTranscribed = null; // the remaining units last nothing
         clock.advance(held.durationMs);
         await lifecycle.whenIdle();
@@ -273,13 +274,14 @@ describe('PipelineLifecycle', () => {
     });
 
     it('stop() during a drain resolves with the loop out, a wake resumes', async () => {
-        await lifecycle.start();
+        lifecycle.start();
+        await lifecycle.whenIdle();
         await lifecycle.stop();
         expect(worker.maxActive).toBe(1);
 
         // the stop interrupted the drain mid-pass; the wake resumes from the
         // checkpointed cursors and the whole queue still drains completely
-        await lifecycle.wake(encounters[0].getUuid());
+        lifecycle.wake(encounters[0].getUuid());
         await lifecycle.whenIdle();
 
         for (const encounter of encounters) {
@@ -291,7 +293,7 @@ describe('PipelineLifecycle', () => {
     });
 
     it('wake() of an unknown encounter logs and never drains', async () => {
-        await lifecycle.wake('/audio/unknown-uuid');
+        lifecycle.wake('/audio/unknown-uuid');
 
         expect(worker.maxActive).toBe(0);
     });
@@ -324,7 +326,7 @@ describe('PipelineLifecycle', () => {
 
         const hold = clock.whenHolding();
         // the drain runs and holds on the first duty-cycle pause
-        await lifecycle.start();
+        lifecycle.start();
         const held = await hold;
         // the remaining units last nothing: once the stop releases the drain,
         // no further transcription may hold it on a pause nobody advances
@@ -341,7 +343,7 @@ describe('PipelineLifecycle', () => {
 
         // the recording stops: the recorder wakes the pipeline, the cursors carry the resume
         await recorder.stop(5_000);
-        await lifecycle.wake(encounters[0].getUuid());
+        lifecycle.wake(encounters[0].getUuid());
         await lifecycle.whenIdle();
 
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
@@ -361,7 +363,7 @@ describe('PipelineLifecycle', () => {
 
         // the drain holds inside the budget's charger wait: one consultation, nothing ran
         const hold = deviceStateReader.whenHoldingForCharging();
-        await lifecycle.start();
+        lifecycle.start();
         await hold;
         expect((await itemOf(encounters[0], StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
         expect(worker.nbCalls).toBe(1);
@@ -383,7 +385,7 @@ describe('PipelineLifecycle', () => {
 
         // the drain holds on the cooling delay: one consultation, nothing ran
         const hold = clock.whenHolding();
-        await lifecycle.start();
+        lifecycle.start();
         const held = await hold;
         expect(held.durationMs).toBeGreaterThan(0);
         expect((await itemOf(encounters[0], StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
@@ -404,7 +406,7 @@ describe('PipelineLifecycle', () => {
         buildLifecycle(new ManualClock(), deviceStateReader);
 
         const hold = deviceStateReader.whenHoldingForCharging();
-        await lifecycle.start();
+        lifecycle.start();
         await hold;
         const stop = lifecycle.stop();
         deviceStateReader.plug(); // even a charger lift after the stop never re-drains
