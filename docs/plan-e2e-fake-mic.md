@@ -1,0 +1,203 @@
+# Plan — E2E du pipeline branché, piloté par un faux micro
+
+Statut : conception corrigée (relecture F. du 21/11), en attente du go
+d'implémentation. Audio de l'oracle : `podcast_16k.wav` (jamais d'audio
+clinique). Le pipeline entier est le chemin réel ; seules deux sources mentent,
+toutes deux exclues des builds release : le micro (natif, §1) et l'état du
+téléphone (TS, §2-e).
+
+## 0. Oracle — fenêtres, extrait court, référence
+
+Vérifié dans le code et les fixtures :
+- `WindowingStep` fait 1 phrase VAD → 1 fenêtre ASR ; les fenêtres se jouent
+  sur `VadStep` (Silero) → `AudioCutter` (policy `forAsr(30_000)`, coupes
+  calibrées sur ce même fixture).
+- `podcast_16k.wav` : `pcm_s16le`, 16 kHz, mono, 16 bits — **exactement le
+  format du flux micro** (AudioRecord/AVAudioEngine 16 bits LE). 625,37 s.
+  Le faux micro pousse les octets bruts du canal data du WAV **sans
+  re-encodage** ; la conversion int16→float32 passe par le même
+  `PcmSampleConverter` que le chemin réel. Un écart de conversion ne peut donc
+  pas venir du lot : c'est la condition pour que l'oracle tienne.
+- Manifest v3 (`windows.json`) : bornes exactes par fenêtre. w03 finit à
+  **64 552 ms**.
+- L'égalité des 27 fenêtres exige d'exécuter le VAD natif sur le flux chiffré :
+  impossible sous jest, prouvable seulement au premier run réel.
+
+**Extrait court pour la logique (émulateur).** L'accélération ne joue que sur
+l'enregistrement : Whisper décode à son rythme partout. Sur l'émulateur, le
+podcast complet coûterait des dizaines de minutes par scénario. Les scénarios
+(a)–(e) tournent donc sur un **extrait coupé à une frontière v3** : les
+samples `[0, fin de w03)` du podcast, plus un tampon de silence court qui
+permet à la phrase 3 de se fermer par le gap (comme dans le run complet) sans
+ouvrir de fenêtre 4 — la borne exacte est fixée à l'implémentation depuis le
+manifest (`endMs(w03)` + tampon, en restant avant `startMs(w04)`). L'oracle
+devient : **3 fenêtres, bornes identiques au manifest, tokens identiques à
+lotsplit2 sur ces 3 fenêtres** (0 diff). La coupe est une préparation de
+fixture (ffmpeg, samples exacts), pas du code d'app.
+
+**Oracle principal** — au premier run de (a) sur l'extrait : comptage 3 +
+identité des fenêtres puis tokens. **Oracle de repli** si la segmentation
+diverge : WER du texte vs `mac_reference_v3.json` (référence 2,77 %) et
+rapport de l'écart à F. avant d'aller plus loin.
+
+## 1. Faux micro natif (secure-recorder)
+
+**Ce qui change.** Une classe isomorphe Kotlin + Swift (`SyntheticMicrophone`)
+dans le module `secure-recorder` : lit le WAV poussé sur l'appareil
+(`files/e2e/…` via `adb push`, jamais dans le bundle) et pousse ses
+échantillons dans la même callback de capture que le micro, vers le même
+`EncryptionStream` → `.dat` au format identique. Deux cadences : temps réel et
+accélérée (facteur entier, par ex. ×10).
+
+**Sélection sans code de prod.** Le choix se fait **côté natif** : une méthode
+debug-only du module, `useSyntheticSource(path, speedFactor)` (et
+`clearSyntheticSource()`), absente du protocole release. La carte DevConsole
+l'appelle **avant** `EncounterRecorder.start()` et la remet à zéro **après**
+(au `finally`). Aucune branche dans `EncounterRecorder`, aucune trace dans le
+TS de production : le chemin JS de prod ne sait rien du faux micro ; les
+prochains `start()` natifs lisent le fichier au lieu du micro, tout le reste
+(Session, chunks, chiffrement) est inchangé. Invariant oracle : la cadence ne
+change pas les octets poussés → ni le chunking déchiffré, ni le VAD, ni les
+tokens.
+
+**Sécurité (bloquant).** Le fichier source n'est **pas membre des cibles
+release** : exclus du `sourceSets` debug-only côté Gradle, retiré de la cible
+app côté Xcode (membre de compilation Debug uniquement) — une exclusion de
+build, pas un `if`. Preuve de build versionnée : un script qui construit la
+release et démontre l'absence du symbole `SyntheticMicrophone` du binaire.
+
+**Tests.** Suite native du module : le faux micro alimente
+l'`EncryptionStream` → le `.dat` re-déchiffré séquentiellement restitue
+exactement les échantillons du WAV (un test Kotlin, un test Swift — lancer via
+`pnpm heavy`). Côté TS, un mock du module dans jest (le chemin TS ne connaît
+que l'interface `SecureRecorder`).
+
+**Fini quand.** Un enregistrement lancé par `EncounterRecorder.start()` avec
+le faux micro produit un `.dat` dont la restitution est exacte ; la release ne
+contient pas la classe ; `clearSyntheticSource()` rend le micro réel.
+
+## 2. Carte DevConsole « E2E pipeline » — scénarios et verdicts
+
+**Ce qui change.** Une carte `E2ePipeline` dans `src/DevConsole/` (boundary
+existante : rien hors `src/DevConsole` n'importe le dev, entrée unique
+`app/dev-console.tsx`). Un bouton par scénario ; chaque scénario est une
+orchestration TS qui pilote le chemin réel — `useSyntheticSource` puis
+`EncounterRecorder.start/stop`, `PipelineLifecycle`, le catalogue de modèles —
+et écrit dans `files/e2e/<run-id>/` : `metrics.jsonl` (bench-metrics-v1) +
+`verdict.json` (assertions machine, lisible par le script Argent). La fin se
+détecte par `lifecycle.whenIdle()` — jamais par sondage.
+
+- **(a)** Séance complète sur l'extrait, accéléré ×10 : verdict = 3 fenêtres,
+  0 diff tokens, statuts accueil (`HomeState`) et fiche (`QueueStatus`
+  « transcrite ») corrects.
+- **(b)** Temps réel : la séance 1 démarre accélérée (le drain tourne vite),
+  la séance 2 démarre **pendant le drain** en temps réel →
+  `pauseForRecording()` ; fin de séance → `wake` → reprise au curseur ;
+  verdict = indexes de fenêtres uniques (aucun doublon), tokens identiques.
+- **(c)** Kill pendant le traitement : le script Argent force-stop l'app en
+  plein drain puis relance ; **le relancement retombe sur l'écran de
+  déverrouillage — le YAML redéverrouille avec le secret** ; reprise par les
+  curseurs ; verdict = transcript identique au run de référence (a).
+- **(d)** Modèle absent : la carte déplace le `.pte` → le loader signale
+  l'indisponibilité → `DeferredReason.ModelUnavailable` (chemin déjà
+  implémenté : Deferred sans consommer de retry) ; verdict = 0 `Failed`,
+  `nbRetries` inchangé. **La restauration du `.pte` se fait dans un `finally`**
+  même si le scénario échoue — **un test jest le prouve** (le scénario en
+  échec simulé laisse le fichier en place). Restauration → drain jusqu'à Idle.
+- **(e)** État du téléphone simulé — voir §3 pour l'injection. Thermique
+  Severe → attente de cooling puis reprise ; batterie sous seuil → attente
+  chargeur ; branchement → reprise.
+
+**Durées estimées sur l'émulateur Pixel 8** (à confirmer au premier run ;
+RTF émulateur observé 0,28–0,72 sur les benchs) :
+(a) ~2–4 min ; (b) ~3–6 min ; (c) ~4–7 min ; (d) ~3–5 min ; (e) ~4–7 min.
+Le podcast complet est réservé aux mesures Pixel (§4) : ~20–25 min.
+
+**Tests jest.** La logique de verdict est du code public comme un autre :
+comptage de fenêtres, unicités d'index, diff de tokens contre la référence
+sont des méthodes de classes dédiées (comparées à des fixtures JSON
+miniatures), testées unitairement en jest — pas seulement exercées par les
+scénarios.
+
+**Fini quand.** Les 5 verdicts sont verts sur l'émulateur ; `metrics.jsonl` +
+`verdict.json` produits pour chaque run ; les tests jest de la logique de
+verdict sont verts.
+
+## 3. Scénario (e) — l'injection du DeviceStateReader de dev
+
+**Le problème.** Le budget reçoit `SystemDeviceStateReader` du conteneur au
+boot, bien avant la DevConsole, et le tient en `readonly`. Le conteneur cache
+les instances ; `register(key, factory)` écrase la factory **et** purge
+l'instance en cache — mais ne touche pas les singletons déjà construits qui
+tiennent le lecteur.
+
+**Le mécanisme (tout dans `src/DevConsole`, zéro trace en prod).** Un helper
+de la carte, `installFakeDeviceState()` :
+1. `lifecycle.stop()` — plus aucun drain, plus de lecture d'état en vol.
+2. `Container.register(SystemDeviceStateReader, () => fakeFactory())` — le
+   fake enveloppe un vrai `SystemDeviceStateReader` (construit à la main, même
+   pattern que les tests) et ne simule que les axes demandés (thermique,
+   batterie, chargeur) ; le reste délègue au réel.
+3. Reconstruction de la chaîne qui tient le lecteur — **sans dupliquer les
+   factories** : `Container.renew(ComputeBudget)` → `renew(PipelineWorker)` →
+   `renew(PipelineLifecycle)` → `renew(HomeState)` (et `EncounterRecorder`).
+   Chaque `renew` purge le cache de la clé et re-résout avec **la factory en
+   place** (celle du fichier de la classe) : le nouveau budget se construit
+   avec le fake, le nouveau lifecycle avec le nouveau budget, etc.
+4. Relance : `lifecycle.start()` sur le lifecycle reconstruit.
+À la fin du scénario, `restoreRealDeviceState()` refait 2–4 avec la factory
+du réel et redémarre — dans un `finally`, comme (d).
+
+**La ligne de socle (déclarée, cf. demande de F.).** Une seule addition :
+`Container.renew(key)` (~4 lignes, additive, sans branche dev) — purge le
+cache de la clé et re-résout avec la factory enregistrée. C'est la seule chose
+que le lot ajoute au socle ; tout le reste (budget, worker, lifecycle, boot,
+états) est inchangé. Le fichier du fake vit dans `DevConsole/` : absent du
+bundle release (vérification du bundle, même exigence que la preuve de build
+natif).
+
+**Tests.** Jest : le helper reconstruit la chaîne et le budget résout le fake ;
+la restauration rend le réel ; les transitions d'attente/reprise sont déjà
+couvertes par `PipelineLifecycle.test.ts` (ManualClock).
+
+## 4. Mesures — bench-metrics-v1 (Pixel, podcast complet)
+
+Un `JsFreezeProbe` (TS, DevConsole) : heartbeat périodique sur le fil JS,
+drift mesuré entre la période attendue et l'écart réel, distribution émise en
+médiane et p95 pendant les phases de traitement. Le run de mesure émet :
+`rtf` global et par fenêtre, durées par phase (`PipelineTimings` :
+decrypt/convert/vad/cut/asr), `js_freeze_p50_ms`, `js_freeze_p95_ms`.
+`VmHWM` + threads viennent de l'hôte (`pnpm dev mem`), pas de l'app — comme
+les benchs T1. Protocole Pixel : processus frais, batterie < 30 °C
+(`pnpm dev cool`). Les chiffres émulateur restent étiquetés « logique », non
+comparables aux benchs device. C'est la donnée qui tranchera l'urgence du
+worklet.
+
+**Fini quand.** Un run Pixel émet un `metrics.jsonl` complet, requêtable en
+DuckDB avec les recettes existantes.
+
+## 5. Automatisation Argent
+
+La compétence `argent-create-e2e` est chargée **avant** la première action dans
+l'app (l'enregistrement d'un test n'est pas rétroactif). Un e2e par scénario :
+boot émulateur → lancement → déverrouillage par
+`{{secret:ARGENT_SECRET_DEV_UNLOCK}}` (tapé via l'outil keyboard, la valeur
+n'entre jamais dans la conversation) → DevConsole → bouton du scénario →
+`await-ui-element` sur le verdict → pull des artifacts → comparaison DuckDB vs
+référence. Scénario (c) : force-stop par l'outil, relance, **redéverrouillage
+par le secret**, puis lecture du verdict. Le Pixel sert aux runs de mesure
+(pilotés), l'émulateur aux e2e de logique rejouables.
+
+**Fini quand.** Les e2e (a) et (d) se rejouent verts depuis le YAML ; (b), (c),
+(e) rejouables (c inclut l'étape force-stop + redéverrouillage, documentée
+dans le YAML).
+
+## Ordre des commits
+
+1. Faux micro natif + suites natives + preuve d'exclusion release.
+2. `Container.renew` (la seule addition au socle) + carte E2E + scénarios
+   (a)–(e) + `FakeDeviceStateReader` + verdicts + leurs tests jest.
+3. Mesures (`JsFreezeProbe` + métriques du scénario a).
+4. e2e Argent (compétence chargée au préalable) — l'oracle est vérifié au
+   premier run de (a) : comptage et identité des fenêtres avant toute
+   comparaison de tokens.
