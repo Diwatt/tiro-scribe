@@ -74,9 +74,9 @@ export class EncounterDetailDisplay {
     }
 
     /** The minutes a duration spans: the plugin's format reads modulo (61 min
-     * reads 01), so the total comes from the hours. */
+     * reads 01), so the total comes from asMinutes(). */
     private minutesOf(total: Duration): number {
-        return total.hours() * 60 + total.minutes();
+        return Math.floor(total.asMinutes());
     }
 
     private formatTurnTime(startTimeMs: number): string {
