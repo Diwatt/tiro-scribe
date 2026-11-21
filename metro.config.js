@@ -21,6 +21,13 @@ config.resolver.assetExts.push('onnx', 'ort');
 // Only wrap with Storybook when explicitly enabled
 const isStorybookEnabled = process.env.STORYBOOK_ENABLED === 'true';
 
+// The dev console ships only in dev bundling: production bundling (expo
+// export, release native builds) blocks the route file entirely, so no dev
+// tooling reaches the bundle (proved by pnpm proof:bundle).
+if (process.env.NODE_ENV === 'production') {
+    config.resolver.blockList = [new RegExp('app/dev-console\\.tsx$')];
+}
+
 if (isStorybookEnabled) {
     const { withStorybook } = require('@storybook/react-native/metro/withStorybook');
     module.exports = withStorybook(config, {
