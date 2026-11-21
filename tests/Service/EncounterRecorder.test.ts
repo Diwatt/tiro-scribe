@@ -6,6 +6,7 @@
  */
 
 import { SecureRecorder } from 'secure-recorder';
+import type { RecordedAudio } from 'secure-recorder';
 import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
@@ -30,9 +31,9 @@ const makeSecureRecorder = (): SecureRecorder =>
     ({
         initialize: jest.fn(async (): Promise<void> => {}),
         start: jest.fn(async (): Promise<void> => {}),
-        pause: jest.fn(async (): Promise<void> => {}),
+        pause: jest.fn(async (): Promise<RecordedAudio> => ({ filePath: '/audio/session.dat', measuredDurationMs: 3000 })),
         resume: jest.fn(async (): Promise<string> => '/audio/session.dat'),
-        stop: jest.fn(async (): Promise<string> => '/audio/session.dat'),
+        stop: jest.fn(async (): Promise<RecordedAudio> => ({ filePath: '/audio/session.dat', measuredDurationMs: 5000 })),
         dispose: jest.fn(),
         filePath: '/audio/session.dat',
     }) as unknown as SecureRecorder;
@@ -83,10 +84,10 @@ describe('EncounterRecorder', () => {
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
     });
 
-    it('stop marks the encounter ToProcess, resets the flag and wakes the pipeline for it', async () => {
+    it('stop marks the encounter ToProcess with the measured duration, resets the flag and wakes the pipeline for it', async () => {
         const encounterUuid = await recorder.start();
 
-        const filePath = await recorder.stop(5000);
+        const filePath = await recorder.stop();
 
         expect(filePath).toBe('/audio/session.dat');
         expect(encounterRepository.updateStatus).toHaveBeenCalledWith(expect.anything(), EncounterStatus.ToProcess, 5000);
@@ -94,11 +95,34 @@ describe('EncounterRecorder', () => {
         expect(pipeline.processNewEncounter).toHaveBeenCalledWith(encounterUuid);
     });
 
+    it('stop persists the duration the native stream measured, never a caller-provided one', async () => {
+        await recorder.start();
+        (secureRecorder.stop as jest.Mock).mockResolvedValue({ filePath: '/audio/session.dat', measuredDurationMs: 12345 });
+
+        await recorder.stop();
+
+        expect(encounterRepository.updateStatus).toHaveBeenCalledWith(expect.anything(), EncounterStatus.ToProcess, 12345);
+    });
+
     it('stop without a recording throws and leaves the flag untouched', async () => {
-        await expect(recorder.stop(0)).rejects.toThrow(NoActiveRecordingError);
+        await expect(recorder.stop()).rejects.toThrow(NoActiveRecordingError);
 
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
         expect(pipeline.processNewEncounter).not.toHaveBeenCalled();
+    });
+
+    it('pause persists the duration the native stream measured so far', async () => {
+        await recorder.start();
+        (secureRecorder.pause as jest.Mock).mockResolvedValue({ filePath: '/audio/session.dat', measuredDurationMs: 7500 });
+
+        await recorder.pause();
+
+        expect(encounterRepository.updateStatus).toHaveBeenCalledWith(expect.anything(), EncounterStatus.Paused, 7500);
+        expect(recordingStatus.isRecordingInProgress()).toBe(true);
+    });
+
+    it('pause without a recording throws', async () => {
+        await expect(recorder.pause()).rejects.toThrow(NoActiveRecordingError);
     });
 
     it('cleanup resets the flag', async () => {

@@ -24,6 +24,7 @@ class Session {
   private let audioConfig: AudioConfig
   private let limiter: LimitRegistryProtocol
   private let onLimitReached: ((StopReason, String, String) async -> Void)?
+  private let encryptionStreamFactory: (Data, URL) throws -> EncryptionStreamProtocol
   private let sessionId: String
   private let outputFile: URL
   private var encryptionStream: EncryptionStreamProtocol!
@@ -41,7 +42,10 @@ class Session {
     captureSourceFactory: @escaping (String) throws -> CaptureSource,
     audioConfig: AudioConfig,
     limiter: LimitRegistry = LimitRegistry(),
-    onLimitReached: ((StopReason, String, String) async -> Void)? = nil
+    onLimitReached: ((StopReason, String, String) async -> Void)? = nil,
+    encryptionStreamFactory: @escaping (Data, URL) throws -> EncryptionStreamProtocol = { kek, outputFile in
+      EncryptionStream(kek: kek, outputFile: outputFile)
+    }
   ) {
     self.sessionId = sessionId
     self.outputFile = outputFile
@@ -50,6 +54,7 @@ class Session {
     self.audioConfig = audioConfig
     self.limiter = limiter
     self.onLimitReached = onLimitReached
+    self.encryptionStreamFactory = encryptionStreamFactory
   }
   
   private func initializeEventHandler() {
@@ -59,7 +64,7 @@ class Session {
       recordingTimer: recordingTimer,
       onStop: { [weak self] in
         guard let self = self else { throw SecureRecorderError.initializationFailed("Session deallocated") }
-        return try self.stop()
+        return try self.stop().filePath
       },
       onLimitReached: onLimitReached
     )
@@ -84,7 +89,7 @@ class Session {
     }
     
     // Initialize encryption stream
-    encryptionStream = EncryptionStream(kek: key, outputFile: outputFile)
+    encryptionStream = try encryptionStreamFactory(key, outputFile)
     try encryptionStream.initialize()
     
     try startAudioCapture()
@@ -140,11 +145,11 @@ class Session {
    * @return File path where encrypted audio is written
    * @throws SecureRecorderError if pause fails
    */
-  internal func pause() throws -> String {
+  internal func pause() throws -> Session.RecordedAudio {
     guard recordingTimer.isActive else {
       throw SecureRecorderError.noRecordingInProgress
     }
-    
+
     // Cancel recording job (isomorphic: matches Android recordingJob.cancel())
     recordingJob?.cancel()
     recordingJob = nil
@@ -154,14 +159,16 @@ class Session {
       captureSource.stopRecording()
     }
 
-    // Flush buffered audio to disk (encryption stream stays open)
+    // Flush buffered audio to disk (encryption stream stays open), then report
+    // the audio duration written so far - same measurement basis as stop()
     try encryptionStream.flush()
+    let measuredDurationMs = encryptionStream.getPlaintextByteCount() * 1000 / audioConfig.bytesPerSecond
 
     recordingTimer.deactivate()
     pipeline = nil
     captureSource = nil
-    
-    return outputFile.path
+
+    return Session.RecordedAudio(filePath: outputFile.path, measuredDurationMs: measuredDurationMs)
   }
   
   /**
@@ -192,7 +199,7 @@ class Session {
    * @return File path where encrypted audio was written
    * @throws SecureRecorderError if finalization fails
    */
-  internal func stop() throws -> String {
+  internal func stop() throws -> Session.RecordedAudio {
     let stopTs = Date()
     print("[SecureRecorder][Session] stop requested, sessionId=\(sessionId) at \(stopTs)")
     // Cancel the recording job first: no pipeline write races the stream close
@@ -204,19 +211,22 @@ class Session {
     if captureSource != nil {
       captureSource.stopRecording()
     }
-    
-    // Close encryption stream safely
+
+    // The measured audio duration is the plaintext the stream actually wrote,
+    // not the wall clock of the caller
+    var measuredDurationMs = 0
     if encryptionStream != nil {
       encryptionStream.close()
+      measuredDurationMs = encryptionStream.getPlaintextByteCount() * 1000 / audioConfig.bytesPerSecond
     }
-    
+
     // Deactivate timer
     recordingTimer.deactivate()
 
     captureSource = nil
     pipeline = nil
-    
-    return outputFile.path
+
+    return Session.RecordedAudio(filePath: outputFile.path, measuredDurationMs: measuredDurationMs)
   }
   
   /**
@@ -246,5 +256,12 @@ class Session {
    */
   internal func getInfo() -> (sessionId: String, filePath: String, isActive: Bool) {
     return (sessionId, outputFile.path, recordingTimer.isActive)
+  }
+
+  /// The file written and the audio duration it actually carries, measured by
+  /// the encryption stream instead of the caller's wall clock.
+  internal struct RecordedAudio {
+    internal let filePath: String
+    internal let measuredDurationMs: Int
   }
 }

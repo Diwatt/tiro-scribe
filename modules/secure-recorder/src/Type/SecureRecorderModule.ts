@@ -1,15 +1,22 @@
 import type { DecryptedChunk } from './DecryptedChunk';
 import type { RecordingStatus } from './RecordingStatus';
 
+/** What a completed stop hands back: the encrypted file and the audio duration
+ * it actually carries, measured by the native encryption stream. */
+export interface RecordedAudio {
+    filePath: string;
+    measuredDurationMs: number;
+}
+
 /**
  * Shape of the native SecureRecorder Expo module API.
  * Used by the forwarding object in SecureRecorderModule and by NativeModuleProxy.
  */
 export interface NativeSecureRecorderModule {
     start(sessionId: string): Promise<string>;
-    pause(): Promise<string>;
+    pause(): Promise<RecordedAudio>;
     resume(): Promise<string>;
-    stop(): Promise<string>;
+    stop(): Promise<RecordedAudio>;
     getStatus(): Promise<RecordingStatus>;
     hasPermission(): Promise<boolean>;
     /** DEV ONLY: replays a 16 kHz mono 16-bit PCM wav through the real

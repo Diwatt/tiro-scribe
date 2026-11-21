@@ -1,6 +1,6 @@
-import type { DecryptedChunk, NativeSecureRecorderModule, RecordingStatus } from './Type';
+import type { DecryptedChunk, NativeSecureRecorderModule, RecordingStatus, RecordedAudio } from './Type';
 
-export type { DecryptedChunk, RecordingStatus } from './Type';
+export type { DecryptedChunk, RecordingStatus, RecordedAudio } from './Type';
 
 class NativeSecureRecorder implements NativeSecureRecorderModule {
     private _nativeModule: NativeSecureRecorderModule | null = null;
@@ -35,7 +35,7 @@ class NativeSecureRecorder implements NativeSecureRecorderModule {
         return this.getNativeModule().then((nativeModule) => nativeModule.start(sessionId));
     }
 
-    public async pause(): Promise<string> {
+    public async pause(): Promise<RecordedAudio> {
         return this.getNativeModule().then((nativeModule) => nativeModule.pause());
     }
 
@@ -43,7 +43,7 @@ class NativeSecureRecorder implements NativeSecureRecorderModule {
         return this.getNativeModule().then((nativeModule) => nativeModule.resume());
     }
 
-    public async stop(): Promise<string> {
+    public async stop(): Promise<RecordedAudio> {
         return this.getNativeModule().then((nativeModule) => nativeModule.stop());
     }
 

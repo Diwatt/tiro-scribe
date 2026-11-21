@@ -181,8 +181,8 @@ class SecureRecorderModuleTests: XCTestCase {
     do {
       _ = try await module.start(sessionId: "test-pause-stop-session")
       _ = try await module.pause()
-      let filePath = try await module.stop()
-      XCTAssertFalse(filePath.isEmpty, "Should return a file path")
+      let recordedAudio = try await module.stop()
+      XCTAssertFalse(recordedAudio.filePath.isEmpty, "Should return a file path")
     } catch {
       // Expected in test environment without full native setup
       // The key assertion is that it does NOT throw NO_RECORDING_IN_PROGRESS

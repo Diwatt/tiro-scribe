@@ -87,11 +87,19 @@ class SecureRecorderModule(
     }
 
     AsyncFunction("stop") {
-      stop()
+      val recordedAudio = stop()
+      mapOf(
+        "filePath" to recordedAudio.filePath,
+        "measuredDurationMs" to recordedAudio.measuredDurationMs,
+      )
     }
 
     AsyncFunction("pause") {
-      pause()
+      val recordedAudio = pause()
+      mapOf(
+        "filePath" to recordedAudio.filePath,
+        "measuredDurationMs" to recordedAudio.measuredDurationMs,
+      )
     }
 
     AsyncFunction("resume") {
@@ -216,17 +224,17 @@ class SecureRecorderModule(
     }
   }
 
-  internal fun stop(): String {
+  internal fun stop(): Session.RecordedAudio {
     val session = currentSession ?: throw NoRecordingException()
     val sessionInfo = session.getInfo()
 
     try {
-      val filePath = session.stop()
+      val recordedAudio = session.stop()
       currentSession = null
 
-      emitStatusChanged(RecorderState.STOPPED, sessionInfo.sessionId, filePath, StopReason.USER_STOPPED)
+      emitStatusChanged(RecorderState.STOPPED, sessionInfo.sessionId, recordedAudio.filePath, StopReason.USER_STOPPED)
 
-      return filePath
+      return recordedAudio
     } catch (e: SecureRecorderException) {
       cleanupSession()
       throw e
@@ -236,7 +244,7 @@ class SecureRecorderModule(
     }
   }
 
-  internal fun pause(): String {
+  internal fun pause(): Session.RecordedAudio {
     if (!isRecording()) {
       throw NoRecordingException()
     }
@@ -244,9 +252,9 @@ class SecureRecorderModule(
     val sessionInfo = session.getInfo()
 
     return try {
-      val filePath = session.pause()
-      emitStatusChanged(RecorderState.PAUSED, sessionInfo.sessionId, filePath)
-      filePath
+      val recordedAudio = session.pause()
+      emitStatusChanged(RecorderState.PAUSED, sessionInfo.sessionId, recordedAudio.filePath)
+      recordedAudio
     } catch (e: SecureRecorderException) {
       throw e
     } catch (e: Exception) {

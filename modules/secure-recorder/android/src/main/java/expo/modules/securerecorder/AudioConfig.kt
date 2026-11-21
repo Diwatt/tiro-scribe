@@ -20,6 +20,12 @@ class AudioConfig {
   internal val sampleRate = 16000
   internal val channelConfig = AudioFormat.CHANNEL_IN_MONO
   internal val audioFormat = AudioFormat.ENCODING_PCM_16BIT
+  internal val bitDepth = 16
+
+  /** Plaintext bytes captured per second at the capture format (16 kHz mono 16-bit). */
+  internal val bytesPerSecond: Int
+    get() = sampleRate * (bitDepth / 8)
+
   internal val bufferSize: Int by lazy {
     val minSize = AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioFormat)
     if (minSize > 0) {

@@ -8,12 +8,15 @@ type FakeVoiceRecorderOverrides = {
     start?: () => unknown;
     stop?: () => unknown;
     dispose?: () => unknown;
+    /** What the fake stop reports as the measured duration, in milliseconds. */
+    measuredDurationMs?: number;
 };
 
 export function createFakeRecorder(overrides: FakeVoiceRecorderOverrides = {}): SecureRecorder {
     const initialize = overrides.initialize ?? (() => Promise.resolve());
     const start = overrides.start ?? (() => Promise.resolve());
-    const stop = overrides.stop ?? (() => Promise.resolve('/tmp/foo.enc'));
+    const recordedAudio = { filePath: '/tmp/foo.enc', measuredDurationMs: overrides.measuredDurationMs ?? 1_000 };
+    const stop = overrides.stop ?? (() => Promise.resolve(recordedAudio));
     const dispose = overrides.dispose ?? (() => undefined);
 
     return {
