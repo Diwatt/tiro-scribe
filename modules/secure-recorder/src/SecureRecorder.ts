@@ -322,6 +322,29 @@ export class SecureRecorder {
         return await SecureRecorderModule.encryptBytes(data, outputPath);
     }
 
+    /**
+     * Feeds the capture from a WAV replay instead of the microphone, until
+     * uninstallSyntheticMicrophone runs. The native gate refuses a release app.
+     *
+     * DEV ONLY: the DevConsole e2e scenarios drive the real recording path with
+     * it. Production code never calls it.
+     *
+     * @throws {SecureRecorderError} if the app is not debuggable or the file is not a capture-format wav
+     */
+    public static async installSyntheticMicrophone(wavPath: string, playbackSpeed: number): Promise<void> {
+        return await SecureRecorderModule.installSyntheticMicrophone(wavPath, playbackSpeed);
+    }
+
+    /**
+     * Restores the microphone after installSyntheticMicrophone. A silent no-op
+     * where the installer is refused.
+     *
+     * DEV ONLY: see installSyntheticMicrophone.
+     */
+    public static async uninstallSyntheticMicrophone(): Promise<void> {
+        return await SecureRecorderModule.uninstallSyntheticMicrophone();
+    }
+
     /** Measures the audio duration an encrypted recording actually carries, in
      * milliseconds, by walking its sealed frames without decrypting. */
     public static async measureRecordedAudio(encryptedPath: string): Promise<number> {
