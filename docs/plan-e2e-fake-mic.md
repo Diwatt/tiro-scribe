@@ -213,6 +213,29 @@ vs `package.json` — c'est le signe du même écart.
   taper Unlock — un tap pendant la fermeture retombe sur Espace et souille le champ
   (`Cipher.final failed`).
 
+**Régénération de la golden reference** (`files/e2e-reference/e2e_reference_w03.json`)
+: elle fige la SORTIE DEVICE du run `0aa5e34c` (bornes + textes, l'oracle de (a)
+est l'égalité stricte avec elle). On ne la remplace QUE après les trois gardes
+suivantes, dans l'ordre — un changement de modèle, de mel ou de policy en
+nécessite une :
+1. **Décodage Mac aux bornes device** : `tools/bench/generate_mac_reference_v3.py`
+   (fenêtres forcées aux bornes de la nouvelle sortie device, même `.pte`) →
+   diff token par token ≤ 1 % des tokens, et uniquement en zone de faible
+   confiance (bascule argmax par arrondi float mel torch-Mac vs mel natif).
+2. **Garde plancher WER vs Mac** (`fixtures-local/wer_podcast.py`, référence
+   humaine normalisée) ≤ 10 % sur l'extrait.
+3. **Déterminisme device** : deux runs consécutifs à l'identique au bit.
+Si une des trois gardes tient : rapporter le chiffre, remplacer le JSON sur
+l'émulateur (`adb push` vers `/data/local/tmp` puis
+`run-as com.tiroscribe.app cp` dans `files/e2e-reference/`) et relancer (a)
+(l'oracle strict doit être vert).
+
+Les sources Python de la référence sont versionnées :
+`tools/bench/generate_mac_reference_v3.py`, `tools/fixtures/podcast_source_windows_v3.py`,
+`tools/export/whisper_decode.py`, `tools/bench/text_normalization.py`
+(commit `2635fd23`). Les `.pyc` de `fixtures-local/` sont des artefacts
+compilés, pas la source de vérité.
+
 La compétence `argent-create-e2e` est chargée **avant** la première action dans
 l'app (l'enregistrement d'un test n'est pas rétroactif). Un e2e par scénario :
 boot émulateur → lancement → déverrouillage par
