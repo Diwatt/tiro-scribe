@@ -84,7 +84,7 @@ refuse le faux micro (double gate, prouvé par les tests du variant release) ;
 
 ## 2. Carte DevConsole « E2E pipeline » — scénarios et verdicts
 
-**Ce qui change.** Une carte `E2ePipeline` dans `src/DevConsole/` (boundary
+**Ce qui change.** Une carte `E2eScenarioCard` (ViewModel `E2eScenarioState`, exécution `ScenarioRunner`) dans `src/DevConsole/` (boundary
 existante : rien hors `src/DevConsole` n'importe le dev, entrée unique
 `app/dev-console.tsx`). Un bouton par scénario ; chaque scénario est une
 orchestration TS qui pilote le chemin réel — `installSyntheticMicrophone` puis
@@ -183,6 +183,35 @@ worklet.
 DuckDB avec les recettes existantes.
 
 ## 5. Automatisation Argent
+
+**Prérequis de chaque série de runs : l'APK installé correspond au HEAD.**
+Un APK daté d'avant un bump de dépendance (ex. un module expo autolinké
+ajouté) ou d'avant un renommage natif fait échouer le boot JS sans lien avec
+les scénarios. Vérification la plus simple : rebuild incrémental systématique
+avant la série — `pnpm heavy android-debug-build 40 android/gradlew -p android
+:app:assembleDebug --console=plain` (quelques secondes quand tout est à jour,
+l'incrémental prouve l'égalité avec le HEAD) puis `adb install -r` (les données
+et les fixtures de `files/` sont conservées). Un diagnostic de premier recours :
+si le boot JS crashe avec « Cannot find native module 'X' », l'APK est périmé
+vs `package.json` — c'est le signe du même écart.
+
+**Obstacles rencontrés sur l'émulateur (21/11), à vérifier avant chaque série :**
+
+- **Play Store désactivé** (`adb shell pm disable-user --user 0 com.android.vending`) : une
+  mise à jour WebView du Play Store a tué l'app en plein drain. Réversible :
+  `pm enable com.android.vending`.
+- **Chargeur virtuel branché** (`adb shell dumpsys battery set ac 1` +
+  `dumpsys battery set status 2`) : le budget ne traite qu'en charge.
+- **Fichiers tokenizer poussés** dans `files/` (`generation_config.json`,
+  `added_tokens.json`, `vocab.json`, depuis `fixtures-local/models/whisper-large-v3-turbo/`) :
+  sans eux, le drain échoue au premier décodage.
+- **Mémoire disponible ≥ 1,6 Go** avant un run : le seuil ASR
+  (`AsrStep.ESTIMATED_RAM_BYTES`) refuse le budget si `MemAvailable` est plus bas
+  (`adb shell cat /proc/meminfo | grep MemAvailable`). L'app accumule ~1,2 Go :
+  force-stop avant la série, et le premier chargement ASR met le modèle en cache.
+- **Déverrouillage** : taper le secret puis fermer le clavier par `back` avant de
+  taper Unlock — un tap pendant la fermeture retombe sur Espace et souille le champ
+  (`Cipher.final failed`).
 
 La compétence `argent-create-e2e` est chargée **avant** la première action dans
 l'app (l'enregistrement d'un test n'est pas rétroactif). Un e2e par scénario :
