@@ -1,5 +1,4 @@
 import { Circle, CircleCheck, CircleX, LoaderCircle, Play } from 'lucide-react-native';
-import type { LucideIcon } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, Card, Text, TextInput, useTheme } from 'react-native-paper';
@@ -8,13 +7,6 @@ import type { ExtendedTheme } from '@/theme/AppTheme';
 import { SmokeCheck, SmokeCheckStatus } from '../Data/SmokeCheck';
 
 const PlayButtonIcon = ThemedIcon.create({ icon: Play, size: 18, colorToken: 'onPrimary' });
-
-const STATUS_ICONS: Record<SmokeCheckStatus, LucideIcon> = {
-    [SmokeCheckStatus.Pending]: Circle,
-    [SmokeCheckStatus.Running]: LoaderCircle,
-    [SmokeCheckStatus.Passed]: CircleCheck,
-    [SmokeCheckStatus.Failed]: CircleX,
-};
 
 interface Props {
     readonly voiceWavPath: string;
@@ -37,7 +29,7 @@ export const VadPitchSmokeCard = ({
 }: Props): React.JSX.Element => {
     const theme = useTheme<ExtendedTheme>();
 
-    const statusColor = (status: SmokeCheckStatus): string => {
+    const getStatusColor = (status: SmokeCheckStatus): string => {
         if (status === SmokeCheckStatus.Passed) {
             return theme.colors.primary;
         }
@@ -48,9 +40,22 @@ export const VadPitchSmokeCard = ({
         return theme.colors.onSurfaceVariant;
     };
 
+    const getStatusIcon = (status: SmokeCheckStatus): typeof Circle => {
+        switch (status) {
+            case SmokeCheckStatus.Running:
+                return LoaderCircle;
+            case SmokeCheckStatus.Passed:
+                return CircleCheck;
+            case SmokeCheckStatus.Failed:
+                return CircleX;
+            default:
+                return Circle;
+        }
+    };
+
     const renderCheck = (check: SmokeCheck): React.JSX.Element => {
-        const CheckStatusIcon = STATUS_ICONS[check.status];
-        const color = statusColor(check.status);
+        const CheckStatusIcon = getStatusIcon(check.status);
+        const color = getStatusColor(check.status);
 
         return (
             <View key={check.id} style={STYLES.checkRow}>
@@ -83,11 +88,11 @@ export const VadPitchSmokeCard = ({
         <Card>
             <Card.Content>
                 <Text variant="titleSmall" style={{ marginBottom: 8 }}>
-                    VAD + Pitch Smoke (P3: real bundles via InferenceModelRegistry)
+                    VAD + Pitch smoke test
                 </Text>
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
-                    Loads the real ExecuTorch bundles (download on first run) and checks them on calibrated PCM:
-                    TTS speech + pure silence for VAD, 220/440/880 Hz tones + silence for Pitch
+                    Loads the real models (downloaded on first run) and checks them on known inputs: recorded speech and
+                    silence for VAD, 220/440/880 Hz tones and silence for Pitch
                 </Text>
                 <View style={STYLES.runRow}>
                     <TextInput
@@ -109,7 +114,7 @@ export const VadPitchSmokeCard = ({
                     </Button>
                 </View>
                 <View style={STYLES.verdictRow}>
-                    <Text variant="titleSmall" style={{ color: statusColor(verdict) }}>
+                    <Text variant="titleSmall" style={{ color: getStatusColor(verdict) }}>
                         Verdict: {verdict.toUpperCase()}
                     </Text>
                 </View>

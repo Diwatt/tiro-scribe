@@ -62,7 +62,7 @@ describe('AudioScanner', () => {
         const entries = await new AudioScanner().scan(DIRECTORY);
 
         expect(entries[0].encryptedPath).toBe(ENCRYPTED_FILE.uri);
-        expect(entries[0].isEncrypted).toBe(true);
+        expect(entries[0].isEncrypted()).toBe(true);
     });
 
     it('reports no encrypted sibling when the .dat is missing', async () => {
@@ -71,6 +71,6 @@ describe('AudioScanner', () => {
         const entries = await new AudioScanner().scan(DIRECTORY);
 
         expect(entries[0].encryptedPath).toBeNull();
-        expect(entries[0].isEncrypted).toBe(false);
+        expect(entries[0].isEncrypted()).toBe(false);
     });
 });

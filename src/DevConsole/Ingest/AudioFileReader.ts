@@ -1,27 +1,22 @@
 import { File, FileMode } from 'expo-file-system';
 import { Container } from '@/Core/Container';
 
-/**
- * AudioFileReader – Reads a raw audio file from disk as bytes.
- * Single responsibility: file system access only, no audio interpretation.
- *
- * DEV ONLY. Not for production use.
- */
+/** Reads files from disk as bytes or text, without interpreting them. Accepts bare POSIX paths or file:// URIs. */
 export class AudioFileReader {
     private static readonly FILE_SCHEME = 'file://';
 
-    /** expo-file-system APIs require a file:// URI; the console forms accept bare POSIX paths. */
+    /** expo-file-system needs a file:// URI; the console forms take bare paths. */
     public static toFileUri(path: string): string {
         return path.startsWith(AudioFileReader.FILE_SCHEME) ? path : `${AudioFileReader.FILE_SCHEME}${path}`;
     }
 
     public async readBytes(path: string): Promise<Uint8Array> {
-        return AudioFileReader.file(path).bytes();
+        return AudioFileReader.getFile(path).bytes();
     }
 
-    /** Reads a bounded byte range (position + length) so large files never enter the JS heap whole. */
+    /** Reads `length` bytes from `position`, so a large file never enters the JS heap whole. */
     public async readRange(path: string, position: number, length: number): Promise<Uint8Array> {
-        const handle = AudioFileReader.file(path).open(FileMode.ReadOnly);
+        const handle = AudioFileReader.getFile(path).open(FileMode.ReadOnly);
         try {
             handle.offset = position;
 
@@ -32,10 +27,10 @@ export class AudioFileReader {
     }
 
     public async readText(path: string): Promise<string> {
-        return AudioFileReader.file(path).text();
+        return AudioFileReader.getFile(path).text();
     }
 
-    private static file(path: string): File {
+    private static getFile(path: string): File {
         return new File(AudioFileReader.toFileUri(path));
     }
 }
