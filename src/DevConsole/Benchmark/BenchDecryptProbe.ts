@@ -7,7 +7,7 @@ import { PcmSampleConverter } from '@/Math';
 /**
  * Result of one decrypt probe: the audio the probe encrypted and re-read, the
  * encryption wall time, and the decryption wall time (disk read + AES-GCM,
- * the exact cost the deferred pass pays per byte of audio). Timings only -
+ * the exact cost the background pass pays per byte of audio). Timings only -
  * never part of the RTF.
  */
 export class BenchDecryptProbeResult {

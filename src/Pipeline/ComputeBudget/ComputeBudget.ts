@@ -6,9 +6,9 @@ import type { Clock } from '../Clock';
 import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';
 import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
 import { SystemClock } from '../SystemClock';
-import { BudgetAnswer, DeferredReason } from './Data/BudgetAnswer';
+import { BudgetAnswer, WaitReason } from './Data/BudgetAnswer';
 import type { Pace } from './Data/Pace';
-import { type PaceDecision, PaceWaitCause } from './Data/PaceDecision';
+import { type PaceDecision, WaitingFor } from './Data/PaceDecision';
 import type { StepNeeds } from './Data/StepNeeds';
 import type { UnitReport } from './Data/UnitReport';
 import { PaceRules } from './PaceRules';
@@ -22,12 +22,12 @@ import { UnitProvisioner } from './UnitProvisioner';
  * a wait cause into an until promise, surfaces the owed duty-cycle pause and
  * asks the unit provisioner for the model and memory checks. The worker knows
  * this class only. report records duration and outcome without ever waiting;
- * the duty-cycle pause surfaces at the next askToRun as a deferred answer.
+ * the duty-cycle pause surfaces at the next askToRun as a waiting answer.
  */
 export class ComputeBudget {
     public static readonly MEMORY_RETRY_DELAY_MS = 5000;
     private static readonly MODE_RETRY_DELAY_MS = 30000;
-    // TO CALIBRATE: the cooling delay rearms a deferred device-strain wait
+    // TO CALIBRATE: the cooling delay rearms a device-strain wait
     // (thermal, power saver) - the device proof pass tunes it.
     private static readonly COOLING_RETRY_DELAY_MS = 60000;
 
@@ -45,14 +45,14 @@ export class ComputeBudget {
     public async askToRun(needs: StepNeeds, mode: ExecutionMode): Promise<BudgetAnswer> {
         const state = await this.deviceStateReader.read();
         const decision = this.paceRules.determinePace(state, mode);
-        if (decision.isRefuse()) {
-            return BudgetAnswer.refused(decision.readRefusedReason());
+        if (decision.isRefused()) {
+            return BudgetAnswer.refused(decision.getRefusedReason());
         }
-        if (decision.isWait()) {
-            return BudgetAnswer.deferred(decision.readWaitReason(), this.waitPromiseOf(decision));
+        if (decision.isWaiting()) {
+            return BudgetAnswer.waiting(decision.getWaitReason(), this.waitPromiseOf(decision));
         }
         if (this.pauseOwedMs > 0) {
-            return this.deferOwedPause();
+            return this.waitOwedPause();
         }
 
         this.paceOfLastUnit = decision.getPace();
@@ -74,11 +74,11 @@ export class ComputeBudget {
     }
 
     /** One way to wait: the pause becomes an until promise, consumed once. */
-    private deferOwedPause(): BudgetAnswer {
+    private waitOwedPause(): BudgetAnswer {
         const until = this.clock.sleep(this.pauseOwedMs);
         this.pauseOwedMs = 0;
 
-        return BudgetAnswer.deferred(DeferredReason.DutyCyclePause, until);
+        return BudgetAnswer.waiting(WaitReason.CooldownPause, until);
     }
 
     /** The wait cause becomes the until promise: the charger through the
@@ -86,10 +86,10 @@ export class ComputeBudget {
      * listener is unavailable), the session by re-asking on the interval (the
      * live capture lands with lot (e)). */
     private async waitPromiseOf(decision: PaceDecision): Promise<void> {
-        if (decision.waitCause === PaceWaitCause.Charging) {
+        if (decision.waitCause === WaitingFor.Charging) {
             return this.deviceStateReader.whenCharging();
         }
-        if (decision.waitCause === PaceWaitCause.Cooling) {
+        if (decision.waitCause === WaitingFor.Cooling) {
             return this.clock.sleep(ComputeBudget.COOLING_RETRY_DELAY_MS);
         }
 

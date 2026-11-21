@@ -1,17 +1,17 @@
 /**
- * StrainDowngrade tests: the strain overlay on the pace — detection past the
+ * ThermalAndPowerSaverSlowdown tests: the strain overlay on the pace — detection past the
  * headroom threshold or under power saver, the one-level slow-down and the
  * strain reason carried by a reached Paused.
  */
 
-import { DeviceState, ThermalStatus, StrainDowngrade, Pace, DeferredReason, PaceWaitCause } from '@/Pipeline';
+import { DeviceState, ThermalStatus, ThermalAndPowerSaverSlowdown, Pace, WaitReason, WaitingFor } from '@/Pipeline';
 
-const downgrade = new StrainDowngrade();
+const downgrade = new ThermalAndPowerSaverSlowdown();
 
 const stateOf = (headroom: number | null, isPowerSaverActive: boolean): DeviceState =>
     new DeviceState(ThermalStatus.Nominal, headroom, false, false, isPowerSaverActive, null, null);
 
-describe('StrainDowngrade', () => {
+describe('ThermalAndPowerSaverSlowdown', () => {
     it('keeps the pace on an unknown headroom without power saver', () => {
         expect(downgrade.applyTo(stateOf(null, false), Pace.Normal).getPace()).toBe(Pace.Normal);
     });
@@ -31,9 +31,9 @@ describe('StrainDowngrade', () => {
     it('waits on cooling with the headroom reason when the slow-down reaches paused', () => {
         const decision = downgrade.applyTo(stateOf(0.9, false), Pace.Gentle);
 
-        expect(decision.isWait()).toBe(true);
-        expect(decision.readWaitReason()).toBe(DeferredReason.ThermalHeadroomStrained);
-        expect(decision.waitCause).toBe(PaceWaitCause.Cooling);
+        expect(decision.isWaiting()).toBe(true);
+        expect(decision.getWaitReason()).toBe(WaitReason.ThermalHeadroomLow);
+        expect(decision.waitCause).toBe(WaitingFor.Cooling);
     });
 
     it('slows one level down under power saver', () => {
@@ -43,8 +43,8 @@ describe('StrainDowngrade', () => {
     it('waits on cooling with the power saver reason when the slow-down reaches paused', () => {
         const decision = downgrade.applyTo(stateOf(null, true), Pace.Gentle);
 
-        expect(decision.isWait()).toBe(true);
-        expect(decision.readWaitReason()).toBe(DeferredReason.PowerSaverActive);
-        expect(decision.waitCause).toBe(PaceWaitCause.Cooling);
+        expect(decision.isWaiting()).toBe(true);
+        expect(decision.getWaitReason()).toBe(WaitReason.PowerSaverActive);
+        expect(decision.waitCause).toBe(WaitingFor.Cooling);
     });
 });

@@ -4,71 +4,71 @@
  * (a second read throws: nothing downstream re-derives a decision from it).
  */
 
-import { PaceDecision, PaceDecisionKind, PaceWaitCause, Pace, DeferredReason, RefusedReason } from '@/Pipeline';
+import { PaceDecision, PaceDecisionKind, WaitingFor, Pace, WaitReason, RefusedReason } from '@/Pipeline';
 
 describe('PaceDecision', () => {
     describe('kinds', () => {
         it('carries the run kind with its pace', () => {
-            const decision = PaceDecision.run(Pace.Gentle);
-            expect(decision.kind).toBe(PaceDecisionKind.Run);
-            expect(decision.isRun()).toBe(true);
+            const decision = PaceDecision.granted(Pace.Gentle);
+            expect(decision.kind).toBe(PaceDecisionKind.Granted);
+            expect(decision.isGranted()).toBe(true);
             expect(decision.getPace()).toBe(Pace.Gentle);
         });
 
         it('carries the wait kind with its cause', () => {
-            const decision = PaceDecision.wait(DeferredReason.DutyCyclePause, PaceWaitCause.Charging);
-            expect(decision.kind).toBe(PaceDecisionKind.Wait);
-            expect(decision.isWait()).toBe(true);
-            expect(decision.waitCause).toBe(PaceWaitCause.Charging);
+            const decision = PaceDecision.waiting(WaitReason.CooldownPause, WaitingFor.Charging);
+            expect(decision.kind).toBe(PaceDecisionKind.Waiting);
+            expect(decision.isWaiting()).toBe(true);
+            expect(decision.waitCause).toBe(WaitingFor.Charging);
         });
 
         it('carries the refuse kind', () => {
-            const decision = PaceDecision.refuse(RefusedReason.RecordingInProgress);
-            expect(decision.kind).toBe(PaceDecisionKind.Refuse);
-            expect(decision.isRefuse()).toBe(true);
+            const decision = PaceDecision.refused(RefusedReason.RecordingInProgress);
+            expect(decision.kind).toBe(PaceDecisionKind.Refused);
+            expect(decision.isRefused()).toBe(true);
         });
     });
 
     describe('getPace', () => {
         it('throws outside a run decision', () => {
-            expect(() => PaceDecision.wait(DeferredReason.DutyCyclePause, PaceWaitCause.Recording).getPace()).toThrow();
-            expect(() => PaceDecision.refuse(RefusedReason.RecordingInProgress).getPace()).toThrow();
+            expect(() => PaceDecision.waiting(WaitReason.CooldownPause, WaitingFor.RecordingEnd).getPace()).toThrow();
+            expect(() => PaceDecision.refused(RefusedReason.RecordingInProgress).getPace()).toThrow();
         });
     });
 
     describe('readWaitReason', () => {
         it('returns the reason once', () => {
-            const decision = PaceDecision.wait(DeferredReason.DutyCyclePause, PaceWaitCause.Charging);
-            expect(decision.readWaitReason()).toBe(DeferredReason.DutyCyclePause);
+            const decision = PaceDecision.waiting(WaitReason.CooldownPause, WaitingFor.Charging);
+            expect(decision.getWaitReason()).toBe(WaitReason.CooldownPause);
         });
 
         it('throws on a second read', () => {
-            const decision = PaceDecision.wait(DeferredReason.DutyCyclePause, PaceWaitCause.Charging);
-            decision.readWaitReason();
-            expect(() => decision.readWaitReason()).toThrow();
+            const decision = PaceDecision.waiting(WaitReason.CooldownPause, WaitingFor.Charging);
+            decision.getWaitReason();
+            expect(() => decision.getWaitReason()).toThrow();
         });
 
         it('throws outside a wait decision', () => {
-            expect(() => PaceDecision.run(Pace.Full).readWaitReason()).toThrow();
-            expect(() => PaceDecision.refuse(RefusedReason.RecordingInProgress).readWaitReason()).toThrow();
+            expect(() => PaceDecision.granted(Pace.Full).getWaitReason()).toThrow();
+            expect(() => PaceDecision.refused(RefusedReason.RecordingInProgress).getWaitReason()).toThrow();
         });
     });
 
     describe('readRefusedReason', () => {
         it('returns the reason once', () => {
-            const decision = PaceDecision.refuse(RefusedReason.RecordingInProgress);
-            expect(decision.readRefusedReason()).toBe(RefusedReason.RecordingInProgress);
+            const decision = PaceDecision.refused(RefusedReason.RecordingInProgress);
+            expect(decision.getRefusedReason()).toBe(RefusedReason.RecordingInProgress);
         });
 
         it('throws on a second read', () => {
-            const decision = PaceDecision.refuse(RefusedReason.RecordingInProgress);
-            decision.readRefusedReason();
-            expect(() => decision.readRefusedReason()).toThrow();
+            const decision = PaceDecision.refused(RefusedReason.RecordingInProgress);
+            decision.getRefusedReason();
+            expect(() => decision.getRefusedReason()).toThrow();
         });
 
         it('throws outside a refuse decision', () => {
-            expect(() => PaceDecision.run(Pace.Normal).readRefusedReason()).toThrow();
-            expect(() => PaceDecision.wait(DeferredReason.DutyCyclePause, PaceWaitCause.Recording).readRefusedReason()).toThrow();
+            expect(() => PaceDecision.granted(Pace.Normal).getRefusedReason()).toThrow();
+            expect(() => PaceDecision.waiting(WaitReason.CooldownPause, WaitingFor.RecordingEnd).getRefusedReason()).toThrow();
         });
     });
 });

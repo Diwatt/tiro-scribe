@@ -5,7 +5,7 @@
  * the downgrade threshold or under power saver, the charging and battery
  * rows, the wait reason and cause carried by each held choice, and the
  * refusal kept for the recording rows. The pause arithmetic lives in
- * DutyPause, the strain overlay in StrainDowngrade.
+ * CooldownPause, the strain overlay in ThermalAndPowerSaverSlowdown.
  */
 
 import {
@@ -14,16 +14,16 @@ import {
     PaceSettings,
     PaceRules,
     Pace,
-    DeferredReason,
+    WaitReason,
     RefusedReason,
-    PaceWaitCause,
-    DutyPause,
-    StrainDowngrade,
+    WaitingFor,
+    CooldownPause,
+    ThermalAndPowerSaverSlowdown,
 } from '@/Pipeline';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 
 const rulesWith = (isGentleDuringRecordingEnabled: boolean): PaceRules =>
-    new PaceRules(new PaceSettings(isGentleDuringRecordingEnabled), new DutyPause(), new StrainDowngrade());
+    new PaceRules(new PaceSettings(isGentleDuringRecordingEnabled), new CooldownPause(), new ThermalAndPowerSaverSlowdown());
 
 const stateOf = (
     thermalStatus: ThermalStatus,
@@ -39,33 +39,33 @@ describe('PaceRules', () => {
         it('waits on critical thermal (cooling)', () => {
             const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Critical, null, false, false, false, null), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.ThermalSevereOrWorse);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.ThermalSevereOrWorse);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
 
         it('waits on shutdown thermal (cooling)', () => {
             const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Shutdown, null, false, false, false, null), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.ThermalSevereOrWorse);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.ThermalSevereOrWorse);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
 
         it('waits on severe thermal (cooling)', () => {
             const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Severe, null, false, false, false, null), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.ThermalSevereOrWorse);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.ThermalSevereOrWorse);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
 
         it('waits on moderate thermal (cooling)', () => {
             const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Moderate, null, false, false, false, null), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.ThermalModerateOrWorse);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.ThermalModerateOrWorse);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
 
         it('runs gentle on light thermal', () => {
@@ -89,9 +89,9 @@ describe('PaceRules', () => {
         it('waits on moderate thermal even when charging (cooling)', () => {
             const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Moderate, null, false, true, false, null), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.ThermalModerateOrWorse);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.ThermalModerateOrWorse);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
 
         it('does not reach Full when charging on a nominal thermal past the headroom threshold', () => {
@@ -115,17 +115,17 @@ describe('PaceRules', () => {
         it('holds on the charger when the downgrade reaches paused (light, 35 %)', () => {
             const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Light, null, false, false, false, 0.35), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.BatteryLow);
-            expect(choice.waitCause).toBe(PaceWaitCause.Charging);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.BatteryLow);
+            expect(choice.waitCause).toBe(WaitingFor.Charging);
         });
 
         it('holds on the charger under the low level', () => {
             const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Nominal, null, false, false, false, 0.1), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.BatteryLow);
-            expect(choice.waitCause).toBe(PaceWaitCause.Charging);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.BatteryLow);
+            expect(choice.waitCause).toBe(WaitingFor.Charging);
         });
 
         it('never adjusts on an unknown battery level', () => {
@@ -135,9 +135,9 @@ describe('PaceRules', () => {
         it('holds on the charger under the low level even on light thermal', () => {
             const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Light, null, false, false, false, 0.1), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.BatteryLow);
-            expect(choice.waitCause).toBe(PaceWaitCause.Charging);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.BatteryLow);
+            expect(choice.waitCause).toBe(WaitingFor.Charging);
         });
     });
 
@@ -153,9 +153,9 @@ describe('PaceRules', () => {
         it('holds on cooling when the downgrade reaches paused during a recording', () => {
             const choice = rulesWith(true).determinePace(stateOf(ThermalStatus.Nominal, 0.9, true, false, false, null), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.ThermalHeadroomStrained);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.ThermalHeadroomLow);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
 
         it('downgrades normal to gentle under power saver', () => {
@@ -165,9 +165,9 @@ describe('PaceRules', () => {
         it('holds on cooling under power saver (light)', () => {
             const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Light, null, false, false, true, null), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.PowerSaverActive);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.PowerSaverActive);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
     });
 
@@ -175,8 +175,8 @@ describe('PaceRules', () => {
         it('refuses by default (the gentle setting ships disabled)', () => {
             const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Nominal, null, true, false, false, null), ExecutionMode.Background);
 
-            expect(choice.isRefuse()).toBe(true);
-            expect(choice.readRefusedReason()).toBe(RefusedReason.GentleDuringRecordingDisabled);
+            expect(choice.isRefused()).toBe(true);
+            expect(choice.getRefusedReason()).toBe(RefusedReason.GentleDuringRecordingDisabled);
         });
 
         it('runs gentle on nominal thermal when the setting is enabled', () => {
@@ -186,9 +186,9 @@ describe('PaceRules', () => {
         it('waits on light thermal even when the setting is enabled (cooling)', () => {
             const choice = rulesWith(true).determinePace(stateOf(ThermalStatus.Light, null, true, false, false, null), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.ThermalLightOrWorse);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.ThermalLightOrWorse);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
     });
 
@@ -196,9 +196,9 @@ describe('PaceRules', () => {
         it('holds on the charger under the reserved level even with the gentle setting enabled', () => {
             const choice = rulesWith(true).determinePace(stateOf(ThermalStatus.Nominal, null, true, false, false, 0.4), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.BatteryReservedForRecording);
-            expect(choice.waitCause).toBe(PaceWaitCause.Charging);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.BatteryReservedForRecording);
+            expect(choice.waitCause).toBe(WaitingFor.Charging);
         });
 
         it('keeps the gentle pacing above the reserved level', () => {
@@ -212,9 +212,9 @@ describe('PaceRules', () => {
         it('the thermal wait wins over the reserve (light thermal, low battery)', () => {
             const choice = rulesWith(true).determinePace(stateOf(ThermalStatus.Light, null, true, false, false, 0.4), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.ThermalLightOrWorse);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.ThermalLightOrWorse);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
     });
 
@@ -222,48 +222,48 @@ describe('PaceRules', () => {
         it('a Severe-or-worse snapshot waits with its thermal reason (cooling)', () => {
             const choice = rulesWith(true).determinePace(stateOf(ThermalStatus.Severe, null, false, false, false, null), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.ThermalSevereOrWorse);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.ThermalSevereOrWorse);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
 
         it('a recording with the Gentle setting off refuses with the setting reason', () => {
             const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Nominal, null, true, false, false, null), ExecutionMode.Background);
 
-            expect(choice.isRefuse()).toBe(true);
-            expect(choice.readRefusedReason()).toBe(RefusedReason.GentleDuringRecordingDisabled);
+            expect(choice.isRefused()).toBe(true);
+            expect(choice.getRefusedReason()).toBe(RefusedReason.GentleDuringRecordingDisabled);
         });
 
         it('a recording under the reserved level waits on the charger with the battery reason', () => {
             const choice = rulesWith(true).determinePace(stateOf(ThermalStatus.Nominal, null, true, false, false, 0.4), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.BatteryReservedForRecording);
-            expect(choice.waitCause).toBe(PaceWaitCause.Charging);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.BatteryReservedForRecording);
+            expect(choice.waitCause).toBe(WaitingFor.Charging);
         });
 
         it('a recording on light thermal waits with its thermal reason even with a low battery', () => {
             const choice = rulesWith(true).determinePace(stateOf(ThermalStatus.Light, null, true, false, false, 0.4), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.ThermalLightOrWorse);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.ThermalLightOrWorse);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
 
         it('a duty snapshot under the low level waits on the charger with the battery reason', () => {
             const choice = rulesWith(true).determinePace(stateOf(ThermalStatus.Nominal, null, false, false, false, 0.1), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.BatteryLow);
-            expect(choice.waitCause).toBe(PaceWaitCause.Charging);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.BatteryLow);
+            expect(choice.waitCause).toBe(WaitingFor.Charging);
         });
 
         it('a Moderate duty snapshot waits with its thermal reason (cooling)', () => {
             const choice = rulesWith(true).determinePace(stateOf(ThermalStatus.Moderate, null, false, false, false, null), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.ThermalModerateOrWorse);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.ThermalModerateOrWorse);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
 
         it('a strained nominal duty on battery holds on the charger with the battery reason, not a thermal one', () => {
@@ -272,9 +272,9 @@ describe('PaceRules', () => {
             // thermal level's
             const choice = rulesWith(false).determinePace(stateOf(ThermalStatus.Nominal, null, false, false, true, 0.3), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.BatteryLow);
-            expect(choice.waitCause).toBe(PaceWaitCause.Charging);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.BatteryLow);
+            expect(choice.waitCause).toBe(WaitingFor.Charging);
         });
 
         it('a gentle recording pace past the headroom threshold waits on cooling with the headroom reason, not the setting one', () => {
@@ -282,14 +282,14 @@ describe('PaceRules', () => {
             // headroom, not from a disabled setting
             const choice = rulesWith(true).determinePace(stateOf(ThermalStatus.Nominal, 0.9, true, false, false, null), ExecutionMode.Background);
 
-            expect(choice.isWait()).toBe(true);
-            expect(choice.readWaitReason()).toBe(DeferredReason.ThermalHeadroomStrained);
-            expect(choice.waitCause).toBe(PaceWaitCause.Cooling);
+            expect(choice.isWaiting()).toBe(true);
+            expect(choice.getWaitReason()).toBe(WaitReason.ThermalHeadroomLow);
+            expect(choice.waitCause).toBe(WaitingFor.Cooling);
         });
     });
 
     describe('pause delegation', () => {
-        it('delegates the duty-cycle pause to DutyPause', () => {
+        it('delegates the duty-cycle pause to CooldownPause', () => {
             expect(rulesWith(false).getPauseAfter(Pace.Gentle, 20000)).toBe(20000);
         });
     });
