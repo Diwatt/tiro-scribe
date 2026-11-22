@@ -209,6 +209,11 @@ vs `package.json` — c'est le signe du même écart.
   (`AsrStep.ESTIMATED_RAM_BYTES`) refuse le budget si `MemAvailable` est plus bas
   (`adb shell cat /proc/meminfo | grep MemAvailable`). L'app accumule ~1,2 Go :
   force-stop avant la série, et le premier chargement ASR met le modèle en cache.
+- **`proof:bundle` jamais enveloppé dans `pnpm heavy`** : le script appelle déjà
+  `HeavyTask` en interne ; une seconde enveloppe deadlock sur son propre lock
+  (`$TMPDIR/tiro-heavy.lock`) — le processus externe attend une libération que
+  le processus interne (le même) ne fera jamais. Lancer `pnpm proof:bundle`
+  directement.
 - **Déverrouillage** : taper le secret puis fermer le clavier par `back` avant de
   taper Unlock — un tap pendant la fermeture retombe sur Espace et souille le champ
   (`Cipher.final failed`).
