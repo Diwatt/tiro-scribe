@@ -26,7 +26,7 @@ export const StepVault = observer(function StepVault({ step, total }: Props): Re
     const selected = watch('language');
     const strength = useMemo(() => (password ? passwordStrength(password).id : -1), [password]);
     const strengthLabels = [LL.vault.strength0(), LL.vault.strength1(), LL.vault.strength2(), LL.vault.strength3()];
-    const languages = PracticeLanguage.CODES.map((code) => LanguageOption.create(code, LL.languageName[code]()));
+    const languages = PracticeLanguage.CODES.map((code) => new LanguageOption(code, LL.languageName[code]()));
 
     const selectLanguage = useCallback(
         (code: string) => {

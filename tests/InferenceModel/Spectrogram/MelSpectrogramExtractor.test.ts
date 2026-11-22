@@ -21,7 +21,7 @@ describe('NativeMelSpectrogramExtractor', () => {
     it('forwards log-mel options and little-endian PCM bytes, wrapping the payload in a spectrogram', async () => {
         const { nativeModule, computeLogMelSpectrogram } = createNativeModule();
         const extractor = new NativeMelSpectrogramExtractor(nativeModule);
-        const options = LogMelSpectrogramOptions.create(16000, 2, 10, 25, 0.97);
+        const options = new LogMelSpectrogramOptions(16000, 2, 10, 25, 0.97);
 
         const spectrogram = await extractor.extractLogMelSpectrogram(Int16Array.from([1, 256]), options);
 
@@ -37,7 +37,7 @@ describe('NativeMelSpectrogramExtractor', () => {
     it('forwards filter-bank options and little-endian PCM bytes, wrapping the payload in a spectrogram', async () => {
         const { nativeModule, computeMelFilterBank } = createNativeModule();
         const extractor = new NativeMelSpectrogramExtractor(nativeModule);
-        const options = MelFilterBankOptions.create(16000, 4, 10, 25);
+        const options = new MelFilterBankOptions(16000, 4, 10, 25);
 
         const spectrogram = await extractor.extractMelFilterBank(Int16Array.from([-1, 512]), options);
 
@@ -53,7 +53,7 @@ describe('NativeMelSpectrogramExtractor', () => {
     it('rejects empty log-mel PCM before reaching the native module', async () => {
         const { nativeModule, computeLogMelSpectrogram } = createNativeModule();
         const extractor = new NativeMelSpectrogramExtractor(nativeModule);
-        const options = LogMelSpectrogramOptions.create(16000, 2, 10, 25, 0.97);
+        const options = new LogMelSpectrogramOptions(16000, 2, 10, 25, 0.97);
 
         await expect(extractor.extractLogMelSpectrogram(new Int16Array(0), options)).rejects.toThrow(
             SpectrogramException,
@@ -64,7 +64,7 @@ describe('NativeMelSpectrogramExtractor', () => {
     it('rejects empty filter-bank PCM before reaching the native module', async () => {
         const { nativeModule, computeMelFilterBank } = createNativeModule();
         const extractor = new NativeMelSpectrogramExtractor(nativeModule);
-        const options = MelFilterBankOptions.create(16000, 4, 10, 25);
+        const options = new MelFilterBankOptions(16000, 4, 10, 25);
 
         await expect(extractor.extractMelFilterBank(new Int16Array(0), options)).rejects.toThrow(SpectrogramException);
         expect(computeMelFilterBank).not.toHaveBeenCalled();
@@ -74,7 +74,7 @@ describe('NativeMelSpectrogramExtractor', () => {
         const { nativeModule, computeLogMelSpectrogram } = createNativeModule();
         computeLogMelSpectrogram.mockRejectedValue(new Error('NATIVE_DSP_FAILED'));
         const extractor = new NativeMelSpectrogramExtractor(nativeModule);
-        const options = LogMelSpectrogramOptions.create(16000, 2, 10, 25, 0.97);
+        const options = new LogMelSpectrogramOptions(16000, 2, 10, 25, 0.97);
 
         await expect(extractor.extractLogMelSpectrogram(Int16Array.from([1, 256]), options)).rejects.toThrow(
             'NATIVE_DSP_FAILED',

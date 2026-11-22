@@ -44,7 +44,7 @@ export class ParakeetAsrModel extends AbstractInferenceModel implements Inferenc
     /** Identity of the deployed model bundle, stamped into every transcription row. */
     public static readonly MODEL_NAME = 'parakeet-tdt-0.6b-v3-int8';
     public static readonly MODEL_VERSION = '3.1';
-    private static readonly LOG_MEL_OPTIONS = LogMelSpectrogramOptions.create();
+    private static readonly LOG_MEL_OPTIONS = new LogMelSpectrogramOptions();
 
     private readonly decoderStep = (tokenId: number): Float32Array => {
         const outputs = this.bundle.runProgram('decoder', [

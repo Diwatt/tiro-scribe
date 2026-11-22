@@ -14,26 +14,16 @@ export class LogMelSpectrogramOptions extends AbstractMelGeometryOptions {
     public static readonly DEFAULT_FRAME_LENGTH_MS = 25;
     public static readonly DEFAULT_PREEMPH_COEFF = 0.97;
 
-    private constructor(
-        sampleRateHz: number,
-        nbBands: number,
-        frameShiftMs: number,
-        frameLengthMs: number,
-        public readonly preemphCoeff: number,
+    public constructor(
+        sampleRateHz: number = LogMelSpectrogramOptions.DEFAULT_SAMPLE_RATE_HZ,
+        nbBands: number = LogMelSpectrogramOptions.DEFAULT_NB_BANDS,
+        frameShiftMs: number = LogMelSpectrogramOptions.DEFAULT_FRAME_SHIFT_MS,
+        frameLengthMs: number = LogMelSpectrogramOptions.DEFAULT_FRAME_LENGTH_MS,
+        public readonly preemphCoeff: number = LogMelSpectrogramOptions.DEFAULT_PREEMPH_COEFF,
     ) {
         super(sampleRateHz, nbBands, frameShiftMs, frameLengthMs);
         if (preemphCoeff < 0 || preemphCoeff >= 1) {
             throw new SpectrogramException(`Preemphasis coefficient must be in [0, 1[, received ${preemphCoeff}`);
         }
-    }
-
-    public static create(
-        sampleRateHz: number = LogMelSpectrogramOptions.DEFAULT_SAMPLE_RATE_HZ,
-        nbBands: number = LogMelSpectrogramOptions.DEFAULT_NB_BANDS,
-        frameShiftMs: number = LogMelSpectrogramOptions.DEFAULT_FRAME_SHIFT_MS,
-        frameLengthMs: number = LogMelSpectrogramOptions.DEFAULT_FRAME_LENGTH_MS,
-        preemphCoeff: number = LogMelSpectrogramOptions.DEFAULT_PREEMPH_COEFF,
-    ): LogMelSpectrogramOptions {
-        return new LogMelSpectrogramOptions(sampleRateHz, nbBands, frameShiftMs, frameLengthMs, preemphCoeff);
     }
 }

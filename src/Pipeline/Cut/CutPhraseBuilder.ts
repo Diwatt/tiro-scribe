@@ -96,7 +96,7 @@ export class CutPhraseBuilder {
             this.sampleRateHz,
             startMs,
             endMs,
-            [AudioSegment.create(startMs, endMs, 0, nbSamples, streamStartSample)],
+            [new AudioSegment(startMs, endMs, 0, nbSamples, streamStartSample)],
             CutPhraseBuilder.concat(this.storedWindows.slice(0, nbWindows)),
         );
     }

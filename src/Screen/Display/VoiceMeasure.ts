@@ -32,27 +32,15 @@ export class VoiceMeasure {
         VoiceMeasureGroup.Intensity,
     ];
 
-    private constructor(
+    public constructor(
         public readonly kind: VoiceMeasureKind,
         public readonly value: number,
         public readonly scaleMin: number,
         public readonly scaleMax: number,
         public readonly habit: HabitRange | null,
         public readonly recent: ReadonlyArray<RecentMark>,
-        public readonly trend: MeasureTrend | null,
+        public readonly trend: MeasureTrend | null = null,
     ) {}
-
-    public static create(
-        kind: VoiceMeasureKind,
-        value: number,
-        scaleMin: number,
-        scaleMax: number,
-        habit: HabitRange | null,
-        recent: ReadonlyArray<RecentMark>,
-        trend: MeasureTrend | null = null,
-    ): VoiceMeasure {
-        return new VoiceMeasure(kind, value, scaleMin, scaleMax, habit, recent, trend);
-    }
 
     public getDeviationLevel(): number {
         if (!this.habit || this.habit.getWidth() <= 0) {

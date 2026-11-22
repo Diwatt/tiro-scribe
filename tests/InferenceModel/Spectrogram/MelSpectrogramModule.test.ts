@@ -13,7 +13,7 @@ describe('NitroMelSpectrogramModule', () => {
             computeMelFilterBank: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
         };
         const module = new NitroMelSpectrogramModule();
-        const options = LogMelSpectrogramOptions.create(16000, 2, 10, 25, 0.97);
+        const options = new LogMelSpectrogramOptions(16000, 2, 10, 25, 0.97);
 
         await module.computeLogMelSpectrogram(options, new Uint8Array([1, 0, 0, 1]));
 
@@ -34,7 +34,7 @@ describe('NitroMelSpectrogramModule', () => {
             computeMelFilterBank: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
         };
         const module = new NitroMelSpectrogramModule();
-        const options = MelFilterBankOptions.create(16000, 4, 10, 25);
+        const options = new MelFilterBankOptions(16000, 4, 10, 25);
 
         await module.computeMelFilterBank(options, new Uint8Array([255, 255, 0, 2]));
 
