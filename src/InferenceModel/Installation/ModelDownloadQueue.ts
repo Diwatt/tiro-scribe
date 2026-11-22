@@ -11,6 +11,7 @@ import { DownloadQueueStatus } from '@/Entity/DownloadQueueStatus';
 import { InferenceModelDownloaderException } from '@/Exception';
 import type { DownloadQueueRepository } from '@/Repository/DownloadQueueRepository';
 import type { ChecksumVerifier } from './ChecksumVerifier';
+import { ModelInstallationFeed } from './ModelInstallationFeed';
 import type { ModelArtifactStorage } from './ModelArtifactStorage';
 import { ModelDownload } from './ModelDownload';
 
@@ -24,6 +25,7 @@ export class ModelDownloadQueue {
         private readonly repositoryProvider: () => DownloadQueueRepository,
         private readonly checksumVerifier: ChecksumVerifier,
         private readonly artifactStorage: ModelArtifactStorage,
+        private readonly installationFeed: ModelInstallationFeed,
     ) {}
 
     /**
@@ -86,6 +88,7 @@ export class ModelDownloadQueue {
             config,
             this.checksumVerifier,
             this.artifactStorage,
+            this.installationFeed,
         );
         this.activeDownloads.set(queueEntity.capability, executor);
         this.logger.debug(`Created download executor for capability ${queueEntity.capability}`);

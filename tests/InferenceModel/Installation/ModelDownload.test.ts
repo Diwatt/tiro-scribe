@@ -28,6 +28,7 @@ const mockDownload = jest.fn().mockImplementation(async (_url: string, _totalByt
 const mockVerify = jest.fn().mockResolvedValue(undefined);
 const mockGetFile = jest.fn().mockReturnValue({ uri: 'file://models/test-file.bin' });
 const mockEnsureDirectories = jest.fn().mockResolvedValue(undefined);
+const mockWake = jest.fn();
 
 jest.mock('@/InferenceModel/Installation/HttpFileTransfer', () => ({
     HttpFileTransfer: jest.fn().mockImplementation(() => ({
@@ -40,6 +41,7 @@ jest.mock('@/InferenceModel/Installation/HttpFileTransfer', () => ({
 // ---------------------------------------------------------------------------
 
 import { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
+import type { ModelInstallationFeed } from '@/InferenceModel/Installation/ModelInstallationFeed';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -85,6 +87,8 @@ const makeQueueEntity = (status: DownloadQueueStatus = DownloadQueueStatus.Pendi
     return entity;
 };
 
+const makeFeed = (): ModelInstallationFeed => ({ notifyModelInstalled: mockWake } as unknown as ModelInstallationFeed);
+
 const waitForExecutorState = async (
     executor: ModelDownload,
     expected: DownloadState,
@@ -126,6 +130,39 @@ describe('ModelDownload', () => {
 
             // final onProgress(1) → 100%
             expect(executor.currentFileProgress$.get()).toBe(100);
+        });
+
+        it('notifies the installation feed exactly once when the download completes', async () => {
+            const executor = new ModelDownload(
+                mockLogger,
+                makeQueueEntity(),
+                makeConfig([makeFile()]),
+                { verify: mockVerify } as any,
+                { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
+                makeFeed(),
+            );
+
+            await executor.start();
+
+            expect(executor.getState()).toBe(DownloadState.Completed);
+            expect(mockWake).toHaveBeenCalledTimes(1);
+        });
+
+        it('never notifies the installation feed when the download fails', async () => {
+            mockDownload.mockRejectedValueOnce(new Error('network down'));
+            const executor = new ModelDownload(
+                mockLogger,
+                makeQueueEntity(),
+                makeConfig([makeFile()]),
+                { verify: mockVerify } as any,
+                { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
+                makeFeed(),
+            );
+
+            await expect(executor.start()).rejects.toThrow('network down');
+
+            expect(executor.getState()).toBe(DownloadState.Failed);
+            expect(mockWake).not.toHaveBeenCalled();
         });
 
         it('should call checksumVerifier.verify after download completes', async () => {
