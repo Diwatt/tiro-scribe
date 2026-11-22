@@ -1,0 +1,301 @@
+/**
+ * PipelineActivity tests: the transitions the worker and the budget publish
+ * over the real steps. A full drain publishes idle -> draining -> waiting
+ * (with the budget's reason) -> draining -> idle; a requested stop settles on
+ * paused; the current unit clears when the unit ends, on success and on a
+ * thrown error alike.
+ */
+
+import { ENTITY_CLASSES } from '@/Entity';
+import { AsrWindow } from '@/Entity/AsrWindow';
+import { CursorUnit } from '@/Entity/CursorUnit';
+import { Encounter } from '@/Entity/Encounter';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { StepKey } from '@/Entity/StepKey';
+import { QueueItem } from '@/Entity/QueueItem';
+import { SpokenPhrase } from '@/Entity/SpokenPhrase';
+import { Therapist } from '@/Entity/Therapist';
+import { Transcription } from '@/Entity/Transcription';
+import type { AppLogger } from '@/Core/AppLogger';
+import { ModelUnavailableException } from '@/Exception';
+import { PcmSampleConverter } from '@/Math';
+import {
+    ActivityPhase,
+    AsrStep,
+    ComputeBudget,
+    PaceRules,
+    CooldownPause,
+    PipelineActivity,
+    PipelineActivitySnapshot,
+    PipelineWorker,
+    ProcessingProfile,
+    RecordingReaderCache,
+    StepGraph,
+    StepQueue,
+    ThermalAndPowerSaverSlowdown,
+    UnitProvisioner,
+    VadStep,
+    WindowingStep,
+    PaceSettings,
+} from '@/Pipeline';
+import type { ModelLoader } from '@/Pipeline';
+import type { Step } from '@/Pipeline/Step';
+import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
+import { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
+import { SecureRecorder } from 'secure-recorder';
+import type { DecryptedStreamReader } from 'secure-recorder';
+import type { MikroORM } from '@mikro-orm/sql';
+import type { Clock } from '@/Pipeline/Clock';
+import { createTestOrm } from '../../helpers/mikroOrm';
+import { ManualClock, FakeDeviceStateReader, nominalState } from '../ComputeBudget/ComputeBudgetTestHarness';
+import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from '../Step/StepTestHarness';
+
+jest.mock('secure-recorder', () => ({
+    SecureRecorder: {
+        openDecryptedStream: jest.fn((): Promise<DecryptedStreamReader> => Promise.resolve(mockReader.current?.asReader() as DecryptedStreamReader)),
+    },
+}));
+
+const mockReader = { current: null as StepTestReader | null };
+
+const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
+const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * WINDOW_MS;
+const STREAM_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
+const ALL_WINDOW_TEXTS = Array.from({ length: 20 }, (_, index) => `turn ${index}`);
+
+const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+
+/** Pumps microtasks until the drain published the phase: a hold resolves on
+ * the wait's sleep request, a few ticks before the worker released the claim
+ * and set the wait. */
+const snapshotAtPhase = async (activity: PipelineActivity, phase: ActivityPhase): Promise<PipelineActivitySnapshot> => {
+    let snapshot = activity.snapshot$.get();
+    for (let attempt = 0; attempt < 100 && snapshot.phase !== phase; attempt += 1) {
+        await Promise.resolve();
+        snapshot = activity.snapshot$.get();
+    }
+
+    return snapshot;
+};
+
+const engineRef = { current: new StepTestEngine(ALL_WINDOW_TEXTS) };
+
+/** Loads the scripted engines the steps reserve from the budget. */
+class TestModelLoader implements ModelLoader {
+    public async load(modelId: string): Promise<unknown> {
+        if (modelId === VadStep.MODEL_ID) {
+            return new StepTestVad(SPEC_PROBABILITIES).asVad();
+        }
+        if (modelId === AsrStep.MODEL_ID) {
+            return engineRef.current;
+        }
+
+        throw new Error(`no test model for ${modelId}`);
+    }
+
+    public async unload(): Promise<void> {}
+}
+
+/** The vad model arrives late: the loader reports it unavailable until switched. */
+class FlakyVadLoader extends TestModelLoader {
+    public isVadAvailable = false;
+
+    public async load(modelId: string): Promise<unknown> {
+        if (modelId === VadStep.MODEL_ID && !this.isVadAvailable) {
+            throw new ModelUnavailableException('The model vad-model is not available: no wiring loads it');
+        }
+
+        return super.load(modelId);
+    }
+}
+
+/** A step whose unit always throws: the failure path clears the current unit. */
+class ThrowingStep extends FakeStep {
+    public async runUnit(): Promise<number> {
+        this.nbRunCalls += 1;
+        throw new Error('the unit exploded');
+    }
+}
+
+describe('PipelineActivity', () => {
+    let orm: InstanceType<typeof MikroORM>;
+    let encounter: Encounter;
+    let queueItemRepository: QueueItemRepository;
+    let encounterRepository: EncounterRepository;
+    let spokenPhraseRepository: SpokenPhraseRepository;
+    let asrWindowRepository: AsrWindowRepository;
+
+    const buildRealSteps = (): Step[] => [
+        new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
+        new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
+        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrWindowRepository, encounterRepository, makeLogger()),
+    ];
+
+    const buildWorker = (
+        activity: PipelineActivity,
+        extraSteps: readonly Step[] = [],
+        loader: ModelLoader = new TestModelLoader(),
+        clock: Clock = new ManualClock(),
+        budget: ComputeBudget = new ComputeBudget(
+            new FakeDeviceStateReader(nominalState()),
+            new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+            clock,
+            new UnitProvisioner(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+            makeLogger(),
+            activity,
+        ),
+    ): PipelineWorker =>
+        new PipelineWorker(
+            new StepGraph([...buildRealSteps(), ...extraSteps]),
+            queueItemRepository,
+            encounterRepository,
+            budget,
+            clock,
+            makeLogger(),
+            activity,
+        );
+
+    beforeEach(async () => {
+        orm = await createTestOrm(ENTITY_CLASSES);
+        const em = orm.em;
+        const therapist = new Therapist({});
+        await em.persist(therapist);
+        encounter = new Encounter({ encryptedAudioPaths: ['/audio/session.dat'], therapistId: therapist.uuid, languageTag: 'fr' });
+        encounter.setTotalDuration(STREAM_DURATION_MS);
+        await em.persist(encounter);
+        await em.flush();
+
+        queueItemRepository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
+        encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
+        spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
+        asrWindowRepository = em.getRepository(AsrWindow) as unknown as AsrWindowRepository;
+        engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
+        await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
+        await em.flush();
+
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {
+            const reader = new StepTestReader(STREAM_CHUNKS);
+
+            return Promise.resolve(reader.asReader());
+        });
+    });
+
+    afterEach(async () => {
+        await orm.close(true);
+    });
+
+    it('a drain with a missing model publishes draining, the wait with its reason, then draining and idle', async () => {
+        const activity = new PipelineActivity();
+        const phasesSeen: ActivityPhase[] = [];
+        activity.snapshot$.onChange(() => {
+            const phase = activity.snapshot$.get().phase;
+            if (phasesSeen[phasesSeen.length - 1] !== phase) {
+                phasesSeen.push(phase);
+            }
+        });
+
+        const loader = new FlakyVadLoader();
+        const clock = new ManualClock();
+        const worker = buildWorker(activity, [], loader, clock);
+
+        const hold = clock.whenHolding();
+        const drained = worker.processPending();
+        const held = await hold;
+        const heldSnapshot = await snapshotAtPhase(activity, ActivityPhase.Waiting);
+        expect(heldSnapshot.phase).toBe(ActivityPhase.Waiting);
+        expect(heldSnapshot.wait?.reason).toBe('model-unavailable');
+        expect(heldSnapshot.wait?.waitingFor).toBeNull();
+        expect(heldSnapshot.wait?.startedAtMs).toBe(clock.now());
+        expect(heldSnapshot.wait?.totalMs).toBe(ComputeBudget.MEMORY_RETRY_DELAY_MS);
+        expect(heldSnapshot.currentUnit).toBeNull();
+        expect(heldSnapshot.nbProcessables).toBeGreaterThan(0);
+        expect(heldSnapshot.lastDeviceState).not.toBeNull();
+
+        loader.isVadAvailable = true;
+        clock.advance(held.durationMs);
+        expect(await drained).toBe(6);
+
+        const finalSnapshot = activity.snapshot$.get();
+        expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
+        expect(finalSnapshot.wait).toBeNull();
+        expect(finalSnapshot.currentUnit).toBeNull();
+        expect(finalSnapshot.pace).not.toBeNull();
+        expect(finalSnapshot.lastDeviceState).not.toBeNull();
+        expect(finalSnapshot.nbProcessables).toBe(0);
+
+        expect(phasesSeen[0]).toBe(ActivityPhase.Draining);
+        expect(phasesSeen).toContain(ActivityPhase.Waiting);
+        expect(phasesSeen[phasesSeen.length - 1]).toBe(ActivityPhase.Idle);
+    });
+
+    it('a requested stop settles the activity on paused until the resume drains again', async () => {
+        const activity = new PipelineActivity();
+        const worker = buildWorker(activity);
+
+        worker.requestStop();
+        expect(activity.snapshot$.get().phase).toBe(ActivityPhase.Paused);
+        expect(await worker.processPending()).toBe(0);
+        expect(activity.snapshot$.get().phase).toBe(ActivityPhase.Paused);
+        expect(activity.snapshot$.get().currentUnit).toBeNull();
+
+        worker.resume();
+        expect(await worker.processPending()).toBe(6);
+        expect(activity.snapshot$.get().phase).toBe(ActivityPhase.Idle);
+        expect(activity.snapshot$.get().wait).toBeNull();
+    });
+
+    it('the current unit is visible while a unit runs and cleared once it ends', async () => {
+        const activity = new PipelineActivity();
+        const unitsSeen: Array<{ step: StepKey; offset: number } | null> = [];
+        activity.snapshot$.onChange(() => {
+            const unit = activity.snapshot$.get().currentUnit;
+            const previous = unitsSeen[unitsSeen.length - 1];
+            if (unit?.step !== previous?.step || unit?.offset !== previous?.offset || (unit == null) !== (previous == null)) {
+                unitsSeen.push(unit == null ? null : { step: unit.step, offset: unit.offset });
+            }
+        });
+
+        const worker = buildWorker(activity);
+        expect(await worker.processPending()).toBe(6);
+
+        expect(unitsSeen[0]).toEqual({ step: StepKey.Vad, offset: 0 });
+        expect(unitsSeen[unitsSeen.length - 1]).toBeNull();
+        expect(unitsSeen.some((unit) => unit?.step === StepKey.Asr)).toBe(true);
+    });
+
+    it('a failed unit clears the current unit and the drain settles back on idle without rejecting', async () => {
+        const activity = new PipelineActivity();
+        const throwing = new ThrowingStep(StepKey.Prosody, [], CursorUnit.Ms, 'throwing@1');
+        await queueItemRepository.persist(
+            QueueItem.createForStep(encounter.getUuid(), encounter.getEncryptedAudioPaths()[0] ?? '', StepKey.Prosody, CursorUnit.Ms, ExecutionMode.Background),
+        );
+        const worker = buildWorker(activity, [throwing]);
+
+        expect(await worker.processPending()).toBe(9); // the three real steps (6) plus every failed prosody attempt (3)
+
+        const finalSnapshot = activity.snapshot$.get();
+        expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
+        expect(finalSnapshot.currentUnit).toBeNull();
+        expect(throwing.nbRunCalls).toBe(3); // one attempt per retry budget, then the item stops being processable
+    });
+
+    it('a provisioning error clears the current unit and rejects the drain with the activity settled on idle', async () => {
+        const activity = new PipelineActivity();
+        const throwingBudget = {
+            async askToRun(): Promise<never> {
+                throw new Error('encoder load failed');
+            },
+            async settleFinishedUnit(): Promise<void> {},
+        } as unknown as ComputeBudget;
+        const worker = buildWorker(activity, [], new TestModelLoader(), new ManualClock(), throwingBudget);
+
+        await expect(worker.processPending()).rejects.toThrow('encoder load failed');
+
+        const finalSnapshot = activity.snapshot$.get();
+        expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
+        expect(finalSnapshot.currentUnit).toBeNull();
+    });
+});
