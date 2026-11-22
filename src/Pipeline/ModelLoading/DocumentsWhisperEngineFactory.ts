@@ -27,8 +27,8 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
     /** Identity of the record turbo bundle this factory exercises. */
     public static readonly IDENTITY_NAME = 'whisper-large-v3-turbo-int8';
     public static readonly IDENTITY_VERSION = '8da8w-v2';
-    private static readonly DEFAULT_ENCODER_FILE = 'turbo_encode_xnnpack_8da8w-v2.pte';
-    private static readonly DEFAULT_STATE_FILE = 'turbo_state_xnnpack_8da8w-v2.pte';
+    public static readonly DEFAULT_ENCODER_FILE = 'turbo_encode_xnnpack_8da8w-v2.pte';
+    public static readonly DEFAULT_STATE_FILE = 'turbo_state_xnnpack_8da8w-v2.pte';
 
     public getModelIdentity(): AsrEngineIdentity {
         return new AsrEngineIdentity(
