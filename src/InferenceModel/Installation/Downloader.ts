@@ -7,6 +7,7 @@ import type { ModelConfig } from '../../Api';
 import { DownloadQueue } from '../../Entity';
 import { ConfigProvider } from './ConfigProvider';
 import { ChecksumVerifier } from './ChecksumVerifier';
+import { ModelInstallationFeed } from './ModelInstallationFeed';
 import { ModelDownload } from './ModelDownload';
 import { ModelDownloadQueue } from './ModelDownloadQueue';
 import type { ModelArtifact } from './ModelArtifact';
@@ -23,6 +24,8 @@ export class Downloader {
         private readonly artifactStorage: ModelArtifactStorage,
         private readonly downloadTaskManager: ModelDownloadQueue,
         private readonly configProvider: ConfigProvider,
+        // SAFETY: default is a live feed with no subscribers - a notify is then a no-op
+        private readonly installationFeed: ModelInstallationFeed = new ModelInstallationFeed(),
     ) {}
 
     /**
@@ -46,6 +49,7 @@ export class Downloader {
                 this.logger,
                 this.artifactStorage,
                 new ChecksumVerifier(),
+                this.installationFeed,
             );
 
             return completedExecutor;
@@ -159,7 +163,9 @@ Container.register(Downloader, () => {
             () => Database.getEntityManager().getRepository(DownloadQueue),
             new ChecksumVerifier(),
             new ModelArtifactStorage(logger, appConfig),
+            Container.get(ModelInstallationFeed),
         ),
         new ConfigProvider(logger),
+        Container.get(ModelInstallationFeed),
     );
 });
