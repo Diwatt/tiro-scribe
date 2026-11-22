@@ -10,6 +10,10 @@ import { ComputeBudget } from '../ComputeBudget/ComputeBudget';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { UnitReport } from '../ComputeBudget/Data/UnitReport';
 import type { ReservedModels } from '../ModelLoading/ReservedModels';
+import { ActivityUnit } from './ActivityUnit';
+import { ClaimedUnit } from './ClaimedUnit';
+import { PipelineActivity } from './PipelineActivity';
+import { ActivityPhase } from './PipelineActivitySnapshot';
 import type { Step } from '../Step';
 import { StepGraph } from './StepGraph';
 import { SystemClock } from '../SystemClock';
@@ -43,6 +47,9 @@ export class PipelineWorker {
         private readonly budget: ComputeBudget,
         private readonly clock: Clock,
         private readonly logger: AppLogger,
+        // SAFETY: default is a fresh unobserved activity; production resolves
+        // the container singleton so the dev overlay sees the real drain
+        private readonly activity: PipelineActivity = new PipelineActivity(),
     ) {}
 
     /** Asks the loop to stop after the running unit and aborts the running one
@@ -50,6 +57,7 @@ export class PipelineWorker {
     public requestStop(): void {
         this.stopRequested = true;
         this.running?.abort();
+        this.activity.setPhase(ActivityPhase.Paused);
     }
 
     /** Clears a requested stop: the loop may drain again (the recording
@@ -67,16 +75,16 @@ export class PipelineWorker {
 
         let nbUnits = 0;
         try {
-            for (;;) {
-                const result = await this.pickAndRun();
-                if (result !== UnitRunResult.Ran && result !== UnitRunResult.Waiting) {
-                    break;
-                }
+            let result: UnitRunResult;
+            do {
+                this.activity.setPhase(ActivityPhase.Draining);
+                result = await this.pickAndRun();
                 if (result === UnitRunResult.Ran) {
                     nbUnits += 1;
                 }
-            }
+            } while (result === UnitRunResult.Ran || result === UnitRunResult.Waiting);
         } finally {
+            this.activity.setPhase(this.stopRequested ? ActivityPhase.Paused : ActivityPhase.Idle);
             await this.releaseStepResources();
         }
 
@@ -96,6 +104,19 @@ export class PipelineWorker {
             return UnitRunResult.Stopped;
         }
         const candidates = await this.queueItemRepository.findProcessable();
+        this.activity.setNbProcessables(candidates.length);
+        const claimed = await this.claimFirstReady(candidates);
+        if (claimed == null) {
+            return UnitRunResult.Idle;
+        }
+
+        return this.runClaimed(claimed.step, claimed.encounter, claimed.item);
+    }
+
+    /** Claims the first candidate whose unit is ready, and completes the ones
+     * whose upstream output is frozen (see completeItemWithoutUpstreamWork);
+     * null when no candidate is actionable this pass. */
+    private async claimFirstReady(candidates: readonly QueueItem[]): Promise<ClaimedUnit | null> {
         for (const item of candidates) {
             const step = this.graph.getStep(item.getStep());
             if (step == null) {
@@ -111,11 +132,12 @@ export class PipelineWorker {
             }
             item.claim();
             await this.queueItemRepository.flush();
+            this.activity.setCurrentUnit(new ActivityUnit(encounter.getUuid(), step.key, item.getProcessingOffset()));
 
-            return this.runClaimed(step, encounter, item);
+            return new ClaimedUnit(step, encounter, item);
         }
 
-        return UnitRunResult.Idle;
+        return null;
     }
 
     /** A step whose every dependency completed and whose unit is still not ready
@@ -147,8 +169,7 @@ export class PipelineWorker {
             const answer = await this.budget.askToRun(step.needs, item.getExecutionMode());
             if (answer.isRefused()) {
                 this.logger.info('[PipelineWorker] budget refused the unit', { step: step.key, reason: answer.reason });
-                item.release();
-                await this.queueItemRepository.flush();
+                await this.releaseClaimed(item);
 
                 return UnitRunResult.Stopped;
             }
@@ -157,8 +178,8 @@ export class PipelineWorker {
                     step: step.key,
                     reason: answer.reason,
                 });
-                item.release();
-                await this.queueItemRepository.flush();
+                await this.releaseClaimed(item);
+                this.activity.setPhase(ActivityPhase.Waiting);
                 await this.waitInterruptibly(answer.getRetryAfter(), controller.signal);
 
                 return UnitRunResult.Waiting;
@@ -175,12 +196,12 @@ export class PipelineWorker {
                 message: PipelineWorker.messageOf(error),
             });
             if (item.getStatus() === QueueItemStatus.Running) {
-                item.release();
-                await this.queueItemRepository.flush();
+                await this.releaseClaimed(item);
             }
             throw error;
         } finally {
             this.running = null;
+            this.activity.setCurrentUnit(null);
         }
     }
 
@@ -224,6 +245,14 @@ export class PipelineWorker {
         await this.budget.settleFinishedUnit(step.key, new UnitReport(this.clock.now() - startedAtMs, succeeded));
     }
 
+    /** Returns a claimed item to pending and clears the running unit: the
+     * item stays visible to the next drain. */
+    private async releaseClaimed(item: QueueItem): Promise<void> {
+        item.release();
+        await this.queueItemRepository.flush();
+        this.activity.setCurrentUnit(null);
+    }
+
     /** The single waiting path of the worker: the budget's until promise,
      * interrupted by a stop request. A stop asked while the claim or its
      * flush was still running has already aborted the signal: the wait
@@ -233,13 +262,14 @@ export class PipelineWorker {
             return;
         }
         let onAbort: (() => void) | null = null;
-        const interrupted = new Promise<void>((resolve) => {
-            onAbort = () => resolve();
-            signal.addEventListener('abort', onAbort, { once: true });
-        });
-
         try {
-            await Promise.race([until, interrupted]);
+            await Promise.race([
+                until,
+                new Promise<void>((resolve) => {
+                    onAbort = () => resolve();
+                    signal.addEventListener('abort', onAbort, { once: true });
+                }),
+            ]);
         } finally {
             if (onAbort != null) {
                 signal.removeEventListener('abort', onAbort);
@@ -262,5 +292,6 @@ Container.register(
             Container.get(ComputeBudget),
             Container.get(SystemClock),
             Container.get(AppLogger),
+            Container.get(PipelineActivity),
         ),
 );
