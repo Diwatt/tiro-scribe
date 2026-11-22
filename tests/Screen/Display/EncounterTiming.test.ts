@@ -8,15 +8,15 @@ import { TurnTiming } from '@/Screen/Display/TurnTiming';
 
 describe('TurnCue', () => {
     it('always shows an overlap as notable', () => {
-        expect(TurnCue.create(TurnCueKind.Overlap, 300).isNotable()).toBe(true);
+        expect(new TurnCue(TurnCueKind.Overlap, 300).isNotable()).toBe(true);
     });
 
     it('marks a gap longer than two seconds as notable', () => {
-        expect(TurnCue.create(TurnCueKind.ResponseDelay, 2400).isNotable()).toBe(true);
+        expect(new TurnCue(TurnCueKind.ResponseDelay, 2400).isNotable()).toBe(true);
     });
 
     it('keeps a gap of two seconds or less discreet', () => {
-        expect(TurnCue.create(TurnCueKind.Silence, 2000).isNotable()).toBe(false);
+        expect(new TurnCue(TurnCueKind.Silence, 2000).isNotable()).toBe(false);
     });
 });
 
@@ -37,7 +37,7 @@ describe('TranscriptSegment', () => {
 
 describe('TurnTiming', () => {
     it('has no cue, pace or interruption by default', () => {
-        const timing = TurnTiming.create(null);
+        const timing = new TurnTiming(null);
         expect(timing.pace).toBeNull();
         expect(timing.isInterrupted).toBe(false);
     });
@@ -49,7 +49,7 @@ describe('TurnTiming', () => {
 
 describe('PaceNote', () => {
     it('keeps direction and words per minute', () => {
-        const note = PaceNote.create(PaceKind.Slow, 96);
+        const note = new PaceNote(PaceKind.Slow, 96);
         expect(note.kind).toBe(PaceKind.Slow);
         expect(note.wordsPerMinute).toBe(96);
     });

@@ -30,7 +30,7 @@ export class EncounterSample {
     public static readonly PATIENT_NAME = 'Subject Lotus';
     public static readonly TITLE = 'Wednesday 4 Nov. · 10:30';
 
-    public static readonly PREVIEW: EncounterPreview = EncounterPreview.create(
+    public static readonly PREVIEW: EncounterPreview = new EncounterPreview(
         EncounterSample.ID,
         EncounterSample.PATIENT_NAME,
         'Wed.',
@@ -43,7 +43,7 @@ export class EncounterSample {
             Speaker.Patient,
             'Rather better. I sleep a little more, I wake up less at night.',
             '02:20',
-            TurnTiming.create(TurnCue.create(TurnCueKind.ResponseDelay, 2400)),
+            new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 2400)),
         ),
         TranscriptLine.create(Speaker.Therapist, 'What changed, in your view?', '02:41'),
         TranscriptLine.createSegmented(
@@ -54,14 +54,14 @@ export class EncounterSample {
                 TranscriptSegment.speech('so I stay off my phone.'),
             ],
             '02:47',
-            TurnTiming.create(TurnCue.create(TurnCueKind.ResponseDelay, 1100), PaceNote.create(PaceKind.Fast, 172)),
+            new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 1100), new PaceNote(PaceKind.Fast, 172)),
         ),
         TranscriptLine.create(Speaker.Therapist, 'And at the weekend, do you', '03:12', TurnTiming.createInterrupted()),
         TranscriptLine.create(
             Speaker.Patient,
             'The weekend is the same, I see people.',
             '03:14',
-            TurnTiming.create(TurnCue.create(TurnCueKind.Overlap, 1300)),
+            new TurnTiming(new TurnCue(TurnCueKind.Overlap, 1300)),
         ),
         TranscriptLine.create(Speaker.Therapist, 'And with your sister, could you talk again?', '03:18'),
         TranscriptLine.createSegmented(
@@ -72,39 +72,39 @@ export class EncounterSample {
                 TranscriptSegment.speech('We met on Sunday, it was tense.'),
             ],
             '03:26',
-            TurnTiming.create(TurnCue.create(TurnCueKind.ResponseDelay, 4900), PaceNote.create(PaceKind.Slow, 96)),
+            new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 4900), new PaceNote(PaceKind.Slow, 96)),
         ),
     ];
 
-    public static readonly VOICE: EncounterVoice = EncounterVoice.create(
-        HabitStatus.create(8, 24, true),
+    public static readonly VOICE: EncounterVoice = new EncounterVoice(
+        new HabitStatus(8, 24, true),
         EncounterSample.measures(true),
-        JointShift.create(
+        new JointShift(
             [
-                ShiftedMeasure.create(VoiceMeasureKind.MedianPitch, ShiftDirection.Up),
-                ShiftedMeasure.create(VoiceMeasureKind.PitchVariability, ShiftDirection.Up),
-                ShiftedMeasure.create(VoiceMeasureKind.LongPauses, ShiftDirection.Up),
+                new ShiftedMeasure(VoiceMeasureKind.MedianPitch, ShiftDirection.Up),
+                new ShiftedMeasure(VoiceMeasureKind.PitchVariability, ShiftDirection.Up),
+                new ShiftedMeasure(VoiceMeasureKind.LongPauses, ShiftDirection.Up),
             ],
             2,
         ),
-        [RejectedMeasure.create(RejectedMeasureKind.Pause, 38, 38000, '41:10')],
+        [new RejectedMeasure(RejectedMeasureKind.Pause, 38, 38000, '41:10')],
         EncounterSample.getPitch(),
-        VoiceTrack.create([118, 131, 158, 144, 124, 101, 78, 92, 136, 152, 141], 0, 180),
+        new VoiceTrack([118, 131, 158, 144, 124, 101, 78, 92, 136, 152, 141], 0, 180),
         EncounterSample.getIntensity(),
         EncounterSample.DURATION_MINUTES,
     );
 
-    public static readonly VOICE_EARLY: EncounterVoice = EncounterVoice.create(
-        HabitStatus.create(3, 21, true),
+    public static readonly VOICE_EARLY: EncounterVoice = new EncounterVoice(
+        new HabitStatus(3, 21, true),
         EncounterSample.measures(false),
         null,
         [
-            RejectedMeasure.create(RejectedMeasureKind.Pitch, 512, 40000),
-            RejectedMeasure.create(RejectedMeasureKind.Pause, 41, 41000, '18:02'),
-            RejectedMeasure.create(RejectedMeasureKind.Pace, 410),
+            new RejectedMeasure(RejectedMeasureKind.Pitch, 512, 40000),
+            new RejectedMeasure(RejectedMeasureKind.Pause, 41, 41000, '18:02'),
+            new RejectedMeasure(RejectedMeasureKind.Pace, 410),
         ],
         EncounterSample.getPitch(),
-        VoiceTrack.create([128, 140, 133, 121, 137, 142, 129, 118, 131, 139, 135], 0, 180),
+        new VoiceTrack([128, 140, 133, 121, 137, 142, 129, 118, 131, 139, 135], 0, 180),
         EncounterSample.getIntensity(),
         EncounterSample.DURATION_MINUTES,
     );
@@ -112,12 +112,12 @@ export class EncounterSample {
     private static getIntensity(): VoiceTrack {
         const values = Array.from({ length: 52 }, (_, index) => 62 - 18 * Math.sin((index / 51) * Math.PI) + (index % 5) * 1.5);
 
-        return VoiceTrack.create(values, 30, 75);
+        return new VoiceTrack(values, 30, 75);
     }
 
     private static measures(hasHabit: boolean): ReadonlyArray<VoiceMeasure> {
         const habit = (low: number, high: number, median: number): HabitRange | null =>
-            hasHabit ? HabitRange.create(low, high, median) : null;
+            hasHabit ? new HabitRange(low, high, median) : null;
         const recent = (...outOfRange: number[]): ReadonlyArray<RecentMark> =>
             [0, 1, 2, 3, 4, 5].map((index) => {
                 if (!hasHabit) {
@@ -127,10 +127,10 @@ export class EncounterSample {
                 return outOfRange.includes(index) ? RecentMark.OutOfRange : RecentMark.InRange;
             });
         const trend = (kind: MeasureTrendKind, nbEncounters: number): MeasureTrend | null =>
-            hasHabit ? MeasureTrend.create(kind, nbEncounters) : null;
+            hasHabit ? new MeasureTrend(kind, nbEncounters) : null;
 
         return [
-            VoiceMeasure.create(
+            new VoiceMeasure(
                 VoiceMeasureKind.MedianPitch,
                 hasHabit ? 186 : 204,
                 140,
@@ -139,7 +139,7 @@ export class EncounterSample {
                 recent(3, 4, 5),
                 trend(MeasureTrendKind.Above, 3),
             ),
-            VoiceMeasure.create(
+            new VoiceMeasure(
                 VoiceMeasureKind.PitchVariability,
                 hasHabit ? 3.9 : 1.6,
                 hasHabit ? 1 : 0,
@@ -148,8 +148,8 @@ export class EncounterSample {
                 recent(4, 5),
                 trend(MeasureTrendKind.Above, 2),
             ),
-            VoiceMeasure.create(VoiceMeasureKind.Pace, hasHabit ? 124 : 138, 80, 180, habit(116, 147, 131), recent()),
-            VoiceMeasure.create(
+            new VoiceMeasure(VoiceMeasureKind.Pace, hasHabit ? 124 : 138, 80, 180, habit(116, 147, 131), recent()),
+            new VoiceMeasure(
                 VoiceMeasureKind.LongPauses,
                 hasHabit ? 31 : 9,
                 0,
@@ -158,11 +158,11 @@ export class EncounterSample {
                 recent(4, 5),
                 trend(MeasureTrendKind.Rising, 5),
             ),
-            VoiceMeasure.create(VoiceMeasureKind.ResponseDelay, hasHabit ? 1.4 : 0.4, 0, 4, habit(0.9, 2.1, 1.3), recent()),
-            VoiceMeasure.create(VoiceMeasureKind.TalkTime, hasHabit ? 58 : 63, 30, 90, habit(51, 67, 60), recent()),
-            VoiceMeasure.create(VoiceMeasureKind.TurnLength, hasHabit ? 14 : 11, 0, 30, habit(9, 16, 12), recent()),
-            VoiceMeasure.create(VoiceMeasureKind.Overlaps, hasHabit ? 3 : 2, 0, 15, habit(1, 6, 3), recent(1)),
-            VoiceMeasure.create(
+            new VoiceMeasure(VoiceMeasureKind.ResponseDelay, hasHabit ? 1.4 : 0.4, 0, 4, habit(0.9, 2.1, 1.3), recent()),
+            new VoiceMeasure(VoiceMeasureKind.TalkTime, hasHabit ? 58 : 63, 30, 90, habit(51, 67, 60), recent()),
+            new VoiceMeasure(VoiceMeasureKind.TurnLength, hasHabit ? 14 : 11, 0, 30, habit(9, 16, 12), recent()),
+            new VoiceMeasure(VoiceMeasureKind.Overlaps, hasHabit ? 3 : 2, 0, 15, habit(1, 6, 3), recent(1)),
+            new VoiceMeasure(
                 VoiceMeasureKind.IntensityVariability,
                 hasHabit ? 6.1 : 5.8,
                 2,
@@ -179,7 +179,7 @@ export class EncounterSample {
             (_, index) => 192 - 22 * Math.exp(-(((index - 27) / 9) ** 2)) + ((index * 7) % 9) - 4,
         );
 
-        return VoiceTrack.create(
+        return new VoiceTrack(
             values,
             130,
             250,

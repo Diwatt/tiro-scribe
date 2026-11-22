@@ -11,16 +11,12 @@ export class MelFilterBankOptions extends AbstractMelGeometryOptions {
     public static readonly DEFAULT_FRAME_SHIFT_MS = 10;
     public static readonly DEFAULT_FRAME_LENGTH_MS = 25;
 
-    private constructor(sampleRateHz: number, nbBands: number, frameShiftMs: number, frameLengthMs: number) {
-        super(sampleRateHz, nbBands, frameShiftMs, frameLengthMs);
-    }
-
-    public static create(
+    public constructor(
         sampleRateHz: number = MelFilterBankOptions.DEFAULT_SAMPLE_RATE_HZ,
         nbBands: number = MelFilterBankOptions.DEFAULT_NB_BANDS,
         frameShiftMs: number = MelFilterBankOptions.DEFAULT_FRAME_SHIFT_MS,
         frameLengthMs: number = MelFilterBankOptions.DEFAULT_FRAME_LENGTH_MS,
-    ): MelFilterBankOptions {
-        return new MelFilterBankOptions(sampleRateHz, nbBands, frameShiftMs, frameLengthMs);
+    ) {
+        super(sampleRateHz, nbBands, frameShiftMs, frameLengthMs);
     }
 }

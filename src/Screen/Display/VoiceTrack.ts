@@ -1,22 +1,12 @@
 /** A curve over the encounter (pitch, pace or intensity), with an optional low/high band. */
 export class VoiceTrack {
-    private constructor(
+    public constructor(
         public readonly values: ReadonlyArray<number>,
         public readonly scaleMin: number,
         public readonly scaleMax: number,
-        public readonly bandLows: ReadonlyArray<number>,
-        public readonly bandHighs: ReadonlyArray<number>,
+        public readonly bandLows: ReadonlyArray<number> = [],
+        public readonly bandHighs: ReadonlyArray<number> = [],
     ) {}
-
-    public static create(
-        values: ReadonlyArray<number>,
-        scaleMin: number,
-        scaleMax: number,
-        bandLows: ReadonlyArray<number> = [],
-        bandHighs: ReadonlyArray<number> = [],
-    ): VoiceTrack {
-        return new VoiceTrack(values, scaleMin, scaleMax, bandLows, bandHighs);
-    }
 
     public getMedian(): number {
         if (this.values.length === 0) {

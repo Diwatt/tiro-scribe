@@ -23,7 +23,7 @@ export const VaultStep: Story = {
         <VaultStepScreen
             step={1}
             total={2}
-            languages={[LanguageOption.create('fr', 'French'), LanguageOption.create('en', 'English')]}
+            languages={[new LanguageOption('fr', 'French'), new LanguageOption('en', 'English')]}
             selectedLanguage="fr"
             email="practice@example.org"
             password="example-passphrase"

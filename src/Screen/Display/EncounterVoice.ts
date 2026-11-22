@@ -8,7 +8,7 @@ import type { VoiceTrack } from './VoiceTrack';
 export class EncounterVoice {
     public static readonly SLOW_PACE_BELOW = 100;
 
-    private constructor(
+    public constructor(
         public readonly status: HabitStatus,
         public readonly measures: ReadonlyArray<VoiceMeasure>,
         public readonly jointShift: JointShift | null,
@@ -18,19 +18,6 @@ export class EncounterVoice {
         public readonly intensity: VoiceTrack,
         public readonly durationMinutes: number,
     ) {}
-
-    public static create(
-        status: HabitStatus,
-        measures: ReadonlyArray<VoiceMeasure>,
-        jointShift: JointShift | null,
-        rejected: ReadonlyArray<RejectedMeasure>,
-        pitch: VoiceTrack,
-        pace: VoiceTrack,
-        intensity: VoiceTrack,
-        durationMinutes: number,
-    ): EncounterVoice {
-        return new EncounterVoice(status, measures, jointShift, rejected, pitch, pace, intensity, durationMinutes);
-    }
 
     public getMeasuresOf(group: VoiceMeasureGroup): ReadonlyArray<VoiceMeasure> {
         return this.measures.filter((measure) => measure.getGroup() === group);

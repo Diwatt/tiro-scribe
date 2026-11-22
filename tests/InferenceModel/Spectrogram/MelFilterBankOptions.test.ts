@@ -3,7 +3,7 @@ import { MelFilterBankOptions } from '@/InferenceModel/Spectrogram';
 
 describe('MelFilterBankOptions', () => {
     it('applies the default geometry constants when created without arguments', () => {
-        const options = MelFilterBankOptions.create();
+        const options = new MelFilterBankOptions();
 
         expect(options.sampleRateHz).toBe(MelFilterBankOptions.DEFAULT_SAMPLE_RATE_HZ);
         expect(options.nbBands).toBe(MelFilterBankOptions.DEFAULT_NB_BANDS);
@@ -12,22 +12,22 @@ describe('MelFilterBankOptions', () => {
     });
 
     it('rejects a non-positive sample rate', () => {
-        expect(() => MelFilterBankOptions.create(0)).toThrow(SpectrogramException);
-        expect(() => MelFilterBankOptions.create(-16000)).toThrow(SpectrogramException);
+        expect(() => new MelFilterBankOptions(0)).toThrow(SpectrogramException);
+        expect(() => new MelFilterBankOptions(-16000)).toThrow(SpectrogramException);
     });
 
     it('rejects a non-positive band count', () => {
-        expect(() => MelFilterBankOptions.create(16000, 0)).toThrow(SpectrogramException);
-        expect(() => MelFilterBankOptions.create(16000, -80)).toThrow(SpectrogramException);
+        expect(() => new MelFilterBankOptions(16000, 0)).toThrow(SpectrogramException);
+        expect(() => new MelFilterBankOptions(16000, -80)).toThrow(SpectrogramException);
     });
 
     it('rejects a non-positive frame shift', () => {
-        expect(() => MelFilterBankOptions.create(16000, 80, 0)).toThrow(SpectrogramException);
-        expect(() => MelFilterBankOptions.create(16000, 80, -10)).toThrow(SpectrogramException);
+        expect(() => new MelFilterBankOptions(16000, 80, 0)).toThrow(SpectrogramException);
+        expect(() => new MelFilterBankOptions(16000, 80, -10)).toThrow(SpectrogramException);
     });
 
     it('rejects a non-positive frame length', () => {
-        expect(() => MelFilterBankOptions.create(16000, 80, 10, 0)).toThrow(SpectrogramException);
-        expect(() => MelFilterBankOptions.create(16000, 80, 10, -25)).toThrow(SpectrogramException);
+        expect(() => new MelFilterBankOptions(16000, 80, 10, 0)).toThrow(SpectrogramException);
+        expect(() => new MelFilterBankOptions(16000, 80, 10, -25)).toThrow(SpectrogramException);
     });
 });

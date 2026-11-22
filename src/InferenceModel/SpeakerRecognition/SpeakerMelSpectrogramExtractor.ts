@@ -19,7 +19,7 @@ export class SpeakerMelSpectrogramExtractor {
     public constructor(
         private readonly melExtractor: MelSpectrogramExtractor,
         private readonly sampleConverter: PcmSampleConverter,
-        private readonly options: MelFilterBankOptions = MelFilterBankOptions.create(),
+        private readonly options: MelFilterBankOptions = new MelFilterBankOptions(),
     ) {}
 
     public async extract(pcm: Float32Array): Promise<Float32Array> {

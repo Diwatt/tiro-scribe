@@ -29,9 +29,9 @@ interface Props {
 export function EncounterHubScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const facts = [
-        Fact.create(LL.encounter.time(), props.time),
-        Fact.create(LL.encounter.duration(), props.duration),
-        Fact.create(LL.encounter.patient(), LL.encounter.recognised()),
+        new Fact(LL.encounter.time(), props.time),
+        new Fact(LL.encounter.duration(), props.duration),
+        new Fact(LL.encounter.patient(), LL.encounter.recognised()),
     ];
 
     return (
