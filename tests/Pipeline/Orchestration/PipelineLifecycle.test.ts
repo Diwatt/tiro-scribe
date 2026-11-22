@@ -37,6 +37,8 @@ import {
     VadStep,
     WindowingStep,
 } from '@/Pipeline';
+import { ModelUnavailableException } from '@/Exception';
+import { ModelInstallationFeed } from '@/InferenceModel';
 import type { ModelLoader } from '@/Pipeline';
 import { DeviceState, ThermalStatus } from '@/Pipeline';
 import type { Clock } from '@/Pipeline/Clock';
@@ -72,13 +74,20 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
 const engine = new StepTestEngine(Array.from({ length: 40 }, (_, index) => `turn ${index}`));
 const vad = new StepTestVad(SPEC_PROBABILITIES);
 
-/** Loads the scripted engines the steps reserve from the budget. */
+/** Loads the scripted engines the steps reserve from the budget; the asr
+ * model starts unavailable when a test simulates a still-installing model. */
 class TestModelLoader implements ModelLoader {
+    public isAsrUnavailable = false;
+
     public async load(modelId: string): Promise<unknown> {
         if (modelId === VadStep.MODEL_ID) {
             return vad.asVad();
         }
         if (modelId === AsrStep.MODEL_ID) {
+            if (this.isAsrUnavailable) {
+                throw new ModelUnavailableException('the asr model is not installed yet');
+            }
+
             return engine;
         }
 
@@ -117,6 +126,7 @@ describe('PipelineLifecycle', () => {
     let encounterRepository: EncounterRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
     let asrWindowRepository: AsrWindowRepository;
+    let modelLoader: TestModelLoader;
 
     const itemOf = async (encounter: Encounter, step: StepKey): Promise<QueueItem> => {
         const item = await queueItemRepository.findByEncounterAndStep(encounter.getUuid(), step);
@@ -138,6 +148,7 @@ describe('PipelineLifecycle', () => {
         ];
         const registry = new StepGraph(steps);
         const queue = new StepQueue(registry, queueItemRepository, encounterRepository, ProcessingProfile.default());
+        modelLoader = new TestModelLoader();
         worker = new CountingWorker(
             registry,
             queueItemRepository,
@@ -146,7 +157,7 @@ describe('PipelineLifecycle', () => {
                 deviceStateReader,
                 new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
                 clock,
-                new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new UnitProvisioner(new ModelCache(modelLoader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             ),
             clock,
@@ -411,6 +422,38 @@ describe('PipelineLifecycle', () => {
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
         }
+    });
+
+    it('a model installed after a stopped drain finishes the queue on the installer wake', async () => {
+        const clock = new ManualClock();
+        const installationFeed = new ModelInstallationFeed();
+        buildLifecycle(clock);
+        // the same wiring the container factory performs: the feed stays in the
+        // installation layer, the lifecycle resolves lazily at notify time
+        installationFeed.onModelInstalled(() => lifecycle.wake());
+        modelLoader.isAsrUnavailable = true;
+
+        // the vad ran, the asr holds inside the budget's model-unavailable wait
+        const hold = clock.whenHolding();
+        lifecycle.start();
+        await hold;
+        expect((await itemOf(encounters[0], StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Pending);
+
+        // a recording starts mid-wait: the pass stops, the queue keeps its cursors
+        await lifecycle.stop();
+
+        // the install finishes: the feed notifies and the wiring wakes the
+        // lifecycle, the pass resumes over the same cursors
+        modelLoader.isAsrUnavailable = false;
+        installationFeed.notifyModelInstalled();
+        await lifecycle.whenIdle();
+
+        for (const encounter of encounters) {
+            expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+            const windowIndexes = await windowIndexesOf(encounter);
+            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+        }
+        expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
     });
 
     it('a stop() during a budget wait exits at once and never re-drains', async () => {
