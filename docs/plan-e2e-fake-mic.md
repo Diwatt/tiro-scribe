@@ -90,7 +90,7 @@ existante : rien hors `src/DevConsole` n'importe le dev, entrée unique
 orchestration TS qui pilote le chemin réel — `installSyntheticMicrophone` puis
 `EncounterRecorder.start/stop`, `PipelineLifecycle`, le catalogue de modèles —
 et écrit dans `files/e2e/<run-id>/` : `metrics.jsonl` (bench-metrics-v1) +
-`verdict.json` (assertions machine, lisible par le script Argent). La fin se
+`verdict.json` (assertions machine, lus par les scripts e2e). La fin se
 détecte par `lifecycle.whenIdle()` — jamais par sondage.
 
 - **(a)** Séance complète sur l'extrait, accéléré ×10 : verdict = 3 fenêtres,
@@ -100,9 +100,9 @@ détecte par `lifecycle.whenIdle()` — jamais par sondage.
   la séance 2 démarre **pendant le drain** en temps réel →
   `pauseForRecording()` ; fin de séance → `wake` → reprise au curseur ;
   verdict = indexes de fenêtres uniques (aucun doublon), tokens identiques.
-- **(c)** Kill pendant le traitement : le script Argent force-stop l'app en
-  plein drain puis relance ; **le relancement retombe sur l'écran de
-  déverrouillage — le YAML redéverrouille avec le secret** ; reprise par les
+- **(c)** Kill pendant le traitement : `open com.tiroscribe.app --relaunch`
+  en plein drain ; **le relancement retombe sur l'écran de déverrouillage —
+  le `.ad` redéverrouille avec le secret** ; reprise par les
   curseurs ; verdict = transcript identique au run de référence (a).
 - **(d)** Modèle absent : la carte déplace le `.pte` → le loader signale
   l'indisponibilité → `WaitReason.ModelUnavailable` (chemin déjà
@@ -182,7 +182,7 @@ worklet.
 **Fini quand.** Un run Pixel émet un `metrics.jsonl` complet, requêtable en
 DuckDB avec les recettes existantes.
 
-## 5. Automatisation Argent
+## 5. Automatisation e2e (agent-device)
 
 **Prérequis de chaque série de runs : l'APK installé correspond au HEAD.**
 Un APK daté d'avant un bump de dépendance (ex. un module expo autolinké
@@ -214,9 +214,16 @@ vs `package.json` — c'est le signe du même écart.
   (`$TMPDIR/tiro-heavy.lock`) — le processus externe attend une libération que
   le processus interne (le même) ne fera jamais. Lancer `pnpm proof:bundle`
   directement.
-- **Déverrouillage** : taper le secret puis fermer le clavier par `back` avant de
-  taper Unlock — un tap pendant la fermeture retombe sur Espace et souille le champ
-  (`Cipher.final failed`).
+- **Déverrouillage** : `fill` du champ puis `keyboard enter`
+  (`onSubmitEditing` fait le submit) — un `back` pendant la fermeture du
+  clavier retombe sur Espace et souille le champ (`Cipher.final failed`).
+- **Session/claim agent-device orphelin** : chaque `replay`/`test` démarre un
+  daemon détaché (state-dir aléatoire sous `$TMPDIR`, nommé dans le log
+  d'erreur). Un replay qui échoue en tenant le claim laisse session + claim
+  dans CE daemon — les commandes par défaut parlent à `~/.agent-device` et ne
+  le voient pas. Récupération : `agent-device --state-dir <dir-de-l'erreur>
+  close --session tiro-e2e` ; si l'owner est mort : `device status --stale`
+  puis `device release --stale --platform android --serial emulator-5554`.
 
 **Régénération de la golden reference** (`files/e2e-reference/e2e_reference_w03.json`)
 : elle fige la SORTIE DEVICE du run `0aa5e34c` (bornes + textes, l'oracle de (a)
@@ -241,19 +248,21 @@ Les sources Python de la référence sont versionnées :
 (commit `2635fd23`). Les `.pyc` de `fixtures-local/` sont des artefacts
 compilés, pas la source de vérité.
 
-La compétence `argent-create-e2e` est chargée **avant** la première action dans
-l'app (l'enregistrement d'un test n'est pas rétroactif). Un e2e par scénario :
-boot émulateur → lancement → déverrouillage par
-`{{secret:ARGENT_SECRET_DEV_UNLOCK}}` (tapé via l'outil keyboard, la valeur
-n'entre jamais dans la conversation) → DevConsole → bouton du scénario →
-`await-ui-element` sur le verdict → pull des artifacts → comparaison DuckDB vs
-référence. Scénario (c) : force-stop par l'outil, relance, **redéverrouillage
-par le secret**, puis lecture du verdict. Le Pixel sert aux runs de mesure
-(pilotés), l'émulateur aux e2e de logique rejouables.
+Les scripts e2e vivent dans `e2e/flows/*.ad` (un fichier par scénario) et se
+rejouent via `pnpm e2e` (suite complète) ou `pnpm e2e:one e2e/flows/<x>.ad`
+(un scénario), pilotés par agent-device (session unique `tiro-e2e`, device
+épinglé par `agent-device.json`). Le secret ne vit jamais dans un `.ad` : les
+scripts référencent `${UNLOCK_SECRET}` et la valeur est injectée par
+l'environnement (`AD_VAR_UNLOCK_SECRET`, sourcée de `.agents/secrets.env` par
+le script npm, jamais affichée). Scénario (c) : relance par `--relaunch`,
+redéverrouillage par le secret, verdict lu par `wait text "<id> — PASS"`.
+Le Pixel sert aux runs de mesure (pilotés), l'émulateur aux e2e de logique
+rejouables.
 
-**Fini quand.** Les e2e (a) et (d) se rejouent verts depuis le YAML ; (b), (c),
-(e) rejouables (c inclut l'étape force-stop + redéverrouillage, documentée
-dans le YAML).
+**Atteint (22/11/2026).** Les 6 scénarios (a)–(e) se rejouent verts avec
+agent-device : suite complète `pnpm e2e` 6/6 en 572,6 s, deux replays verts
+consécutifs par scénario (commits `5ceaac18`, `068d6f6e`, `96df30cd`,
+`1b9124df`, `56a1c44a`, `48275723`).
 
 ## Ordre des commits
 
@@ -261,6 +270,6 @@ dans le YAML).
 2. `Container.renew` (la seule addition au socle) + carte E2E + scénarios
    (a)–(e) + `FakeDeviceStateReader` + verdicts + leurs tests jest.
 3. Mesures (`JsFreezeProbe` + métriques du scénario a).
-4. e2e Argent (compétence chargée au préalable) — l'oracle est vérifié au
+4. e2e agent-device (scripts `e2e/flows/*.ad`) — l'oracle est vérifié au
    premier run de (a) : comptage et identité des fenêtres avant toute
    comparaison de tokens.

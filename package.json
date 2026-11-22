@@ -133,7 +133,6 @@
     "@storybook/addon-ondevice-controls": "^10.7.1",
     "@storybook/addon-ondevice-notes": "^10.7.1",
     "@storybook/react-native": "^10.7.1",
-    "@swmansion/argent": "0.33.0",
     "@types/jest": "^30.0.0",
     "@types/lodash": "^4.17.27",
     "@types/node": "^25.9.9",
