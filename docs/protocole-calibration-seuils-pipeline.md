@@ -35,9 +35,9 @@ chaque fois. Pour chaque run :
   (`SystemDeviceStateReader` lit `batteryLevel` via expo-battery, 0-1, `null` si inconnu).
   Relevé croisé `adb shell dumpsys battery` (ligne `level`, et `Charge counter` en µAh — la
   consommation réelle est plus fine que le pourcentage).
-- **Par fenêtre** : le câblage reste à faire — écrire la métrique via `BenchMetrics.add(metric,
-  value, unit, labels)` (DevConsole), une entrée par (rythme, fenêtre), cumul du drain du run,
-  labels `{ pace, model }`. Flush en fin de run (`BenchMetrics.flush()`), archive via
+- **Par fenêtre** : le câblage reste à faire — écrire la métrique via `new BenchMetricsWriter(runId,
+  filePath).record(metric, value, unit, labels)` (DevConsole), une entrée par (rythme, fenêtre), cumul du drain du run,
+  labels `{ pace, model }`. Flush en fin de run (`writer.flush()`), archive via
   `pnpm dev card` / `pnpm dev pull`.
 
 La mesure produit l'**autonomie de transcription par rythme** : fenêtres transcrites par point de
