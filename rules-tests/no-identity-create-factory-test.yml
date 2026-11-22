@@ -1,0 +1,16 @@
+id: no-identity-create-factory
+valid:
+  - "class Fact { constructor(public readonly label: string, public readonly value: string) {} }"
+  - "class ThermalStatus { private constructor(level: number, headroom: number, hasMeasuredHeadroom: boolean) {} public static create(level: ThermalLevel, measuredHeadroom: number): ThermalStatus { if (measuredHeadroom != null) { return new ThermalStatus(level, measuredHeadroom, true); } return new ThermalStatus(level, 0, false); } }"
+  - "class Rtf { private constructor(value: number) {} public static create(computeMs: number, audioDurationMs: number): Rtf { return new Rtf(computeMs / audioDurationMs); } }"
+  - "class Palette { private constructor(tone: string) {} public static of(kind: ButtonKind): Palette { switch (kind) { case ButtonKind.Light: return new Palette('light'); } } }"
+  - "class Wrapper { private constructor(samples: Float32Array) {} public static create(raw: Float32Array): Wrapper { return new Wrapper(raw.trim()); } }"
+  - "class Encounter { private constructor(data: object) {} public static create(therapistId: string, isIncognito = false): Encounter { return new Encounter({ therapistId, isIncognito }); } }"
+  - "class SmokeCheck { private constructor(id: string, label: string, status: string, note: string, runMs: number | null) {} public static create(id: SmokeCheckId, label: string): SmokeCheck { return new SmokeCheck(id, label, SmokeCheckStatus.Pending, '', null); } }"
+  - "class Verified { private constructor(value: string) {} public static create(value: string): Verified { if (value.length === 0) { throw new ValidationException('empty value'); } return new Verified(value); } }"
+  - "const report = UnitRunResult.create(1200, true);"
+invalid:
+  - "class Fact { constructor(public readonly label: string, public readonly value: string) {} public static create(label: string, value: string): Fact { return new Fact(label, value); } }"
+  - "class UnitReport { private constructor(durationMs: number, succeeded: boolean) {} public static create(durationMs: number, succeeded: boolean): UnitReport { return new UnitReport(durationMs, succeeded); } }"
+  - "class MeasureTrend { private constructor(kind: MeasureTrendKind, nbEncounters: number) {} public static create(kind: MeasureTrendKind, nbEncounters: number): MeasureTrend { return new MeasureTrend(\n        kind,\n        nbEncounters,\n    ); } }"
+  - "class RejectedMeasure { private constructor(kind: string, value: number, durationMs: number, time: string) {} public static create(kind: string, value: number, durationMs = 0, time = ''): RejectedMeasure { return new RejectedMeasure(kind, value, durationMs, time); } }"

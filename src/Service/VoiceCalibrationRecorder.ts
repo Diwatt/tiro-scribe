@@ -30,8 +30,8 @@ export class VoiceCalibrationRecorder {
     private static readonly SESSION_PREFIX = 'voice-calibration';
 
     // state from last capture (used by getPcm)
-    private _lastEncryptedFilePath?: string;
-    private _lastDurationMs?: number;
+    private lastEncryptedFilePath?: string;
+    private lastDurationMs?: number;
 
     public constructor(
         private readonly logger: AppLogger,
@@ -57,8 +57,8 @@ export class VoiceCalibrationRecorder {
             const recordedAudio = await recorder.stop();
             this.logger.info('[VoiceCalibrationRecorder] recording stopped', { sessionId, filePath: recordedAudio.filePath });
 
-            this._lastEncryptedFilePath = recordedAudio.filePath;
-            this._lastDurationMs = recordedAudio.measuredDurationMs;
+            this.lastEncryptedFilePath = recordedAudio.filePath;
+            this.lastDurationMs = recordedAudio.measuredDurationMs;
 
             return recordedAudio.filePath;
         } catch (error: unknown) {
@@ -75,8 +75,8 @@ export class VoiceCalibrationRecorder {
     }
 
     public async getPcm(durationMs?: number): Promise<Float32Array> {
-        const encryptedFilePath = this._lastEncryptedFilePath;
-        const duration = durationMs ?? this._lastDurationMs;
+        const encryptedFilePath = this.lastEncryptedFilePath;
+        const duration = durationMs ?? this.lastDurationMs;
 
         if (!encryptedFilePath || duration == null) {
             throw new Error('No recording available. Call capture() before getPcm().');
