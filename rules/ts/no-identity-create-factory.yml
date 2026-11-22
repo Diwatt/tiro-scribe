@@ -1,0 +1,72 @@
+id: no-identity-create-factory
+language: TSX
+severity: error
+message: "Identity static factory: create() only forwards its arguments to the constructor. Call the constructor directly, or make create() add value (validation, meaningful defaults, computation, shape conversion)."
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+rule:
+  all:
+    - kind: method_definition
+    - has:
+        field: name
+        kind: property_identifier
+        regex: ^create$
+    - has:
+        field: body
+        regex: "(?s)^\\{\\s*return\\s[^;]*;\\s*\\}$"
+    - has:
+        field: body
+        has:
+          kind: return_statement
+          has:
+            kind: new_expression
+            has:
+              field: arguments
+              regex: "^\\(\\s*[\\w$]+\\s*(,\\s*[\\w$]+\\s*)*,?\\s*\\)$"
+    - not:
+        has:
+          field: body
+          has:
+            kind: return_statement
+            has:
+              kind: new_expression
+              has:
+                field: arguments
+                has:
+                  kind: "true"
+    - not:
+        has:
+          field: body
+          has:
+            kind: return_statement
+            has:
+              kind: new_expression
+              has:
+                field: arguments
+                has:
+                  kind: "false"
+    - not:
+        has:
+          field: body
+          has:
+            kind: return_statement
+            has:
+              kind: new_expression
+              has:
+                field: arguments
+                has:
+                  kind: "null"
+    - not:
+        has:
+          field: body
+          has:
+            kind: return_statement
+            has:
+              kind: new_expression
+              has:
+                field: arguments
+                has:
+                  kind: "number"

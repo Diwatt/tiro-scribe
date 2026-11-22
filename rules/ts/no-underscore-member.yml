@@ -1,6 +1,6 @@
 id: no-underscore-member
 language: TSX
-severity: warning
+severity: error
 message: "TypeScript style (ts.dev/style): no leading or trailing underscore on members, no #private field - the private modifier says it"
 files:
   - "src/**"
