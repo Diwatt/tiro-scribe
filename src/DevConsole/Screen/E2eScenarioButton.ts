@@ -6,6 +6,7 @@ export class E2eScenarioButton {
         new E2eScenarioButton(E2eScenario.VadChunkingDiagnosis, 'oracle · VAD chunking: continuous vs 16 KiB chunks'),
         new E2eScenarioButton(E2eScenario.CompleteTranscription, 'a · extract at x10 → transcribed'),
         new E2eScenarioButton(E2eScenario.SecondRecordingDuringDrain, 'b · second recording while processing'),
+        new E2eScenarioButton(E2eScenario.ResumedEncounterVerification, 'c · verify the resumed encounter against the golden'),
         new E2eScenarioButton(E2eScenario.ModelUnavailable, 'd · encoder file missing'),
         new E2eScenarioButton(E2eScenario.ThermalWait, 'e · thermal Severe → cool-down'),
         new E2eScenarioButton(E2eScenario.ChargingWait, 'e · low battery → charger'),

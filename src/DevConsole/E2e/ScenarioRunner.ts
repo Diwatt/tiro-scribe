@@ -101,6 +101,20 @@ export class ScenarioRunner {
         });
     }
 
+    /** The app was killed mid-drain: verifies the newest encounter the boot resumed, against the golden. */
+    public async runResumedEncounterVerification(): Promise<ScenarioResult> {
+        return this.runScenario(E2eScenario.ResumedEncounterVerification, async () => {
+            const reference = await this.readGoldenReference();
+            await Container.get(PipelineLifecycle).whenIdle();
+            const encounter = await this.encounterRepository.findLatest();
+            if (encounter == null) {
+                throw new E2eScenarioException('No encounter to verify: the store is empty', 'NO_RESUMED_ENCOUNTER');
+            }
+
+            return this.assertMatchesReference('resumedEncounter', reference, encounter);
+        });
+    }
+
     /** The encoder file is hidden during processing: the queue must wait, not fail or burn retries. */
     public async runModelUnavailable(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.ModelUnavailable, async (runDirectory) => {
