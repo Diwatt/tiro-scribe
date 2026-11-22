@@ -46,10 +46,15 @@ export class ScenarioRunner {
     private static readonly FIXTURE_AUDIO_MS = 64_680;
     /** Wall-clock margin over the replay duration: the exhausted synthetic source returns 0 bytes, so the margin adds none. */
     private static readonly CAPTURE_MARGIN_MS = 2000;
-    /** Delay before the simulated condition is lifted, so the pipeline is already waiting on it. */
-    private static readonly SIMULATION_LIFT_DELAY_MS = 2000;
-    /** [TO CALIBRATE] Minimum scenario duration proving the thermal cool-down wait happened. */
-    private static readonly MIN_THERMAL_WAIT_MS = 55_000;
+    /** How long the drain runs against the hidden encoder: long enough to have reached
+     * the model-unavailable wait (vad and windowing take a few seconds after the stop). */
+    private static readonly MODEL_ABSENCE_MS = 15_000;
+    /** The thermal lift comes after the drain reached the budget and paid a full
+     * gentle pause under Severe (the stop wakes the drain ~13 s in, the first
+     * window runs ~12 s and owes its duration back as a pause). */
+    private static readonly THERMAL_LIFT_DELAY_MS = 45_000;
+    /** The charger plugs in after the drain reached the budget's charger wait. */
+    private static readonly CHARGER_LIFT_DELAY_MS = 30_000;
     private static readonly LOW_BATTERY_LEVEL = 0.01;
 
     public constructor(
@@ -104,14 +109,22 @@ export class ScenarioRunner {
             let fixture: RecordedFixture | null = null;
             let wasHiddenDuringRun = false;
 
-            await hider.runWhileHidden(async () => {
-                const nbUnits = await this.countProcessedUnits(async () => {
+            const nbUnits = await this.countProcessedUnits(async () => {
+                try {
+                    await hider.hide();
                     fixture = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_FAST);
                     wasHiddenDuringRun = await hider.isHidden();
-                    await Container.get(PipelineLifecycle).whenIdle();
-                });
-                runDirectory.recordMetric('nb_units', nbUnits, 'count');
+                    // the stop woke the drain: it reaches the missing encoder here and waits on it
+                    await Timer.sleep(ScenarioRunner.MODEL_ABSENCE_MS);
+                } finally {
+                    // the card hides the file by hand, it never goes through the installer: the wake
+                    // after showing it back is the same path a finished install takes in production
+                    await hider.show();
+                    Container.get(PipelineLifecycle).wake();
+                }
+                await Container.get(PipelineLifecycle).whenIdle();
             });
+            runDirectory.recordMetric('nb_units', nbUnits, 'count');
 
             const fixtureRecorded = ScenarioRunner.requireFixture(fixture);
             const processed = fixtureRecorded.encounter;
@@ -127,6 +140,11 @@ export class ScenarioRunner {
                     `encoder hidden while processing: ${String(wasHiddenDuringRun)}`,
                 ),
                 new AssertionResult('encoderRestored', ScenarioRunner.isEncoderPresent(), 'restored after the run'),
+                new AssertionResult(
+                    'drainCompleted',
+                    queueItems.every((item) => item.getStatus() === QueueItemStatus.Completed),
+                    `statuses per item: ${queueItems.map((item) => item.getStatus()).join(', ')}`,
+                ),
                 new AssertionResult('noFailedQueueItems', nbFailed === 0, `${queueItems.length} items, ${nbFailed} failed`),
                 new AssertionResult(
                     'noRetryConsumed',
@@ -145,7 +163,9 @@ export class ScenarioRunner {
 
             return new FakeDeviceStateInstaller(this.logger).runWithFake(async (fake) => {
                 fake.simulateThermalStatus(ThermalStatus.Severe);
-                ScenarioRunner.runAfterDelay(() => fake.clearSimulation());
+                // the lift comes after the drain reached the budget (the stop wakes it ~13 s in):
+                // the first window owes a full gentle pause under Severe before the state clears
+                ScenarioRunner.runAfterDelay(ScenarioRunner.THERMAL_LIFT_DELAY_MS, () => fake.clearSimulation());
 
                 const fixture = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
                 const waitedMs = Date.now() - startedAtMs;
@@ -155,8 +175,8 @@ export class ScenarioRunner {
                     ...(await this.assertMatchesReference('thermalWait', reference, fixture.encounter)),
                     new AssertionResult(
                         'coolDownWaitObserved',
-                        waitedMs >= ScenarioRunner.MIN_THERMAL_WAIT_MS,
-                        `processing completed after ${waitedMs} ms`,
+                        waitedMs >= ScenarioRunner.THERMAL_LIFT_DELAY_MS,
+                        `processing completed after ${waitedMs} ms (thermal lifted at ${ScenarioRunner.THERMAL_LIFT_DELAY_MS} ms)`,
                     ),
                 ];
             });
@@ -167,16 +187,24 @@ export class ScenarioRunner {
     public async runChargingWait(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.ChargingWait, async (runDirectory) => {
             const reference = await this.readGoldenReference();
+            const startedAtMs = Date.now();
 
             return new FakeDeviceStateInstaller(this.logger).runWithFake(async (fake) => {
                 fake.simulateBatteryLevel(ScenarioRunner.LOW_BATTERY_LEVEL);
-                ScenarioRunner.runAfterDelay(() => fake.simulateChargerPlugged());
+                // the charger plugs in after the drain reached the budget's charger wait
+                ScenarioRunner.runAfterDelay(ScenarioRunner.CHARGER_LIFT_DELAY_MS, () => fake.simulateChargerPlugged());
 
                 const fixture = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
+                const waitedMs = Date.now() - startedAtMs;
 
                 return [
                     ...fixture.prefixedAssertions('chargingWait'),
                     ...(await this.assertMatchesReference('chargingWait', reference, fixture.encounter)),
+                    new AssertionResult(
+                        'chargerWaitObserved',
+                        waitedMs >= ScenarioRunner.CHARGER_LIFT_DELAY_MS,
+                        `processing completed after ${waitedMs} ms (charger plugged at ${ScenarioRunner.CHARGER_LIFT_DELAY_MS} ms)`,
+                    ),
                 ];
             });
         });
@@ -352,8 +380,8 @@ export class ScenarioRunner {
         return `${Paths.document.uri.replace('file://', '')}${relativePath}`;
     }
 
-    private static runAfterDelay(action: () => void): void {
-        setTimeout(action, ScenarioRunner.SIMULATION_LIFT_DELAY_MS);
+    private static runAfterDelay(delayMs: number, action: () => void): void {
+        setTimeout(action, delayMs);
     }
 }
 

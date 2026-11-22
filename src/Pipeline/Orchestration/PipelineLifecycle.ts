@@ -1,8 +1,8 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { RecordingRecovery } from './RecordingRecovery';
 import { PipelineWorker } from './PipelineWorker';
+import { RecordingRecovery } from './RecordingRecovery';
 import { StepInvalidator } from './StepInvalidator';
 import { StepQueue } from './StepQueue';
 
@@ -68,6 +68,13 @@ export class PipelineLifecycle {
         await this.whenIdle();
     }
 
+    /** Resumes the stopped worker and drains once: the wake the model
+     * installer sends when a fresh model unblocks a drain that waited for it. */
+    public wake(): void {
+        this.worker.resume();
+        this.requestDrain();
+    }
+
     /** Resolves when everything issued so far finished: the pending boots and
      * enqueues (they never reject, they log their failures) and the drain
      * they started. */
@@ -116,8 +123,7 @@ export class PipelineLifecycle {
 
             return;
         }
-        this.worker.resume();
-        this.requestDrain();
+        this.wake();
     }
 
     private async drainUntilDone(): Promise<void> {
@@ -153,8 +159,7 @@ export class PipelineLifecycle {
 
             return;
         }
-        this.worker.resume();
-        this.requestDrain();
+        this.wake();
     }
 
     /** Notified before the drain's promise resolves: a subscriber that

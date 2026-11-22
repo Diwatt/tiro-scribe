@@ -2,6 +2,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import type { QueueItem } from '@/Entity/QueueItem';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { Clock } from '../Clock';
@@ -166,6 +167,18 @@ export class PipelineWorker {
             await this.runGranted(step, encounter, item, answer.getTarget(), answer.getModels(), controller.signal);
 
             return UnitRunResult.Ran;
+        } catch (error: unknown) {
+            // the claim never survives a thrown error: a still-claimed item is invisible to the next drain
+            this.logger.error('[PipelineWorker] unit aborted while claimed', {
+                step: step.key,
+                encounterUuid: encounter.getUuid(),
+                message: PipelineWorker.messageOf(error),
+            });
+            if (item.getStatus() === QueueItemStatus.Running) {
+                item.release();
+                await this.queueItemRepository.flush();
+            }
+            throw error;
         } finally {
             this.running = null;
         }
@@ -208,7 +221,7 @@ export class PipelineWorker {
             });
         }
 
-        await this.budget.settleFinishedUnit(step.key, UnitReport.create(this.clock.now() - startedAtMs, succeeded));
+        await this.budget.settleFinishedUnit(step.key, new UnitReport(this.clock.now() - startedAtMs, succeeded));
     }
 
     /** The single waiting path of the worker: the budget's until promise,
@@ -232,6 +245,10 @@ export class PipelineWorker {
                 signal.removeEventListener('abort', onAbort);
             }
         }
+    }
+
+    private static messageOf(error: unknown): string {
+        return error instanceof Error ? error.message : String(error);
     }
 }
 

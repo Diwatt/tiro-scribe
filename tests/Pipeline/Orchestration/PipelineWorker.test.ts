@@ -114,6 +114,19 @@ class FlakyAsrLoader extends TestModelLoader {
     }
 }
 
+/** The vad model arrives late: the loader reports it unavailable until switched. */
+class FlakyVadLoader extends TestModelLoader {
+    public isVadAvailable = false;
+
+    public async load(modelId: string): Promise<unknown> {
+        if (modelId === VadStep.MODEL_ID && !this.isVadAvailable) {
+            throw new ModelUnavailableException('The model vad-model is not available: no wiring loads it');
+        }
+
+        return super.load(modelId);
+    }
+}
+
 describe('PipelineWorker', () => {
     let orm: InstanceType<typeof MikroORM>;
     let encounter: Encounter;
@@ -264,6 +277,44 @@ describe('PipelineWorker', () => {
         expect(completed.getNbRetries()).toBe(0);
     });
 
+    it('a missing vad model holds the first unit without a retry or an orphan claim, its arrival completes the chain', async () => {
+        const loader = new FlakyVadLoader();
+        const clock = new ManualClock();
+        const registry = new StepGraph(buildRealSteps());
+        const worker = new PipelineWorker(
+            registry,
+            queueItemRepository,
+            encounterRepository,
+            new ComputeBudget(
+                new FakeDeviceStateReader(nominalState()),
+                new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+                clock,
+                new UnitProvisioner(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            ),
+            clock,
+            makeLogger(),
+        );
+
+        // the drain hits the vad unit first: it waits on the missing model and
+        // holds on the retry wait (the zero-length duty pauses pass on their own)
+        const hold = clock.whenHolding();
+        const drained = worker.processPending();
+        const held = await hold;
+        expect(held.durationMs).toBe(ComputeBudget.MEMORY_RETRY_DELAY_MS);
+        const vad = await itemOf(StepKey.Vad);
+        expect(vad.getStatus()).toBe(QueueItemStatus.Pending);
+        expect(vad.getNbRetries()).toBe(0);
+        expect(vad.getErrorMessage()).toBe('');
+
+        loader.isVadAvailable = true;
+        clock.advance(held.durationMs); // the retry wait is over: the model loads and the drain completes
+        expect(await drained).toBe(6); // 1 vad slice unit + 1 windowing unit + 4 asr windows
+        const completed = await itemOf(StepKey.Vad);
+        expect(completed.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(completed.getNbRetries()).toBe(0);
+    });
+
     it('runs the whole chain once over the per-step unit sizes and completes every step with its model version', async () => {
         const { worker } = buildWorker();
 
@@ -297,6 +348,36 @@ describe('PipelineWorker', () => {
         expect(nbUnits).toBe(6);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getNbRetries()).toBe(2);
+    });
+
+    it('returns a claimed item to pending without consuming a retry when provisioning throws', async () => {
+        const throwingBudget = {
+            async askToRun(): Promise<BudgetAnswer> {
+                throw new Error('encoder load failed');
+            },
+            async settleFinishedUnit(): Promise<void> {},
+        };
+        const worker = new PipelineWorker(
+            new StepGraph(buildRealSteps()),
+            queueItemRepository,
+            encounterRepository,
+            throwingBudget as unknown as ComputeBudget,
+            new ManualClock(),
+            makeLogger(),
+        );
+        const vad = await itemOf(StepKey.Vad);
+        vad.setStatus(QueueItemStatus.Completed);
+        vad.setProcessingOffset(STREAM_DURATION_MS);
+        await orm.em.persist(AsrWindow.create(encounter.getUuid(), 0, 0, 1000));
+        await orm.em.flush();
+
+        // the error propagates to the drain (which logs it): no silent dead pipeline
+        await expect(worker.processPending()).rejects.toThrow('encoder load failed');
+
+        const asr = await itemOf(StepKey.Asr);
+        expect(asr.getStatus()).toBe(QueueItemStatus.Pending);
+        expect(asr.getNbRetries()).toBe(0);
+        expect(asr.getErrorMessage()).toBe('');
     });
 
     it('runs the asr unit as soon as its window exists at the cursor, without waiting for the windowing step', async () => {

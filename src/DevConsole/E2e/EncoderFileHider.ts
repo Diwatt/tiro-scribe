@@ -17,7 +17,7 @@ export class EncoderFileHider {
     }
 
     /** No-op when the file is not hidden. */
-    public async restore(): Promise<void> {
+    public async show(): Promise<void> {
         const hidden = this.getHiddenFile();
         if (hidden.exists) {
             await hidden.move(this.getEncoderFile());
@@ -26,16 +26,6 @@ export class EncoderFileHider {
 
     public async isHidden(): Promise<boolean> {
         return !this.getEncoderFile().exists && this.getHiddenFile().exists;
-    }
-
-    /** Hides the encoder for the duration of `action` and always restores it. */
-    public async runWhileHidden<TResult>(action: () => Promise<TResult>): Promise<TResult> {
-        await this.hide();
-        try {
-            return await action();
-        } finally {
-            await this.restore();
-        }
     }
 
     private getEncoderFile(): File {
