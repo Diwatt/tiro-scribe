@@ -27,6 +27,7 @@ import ObservedGlobalActivityBar from '@/Components/GlobalActivityBar';
 import { ServicesProvider } from '@/Context/ServicesProvider';
 import { initAppLocale } from '@/Localization';
 import { APP_THEME } from '@/theme/AppTheme';
+import DevOverlayGate from './dev-overlay';
 
 const queryClient = new QueryClient();
 
@@ -51,6 +52,10 @@ export default function RootLayout(): React.JSX.Element {
                                 <View style={{ flex: 1 }}>
                                     <Slot />
                                     <ObservedGlobalActivityBar />
+                                    {/* SAFETY: in release bundling metro.config.js resolves
+                                     * the gate to an empty module, so the default
+                                     * export is undefined and nothing renders. */}
+                                    {DevOverlayGate != null && <DevOverlayGate />}
                                 </View>
                                 <AppToast />
                             </ServicesProvider>
