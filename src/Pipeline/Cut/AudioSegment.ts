@@ -5,23 +5,13 @@
  * stream time by a constant shift through the segment stream anchor.
  */
 export class AudioSegment {
-    private constructor(
+    public constructor(
         public readonly startMs: number,
         public readonly endMs: number,
         public readonly offsetInInput: number,
         public readonly nbSamples: number,
         public readonly streamStartSample: number,
     ) {}
-
-    public static create(
-        startMs: number,
-        endMs: number,
-        offsetInInput: number,
-        nbSamples: number,
-        streamStartSample: number,
-    ): AudioSegment {
-        return new AudioSegment(startMs, endMs, offsetInInput, nbSamples, streamStartSample);
-    }
 
     public getDurationMs(): number {
         return this.endMs - this.startMs;

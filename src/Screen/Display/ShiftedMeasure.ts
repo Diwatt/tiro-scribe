@@ -8,12 +8,8 @@ export enum ShiftDirection {
 
 /** One measure taking part in a joint shift. */
 export class ShiftedMeasure {
-    private constructor(
+    public constructor(
         public readonly kind: VoiceMeasureKind,
         public readonly direction: ShiftDirection,
     ) {}
-
-    public static create(kind: VoiceMeasureKind, direction: ShiftDirection): ShiftedMeasure {
-        return new ShiftedMeasure(kind, direction);
-    }
 }

@@ -57,14 +57,14 @@ export class EncounterDetailDisplay {
     public neutralVoiceOf(totalDurationMs: number): EncounterVoice {
         const durationMinutes = this.minutesOf(dayjs.duration(totalDurationMs));
 
-        return EncounterVoice.create(
-            HabitStatus.create(0, 0, false),
+        return new EncounterVoice(
+            new HabitStatus(0, 0, false),
             [],
             null,
             [],
-            VoiceTrack.create([], 0, 0),
-            VoiceTrack.create([], 0, 0),
-            VoiceTrack.create([], 0, 0),
+            new VoiceTrack([], 0, 0),
+            new VoiceTrack([], 0, 0),
+            new VoiceTrack([], 0, 0),
             durationMinutes,
         );
     }

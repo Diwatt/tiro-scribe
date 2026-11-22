@@ -10,11 +10,11 @@ import { VoiceMeasure, VoiceMeasureGroup, VoiceMeasureKind } from '@/Screen/Disp
 import { VoiceTrack } from '@/Screen/Display/VoiceTrack';
 
 const RECENT = [RecentMark.InRange];
-const measure = (value: number, habit: HabitRange | null = HabitRange.create(10, 20, 15), trend: MeasureTrend | null = null) =>
-    VoiceMeasure.create(VoiceMeasureKind.Pace, value, 0, 40, habit, RECENT, trend);
+const measure = (value: number, habit: HabitRange | null = new HabitRange(10, 20, 15), trend: MeasureTrend | null = null) =>
+    new VoiceMeasure(VoiceMeasureKind.Pace, value, 0, 40, habit, RECENT, trend);
 
 describe('HabitRange', () => {
-    const range = HabitRange.create(10, 20, 15);
+    const range = new HabitRange(10, 20, 15);
 
     it('measures its width', () => {
         expect(range.getWidth()).toBe(10);
@@ -35,23 +35,23 @@ describe('HabitRange', () => {
 
 describe('MeasureTrend', () => {
     it('is persistent from two encounters', () => {
-        expect(MeasureTrend.create(MeasureTrendKind.Above, 2).isPersistent()).toBe(true);
+        expect(new MeasureTrend(MeasureTrendKind.Above, 2).isPersistent()).toBe(true);
     });
 
     it('is not persistent over a single encounter', () => {
-        expect(MeasureTrend.create(MeasureTrendKind.Rising, 1).isPersistent()).toBe(false);
+        expect(new MeasureTrend(MeasureTrendKind.Rising, 1).isPersistent()).toBe(false);
     });
 });
 
 describe('HabitStatus', () => {
     it('counts the encounters still missing', () => {
-        const status = HabitStatus.create(3, 21, true);
+        const status = new HabitStatus(3, 21, true);
         expect(status.getNbMissing()).toBe(2);
         expect(status.hasHabit()).toBe(false);
     });
 
     it('has a habit from the required number of encounters', () => {
-        const status = HabitStatus.create(8, 24, false);
+        const status = new HabitStatus(8, 24, false);
         expect(status.getNbMissing()).toBe(0);
         expect(status.hasHabit()).toBe(true);
     });
@@ -63,7 +63,7 @@ describe('VoiceMeasure', () => {
     });
 
     it('has no deviation when the habit has no width', () => {
-        expect(measure(30, HabitRange.create(10, 10, 10)).getDeviationLevel()).toBe(0);
+        expect(measure(30, new HabitRange(10, 10, 10)).getDeviationLevel()).toBe(0);
     });
 
     it('has no deviation inside the range', () => {
@@ -103,7 +103,7 @@ describe('VoiceMeasure', () => {
         [VoiceMeasureKind.Overlaps, VoiceMeasureGroup.Exchange],
         [VoiceMeasureKind.IntensityVariability, VoiceMeasureGroup.Intensity],
     ])('files %s under %s', (kind, group) => {
-        expect(VoiceMeasure.create(kind, 1, 0, 2, null, RECENT).getGroup()).toBe(group);
+        expect(new VoiceMeasure(kind, 1, 0, 2, null, RECENT).getGroup()).toBe(group);
     });
 
     it('places a value on its scale', () => {
@@ -116,11 +116,11 @@ describe('VoiceMeasure', () => {
     });
 
     it('returns position 0 on an empty scale', () => {
-        expect(VoiceMeasure.create(VoiceMeasureKind.Pace, 1, 5, 5, null, RECENT).getPosition(5)).toBe(0);
+        expect(new VoiceMeasure(VoiceMeasureKind.Pace, 1, 5, 5, null, RECENT).getPosition(5)).toBe(0);
     });
 
     it('shows one decimal for fine-grained measures', () => {
-        expect(VoiceMeasure.create(VoiceMeasureKind.ResponseDelay, 1.4, 0, 4, null, RECENT).getFractionDigits()).toBe(1);
+        expect(new VoiceMeasure(VoiceMeasureKind.ResponseDelay, 1.4, 0, 4, null, RECENT).getFractionDigits()).toBe(1);
     });
 
     it('shows whole numbers for counted measures', () => {
@@ -130,8 +130,8 @@ describe('VoiceMeasure', () => {
 
 describe('ShiftedMeasure and JointShift', () => {
     it('keep the measures shifting together', () => {
-        const shifted = ShiftedMeasure.create(VoiceMeasureKind.MedianPitch, ShiftDirection.Up);
-        const shift = JointShift.create([shifted], 2);
+        const shifted = new ShiftedMeasure(VoiceMeasureKind.MedianPitch, ShiftDirection.Up);
+        const shift = new JointShift([shifted], 2);
         expect(shift.measures[0].direction).toBe(ShiftDirection.Up);
         expect(shift.nbEncounters).toBe(2);
     });
@@ -139,7 +139,7 @@ describe('ShiftedMeasure and JointShift', () => {
 
 describe('RejectedMeasure', () => {
     it('defaults to no duration and no time', () => {
-        const rejected = RejectedMeasure.create(RejectedMeasureKind.Pace, 410);
+        const rejected = new RejectedMeasure(RejectedMeasureKind.Pace, 410);
         expect(rejected.durationMs).toBe(0);
         expect(rejected.time).toBe('');
     });
@@ -147,40 +147,40 @@ describe('RejectedMeasure', () => {
 
 describe('VoiceTrack', () => {
     it('has a median of 0 when empty', () => {
-        expect(VoiceTrack.create([], 0, 1).getMedian()).toBe(0);
+        expect(new VoiceTrack([], 0, 1).getMedian()).toBe(0);
     });
 
     it('takes the middle value of an odd series', () => {
-        expect(VoiceTrack.create([3, 1, 2], 0, 5).getMedian()).toBe(2);
+        expect(new VoiceTrack([3, 1, 2], 0, 5).getMedian()).toBe(2);
     });
 
     it('averages the two middle values of an even series', () => {
-        expect(VoiceTrack.create([4, 1, 3, 2], 0, 5).getMedian()).toBe(2.5);
+        expect(new VoiceTrack([4, 1, 3, 2], 0, 5).getMedian()).toBe(2.5);
     });
 
     it('has a band when lows and highs match the values', () => {
-        expect(VoiceTrack.create([1, 2], 0, 5, [0, 1], [2, 3]).hasBand()).toBe(true);
+        expect(new VoiceTrack([1, 2], 0, 5, [0, 1], [2, 3]).hasBand()).toBe(true);
     });
 
     it('has no band by default', () => {
-        expect(VoiceTrack.create([1, 2], 0, 5).hasBand()).toBe(false);
+        expect(new VoiceTrack([1, 2], 0, 5).hasBand()).toBe(false);
     });
 });
 
 describe('EncounterVoice', () => {
-    const track = VoiceTrack.create([1], 0, 2);
-    const persistent = measure(30, HabitRange.create(10, 20, 15), MeasureTrend.create(MeasureTrendKind.Above, 3));
-    const oneOff = VoiceMeasure.create(
+    const track = new VoiceTrack([1], 0, 2);
+    const persistent = measure(30, new HabitRange(10, 20, 15), new MeasureTrend(MeasureTrendKind.Above, 3));
+    const oneOff = new VoiceMeasure(
         VoiceMeasureKind.MedianPitch,
         30,
         0,
         40,
-        HabitRange.create(10, 20, 15),
+        new HabitRange(10, 20, 15),
         RECENT,
-        MeasureTrend.create(MeasureTrendKind.Above, 1),
+        new MeasureTrend(MeasureTrendKind.Above, 1),
     );
-    const inside = VoiceMeasure.create(VoiceMeasureKind.TalkTime, 15, 0, 40, HabitRange.create(10, 20, 15), RECENT);
-    const voice = EncounterVoice.create(HabitStatus.create(8, 24, true), [persistent, oneOff, inside], null, [], track, track, track, 52);
+    const inside = new VoiceMeasure(VoiceMeasureKind.TalkTime, 15, 0, 40, new HabitRange(10, 20, 15), RECENT);
+    const voice = new EncounterVoice(new HabitStatus(8, 24, true), [persistent, oneOff, inside], null, [], track, track, track, 52);
 
     it('lists the measures of a group', () => {
         expect(voice.getMeasuresOf(VoiceMeasureGroup.Rhythm)).toEqual([persistent]);

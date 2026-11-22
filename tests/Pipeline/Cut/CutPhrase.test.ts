@@ -14,8 +14,8 @@ const SEGMENT_A_SAMPLES = 1600;
 const SEGMENT_B_SAMPLES = 800;
 
 const makeSegments = (): AudioSegment[] => [
-    AudioSegment.create(1000, 1100, 0, SEGMENT_A_SAMPLES, 16000),
-    AudioSegment.create(2000, 2050, SEGMENT_A_SAMPLES, SEGMENT_B_SAMPLES, 32000),
+    new AudioSegment(1000, 1100, 0, SEGMENT_A_SAMPLES, 16000),
+    new AudioSegment(2000, 2050, SEGMENT_A_SAMPLES, SEGMENT_B_SAMPLES, 32000),
 ];
 
 const makeSamples = (nbSamples: number): Float32Array => new Float32Array(nbSamples);
@@ -43,7 +43,7 @@ describe('CutPhrase - ZOMBIE Tests', () => {
 
     describe('E - Exception Tests', () => {
         it('should reject segments that do not tile the stored samples contiguously', () => {
-            const segments = [AudioSegment.create(1000, 1100, 1, SEGMENT_A_SAMPLES, 16000)];
+            const segments = [new AudioSegment(1000, 1100, 1, SEGMENT_A_SAMPLES, 16000)];
 
             expect(() => CutPhrase.create(SAMPLE_RATE_HZ, 0, 100, segments, makeSamples(SEGMENT_A_SAMPLES))).toThrow(
                 PipelineException,

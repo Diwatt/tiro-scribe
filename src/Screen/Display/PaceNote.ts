@@ -6,12 +6,8 @@ export enum PaceKind {
 
 /** Speech pace of one turn, kept only when it leaves the range of the encounter. */
 export class PaceNote {
-    private constructor(
+    public constructor(
         public readonly kind: PaceKind,
         public readonly wordsPerMinute: number,
     ) {}
-
-    public static create(kind: PaceKind, wordsPerMinute: number): PaceNote {
-        return new PaceNote(kind, wordsPerMinute);
-    }
 }

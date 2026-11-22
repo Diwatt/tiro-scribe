@@ -9,14 +9,10 @@ export enum TurnCueKind {
 export class TurnCue {
     public static readonly NOTABLE_GAP_MS = 2000;
 
-    private constructor(
+    public constructor(
         public readonly kind: TurnCueKind,
         public readonly durationMs: number,
     ) {}
-
-    public static create(kind: TurnCueKind, durationMs: number): TurnCue {
-        return new TurnCue(kind, durationMs);
-    }
 
     public isNotable(): boolean {
         if (this.kind === TurnCueKind.Overlap) {

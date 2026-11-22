@@ -10,14 +10,10 @@ export enum MeasureTrendKind {
 export class MeasureTrend {
     public static readonly PERSISTENT_FROM = 2;
 
-    private constructor(
+    public constructor(
         public readonly kind: MeasureTrendKind,
         public readonly nbEncounters: number,
     ) {}
-
-    public static create(kind: MeasureTrendKind, nbEncounters: number): MeasureTrend {
-        return new MeasureTrend(kind, nbEncounters);
-    }
 
     public isPersistent(): boolean {
         return this.nbEncounters >= MeasureTrend.PERSISTENT_FROM;

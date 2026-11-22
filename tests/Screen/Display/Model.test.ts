@@ -15,28 +15,28 @@ import { TranscriptLine } from '@/Screen/Display/TranscriptLine';
 
 describe('EncounterPreview', () => {
     it('takes the initial of the pseudonym', () => {
-        expect(EncounterPreview.create('1', 'Subject Lotus', 'Yesterday', '…').getInitial()).toBe('L');
+        expect(new EncounterPreview('1', 'Subject Lotus', 'Yesterday', '…').getInitial()).toBe('L');
     });
 
     it('returns an empty initial for an empty name', () => {
-        expect(EncounterPreview.create('1', '', 'Yesterday', '…').getInitial()).toBe('');
+        expect(new EncounterPreview('1', '', 'Yesterday', '…').getInitial()).toBe('');
     });
 });
 
 describe('PatientSummary', () => {
     it('has no status by default', () => {
-        const patient = PatientSummary.create('1', 'Subject Elm', '6 months ago', '5 encounters');
+        const patient = new PatientSummary('1', 'Subject Elm', '6 months ago', '5 encounters');
         expect(patient.hasStatus()).toBe(false);
         expect(patient.getInitial()).toBe('E');
     });
 
     it('reports a pending status', () => {
-        const patient = PatientSummary.create('1', 'Subject Cedar', '9 days ago', '1 encounter', PatientStatus.NewVoice, 'New voice');
+        const patient = new PatientSummary('1', 'Subject Cedar', '9 days ago', '1 encounter', PatientStatus.NewVoice, 'New voice');
         expect(patient.hasStatus()).toBe(true);
     });
 
     it('returns an empty initial for an empty name', () => {
-        expect(PatientSummary.create('1', '', '', '').getInitial()).toBe('');
+        expect(new PatientSummary('1', '', '', '').getInitial()).toBe('');
     });
 });
 
@@ -74,8 +74,8 @@ describe('TranscriptLine', () => {
 
 describe('AnalysisStage', () => {
     it('needs an answer only when asking', () => {
-        expect(AnalysisStage.create('Recognition', '', StageState.Ask).isAsking()).toBe(true);
-        expect(AnalysisStage.create('Transcription', '', StageState.Done).isAsking()).toBe(false);
+        expect(new AnalysisStage('Recognition', '', StageState.Ask).isAsking()).toBe(true);
+        expect(new AnalysisStage('Transcription', '', StageState.Done).isAsking()).toBe(false);
     });
 });
 
@@ -96,11 +96,11 @@ describe('ModelDownload', () => {
 
 describe('QueuedEncounter', () => {
     it('is interrupted when it carries a progress', () => {
-        expect(QueuedEncounter.create('1', 'Tue.', '', 63).isInterrupted()).toBe(true);
+        expect(new QueuedEncounter('1', 'Tue.', '', 63).isInterrupted()).toBe(true);
     });
 
     it('is not interrupted by default', () => {
-        expect(QueuedEncounter.create('1', 'Yesterday', '55 min').isInterrupted()).toBe(false);
+        expect(new QueuedEncounter('1', 'Yesterday', '55 min').isInterrupted()).toBe(false);
     });
 });
 
@@ -113,13 +113,13 @@ describe('RunningEncounter', () => {
 
 describe('EncounterRow', () => {
     it('has no note by default', () => {
-        expect(EncounterRow.create('1', 'Wed.', '49 min', '…').hasNote).toBe(false);
+        expect(new EncounterRow('1', 'Wed.', '49 min', '…').hasNote).toBe(false);
     });
 });
 
 describe('DeviceRequirement', () => {
     it('keeps the comparison', () => {
-        const requirement = DeviceRequirement.create('Memory', '6 GB', '3 GB', false);
+        const requirement = new DeviceRequirement('Memory', '6 GB', '3 GB', false);
         expect(requirement.isMet).toBe(false);
         expect(requirement.actual).toBe('3 GB');
     });
@@ -127,13 +127,13 @@ describe('DeviceRequirement', () => {
 
 describe('StorageShare', () => {
     it('keeps its size in megabytes', () => {
-        expect(StorageShare.create('Models', '760 MB', 760, '#000000').megabytes).toBe(760);
+        expect(new StorageShare('Models', '760 MB', 760, '#000000').megabytes).toBe(760);
     });
 });
 
 describe('LanguageOption', () => {
     it('keeps the code and its label', () => {
-        const option = LanguageOption.create('fr', 'French');
+        const option = new LanguageOption('fr', 'French');
         expect(option.code).toBe('fr');
         expect(option.label).toBe('French');
     });

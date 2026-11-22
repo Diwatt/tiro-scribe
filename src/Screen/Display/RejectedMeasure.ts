@@ -7,14 +7,10 @@ export enum RejectedMeasureKind {
 
 /** A value removed by quality control (likely measurement error), never shown as a result. */
 export class RejectedMeasure {
-    private constructor(
+    public constructor(
         public readonly kind: RejectedMeasureKind,
         public readonly value: number,
-        public readonly durationMs: number,
-        public readonly time: string,
+        public readonly durationMs: number = 0,
+        public readonly time: string = '',
     ) {}
-
-    public static create(kind: RejectedMeasureKind, value: number, durationMs = 0, time = ''): RejectedMeasure {
-        return new RejectedMeasure(kind, value, durationMs, time);
-    }
 }
