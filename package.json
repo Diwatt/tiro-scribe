@@ -9,7 +9,8 @@
   ],
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
-    "e2e": "sh e2e/run.sh",
+    "e2e": ". ./.agents/secrets.env && AD_VAR_UNLOCK_SECRET=\"$ARGENT_SECRET_DEV_UNLOCK\" agent-device test 'e2e/flows/*.ad' --session tiro-e2e --timeout 400000 --artifacts-dir test-artifacts --fail-fast",
+    "e2e:one": ". ./.agents/secrets.env && AD_VAR_UNLOCK_SECRET=\"$ARGENT_SECRET_DEV_UNLOCK\" agent-device replay --session tiro-e2e --timeout 400000",
     "preios": "rm -rf $TMPDIR/metro-* $TMPDIR/haste-* /tmp/metro-* /tmp/haste-* 2>/dev/null || true",
     "clean:metro": "rm -rf /tmp/metro-* /tmp/haste-* $TMPDIR/metro-* $TMPDIR/haste-* 2>/dev/null || true",
     "clean": "watchman watch-del-all 2>/dev/null || true; pnpm run clean:metro; rm -rf .expo coverage build ios/Pods ios/build ios/DerivedData android/.gradle android/app/build android/app/.cxx android/build; find . -name '*.tsbuildinfo' -delete 2>/dev/null || true",
