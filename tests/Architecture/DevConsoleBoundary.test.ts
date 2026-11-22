@@ -10,8 +10,9 @@ import { join, posix } from 'node:path';
 
 const SOURCE_ROOTS = ['src', 'app'] as const;
 const BANNED_ROOT = 'src/DevConsole';
-/** The expo-router route is the single allowed entry point into the bench code. */
-const ALLOWED_FILES = new Set(['app/dev-console.tsx']);
+/** The expo-router routes are the only allowed entry points into the bench
+ * code: the dev console screen and the dev overlay gate. */
+const ALLOWED_FILES = new Set(['app/dev-console.tsx', 'app/dev-overlay.tsx']);
 const IMPORT_SPECIFIER = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
 
 type FileStat = { path: string; content: string };

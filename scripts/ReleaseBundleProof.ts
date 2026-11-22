@@ -10,6 +10,10 @@ const FORBIDDEN_MARKERS = [
     'podcast_extract_w03',
     'E2E pipeline',
     'fake device state',
+    'dev-overlay',
+    'DevOverlay',
+    'overlay-wait-reason',
+    'overlay-pill',
 ];
 
 const cleanupOutputDirectory = (): void => {

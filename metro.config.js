@@ -23,9 +23,18 @@ const isStorybookEnabled = process.env.STORYBOOK_ENABLED === 'true';
 
 // The dev console ships only in dev bundling: production bundling (expo
 // export, release native builds) blocks the route file entirely, so no dev
-// tooling reaches the bundle (proved by pnpm proof:bundle).
+// tooling reaches the bundle (proved by pnpm proof:bundle). The dev overlay
+// gate is blocked too, and the root layout's import of it resolves
+// to an empty module instead - the mount point ships, the overlay never does.
 if (process.env.NODE_ENV === 'production') {
-    config.resolver.blockList = [new RegExp('app/dev-console\\.tsx$')];
+    config.resolver.blockList = [new RegExp('app/dev-console\\.tsx$'), new RegExp('app/dev-overlay\\.tsx$')];
+    config.resolver.resolveRequest = (context, moduleName, platform) => {
+        if (!context.dev && moduleName === './dev-overlay' && context.originModulePath.endsWith('app/_layout.tsx')) {
+            return { type: 'empty' };
+        }
+
+        return context.resolveRequest(context, moduleName, platform);
+    };
 }
 
 if (isStorybookEnabled) {
