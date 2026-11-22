@@ -1,0 +1,16 @@
+context platform=android timeout=420000 retries=1
+# Scenario (a): the synthetic microphone records the extract at x10 and the
+# drain transcribes it; the verdict asserts windows, bounds and tokens against
+# the golden reference.
+open com.tiroscribe.app --relaunch
+wait text "Tiro is locked" 30000
+fill 'role="text-field" label="Master password" || label="Master password"' "${UNLOCK_SECRET}"
+keyboard enter
+wait text "Start an encounter" 30000
+open com.tiroscribe.app tiro-scribe://dev-console
+wait text "Dev Console" 10000
+press 'role="button" label="E2E" || label="E2E"'
+wait text "a · extract at x10 → transcribed" 10000
+press 'role="button" label="a · extract at x10 → transcribed" || label="a · extract at x10 → transcribed"'
+wait text "a-complete-transcription — PASS" 300000
+close
