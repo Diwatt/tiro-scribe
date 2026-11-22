@@ -1,0 +1,12 @@
+id: no-pipeline-import-from-inference-model
+language: TS
+severity: warning
+message: "Layering: the inference/installation layer never imports the pipeline - it publishes its own signal (ModelInstallationFeed) and the pipeline wiring subscribes"
+files:
+  - "src/InferenceModel/**"
+rule:
+  kind: import_statement
+  has:
+    field: source
+    kind: string
+    regex: '@/Pipeline'

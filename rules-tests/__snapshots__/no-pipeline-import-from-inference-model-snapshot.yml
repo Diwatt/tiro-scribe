@@ -1,0 +1,22 @@
+id: no-pipeline-import-from-inference-model
+snapshots:
+  "import { PipelineLifecycle } from '@/Pipeline';":
+    labels:
+    - source: import { PipelineLifecycle } from '@/Pipeline';
+      style: primary
+      start: 0
+      end: 47
+    - source: "'@/Pipeline'"
+      style: secondary
+      start: 34
+      end: 46
+  "import { VadStep } from '@/Pipeline/Step/VadStep';":
+    labels:
+    - source: import { VadStep } from '@/Pipeline/Step/VadStep';
+      style: primary
+      start: 0
+      end: 50
+    - source: "'@/Pipeline/Step/VadStep'"
+      style: secondary
+      start: 24
+      end: 49

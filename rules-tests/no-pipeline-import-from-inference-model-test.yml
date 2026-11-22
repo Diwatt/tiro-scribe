@@ -1,0 +1,8 @@
+id: no-pipeline-import-from-inference-model
+valid:
+  - "import { ModelInstallationFeed } from '@/InferenceModel';"
+  - "import type { AppLogger } from '@/Core/AppLogger';"
+  - "import { Downloader } from './Installation/Downloader';"
+invalid:
+  - "import { PipelineLifecycle } from '@/Pipeline';"
+  - "import { VadStep } from '@/Pipeline/Step/VadStep';"

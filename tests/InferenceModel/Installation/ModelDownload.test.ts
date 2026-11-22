@@ -380,5 +380,20 @@ describe('ModelDownload', () => {
             expect(executor.getState()).toBe(DownloadState.Completed);
             expect(executor.progress$.get()).toBe(100);
         });
+
+        it('never notifies the installation feed: the files were already there', () => {
+            const feed = makeFeed();
+            const executor = ModelDownload.createCompleted(
+                'test_capability',
+                makeConfig(),
+                mockLogger,
+                { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
+                { verify: mockVerify } as any,
+                feed,
+            );
+
+            expect(executor.getState()).toBe(DownloadState.Completed);
+            expect(mockWake).not.toHaveBeenCalled();
+        });
     });
 });
