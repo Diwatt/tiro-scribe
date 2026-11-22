@@ -1,0 +1,115 @@
+/**
+ * DevOverlayState tests: the state adapts the pipeline activity's
+ * subscribe/getSnapshot to its observable, and the enabled switch persists
+ * its value.
+ */
+
+import type { AppLogger } from '@/Core/AppLogger';
+import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import {
+    ActivityPhase,
+    ActivityUnit,
+    ActivityWait,
+    DeviceMemory,
+    DeviceState,
+    PipelineActivity,
+    ThermalStatus,
+    WaitReason,
+    Pace,
+} from '@/Pipeline';
+import { StepKey } from '@/Entity';
+import { DevOverlayState } from '@/DevConsole/Overlay/DevOverlayState';
+
+jest.mock('@react-native-async-storage/async-storage', () => ({
+    getItem: jest.fn().mockResolvedValue(null),
+    setItem: jest.fn().mockResolvedValue(undefined),
+}));
+
+jest.mock('expo-battery', () => ({
+    BatteryState: { UNKNOWN: 0, UNPLUGGED: 1, CHARGING: 2, FULL: 3 },
+    getPowerStateAsync: jest.fn().mockResolvedValue({ batteryState: 2, lowPowerMode: false }),
+    getBatteryLevelAsync: jest.fn().mockResolvedValue(0.72),
+    addBatteryStateListener: jest.fn(),
+    addBatteryLevelListener: jest.fn(),
+}));
+
+jest.mock('device-status', () => ({
+    ...jest.requireActual('device-status'),
+    DeviceStatusModule: {
+        getSnapshot: jest.fn().mockResolvedValue({ level: 1, headroom: 0.4 }),
+        onLevelChanged: jest.fn().mockRejectedValue(new Error('listener unavailable')),
+    },
+}));
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+
+const makeQueueRepository = (): QueueItemRepository =>
+    ({ find: jest.fn().mockRejectedValue(new Error('the database is not open yet')) }) as unknown as QueueItemRepository;
+
+const makeAsrWindowRepository = (nbWindows: number): AsrWindowRepository =>
+    ({ countForEncounter: jest.fn().mockResolvedValue(nbWindows) }) as unknown as AsrWindowRepository;
+
+const pumpMicrotasks = async (): Promise<void> => {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+        await Promise.resolve();
+    }
+};
+
+describe('DevOverlayState', () => {
+    it('adapts a pipeline activity write into its display snapshot', async () => {
+        const activity = new PipelineActivity();
+        const state = new DevOverlayState(activity, () => makeQueueRepository(), () => makeAsrWindowRepository(8), makeLogger());
+
+        activity.setPhase(ActivityPhase.Draining);
+        activity.setLastDeviceState(
+            new DeviceState(ThermalStatus.Nominal, 0.2, false, true, false, 0.87, new DeviceMemory(1_000_000_000, 8_000_000_000, false)),
+        );
+        activity.setCurrentUnit(new ActivityUnit('enc-1', StepKey.Asr, 2));
+        activity.setPace(Pace.Normal);
+        await pumpMicrotasks();
+
+        const snapshot = state.snapshot$.get();
+        expect(snapshot.activity.phase).toBe(ActivityPhase.Draining);
+        expect(snapshot.getUnitLabel()).toBe('Asr w2/8');
+        expect(snapshot.getQueueLabel()).toBeNull(); // the database is closed: no counters yet
+    });
+
+    it('seeds the live battery and thermal readings once at construction', async () => {
+        const state = new DevOverlayState(new PipelineActivity(), () => makeQueueRepository(), () => makeAsrWindowRepository(0), makeLogger());
+        await pumpMicrotasks();
+
+        const snapshot = state.snapshot$.get();
+        expect(snapshot.device.batteryLevel).toBe(0.72);
+        expect(snapshot.device.isCharging).toBe(true);
+        expect(snapshot.device.thermalStatus).toBe(ThermalStatus.Light);
+        expect(snapshot.activity.phase).toBe(ActivityPhase.Idle);
+    });
+
+    it('publishes the wait the budget recorded', async () => {
+        const activity = new PipelineActivity();
+        const state = new DevOverlayState(activity, () => makeQueueRepository(), () => makeAsrWindowRepository(8), makeLogger());
+
+        activity.setWait(new ActivityWait(WaitReason.CooldownPause, null, 1000, 20_000));
+        activity.setPhase(ActivityPhase.Waiting);
+        await pumpMicrotasks();
+
+        const snapshot = state.snapshot$.get();
+        expect(snapshot.getWaitLabel()).toBe('cooldown-pause');
+        expect(snapshot.getCooldownRemainingMs(11_000)).toBe(10_000);
+    });
+
+    it('the enabled switch persists its value', async () => {
+        const state = new DevOverlayState(new PipelineActivity(), () => makeQueueRepository(), () => makeAsrWindowRepository(0), makeLogger());
+
+        state.setEnabled(true);
+        expect(state.isEnabled$.get()).toBe(true);
+        expect(AsyncStorage.setItem).toHaveBeenCalledWith('dev-overlay-enabled', '1');
+
+        state.setEnabled(false);
+        expect(state.isEnabled$.get()).toBe(false);
+        expect(AsyncStorage.setItem).toHaveBeenCalledWith('dev-overlay-enabled', '0');
+    });
+});
