@@ -3,6 +3,7 @@ export enum E2eScenario {
     VadChunkingDiagnosis = 'vad-chunking-diagnosis',
     CompleteTranscription = 'a-complete-transcription',
     SecondRecordingDuringDrain = 'b-second-during-drain',
+    ResumedEncounterVerification = 'c-resumed-encounter',
     ModelUnavailable = 'd-model-unavailable',
     ThermalWait = 'e-thermal-wait',
     ChargingWait = 'e-charging-wait',
