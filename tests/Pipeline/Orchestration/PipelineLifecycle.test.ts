@@ -22,19 +22,22 @@ import { PcmSampleConverter } from '@/Math';
 import { EncounterRecorder } from '@/Service/EncounterRecorder';
 import { RecordingStatus } from '@/Pipeline';
 import {
+    ActivityPhase,
     AsrStep,
     AudioCutterPolicy,
     CooldownPause,
-    RecordingReaderCache,
     PaceRules,
     PaceSettings,
+    PipelineActivity,
     PipelineLifecycle,
     ProcessingProfile,
+    RecordingReaderCache,
     StepGraph,
     StepInvalidator,
     StepQueue,
     ThermalAndPowerSaverSlowdown,
     VadStep,
+    WaitReason,
     WindowingStep,
 } from '@/Pipeline';
 import { ModelUnavailableException } from '@/Exception';
@@ -102,11 +105,17 @@ class CountingWorker extends PipelineWorker {
     public active = 0;
     public maxActive = 0;
     public nbCalls = 0;
+    public failuresRemaining = 0;
 
     public async processPending(): Promise<number> {
         this.active += 1;
         this.maxActive = Math.max(this.maxActive, this.active);
         this.nbCalls += 1;
+        if (this.failuresRemaining > 0) {
+            this.failuresRemaining -= 1;
+            this.active -= 1;
+            throw new Error('drain failure');
+        }
         try {
             return await super.processPending();
         } finally {
@@ -120,6 +129,7 @@ describe('PipelineLifecycle', () => {
     let therapist: Therapist;
     let encounters: Encounter[];
     let worker: CountingWorker;
+    let activity: PipelineActivity;
     let lifecycle: PipelineLifecycle;
     let recordingRecovery: { recoverInterruptedRecordings: ReturnType<typeof jest.fn> };
     let queueItemRepository: QueueItemRepository;
@@ -164,6 +174,7 @@ describe('PipelineLifecycle', () => {
             makeLogger(),
         );
         recordingRecovery = { recoverInterruptedRecordings: jest.fn(async (): Promise<void> => {}) };
+        activity = new PipelineActivity();
         lifecycle = new PipelineLifecycle(
             recordingRecovery as unknown as RecordingRecovery,
             queue,
@@ -171,6 +182,8 @@ describe('PipelineLifecycle', () => {
             worker,
             encounterRepository,
             makeLogger(),
+            clock,
+            activity,
         );
     };
 
@@ -471,5 +484,108 @@ describe('PipelineLifecycle', () => {
         expect(worker.nbCalls).toBe(1);
         expect((await itemOf(encounters[0], StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBeGreaterThan(0);
+    });
+
+    it('a failed drain schedules a delayed retry that resumes at the deadline', async () => {
+        const clock = new ManualClock();
+        buildLifecycle(clock);
+        worker.failuresRemaining = 1;
+
+        const scheduled = clock.whenSleepRequested();
+        lifecycle.start();
+        await lifecycle.whenIdle();
+        const sleep = await scheduled;
+        expect(sleep.durationMs).toBe(PipelineLifecycle.RETRY_BACKOFF_MS[0]);
+        expect(activity.snapshot$.get().phase).toBe(ActivityPhase.Waiting);
+        const wait = activity.snapshot$.get().wait;
+        expect(wait?.reason).toBe(WaitReason.DrainFailedRetry);
+        expect(wait?.startedAtMs).toBe(clock.now());
+        expect(wait?.totalMs).toBe(PipelineLifecycle.RETRY_BACKOFF_MS[0]);
+
+        // the retry resumes the drain past the failure: everything drains green
+        clock.advance(PipelineLifecycle.RETRY_BACKOFF_MS[0]);
+        await lifecycle.whenIdle();
+        expect(activity.snapshot$.get().wait).toBeNull();
+        for (const encounter of encounters) {
+            expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+            const windowIndexes = await windowIndexesOf(encounter);
+            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+        }
+    });
+
+    it('consecutive failed drains walk the backoff to the cap, one timer at a time', async () => {
+        const clock = new ManualClock();
+        buildLifecycle(clock);
+        worker.failuresRemaining = 4;
+        lifecycle.start();
+
+        const expectedMs = [120_000, 300_000, 900_000, 1_800_000];
+        for (const durationMs of expectedMs) {
+            const scheduled = clock.whenSleepRequested();
+            await lifecycle.whenIdle();
+            expect((await scheduled).durationMs).toBe(durationMs);
+            expect(clock.getPendingSleeps().length).toBe(1);
+            clock.advance(durationMs);
+        }
+
+        // the fifth drain runs past the failures: no timer is left behind
+        await lifecycle.whenIdle();
+        expect(clock.getPendingSleeps().length).toBe(0);
+        expect(activity.snapshot$.get().wait).toBeNull();
+    });
+
+    it('a successful drain resets the backoff for the next failure', async () => {
+        const clock = new ManualClock();
+        buildLifecycle(clock);
+        worker.failuresRemaining = 1;
+        lifecycle.start();
+
+        const failed = clock.whenSleepRequested();
+        await lifecycle.whenIdle();
+        expect((await failed).durationMs).toBe(120_000);
+
+        // the scheduled retry runs the drain to success: the walk resets
+        worker.failuresRemaining = 0;
+        clock.advance(120_000);
+        await lifecycle.whenIdle();
+        expect(activity.snapshot$.get().wait).toBeNull();
+
+        // a failure afterwards walks from the first step again
+        worker.failuresRemaining = 1;
+        lifecycle.wake();
+        const next = clock.whenSleepRequested();
+        await lifecycle.whenIdle();
+        expect((await next).durationMs).toBe(120_000);
+    });
+
+    it('stop() cancels the scheduled retry: nothing drains past it', async () => {
+        const clock = new ManualClock();
+        buildLifecycle(clock);
+        worker.failuresRemaining = 1;
+        lifecycle.start();
+        await lifecycle.whenIdle();
+        expect(clock.getPendingSleeps().length).toBe(1);
+
+        await lifecycle.stop();
+        expect(activity.snapshot$.get().wait).toBeNull();
+
+        worker.failuresRemaining = 0;
+        clock.advance(120_000);
+        await lifecycle.whenIdle();
+        expect(worker.nbCalls).toBe(1);
+    });
+
+    it('an external wake resets the backoff and cancels the scheduled timer', async () => {
+        const clock = new ManualClock();
+        buildLifecycle(clock);
+        worker.failuresRemaining = 1;
+        lifecycle.start();
+        await lifecycle.whenIdle();
+
+        worker.failuresRemaining = 1;
+        lifecycle.wake();
+        const scheduled = clock.whenSleepRequested();
+        await lifecycle.whenIdle();
+        expect((await scheduled).durationMs).toBe(120_000);
     });
 });
