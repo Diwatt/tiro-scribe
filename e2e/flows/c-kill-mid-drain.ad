@@ -1,0 +1,28 @@
+context platform=android timeout=300000 retries=1
+# Scenario (c): kill the app mid-drain and prove the boot resumes the encounter
+# from its cursors into the exact golden transcript (verdict on the dev console).
+# agent-device relaunch boots straight to the lock gate: no dev client launcher.
+open com.tiroscribe.app --relaunch
+wait text "Tiro is locked" 30000
+fill 'role="text-field" label="Master password" || label="Master password"' "${UNLOCK_SECRET}"
+keyboard enter
+wait text "Start an encounter" 30000
+open com.tiroscribe.app tiro-scribe://dev-console
+wait text "Dev Console" 10000
+press 'role="button" label="E2E" || label="E2E"'
+wait text "a · extract at x10 → transcribed" 10000
+press 'role="button" label="a · extract at x10 → transcribed" || label="a · extract at x10 → transcribed"'
+wait text "running a-complete-transcription" 15000
+wait text "Asr w" 45000
+open com.tiroscribe.app --relaunch
+wait text "Tiro is locked" 30000
+fill 'role="text-field" label="Master password" || label="Master password"' "${UNLOCK_SECRET}"
+keyboard enter
+wait text "Start an encounter" 30000
+open com.tiroscribe.app tiro-scribe://dev-console
+wait text "Dev Console" 10000
+press 'role="button" label="E2E" || label="E2E"'
+wait text "E2E scenarios" 60000
+press 'role="button" label="c · verify the resumed encounter against the golden" || label="c · verify the resumed encounter against the golden"'
+wait text "c-resumed-encounter — PASS" 150000
+close
