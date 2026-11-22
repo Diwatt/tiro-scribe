@@ -51,6 +51,8 @@ export class E2eScenarioState {
                 return this.scenarioRunner.runCompleteTranscription();
             case E2eScenario.SecondRecordingDuringDrain:
                 return this.scenarioRunner.runSecondRecordingDuringDrain();
+            case E2eScenario.ResumedEncounterVerification:
+                return this.scenarioRunner.runResumedEncounterVerification();
             case E2eScenario.ModelUnavailable:
                 return this.scenarioRunner.runModelUnavailable();
             case E2eScenario.ThermalWait:
