@@ -83,7 +83,7 @@ describe('ComputeBudget', () => {
 
             const granted = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
             expect(granted.isGranted()).toBe(true);
-            await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(20000, true));
+            await budget.settleFinishedUnit(StepKey.Vad, new UnitReport(20000, true));
 
             const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
@@ -104,7 +104,7 @@ describe('ComputeBudget', () => {
             );
 
             await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
-            await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(60000, true));
+            await budget.settleFinishedUnit(StepKey.Vad, new UnitReport(60000, true));
 
             const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
@@ -124,7 +124,7 @@ describe('ComputeBudget', () => {
             );
 
             await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
-            await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(10000, true));
+            await budget.settleFinishedUnit(StepKey.Vad, new UnitReport(10000, true));
 
             const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
@@ -144,7 +144,7 @@ describe('ComputeBudget', () => {
             );
 
             const granted = await budget.askToRun(noModelNeeds(), ExecutionMode.Now);
-            await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(20000, true));
+            await budget.settleFinishedUnit(StepKey.Vad, new UnitReport(20000, true));
 
             const next = await budget.askToRun(noModelNeeds(), ExecutionMode.Now);
 
@@ -484,7 +484,7 @@ describe('ComputeBudget', () => {
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
 
             // after the report the reserve ends: model-b's demand evicts model-a
-            await budget.settleFinishedUnit(StepKey.Vad, UnitReport.create(1000, true));
+            await budget.settleFinishedUnit(StepKey.Vad, new UnitReport(1000, true));
             const answerBAgain = await budget.askToRun(heavyRequirements(), ExecutionMode.Now);
             expect(answerBAgain.isWaiting()).toBe(true);
             expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);

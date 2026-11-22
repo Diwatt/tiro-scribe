@@ -1,5 +1,6 @@
+import { File } from 'expo-file-system';
 import { type DType, loadModel, tensor } from 'react-native-executorch';
-import { ExecuTorchException } from '@/Exception';
+import { ExecuTorchException, ModelUnavailableException } from '@/Exception';
 import { ExecuTorchProgram } from './ExecuTorchProgram';
 import type { ExecuTorchDType, ExecuTorchProgramSchemas } from './ExecuTorchProgramSchema';
 import { ExecuTorchProgramSchema } from './ExecuTorchProgramSchema';
@@ -15,6 +16,12 @@ import type { ExecuTorchBackend, ExecuTorchTensor } from './ExecuTorchRuntime';
 export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
     // TODO(P6): dispatch through wrapAsync on a worklet runtime once RTF is measured on device
     public async loadProgram(path: string): Promise<ExecuTorchProgram> {
+        // the native failure for a missing file is untyped: every .pte load crosses
+        // this gate so the budget can wait on an explicit ModelUnavailableException
+        if (!new File(`file://${path}`).exists) {
+            throw new ModelUnavailableException(`The program file is missing: ${path}`);
+        }
+
         const native = (await loadModel(path)) as unknown as {
             schema?: unknown;
             backends?: unknown;

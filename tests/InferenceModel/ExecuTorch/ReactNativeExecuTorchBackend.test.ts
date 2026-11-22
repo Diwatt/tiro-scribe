@@ -4,10 +4,11 @@ import {
     ExecuTorchProgramSchema,
 } from '@/InferenceModel/ExecuTorch';
 import type { ExecuTorchTensor } from '@/InferenceModel/ExecuTorch';
-import { ExecuTorchException } from '@/Exception';
+import { ExecuTorchException, ModelUnavailableException } from '@/Exception';
 
 // ---------------------------------------------------------------------------
-// Mocks – the native module throws at import time without a JSI runtime.
+// Mocks – the native module throws at import time without a JSI runtime, and
+// the availability gate reads the file system, so both are replaced.
 // ---------------------------------------------------------------------------
 
 const mockLoadModel = jest.fn();
@@ -17,6 +18,24 @@ jest.mock('react-native-executorch', () => ({
     loadModel: (...args: unknown[]) => mockLoadModel(...args),
     tensor: (...args: unknown[]) => mockTensor(...args),
 }));
+
+const mockFilesOnDisk = new Set<string>();
+
+jest.mock('expo-file-system', () => {
+    class MockFile {
+        public readonly uri: string;
+
+        public constructor(uri: string) {
+            this.uri = uri;
+        }
+
+        public get exists(): boolean {
+            return mockFilesOnDisk.has(this.uri);
+        }
+    }
+
+    return { File: MockFile };
+});
 
 // ---------------------------------------------------------------------------
 // Import after mocks
@@ -61,6 +80,20 @@ describe('ReactNativeExecuTorchBackend', () => {
     });
 
     describe('loadProgram', () => {
+        beforeEach(() => {
+            mockFilesOnDisk.add('file:///m.pte');
+        });
+
+        afterEach(() => {
+            mockFilesOnDisk.clear();
+        });
+
+        it('refuses a missing program file as model-unavailable without reaching the native loader', async () => {
+            await expect(backend.loadProgram('/missing.pte')).rejects.toThrow(ModelUnavailableException);
+            await expect(backend.loadProgram('/missing.pte')).rejects.toThrow('/missing.pte');
+            expect(mockLoadModel).not.toHaveBeenCalled();
+        });
+
         it('returns a program carrying the parsed input/output maps and the requested path', async () => {
             mockLoadModel.mockResolvedValue(makeNativePayload());
 
