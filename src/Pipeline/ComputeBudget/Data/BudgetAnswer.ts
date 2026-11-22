@@ -102,4 +102,13 @@ export class BudgetAnswer {
 
         return this.reason as RefusedReason;
     }
+
+    /** The wait's reason: only a waiting answer carries one. */
+    public getWaitReason(): WaitReason {
+        if (this.kind !== AnswerKind.Waiting) {
+            throw new PipelineException('BudgetAnswer carries no wait reason outside a waiting answer');
+        }
+
+        return this.reason as WaitReason;
+    }
 }

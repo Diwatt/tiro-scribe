@@ -3,6 +3,8 @@ import { Container } from '@/Core/Container';
 import type { ExecutionMode } from '@/Entity/ExecutionMode';
 import type { StepKey } from '@/Entity/StepKey';
 import type { Clock } from '../Clock';
+import { ActivityWait } from '../Orchestration/ActivityWait';
+import { PipelineActivity } from '../Orchestration/PipelineActivity';
 import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';
 import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
 import { SystemClock } from '../SystemClock';
@@ -40,24 +42,41 @@ export class ComputeBudget {
         private readonly clock: Clock,
         private readonly provisioner: UnitProvisioner,
         private readonly logger: AppLogger,
+        // SAFETY: default is a fresh unobserved activity; production resolves
+        // the container singleton so the dev overlay sees the real drain
+        private readonly activity: PipelineActivity = new PipelineActivity(),
     ) {}
 
     public async askToRun(needs: StepNeeds, mode: ExecutionMode): Promise<BudgetAnswer> {
         const state = await this.deviceStateReader.read();
+        this.activity.setLastDeviceState(state);
         const decision = this.paceRules.determinePace(state, mode);
         if (decision.isRefused()) {
             return BudgetAnswer.refused(decision.getRefusedReason());
         }
         if (decision.isWaiting()) {
-            return BudgetAnswer.waiting(decision.getWaitReason(), this.waitPromiseOf(decision));
+            // the wait reason's single read point: the activity takes it here
+            const reason = decision.getWaitReason();
+            this.activity.setWait(
+                new ActivityWait(reason, decision.waitCause, this.clock.now(), ComputeBudget.totalMsOf(decision.waitCause)),
+            );
+
+            return BudgetAnswer.waiting(reason, this.waitPromiseOf(decision));
         }
         if (this.pauseOwedMs > 0) {
             return this.waitOwedPause();
         }
 
         this.paceOfLastUnit = decision.getPace();
+        this.activity.setPace(decision.getPace());
+        const answer = await this.provisioner.provision(needs, state);
+        if (answer.isWaiting()) {
+            this.activity.setWait(
+                new ActivityWait(answer.getWaitReason(), null, this.clock.now(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+            );
+        }
 
-        return this.provisioner.provision(needs, state);
+        return answer;
     }
 
     public async settleFinishedUnit(stepKey: StepKey, result: UnitReport): Promise<void> {
@@ -76,6 +95,7 @@ export class ComputeBudget {
     /** One way to wait: the pause becomes an until promise, consumed once. */
     private waitOwedPause(): BudgetAnswer {
         const until = this.clock.sleep(this.pauseOwedMs);
+        this.activity.setWait(new ActivityWait(WaitReason.CooldownPause, null, this.clock.now(), this.pauseOwedMs));
         this.pauseOwedMs = 0;
 
         return BudgetAnswer.waiting(WaitReason.CooldownPause, until);
@@ -95,6 +115,20 @@ export class ComputeBudget {
 
         return this.clock.sleep(ComputeBudget.MODE_RETRY_DELAY_MS);
     }
+
+    /** How long the budget planned the wait: the charger resolves on the
+     * battery event instead of a delay, the cooling and the mode waits on
+     * their fixed retry delays. */
+    private static totalMsOf(waitCause: WaitingFor | null): number | null {
+        if (waitCause === WaitingFor.Charging) {
+            return null;
+        }
+        if (waitCause === WaitingFor.Cooling) {
+            return ComputeBudget.COOLING_RETRY_DELAY_MS;
+        }
+
+        return ComputeBudget.MODE_RETRY_DELAY_MS;
+    }
 }
 
 Container.register(
@@ -106,5 +140,6 @@ Container.register(
             Container.get(SystemClock),
             Container.get(UnitProvisioner),
             Container.get(AppLogger),
+            Container.get(PipelineActivity),
         ),
 );
