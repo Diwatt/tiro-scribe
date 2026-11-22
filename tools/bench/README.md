@@ -56,7 +56,7 @@ Toute mesure de bench est une ligne JSON d'un `metrics.jsonl` :
 
 Un `meta.json` par run porte l'identité (device, date, MD5 des modèles,
 protocole, thermie). Les tenseurs vont en `.npy` (lisible par numpy). Les
-producteurs : cartes DevConsole (`BenchMetrics`), scorer,
+producteurs : cartes DevConsole (`BenchMetricsWriter`), scorer,
 `compare_tensors.py --out`. Comparer deux runs = une requête, jamais un script :
 
 ```sh

@@ -59,7 +59,7 @@ natifs ne vivent que dans la host function).
 
 ```mermaid
 sequenceDiagram
-    participant B as Bench (DevConsole)<br/>WhisperFreeDecodeBenchmark
+    participant B as Bench (DevConsole)<br/>WhisperFreeDecodeState
     participant E as WhisperEngine
     participant T as WhisperTranscriber
     participant M as WhisperModel
@@ -116,8 +116,8 @@ sequenceDiagram
 
 | # | Étape (fichier:ligne) | Couche | Fil | Sync/Async | Données JS ↔ natif | Allocations | Coût mesuré |
 |---|---|---|---|---|---|---|---|
-| 0 | Clic « Run » → `WhisperFreeDecodeBenchmark.run` (`State/WhisperFreeDecodeBenchmark.ts:64`) | TS (Hermes) | JS | async | — | — | — |
-| 1 | Lecture des wav : `AudioSegmentExtractor.readFullPcm` (`Ingest/AudioSegmentExtractor.ts:52`) | TS | JS | async (I/O) | natif→JS : PCM float32 | 1 `Float32Array` par fenêtre (~1,5 Mo) | négligeable |
+| 0 | Clic « Run » → `WhisperFreeDecodeState.run` (`State/WhisperFreeDecodeState.ts`) | TS (Hermes) | JS | async | — | — | — |
+| 1 | Lecture des wav : `AudioFileDecoder.decodeFile` (`Ingest/AudioFileDecoder.ts`) | TS | JS | async (I/O) | natif→JS : PCM float32 | 1 `Float32Array` par fenêtre (~1,5 Mo) | négligeable |
 | 2 | `WhisperEngine.initialize` (`WhisperEngine.ts:47`) → `WhisperModel.load` (`WhisperModel.ts:40`) | TS | JS | async (attend le natif) | — | — | 2,3–3,5 s |
 | 3 | `ReactNativeExecuTorchBackend.loadProgram` (`ReactNativeExecuTorchBackend.ts:17`) → `loadModel` (RNE `core/model.ts:126`) | pont JSI | JS puis C++ | la partie C++ est **sync** | JS→natif : chemin du fichier | mmap du `.pte`, cache KV ~200 Mo dans le programme | — |
 | 4 | `C++ ModelHostObject` (`cpp/core/model.cpp:58`) : `Module(Mmap, share_memory_arenas)` + compilation XNNPACK | C++ / ExecuTorch | JS (pendant le load) | sync | — | arènes mémoire partagées entre méthodes | 2,3 s mesuré au 12/11 |

@@ -81,7 +81,7 @@ def main():
 
     rows = []
     for device in archive['windows']:
-        window = device['window']
+        window = device['windowNumber']
         mac = mac_by_window.get(window)
         if mac is None:
             raise SystemExit(f"device window {window} has no Mac reference — regenerate the reference")
@@ -98,7 +98,7 @@ def main():
             'deviceLoopBreakMs': device['loopBreakMs'],
             'macLoopBreaks': mac['nbLoopBreaks'],
             'macLoopBreakMs': mac['loopBreakMs'],
-            'rtf': device['rtf'],
+            'rtf': device['realTimeFactor'],
             'encodeMs': device['encodeMs'],
             'decodeMs': device['decodeMs'],
             'wallMs': device['wallMs'],
@@ -113,7 +113,7 @@ def main():
     score = {
         'archive': str(ARCHIVE_PATH),
         'reference': str(REFERENCE_PATH),
-        'identity': f"{archive['identityName']} {archive['identityVersion']}",
+        'identity': f"{archive['engineName']} {archive['engineVersion']}",
         'aggregate': {
             'nbWindows': len(aggregate),
             'werMean': statistics.fmean(row['wer'] for row in aggregate if row['wer'] is not None),
