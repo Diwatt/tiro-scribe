@@ -1,5 +1,6 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { ModelInstallationFeed } from '@/InferenceModel';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PipelineWorker } from './PipelineWorker';
 import { RecordingRecovery } from './RecordingRecovery';
@@ -177,13 +178,18 @@ export class PipelineLifecycle {
 
 Container.register(
     PipelineLifecycle,
-    () =>
-        new PipelineLifecycle(
+    () => {
+        // the wake resolves the lifecycle lazily: a rebuilt singleton (a swapped
+        // device-state reader) stays the target of the install notification
+        Container.get(ModelInstallationFeed).onModelInstalled(() => Container.get(PipelineLifecycle).wake());
+
+        return new PipelineLifecycle(
             Container.get(RecordingRecovery),
             Container.get(StepQueue),
             Container.get(StepInvalidator),
             Container.get(PipelineWorker),
             Container.get(EncounterRepository),
             Container.get(AppLogger),
-        ),
+        );
+    },
 );

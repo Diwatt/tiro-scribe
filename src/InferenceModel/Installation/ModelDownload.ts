@@ -7,6 +7,7 @@ import { observable } from '@legendapp/state';
 import type { InferenceModelFile, ModelConfig } from '@/Api';
 import type { AppLogger } from '@/Core/AppLogger';
 import { DownloadQueue } from '@/Entity/DownloadQueue';
+import { ModelInstallationFeed } from './ModelInstallationFeed';
 import type { ChecksumVerifier } from './ChecksumVerifier';
 import { HttpFileTransfer } from './HttpFileTransfer';
 import type { ModelArtifactStorage } from './ModelArtifactStorage';
@@ -27,6 +28,8 @@ export class ModelDownload {
         private readonly modelConfig: ModelConfig,
         private readonly checksumVerifier: ChecksumVerifier,
         private readonly artifactStorage: ModelArtifactStorage,
+        // SAFETY: default is a live feed with no subscribers - a notify is then a no-op
+        private readonly installationFeed: ModelInstallationFeed = new ModelInstallationFeed(),
     ) {
         this.error$ = observable<string | undefined>(queueEntity.errorMessage || undefined);
         this.progress$ = observable<number>(queueEntity.progressPercent);
@@ -69,11 +72,12 @@ export class ModelDownload {
         logger: AppLogger,
         artifactStorage: ModelArtifactStorage,
         checksumVerifier: ChecksumVerifier,
+        installationFeed: ModelInstallationFeed = new ModelInstallationFeed(),
     ): ModelDownload {
         // use entity helper to avoid repeating fields inline
         const fakeQueue = DownloadQueue.createCompleted(capability);
 
-        const executor = new ModelDownload(logger, fakeQueue, config, checksumVerifier, artifactStorage);
+        const executor = new ModelDownload(logger, fakeQueue, config, checksumVerifier, artifactStorage, installationFeed);
         // make sure observables are in the completed state using setters
         executor.setState(DownloadState.Completed);
         executor.setProgress(100);
@@ -124,6 +128,8 @@ export class ModelDownload {
             this.setProgress(100);
 
             this.logger.debug('[ModelDownload] Download completed successfully');
+            // a fresh model unblocks the drain that was waiting for it
+            this.installationFeed.notifyModelInstalled();
         } catch (error) {
             // Mark as failed
             this.setState(DownloadState.Failed);
