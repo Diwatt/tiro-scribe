@@ -23,6 +23,7 @@ export enum WaitReason {
     ThermalLightOrWorse = 'thermal-light-or-worse',
     ThermalHeadroomLow = 'thermal-headroom-low',
     PowerSaverActive = 'power-saver-active',
+    DrainFailedRetry = 'drain-failed-retry',
 }
 
 /** Why a request was refused: reason values serve the logs only, never a decision. */

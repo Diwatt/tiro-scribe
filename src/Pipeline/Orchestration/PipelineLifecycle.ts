@@ -2,10 +2,16 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { ModelInstallationFeed } from '@/InferenceModel';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { Clock } from '../Clock';
+import { WaitReason } from '../ComputeBudget/Data/BudgetAnswer';
+import { SystemClock } from '../SystemClock';
+import { ActivityWait } from './ActivityWait';
+import { PipelineActivity } from './PipelineActivity';
 import { PipelineWorker } from './PipelineWorker';
 import { RecordingRecovery } from './RecordingRecovery';
 import { StepInvalidator } from './StepInvalidator';
 import { StepQueue } from './StepQueue';
+import { ActivityPhase } from './PipelineActivitySnapshot';
 
 /**
  * PipelineLifecycle - the single owner of the pipeline's life in the app:
@@ -20,10 +26,17 @@ import { StepQueue } from './StepQueue';
  * the worker holds inside the budget's wait until the phone can run again,
  * and a refusal (a running recording) waits for the wake the recorder sends
  * at the end of the session. The lifecycle publishes no state of its own:
- * one drain-finished event carries the unit count, and whoever needs the
- * queue's waiting count reads the repository itself.
+ * one drain-finished event carries the unit count, and whoever needs
+ * the queue's waiting count reads the repository itself. A drain that ends in
+ * failure schedules one delayed retry with a backoff (2 -> 5 -> 15 min, capped
+ * at 30 min): stop() and every external wake cancel it, a successful drain
+ * resets the backoff, so a transient error never blocks the queue until the
+ * next recording session.
  */
 export class PipelineLifecycle {
+    public static readonly RETRY_BACKOFF_MS = [120_000, 300_000, 900_000];
+    public static readonly RETRY_BACKOFF_CAP_MS = 1_800_000;
+
     private loopRunning = false;
     private workPending = false;
     private loop: Promise<void> | null = null;
@@ -31,6 +44,10 @@ export class PipelineLifecycle {
     /** The tail of the launch chain: whenIdle() awaits it to cover the work
      * issued after the call. */
     private pendingWork: Promise<void> = Promise.resolve();
+    private nbConsecutiveDrainFailures = 0;
+    /** The token of the live retry timer: any increment (a stop, an external
+     * wake, a newer failure) invalidates the sleeps still in flight. */
+    private retryGeneration = 0;
 
     public constructor(
         private readonly recordingRecovery: RecordingRecovery,
@@ -39,6 +56,10 @@ export class PipelineLifecycle {
         private readonly worker: PipelineWorker,
         private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
+        private readonly clock: Clock,
+        // SAFETY: default is a fresh unobserved activity; production resolves
+        // the container singleton so the dev overlay sees the retry wait
+        private readonly activity: PipelineActivity = new PipelineActivity(),
     ) {}
 
     /** Fire-and-forget: backfills the queue of every encounter, invalidates
@@ -63,15 +84,23 @@ export class PipelineLifecycle {
     }
 
     /** Requests the stop and resolves once the loop drained out (the caller
-     * releases nothing: the worker releases the steps' resources itself). */
+     * releases nothing: the worker releases the steps' resources itself). The
+     * cancellation runs twice: a drain failing inside the whenIdle() window
+     * re-arms a timer the caller's stop must not leave behind. */
     public async stop(): Promise<void> {
+        this.cancelScheduledRetry();
         this.worker.requestStop();
         await this.whenIdle();
+        this.cancelScheduledRetry();
     }
 
     /** Resumes the stopped worker and drains once: the wake the model
-     * installer sends when a fresh model unblocks a drain that waited for it. */
+     * installer sends when a fresh model unblocks a drain that waited for it.
+     * An external wake is a fresh event: any scheduled retry dies with it and
+     * the backoff resets. */
     public wake(): void {
+        this.cancelScheduledRetry();
+        this.nbConsecutiveDrainFailures = 0;
         this.worker.resume();
         this.requestDrain();
     }
@@ -134,8 +163,11 @@ export class PipelineLifecycle {
                 this.workPending = false;
                 nbUnits += await this.worker.processPending();
             }
+            this.nbConsecutiveDrainFailures = 0;
         } catch (error: unknown) {
+            this.nbConsecutiveDrainFailures += 1;
             this.logger.error('[PipelineLifecycle] drain failed', { message: PipelineLifecycle.messageOf(error) });
+            this.scheduleRetry();
         } finally {
             this.loopRunning = false;
             this.loop = null;
@@ -171,6 +203,49 @@ export class PipelineLifecycle {
         }
     }
 
+    /** Arms one delayed retry after a failed drain: the backoff step for the
+     * consecutive failures so far, under one generation token that any stop()
+     * or external wake invalidates. A later failure never stacks a second
+     * timer: the newest schedule supersedes the sleep still in flight. */
+    private scheduleRetry(): void {
+        this.retryGeneration += 1;
+        const generation = this.retryGeneration;
+        const delayMs = PipelineLifecycle.retryBackoffMsOf(this.nbConsecutiveDrainFailures);
+        this.activity.setPhase(ActivityPhase.Waiting);
+        this.activity.setWait(new ActivityWait(WaitReason.DrainFailedRetry, null, this.clock.now(), delayMs));
+        void this.awaitRetry(generation, delayMs);
+    }
+
+    private async awaitRetry(generation: number, delayMs: number): Promise<void> {
+        await this.clock.sleep(delayMs);
+        if (generation !== this.retryGeneration) {
+            return; // superseded: stop() or an external wake replaced the timer
+        }
+        this.clearRetryWait();
+        this.worker.resume();
+        this.requestDrain();
+    }
+
+    private cancelScheduledRetry(): void {
+        this.retryGeneration += 1;
+        this.clearRetryWait();
+    }
+
+    private clearRetryWait(): void {
+        const wait = this.activity.snapshot$.get().wait;
+        if (wait?.reason === WaitReason.DrainFailedRetry) {
+            this.activity.setWait(null);
+        }
+    }
+
+    private static retryBackoffMsOf(nbConsecutiveFailures: number): number {
+        if (nbConsecutiveFailures > PipelineLifecycle.RETRY_BACKOFF_MS.length) {
+            return PipelineLifecycle.RETRY_BACKOFF_CAP_MS;
+        }
+
+        return PipelineLifecycle.RETRY_BACKOFF_MS[nbConsecutiveFailures - 1];
+    }
+
     private static messageOf(error: unknown): string {
         return error instanceof Error ? error.message : String(error);
     }
@@ -190,6 +265,8 @@ Container.register(
             Container.get(PipelineWorker),
             Container.get(EncounterRepository),
             Container.get(AppLogger),
+            Container.get(SystemClock),
+            Container.get(PipelineActivity),
         );
     },
 );
