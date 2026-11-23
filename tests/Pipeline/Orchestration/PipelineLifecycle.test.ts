@@ -42,6 +42,7 @@ import {
 import { ModelUnavailableException } from '@/Exception';
 import { ModelInstallationFeed } from '@/InferenceModel';
 import type { ModelLoader } from '@/Pipeline';
+import type { ForegroundFeed } from '@/Pipeline';
 import { DeviceState, ThermalStatus } from '@/Pipeline';
 import type { Clock } from '@/Pipeline/Clock';
 import type { DeviceStateReader } from '@/Pipeline/DeviceState/DeviceStateReader';
@@ -126,6 +127,25 @@ class CountingWorker extends PipelineWorker {
     }
 }
 
+/** The test ForegroundFeed: the lifecycle's subscription reacts to the flip. */
+class FakeForegroundFeed implements ForegroundFeed {
+    private readonly listeners = new Set<() => void>();
+
+    public onForeground(listener: () => void): () => void {
+        this.listeners.add(listener);
+
+        return () => {
+            this.listeners.delete(listener);
+        };
+    }
+
+    public notifyForeground(): void {
+        for (const listener of this.listeners) {
+            listener();
+        }
+    }
+}
+
 describe('PipelineLifecycle', () => {
     let orm: InstanceType<typeof MikroORM>;
     let therapist: Therapist;
@@ -135,6 +155,7 @@ describe('PipelineLifecycle', () => {
     let lifecycle: PipelineLifecycle;
     let recordingStatus: RecordingStatus;
     let installationFeed: ModelInstallationFeed;
+    let foregroundFeed: FakeForegroundFeed;
     let recordingRecovery: { recoverInterruptedRecordings: ReturnType<typeof jest.fn> };
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
@@ -182,6 +203,7 @@ describe('PipelineLifecycle', () => {
         recordingRecovery = { recoverInterruptedRecordings: jest.fn(async (): Promise<void> => {}) };
         recordingStatus = new RecordingStatus();
         installationFeed = new ModelInstallationFeed();
+        foregroundFeed = new FakeForegroundFeed();
         const boot = new PipelineBoot(
             recordingRecovery as unknown as RecordingRecovery,
             queue,
@@ -197,6 +219,7 @@ describe('PipelineLifecycle', () => {
             queue,
             recordingStatus,
             installationFeed,
+            foregroundFeed,
             makeLogger(),
         );
     };
@@ -581,6 +604,25 @@ describe('PipelineLifecycle', () => {
         expect(worker.nbCalls).toBe(1);
     });
 
+    it('a foreground return after stop() never resumes the processing', async () => {
+        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
+        const deviceStateReader = new FakeDeviceStateReader(lowBattery);
+        buildLifecycle(new ManualClock(), deviceStateReader);
+
+        const hold = deviceStateReader.whenHoldingForCharging();
+        lifecycle.start();
+        await hold;
+        await lifecycle.stop();
+        const nbCallsBeforeForeground = worker.nbCalls;
+
+        foregroundFeed.notifyForeground();
+        await lifecycle.waitUntilIdle();
+
+        expect(worker.nbCalls).toBe(nbCallsBeforeForeground);
+        expect((await itemOf(encounters[0], StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
+        expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBeGreaterThan(0);
+    });
+
     it('an installer notification resets the backoff and cancels the scheduled timer', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
@@ -593,6 +635,37 @@ describe('PipelineLifecycle', () => {
         const scheduled = clock.whenSleepRequested();
         await lifecycle.waitUntilIdle();
         expect((await scheduled).durationMs).toBe(120_000);
+    });
+
+    it('a foreground return cancels the scheduled retry and resumes the processing', async () => {
+        const clock = new ManualClock();
+        buildLifecycle(clock);
+        worker.failuresRemaining = 1;
+
+        const scheduled = clock.whenSleepRequested();
+        lifecycle.start();
+        await lifecycle.waitUntilIdle();
+        expect((await scheduled).durationMs).toBe(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        expect(activity.getSnapshot().wait?.reason).toBe(WaitReason.ProcessingFailed);
+
+        // the app comes back before the deadline: a fresh user event, the retry
+        // dies and the processing resumes over the same cursors
+        foregroundFeed.notifyForeground();
+        await lifecycle.waitUntilIdle();
+        expect(activity.getSnapshot().wait).toBeNull();
+        for (const encounter of encounters) {
+            expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+            const windowIndexes = await windowIndexesOf(encounter);
+            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+        }
+        expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
+
+        // the superseded timer resolves into nothing: no extra pass, no new wait
+        const nbCallsAfterResume = worker.nbCalls;
+        clock.advance(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        await lifecycle.waitUntilIdle();
+        expect(worker.nbCalls).toBe(nbCallsAfterResume);
+        expect(activity.getSnapshot().wait).toBeNull();
     });
 
     it('a failed recording start never freezes the queue: the stopped flip resumes the processing', async () => {
