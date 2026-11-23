@@ -40,7 +40,7 @@ const persistTranscribedEncounter = async (
     em.persist(
         new Transcription({
             encounterId: encounter.getUuid(),
-            modelName: 'parakeet-tdt-0.6b-v3-int8',
+            modelName: 'asr-whisper-large-v3-turbo-int8',
             modelVersion: '3.1',
             speechTurns: makeSpeechTurns('v1'),
         }),

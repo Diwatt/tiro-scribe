@@ -46,7 +46,7 @@ const TranscriptionSchema = defineEntity({
         /** Owning 1:1 FK to the encounter; mapToPk keeps the scalar surface consistent with
             the other encounter children (Patient, QueueItem, ProsodyMetrics). */
         encounterId: p.oneToOne(Encounter).mapToPk().deleteRule('cascade'),
-        /** ASR model name (e.g. parakeet-tdt-0.6b-v3-int8). */
+        /** ASR model name (e.g. asr-whisper-large-v3-turbo-int8). */
         modelName: p.string().length(64).default(''),
         /** ASR model version (e.g. 3.1). */
         modelVersion: p.string().length(16).default(''),

@@ -4,7 +4,7 @@ import { PipelineException } from '@/Exception';
  * AudioCutterPolicy - thresholds of the v3 spoken phrase policy, all durations in
  * milliseconds so the policy stays independent from the VAD window size.
  * maxRunMs is a property of the active ASR (its frozen encoder input:
- * 30000 for Whisper turbo, 28000 for Parakeet-TDT); the other values are the
+ * 30000 for Whisper turbo); the other values are the
  * cutting defaults validated on the podcast fixture. speechGapMs is the
  * minimum silent gap that closes a spoken phrase. Build it through createForAsr() with
  * the capability constant of the active model.
