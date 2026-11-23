@@ -62,10 +62,10 @@ describe(EncoderFileHider, () => {
         const hider = new EncoderFileHider(ENCODER_PATH);
         const failingScenario = async (): Promise<never> => {
             await hider.hide();
-            throw new Error('the drain crashed mid-run');
+            throw new Error('the pass crashed mid-run');
         };
 
-        await expect(failingScenario()).rejects.toThrow('the drain crashed mid-run');
+        await expect(failingScenario()).rejects.toThrow('the pass crashed mid-run');
         await hider.show();
 
         expect(await hider.isHidden()).toBe(false);

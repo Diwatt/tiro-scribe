@@ -7,8 +7,8 @@ import type { LiveSignals } from './LiveSignals';
  * PhoneReading - what is known about the phone at one moment: the battery and
  * thermal readings, the power saver, the memory and the recording flag. The
  * memory only refreshes at the budget's per-unit read, hence the
- * memoryIsFromLastDrain marker; the live battery and thermal pushes overlay
- * the drain-time readings through setLive.
+ * memoryIsFromLastProcessing marker; the live battery and thermal pushes overlay
+ * the processing-time readings through setLive.
  */
 export class PhoneReading {
     public constructor(
@@ -18,7 +18,7 @@ export class PhoneReading {
         public thermalHeadroom: number | null,
         public isPowerSaverActive: boolean,
         public memory: DeviceMemory | null,
-        public memoryIsFromLastDrain: boolean,
+        public memoryIsFromLastProcessing: boolean,
         public isRecordingInProgress: boolean,
     ) {}
 

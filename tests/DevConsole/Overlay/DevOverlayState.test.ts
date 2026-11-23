@@ -63,7 +63,7 @@ describe('DevOverlayState', () => {
         const activity = new PipelineActivity();
         const state = new DevOverlayState(activity, () => makeQueueRepository(), () => makeAsrWindowRepository(8), makeLogger());
 
-        activity.setPhase(ActivityPhase.Draining);
+        activity.setPhase(ActivityPhase.Processing);
         activity.setLastDeviceState(
             new DeviceState(ThermalStatus.Nominal, 0.2, false, true, false, 0.87, new DeviceMemory(1_000_000_000, 8_000_000_000, false)),
         );
@@ -72,7 +72,7 @@ describe('DevOverlayState', () => {
         await pumpMicrotasks();
 
         const snapshot = state.snapshot$.get();
-        expect(snapshot.activity.phase).toBe(ActivityPhase.Draining);
+        expect(snapshot.activity.phase).toBe(ActivityPhase.Processing);
         expect(snapshot.getUnitLabel()).toBe('Asr w2/8');
         expect(snapshot.getQueueLabel()).toBeNull(); // the database is closed: no counters yet
     });

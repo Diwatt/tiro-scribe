@@ -11,7 +11,7 @@ export interface DevOverlayPillProps {
 /**
  * DevOverlayPill - the collapsed overlay: one compact row with the battery
  * and charger state, the thermal level and the processing headline - the
- * running unit, or the pace, or the reason the drain waits on. A tap expands
+ * running unit, or the pace, or the reason the processing waits on. A tap expands
  * the full panel.
  */
 export function DevOverlayPill({ snapshot, onExpand }: DevOverlayPillProps): React.JSX.Element {

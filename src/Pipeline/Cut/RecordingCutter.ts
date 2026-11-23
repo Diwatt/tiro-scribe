@@ -23,7 +23,7 @@ export class RecordingCutter {
     ) {}
 
     /** The open cut of one recording: the background pass holds it across units
-        and closes it when the pass stops or drains. */
+        and closes it when the pass stops or finishes. */
     public async open(encryptedPath: string): Promise<ResumableRecordingCut> {
         return ResumableRecordingCut.open(this.vad, this.sampleConverter, this.cutterPolicy, encryptedPath);
     }

@@ -30,18 +30,18 @@ const queueItemRepositoryMock = {
     findByEncounter: jest.fn(),
 };
 
-let drainFinishedListener: ((nbUnits: number) => void) | null = null;
-let unsubscribeDrainFinished: jest.Mock | null = null;
+let processingFinishedListener: ((nbUnits: number) => void) | null = null;
+let unsubscribeProcessingFinished: jest.Mock | null = null;
 
 const pipelineLifecycleMock = (): PipelineLifecycle =>
     ({
-        onDrainFinished: jest.fn((listener: (nbUnits: number) => void): (() => void) => {
-            drainFinishedListener = listener;
-            unsubscribeDrainFinished = jest.fn(() => {
-                drainFinishedListener = null;
+        onProcessingFinished: jest.fn((listener: (nbUnits: number) => void): (() => void) => {
+            processingFinishedListener = listener;
+            unsubscribeProcessingFinished = jest.fn(() => {
+                processingFinishedListener = null;
             });
 
-            return unsubscribeDrainFinished;
+            return unsubscribeProcessingFinished;
         }),
     }) as unknown as PipelineLifecycle;
 
@@ -161,7 +161,7 @@ describe('EncounterDetailState', () => {
             expect(snapshot.isLoading).toBe(false);
         });
 
-        it('a finished drain rereads the queue without reopening the fiche', async () => {
+        it('a finished pass rereads the queue without reopening the fiche', async () => {
             encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
             encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([
@@ -173,13 +173,13 @@ describe('EncounterDetailState', () => {
             await state.load(ENCOUNTER_UUID);
             expect(state.snapshot$.get().queueStatus).toBe(EncounterProcessingStatusKind.Processing);
 
-            // the drain finishes while the fiche stays open: the same queue now reads completed
+            // the processing finishes while the fiche stays open: the same queue now reads completed
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Vad, status: QueueItemStatus.Completed }),
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Windowing, status: QueueItemStatus.Completed }),
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Asr, status: QueueItemStatus.Completed }),
             ]);
-            drainFinishedListener?.(0);
+            processingFinishedListener?.(0);
             await tick();
 
             expect(state.snapshot$.get().queueStatus).toBe(EncounterProcessingStatusKind.Transcribed);
@@ -192,12 +192,12 @@ describe('EncounterDetailState', () => {
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
             const state = buildState();
             await state.load(ENCOUNTER_UUID);
-            expect(drainFinishedListener).not.toBeNull();
+            expect(processingFinishedListener).not.toBeNull();
 
             state.dispose();
 
-            expect(unsubscribeDrainFinished).toHaveBeenCalled();
-            expect(drainFinishedListener).toBeNull();
+            expect(unsubscribeProcessingFinished).toHaveBeenCalled();
+            expect(processingFinishedListener).toBeNull();
         });
     });
 });

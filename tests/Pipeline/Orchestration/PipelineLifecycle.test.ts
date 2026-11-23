@@ -1,9 +1,9 @@
 /**
  * PipelineLifecycle tests: the single loop over the real steps. start()
  * processes every pending encounter exactly once; concurrent start() and
- * processNewEncounter() never run two loops (one worker active at most); a stop during a
- * drain resolves with the loop out and a later wake resumes from the
- * checkpointed cursors without replaying a done window.
+ * enqueueEncounter() never run two loops (one worker active at most); a stop
+ * during a pass resolves with the loop out and a later resume continues from
+ * the checkpointed cursors without replaying a done window.
  */
 
 import { ENTITY_CLASSES } from '@/Entity';
@@ -22,7 +22,6 @@ import { PcmSampleConverter } from '@/Math';
 import { EncounterRecorder } from '@/Service/EncounterRecorder';
 import { RecordingStatus } from '@/Pipeline';
 import {
-    ActivityPhase,
     AsrStep,
     AudioCutterPolicy,
     CooldownPause,
@@ -46,7 +45,10 @@ import type { ModelLoader } from '@/Pipeline';
 import { DeviceState, ThermalStatus } from '@/Pipeline';
 import type { Clock } from '@/Pipeline/Clock';
 import type { DeviceStateReader } from '@/Pipeline/DeviceState/DeviceStateReader';
+import { FailedProcessingRetry } from '@/Pipeline/Orchestration/FailedProcessingRetry';
+import { PipelineBoot } from '@/Pipeline/Orchestration/PipelineBoot';
 import { PipelineWorker } from '@/Pipeline/Orchestration/PipelineWorker';
+import { ProcessingLoop } from '@/Pipeline/Orchestration/ProcessingLoop';
 import type { RecordingRecovery } from '@/Pipeline/Orchestration/RecordingRecovery';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
@@ -100,7 +102,7 @@ class TestModelLoader implements ModelLoader {
     public async unload(): Promise<void> {}
 }
 
-/** Counts the concurrent drains: the lifecycle runs at most one loop. */
+/** Counts the concurrent passes: the lifecycle runs at most one loop. */
 class CountingWorker extends PipelineWorker {
     public active = 0;
     public maxActive = 0;
@@ -114,7 +116,7 @@ class CountingWorker extends PipelineWorker {
         if (this.failuresRemaining > 0) {
             this.failuresRemaining -= 1;
             this.active -= 1;
-            throw new Error('drain failure');
+            throw new Error('processing failure');
         }
         try {
             return await super.processPending();
@@ -161,6 +163,7 @@ describe('PipelineLifecycle', () => {
         const registry = new StepGraph(steps);
         const queue = new StepQueue(registry, queueItemRepository, encounterRepository, ProcessingProfile.default());
         modelLoader = new TestModelLoader();
+        activity = new PipelineActivity();
         worker = new CountingWorker(
             registry,
             queueItemRepository,
@@ -174,22 +177,27 @@ describe('PipelineLifecycle', () => {
             ),
             clock,
             makeLogger(),
+            activity,
         );
         recordingRecovery = { recoverInterruptedRecordings: jest.fn(async (): Promise<void> => {}) };
-        activity = new PipelineActivity();
         recordingStatus = new RecordingStatus();
         installationFeed = new ModelInstallationFeed();
-        lifecycle = new PipelineLifecycle(
+        const boot = new PipelineBoot(
             recordingRecovery as unknown as RecordingRecovery,
             queue,
             new StepInvalidator(registry, queueItemRepository),
-            worker,
+            makeLogger(),
+        );
+        const loop = new ProcessingLoop(worker, makeLogger());
+        const retry = new FailedProcessingRetry(clock, activity);
+        lifecycle = new PipelineLifecycle(
+            boot,
+            loop,
+            retry,
+            queue,
             recordingStatus,
             installationFeed,
-            encounterRepository,
             makeLogger(),
-            clock,
-            activity,
         );
     };
 
@@ -238,14 +246,14 @@ describe('PipelineLifecycle', () => {
 
     it('start() recovers the recordings a crash left Recording before the backfill', async () => {
         lifecycle.start();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
 
         expect(recordingRecovery.recoverInterruptedRecordings).toHaveBeenCalledTimes(1);
     });
 
     it('start() processes every pending encounter exactly once', async () => {
         lifecycle.start();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
 
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
@@ -258,27 +266,27 @@ describe('PipelineLifecycle', () => {
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
     });
 
-    it('publishes the drained unit count through onDrainFinished, unsubscribable', async () => {
+    it('publishes the processed unit count through onProcessingFinished, unsubscribable', async () => {
         const counts: number[] = [];
-        const unsubscribe = lifecycle.onDrainFinished((nbUnits) => {
+        const unsubscribe = lifecycle.onProcessingFinished((nbUnits) => {
             counts.push(nbUnits);
         });
 
         lifecycle.start();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
         expect(counts.length).toBe(1);
         expect(counts[0]).toBeGreaterThan(0);
 
         unsubscribe();
-        lifecycle.processNewEncounter(encounters[0].getUuid());
-        await lifecycle.whenIdle();
+        lifecycle.enqueueEncounter(encounters[0]);
+        await lifecycle.waitUntilIdle();
         expect(counts.length).toBe(1);
     });
 
-    it('concurrent start() and processNewEncounter() drain through one loop', async () => {
+    it('concurrent start() and enqueueEncounter() process through one loop', async () => {
         lifecycle.start();
-        lifecycle.processNewEncounter(encounters[1].getUuid());
-        await lifecycle.whenIdle();
+        lifecycle.enqueueEncounter(encounters[1]);
+        await lifecycle.waitUntilIdle();
 
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
@@ -288,25 +296,25 @@ describe('PipelineLifecycle', () => {
         expect(worker.maxActive).toBe(1);
     });
 
-    it('a dev-console wake during an app drain joins the one loop, nothing runs twice', async () => {
+    it('a dev-console request during an app pass joins the one loop, nothing runs twice', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
         // every asr window transcription lasts what the test advances: the
-        // drain holds on its first duty-cycle pause
+        // pass holds on its first duty-cycle pause
         engine.onWindowTranscribed = () => {
             clock.advance(20_000);
         };
 
         const hold = clock.whenHolding();
-        // the app drain runs and holds on the first duty-cycle pause
+        // the app pass runs and holds on the first duty-cycle pause
         lifecycle.start();
         const held = await hold;
 
-        // the dev runner wakes mid-hold: the loop re-drains on exit, never in parallel
-        lifecycle.processNewEncounter(encounters[1].getUuid());
+        // the dev runner requests mid-hold: the loop processes again on exit, never in parallel
+        lifecycle.enqueueEncounter(encounters[1]);
         engine.onWindowTranscribed = null; // the remaining units last nothing
         clock.advance(held.durationMs);
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
 
         expect(worker.maxActive).toBe(1);
         for (const encounter of encounters) {
@@ -316,16 +324,16 @@ describe('PipelineLifecycle', () => {
         }
     });
 
-    it('stop() during a drain resolves with the loop out, a wake resumes', async () => {
+    it('stop() during a pass resolves with the loop out, a resume continues', async () => {
         lifecycle.start();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
         await lifecycle.stop();
         expect(worker.maxActive).toBe(1);
 
-        // the stop interrupted the drain mid-pass; the wake resumes from the
-        // checkpointed cursors and the whole queue still drains completely
-        lifecycle.processNewEncounter(encounters[0].getUuid());
-        await lifecycle.whenIdle();
+        // the stop interrupted the pass mid-way; the resume continues from the
+        // checkpointed cursors and the whole queue still processes completely
+        lifecycle.enqueueEncounter(encounters[0]);
+        await lifecycle.waitUntilIdle();
 
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
@@ -335,13 +343,7 @@ describe('PipelineLifecycle', () => {
         }
     });
 
-    it('processNewEncounter() of an unknown encounter logs and never drains', async () => {
-        lifecycle.processNewEncounter('/audio/unknown-uuid');
-
-        expect(worker.maxActive).toBe(0);
-    });
-
-    it('a recording that starts mid-drain stops the worker, the stop resumes from the cursors', async () => {
+    it('a recording that starts mid-pass stops the worker, the stop resumes from the cursors', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
         const capture = {
@@ -361,22 +363,22 @@ describe('PipelineLifecycle', () => {
         );
 
         // every asr window transcription lasts what the test advances: the
-        // drain holds on its first duty-cycle pause
+        // pass holds on its first duty-cycle pause
         engine.onWindowTranscribed = () => {
             clock.advance(20_000);
         };
 
         const hold = clock.whenHolding();
-        // the drain runs and holds on the first duty-cycle pause
+        // the pass runs and holds on the first duty-cycle pause
         lifecycle.start();
         const held = await hold;
-        // the remaining units last nothing: once the stop releases the drain,
-        // no further transcription may hold it on a pause nobody advances
+        // the remaining units last nothing: once the stop releases the
+        // processing, no further transcription may hold it on a pause nobody advances
         engine.onWindowTranscribed = null;
         // the capture opens mid-hold: the recorder marks the session, the
-        // lifecycle reacts to the flip and stops the drain
+        // lifecycle reacts to the flip and stops the processing
         await recorder.start();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
 
         // nothing corrupted by the interruption: no failed item, the flag still held
         expect(recordingStatus.isRecordingInProgress()).toBe(true);
@@ -386,8 +388,8 @@ describe('PipelineLifecycle', () => {
 
         // the recording stops: the recorder wakes the pipeline, the cursors carry the resume
         await recorder.stop();
-        lifecycle.processNewEncounter(encounters[0].getUuid());
-        await lifecycle.whenIdle();
+        lifecycle.enqueueEncounter(encounters[0]);
+        await lifecycle.waitUntilIdle();
 
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
         for (const encounter of encounters) {
@@ -399,20 +401,20 @@ describe('PipelineLifecycle', () => {
         expect(worker.maxActive).toBe(1);
     });
 
-    it('a battery-low drain holds inside the budget until the charger, then finishes', async () => {
+    it('a battery-low pass holds inside the budget until the charger, then finishes', async () => {
         const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
         buildLifecycle(new ManualClock(), deviceStateReader);
 
-        // the drain holds inside the budget's charger wait: one consultation, nothing ran
+        // the pass holds inside the budget's charger wait: one consultation, nothing ran
         const hold = deviceStateReader.whenHoldingForCharging();
         lifecycle.start();
         await hold;
         expect((await itemOf(encounters[0], StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
         expect(worker.nbCalls).toBe(1);
 
-        deviceStateReader.plug(); // the charger lifts the wait: the same drain finishes the queue
-        await lifecycle.whenIdle();
+        deviceStateReader.plug(); // the charger lifts the wait: the same pass finishes the queue
+        await lifecycle.waitUntilIdle();
 
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
@@ -420,13 +422,13 @@ describe('PipelineLifecycle', () => {
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
     });
 
-    it('a thermal-strain drain holds on the cooling delay, then finishes', async () => {
+    it('a thermal-strain pass holds on the cooling delay, then finishes', async () => {
         const clock = new ManualClock();
         const severe = new DeviceState(ThermalStatus.Severe, null, false, false, false, 1.0, roomyMemory());
         const deviceStateReader = new FakeDeviceStateReader(severe);
         buildLifecycle(clock, deviceStateReader);
 
-        // the drain holds on the cooling delay: one consultation, nothing ran
+        // the pass holds on the cooling delay: one consultation, nothing ran
         const hold = clock.whenHolding();
         lifecycle.start();
         const held = await hold;
@@ -435,15 +437,15 @@ describe('PipelineLifecycle', () => {
         expect(worker.nbCalls).toBe(1);
 
         deviceStateReader.setState(nominalState());
-        clock.advance(held.durationMs); // the cooling delay is over: the same drain finishes the queue
-        await lifecycle.whenIdle();
+        clock.advance(held.durationMs); // the cooling delay is over: the same pass finishes the queue
+        await lifecycle.waitUntilIdle();
 
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
         }
     });
 
-    it('a model installed while a recording runs resumes the drain on the notification', async () => {
+    it('a model installed while a recording runs resumes the processing on the notification', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
         modelLoader.isAsrUnavailable = true;
@@ -454,17 +456,17 @@ describe('PipelineLifecycle', () => {
         await hold;
         expect((await itemOf(encounters[0], StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Pending);
 
-        // a recording starts mid-wait: the recorder's flip stops the drain, the
+        // a recording starts mid-wait: the recorder's flip stops the processing, the
         // queue keeps its cursors
         recordingStatus.markRecordingStarted();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
         expect((await itemOf(encounters[0], StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Pending);
 
         // the install finishes while the session runs: the feed notifies, the
         // lifecycle's own subscription resumes the pass over the same cursors
         modelLoader.isAsrUnavailable = false;
         installationFeed.notifyModelInstalled();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
 
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
@@ -474,7 +476,7 @@ describe('PipelineLifecycle', () => {
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
     });
 
-    it('a stop() during a budget wait exits at once and never re-drains', async () => {
+    it('a stop() during a budget wait exits at once and nothing resumes it', async () => {
         const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
         buildLifecycle(new ManualClock(), deviceStateReader);
@@ -483,7 +485,7 @@ describe('PipelineLifecycle', () => {
         lifecycle.start();
         await hold;
         const stop = lifecycle.stop();
-        deviceStateReader.plug(); // even a charger lift after the stop never re-drains
+        deviceStateReader.plug(); // even a charger lift after the stop never resumes the processing
         await stop;
 
         expect(worker.nbCalls).toBe(1);
@@ -491,26 +493,25 @@ describe('PipelineLifecycle', () => {
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBeGreaterThan(0);
     });
 
-    it('a failed drain schedules a delayed retry that resumes at the deadline', async () => {
+    it('a failed pass schedules a delayed retry that resumes at the deadline', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
         worker.failuresRemaining = 1;
 
         const scheduled = clock.whenSleepRequested();
         lifecycle.start();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
         const sleep = await scheduled;
-        expect(sleep.durationMs).toBe(PipelineLifecycle.RETRY_BACKOFF_MS[0]);
-        expect(activity.snapshot$.get().phase).toBe(ActivityPhase.Waiting);
-        const wait = activity.snapshot$.get().wait;
-        expect(wait?.reason).toBe(WaitReason.DrainFailedRetry);
+        expect(sleep.durationMs).toBe(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        const wait = activity.getSnapshot().wait;
+        expect(wait?.reason).toBe(WaitReason.ProcessingFailed);
         expect(wait?.startedAtMs).toBe(clock.now());
-        expect(wait?.totalMs).toBe(PipelineLifecycle.RETRY_BACKOFF_MS[0]);
+        expect(wait?.totalMs).toBe(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
 
-        // the retry resumes the drain past the failure: everything drains green
-        clock.advance(PipelineLifecycle.RETRY_BACKOFF_MS[0]);
-        await lifecycle.whenIdle();
-        expect(activity.snapshot$.get().wait).toBeNull();
+        // the retry resumes the processing past the failure: everything processes green
+        clock.advance(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        await lifecycle.waitUntilIdle();
+        expect(activity.getSnapshot().wait).toBeNull();
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
             const windowIndexes = await windowIndexesOf(encounter);
@@ -518,7 +519,7 @@ describe('PipelineLifecycle', () => {
         }
     });
 
-    it('consecutive failed drains walk the backoff to the cap, one timer at a time', async () => {
+    it('consecutive failed passes walk the backoff to the cap, one timer at a time', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
         worker.failuresRemaining = 4;
@@ -527,56 +528,56 @@ describe('PipelineLifecycle', () => {
         const expectedMs = [120_000, 300_000, 900_000, 1_800_000];
         for (const durationMs of expectedMs) {
             const scheduled = clock.whenSleepRequested();
-            await lifecycle.whenIdle();
+            await lifecycle.waitUntilIdle();
             expect((await scheduled).durationMs).toBe(durationMs);
             expect(clock.getPendingSleeps().length).toBe(1);
             clock.advance(durationMs);
         }
 
-        // the fifth drain runs past the failures: no timer is left behind
-        await lifecycle.whenIdle();
+        // the fifth pass runs past the failures: no timer is left behind
+        await lifecycle.waitUntilIdle();
         expect(clock.getPendingSleeps().length).toBe(0);
-        expect(activity.snapshot$.get().wait).toBeNull();
+        expect(activity.getSnapshot().wait).toBeNull();
     });
 
-    it('a successful drain resets the backoff for the next failure', async () => {
+    it('a successful pass clears the backoff for the next failure', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
         worker.failuresRemaining = 1;
         lifecycle.start();
 
         const failed = clock.whenSleepRequested();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
         expect((await failed).durationMs).toBe(120_000);
 
-        // the scheduled retry runs the drain to success: the walk resets
+        // the scheduled retry runs the pass to success: the walk clears
         worker.failuresRemaining = 0;
         clock.advance(120_000);
-        await lifecycle.whenIdle();
-        expect(activity.snapshot$.get().wait).toBeNull();
+        await lifecycle.waitUntilIdle();
+        expect(activity.getSnapshot().wait).toBeNull();
 
         // a failure afterwards walks from the first step again
         worker.failuresRemaining = 1;
         installationFeed.notifyModelInstalled();
         const next = clock.whenSleepRequested();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
         expect((await next).durationMs).toBe(120_000);
     });
 
-    it('stop() cancels the scheduled retry: nothing drains past it', async () => {
+    it('stop() cancels the scheduled retry: nothing processes past it', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
         worker.failuresRemaining = 1;
         lifecycle.start();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
         expect(clock.getPendingSleeps().length).toBe(1);
 
         await lifecycle.stop();
-        expect(activity.snapshot$.get().wait).toBeNull();
+        expect(activity.getSnapshot().wait).toBeNull();
 
         worker.failuresRemaining = 0;
         clock.advance(120_000);
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
         expect(worker.nbCalls).toBe(1);
     });
 
@@ -585,57 +586,57 @@ describe('PipelineLifecycle', () => {
         buildLifecycle(clock);
         worker.failuresRemaining = 1;
         lifecycle.start();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
 
         worker.failuresRemaining = 1;
         installationFeed.notifyModelInstalled();
         const scheduled = clock.whenSleepRequested();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
         expect((await scheduled).durationMs).toBe(120_000);
     });
 
-    it('a failed recording start never freezes the drain: the stopped flip resumes it', async () => {
+    it('a failed recording start never freezes the queue: the stopped flip resumes the processing', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
         lifecycle.start();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
         const nbCallsBeforeFlip = worker.nbCalls;
 
         // the recorder marks a session then fails: both flips fire, nothing else
         recordingStatus.markRecordingStarted();
         recordingStatus.markRecordingStopped();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
 
-        // the drain resumed on the stopped flip: the worker ran again without
+        // the processing resumed on the stopped flip: the worker ran again without
         // any timer and without any new encounter
         expect(worker.nbCalls).toBeGreaterThan(nbCallsBeforeFlip);
         expect(clock.getPendingSleeps().length).toBe(0);
     });
 
-    it('an abandoned session (cleanup) cancels the retry and resumes the drain', async () => {
+    it('an abandoned session (cleanup) cancels the retry and resumes the processing', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
         worker.failuresRemaining = 1;
         lifecycle.start();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
         expect(clock.getPendingSleeps().length).toBe(1);
         const nbCallsBeforeCleanup = worker.nbCalls;
 
         // a session opens then is abandoned: the cleanup path flips the flag
-        // back without any processNewEncounter call
+        // back without any enqueueEncounter call
         recordingStatus.markRecordingStarted();
         recordingStatus.markRecordingStopped();
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
 
-        // the announcement killed the scheduled retry and ran the drain at once
+        // the announcement killed the scheduled retry and ran the processing at once
         expect(worker.nbCalls).toBeGreaterThan(nbCallsBeforeCleanup);
-        expect(activity.snapshot$.get().wait).toBeNull();
+        expect(activity.getSnapshot().wait).toBeNull();
 
-        // the superseded timer resolves into nothing: no extra drain, no new wait
+        // the superseded timer resolves into nothing: no extra pass, no new wait
         const nbCallsAfterResume = worker.nbCalls;
         clock.advance(120_000);
-        await lifecycle.whenIdle();
+        await lifecycle.waitUntilIdle();
         expect(worker.nbCalls).toBe(nbCallsAfterResume);
-        expect(activity.snapshot$.get().wait).toBeNull();
+        expect(activity.getSnapshot().wait).toBeNull();
     });
 });

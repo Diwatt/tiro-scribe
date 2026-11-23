@@ -12,11 +12,12 @@ ce que c'est sans ouvrir le fichier. La clarté prime sur la concision.
    reste `run`) ; **Profile** = le profil de traitement ; **InferenceModelRegistry** = ExecuTorch ; **Asr** = le contrat
    ASR générique ; **now** = l'heure ; **Model** = un modèle d'inférence chargé ;
    **Waiting** = une décision ou une réponse en attente (jamais « deferred ») ;
-   **WaitingFor** = ce qu'on attend : le chargeur, la fraîcheur, la fin de séance.
+   **WaitingFor** = ce qu'on attend : le chargeur, la fraîcheur, la fin de séance ;
+   **Processing** = la passe de la file sur les encounters (le mot « drain » est à éviter : jargon).
 2. **Un dossier = une question**, nommée par un nom, jamais un verbe (`Cut/`,
    pas `Segmentation/`).
 3. **Pas de fichiers en vrac** à la racine d'un domaine quand ils ont un sous-domaine.
-4. **Pas de mots vides** seuls : `Manager`, `Processor`, `Collection`, `Type`.
+4. **Pas de mots vides** seuls : `Manager`, `Processor`, `Collection`, `Type`, `Drain`.
    Un nom court qui reprend le sous-dossier est au contraire bon : `Installation/Installer`,
    `Installation/ConfigProvider`, `Installation/Downloader`, `Vad/Vad`.
 

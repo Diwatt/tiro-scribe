@@ -39,7 +39,7 @@ export abstract class AbstractInferenceModel {
             // corrupted bundle is erased, re-downloaded by the installer and
             // the case falls back to plain unavailable (the unit waits, no
             // retry consumed); intact files leave the error untouched (the
-            // drain backoff applies)
+            // processing backoff applies)
             if (!(await this.downloader.hasIntactFiles(this.bundle.getCapability()))) {
                 await this.downloader.reinstall(this.bundle.getCapability());
                 throw new ModelUnavailableException(

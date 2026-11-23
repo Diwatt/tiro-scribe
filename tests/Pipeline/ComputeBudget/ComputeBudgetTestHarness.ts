@@ -44,7 +44,7 @@ export class PendingSleep {
  * earliest deadline first. A zero-length sleep (or one whose deadline already
  * passed) resolves at once, like the real clock. The rendez-vous methods
  * (whenSleepRequested, whenHolding) replace the hold polling: a test waits
- * for the drain to reach its wait instead of probing for it. */
+ * for the pass to reach its wait instead of probing for it. */
 export class ManualClock implements Clock {
     private currentTimeMs = 0;
     private readonly sleeps: PendingSleep[] = [];
@@ -80,15 +80,15 @@ export class ManualClock implements Clock {
         return [...this.sleeps];
     }
 
-    /** Resolves on the next sleep the drain records, even a zero-length one:
-     * the step-by-step landmark of a drain. */
+    /** Resolves on the next sleep the pass records, even a zero-length one:
+     * the step-by-step landmark of a pass. */
     public whenSleepRequested(): Promise<PendingSleep> {
         return new Promise((resolve) => {
             this.requestedListeners.push(resolve);
         });
     }
 
-    /** Resolves on the next sleep of a positive duration: the drain is held. */
+    /** Resolves on the next sleep of a positive duration: the pass is held. */
     public whenHolding(): Promise<PendingSleep> {
         return new Promise((resolve) => {
             this.holdingListeners.push(resolve);
@@ -141,7 +141,7 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         });
     }
 
-    /** Resolves when the drain registers a charger wait: the deterministic
+    /** Resolves when the pass registers a charger wait: the deterministic
      * rendez-vous of the hold tests. */
     public whenHoldingForCharging(): Promise<void> {
         return new Promise((resolve) => {

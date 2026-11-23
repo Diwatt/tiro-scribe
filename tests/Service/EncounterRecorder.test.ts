@@ -2,7 +2,7 @@
  * EncounterRecorder tests: the recorder flips RecordingStatus around the
  * physical capture - marked before the capture opens, reset on every exit
  * path (failed start, stop, cleanup). The pipeline lifecycle reacts to those
- * flips itself; the recorder never drives the drain directly.
+ * flips itself; the recorder never drives the pipeline directly.
  */
 
 import { SecureRecorder } from 'secure-recorder';
@@ -57,7 +57,7 @@ describe('EncounterRecorder', () => {
         recordingStatus = new RecordingStatus();
         encounterRepository = makeEncounterRepository();
         therapistRepository = { findCurrent: jest.fn(async (): Promise<Therapist | null> => new Therapist({})) } as unknown as TherapistRepository;
-        pipeline = { processNewEncounter: jest.fn((): void => {}) } as unknown as PipelineLifecycle;
+        pipeline = { enqueueEncounter: jest.fn((): void => {}) } as unknown as PipelineLifecycle;
         recorder = new EncounterRecorder(
             encounterRepository,
             therapistRepository,
@@ -83,14 +83,14 @@ describe('EncounterRecorder', () => {
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
     });
 
-    it('a failed start never freezes the drain: the recorder announces through the flag only', async () => {
+    it('a failed start never freezes the queue: the recorder announces through the flag only', async () => {
         (therapistRepository.findCurrent as jest.Mock).mockResolvedValue(null);
 
         await expect(recorder.start()).rejects.toThrow(NoActiveTherapistException);
 
-        // the recorder owns the capture, not the drain: a failed start touches
+        // the recorder owns the capture, not the pipeline: a failed start touches
         // nothing on the pipeline, the lifecycle reacts to the flag flips alone
-        expect(pipeline.processNewEncounter).not.toHaveBeenCalled();
+        expect(pipeline.enqueueEncounter).not.toHaveBeenCalled();
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
     });
 
@@ -102,7 +102,7 @@ describe('EncounterRecorder', () => {
         expect(filePath).toBe('/audio/session.dat');
         expect(encounterRepository.updateStatus).toHaveBeenCalledWith(expect.anything(), EncounterStatus.ToProcess, 5000);
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
-        expect(pipeline.processNewEncounter).toHaveBeenCalledWith(encounterUuid);
+        expect(pipeline.enqueueEncounter).toHaveBeenCalledWith(expect.objectContaining({ uuid: encounterUuid }));
     });
 
     it('stop persists the duration the native stream measured, never a caller-provided one', async () => {
@@ -118,7 +118,7 @@ describe('EncounterRecorder', () => {
         await expect(recorder.stop()).rejects.toThrow(NoActiveRecordingError);
 
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
-        expect(pipeline.processNewEncounter).not.toHaveBeenCalled();
+        expect(pipeline.enqueueEncounter).not.toHaveBeenCalled();
     });
 
     it('pause persists the duration the native stream measured so far', async () => {

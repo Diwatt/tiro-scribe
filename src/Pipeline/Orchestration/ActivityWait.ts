@@ -2,7 +2,7 @@ import type { WaitingFor } from '../ComputeBudget/Data/PaceDecision';
 import type { WaitReason } from '../ComputeBudget/Data/BudgetAnswer';
 
 /**
- * ActivityWait - the wait the drain currently holds inside: the budget's
+ * ActivityWait - the wait the processing currently holds inside: the budget's
  * reason, the cause it waits for when one applies, when the wait started and
  * how long the budget planned it. totalMs is null on the charger wait - it
  * resolves on the battery event, not on a delay.

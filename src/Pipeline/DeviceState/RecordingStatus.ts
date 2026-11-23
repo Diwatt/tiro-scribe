@@ -5,7 +5,7 @@ import { Container } from '@/Core/Container';
  * start and stop. The pace rules read it through the device state: during a
  * recording only Gentle (opt-in) or a pause is allowed, so the pipeline never
  * starves the native capture thread. The pipeline lifecycle subscribes to the
- * same flips: started stops the drain, stopped resumes it - the recorder
+ * same flips: started pauses the processing, stopped resumes it - the recorder
  * announces, the lifecycle reacts.
  */
 export class RecordingStatus {

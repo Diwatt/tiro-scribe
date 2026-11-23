@@ -1,7 +1,7 @@
 context platform=android timeout=420000 retries=1
-# Scenario (b): a second recording starts while the first drain is running:
-# the recording pauses for the drain (pauseForRecording), then wakes and
-# resumes at its cursor; windows stay unique and tokens match the golden.
+# Scenario (b): a second recording starts while the first processing is
+# running: the recording pauses the processing, then a fresh event resumes it
+# at its cursor; windows stay unique and tokens match the golden.
 open com.tiroscribe.app --relaunch
 wait text "Tiro is locked" 30000
 fill 'role="text-field" label="Master password" || label="Master password"' "${UNLOCK_SECRET}"
@@ -12,5 +12,5 @@ wait text "Dev Console" 10000
 press 'role="button" label="E2E" || label="E2E"'
 wait text "b · second recording while processing" 10000
 press 'role="button" label="b · second recording while processing" || label="b · second recording while processing"'
-wait text "b-second-during-drain — PASS" 300000
+wait text "b-second-during-processing — PASS" 300000
 close

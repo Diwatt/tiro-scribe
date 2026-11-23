@@ -32,7 +32,7 @@ export class RecordingReaderCache {
         return this.reader;
     }
 
-    /** The worker releases the pass when it stops or drains. */
+    /** The worker releases the pass when it stops or finishes. */
     public async release(): Promise<void> {
         if (this.reader == null) {
             return;

@@ -49,8 +49,8 @@ export class E2eScenarioState {
                 return this.scenarioRunner.runVadChunkingDiagnosis();
             case E2eScenario.CompleteTranscription:
                 return this.scenarioRunner.runCompleteTranscription();
-            case E2eScenario.SecondRecordingDuringDrain:
-                return this.scenarioRunner.runSecondRecordingDuringDrain();
+            case E2eScenario.SecondRecordingDuringProcessing:
+                return this.scenarioRunner.runSecondRecordingDuringProcessing();
             case E2eScenario.ResumedEncounterVerification:
                 return this.scenarioRunner.runResumedEncounterVerification();
             case E2eScenario.ModelUnavailable:

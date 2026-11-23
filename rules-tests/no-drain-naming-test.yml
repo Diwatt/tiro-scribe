@@ -1,0 +1,9 @@
+id: no-drain-naming
+valid:
+  - "class ProcessingLoop {}"
+  - "const processed = worker.processPending();"
+  - "enum ActivityPhase { Processing = 'processing' }"
+invalid:
+  - "class DrainLoop {}"
+  - "const nbDrainedUnits = 3;"
+  - "function drainWindows() { return []; }"

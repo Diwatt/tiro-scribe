@@ -3,18 +3,18 @@ import type { Pace } from '../ComputeBudget/Data/Pace';
 import type { ActivityUnit } from './ActivityUnit';
 import type { ActivityWait } from './ActivityWait';
 
-/** The phase of the one drain loop: idle holds no loop, draining runs units,
- * waiting holds inside a budget wait, paused holds a requested stop. */
+/** The phase of the one processing loop: idle holds no loop, processing runs
+ * units, waiting holds inside a budget wait, paused holds a requested stop. */
 export enum ActivityPhase {
     Idle = 'idle',
-    Draining = 'draining',
+    Processing = 'processing',
     Waiting = 'waiting',
     Paused = 'paused',
 }
 
 /**
  * PipelineActivitySnapshot - one reading of what the pipeline is doing: the
- * phase of the drain loop, the unit running at the moment, the wait it holds
+ * phase of the processing loop, the unit running at the moment, the wait it holds
  * inside, the pace the budget last granted, the last device state the budget
  * read and the processable count the worker last saw. Fields are set on a
  * copy: the writers chain on the copy they will publish, a reader keeps the

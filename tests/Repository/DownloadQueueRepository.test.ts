@@ -29,7 +29,7 @@ describe('DownloadQueueRepository', () => {
         await orm.close(true);
     });
 
-    test('findOldestPending returns the earliest pending item, then the next once drained', async () => {
+    test('findOldestPending returns the earliest pending item, then the next once the first completes', async () => {
         const orm = await createTestOrm([DownloadQueue]);
         const repo = orm.em.getRepository(DownloadQueue);
         const older = new DownloadQueue({ capability: 'asr', createdAt: dayjs.utc('2026-01-01T00:00:00Z') });

@@ -52,7 +52,7 @@ export interface Step {
         signal: AbortSignal,
     ): Promise<number>;
     /** Closes what the step holds open across units (asr: the recording
-     * reader): the worker releases it when the pass stops or drains. */
+     * reader): the worker releases it when the pass stops or finishes. */
     releaseResources(): Promise<void>;
     /** Deletes the step's persisted output for the encounter, before an
      * invalidation replay (model-version change) re-runs it from cursor zero. */
