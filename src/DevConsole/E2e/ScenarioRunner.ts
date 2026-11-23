@@ -56,8 +56,6 @@ export class ScenarioRunner {
      * show up in the published activity: the replay and the processing reaching the budget
      * take well under a minute, a timeout means the wait never happened and fails the run. */
     private static readonly WAIT_OBSERVE_TIMEOUT_MS = 120_000;
-    /** The charger plugs in after the processing reached the budget's charger wait. */
-    private static readonly CHARGER_LIFT_DELAY_MS = 30_000;
     private static readonly LOW_BATTERY_LEVEL = 0.01;
 
     public constructor(
@@ -207,27 +205,38 @@ export class ScenarioRunner {
         });
     }
 
-    /** Simulated low battery: processing must wait for the charger, then complete. */
+    /** Simulated low battery: processing must wait for the charger, then complete.
+     * The plug-in is state-driven: the scenario awaits the battery wait in the
+     * published activity, plugs the charger and awaits the resume - no blind timing. */
     public async runChargingWait(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.ChargingWait, async (runDirectory) => {
             const reference = await this.readGoldenReference();
             const startedAtMs = Date.now();
 
             return new FakeDeviceStateInstaller(this.logger).runWithFake(async (fake) => {
+                // the bench's virtual charger is always plugged: the fake unplugs it,
+                // otherwise the charging readings grant Full and the battery hold
+                // can never publish - the wait below would time out
                 fake.simulateBatteryLevel(ScenarioRunner.LOW_BATTERY_LEVEL);
-                // the charger plugs in after the processing reached the budget's charger wait
-                ScenarioRunner.runAfterDelay(ScenarioRunner.CHARGER_LIFT_DELAY_MS, () => fake.simulateChargerPlugged());
-
-                const fixture = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
+                fake.simulateChargerUnplugged();
+                const processed = this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
+                // the replay runs on an empty battery, the stop wakes the processing and
+                // the budget reaches the battery wait: the charger fires on the published state
+                await this.awaitPublishedWait(WaitReason.BatteryLow);
                 const waitedMs = Date.now() - startedAtMs;
+                fake.simulateChargerPlugged();
+                await this.awaitPublishedWait(null);
+                runDirectory.recordMetric('charger_wait_ms', waitedMs, 'ms');
+
+                const fixture = await processed;
 
                 return [
                     ...fixture.prefixedAssertions('chargingWait'),
                     ...(await this.assertMatchesReference('chargingWait', reference, fixture.encounter)),
                     new AssertionResult(
                         'chargerWaitObserved',
-                        waitedMs >= ScenarioRunner.CHARGER_LIFT_DELAY_MS,
-                        `processing completed after ${waitedMs} ms (charger plugged at ${ScenarioRunner.CHARGER_LIFT_DELAY_MS} ms)`,
+                        true,
+                        `processing waited ${waitedMs} ms on ${WaitReason.BatteryLow} before the charger`,
                     ),
                 ];
             });
@@ -444,10 +453,6 @@ export class ScenarioRunner {
 
     private static isWaitPublished(snapshot: PipelineActivitySnapshot, reason: WaitReason | null): boolean {
         return reason == null ? snapshot.wait === null : snapshot.wait?.reason === reason;
-    }
-
-    private static runAfterDelay(delayMs: number, action: () => void): void {
-        setTimeout(action, delayMs);
     }
 }
 
