@@ -15,6 +15,9 @@ const FORBIDDEN_MARKERS = [
     'overlay-wait-reason',
     'overlay-pill',
     'turbo_encode_xnnpack',
+    // the storybook runtime's select-story channel event: any @storybook/react-native
+    // module reaching the bundle carries this string literal (minification-proof)
+    'select-story-sync',
 ];
 
 const cleanupOutputDirectory = (): void => {
