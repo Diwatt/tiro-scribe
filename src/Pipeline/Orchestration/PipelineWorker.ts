@@ -28,7 +28,7 @@ export enum UnitRunResult {
 }
 
 /**
- * PipelineWorker - drains the processable units of the step graph, one unit
+ * PipelineWorker - processes the processable units of the step graph, one unit
  * per budget call (docs/plan-compute-budget.md § 5): it asks the budget, runs
  * a granted unit with an AbortSignal, honors a waiting answer interruptibly
  * and stops on a refusal. It decides nothing about the device - reason values
@@ -48,7 +48,7 @@ export class PipelineWorker {
         private readonly clock: Clock,
         private readonly logger: AppLogger,
         // SAFETY: default is a fresh unobserved activity; production resolves
-        // the container singleton so the dev overlay sees the real drain
+        // the container singleton so the dev overlay sees the real processing.
         private readonly activity: PipelineActivity = new PipelineActivity(),
     ) {}
 
@@ -60,13 +60,13 @@ export class PipelineWorker {
         this.activity.setPhase(ActivityPhase.Paused);
     }
 
-    /** Clears a requested stop: the loop may drain again (the recording
+    /** Clears a requested stop: the loop may process again (the recording
      * stopped, the vault unlocked again). */
     public resume(): void {
         this.stopRequested = false;
     }
 
-    /** Drains every processable unit under the budget; returns the number of units run. */
+    /** Processes every processable unit under the budget; returns the number of units run. */
     public async processPending(): Promise<number> {
         const nbOrphans = await this.queueItemRepository.resetOrphanClaims();
         if (nbOrphans > 0) {
@@ -74,24 +74,38 @@ export class PipelineWorker {
         }
 
         let nbUnits = 0;
+        let hasFailed = false;
         try {
             let result: UnitRunResult;
             do {
-                this.activity.setPhase(ActivityPhase.Draining);
+                this.activity.setPhase(ActivityPhase.Processing);
                 result = await this.pickAndRun();
                 if (result === UnitRunResult.Ran) {
                     nbUnits += 1;
                 }
             } while (result === UnitRunResult.Ran || result === UnitRunResult.Waiting);
+        } catch (error: unknown) {
+            hasFailed = true;
+            throw error;
         } finally {
-            this.activity.setPhase(this.stopRequested ? ActivityPhase.Paused : ActivityPhase.Idle);
+            this.activity.setPhase(this.phaseAfterPass(hasFailed));
             await this.releaseStepResources();
         }
 
         return nbUnits;
     }
 
-    /** The pass stopped or drained: the steps close what they held open across
+    /** The worker is the only phase writer: a failed pass settles on Waiting
+     * (the retry publishes the wait detail right after), a stop on Paused, a
+     * clean pass on Idle. */
+    private phaseAfterPass(hasFailed: boolean): ActivityPhase {
+        if (this.stopRequested) {
+            return ActivityPhase.Paused;
+        }
+        return hasFailed ? ActivityPhase.Waiting : ActivityPhase.Idle;
+    }
+
+    /** The pass stopped or finished: the steps close what they held open across
      * units (the asr recording reader), so no reader survives a pause. */
     private async releaseStepResources(): Promise<void> {
         for (const step of this.graph.getSteps()) {
@@ -189,7 +203,7 @@ export class PipelineWorker {
 
             return UnitRunResult.Ran;
         } catch (error: unknown) {
-            // the claim never survives a thrown error: a still-claimed item is invisible to the next drain
+            // the claim never survives a thrown error: a still-claimed item is invisible to the next pass
             this.logger.error('[PipelineWorker] unit aborted while claimed', {
                 step: step.key,
                 encounterUuid: encounter.getUuid(),
@@ -246,7 +260,7 @@ export class PipelineWorker {
     }
 
     /** Returns a claimed item to pending and clears the running unit: the
-     * item stays visible to the next drain. */
+     * item stays visible to the next pass. */
     private async releaseClaimed(item: QueueItem): Promise<void> {
         item.release();
         await this.queueItemRepository.flush();

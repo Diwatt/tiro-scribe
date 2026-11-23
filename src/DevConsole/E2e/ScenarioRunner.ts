@@ -47,14 +47,14 @@ export class ScenarioRunner {
     private static readonly FIXTURE_AUDIO_MS = 64_680;
     /** Wall-clock margin over the replay duration: the exhausted synthetic source returns 0 bytes, so the margin adds none. */
     private static readonly CAPTURE_MARGIN_MS = 2000;
-    /** How long the drain runs against the hidden encoder: long enough to have reached
+    /** How long the processing runs against the hidden encoder: long enough to have reached
      * the model-unavailable wait (vad and windowing take a few seconds after the stop). */
     private static readonly MODEL_ABSENCE_MS = 15_000;
-    /** The thermal lift comes after the drain reached the budget and paid a full
-     * gentle pause under Severe (the stop wakes the drain ~13 s in, the first
+    /** The thermal lift comes after the processing reached the budget and paid a full
+     * gentle pause under Severe (the stop wakes the processing ~13 s in, the first
      * window runs ~12 s and owes its duration back as a pause). */
     private static readonly THERMAL_LIFT_DELAY_MS = 45_000;
-    /** The charger plugs in after the drain reached the budget's charger wait. */
+    /** The charger plugs in after the processing reached the budget's charger wait. */
     private static readonly CHARGER_LIFT_DELAY_MS = 30_000;
     private static readonly LOW_BATTERY_LEVEL = 0.01;
 
@@ -77,9 +77,9 @@ export class ScenarioRunner {
         });
     }
 
-    /** A second recording starts while the first is processed: the recorder pauses the drain, stop resumes it. */
-    public async runSecondRecordingDuringDrain(): Promise<ScenarioResult> {
-        return this.runScenario(E2eScenario.SecondRecordingDuringDrain, async (runDirectory) => {
+    /** A second recording starts while the first is processed: the recorder pauses the processing, stop resumes it. */
+    public async runSecondRecordingDuringProcessing(): Promise<ScenarioResult> {
+        return this.runScenario(E2eScenario.SecondRecordingDuringProcessing, async (runDirectory) => {
             const reference = await this.readGoldenReference();
             let first: RecordedFixture | null = null;
             let second: RecordedFixture | null = null;
@@ -87,7 +87,7 @@ export class ScenarioRunner {
             const nbUnits = await this.countProcessedUnits(async () => {
                 first = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_FAST);
                 second = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_REAL_TIME);
-                await Container.get(PipelineLifecycle).whenIdle();
+                await Container.get(PipelineLifecycle).waitUntilIdle();
             });
             runDirectory.recordMetric('nb_units', nbUnits, 'count');
             const firstFixture = ScenarioRunner.requireFixture(first);
@@ -102,11 +102,11 @@ export class ScenarioRunner {
         });
     }
 
-    /** The app was killed mid-drain: verifies the newest encounter the boot resumed, against the golden. */
+    /** The app was killed mid-processing: verifies the newest encounter the boot resumed, against the golden. */
     public async runResumedEncounterVerification(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.ResumedEncounterVerification, async () => {
             const reference = await this.readGoldenReference();
-            await Container.get(PipelineLifecycle).whenIdle();
+            await Container.get(PipelineLifecycle).waitUntilIdle();
             const encounter = await this.encounterRepository.findLatest();
             if (encounter == null) {
                 throw new E2eScenarioException('No encounter to verify: the store is empty', 'NO_RESUMED_ENCOUNTER');
@@ -129,7 +129,7 @@ export class ScenarioRunner {
                     await hider.hide();
                     fixture = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_FAST);
                     wasHiddenDuringRun = await hider.isHidden();
-                    // the stop woke the drain: it reaches the missing encoder here and waits on it
+                    // the stop woke the processing: it reaches the missing encoder here and waits on it
                     await Timer.sleep(ScenarioRunner.MODEL_ABSENCE_MS);
                 } finally {
                     // the card hides the file by hand, it never goes through the installer: the
@@ -138,7 +138,7 @@ export class ScenarioRunner {
                     await hider.show();
                     Container.get(ModelInstallationFeed).notifyModelInstalled();
                 }
-                await Container.get(PipelineLifecycle).whenIdle();
+                await Container.get(PipelineLifecycle).waitUntilIdle();
             });
             runDirectory.recordMetric('nb_units', nbUnits, 'count');
 
@@ -157,7 +157,7 @@ export class ScenarioRunner {
                 ),
                 new AssertionResult('encoderRestored', ScenarioRunner.isEncoderPresent(), 'restored after the run'),
                 new AssertionResult(
-                    'drainCompleted',
+                    'processingCompleted',
                     queueItems.every((item) => item.getStatus() === QueueItemStatus.Completed),
                     `statuses per item: ${queueItems.map((item) => item.getStatus()).join(', ')}`,
                 ),
@@ -179,7 +179,7 @@ export class ScenarioRunner {
 
             return new FakeDeviceStateInstaller(this.logger).runWithFake(async (fake) => {
                 fake.simulateThermalStatus(ThermalStatus.Severe);
-                // the lift comes after the drain reached the budget (the stop wakes it ~13 s in):
+                // the lift comes after the processing reached the budget (the stop wakes it ~13 s in):
                 // the first window owes a full gentle pause under Severe before the state clears
                 ScenarioRunner.runAfterDelay(ScenarioRunner.THERMAL_LIFT_DELAY_MS, () => fake.clearSimulation());
 
@@ -207,7 +207,7 @@ export class ScenarioRunner {
 
             return new FakeDeviceStateInstaller(this.logger).runWithFake(async (fake) => {
                 fake.simulateBatteryLevel(ScenarioRunner.LOW_BATTERY_LEVEL);
-                // the charger plugs in after the drain reached the budget's charger wait
+                // the charger plugs in after the processing reached the budget's charger wait
                 ScenarioRunner.runAfterDelay(ScenarioRunner.CHARGER_LIFT_DELAY_MS, () => fake.simulateChargerPlugged());
 
                 const fixture = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
@@ -269,7 +269,7 @@ export class ScenarioRunner {
         let fixture: RecordedFixture | null = null;
         const nbUnits = await this.countProcessedUnits(async () => {
             fixture = await this.recordFixture(playbackSpeed);
-            await Container.get(PipelineLifecycle).whenIdle();
+            await Container.get(PipelineLifecycle).waitUntilIdle();
         });
         runDirectory.recordMetric('nb_units', nbUnits, 'count');
 
@@ -314,8 +314,8 @@ export class ScenarioRunner {
 
     private async countProcessedUnits(action: () => Promise<void>): Promise<number> {
         let nbUnits = 0;
-        const unsubscribe = Container.get(PipelineLifecycle).onDrainFinished((nbDrainedUnits) => {
-            nbUnits += nbDrainedUnits;
+        const unsubscribe = Container.get(PipelineLifecycle).onProcessingFinished((nbProcessedUnits) => {
+            nbUnits += nbProcessedUnits;
         });
         try {
             await action();

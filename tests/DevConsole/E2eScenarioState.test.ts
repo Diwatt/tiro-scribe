@@ -12,7 +12,7 @@ const passedResult = (scenario: E2eScenario): ScenarioResult =>
 
 const createRunner = () => ({
     runCompleteTranscription: jest.fn(async () => passedResult(E2eScenario.CompleteTranscription)),
-    runSecondRecordingDuringDrain: jest.fn(async () => passedResult(E2eScenario.SecondRecordingDuringDrain)),
+    runSecondRecordingDuringProcessing: jest.fn(async () => passedResult(E2eScenario.SecondRecordingDuringProcessing)),
     runModelUnavailable: jest.fn(async () => passedResult(E2eScenario.ModelUnavailable)),
     runThermalWait: jest.fn(async () => passedResult(E2eScenario.ThermalWait)),
     runChargingWait: jest.fn(async () => passedResult(E2eScenario.ChargingWait)),
@@ -23,7 +23,7 @@ const logger = { error: jest.fn() } as unknown as AppLogger;
 describe(E2eScenarioState, () => {
     it.each([
         [E2eScenario.CompleteTranscription, 'runCompleteTranscription'],
-        [E2eScenario.SecondRecordingDuringDrain, 'runSecondRecordingDuringDrain'],
+        [E2eScenario.SecondRecordingDuringProcessing, 'runSecondRecordingDuringProcessing'],
         [E2eScenario.ModelUnavailable, 'runModelUnavailable'],
         [E2eScenario.ThermalWait, 'runThermalWait'],
         [E2eScenario.ChargingWait, 'runChargingWait'],

@@ -33,7 +33,7 @@ export class EncounterDetailState {
 
     public async load(uuid: string): Promise<void> {
         await this.refresh(uuid, true);
-        this.listenForDrainFinished(uuid);
+        this.listenForProcessingFinished(uuid);
     }
 
     /** The fiche closes: the state stops listening to the pipeline (the
@@ -43,12 +43,12 @@ export class EncounterDetailState {
         this.stopRefreshing = null;
     }
 
-    /** While the fiche is open, a finished drain rereads the queue (and the
+    /** While the fiche is open, a finished pass rereads the queue (and the
      * transcript it wrote) silently: no loading flash, the fiche follows the
      * processing without being reopened. */
-    private listenForDrainFinished(uuid: string): void {
+    private listenForProcessingFinished(uuid: string): void {
         this.stopRefreshing?.();
-        this.stopRefreshing = this.pipelineLifecycle.onDrainFinished(() => {
+        this.stopRefreshing = this.pipelineLifecycle.onProcessingFinished(() => {
             void this.refresh(uuid, false);
         });
     }

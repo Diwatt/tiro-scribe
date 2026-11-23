@@ -40,7 +40,7 @@ export class DevOverlayState {
         private readonly asrWindowRepositoryProvider: () => AsrWindowRepository,
         private readonly logger: AppLogger,
     ) {
-        this.activity.snapshot$.onChange(() => void this.refresh());
+        this.activity.subscribe(() => void this.refresh());
         this.restoreEnabled();
         this.watchBattery();
         this.watchThermalLevel();
@@ -67,7 +67,7 @@ export class DevOverlayState {
         }
     }
 
-    /** The counters refresh at most once a second: the drain notifies per
+    /** The counters refresh at most once a second: the pipeline notifies per
      * write and the panel needs no more. */
     private async getQueueCounts(): Promise<QueueCounts | null> {
         const nowMs = Date.now();
@@ -96,7 +96,7 @@ export class DevOverlayState {
     }
 
     private async refresh(): Promise<void> {
-        const activitySnapshot = this.activity.snapshot$.get();
+        const activitySnapshot = this.activity.getSnapshot();
         const currentUnit = activitySnapshot.currentUnit;
         const queue = await this.getQueueCounts();
         const nbAsrWindows =
@@ -158,7 +158,7 @@ export class DevOverlayState {
                 void this.refresh();
             });
         } catch {
-            // the battery listeners are unavailable (Expo Go): the drain-time readings carry the panel
+            // the battery listeners are unavailable (Expo Go): the processing-time readings carry the panel
         }
     }
 
@@ -168,7 +168,7 @@ export class DevOverlayState {
             this.liveSignals$.set(next);
             void this.refresh();
         }).catch(() => {
-            // the module is unavailable: the drain-time readings carry the panel
+            // the module is unavailable: the processing-time readings carry the panel
         });
     }
 

@@ -1,6 +1,6 @@
 /**
  * HomeState tests: the waiting-encounters count is read from the queue
- * repository, at construction and on every lifecycle drain-finished event.
+ * repository, at construction and on every lifecycle processing-finished event.
  */
 
 import type { MikroORM } from '@mikro-orm/sql';
@@ -43,7 +43,7 @@ const makeLogger = (): AppLogger =>
 describe('HomeState', () => {
     let orm: InstanceType<typeof MikroORM>;
     let queueItemRepository: QueueItemRepository;
-    let drainListener: ((nbUnits: number) => void) | null;
+    let processingListener: ((nbUnits: number) => void) | null;
     let homeState: HomeState;
 
     const tick = async (): Promise<void> => {
@@ -52,8 +52,8 @@ describe('HomeState', () => {
 
     const buildState = (): void => {
         const lifecycle = {
-            onDrainFinished: jest.fn((listener: (nbUnits: number) => void): (() => void) => {
-                drainListener = listener;
+            onProcessingFinished: jest.fn((listener: (nbUnits: number) => void): (() => void) => {
+                processingListener = listener;
 
                 return () => {};
             }),
@@ -83,7 +83,7 @@ describe('HomeState', () => {
     beforeEach(async () => {
         orm = await createTestOrm(ENTITY_CLASSES);
         queueItemRepository = orm.em.getRepository(QueueItem) as unknown as QueueItemRepository;
-        drainListener = null;
+        processingListener = null;
     });
 
     afterEach(async () => {
@@ -99,7 +99,7 @@ describe('HomeState', () => {
         expect(homeState.nbWaitingEncounters.get()).toBe(1);
     });
 
-    it('refreshes the count when a drain finishes', async () => {
+    it('refreshes the count when a processing pass finishes', async () => {
         const item = await seedOnePendingEncounter();
 
         buildState();
@@ -108,7 +108,7 @@ describe('HomeState', () => {
 
         item.setStatus(QueueItemStatus.Completed);
         await orm.em.flush();
-        drainListener?.(0);
+        processingListener?.(0);
         await tick();
 
         expect(homeState.nbWaitingEncounters.get()).toBe(0);

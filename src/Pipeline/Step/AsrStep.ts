@@ -25,7 +25,7 @@ import type { Step } from './Step';
  * consecutive units of a pass (RecordingReaderCache, tied to ONE
  * encounter). The carry cursor follows the sequential reads, so a pass
  * decrypts its recording once and the worker releases it when the pass stops
- * or drains. The engine is reserved from the budget (loaded once, kept across
+ * or finishes. The engine is reserved from the budget (loaded once, kept across
  * slots) and never created nor disposed here. The turns of a window are
  * persisted per window through the encounter aggregate; the worker
  * checkpoints the cursor after the unit, and a replay replaces the turns of a
@@ -92,7 +92,7 @@ export class AsrStep implements Step {
     }
 
     /** The recording reader held open across units: the worker releases it
-     * when the pass stops or drains. */
+     * when the pass stops or finishes. */
     public async releaseResources(): Promise<void> {
         await this.heldReader.release();
     }

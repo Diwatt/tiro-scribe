@@ -14,17 +14,17 @@ const makeWindow = (fillValue: number): Float32Array => {
 };
 
 describe('PreRoll', () => {
-    it('keeps only the most recent windows up to its capacity and empties itself on drain', () => {
+    it('keeps only the most recent windows up to its capacity and empties itself on takeStoredWindows', () => {
         const preRoll = new PreRoll(POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES);
 
         for (let index = 0; index < CAPACITY + 2; index += 1) {
             preRoll.addWindow(makeWindow(index));
         }
 
-        const windows = preRoll.drainWindows();
+        const windows = preRoll.takeStoredWindows();
         expect(windows).toHaveLength(CAPACITY);
         expect(windows[0]?.[0]).toBe(2);
-        expect(preRoll.drainWindows()).toEqual([]);
+        expect(preRoll.takeStoredWindows()).toEqual([]);
     });
 
     it('stores a defensive copy of each pushed window', () => {
@@ -34,7 +34,7 @@ describe('PreRoll', () => {
         preRoll.addWindow(window);
         window.fill(99);
 
-        expect(preRoll.drainWindows()[0]?.[0]).toBe(1);
+        expect(preRoll.takeStoredWindows()[0]?.[0]).toBe(1);
     });
 
     it('replaces its whole content on refill', () => {
@@ -43,7 +43,7 @@ describe('PreRoll', () => {
 
         preRoll.replaceWindows([makeWindow(2), makeWindow(3)]);
 
-        const windows = preRoll.drainWindows();
+        const windows = preRoll.takeStoredWindows();
         expect(windows).toHaveLength(2);
         expect(windows[0]?.[0]).toBe(2);
         expect(windows[1]?.[0]).toBe(3);
@@ -55,6 +55,6 @@ describe('PreRoll', () => {
 
         preRoll.clear();
 
-        expect(preRoll.drainWindows()).toEqual([]);
+        expect(preRoll.takeStoredWindows()).toEqual([]);
     });
 });

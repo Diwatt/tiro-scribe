@@ -77,7 +77,7 @@ export class DevOverlaySnapshot {
         }
         const availableMb = Math.round(this.device.memory.availableBytes / 1_048_576);
 
-        return this.device.memoryIsFromLastDrain ? `${availableMb} MB (last drain)` : `${availableMb} MB`;
+        return this.device.memoryIsFromLastProcessing ? `${availableMb} MB (last processing)` : `${availableMb} MB`;
     }
 
     public getPhaseLabel(): string {

@@ -1,0 +1,18 @@
+id: no-drain-naming
+language: TSX
+severity: warning
+message: "Project glossary: 'drain' is jargon - the queue pass is named processing (ProcessingLoop, processPending, a pass)"
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+  - "src/Localization/i18n-types.ts"
+rule:
+  any:
+    - kind: identifier
+      regex: '(?i)drain'
+    - kind: property_identifier
+      regex: '(?i)drain'
+    - kind: type_identifier
+      regex: '(?i)drain'

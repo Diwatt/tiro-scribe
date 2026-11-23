@@ -43,7 +43,7 @@ export class ComputeBudget {
         private readonly provisioner: UnitProvisioner,
         private readonly logger: AppLogger,
         // SAFETY: default is a fresh unobserved activity; production resolves
-        // the container singleton so the dev overlay sees the real drain
+        // the container singleton so the dev overlay sees the real processing
         private readonly activity: PipelineActivity = new PipelineActivity(),
     ) {}
 

@@ -96,7 +96,7 @@ export class AudioCutter {
             return null;
         }
 
-        const paddingWindows = this.preRoll.drainWindows();
+        const paddingWindows = this.preRoll.takeStoredWindows();
         this.phrase.startAt(this.receivedSamples - this.windowSamples, paddingWindows, window, speechProbability);
         this.state = AudioCutterState.CollectingVoice;
 

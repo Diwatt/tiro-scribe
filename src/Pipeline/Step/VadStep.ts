@@ -135,7 +135,7 @@ export class VadStep implements Step {
     }
 
     /** The open cut of the pass: the worker releases it when the pass stops
-     * or drains, and the next pass replays from the recording's beginning. */
+     * or finishes, and the next pass replays from the recording's beginning. */
     public async releaseResources(): Promise<void> {
         if (this.recordingCut == null) {
             return;

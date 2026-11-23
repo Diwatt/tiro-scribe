@@ -1,7 +1,7 @@
 /**
  * PipelineActivity tests: the transitions the worker and the budget publish
- * over the real steps. A full drain publishes idle -> draining -> waiting
- * (with the budget's reason) -> draining -> idle; a requested stop settles on
+ * over the real steps. A full pass publishes idle -> processing -> waiting
+ * (with the budget's reason) -> processing -> idle; a requested stop settles on
  * paused; the current unit clears when the unit ends, on success and on a
  * thrown error alike.
  */
@@ -68,14 +68,14 @@ const ALL_WINDOW_TEXTS = Array.from({ length: 20 }, (_, index) => `turn ${index}
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
-/** Pumps microtasks until the drain published the phase: a hold resolves on
+/** Pumps microtasks until the pass published the phase: a hold resolves on
  * the wait's sleep request, a few ticks before the worker released the claim
  * and set the wait. */
 const snapshotAtPhase = async (activity: PipelineActivity, phase: ActivityPhase): Promise<PipelineActivitySnapshot> => {
-    let snapshot = activity.snapshot$.get();
+    let snapshot = activity.getSnapshot();
     for (let attempt = 0; attempt < 100 && snapshot.phase !== phase; attempt += 1) {
         await Promise.resolve();
-        snapshot = activity.snapshot$.get();
+        snapshot = activity.getSnapshot();
     }
 
     return snapshot;
@@ -187,11 +187,11 @@ describe('PipelineActivity', () => {
         await orm.close(true);
     });
 
-    it('a drain with a missing model publishes draining, the wait with its reason, then draining and idle', async () => {
+    it('a pass with a missing model publishes processing, the wait with its reason, then processing and idle', async () => {
         const activity = new PipelineActivity();
         const phasesSeen: ActivityPhase[] = [];
-        activity.snapshot$.onChange(() => {
-            const phase = activity.snapshot$.get().phase;
+        activity.subscribe(() => {
+            const phase = activity.getSnapshot().phase;
             if (phasesSeen[phasesSeen.length - 1] !== phase) {
                 phasesSeen.push(phase);
             }
@@ -202,7 +202,7 @@ describe('PipelineActivity', () => {
         const worker = buildWorker(activity, [], loader, clock);
 
         const hold = clock.whenHolding();
-        const drained = worker.processPending();
+        const processed = worker.processPending();
         const held = await hold;
         const heldSnapshot = await snapshotAtPhase(activity, ActivityPhase.Waiting);
         expect(heldSnapshot.phase).toBe(ActivityPhase.Waiting);
@@ -216,9 +216,9 @@ describe('PipelineActivity', () => {
 
         loader.isVadAvailable = true;
         clock.advance(held.durationMs);
-        expect(await drained).toBe(6);
+        expect(await processed).toBe(6);
 
-        const finalSnapshot = activity.snapshot$.get();
+        const finalSnapshot = activity.getSnapshot();
         expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
         expect(finalSnapshot.wait).toBeNull();
         expect(finalSnapshot.currentUnit).toBeNull();
@@ -226,32 +226,32 @@ describe('PipelineActivity', () => {
         expect(finalSnapshot.lastDeviceState).not.toBeNull();
         expect(finalSnapshot.nbProcessables).toBe(0);
 
-        expect(phasesSeen[0]).toBe(ActivityPhase.Draining);
+        expect(phasesSeen[0]).toBe(ActivityPhase.Processing);
         expect(phasesSeen).toContain(ActivityPhase.Waiting);
         expect(phasesSeen[phasesSeen.length - 1]).toBe(ActivityPhase.Idle);
     });
 
-    it('a requested stop settles the activity on paused until the resume drains again', async () => {
+    it('a requested stop settles the activity on paused until the resume processes again', async () => {
         const activity = new PipelineActivity();
         const worker = buildWorker(activity);
 
         worker.requestStop();
-        expect(activity.snapshot$.get().phase).toBe(ActivityPhase.Paused);
+        expect(activity.getSnapshot().phase).toBe(ActivityPhase.Paused);
         expect(await worker.processPending()).toBe(0);
-        expect(activity.snapshot$.get().phase).toBe(ActivityPhase.Paused);
-        expect(activity.snapshot$.get().currentUnit).toBeNull();
+        expect(activity.getSnapshot().phase).toBe(ActivityPhase.Paused);
+        expect(activity.getSnapshot().currentUnit).toBeNull();
 
         worker.resume();
         expect(await worker.processPending()).toBe(6);
-        expect(activity.snapshot$.get().phase).toBe(ActivityPhase.Idle);
-        expect(activity.snapshot$.get().wait).toBeNull();
+        expect(activity.getSnapshot().phase).toBe(ActivityPhase.Idle);
+        expect(activity.getSnapshot().wait).toBeNull();
     });
 
     it('the current unit is visible while a unit runs and cleared once it ends', async () => {
         const activity = new PipelineActivity();
         const unitsSeen: Array<{ step: StepKey; offset: number } | null> = [];
-        activity.snapshot$.onChange(() => {
-            const unit = activity.snapshot$.get().currentUnit;
+        activity.subscribe(() => {
+            const unit = activity.getSnapshot().currentUnit;
             const previous = unitsSeen[unitsSeen.length - 1];
             if (unit?.step !== previous?.step || unit?.offset !== previous?.offset || (unit == null) !== (previous == null)) {
                 unitsSeen.push(unit == null ? null : { step: unit.step, offset: unit.offset });
@@ -266,7 +266,7 @@ describe('PipelineActivity', () => {
         expect(unitsSeen.some((unit) => unit?.step === StepKey.Asr)).toBe(true);
     });
 
-    it('a failed unit clears the current unit and the drain settles back on idle without rejecting', async () => {
+    it('a failed unit clears the current unit and the pass settles back on idle without rejecting', async () => {
         const activity = new PipelineActivity();
         const throwing = new ThrowingStep(StepKey.Prosody, [], CursorUnit.Ms, 'throwing@1');
         await queueItemRepository.persist(
@@ -276,13 +276,13 @@ describe('PipelineActivity', () => {
 
         expect(await worker.processPending()).toBe(9); // the three real steps (6) plus every failed prosody attempt (3)
 
-        const finalSnapshot = activity.snapshot$.get();
+        const finalSnapshot = activity.getSnapshot();
         expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
         expect(finalSnapshot.currentUnit).toBeNull();
         expect(throwing.nbRunCalls).toBe(3); // one attempt per retry budget, then the item stops being processable
     });
 
-    it('a provisioning error clears the current unit and rejects the drain with the activity settled on idle', async () => {
+    it('a provisioning error clears the current unit and rejects the pass with the activity settled on waiting', async () => {
         const activity = new PipelineActivity();
         const throwingBudget = {
             async askToRun(): Promise<never> {
@@ -294,8 +294,10 @@ describe('PipelineActivity', () => {
 
         await expect(worker.processPending()).rejects.toThrow('encoder load failed');
 
-        const finalSnapshot = activity.snapshot$.get();
-        expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
+        // the worker is the only phase writer: a failed pass settles on
+        // waiting, the retry publishes the wait detail right after
+        const finalSnapshot = activity.getSnapshot();
+        expect(finalSnapshot.phase).toBe(ActivityPhase.Waiting);
         expect(finalSnapshot.currentUnit).toBeNull();
     });
 });
