@@ -30,7 +30,7 @@ const makeArtifact = (options: { text?: string | null; uri?: string }): ModelArt
 
 interface Harness {
     readonly speakerId: SpeakerId;
-    readonly downloader: { ensureDownloaded: jest.Mock; getArtifact: jest.Mock };
+    readonly downloader: { ensureDownloaded: jest.Mock; getArtifact: jest.Mock; hasIntactFiles: jest.Mock };
     readonly executorch: { load: jest.Mock; run: jest.Mock };
     readonly disposeProgram: jest.Mock;
 }
@@ -51,6 +51,7 @@ const createHarness = (overrides: {
 
     const downloader = {
         ensureDownloaded: jest.fn().mockResolvedValue({ config: { capability: 'speaker_id' } }),
+        hasIntactFiles: jest.fn().mockResolvedValue(true),
         getArtifact: jest.fn(async (_capability: string, role: string) => {
             if (role === 'encoder') {
                 return makeArtifact({ uri: '/bundle/cam++.pte' });
