@@ -1,7 +1,7 @@
 context platform=android timeout=420000 retries=1
-# Scenario (d): the encoder .pte is hidden before the drain: the pipeline must
+# Scenario (d): the encoder .pte is hidden before the run: the pipeline must
 # wait (WAITING ModelUnavailable, no retry burned), the card restores the file
-# and the drain resumes into the golden transcript.
+# and the processing resumes into the golden transcript.
 open com.tiroscribe.app --relaunch
 wait text "Tiro is locked" 30000
 fill 'role="text-field" label="Master password" || label="Master password"' "${UNLOCK_SECRET}"
