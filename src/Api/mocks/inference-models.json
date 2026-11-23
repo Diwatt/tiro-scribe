@@ -57,41 +57,41 @@
             {
                 "language": "fr",
                 "isDefault": true,
-                "id": "parakeet-tdt-0.6b-v3-int8",
-                "version": "1.0.0",
+                "id": "asr-whisper-large-v3-turbo-int8",
+                "version": "8da8w-v2",
                 "requirements": {
-                    "Paths.availableDiskSpace": ">=1300000000"
+                    "Paths.availableDiskSpace": ">=2200000000"
                 },
                 "files": [
                     {
-                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/encoder.pte?download=true",
-                        "hash": "e424bd4ea4ec4b296065b38c53c7ccf70764f04acf14bd47cb0cf8dafae1527e",
-                        "sizeBytes": 572804224,
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/whisper-large-v3-turbo/encode.pte?download=true",
+                        "hash": "5e252812b732345d3d41073c4c5e707626a7612f2441e5e79db140d7cc027585",
+                        "sizeBytes": 664044800,
                         "role": "encoder"
                     },
                     {
-                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/decoder.pte?download=true",
-                        "hash": "24a841c4ee03ef39ad5195d64d54a0218d9d13022fba3ae6c7d52d88532830b9",
-                        "sizeBytes": 48887168,
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/whisper-large-v3-turbo/state.pte?download=true",
+                        "hash": "eaeaf57509182b6d17df4c4c60c0cdbd89b90027c06145f52be3744c101c3cff",
+                        "sizeBytes": 440042728,
                         "role": "decoder"
                     },
                     {
-                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/joint.pte?download=true",
-                        "hash": "b9c81fe4bc330e4cacf15a44f5473df53458a4d963babda97d0e38b900118959",
-                        "sizeBytes": 21022104,
-                        "role": "joint"
-                    },
-                    {
-                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/tokenizer.json?download=true",
-                        "hash": "7b40e707a5640ee6aba3545706c246a4f604e0f896185198ca483f52059ccda6",
-                        "sizeBytes": 78665,
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/whisper-large-v3-turbo/vocab.json?download=true",
+                        "hash": "e2aa043ef015641d363d8288e7c241c85e36a5c761fb303598e0710233344387",
+                        "sizeBytes": 1036558,
                         "role": "tokenizer"
                     },
                     {
-                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/mel_filters.json?download=true",
-                        "hash": "18c83820dc47df8eb5ba5c67a61756a32cf4de6811b8211b637693ad351d5d82",
-                        "sizeBytes": 173425,
-                        "role": "mel_filters"
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/whisper-large-v3-turbo/added_tokens.json?download=true",
+                        "hash": "3c51f66c4c21f9e126970078f11ae77a78c74aee8df606ee9daba86e467108e0",
+                        "sizeBytes": 34648,
+                        "role": "added_tokens"
+                    },
+                    {
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/whisper-large-v3-turbo/generation_config.json?download=true",
+                        "hash": "cce11bfe3aaa6ae9e072ea2637caaec8795e68d9b67e655a5af16ee509681a4c",
+                        "sizeBytes": 3772,
+                        "role": "generation_config"
                     }
                 ],
                 "minAppVersion": "0.0.0"
