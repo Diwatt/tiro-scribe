@@ -4,6 +4,7 @@ import { ModelInstallationFeed } from '@/InferenceModel';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { Clock } from '../Clock';
 import { WaitReason } from '../ComputeBudget/Data/BudgetAnswer';
+import { RecordingStatus } from '../DeviceState/RecordingStatus';
 import { SystemClock } from '../SystemClock';
 import { ActivityWait } from './ActivityWait';
 import { PipelineActivity } from './PipelineActivity';
@@ -17,19 +18,22 @@ import { ActivityPhase } from './PipelineActivitySnapshot';
  * PipelineLifecycle - the single owner of the pipeline's life in the app:
  * start() backfills the queue, invalidates outdated model versions and
  * drains the worker; processNewEncounter() enqueues one new encounter and resumes the loop;
- * pauseForRecording() stops the drain while a recording runs; stop() stops
- * it cleanly. start() and processNewEncounter() never run a second loop: they set the work
+ * stop() stops it cleanly and unsubscribes from the announcement sources.
+ * The recorder and the installer announce through their signals (RecordingStatus
+ * flips, ModelInstallationFeed), the lifecycle reacts: a recording start stops
+ * the drain, a recording stop or a fresh model resumes it - so a failed start
+ * or an abandoned session can never freeze the queue. start() and
+ * processNewEncounter() never run a second loop: they set the work
  * flag and the running loop re-drains on exit, so every pending encounter is
  * processed exactly once by one loop. start() and processNewEncounter() are fire-and-forget:
  * they launch their work, log the failures and return at once - whoever needs
  * the drained queue awaits whenIdle(). Device strain never stops the drain:
- * the worker holds inside the budget's wait until the phone can run again,
- * and a refusal (a running recording) waits for the wake the recorder sends
- * at the end of the session. The lifecycle publishes no state of its own:
+ * the worker holds inside the budget's wait until the phone can run again.
+ * The lifecycle publishes no state of its own:
  * one drain-finished event carries the unit count, and whoever needs
  * the queue's waiting count reads the repository itself. A drain that ends in
  * failure schedules one delayed retry with a backoff (2 -> 5 -> 15 min, capped
- * at 30 min): stop() and every external wake cancel it, a successful drain
+ * at 30 min): stop() and every announcement cancel it, a successful drain
  * resets the backoff, so a transient error never blocks the queue until the
  * next recording session.
  */
@@ -48,12 +52,17 @@ export class PipelineLifecycle {
     /** The token of the live retry timer: any increment (a stop, an external
      * wake, a newer failure) invalidates the sleeps still in flight. */
     private retryGeneration = 0;
+    private unsubscribeRecordingStarted: (() => void) | null = null;
+    private unsubscribeRecordingStopped: (() => void) | null = null;
+    private unsubscribeModelInstalled: (() => void) | null = null;
 
     public constructor(
         private readonly recordingRecovery: RecordingRecovery,
         private readonly queue: StepQueue,
         private readonly invalidator: StepInvalidator,
         private readonly worker: PipelineWorker,
+        private readonly recordingStatus: RecordingStatus,
+        private readonly modelInstallationFeed: ModelInstallationFeed,
         private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
         private readonly clock: Clock,
@@ -62,25 +71,16 @@ export class PipelineLifecycle {
         private readonly activity: PipelineActivity = new PipelineActivity(),
     ) {}
 
-    /** Fire-and-forget: backfills the queue of every encounter, invalidates
-     * the outdated model versions and starts the first drain. Failures log
-     * and leave the app usable: the boot never waits on the pipeline, and
-     * whoever needs the drained queue awaits whenIdle(). */
+    /** Fire-and-forget: subscribes to the announcement signals, backfills the
+     * queue of every encounter, invalidates the outdated model versions and
+     * starts the first drain. Failures log and leave the app usable: the boot
+     * never waits on the pipeline, and whoever needs the drained queue awaits
+     * whenIdle(). */
     public start(): void {
+        this.unsubscribeRecordingStarted = this.recordingStatus.onRecordingStarted(this.stopForRecording);
+        this.unsubscribeRecordingStopped = this.recordingStatus.onRecordingStopped(() => this.resumeAndDrain());
+        this.unsubscribeModelInstalled = this.modelInstallationFeed.onModelInstalled(() => this.resumeAndDrain());
         this.chainLaunch(this.boot());
-    }
-
-    /** The drain stops while a recording runs: the recording keeps the phone
-     * for itself, and the next wake resumes from the cursors. */
-    public pauseForRecording(): void {
-        this.worker.requestStop();
-    }
-
-    /** Fire-and-forget: enqueues one encounter and resumes the loop. Failures
-     * log and leave the encounter to the next drain: the item rows are the
-     * source of truth. */
-    public processNewEncounter(encounterUuid: string): void {
-        this.chainLaunch(this.enqueueEncounter(encounterUuid));
     }
 
     /** Requests the stop and resolves once the loop drained out (the caller
@@ -88,21 +88,18 @@ export class PipelineLifecycle {
      * cancellation runs twice: a drain failing inside the whenIdle() window
      * re-arms a timer the caller's stop must not leave behind. */
     public async stop(): Promise<void> {
+        this.unsubscribeListeners();
         this.cancelScheduledRetry();
         this.worker.requestStop();
         await this.whenIdle();
         this.cancelScheduledRetry();
     }
 
-    /** Resumes the stopped worker and drains once: the wake the model
-     * installer sends when a fresh model unblocks a drain that waited for it.
-     * An external wake is a fresh event: any scheduled retry dies with it and
-     * the backoff resets. */
-    public wake(): void {
-        this.cancelScheduledRetry();
-        this.nbConsecutiveDrainFailures = 0;
-        this.worker.resume();
-        this.requestDrain();
+    /** Fire-and-forget: enqueues one encounter and resumes the loop. Failures
+     * log and leave the encounter to the next drain: the item rows are the
+     * source of truth. */
+    public processNewEncounter(encounterUuid: string): void {
+        this.chainLaunch(this.enqueueEncounter(encounterUuid));
     }
 
     /** Resolves when everything issued so far finished: the pending boots and
@@ -123,6 +120,29 @@ export class PipelineLifecycle {
         return () => {
             this.drainFinishedListeners.delete(listener);
         };
+    }
+
+    private readonly stopForRecording = (): void => {
+        this.worker.requestStop();
+    };
+
+    /** The one resume path: every announcement (recording stopped, fresh
+     * model) funnels here. An announcement is a fresh event: any scheduled
+     * retry dies with it and the backoff resets. */
+    private resumeAndDrain(): void {
+        this.cancelScheduledRetry();
+        this.nbConsecutiveDrainFailures = 0;
+        this.worker.resume();
+        this.requestDrain();
+    }
+
+    private unsubscribeListeners(): void {
+        this.unsubscribeRecordingStarted?.();
+        this.unsubscribeRecordingStopped?.();
+        this.unsubscribeModelInstalled?.();
+        this.unsubscribeRecordingStarted = null;
+        this.unsubscribeRecordingStopped = null;
+        this.unsubscribeModelInstalled = null;
     }
 
     private requestDrain(): void {
@@ -153,7 +173,7 @@ export class PipelineLifecycle {
 
             return;
         }
-        this.wake();
+        this.resumeAndDrain();
     }
 
     private async drainUntilDone(): Promise<void> {
@@ -192,7 +212,7 @@ export class PipelineLifecycle {
 
             return;
         }
-        this.wake();
+        this.resumeAndDrain();
     }
 
     /** Notified before the drain's promise resolves: a subscriber that
@@ -253,20 +273,17 @@ export class PipelineLifecycle {
 
 Container.register(
     PipelineLifecycle,
-    () => {
-        // the wake resolves the lifecycle lazily: a rebuilt singleton (a swapped
-        // device-state reader) stays the target of the install notification
-        Container.get(ModelInstallationFeed).onModelInstalled(() => Container.get(PipelineLifecycle).wake());
-
-        return new PipelineLifecycle(
+    () =>
+        new PipelineLifecycle(
             Container.get(RecordingRecovery),
             Container.get(StepQueue),
             Container.get(StepInvalidator),
             Container.get(PipelineWorker),
+            Container.get(RecordingStatus),
+            Container.get(ModelInstallationFeed),
             Container.get(EncounterRepository),
             Container.get(AppLogger),
             Container.get(SystemClock),
             Container.get(PipelineActivity),
-        );
-    },
+        ),
 );

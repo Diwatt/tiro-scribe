@@ -6,6 +6,7 @@ import type { Encounter, SpeechTurn } from '@/Entity';
 import type { AsrWindow } from '@/Entity/AsrWindow';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
+import { ModelInstallationFeed } from '@/InferenceModel';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterProcessingStatus, PipelineLifecycle, ThermalStatus } from '@/Pipeline';
@@ -131,10 +132,11 @@ export class ScenarioRunner {
                     // the stop woke the drain: it reaches the missing encoder here and waits on it
                     await Timer.sleep(ScenarioRunner.MODEL_ABSENCE_MS);
                 } finally {
-                    // the card hides the file by hand, it never goes through the installer: the wake
-                    // after showing it back is the same path a finished install takes in production
+                    // the card hides the file by hand, it never goes through the installer: the
+                    // notification after showing it back rides the same signal a finished
+                    // install takes in production (ModelInstallationFeed -> lifecycle)
                     await hider.show();
-                    Container.get(PipelineLifecycle).wake();
+                    Container.get(ModelInstallationFeed).notifyModelInstalled();
                 }
                 await Container.get(PipelineLifecycle).whenIdle();
             });
