@@ -17,7 +17,7 @@ import { ModelArtifact } from '@/InferenceModel/Installation/ModelArtifact';
 import { UnsupportedCapabilityException } from '@/Exception';
 import type { File } from 'expo-file-system';
 
-const ASR_CONFIG_YAML = '{}';
+const VAD_CONFIG_YAML = ['vad_args:', '  sample_rate: 16000', '  window_samples: 512', '  context_samples: 0', '  hidden_size: 128'].join('\n');
 
 const makeArtifact = (options: { text?: string | null; uri?: string }): ModelArtifact =>
     new ModelArtifact(
@@ -47,7 +47,7 @@ describe('InferenceModelRegistry', () => {
             if (role === 'encoder') {
                 return makeArtifact({ uri: '/bundle/program.pte' });
             }
-            return makeArtifact({ text: ASR_CONFIG_YAML });
+            return makeArtifact({ text: VAD_CONFIG_YAML });
         });
         jest.spyOn(ExecuTorchRuntime.prototype, 'load').mockResolvedValue(mockProgram());
         runtime = new InferenceModelRegistry(mockLogger as never, mockDownloader as never);
@@ -81,65 +81,39 @@ describe('InferenceModelRegistry', () => {
             expect(await model.isReady()).toBe(true);
         });
 
-        it('initializes the asr recognizer', async () => {
-            mockDownloader.getArtifact.mockImplementation(async (_capability: string, role: string) => {
-                if (role === 'encoder' || role === 'decoder' || role === 'joint') {
-                    return makeArtifact({ uri: '/bundle/program.pte' });
-                }
-                const text =
-                    role === 'tokenizer'
-                        ? JSON.stringify(Array.from({ length: 16 }, (_, index) => `piece_${index}`))
-                        : JSON.stringify({ rows: 128, cols: 257, data: Array.from({ length: 128 }, () => new Array<number>(257).fill(0)) });
-                return makeArtifact({ text });
-            });
-
-            await runtime.load('asr');
-
-            const model = await runtime.getModel('asr');
-            expect(await model.isReady()).toBe(true);
-        });
-
         it('retries initialization on the next load after a failed attempt', async () => {
             mockDownloader.getArtifact.mockImplementation(async (_capability: string, role: string) => {
-                if (role === 'encoder' || role === 'decoder' || role === 'joint') {
-                    return makeArtifact({ uri: '/bundle/program.pte' });
+                if (role === 'encoder') {
+                    return makeArtifact({ uri: '/bundle/silero-vad.pte' });
                 }
                 return makeArtifact({ text: null });
             });
 
-            await expect(runtime.load('asr')).rejects.toThrow();
+            await expect(runtime.load('vad')).rejects.toThrow();
 
             mockDownloader.getArtifact.mockImplementation(async (_capability: string, role: string) => {
-                if (role === 'encoder' || role === 'decoder' || role === 'joint') {
-                    return makeArtifact({ uri: '/bundle/program.pte' });
+                if (role === 'encoder') {
+                    return makeArtifact({ uri: '/bundle/silero-vad.pte' });
                 }
-                const text =
-                    role === 'tokenizer'
-                        ? JSON.stringify(Array.from({ length: 16 }, (_, index) => `piece_${index}`))
-                        : JSON.stringify({ rows: 128, cols: 257, data: Array.from({ length: 128 }, () => new Array<number>(257).fill(0)) });
-                return makeArtifact({ text });
+                return makeArtifact({ text: VAD_CONFIG_YAML });
             });
 
-            await runtime.load('asr');
+            await runtime.load('vad');
 
-            const model = await runtime.getModel('asr');
+            const model = await runtime.getModel('vad');
             expect(await model.isReady()).toBe(true);
         });
 
         it('initializes each model only once', async () => {
             mockDownloader.getArtifact.mockImplementation(async (_capability: string, role: string) => {
-                if (role === 'encoder' || role === 'decoder' || role === 'joint') {
-                    return makeArtifact({ uri: '/bundle/program.pte' });
+                if (role === 'encoder') {
+                    return makeArtifact({ uri: '/bundle/silero-vad.pte' });
                 }
-                const text =
-                    role === 'tokenizer'
-                        ? JSON.stringify(Array.from({ length: 16 }, (_, index) => `piece_${index}`))
-                        : JSON.stringify({ rows: 128, cols: 257, data: Array.from({ length: 128 }, () => new Array<number>(257).fill(0)) });
-                return makeArtifact({ text });
+                return makeArtifact({ text: VAD_CONFIG_YAML });
             });
 
-            await runtime.load('asr');
-            await runtime.load('asr');
+            await runtime.load('vad');
+            await runtime.load('vad');
 
             expect(mockDownloader.ensureDownloaded).toHaveBeenCalledTimes(1);
         });

@@ -185,7 +185,7 @@ describe('StepInvalidator', () => {
             expect(prosodyItem.getModelVersion()).toBe('fake@0');
         });
 
-        it('never auto-invalidates a legacy stamp (pre-pipeline transcript, Parakeet)', async () => {
+        it('never auto-invalidates a legacy stamp (pre-pipeline transcript)', async () => {
             const steps = fourStepQueue();
             const [vad, plan, asr, prosody] = steps;
             // vad@fake@0 was shipped by the pipeline, the items carry a legacy stamp
