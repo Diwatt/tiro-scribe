@@ -14,6 +14,15 @@ class RealReaderStandIn implements DeviceStateReader {
     }
 }
 
+/** The bench's always-plugged virtual charger: the real reader reports charging. */
+class PluggedRealReader implements DeviceStateReader {
+    public async read(): Promise<DeviceState> {
+        return new DeviceState(ThermalStatus.Nominal, 0.5, false, true, false, 1, null);
+    }
+
+    public async whenCharging(): Promise<void> {}
+}
+
 const isSettled = async (promise: Promise<void>): Promise<boolean> => {
     let isDone = false;
     promise.then(() => {
@@ -107,5 +116,31 @@ describe(FakeDeviceStateReader, () => {
         expect(realReader.nbChargingWaits).toBe(0);
 
         fake.clearSimulation();
+    });
+
+    it('simulateChargerUnplugged reports on-battery even when the real charger is plugged', async () => {
+        const fake = new FakeDeviceStateReader(new PluggedRealReader());
+
+        fake.simulateChargerUnplugged();
+
+        expect((await fake.read()).isCharging).toBe(false);
+    });
+
+    it('simulateChargerPlugged clears the unplugged override', async () => {
+        const fake = new FakeDeviceStateReader(new PluggedRealReader());
+        fake.simulateChargerUnplugged();
+
+        fake.simulateChargerPlugged();
+
+        expect((await fake.read()).isCharging).toBe(true);
+    });
+
+    it('clearSimulation restores the real charging reading after an unplug', async () => {
+        const fake = new FakeDeviceStateReader(new PluggedRealReader());
+        fake.simulateChargerUnplugged();
+
+        fake.clearSimulation();
+
+        expect((await fake.read()).isCharging).toBe(true);
     });
 });
