@@ -131,6 +131,8 @@ describe('PipelineLifecycle', () => {
     let worker: CountingWorker;
     let activity: PipelineActivity;
     let lifecycle: PipelineLifecycle;
+    let recordingStatus: RecordingStatus;
+    let installationFeed: ModelInstallationFeed;
     let recordingRecovery: { recoverInterruptedRecordings: ReturnType<typeof jest.fn> };
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
@@ -175,11 +177,15 @@ describe('PipelineLifecycle', () => {
         );
         recordingRecovery = { recoverInterruptedRecordings: jest.fn(async (): Promise<void> => {}) };
         activity = new PipelineActivity();
+        recordingStatus = new RecordingStatus();
+        installationFeed = new ModelInstallationFeed();
         lifecycle = new PipelineLifecycle(
             recordingRecovery as unknown as RecordingRecovery,
             queue,
             new StepInvalidator(registry, queueItemRepository),
             worker,
+            recordingStatus,
+            installationFeed,
             encounterRepository,
             makeLogger(),
             clock,
@@ -338,7 +344,6 @@ describe('PipelineLifecycle', () => {
     it('a recording that starts mid-drain stops the worker, the stop resumes from the cursors', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
-        const recordingStatus = new RecordingStatus();
         const capture = {
             initialize: jest.fn(async (): Promise<void> => {}),
             start: jest.fn(async (): Promise<void> => {}),
@@ -368,7 +373,8 @@ describe('PipelineLifecycle', () => {
         // the remaining units last nothing: once the stop releases the drain,
         // no further transcription may hold it on a pause nobody advances
         engine.onWindowTranscribed = null;
-        // the capture opens mid-hold: the recorder marks the session and pauses the pipeline
+        // the capture opens mid-hold: the recorder marks the session, the
+        // lifecycle reacts to the flip and stops the drain
         await recorder.start();
         await lifecycle.whenIdle();
 
@@ -437,13 +443,9 @@ describe('PipelineLifecycle', () => {
         }
     });
 
-    it('a model installed after a stopped drain finishes the queue on the installer wake', async () => {
+    it('a model installed while a recording runs resumes the drain on the notification', async () => {
         const clock = new ManualClock();
-        const installationFeed = new ModelInstallationFeed();
         buildLifecycle(clock);
-        // the same wiring the container factory performs: the feed stays in the
-        // installation layer, the lifecycle resolves lazily at notify time
-        installationFeed.onModelInstalled(() => lifecycle.wake());
         modelLoader.isAsrUnavailable = true;
 
         // the vad ran, the asr holds inside the budget's model-unavailable wait
@@ -452,11 +454,14 @@ describe('PipelineLifecycle', () => {
         await hold;
         expect((await itemOf(encounters[0], StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Pending);
 
-        // a recording starts mid-wait: the pass stops, the queue keeps its cursors
-        await lifecycle.stop();
+        // a recording starts mid-wait: the recorder's flip stops the drain, the
+        // queue keeps its cursors
+        recordingStatus.markRecordingStarted();
+        await lifecycle.whenIdle();
+        expect((await itemOf(encounters[0], StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Pending);
 
-        // the install finishes: the feed notifies and the wiring wakes the
-        // lifecycle, the pass resumes over the same cursors
+        // the install finishes while the session runs: the feed notifies, the
+        // lifecycle's own subscription resumes the pass over the same cursors
         modelLoader.isAsrUnavailable = false;
         installationFeed.notifyModelInstalled();
         await lifecycle.whenIdle();
@@ -552,7 +557,7 @@ describe('PipelineLifecycle', () => {
 
         // a failure afterwards walks from the first step again
         worker.failuresRemaining = 1;
-        lifecycle.wake();
+        installationFeed.notifyModelInstalled();
         const next = clock.whenSleepRequested();
         await lifecycle.whenIdle();
         expect((await next).durationMs).toBe(120_000);
@@ -575,7 +580,7 @@ describe('PipelineLifecycle', () => {
         expect(worker.nbCalls).toBe(1);
     });
 
-    it('an external wake resets the backoff and cancels the scheduled timer', async () => {
+    it('an installer notification resets the backoff and cancels the scheduled timer', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
         worker.failuresRemaining = 1;
@@ -583,9 +588,54 @@ describe('PipelineLifecycle', () => {
         await lifecycle.whenIdle();
 
         worker.failuresRemaining = 1;
-        lifecycle.wake();
+        installationFeed.notifyModelInstalled();
         const scheduled = clock.whenSleepRequested();
         await lifecycle.whenIdle();
         expect((await scheduled).durationMs).toBe(120_000);
+    });
+
+    it('a failed recording start never freezes the drain: the stopped flip resumes it', async () => {
+        const clock = new ManualClock();
+        buildLifecycle(clock);
+        lifecycle.start();
+        await lifecycle.whenIdle();
+        const nbCallsBeforeFlip = worker.nbCalls;
+
+        // the recorder marks a session then fails: both flips fire, nothing else
+        recordingStatus.markRecordingStarted();
+        recordingStatus.markRecordingStopped();
+        await lifecycle.whenIdle();
+
+        // the drain resumed on the stopped flip: the worker ran again without
+        // any timer and without any new encounter
+        expect(worker.nbCalls).toBeGreaterThan(nbCallsBeforeFlip);
+        expect(clock.getPendingSleeps().length).toBe(0);
+    });
+
+    it('an abandoned session (cleanup) cancels the retry and resumes the drain', async () => {
+        const clock = new ManualClock();
+        buildLifecycle(clock);
+        worker.failuresRemaining = 1;
+        lifecycle.start();
+        await lifecycle.whenIdle();
+        expect(clock.getPendingSleeps().length).toBe(1);
+        const nbCallsBeforeCleanup = worker.nbCalls;
+
+        // a session opens then is abandoned: the cleanup path flips the flag
+        // back without any processNewEncounter call
+        recordingStatus.markRecordingStarted();
+        recordingStatus.markRecordingStopped();
+        await lifecycle.whenIdle();
+
+        // the announcement killed the scheduled retry and ran the drain at once
+        expect(worker.nbCalls).toBeGreaterThan(nbCallsBeforeCleanup);
+        expect(activity.snapshot$.get().wait).toBeNull();
+
+        // the superseded timer resolves into nothing: no extra drain, no new wait
+        const nbCallsAfterResume = worker.nbCalls;
+        clock.advance(120_000);
+        await lifecycle.whenIdle();
+        expect(worker.nbCalls).toBe(nbCallsAfterResume);
+        expect(activity.snapshot$.get().wait).toBeNull();
     });
 });

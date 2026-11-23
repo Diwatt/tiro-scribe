@@ -1,8 +1,8 @@
 /**
  * EncounterRecorder tests: the recorder flips RecordingStatus around the
  * physical capture - marked before the capture opens, reset on every exit
- * path (failed start, stop, cleanup) - pauses the pipeline at the start and
- * wakes it for the encounter at the stop.
+ * path (failed start, stop, cleanup). The pipeline lifecycle reacts to those
+ * flips itself; the recorder never drives the drain directly.
  */
 
 import { SecureRecorder } from 'secure-recorder';
@@ -57,7 +57,7 @@ describe('EncounterRecorder', () => {
         recordingStatus = new RecordingStatus();
         encounterRepository = makeEncounterRepository();
         therapistRepository = { findCurrent: jest.fn(async (): Promise<Therapist | null> => new Therapist({})) } as unknown as TherapistRepository;
-        pipeline = { pauseForRecording: jest.fn(), processNewEncounter: jest.fn((): void => {}) } as unknown as PipelineLifecycle;
+        pipeline = { processNewEncounter: jest.fn((): void => {}) } as unknown as PipelineLifecycle;
         recorder = new EncounterRecorder(
             encounterRepository,
             therapistRepository,
@@ -68,11 +68,10 @@ describe('EncounterRecorder', () => {
         );
     });
 
-    it('start marks the recording in progress and pauses the pipeline', async () => {
+    it('start marks the recording in progress', async () => {
         await recorder.start();
 
         expect(recordingStatus.isRecordingInProgress()).toBe(true);
-        expect(pipeline.pauseForRecording).toHaveBeenCalledTimes(1);
         expect(encounterRepository.persist).toHaveBeenCalledTimes(1);
     });
 
@@ -81,6 +80,17 @@ describe('EncounterRecorder', () => {
 
         await expect(recorder.start()).rejects.toThrow(NoActiveTherapistException);
 
+        expect(recordingStatus.isRecordingInProgress()).toBe(false);
+    });
+
+    it('a failed start never freezes the drain: the recorder announces through the flag only', async () => {
+        (therapistRepository.findCurrent as jest.Mock).mockResolvedValue(null);
+
+        await expect(recorder.start()).rejects.toThrow(NoActiveTherapistException);
+
+        // the recorder owns the capture, not the drain: a failed start touches
+        // nothing on the pipeline, the lifecycle reacts to the flag flips alone
+        expect(pipeline.processNewEncounter).not.toHaveBeenCalled();
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
     });
 
