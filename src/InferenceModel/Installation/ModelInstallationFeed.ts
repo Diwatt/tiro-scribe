@@ -2,10 +2,10 @@ import { Container } from '@/Core/Container';
 
 /**
  * ModelInstallationFeed - the one place a finished install announces itself:
- * a download executor publishes on completion, and whoever holds a drain a
- * fresh model unblocks subscribes. The installation layer never imports the
- * pipeline - the subscription resolves the lifecycle lazily, so a rebuilt
- * singleton (a swapped device-state reader) is still the wake's target.
+ * a download executor publishes on completion, and whoever waits on a fresh
+ * model subscribes. The installation layer never imports the pipeline - the
+ * pipeline lifecycle subscribes itself at start(), so the announcement needs
+ * no knowledge of it.
  */
 export class ModelInstallationFeed {
     private readonly listeners: Set<() => void> = new Set();

@@ -46,7 +46,7 @@ export class EncounterRecorder {
         // Marked before the capture opens: while the running unit finishes,
         // the budget already refuses to starve the recording. A failed start
         // resets the flag - the lifecycle reacts to the flips itself, the
-        // recorder never drives the drain directly.
+        // recorder never drives the pipeline directly.
         this.recordingStatus.markRecordingStarted();
         try {
             const therapist = await this.getTherapist();
@@ -150,7 +150,7 @@ export class EncounterRecorder {
         await this.encounterRepository.updateStatus(encounter, EncounterStatus.ToProcess, measuredDurationMs);
         this.disposeRecorder();
         this.recordingStatus.markRecordingStopped();
-        this.pipeline.processNewEncounter(encounter.getUuid());
+        this.pipeline.enqueueEncounter(encounter);
 
         return filePath;
     }

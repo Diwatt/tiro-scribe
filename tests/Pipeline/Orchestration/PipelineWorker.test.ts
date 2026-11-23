@@ -228,7 +228,7 @@ describe('PipelineWorker', () => {
         await orm.close(true);
     });
 
-    it('resume() clears a requested stop so the queue drains again', async () => {
+    it('resume() clears a requested stop so the queue processes again', async () => {
         const { worker } = buildWorker();
 
         worker.requestStop();
@@ -258,10 +258,10 @@ describe('PipelineWorker', () => {
             makeLogger(),
         );
 
-        // the drain reaches the asr unit: it waits on the missing model and
+        // the processing reaches the asr unit: it waits on the missing model and
         // holds on the retry wait (the zero-length duty pauses pass on their own)
         const hold = clock.whenHolding();
-        const drained = worker.processPending();
+        const processed = worker.processPending();
         const held = await hold;
         expect(held.durationMs).toBe(ComputeBudget.MEMORY_RETRY_DELAY_MS);
         const asr = await itemOf(StepKey.Asr);
@@ -270,8 +270,8 @@ describe('PipelineWorker', () => {
         expect(asr.getErrorMessage()).toBe('');
 
         loader.isAsrAvailable = true;
-        clock.advance(held.durationMs); // the retry wait is over: the model loads and the drain completes
-        expect(await drained).toBe(6); // 1 vad slice unit + 1 windowing unit + 4 asr windows
+        clock.advance(held.durationMs); // the retry wait is over: the model loads and the processing completes
+        expect(await processed).toBe(6); // 1 vad slice unit + 1 windowing unit + 4 asr windows
         const completed = await itemOf(StepKey.Asr);
         expect(completed.getStatus()).toBe(QueueItemStatus.Completed);
         expect(completed.getNbRetries()).toBe(0);
@@ -296,10 +296,10 @@ describe('PipelineWorker', () => {
             makeLogger(),
         );
 
-        // the drain hits the vad unit first: it waits on the missing model and
+        // the processing hits the vad unit first: it waits on the missing model and
         // holds on the retry wait (the zero-length duty pauses pass on their own)
         const hold = clock.whenHolding();
-        const drained = worker.processPending();
+        const processed = worker.processPending();
         const held = await hold;
         expect(held.durationMs).toBe(ComputeBudget.MEMORY_RETRY_DELAY_MS);
         const vad = await itemOf(StepKey.Vad);
@@ -308,8 +308,8 @@ describe('PipelineWorker', () => {
         expect(vad.getErrorMessage()).toBe('');
 
         loader.isVadAvailable = true;
-        clock.advance(held.durationMs); // the retry wait is over: the model loads and the drain completes
-        expect(await drained).toBe(6); // 1 vad slice unit + 1 windowing unit + 4 asr windows
+        clock.advance(held.durationMs); // the retry wait is over: the model loads and the processing completes
+        expect(await processed).toBe(6); // 1 vad slice unit + 1 windowing unit + 4 asr windows
         const completed = await itemOf(StepKey.Vad);
         expect(completed.getStatus()).toBe(QueueItemStatus.Completed);
         expect(completed.getNbRetries()).toBe(0);
@@ -371,7 +371,7 @@ describe('PipelineWorker', () => {
         await orm.em.persist(AsrWindow.create(encounter.getUuid(), 0, 0, 1000));
         await orm.em.flush();
 
-        // the error propagates to the drain (which logs it): no silent dead pipeline
+        // the error propagates to the loop (which logs it): no silent dead pipeline
         await expect(worker.processPending()).rejects.toThrow('encoder load failed');
 
         const asr = await itemOf(StepKey.Asr);
@@ -391,7 +391,7 @@ describe('PipelineWorker', () => {
 
         // only the asr unit ran: the windowing step closed without a unit (the
         // vad produced no phrase and never will), then the asr ran on its window
-        // and closed on the same drain - the truncated chain ends fully done
+        // and closed on the same pass - the truncated chain ends fully done
         expect(nbUnits).toBe(1);
         const plan = await itemOf(StepKey.Windowing);
         const asr = await itemOf(StepKey.Asr);
@@ -434,13 +434,13 @@ describe('PipelineWorker', () => {
         const worker = new PipelineWorker(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, budget, clock, makeLogger());
 
         const firstHold = clock.whenHolding();
-        const drained = worker.processPending();
+        const processed = worker.processPending();
         const first = await firstHold;
         const secondHold = clock.whenHolding();
         clock.advance(first.durationMs); // the first window's pause is paid
         const second = await secondHold;
         clock.advance(second.durationMs); // the second window's pause is paid
-        const nbUnits = await drained;
+        const nbUnits = await processed;
 
         // one budget call per window: the duty cycle consults the device between
         // windows, and a waiting answer hands the claim back so the next pick
@@ -454,7 +454,7 @@ describe('PipelineWorker', () => {
         expect(clock.getPendingSleeps()).toEqual([]);
     });
 
-    it('releases the step resources when the pass drains', async () => {
+    it('releases the step resources when the pass finishes', async () => {
         const spyStep = new FakeStep(StepKey.Prosody, [], CursorUnit.Ms, 'spy@1', async () => false);
         const { worker } = buildWorker([spyStep]);
 
@@ -616,7 +616,7 @@ describe('PipelineWorker', () => {
         await resetPipelineState();
 
         // killed run: the process dies inside the asr unit before anything was
-        // checkpointed. The crashed drain carries only vad and windowing - the
+        // checkpointed. The crashed pass carries only vad and windowing - the
         // asr step is not in its graph, so the asr item stays exactly as the
         // dead process left it (no requestStop, no clean exit: a crash)
         const killedEngine = new StepTestEngine(ALL_WINDOW_TEXTS);
@@ -658,7 +658,7 @@ describe('PipelineWorker', () => {
         // the interrupted unit persists nothing
         expect(await persistedTurns()).toEqual([]);
 
-        // resume: the orphan claim is reset and the drain re-runs the whole asr step
+        // resume: the orphan claim is reset and the pass re-runs the whole asr step
         const resumeEngine = new StepTestEngine(ALL_WINDOW_TEXTS);
         engineRef.current = resumeEngine;
         const nbUnits = await buildWorker().worker.processPending();

@@ -128,7 +128,7 @@ export class ModelDownload {
             this.setProgress(100);
 
             this.logger.debug('[ModelDownload] Download completed successfully');
-            // a fresh model unblocks the drain that was waiting for it
+            // a fresh model unblocks the processing that was waiting for it
             this.installationFeed.notifyModelInstalled();
         } catch (error) {
             // Mark as failed

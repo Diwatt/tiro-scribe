@@ -1,0 +1,20 @@
+id: no-drain-naming
+snapshots:
+  "class DrainLoop {}":
+    labels:
+    - source: DrainLoop
+      style: primary
+      start: 6
+      end: 15
+  const nbDrainedUnits = 3;:
+    labels:
+    - source: nbDrainedUnits
+      style: primary
+      start: 6
+      end: 20
+  "function drainWindows() { return []; }":
+    labels:
+    - source: drainWindows
+      style: primary
+      start: 9
+      end: 21

@@ -25,7 +25,7 @@ export class HomeState {
     public readonly downloadSizeMB: Observable<number> = observable(0);
     public readonly initialized: Observable<boolean> = observable(false);
     /** The encounters whose queue still holds work, counted from the queue
-     * repository at construction and on every pipeline drain-finished event. */
+     * repository at construction and on every pipeline processing-finished event. */
     public readonly nbWaitingEncounters: Observable<number> = observable(0);
 
     private readonly wifiVerifier: WifiVerifier;
@@ -40,7 +40,7 @@ export class HomeState {
         private readonly pipelineLifecycle: PipelineLifecycle,
     ) {
         this.wifiVerifier = new WifiVerifier();
-        this.pipelineLifecycle.onDrainFinished(() => {
+        this.pipelineLifecycle.onProcessingFinished(() => {
             void this.refreshNbWaitingEncounters();
         });
         void this.refreshNbWaitingEncounters();

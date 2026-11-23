@@ -19,7 +19,7 @@ export class PreRoll {
     }
 
     /** Hands the buffered padding windows over for the phrase opening and empties the buffer. */
-    public drainWindows(): readonly Float32Array[] {
+    public takeStoredWindows(): readonly Float32Array[] {
         const windows = this.windows;
         this.windows = [];
 

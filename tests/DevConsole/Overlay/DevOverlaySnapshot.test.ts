@@ -43,7 +43,7 @@ describe('DevOverlaySnapshot', () => {
 
     it('the running case formats the asr window progression, the battery and the memory', () => {
         const activitySnapshot = new PipelineActivitySnapshot(
-            ActivityPhase.Draining,
+            ActivityPhase.Processing,
             new ActivityUnit('enc-1', StepKey.Asr, 2),
             null,
             Pace.Normal,
@@ -53,17 +53,17 @@ describe('DevOverlaySnapshot', () => {
         const snapshot = snapshotOf(activitySnapshot, 8);
 
         expect(snapshot.getUnitLabel()).toBe('Asr w2/8');
-        expect(snapshot.getPhaseLabel()).toBe('draining');
+        expect(snapshot.getPhaseLabel()).toBe('processing');
         expect(snapshot.getPaceLabel()).toBe('normal');
         expect(snapshot.getBatteryLabel()).toBe('87% ⚡');
         expect(snapshot.getThermalLabel()).toBe('nominal');
-        expect(snapshot.getMemoryLabel()).toBe('2861 MB (last drain)');
+        expect(snapshot.getMemoryLabel()).toBe('2861 MB (last processing)');
         expect(snapshot.getCooldownRemainingMs(999_999)).toBeNull();
     });
 
     it('the vad unit formats as its stream position and the windowing unit as its index', () => {
         const vadSnapshot = new PipelineActivitySnapshot(
-            ActivityPhase.Draining,
+            ActivityPhase.Processing,
             new ActivityUnit('enc-1', StepKey.Vad, 63_000),
             null,
             Pace.Gentle,
@@ -71,7 +71,7 @@ describe('DevOverlaySnapshot', () => {
             1,
         );
         const windowingSnapshot = new PipelineActivitySnapshot(
-            ActivityPhase.Draining,
+            ActivityPhase.Processing,
             new ActivityUnit('enc-1', StepKey.Windowing, 3),
             null,
             Pace.Gentle,
@@ -118,7 +118,7 @@ describe('DevOverlaySnapshot', () => {
 
     it('a live push overwrites the battery and thermal readings without touching the memory label', () => {
         const activitySnapshot = new PipelineActivitySnapshot(
-            ActivityPhase.Draining,
+            ActivityPhase.Processing,
             new ActivityUnit('enc-1', StepKey.Vad, 1000),
             null,
             Pace.Normal,
@@ -134,6 +134,6 @@ describe('DevOverlaySnapshot', () => {
 
         expect(snapshot.getBatteryLabel()).toBe('42%');
         expect(snapshot.getThermalLabel()).toBe('severe');
-        expect(snapshot.getMemoryLabel()).toBe('2861 MB (last drain)');
+        expect(snapshot.getMemoryLabel()).toBe('2861 MB (last processing)');
     });
 });
