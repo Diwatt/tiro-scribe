@@ -16,7 +16,7 @@ export abstract class AbstractInferenceModel {
 
     protected constructor(
         capability: string,
-        private readonly downloader: Downloader,
+        protected readonly downloader: Downloader,
         executorch: ExecuTorchRuntime,
         protected readonly logger: AppLogger,
     ) {

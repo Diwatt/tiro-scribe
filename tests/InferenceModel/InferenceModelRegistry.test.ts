@@ -11,7 +11,20 @@
 // downloader artifacts (see ExecuTorch tests for the engine itself).
 jest.mock('react-native-executorch', () => ({ loadModel: jest.fn(), tensor: jest.fn() }));
 
+const mockEngine = {
+    initialize: jest.fn(),
+    isReady: jest.fn(async (): Promise<boolean> => true),
+    getProfile: jest.fn(),
+    transcribe: jest.fn(),
+    dispose: jest.fn(),
+};
+
+jest.mock('@/InferenceModel/Asr/Whisper/WhisperEngine', () => ({
+    WhisperEngine: jest.fn(() => mockEngine),
+}));
+
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
+import { WhisperModelSettings, WhisperTokenDecoder } from '@/InferenceModel/Asr';
 import { ExecuTorchProgram, ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
 import { ModelArtifact } from '@/InferenceModel/Installation/ModelArtifact';
 import { UnsupportedCapabilityException } from '@/Exception';
@@ -32,9 +45,12 @@ describe('InferenceModelRegistry', () => {
         ensureDownloaded: jest.fn(),
         getArtifact: jest.fn(),
         isModelDownloaded: jest.fn(),
+        getConfig: jest.fn(),
         getTotalSize: jest.fn(),
         download: jest.fn(),
         getLocalPath: jest.fn(),
+        hasIntactFiles: jest.fn(async (): Promise<boolean> => true),
+        reinstall: jest.fn(async (): Promise<void> => {}),
     };
 
     const mockProgram = (): ExecuTorchProgram =>
@@ -50,6 +66,10 @@ describe('InferenceModelRegistry', () => {
             return makeArtifact({ text: VAD_CONFIG_YAML });
         });
         jest.spyOn(ExecuTorchRuntime.prototype, 'load').mockResolvedValue(mockProgram());
+        // the whisper asset builders have their own Zod suites: the fixtures
+        // here are opaque '{}' payloads, the builders are stubbed to the identity
+        jest.spyOn(WhisperTokenDecoder, 'fromAssets').mockReturnValue({} as never);
+        jest.spyOn(WhisperModelSettings, 'fromAssets').mockReturnValue({} as never);
         runtime = new InferenceModelRegistry(mockLogger as never, mockDownloader as never);
     });
 
@@ -118,6 +138,22 @@ describe('InferenceModelRegistry', () => {
             expect(mockDownloader.ensureDownloaded).toHaveBeenCalledTimes(1);
         });
 
+        it('re-initializes a disposed cached instance on the next load', async () => {
+            mockDownloader.getArtifact.mockImplementation(async (_capability: string, role: string) => {
+                if (role === 'encoder') {
+                    return makeArtifact({ uri: '/bundle/silero-vad.pte' });
+                }
+                return makeArtifact({ text: VAD_CONFIG_YAML });
+            });
+            await runtime.load('vad');
+            const model = await runtime.getModel('vad');
+            await model.dispose();
+
+            await runtime.load('vad');
+
+            expect(await model.isReady()).toBe(true);
+        });
+
         it('initializes the vad detector', async () => {
             mockDownloader.getArtifact.mockImplementation(async (_capability: string, role: string) => {
                 if (role === 'encoder') {
@@ -161,6 +197,30 @@ describe('InferenceModelRegistry', () => {
             await runtime.load('pitch');
 
             const model = await runtime.getModel('pitch');
+            expect(await model.isReady()).toBe(true);
+        });
+
+        it('initializes the whisper engine from the catalogue', async () => {
+            mockDownloader.isModelDownloaded.mockResolvedValue(true);
+            mockDownloader.getConfig.mockResolvedValue({
+                capability: 'asr',
+                id: 'asr-whisper-large-v3-turbo-int8',
+                version: '8da8w-v2',
+                files: [],
+            });
+            mockDownloader.getArtifact.mockImplementation(async (_capability: string, role: string) => {
+                if (role === 'encoder') {
+                    return makeArtifact({ uri: '/bundle/encode.pte' });
+                }
+                if (role === 'decoder') {
+                    return makeArtifact({ uri: '/bundle/state.pte' });
+                }
+                return makeArtifact({ text: '{}' });
+            });
+
+            await runtime.load('asr');
+
+            const model = await runtime.getModel('asr');
             expect(await model.isReady()).toBe(true);
         });
 
