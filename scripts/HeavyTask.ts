@@ -9,7 +9,7 @@ const TOP_CONSUMERS_COUNT = 5;
 
 /**
  * Runs one memory-heavy task (native build, emulator boot, ASR fixtures) at a
- * time, and only when the Mac has enough free memory.
+ * time, and only when the host has enough free memory.
  *
  * CLI: node scripts/HeavyTask.ts <name> <minFreePercent> <command...>
  */
@@ -54,12 +54,7 @@ export class HeavyTask {
     }
 
     private freePercent(): number {
-        const output = execFileSync('memory_pressure', { encoding: 'utf8' });
-        const match = /free percentage:\s*(\d+)%/.exec(output);
-        if (!match) {
-            throw new Error('[heavy] could not read free memory percentage from memory_pressure');
-        }
-        return Number(match[1]);
+        return process.platform === 'darwin' ? this.macosFreePercent() : this.linuxFreePercent();
     }
 
     private isLockOwnerAlive(): boolean {
@@ -77,6 +72,29 @@ export class HeavyTask {
         } catch {
             return 'unknown';
         }
+    }
+
+    /** macOS reports its free share itself through memory_pressure. */
+    private macosFreePercent(): number {
+        const output = execFileSync('memory_pressure', { encoding: 'utf8' });
+        const match = /free percentage:\s*(\d+)%/.exec(output);
+        if (!match) {
+            throw new Error('[heavy] could not read free memory percentage from memory_pressure');
+        }
+
+        return Number(match[1]);
+    }
+
+    /** Linux runners expose the same share through /proc/meminfo. */
+    private linuxFreePercent(): number {
+        const meminfo = fs.readFileSync('/proc/meminfo', 'utf8');
+        const available = /MemAvailable:\s*(\d+) kB/.exec(meminfo);
+        const total = /MemTotal:\s*(\d+) kB/.exec(meminfo);
+        if (available == null || total == null) {
+            throw new Error('[heavy] could not read free memory from /proc/meminfo');
+        }
+
+        return Math.round((Number(available[1]) / Number(total[1])) * 100);
     }
 
     private topConsumers(): string {
