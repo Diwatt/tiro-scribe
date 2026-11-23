@@ -3,6 +3,8 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { ModelInstallationFeed } from '@/InferenceModel';
 import { ErrorMessage } from '@/Util/ErrorMessage';
+import { AppStateForegroundFeed } from '../DeviceState/AppStateForegroundFeed';
+import type { ForegroundFeed } from '../DeviceState/ForegroundFeed';
 import { RecordingStatus } from '../DeviceState/RecordingStatus';
 import { SystemClock } from '../SystemClock';
 import { FailedProcessingRetry } from './FailedProcessingRetry';
@@ -16,11 +18,11 @@ import { StepQueue } from './StepQueue';
 
 /**
  * PipelineLifecycle - coordination only: it wires the announcement signals to
- * the boot, the loop and the retry, which own their mechanics. The recorder
- * and the installer announce through their signals, the lifecycle reacts: a
- * recording start pauses the processing, a recording stop, a fresh model or a
- * due retry resumes it - so a failed start or an abandoned session can never
- * freeze the queue. start() and enqueueEncounter() are fire-and-forget: they
+ * the boot, the loop and the retry, which own their mechanics. The recorder,
+ * the installer and the app foreground announce through their signals, the
+ * lifecycle reacts: a recording start pauses the processing, a recording stop,
+ * a fresh model, a foreground return or a due retry resumes it - so a failed
+ * start or an abandoned session can never freeze the queue. start() and enqueueEncounter() are fire-and-forget: they
  * launch their work, log the failures and return at once - whoever needs the
  * processed queue awaits waitUntilIdle().
  */
@@ -34,6 +36,7 @@ export class PipelineLifecycle {
         private readonly queue: StepQueue,
         private readonly recordingStatus: RecordingStatus,
         private readonly modelInstallationFeed: ModelInstallationFeed,
+        private readonly foregroundFeed: ForegroundFeed,
         private readonly logger: AppLogger,
     ) {
         // the loop signals, the lifecycle decides: a failed pass arms the
@@ -54,6 +57,7 @@ export class PipelineLifecycle {
             this.recordingStatus.onRecordingStarted(() => this.loop.pause()),
             this.recordingStatus.onRecordingStopped(() => this.resumeProcessing()),
             this.modelInstallationFeed.onModelInstalled(() => this.resumeProcessing()),
+            this.foregroundFeed.onForeground(() => this.resumeProcessing()),
         );
         this.loop.trackPendingTask(this.settleTask('boot', () => this.boot.run()));
     }
@@ -128,6 +132,7 @@ Container.register(
             Container.get(StepQueue),
             Container.get(RecordingStatus),
             Container.get(ModelInstallationFeed),
+            Container.get(AppStateForegroundFeed),
             Container.get(AppLogger),
         ),
 );
