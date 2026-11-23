@@ -27,7 +27,7 @@ export class ModelCache {
     public constructor(private readonly loader: ModelLoader) {}
 
     public async load(needs: StepNeeds, memory: DeviceMemory | null): Promise<void> {
-        if (needs.modelId == null || this.loaded.has(needs.modelId)) {
+        if (needs.capability == null || this.loaded.has(needs.capability)) {
             return;
         }
         if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
@@ -35,18 +35,18 @@ export class ModelCache {
             // SAFETY: same reading - eviction can only free memory; a load that still fails the reading throws
             if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
                 throw new InsufficientMemoryException(
-                    `Model ${needs.modelId} needs ${needs.estimatedRamBytes} bytes of RAM, below the known available memory`,
+                    `Model ${needs.capability} needs ${needs.estimatedRamBytes} bytes of RAM, below the known available memory`,
                 );
             }
         }
-        this.loaded.set(needs.modelId, await this.loader.load(needs.modelId));
+        this.loaded.set(needs.capability, await this.loader.load(needs.capability));
     }
 
     /** The frozen reservation of one grant: nothing it holds can be evicted
      * until releaseReservations. */
-    public reserve(modelId: string | null): ReservedModels {
-        if (modelId != null) {
-            this.reserved.add(modelId);
+    public reserve(capability: string | null): ReservedModels {
+        if (capability != null) {
+            this.reserved.add(capability);
         }
 
         return ReservedModels.create(this.loaded);
@@ -58,12 +58,12 @@ export class ModelCache {
     }
 
     private async evictUnreserved(): Promise<void> {
-        for (const [modelId, model] of [...this.loaded.entries()]) {
-            if (this.reserved.has(modelId)) {
+        for (const [capability, model] of [...this.loaded.entries()]) {
+            if (this.reserved.has(capability)) {
                 continue;
             }
-            this.loaded.delete(modelId);
-            await this.loader.unload(modelId, model);
+            this.loaded.delete(capability);
+            await this.loader.unload(capability, model);
         }
     }
 

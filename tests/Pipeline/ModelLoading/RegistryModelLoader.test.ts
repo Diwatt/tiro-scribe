@@ -1,13 +1,13 @@
 /**
- * RegistryModelLoader tests: the steps' model ids resolve onto the
- * catalogue-installed runtime models, asr included; unload disposes the asr
- * engine; an unknown model id stays unavailable. An absent install is the
- * model's own gate (Whisper.initialize), not the loader's business.
+ * RegistryModelLoader tests: the steps' catalogue capabilities resolve onto
+ * the runtime registry as-is; unload releases what a disposed-capable model
+ * holds. An absent install is the model's own gate (Whisper.initialize), not
+ * the loader's business.
  */
 
-import { AsrStep, RegistryModelLoader, VadStep } from '@/Pipeline';
-import { ModelUnavailableException } from '@/Exception';
+import { RegistryModelLoader } from '@/Pipeline';
 import { Whisper } from '@/InferenceModel/Asr';
+import { Vad } from '@/InferenceModel/Vad';
 
 const mockRuntime = { getModel: jest.fn() };
 
@@ -21,31 +21,33 @@ describe('RegistryModelLoader', () => {
         loader = loaderOf();
     });
 
-    it('the catalogue-installed asr model loads through the runtime registry', async () => {
+    it('the asr capability resolves through the runtime registry', async () => {
         const installed = { engine: true };
         mockRuntime.getModel.mockResolvedValue(installed);
 
-        await expect(loader.load(AsrStep.MODEL_ID)).resolves.toBe(installed);
+        await expect(loader.load(Whisper.CAPABILITY)).resolves.toBe(installed);
         expect(mockRuntime.getModel).toHaveBeenCalledWith(Whisper.CAPABILITY);
     });
 
-    it('unload disposes the asr engine', async () => {
+    it('the vad capability keeps resolving through the runtime registry', async () => {
+        const vad = { detector: true };
+        mockRuntime.getModel.mockResolvedValue(vad);
+
+        await expect(loader.load(Vad.CAPABILITY)).resolves.toBe(vad);
+        expect(mockRuntime.getModel).toHaveBeenCalledWith(Vad.CAPABILITY);
+    });
+
+    it('unload releases the engine a disposed-capable model holds', async () => {
         const engine = { dispose: jest.fn(async (): Promise<void> => {}) };
 
-        await loader.unload(AsrStep.MODEL_ID, engine);
+        await loader.unload(Whisper.CAPABILITY, engine);
 
         expect(engine.dispose).toHaveBeenCalled();
     });
 
-    it('an unknown model id stays unavailable', async () => {
-        await expect(loader.load('unknown-model')).rejects.toThrow(ModelUnavailableException);
-    });
+    it('unload leaves a model without dispose untouched', async () => {
+        const bare = { detector: true };
 
-    it('the vad model keeps loading through the runtime registry', async () => {
-        const vad = { detector: true };
-        mockRuntime.getModel.mockResolvedValue(vad);
-
-        await expect(loader.load(VadStep.MODEL_ID)).resolves.toBe(vad);
-        expect(mockRuntime.getModel).toHaveBeenCalledWith('vad');
+        await expect(loader.unload(Vad.CAPABILITY, bare)).resolves.toBeUndefined();
     });
 });
