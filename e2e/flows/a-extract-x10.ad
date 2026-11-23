@@ -1,6 +1,6 @@
 context platform=android timeout=420000 retries=1
 # Scenario (a): the synthetic microphone records the extract at x10 and the
-# drain transcribes it; the verdict asserts windows, bounds and tokens against
+# the processing transcribes it; the verdict asserts windows, bounds and tokens against
 # the golden reference.
 open com.tiroscribe.app --relaunch
 wait text "Tiro is locked" 30000
