@@ -9,6 +9,7 @@ import { DeviceState, type ThermalStatus } from '@/Pipeline';
 export class FakeDeviceStateReader implements DeviceStateReader {
     private batteryLevelOverride: number | null = null;
     private isChargerPluggedOverride = false;
+    private isChargerUnpluggedOverride = false;
     private pendingChargingWaits: Array<() => void> = [];
     private thermalStatusOverride: ThermalStatus | null = null;
 
@@ -22,8 +23,17 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         this.batteryLevelOverride = level;
     }
 
+    /** Simulates the charger unplugged: the readings report on-battery even
+     * when the bench's virtual charger stays plugged, so the battery holds
+     * can publish. Only the fake's reading changes, not the device. */
+    public simulateChargerUnplugged(): void {
+        this.isChargerUnpluggedOverride = true;
+        this.isChargerPluggedOverride = false;
+    }
+
     /** Releases the current and future charging waits. */
     public simulateChargerPlugged(): void {
+        this.isChargerUnpluggedOverride = false;
         this.isChargerPluggedOverride = true;
         this.releaseChargingWaits();
     }
@@ -33,6 +43,7 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         this.thermalStatusOverride = null;
         this.batteryLevelOverride = null;
         this.isChargerPluggedOverride = false;
+        this.isChargerUnpluggedOverride = false;
         this.releaseChargingWaits();
     }
 
@@ -43,7 +54,7 @@ export class FakeDeviceStateReader implements DeviceStateReader {
             this.thermalStatusOverride ?? state.thermalStatus,
             state.thermalHeadroom,
             state.isRecordingInProgress,
-            this.isChargerPluggedOverride || state.isCharging,
+            this.isChargerUnpluggedOverride ? false : this.isChargerPluggedOverride || state.isCharging,
             state.isPowerSaverActive,
             this.batteryLevelOverride ?? state.batteryLevel,
             state.memory,
