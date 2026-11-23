@@ -9,7 +9,7 @@ import { Downloader } from './Downloader';
 import type { ModelDownload } from './ModelDownload';
 
 export class Installer {
-    private static readonly CAPABILITIES = ['vad', 'pitch', 'speaker_id'] as const;
+    private static readonly CAPABILITIES = ['vad', 'pitch', 'speaker_id', 'asr'] as const;
 
     public constructor(
         private readonly localization: Localization,

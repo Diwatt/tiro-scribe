@@ -44,12 +44,20 @@ export class InferenceModelRegistry {
     }
 
     public async load(capability: string): Promise<void> {
-        if (!this.models.has(capability)) {
+        const cached = this.models.get(capability);
+        if (cached == null) {
             const model = await this.createModel(capability);
             // Initialize before caching: a failed initialization must not brick
             // the capability — the next load retries with a fresh instance.
             await model.initialize();
             this.models.set(capability, model);
+
+            return;
+        }
+        // An eviction disposed the cached instance: initialize() rebuilds it
+        // from the installed artifacts instead of handing out a dead engine.
+        if (!(await cached.isReady())) {
+            await cached.initialize();
         }
     }
 
@@ -77,6 +85,10 @@ export class InferenceModelRegistry {
             case 'pitch': {
                 const { Pitch } = await import('./Pitch/Pitch');
                 return new Pitch(this.downloader, await this.createExecuTorchRuntime(), this.logger);
+            }
+            case 'asr': {
+                const { Whisper } = await import('./Asr/Whisper/Whisper');
+                return new Whisper(this.downloader, await this.createExecuTorchRuntime(), this.logger);
             }
             default:
                 throw new UnsupportedCapabilityException(`Unknown model capability: ${capability}`);

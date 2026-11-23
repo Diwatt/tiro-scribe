@@ -202,9 +202,10 @@ vs `package.json` — c'est le signe du même écart.
   `pm enable com.android.vending`.
 - **Chargeur virtuel branché** (`adb shell dumpsys battery set ac 1` +
   `dumpsys battery set status 2`) : le budget ne traite qu'en charge.
-- **Fichiers tokenizer poussés** dans `files/` (`generation_config.json`,
-  `added_tokens.json`, `vocab.json`, depuis `fixtures-local/models/whisper-large-v3-turbo/`) :
-  sans eux, le drain échoue au premier décodage.
+- **Whisper installé via le catalogue** (`files/artifacts/asr-whisper-large-v3-turbo-int8/`) :
+  le pipeline ne lit plus les fixtures poussées à la main dans `files/` (mécanisme retiré) —
+  l'absence est un `WAITING ModelUnavailable` et l'onboarding télécharge depuis HF ; plus de
+  fichiers tokenizer à pousser avant une série.
 - **Mémoire disponible ≥ 1,6 Go** avant un run : le seuil ASR
   (`AsrStep.ESTIMATED_RAM_BYTES`) refuse le budget si `MemAvailable` est plus bas
   (`adb shell cat /proc/meminfo | grep MemAvailable`). L'app accumule ~1,2 Go :

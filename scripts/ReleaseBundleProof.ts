@@ -14,6 +14,7 @@ const FORBIDDEN_MARKERS = [
     'DevOverlay',
     'overlay-wait-reason',
     'overlay-pill',
+    'turbo_encode_xnnpack',
 ];
 
 const cleanupOutputDirectory = (): void => {

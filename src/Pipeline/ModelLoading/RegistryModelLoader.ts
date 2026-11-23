@@ -1,18 +1,18 @@
 import type { AsrEngine } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
+import { Whisper } from '@/InferenceModel/Asr';
 import { Container } from '@/Core/Container';
 import { ModelUnavailableException } from '@/Exception';
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
 import type { ModelLoader } from './ModelLoader';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { VadStep } from '@/Pipeline/Step/VadStep';
-import { DocumentsWhisperEngineFactory } from './DocumentsWhisperEngineFactory';
 
 /**
- * RegistryModelLoader - DEV WIRING ONLY: maps the steps' model ids onto the
- * dev engines. The asr engine is created and initialized once per load and
- * disposed at the budget's eviction; the vad model is the shared runtime
- * model. Production wiring comes with the model catalogue (T2).
+ * RegistryModelLoader - maps the steps' model ids onto the catalogue-installed
+ * runtime models. An absent install raises ModelUnavailableException from the
+ * model itself: the budget waits and the installer owns the download - there
+ * is no local-asset path anymore, the catalogue is the only source.
  */
 export class RegistryModelLoader implements ModelLoader {
     public constructor(private readonly runtime: InferenceModelRegistry) {}
@@ -22,10 +22,7 @@ export class RegistryModelLoader implements ModelLoader {
             return this.runtime.getModel<Vad>(Vad.CAPABILITY);
         }
         if (modelId === AsrStep.MODEL_ID) {
-            const engine = await new DocumentsWhisperEngineFactory().create();
-            await engine.initialize();
-
-            return engine;
+            return this.runtime.getModel<Whisper>(Whisper.CAPABILITY);
         }
 
         throw new ModelUnavailableException(`The model ${modelId} is not available: no wiring loads it`);

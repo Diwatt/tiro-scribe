@@ -15,6 +15,7 @@ export { NextTokenScores } from './Whisper/Decoding/NextTokenScores';
 export { NextTokenRuleInput } from './Whisper/Decoding/NextTokenRuleInput';
 export { TimestampRules, TimestampsMode } from './Whisper/Decoding/TimestampRules';
 export { WhisperEngine } from './Whisper/WhisperEngine';
+export { Whisper } from './Whisper/Whisper';
 export { WhisperModel } from './Whisper/WhisperModel';
 export { WhisperModelSettings } from './Whisper/WhisperModelSettings';
 export { WhisperTokenDecoder } from './Whisper/WhisperTokenDecoder';
