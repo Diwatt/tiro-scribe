@@ -31,29 +31,29 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
 const pendingDurations = (clock: ManualClock): readonly number[] =>
     clock.getPendingSleeps().map((sleep) => sleep.durationMs);
 
-const noModelNeeds = (): StepNeeds => new StepNeeds({ modelId: null, estimatedRamBytes: 0, canUseAccelerator: false });
-const asrNeeds = (): StepNeeds => new StepNeeds({ modelId: 'asr-model', estimatedRamBytes: 2_000_000_000, canUseAccelerator: false });
-const heavyRequirements = (): StepNeeds => new StepNeeds({ modelId: 'model-b', estimatedRamBytes: 2_500_000_000, canUseAccelerator: false });
+const noModelNeeds = (): StepNeeds => new StepNeeds({ capability: null, estimatedRamBytes: 0, canUseAccelerator: false });
+const asrNeeds = (): StepNeeds => new StepNeeds({ capability: 'asr-model', estimatedRamBytes: 2_000_000_000, canUseAccelerator: false });
+const heavyRequirements = (): StepNeeds => new StepNeeds({ capability: 'model-b', estimatedRamBytes: 2_500_000_000, canUseAccelerator: false });
 
 class CountingLoader implements ModelLoader {
-    public readonly nbLoadsPerModel = new Map<string, number>();
+    public readonly nbLoadsPerCapability = new Map<string, number>();
 
-    public async load(modelId: string): Promise<unknown> {
-        this.nbLoadsPerModel.set(modelId, (this.nbLoadsPerModel.get(modelId) ?? 0) + 1);
+    public async load(capability: string): Promise<unknown> {
+        this.nbLoadsPerCapability.set(capability, (this.nbLoadsPerCapability.get(capability) ?? 0) + 1);
 
-        return { modelId };
+        return { capability };
     }
 
     public async unload(): Promise<void> {}
 }
 
 class UnavailableForAsrLoader implements ModelLoader {
-    public async load(modelId: string): Promise<unknown> {
-        if (modelId === 'asr-model') {
+    public async load(capability: string): Promise<unknown> {
+        if (capability === 'asr-model') {
             throw new ModelUnavailableException('The model asr-model is not available: no wiring loads it');
         }
 
-        return { modelId };
+        return { capability };
     }
 
     public async unload(): Promise<void> {}
@@ -243,7 +243,7 @@ describe('ComputeBudget', () => {
 
             expect(answer.isWaiting()).toBe(true);
             expect(answer.reason).toBe(WaitReason.ChargingRequired);
-            expect(loader.nbLoadsPerModel.size).toBe(0);
+            expect(loader.nbLoadsPerCapability.size).toBe(0);
             signals.plug();
             await answer.getRetryAfter();
             expect(pendingDurations(clock)).toEqual([]);
@@ -393,10 +393,10 @@ describe('ComputeBudget', () => {
             const regranted = await budget.askToRun(asrNeeds(), ExecutionMode.Now);
 
             expect(granted.isGranted()).toBe(true);
-            expect(loader.nbLoadsPerModel.get('asr-model')).toBe(1);
-            expect(models.get<{ modelId: string }>('asr-model').modelId).toBe('asr-model');
+            expect(loader.nbLoadsPerCapability.get('asr-model')).toBe(1);
+            expect(models.get<{ capability: string }>('asr-model').capability).toBe('asr-model');
             expect(regranted.isGranted()).toBe(true);
-            expect(loader.nbLoadsPerModel.get('asr-model')).toBe(1);
+            expect(loader.nbLoadsPerCapability.get('asr-model')).toBe(1);
         });
 
         it('a known memory-short reading waits without loading the model', async () => {
@@ -416,7 +416,7 @@ describe('ComputeBudget', () => {
 
             expect(answer.isWaiting()).toBe(true);
             expect(answer.reason).toBe(WaitReason.MemoryInsufficient);
-            expect(loader.nbLoadsPerModel.has('asr-model')).toBe(false);
+            expect(loader.nbLoadsPerCapability.has('asr-model')).toBe(false);
         });
 
         it('a model the loader reports unavailable waits with the retry delay', async () => {
@@ -453,7 +453,7 @@ describe('ComputeBudget', () => {
             const answer = await budget.askToRun(asrNeeds(), ExecutionMode.Now);
 
             expect(answer.isGranted()).toBe(true);
-            expect(loader.nbLoadsPerModel.get('asr-model')).toBe(1);
+            expect(loader.nbLoadsPerCapability.get('asr-model')).toBe(1);
         });
 
         it('a reserved model is never evicted before the report, and may be after', async () => {
@@ -469,29 +469,29 @@ describe('ComputeBudget', () => {
                 makeLogger(),
             );
 
-            const grantedA = await budget.askToRun(new StepNeeds({ modelId: 'model-a', estimatedRamBytes: 2_000_000_000, canUseAccelerator: false }), ExecutionMode.Now);
+            const grantedA = await budget.askToRun(new StepNeeds({ capability: 'model-a', estimatedRamBytes: 2_000_000_000, canUseAccelerator: false }), ExecutionMode.Now);
             expect(grantedA.isGranted()).toBe(true);
 
             // while model-a is reserved, model-b does not fit and model-a must not be evicted to make room
             const answerB = await budget.askToRun(heavyRequirements(), ExecutionMode.Now);
             expect(answerB.isWaiting()).toBe(true);
             expect(answerB.reason).toBe(WaitReason.MemoryInsufficient);
-            expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
+            expect(loader.nbLoadsPerCapability.get('model-a')).toBe(1);
 
             // the reserve keeps model-a loaded: it re-grants without reloading
-            const reGrantedA = await budget.askToRun(new StepNeeds({ modelId: 'model-a', estimatedRamBytes: 2_000_000_000, canUseAccelerator: false }), ExecutionMode.Now);
+            const reGrantedA = await budget.askToRun(new StepNeeds({ capability: 'model-a', estimatedRamBytes: 2_000_000_000, canUseAccelerator: false }), ExecutionMode.Now);
             expect(reGrantedA.isGranted()).toBe(true);
-            expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
+            expect(loader.nbLoadsPerCapability.get('model-a')).toBe(1);
 
             // after the report the reserve ends: model-b's demand evicts model-a
             await budget.settleFinishedUnit(StepKey.Vad, new UnitReport(1000, true));
             const answerBAgain = await budget.askToRun(heavyRequirements(), ExecutionMode.Now);
             expect(answerBAgain.isWaiting()).toBe(true);
-            expect(loader.nbLoadsPerModel.get('model-a')).toBe(1);
+            expect(loader.nbLoadsPerCapability.get('model-a')).toBe(1);
 
-            const grantedAAgain = await budget.askToRun(new StepNeeds({ modelId: 'model-a', estimatedRamBytes: 2_000_000_000, canUseAccelerator: false }), ExecutionMode.Now);
+            const grantedAAgain = await budget.askToRun(new StepNeeds({ capability: 'model-a', estimatedRamBytes: 2_000_000_000, canUseAccelerator: false }), ExecutionMode.Now);
             expect(grantedAAgain.isGranted()).toBe(true);
-            expect(loader.nbLoadsPerModel.get('model-a')).toBe(2);
+            expect(loader.nbLoadsPerCapability.get('model-a')).toBe(2);
         });
     });
 
@@ -506,7 +506,7 @@ describe('ComputeBudget', () => {
                 makeLogger(),
             );
 
-            const answer = await budget.askToRun(new StepNeeds({ modelId: null, estimatedRamBytes: 0, canUseAccelerator: true }), ExecutionMode.Now);
+            const answer = await budget.askToRun(new StepNeeds({ capability: null, estimatedRamBytes: 0, canUseAccelerator: true }), ExecutionMode.Now);
 
             expect(answer.isGranted()).toBe(true);
             expect(answer.getTarget().backend).toBe(ExecutionBackend.Accelerator);
@@ -522,7 +522,7 @@ describe('ComputeBudget', () => {
                 makeLogger(),
             );
 
-            const answer = await budget.askToRun(new StepNeeds({ modelId: null, estimatedRamBytes: 0, canUseAccelerator: true }), ExecutionMode.Now);
+            const answer = await budget.askToRun(new StepNeeds({ capability: null, estimatedRamBytes: 0, canUseAccelerator: true }), ExecutionMode.Now);
 
             expect(answer.isGranted()).toBe(true);
             expect(answer.getTarget().backend).toBe(ExecutionBackend.Cpu);
@@ -539,7 +539,7 @@ describe('ComputeBudget', () => {
                 makeLogger(),
             );
 
-            const answer = await budget.askToRun(new StepNeeds({ modelId: null, estimatedRamBytes: 0, canUseAccelerator: false }), ExecutionMode.Now);
+            const answer = await budget.askToRun(new StepNeeds({ capability: null, estimatedRamBytes: 0, canUseAccelerator: false }), ExecutionMode.Now);
 
             expect(answer.isGranted()).toBe(true);
             expect(answer.getTarget().backend).toBe(ExecutionBackend.Cpu);
@@ -556,7 +556,7 @@ describe('ComputeBudget', () => {
                 makeLogger(),
             );
 
-            const answer = await budget.askToRun(new StepNeeds({ modelId: null, estimatedRamBytes: 0, canUseAccelerator: true }), ExecutionMode.Now);
+            const answer = await budget.askToRun(new StepNeeds({ capability: null, estimatedRamBytes: 0, canUseAccelerator: true }), ExecutionMode.Now);
 
             expect(answer.getTarget().threads).toBe('default');
         });

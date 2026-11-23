@@ -41,6 +41,8 @@ import {
 } from '@/Pipeline';
 import { ModelUnavailableException } from '@/Exception';
 import { ModelInstallationFeed } from '@/InferenceModel';
+import { Whisper } from '@/InferenceModel/Asr';
+import { Vad } from '@/InferenceModel/Vad';
 import type { ModelLoader } from '@/Pipeline';
 import type { ForegroundFeed } from '@/Pipeline';
 import { DeviceState, ThermalStatus } from '@/Pipeline';
@@ -85,11 +87,11 @@ const vad = new StepTestVad(SPEC_PROBABILITIES);
 class TestModelLoader implements ModelLoader {
     public isAsrUnavailable = false;
 
-    public async load(modelId: string): Promise<unknown> {
-        if (modelId === VadStep.MODEL_ID) {
+    public async load(capability: string): Promise<unknown> {
+        if (capability === Vad.CAPABILITY) {
             return vad.asVad();
         }
-        if (modelId === AsrStep.MODEL_ID) {
+        if (capability === Whisper.CAPABILITY) {
             if (this.isAsrUnavailable) {
                 throw new ModelUnavailableException('the asr model is not installed yet');
             }
@@ -97,7 +99,7 @@ class TestModelLoader implements ModelLoader {
             return engine;
         }
 
-        throw new Error(`no test model for ${modelId}`);
+        throw new Error(`no test model for ${capability}`);
     }
 
     public async unload(): Promise<void> {}

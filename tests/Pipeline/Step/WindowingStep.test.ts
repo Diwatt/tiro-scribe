@@ -101,6 +101,6 @@ describe('WindowingStep', () => {
     });
 
     it('declares no model need: the planner runs no inference', () => {
-        expect(step.needs.modelId).toBeNull();
+        expect(step.needs.capability).toBeNull();
     });
 });

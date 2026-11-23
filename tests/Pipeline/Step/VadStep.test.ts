@@ -17,6 +17,7 @@ import type { DecryptedStreamReader } from 'secure-recorder';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import type { MikroORM } from '@mikro-orm/sql';
 import { PcmSampleConverter } from '@/Math';
+import { Vad } from '@/InferenceModel/Vad';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
@@ -60,7 +61,7 @@ describe('VadStep', () => {
     };
 
     const runSlot = async (vadStep: VadStep, testVad: StepTestVad, enc: Encounter, cursor: number, signal?: AbortSignal): Promise<number> => {
-        const models = ReservedModels.create(new Map([[VadStep.MODEL_ID, testVad.asVad()]]));
+        const models = ReservedModels.create(new Map([[Vad.CAPABILITY, testVad.asVad()]]));
 
         return vadStep.runUnit(
             enc.getUuid(),

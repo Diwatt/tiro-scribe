@@ -9,7 +9,7 @@ import { StepKey } from '@/Entity/StepKey';
 import { SpeechTurn } from '@/Entity/Transcription';
 import { PipelineException } from '@/Exception';
 import type { AsrEngine, AsrTranscription } from '@/InferenceModel/Asr';
-import { AsrTranscriptionOptions } from '@/InferenceModel/Asr';
+import { AsrTranscriptionOptions, Whisper } from '@/InferenceModel/Asr';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
@@ -32,7 +32,6 @@ import type { Step } from './Step';
  * window by range, so a crash never duplicates a result.
  */
 export class AsrStep implements Step {
-    public static readonly MODEL_ID = 'asr-whisper-large-v3-turbo-int8';
     /** The artifact identity the dev wiring declares: the queue items'
      * invalidation key. The engine instance reports the same at runtime and it
      * is what the transcription row carries. */
@@ -46,7 +45,7 @@ export class AsrStep implements Step {
     public readonly modelVersion = AsrStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
     public readonly needs: StepNeeds = new StepNeeds({
-        modelId: AsrStep.MODEL_ID,
+        capability: Whisper.CAPABILITY,
         estimatedRamBytes: AsrStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,
     });
@@ -77,7 +76,7 @@ export class AsrStep implements Step {
             return cursor; // aborted before anything: the unit persists nothing
         }
         const encounter = await this.requireEncounter(encounterId);
-        const engine = models.get<AsrEngine>(AsrStep.MODEL_ID);
+        const engine = models.get<AsrEngine>(Whisper.CAPABILITY);
         const language = encounter.getLanguageTag() ?? Encounter.DEFAULT_LANGUAGE_TAG;
         const window = await this.asrWindowRepository.findAtIndex(encounterId, cursor);
         if (window == null) {

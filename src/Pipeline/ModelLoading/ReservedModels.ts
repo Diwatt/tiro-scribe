@@ -12,10 +12,10 @@ export class ReservedModels {
         return new ReservedModels(new Map(loaded));
     }
 
-    public get<TModel>(modelId: string): TModel {
-        const model = this.entries.get(modelId);
+    public get<TModel>(capability: string): TModel {
+        const model = this.entries.get(capability);
         if (model === undefined) {
-            throw new PipelineException(`ReservedModels holds no model ${modelId}`);
+            throw new PipelineException(`ReservedModels holds no ${capability} model`);
         }
 
         return model as TModel;

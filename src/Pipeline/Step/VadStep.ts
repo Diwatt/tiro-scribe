@@ -6,7 +6,7 @@ import { PipelineException } from '@/Exception';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { StepKey } from '@/Entity/StepKey';
 import { WhisperTranscriber } from '@/InferenceModel/Asr';
-import type { Vad } from '@/InferenceModel/Vad';
+import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
@@ -32,7 +32,6 @@ import type { Step } from './Step';
  * uninterrupted run, to the millisecond.
  */
 export class VadStep implements Step {
-    public static readonly MODEL_ID = 'vad-silero-v5';
     public static readonly MODEL_VERSION = 'silero-vad@5';
     /** [TO BE CALIBRATED ON DEVICE] runtime plus model headroom. */
     public static readonly ESTIMATED_RAM_BYTES = 64_000_000;
@@ -45,7 +44,7 @@ export class VadStep implements Step {
     public readonly modelVersion = VadStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
     public readonly needs: StepNeeds = new StepNeeds({
-        modelId: VadStep.MODEL_ID,
+        capability: Vad.CAPABILITY,
         estimatedRamBytes: VadStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,
     });
@@ -79,7 +78,7 @@ export class VadStep implements Step {
         models: ReservedModels,
         signal: AbortSignal,
     ): Promise<number> {
-        const vad = models.get<Vad>(VadStep.MODEL_ID);
+        const vad = models.get<Vad>(Vad.CAPABILITY);
         const encounter = await this.requireEncounter(encounterId);
         const recordingCut = await this.getOpenCut(encounter, vad);
         const timings = new PipelineTimings();
