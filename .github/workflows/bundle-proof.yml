@@ -1,0 +1,56 @@
+name: Bundle proof
+
+# The release JS bundle must never carry dev tooling: this gate runs the
+# bundle proof (expo export release + dev-marker scan) on every change that
+# can affect what ships. The future release-build workflow must depend on it
+# (needs: bundle-proof) so the compilation never precedes the proof.
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'src/**'
+      - 'app/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'babel.config.js'
+      - 'metro.config.js'
+      - 'app.json'
+      - '.github/workflows/bundle-proof.yml'
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - 'src/**'
+      - 'app/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'babel.config.js'
+      - 'metro.config.js'
+      - 'app.json'
+      - '.github/workflows/bundle-proof.yml'
+  workflow_dispatch:
+
+jobs:
+  bundle-proof:
+    name: Release bundle proof
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run the release bundle proof
+        run: pnpm proof:bundle
