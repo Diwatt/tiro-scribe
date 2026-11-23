@@ -13,7 +13,7 @@ jest.mock('react-native-executorch', () => ({
 
 import { File, Paths } from 'expo-file-system';
 import { AsrException, ModelUnavailableException } from '@/Exception';
-import { DocumentsWhisperEngineFactory } from '@/Pipeline/ModelLoading/DocumentsWhisperEngineFactory';
+import { DocumentsWhisperEngineFactory } from '@/DevConsole/Benchmark/DocumentsWhisperEngineFactory';
 
 describe('DocumentsWhisperEngineFactory', () => {
     const factory = new DocumentsWhisperEngineFactory();

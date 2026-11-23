@@ -8,20 +8,18 @@ import {
     WhisperModelSettings,
     WhisperTokenDecoder,
 } from '@/InferenceModel/Asr';
-import type { AsrEngineFactory } from './AsrEngineFactory';
+import type { AsrEngineFactory } from '@/Pipeline';
 
 /**
- * DocumentsWhisperEngineFactory - DEV WIRING ONLY: the shared engine
- * construction until the model catalogue (T2) owns it, adapted to the
- * pipeline's AsrEngineFactory contract. Assembles the production
- * WhisperEngine over the app's real ExecuTorch backend (react-native-
- * executorch, dynamic import so test graphs never pull the native module)
- * from the fixture assets pushed by hand into Documents (generation_config.
- * json, added_tokens.json, vocab.json next to the pushed programs): every id
- * comes from the model's own files, the suppression list is the model's own —
- * exactly what the Mac reference decoded with. The pipeline scheduler steps
- * receive the factory, not the engine, so each session creates and disposes
- * its own instance.
+ * DocumentsWhisperEngineFactory - the free-decode bench's engine builder: it
+ * assembles the production WhisperEngine over the app's real ExecuTorch
+ * backend (react-native-executorch, dynamic import so test graphs never pull
+ * the native module) from the fixture assets pushed by hand into Documents
+ * (generation_config.json, added_tokens.json, vocab.json next to the pushed
+ * programs): every id comes from the model's own files, the suppression list
+ * is the model's own - exactly what the Mac reference decoded with. The
+ * pipeline never reaches here: the catalogue installs Whisper and the runtime
+ * registry loads it (RegistryModelLoader).
  */
 export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
     /** Identity of the record turbo bundle this factory exercises. */
@@ -37,8 +35,8 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
         );
     }
 
-    /** The bench passes the manifest's encoder and state paths; the pipeline
-     * steps use the default Documents files. */
+    /** The bench passes the manifest's encoder and state paths; the card
+     * uses the default Documents files. */
     public async create(encoderPath?: string, statePath?: string): Promise<WhisperEngine> {
         return this.createEngine(
             encoderPath ?? `${Paths.document.uri.replace('file://', '')}${DocumentsWhisperEngineFactory.DEFAULT_ENCODER_FILE}`,

@@ -5,7 +5,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import { AsrTranscriptionOptions, type WhisperEngine } from '@/InferenceModel/Asr';
-import { DocumentsWhisperEngineFactory } from '@/Pipeline';
+import { DocumentsWhisperEngineFactory } from '../Benchmark/DocumentsWhisperEngineFactory';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
 import { EncryptionRoundTripTimer } from '../Benchmark/EncryptionRoundTripTimer';
 import type { EncryptionRoundTripTiming } from '../Data/EncryptionRoundTripTiming';

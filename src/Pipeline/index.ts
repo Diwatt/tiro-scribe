@@ -39,7 +39,6 @@ export { SpeakerLabeledText } from './Diarize/SpeakerLabeledText';
 export { SpeakerOverlap } from './Diarize/SpeakerOverlap';
 export { SpeakerTimeline } from './Diarize/SpeakerTimeline';
 export type { AsrEngineFactory } from './ModelLoading/AsrEngineFactory';
-export { DocumentsWhisperEngineFactory } from './ModelLoading/DocumentsWhisperEngineFactory';
 export { ModelCache } from './ModelLoading/ModelCache';
 export type { ModelLoader } from './ModelLoading/ModelLoader';
 export { RegistryModelLoader } from './ModelLoading/RegistryModelLoader';

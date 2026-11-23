@@ -5,6 +5,8 @@ import { Container } from '@/Core/Container';
 import type { Encounter, SpeechTurn } from '@/Entity';
 import type { AsrWindow } from '@/Entity/AsrWindow';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { Whisper } from '@/InferenceModel/Asr';
+import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
 import { ModelInstallationFeed } from '@/InferenceModel';
 import { Vad } from '@/InferenceModel/Vad';
@@ -40,7 +42,6 @@ import { WindowText } from './WindowText';
 export class ScenarioRunner {
     private static readonly FIXTURE_WAV_FILE = 'podcast_extract_w03.wav';
     private static readonly GOLDEN_REFERENCE_PATH = 'e2e-reference/e2e_reference_w03.json';
-    private static readonly ENCODER_FILE = 'turbo_encode_xnnpack_8da8w-v2.pte';
     private static readonly PLAYBACK_SPEED_FAST = 10;
     private static readonly PLAYBACK_SPEED_REAL_TIME = 1;
     /** Audio duration the fixture WAV carries; the replay spreads it over FIXTURE_AUDIO_MS / playbackSpeed. */
@@ -120,7 +121,7 @@ export class ScenarioRunner {
     public async runModelUnavailable(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.ModelUnavailable, async (runDirectory) => {
             const reference = await this.readGoldenReference();
-            const hider = new EncoderFileHider(ScenarioRunner.getEncoderPath());
+            const hider = new EncoderFileHider(await ScenarioRunner.getEncoderPath());
             let fixture: RecordedFixture | null = null;
             let wasHiddenDuringRun = false;
 
@@ -155,7 +156,7 @@ export class ScenarioRunner {
                     wasHiddenDuringRun,
                     `encoder hidden while processing: ${String(wasHiddenDuringRun)}`,
                 ),
-                new AssertionResult('encoderRestored', ScenarioRunner.isEncoderPresent(), 'restored after the run'),
+                new AssertionResult('encoderRestored', await ScenarioRunner.isEncoderPresent(), 'restored after the run'),
                 new AssertionResult(
                     'processingCompleted',
                     queueItems.every((item) => item.getStatus() === QueueItemStatus.Completed),
@@ -384,12 +385,18 @@ export class ScenarioRunner {
         return fixture;
     }
 
-    private static isEncoderPresent(): boolean {
-        return new File(`file://${ScenarioRunner.getEncoderPath()}`).exists;
+    private static async isEncoderPresent(): Promise<boolean> {
+        const encoder = new File(`file://${await ScenarioRunner.getEncoderPath()}`);
+
+        return encoder.exists;
     }
 
-    private static getEncoderPath(): string {
-        return ScenarioRunner.getDocumentsPath(ScenarioRunner.ENCODER_FILE);
+    /** The installed encoder artifact the loader reads: hiding it is what the
+     * production absence path sees (the pushed Documents files are dev-only). */
+    private static async getEncoderPath(): Promise<string> {
+        const artifact = await Container.get(Downloader).getArtifact(Whisper.CAPABILITY, 'encoder');
+
+        return artifact.getUri().replace(/^file:\/\//, '');
     }
 
     private static getDocumentsPath(relativePath: string): string {
