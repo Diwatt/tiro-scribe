@@ -11,7 +11,8 @@ import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry'
 import { ModelInstallationFeed } from '@/InferenceModel';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { EncounterProcessingStatus, PipelineLifecycle, ThermalStatus } from '@/Pipeline';
+import { EncounterProcessingStatus, PipelineActivity, PipelineLifecycle, ThermalStatus, WaitReason } from '@/Pipeline';
+import type { PipelineActivitySnapshot } from '@/Pipeline';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
@@ -51,10 +52,10 @@ export class ScenarioRunner {
     /** How long the processing runs against the hidden encoder: long enough to have reached
      * the model-unavailable wait (vad and windowing take a few seconds after the stop). */
     private static readonly MODEL_ABSENCE_MS = 15_000;
-    /** The thermal lift comes after the processing reached the budget and paid a full
-     * gentle pause under Severe (the stop wakes the processing ~13 s in, the first
-     * window runs ~12 s and owes its duration back as a pause). */
-    private static readonly THERMAL_LIFT_DELAY_MS = 45_000;
+    /** How long the scenario waits for the pipeline state (a thermal or charger wait) to
+     * show up in the published activity: the replay and the processing reaching the budget
+     * take well under a minute, a timeout means the wait never happened and fails the run. */
+    private static readonly WAIT_OBSERVE_TIMEOUT_MS = 120_000;
     /** The charger plugs in after the processing reached the budget's charger wait. */
     private static readonly CHARGER_LIFT_DELAY_MS = 30_000;
     private static readonly LOW_BATTERY_LEVEL = 0.01;
@@ -172,7 +173,9 @@ export class ScenarioRunner {
         });
     }
 
-    /** Simulated Severe thermal status: processing must wait for the cool-down, then complete. */
+    /** Simulated Severe thermal status: processing must wait for the cool-down, then complete.
+     * The lift is state-driven: the scenario awaits the thermal wait in the published activity,
+     * clears the simulation and awaits the resume - no blind timing. */
     public async runThermalWait(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.ThermalWait, async (runDirectory) => {
             const reference = await this.readGoldenReference();
@@ -180,20 +183,24 @@ export class ScenarioRunner {
 
             return new FakeDeviceStateInstaller(this.logger).runWithFake(async (fake) => {
                 fake.simulateThermalStatus(ThermalStatus.Severe);
-                // the lift comes after the processing reached the budget (the stop wakes it ~13 s in):
-                // the first window owes a full gentle pause under Severe before the state clears
-                ScenarioRunner.runAfterDelay(ScenarioRunner.THERMAL_LIFT_DELAY_MS, () => fake.clearSimulation());
-
-                const fixture = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
+                const processed = this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
+                // the replay runs under Severe, the stop wakes the processing and the
+                // budget reaches the thermal wait: the lift fires on the published state
+                await this.awaitPublishedWait(WaitReason.ThermalSevereOrWorse);
                 const waitedMs = Date.now() - startedAtMs;
+                fake.clearSimulation();
+                await this.awaitPublishedWait(null);
+                runDirectory.recordMetric('cool_down_wait_ms', waitedMs, 'ms');
+
+                const fixture = await processed;
 
                 return [
                     ...fixture.prefixedAssertions('thermalWait'),
                     ...(await this.assertMatchesReference('thermalWait', reference, fixture.encounter)),
                     new AssertionResult(
                         'coolDownWaitObserved',
-                        waitedMs >= ScenarioRunner.THERMAL_LIFT_DELAY_MS,
-                        `processing completed after ${waitedMs} ms (thermal lifted at ${ScenarioRunner.THERMAL_LIFT_DELAY_MS} ms)`,
+                        true,
+                        `processing waited ${waitedMs} ms on ${WaitReason.ThermalSevereOrWorse} before the lift`,
                     ),
                 ];
             });
@@ -401,6 +408,42 @@ export class ScenarioRunner {
 
     private static getDocumentsPath(relativePath: string): string {
         return `${Paths.document.uri.replace('file://', '')}${relativePath}`;
+    }
+
+    /** Resolves once the published activity carries the given wait reason, or no wait at
+     * all when null (the resume): the scenario reacts to the pipeline's state instead of a
+     * blind timer. Throws once the state never shows up inside the observation window. */
+    private async awaitPublishedWait(reason: WaitReason | null): Promise<void> {
+        const activity = Container.get(PipelineActivity);
+        if (ScenarioRunner.isWaitPublished(activity.getSnapshot(), reason)) {
+            return;
+        }
+
+        let unsubscribe: (() => void) | null = null;
+        const timeout = Timer.sleep(ScenarioRunner.WAIT_OBSERVE_TIMEOUT_MS).then(() => {
+            if (unsubscribe != null) {
+                unsubscribe();
+            }
+            throw new E2eScenarioException(
+                `The pipeline never published the expected wait (${reason ?? 'no wait'}) within ${ScenarioRunner.WAIT_OBSERVE_TIMEOUT_MS} ms`,
+                'WAIT_NOT_PUBLISHED',
+            );
+        });
+
+        await new Promise<void>((resolve, reject) => {
+            unsubscribe = activity.subscribe((snapshot) => {
+                if (!ScenarioRunner.isWaitPublished(snapshot, reason)) {
+                    return;
+                }
+                unsubscribe?.();
+                resolve();
+            });
+            timeout.catch(reject);
+        });
+    }
+
+    private static isWaitPublished(snapshot: PipelineActivitySnapshot, reason: WaitReason | null): boolean {
+        return reason == null ? snapshot.wait === null : snapshot.wait?.reason === reason;
     }
 
     private static runAfterDelay(delayMs: number, action: () => void): void {
