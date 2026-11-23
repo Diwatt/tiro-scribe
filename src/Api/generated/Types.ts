@@ -18,7 +18,7 @@ export type InferenceModelFile = {
      * Multi-program pipelines (ExecuTorch) declare encoder/decoder/joint roles per program file.
      *
      */
-    role?: 'model' | 'config' | 'tokenizer' | 'preprocessor_config' | 'generation_config' | 'encoder' | 'decoder' | 'joint' | 'mel_filters';
+    role?: 'model' | 'config' | 'tokenizer' | 'added_tokens' | 'preprocessor_config' | 'generation_config' | 'encoder' | 'decoder' | 'joint' | 'mel_filters';
 };
 
 /**
