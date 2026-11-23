@@ -13,6 +13,7 @@ import type { InferenceModelFile, ModelConfig } from '@/Api';
 import type { AppConfig } from '@/Core/AppConfig';
 import type { AppLogger } from '@/Core/AppLogger';
 import { InferenceModelDownloaderException } from '@/Exception';
+import { FileEraser } from '@/Core/FileEraser';
 import { ModelArtifact } from './ModelArtifact';
 
 export type InferenceModelFileRole = NonNullable<InferenceModelFile['role']>;
@@ -129,6 +130,17 @@ export class ModelArtifactStorage {
             uri = this.toAbsoluteUri(uri);
         }
         return uri;
+    }
+
+    /**
+     * Erases one artifact file without failing when it is absent: the repair
+     * path removes the whole capability bundle before re-downloading it.
+     *
+     * @param config - The model configuration
+     * @param file - The artifact file metadata
+     */
+    public erase(config: ModelConfig, file: InferenceModelFile): void {
+        FileEraser.eraseIfPresent(this.getFile(config, file));
     }
 
     /**

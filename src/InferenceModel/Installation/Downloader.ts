@@ -26,6 +26,7 @@ export class Downloader {
         private readonly configProvider: ConfigProvider,
         // SAFETY: default is a live feed with no subscribers - a notify is then a no-op
         private readonly installationFeed: ModelInstallationFeed = new ModelInstallationFeed(),
+        private readonly checksumVerifier: ChecksumVerifier = new ChecksumVerifier(),
     ) {}
 
     /**
@@ -48,7 +49,7 @@ export class Downloader {
                 config,
                 this.logger,
                 this.artifactStorage,
-                new ChecksumVerifier(),
+                this.checksumVerifier,
                 this.installationFeed,
             );
 
@@ -74,6 +75,52 @@ export class Downloader {
         const executor = await this.download(capability, localization);
         await this.waitForExecutor(executor);
         return executor;
+    }
+
+    /** Re-checksums every installed file of the capability against its install
+     * hash: true only when all present files match. Files absent from disk are
+     * ignored - their absence is the standard download path's business, not
+     * corruption. Never runs on a healthy load: the checksums are read only
+     * after a failed load. */
+    public async hasIntactFiles(capability: string): Promise<boolean> {
+        const config = await this.getConfig(capability);
+        for (const file of config.files) {
+            const local = this.artifactStorage.getFile(config, file);
+            try {
+                if (local.exists) {
+                    await this.checksumVerifier.verify(local, file.hash);
+                }
+            } catch (error: unknown) {
+                this.logger.warn('[Downloader] checksum mismatch on an installed artifact', {
+                    capability,
+                    configId: config.id,
+                    message: error instanceof Error ? error.message : String(error),
+                });
+
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Erases the capability's whole bundle and hands the re-download to the
+     * queue: same file, same rules, same installation feed at the end (the
+     * pipeline wakes when the fresh model lands). An in-flight download is
+     * reused instead of queued twice. */
+    public async reinstall(capability: string): Promise<void> {
+        const active = this.downloadTaskManager.getActiveDownload(capability);
+        if (active != null) {
+            this.logger.debug(`[Downloader] reusing the in-flight download for ${capability}`);
+
+            return;
+        }
+
+        const config = await this.getConfig(capability);
+        for (const file of config.files) {
+            this.artifactStorage.erase(config, file);
+        }
+        await this.download(capability);
     }
 
     /**
@@ -167,5 +214,6 @@ Container.register(Downloader, () => {
         ),
         new ConfigProvider(logger),
         Container.get(ModelInstallationFeed),
+        new ChecksumVerifier(),
     );
 });

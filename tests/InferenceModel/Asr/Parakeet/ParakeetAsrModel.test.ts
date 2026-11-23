@@ -185,7 +185,7 @@ interface RecognizerHarness {
     readonly recognizer: ParakeetAsrModel;
     readonly extractor: MelSpectrogramExtractor;
     readonly backend: FakeBackend;
-    readonly downloader: { ensureDownloaded: jest.Mock; getArtifact: jest.Mock };
+    readonly downloader: { ensureDownloaded: jest.Mock; getArtifact: jest.Mock; hasIntactFiles: jest.Mock };
     readonly encoderInputs: Float32Array[];
     readonly disposedPaths: string[];
 }
@@ -205,6 +205,7 @@ const createHarness = (artifacts: { tokenizerText?: string | null } = {}): Recog
 
     const downloader = {
         ensureDownloaded: jest.fn().mockResolvedValue({ config: { capability: 'asr' } }),
+        hasIntactFiles: jest.fn().mockResolvedValue(true),
         getArtifact: jest.fn().mockImplementation(async (_capability: string, role: string) => {
             if (role === 'tokenizer') {
                 return makeArtifact(tokenizerText);
