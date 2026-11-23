@@ -1,7 +1,6 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { UnsupportedCapabilityException } from '@/Exception';
-import { PcmSampleConverter } from '@/Math';
 import { Downloader } from './Installation/Downloader';
 import type { AbstractInferenceModel } from './AbstractInferenceModel';
 
@@ -70,18 +69,6 @@ export class InferenceModelRegistry {
             case 'speaker_id': {
                 const { SpeakerId } = await import('./SpeakerRecognition/SpeakerId');
                 return new SpeakerId(this.downloader, await this.createExecuTorchRuntime(), this.logger);
-            }
-            case 'asr': {
-                const { ParakeetAsrModel } = await import('./Asr/Parakeet/ParakeetAsrModel');
-                const { NativeMelSpectrogramExtractor } = await import('./Spectrogram');
-
-                return new ParakeetAsrModel(
-                    this.downloader,
-                    await this.createExecuTorchRuntime(),
-                    this.logger,
-                    Container.get(NativeMelSpectrogramExtractor),
-                    Container.get(PcmSampleConverter),
-                );
             }
             case 'vad': {
                 const { Vad } = await import('./Vad/Vad');

@@ -11,8 +11,8 @@ import { StepGraph } from './StepGraph';
  * each touched step clearing its persisted output and its queue item going
  * back to a zero cursor in one flush. It also owns the startup invalidation:
  * a queue item stamped with a SHIPPED pipeline version older than its step's
- * current version replays, while a legacy stamp (a pre-pipeline transcript,
- * Parakeet) never auto-invalidates - the first boot would otherwise
+ * current version replays, while a legacy stamp (a pre-pipeline transcript)
+ * never auto-invalidates - the first boot would otherwise
  * re-transcribe every old session. F. extends MANAGED_VERSIONS_BY_STEP at
  * every shipped model-version bump.
  */

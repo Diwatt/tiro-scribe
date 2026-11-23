@@ -23,10 +23,9 @@ export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.
     const therapistEnrollment = Container.get(TherapistEnrollmentState);
 
     const searchParams = useLocalSearchParams<{ autorun?: string }>();
-    const isAsrAutorun = searchParams.autorun === 'asr';
     const isSmokeAutorun = searchParams.autorun === '1' || searchParams.autorun === 'smoke';
     const [activeTabKey, setActiveTabKey] = React.useState<DevConsoleTabKey>(() =>
-        isAsrAutorun || isSmokeAutorun ? DevConsoleTabKey.Benchmark : DevConsoleTabKey.Psy,
+        isSmokeAutorun ? DevConsoleTabKey.Benchmark : DevConsoleTabKey.Psy,
     );
     const enrollment = therapistEnrollment.state$.get();
     const notification = activeTabKey === DevConsoleTabKey.Psy ? enrollment.notification : fixtureIngest.state$.get().notification;
@@ -69,7 +68,7 @@ export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.
 
                 {activeTabKey === DevConsoleTabKey.Psy && <EnrollmentTab />}
 
-                {activeTabKey === DevConsoleTabKey.Benchmark && <BenchmarkTab isAsrAutorun={isAsrAutorun} isSmokeAutorun={isSmokeAutorun} />}
+                {activeTabKey === DevConsoleTabKey.Benchmark && <BenchmarkTab isSmokeAutorun={isSmokeAutorun} />}
 
                 {activeTabKey === DevConsoleTabKey.Ingest && <IngestTab />}
             </ScrollView>

@@ -5,7 +5,7 @@ import { Container } from '@/Core/Container';
  * Single responsibility: sample format math (int16 <-> float32, channel mixing).
  * Stateless; the class owns the 16-bit PCM constants.
  *
- * Encoder audio contract: ASR encoders (Parakeet today, Whisper next) receive
+ * Encoder audio contract: ASR encoders (Whisper) receive
  * float32 samples in [-1, 1], produced as int16 / 32768. This class is the
  * single place that performs that conversion — never rescale samples elsewhere.
  */
