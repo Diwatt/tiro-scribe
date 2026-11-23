@@ -18,6 +18,8 @@ import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import { ModelUnavailableException } from '@/Exception';
+import { Whisper } from '@/InferenceModel/Asr';
+import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import {
     ActivityPhase,
@@ -85,15 +87,15 @@ const engineRef = { current: new StepTestEngine(ALL_WINDOW_TEXTS) };
 
 /** Loads the scripted engines the steps reserve from the budget. */
 class TestModelLoader implements ModelLoader {
-    public async load(modelId: string): Promise<unknown> {
-        if (modelId === VadStep.MODEL_ID) {
+    public async load(capability: string): Promise<unknown> {
+        if (capability === Vad.CAPABILITY) {
             return new StepTestVad(SPEC_PROBABILITIES).asVad();
         }
-        if (modelId === AsrStep.MODEL_ID) {
+        if (capability === Whisper.CAPABILITY) {
             return engineRef.current;
         }
 
-        throw new Error(`no test model for ${modelId}`);
+        throw new Error(`no test model for ${capability}`);
     }
 
     public async unload(): Promise<void> {}
@@ -103,12 +105,12 @@ class TestModelLoader implements ModelLoader {
 class FlakyVadLoader extends TestModelLoader {
     public isVadAvailable = false;
 
-    public async load(modelId: string): Promise<unknown> {
-        if (modelId === VadStep.MODEL_ID && !this.isVadAvailable) {
+    public async load(capability: string): Promise<unknown> {
+        if (capability === Vad.CAPABILITY && !this.isVadAvailable) {
             throw new ModelUnavailableException('The model vad-model is not available: no wiring loads it');
         }
 
-        return super.load(modelId);
+        return super.load(capability);
     }
 }
 

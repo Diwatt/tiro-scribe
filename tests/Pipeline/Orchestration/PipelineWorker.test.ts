@@ -20,6 +20,8 @@ import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
+import { Whisper } from '@/InferenceModel/Asr';
+import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { AsrStep, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, UnitRunResult, VadStep, WindowingStep, PaceSettings, PaceRules, CooldownPause, ThermalAndPowerSaverSlowdown, ProcessingProfile } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
@@ -87,15 +89,15 @@ const gentleState = (): DeviceState => new DeviceState(ThermalStatus.Light, null
 
 /** Loads the scripted engines the steps reserve from the budget. */
 class TestModelLoader implements ModelLoader {
-    public async load(modelId: string): Promise<unknown> {
-        if (modelId === VadStep.MODEL_ID) {
+    public async load(capability: string): Promise<unknown> {
+        if (capability === Vad.CAPABILITY) {
             return new StepTestVad(SPEC_PROBABILITIES).asVad();
         }
-        if (modelId === AsrStep.MODEL_ID) {
+        if (capability === Whisper.CAPABILITY) {
             return engineRef.current;
         }
 
-        throw new Error(`no test model for ${modelId}`);
+        throw new Error(`no test model for ${capability}`);
     }
 
     public async unload(): Promise<void> {}
@@ -105,12 +107,12 @@ class TestModelLoader implements ModelLoader {
 class FlakyAsrLoader extends TestModelLoader {
     public isAsrAvailable = false;
 
-    public async load(modelId: string): Promise<unknown> {
-        if (modelId === AsrStep.MODEL_ID && !this.isAsrAvailable) {
+    public async load(capability: string): Promise<unknown> {
+        if (capability === Whisper.CAPABILITY && !this.isAsrAvailable) {
             throw new ModelUnavailableException('The model asr-model is not available: no wiring loads it');
         }
 
-        return super.load(modelId);
+        return super.load(capability);
     }
 }
 
@@ -118,12 +120,12 @@ class FlakyAsrLoader extends TestModelLoader {
 class FlakyVadLoader extends TestModelLoader {
     public isVadAvailable = false;
 
-    public async load(modelId: string): Promise<unknown> {
-        if (modelId === VadStep.MODEL_ID && !this.isVadAvailable) {
+    public async load(capability: string): Promise<unknown> {
+        if (capability === Vad.CAPABILITY && !this.isVadAvailable) {
             throw new ModelUnavailableException('The model vad-model is not available: no wiring loads it');
         }
 
-        return super.load(modelId);
+        return super.load(capability);
     }
 }
 
@@ -649,7 +651,7 @@ describe('PipelineWorker', () => {
                 encounter.getUuid(),
                 asr.getProcessingOffset(),
                 new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
-                ReservedModels.create(new Map([[AsrStep.MODEL_ID, killedEngine]])),
+                ReservedModels.create(new Map([[Whisper.CAPABILITY, killedEngine]])),
                 new AbortController().signal,
             ),
         ).rejects.toThrow('engine killed mid-window');

@@ -16,6 +16,7 @@ import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
+import { Whisper } from '@/InferenceModel/Asr';
 import type { AsrEngine } from '@/InferenceModel/Asr';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -105,7 +106,7 @@ describe('AsrStep', () => {
         );
 
     const runSlot = async (step: AsrStep, engine: AsrEngine, cursor: number): Promise<number> => {
-        const models = ReservedModels.create(new Map([[AsrStep.MODEL_ID, engine]]));
+        const models = ReservedModels.create(new Map([[Whisper.CAPABILITY, engine]]));
 
         return step.runUnit(
             encounter.getUuid(),
@@ -221,7 +222,7 @@ describe('AsrStep', () => {
     it('reads each encounter from its own recording: alternating units never cross the audio', async () => {
         const engine = new StepTestEngine(['a-one', 'b-one', 'a-two']);
         const step = makeStep();
-        const models = ReservedModels.create(new Map([[AsrStep.MODEL_ID, engine]]));
+        const models = ReservedModels.create(new Map([[Whisper.CAPABILITY, engine]]));
         const runUnit = (enc: Encounter, cursor: number): Promise<number> =>
             step.runUnit(
                 enc.getUuid(),
@@ -256,7 +257,7 @@ describe('AsrStep', () => {
     it('declares its model needs to the budget', () => {
         const step = makeStep();
 
-        expect(step.needs.modelId).toBe(AsrStep.MODEL_ID);
+        expect(step.needs.capability).toBe(Whisper.CAPABILITY);
         expect(step.needs.canUseAccelerator).toBe(false);
     });
 });

@@ -1,36 +1,27 @@
-import type { AsrEngine } from '@/InferenceModel/Asr';
-import { Vad } from '@/InferenceModel/Vad';
-import { Whisper } from '@/InferenceModel/Asr';
 import { Container } from '@/Core/Container';
-import { ModelUnavailableException } from '@/Exception';
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
 import type { ModelLoader } from './ModelLoader';
-import { AsrStep } from '@/Pipeline/Step/AsrStep';
-import { VadStep } from '@/Pipeline/Step/VadStep';
 
 /**
- * RegistryModelLoader - maps the steps' model ids onto the catalogue-installed
- * runtime models. An absent install raises ModelUnavailableException from the
- * model itself: the budget waits and the installer owns the download - there
- * is no local-asset path anymore, the catalogue is the only source.
+ * RegistryModelLoader - resolves the steps' catalogue capabilities onto the
+ * runtime registry: the capability IS the catalogue key, so the loader adds no
+ * mapping of its own. An absent install raises ModelUnavailableException from
+ * the model itself: the budget waits and the installer owns the download -
+ * there is no local-asset path anymore, the catalogue is the only source.
  */
 export class RegistryModelLoader implements ModelLoader {
     public constructor(private readonly runtime: InferenceModelRegistry) {}
 
-    public async load(modelId: string): Promise<unknown> {
-        if (modelId === VadStep.MODEL_ID) {
-            return this.runtime.getModel<Vad>(Vad.CAPABILITY);
-        }
-        if (modelId === AsrStep.MODEL_ID) {
-            return this.runtime.getModel<Whisper>(Whisper.CAPABILITY);
-        }
-
-        throw new ModelUnavailableException(`The model ${modelId} is not available: no wiring loads it`);
+    public async load(capability: string): Promise<unknown> {
+        return this.runtime.getModel(capability);
     }
 
-    public async unload(modelId: string, model: unknown): Promise<void> {
-        if (modelId === AsrStep.MODEL_ID) {
-            await (model as AsrEngine).dispose();
+    /** Eviction releases what the model holds: every catalogue model owns its
+     * engine end to end, and the registry re-initializes the disposed instance
+     * on the next load. Test doubles without dispose stay untouched. */
+    public async unload(_capability: string, model: unknown): Promise<void> {
+        if (typeof (model as { dispose?: unknown }).dispose === 'function') {
+            await (model as { dispose: () => Promise<void> }).dispose();
         }
     }
 }

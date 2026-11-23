@@ -43,7 +43,7 @@ export class UnitProvisioner {
             throw error;
         }
 
-        return BudgetAnswer.granted(await this.getTargetOf(needs), this.models.reserve(needs.modelId));
+        return BudgetAnswer.granted(await this.getTargetOf(needs), this.models.reserve(needs.capability));
     }
 
     /** Ends the reservation of a settled unit: the cache may evict again. */
