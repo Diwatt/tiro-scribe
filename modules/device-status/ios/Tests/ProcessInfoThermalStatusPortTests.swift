@@ -1,5 +1,5 @@
 import XCTest
-@testable import ThermalStatus
+@testable import DeviceStatus
 
 /**
  * Unit tests for ProcessInfoThermalStatusPort (iOS/iPadOS): the emulation of

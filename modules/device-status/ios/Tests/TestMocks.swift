@@ -1,5 +1,5 @@
 import Foundation
-@testable import ThermalStatus
+@testable import DeviceStatus
 
 final class FakeThermalStatusPort: ThermalStatusPortProtocol {
     var rawStatus: Int
