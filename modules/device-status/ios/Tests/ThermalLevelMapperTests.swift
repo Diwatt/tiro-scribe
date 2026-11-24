@@ -1,5 +1,5 @@
 import XCTest
-@testable import ThermalStatus
+@testable import DeviceStatus
 
 /**
  * Unit tests for ThermalLevelMapper (iOS/iPadOS).
