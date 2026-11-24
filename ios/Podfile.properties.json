@@ -8,5 +8,7 @@
   "ios.forceStaticLinking": "[]",
   "apple.privacyManifestAggregationEnabled": "true",
   "ios.buildReactNativeFromSource": "false",
-  "EXPO_USE_PRECOMPILED_MODULES": "true"
+  "EXPO_USE_PRECOMPILED_MODULES": "true",
+  "expo.sqlite.useSQLCipher": "true",
+  "expo.sqlite.enableFTS": "true"
 }
