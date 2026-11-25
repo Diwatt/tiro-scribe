@@ -1,0 +1,25 @@
+id: no-noise-naming
+language: TSX
+severity: warning
+message: "Project glossary: noise word (Detail, Info, Data, Manager, Helper, Util, Handler, Processor, Hub, Misc, Common, Base) - name the role it plays (docs/plan-nommage-inference-pipeline.md 1.4)"
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+  - "src/Localization/i18n-types.ts"
+rule:
+  all:
+    - any:
+        - kind: type_identifier
+        - kind: identifier
+    - regex: '(Details?|Infos?|Data|Managers?|Helpers?|Utils?|Handlers?|Processors?|Hubs?|Misc|Common|Base)([A-Z][A-Za-z0-9]*)?$'
+    - any:
+        - inside: { kind: class_declaration, field: name }
+        - inside: { kind: abstract_class_declaration, field: name }
+        - inside: { kind: interface_declaration, field: name }
+        - inside: { kind: enum_declaration, field: name }
+        - inside: { kind: type_alias_declaration, field: name }
+        - inside: { kind: function_declaration, field: name }
+        - inside: { kind: method_definition, field: name }
+        - inside: { kind: public_field_definition, field: name }
