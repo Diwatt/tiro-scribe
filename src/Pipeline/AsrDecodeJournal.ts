@@ -1,4 +1,5 @@
 import { AsrWindowDecodeReport } from './AsrWindowDecodeReport';
+import { Container } from '@/Core/Container';
 
 /**
  * AsrDecodeJournal - the decoding reports of the ASR windows transcribed since
@@ -23,3 +24,5 @@ export class AsrDecodeJournal {
         return removedReports;
     }
 }
+
+Container.register(AsrDecodeJournal, () => new AsrDecodeJournal());
