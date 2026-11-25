@@ -1,10 +1,10 @@
 import { Speaker } from '@/Components/Kit';
-import { EncounterDetailDisplay } from '@/Screen/Display/EncounterDetailDisplay';
+import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
 import { Localization } from '@/Localization';
 import { Encounter, SpeechTurn } from '@/Entity';
 import dayjs from 'dayjs';
 
-const display = new EncounterDetailDisplay(new Localization());
+const display = new EncounterScreenDisplay(new Localization());
 
 const ENCOUNTER_UUID = '11111111-2222-3333-4444-555555555555';
 
@@ -18,7 +18,7 @@ const makeEncounter = (): Encounter =>
 const makeSpeechTurn = (speakerLabel: string, startTimeMs: number, text: string): SpeechTurn =>
     new SpeechTurn(`turn-${startTimeMs}`, startTimeMs, startTimeMs + 1_500, text, speakerLabel, 0.9);
 
-describe('EncounterDetailDisplay', () => {
+describe('EncounterScreenDisplay', () => {
     it('maps a therapist speech turn to a Speaker.Therapist line with a mm:ss time', () => {
         const lines = display.linesOf([makeSpeechTurn('therapist', 134_000, 'How has the week been?')]);
 

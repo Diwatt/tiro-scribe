@@ -1,10 +1,10 @@
 import type { Encounter, SpeechTurn } from '@/Entity';
 import { EncounterProcessingStatusKind } from '@/Pipeline';
 
-/** Dataclass holding the observable snapshot of {@link EncounterDetailState}:
+/** Dataclass holding the observable snapshot of {@link EncounterScreenState}:
  * the domain data the fiche displays, never a screen model (the wording and
- * screen mapping live in EncounterDetailDisplay). */
-export class EncounterDetailSnapshot {
+ * screen mapping live in EncounterScreenDisplay). */
+export class EncounterScreenSnapshot {
     public constructor(
         public readonly encounter: Encounter | null,
         public readonly speechTurns: readonly SpeechTurn[],
@@ -13,7 +13,7 @@ export class EncounterDetailSnapshot {
         public readonly error: string | null = null,
     ) {}
 
-    public static createLoading(): EncounterDetailSnapshot {
-        return new EncounterDetailSnapshot(null, [], EncounterProcessingStatusKind.Waiting, true, null);
+    public static createLoading(): EncounterScreenSnapshot {
+        return new EncounterScreenSnapshot(null, [], EncounterProcessingStatusKind.Waiting, true, null);
     }
 }

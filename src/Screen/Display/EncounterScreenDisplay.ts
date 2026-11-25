@@ -15,12 +15,12 @@ import { VoiceTrack } from './VoiceTrack';
 dayjs.extend(duration);
 
 /**
- * EncounterDetailDisplay – the fiche's presentation: it translates the
- * domain data of EncounterDetailSnapshot into the screen model (heading
+ * EncounterScreenDisplay – the fiche's presentation: it translates the
+ * domain data of EncounterScreenSnapshot into the screen model (heading
  * title, transcript lines with speaker and mm:ss offsets, neutral voice tab
  * until prosody lands). The React components stay dumb.
  */
-export class EncounterDetailDisplay {
+export class EncounterScreenDisplay {
     private static readonly THERAPIST_LABEL = 'therapist';
 
     public constructor(private readonly localization: Localization) {}
@@ -87,8 +87,8 @@ export class EncounterDetailDisplay {
     }
 
     private toSpeaker(speakerLabel: string): Speaker {
-        return speakerLabel === EncounterDetailDisplay.THERAPIST_LABEL ? Speaker.Therapist : Speaker.Patient;
+        return speakerLabel === EncounterScreenDisplay.THERAPIST_LABEL ? Speaker.Therapist : Speaker.Patient;
     }
 }
 
-Container.register(EncounterDetailDisplay, () => new EncounterDetailDisplay(Container.get(Localization)));
+Container.register(EncounterScreenDisplay, () => new EncounterScreenDisplay(Container.get(Localization)));

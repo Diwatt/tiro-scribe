@@ -1,5 +1,5 @@
 export { AnalysisStage } from './AnalysisStage';
-export { EncounterDetailDisplay } from './EncounterDetailDisplay';
+export { EncounterScreenDisplay } from './EncounterScreenDisplay';
 export { DeviceRequirement } from './DeviceRequirement';
 export { ModelDownload } from './ModelDownload';
 export { EncounterPreview } from './EncounterPreview';
