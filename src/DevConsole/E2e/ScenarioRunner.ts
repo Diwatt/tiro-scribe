@@ -288,7 +288,7 @@ export class ScenarioRunner {
             runDirectoryPath,
         );
         runDirectory.recordMetric('scenario_wall_ms', Date.now() - startedAtMs, 'ms');
-        this.recordDecodeMetrics(runDirectory);
+        this.writeDecodeMetrics(runDirectory);
         await runDirectory.close(result);
         this.logger.info('[ScenarioRunner] scenario done', {
             scenario,
@@ -299,9 +299,9 @@ export class ScenarioRunner {
         return result;
     }
 
-    /** Persists the ASR decoding counters the pipeline recorded for this run:
+    /** Persists the ASR decoding counters the pipeline produced for this run:
      * the cap/loop/truncation evidence a transcript diagnosis needs. */
-    private recordDecodeMetrics(runDirectory: ScenarioRunDirectory): void {
+    private writeDecodeMetrics(runDirectory: ScenarioRunDirectory): void {
         const platform = Platform.OS;
         for (const report of this.decodeJournal.removeReports()) {
             const labels = { window: report.windowIndex, platform, model: report.modelName };
