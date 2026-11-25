@@ -71,6 +71,7 @@ export class ScenarioRunner {
             const fixture = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
 
             return [
+                reference.identityAssertion(),
                 ...fixture.prefixedAssertions('complete'),
                 ...(await this.assertMatchesReference('complete', reference, fixture.encounter)),
             ];
@@ -94,6 +95,7 @@ export class ScenarioRunner {
             const secondFixture = ScenarioRunner.requireFixture(second);
 
             return [
+                reference.identityAssertion(),
                 ...firstFixture.prefixedAssertions('firstRecording'),
                 ...secondFixture.prefixedAssertions('secondRecording'),
                 ...(await this.assertMatchesReference('firstRecording', reference, firstFixture.encounter)),
@@ -112,7 +114,10 @@ export class ScenarioRunner {
                 throw new E2eScenarioException('No encounter to verify: the store is empty', 'NO_RESUMED_ENCOUNTER');
             }
 
-            return this.assertMatchesReference('resumedEncounter', reference, encounter);
+            return [
+                reference.identityAssertion(),
+                ...(await this.assertMatchesReference('resumedEncounter', reference, encounter)),
+            ];
         });
     }
 
@@ -148,6 +153,7 @@ export class ScenarioRunner {
             const nbFailed = queueItems.filter((item) => item.getStatus() === QueueItemStatus.Failed).length;
 
             return [
+                reference.identityAssertion(),
                 ...fixtureRecorded.prefixedAssertions('modelUnavailable'),
                 ...(await this.assertMatchesReference('modelUnavailable', reference, processed)),
                 new AssertionResult(
@@ -193,6 +199,7 @@ export class ScenarioRunner {
                 const fixture = await processed;
 
                 return [
+                    reference.identityAssertion(),
                     ...fixture.prefixedAssertions('thermalWait'),
                     ...(await this.assertMatchesReference('thermalWait', reference, fixture.encounter)),
                     new AssertionResult(
@@ -231,6 +238,7 @@ export class ScenarioRunner {
                 const fixture = await processed;
 
                 return [
+                    reference.identityAssertion(),
                     ...fixture.prefixedAssertions('chargingWait'),
                     ...(await this.assertMatchesReference('chargingWait', reference, fixture.encounter)),
                     new AssertionResult(
