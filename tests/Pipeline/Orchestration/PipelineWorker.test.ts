@@ -23,7 +23,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AsrStep, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, UnitRunResult, VadStep, WindowingStep, PaceSettings, PaceRules, CooldownPause, ThermalAndPowerSaverSlowdown, ProcessingProfile } from '@/Pipeline';
+import { AsrDecodeJournal, AsrStep, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, UnitRunResult, VadStep, WindowingStep, PaceSettings, PaceRules, CooldownPause, ThermalAndPowerSaverSlowdown, ProcessingProfile } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import { BudgetAnswer as BudgetAnswerClass, RefusedReason } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
@@ -149,7 +149,7 @@ describe('PipelineWorker', () => {
     const buildRealSteps = (): Step[] => [
         new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
         new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
-        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrWindowRepository, encounterRepository, makeLogger()),
+        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrWindowRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
     ];
 
     const buildWorker = (extraSteps: readonly Step[] = [], clock: Clock = new ManualClock()): { worker: PipelineWorker; asrStep: AsrStep } => {

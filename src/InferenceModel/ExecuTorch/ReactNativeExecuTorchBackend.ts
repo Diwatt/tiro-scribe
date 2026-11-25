@@ -27,6 +27,7 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
             backends?: unknown;
             execute?: unknown;
             dispose?: unknown;
+            threadCount?: unknown;
         };
 
         if (typeof native.execute !== 'function' || typeof native.dispose !== 'function') {
@@ -44,6 +45,7 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
             schemas.inputSchema,
             schemas.outputSchema,
             this.parseBackends(native.backends, path),
+            typeof native.threadCount === 'number' ? native.threadCount : null,
             execute,
             dispose,
         );

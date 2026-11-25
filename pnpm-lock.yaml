@@ -170,7 +170,7 @@ patchedDependencies:
   '@mikro-orm/core@7.2.7': f2bb1a5936291b032461fa15e9f603af32c64ae170008ecd404244d5483dc701
   '@mikro-orm/sql@7.2.7': 48f848955ef9157f14e4b210cd94ea5e81f3a42956116b4a21f1af17f93a0003
   react-native-blob-util@0.25.1: f1fb23e819762d27dee382410f44e715166c2700bd728463e77a64d509a1c1c7
-  react-native-executorch: 741f123a11ae14b84bf8e8c83c9c354bb1c6ce3235d06466b33582bc062acc56
+  react-native-executorch: 433415c8e38db7b757848c6c50fb03e86e7f55461d89e48ff5719de0261b560f
 
 importers:
 
@@ -310,7 +310,7 @@ importers:
         version: 0.25.1(patch_hash=f1fb23e819762d27dee382410f44e715166c2700bd728463e77a64d509a1c1c7)(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@7.0.2))(@react-native/metro-config@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
       react-native-executorch:
         specifier: 0.11.0
-        version: 0.11.0(patch_hash=741f123a11ae14b84bf8e8c83c9c354bb1c6ce3235d06466b33582bc062acc56)(986b77a3c2892cafd7d38cb19c10bff7)
+        version: 0.11.0(patch_hash=433415c8e38db7b757848c6c50fb03e86e7f55461d89e48ff5719de0261b560f)(54835776edb46d17e10dbcb568e63e50)
       react-native-gesture-handler:
         specifier: ~3.3.0
         version: 3.3.0(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@7.0.2))(@react-native/metro-config@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
@@ -16665,7 +16665,7 @@ snapshots:
       react-native-reanimated: 4.7.1(react-native-worklets@0.13.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@7.0.2))(@react-native/metro-config@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)(supports-color@8.1.1))(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@7.0.2))(@react-native/metro-config@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
       use-latest-callback: 0.2.6(react@19.3.1)
 
-  react-native-executorch@0.11.0(patch_hash=741f123a11ae14b84bf8e8c83c9c354bb1c6ce3235d06466b33582bc062acc56)(986b77a3c2892cafd7d38cb19c10bff7):
+  react-native-executorch@0.11.0(patch_hash=433415c8e38db7b757848c6c50fb03e86e7f55461d89e48ff5719de0261b560f)(54835776edb46d17e10dbcb568e63e50):
     dependencies:
       '@huggingface/jinja': 0.5.11
       jsonrepair: 3.15.0

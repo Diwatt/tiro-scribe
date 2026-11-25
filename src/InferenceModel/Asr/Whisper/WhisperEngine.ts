@@ -41,7 +41,7 @@ export class WhisperEngine implements AsrEngine {
     }
 
     public getProfile(): AsrEngineSpec {
-        return new AsrEngineSpec(this.identity, WhisperEngine.MAX_AUDIO_MS, true);
+        return new AsrEngineSpec(this.identity, WhisperEngine.MAX_AUDIO_MS, true, this.model.runtimeThreadCount);
     }
 
     public async initialize(): Promise<void> {

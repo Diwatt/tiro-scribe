@@ -1,5 +1,7 @@
 export { TimedText } from '../InferenceModel/Asr';
 export type { Clock } from './Clock';
+export { AsrDecodeJournal } from './AsrDecodeJournal';
+export { AsrWindowDecodeReport } from './AsrWindowDecodeReport';
 export { ComputeBudget } from './ComputeBudget/ComputeBudget';
 export { CooldownPause } from './ComputeBudget/CooldownPause';
 export { AnswerKind, BudgetAnswer, RefusedReason, WaitReason } from './ComputeBudget/Data/BudgetAnswer';

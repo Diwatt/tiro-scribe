@@ -1,5 +1,5 @@
 diff --git a/cpp/core/model.cpp b/cpp/core/model.cpp
-index 49c8786831d29b7cc3e0d77ba30f8b1c641a26ed..594ebc58deab0251e14e0c5f8b2ffd2a4b66ce62 100644
+index 49c8786831d29b7cc3e0d77ba30f8b1c641a26ed..a71099abdd0761870ff1794e77458a29a8180738 100644
 --- a/cpp/core/model.cpp
 +++ b/cpp/core/model.cpp
 @@ -20,6 +20,10 @@
@@ -41,3 +41,23 @@ index 49c8786831d29b7cc3e0d77ba30f8b1c641a26ed..594ebc58deab0251e14e0c5f8b2ffd2a
      const auto methodNames = unwrap(RnExecuTorchErrorCode::LoadFailed, "method names", etModule_->method_names());
      schema::ModelSpec overrideSpec;
  
+@@ -125,6 +141,11 @@ jsi::Value ModelHostObject::get(jsi::Runtime &rt, const jsi::PropNameID &name) {
+         return schema::backendsToJs(rt, backends_);
+     }
+ 
++    // tiro-scribe patch: expose the threadpool size used by inference (bench 3.4)
++    if (nameStr == "threadCount") {
++        return jsi::Value(static_cast<double>(executorch::extension::threadpool::get_threadpool()->get_thread_count()));
++    }
++
+     if (nameStr == "execute") {
+         auto self = shared_from_this();
+         auto fnBody = [self](jsi::Runtime &rt, const jsi::Value & /*thisVal*/, const jsi::Value *args, size_t count) -> jsi::Value {
+@@ -329,6 +350,7 @@ std::vector<facebook::jsi::PropNameID> ModelHostObject::getPropertyNames(jsi::Ru
+     properties.push_back(jsi::PropNameID::forAscii(rt, "path"));
+     properties.push_back(jsi::PropNameID::forAscii(rt, "schema"));
+     properties.push_back(jsi::PropNameID::forAscii(rt, "backends"));
++    properties.push_back(jsi::PropNameID::forAscii(rt, "threadCount"));
+     properties.push_back(jsi::PropNameID::forAscii(rt, "execute"));
+     properties.push_back(jsi::PropNameID::forAscii(rt, "dispose"));
+     return properties;

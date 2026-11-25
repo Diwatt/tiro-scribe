@@ -24,6 +24,7 @@ import { PipelineException } from '@/Exception';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
+import { AsrDecodeJournal } from '@/Pipeline/AsrDecodeJournal';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { RecordingReaderCache } from '@/Pipeline/Recording/RecordingReaderCache';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
@@ -102,6 +103,7 @@ describe('AsrStep', () => {
             new RecordingReaderCache(new PcmSampleConverter()),
             asrWindowRepository,
             encounterRepository,
+            new AsrDecodeJournal(),
             makeLogger(),
         );
 

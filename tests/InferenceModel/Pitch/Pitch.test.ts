@@ -39,7 +39,7 @@ const createHarness = (options: {
     activations?: Float32Array;
 } = {}): Harness => {
     const disposeProgram = jest.fn();
-    const program = new ExecuTorchProgram('/bundle/crepe.pte', new Map(), new Map(), new Map(), jest.fn(), disposeProgram);
+    const program = new ExecuTorchProgram('/bundle/crepe.pte', new Map(), new Map(), new Map(), null, jest.fn(), disposeProgram);
 
     const activations =
         options.activations ?? (() => {
