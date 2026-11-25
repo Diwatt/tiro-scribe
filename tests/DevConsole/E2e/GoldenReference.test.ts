@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { GoldenReference } from '@/DevConsole/E2e/GoldenReference';
@@ -39,6 +40,17 @@ describe(GoldenReference, () => {
         expect(reference.expectedBounds.map((bounds) => bounds.windowNumber)).toEqual([1, 2, 3]);
         expect(reference.expectedBounds[2].endMs).toBe(64552);
         expect(reference.expectedTexts[1].text).toBe('Second window text.');
+    });
+
+    it('carries the sha256 of the parsed json and exposes it as a verdict assertion', () => {
+        const expectedSha256 = createHash('sha256').update(MINI_REFERENCE).digest('hex');
+        const reference = GoldenReference.parse(MINI_REFERENCE);
+        const assertion = reference.identityAssertion();
+
+        expect(reference.sha256).toBe(expectedSha256);
+        expect(assertion.name).toBe('goldenSha256');
+        expect(assertion.isPassed).toBe(true);
+        expect(assertion.detail).toBe(expectedSha256);
     });
 
     it('rejects a reference that does not match the schema', () => {
