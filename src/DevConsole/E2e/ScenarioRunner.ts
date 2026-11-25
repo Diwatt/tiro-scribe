@@ -1,6 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import { SecureRecorder } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
+import { BuildStamp } from '@/Core/BuildStamp';
 import { Container } from '@/Core/Container';
 import type { Encounter, SpeechTurn } from '@/Entity';
 import type { AsrWindow } from '@/Entity/AsrWindow';
@@ -277,7 +278,12 @@ export class ScenarioRunner {
         const runDirectory = new ScenarioRunDirectory();
         const runDirectoryPath = await runDirectory.open(scenario);
         const startedAtMs = Date.now();
-        const result = new ScenarioResult(scenario, await body(runDirectory), runDirectoryPath);
+        const result = new ScenarioResult(
+            scenario,
+            // Identity of the code under test: CheckBundleStamp fails a run whose verdicts carry an older commit.
+            [new AssertionResult('buildStamp', true, BuildStamp.COMMIT), ...(await body(runDirectory))],
+            runDirectoryPath,
+        );
         runDirectory.recordMetric('scenario_wall_ms', Date.now() - startedAtMs, 'ms');
         await runDirectory.close(result);
         this.logger.info('[ScenarioRunner] scenario done', {
