@@ -1,5 +1,5 @@
 /**
- * Encounter detail modal – real fiche for one encounter; param: id.
+ * Encounter screen – the fiche for one encounter; param: id.
  */
 
 import { observer } from '@legendapp/state/react';
@@ -10,16 +10,16 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { EncounterDetailScreen } from '@/Screen/Encounter/EncounterDetailScreen';
-import { EncounterDetailDisplay, EncounterTab } from '@/Screen/Display';
-import { EncounterDetailState } from '@/State/EncounterDetailState';
+import { EncounterScreen } from '@/Screen/Encounter/EncounterScreen';
+import { EncounterScreenDisplay, EncounterTab } from '@/Screen/Display';
+import { EncounterScreenState } from '@/State/EncounterScreenState';
 import type { ExtendedTheme } from '@/theme/AppTheme';
 
-function EncounterDetailRoute(): React.JSX.Element {
+function EncounterRoute(): React.JSX.Element {
     const theme = useTheme<ExtendedTheme>();
     const { id } = useLocalSearchParams<{ id?: string }>();
-    const state = Container.get(EncounterDetailState);
-    const display = Container.get(EncounterDetailDisplay);
+    const state = Container.get(EncounterScreenState);
+    const display = Container.get(EncounterScreenDisplay);
     const snapshot = state.snapshot$.get();
     const [selectedTab, setSelectedTab] = useState<EncounterTab>(EncounterTab.Transcript);
     // Route-level navigation IO (not business logic): trigger the load once per id.
@@ -51,7 +51,7 @@ function EncounterDetailRoute(): React.JSX.Element {
     }
 
     return (
-        <EncounterDetailScreen
+        <EncounterScreen
             patientName={display.patientName()}
             title={snapshot.encounter === null ? '' : display.titleOf(snapshot.encounter.getCreatedAt())}
             duration={display.durationOf(snapshot.encounter?.getTotalDuration() ?? 0)}
@@ -64,7 +64,7 @@ function EncounterDetailRoute(): React.JSX.Element {
     );
 }
 
-export default observer(EncounterDetailRoute);
+export default observer(EncounterRoute);
 
 const STYLES = StyleSheet.create({
     centered: { alignItems: 'center', flex: 1, justifyContent: 'center' },

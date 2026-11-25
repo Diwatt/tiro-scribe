@@ -36,7 +36,7 @@ export const Home = observer((): React.JSX.Element => {
                 dateLabel={dateLabel}
                 recent={[EncounterSample.PREVIEW]}
                 nbWaitingEncounters={nbWaitingEncounters}
-                onOpenEncounter={(id) => Container.get(AppRouter).push(`/main/transcript/${id}`)}
+                onOpenEncounter={(id) => Container.get(AppRouter).push(`/main/encounter/${id}`)}
                 isSetupNeeded={setupBannerVisible && !isDownloading}
                 downloadLabel={
                     isDownloading && currentCapability ? LL.download.downloading({ capability: currentCapability }) : undefined
