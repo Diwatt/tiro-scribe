@@ -6,10 +6,10 @@ function makeReport(windowIndex: number, encounterUuid = 'encounter-1'): AsrWind
 }
 
 describe(AsrDecodeJournal, () => {
-    it('returns the recorded reports in order and empties the journal on removeReports', () => {
+    it('returns the added reports in order and empties the journal on removeReports', () => {
         const journal = new AsrDecodeJournal();
-        journal.record(makeReport(0));
-        journal.record(makeReport(1));
+        journal.add(makeReport(0));
+        journal.add(makeReport(1));
 
         const reports = journal.removeReports();
 
@@ -19,8 +19,8 @@ describe(AsrDecodeJournal, () => {
 
     it('keeps the reports of distinct encounters until one removeReports call returns them all', () => {
         const journal = new AsrDecodeJournal();
-        journal.record(makeReport(0, 'encounter-a'));
-        journal.record(makeReport(0, 'encounter-b'));
+        journal.add(makeReport(0, 'encounter-a'));
+        journal.add(makeReport(0, 'encounter-b'));
 
         const reports = journal.removeReports();
 
