@@ -1,0 +1,12 @@
+id: no-noise-naming
+valid:
+  - "class ProcessingLoop {}"
+  - "class DatabaseKeyfile {}"
+  - "const formData = collect();"
+  - "import type { ErrorInfo } from 'react';"
+invalid:
+  - "class SessionDetail {}"
+  - "class EncounterHubScreen {}"
+  - "function resultHandler() {}"
+  - "class StatusBaseProps {}"
+  - "type RestoreFormData = z.infer<typeof RestoreSchema.form>;"
