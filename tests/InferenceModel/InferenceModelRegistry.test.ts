@@ -54,7 +54,7 @@ describe('InferenceModelRegistry', () => {
     };
 
     const mockProgram = (): ExecuTorchProgram =>
-        new ExecuTorchProgram('/bundle/program.pte', new Map(), new Map(), new Map(), jest.fn(), jest.fn());
+        new ExecuTorchProgram('/bundle/program.pte', new Map(), new Map(), new Map(), null, jest.fn(), jest.fn());
 
     beforeEach(() => {
         jest.clearAllMocks();

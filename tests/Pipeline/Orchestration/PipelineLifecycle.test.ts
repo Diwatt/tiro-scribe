@@ -22,6 +22,7 @@ import { PcmSampleConverter } from '@/Math';
 import { EncounterRecorder } from '@/Service/EncounterRecorder';
 import { RecordingStatus } from '@/Pipeline';
 import {
+    AsrDecodeJournal,
     AsrStep,
     AudioCutterPolicy,
     CooldownPause,
@@ -181,7 +182,7 @@ describe('PipelineLifecycle', () => {
         const steps = [
             new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
             new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
-            new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrWindowRepository, encounterRepository, makeLogger()),
+            new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrWindowRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
         ];
         const registry = new StepGraph(steps);
         const queue = new StepQueue(registry, queueItemRepository, encounterRepository, ProcessingProfile.default());

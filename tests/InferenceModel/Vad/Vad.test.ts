@@ -46,7 +46,7 @@ const createHarness = (options: {
     runOutput?: [Float32Array, Float32Array];
 } = {}): Harness => {
     const disposeProgram = jest.fn();
-    const program = new ExecuTorchProgram('/bundle/silero-vad.pte', new Map(), new Map(), new Map(), jest.fn(), disposeProgram);
+    const program = new ExecuTorchProgram('/bundle/silero-vad.pte', new Map(), new Map(), new Map(), null, jest.fn(), disposeProgram);
 
     const stateOutput = new Float32Array(STATE_SIZE).fill(0.5);
     const runOutput = options.runOutput ?? [new Float32Array([SPEECH_PROBABILITY]), stateOutput];

@@ -31,6 +31,11 @@ export class WhisperModel {
     private static readonly SEEK_SHAPE: readonly number[] = [1];
     private static readonly TOKEN_SHAPE: readonly number[] = [1, 1];
 
+    /** The threadpool size the native layer reports at load: the decoding
+     * counters only compare between runs with the same value. Null before the
+     * first load or when the native payload does not expose it. */
+    public runtimeThreadCount: number | null = null;
+
     private encoderProgram: ExecuTorchProgram | null = null;
     private stateProgram: ExecuTorchProgram | null = null;
     private encodingsDtype: ExecuTorchDType | null = null;
@@ -48,6 +53,7 @@ export class WhisperModel {
 
         this.encoderProgram = await this.backend.loadProgram(encoderPath);
         this.stateProgram = await this.backend.loadProgram(statePath);
+        this.runtimeThreadCount = this.stateProgram.runtimeThreadCount ?? this.encoderProgram.runtimeThreadCount;
         this.describePrograms();
         this.nextTokenStep = new DecoderStepTensors(this.requireNbMemorySlots(), this.getNbScores());
     }
