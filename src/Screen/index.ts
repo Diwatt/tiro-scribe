@@ -14,4 +14,3 @@ export { VaultInaccessibleScreen } from './Start/VaultInaccessibleScreen';
 export { VaultRecoveryScreen } from './Start/VaultRecoveryScreen';
 export { WelcomeScreen } from './Start/WelcomeScreen';
 export { PatientTabScreen } from './PatientTabScreen';
-export { TranscriptDetailScreen } from './TranscriptDetailScreen';

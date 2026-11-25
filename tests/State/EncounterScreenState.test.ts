@@ -10,7 +10,7 @@ import { EncounterProcessingStatusKind } from '@/Pipeline';
 import type { PipelineLifecycle } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { EncounterDetailState } from '@/State/EncounterDetailState';
+import { EncounterScreenState } from '@/State/EncounterScreenState';
 import dayjs from 'dayjs';
 import { Encounter, QueueItem, QueueItemStatus, SpeechTurn, StepKey, Transcription } from '@/Entity';
 
@@ -61,15 +61,15 @@ const makeEncounter = (): Encounter =>
 const makeSpeechTurn = (speakerLabel: string, startTimeMs: number, text: string): SpeechTurn =>
     new SpeechTurn(`turn-${startTimeMs}`, startTimeMs, startTimeMs + 1_500, text, speakerLabel, 0.9);
 
-const buildState = (): EncounterDetailState =>
-    new EncounterDetailState(
+const buildState = (): EncounterScreenState =>
+    new EncounterScreenState(
         mockLogger,
         encounterRepositoryMock as unknown as EncounterRepository,
         queueItemRepositoryMock as unknown as QueueItemRepository,
         pipelineLifecycleMock(),
     );
 
-describe('EncounterDetailState', () => {
+describe('EncounterScreenState', () => {
     describe('load', () => {
         it('exposes the loaded encounter and its raw speech turns', async () => {
             encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());

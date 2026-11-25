@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
 import type React from 'react';
 import { useState } from 'react';
-import { EncounterDetailScreen } from '../../src/Screen/Encounter/EncounterDetailScreen';
+import { EncounterScreen } from '../../src/Screen/Encounter/EncounterScreen';
 import { EncounterSample } from '../../src/Screen/Encounter/EncounterSample';
 import { RecordingStage } from '../../src/Screen/Encounter/RecordingStage';
 import { EncounterSavedScreen } from '../../src/Screen/Encounter/EncounterSavedScreen';
@@ -39,16 +39,16 @@ export const Saved: Story = {
     render: () => <EncounterSavedScreen duration="48:17" timeRange="10:30 → 11:18" estimatedMinutes={8} />,
 };
 
-interface DetailProps {
+interface ScreenStoryProps {
     initialTab: EncounterTab;
     voice: EncounterVoice;
 }
 
-function Detail({ initialTab, voice }: DetailProps): React.JSX.Element {
+function ScreenStory({ initialTab, voice }: ScreenStoryProps): React.JSX.Element {
     const [tab, setTab] = useState(initialTab);
 
     return (
-        <EncounterDetailScreen
+        <EncounterScreen
             patientName={EncounterSample.PATIENT_NAME}
             title={EncounterSample.TITLE}
             duration={`${EncounterSample.DURATION_MINUTES} min`}
@@ -60,14 +60,14 @@ function Detail({ initialTab, voice }: DetailProps): React.JSX.Element {
     );
 }
 
-export const DetailTranscript: Story = {
-    render: () => <Detail initialTab={EncounterTab.Transcript} voice={EncounterSample.VOICE} />,
+export const ScreenTranscript: Story = {
+    render: () => <ScreenStory initialTab={EncounterTab.Transcript} voice={EncounterSample.VOICE} />,
 };
 
-export const DetailVoice: Story = {
-    render: () => <Detail initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE} />,
+export const ScreenVoice: Story = {
+    render: () => <ScreenStory initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE} />,
 };
 
-export const DetailVoiceBeforeHabit: Story = {
-    render: () => <Detail initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE_EARLY} />,
+export const ScreenVoiceBeforeHabit: Story = {
+    render: () => <ScreenStory initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE_EARLY} />,
 };

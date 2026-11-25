@@ -6,17 +6,17 @@ import { EncounterNotFound } from '@/Exception';
 import { PipelineLifecycle, EncounterProcessingStatus, EncounterProcessingStatusKind } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { EncounterDetailSnapshot } from './EncounterDetailSnapshot';
+import { EncounterScreenSnapshot } from './EncounterScreenSnapshot';
 
 /**
- * EncounterDetailState – ViewModel for the encounter fiche: loads the
+ * EncounterScreenState – ViewModel for the encounter fiche: loads the
  * Encounter, its Transcription and the queue state from the local database
  * and exposes the domain data to the screen. The wording and the domain-to-
- * screen mapping live in EncounterDetailDisplay, not here.
+ * screen mapping live in EncounterScreenDisplay, not here.
  */
-export class EncounterDetailState {
+export class EncounterScreenState {
     // Starts as loading: the fiche has no content until the first load resolves.
-    public readonly snapshot$ = observable(EncounterDetailSnapshot.createLoading());
+    public readonly snapshot$ = observable(EncounterScreenSnapshot.createLoading());
 
     private stopRefreshing: (() => void) | null = null;
 
@@ -69,8 +69,8 @@ export class EncounterDetailState {
             const queueItems = await this.queueItemRepository.findByEncounter(uuid);
             const queueStatus = EncounterProcessingStatus.fromQueueItems(queueItems).kind;
 
-            this.snapshot$.set(new EncounterDetailSnapshot(encounter, speechTurns, queueStatus));
-            this.logger.debug('[EncounterDetailState] loaded', {
+            this.snapshot$.set(new EncounterScreenSnapshot(encounter, speechTurns, queueStatus));
+            this.logger.debug('[EncounterScreenState] loaded', {
                 uuid,
                 nbSpeechTurns: speechTurns.length,
                 queueStatus,
@@ -78,7 +78,7 @@ export class EncounterDetailState {
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
             this.snapshot$.error.set(message);
-            this.logger.error('[EncounterDetailState] load failed', { uuid, message });
+            this.logger.error('[EncounterScreenState] load failed', { uuid, message });
         } finally {
             this.snapshot$.isLoading.set(false);
         }
@@ -86,9 +86,9 @@ export class EncounterDetailState {
 }
 
 Container.register(
-    EncounterDetailState,
+    EncounterScreenState,
     () =>
-        new EncounterDetailState(
+        new EncounterScreenState(
             Container.get(AppLogger),
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),

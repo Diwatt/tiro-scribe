@@ -23,7 +23,7 @@ interface Props {
 }
 
 /** One encounter: transcript with timing cues, and the voice compared with the patient's habit. */
-export function EncounterDetailScreen(props: Props): React.JSX.Element {
+export function EncounterScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const nbOut = props.voice.getNbOutOfHabit();
     const nbPersistent = props.voice.getNbPersistent();
