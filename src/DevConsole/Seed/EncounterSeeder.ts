@@ -22,7 +22,7 @@ export class EncounterSeeder {
     public async seed(therapistUuid: string, encryptedPath: string, durationMs: number): Promise<SeededEncounter> {
         EncounterSeeder.assertValidArguments(therapistUuid, encryptedPath, durationMs);
 
-        const encounter = Encounter.create(therapistUuid, false);
+        const encounter = Encounter.create(therapistUuid);
         encounter.addEncryptedAudioPathWithDuration(encryptedPath, durationMs);
         encounter.setStatus(EncounterStatus.ToProcess);
 

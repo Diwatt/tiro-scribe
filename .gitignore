@@ -1,6 +1,5 @@
 # OSX
 .DS_Store
-expo-main
 # Expo
 .expo/
 !.expo/README.md
@@ -87,6 +86,12 @@ modules/secure-recorder/ios/.swiftpm/
 # Testing
 coverage/
 
+# Artefacts des runs e2e argent (pnpm e2e --artifacts-dir)
+test-artifacts/
+
+# Sortie repomix (bundle d'audit IA)
+repomix-output.xml
+
 # WatermelonDB
 *.db
 *.db-shm
@@ -122,6 +127,9 @@ bun.lockb
 
 # Fixtures audio locales de dev — jamais versionnées
 fixtures-local/
+
+# Sortie de la preuve bundle release (scripts/ReleaseBundleProof.ts) — jamais versionnée
+.release-proof/
 
 # Venv Python des outils d'export/bench (tools/requirements.txt) — jamais versionné
 tools/.venv/

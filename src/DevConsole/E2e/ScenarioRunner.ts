@@ -25,6 +25,7 @@ import { Timer } from '@/Util/Timer';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
 import { AssertionResult } from './AssertionResult';
 import { CaptureAssertion } from './CaptureAssertion';
+import { E2eEncounterPurge } from './E2eEncounterPurge';
 import { E2eScenario } from './E2eScenario';
 import { EncoderFileHider } from './EncoderFileHider';
 import { FakeDeviceStateInstaller } from './FakeDeviceStateInstaller';
@@ -67,10 +68,16 @@ export class ScenarioRunner {
     private static readonly WAIT_OBSERVE_TIMEOUT_MS = 120_000;
     private static readonly LOW_BATTERY_LEVEL = 0.01;
 
+    /** Encounters this run created: the cleanup deletes them whatever the scenario outcome. */
+    private createdEncounters: Encounter[] = [];
+    /** The run directory of the scenario in flight: its manifest carries the created encounter uuids. */
+    private runDirectory: ScenarioRunDirectory | null = null;
+
     public constructor(
         private readonly asrWindowRepository: AsrWindowRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly queueItemRepository: QueueItemRepository,
+        private readonly purge: E2eEncounterPurge,
         private readonly decodeJournal: AsrDecodeJournal,
         private readonly logger: AppLogger,
     ) {}
@@ -118,20 +125,24 @@ export class ScenarioRunner {
 
     /** The app was killed mid-processing: verifies the newest encounter the boot resumed, against the golden. */
     public async runResumedEncounterVerification(): Promise<ScenarioResult> {
-        return this.runScenario(E2eScenario.ResumedEncounterVerification, async (runDirectory) => {
-            const golden = await this.readGolden();
-            await Container.get(PipelineLifecycle).waitUntilIdle();
-            const encounter = await this.encounterRepository.findLatest();
-            if (encounter == null) {
-                throw new E2eScenarioException('No encounter to verify: the store is empty', 'NO_RESUMED_ENCOUNTER');
-            }
+        return this.runScenario(
+            E2eScenario.ResumedEncounterVerification,
+            async (runDirectory) => {
+                const golden = await this.readGolden();
+                await Container.get(PipelineLifecycle).waitUntilIdle();
+                const encounter = await this.encounterRepository.findLatest();
+                if (encounter == null) {
+                    throw new E2eScenarioException('No encounter to verify: the store is empty', 'NO_RESUMED_ENCOUNTER');
+                }
 
-            return [
-                golden.reference.identityAssertion(),
-                golden.textGolden.identityAssertion(),
-                ...(await this.assertMatchesReference('resumedEncounter', golden, encounter, runDirectory)),
-            ];
-        });
+                return [
+                    golden.reference.identityAssertion(),
+                    golden.textGolden.identityAssertion(),
+                    ...(await this.assertMatchesReference('resumedEncounter', golden, encounter, runDirectory)),
+                ];
+            },
+            false,
+        );
     }
 
     /** The encoder file is hidden during processing: the queue must wait, not fail or burn retries. */
@@ -285,30 +296,60 @@ export class ScenarioRunner {
         });
     }
 
-    /** Opens the run directory, runs the scenario body and writes metrics.jsonl and verdict.json. */
+    /** Opens the run directory, purges the leftovers of earlier runs, runs the scenario body and writes
+     * metrics.jsonl and verdict.json. The encounters the body created are deleted in the cleanup, whatever
+     * the outcome; a run killed mid-flight skips it and its leftovers are caught by the next purge. */
     private async runScenario(
         scenario: E2eScenario,
         body: (runDirectory: ScenarioRunDirectory) => Promise<AssertionResult[]>,
+        purgeLeftoversBefore = true,
     ): Promise<ScenarioResult> {
         const runDirectory = new ScenarioRunDirectory();
         const runDirectoryPath = await runDirectory.open(scenario);
+        this.runDirectory = runDirectory;
         const startedAtMs = Date.now();
-        const result = new ScenarioResult(
-            scenario,
-            // Identity of the code under test: CheckBundleStamp fails a run whose verdicts carry an older commit.
-            [new AssertionResult('buildStamp', true, BuildStamp.COMMIT), ...(await body(runDirectory))],
-            runDirectoryPath,
-        );
-        runDirectory.recordMetric('scenario_wall_ms', Date.now() - startedAtMs, 'ms');
-        this.writeDecodeMetrics(runDirectory);
-        await runDirectory.close(result);
-        this.logger.info('[ScenarioRunner] scenario done', {
-            scenario,
-            isPassed: result.isPassed(),
-            runDirectoryPath,
-        });
+        try {
+            if (purgeLeftoversBefore) {
+                await this.purge.purgeLeftovers();
+            }
+            const result = new ScenarioResult(
+                scenario,
+                // Identity of the code under test: CheckBundleStamp fails a run whose verdicts carry an older commit.
+                [new AssertionResult('buildStamp', true, BuildStamp.COMMIT), ...(await body(runDirectory))],
+                runDirectoryPath,
+            );
+            runDirectory.recordMetric('scenario_wall_ms', Date.now() - startedAtMs, 'ms');
+            this.writeDecodeMetrics(runDirectory);
+            await runDirectory.close(result);
+            this.logger.info('[ScenarioRunner] scenario done', {
+                scenario,
+                isPassed: result.isPassed(),
+                runDirectoryPath,
+            });
 
-        return result;
+            return result;
+        } finally {
+            await this.purgeRunEncounters();
+            this.runDirectory = null;
+        }
+    }
+
+    /** Deletes the encounters this run created and forgets them from its manifest; a purge
+     * failure is logged and never masks the run. */
+    private async purgeRunEncounters(): Promise<void> {
+        const created = this.createdEncounters;
+        this.createdEncounters = [];
+        for (const encounter of created) {
+            try {
+                await this.purge.purgeEncounter(encounter);
+                await this.runDirectory?.forgetEncounter(encounter.getUuid());
+            } catch (error: unknown) {
+                this.logger.error('[ScenarioRunner] encounter purge failed', {
+                    encounterUuid: encounter.getUuid(),
+                    message: error instanceof Error ? error.message : String(error),
+                });
+            }
+        }
     }
 
     /** Persists the ASR decoding counters the pipeline produced for this run:
@@ -345,6 +386,7 @@ export class ScenarioRunner {
         const recorder = Container.get(EncounterRecorder);
         try {
             const encounterUuid = await recorder.start();
+            await this.runDirectory?.recordEncounter(encounterUuid);
             await Timer.sleep(ScenarioRunner.captureWallMs(playbackSpeed));
             await recorder.stop();
             const encounter = await this.encounterRepository.findOne({ uuid: encounterUuid });
@@ -354,6 +396,7 @@ export class ScenarioRunner {
                     'ENCOUNTER_NOT_PERSISTED',
                 );
             }
+            this.createdEncounters.push(encounter);
 
             return new RecordedFixture(encounter, await this.assertCaptureMatchesFixture(encounter));
         } finally {
@@ -517,6 +560,7 @@ Container.register(
             Container.get(AsrWindowRepository),
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),
+            Container.get(E2eEncounterPurge),
             Container.get(AsrDecodeJournal),
             Container.get(AppLogger),
         ),
