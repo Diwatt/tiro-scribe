@@ -3,18 +3,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AdbTarget } from './AdbTarget.ts';
 
-const GOLDEN_SOURCE_PATH = path.resolve(import.meta.dirname, '../e2e/golden/extract_w03.json');
+const GOLDEN_DIR = path.resolve(import.meta.dirname, '../e2e/golden');
+const GOLDEN_SOURCE_PATH = path.join(GOLDEN_DIR, 'extract_w03.json');
+const GOLDEN_TEXT_SOURCE_BY_PLATFORM: Record<string, string> = {
+    android: path.join(GOLDEN_DIR, 'extract_w03.text.android.json'),
+    ios: path.join(GOLDEN_DIR, 'extract_w03.text.ios-simulator.json'),
+};
+const TRUTH_SOURCE_PATH = path.join(GOLDEN_DIR, 'extract_w03.truth.json');
 const GOLDEN_FILE_NAME = 'e2e_reference_w03.json';
+const GOLDEN_TEXT_FILE_NAME = 'e2e_reference_w03.text.json';
+const TRUTH_FILE_NAME = 'e2e_reference_w03.truth.json';
 const ANDROID_REFERENCE_DIR = 'files/e2e-reference';
-const DEVICE_TMP_PATH = `/data/local/tmp/${GOLDEN_FILE_NAME}`;
 const PACKAGE_ID = 'com.tiroscribe.app';
-const IOS_REFERENCE_RELATIVE_PATH = path.join('Documents', 'e2e-reference', GOLDEN_FILE_NAME);
+const IOS_REFERENCE_RELATIVE_DIR = path.join('Documents', 'e2e-reference');
 
 /**
- * PushGolden - copies the versioned golden reference into the app container of
- * one platform, so the scenarios on Android and iOS compare against the same
- * file: e2e:android and e2e:ios run it before the suite. The container data
- * directory of the simulator is resolved per call: a rebuild can recreate it.
+ * PushGolden - copies the versioned golden artifacts into the app container of
+ * one platform, so the scenarios compare against the same files: the common
+ * bounds golden every platform shares, the transcript golden of that platform
+ * and the human truth of the quality guard. e2e:android and e2e:ios run it
+ * before the suite. The container data directory of the simulator is resolved
+ * per call: a rebuild can recreate it.
  */
 class PushGolden {
     public static run(platform: string): void {
@@ -29,12 +38,28 @@ class PushGolden {
         throw new Error(`Unknown platform '${platform}'. Usage: node scripts/PushGolden.ts android|ios`);
     }
 
+    private static sourceByDeviceName(): Map<string, string> {
+        const textSource = GOLDEN_TEXT_SOURCE_BY_PLATFORM[process.argv[2] ?? ''];
+        if (textSource === undefined) {
+            throw new Error(`No text golden for platform '${process.argv[2]}'`);
+        }
+
+        return new Map([
+            [GOLDEN_FILE_NAME, GOLDEN_SOURCE_PATH],
+            [GOLDEN_TEXT_FILE_NAME, textSource],
+            [TRUTH_FILE_NAME, TRUTH_SOURCE_PATH],
+        ]);
+    }
+
     private static pushAndroid(): void {
         const adb = new AdbTarget();
-        adb.host(['push', GOLDEN_SOURCE_PATH, DEVICE_TMP_PATH]);
-        adb.runAsShell(`mkdir -p '${ANDROID_REFERENCE_DIR}' && cp '${DEVICE_TMP_PATH}' '${ANDROID_REFERENCE_DIR}/${GOLDEN_FILE_NAME}'`);
-        const sha256 = adb.runAs(`sha256sum '${ANDROID_REFERENCE_DIR}/${GOLDEN_FILE_NAME}'`).trim();
-        console.log(`[push-golden] android: ${sha256}`);
+        for (const [deviceName, sourcePath] of PushGolden.sourceByDeviceName()) {
+            const devicePath = `${ANDROID_REFERENCE_DIR}/${deviceName}`;
+            adb.host(['push', sourcePath, `/data/local/tmp/${deviceName}`]);
+            adb.runAsShell(`mkdir -p '${ANDROID_REFERENCE_DIR}' && cp '/data/local/tmp/${deviceName}' '${devicePath}'`);
+            const sha256 = adb.runAs(`sha256sum '${devicePath}'`).trim();
+            console.log(`[push-golden] android: ${sha256}`);
+        }
     }
 
     private static pushIos(): void {
@@ -42,10 +67,12 @@ class PushGolden {
             encoding: 'utf8',
             timeout: 20000,
         }).trim();
-        const referencePath = path.join(container, IOS_REFERENCE_RELATIVE_PATH);
-        fs.mkdirSync(path.dirname(referencePath), { recursive: true });
-        fs.copyFileSync(GOLDEN_SOURCE_PATH, referencePath);
-        console.log(`[push-golden] ios: ${referencePath}`);
+        for (const [deviceName, sourcePath] of PushGolden.sourceByDeviceName()) {
+            const devicePath = path.join(container, IOS_REFERENCE_RELATIVE_DIR, deviceName);
+            fs.mkdirSync(path.dirname(devicePath), { recursive: true });
+            fs.copyFileSync(sourcePath, devicePath);
+            console.log(`[push-golden] ios: ${devicePath}`);
+        }
     }
 }
 

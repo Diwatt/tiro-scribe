@@ -37,9 +37,51 @@ lotsplit2 sur ces 3 fenêtres** (0 diff). La coupe est une préparation de
 fixture (ffmpeg, samples exacts), pas du code d'app.
 
 **Oracle principal** — au premier run de (a) sur l'extrait : comptage 3 +
-identité des fenêtres puis tokens. **Oracle de repli** si la segmentation
-diverge : WER du texte vs `mac_reference_v3.json` (référence 2,77 %) et
-rapport de l'écart à F. avant d'aller plus loin.
+identité des fenêtres puis tokens. Si la segmentation diverge d'une
+plateforme à l'autre, les bornes sont re-rapportées à F. avant d'aller
+plus loin.
+
+**Golden par plateforme (décision 25/11).** L'écart de décodage
+iOS↔Android est structurel au runtime (l'expérience du 25/11 le prouve :
+pin du threadpool 4↔6 threads ne change rien au texte) — la vérité d'un
+décodeur est sa sortie déterministe, pas celle de l'autre plateforme :
+- `e2e/golden/extract_w03.json` — golden **commune** : bornes au bit près
+  (capture et bornes identiques sur les deux plateformes) ; verdict
+  `windowBounds`.
+- `e2e/golden/extract_w03.text.android.json` et
+  `e2e/golden/extract_w03.text.ios-simulator.json` — golden **texte par
+  plateforme** : le transcript exact que ce runtime produit,
+  `transcriptText` compare au bit près contre celui de sa plateforme. Un
+  iPhone physique aura sa propre golden le jour où on le branchera
+  (suffixe dédié).
+- `e2e/golden/extract_w03.truth.json` — **vérité terrain humaine** du
+  podcast public (fenêtres corrigées à la main, alignées sur les bornes) :
+  elle entre dans git, contrairement à l'audio clinique.
+
+`scripts/PushGolden.ts` pousse les trois fichiers de la plateforme
+(`e2e_reference_w03.json`, `.text.json`, `.truth.json` dans
+`e2e-reference/`) ; le verdict cite les deux sha256 (golden commune +
+texte de plateforme).
+
+**Garde de qualité — `transcriptQuality`.** Nouvelle assertion : WER du
+transcript contre la vérité humaine (normalisation
+`tools/bench/text_normalization.py` portée en TS dans
+`WordErrorRate` : minuscules, guillemets français supprimés, apostrophes
+et traits d'union unifiés, ponctuation strippée, nombres arabes en
+lettres françaises) **≤ 15 % par plateforme** ; le WER mesuré va dans
+`metrics.jsonl` (`transcript_wer`). La golden ne fiche un runtime qu'à
+sa propre sortie : c'est cette garde qui rapproche tous les décodeurs
+des mots réellement prononcés.
+
+**Régénérer une golden texte.** (1) lancer le scénario (a) sur la
+plateforme avec un stamp à jour (`c54e94b` ou ultérieur — un verdict
+trop ancien est refusé par `CheckBundleStamp`) ; (2) extraire les textes
+par fenêtre du `transcriptFull` du verdict ; (3) les écrire dans
+`e2e/golden/extract_w03.text.<plateforme>.json` (schéma
+`{windows: [{window, text}]}`, fenêtres numérotées de 1) ; (4) relancer
+(a) : `transcriptText` doit repasser au bit près. Ne régénérer qu'après
+un changement voulu du runtime ASR (modèle, export, patch) — jamais pour
+faire passer un run instable : deux runs consécutifs identiques d'abord.
 
 ## 1. Faux micro natif (secure-recorder)
 
