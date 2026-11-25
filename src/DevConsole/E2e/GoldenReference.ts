@@ -4,29 +4,29 @@ import { z } from 'zod';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
 import { AssertionResult } from './AssertionResult';
 import { ExpectedWindowBounds } from './ExpectedWindowBounds';
-import { WindowText } from './WindowText';
 
 type GoldenReferencePayload = z.infer<typeof GoldenReference.SCHEMA>;
 
-/** Expected window bounds and texts of the golden run, read from the JSON pushed by scripts/PushGolden.ts. */
+/**
+ * Expected window bounds of the golden run, read from the JSON pushed by
+ * scripts/PushGolden.ts. Bounds are bit-exact on every platform; the transcript
+ * words live in the per-platform text golden (GoldenText) and the quality guard
+ * scores against the human truth (HumanTruth).
+ */
 export class GoldenReference {
     public static readonly SCHEMA = z.object({
         extractAudioMs: z.number(),
-        windows: z
-            .object({ window: z.number(), startMs: z.number(), endMs: z.number(), text: z.string() })
-            .array(),
+        windows: z.object({ window: z.number(), startMs: z.number(), endMs: z.number() }).array(),
     });
 
     public readonly extractAudioMs: number;
     public readonly expectedBounds: readonly ExpectedWindowBounds[];
-    public readonly expectedTexts: readonly WindowText[];
     public readonly sha256: string;
 
     private constructor(payload: GoldenReferencePayload, sha256: string) {
         this.extractAudioMs = payload.extractAudioMs;
         this.sha256 = sha256;
         this.expectedBounds = payload.windows.map((row) => new ExpectedWindowBounds(row.window, row.startMs, row.endMs));
-        this.expectedTexts = payload.windows.map((row) => new WindowText(row.window, row.text));
     }
 
     /** @throws {ZodError} When the JSON does not match the schema. */

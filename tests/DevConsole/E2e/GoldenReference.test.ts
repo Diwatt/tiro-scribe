@@ -33,13 +33,13 @@ describe(GoldenReference, () => {
         mockedModule.contents.clear();
     });
 
-    it('parses the pushed reference into expected bounds and window texts', () => {
+    it('parses the pushed reference into expected window bounds', () => {
         const reference = GoldenReference.parse(MINI_REFERENCE);
 
         expect(reference.extractAudioMs).toBe(64680);
         expect(reference.expectedBounds.map((bounds) => bounds.windowNumber)).toEqual([1, 2, 3]);
+        expect(reference.expectedBounds[0].startMs).toBe(664);
         expect(reference.expectedBounds[2].endMs).toBe(64552);
-        expect(reference.expectedTexts[1].text).toBe('Second window text.');
     });
 
     it('carries the sha256 of the parsed json and exposes it as a verdict assertion', () => {
@@ -59,12 +59,21 @@ describe(GoldenReference, () => {
         expect(() => GoldenReference.parse(malformed)).toThrow();
     });
 
+    it('ignores the text keys an older pushed file may still carry', () => {
+        const legacy = JSON.stringify({
+            extractAudioMs: 64680,
+            windows: [{ window: 1, startMs: 664, endMs: 14152, text: 'Legacy text.' }],
+        });
+
+        expect(GoldenReference.parse(legacy).expectedBounds[0].endMs).toBe(14152);
+    });
+
     it('reads and parses the pushed file', async () => {
         mockedModule.contents.set(`file://${REFERENCE_PATH}`, MINI_REFERENCE);
 
         const reference = await GoldenReference.read(REFERENCE_PATH);
 
-        expect(reference.expectedTexts).toHaveLength(3);
+        expect(reference.expectedBounds).toHaveLength(3);
     });
 
     it('fails with GOLDEN_REFERENCE_MISSING when the file was not pushed', async () => {

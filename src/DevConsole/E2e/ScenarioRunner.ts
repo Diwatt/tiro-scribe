@@ -28,11 +28,15 @@ import { CaptureAssertion } from './CaptureAssertion';
 import { E2eScenario } from './E2eScenario';
 import { EncoderFileHider } from './EncoderFileHider';
 import { FakeDeviceStateInstaller } from './FakeDeviceStateInstaller';
+import { GoldenBundle } from './GoldenBundle';
 import { GoldenReference } from './GoldenReference';
+import { GoldenText } from './GoldenText';
+import { HumanTruth } from './HumanTruth';
 import { RecordedFixture } from './RecordedFixture';
 import { ScenarioResult } from './ScenarioResult';
 import { ScenarioRunDirectory } from './ScenarioRunDirectory';
 import { TranscriptAssertion } from './TranscriptAssertion';
+import { TranscriptQualityAssertion } from './TranscriptQualityAssertion';
 import { VadChunkingDiagnosis } from './VadChunkingDiagnosis';
 import { WindowBoundsAssertion } from './WindowBoundsAssertion';
 import { WindowText } from './WindowText';
@@ -46,6 +50,8 @@ import { WindowText } from './WindowText';
 export class ScenarioRunner {
     private static readonly FIXTURE_WAV_FILE = 'podcast_extract_w03.wav';
     private static readonly GOLDEN_REFERENCE_PATH = 'e2e-reference/e2e_reference_w03.json';
+    private static readonly GOLDEN_TEXT_REFERENCE_PATH = 'e2e-reference/e2e_reference_w03.text.json';
+    private static readonly HUMAN_TRUTH_PATH = 'e2e-reference/e2e_reference_w03.truth.json';
     private static readonly PLAYBACK_SPEED_FAST = 10;
     private static readonly PLAYBACK_SPEED_REAL_TIME = 1;
     /** Audio duration the fixture WAV carries; the replay spreads it over FIXTURE_AUDIO_MS / playbackSpeed. */
@@ -71,13 +77,14 @@ export class ScenarioRunner {
 
     public async runCompleteTranscription(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.CompleteTranscription, async (runDirectory) => {
-            const reference = await this.readGoldenReference();
+            const golden = await this.readGolden();
             const fixture = await this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
 
             return [
-                reference.identityAssertion(),
+                golden.reference.identityAssertion(),
+                golden.textGolden.identityAssertion(),
                 ...fixture.prefixedAssertions('complete'),
-                ...(await this.assertMatchesReference('complete', reference, fixture.encounter)),
+                ...(await this.assertMatchesReference('complete', golden, fixture.encounter, runDirectory)),
             ];
         });
     }
@@ -85,7 +92,7 @@ export class ScenarioRunner {
     /** A second recording starts while the first is processed: the recorder pauses the processing, stop resumes it. */
     public async runSecondRecordingDuringProcessing(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.SecondRecordingDuringProcessing, async (runDirectory) => {
-            const reference = await this.readGoldenReference();
+            const golden = await this.readGolden();
             let first: RecordedFixture | null = null;
             let second: RecordedFixture | null = null;
 
@@ -99,19 +106,20 @@ export class ScenarioRunner {
             const secondFixture = ScenarioRunner.requireFixture(second);
 
             return [
-                reference.identityAssertion(),
+                golden.reference.identityAssertion(),
+                golden.textGolden.identityAssertion(),
                 ...firstFixture.prefixedAssertions('firstRecording'),
                 ...secondFixture.prefixedAssertions('secondRecording'),
-                ...(await this.assertMatchesReference('firstRecording', reference, firstFixture.encounter)),
-                ...(await this.assertMatchesReference('secondRecording', reference, secondFixture.encounter)),
+                ...(await this.assertMatchesReference('firstRecording', golden, firstFixture.encounter, runDirectory)),
+                ...(await this.assertMatchesReference('secondRecording', golden, secondFixture.encounter, runDirectory)),
             ];
         });
     }
 
     /** The app was killed mid-processing: verifies the newest encounter the boot resumed, against the golden. */
     public async runResumedEncounterVerification(): Promise<ScenarioResult> {
-        return this.runScenario(E2eScenario.ResumedEncounterVerification, async () => {
-            const reference = await this.readGoldenReference();
+        return this.runScenario(E2eScenario.ResumedEncounterVerification, async (runDirectory) => {
+            const golden = await this.readGolden();
             await Container.get(PipelineLifecycle).waitUntilIdle();
             const encounter = await this.encounterRepository.findLatest();
             if (encounter == null) {
@@ -119,8 +127,9 @@ export class ScenarioRunner {
             }
 
             return [
-                reference.identityAssertion(),
-                ...(await this.assertMatchesReference('resumedEncounter', reference, encounter)),
+                golden.reference.identityAssertion(),
+                golden.textGolden.identityAssertion(),
+                ...(await this.assertMatchesReference('resumedEncounter', golden, encounter, runDirectory)),
             ];
         });
     }
@@ -128,7 +137,7 @@ export class ScenarioRunner {
     /** The encoder file is hidden during processing: the queue must wait, not fail or burn retries. */
     public async runModelUnavailable(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.ModelUnavailable, async (runDirectory) => {
-            const reference = await this.readGoldenReference();
+            const golden = await this.readGolden();
             const hider = new EncoderFileHider(await ScenarioRunner.getEncoderPath());
             let fixture: RecordedFixture | null = null;
             let wasHiddenDuringRun = false;
@@ -157,9 +166,10 @@ export class ScenarioRunner {
             const nbFailed = queueItems.filter((item) => item.getStatus() === QueueItemStatus.Failed).length;
 
             return [
-                reference.identityAssertion(),
+                golden.reference.identityAssertion(),
+                golden.textGolden.identityAssertion(),
                 ...fixtureRecorded.prefixedAssertions('modelUnavailable'),
-                ...(await this.assertMatchesReference('modelUnavailable', reference, processed)),
+                ...(await this.assertMatchesReference('modelUnavailable', golden, processed, runDirectory)),
                 new AssertionResult(
                     'encoderHiddenDuringRun',
                     wasHiddenDuringRun,
@@ -186,7 +196,7 @@ export class ScenarioRunner {
      * clears the simulation and awaits the resume - no blind timing. */
     public async runThermalWait(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.ThermalWait, async (runDirectory) => {
-            const reference = await this.readGoldenReference();
+            const golden = await this.readGolden();
             const startedAtMs = Date.now();
 
             return new FakeDeviceStateInstaller(this.logger).runWithFake(async (fake) => {
@@ -203,9 +213,10 @@ export class ScenarioRunner {
                 const fixture = await processed;
 
                 return [
-                    reference.identityAssertion(),
+                    golden.reference.identityAssertion(),
+                    golden.textGolden.identityAssertion(),
                     ...fixture.prefixedAssertions('thermalWait'),
-                    ...(await this.assertMatchesReference('thermalWait', reference, fixture.encounter)),
+                    ...(await this.assertMatchesReference('thermalWait', golden, fixture.encounter, runDirectory)),
                     new AssertionResult(
                         'coolDownWaitObserved',
                         true,
@@ -221,7 +232,7 @@ export class ScenarioRunner {
      * published activity, plugs the charger and awaits the resume - no blind timing. */
     public async runChargingWait(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.ChargingWait, async (runDirectory) => {
-            const reference = await this.readGoldenReference();
+            const golden = await this.readGolden();
             const startedAtMs = Date.now();
 
             return new FakeDeviceStateInstaller(this.logger).runWithFake(async (fake) => {
@@ -242,9 +253,10 @@ export class ScenarioRunner {
                 const fixture = await processed;
 
                 return [
-                    reference.identityAssertion(),
+                    golden.reference.identityAssertion(),
+                    golden.textGolden.identityAssertion(),
                     ...fixture.prefixedAssertions('chargingWait'),
-                    ...(await this.assertMatchesReference('chargingWait', reference, fixture.encounter)),
+                    ...(await this.assertMatchesReference('chargingWait', golden, fixture.encounter, runDirectory)),
                     new AssertionResult(
                         'chargerWaitObserved',
                         true,
@@ -377,11 +389,12 @@ export class ScenarioRunner {
         return nbUnits;
     }
 
-    /** Window bounds, transcripts, queue status and the home counter of one encounter, prefixed with `label`. */
+    /** Window bounds, transcripts, quality guard, queue status and the home counter of one encounter, prefixed with `label`. */
     private async assertMatchesReference(
         label: string,
-        reference: GoldenReference,
+        golden: GoldenBundle,
         encounter: Encounter,
+        runDirectory: ScenarioRunDirectory,
     ): Promise<AssertionResult[]> {
         const windows = await this.asrWindowRepository.findByEncounter(encounter.getUuid());
         const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
@@ -389,11 +402,14 @@ export class ScenarioRunner {
         const queueItems = await this.queueItemRepository.findByEncounter(encounter.getUuid());
         const processingStatus = EncounterProcessingStatus.fromQueueItems(queueItems);
         const nbWaitingEncounters = Container.get(HomeState).nbWaitingEncounters.get();
+        const quality = new TranscriptQualityAssertion(golden.truth.truthTexts, windowTexts);
+        runDirectory.recordMetric('transcript_wer', quality.getTotalWer().getPercent(), 'percent', { platform: Platform.OS });
 
         return [
             new AssertionResult('encounter', true, encounter.getUuid()),
-            ...new WindowBoundsAssertion(reference.expectedBounds, windows).evaluate(),
-            ...new TranscriptAssertion(reference.expectedTexts, windowTexts).evaluate(),
+            ...new WindowBoundsAssertion(golden.reference.expectedBounds, windows).evaluate(),
+            ...new TranscriptAssertion(golden.textGolden.expectedTexts, windowTexts).evaluate(),
+            quality.evaluate(),
             new AssertionResult('transcriptFull', true, WindowText.fullTranscriptOf(windowTexts)),
             new AssertionResult(
                 'queueTranscribed',
@@ -408,8 +424,12 @@ export class ScenarioRunner {
         ].map((assertion) => assertion.withNamePrefix(label));
     }
 
-    private async readGoldenReference(): Promise<GoldenReference> {
-        return GoldenReference.read(ScenarioRunner.getDocumentsPath(ScenarioRunner.GOLDEN_REFERENCE_PATH));
+    private async readGolden(): Promise<GoldenBundle> {
+        return new GoldenBundle(
+            await GoldenReference.read(ScenarioRunner.getDocumentsPath(ScenarioRunner.GOLDEN_REFERENCE_PATH)),
+            await GoldenText.read(ScenarioRunner.getDocumentsPath(ScenarioRunner.GOLDEN_TEXT_REFERENCE_PATH)),
+            await HumanTruth.read(ScenarioRunner.getDocumentsPath(ScenarioRunner.HUMAN_TRUTH_PATH)),
+        );
     }
 
     /** Joins the speech turns of each window in speaking order, numbered from 1 like the golden reference. */
