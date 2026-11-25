@@ -1,0 +1,7 @@
+{
+    "windows": [
+        { "window": 1, "text": "Hello there. General greeting." },
+        { "window": 2, "text": "Second window text." },
+        { "window": 3, "text": "Third window text." }
+    ]
+}
