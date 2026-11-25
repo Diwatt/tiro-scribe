@@ -34,7 +34,7 @@ class ContractBackend implements ExecuTorchBackend {
         if (path.includes('encode')) {
             outputSchema.set('forward', [ContractBackend.tensor('float32', 1, 10, 16)]);
 
-            return new ExecuTorchProgram(path, inputSchema, outputSchema, new Map(), () => undefined, () => undefined);
+            return new ExecuTorchProgram(path, inputSchema, outputSchema, new Map(), null, () => undefined, () => undefined);
         }
         const stepInputs = [
             ContractBackend.tensor('int64', 1, 1),
@@ -50,7 +50,7 @@ class ContractBackend implements ExecuTorchBackend {
             outputSchema.set('decode_step_policy', [ContractBackend.tensor('int64', 1), ContractBackend.tensor('float32', 1)]);
         }
 
-        return new ExecuTorchProgram(path, inputSchema, outputSchema, new Map(), () => undefined, () => undefined);
+        return new ExecuTorchProgram(path, inputSchema, outputSchema, new Map(), null, () => undefined, () => undefined);
     }
 
     public createTensor(dtype: ExecuTorchDType, shape: readonly number[]): ExecuTorchTensor {

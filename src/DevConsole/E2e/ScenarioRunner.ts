@@ -1,4 +1,5 @@
 import { File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
 import { SecureRecorder } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
 import { BuildStamp } from '@/Core/BuildStamp';
@@ -6,6 +7,7 @@ import { Container } from '@/Core/Container';
 import type { Encounter, SpeechTurn } from '@/Entity';
 import type { AsrWindow } from '@/Entity/AsrWindow';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { AsrDecodeJournal } from '@/Pipeline';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
@@ -63,6 +65,7 @@ export class ScenarioRunner {
         private readonly asrWindowRepository: AsrWindowRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly queueItemRepository: QueueItemRepository,
+        private readonly decodeJournal: AsrDecodeJournal,
         private readonly logger: AppLogger,
     ) {}
 
@@ -285,6 +288,7 @@ export class ScenarioRunner {
             runDirectoryPath,
         );
         runDirectory.recordMetric('scenario_wall_ms', Date.now() - startedAtMs, 'ms');
+        this.recordDecodeMetrics(runDirectory);
         await runDirectory.close(result);
         this.logger.info('[ScenarioRunner] scenario done', {
             scenario,
@@ -293,6 +297,22 @@ export class ScenarioRunner {
         });
 
         return result;
+    }
+
+    /** Persists the ASR decoding counters the pipeline recorded for this run:
+     * the cap/loop/truncation evidence a transcript diagnosis needs. */
+    private recordDecodeMetrics(runDirectory: ScenarioRunDirectory): void {
+        const platform = Platform.OS;
+        for (const report of this.decodeJournal.removeReports()) {
+            const labels = { window: report.windowIndex, platform, model: report.modelName };
+            runDirectory.recordMetric('window_nb_steps', report.nbDecodeSteps, 'count', labels);
+            runDirectory.recordMetric('window_nb_tokens', report.nbGeneratedTokens, 'count', labels);
+            runDirectory.recordMetric('window_is_truncated', report.isTruncated ? 1 : 0, 'count', labels);
+            runDirectory.recordMetric('window_nb_loop_breaks', report.nbLoopBreaks, 'count', labels);
+            if (report.runtimeThreadCount != null) {
+                runDirectory.recordMetric('runtime_nb_threads', report.runtimeThreadCount, 'count', { platform, model: report.modelName });
+            }
+        }
     }
 
     /** Records the fixture, waits until the queue is processed, and records the processed unit count. */
@@ -477,6 +497,7 @@ Container.register(
             Container.get(AsrWindowRepository),
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),
+            Container.get(AsrDecodeJournal),
             Container.get(AppLogger),
         ),
 );

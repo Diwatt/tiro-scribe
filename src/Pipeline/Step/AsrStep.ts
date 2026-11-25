@@ -10,6 +10,8 @@ import { SpeechTurn } from '@/Entity/Transcription';
 import { PipelineException } from '@/Exception';
 import type { AsrEngine, AsrTranscription } from '@/InferenceModel/Asr';
 import { AsrTranscriptionOptions, Whisper } from '@/InferenceModel/Asr';
+import { AsrWindowDecodeReport } from '@/Pipeline';
+import { AsrDecodeJournal } from '@/Pipeline';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
@@ -54,6 +56,7 @@ export class AsrStep implements Step {
         private readonly heldReader: RecordingReaderCache,
         private readonly asrWindowRepository: AsrWindowRepository,
         private readonly encounterRepository: EncounterRepository,
+        private readonly decodeJournal: AsrDecodeJournal,
         private readonly logger: AppLogger,
     ) {}
 
@@ -135,13 +138,31 @@ export class AsrStep implements Step {
         const samples = await reader.read(startSample, endSample);
         const transcription = await engine.transcribe(samples, new AsrTranscriptionOptions(language));
         const turns = this.buildWindowTurns(window, transcription);
-        const identity = engine.getProfile().identity;
+        const profile = engine.getProfile();
+        const identity = profile.identity;
         await this.encounterRepository.replaceWindowTurns(
             encounter,
             identity.name,
             identity.version,
             window.getWindowIndex(),
             turns,
+        );
+        this.decodeJournal.record(
+            new AsrWindowDecodeReport(
+                encounter.getUuid(),
+                window.getWindowIndex(),
+                transcription.report.nbDecodeSteps,
+                transcription.report.nbGeneratedTokens,
+                transcription.report.nbSpecialTokens,
+                transcription.report.isTruncated,
+                transcription.report.nbLoopBreaks,
+                transcription.report.loopBreakMs,
+                transcription.report.encodeMs,
+                transcription.report.decodeMs,
+                transcription.report.wallMs,
+                profile.runtimeThreadCount,
+                identity.name,
+            ),
         );
 
         this.logger.debug('[AsrStep] window transcribed', {
@@ -178,6 +199,7 @@ Container.register(
             Container.get(RecordingReaderCache),
             Container.get(AsrWindowRepository),
             Container.get(EncounterRepository),
+            Container.get(AsrDecodeJournal),
             Container.get(AppLogger),
         ),
 );

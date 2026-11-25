@@ -23,6 +23,7 @@ import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import {
     ActivityPhase,
+    AsrDecodeJournal,
     AsrStep,
     ComputeBudget,
     PaceRules,
@@ -133,7 +134,7 @@ describe('PipelineActivity', () => {
     const buildRealSteps = (): Step[] => [
         new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
         new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
-        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrWindowRepository, encounterRepository, makeLogger()),
+        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrWindowRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
     ];
 
     const buildWorker = (

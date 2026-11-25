@@ -83,6 +83,7 @@ export class WhisperTestBackend implements ExecuTorchBackend {
             WhisperTestBackend.ENCODER_INPUTS,
             WhisperTestBackend.ENCODER_OUTPUTS,
             new Map(),
+            null,
             () => undefined,
             () => undefined,
         );
@@ -102,6 +103,7 @@ export class WhisperTestBackend implements ExecuTorchBackend {
             inputSchema,
             outputSchema,
             new Map(),
+            null,
             (methodName, inputs, outputs) => this.execute(methodName, inputs, outputs),
             () => undefined,
         );

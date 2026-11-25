@@ -81,6 +81,7 @@ const makeDoublingModel = (schema: ReadonlyMap<string, readonly ExecuTorchParame
         new Map(),
         schema,
         new Map(),
+        null,
         (_methodName: string, inputs: readonly ExecuTorchTensor[], outputTensors: readonly ExecuTorchTensor[]) => {
             const source = (inputs[0] as FakeTensor).data;
             const doubled = source instanceof Float32Array ? Float32Array.from(source, (value) => value * 2) : new Float32Array(0);

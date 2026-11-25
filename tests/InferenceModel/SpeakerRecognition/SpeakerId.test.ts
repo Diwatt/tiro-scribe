@@ -45,6 +45,7 @@ const createHarness = (overrides: {
         new Map(),
         new Map(),
         new Map(),
+        null,
         jest.fn(),
         disposeProgram,
     );

@@ -87,6 +87,7 @@ class FakeBackend implements ExecuTorchBackend {
             inputSchema,
             outputSchema,
             new Map([['forward', ['xnnpack']]]),
+            null,
             (methodName, inputs, outputs) => this.execute(path, methodName, inputs, outputs),
             () => undefined,
         );
