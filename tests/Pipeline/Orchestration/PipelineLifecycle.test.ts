@@ -47,6 +47,8 @@ import { Vad } from '@/InferenceModel/Vad';
 import type { ModelLoader } from '@/Pipeline';
 import type { ForegroundFeed } from '@/Pipeline';
 import { DeviceState, ThermalStatus } from '@/Pipeline';
+import type { BackgroundProcessingFeed } from '@/Pipeline/DeviceState/BackgroundProcessingFeed';
+import { BackgroundProcessingSource } from '@/Pipeline/DeviceState/BackgroundProcessingFeed';
 import type { Clock } from '@/Pipeline/Clock';
 import type { DeviceStateReader } from '@/Pipeline/DeviceState/DeviceStateReader';
 import { FailedProcessingRetry } from '@/Pipeline/Orchestration/FailedProcessingRetry';
@@ -54,6 +56,7 @@ import { PipelineBoot } from '@/Pipeline/Orchestration/PipelineBoot';
 import { PipelineWorker } from '@/Pipeline/Orchestration/PipelineWorker';
 import { ProcessingLoop } from '@/Pipeline/Orchestration/ProcessingLoop';
 import type { RecordingRecovery } from '@/Pipeline/Orchestration/RecordingRecovery';
+import { ProcessingWindowJournal } from '@/Pipeline/ProcessingWindowJournal';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
@@ -149,6 +152,41 @@ class FakeForegroundFeed implements ForegroundFeed {
     }
 }
 
+    /** The test BackgroundProcessingFeed: the lifecycle's subscription reacts to
+     * the window flips. */
+class FakeBackgroundProcessingFeed implements BackgroundProcessingFeed {
+    private readonly openedListeners = new Set<(source: BackgroundProcessingSource) => void>();
+    private readonly closingListeners = new Set<(source: BackgroundProcessingSource) => void>();
+
+    public onWindowOpened(listener: (source: BackgroundProcessingSource) => void): () => void {
+        this.openedListeners.add(listener);
+
+        return () => {
+            this.openedListeners.delete(listener);
+        };
+    }
+
+    public onWindowClosing(listener: (source: BackgroundProcessingSource) => void): () => void {
+        this.closingListeners.add(listener);
+
+        return () => {
+            this.closingListeners.delete(listener);
+        };
+    }
+
+    public notifyWindowOpened(): void {
+        for (const listener of this.openedListeners) {
+            listener(BackgroundProcessingSource.SessionEnded);
+        }
+    }
+
+    public notifyWindowClosing(): void {
+        for (const listener of this.closingListeners) {
+            listener(BackgroundProcessingSource.SessionEnded);
+        }
+    }
+}
+
 describe('PipelineLifecycle', () => {
     let orm: InstanceType<typeof MikroORM>;
     let therapist: Therapist;
@@ -159,6 +197,8 @@ describe('PipelineLifecycle', () => {
     let recordingStatus: RecordingStatus;
     let installationFeed: ModelInstallationFeed;
     let foregroundFeed: FakeForegroundFeed;
+    let backgroundFeed: FakeBackgroundProcessingFeed;
+    let windowJournal: ProcessingWindowJournal;
     let recordingRecovery: { recoverInterruptedRecordings: ReturnType<typeof jest.fn> };
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
@@ -207,6 +247,8 @@ describe('PipelineLifecycle', () => {
         recordingStatus = new RecordingStatus();
         installationFeed = new ModelInstallationFeed();
         foregroundFeed = new FakeForegroundFeed();
+        backgroundFeed = new FakeBackgroundProcessingFeed();
+        windowJournal = new ProcessingWindowJournal();
         const boot = new PipelineBoot(
             recordingRecovery as unknown as RecordingRecovery,
             queue,
@@ -223,6 +265,9 @@ describe('PipelineLifecycle', () => {
             recordingStatus,
             installationFeed,
             foregroundFeed,
+            backgroundFeed,
+            clock,
+            windowJournal,
             makeLogger(),
         );
     };
@@ -624,6 +669,106 @@ describe('PipelineLifecycle', () => {
         expect(worker.nbCalls).toBe(nbCallsBeforeForeground);
         expect((await itemOf(encounters[0], StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBeGreaterThan(0);
+    });
+
+    it('an opened background window after stop() never resumes the processing', async () => {
+        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
+        const deviceStateReader = new FakeDeviceStateReader(lowBattery);
+        buildLifecycle(new ManualClock(), deviceStateReader);
+
+        const hold = deviceStateReader.whenHoldingForCharging();
+        lifecycle.start();
+        await hold;
+        await lifecycle.stop();
+        const nbCallsBeforeWindow = worker.nbCalls;
+
+        backgroundFeed.notifyWindowOpened();
+        await lifecycle.waitUntilIdle();
+
+        expect(worker.nbCalls).toBe(nbCallsBeforeWindow);
+        expect((await itemOf(encounters[0], StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
+        expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBeGreaterThan(0);
+    });
+
+    it('an opened background window cancels the scheduled retry and resumes the processing', async () => {
+        const clock = new ManualClock();
+        buildLifecycle(clock);
+        worker.failuresRemaining = 1;
+
+        const scheduled = clock.whenSleepRequested();
+        lifecycle.start();
+        await lifecycle.waitUntilIdle();
+        expect((await scheduled).durationMs).toBe(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        expect(activity.getSnapshot().wait?.reason).toBe(WaitReason.ProcessingFailed);
+
+        // the daemon opens a background window before the deadline: a fresh
+        // event, the retry dies and the processing resumes over the same cursors
+        backgroundFeed.notifyWindowOpened();
+        await lifecycle.waitUntilIdle();
+        expect(activity.getSnapshot().wait).toBeNull();
+        for (const encounter of encounters) {
+            expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+            const windowIndexes = await windowIndexesOf(encounter);
+            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+        }
+        expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
+
+        // the superseded timer resolves into nothing: no extra pass, no new wait
+        const nbCallsAfterResume = worker.nbCalls;
+        clock.advance(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        await lifecycle.waitUntilIdle();
+        expect(worker.nbCalls).toBe(nbCallsAfterResume);
+        expect(activity.getSnapshot().wait).toBeNull();
+    });
+
+    it('a closing background window stops the worker after the running unit and reports the window', async () => {
+        const clock = new ManualClock();
+        buildLifecycle(clock);
+        // every asr window transcription lasts what the test advances: the
+        // pass holds on its first duty-cycle pause
+        engine.onWindowTranscribed = () => {
+            clock.advance(20_000);
+        };
+        const hold = clock.whenHolding();
+        lifecycle.start();
+        const held = await hold;
+        // the window opens while the pass holds, then at least one unit
+        // processes inside it; the counting covers the drain: the interrupted
+        // unit belongs to the window too
+        backgroundFeed.notifyWindowOpened();
+        let nbUnitsWhileOpen = 0;
+        const countWhileOpen = lifecycle.onProcessingFinished((nbUnits: number) => {
+            nbUnitsWhileOpen += nbUnits;
+        });
+        const nextHold = clock.whenHolding();
+        clock.advance(20_000);
+        await nextHold;
+        // the window closes mid-hold: the finished units count for the window,
+        // the unit still in flight settles after the pause and replays later
+        backgroundFeed.notifyWindowClosing();
+        engine.onWindowTranscribed = null;
+        await lifecycle.waitUntilIdle();
+        countWhileOpen();
+        expect(worker.maxActive).toBe(1);
+
+        // the reopening resumes over the checkpointed cursors
+        backgroundFeed.notifyWindowOpened();
+        lifecycle.enqueueEncounter(encounters[0]);
+        await lifecycle.waitUntilIdle();
+        for (const encounter of encounters) {
+            expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+            const windowIndexes = await windowIndexesOf(encounter);
+            expect(windowIndexes.length).toBeGreaterThan(0);
+        }
+
+        const reports = windowJournal.clearReports();
+        expect(reports.length).toBe(1);
+        expect(reports[0].source).toBe(BackgroundProcessingSource.SessionEnded);
+        // one report = every unit finished from the opening to the idle: the
+        // passes inside the window and the interrupted unit alike
+        expect(reports[0].nbUnits).toBe(nbUnitsWhileOpen);
+        expect(reports[0].nbUnits).toBeGreaterThan(0);
+        expect(reports[0].durationMs).toBeGreaterThan(0);
     });
 
     it('an installer notification resets the backoff and cancels the scheduled timer', async () => {

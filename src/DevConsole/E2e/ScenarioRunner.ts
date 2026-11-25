@@ -14,7 +14,7 @@ import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry'
 import { ModelInstallationFeed } from '@/InferenceModel';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { EncounterProcessingStatus, PipelineActivity, PipelineLifecycle, ThermalStatus, WaitReason } from '@/Pipeline';
+import { EncounterProcessingStatus, PipelineActivity, PipelineLifecycle, ProcessingWindowJournal, ThermalStatus, WaitReason } from '@/Pipeline';
 import type { PipelineActivitySnapshot } from '@/Pipeline';
 import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -79,6 +79,7 @@ export class ScenarioRunner {
         private readonly queueItemRepository: QueueItemRepository,
         private readonly purge: E2eEncounterPurge,
         private readonly decodeJournal: AsrDecodeJournal,
+        private readonly windowJournal: ProcessingWindowJournal,
         private readonly logger: AppLogger,
     ) {}
 
@@ -320,6 +321,7 @@ export class ScenarioRunner {
             );
             runDirectory.recordMetric('scenario_wall_ms', Date.now() - startedAtMs, 'ms');
             this.writeDecodeMetrics(runDirectory);
+            this.writeWindowMetrics(runDirectory);
             await runDirectory.close(result);
             this.logger.info('[ScenarioRunner] scenario done', {
                 scenario,
@@ -365,6 +367,17 @@ export class ScenarioRunner {
             if (report.runtimeThreadCount != null) {
                 runDirectory.recordMetric('runtime_nb_threads', report.runtimeThreadCount, 'count', { platform, model: report.modelName });
             }
+        }
+    }
+
+    /** Persists the background-processing windows the lifecycle closed during
+     * this run: the source, the duration and the units finished inside each. */
+    private writeWindowMetrics(runDirectory: ScenarioRunDirectory): void {
+        const platform = Platform.OS;
+        for (const report of this.windowJournal.clearReports()) {
+            const labels = { platform, source: report.source };
+            runDirectory.recordMetric('background_window_ms', report.durationMs, 'ms', labels);
+            runDirectory.recordMetric('background_window_units', report.nbUnits, 'count', labels);
         }
     }
 
@@ -562,6 +575,7 @@ Container.register(
             Container.get(QueueItemRepository),
             Container.get(E2eEncounterPurge),
             Container.get(AsrDecodeJournal),
+            Container.get(ProcessingWindowJournal),
             Container.get(AppLogger),
         ),
 );
