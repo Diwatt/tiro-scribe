@@ -147,7 +147,7 @@ export class AsrStep implements Step {
             window.getWindowIndex(),
             turns,
         );
-        this.decodeJournal.record(
+        this.decodeJournal.add(
             new AsrWindowDecodeReport(
                 encounter.getUuid(),
                 window.getWindowIndex(),
