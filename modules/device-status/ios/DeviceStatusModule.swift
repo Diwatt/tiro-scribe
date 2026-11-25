@@ -17,7 +17,7 @@ import ExpoModulesCore
  * READING: the ModuleDefinition body is Expo's declarative DSL and delegates
  * only; every behavior lives in the private methods below it.
  */
-class DeviceStatusModule: Module {
+public class DeviceStatusModule: Module {
     private static let LEVEL_CHANGED_EVENT = "onThermalStatusLevelChanged"
     private static let NOMINAL = 0
 
@@ -26,7 +26,7 @@ class DeviceStatusModule: Module {
     private var memoryPort: DeviceMemoryPortProtocol?
     private let changeTracker = ThermalLevelChangeTracker()
 
-    override func definition() -> ModuleDefinition {
+    public func definition() -> ModuleDefinition {
         Name("DeviceStatus")
         Events(Self.LEVEL_CHANGED_EVENT)
 
