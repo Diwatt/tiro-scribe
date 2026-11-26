@@ -15,6 +15,8 @@ import { join } from 'node:path';
 import { MikroORM, SqliteDriver } from '@mikro-orm/sql';
 import { ExpoDialect } from 'kysely-expo';
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { Container } from '@/Core/Container';
+import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
 import { Therapist } from '@/Entity';
 import { ENTITY_CLASSES } from '@/Entity';
 
@@ -73,6 +75,8 @@ describe('kysely-expo durability (real SQLite via node:sqlite)', () => {
             allowGlobalContext: true,
         });
         await orm.schema.update();
+        // the repositories write through the queue: its fork is this test's orm
+        Container.register(DatabaseWriteQueue, () => new DatabaseWriteQueue(() => orm.em.fork()));
         return orm;
     };
 
@@ -115,7 +119,18 @@ describe('kysely-expo durability (real SQLite via node:sqlite)', () => {
 
     it('commits an explicit em.transactional block that survives reopen', async () => {
         const orm = await initOrm(new NodeSqliteDatabase(databaseFile));
-        const created = await orm.em.transactional(async (em) => em.getRepository(Therapist).persist(new Therapist({ name: 'transactional' })));
+        const writeQueue = new DatabaseWriteQueue(() => orm.em.fork());
+        // the SchemaMigrator shape: the window writes through its own
+        // transaction em — a repository call here would park the connection
+        const created = await writeQueue.run((entityManager) =>
+            entityManager.transactional(async (transactionEntityManager) => {
+                const entity = new Therapist({ name: 'transactional' });
+                transactionEntityManager.persist(entity);
+                await transactionEntityManager.flush();
+
+                return entity;
+            }),
+        );
         await orm.close(true);
 
         const reopened = await initOrm(new NodeSqliteDatabase(databaseFile));
@@ -127,13 +142,17 @@ describe('kysely-expo durability (real SQLite via node:sqlite)', () => {
 
     it('rollback undoes the row written inside an aborted transaction', async () => {
         const orm = await initOrm(new NodeSqliteDatabase(databaseFile));
-        const created = await orm.em
-            .transactional(async (em) => {
-                const entity = await em.getRepository(Therapist).persist(new Therapist({ name: 'to-rollback' }));
-                throw new Error('abort on purpose');
-            })
+        const writeQueue = new DatabaseWriteQueue(() => orm.em.fork());
+        await writeQueue
+            .run((entityManager) =>
+                entityManager.transactional(async (transactionEntityManager) => {
+                    const entity = new Therapist({ name: 'to-rollback' });
+                    transactionEntityManager.persist(entity);
+                    await transactionEntityManager.flush();
+                    throw new Error('abort on purpose');
+                }),
+            )
             .catch(() => null);
-        void created;
         await orm.close(true);
 
         const reopened = await initOrm(new NodeSqliteDatabase(databaseFile));

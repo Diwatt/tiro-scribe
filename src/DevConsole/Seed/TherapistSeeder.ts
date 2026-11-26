@@ -5,6 +5,7 @@ import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { Therapist } from '@/Entity/Therapist';
 import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
+import { TherapistRepository } from '@/Repository/TherapistRepository';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
 import { TherapistAccount } from '@/Security/TherapistAccount';
@@ -48,7 +49,7 @@ export class TherapistSeeder {
         const biocode = await this.voiceCalibrator.generateBiocode(artifacts.masterKey, voiceSamples);
         therapist.setBiocode(biocode.projectedVector);
 
-        const repository = Database.getEntityManager().getRepository(Therapist);
+        const repository = Container.get(TherapistRepository);
         await repository.persist(therapist);
         await this.deleteOtherTherapists(therapist.uuid);
         await this.masterKeyVault.save(therapist.uuid, artifacts.masterKey);
@@ -66,7 +67,7 @@ export class TherapistSeeder {
 
     /** Lookups pick the single therapist: a stale one must not survive a re-seed. */
     private async deleteOtherTherapists(keptUuid: string): Promise<void> {
-        const repository = Database.getEntityManager().getRepository(Therapist);
+        const repository = Container.get(TherapistRepository);
         for (const other of await repository.findAll()) {
             if (other.uuid !== keptUuid) {
                 await repository.delete(other);

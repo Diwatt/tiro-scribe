@@ -1,6 +1,5 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Database } from '@/Database/Database';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
@@ -8,6 +7,9 @@ import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { Patient } from '@/Entity/Patient';
 import { QueueItem } from '@/Entity/QueueItem';
 import { StepKey } from '@/Entity/StepKey';
+import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { PatientRepository } from '@/Repository/PatientRepository';
+import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { SeededEncounter } from '../Data/SeededEncounter';
 import { FixtureException } from '../Exception/FixtureException';
 
@@ -35,10 +37,9 @@ export class EncounterSeeder {
             ExecutionMode.Background,
         );
 
-        const entityManager = Database.getEntityManager();
-        await entityManager.getRepository(Encounter).persist(encounter);
-        await entityManager.upsert(patient);
-        await entityManager.getRepository(QueueItem).persist(queueItem);
+        await Container.get(EncounterRepository).persist(encounter);
+        await Container.get(PatientRepository).persist(patient);
+        await Container.get(QueueItemRepository).persist(queueItem);
 
         this.logger.info('EncounterSeeder: encounter seeded', {
             encounterUuid: encounter.getUuid(),
