@@ -7,7 +7,7 @@ import type { PipelineTimings } from '../PipelineTimings';
 
 /**
  * RecordingCutter - the shared cut path of every pass: opens the encrypted
- * recording, decrypts and converts chunks, frames them into VAD windows and
+ * recording, decrypts and converts chunks, frames them into VAD segments and
  * hands out each CutPhrase the AudioCutter closes. Two lifecycles over the
  * same stack: cutAll() is the one-shot generator of the live passes (always
  * closed, even when the consumer stops early), open() is the open cut of

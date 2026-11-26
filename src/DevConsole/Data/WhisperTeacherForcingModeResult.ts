@@ -1,8 +1,8 @@
 import type { TimestampsMode } from '@/InferenceModel/Asr';
 import type { TimingStats } from './TimingStats';
-import type { WhisperTeacherForcingWindowResult } from './WhisperTeacherForcingWindowResult';
+import type { WhisperTeacherForcingSegmentResult } from './WhisperTeacherForcingSegmentResult';
 
-/** One timestamps mode across every window: wall time, RTF, per-method timings and token agreement. */
+/** One timestamps mode across every segment: wall time, RTF, per-method timings and token agreement. */
 export class WhisperTeacherForcingModeResult {
     private constructor(
         public readonly timestampsMode: TimestampsMode,
@@ -14,10 +14,10 @@ export class WhisperTeacherForcingModeResult {
         public readonly decodeStepStats: TimingStats,
         public readonly nbTokensMatched: number,
         public readonly nbTokensChecked: number,
-        public readonly windows: readonly WhisperTeacherForcingWindowResult[],
+        public readonly segments: readonly WhisperTeacherForcingSegmentResult[],
     ) {}
 
-    /** Derives the RTF and sums the token agreement over the windows. */
+    /** Derives the RTF and sums the token agreement over the segments. */
     public static create(
         timestampsMode: TimestampsMode,
         audioDurationMs: number,
@@ -25,7 +25,7 @@ export class WhisperTeacherForcingModeResult {
         encodeStats: TimingStats,
         crossKvFillStats: TimingStats,
         decodeStepStats: TimingStats,
-        windows: readonly WhisperTeacherForcingWindowResult[],
+        segments: readonly WhisperTeacherForcingSegmentResult[],
     ): WhisperTeacherForcingModeResult {
         return new WhisperTeacherForcingModeResult(
             timestampsMode,
@@ -35,9 +35,9 @@ export class WhisperTeacherForcingModeResult {
             encodeStats,
             crossKvFillStats,
             decodeStepStats,
-            windows.reduce((sum, window) => sum + window.nbTokensMatched, 0),
-            windows.reduce((sum, window) => sum + window.nbTokensChecked, 0),
-            windows,
+            segments.reduce((sum, segment) => sum + segment.nbTokensMatched, 0),
+            segments.reduce((sum, segment) => sum + segment.nbTokensChecked, 0),
+            segments,
         );
     }
 }

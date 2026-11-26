@@ -1,8 +1,8 @@
 /**
- * AsrWindow - one planned ASR window of the plan step: the [startMs, endMs)
- * stream slice one inference call consumes. Windows are emitted incrementally
+ * AsrSegment - one planned ASR segment of the plan step: the [startMs, endMs)
+ * stream slice one inference call consumes. Segments are emitted incrementally
  * while the vad card grows and are never rewritten afterwards (the prerequisite
- * of the live lot (e)); the unique (encounter, windowIndex) index is the
+ * of the live lot (e)); the unique (encounter, segmentIndex) index is the
  * replan idempotence key. Only in SQLCipher, keyed by encounter.
  */
 
@@ -12,15 +12,15 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
-import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { Encounter } from './Encounter';
 
 dayjs.extend(utc);
 
-const AsrWindowSchema = defineEntity({
-    name: 'AsrWindow',
-    tableName: 'asr_windows',
-    repository: () => AsrWindowRepository,
+const AsrSegmentSchema = defineEntity({
+    name: 'AsrSegment',
+    tableName: 'asr_segments',
+    repository: () => AsrSegmentRepository,
     properties: {
         uuid: p
             .uuid()
@@ -30,7 +30,7 @@ const AsrWindowSchema = defineEntity({
         createdAt: p.type(DayjsType).onCreate(() => dayjs.utc()),
         encounterId: p.manyToOne(Encounter).deleteRule('cascade').mapToPk(),
         /** Zero-based, contiguous per encounter — the asr step's cursor unit. */
-        windowIndex: p.integer(),
+        segmentIndex: p.integer(),
         startMs: p.integer(),
         endMs: p.integer(),
         updatedAt: p
@@ -38,23 +38,23 @@ const AsrWindowSchema = defineEntity({
             .onCreate(() => dayjs.utc())
             .onUpdate(() => dayjs.utc()),
     },
-    uniques: [{ properties: ['encounterId', 'windowIndex'] }],
+    uniques: [{ properties: ['encounterId', 'segmentIndex'] }],
 });
 
-export class AsrWindow extends AsrWindowSchema.class {
-    public constructor(data: Partial<AsrWindow> = {}) {
+export class AsrSegment extends AsrSegmentSchema.class {
+    public constructor(data: Partial<AsrSegment> = {}) {
         super();
         this.uuid = data.uuid ?? uuidv4();
         this.createdAt = data.createdAt ?? dayjs.utc();
         this.encounterId = data.encounterId ?? '';
-        this.windowIndex = data.windowIndex ?? 0;
+        this.segmentIndex = data.segmentIndex ?? 0;
         this.startMs = data.startMs ?? 0;
         this.endMs = data.endMs ?? 0;
         this.updatedAt = data.updatedAt ?? dayjs.utc();
     }
 
-    public static create(encounterId: string, windowIndex: number, startMs: number, endMs: number): AsrWindow {
-        return new AsrWindow({ encounterId, windowIndex, startMs, endMs });
+    public static create(encounterId: string, segmentIndex: number, startMs: number, endMs: number): AsrSegment {
+        return new AsrSegment({ encounterId, segmentIndex, startMs, endMs });
     }
 
     public getCreatedAt(): Dayjs {
@@ -81,9 +81,9 @@ export class AsrWindow extends AsrWindowSchema.class {
         return this.uuid;
     }
 
-    public getWindowIndex(): number {
-        return this.windowIndex;
+    public getSegmentIndex(): number {
+        return this.segmentIndex;
     }
 }
 
-AsrWindowSchema.setClass(AsrWindow);
+AsrSegmentSchema.setClass(AsrSegment);

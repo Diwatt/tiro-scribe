@@ -1,38 +1,38 @@
 import type { AudioCutterPolicy } from './AudioCutterPolicy';
-import type { AudioPhraseWindow } from './AudioPhraseWindow';
+import type { AudioPhraseFrame } from './AudioPhraseFrame';
 
 /**
  * AudioPhraseSplitPoint - where to split a spoken phrase that outgrew the frozen
  * ASR input: the quietest frame of the policy energy search tail, preferring
  * non-voiced frames (short internal pauses), never past the policy max phrase
- * and never inside the policy minimum cut tail. getNbWindowsBeforeCut returns
- * how many windows to commit before the cut.
+ * and never inside the policy minimum cut tail. getNbFramesBeforeCut returns
+ * how many segments to commit before the cut.
  */
 export class AudioPhraseSplitPoint {
-    private readonly minTailWindows: number;
-    private readonly nbMaxWindows: number;
-    private readonly searchWindows: number;
+    private readonly minTailFrames: number;
+    private readonly nbMaxFrames: number;
+    private readonly searchFrames: number;
 
     public constructor(
         private readonly policy: AudioCutterPolicy,
         private readonly sampleRateHz: number,
         private readonly windowSamples: number,
     ) {
-        this.searchWindows = Math.ceil(policy.energySearchMs / this.getWindowMs());
-        this.minTailWindows = Math.floor(policy.minCutTailMs / this.getWindowMs());
-        this.nbMaxWindows = Math.floor(this.toSamples(policy.maxRunMs) / windowSamples);
+        this.searchFrames = Math.ceil(policy.energySearchMs / this.getFrameMs());
+        this.minTailFrames = Math.floor(policy.minCutTailMs / this.getFrameMs());
+        this.nbMaxFrames = Math.floor(this.toSamples(policy.maxRunMs) / windowSamples);
     }
 
-    public getNbWindowsBeforeCut(storedWindows: readonly AudioPhraseWindow[]): number {
-        const nbWindows = Math.min(storedWindows.length, this.nbMaxWindows);
-        const searchStart = Math.max(this.minTailWindows, nbWindows - this.searchWindows);
+    public getNbFramesBeforeCut(storedFrames: readonly AudioPhraseFrame[]): number {
+        const nbFrames = Math.min(storedFrames.length, this.nbMaxFrames);
+        const searchStart = Math.max(this.minTailFrames, nbFrames - this.searchFrames);
 
-        let bestFrame = nbWindows - 1;
+        let bestFrame = nbFrames - 1;
         let bestScore = Number.POSITIVE_INFINITY;
-        for (let frame = searchStart; frame < nbWindows; frame += 1) {
+        for (let frame = searchStart; frame < nbFrames; frame += 1) {
             const score = this.policy.getFrameScore(
-                AudioPhraseSplitPoint.getRootMeanSquare(storedWindows[frame].samples),
-                storedWindows[frame].isVoiced,
+                AudioPhraseSplitPoint.getRootMeanSquare(storedFrames[frame].samples),
+                storedFrames[frame].isVoiced,
             );
             if (score < bestScore) {
                 bestScore = score;
@@ -43,7 +43,7 @@ export class AudioPhraseSplitPoint {
         return bestFrame + 1;
     }
 
-    private getWindowMs(): number {
+    private getFrameMs(): number {
         return (this.windowSamples / this.sampleRateHz) * 1000;
     }
 

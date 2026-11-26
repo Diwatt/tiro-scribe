@@ -4,7 +4,7 @@
  * Add a re-export here when you add a new custom repository.
  */
 
-export { AsrWindowRepository } from './AsrWindowRepository';
+export { AsrSegmentRepository } from './AsrSegmentRepository';
 export { DownloadQueueRepository } from './DownloadQueueRepository';
 export { EncounterRepository } from './EncounterRepository';
 export { PatientRepository } from './PatientRepository';

@@ -12,7 +12,7 @@ import type {
 import type { TeacherForcingSegment } from '../Data/TeacherForcingFixture';
 import { TimingStats } from '../Data/TimingStats';
 import { WhisperTeacherForcingModeResult } from '../Data/WhisperTeacherForcingModeResult';
-import { WhisperTeacherForcingWindowResult } from '../Data/WhisperTeacherForcingWindowResult';
+import { WhisperTeacherForcingSegmentResult } from '../Data/WhisperTeacherForcingSegmentResult';
 
 /**
  * Times the stateful Whisper turbo .pte pair (encode, fill_cross_kv, decode_step) by replaying reference token
@@ -78,15 +78,15 @@ export class WhisperTeacherForcedDecoder {
         this.decodeStepDurationsMs = [];
     }
 
-    public decodeWindow(
-        windowName: string,
+    public decodeSegment(
+        segmentName: string,
         waveform: Float32Array,
         segments: readonly TeacherForcingSegment[],
         mode: TimestampsMode,
-    ): WhisperTeacherForcingWindowResult {
+    ): WhisperTeacherForcingSegmentResult {
         if (waveform.length !== WhisperTeacherForcedDecoder.NB_WAVEFORM_SAMPLES) {
             throw new ExecuTorchException(
-                `Window '${windowName}' has ${waveform.length} samples, expected ${WhisperTeacherForcedDecoder.NB_WAVEFORM_SAMPLES}`,
+                `Segment '${segmentName}' has ${waveform.length} samples, expected ${WhisperTeacherForcedDecoder.NB_WAVEFORM_SAMPLES}`,
             );
         }
 
@@ -96,7 +96,7 @@ export class WhisperTeacherForcedDecoder {
                 : WhisperTeacherForcedDecoder.PROMPT_LENGTH_WITH_TIMESTAMPS;
         let nbDecodeSteps = 0;
         let nbTokensMatched = 0;
-        const windowEncodeDurationsMs: number[] = [];
+        const segmentEncodeDurationsMs: number[] = [];
         const waveformTensor = this.backend.createTensor(
             'float32',
             [WhisperTeacherForcedDecoder.NB_WAVEFORM_SAMPLES],
@@ -105,7 +105,7 @@ export class WhisperTeacherForcedDecoder {
 
         try {
             for (const segment of segments) {
-                windowEncodeDurationsMs.push(this.encode(segment.seek, waveformTensor));
+                segmentEncodeDurationsMs.push(this.encode(segment.seek, waveformTensor));
                 this.fillCrossKv();
 
                 const tokens = segment.tokens;
@@ -128,22 +128,22 @@ export class WhisperTeacherForcedDecoder {
             waveformTensor.dispose();
         }
 
-        return new WhisperTeacherForcingWindowResult(
-            windowName,
+        return new WhisperTeacherForcingSegmentResult(
+            segmentName,
             segments.length,
             segments.length,
             segments.length,
             nbDecodeSteps,
             nbTokensMatched,
             nbDecodeSteps,
-            TimingStats.fromDurations(windowEncodeDurationsMs),
+            TimingStats.fromDurations(segmentEncodeDurationsMs),
         );
     }
 
     public finishMode(
         mode: TimestampsMode,
         audioDurationMs: number,
-        windows: readonly WhisperTeacherForcingWindowResult[],
+        segments: readonly WhisperTeacherForcingSegmentResult[],
     ): WhisperTeacherForcingModeResult {
         const result = WhisperTeacherForcingModeResult.create(
             mode,
@@ -152,7 +152,7 @@ export class WhisperTeacherForcedDecoder {
             TimingStats.fromDurations(this.encodeDurationsMs),
             TimingStats.fromDurations(this.crossKvFillDurationsMs),
             TimingStats.fromDurations(this.decodeStepDurationsMs),
-            windows,
+            segments,
         );
         this.logger.debug('[WhisperTeacherForcedDecoder] mode done', {
             mode,
@@ -210,7 +210,7 @@ export class WhisperTeacherForcedDecoder {
         );
 
         const startedAtMs = performance.now();
-        // No output tensor: RNE would copy any declared output (~196 MB per window) back to JS.
+        // No output tensor: RNE would copy any declared output (~196 MB per segment) back to JS.
         this.requireStateProgram().execute(WhisperTeacherForcedDecoder.FILL_CROSS_KV_METHOD, [encodingsTensor], []);
         this.crossKvFillDurationsMs.push(performance.now() - startedAtMs);
 

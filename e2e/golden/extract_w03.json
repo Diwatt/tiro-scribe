@@ -1,18 +1,18 @@
 {
   "extractAudioMs": 64680,
-  "windows": [
+  "segments": [
     {
-      "window": 1,
+      "segment": 1,
       "startMs": 672,
       "endMs": 14144
     },
     {
-      "window": 2,
+      "segment": 2,
       "startMs": 14272,
       "endMs": 44256
     },
     {
-      "window": 3,
+      "segment": 3,
       "startMs": 44256,
       "endMs": 64672
     }

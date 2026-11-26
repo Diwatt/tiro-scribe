@@ -1,15 +1,15 @@
 /**
  * PipelineWorker tests: the claim/run/checkpoint loop over the real steps.
  * Orphan Running claims reset without consuming a retry; units are gated per
- * cursor (asr runs as soon as its window row exists, even with plan pending);
+ * cursor (asr runs as soon as its segment row exists, even with plan pending);
  * an item only completes when its upstream step completed; a failed unit
- * consumes one retry per attempt; and a mid-window kill resumes into the exact
+ * consumes one retry per attempt; and a mid-segment kill resumes into the exact
  * uninterrupted transcript, replaying the interrupted slot idempotently.
  */
 
 import { ENTITY_CLASSES } from '@/Entity';
 import { ModelUnavailableException } from '@/Exception';
-import { AsrWindow } from '@/Entity/AsrWindow';
+import { AsrSegment } from '@/Entity/AsrSegment';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
@@ -23,7 +23,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AsrDecodeJournal, AsrStep, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, UnitRunResult, VadStep, WindowingStep, PaceSettings, PaceRules, CooldownPause, ThermalAndPowerSaverSlowdown, ProcessingProfile } from '@/Pipeline';
+import { AsrDecodeJournal, AsrStep, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, UnitRunResult, VadStep, SegmentingStep, PaceSettings, PaceRules, CooldownPause, ThermalAndPowerSaverSlowdown, ProcessingProfile } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import { BudgetAnswer as BudgetAnswerClass, RefusedReason } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
@@ -34,7 +34,7 @@ import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { SecureRecorder } from 'secure-recorder';
@@ -45,7 +45,7 @@ import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
 import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { ManualClock, FakeDeviceStateReader, roomyMemory, nominalState } from '../ComputeBudget/ComputeBudgetTestHarness';
-import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from '../Step/StepTestHarness';
+import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
 import { UnitReport } from '@/Pipeline/ComputeBudget/Data/UnitReport';
 
@@ -58,7 +58,7 @@ jest.mock('secure-recorder', () => ({
 const mockReader = { current: null as StepTestReader | null };
 
 const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
-const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * WINDOW_MS;
+const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * SEGMENT_MS;
 const STREAM_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
 const ALL_WINDOW_TEXTS = Array.from({ length: 20 }, (_, index) => `turn ${index}`);
 
@@ -135,7 +135,7 @@ describe('PipelineWorker', () => {
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
-    let asrWindowRepository: AsrWindowRepository;
+    let asrSegmentRepository: AsrSegmentRepository;
 
     const itemOf = async (step: StepKey): Promise<QueueItem> => {
         const item = await queueItemRepository.findByEncounterAndStep(encounter.getUuid(), step);
@@ -148,8 +148,8 @@ describe('PipelineWorker', () => {
 
     const buildRealSteps = (): Step[] => [
         new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
-        new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
-        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrWindowRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
+        new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger()),
+        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
     ];
 
     const buildWorker = (extraSteps: readonly Step[] = [], clock: Clock = new ManualClock()): { worker: PipelineWorker; asrStep: AsrStep } => {
@@ -175,11 +175,11 @@ describe('PipelineWorker', () => {
         };
     };
 
-    const persistedTurns = async (): Promise<Array<{ windowIndex: number; text: string; startMs: number; endMs: number }>> => {
+    const persistedTurns = async (): Promise<Array<{ segmentIndex: number; text: string; startMs: number; endMs: number }>> => {
         const row = await encounterRepository.findTranscriptionOf(encounter);
 
         return (row?.getSpeechTurns() ?? []).map((turn) => ({
-            windowIndex: turn.windowIndex,
+            segmentIndex: turn.segmentIndex,
             text: turn.text,
             startMs: turn.startTime,
             endMs: turn.endTime,
@@ -188,9 +188,9 @@ describe('PipelineWorker', () => {
 
     const resetPipelineState = async (): Promise<void> => {
         await orm.em.nativeDelete(SpokenPhrase, {});
-        await orm.em.nativeDelete(AsrWindow, {});
+        await orm.em.nativeDelete(AsrSegment, {});
         await orm.em.nativeDelete(Transcription, {});
-        for (const step of [StepKey.Vad, StepKey.Windowing, StepKey.Asr]) {
+        for (const step of [StepKey.Vad, StepKey.Segmenting, StepKey.Asr]) {
             const item = await itemOf(step);
             item.setStatus(QueueItemStatus.Pending);
             item.setProcessingOffset(0);
@@ -213,7 +213,7 @@ describe('PipelineWorker', () => {
         queueItemRepository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
-        asrWindowRepository = em.getRepository(AsrWindow) as unknown as AsrWindowRepository;
+        asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
         engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
         await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
         await em.flush();
@@ -273,7 +273,7 @@ describe('PipelineWorker', () => {
 
         loader.isAsrAvailable = true;
         clock.advance(held.durationMs); // the retry wait is over: the model loads and the processing completes
-        expect(await processed).toBe(6); // 1 vad slice unit + 1 windowing unit + 4 asr windows
+        expect(await processed).toBe(6); // 1 vad slice unit + 1 segmenting unit + 4 asr segments
         const completed = await itemOf(StepKey.Asr);
         expect(completed.getStatus()).toBe(QueueItemStatus.Completed);
         expect(completed.getNbRetries()).toBe(0);
@@ -311,7 +311,7 @@ describe('PipelineWorker', () => {
 
         loader.isVadAvailable = true;
         clock.advance(held.durationMs); // the retry wait is over: the model loads and the processing completes
-        expect(await processed).toBe(6); // 1 vad slice unit + 1 windowing unit + 4 asr windows
+        expect(await processed).toBe(6); // 1 vad slice unit + 1 segmenting unit + 4 asr segments
         const completed = await itemOf(StepKey.Vad);
         expect(completed.getStatus()).toBe(QueueItemStatus.Completed);
         expect(completed.getNbRetries()).toBe(0);
@@ -322,21 +322,21 @@ describe('PipelineWorker', () => {
 
         const nbUnits = await worker.processPending();
 
-        expect(nbUnits).toBe(6); // 1 vad slice unit (the stream fits one slice) + 1 windowing unit (all fixed windows) + 4 asr windows
+        expect(nbUnits).toBe(6); // 1 vad slice unit (the stream fits one slice) + 1 segmenting unit (all fixed segments) + 4 asr segments
         const vad = await itemOf(StepKey.Vad);
-        const plan = await itemOf(StepKey.Windowing);
+        const plan = await itemOf(StepKey.Segmenting);
         const asr = await itemOf(StepKey.Asr);
         expect(vad.getStatus()).toBe(QueueItemStatus.Completed);
         expect(plan.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(vad.getModelVersion()).toBe(VadStep.MODEL_VERSION);
-        expect(plan.getModelVersion()).toBe(WindowingStep.MODEL_VERSION);
+        expect(plan.getModelVersion()).toBe(SegmentingStep.MODEL_VERSION);
         expect(asr.getModelVersion()).toBe(AsrStep.MODEL_VERSION);
 
-        const windows = await asrWindowRepository.findByEncounter(encounter.getUuid());
+        const segments = await asrSegmentRepository.findByEncounter(encounter.getUuid());
         const turns = await persistedTurns();
-        expect(windows.length).toBeGreaterThan(0);
-        expect(turns.map((turn) => turn.windowIndex)).toEqual(windows.map((window) => window.getWindowIndex()));
+        expect(segments.length).toBeGreaterThan(0);
+        expect(turns.map((turn) => turn.segmentIndex)).toEqual(segments.map((segment) => segment.getSegmentIndex()));
     });
 
     it('resets an orphan Running claim without consuming a retry, then runs the unit', async () => {
@@ -373,7 +373,7 @@ describe('PipelineWorker', () => {
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
         vad.setProcessingOffset(STREAM_DURATION_MS);
-        await orm.em.persist(AsrWindow.create(encounter.getUuid(), 0, 0, 1000));
+        await orm.em.persist(AsrSegment.create(encounter.getUuid(), 0, 0, 1000));
         await orm.em.flush();
 
         // the error propagates to the loop (which logs it): no silent dead pipeline
@@ -385,48 +385,48 @@ describe('PipelineWorker', () => {
         expect(asr.getErrorMessage()).toBe('');
     });
 
-    it('runs the asr unit as soon as its window exists at the cursor, without waiting for the windowing step', async () => {
+    it('runs the asr unit as soon as its segment exists at the cursor, without waiting for the segmenting step', async () => {
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
         vad.setProcessingOffset(STREAM_DURATION_MS);
-        await orm.em.persist(AsrWindow.create(encounter.getUuid(), 0, 0, 1000));
+        await orm.em.persist(AsrSegment.create(encounter.getUuid(), 0, 0, 1000));
         await orm.em.flush();
 
         const nbUnits = await buildWorker().worker.processPending();
 
-        // only the asr unit ran: the windowing step closed without a unit (the
-        // vad produced no phrase and never will), then the asr ran on its window
+        // only the asr unit ran: the segmenting step closed without a unit (the
+        // vad produced no phrase and never will), then the asr ran on its segment
         // and closed on the same pass - the truncated chain ends fully done
         expect(nbUnits).toBe(1);
-        const plan = await itemOf(StepKey.Windowing);
+        const plan = await itemOf(StepKey.Segmenting);
         const asr = await itemOf(StepKey.Asr);
         expect(plan.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getProcessingOffset()).toBe(1);
         expect(asr.getErrorMessage()).toBe('');
-        expect((await persistedTurns()).map((turn) => turn.windowIndex)).toEqual([0]);
+        expect((await persistedTurns()).map((turn) => turn.segmentIndex)).toEqual([0]);
     });
 
-    it('consults the budget once per asr window: three gentle windows grant three times and owe three pauses', async () => {
-        // the vad and windowing steps are already done: exactly three windows to transcribe
-        const windowsMs = [[0, 1000], [1000, 2000], [2000, 3000]] as const;
-        for (const [index, [startMs, endMs]] of windowsMs.entries()) {
-            await orm.em.persist(AsrWindow.create(encounter.getUuid(), index, startMs, endMs));
+    it('consults the budget once per asr segment: three gentle segments grant three times and owe three pauses', async () => {
+        // the vad and segmenting steps are already done: exactly three segments to transcribe
+        const segmentsMs = [[0, 1000], [1000, 2000], [2000, 3000]] as const;
+        for (const [index, [startMs, endMs]] of segmentsMs.entries()) {
+            await orm.em.persist(AsrSegment.create(encounter.getUuid(), index, startMs, endMs));
             await orm.em.persist(SpokenPhrase.create(encounter.getUuid(), startMs, endMs, VadStep.MODEL_VERSION));
         }
         const vadItem = await itemOf(StepKey.Vad);
         vadItem.setStatus(QueueItemStatus.Completed);
         vadItem.setProcessingOffset(STREAM_DURATION_MS);
-        const planItem = await itemOf(StepKey.Windowing);
+        const planItem = await itemOf(StepKey.Segmenting);
         planItem.setStatus(QueueItemStatus.Completed);
-        planItem.setProcessingOffset(windowsMs.length);
+        planItem.setProcessingOffset(segmentsMs.length);
         await orm.em.flush();
 
         const unitMs = 20000;
         const clock = new ManualClock();
-        // each window transcription lasts exactly what the test advances: a
+        // each segment transcription lasts exactly what the test advances: a
         // 20 s unit in Gentle owes its full duration back as a pause
-        engineRef.current.onWindowTranscribed = () => {
+        engineRef.current.onSegmentTranscribed = () => {
             clock.advance(unitMs);
         };
         const budget = new CountingBudget(
@@ -442,19 +442,19 @@ describe('PipelineWorker', () => {
         const processed = worker.processPending();
         const first = await firstHold;
         const secondHold = clock.whenHolding();
-        clock.advance(first.durationMs); // the first window's pause is paid
+        clock.advance(first.durationMs); // the first segment's pause is paid
         const second = await secondHold;
-        clock.advance(second.durationMs); // the second window's pause is paid
+        clock.advance(second.durationMs); // the second segment's pause is paid
         const nbUnits = await processed;
 
-        // one budget call per window: the duty cycle consults the device between
-        // windows, and a waiting answer hands the claim back so the next pick
+        // one budget call per segment: the duty cycle consults the device between
+        // segments, and a waiting answer hands the claim back so the next pick
         // can run again
         expect(nbUnits).toBe(3);
         expect(budget.nbSettlesPerStep.get(StepKey.Asr)).toBe(3);
         expect(await persistedTurns()).toHaveLength(3);
-        // every window in Gentle owes its full duration back: two pauses were
-        // paid between the windows, the third stays owed for the next pass
+        // every segment in Gentle owes its full duration back: two pauses were
+        // paid between the segments, the third stays owed for the next pass
         expect([first, second].map((sleep) => sleep.durationMs)).toEqual([unitMs, unitMs]);
         expect(clock.getPendingSleeps()).toEqual([]);
     });
@@ -468,7 +468,7 @@ describe('PipelineWorker', () => {
         expect(spyStep.nbReleaseCalls).toBe(1);
     });
 
-    it('completes the asr item only once its upstream windowing step completed', async () => {
+    it('completes the asr item only once its upstream segmenting step completed', async () => {
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
         vad.setProcessingOffset(1000);
@@ -477,7 +477,7 @@ describe('PipelineWorker', () => {
 
         await buildWorker().worker.processPending();
 
-        expect((await itemOf(StepKey.Windowing)).getStatus()).toBe(QueueItemStatus.Completed);
+        expect((await itemOf(StepKey.Segmenting)).getStatus()).toBe(QueueItemStatus.Completed);
         const asr = await itemOf(StepKey.Asr);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getProcessingOffset()).toBe(1);
@@ -485,7 +485,7 @@ describe('PipelineWorker', () => {
 
     it('completes a chain starved of upstream output without spending a unit, as a truncated recording needs', async () => {
         // the 2e96b934 shape: the vad consumed a stream shorter than the declared
-        // duration (silence only), zero phrases came out, and windowing and asr
+        // duration (silence only), zero phrases came out, and segmenting and asr
         // must close instead of starving the home counter forever
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
@@ -495,14 +495,14 @@ describe('PipelineWorker', () => {
         const nbUnits = await buildWorker().worker.processPending();
 
         expect(nbUnits).toBe(0);
-        expect((await itemOf(StepKey.Windowing)).getStatus()).toBe(QueueItemStatus.Completed);
+        expect((await itemOf(StepKey.Segmenting)).getStatus()).toBe(QueueItemStatus.Completed);
         expect((await itemOf(StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
         expect(await persistedTurns()).toHaveLength(0);
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
     });
 
     it('never closes a downstream item without a unit when its upstream produced input', async () => {
-        // a finished vad with a non-empty phrase map is live input: windowing
+        // a finished vad with a non-empty phrase map is live input: segmenting
         // must RUN its planning unit, not be closed at a zero cursor
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
@@ -513,7 +513,7 @@ describe('PipelineWorker', () => {
         const nbUnits = await buildWorker().worker.processPending();
 
         expect(nbUnits).toBe(2);
-        const plan = await itemOf(StepKey.Windowing);
+        const plan = await itemOf(StepKey.Segmenting);
         expect(plan.getStatus()).toBe(QueueItemStatus.Completed);
         expect(plan.getProcessingOffset()).toBe(1);
         const asr = await itemOf(StepKey.Asr);
@@ -523,7 +523,7 @@ describe('PipelineWorker', () => {
     });
 
     it('keeps a downstream item pending while its upstream step has not completed', async () => {
-        const planItem = await itemOf(StepKey.Windowing);
+        const planItem = await itemOf(StepKey.Segmenting);
         planItem.setPriority(QueueItem.DEFAULT_PRIORITY + 1); // picked before its still-pending vad upstream
         await orm.em.flush();
         const refusingBudget = {
@@ -543,9 +543,9 @@ describe('PipelineWorker', () => {
 
         await worker.processPending();
 
-        // the starved-closure guard held: windowing stayed pending behind its
+        // the starved-closure guard held: segmenting stayed pending behind its
         // upstream, and the refused vad claim went back to pending
-        expect((await itemOf(StepKey.Windowing)).getStatus()).toBe(QueueItemStatus.Pending);
+        expect((await itemOf(StepKey.Segmenting)).getStatus()).toBe(QueueItemStatus.Pending);
         expect((await itemOf(StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
     });
 
@@ -561,8 +561,8 @@ describe('PipelineWorker', () => {
         const asr = await itemOf(StepKey.Asr);
         expect(asr.getStatus()).toBe(QueueItemStatus.Failed);
         expect(asr.getNbRetries()).toBe(3);
-        expect(asr.getErrorMessage()).toBe('engine killed mid-window');
-        // the first window never checkpointed: nothing was transcribed, the cursor did not move
+        expect(asr.getErrorMessage()).toBe('engine killed mid-segment');
+        // the first segment never checkpointed: nothing was transcribed, the cursor did not move
         expect(asr.getProcessingOffset()).toBe(0);
         expect(await persistedTurns()).toEqual([]);
     });
@@ -612,7 +612,7 @@ describe('PipelineWorker', () => {
         expect(await persistedTurns()).toEqual(expectedTurns);
     });
 
-    it('ends with the exact uninterrupted transcript after a mid-window kill and resume', async () => {
+    it('ends with the exact uninterrupted transcript after a mid-segment kill and resume', async () => {
         // reference: the full uninterrupted pass
         await buildWorker().worker.processPending();
         const expected = await persistedTurns();
@@ -621,7 +621,7 @@ describe('PipelineWorker', () => {
         await resetPipelineState();
 
         // killed run: the process dies inside the asr unit before anything was
-        // checkpointed. The crashed pass carries only vad and windowing - the
+        // checkpointed. The crashed pass carries only vad and segmenting - the
         // asr step is not in its graph, so the asr item stays exactly as the
         // dead process left it (no requestStop, no clean exit: a crash)
         const killedEngine = new StepTestEngine(ALL_WINDOW_TEXTS);
@@ -629,7 +629,7 @@ describe('PipelineWorker', () => {
         engineRef.current = killedEngine;
         const steps = buildRealSteps();
         const killed = new PipelineWorker(
-            new StepGraph([steps[0] as VadStep, steps[1] as WindowingStep]),
+            new StepGraph([steps[0] as VadStep, steps[1] as SegmentingStep]),
             queueItemRepository,
             encounterRepository,
             new ComputeBudget(
@@ -657,7 +657,7 @@ describe('PipelineWorker', () => {
                 ReservedModels.create(new Map([[Whisper.CAPABILITY, killedEngine]])),
                 new AbortController().signal,
             ),
-        ).rejects.toThrow('engine killed mid-window');
+        ).rejects.toThrow('engine killed mid-segment');
 
         expect(asr.getStatus()).toBe(QueueItemStatus.Running);
         // the interrupted unit persists nothing
@@ -676,14 +676,14 @@ describe('PipelineWorker', () => {
         expect(resumed.getNbRetries()).toBe(0);
         expect(resumed.getErrorMessage()).toBe('');
         expect(await persistedTurns()).toEqual(expected);
-        // the killed engine never transcribed a window; the resume re-ran them all
+        // the killed engine never transcribed a segment; the resume re-ran them all
         expect(killedEngine.calls).toHaveLength(0);
         expect(resumeEngine.calls).toHaveLength(expected.length);
     });
 
     describe('already-transcribed encounter (the pre-pipeline phone)', () => {
         const seedExistingTranscript = async (): Promise<void> => {
-            // A whole-stream transcript from before the pipeline: the stored JSON carries no windowIndex key.
+            // A whole-stream transcript from before the pipeline: the stored JSON carries no segmentIndex key.
             const existingTurns = [
                 { id: 'turn-1', startTime: 0, endTime: 1200, text: 'ancient turn one', speakerLabel: 'unattributed', confidence: 0.9 },
                 { id: 'turn-2', startTime: 1300, endTime: 2600, text: 'ancient turn two', speakerLabel: 'unattributed', confidence: 0.9 },
@@ -708,7 +708,7 @@ describe('PipelineWorker', () => {
 
             await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
 
-            for (const step of [StepKey.Vad, StepKey.Windowing, StepKey.Asr]) {
+            for (const step of [StepKey.Vad, StepKey.Segmenting, StepKey.Asr]) {
                 const item = await itemOf(step);
                 expect(item.getStatus()).toBe(QueueItemStatus.Completed);
                 expect(item.getModelVersion()).toBe('whisper-large-v3-turbo-int8@8da8w-v2');
@@ -731,7 +731,7 @@ describe('PipelineWorker', () => {
 
             // The chain produced nothing: the whole chain is rewound, the existing
             // transcript row is gone (the asr clearOutput), the steps re-run from zero.
-            for (const step of [StepKey.Vad, StepKey.Windowing, StepKey.Asr]) {
+            for (const step of [StepKey.Vad, StepKey.Segmenting, StepKey.Asr]) {
                 const item = await itemOf(step);
                 expect(item.getStatus()).toBe(QueueItemStatus.Pending);
                 expect(item.getProcessingOffset()).toBe(0);
@@ -744,8 +744,8 @@ describe('PipelineWorker', () => {
             const turns = await persistedTurns();
             expect(turns.length).toBeGreaterThan(0);
             for (const turn of turns) {
-                expect(turn.windowIndex).not.toBeNull();
-                expect(turn.windowIndex).toBeDefined();
+                expect(turn.segmentIndex).not.toBeNull();
+                expect(turn.segmentIndex).toBeDefined();
             }
             expect((await itemOf(StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
         });

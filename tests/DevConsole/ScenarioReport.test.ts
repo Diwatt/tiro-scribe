@@ -23,8 +23,8 @@ describe(ScenarioReport, () => {
             E2eScenario.ThermalWait,
             [
                 new AssertionResult('ok', true, 'fine'),
-                new AssertionResult('nbWindows', false, 'expected 3, found 2'),
-                new AssertionResult('windowBounds', false, 'w3: missing'),
+                new AssertionResult('nbSegments', false, 'expected 3, found 2'),
+                new AssertionResult('segmentBounds', false, 's3: missing'),
             ],
             '/run',
         );
@@ -32,7 +32,7 @@ describe(ScenarioReport, () => {
         const report = ScenarioReport.fromResult(E2eScenario.ThermalWait, result);
 
         expect(report.isPassed).toBe(false);
-        expect(report.detail).toBe('nbWindows: expected 3, found 2 | windowBounds: w3: missing');
+        expect(report.detail).toBe('nbSegments: expected 3, found 2 | segmentBounds: s3: missing');
     });
 
     it('fromError reports a failure with the message and no run directory', () => {

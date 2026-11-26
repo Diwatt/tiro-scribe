@@ -26,7 +26,7 @@ export class DevConsoleTab {
         new DevConsoleTab(
             DevConsoleTabKey.E2e,
             'E2E',
-            'E2E scenarios on the real pipeline: synthetic microphone, golden windows and transcripts, faked device state',
+            'E2E scenarios on the real pipeline: synthetic microphone, golden segments and transcripts, faked device state',
         ),
     ];
 

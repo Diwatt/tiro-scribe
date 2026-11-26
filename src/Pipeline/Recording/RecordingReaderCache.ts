@@ -5,7 +5,7 @@ import { RecordingSampleReader } from './RecordingSampleReader';
 /**
  * RecordingReaderCache - the recording reader of one pipeline pass, held
  * open across units and tied to ONE encounter: a unit of another encounter, or
- * a window behind the read position, closes the held reader and the next
+ * a segment behind the read position, closes the held reader and the next
  * open restarts that encounter's recording from its beginning - the reader
  * never rewinds. The encounter binding lives in this one object, so no caller
  * keeps a reader/key pair coherent by hand.

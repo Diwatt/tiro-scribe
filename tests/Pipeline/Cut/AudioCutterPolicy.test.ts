@@ -3,7 +3,7 @@ import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
 
 describe('AudioCutterPolicy', () => {
     describe('forAsr', () => {
-        it('should build the v3 defaults scaled to the given ASR input window', () => {
+        it('should build the v3 defaults scaled to the given ASR input segment', () => {
             const policy = AudioCutterPolicy.createForAsr(30000);
 
             expect(policy.maxRunMs).toBe(30000);
@@ -46,11 +46,11 @@ describe('AudioCutterPolicy', () => {
     });
 
     describe('validation', () => {
-        it('should reject a non positive minimum window', () => {
+        it('should reject a non positive minimum segment', () => {
             expect(() => AudioCutterPolicy.createForAsr(0)).toThrow(PipelineException);
         });
 
-        it('should reject a max window below the minimum window', () => {
+        it('should reject a max segment below the minimum segment', () => {
             expect(() => AudioCutterPolicy.createForAsr(4000)).toThrow(PipelineException);
         });
 

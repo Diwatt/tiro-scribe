@@ -65,7 +65,7 @@ export class EncounterScreenState {
             const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
             const speechTurns = transcription?.getSpeechTurns() ?? [];
             // The queue decides the state, never the presence of a transcript
-            // row: the asr step writes it window by window.
+            // row: the asr step writes it segment by segment.
             const queueItems = await this.queueItemRepository.findByEncounter(uuid);
             const queueStatus = EncounterProcessingStatus.fromQueueItems(queueItems).kind;
 

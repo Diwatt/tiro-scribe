@@ -6,7 +6,7 @@
 
 import type { AppLogger } from '@/Core/AppLogger';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import {
     ActivityPhase,
     ActivityUnit,
@@ -49,8 +49,8 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
 const makeQueueRepository = (): QueueItemRepository =>
     ({ find: jest.fn().mockRejectedValue(new Error('the database is not open yet')) }) as unknown as QueueItemRepository;
 
-const makeAsrWindowRepository = (nbWindows: number): AsrWindowRepository =>
-    ({ countForEncounter: jest.fn().mockResolvedValue(nbWindows) }) as unknown as AsrWindowRepository;
+const makeAsrSegmentRepository = (nbSegments: number): AsrSegmentRepository =>
+    ({ countForEncounter: jest.fn().mockResolvedValue(nbSegments) }) as unknown as AsrSegmentRepository;
 
 const pumpMicrotasks = async (): Promise<void> => {
     for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -61,7 +61,7 @@ const pumpMicrotasks = async (): Promise<void> => {
 describe('DevOverlayState', () => {
     it('adapts a pipeline activity write into its display snapshot', async () => {
         const activity = new PipelineActivity();
-        const state = new DevOverlayState(activity, () => makeQueueRepository(), () => makeAsrWindowRepository(8), makeLogger());
+        const state = new DevOverlayState(activity, () => makeQueueRepository(), () => makeAsrSegmentRepository(8), makeLogger());
 
         activity.setPhase(ActivityPhase.Processing);
         activity.setLastDeviceState(
@@ -73,12 +73,12 @@ describe('DevOverlayState', () => {
 
         const snapshot = state.snapshot$.get();
         expect(snapshot.activity.phase).toBe(ActivityPhase.Processing);
-        expect(snapshot.getUnitLabel()).toBe('Asr w2/8');
+        expect(snapshot.getUnitLabel()).toBe('Asr 2/8');
         expect(snapshot.getQueueLabel()).toBeNull(); // the database is closed: no counters yet
     });
 
     it('seeds the live battery and thermal readings once at construction', async () => {
-        const state = new DevOverlayState(new PipelineActivity(), () => makeQueueRepository(), () => makeAsrWindowRepository(0), makeLogger());
+        const state = new DevOverlayState(new PipelineActivity(), () => makeQueueRepository(), () => makeAsrSegmentRepository(0), makeLogger());
         await pumpMicrotasks();
 
         const snapshot = state.snapshot$.get();
@@ -90,7 +90,7 @@ describe('DevOverlayState', () => {
 
     it('publishes the wait the budget recorded', async () => {
         const activity = new PipelineActivity();
-        const state = new DevOverlayState(activity, () => makeQueueRepository(), () => makeAsrWindowRepository(8), makeLogger());
+        const state = new DevOverlayState(activity, () => makeQueueRepository(), () => makeAsrSegmentRepository(8), makeLogger());
 
         activity.setWait(new ActivityWait(WaitReason.CooldownPause, null, 1000, 20_000));
         activity.setPhase(ActivityPhase.Waiting);
@@ -102,7 +102,7 @@ describe('DevOverlayState', () => {
     });
 
     it('the enabled switch persists its value', async () => {
-        const state = new DevOverlayState(new PipelineActivity(), () => makeQueueRepository(), () => makeAsrWindowRepository(0), makeLogger());
+        const state = new DevOverlayState(new PipelineActivity(), () => makeQueueRepository(), () => makeAsrSegmentRepository(0), makeLogger());
 
         state.setEnabled(true);
         expect(state.isEnabled$.get()).toBe(true);

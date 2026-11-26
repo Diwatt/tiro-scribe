@@ -21,7 +21,7 @@ import type { Step } from './Step';
 
 /**
  * VadStep - the background vad pass: cuts the encrypted recording through the
- * exact production stack (VadWindowFramer + Silero VAD + AudioCutter) with the
+ * exact production stack (VadFramer + Silero VAD + AudioCutter) with the
  * cut held open across units (ResumableRecordingCut). One unit covers one audio
  * slice of unitSliceMs (~60 s, calibrated on device), persisting every run the
  * slice closed; the covered audio is the cursor. The cut belongs to ONE
@@ -197,7 +197,7 @@ Container.register(
     () =>
         new VadStep(
             Container.get(PcmSampleConverter),
-            AudioCutterPolicy.createForAsr(WhisperTranscriber.WINDOW_MS),
+            AudioCutterPolicy.createForAsr(WhisperTranscriber.SEGMENT_MS),
             Container.get(SpokenPhraseRepository),
             Container.get(EncounterRepository),
             Container.get(AppLogger),

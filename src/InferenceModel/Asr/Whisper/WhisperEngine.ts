@@ -15,13 +15,13 @@ import { WhisperTranscriber } from './WhisperTranscriber';
 
 /**
  * WhisperEngine – the production AsrEngine over the exported Whisper .pte
- * pair: it pads the handed audio up to the frozen 30 s window itself and
+ * pair: it pads the handed audio up to the frozen 30 s segment itself and
  * imposes the transcript language the caller hands down (never a free
  * detection). The identity is an instance property read by the caller from
  * the deployed bundle, never a class static.
  */
 export class WhisperEngine implements AsrEngine {
-    /** Longest audio a single transcribe accepts: the frozen 30 s window. */
+    /** Longest audio a single transcribe accepts: the frozen 30 s segment. */
     public static readonly MAX_AUDIO_MS = (WhisperModel.WAVEFORM_SAMPLES / AudioFormat.SAMPLE_RATE_HZ) * 1000;
 
     private transcriber: WhisperTranscriber | null = null;
@@ -65,7 +65,7 @@ export class WhisperEngine implements AsrEngine {
         const transcriber = this.requireTranscriber();
         const startedAtMs = Date.now();
         WhisperEngine.validateAudioLength(audio);
-        // the engine pads the handed audio up to the frozen window itself; the
+        // the engine pads the handed audio up to the frozen segment itself; the
         // segments already carry the token confidence the model measured
         const run = transcriber.transcribe(
             FixedLengthBuffer.fit(audio, WhisperModel.WAVEFORM_SAMPLES),

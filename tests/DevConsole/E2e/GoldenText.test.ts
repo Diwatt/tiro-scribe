@@ -34,11 +34,11 @@ describe(GoldenText, () => {
         mockedModule.contents.clear();
     });
 
-    it('parses the pushed text golden into expected window texts', () => {
+    it('parses the pushed text golden into expected segment texts', () => {
         const textGolden = GoldenText.parse(MINI_TEXT);
 
-        expect(textGolden.expectedTexts.map((window) => window.windowNumber)).toEqual([1, 2, 3]);
-        expect(textGolden.expectedTexts[1].text).toBe('Second window text.');
+        expect(textGolden.expectedTexts.map((segment) => segment.segmentNumber)).toEqual([1, 2, 3]);
+        expect(textGolden.expectedTexts[1].text).toBe('Second segment text.');
     });
 
     it('carries the sha256 of the parsed json and exposes it as a verdict assertion', () => {
@@ -53,7 +53,7 @@ describe(GoldenText, () => {
     });
 
     it('rejects a text golden that does not match the schema', () => {
-        expect(() => GoldenText.parse(JSON.stringify({ windows: [{ window: 'one', text: 'x' }] }))).toThrow();
+        expect(() => GoldenText.parse(JSON.stringify({ segments: [{ segment: 'one', text: 'x' }] }))).toThrow();
     });
 
     it('reads and parses the pushed file', async () => {
@@ -70,14 +70,14 @@ describe(GoldenText, () => {
 });
 
 describe(HumanTruth, () => {
-    it('parses the truth with the windowed-text schema', () => {
+    it('parses the truth with the segmented-text schema', () => {
         const truth = HumanTruth.parse(MINI_TEXT);
 
-        expect(truth.truthTexts.map((window) => window.windowNumber)).toEqual([1, 2, 3]);
-        expect(truth.truthTexts[2].text).toBe('Third window text.');
+        expect(truth.truthTexts.map((segment) => segment.segmentNumber)).toEqual([1, 2, 3]);
+        expect(truth.truthTexts[2].text).toBe('Third segment text.');
     });
 
     it('rejects a truth file that does not match the schema', () => {
-        expect(() => HumanTruth.parse(JSON.stringify({ windows: 'all of it' }))).toThrow();
+        expect(() => HumanTruth.parse(JSON.stringify({ segments: 'all of it' }))).toThrow();
     });
 });

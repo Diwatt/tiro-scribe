@@ -3,12 +3,12 @@ import { File } from 'expo-file-system';
 import { z } from 'zod';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
 import { AssertionResult } from './AssertionResult';
-import { ExpectedWindowBounds } from './ExpectedWindowBounds';
+import { ExpectedSegmentBounds } from './ExpectedSegmentBounds';
 
 type GoldenReferencePayload = z.infer<typeof GoldenReference.SCHEMA>;
 
 /**
- * Expected window bounds of the golden run, read from the JSON pushed by
+ * Expected segment bounds of the golden run, read from the JSON pushed by
  * scripts/PushGolden.ts. Bounds are bit-exact on every platform; the transcript
  * words live in the per-platform text golden (GoldenText) and the quality guard
  * scores against the human truth (HumanTruth).
@@ -16,17 +16,17 @@ type GoldenReferencePayload = z.infer<typeof GoldenReference.SCHEMA>;
 export class GoldenReference {
     public static readonly SCHEMA = z.object({
         extractAudioMs: z.number(),
-        windows: z.object({ window: z.number(), startMs: z.number(), endMs: z.number() }).array(),
+        segments: z.object({ segment: z.number(), startMs: z.number(), endMs: z.number() }).array(),
     });
 
     public readonly extractAudioMs: number;
-    public readonly expectedBounds: readonly ExpectedWindowBounds[];
+    public readonly expectedBounds: readonly ExpectedSegmentBounds[];
     public readonly sha256: string;
 
     private constructor(payload: GoldenReferencePayload, sha256: string) {
         this.extractAudioMs = payload.extractAudioMs;
         this.sha256 = sha256;
-        this.expectedBounds = payload.windows.map((row) => new ExpectedWindowBounds(row.window, row.startMs, row.endMs));
+        this.expectedBounds = payload.segments.map((row) => new ExpectedSegmentBounds(row.segment, row.startMs, row.endMs));
     }
 
     /** @throws {ZodError} When the JSON does not match the schema. */

@@ -1,8 +1,8 @@
 import { AssertionResult } from './AssertionResult';
-import type { WindowText } from './WindowText';
+import type { SegmentText } from './SegmentText';
 
 /**
- * Asserts each window's transcript equals the golden one. Whitespace is collapsed first: detokenization may join
+ * Asserts each segment's transcript equals the golden one. Whitespace is collapsed first: detokenization may join
  * tokens differently, only the words count.
  */
 export class TranscriptAssertion {
@@ -10,21 +10,21 @@ export class TranscriptAssertion {
     private static readonly MAX_QUOTED_LENGTH = 80;
 
     public constructor(
-        private readonly expected: readonly WindowText[],
-        private readonly actual: readonly WindowText[],
+        private readonly expected: readonly SegmentText[],
+        private readonly actual: readonly SegmentText[],
     ) {}
 
     public evaluate(): AssertionResult[] {
-        const actualByNumber = new Map(this.actual.map((window) => [window.windowNumber, window]));
+        const actualByNumber = new Map(this.actual.map((segment) => [segment.segmentNumber, segment]));
         const mismatches = this.expected
             .map((expected) => {
-                const actual = actualByNumber.get(expected.windowNumber);
+                const actual = actualByNumber.get(expected.segmentNumber);
                 if (actual == null) {
-                    return `w${expected.windowNumber}: missing from the run`;
+                    return `s${expected.segmentNumber}: missing from the run`;
                 }
                 if (TranscriptAssertion.normalize(expected.text) !== TranscriptAssertion.normalize(actual.text)) {
                     return (
-                        `w${expected.windowNumber}: expected "${TranscriptAssertion.truncate(expected.text)}"` +
+                        `s${expected.segmentNumber}: expected "${TranscriptAssertion.truncate(expected.text)}"` +
                         ` found "${TranscriptAssertion.truncate(actual.text)}"`
                     );
                 }
@@ -33,15 +33,15 @@ export class TranscriptAssertion {
             })
             .filter((mismatch) => mismatch != null);
         const unexpected = this.actual
-            .filter((actual) => !this.expected.some((expected) => expected.windowNumber === actual.windowNumber))
-            .map((actual) => `w${actual.windowNumber}: unexpected window`);
+            .filter((actual) => !this.expected.some((expected) => expected.segmentNumber === actual.segmentNumber))
+            .map((actual) => `s${actual.segmentNumber}: unexpected segment`);
         const failures = [...mismatches, ...unexpected];
 
         return [
             new AssertionResult(
                 'transcriptText',
                 failures.length === 0,
-                failures.length === 0 ? `all ${this.expected.length} window texts match` : failures.join('; '),
+                failures.length === 0 ? `all ${this.expected.length} segment texts match` : failures.join('; '),
             ),
         ];
     }

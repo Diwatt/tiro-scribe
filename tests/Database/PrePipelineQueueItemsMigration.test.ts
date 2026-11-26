@@ -71,7 +71,7 @@ const describePrePipelineBase = async () => {
          values ('encounter-1', '${LEGACY_TIMESTAMP}', '[]', 0, 'fr', 'recording', 'therapist-1', 2600, '${LEGACY_TIMESTAMP}')`,
     );
     // The legitimate data: a transcript of the pre-pipeline era (turns without a
-    // windowIndex key), produced by the same encounter whose queue items are purged.
+    // segmentIndex key), produced by the same encounter whose queue items are purged.
     await orm.schema.execute(
         `insert into transcriptions (uuid, encounter_id_uuid, model_name, model_version, speech_turns)
          values ('pre-pipeline-transcript-1', 'encounter-1', 'whisper-large-v3-turbo-int8', '8da8w-v2',
@@ -108,7 +108,7 @@ describe('PrePipelineQueueItemsMigration', () => {
         expect(updateSql).toContain('alter table `queue_items` add column `model_version`');
         expect(updateSql).toContain('alter table `queue_items` add column `execution_mode`');
         expect(updateSql).toContain('create table `spoken_phrases`');
-        expect(updateSql).toContain('create table `asr_windows`');
+        expect(updateSql).toContain('create table `asr_segments`');
 
         await orm.schema.update();
 
@@ -121,12 +121,12 @@ describe('PrePipelineQueueItemsMigration', () => {
         const storedTurns = JSON.parse(turnRows[0].speech_turns) as Array<Record<string, unknown>>;
         expect(storedTurns).toHaveLength(1);
         expect(storedTurns[0].text).toBe('ancient turn one');
-        expect(storedTurns[0].windowIndex).toBeUndefined();
+        expect(storedTurns[0].segmentIndex).toBeUndefined();
         expect(turnRows[0].model_name).toBe('whisper-large-v3-turbo-int8');
 
         const createdTables = await orm.em.execute(`select name from sqlite_master where type = 'table'`);
         expect(createdTables.map((table: Record<string, unknown>) => table.name)).toEqual(
-            expect.arrayContaining(['spoken_phrases', 'asr_windows']),
+            expect.arrayContaining(['spoken_phrases', 'asr_segments']),
         );
 
         const indexes = await orm.em.execute(
@@ -142,7 +142,7 @@ describe('PrePipelineQueueItemsMigration', () => {
         // next startup: StepQueue fills the missing steps in).
         const em = orm.em.fork();
         em.persist(
-            QueueItem.createForStep('encounter-1', '/audio/three.dat', StepKey.Windowing, CursorUnit.WindowIndex, ExecutionMode.Background),
+            QueueItem.createForStep('encounter-1', '/audio/three.dat', StepKey.Segmenting, CursorUnit.SegmentIndex, ExecutionMode.Background),
         );
         await em.flush();
 

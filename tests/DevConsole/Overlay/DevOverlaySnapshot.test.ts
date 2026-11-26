@@ -23,8 +23,8 @@ import { PhoneReading } from '@/DevConsole/Overlay/PhoneReading';
 const deviceState = (): DeviceState =>
     new DeviceState(ThermalStatus.Nominal, 0.2, false, true, false, 0.87, new DeviceMemory(3_000_000_000, 8_000_000_000, false));
 
-const snapshotOf = (activitySnapshot: PipelineActivitySnapshot, nbAsrWindows: number | null = null): DevOverlaySnapshot =>
-    new DevOverlaySnapshot(activitySnapshot, nbAsrWindows, PhoneReading.fromDeviceState(activitySnapshot.lastDeviceState), null);
+const snapshotOf = (activitySnapshot: PipelineActivitySnapshot, nbAsrSegments: number | null = null): DevOverlaySnapshot =>
+    new DevOverlaySnapshot(activitySnapshot, nbAsrSegments, PhoneReading.fromDeviceState(activitySnapshot.lastDeviceState), null);
 
 describe('DevOverlaySnapshot', () => {
     it('the idle case shows no unit, no wait and an unknown battery', () => {
@@ -41,7 +41,7 @@ describe('DevOverlaySnapshot', () => {
         expect(snapshot.getCooldownRemainingMs(0)).toBeNull();
     });
 
-    it('the running case formats the asr window progression, the battery and the memory', () => {
+    it('the running case formats the asr segment progression, the battery and the memory', () => {
         const activitySnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
             new ActivityUnit('enc-1', StepKey.Asr, 2),
@@ -52,7 +52,7 @@ describe('DevOverlaySnapshot', () => {
         );
         const snapshot = snapshotOf(activitySnapshot, 8);
 
-        expect(snapshot.getUnitLabel()).toBe('Asr w2/8');
+        expect(snapshot.getUnitLabel()).toBe('Asr 2/8');
         expect(snapshot.getPhaseLabel()).toBe('processing');
         expect(snapshot.getPaceLabel()).toBe('normal');
         expect(snapshot.getBatteryLabel()).toBe('87% ⚡');
@@ -61,7 +61,7 @@ describe('DevOverlaySnapshot', () => {
         expect(snapshot.getCooldownRemainingMs(999_999)).toBeNull();
     });
 
-    it('the vad unit formats as its stream position and the windowing unit as its index', () => {
+    it('the vad unit formats as its stream position and the segmenting unit as its index', () => {
         const vadSnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
             new ActivityUnit('enc-1', StepKey.Vad, 63_000),
@@ -70,9 +70,9 @@ describe('DevOverlaySnapshot', () => {
             deviceState(),
             1,
         );
-        const windowingSnapshot = new PipelineActivitySnapshot(
+        const segmentingSnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityUnit('enc-1', StepKey.Windowing, 3),
+            new ActivityUnit('enc-1', StepKey.Segmenting, 3),
             null,
             Pace.Gentle,
             deviceState(),
@@ -80,7 +80,7 @@ describe('DevOverlaySnapshot', () => {
         );
 
         expect(snapshotOf(vadSnapshot).getUnitLabel()).toBe('Vad 63s');
-        expect(snapshotOf(windowingSnapshot).getUnitLabel()).toBe('Windowing w3');
+        expect(snapshotOf(segmentingSnapshot).getUnitLabel()).toBe('Segmenting 3');
     });
 
     it('the waiting case formats the wait and its remaining cooldown', () => {

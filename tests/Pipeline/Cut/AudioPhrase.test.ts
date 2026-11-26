@@ -2,10 +2,10 @@
  * AudioPhrase Tests - ZOMBIE Methodology
  *
  * Z - Zero: a run never opened stores nothing and closes nothing
- * O - One: one opened window lands at its stream position
- * M - Many: padding windows and appends keep consecutive stream anchors
+ * O - One: one opened segment lands at its stream position
+ * M - Many: padding segments and appends keep consecutive stream anchors
  * B - Boundaries: cut at the silence frame minus the trailing padding,
- *     capped to the max window
+ *     capped to the max segment
  * I - Interfaces: geometry conversions (ms, samples) stay consistent
  * E - Exceptions: invalid constructor args
  */
@@ -19,7 +19,7 @@ import { AudioPhraseVoiceLog } from '../../../src/Pipeline/Cut/AudioPhraseVoiceL
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
-const WINDOW_MS = 32;
+const SEGMENT_MS = 32;
 const VOICED = 0.9;
 const SILENT = 0.05;
 const POLICY = AudioCutterPolicy.createForAsr(30000);
@@ -33,22 +33,22 @@ const makeRun = (policy: AudioCutterPolicy = POLICY): AudioPhrase =>
         SAMPLE_RATE_HZ,
     );
 
-const window = (value: number): Float32Array => {
+const segment = (value: number): Float32Array => {
     const samples = new Float32Array(WINDOW_SAMPLES);
     samples.fill(value);
 
     return samples;
 };
 
-const appendSilence = (run: AudioPhrase, nbWindows: number): void => {
-    for (let index = 0; index < nbWindows; index += 1) {
-        run.append(window(5), SILENT);
+const appendSilence = (run: AudioPhrase, nbFrames: number): void => {
+    for (let index = 0; index < nbFrames; index += 1) {
+        run.append(segment(5), SILENT);
     }
 };
 
-const appendVoiced = (run: AudioPhrase, nbWindows: number): void => {
-    for (let index = 0; index < nbWindows; index += 1) {
-        run.append(window(1), VOICED);
+const appendVoiced = (run: AudioPhrase, nbFrames: number): void => {
+    for (let index = 0; index < nbFrames; index += 1) {
+        run.append(segment(1), VOICED);
     }
 };
 
@@ -61,36 +61,36 @@ describe('AudioPhrase', () => {
         expect(run.flushAll()).toBeNull();
     });
 
-    it('lands the opened window at its stream position', () => {
+    it('lands the opened segment at its stream position', () => {
         const run = makeRun();
 
-        run.startAt(100 * WINDOW_SAMPLES, [], window(1), VOICED);
+        run.startAt(100 * WINDOW_SAMPLES, [], segment(1), VOICED);
 
         const input = run.flushAll();
-        expect(input?.startMs).toBe(100 * WINDOW_MS);
+        expect(input?.startMs).toBe(100 * SEGMENT_MS);
         expect(input?.getSamples().length).toBe(WINDOW_SAMPLES);
     });
 
     it('advances the stream anchor on every append', () => {
         const run = makeRun();
 
-        run.startAt(100 * WINDOW_SAMPLES, [], window(1), VOICED);
-        run.append(window(1), VOICED);
+        run.startAt(100 * WINDOW_SAMPLES, [], segment(1), VOICED);
+        run.append(segment(1), VOICED);
 
-        expect(run.getDurationMs()).toBe(2 * WINDOW_MS);
+        expect(run.getDurationMs()).toBe(2 * SEGMENT_MS);
         const input = run.flushAll();
-        expect(input?.endMs).toBe(102 * WINDOW_MS);
+        expect(input?.endMs).toBe(102 * SEGMENT_MS);
     });
 
-    it('stores the padding windows ahead of the opened window on the stream clock', () => {
+    it('stores the padding segments ahead of the opened segment on the stream clock', () => {
         const run = makeRun();
 
-        run.startAt(10 * WINDOW_SAMPLES, [window(7), window(8)], window(9), VOICED);
-        run.append(window(9), VOICED);
+        run.startAt(10 * WINDOW_SAMPLES, [segment(7), segment(8)], segment(9), VOICED);
+        run.append(segment(9), VOICED);
 
-        expect(run.getDurationMs()).toBe(4 * WINDOW_MS);
+        expect(run.getDurationMs()).toBe(4 * SEGMENT_MS);
         const input = run.flushAll();
-        expect(input?.startMs).toBe(8 * WINDOW_MS);
+        expect(input?.startMs).toBe(8 * SEGMENT_MS);
         expect(input?.getSamples()[0]).toBe(7);
         expect(input?.getSamples()[WINDOW_SAMPLES]).toBe(8);
         expect(input?.getSamples()[2 * WINDOW_SAMPLES]).toBe(9);
@@ -98,12 +98,12 @@ describe('AudioPhrase', () => {
 
     it('cuts at the silence frame minus the trailing padding and hands that padding back', () => {
         const run = makeRun();
-        run.startAt(100 * WINDOW_SAMPLES, [], window(1), VOICED);
+        run.startAt(100 * WINDOW_SAMPLES, [], segment(1), VOICED);
         appendSilence(run, 20);
 
         const input = run.cutAtLastSilence(2, POLICY.maxRunMs);
         expect(input?.getSamples().length).toBe(3 * WINDOW_SAMPLES);
-        expect(input?.startMs).toBe(100 * WINDOW_MS);
+        expect(input?.startMs).toBe(100 * SEGMENT_MS);
 
         const padding = run.closeForNextPhrase(2);
         expect(padding).toHaveLength(2);
@@ -112,32 +112,32 @@ describe('AudioPhrase', () => {
         expect(run.hasClosingGap()).toBe(false);
     });
 
-    it('never cuts past the max window even with a long silence trailing', () => {
+    it('never cuts past the max segment even with a long silence trailing', () => {
         const run = makeRun(SMALL_MAX_POLICY);
-        run.startAt(0, [], window(1), VOICED);
+        run.startAt(0, [], segment(1), VOICED);
         appendVoiced(run, 24);
         appendSilence(run, 16);
 
         const input = run.cutAtLastSilence(2, SMALL_MAX_POLICY.maxRunMs);
 
         expect(input?.getSamples().length).toBe(20 * WINDOW_SAMPLES);
-        expect(run.getDurationMs()).toBe(21 * WINDOW_MS);
+        expect(run.getDurationMs()).toBe(21 * SEGMENT_MS);
     });
 
     it('splits at the quietest frame and keeps the voice log tail for the continuation run', () => {
         const run = makeRun();
-        run.startAt(0, [], window(1), VOICED);
+        run.startAt(0, [], segment(1), VOICED);
         appendVoiced(run, 19);
-        const splitPoint = { getNbWindowsBeforeCut: jest.fn(() => 12) } as unknown as AudioPhraseSplitPoint;
+        const splitPoint = { getNbFramesBeforeCut: jest.fn(() => 12) } as unknown as AudioPhraseSplitPoint;
 
         const input = run.splitAtQuietestFrame(splitPoint);
 
-        expect(splitPoint.getNbWindowsBeforeCut).toHaveBeenCalledTimes(1);
+        expect(splitPoint.getNbFramesBeforeCut).toHaveBeenCalledTimes(1);
         expect(input?.getSamples().length).toBe(12 * WINDOW_SAMPLES);
-        expect(run.getDurationMs()).toBe(8 * WINDOW_MS);
+        expect(run.getDurationMs()).toBe(8 * SEGMENT_MS);
     });
 
-    it('rejects a non-positive window size or sample rate', () => {
+    it('rejects a non-positive segment size or sample rate', () => {
         expect(() => makeRun()).not.toThrow();
         expect(
             () =>

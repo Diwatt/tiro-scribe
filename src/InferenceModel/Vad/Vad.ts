@@ -36,7 +36,7 @@ export class Vad extends AbstractInferenceModel {
     }
 
     /**
-     * Speech probability for one window of PCM samples.
+     * Speech probability for one segment of PCM samples.
      * @param pcmChunk - Mono PCM float samples, exactly windowSamples long
      * @returns Speech probability in [0, 1]
      */
@@ -45,7 +45,7 @@ export class Vad extends AbstractInferenceModel {
             const config = this.getConfig();
             if (pcmChunk.length !== config.windowSamples) {
                 throw new VadException(
-                    `VAD expects ${config.windowSamples} samples per window, got ${pcmChunk.length}`,
+                    `VAD expects ${config.windowSamples} samples per call, got ${pcmChunk.length}`,
                 );
             }
 

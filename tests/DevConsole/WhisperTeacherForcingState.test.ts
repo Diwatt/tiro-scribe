@@ -3,7 +3,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { WhisperTeacherForcingState } from '@/DevConsole/State/WhisperTeacherForcingState';
 import { WhisperTeacherForcingSnapshot } from '@/DevConsole/Data/WhisperTeacherForcingSnapshot';
 import { WhisperTeacherForcingModeResult } from '@/DevConsole/Data/WhisperTeacherForcingModeResult';
-import { WhisperTeacherForcingWindowResult } from '@/DevConsole/Data/WhisperTeacherForcingWindowResult';
+import { WhisperTeacherForcingSegmentResult } from '@/DevConsole/Data/WhisperTeacherForcingSegmentResult';
 import { TimingStats } from '@/DevConsole/Data/TimingStats';
 import type { WhisperTeacherForcedDecoder } from '@/DevConsole/Benchmark/WhisperTeacherForcedDecoder';
 import type { TimestampsMode } from '@/InferenceModel/Asr';
@@ -56,8 +56,8 @@ const NTS_ONLY_FIXTURE_JSON = JSON.stringify({
 const FIXTURE_PATH = 'file:///Documents/device_teacher_forcing.json';
 const ARCHIVE_PATH = 'file:///Documents/whisper_bench_results.json';
 
-const makeWindowResult = (): WhisperTeacherForcingWindowResult =>
-    new WhisperTeacherForcingWindowResult('window_01', 1, 1, 1, 3, 3, 3, TimingStats.fromDurations([1]));
+const makeSegmentResult = (): WhisperTeacherForcingSegmentResult =>
+    new WhisperTeacherForcingSegmentResult('window_01', 1, 1, 1, 3, 3, 3, TimingStats.fromDurations([1]));
 
 const makeModeResult = (mode: TimestampsMode): WhisperTeacherForcingModeResult =>
     WhisperTeacherForcingModeResult.create(
@@ -67,7 +67,7 @@ const makeModeResult = (mode: TimestampsMode): WhisperTeacherForcingModeResult =
         TimingStats.fromDurations([1]),
         TimingStats.fromDurations([2]),
         TimingStats.fromDurations([3]),
-        [makeWindowResult()],
+        [makeSegmentResult()],
     );
 
 function createFakeDecoder(): WhisperTeacherForcedDecoder {
@@ -76,7 +76,7 @@ function createFakeDecoder(): WhisperTeacherForcedDecoder {
         getEncoderBackends: jest.fn().mockReturnValue('forward: xnnpack'),
         getStateBackends: jest.fn().mockReturnValue('forward: xnnpack'),
         startMode: jest.fn(),
-        decodeWindow: jest.fn().mockReturnValue(makeWindowResult()),
+        decodeSegment: jest.fn().mockReturnValue(makeSegmentResult()),
         finishMode: jest.fn().mockImplementation((mode: TimestampsMode) => makeModeResult(mode)),
         dispose: jest.fn(),
     };
@@ -190,7 +190,7 @@ describe(WhisperTeacherForcingState, () => {
         expect(benchmark.state$.get().status).toBe('done');
     });
 
-    it('loads each waveform once per window', async () => {
+    it('loads each waveform once per segment', async () => {
         const decoder = createFakeDecoder();
         const benchmark = createBenchmark(decoder);
 
@@ -207,7 +207,7 @@ describe(WhisperTeacherForcingState, () => {
 
     it('disposes the decoder even when a mode throws', async () => {
         const decoder = createFakeDecoder();
-        (decoder.decodeWindow as jest.Mock).mockImplementation(() => {
+        (decoder.decodeSegment as jest.Mock).mockImplementation(() => {
             throw new Error('device exploded');
         });
         const benchmark = createBenchmark(decoder);
@@ -236,7 +236,7 @@ describe(WhisperTeacherForcingState, () => {
         expect(benchmark.state$.get().status).toBe('failed');
     });
 
-    it('writes the run archive with per-window stats before reporting done', async () => {
+    it('writes the run archive with per-segment stats before reporting done', async () => {
         const decoder = createFakeDecoder();
         const benchmark = createBenchmark(decoder);
 
@@ -253,8 +253,8 @@ describe(WhisperTeacherForcingState, () => {
         const archive = JSON.parse(await archiveFile.text());
         expect(archive.modes).toHaveLength(2);
         expect(archive.modes[0].timestampsMode).toBe('notimestamps');
-        expect(archive.modes[0].windows[0].windowName).toBe('window_01');
-        expect(archive.modes[0].windows[0].encodeStats.nbSamples).toBe(1);
+        expect(archive.modes[0].segments[0].segmentName).toBe('window_01');
+        expect(archive.modes[0].segments[0].encodeStats.nbSamples).toBe(1);
     });
 
     it('reports a fixture error and never loads the programs', async () => {
@@ -275,7 +275,7 @@ describe(WhisperTeacherForcingState, () => {
         expect(benchmark.state$.get().isLoading).toBe(false);
     });
 
-    it('rejects windows that do not match the 30 s contract', async () => {
+    it('rejects segments that do not match the 30 s contract', async () => {
         const decoder = createFakeDecoder();
         const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
         const audioFileDecoder = {

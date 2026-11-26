@@ -1,14 +1,14 @@
 /**
- * AsrStep tests: ONE window per unit - the worker consults the budget between
- * windows - over a recording reader held open across the units (the stream is
+ * AsrStep tests: ONE segment per unit - the worker consults the budget between
+ * segments - over a recording reader held open across the units (the stream is
  * decrypted once: blocks read = stream size), the turns are persisted per
- * window and a mid-window kill resumes idempotently (the turns of a window are
+ * segment and a mid-segment kill resumes idempotently (the turns of a segment are
  * replaced, never duplicated).
  */
 
 import { ENTITY_CLASSES } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
-import { AsrWindow } from '@/Entity/AsrWindow';
+import { AsrSegment } from '@/Entity/AsrSegment';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { StepKey } from '@/Entity/StepKey';
@@ -19,7 +19,7 @@ import { Transcription } from '@/Entity/Transcription';
 import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
 import { Whisper } from '@/InferenceModel/Asr';
 import type { AsrEngine } from '@/InferenceModel/Asr';
-import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PipelineException } from '@/Exception';
 import { SecureRecorder } from 'secure-recorder';
@@ -46,8 +46,8 @@ jest.mock('secure-recorder', () => ({
 const WINDOW_BOUNDS_MS = [[0, 1000], [1000, 2000], [2000, 3000]] as const;
 const STREAM_CHUNKS = makeStreamChunks(Array.from({ length: 94 }, () => 0.1), 32);
 const STREAM_BYTES = STREAM_CHUNKS.reduce((total, chunk) => total + chunk.length, 0);
-/** The other encounter's recording: 32 windows (1024 ms) only, so a
- * cross-read of its window bounds onto the wrong stream fails loudly. */
+/** The other encounter's recording: 32 segments (1024 ms) only, so a
+ * cross-read of its segment bounds onto the wrong stream fails loudly. */
 const OTHER_STREAM_CHUNKS = makeStreamChunks(Array.from({ length: 32 }, () => 0.1), 32);
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
@@ -57,7 +57,7 @@ describe('AsrStep', () => {
     let encounter: Encounter;
     let encounterB: Encounter;
     let item: QueueItem;
-    let asrWindowRepository: AsrWindowRepository;
+    let asrSegmentRepository: AsrSegmentRepository;
     let encounterRepository: EncounterRepository;
 
     beforeEach(async () => {
@@ -73,18 +73,18 @@ describe('AsrStep', () => {
             encounter.getUuid(),
             '/audio/session.dat',
             StepKey.Asr,
-            CursorUnit.WindowIndex,
+            CursorUnit.SegmentIndex,
             ExecutionMode.Background,
         );
         item.setStatus(QueueItemStatus.Pending);
         await em.persist(item);
         for (const [index, [startMs, endMs]] of WINDOW_BOUNDS_MS.entries()) {
-            await em.persist(AsrWindow.create(encounter.getUuid(), index, startMs, endMs));
+            await em.persist(AsrSegment.create(encounter.getUuid(), index, startMs, endMs));
         }
-        await em.persist(AsrWindow.create(encounterB.getUuid(), 0, 0, 1000));
+        await em.persist(AsrSegment.create(encounterB.getUuid(), 0, 0, 1000));
         await em.flush();
 
-        asrWindowRepository = em.getRepository(AsrWindow) as unknown as AsrWindowRepository;
+        asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
         // Every open gets a fresh reader: each step run opens the recording on its own, as in production.
         (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation((_path: string) => {
@@ -102,7 +102,7 @@ describe('AsrStep', () => {
     const makeStep = (): AsrStep =>
         new AsrStep(
             new RecordingReaderCache(new PcmSampleConverter()),
-            asrWindowRepository,
+            asrSegmentRepository,
             encounterRepository,
             new AsrDecodeJournal(),
             makeLogger(),
@@ -120,7 +120,7 @@ describe('AsrStep', () => {
         );
     };
 
-    it('transcribes one window per unit, holds the reader open and never disposes the reserved engine', async () => {
+    it('transcribes one segment per unit, holds the reader open and never disposes the reserved engine', async () => {
         const engine = new StepTestEngine(['one', 'two', 'three']);
         const disposeSpy = jest.spyOn(engine, 'dispose');
         const step = makeStep();
@@ -139,7 +139,7 @@ describe('AsrStep', () => {
         const row = await encounterRepository.findTranscriptionOf(encounter);
         expect(row).not.toBeNull();
         const turns = row?.getSpeechTurns() ?? [];
-        expect(turns.map((turn) => turn.windowIndex)).toEqual([0, 1, 2]);
+        expect(turns.map((turn) => turn.segmentIndex)).toEqual([0, 1, 2]);
         expect(turns.map((turn) => turn.text)).toEqual(['one', 'two', 'three']);
         expect(turns.map((turn) => [turn.startTime, turn.endTime])).toEqual([[0, 1000], [1000, 2000], [2000, 3000]]);
     });
@@ -162,7 +162,7 @@ describe('AsrStep', () => {
         expect((await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns().map((turn) => turn.text)).toEqual(['one', 'two', 'three']);
     });
 
-    it('never re-transcribes finished windows on resume and ends with the uninterrupted transcript', async () => {
+    it('never re-transcribes finished segments on resume and ends with the uninterrupted transcript', async () => {
         const referenceEngine = new StepTestEngine(['one', 'two', 'three']);
         const referenceStep = makeStep();
         for (const cursor of [0, 1, 2]) {
@@ -170,7 +170,7 @@ describe('AsrStep', () => {
         }
         const expected = (await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? [];
 
-        // Fresh transcription + cursor 0: the engine dies on its second window.
+        // Fresh transcription + cursor 0: the engine dies on its second segment.
         await orm.em.nativeDelete(Transcription, {});
         await orm.em.flush();
 
@@ -178,9 +178,9 @@ describe('AsrStep', () => {
         killedEngine.failAtCall = 2;
         const killedStep = makeStep();
         await runSlot(killedStep, killedEngine, 0);
-        await expect(runSlot(killedStep, killedEngine, 1)).rejects.toThrow('engine killed mid-window');
+        await expect(runSlot(killedStep, killedEngine, 1)).rejects.toThrow('engine killed mid-segment');
         const afterKill = (await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? [];
-        expect(afterKill.map((turn) => turn.windowIndex)).toEqual([0]);
+        expect(afterKill.map((turn) => turn.segmentIndex)).toEqual([0]);
 
         const resumeEngine = new StepTestEngine(['two', 'three']);
         const resumeStep = makeStep();
@@ -188,13 +188,13 @@ describe('AsrStep', () => {
         await runSlot(resumeStep, resumeEngine, 2);
 
         const turns = (await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? [];
-        expect(turns.map((turn) => [turn.windowIndex, turn.text])).toEqual(expected.map((turn) => [turn.windowIndex, turn.text]));
-        // Window 1 was transcribed exactly once across the whole scenario.
+        expect(turns.map((turn) => [turn.segmentIndex, turn.text])).toEqual(expected.map((turn) => [turn.segmentIndex, turn.text]));
+        // Segment 1 was transcribed exactly once across the whole scenario.
         expect(killedEngine.calls).toHaveLength(1);
         expect(resumeEngine.calls).toHaveLength(2);
     });
 
-    it('persists nothing when the checkpoint flush fails, and the retry re-runs the window', async () => {
+    it('persists nothing when the checkpoint flush fails, and the retry re-runs the segment', async () => {
         const engine = new StepTestEngine(['one', 'two', 'three']);
         const step = makeStep();
         const runSpy = jest
@@ -210,12 +210,12 @@ describe('AsrStep', () => {
 
         await runSlot(step, engine, 0);
 
-        expect(((await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? []).map((turn) => turn.windowIndex)).toEqual([0]);
+        expect(((await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? []).map((turn) => turn.segmentIndex)).toEqual([0]);
     });
 
-    it('fails with a pipeline exception when the stream ends before a planned window', async () => {
-        await orm.em.nativeDelete(AsrWindow, {});
-        await orm.em.persist(AsrWindow.create(encounter.getUuid(), 0, 0, 5000));
+    it('fails with a pipeline exception when the stream ends before a planned segment', async () => {
+        await orm.em.nativeDelete(AsrSegment, {});
+        await orm.em.persist(AsrSegment.create(encounter.getUuid(), 0, 0, 5000));
         await orm.em.flush();
 
         const engine = new StepTestEngine(['one']);
@@ -240,12 +240,12 @@ describe('AsrStep', () => {
         await runUnit(encounter, 1); // back to A: closes B's reader, re-opens A's from the beginning
 
         const turnsOf = async (enc: Encounter): Promise<Array<[number, string]>> =>
-            ((await encounterRepository.findTranscriptionOf(enc))?.getSpeechTurns() ?? []).map((turn) => [turn.windowIndex, turn.text]);
+            ((await encounterRepository.findTranscriptionOf(enc))?.getSpeechTurns() ?? []).map((turn) => [turn.segmentIndex, turn.text]);
         await expect(turnsOf(encounter)).resolves.toEqual([[0, 'a-one'], [1, 'a-two']]);
         await expect(turnsOf(encounterB)).resolves.toEqual([[0, 'b-one']]);
         // three opens: A, then B (the binding closed A's reader), then A again
         expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(3);
-        // every window was read with its own audio length, from its own stream
+        // every segment was read with its own audio length, from its own stream
         expect(engine.calls.map((call) => call.durationMs)).toEqual([1000, 1000, 1000]);
 
         // releaseResources and clearOutput close the held reader, whichever encounter owns it

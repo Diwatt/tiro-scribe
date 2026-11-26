@@ -41,8 +41,8 @@ export class DecoderStepTensors {
     }
 
     /** Marks the memory slot of this step as the one to write, keeps every
-     * slot before it readable, and clears the ones after: a new window
-     * restarting at position 0 never sees the previous window's content. */
+     * slot before it readable, and clears the ones after: a new segment
+     * restarting at position 0 never sees the previous segment's content. */
     public prepare(token: number, position: number): void {
         this.token[0] = BigInt(token);
         this.position[0] = BigInt(position);
