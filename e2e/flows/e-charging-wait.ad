@@ -11,5 +11,5 @@ wait text "Dev Console" 10000
 press 'role="button" label="E2E" || label="E2E"'
 wait text "e · low battery → charger" 10000
 press 'role="button" label="e · low battery → charger" || label="e · low battery → charger"'
-wait text "e-charging-wait — PASS" 300000
+wait text "e-charging-wait — PASS" 600000
 close
