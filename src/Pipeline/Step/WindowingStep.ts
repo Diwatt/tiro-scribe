@@ -62,11 +62,10 @@ export class WindowingStep implements Step {
         }
 
         // one unit: every window whose bounds are fixed past the cursor
-        const em = this.asrWindowRepository.getEntityManager();
-        for (const [offset, phrase] of phrases.slice(cursor).entries()) {
-            em.persist(AsrWindow.create(encounterId, cursor + offset, phrase.getStartMs(), phrase.getEndMs()));
-        }
-        await em.flush(); // the worker checkpoints the cursor after the unit
+        const windows = phrases
+            .slice(cursor)
+            .map((phrase, offset) => AsrWindow.create(encounterId, cursor + offset, phrase.getStartMs(), phrase.getEndMs()));
+        await this.asrWindowRepository.persistMany(windows); // the worker checkpoints the cursor after the unit
 
         this.logger.debug('[WindowingStep] windows emitted', {
             encounterUuid: encounterId,
@@ -85,7 +84,7 @@ export class WindowingStep implements Step {
     /** Windows are never rewritten, only deleted: an invalidation replay
      * re-emits the whole list from the (new) phrase map. */
     public async clearOutput(encounterId: string): Promise<void> {
-        await this.asrWindowRepository.getEntityManager().nativeDelete(AsrWindow, { encounterId });
+        await this.asrWindowRepository.deleteByEncounter(encounterId);
     }
 }
 

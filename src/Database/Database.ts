@@ -4,6 +4,7 @@
  */
 
 import { MikroORM, SqliteDriver } from '@mikro-orm/sql';
+import type { SqlEntityManager } from '@mikro-orm/sql';
 import type { Options } from '@mikro-orm/core';
 import type { Dialect } from 'kysely';
 import { deleteDatabaseAsync } from 'expo-sqlite';
@@ -12,6 +13,7 @@ import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { DatabaseException } from '@/Exception';
+import { DatabaseWriteQueue } from './DatabaseWriteQueue';
 import { PrePipelineQueueItemsPurge } from './PrePipelineQueueItemsPurge';
 import { SchemaMigrator } from './SchemaMigrator';
 import { SqlCipherConnection } from './SqlCipherConnection';
@@ -22,6 +24,9 @@ export class Database {
 
     private static instance: Database | null = null;
     private static databaseKey: string | null = null;
+    /** The root em, set before the migrations run: the write queue forks it
+     * while the singleton itself is still being built. */
+    private static rootEm: SqlEntityManager | null = null;
 
     private constructor(private readonly orm: InstanceType<typeof MikroORM>) {}
 
@@ -53,9 +58,10 @@ export class Database {
             // app-wide singleton EM (no request scoping in a local-first mobile app)
             allowGlobalContext: true,
         });
+        Database.rootEm = orm.em;
         // The versioned migrations (purges, backfills) run before the additive
         // sync: an update that would collide with the stored rows must never see them.
-        await new SchemaMigrator(orm.em, [new PrePipelineQueueItemsPurge()], Container.get(AppLogger)).run();
+        await new SchemaMigrator(Container.get(DatabaseWriteQueue), [new PrePipelineQueueItemsPurge()], Container.get(AppLogger)).run();
         // safe: true keeps the schema sync additive — without it MikroORM drops tables
         // it does not know (probe_survival, future raw tables) on every boot.
         await orm.schema.update({ safe: true });
@@ -93,6 +99,19 @@ export class Database {
         return Database.getInstance().orm.em;
     }
 
+    /** A fresh write context for the write queue: its own identity map and
+     * unit of work, released with the write unit that holds it. */
+    public static forkForWrite(): SqlEntityManager {
+        if (Database.rootEm == null) {
+            throw new DatabaseException(
+                'Database not initialized. Call Database.initialize() before using repositories.',
+                Database.errorCodeNotInitialized,
+            );
+        }
+
+        return Database.rootEm.fork();
+    }
+
     /** Dev helper: deletes the SQLite file (and WAL/SHM sidecars) and clears the singleton. */
     public static async reset(): Promise<void> {
         const appConfig = Container.get(AppConfig);
@@ -108,5 +127,6 @@ export class Database {
             Database.instance = null;
         }
         Database.databaseKey = null;
+        Database.rootEm = null;
     }
 }

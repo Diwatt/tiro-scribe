@@ -16,6 +16,7 @@ import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
+import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
 import { Whisper } from '@/InferenceModel/Asr';
 import type { AsrEngine } from '@/InferenceModel/Asr';
 import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
@@ -196,12 +197,12 @@ describe('AsrStep', () => {
     it('persists nothing when the checkpoint flush fails, and the retry re-runs the window', async () => {
         const engine = new StepTestEngine(['one', 'two', 'three']);
         const step = makeStep();
-        const flushSpy = jest.spyOn(orm.em, 'flush').mockImplementation(async () => {
-            throw new Error('checkpoint flush failed');
-        });
+        const runSpy = jest
+            .spyOn(DatabaseWriteQueue.prototype, 'run')
+            .mockRejectedValueOnce(new Error('checkpoint flush failed'));
 
         await expect(runSlot(step, engine, 0)).rejects.toThrow('checkpoint flush failed');
-        flushSpy.mockRestore();
+        runSpy.mockRestore();
 
         // The database never saw the checkpoint: the worker never got a cursor to store.
         const freshEm = orm.em.fork();

@@ -1,7 +1,14 @@
 jest.mock('@/Core/Container', () => ({
     Container: {
         register: jest.fn(),
-        get: jest.fn(() => undefined),
+        get: (key: unknown): unknown =>
+            key === require('@/Repository/TherapistRepository').TherapistRepository ? mockRepository : undefined,
+    },
+}));
+
+jest.mock('@/Database/Database', () => ({
+    Database: {
+        getDatabaseKey: () => 'probe-db-key',
     },
 }));
 
@@ -10,15 +17,6 @@ const mockRepository = {
     findAll: jest.fn().mockResolvedValue([]),
     delete: jest.fn().mockResolvedValue(undefined),
 };
-
-jest.mock('@/Database/Database', () => ({
-    Database: {
-        getEntityManager: () => ({
-            getRepository: () => mockRepository,
-        }),
-        getDatabaseKey: () => 'probe-db-key',
-    },
-}));
 
 jest.mock('expo-file-system', () => jest.requireActual('expo-file-system'));
 

@@ -119,9 +119,10 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
             therapistId,
             languageTag: await this.therapistLanguageTag(therapistId),
         });
-        const em = this.getEntityManager();
-        em.persist(encounter);
-        await em.flush();
+        await this.runWrite(async (entityManager) => {
+            entityManager.persist(encounter);
+            await entityManager.flush();
+        });
         this.logger.debug('[EncounterRepository] encounter found or created for recording', { encryptedPath });
 
         return encounter;
@@ -135,12 +136,15 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     /** Deletes the transcription row of the encounter: an invalidation replay
      * starts from an empty row, so stale turns never survive a model change. */
     public async deleteTranscriptionOf(encounterId: string): Promise<void> {
-        await this.transcriptionRepository.nativeDelete({ encounterId });
+        await this.runWrite((entityManager) =>
+            entityManager.nativeDelete('Transcription' as unknown as EntityName<Transcription>, { encounterId }),
+        );
     }
 
-    /** Finds or creates the transcription row and replaces the turns of one
-     * window: the asr step's window checkpoint. A replay replaces the turns of
-     * a window by range, never duplicating. */
+    /** Finds or creates the transcription row ON THE UNIT'S FORK and replaces
+     * the turns of one window: the asr step's window checkpoint. A replay
+     * replaces the turns of a window by range, never duplicating. Loading on
+     * the fork keeps consecutive windows from writing over a stale cached row. */
     public async replaceWindowTurns(
         encounter: Encounter,
         modelName: string,
@@ -148,21 +152,24 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         windowIndex: number,
         turns: SpeechTurn[],
     ): Promise<void> {
-        const existing = await this.findTranscriptionOf(encounter);
-        const row =
-            existing ??
-            this.transcriptionRepository.create({
+        await this.runWrite(async (entityManager) => {
+            const existing = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
                 encounterId: encounter.getUuid(),
-                modelName,
-                modelVersion,
-                speechTurns: [],
             });
-        row.setModelName(modelName);
-        row.setModelVersion(modelVersion);
-        row.replaceWindowTurns(windowIndex, turns);
-        const em = this.getEntityManager();
-        em.persist(row);
-        await em.flush();
+            const row =
+                existing ??
+                entityManager.create('Transcription' as unknown as EntityName<Transcription>, {
+                    encounterId: encounter.getUuid(),
+                    modelName,
+                    modelVersion,
+                    speechTurns: [],
+                });
+            row.setModelName(modelName);
+            row.setModelVersion(modelVersion);
+            row.replaceWindowTurns(windowIndex, turns);
+            entityManager.persist(row);
+            await entityManager.flush();
+        });
     }
 
     /** Whether a transcription row exists for the encounter. */

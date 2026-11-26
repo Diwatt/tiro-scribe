@@ -348,8 +348,11 @@ describe('PipelineWorker', () => {
         const nbUnits = await buildWorker().worker.processPending();
 
         expect(nbUnits).toBe(6);
-        expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
-        expect(asr.getNbRetries()).toBe(2);
+        // the forked writes leave the caller's entity a detached copy: the row
+        // is re-read from the store
+        const processed = await itemOf(StepKey.Asr);
+        expect(processed.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(processed.getNbRetries()).toBe(2);
     });
 
     it('returns a claimed item to pending without consuming a retry when provisioning throws', async () => {
@@ -666,9 +669,12 @@ describe('PipelineWorker', () => {
         const nbUnits = await buildWorker().worker.processPending();
 
         expect(nbUnits).toBe(expected.length);
-        expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
-        expect(asr.getNbRetries()).toBe(0);
-        expect(asr.getErrorMessage()).toBe('');
+        // the forked writes leave the caller's entity a detached copy: the row
+        // is re-read from the store
+        const resumed = await itemOf(StepKey.Asr);
+        expect(resumed.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(resumed.getNbRetries()).toBe(0);
+        expect(resumed.getErrorMessage()).toBe('');
         expect(await persistedTurns()).toEqual(expected);
         // the killed engine never transcribed a window; the resume re-ran them all
         expect(killedEngine.calls).toHaveLength(0);

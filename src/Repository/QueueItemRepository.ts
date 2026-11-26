@@ -76,9 +76,7 @@ export class QueueItemRepository extends AbstractRepository<QueueItem> {
         for (const item of orphans) {
             item.setStatus(QueueItemStatus.Pending);
         }
-        if (orphans.length > 0) {
-            await this.getEntityManager().flush();
-        }
+        await this.persistMany(orphans);
 
         return orphans.length;
     }

@@ -150,7 +150,7 @@ export class VadStep implements Step {
      * replays the whole stream. */
     public async clearOutput(encounterId: string): Promise<void> {
         await this.releaseResources();
-        await this.spokenPhraseRepository.getEntityManager().nativeDelete(SpokenPhrase, { encounterId });
+        await this.spokenPhraseRepository.deleteByEncounter(encounterId);
     }
 
     /** The cut belongs to one encounter: another encounter's unit or a cut

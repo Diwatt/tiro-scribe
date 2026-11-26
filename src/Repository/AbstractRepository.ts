@@ -1,23 +1,58 @@
 import { EntityRepository } from '@mikro-orm/core';
+import type { SqlEntityManager } from '@mikro-orm/sql';
+import { Container } from '@/Core/Container';
+import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
 
-/** Base repository: keeps the app-wide `persist` (upsert) and `exists` contract. */
+/** Base repository: keeps the app-wide write contract. Every write runs as one
+ * exclusive unit of the write queue on its own fork — an upsert writes the
+ * entity's current values by primary key, so the caller's in-memory entity
+ * never needs the fork's identity map. After a write the entity leaves the
+ * shared identity map: the next read hits the database and sees the fork's
+ * values. `runWrite` composes the multi-row or insert-shaped writes of one
+ * aggregate into a single unit. */
 export abstract class AbstractRepository<TEntity extends object> extends EntityRepository<TEntity> {
     public async persist(entity: TEntity): Promise<TEntity> {
-        return this.getEntityManager().upsert(entity);
+        await this.writeQueue.run((entityManager) => entityManager.upsert(entity));
+        this.getEntityManager().getUnitOfWork().unsetIdentity(entity);
+
+        return entity;
+    }
+
+    /** Upserts every entity as one serialized unit: the batch writes of one
+     * stream land between its neighbours, never interleaved. */
+    public async persistMany(entities: readonly TEntity[]): Promise<void> {
+        if (entities.length === 0) {
+            return;
+        }
+        await this.writeQueue.run(async (entityManager) => {
+            for (const entity of entities) {
+                await entityManager.upsert(entity);
+            }
+        });
+        for (const entity of entities) {
+            this.getEntityManager().getUnitOfWork().unsetIdentity(entity);
+        }
     }
 
     public async delete(entity: TEntity): Promise<void> {
-        const em = this.getEntityManager();
-        em.remove(entity);
-        await em.flush();
+        await this.writeQueue.run(async (entityManager) => {
+            entityManager.remove(entityManager.merge(entity));
+            await entityManager.flush();
+        });
+        this.getEntityManager().getUnitOfWork().unsetIdentity(entity);
     }
 
     public async exists(primaryKey: string): Promise<boolean> {
         return (await this.findOne(primaryKey as never)) != null;
     }
 
-    /** Flushes the unit of work this repository fronts for its aggregate. */
-    public async flush(): Promise<void> {
-        await this.getEntityManager().flush();
+    /** One serialized unit for the repository's own composite writes (inserts
+     * with server-side defaults, native deletes): the fork never leaves it. */
+    protected runWrite<R>(write: (entityManager: SqlEntityManager) => Promise<R>): Promise<R> {
+        return this.writeQueue.run(write);
+    }
+
+    private get writeQueue(): DatabaseWriteQueue {
+        return Container.get(DatabaseWriteQueue);
     }
 }

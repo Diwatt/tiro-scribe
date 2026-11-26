@@ -15,10 +15,15 @@ import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { StepKey } from '@/Entity/StepKey';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PrePipelineQueueItemsPurge } from '@/Database/PrePipelineQueueItemsPurge';
+import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
 import { SchemaMigrator } from '@/Database/SchemaMigrator';
 import initSqlJs from 'sql.js';
 import { MikroORM, SqliteDriver } from '@mikro-orm/sql';
+import type { SqlEntityManager } from '@mikro-orm/sql';
 import { SqlJsDialect } from '../helpers/SqlJsDialect';
+
+const migrationQueueOf = (orm: { em: { fork: () => SqlEntityManager } }): DatabaseWriteQueue =>
+    new DatabaseWriteQueue(() => orm.em.fork());
 
 /** queue_items exactly as the pre-lot-a schema generated it: no step,
  * cursor_unit, model_version or execution_mode column, no unique index, the
@@ -88,7 +93,7 @@ describe('PrePipelineQueueItemsMigration', () => {
         const orm = await describePrePipelineBase();
         const logger = makeLogger();
 
-        await new SchemaMigrator(orm.em, [new PrePipelineQueueItemsPurge()], logger).run();
+        await new SchemaMigrator(migrationQueueOf(orm), [new PrePipelineQueueItemsPurge()], logger).run();
 
         expect((await orm.em.execute('pragma user_version'))[0].user_version).toBe(PrePipelineQueueItemsPurge.VERSION);
 
@@ -147,7 +152,7 @@ describe('PrePipelineQueueItemsMigration', () => {
     it('replays nothing on the second boot', async () => {
         const orm = await describePrePipelineBase();
         const logger = makeLogger();
-        const migrator = new SchemaMigrator(orm.em, [new PrePipelineQueueItemsPurge()], logger);
+        const migrator = new SchemaMigrator(migrationQueueOf(orm), [new PrePipelineQueueItemsPurge()], logger);
 
         await migrator.run();
         await orm.schema.update();
