@@ -117,7 +117,7 @@ describe('EncounterScreenState', () => {
             );
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Vad, status: QueueItemStatus.Completed }),
-                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Windowing, status: QueueItemStatus.Pending }),
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Segmenting, status: QueueItemStatus.Pending }),
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Asr, status: QueueItemStatus.Pending }),
             ]);
             const state = buildState();
@@ -131,7 +131,7 @@ describe('EncounterScreenState', () => {
             encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Vad, status: QueueItemStatus.Completed }),
-                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Windowing, status: QueueItemStatus.Completed }),
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Segmenting, status: QueueItemStatus.Completed }),
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Asr, status: QueueItemStatus.Completed }),
             ]);
             const state = buildState();
@@ -166,7 +166,7 @@ describe('EncounterScreenState', () => {
             encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Vad, status: QueueItemStatus.Completed }),
-                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Windowing, status: QueueItemStatus.Pending }),
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Segmenting, status: QueueItemStatus.Pending }),
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Asr, status: QueueItemStatus.Pending }),
             ]);
             const state = buildState();
@@ -176,7 +176,7 @@ describe('EncounterScreenState', () => {
             // the processing finishes while the fiche stays open: the same queue now reads completed
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Vad, status: QueueItemStatus.Completed }),
-                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Windowing, status: QueueItemStatus.Completed }),
+                new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Segmenting, status: QueueItemStatus.Completed }),
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Asr, status: QueueItemStatus.Completed }),
             ]);
             processingFinishedListener?.(0);

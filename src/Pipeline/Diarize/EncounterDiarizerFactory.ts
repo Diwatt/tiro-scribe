@@ -12,7 +12,7 @@ import { EncounterDiarizer } from './EncounterDiarizer';
  * EncounterDiarizerFactory - loads the vad capability through the InferenceModelRegistry and
  * wires it into an RecordingCutter with the diarization policy (short
  * single-voice phrases, AudioCutterPolicy.createForDiarization() — decoupled from
- * the ASR input window) feeding an EncounterDiarizer with the speaker vector
+ * the ASR input segment) feeding an EncounterDiarizer with the speaker vector
  * extractor.
  */
 export class EncounterDiarizerFactory {

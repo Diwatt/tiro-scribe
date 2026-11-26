@@ -22,12 +22,12 @@ export const WhisperTeacherForcingCard = ({ isLoading, status, error, result, on
                     Whisper teacher-forcing benchmark (turbo .pte timings)
                 </Text>
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
-                    Replays the reference tokens of the 20 podcast windows through turbo_encode + turbo_state (pushed to
+                    Replays the reference tokens of the 20 podcast segments through turbo_encode + turbo_state (pushed to
                     Documents), in both timestamps modes. The screen freezes during a mode: do not touch the device. Read
                     peak RSS and threads from adb afterwards.
                 </Text>
                 <Button mode="contained" onPress={onRun} loading={isLoading} disabled={isLoading}>
-                    Run 20-window benchmark
+                    Run 20-segment benchmark
                 </Button>
                 {status != null && (
                     <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 8 }}>
@@ -58,14 +58,14 @@ export const WhisperTeacherForcingCard = ({ isLoading, status, error, result, on
                                 <Text variant="bodySmall">
                                     argmax vs reference: {mode.nbTokensMatched}/{mode.nbTokensChecked}
                                 </Text>
-                                {mode.windows.map((window) => (
+                                {mode.segments.map((segment) => (
                                     <Text
-                                        key={window.windowName}
+                                        key={segment.segmentName}
                                         variant="bodySmall"
                                         style={{ color: theme.colors.outline }}
                                     >
-                                        {window.windowName}: {window.nbSegments} seg, {window.nbDecodeSteps} steps,{' '}
-                                        {window.nbTokensMatched}/{window.nbTokensChecked} matched
+                                        {segment.segmentName}: {segment.nbSegments} seg, {segment.nbDecodeSteps} steps,{' '}
+                                        {segment.nbTokensMatched}/{segment.nbTokensChecked} matched
                                     </Text>
                                 ))}
                             </View>

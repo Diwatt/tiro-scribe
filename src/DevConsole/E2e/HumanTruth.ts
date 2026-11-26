@@ -1,7 +1,7 @@
 import { File } from 'expo-file-system';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
 import { GoldenText } from './GoldenText';
-import { WindowText } from './WindowText';
+import { SegmentText } from './SegmentText';
 
 /**
  * The hand-corrected transcript of the extract: the ground truth the quality
@@ -10,9 +10,9 @@ import { WindowText } from './WindowText';
  * not certify: the WER normalization drops them.
  */
 export class HumanTruth {
-    public readonly truthTexts: readonly WindowText[];
+    public readonly truthTexts: readonly SegmentText[];
 
-    private constructor(truthTexts: readonly WindowText[]) {
+    private constructor(truthTexts: readonly SegmentText[]) {
         this.truthTexts = truthTexts;
     }
 
@@ -20,7 +20,7 @@ export class HumanTruth {
     public static parse(json: string): HumanTruth {
         const payload = GoldenText.SCHEMA.parse(JSON.parse(json));
 
-        return new HumanTruth(payload.windows.map((row) => new WindowText(row.window, row.text)));
+        return new HumanTruth(payload.segments.map((row) => new SegmentText(row.segment, row.text)));
     }
 
     /** @throws {E2eScenarioException} When the file was not pushed. */

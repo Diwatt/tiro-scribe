@@ -43,8 +43,8 @@ describe(BenchMetricsWriter, () => {
 
     it('writes one JSONL line per recorded metric with the run identity and labels', async () => {
         const writer = new BenchMetricsWriter('free-decode-x4-20261118T1300', '/data/files/bench/run/metrics.jsonl');
-        writer.record('window_encode_ms', 9280, 'ms', { window: 1 });
-        writer.record('window_encode_ms', 8855, 'ms', { window: 2 });
+        writer.record('window_encode_ms', 9280, 'ms', { segment: 1 });
+        writer.record('window_encode_ms', 8855, 'ms', { segment: 2 });
         writer.record('run_rtf', 1.116, 'ratio', {});
 
         const summary = await writer.flush();
@@ -58,7 +58,7 @@ describe(BenchMetricsWriter, () => {
             metric: 'window_encode_ms',
             value: 9280,
             unit: 'ms',
-            labels: { window: 1 },
+            labels: { segment: 1 },
         });
         expect(lines[2].labels).toEqual({});
     });

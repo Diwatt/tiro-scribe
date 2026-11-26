@@ -6,14 +6,14 @@ import { PhoneReading } from './PhoneReading';
 
 /**
  * DevOverlaySnapshot - one display-ready reading for the dev overlay: the
- * pipeline activity reading, the asr window count, the phone readings and the
+ * pipeline activity reading, the asr segment count, the phone readings and the
  * queue counters. Every value carries its own formatting, so the pill and the
  * panel only render strings.
  */
 export class DevOverlaySnapshot {
     public constructor(
         public readonly activity: PipelineActivitySnapshot,
-        public readonly nbAsrWindows: number | null,
+        public readonly nbAsrSegments: number | null,
         public readonly device: PhoneReading,
         public readonly queue: QueueCounts | null,
     ) {}
@@ -23,21 +23,21 @@ export class DevOverlaySnapshot {
         return new DevOverlaySnapshot(PipelineActivitySnapshot.initial(), null, PhoneReading.unread(), null);
     }
 
-    /** The display unit label: the asr window progression, the vad stream
-     * position or the windowing index. */
+    /** The display unit label: the asr segment progression, the vad stream
+     * position or the segmenting index. */
     public getUnitLabel(): string | null {
         const step = this.activity.currentUnit?.step ?? null;
         if (step == null || this.activity.phase === ActivityPhase.Idle) {
             return null;
         }
-        if (step === StepKey.Asr && this.nbAsrWindows != null && this.nbAsrWindows > 0) {
-            return `Asr w${this.activity.currentUnit?.offset}/${this.nbAsrWindows}`;
+        if (step === StepKey.Asr && this.nbAsrSegments != null && this.nbAsrSegments > 0) {
+            return `Asr ${this.activity.currentUnit?.offset}/${this.nbAsrSegments}`;
         }
         if (step === StepKey.Vad) {
             return `Vad ${Math.round((this.activity.currentUnit?.offset ?? 0) / 1000)}s`;
         }
 
-        return `Windowing w${this.activity.currentUnit?.offset ?? 0}`;
+        return `Segmenting ${this.activity.currentUnit?.offset ?? 0}`;
     }
 
     public getWaitLabel(): string | null {

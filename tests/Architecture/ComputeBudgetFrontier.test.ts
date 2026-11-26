@@ -18,7 +18,7 @@ const PIPELINE_SOURCES = [
     'src/Pipeline/Step/Step.ts',
     'src/Pipeline/Step/AsrStep.ts',
     'src/Pipeline/Step/VadStep.ts',
-    'src/Pipeline/Step/WindowingStep.ts',
+    'src/Pipeline/Step/SegmentingStep.ts',
 ] as const;
 
 const ALLOWED_BUDGET_IMPORTS = [

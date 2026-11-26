@@ -235,7 +235,7 @@ describe(WhisperTeacherForcedDecoder, () => {
     it('rejects a waveform whose length differs from the 30 s contract', async () => {
         const decoder = await loadDecoder(new FakeBackend());
 
-        expect(() => decoder.decodeWindow('window_01', new Float32Array(1600), [], TimestampsMode.WithoutTimestamps)).toThrow(ExecuTorchException);
+        expect(() => decoder.decodeSegment('window_01', new Float32Array(1600), [], TimestampsMode.WithoutTimestamps)).toThrow(ExecuTorchException);
         decoder.dispose();
     });
 
@@ -246,15 +246,15 @@ describe(WhisperTeacherForcedDecoder, () => {
         const waveform = new Float32Array(NB_WAVEFORM_SAMPLES);
 
         decoder.startMode();
-        const window = decoder.decodeWindow('window_01', waveform, [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
+        const segment = decoder.decodeSegment('window_01', waveform, [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
 
-        expect(window.nbSegments).toBe(1);
-        expect(window.nbEncodes).toBe(1);
-        expect(window.nbCrossKvFills).toBe(1);
-        expect(window.nbDecodeSteps).toBe(REFERENCE.length - 1);
-        expect(window.nbTokensChecked).toBe(REFERENCE.length - 1);
-        expect(window.nbTokensMatched).toBe(REFERENCE.length - 1);
-        expect(window.encodeStats.nbSamples).toBe(1);
+        expect(segment.nbSegments).toBe(1);
+        expect(segment.nbEncodes).toBe(1);
+        expect(segment.nbCrossKvFills).toBe(1);
+        expect(segment.nbDecodeSteps).toBe(REFERENCE.length - 1);
+        expect(segment.nbTokensChecked).toBe(REFERENCE.length - 1);
+        expect(segment.nbTokensMatched).toBe(REFERENCE.length - 1);
+        expect(segment.encodeStats.nbSamples).toBe(1);
         expect(backend.seeks).toEqual([0]);
         expect(backend.nbFillCalls).toBe(1);
         expect(backend.stepCalls.tokens).toEqual(REFERENCE.slice(0, -1));
@@ -268,7 +268,7 @@ describe(WhisperTeacherForcedDecoder, () => {
         const decoder = await loadDecoder(backend);
 
         decoder.startMode();
-        decoder.decodeWindow('window_01', new Float32Array(NB_WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
+        decoder.decodeSegment('window_01', new Float32Array(NB_WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
         decoder.dispose();
 
         const position = 2;
@@ -287,21 +287,21 @@ describe(WhisperTeacherForcedDecoder, () => {
         const decoder = await loadDecoder(backend);
 
         decoder.startMode();
-        const window = decoder.decodeWindow('window_01', new Float32Array(NB_WAVEFORM_SAMPLES), [
+        const segment = decoder.decodeSegment('window_01', new Float32Array(NB_WAVEFORM_SAMPLES), [
             { seek: 0, tokens: REFERENCE },
             { seek: 1440, tokens: secondSegment },
         ], TimestampsMode.WithTimestamps);
 
         expect(backend.seeks).toEqual([0, 1440]);
-        expect(window.nbEncodes).toBe(2);
-        expect(window.nbCrossKvFills).toBe(2);
-        expect(window.nbDecodeSteps).toBe(REFERENCE.length - 1 + secondSegment.length - 1);
+        expect(segment.nbEncodes).toBe(2);
+        expect(segment.nbCrossKvFills).toBe(2);
+        expect(segment.nbDecodeSteps).toBe(REFERENCE.length - 1 + secondSegment.length - 1);
         // 10 of 11 predictions survive the HF processors; the only mismatch is
         // the first generated step of the first segment: in timestamps mode HF
         // forces it to be a timestamp, and REFERENCE is a notimestamps-shaped
         // sequence, so its first prediction (a text token) is masked by design
-        expect(window.nbTokensChecked).toBe(11);
-        expect(window.nbTokensMatched).toBe(10);
+        expect(segment.nbTokensChecked).toBe(11);
+        expect(segment.nbTokensMatched).toBe(10);
         decoder.dispose();
     });
 
@@ -314,9 +314,9 @@ describe(WhisperTeacherForcedDecoder, () => {
         const controlDecoder = await loadDecoder(controlBackend);
 
         suppressedDecoder.startMode();
-        const suppressed = suppressedDecoder.decodeWindow('window_01', new Float32Array(NB_WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
+        const suppressed = suppressedDecoder.decodeSegment('window_01', new Float32Array(NB_WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
         controlDecoder.startMode();
-        const control = controlDecoder.decodeWindow('window_02', new Float32Array(NB_WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
+        const control = controlDecoder.decodeSegment('window_02', new Float32Array(NB_WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
 
         // the model's raw argmax is 200 (the reference token) but the HF
         // suppress_tokens masking runs BEFORE the argmax: the prediction falls
@@ -334,20 +334,20 @@ describe(WhisperTeacherForcedDecoder, () => {
         const decoder = await loadDecoder(backend);
 
         decoder.startMode();
-        const window = decoder.decodeWindow('window_01', new Float32Array(NB_WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
+        const segment = decoder.decodeSegment('window_01', new Float32Array(NB_WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
 
-        expect(window.nbTokensChecked).toBe(6);
-        expect(window.nbTokensMatched).toBe(5);
+        expect(segment.nbTokensChecked).toBe(6);
+        expect(segment.nbTokensMatched).toBe(5);
         decoder.dispose();
     });
 
-    it('disposes every transient tensor of a window run', async () => {
+    it('disposes every transient tensor of a segment run', async () => {
         const backend = new FakeBackend();
         backend.argmaxByStep = REFERENCE.slice(1);
         const decoder = await loadDecoder(backend);
 
         decoder.startMode();
-        decoder.decodeWindow('window_01', new Float32Array(NB_WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
+        decoder.decodeSegment('window_01', new Float32Array(NB_WAVEFORM_SAMPLES), [{ seek: 0, tokens: REFERENCE }], TimestampsMode.WithoutTimestamps);
 
         expect(backend.createdTensors.every((tensor) => tensor.isDisposed)).toBe(true);
         decoder.dispose();
@@ -368,22 +368,22 @@ describe(WhisperTeacherForcedDecoder, () => {
         const decoder = await loadDecoder(new FakeBackend());
 
         decoder.startMode();
-        const window = decoder.decodeWindow(
+        const segment = decoder.decodeSegment(
             'window_01',
             new Float32Array(NB_WAVEFORM_SAMPLES),
             [{ seek: 0, tokens: REFERENCE }],
             TimestampsMode.WithoutTimestamps,
         );
-        const mode = decoder.finishMode(TimestampsMode.WithoutTimestamps, 30_000, [window]);
+        const mode = decoder.finishMode(TimestampsMode.WithoutTimestamps, 30_000, [segment]);
 
         expect(mode.timestampsMode).toBe(TimestampsMode.WithoutTimestamps);
         expect(mode.audioDurationMs).toBe(30_000);
         expect(mode.wallMs).toBeGreaterThanOrEqual(0);
         expect(mode.encodeStats.nbSamples).toBe(1);
         expect(mode.crossKvFillStats.nbSamples).toBe(1);
-        expect(mode.decodeStepStats.nbSamples).toBe(window.nbDecodeSteps);
-        expect(mode.nbTokensMatched).toBe(window.nbTokensMatched);
-        expect(mode.nbTokensChecked).toBe(window.nbTokensChecked);
+        expect(mode.decodeStepStats.nbSamples).toBe(segment.nbDecodeSteps);
+        expect(mode.nbTokensMatched).toBe(segment.nbTokensMatched);
+        expect(mode.nbTokensChecked).toBe(segment.nbTokensChecked);
         decoder.dispose();
     });
 
@@ -391,7 +391,7 @@ describe(WhisperTeacherForcedDecoder, () => {
         const decoder = createDecoder(new FakeBackend());
 
         expect(() =>
-            decoder.decodeWindow(
+            decoder.decodeSegment(
                 'window_01',
                 new Float32Array(NB_WAVEFORM_SAMPLES),
                 [{ seek: 0, tokens: REFERENCE }],

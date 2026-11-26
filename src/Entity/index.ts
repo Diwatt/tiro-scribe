@@ -1,5 +1,5 @@
 import type { Options } from '@mikro-orm/core';
-import { AsrWindow } from './AsrWindow';
+import { AsrSegment } from './AsrSegment';
 import { DownloadQueue } from './DownloadQueue';
 import { Encounter } from './Encounter';
 import { Patient } from './Patient';
@@ -21,7 +21,7 @@ export const ENTITY_CLASSES: Options['entities'] = [
     Transcription,
     ProsodyMetrics,
     SpokenPhrase,
-    AsrWindow,
+    AsrSegment,
 ];
 
 export { DetectedSpeakerProfile } from './DetectedSpeakerProfile';
@@ -36,4 +36,4 @@ export { CursorUnit } from './CursorUnit';
 export { PipelineStage } from './PipelineStage';
 export { StepKey } from './StepKey';
 export { QueueItemStatus } from './QueueItemStatus';
-export { AsrWindow, DownloadQueue, Encounter, Patient, ProsodyMetrics, QueueItem, SpokenPhrase, Therapist, Transcription };
+export { AsrSegment, DownloadQueue, Encounter, Patient, ProsodyMetrics, QueueItem, SpokenPhrase, Therapist, Transcription };

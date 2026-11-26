@@ -6,7 +6,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { QueueItemStatus, StepKey } from '@/Entity';
 import { PipelineActivity, ThermalStatusMapper } from '@/Pipeline';
-import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { DevOverlaySnapshot } from './DevOverlaySnapshot';
 import { LiveSignals } from './LiveSignals';
@@ -37,7 +37,7 @@ export class DevOverlayState {
         // SAFETY: lazy repository providers: the overlay mounts before the
         // unlock, the repositories only exist once the database opened
         private readonly queueItemRepositoryProvider: () => QueueItemRepository,
-        private readonly asrWindowRepositoryProvider: () => AsrWindowRepository,
+        private readonly asrSegmentRepositoryProvider: () => AsrSegmentRepository,
         private readonly logger: AppLogger,
     ) {
         this.activity.subscribe(() => void this.refresh());
@@ -59,9 +59,9 @@ export class DevOverlayState {
         return items.length;
     }
 
-    private async nbAsrWindowsOf(encounterId: string): Promise<number | null> {
+    private async nbAsrSegmentsOf(encounterId: string): Promise<number | null> {
         try {
-            return await this.asrWindowRepositoryProvider().countForEncounter(encounterId);
+            return await this.asrSegmentRepositoryProvider().countForEncounter(encounterId);
         } catch {
             return null;
         }
@@ -99,14 +99,14 @@ export class DevOverlayState {
         const activitySnapshot = this.activity.getSnapshot();
         const currentUnit = activitySnapshot.currentUnit;
         const queue = await this.getQueueCounts();
-        const nbAsrWindows =
+        const nbAsrSegments =
             currentUnit == null || currentUnit.step !== StepKey.Asr
                 ? null
-                : await this.nbAsrWindowsOf(currentUnit.encounterId);
+                : await this.nbAsrSegmentsOf(currentUnit.encounterId);
 
         const snapshot = new DevOverlaySnapshot(
             activitySnapshot,
-            nbAsrWindows,
+            nbAsrSegments,
             PhoneReading.fromDeviceState(activitySnapshot.lastDeviceState).setLive(this.liveSignals$.get()),
             queue,
         );
@@ -189,7 +189,7 @@ Container.register(
         new DevOverlayState(
             Container.get(PipelineActivity),
             () => Container.get(QueueItemRepository),
-            () => Container.get(AsrWindowRepository),
+            () => Container.get(AsrSegmentRepository),
             Container.get(AppLogger),
         ),
 );

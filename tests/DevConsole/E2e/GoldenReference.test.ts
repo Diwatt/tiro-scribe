@@ -33,11 +33,11 @@ describe(GoldenReference, () => {
         mockedModule.contents.clear();
     });
 
-    it('parses the pushed reference into expected window bounds', () => {
+    it('parses the pushed reference into expected segment bounds', () => {
         const reference = GoldenReference.parse(MINI_REFERENCE);
 
         expect(reference.extractAudioMs).toBe(64680);
-        expect(reference.expectedBounds.map((bounds) => bounds.windowNumber)).toEqual([1, 2, 3]);
+        expect(reference.expectedBounds.map((bounds) => bounds.segmentNumber)).toEqual([1, 2, 3]);
         expect(reference.expectedBounds[0].startMs).toBe(664);
         expect(reference.expectedBounds[2].endMs).toBe(64552);
     });
@@ -54,7 +54,7 @@ describe(GoldenReference, () => {
     });
 
     it('rejects a reference that does not match the schema', () => {
-        const malformed = JSON.stringify({ extractAudioMs: 64680, windows: [{ window: 1, startMs: 'x' }] });
+        const malformed = JSON.stringify({ extractAudioMs: 64680, segments: [{ segment: 1, startMs: 'x' }] });
 
         expect(() => GoldenReference.parse(malformed)).toThrow();
     });
@@ -62,7 +62,7 @@ describe(GoldenReference, () => {
     it('ignores the text keys an older pushed file may still carry', () => {
         const legacy = JSON.stringify({
             extractAudioMs: 64680,
-            windows: [{ window: 1, startMs: 664, endMs: 14152, text: 'Legacy text.' }],
+            segments: [{ segment: 1, startMs: 664, endMs: 14152, text: 'Legacy text.' }],
         });
 
         expect(GoldenReference.parse(legacy).expectedBounds[0].endMs).toBe(14152);

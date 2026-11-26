@@ -28,7 +28,7 @@ import { ThermalAndPowerSaverSlowdown } from './ThermalAndPowerSaverSlowdown';
  */
 export class PaceRules {
     // TO CALIBRATE: battery thresholds (level 0-1 via expo-battery) - the
-    // device proof pass measures the processing per window per pace to tune them.
+    // device proof pass measures the processing per segment per pace to tune them.
     public static readonly BATTERY_DOWNGRADE_LEVEL = 0.5;
     public static readonly BATTERY_RESERVED_FOR_RECORDING_LEVEL = 0.5;
     public static readonly BATTERY_LOW_LEVEL = 0.2;

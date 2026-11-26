@@ -249,8 +249,8 @@ def main():
     (output_dir / 'meta.json').write_text(json.dumps(meta, indent=2), encoding='utf-8')
 
     events = [
-        {'run_id': run_id, 'metric': 'nb_windows_measured', 'value': len(archive['windows']), 'unit': 'count', 'labels': {}},
-        {'run_id': run_id, 'metric': 'nb_windows_packed', 'value': len(packed), 'unit': 'count', 'labels': {}},
+        {'run_id': run_id, 'metric': 'nb_segments_measured', 'value': len(archive['windows']), 'unit': 'count', 'labels': {}},
+        {'run_id': run_id, 'metric': 'nb_segments_packed', 'value': len(packed), 'unit': 'count', 'labels': {}},
         {'run_id': run_id, 'metric': 'fill_ratio_measured', 'value': measured_fill, 'unit': 'ratio', 'labels': {}},
         {'run_id': run_id, 'metric': 'fill_ratio_packed', 'value': packed_fill, 'unit': 'ratio', 'labels': {}},
         {'run_id': run_id, 'metric': 'encoder_total_ms_measured', 'value': measured_encoder, 'unit': 'ms', 'labels': {}},
@@ -264,9 +264,9 @@ def main():
     ]
     for index, window in enumerate(packed, start=1):
         labels = {'window': index}
-        events.append({'run_id': run_id, 'metric': 'window_packed_speech_ms', 'value': window['speechEndMs'] - window['speechStartMs'], 'unit': 'ms', 'labels': labels})
-        events.append({'run_id': run_id, 'metric': 'window_packed_padded_ms', 'value': window['paddedMs'], 'unit': 'ms', 'labels': labels})
-        events.append({'run_id': run_id, 'metric': 'window_packed_encoder_ms', 'value': window['simulatedEncoderMs'], 'unit': 'ms', 'labels': labels})
+        events.append({'run_id': run_id, 'metric': 'segment_packed_speech_ms', 'value': window['speechEndMs'] - window['speechStartMs'], 'unit': 'ms', 'labels': labels})
+        events.append({'run_id': run_id, 'metric': 'segment_packed_padded_ms', 'value': window['paddedMs'], 'unit': 'ms', 'labels': labels})
+        events.append({'run_id': run_id, 'metric': 'segment_packed_encoder_ms', 'value': window['simulatedEncoderMs'], 'unit': 'ms', 'labels': labels})
     (output_dir / 'metrics.jsonl').write_text(
         ''.join(f'{json.dumps(event, ensure_ascii=False)}\n' for event in events), encoding='utf-8'
     )

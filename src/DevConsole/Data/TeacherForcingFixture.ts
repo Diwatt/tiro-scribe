@@ -3,7 +3,7 @@ import { TimestampsMode } from '@/InferenceModel/Asr';
 import { FixtureException } from '../Exception/FixtureException';
 
 export type TeacherForcingSegment = z.infer<typeof TeacherForcingFixture.SEGMENT_SCHEMA>;
-export type TeacherForcingWindows = z.infer<typeof TeacherForcingFixture.WINDOWS_SCHEMA>;
+export type TeacherForcingSegments = z.infer<typeof TeacherForcingFixture.SEGMENTS_SCHEMA>;
 
 /**
  * Reference token streams the teacher-forcing benchmark replays, parsed from the pushed
@@ -15,14 +15,14 @@ export class TeacherForcingFixture {
         seek: z.number().int().nonnegative(),
         tokens: z.array(z.number().int().nonnegative()).min(1),
     });
-    public static readonly WINDOWS_SCHEMA = z.record(z.string(), z.array(TeacherForcingFixture.SEGMENT_SCHEMA));
+    public static readonly SEGMENTS_SCHEMA = z.record(z.string(), z.array(TeacherForcingFixture.SEGMENT_SCHEMA));
     public static readonly FILE_SCHEMA = z.object({
         suppress_tokens: z.array(z.number().int().nonnegative()),
         encoders: z.object({ encoder: z.string().min(1), state: z.string().min(1) }),
         modes: z
             .object({
-                notimestamps: TeacherForcingFixture.WINDOWS_SCHEMA.optional(),
-                timestamps: TeacherForcingFixture.WINDOWS_SCHEMA.optional(),
+                notimestamps: TeacherForcingFixture.SEGMENTS_SCHEMA.optional(),
+                timestamps: TeacherForcingFixture.SEGMENTS_SCHEMA.optional(),
             })
             .refine((modes) => modes.notimestamps != null || modes.timestamps != null, {
                 message: 'at least one mode must be declared',
@@ -37,7 +37,7 @@ export class TeacherForcingFixture {
         public readonly suppressTokens: readonly number[],
         public readonly referenceEncoderFileName: string,
         public readonly referenceStateFileName: string,
-        private readonly windowsByMode: Readonly<Partial<Record<TimestampsMode, TeacherForcingWindows>>>,
+        private readonly segmentsByMode: Readonly<Partial<Record<TimestampsMode, TeacherForcingSegments>>>,
     ) {}
 
     /** @throws {FixtureException} When the file is not JSON or does not match the schema. */
@@ -63,20 +63,20 @@ export class TeacherForcingFixture {
 
     /** The modes the fixture declares, in execution order. */
     public getTimestampsModes(): TimestampsMode[] {
-        return TeacherForcingFixture.EXECUTION_ORDER.filter((mode) => this.windowsByMode[mode] != null);
+        return TeacherForcingFixture.EXECUTION_ORDER.filter((mode) => this.segmentsByMode[mode] != null);
     }
 
-    public getWindowNames(mode: TimestampsMode): string[] {
-        return Object.keys(this.windowsByMode[mode] ?? {}).sort();
+    public getSegmentNames(mode: TimestampsMode): string[] {
+        return Object.keys(this.segmentsByMode[mode] ?? {}).sort();
     }
 
-    /** @throws {FixtureException} When the window is absent for this mode. */
-    public getSegments(windowName: string, mode: TimestampsMode): readonly TeacherForcingSegment[] {
-        const segments = (this.windowsByMode[mode] ?? {})[windowName];
+    /** @throws {FixtureException} When the segment is absent for this mode. */
+    public getSegments(segmentName: string, mode: TimestampsMode): readonly TeacherForcingSegment[] {
+        const segments = (this.segmentsByMode[mode] ?? {})[segmentName];
         if (segments == null) {
             throw new FixtureException(
-                `Teacher-forcing fixture has no segments for '${windowName}' (${mode})`,
-                'FIXTURE_MISSING_WINDOW',
+                `Teacher-forcing fixture has no segments for '${segmentName}' (${mode})`,
+                'FIXTURE_MISSING_SEGMENT',
             );
         }
 

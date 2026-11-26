@@ -13,7 +13,7 @@ import { NextTokenScores } from './Decoding/NextTokenScores';
  * WhisperModel – The loaded Whisper model: one encoder program (audio to
  * numbers) and one stateful program (memorize the encoded audio, then score
  * the next token over and over). It exposes the three machine operations of a
- * transcription run — encode the 30 s window, memorize it inside the program,
+ * transcription run — encode the 30 s segment, memorize it inside the program,
  * and one step returning the raw score of every possible next token
  * (decode_step). The memory stays inside the program between calls: a run is
  * strictly encode → memorize → steps. The token choice lives in
@@ -58,7 +58,7 @@ export class WhisperModel {
         this.nextTokenStep = new DecoderStepTensors(this.requireNbMemorySlots(), this.getNbScores());
     }
 
-    /** Encodes the full window (float samples within [-1, 1]) and returns the encodings. */
+    /** Encodes the full segment (float samples within [-1, 1]) and returns the encodings. */
     public encode(waveform: Float32Array): Float32Array {
         if (waveform.length !== WhisperModel.WAVEFORM_SAMPLES) {
             throw new ExecuTorchException(
@@ -94,7 +94,7 @@ export class WhisperModel {
 
     /** Writes the encodings into the in-program memory (`fill_cross_kv`).
      * Returns nothing: the no-copy contract — RNE would memcpy any declared
-     * output (~196 MB per window) into JS for nothing. */
+     * output (~196 MB per segment) into JS for nothing. */
     public prepareDecoding(encodings: Float32Array): void {
         const inputTensor = this.backend.createTensor(
             this.requireLoaded(this.encodingsDtype),

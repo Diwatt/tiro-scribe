@@ -1,7 +1,7 @@
 import { AssertionResult } from './AssertionResult';
 import { WordErrorRate } from './WordErrorRate';
 import { WordErrorRateMeasure } from './WordErrorRateMeasure';
-import type { WindowText } from './WindowText';
+import type { SegmentText } from './SegmentText';
 
 /**
  * Quality guard of the transcript: the WER of the run against the
@@ -13,30 +13,30 @@ export class TranscriptQualityAssertion {
     public static readonly MAX_WER_PERCENT = 15;
 
     private readonly total: WordErrorRateMeasure;
-    private readonly perWindowDetail: string;
+    private readonly perSegmentDetail: string;
 
-    public constructor(truth: readonly WindowText[], actual: readonly WindowText[]) {
-        const actualByNumber = new Map(actual.map((window) => [window.windowNumber, window]));
+    public constructor(truth: readonly SegmentText[], actual: readonly SegmentText[]) {
+        const actualByNumber = new Map(actual.map((segment) => [segment.segmentNumber, segment]));
         let nbErrors = 0;
         let nbReferenceWords = 0;
-        this.perWindowDetail = truth
-            .map((window) => {
-                const actualWindow = actualByNumber.get(window.windowNumber);
-                if (actualWindow == null) {
-                    const referenceWords = WordErrorRate.normalizeWords(window.text);
+        this.perSegmentDetail = truth
+            .map((segment) => {
+                const actualSegment = actualByNumber.get(segment.segmentNumber);
+                if (actualSegment == null) {
+                    const referenceWords = WordErrorRate.normalizeWords(segment.text);
                     nbErrors += referenceWords.length;
                     nbReferenceWords += referenceWords.length;
 
-                    return `w${window.windowNumber} missing`;
+                    return `s${segment.segmentNumber} missing`;
                 }
                 const measure = WordErrorRate.measure(
-                    WordErrorRate.normalizeWords(window.text),
-                    WordErrorRate.normalizeWords(actualWindow.text),
+                    WordErrorRate.normalizeWords(segment.text),
+                    WordErrorRate.normalizeWords(actualSegment.text),
                 );
                 nbErrors += measure.nbErrors;
                 nbReferenceWords += measure.nbReferenceWords;
 
-                return `w${window.windowNumber} ${measure.getPercent().toFixed(1)}%`;
+                return `s${segment.segmentNumber} ${measure.getPercent().toFixed(1)}%`;
             })
             .join(', ');
         this.total = new WordErrorRateMeasure(nbErrors, nbReferenceWords);
@@ -48,7 +48,7 @@ export class TranscriptQualityAssertion {
         return new AssertionResult(
             'transcriptQuality',
             percent <= TranscriptQualityAssertion.MAX_WER_PERCENT,
-            `total WER ${percent.toFixed(1)}% vs the human truth (limit ${TranscriptQualityAssertion.MAX_WER_PERCENT}%): ${this.perWindowDetail}`,
+            `total WER ${percent.toFixed(1)}% vs the human truth (limit ${TranscriptQualityAssertion.MAX_WER_PERCENT}%): ${this.perSegmentDetail}`,
         );
     }
 

@@ -21,7 +21,7 @@ describe('EncounterProcessingStatus', () => {
     it('every item Completed is transcribed', () => {
         const items = [
             makeItem(QueueItemStatus.Completed, StepKey.Vad),
-            makeItem(QueueItemStatus.Completed, StepKey.Windowing),
+            makeItem(QueueItemStatus.Completed, StepKey.Segmenting),
             makeItem(QueueItemStatus.Completed, StepKey.Asr),
         ];
 
@@ -39,7 +39,7 @@ describe('EncounterProcessingStatus', () => {
     it('a partially processed chain is processing, never transcribed', () => {
         const items = [
             makeItem(QueueItemStatus.Completed, StepKey.Vad),
-            makeItem(QueueItemStatus.Pending, StepKey.Windowing),
+            makeItem(QueueItemStatus.Pending, StepKey.Segmenting),
             makeItem(QueueItemStatus.Pending, StepKey.Asr),
         ];
 

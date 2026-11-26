@@ -7,7 +7,7 @@ import { AsrException } from '@/Exception';
  * and added_tokens.json) instead of written from memory: small and large-v3
  * models share the ids today, but a future export may not. Also carries the
  * transcribe prompt ([sot, language, transcribe task]) WhisperTranscriber
- * primes every window with.
+ * primes every segment with.
  */
 export class WhisperModelSettings {
     private static readonly GENERATION_CONFIG_SCHEMA = z.object({
@@ -21,7 +21,7 @@ export class WhisperModelSettings {
         task_to_id: z.record(z.string(), z.number()),
     });
     private static readonly ADDED_TOKENS_SCHEMA = z.record(z.string(), z.number());
-    /** Timestamp added tokens look like `<|6.02|>`: seconds within the window. */
+    /** Timestamp added tokens look like `<|6.02|>`: seconds within the segment. */
     private static readonly TIMESTAMP_TOKEN_PATTERN = /^<\|\d+\.\d{2}\|>$/;
 
     public constructor(
@@ -67,7 +67,7 @@ export class WhisperModelSettings {
         return languageId;
     }
 
-    /** The decode prompt opening every window in timestamps mode: sot, language, transcribe task. */
+    /** The decode prompt opening every segment in timestamps mode: sot, language, transcribe task. */
     public buildTranscribePrompt(languageTag: string): readonly number[] {
         return [this.sotId, this.getLanguageTokenId(languageTag), this.transcribeTaskId];
     }

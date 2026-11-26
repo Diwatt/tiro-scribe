@@ -22,7 +22,7 @@ describe('concurrent writers on the single connection', () => {
         await Database.close();
     });
 
-    it('a fire-and-forget write issued inside a foreign transaction window survives its rollback', async () => {
+    it('a fire-and-forget write issued inside a foreign transaction segment survives its rollback', async () => {
         const engine = await initSqlJs();
         await Database.initialize({ dialect: new SqlJsDialect(engine), entities: [ProbeSchema], dbKey: 'd'.repeat(64) });
         const writeQueue = new DatabaseWriteQueue();
@@ -36,20 +36,20 @@ describe('concurrent writers on the single connection', () => {
         let escapeRun: Promise<void> = Promise.resolve();
         // Production shape: the migration unit (SchemaMigrator) and the
         // fire-and-forget boot/enqueue write of the pipeline overlap. The queue
-        // keeps the escaped write OUT of the window: it waits for its turn, and
-        // the rollback of the window cannot own its rows.
-        const window = writeQueue.run((entityManager) =>
+        // keeps the escaped write OUT of the segment: it waits for its turn, and
+        // the rollback of the segment cannot own its rows.
+        const segment = writeQueue.run((entityManager) =>
             entityManager.transactional(async (transactionEntityManager) => {
                 await transactionEntityManager.execute('pragma user_version = 1');
                 escapeRun = writeQueue
                     .run((escapeEntityManager) => escapeEntityManager.upsert(escaped))
                     .then(() => undefined);
                 await transactionEntityManager.execute('pragma user_version = 2');
-                // the window fails after the escaped write was issued inside it
+                // the segment fails after the escaped write was issued inside it
                 throw new Error('migration failed');
             }),
         );
-        await expect(window).rejects.toThrow('migration failed');
+        await expect(segment).rejects.toThrow('migration failed');
 
         // the escaped write resolved: its caller believes the row is stored
         await expect(escapeRun).resolves.toBeUndefined();

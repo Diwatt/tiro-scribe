@@ -4,10 +4,10 @@
  * Z - Zero: silence only, no voice at all
  * O - One: a single voiced phrase returned whole, short runs are never dropped
  * M - Many: runs merged across short silences, separated at long gaps
- * B - Boundaries: 5 s minimum phrase, closing speech gap of 16 windows, 30 s
+ * B - Boundaries: 5 s minimum phrase, closing speech gap of 16 segments, 30 s
  *     energy cut, quietest-frame cut point, margins of ~200 ms
  * I - Interfaces: one continuous segment per input, absolute stream clock
- * E - Exceptions: wrong window size, invalid constructor args
+ * E - Exceptions: wrong segment size, invalid constructor args
  */
 
 import { PipelineException } from '@/Exception';
@@ -23,14 +23,14 @@ import { AudioPhraseVoiceLog } from '../../../src/Pipeline/Cut/AudioPhraseVoiceL
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
-const WINDOW_MS = 32;
+const SEGMENT_MS = 32;
 const VOICED = 0.9;
 const SILENT = 0.05;
 const PIT = 0.1;
 const CUTTER_POLICY = AudioCutterPolicy.createForAsr(30000);
 const MAX_RUN_SAMPLES = (CUTTER_POLICY.maxRunMs * SAMPLE_RATE_HZ) / 1000;
 
-type ProbabilityBlock = readonly [probability: number, nbWindows: number];
+type ProbabilityBlock = readonly [probability: number, nbFrames: number];
 
 const makeCollaborators = () => {
     const phrase = new AudioPhrase(
@@ -59,25 +59,25 @@ const makeCutter = (): AudioCutter => {
     );
 };
 
-const binaryWindow = (isVoiced: boolean): Float32Array => {
-    const window = new Float32Array(WINDOW_SAMPLES);
-    window.fill(isVoiced ? 1 : 0);
+const binaryFrame = (isVoiced: boolean): Float32Array => {
+    const segment = new Float32Array(WINDOW_SAMPLES);
+    segment.fill(isVoiced ? 1 : 0);
 
-    return window;
+    return segment;
 };
 
-const indexedWindow = (windowIndex: number): Float32Array => {
-    const window = new Float32Array(WINDOW_SAMPLES);
-    window.fill((windowIndex + 1) * 10);
+const indexedFrame = (segmentIndex: number): Float32Array => {
+    const segment = new Float32Array(WINDOW_SAMPLES);
+    segment.fill((segmentIndex + 1) * 10);
 
-    return window;
+    return segment;
 };
 
-const flatWindow = (): Float32Array => {
-    const window = new Float32Array(WINDOW_SAMPLES);
-    window.fill(101);
+const flatFrame = (): Float32Array => {
+    const segment = new Float32Array(WINDOW_SAMPLES);
+    segment.fill(101);
 
-    return window;
+    return segment;
 };
 
 const probabilitiesOf = (blocks: readonly ProbabilityBlock[]): number[] => {
@@ -94,14 +94,14 @@ const probabilitiesOf = (blocks: readonly ProbabilityBlock[]): number[] => {
 /** Feeds the whole scenario then flushes; returns every collected input in order. */
 const runScenario = (
     blocks: readonly ProbabilityBlock[],
-    windowFactory: (windowIndex: number) => Float32Array,
+    frameFactory: (segmentIndex: number) => Float32Array,
     probabilityOverrides: Map<number, number> = new Map(),
 ): CutPhrase[] => {
     const cutter = makeCutter();
     const probabilities = probabilitiesOf(blocks);
     const collected: CutPhrase[] = [];
     for (let index = 0; index < probabilities.length; index += 1) {
-        const input = cutter.cut(windowFactory(index), probabilityOverrides.get(index) ?? probabilities[index]);
+        const input = cutter.cut(frameFactory(index), probabilityOverrides.get(index) ?? probabilities[index]);
         if (input !== null) {
             collected.push(input);
         }
@@ -114,17 +114,17 @@ const runScenario = (
     return collected;
 };
 
-/** Feeds only the given number of windows; returns every input the cutter closed during the feed. */
-const feedWindows = (
+/** Feeds only the given number of segments; returns every input the cutter closed during the feed. */
+const feedFrames = (
     cutter: AudioCutter,
-    nbWindows: number,
-    windowFactory: (windowIndex: number) => Float32Array,
+    nbFrames: number,
+    frameFactory: (segmentIndex: number) => Float32Array,
     probability: number,
-    firstWindowIndex = 0,
+    firstFrameIndex = 0,
 ): CutPhrase[] => {
     const collected: CutPhrase[] = [];
-    for (let index = firstWindowIndex; index < firstWindowIndex + nbWindows; index += 1) {
-        const input = cutter.cut(windowFactory(index), probability);
+    for (let index = firstFrameIndex; index < firstFrameIndex + nbFrames; index += 1) {
+        const input = cutter.cut(frameFactory(index), probability);
         if (input !== null) {
             collected.push(input);
         }
@@ -133,12 +133,12 @@ const feedWindows = (
     return collected;
 };
 
-const windowCountOf = (input: CutPhrase): number => input.getSamples().length / WINDOW_SAMPLES;
+const frameCountOf = (input: CutPhrase): number => input.getSamples().length / WINDOW_SAMPLES;
 
 describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
     describe('Z - Zero Tests', () => {
         it('should return nothing when the stream stays silent', () => {
-            const inputs = runScenario([[SILENT, 100]], (index) => binaryWindow(false));
+            const inputs = runScenario([[SILENT, 100]], (index) => binaryFrame(false));
 
             expect(inputs).toEqual([]);
             expect(inputs.length).toBe(0);
@@ -147,53 +147,53 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
         it('should return nothing at end of stream while waiting for voice', () => {
             const cutter = makeCutter();
 
-            feedWindows(cutter, 20, (index) => binaryWindow(false), SILENT);
+            feedFrames(cutter, 20, (index) => binaryFrame(false), SILENT);
 
             expect(cutter.flushOpenPhrase()).toBeNull();
         });
 
-        it('should return nothing on the opening voiced window', () => {
+        it('should return nothing on the opening voiced segment', () => {
             const cutter = makeCutter();
 
-            expect(cutter.cut(binaryWindow(true), VOICED)).toBeNull();
+            expect(cutter.cut(binaryFrame(true), VOICED)).toBeNull();
         });
     });
 
     describe('O - One Tests', () => {
         it('should return a single short voiced phrase at end of stream (no phrase is ever dropped)', () => {
-            const inputs = runScenario([[VOICED, 10]], (index) => binaryWindow(true));
+            const inputs = runScenario([[VOICED, 10]], (index) => binaryFrame(true));
 
             expect(inputs).toHaveLength(1);
             expect(inputs[0].getSegments()).toHaveLength(1);
-            expect(windowCountOf(inputs[0])).toBe(10);
+            expect(frameCountOf(inputs[0])).toBe(10);
             expect(inputs[0].startMs).toBe(0);
-            expect(inputs[0].endMs).toBe(10 * WINDOW_MS);
+            expect(inputs[0].endMs).toBe(10 * SEGMENT_MS);
         });
 
         it('should return one phrase with pre-roll, voice and trailing silence at end of stream', () => {
             const inputs = runScenario([[SILENT, 60], [VOICED, 100], [SILENT, 3]], (index) =>
-                index < 60 ? binaryWindow(false) : binaryWindow(true),
+                index < 60 ? binaryFrame(false) : binaryFrame(true),
             );
 
             expect(inputs).toHaveLength(1);
             expect(inputs[0].getSegments()).toHaveLength(1);
-            expect(windowCountOf(inputs[0])).toBe(109);
-            expect(inputs[0].startMs).toBe(54 * WINDOW_MS);
-            expect(inputs[0].endMs).toBe(163 * WINDOW_MS);
+            expect(frameCountOf(inputs[0])).toBe(109);
+            expect(inputs[0].startMs).toBe(54 * SEGMENT_MS);
+            expect(inputs[0].endMs).toBe(163 * SEGMENT_MS);
             expect(inputs[0].getSamples().length).toBe(109 * WINDOW_SAMPLES);
         });
     });
 
     describe('M - Many Tests', () => {
-        it('should keep one continuous window across a short silence and store that silence in the audio', () => {
+        it('should keep one continuous segment across a short silence and store that silence in the audio', () => {
             const inputs = runScenario(
                 [[SILENT, 20], [VOICED, 100], [SILENT, 10], [VOICED, 100], [SILENT, 3]],
-                (index) => binaryWindow(index >= 20 && index < 230 && (index < 120 || index >= 130)),
+                (index) => binaryFrame(index >= 20 && index < 230 && (index < 120 || index >= 130)),
             );
 
             expect(inputs).toHaveLength(1);
             expect(inputs[0].getSegments()).toHaveLength(1);
-            expect(windowCountOf(inputs[0])).toBe(219);
+            expect(frameCountOf(inputs[0])).toBe(219);
 
             const samples = inputs[0].getSamples();
             const gapStart = (120 - 14) * WINDOW_SAMPLES;
@@ -203,18 +203,18 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
             expect(samples[(130 - 14) * WINDOW_SAMPLES]).toBe(1);
         });
 
-        it('should return two windows at a long silence with ~200 ms margins and no voiced overlap', () => {
+        it('should return two segments at a long silence with ~200 ms margins and no voiced overlap', () => {
             const inputs = runScenario(
                 [[SILENT, 20], [VOICED, 200], [SILENT, 22], [VOICED, 200]],
-                (index) => binaryWindow((index >= 20 && index < 220) || index >= 242),
+                (index) => binaryFrame((index >= 20 && index < 220) || index >= 242),
             );
 
             expect(inputs).toHaveLength(2);
-            expect(windowCountOf(inputs[0])).toBe(212);
-            expect(inputs[0].startMs).toBe(14 * WINDOW_MS);
-            expect(inputs[0].endMs).toBe(226 * WINDOW_MS);
-            expect(windowCountOf(inputs[1])).toBe(206);
-            expect(inputs[1].startMs).toBe(236 * WINDOW_MS);
+            expect(frameCountOf(inputs[0])).toBe(212);
+            expect(inputs[0].startMs).toBe(14 * SEGMENT_MS);
+            expect(inputs[0].endMs).toBe(226 * SEGMENT_MS);
+            expect(frameCountOf(inputs[1])).toBe(206);
+            expect(inputs[1].startMs).toBe(236 * SEGMENT_MS);
 
             const tail = inputs[0].getSamples();
             const head = inputs[1].getSamples();
@@ -227,8 +227,8 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
             expect(head[6 * WINDOW_SAMPLES]).toBe(1);
         });
 
-        it('should keep stored windows in stream order inside every collected input', () => {
-            const inputs = runScenario([[SILENT, 20], [VOICED, 150], [SILENT, 16]], (index) => indexedWindow(index));
+        it('should keep stored segments in stream order inside every collected input', () => {
+            const inputs = runScenario([[SILENT, 20], [VOICED, 150], [SILENT, 16]], (index) => indexedFrame(index));
 
             expect(inputs).toHaveLength(1);
             const samples = inputs[0].getSamples();
@@ -239,67 +239,67 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
     });
 
     describe('B - Boundary Tests', () => {
-        it('should never isolate a window shorter than 5 s: it absorbs what follows', () => {
+        it('should never isolate a segment shorter than 5 s: it absorbs what follows', () => {
             const cutter = makeCutter();
-            const voicedFactory = (index: number): Float32Array => binaryWindow(index >= 20 && index < 70);
+            const voicedFactory = (index: number): Float32Array => binaryFrame(index >= 20 && index < 70);
 
-            feedWindows(cutter, 20, () => binaryWindow(false), SILENT);
-            expect(feedWindows(cutter, 50, voicedFactory, VOICED, 20)).toEqual([]);
-            expect(feedWindows(cutter, 30, () => binaryWindow(false), SILENT, 70)).toEqual([]);
-            expect(feedWindows(cutter, 50, () => binaryWindow(true), VOICED, 100)).toEqual([]);
+            feedFrames(cutter, 20, () => binaryFrame(false), SILENT);
+            expect(feedFrames(cutter, 50, voicedFactory, VOICED, 20)).toEqual([]);
+            expect(feedFrames(cutter, 30, () => binaryFrame(false), SILENT, 70)).toEqual([]);
+            expect(feedFrames(cutter, 50, () => binaryFrame(true), VOICED, 100)).toEqual([]);
 
             const input = cutter.flushOpenPhrase();
             expect(input).not.toBeNull();
             expect(input?.getSegments()).toHaveLength(1);
-            expect(windowCountOf(input as CutPhrase)).toBe(136);
-            expect((input as CutPhrase).endMs - (input as CutPhrase).startMs).toBe(136 * WINDOW_MS);
+            expect(frameCountOf(input as CutPhrase)).toBe(136);
+            expect((input as CutPhrase).endMs - (input as CutPhrase).startMs).toBe(136 * SEGMENT_MS);
         });
 
-        it('should return only once the 16-window silence break closes a phrase of at least 5 s', () => {
+        it('should return only once the 16-segment silence break closes a phrase of at least 5 s', () => {
             const cutter = makeCutter();
-            const voicedFactory = (index: number): Float32Array => binaryWindow(index >= 20 && index < 170);
+            const voicedFactory = (index: number): Float32Array => binaryFrame(index >= 20 && index < 170);
 
-            feedWindows(cutter, 20, () => binaryWindow(false), SILENT);
-            feedWindows(cutter, 150, voicedFactory, VOICED, 20);
-            expect(feedWindows(cutter, 15, () => binaryWindow(false), SILENT, 170)).toEqual([]);
+            feedFrames(cutter, 20, () => binaryFrame(false), SILENT);
+            feedFrames(cutter, 150, voicedFactory, VOICED, 20);
+            expect(feedFrames(cutter, 15, () => binaryFrame(false), SILENT, 170)).toEqual([]);
 
-            const inputs = feedWindows(cutter, 1, () => binaryWindow(false), SILENT, 185);
+            const inputs = feedFrames(cutter, 1, () => binaryFrame(false), SILENT, 185);
             expect(inputs).toHaveLength(1);
-            expect(windowCountOf(inputs[0])).toBe(162);
-            expect(inputs[0].endMs - inputs[0].startMs).toBe(162 * WINDOW_MS);
+            expect(frameCountOf(inputs[0])).toBe(162);
+            expect(inputs[0].endMs - inputs[0].startMs).toBe(162 * SEGMENT_MS);
         });
 
-        it('should energy-split continuous speech past 30 s and keep every window under the cap', () => {
-            const inputs = runScenario([[SILENT, 20], [VOICED, 1100]], (index) => indexedWindow(index));
+        it('should energy-split continuous speech past 30 s and keep every segment under the cap', () => {
+            const inputs = runScenario([[SILENT, 20], [VOICED, 1100]], (index) => indexedFrame(index));
 
             expect(inputs).toHaveLength(2);
-            expect(windowCountOf(inputs[0])).toBe(781);
-            expect(inputs[0].startMs).toBe(14 * WINDOW_MS);
-            expect(inputs[0].endMs).toBe(795 * WINDOW_MS);
+            expect(frameCountOf(inputs[0])).toBe(781);
+            expect(inputs[0].startMs).toBe(14 * SEGMENT_MS);
+            expect(inputs[0].endMs).toBe(795 * SEGMENT_MS);
             expect(inputs[0].getSamples().length).toBeLessThanOrEqual(MAX_RUN_SAMPLES);
-            expect(windowCountOf(inputs[1])).toBe(325);
+            expect(frameCountOf(inputs[1])).toBe(325);
             expect(inputs[1].startMs).toBe(inputs[0].endMs);
         });
 
         it('should cut at the quietest non-voiced frame of the search tail', () => {
             const probabilityOverrides = new Map<number, number>([[814, PIT]]);
-            const inputs = runScenario([[SILENT, 20], [VOICED, 1100]], () => flatWindow(), probabilityOverrides);
+            const inputs = runScenario([[SILENT, 20], [VOICED, 1100]], () => flatFrame(), probabilityOverrides);
 
             expect(inputs).toHaveLength(2);
-            expect(windowCountOf(inputs[0])).toBe(801);
-            expect(inputs[0].endMs).toBe(815 * WINDOW_MS);
-            expect(inputs[1].startMs).toBe(815 * WINDOW_MS);
-            expect(windowCountOf(inputs[1])).toBe(305);
+            expect(frameCountOf(inputs[0])).toBe(801);
+            expect(inputs[0].endMs).toBe(815 * SEGMENT_MS);
+            expect(inputs[1].startMs).toBe(815 * SEGMENT_MS);
+            expect(frameCountOf(inputs[1])).toBe(305);
         });
 
-        it('should return every window under the cap across a long multi-split stream', () => {
-            const inputs = runScenario([[SILENT, 20], [VOICED, 3000]], (index) => indexedWindow(index));
+        it('should return every segment under the cap across a long multi-split stream', () => {
+            const inputs = runScenario([[SILENT, 20], [VOICED, 3000]], (index) => indexedFrame(index));
 
             expect(inputs).toHaveLength(4);
-            expect(windowCountOf(inputs[0])).toBe(781);
-            expect(windowCountOf(inputs[1])).toBe(781);
-            expect(windowCountOf(inputs[2])).toBe(781);
-            expect(windowCountOf(inputs[3])).toBe(663);
+            expect(frameCountOf(inputs[0])).toBe(781);
+            expect(frameCountOf(inputs[1])).toBe(781);
+            expect(frameCountOf(inputs[2])).toBe(781);
+            expect(frameCountOf(inputs[3])).toBe(663);
             for (const input of inputs) {
                 expect(input.getSamples().length).toBeLessThanOrEqual(MAX_RUN_SAMPLES);
             }
@@ -308,11 +308,11 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
         it('should return nothing after reset even mid-phrase', () => {
             const cutter = makeCutter();
 
-            feedWindows(cutter, 100, () => binaryWindow(true), VOICED);
+            feedFrames(cutter, 100, () => binaryFrame(true), VOICED);
             cutter.reset();
 
             expect(cutter.flushOpenPhrase()).toBeNull();
-            expect(feedWindows(cutter, 10, () => binaryWindow(false), SILENT)).toEqual([]);
+            expect(feedFrames(cutter, 10, () => binaryFrame(false), SILENT)).toEqual([]);
         });
     });
 
@@ -324,7 +324,7 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
             const scenario = probabilitiesOf([[SILENT, 60], [VOICED, 100], [SILENT, 3]]);
 
             scenario.forEach((probability, index) => {
-                const input = cutter.cut(index < 60 ? binaryWindow(false) : binaryWindow(true), probability);
+                const input = cutter.cut(index < 60 ? binaryFrame(false) : binaryFrame(true), probability);
                 if (input !== null) {
                     collected.push(input);
                 }
@@ -335,14 +335,14 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
             }
 
             expect(collected).toHaveLength(1);
-            expect(windowCountOf(collected[0])).toBe(109);
-            expect(collected[0].startMs).toBe(54 * WINDOW_MS);
+            expect(frameCountOf(collected[0])).toBe(109);
+            expect(collected[0].startMs).toBe(54 * SEGMENT_MS);
         });
 
         it('should expose one continuous segment per input on the absolute stream clock', () => {
             const inputs = runScenario(
                 [[SILENT, 20], [VOICED, 150], [SILENT, 16], [VOICED, 150], [SILENT, 5]],
-                (index) => binaryWindow(index >= 20 && index < 336),
+                (index) => binaryFrame(index >= 20 && index < 336),
             );
 
             expect(inputs).toHaveLength(2);
@@ -355,18 +355,18 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
                 expect(segment.streamStartSample).toBe(input.startMs * 16);
                 expect(input.endMs - input.startMs).toBe(input.getSamples().length / 16);
             }
-            expect(inputs[1].startMs).toBeGreaterThan(inputs[0].endMs - 6 * WINDOW_MS);
+            expect(inputs[1].startMs).toBeGreaterThan(inputs[0].endMs - 6 * SEGMENT_MS);
         });
     });
 
     describe('E - Exception Tests', () => {
-        it('should reject a window with a length different from windowSamples', () => {
+        it('should reject a segment with a length different from windowSamples', () => {
             const cutter = makeCutter();
 
-            expect(() => cutter.cut(binaryWindow(true).subarray(0, 100), VOICED)).toThrow(PipelineException);
+            expect(() => cutter.cut(binaryFrame(true).subarray(0, 100), VOICED)).toThrow(PipelineException);
         });
 
-        it('should reject a zero window size', () => {
+        it('should reject a zero segment size', () => {
             const collaborators = makeCollaborators();
 
             expect(() =>

@@ -1,9 +1,9 @@
 import type { TimingStats } from './TimingStats';
 
-/** Call counts, reference-token agreement and encode timings of one window, in one timestamps mode. */
-export class WhisperTeacherForcingWindowResult {
+/** Call counts, reference-token agreement and encode timings of one segment, in one timestamps mode. */
+export class WhisperTeacherForcingSegmentResult {
     public constructor(
-        public readonly windowName: string,
+        public readonly segmentName: string,
         public readonly nbSegments: number,
         public readonly nbEncodes: number,
         public readonly nbCrossKvFills: number,

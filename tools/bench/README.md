@@ -51,7 +51,7 @@ dans `fixtures-local/bench/<run_id>/` : `meta.json` + `metrics.jsonl` + `*.npy`.
 Toute mesure de bench est une ligne JSON d'un `metrics.jsonl` :
 
 ```json
-{"run_id":"free-decode-x4-20261118T1258","metric":"window_encode_ms","value":9280,"unit":"ms","labels":{"window":1,"regime":"x4","threads":4}}
+{"run_id":"free-decode-x4-20261118T1258","metric":"segment_encode_ms","value":9280,"unit":"ms","labels":{"segment":1,"regime":"x4","threads":4}}
 ```
 
 Un `meta.json` par run porte l'identité (device, date, MD5 des modèles,
@@ -66,14 +66,14 @@ tools/.venv/bin/python -c "import duckdb; duckdb.sql('''…''').show()"
 ### Recettes
 
 ```sql
--- A vs B : ratios par métrique et par fenêtre (ajuster les LIKE au run_id)
+-- A vs B : ratios par métrique et par segment (ajuster les LIKE au run_id)
 WITH m AS (SELECT * FROM read_json_auto('fixtures-local/bench/<dir>/metrics.jsonl')),
      a AS (SELECT * FROM m WHERE run_id LIKE '%-x4-%'),
      b AS (SELECT * FROM m WHERE run_id LIKE '%-x2-%')
-SELECT a.metric, a.labels.window AS w, a.value AS a, b.value AS b,
+SELECT a.metric, a.labels.segment AS s, a.value AS a, b.value AS b,
        round(b.value / a.value, 3) AS ratio_b_sur_a
-FROM a JOIN b ON a.metric = b.metric AND a.labels.window = b.labels.window
-ORDER BY w, a.metric;
+FROM a JOIN b ON a.metric = b.metric AND a.labels.segment = b.labels.segment
+ORDER BY s, a.metric;
 
 -- métriques tenseurs (sortie de compare_tensors.py --out)
 SELECT run_id, metric, value, labels.cand

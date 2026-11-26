@@ -24,16 +24,16 @@ describe('StepGraph', () => {
     });
 
     it('rejects a dependency on a step no step declares', () => {
-        const steps = graphOf([[StepKey.Windowing, [StepKey.Vad]]]);
+        const steps = graphOf([[StepKey.Segmenting, [StepKey.Vad]]]);
 
         expect(() => new StepGraph(steps)).toThrow(PipelineException);
-        expect(() => new StepGraph(steps)).toThrow('Step windowing depends on vad, which no step in the graph declares');
+        expect(() => new StepGraph(steps)).toThrow('Step segmenting depends on vad, which no step in the graph declares');
     });
 
     it('rejects a cycle with an explicit error naming the stuck steps', () => {
         const steps = graphOf([
-            [StepKey.Vad, [StepKey.Windowing]],
-            [StepKey.Windowing, [StepKey.Asr]],
+            [StepKey.Vad, [StepKey.Segmenting]],
+            [StepKey.Segmenting, [StepKey.Asr]],
             [StepKey.Asr, [StepKey.Vad]],
         ]);
 
@@ -50,27 +50,27 @@ describe('StepGraph', () => {
     it('returns the steps in dependency order whatever the declaration order', () => {
         const graph = new StepGraph(
             graphOf([
-                [StepKey.Asr, [StepKey.Windowing]],
+                [StepKey.Asr, [StepKey.Segmenting]],
                 [StepKey.Vad, []],
-                [StepKey.Windowing, [StepKey.Vad]],
+                [StepKey.Segmenting, [StepKey.Vad]],
             ]),
         );
 
-        expect(graph.getSteps().map((step) => step.key)).toEqual([StepKey.Vad, StepKey.Windowing, StepKey.Asr]);
+        expect(graph.getSteps().map((step) => step.key)).toEqual([StepKey.Vad, StepKey.Segmenting, StepKey.Asr]);
     });
 
     it('computes the steps to reset from the declared dependencies', () => {
         const graph = new StepGraph(
             graphOf([
                 [StepKey.Vad, []],
-                [StepKey.Windowing, [StepKey.Vad]],
-                [StepKey.Asr, [StepKey.Windowing]],
+                [StepKey.Segmenting, [StepKey.Vad]],
+                [StepKey.Asr, [StepKey.Segmenting]],
                 [StepKey.Prosody, []],
             ]),
         );
 
-        expect(graph.computeStepsToReset(StepKey.Vad)).toEqual([StepKey.Vad, StepKey.Windowing, StepKey.Asr]);
-        expect(graph.computeStepsToReset(StepKey.Windowing)).toEqual([StepKey.Windowing, StepKey.Asr]);
+        expect(graph.computeStepsToReset(StepKey.Vad)).toEqual([StepKey.Vad, StepKey.Segmenting, StepKey.Asr]);
+        expect(graph.computeStepsToReset(StepKey.Segmenting)).toEqual([StepKey.Segmenting, StepKey.Asr]);
         expect(graph.computeStepsToReset(StepKey.Asr)).toEqual([StepKey.Asr]);
         expect(graph.computeStepsToReset(StepKey.Prosody)).toEqual([StepKey.Prosody]);
     });
