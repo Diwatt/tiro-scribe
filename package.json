@@ -72,6 +72,7 @@
     "@react-native-community/datetimepicker": "9.2.1",
     "@react-native-vector-icons/material-design-icons": "^14.0.0",
     "@tanstack/react-query": "^5.105.3",
+    "background-execution": "workspace:*",
     "check-password-strength": "^3.0.0",
     "colord": "^2.10.0",
     "dayjs": "^1.11.23",

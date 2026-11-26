@@ -236,6 +236,9 @@ const en: BaseTranslation = {
         wifi: 'On Wi-Fi · you can already record',
         enter: 'Enter Tiro',
     },
+    backgroundExecution: {
+        remainingEncounters: '{count} encounters remaining',
+    },
     homeScreen: {
         title: 'Encounters',
         onDevice: 'On the device',

@@ -149,8 +149,8 @@ export class EncounterRecorder {
         const encounter = this.getEncounter();
         await this.encounterRepository.updateStatus(encounter, EncounterStatus.ToProcess, measuredDurationMs);
         this.disposeRecorder();
+        await this.pipeline.enqueueEncounter(encounter);
         this.recordingStatus.markRecordingStopped();
-        this.pipeline.enqueueEncounter(encounter);
 
         return filePath;
     }

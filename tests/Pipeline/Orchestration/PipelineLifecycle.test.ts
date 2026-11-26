@@ -3,11 +3,11 @@
  * processes every pending encounter exactly once; concurrent start() and
  * enqueueEncounter() never run two loops (one worker active at most); a stop
  * during a pass resolves with the loop out and a later resume continues from
- * the checkpointed cursors without replaying a done window.
+ * the checkpointed cursors without replaying a done segment.
  */
 
 import { ENTITY_CLASSES } from '@/Entity';
-import { AsrWindow } from '@/Entity/AsrWindow';
+import { AsrSegment } from '@/Entity/AsrSegment';
 import { Encounter } from '@/Entity/Encounter';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { StepKey } from '@/Entity/StepKey';
@@ -17,6 +17,7 @@ import { Therapist } from '@/Entity/Therapist';
 import type { DecryptedStreamReader, RecordedAudio } from 'secure-recorder';
 import { SecureRecorder } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
+import { Event } from '@/Core/Event';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRecorder } from '@/Service/EncounterRecorder';
@@ -38,7 +39,7 @@ import {
     ThermalAndPowerSaverSlowdown,
     VadStep,
     WaitReason,
-    WindowingStep,
+    SegmentingStep,
 } from '@/Pipeline';
 import { ModelUnavailableException } from '@/Exception';
 import { ModelInstallationFeed } from '@/InferenceModel';
@@ -47,8 +48,7 @@ import { Vad } from '@/InferenceModel/Vad';
 import type { ModelLoader } from '@/Pipeline';
 import type { ForegroundFeed } from '@/Pipeline';
 import { DeviceState, ThermalStatus } from '@/Pipeline';
-import type { BackgroundProcessingFeed } from '@/Pipeline/DeviceState/BackgroundProcessingFeed';
-import { BackgroundProcessingSource } from '@/Pipeline/DeviceState/BackgroundProcessingFeed';
+import type { GrantFeed } from '@/Pipeline/Background/GrantFeed';
 import type { Clock } from '@/Pipeline/Clock';
 import type { DeviceStateReader } from '@/Pipeline/DeviceState/DeviceStateReader';
 import { FailedProcessingRetry } from '@/Pipeline/Orchestration/FailedProcessingRetry';
@@ -56,18 +56,19 @@ import { PipelineBoot } from '@/Pipeline/Orchestration/PipelineBoot';
 import { PipelineWorker } from '@/Pipeline/Orchestration/PipelineWorker';
 import { ProcessingLoop } from '@/Pipeline/Orchestration/ProcessingLoop';
 import type { RecordingRecovery } from '@/Pipeline/Orchestration/RecordingRecovery';
-import { ProcessingWindowJournal } from '@/Pipeline/ProcessingWindowJournal';
+import { GrantPeriodJournal } from '@/Pipeline/GrantPeriodJournal';
+import { GrantPeriodReport } from '@/Pipeline/GrantPeriodReport';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { ManualClock, FakeDeviceStateReader, nominalState, roomyMemory } from '../ComputeBudget/ComputeBudgetTestHarness';
-import { StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from '../Step/StepTestHarness';
+import { StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 
 jest.mock('secure-recorder', () => ({
     SecureRecorder: {
@@ -77,7 +78,7 @@ jest.mock('secure-recorder', () => ({
 }));
 
 const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
-const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * WINDOW_MS;
+const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * SEGMENT_MS;
 const STREAM_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
 const PATHS = ['/audio/session-1.dat', '/audio/session-2.dat'];
 
@@ -152,38 +153,26 @@ class FakeForegroundFeed implements ForegroundFeed {
     }
 }
 
-    /** The test BackgroundProcessingFeed: the lifecycle's subscription reacts to
-     * the window flips. */
-class FakeBackgroundProcessingFeed implements BackgroundProcessingFeed {
-    private readonly openedListeners = new Set<(source: BackgroundProcessingSource) => void>();
-    private readonly closingListeners = new Set<(source: BackgroundProcessingSource) => void>();
+    /** The test GrantFeed: the lifecycle's subscription reacts to
+     * the grant flips. */
+class FakeGrantFeed implements GrantFeed {
+    private readonly openedEvent = new Event();
+    private readonly closingEvent = new Event();
 
-    public onWindowOpened(listener: (source: BackgroundProcessingSource) => void): () => void {
-        this.openedListeners.add(listener);
-
-        return () => {
-            this.openedListeners.delete(listener);
-        };
+    public onGrantOpened(listener: () => void): () => void {
+        return this.openedEvent.subscribe(listener);
     }
 
-    public onWindowClosing(listener: (source: BackgroundProcessingSource) => void): () => void {
-        this.closingListeners.add(listener);
-
-        return () => {
-            this.closingListeners.delete(listener);
-        };
+    public onGrantClosing(listener: () => void): () => void {
+        return this.closingEvent.subscribe(listener);
     }
 
-    public notifyWindowOpened(): void {
-        for (const listener of this.openedListeners) {
-            listener(BackgroundProcessingSource.SessionEnded);
-        }
+    public notifyGrantOpened(): void {
+        this.openedEvent.emit();
     }
 
-    public notifyWindowClosing(): void {
-        for (const listener of this.closingListeners) {
-            listener(BackgroundProcessingSource.SessionEnded);
-        }
+    public notifyGrantClosing(): void {
+        this.closingEvent.emit();
     }
 }
 
@@ -197,13 +186,13 @@ describe('PipelineLifecycle', () => {
     let recordingStatus: RecordingStatus;
     let installationFeed: ModelInstallationFeed;
     let foregroundFeed: FakeForegroundFeed;
-    let backgroundFeed: FakeBackgroundProcessingFeed;
-    let windowJournal: ProcessingWindowJournal;
+    let backgroundFeed: FakeGrantFeed;
+    let grantPeriodJournal: GrantPeriodJournal;
     let recordingRecovery: { recoverInterruptedRecordings: ReturnType<typeof jest.fn> };
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
-    let asrWindowRepository: AsrWindowRepository;
+    let asrSegmentRepository: AsrSegmentRepository;
     let modelLoader: TestModelLoader;
 
     const itemOf = async (encounter: Encounter, step: StepKey): Promise<QueueItem> => {
@@ -221,8 +210,8 @@ describe('PipelineLifecycle', () => {
     ): void => {
         const steps = [
             new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
-            new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
-            new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrWindowRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
+            new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger()),
+            new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
         ];
         const registry = new StepGraph(steps);
         const queue = new StepQueue(registry, queueItemRepository, encounterRepository, ProcessingProfile.default());
@@ -247,8 +236,8 @@ describe('PipelineLifecycle', () => {
         recordingStatus = new RecordingStatus();
         installationFeed = new ModelInstallationFeed();
         foregroundFeed = new FakeForegroundFeed();
-        backgroundFeed = new FakeBackgroundProcessingFeed();
-        windowJournal = new ProcessingWindowJournal();
+        backgroundFeed = new FakeGrantFeed();
+        grantPeriodJournal = new GrantPeriodJournal();
         const boot = new PipelineBoot(
             recordingRecovery as unknown as RecordingRecovery,
             queue,
@@ -267,15 +256,15 @@ describe('PipelineLifecycle', () => {
             foregroundFeed,
             backgroundFeed,
             clock,
-            windowJournal,
+            grantPeriodJournal,
             makeLogger(),
         );
     };
 
-    const windowIndexesOf = async (encounter: Encounter): Promise<number[]> => {
+    const segmentIndexesOf = async (encounter: Encounter): Promise<number[]> => {
         const row = await encounterRepository.findTranscriptionOf(encounter);
 
-        return (row?.getSpeechTurns() ?? []).map((turn) => turn.windowIndex);
+        return (row?.getSpeechTurns() ?? []).map((turn) => turn.segmentIndex);
     };
 
     beforeEach(async () => {
@@ -295,7 +284,7 @@ describe('PipelineLifecycle', () => {
         queueItemRepository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
-        asrWindowRepository = em.getRepository(AsrWindow) as unknown as AsrWindowRepository;
+        asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
 
         // Every open gets a fresh reader: each step opens the recording on
         // its own, as in production.
@@ -306,7 +295,7 @@ describe('PipelineLifecycle', () => {
         });
 
         // the transcription hook of the shared engine is per-test: reset it
-        engine.onWindowTranscribed = null;
+        engine.onSegmentTranscribed = null;
 
         buildLifecycle();
     });
@@ -328,10 +317,10 @@ describe('PipelineLifecycle', () => {
 
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
-            const windowIndexes = await windowIndexesOf(encounter);
-            expect(windowIndexes.length).toBeGreaterThan(0);
-            // every window transcribed once: no duplicated windowIndex
-            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+            const segmentIndexes = await segmentIndexesOf(encounter);
+            expect(segmentIndexes.length).toBeGreaterThan(0);
+            // every segment transcribed once: no duplicated segmentIndex
+            expect(new Set(segmentIndexes).size).toBe(segmentIndexes.length);
         }
         expect(worker.maxActive).toBe(1);
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
@@ -361,8 +350,8 @@ describe('PipelineLifecycle', () => {
 
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
-            const windowIndexes = await windowIndexesOf(encounter);
-            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+            const segmentIndexes = await segmentIndexesOf(encounter);
+            expect(new Set(segmentIndexes).size).toBe(segmentIndexes.length);
         }
         expect(worker.maxActive).toBe(1);
     });
@@ -370,9 +359,9 @@ describe('PipelineLifecycle', () => {
     it('a dev-console request during an app pass joins the one loop, nothing runs twice', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
-        // every asr window transcription lasts what the test advances: the
+        // every asr segment transcription lasts what the test advances: the
         // pass holds on its first duty-cycle pause
-        engine.onWindowTranscribed = () => {
+        engine.onSegmentTranscribed = () => {
             clock.advance(20_000);
         };
 
@@ -383,15 +372,15 @@ describe('PipelineLifecycle', () => {
 
         // the dev runner requests mid-hold: the loop processes again on exit, never in parallel
         lifecycle.enqueueEncounter(encounters[1]);
-        engine.onWindowTranscribed = null; // the remaining units last nothing
+        engine.onSegmentTranscribed = null; // the remaining units last nothing
         clock.advance(held.durationMs);
         await lifecycle.waitUntilIdle();
 
         expect(worker.maxActive).toBe(1);
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
-            const windowIndexes = await windowIndexesOf(encounter);
-            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+            const segmentIndexes = await segmentIndexesOf(encounter);
+            expect(new Set(segmentIndexes).size).toBe(segmentIndexes.length);
         }
     });
 
@@ -408,9 +397,9 @@ describe('PipelineLifecycle', () => {
 
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
-            const windowIndexes = await windowIndexesOf(encounter);
-            expect(windowIndexes.length).toBeGreaterThan(0);
-            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+            const segmentIndexes = await segmentIndexesOf(encounter);
+            expect(segmentIndexes.length).toBeGreaterThan(0);
+            expect(new Set(segmentIndexes).size).toBe(segmentIndexes.length);
         }
     });
 
@@ -433,9 +422,9 @@ describe('PipelineLifecycle', () => {
             makeLogger(),
         );
 
-        // every asr window transcription lasts what the test advances: the
+        // every asr segment transcription lasts what the test advances: the
         // pass holds on its first duty-cycle pause
-        engine.onWindowTranscribed = () => {
+        engine.onSegmentTranscribed = () => {
             clock.advance(20_000);
         };
 
@@ -445,7 +434,7 @@ describe('PipelineLifecycle', () => {
         const held = await hold;
         // the remaining units last nothing: once the stop releases the
         // processing, no further transcription may hold it on a pause nobody advances
-        engine.onWindowTranscribed = null;
+        engine.onSegmentTranscribed = null;
         // the capture opens mid-hold: the recorder marks the session, the
         // lifecycle reacts to the flip and stops the processing
         await recorder.start();
@@ -465,9 +454,9 @@ describe('PipelineLifecycle', () => {
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
-            const windowIndexes = await windowIndexesOf(encounter);
-            expect(windowIndexes.length).toBeGreaterThan(0);
-            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+            const segmentIndexes = await segmentIndexesOf(encounter);
+            expect(segmentIndexes.length).toBeGreaterThan(0);
+            expect(new Set(segmentIndexes).size).toBe(segmentIndexes.length);
         }
         expect(worker.maxActive).toBe(1);
     });
@@ -541,8 +530,8 @@ describe('PipelineLifecycle', () => {
 
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
-            const windowIndexes = await windowIndexesOf(encounter);
-            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+            const segmentIndexes = await segmentIndexesOf(encounter);
+            expect(new Set(segmentIndexes).size).toBe(segmentIndexes.length);
         }
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
     });
@@ -585,8 +574,8 @@ describe('PipelineLifecycle', () => {
         expect(activity.getSnapshot().wait).toBeNull();
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
-            const windowIndexes = await windowIndexesOf(encounter);
-            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+            const segmentIndexes = await segmentIndexesOf(encounter);
+            expect(new Set(segmentIndexes).size).toBe(segmentIndexes.length);
         }
     });
 
@@ -671,7 +660,7 @@ describe('PipelineLifecycle', () => {
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBeGreaterThan(0);
     });
 
-    it('an opened background window after stop() never resumes the processing', async () => {
+    it('an opened background grant after stop() never resumes the processing', async () => {
         const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
         buildLifecycle(new ManualClock(), deviceStateReader);
@@ -680,17 +669,17 @@ describe('PipelineLifecycle', () => {
         lifecycle.start();
         await hold;
         await lifecycle.stop();
-        const nbCallsBeforeWindow = worker.nbCalls;
+        const nbCallsBeforeGrant = worker.nbCalls;
 
-        backgroundFeed.notifyWindowOpened();
+        backgroundFeed.notifyGrantOpened();
         await lifecycle.waitUntilIdle();
 
-        expect(worker.nbCalls).toBe(nbCallsBeforeWindow);
+        expect(worker.nbCalls).toBe(nbCallsBeforeGrant);
         expect((await itemOf(encounters[0], StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBeGreaterThan(0);
     });
 
-    it('an opened background window cancels the scheduled retry and resumes the processing', async () => {
+    it('an opened background grant cancels the scheduled retry and resumes the processing', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
         worker.failuresRemaining = 1;
@@ -701,15 +690,15 @@ describe('PipelineLifecycle', () => {
         expect((await scheduled).durationMs).toBe(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
         expect(activity.getSnapshot().wait?.reason).toBe(WaitReason.ProcessingFailed);
 
-        // the daemon opens a background window before the deadline: a fresh
+        // the daemon opens the background grant before the deadline: a fresh
         // event, the retry dies and the processing resumes over the same cursors
-        backgroundFeed.notifyWindowOpened();
+        backgroundFeed.notifyGrantOpened();
         await lifecycle.waitUntilIdle();
         expect(activity.getSnapshot().wait).toBeNull();
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
-            const windowIndexes = await windowIndexesOf(encounter);
-            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+            const segmentIndexes = await segmentIndexesOf(encounter);
+            expect(new Set(segmentIndexes).size).toBe(segmentIndexes.length);
         }
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
 
@@ -721,21 +710,21 @@ describe('PipelineLifecycle', () => {
         expect(activity.getSnapshot().wait).toBeNull();
     });
 
-    it('a closing background window stops the worker after the running unit and reports the window', async () => {
+    it('a closing background grant stops the worker after the running unit and reports it', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
-        // every asr window transcription lasts what the test advances: the
+        // every asr segment transcription lasts what the test advances: the
         // pass holds on its first duty-cycle pause
-        engine.onWindowTranscribed = () => {
+        engine.onSegmentTranscribed = () => {
             clock.advance(20_000);
         };
         const hold = clock.whenHolding();
         lifecycle.start();
         const held = await hold;
-        // the window opens while the pass holds, then at least one unit
+        // the segment opens while the pass holds, then at least one unit
         // processes inside it; the counting covers the drain: the interrupted
-        // unit belongs to the window too
-        backgroundFeed.notifyWindowOpened();
+        // unit belongs to the segment too
+        backgroundFeed.notifyGrantOpened();
         let nbUnitsWhileOpen = 0;
         const countWhileOpen = lifecycle.onProcessingFinished((nbUnits: number) => {
             nbUnitsWhileOpen += nbUnits;
@@ -743,29 +732,29 @@ describe('PipelineLifecycle', () => {
         const nextHold = clock.whenHolding();
         clock.advance(20_000);
         await nextHold;
-        // the window closes mid-hold: the finished units count for the window,
+        // the segment closes mid-hold: the finished units count for the segment,
         // the unit still in flight settles after the pause and replays later
-        backgroundFeed.notifyWindowClosing();
-        engine.onWindowTranscribed = null;
+        backgroundFeed.notifyGrantClosing();
+        engine.onSegmentTranscribed = null;
         await lifecycle.waitUntilIdle();
         countWhileOpen();
         expect(worker.maxActive).toBe(1);
 
         // the reopening resumes over the checkpointed cursors
-        backgroundFeed.notifyWindowOpened();
+        backgroundFeed.notifyGrantOpened();
         lifecycle.enqueueEncounter(encounters[0]);
         await lifecycle.waitUntilIdle();
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
-            const windowIndexes = await windowIndexesOf(encounter);
-            expect(windowIndexes.length).toBeGreaterThan(0);
+            const segmentIndexes = await segmentIndexesOf(encounter);
+            expect(segmentIndexes.length).toBeGreaterThan(0);
         }
 
-        const reports = windowJournal.clearReports();
+        const reports = grantPeriodJournal.clearReports();
         expect(reports.length).toBe(1);
-        expect(reports[0].source).toBe(BackgroundProcessingSource.SessionEnded);
+        expect(reports[0].source).toBe(GrantPeriodReport.SESSION_ENDED);
         // one report = every unit finished from the opening to the idle: the
-        // passes inside the window and the interrupted unit alike
+        // passes inside the period and the interrupted unit alike
         expect(reports[0].nbUnits).toBe(nbUnitsWhileOpen);
         expect(reports[0].nbUnits).toBeGreaterThan(0);
         expect(reports[0].durationMs).toBeGreaterThan(0);
@@ -803,8 +792,8 @@ describe('PipelineLifecycle', () => {
         expect(activity.getSnapshot().wait).toBeNull();
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
-            const windowIndexes = await windowIndexesOf(encounter);
-            expect(new Set(windowIndexes).size).toBe(windowIndexes.length);
+            const segmentIndexes = await segmentIndexesOf(encounter);
+            expect(new Set(segmentIndexes).size).toBe(segmentIndexes.length);
         }
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
 

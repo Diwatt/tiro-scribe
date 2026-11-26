@@ -9,11 +9,11 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { Localization } from '@/Localization';
-import { PipelineLifecycle } from '@/Pipeline';
+import { PipelineLifecycle, ProcessingKeepAlive } from '@/Pipeline';
 import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
 import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
-import type { ModelDownload } from '../InferenceModel/Installation/ModelDownload';
 import { DownloadState } from '../InferenceModel/Installation/DownloadState';
+import type { ModelDownload } from '../InferenceModel/Installation/ModelDownload';
 import { TherapistAccessStatus, TherapistRepository } from '../Repository/TherapistRepository';
 import { ActivityStatus } from './GlobalActivityStatus';
 
@@ -193,6 +193,7 @@ Container.register(
             // after Database.initialize (the unlock reached Active)
             () => {
                 Container.get(PipelineLifecycle).start();
+                Container.get(ProcessingKeepAlive).start();
             },
         ),
 );

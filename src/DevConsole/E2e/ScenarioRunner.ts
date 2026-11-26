@@ -5,18 +5,27 @@ import { AppLogger } from '@/Core/AppLogger';
 import { BuildStamp } from '@/Core/BuildStamp';
 import { Container } from '@/Core/Container';
 import type { Encounter, SpeechTurn } from '@/Entity';
-import type { AsrWindow } from '@/Entity/AsrWindow';
+import type { AsrSegment } from '@/Entity/AsrSegment';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import { AsrDecodeJournal } from '@/Pipeline';
-import { Whisper } from '@/InferenceModel/Asr';
-import { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
 import { ModelInstallationFeed } from '@/InferenceModel';
+import { Whisper } from '@/InferenceModel/Asr';
+import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
+import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { EncounterProcessingStatus, PipelineActivity, PipelineLifecycle, ProcessingWindowJournal, ThermalStatus, WaitReason } from '@/Pipeline';
-import type { PipelineActivitySnapshot } from '@/Pipeline';
-import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import type { Clock, PipelineActivitySnapshot } from '@/Pipeline';
+import {
+    AsrDecodeJournal,
+    EncounterProcessingStatus,
+    GrantPeriodJournal,
+    PipelineActivity,
+    PipelineLifecycle,
+    ProcessingKeepAlive,
+    SystemClock,
+    ThermalStatus,
+    WaitReason,
+} from '@/Pipeline';
+import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterRecorder } from '@/Service';
@@ -36,15 +45,15 @@ import { HumanTruth } from './HumanTruth';
 import { RecordedFixture } from './RecordedFixture';
 import { ScenarioResult } from './ScenarioResult';
 import { ScenarioRunDirectory } from './ScenarioRunDirectory';
+import { SegmentBoundsAssertion } from './SegmentBoundsAssertion';
+import { SegmentText } from './SegmentText';
 import { TranscriptAssertion } from './TranscriptAssertion';
 import { TranscriptQualityAssertion } from './TranscriptQualityAssertion';
 import { VadChunkingDiagnosis } from './VadChunkingDiagnosis';
-import { WindowBoundsAssertion } from './WindowBoundsAssertion';
-import { WindowText } from './WindowText';
 
 /**
  * Runs the E2E scenarios on the real app path: a synthetic microphone plays the pushed WAV into
- * EncounterRecorder, the PipelineLifecycle processes the queue, and the persisted windows and transcripts are
+ * EncounterRecorder, the PipelineLifecycle processes the queue, and the persisted segments and transcripts are
  * asserted against the golden reference. Recorder and lifecycle are resolved from the container on every run,
  * because {@link FakeDeviceStateInstaller} rebuilds them.
  */
@@ -60,13 +69,18 @@ export class ScenarioRunner {
     /** Wall-clock margin over the replay duration: the exhausted synthetic source returns 0 bytes, so the margin adds none. */
     private static readonly CAPTURE_MARGIN_MS = 2000;
     /** How long the processing runs against the hidden encoder: long enough to have reached
-     * the model-unavailable wait (vad and windowing take a few seconds after the stop). */
+     * the model-unavailable wait (vad and segmenting take a few seconds after the stop). */
     private static readonly MODEL_ABSENCE_MS = 15_000;
     /** How long the scenario waits for the pipeline state (a thermal or charger wait) to
      * show up in the published activity: the replay and the processing reaching the budget
      * take well under a minute, a timeout means the wait never happened and fails the run. */
     private static readonly WAIT_OBSERVE_TIMEOUT_MS = 120_000;
     private static readonly LOW_BATTERY_LEVEL = 0.01;
+    /** Poll cadence while the scenario waits for a daemon grant flip. */
+    private static readonly DAEMON_POLL_MS = 250;
+    /** The grant keeps the process alive through the whole queue: the
+     * background proof is the unit count it finished with no visible activity. */
+    private static readonly MIN_UNITS_IN_BACKGROUND = 3;
 
     /** Encounters this run created: the cleanup deletes them whatever the scenario outcome. */
     private createdEncounters: Encounter[] = [];
@@ -74,12 +88,13 @@ export class ScenarioRunner {
     private runDirectory: ScenarioRunDirectory | null = null;
 
     public constructor(
-        private readonly asrWindowRepository: AsrWindowRepository,
+        private readonly asrSegmentRepository: AsrSegmentRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly purge: E2eEncounterPurge,
         private readonly decodeJournal: AsrDecodeJournal,
-        private readonly windowJournal: ProcessingWindowJournal,
+        private readonly grantPeriodJournal: GrantPeriodJournal,
+        private readonly clock: Clock,
         private readonly logger: AppLogger,
     ) {}
 
@@ -119,7 +134,12 @@ export class ScenarioRunner {
                 ...firstFixture.prefixedAssertions('firstRecording'),
                 ...secondFixture.prefixedAssertions('secondRecording'),
                 ...(await this.assertMatchesReference('firstRecording', golden, firstFixture.encounter, runDirectory)),
-                ...(await this.assertMatchesReference('secondRecording', golden, secondFixture.encounter, runDirectory)),
+                ...(await this.assertMatchesReference(
+                    'secondRecording',
+                    golden,
+                    secondFixture.encounter,
+                    runDirectory,
+                )),
             ];
         });
     }
@@ -133,7 +153,10 @@ export class ScenarioRunner {
                 await Container.get(PipelineLifecycle).waitUntilIdle();
                 const encounter = await this.encounterRepository.findLatest();
                 if (encounter == null) {
-                    throw new E2eScenarioException('No encounter to verify: the store is empty', 'NO_RESUMED_ENCOUNTER');
+                    throw new E2eScenarioException(
+                        'No encounter to verify: the store is empty',
+                        'NO_RESUMED_ENCOUNTER',
+                    );
                 }
 
                 return [
@@ -187,13 +210,21 @@ export class ScenarioRunner {
                     wasHiddenDuringRun,
                     `encoder hidden while processing: ${String(wasHiddenDuringRun)}`,
                 ),
-                new AssertionResult('encoderRestored', await ScenarioRunner.isEncoderPresent(), 'restored after the run'),
+                new AssertionResult(
+                    'encoderRestored',
+                    await ScenarioRunner.isEncoderPresent(),
+                    'restored after the run',
+                ),
                 new AssertionResult(
                     'processingCompleted',
                     queueItems.every((item) => item.getStatus() === QueueItemStatus.Completed),
                     `statuses per item: ${queueItems.map((item) => item.getStatus()).join(', ')}`,
                 ),
-                new AssertionResult('noFailedQueueItems', nbFailed === 0, `${queueItems.length} items, ${nbFailed} failed`),
+                new AssertionResult(
+                    'noFailedQueueItems',
+                    nbFailed === 0,
+                    `${queueItems.length} items, ${nbFailed} failed`,
+                ),
                 new AssertionResult(
                     'noRetryConsumed',
                     queueItems.every((item) => item.getNbRetries() === 0),
@@ -279,6 +310,87 @@ export class ScenarioRunner {
         });
     }
 
+    /** The session ended and the flow backgrounded the app itself (home key:
+     * never a private Apple API): the grant holds the process, the
+     * processing empties the queue with no visible activity, then the flow
+     * re-fronts the app and this scenario writes the verdict. */
+    public async runBackgroundDaemon(): Promise<ScenarioResult> {
+        return this.runScenario(E2eScenario.BackgroundDaemon, async (runDirectory) => {
+            const golden = await this.readGolden();
+            const lifecycle = Container.get(PipelineLifecycle);
+            const feed = Container.get(ProcessingKeepAlive);
+            let sawGrantOpened = false;
+            let sawGrantClosed = false;
+            let nbUnitsInBackground = 0;
+            const unsubscribers = [
+                feed.onGrantOpened(() => {
+                    sawGrantOpened = true;
+                }),
+                feed.onGrantClosing(() => {
+                    sawGrantClosed = true;
+                }),
+                lifecycle.onProcessingFinished((nbUnits) => {
+                    // the units finished since the grant opened count for the
+                    // background proof, the settling tail included: the release
+                    // lands between the last unit's write and the pass end, so
+                    // gating on the open flip would drop the pass's own units.
+                    // The system (agent-device, dumpsys) holds the app-state
+                    // truth, the scenario never reads it
+                    if (sawGrantOpened) {
+                        nbUnitsInBackground += nbUnits;
+                    }
+                }),
+            ];
+            try {
+                const fixture = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_FAST);
+                await this.waitForDaemonFlip('the grant to open', () => sawGrantOpened);
+                // the flow backgrounds the app here (home key): the system
+                // holds the background truth, the scenario reads nothing of it
+                await lifecycle.waitUntilIdle();
+                await this.waitForDaemonFlip('the grant to close', () => sawGrantClosed);
+                const homeState = Container.get(HomeState);
+                await this.waitForDaemonFlip(
+                    'the queue to run out of work',
+                    () => homeState.nbWaitingEncounters.get() === 0,
+                );
+                const reference = await this.assertMatchesReference(
+                    'backgroundDaemon',
+                    golden,
+                    fixture.encounter,
+                    runDirectory,
+                );
+                await lifecycle.waitUntilIdle();
+                runDirectory.recordMetric('nb_units_in_background', nbUnitsInBackground, 'count');
+
+                return [
+                    golden.reference.identityAssertion(),
+                    golden.textGolden.identityAssertion(),
+                    ...fixture.prefixedAssertions('backgroundDaemon'),
+                    ...reference,
+                    new AssertionResult(
+                        'daemonGrantOpened',
+                        sawGrantOpened,
+                        sawGrantOpened ? 'the grant opened at the session end' : 'never opened',
+                    ),
+                    new AssertionResult(
+                        'daemonUnitsInBackground',
+                        nbUnitsInBackground >= ScenarioRunner.MIN_UNITS_IN_BACKGROUND,
+                        `${nbUnitsInBackground} units finished while the app was backgrounded`,
+                    ),
+                    new AssertionResult(
+                        'daemonGrantClosed',
+                        sawGrantClosed,
+                        sawGrantClosed ? 'the grant closed once the queue was out of work' : 'still open',
+                    ),
+                ];
+            } finally {
+                for (const unsubscribe of unsubscribers) {
+                    unsubscribe();
+                }
+            }
+        });
+    }
+
     /** Cuts the fixture PCM through the production stack twice - one continuous chunk vs decrypted-size chunks;
      * identical bounds prove the golden-reference segmentation does not depend on chunk boundaries. */
     public async runVadChunkingDiagnosis(): Promise<ScenarioResult> {
@@ -321,7 +433,7 @@ export class ScenarioRunner {
             );
             runDirectory.recordMetric('scenario_wall_ms', Date.now() - startedAtMs, 'ms');
             this.writeDecodeMetrics(runDirectory);
-            this.writeWindowMetrics(runDirectory);
+            this.writeGrantPeriodMetrics(runDirectory);
             await runDirectory.close(result);
             this.logger.info('[ScenarioRunner] scenario done', {
                 scenario,
@@ -359,30 +471,37 @@ export class ScenarioRunner {
     private writeDecodeMetrics(runDirectory: ScenarioRunDirectory): void {
         const platform = Platform.OS;
         for (const report of this.decodeJournal.clearReports()) {
-            const labels = { window: report.windowIndex, platform, model: report.modelName };
-            runDirectory.recordMetric('window_nb_steps', report.nbDecodeSteps, 'count', labels);
-            runDirectory.recordMetric('window_nb_tokens', report.nbGeneratedTokens, 'count', labels);
-            runDirectory.recordMetric('window_is_truncated', report.isTruncated ? 1 : 0, 'count', labels);
-            runDirectory.recordMetric('window_nb_loop_breaks', report.nbLoopBreaks, 'count', labels);
+            const labels = { segment: report.segmentIndex, platform, model: report.modelName };
+            runDirectory.recordMetric('segment_nb_steps', report.nbDecodeSteps, 'count', labels);
+            runDirectory.recordMetric('segment_nb_tokens', report.nbGeneratedTokens, 'count', labels);
+            runDirectory.recordMetric('segment_is_truncated', report.isTruncated ? 1 : 0, 'count', labels);
+            runDirectory.recordMetric('segment_nb_loop_breaks', report.nbLoopBreaks, 'count', labels);
             if (report.runtimeThreadCount != null) {
-                runDirectory.recordMetric('runtime_nb_threads', report.runtimeThreadCount, 'count', { platform, model: report.modelName });
+                runDirectory.recordMetric('runtime_nb_threads', report.runtimeThreadCount, 'count', {
+                    platform,
+                    model: report.modelName,
+                });
             }
         }
     }
 
-    /** Persists the background-processing windows the lifecycle closed during
-     * this run: the source, the duration and the units finished inside each. */
-    private writeWindowMetrics(runDirectory: ScenarioRunDirectory): void {
+    /** Persists the granted background-processing periods the lifecycle
+     * closed during this run: the source, the duration and the units finished
+     * inside each. */
+    private writeGrantPeriodMetrics(runDirectory: ScenarioRunDirectory): void {
         const platform = Platform.OS;
-        for (const report of this.windowJournal.clearReports()) {
+        for (const report of this.grantPeriodJournal.clearReports()) {
             const labels = { platform, source: report.source };
-            runDirectory.recordMetric('background_window_ms', report.durationMs, 'ms', labels);
-            runDirectory.recordMetric('background_window_units', report.nbUnits, 'count', labels);
+            runDirectory.recordMetric('background_grant_ms', report.durationMs, 'ms', labels);
+            runDirectory.recordMetric('background_grant_units', report.nbUnits, 'count', labels);
         }
     }
 
     /** Records the fixture, waits until the queue is processed, and records the processed unit count. */
-    private async recordAndProcess(runDirectory: ScenarioRunDirectory, playbackSpeed: number): Promise<RecordedFixture> {
+    private async recordAndProcess(
+        runDirectory: ScenarioRunDirectory,
+        playbackSpeed: number,
+    ): Promise<RecordedFixture> {
         let fixture: RecordedFixture | null = null;
         const nbUnits = await this.countProcessedUnits(async () => {
             fixture = await this.recordFixture(playbackSpeed);
@@ -395,7 +514,10 @@ export class ScenarioRunner {
 
     /** Plays the fixture WAV through the synthetic microphone into a real recording session. */
     private async recordFixture(playbackSpeed: number): Promise<RecordedFixture> {
-        await SecureRecorder.installSyntheticMicrophone(ScenarioRunner.getDocumentsPath(ScenarioRunner.FIXTURE_WAV_FILE), playbackSpeed);
+        await SecureRecorder.installSyntheticMicrophone(
+            ScenarioRunner.getDocumentsPath(ScenarioRunner.FIXTURE_WAV_FILE),
+            playbackSpeed,
+        );
         const recorder = Container.get(EncounterRecorder);
         try {
             const encounterUuid = await recorder.start();
@@ -445,28 +567,30 @@ export class ScenarioRunner {
         return nbUnits;
     }
 
-    /** Window bounds, transcripts, quality guard, queue status and the home counter of one encounter, prefixed with `label`. */
+    /** Segment bounds, transcripts, quality guard, queue status and the home counter of one encounter, prefixed with `label`. */
     private async assertMatchesReference(
         label: string,
         golden: GoldenBundle,
         encounter: Encounter,
         runDirectory: ScenarioRunDirectory,
     ): Promise<AssertionResult[]> {
-        const windows = await this.asrWindowRepository.findByEncounter(encounter.getUuid());
+        const segments = await this.asrSegmentRepository.findByEncounter(encounter.getUuid());
         const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
-        const windowTexts = ScenarioRunner.getWindowTexts(transcription?.getSpeechTurns() ?? [], windows);
+        const segmentTexts = ScenarioRunner.getSegmentTexts(transcription?.getSpeechTurns() ?? [], segments);
         const queueItems = await this.queueItemRepository.findByEncounter(encounter.getUuid());
         const processingStatus = EncounterProcessingStatus.fromQueueItems(queueItems);
         const nbWaitingEncounters = Container.get(HomeState).nbWaitingEncounters.get();
-        const quality = new TranscriptQualityAssertion(golden.truth.truthTexts, windowTexts);
-        runDirectory.recordMetric('transcript_wer', quality.getTotalWer().getPercent(), 'percent', { platform: Platform.OS });
+        const quality = new TranscriptQualityAssertion(golden.truth.truthTexts, segmentTexts);
+        runDirectory.recordMetric('transcript_wer', quality.getTotalWer().getPercent(), 'percent', {
+            platform: Platform.OS,
+        });
 
         return [
             new AssertionResult('encounter', true, encounter.getUuid()),
-            ...new WindowBoundsAssertion(golden.reference.expectedBounds, windows).evaluate(),
-            ...new TranscriptAssertion(golden.textGolden.expectedTexts, windowTexts).evaluate(),
+            ...new SegmentBoundsAssertion(golden.reference.expectedBounds, segments).evaluate(),
+            ...new TranscriptAssertion(golden.textGolden.expectedTexts, segmentTexts).evaluate(),
             quality.evaluate(),
-            new AssertionResult('transcriptFull', true, WindowText.fullTranscriptOf(windowTexts)),
+            new AssertionResult('transcriptFull', true, SegmentText.fullTranscriptOf(segmentTexts)),
             new AssertionResult(
                 'queueTranscribed',
                 processingStatus.isTranscribed,
@@ -488,18 +612,18 @@ export class ScenarioRunner {
         );
     }
 
-    /** Joins the speech turns of each window in speaking order, numbered from 1 like the golden reference. */
-    private static getWindowTexts(turns: readonly SpeechTurn[], windows: readonly AsrWindow[]): WindowText[] {
-        return [...windows]
-            .sort((left, right) => left.getWindowIndex() - right.getWindowIndex())
-            .map((window) => {
+    /** Joins the speech turns of each segment in speaking order, numbered from 1 like the golden reference. */
+    private static getSegmentTexts(turns: readonly SpeechTurn[], segments: readonly AsrSegment[]): SegmentText[] {
+        return [...segments]
+            .sort((left, right) => left.getSegmentIndex() - right.getSegmentIndex())
+            .map((segment) => {
                 const text = turns
-                    .filter((turn) => turn.windowIndex === window.getWindowIndex())
+                    .filter((turn) => turn.segmentIndex === segment.getSegmentIndex())
                     .sort((left, right) => left.startTime - right.startTime)
                     .map((turn) => turn.text)
                     .join(' ');
 
-                return new WindowText(window.getWindowIndex() + 1, text);
+                return new SegmentText(segment.getSegmentIndex() + 1, text);
             });
     }
 
@@ -531,7 +655,7 @@ export class ScenarioRunner {
 
     /** Resolves once the published activity carries the given wait reason, or no wait at
      * all when null (the resume): the scenario reacts to the pipeline's state instead of a
-     * blind timer. Throws once the state never shows up inside the observation window. */
+     * blind timer. Throws once the state never shows up inside the observation segment. */
     private async awaitPublishedWait(reason: WaitReason | null): Promise<void> {
         const activity = Container.get(PipelineActivity);
         if (ScenarioRunner.isWaitPublished(activity.getSnapshot(), reason)) {
@@ -564,18 +688,33 @@ export class ScenarioRunner {
     private static isWaitPublished(snapshot: PipelineActivitySnapshot, reason: WaitReason | null): boolean {
         return reason == null ? snapshot.wait === null : snapshot.wait?.reason === reason;
     }
+
+    /** Resolves once the daemon flip holds (polled booleans, not an event
+     * race): throws once the observation segment passes without it. */
+    private async waitForDaemonFlip(label: string, isMet: () => boolean): Promise<void> {
+        const deadlineMs = Date.now() + ScenarioRunner.WAIT_OBSERVE_TIMEOUT_MS;
+        while (!isMet()) {
+            if (Date.now() > deadlineMs) {
+                throw new E2eScenarioException(`The daemon never flipped: ${label}`, 'DAEMON_FLIP_TIMEOUT');
+            }
+            // the poll sleeps through the Clock: whether the JS timer fires
+            // inside a granted background segment is measured, not assumed
+            await this.clock.sleep(ScenarioRunner.DAEMON_POLL_MS);
+        }
+    }
 }
 
 Container.register(
     ScenarioRunner,
     () =>
         new ScenarioRunner(
-            Container.get(AsrWindowRepository),
+            Container.get(AsrSegmentRepository),
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),
             Container.get(E2eEncounterPurge),
             Container.get(AsrDecodeJournal),
-            Container.get(ProcessingWindowJournal),
+            Container.get(GrantPeriodJournal),
+            Container.get(SystemClock),
             Container.get(AppLogger),
         ),
 );

@@ -236,6 +236,9 @@ const fr: Translation = {
         wifi: 'En Wi-Fi · vous pouvez déjà enregistrer',
         enter: 'Entrer dans Tiro',
     },
+    backgroundExecution: {
+        remainingEncounters: '{count} séances restantes',
+    },
     homeScreen: {
         title: 'Séances',
         onDevice: 'Sur l\'appareil',
