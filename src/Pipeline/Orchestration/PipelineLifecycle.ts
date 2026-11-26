@@ -3,20 +3,20 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { ModelInstallationFeed } from '@/InferenceModel';
 import { ErrorMessage } from '@/Util/ErrorMessage';
+import type { GrantFeed } from '../Background/GrantFeed';
+import { ProcessingKeepAlive } from '../Background/ProcessingKeepAlive';
 import type { Clock } from '../Clock';
 import { AppStateForegroundFeed } from '../DeviceState/AppStateForegroundFeed';
-import type { BackgroundProcessingFeed, BackgroundProcessingSource } from '../DeviceState/BackgroundProcessingFeed';
-import { NullBackgroundProcessingFeed } from '../DeviceState/NullBackgroundProcessingFeed';
 import type { ForegroundFeed } from '../DeviceState/ForegroundFeed';
 import { RecordingStatus } from '../DeviceState/RecordingStatus';
+import { GrantPeriod } from '../GrantPeriod';
+import { GrantPeriodJournal } from '../GrantPeriodJournal';
+import { GrantPeriodReport } from '../GrantPeriodReport';
 import { SystemClock } from '../SystemClock';
 import { FailedProcessingRetry } from './FailedProcessingRetry';
 import { PipelineActivity } from './PipelineActivity';
 import { PipelineBoot } from './PipelineBoot';
-import { PipelineWorker } from './PipelineWorker';
 import { ProcessingLoop } from './ProcessingLoop';
-import { ProcessingWindow } from '../ProcessingWindow';
-import { ProcessingWindowJournal } from '../ProcessingWindowJournal';
 import { RecordingRecovery } from './RecordingRecovery';
 import { StepInvalidator } from './StepInvalidator';
 import { StepQueue } from './StepQueue';
@@ -28,16 +28,16 @@ import { StepQueue } from './StepQueue';
  * lifecycle reacts: a recording start pauses the processing, a recording stop,
  * a fresh model, a foreground return or a due retry resumes it - so a failed
  * start or an abandoned session can never freeze the queue. A background
- * window runs the same pattern: opened, the processing resumes; closing, it
- * pauses after the running unit and journals the window report. start() and
+ * grant runs the same pattern: opened, the processing resumes; closing, it
+ * pauses after the running unit and journals the segment report. start() and
  * enqueueEncounter() are fire-and-forget: they
  * launch their work, log the failures and return at once - whoever needs the
  * processed queue awaits waitUntilIdle().
  */
 export class PipelineLifecycle {
     private readonly unsubscribers: Array<() => void> = [];
-    private countedWindow: ProcessingWindow | null = null;
-    private settlingWindow: ProcessingWindow | null = null;
+    private countedGrantPeriod: GrantPeriod | null = null;
+    private settlingGrantPeriod: GrantPeriod | null = null;
 
     public constructor(
         private readonly boot: PipelineBoot,
@@ -47,9 +47,9 @@ export class PipelineLifecycle {
         private readonly recordingStatus: RecordingStatus,
         private readonly modelInstallationFeed: ModelInstallationFeed,
         private readonly foregroundFeed: ForegroundFeed,
-        private readonly backgroundProcessingFeed: BackgroundProcessingFeed,
+        private readonly grantFeed: GrantFeed,
         private readonly clock: Clock,
-        private readonly windowJournal: ProcessingWindowJournal,
+        private readonly grantPeriodJournal: GrantPeriodJournal,
         private readonly logger: AppLogger,
     ) {
         // the loop signals, the lifecycle decides: a failed pass arms the
@@ -58,10 +58,12 @@ export class PipelineLifecycle {
         this.loop.onSucceeded(() => this.retry.cancel());
         // the due retry resumes without cancel: the backoff walk must survive it
         this.retry.onRetryDue(() => this.loop.resumeProcessing());
-        // the finished passes count for the live window, or for the one
-        // settling: a pass finishing after its window closed still lands in
-        // that window's count, a reopened window takes the new units over
-        this.loop.onFinished((nbUnits: number) => (this.countedWindow ?? this.settlingWindow)?.addUnits(nbUnits));
+        // the finished passes count for the live grant period, or for the
+        // one settling: a pass finishing after its period closed still lands
+        // in that period's count, a reopened period takes the new units over
+        this.loop.onFinished((nbUnits: number) =>
+            (this.countedGrantPeriod ?? this.settlingGrantPeriod)?.addUnits(nbUnits),
+        );
     }
 
     /** Fire-and-forget: subscribes to the announcement signals, runs the boot
@@ -75,23 +77,27 @@ export class PipelineLifecycle {
             this.recordingStatus.onRecordingStopped(() => this.resumeAfterAnnouncement()),
             this.modelInstallationFeed.onModelInstalled(() => this.resumeAfterAnnouncement()),
             this.foregroundFeed.onForeground(() => this.resumeAfterAnnouncement()),
-            this.backgroundProcessingFeed.onWindowOpened((source: BackgroundProcessingSource) => this.openProcessingWindow(source)),
-            this.backgroundProcessingFeed.onWindowClosing(() => this.closeProcessingWindow()),
+            this.grantFeed.onGrantOpened(() => this.openGrantPeriod()),
+            this.grantFeed.onGrantClosing(() => this.closeGrantPeriod()),
         );
-        this.loop.trackPendingTask(this.runThenResumeProcessing('boot', () => this.boot.run()));
+        this.loop.trackPendingTask(this.prepareProcessing('boot', () => this.boot.run()));
     }
 
-    /** Fire-and-forget: enqueues one encounter and resumes the processing.
-     * Failures log and leave the encounter to the next pass: the item rows
-     * are the source of truth. */
-    public enqueueEncounter(encounter: Encounter): void {
-        this.loop.trackPendingTask(this.runThenResumeProcessing('enqueue', () => this.queue.ensureQueueForEncounter(encounter)));
+    /** Resolves once the encounter's queue items are persisted — not when the
+     * processing finished: the pass they start runs on its own. The recorder
+     * awaits it before announcing the stopped state, so the queue already
+     * holds the session's items when the announcement reaches the listeners. */
+    public enqueueEncounter(encounter: Encounter): Promise<void> {
+        const persisted = this.prepareProcessing('enqueue', () => this.queue.ensureQueueForEncounter(encounter));
+        this.loop.trackPendingTask(persisted);
+
+        return persisted;
     }
 
     /** Requests the stop and resolves once the loop processed out (the caller
      * releases nothing: the worker releases the steps' resources itself). The
      * retry's stopped state is one-way: a pass failing inside the
-     * waitUntilIdle() window programs nothing past it. */
+     * waitUntilIdle() segment programs nothing past it. */
     public async stop(): Promise<void> {
         for (const unsubscribe of this.unsubscribers.splice(0)) {
             unsubscribe();
@@ -114,38 +120,39 @@ export class PipelineLifecycle {
         return this.loop.onFinished(listener);
     }
 
-    /** The background window opened: the processing resumes for as long as it
-     * stays open, its finished units counted for the report. A fresh window is
-     * a fresh event: any scheduled retry dies with it, the backoff resets. */
-    private openProcessingWindow(source: BackgroundProcessingSource): void {
-        this.countedWindow = new ProcessingWindow(source, this.clock.now());
+    /** The grant period opened: the processing resumes for as long as it
+     * stays open, its finished units counted for the report. A fresh period
+     * is a fresh event: any scheduled retry dies with it, the backoff
+     * resets. */
+    private openGrantPeriod(): void {
+        this.countedGrantPeriod = new GrantPeriod(GrantPeriodReport.SESSION_ENDED, this.clock.now());
         this.resumeAfterAnnouncement();
     }
 
-    /** The background window is closing: the current unit settles (its
-     * checkpoint stands) and the processing pauses. The window keeps counting
-     * until its report lands - the interrupted unit belongs to it - so a
-     * second windowClosing is a no-op, one report per window. */
-    private closeProcessingWindow(): void {
+    /** The grant period is closing: the current unit settles (its checkpoint
+     * stands) and the processing pauses. The period keeps counting until its
+     * report lands - the interrupted unit belongs to it - so a second grant
+     * closing is a no-op, one report per period. */
+    private closeGrantPeriod(): void {
         this.loop.pause();
-        const window = this.countedWindow;
-        if (window == null) {
+        const grantPeriod = this.countedGrantPeriod;
+        if (grantPeriod == null) {
             return;
         }
-        this.countedWindow = null;
-        this.settlingWindow = window;
-        void this.journalWindowOnIdle(window, this.clock.now());
+        this.countedGrantPeriod = null;
+        this.settlingGrantPeriod = grantPeriod;
+        void this.settleGrantPeriod(grantPeriod, this.clock.now());
     }
 
     /** Fire-and-forget, the same shape as the boot and the enqueue: the feed's
-     * windowClosing is a synchronous notification, the close path never blocks
+     * grant closing is a synchronous notification, the close path never blocks
      * it. The report lands on idle - the run harness reads the journal only
      * after its own waitUntilIdle(). */
-    private async journalWindowOnIdle(window: ProcessingWindow, closedAtMs: number): Promise<void> {
+    private async settleGrantPeriod(grantPeriod: GrantPeriod, closedAtMs: number): Promise<void> {
         await this.loop.waitUntilIdle();
-        this.windowJournal.add(window.close(closedAtMs));
-        if (this.settlingWindow === window) {
-            this.settlingWindow = null;
+        this.grantPeriodJournal.log(grantPeriod.close(closedAtMs));
+        if (this.settlingGrantPeriod === grantPeriod) {
+            this.settlingGrantPeriod = null;
         }
     }
 
@@ -158,7 +165,7 @@ export class PipelineLifecycle {
 
     /** The one fire-and-forget shape the boot and the enqueue share: run the
      * task, log a failure and leave the app usable, or resume the processing. */
-    private async runThenResumeProcessing(event: string, task: () => Promise<void>): Promise<void> {
+    private async prepareProcessing(event: string, task: () => Promise<void>): Promise<void> {
         try {
             await task();
         } catch (error: unknown) {
@@ -180,15 +187,15 @@ Container.register(
                 Container.get(StepInvalidator),
                 Container.get(AppLogger),
             ),
-            new ProcessingLoop(Container.get(PipelineWorker), Container.get(AppLogger)),
+            Container.get(ProcessingLoop),
             new FailedProcessingRetry(Container.get(SystemClock), Container.get(PipelineActivity)),
             Container.get(StepQueue),
             Container.get(RecordingStatus),
             Container.get(ModelInstallationFeed),
             Container.get(AppStateForegroundFeed),
-            Container.get(NullBackgroundProcessingFeed),
+            Container.get(ProcessingKeepAlive),
             Container.get(SystemClock),
-            Container.get(ProcessingWindowJournal),
+            Container.get(GrantPeriodJournal),
             Container.get(AppLogger),
         ),
 );

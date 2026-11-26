@@ -1,0 +1,30 @@
+{
+  "name": "background-execution",
+  "version": "1.0.0",
+  "description": "Expo module granting the execution grant on Android (keep-alive + wake lock by API level) and iOS 26+ (BGContinuedProcessingTask): request, progress updates, one release per grant with its cause",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "build": "expo-module build",
+    "clean": "expo-module clean",
+    "typecheck": "tsc --noEmit",
+    "test:ts": "jest --passWithNoTests",
+    "test:android": "cd ../../android && ./gradlew :background-execution:testDebugUnitTest",
+    "test:ios": "cd ios && xcodebuild test -scheme BackgroundExecution-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro'"
+  },
+  "keywords": [
+    "react-native",
+    "expo",
+    "background-execution"
+  ],
+  "author": "Tiro Scribe",
+  "license": "MIT",
+  "devDependencies": {
+    "expo-module-scripts": "^5.0.8",
+    "expo-modules-core": "~58.1.0"
+  },
+  "peerDependencies": {
+    "expo": "~58.0.0",
+    "react-native": "*"
+  }
+}

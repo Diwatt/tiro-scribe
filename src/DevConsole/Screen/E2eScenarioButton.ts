@@ -10,6 +10,7 @@ export class E2eScenarioButton {
         new E2eScenarioButton(E2eScenario.ModelUnavailable, 'd · encoder file missing'),
         new E2eScenarioButton(E2eScenario.ThermalWait, 'e · thermal Severe → cool-down'),
         new E2eScenarioButton(E2eScenario.ChargingWait, 'e · low battery → charger'),
+        new E2eScenarioButton(E2eScenario.BackgroundDaemon, 'f · session ended → background → transcribed'),
     ];
 
     private constructor(
