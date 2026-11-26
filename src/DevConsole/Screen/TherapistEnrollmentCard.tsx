@@ -44,7 +44,7 @@ export const TherapistEnrollmentCard = ({
                     Voice ID — therapist enrollment
                 </Text>
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
-                    Pick a recording (wav/pcm) and the ~5 s window where only the therapist speaks. Creates the
+                    Pick a recording (wav/pcm) and the ~5 s span where only the therapist speaks. Creates the
                     therapist biocode from that voice segment.
                 </Text>
                 <TextInput

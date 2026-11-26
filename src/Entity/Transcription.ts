@@ -14,7 +14,7 @@ import { Encounter } from './Encounter';
     is null before diarization (never attributed), then carries the attribution reliability
     (0-1): 1 = one measured voice span, diluted when the unit straddles speakers or its label
     was deduced, 0 when attributed from a stream that held no measurable voice.
-    windowIndex is the planned ASR window that produced the unit (the per-window
+    segmentIndex is the planned ASR segment that produced the unit (the per-segment
     checkpoint key); pre-pipeline whole-stream runs store 0. */
 export class SpeechTurn {
     public static readonly UNATTRIBUTED_SPEAKER_LABEL = 'unattributed';
@@ -30,7 +30,7 @@ export class SpeechTurn {
         public languageTag: string | null = null,
         /** null before the diarization pass; 0-1 attribution reliability afterwards. */
         public speakerConfidence: number | null = null,
-        public windowIndex = 0,
+        public segmentIndex = 0,
     ) {}
 }
 
@@ -95,11 +95,11 @@ export class Transcription extends TranscriptionSchema.class {
         return this.uuid;
     }
 
-    /** Replaces the speechTurns of one planned ASR window, keeping the whole
-     * list in reading order: replaying a window never duplicates its units, and
-     * pre-pipeline whole-stream turns (no windowIndex in the stored JSON) are kept. */
-    public replaceWindowTurns(windowIndex: number, turns: SpeechTurn[]): void {
-        const kept = this.turnsOutsideWindow(windowIndex);
+    /** Replaces the speechTurns of one planned ASR segment, keeping the whole
+     * list in reading order: replaying a segment never duplicates its units, and
+     * pre-pipeline whole-stream turns (no segmentIndex in the stored JSON) are kept. */
+    public replaceSegmentTurns(segmentIndex: number, turns: SpeechTurn[]): void {
+        const kept = this.turnsOutsideSegment(segmentIndex);
         this.speechTurns = Transcription.inReadingOrder([...kept, ...turns]);
     }
 
@@ -127,8 +127,8 @@ export class Transcription extends TranscriptionSchema.class {
         return [...turns].sort((first, second) => first.startTime - second.startTime);
     }
 
-    private turnsOutsideWindow(windowIndex: number): SpeechTurn[] {
-        return this.speechTurns.filter((turn) => turn.windowIndex !== windowIndex);
+    private turnsOutsideSegment(segmentIndex: number): SpeechTurn[] {
+        return this.speechTurns.filter((turn) => turn.segmentIndex !== segmentIndex);
     }
 }
 

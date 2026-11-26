@@ -3,27 +3,27 @@ import { File } from 'expo-file-system';
 import { z } from 'zod';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
 import { AssertionResult } from './AssertionResult';
-import { WindowText } from './WindowText';
+import { SegmentText } from './SegmentText';
 
 type GoldenTextPayload = z.infer<typeof GoldenText.SCHEMA>;
 
 /**
  * The transcript golden of ONE platform (android, ios-simulator, ...): the exact
- * window texts its runtime produces, deterministically. The common golden pins
+ * segment texts its runtime produces, deterministically. The common golden pins
  * the bounds for every platform; the words differ per runtime, so each platform
  * pushes and compares against its own text file.
  */
 export class GoldenText {
     public static readonly SCHEMA = z.object({
-        windows: z.object({ window: z.number(), text: z.string() }).array(),
+        segments: z.object({ segment: z.number(), text: z.string() }).array(),
     });
 
-    public readonly expectedTexts: readonly WindowText[];
+    public readonly expectedTexts: readonly SegmentText[];
     public readonly sha256: string;
 
     private constructor(payload: GoldenTextPayload, sha256: string) {
         this.sha256 = sha256;
-        this.expectedTexts = payload.windows.map((row) => new WindowText(row.window, row.text));
+        this.expectedTexts = payload.segments.map((row) => new SegmentText(row.segment, row.text));
     }
 
     /** @throws {ZodError} When the JSON does not match the schema. */

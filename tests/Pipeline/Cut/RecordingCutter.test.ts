@@ -21,12 +21,12 @@ import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
-const WINDOW_MS = 32;
+const SEGMENT_MS = 32;
 const SILENT_PROBABILITY = 0.1;
 const VOICED_PROBABILITY = 0.9;
 const CUTTER_POLICY = AudioCutterPolicy.createForAsr(30000);
 
-type WindowSpec = { amplitude: number; probability: number };
+type FrameSpec = { amplitude: number; probability: number };
 
 class FakeReader {
     public readonly close = jest.fn().mockResolvedValue(undefined);
@@ -43,8 +43,8 @@ class FakeReader {
     }
 }
 
-const makeChunk = (spec: WindowSpec, nbWindows: number): Uint8Array => {
-    const samples = new Int16Array(nbWindows * WINDOW_SAMPLES);
+const makeChunk = (spec: FrameSpec, nbFrames: number): Uint8Array => {
+    const samples = new Int16Array(nbFrames * WINDOW_SAMPLES);
     samples.fill(spec.amplitude);
 
     return new Uint8Array(samples.buffer);
@@ -109,8 +109,8 @@ describe('RecordingCutter', () => {
         expect(inputs).toHaveLength(1);
         expect(inputs[0].getSegments()).toHaveLength(1);
         expect(inputs[0].getSamples().length).toBe(109 * WINDOW_SAMPLES);
-        expect(inputs[0].startMs).toBe(14 * WINDOW_MS);
-        expect(inputs[0].endMs).toBe(123 * WINDOW_MS);
+        expect(inputs[0].startMs).toBe(14 * SEGMENT_MS);
+        expect(inputs[0].endMs).toBe(123 * SEGMENT_MS);
         expect(reader.close).toHaveBeenCalledTimes(1);
     });
 

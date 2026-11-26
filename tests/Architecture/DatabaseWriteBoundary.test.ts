@@ -4,7 +4,7 @@ import { posix } from 'node:path';
 /**
  * Database write boundary – every write goes through the write queue's
  * serialized forked units: the raw EntityManager access stays inside the
- * database layer and the repositories, and the transaction window lives only
+ * database layer and the repositories, and the transaction segment lives only
  * in the migration runner. A writer outside them bypasses the queue and can
  * lose its rows to a foreign transaction rollback again.
  */
@@ -78,7 +78,7 @@ describe(findRawEntityManagerAccess, () => {
 });
 
 describe(findRawTransactions, () => {
-    it('keeps the transaction window in the migration runner alone', () => {
+    it('keeps the transaction segment in the migration runner alone', () => {
         expect(findRawTransactions([...VIOLATION_SAMPLES, ...CLEAN_SAMPLES])).toEqual(['src/DevConsole/Seed/Late.ts']);
     });
 

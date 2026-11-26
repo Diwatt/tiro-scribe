@@ -83,17 +83,17 @@ export class VadPitchSmokeState {
         this.markRunning(SmokeCheckId.VadVoice);
         vad.reset();
         const voiceProbabilities: number[] = [];
-        for (const window of VadPitchSmokeState.splitIntoWindows(voiceSamples, windowSamples)) {
-            voiceProbabilities.push(await vad.run(window));
+        for (const segment of VadPitchSmokeState.splitIntoFrames(voiceSamples, windowSamples)) {
+            voiceProbabilities.push(await vad.run(segment));
         }
         this.completeProbabilityCheck(SmokeCheckId.VadVoice, 'voice', voiceProbabilities, true);
 
         this.markRunning(SmokeCheckId.VadSilence);
         vad.reset();
         const silenceProbabilities: number[] = [];
-        const silenceWindow = new Float32Array(windowSamples);
+        const silenceFrame = new Float32Array(windowSamples);
         for (let index = 0; index < VadPitchSmokeState.NB_SILENCE_WINDOWS; index += 1) {
-            silenceProbabilities.push(await vad.run(silenceWindow));
+            silenceProbabilities.push(await vad.run(silenceFrame));
         }
         this.completeProbabilityCheck(SmokeCheckId.VadSilence, 'silence', silenceProbabilities, false);
     }
@@ -178,7 +178,7 @@ export class VadPitchSmokeState {
         this.completeCheck(
             checkId,
             isPassed,
-            `${label}: mean ${mean.toFixed(3)} over ${probabilities.length} windows`,
+            `${label}: mean ${mean.toFixed(3)} over ${probabilities.length} segments`,
             isPassed
                 ? null
                 : `mean probability ${mean.toFixed(3)} ${isVoice ? 'did not exceed' : 'did not stay below'} ${threshold}`,
@@ -229,14 +229,14 @@ export class VadPitchSmokeState {
         return tone;
     }
 
-    /** Consecutive full windows; a trailing partial window is dropped. */
-    private static splitIntoWindows(samples: Float32Array, windowSamples: number): Float32Array[] {
-        const windows: Float32Array[] = [];
+    /** Consecutive full segments; a trailing partial segment is dropped. */
+    private static splitIntoFrames(samples: Float32Array, windowSamples: number): Float32Array[] {
+        const segments: Float32Array[] = [];
         for (let offset = 0; offset + windowSamples <= samples.length; offset += windowSamples) {
-            windows.push(samples.slice(offset, offset + windowSamples));
+            segments.push(samples.slice(offset, offset + windowSamples));
         }
 
-        return windows;
+        return segments;
     }
 
     private static getMedian(values: readonly number[]): number {

@@ -2,7 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
-import type { AsrWindow } from '@/Entity/AsrWindow';
+import type { AsrSegment } from '@/Entity/AsrSegment';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
 import { StepKey } from '@/Entity/StepKey';
@@ -10,10 +10,10 @@ import { SpeechTurn } from '@/Entity/Transcription';
 import { PipelineException } from '@/Exception';
 import type { AsrEngine, AsrTranscription } from '@/InferenceModel/Asr';
 import { AsrTranscriptionOptions, Whisper } from '@/InferenceModel/Asr';
-import { AsrDecodeJournal } from '../AsrDecodeJournal';
-import { AsrWindowDecodeReport } from '../AsrWindowDecodeReport';
-import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { AsrDecodeJournal } from '../AsrDecodeJournal';
+import { AsrSegmentDecodeReport } from '../AsrSegmentDecodeReport';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import type { ReservedModels } from '../ModelLoading/ReservedModels';
@@ -22,16 +22,16 @@ import type { RecordingSampleReader } from '../Recording/RecordingSampleReader';
 import type { Step } from './Step';
 
 /**
- * AsrStep - the per-window ASR pass: ONE window per unit (the budget consults
- * the device between windows), over the recording reader held open across the
+ * AsrStep - the per-segment ASR pass: ONE segment per unit (the budget consults
+ * the device between segments), over the recording reader held open across the
  * consecutive units of a pass (RecordingReaderCache, tied to ONE
  * encounter). The carry cursor follows the sequential reads, so a pass
  * decrypts its recording once and the worker releases it when the pass stops
  * or finishes. The engine is reserved from the budget (loaded once, kept across
- * slots) and never created nor disposed here. The turns of a window are
- * persisted per window through the encounter aggregate; the worker
+ * slots) and never created nor disposed here. The turns of a segment are
+ * persisted per segment through the encounter aggregate; the worker
  * checkpoints the cursor after the unit, and a replay replaces the turns of a
- * window by range, so a crash never duplicates a result.
+ * segment by range, so a crash never duplicates a result.
  */
 export class AsrStep implements Step {
     /** The artifact identity the dev wiring declares: the queue items'
@@ -42,8 +42,8 @@ export class AsrStep implements Step {
     public static readonly ESTIMATED_RAM_BYTES = 1_600_000_000;
 
     public readonly key = StepKey.Asr;
-    public readonly dependsOn: readonly StepKey[] = [StepKey.Windowing];
-    public readonly cursorUnit = CursorUnit.WindowIndex;
+    public readonly dependsOn: readonly StepKey[] = [StepKey.Segmenting];
+    public readonly cursorUnit = CursorUnit.SegmentIndex;
     public readonly modelVersion = AsrStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
     public readonly needs: StepNeeds = new StepNeeds({
@@ -54,7 +54,7 @@ export class AsrStep implements Step {
 
     public constructor(
         private readonly heldReader: RecordingReaderCache,
-        private readonly asrWindowRepository: AsrWindowRepository,
+        private readonly asrSegmentRepository: AsrSegmentRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly decodeJournal: AsrDecodeJournal,
         private readonly logger: AppLogger,
@@ -65,7 +65,7 @@ export class AsrStep implements Step {
     }
 
     public async isUnitReady(encounterId: string, cursor: number): Promise<boolean> {
-        return this.asrWindowRepository.existsAtIndex(encounterId, cursor);
+        return this.asrSegmentRepository.existsAtIndex(encounterId, cursor);
     }
 
     public async runUnit(
@@ -81,16 +81,16 @@ export class AsrStep implements Step {
         const encounter = await this.requireEncounter(encounterId);
         const engine = models.get<AsrEngine>(Whisper.CAPABILITY);
         const language = encounter.getLanguageTag() ?? Encounter.DEFAULT_LANGUAGE_TAG;
-        const window = await this.asrWindowRepository.findAtIndex(encounterId, cursor);
-        if (window == null) {
+        const segment = await this.asrSegmentRepository.findAtIndex(encounterId, cursor);
+        if (segment == null) {
             return cursor; // nothing left beyond the cursor: the unit is done
         }
 
-        const startSample = Math.round(AudioFormat.getNbSamplesOf(window.getStartMs()));
+        const startSample = Math.round(AudioFormat.getNbSamplesOf(segment.getStartMs()));
         const reader = await this.heldReader.getReaderFor(encounterId, this.getEncryptedPathOf(encounter), startSample);
-        await this.transcribeWindow(encounter, engine, language, reader, window, startSample);
+        await this.transcribeSegment(encounter, engine, language, reader, segment, startSample);
 
-        return window.getWindowIndex() + 1;
+        return segment.getSegmentIndex() + 1;
     }
 
     /** The recording reader held open across units: the worker releases it
@@ -99,58 +99,58 @@ export class AsrStep implements Step {
         await this.heldReader.release();
     }
 
-    /** The transcription row holds every turn of every window: an invalidation
-     * replay starts from an empty row, so stale turns of dropped windows never
+    /** The transcription row holds every turn of every segment: an invalidation
+     * replay starts from an empty row, so stale turns of dropped segments never
      * survive a model change. The reader is released first: the replayed
-     * windows restart from the beginning of the recording. */
+     * segments restart from the beginning of the recording. */
     public async clearOutput(encounterId: string): Promise<void> {
         await this.releaseResources();
         await this.encounterRepository.deleteTranscriptionOf(encounterId);
     }
 
-    private buildWindowTurns(window: AsrWindow, transcription: AsrTranscription): SpeechTurn[] {
+    private buildSegmentTurns(segment: AsrSegment, transcription: AsrTranscription): SpeechTurn[] {
         return transcription.segments.map(
-            (segment) =>
+            (speechSegment) =>
                 new SpeechTurn(
                     uuidv4(),
-                    window.getStartMs() + segment.startMs,
-                    window.getStartMs() + segment.endMs,
-                    segment.text,
+                    segment.getStartMs() + speechSegment.startMs,
+                    segment.getStartMs() + speechSegment.endMs,
+                    speechSegment.text,
                     SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL,
-                    segment.confidence,
+                    speechSegment.confidence,
                     transcription.languageTag,
                     null,
-                    window.getWindowIndex(),
+                    segment.getSegmentIndex(),
                 ),
         );
     }
 
-    private async transcribeWindow(
+    private async transcribeSegment(
         encounter: Encounter,
         engine: AsrEngine,
         language: string,
         reader: RecordingSampleReader,
-        window: AsrWindow,
+        segment: AsrSegment,
         startSample: number,
     ): Promise<void> {
         const startedAt = Date.now();
-        const endSample = Math.round(AudioFormat.getNbSamplesOf(window.getEndMs()));
+        const endSample = Math.round(AudioFormat.getNbSamplesOf(segment.getEndMs()));
         const samples = await reader.read(startSample, endSample);
         const transcription = await engine.transcribe(samples, new AsrTranscriptionOptions(language));
-        const turns = this.buildWindowTurns(window, transcription);
+        const turns = this.buildSegmentTurns(segment, transcription);
         const profile = engine.getProfile();
         const identity = profile.identity;
-        await this.encounterRepository.replaceWindowTurns(
+        await this.encounterRepository.replaceSegmentTurns(
             encounter,
             identity.name,
             identity.version,
-            window.getWindowIndex(),
+            segment.getSegmentIndex(),
             turns,
         );
-        this.decodeJournal.add(
-            new AsrWindowDecodeReport(
+        this.decodeJournal.log(
+            new AsrSegmentDecodeReport(
                 encounter.getUuid(),
-                window.getWindowIndex(),
+                segment.getSegmentIndex(),
                 transcription.report.nbDecodeSteps,
                 transcription.report.nbGeneratedTokens,
                 transcription.report.nbSpecialTokens,
@@ -165,9 +165,9 @@ export class AsrStep implements Step {
             ),
         );
 
-        this.logger.debug('[AsrStep] window transcribed', {
+        this.logger.debug('[AsrStep] segment transcribed', {
             encounterUuid: encounter.getUuid(),
-            windowIndex: window.getWindowIndex(),
+            segmentIndex: segment.getSegmentIndex(),
             nbTurns: turns.length,
             transcribeMs: Date.now() - startedAt,
         });
@@ -197,7 +197,7 @@ Container.register(
     () =>
         new AsrStep(
             Container.get(RecordingReaderCache),
-            Container.get(AsrWindowRepository),
+            Container.get(AsrSegmentRepository),
             Container.get(EncounterRepository),
             Container.get(AsrDecodeJournal),
             Container.get(AppLogger),

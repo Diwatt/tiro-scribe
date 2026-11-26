@@ -57,7 +57,7 @@ describe(WhisperEngine, () => {
         expect(profile.hasTimestamps).toBe(true);
     });
 
-    it('pads the handed audio up to the frozen window and imposes the language', async () => {
+    it('pads the handed audio up to the frozen segment and imposes the language', async () => {
         const backend = new WhisperTestBackend();
         backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, 50417, 400, EOS_TOKEN];
         const engine = await makeEngine(backend);
@@ -100,7 +100,7 @@ describe(WhisperEngine, () => {
         expect(transcription.tokenIds).toHaveLength(253);
     });
 
-    it('cuts a stuck loop and reports its window position', async () => {
+    it('cuts a stuck loop and reports its segment position', async () => {
         const backend = new WhisperTestBackend();
         backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, 50415, ...new Array<number>(40).fill(300)];
         const engine = await makeEngine(backend);
@@ -122,7 +122,7 @@ describe(WhisperEngine, () => {
         expect(transcription.segments[1].confidence).toBe(WhisperTranscriber.LOOP_BREAK_CONFIDENCE);
     });
 
-    it('rejects audio longer than the 30 s window', async () => {
+    it('rejects audio longer than the 30 s segment', async () => {
         const engine = await makeEngine(new WhisperTestBackend());
 
         await expect(engine.transcribe(new Float32Array(480_001), new AsrTranscriptionOptions('fr'))).rejects.toThrow(

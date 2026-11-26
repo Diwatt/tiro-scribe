@@ -38,8 +38,8 @@ describe('StepInvalidator', () => {
 
     const fourStepQueue = (): FakeStep[] => [
         new FakeStep(StepKey.Vad, [], CursorUnit.Ms),
-        new FakeStep(StepKey.Windowing, [StepKey.Vad], CursorUnit.WindowIndex),
-        new FakeStep(StepKey.Asr, [StepKey.Windowing], CursorUnit.WindowIndex),
+        new FakeStep(StepKey.Segmenting, [StepKey.Vad], CursorUnit.SegmentIndex),
+        new FakeStep(StepKey.Asr, [StepKey.Segmenting], CursorUnit.SegmentIndex),
         new FakeStep(StepKey.Prosody, [], CursorUnit.Ms),
     ];
 
@@ -86,7 +86,7 @@ describe('StepInvalidator', () => {
             const [vad, plan, asr, prosody] = steps;
             await makeQueue(steps).ensureQueueForEncounter(encounter);
             const vadItem = await itemOf(StepKey.Vad);
-            const planItem = await itemOf(StepKey.Windowing);
+            const planItem = await itemOf(StepKey.Segmenting);
             const asrItem = await itemOf(StepKey.Asr);
             const prosodyItem = await itemOf(StepKey.Prosody);
             await rewind([vadItem, planItem, asrItem, prosodyItem]);
@@ -118,7 +118,7 @@ describe('StepInvalidator', () => {
             const [, , , prosody] = steps;
             await makeQueue(steps).ensureQueueForEncounter(encounter);
             const vadItem = await itemOf(StepKey.Vad);
-            const planItem = await itemOf(StepKey.Windowing);
+            const planItem = await itemOf(StepKey.Segmenting);
             const asrItem = await itemOf(StepKey.Asr);
             const prosodyItem = await itemOf(StepKey.Prosody);
             await rewind([vadItem, planItem, asrItem, prosodyItem]);
@@ -136,7 +136,7 @@ describe('StepInvalidator', () => {
             const [vad, plan, asr, prosody] = steps;
             await makeQueue(steps).ensureQueueForEncounter(encounter);
             const vadItem = await itemOf(StepKey.Vad);
-            const planItem = await itemOf(StepKey.Windowing);
+            const planItem = await itemOf(StepKey.Segmenting);
             const asrItem = await itemOf(StepKey.Asr);
             const prosodyItem = await itemOf(StepKey.Prosody);
             await rewind([vadItem, planItem, asrItem, prosodyItem]);
@@ -165,7 +165,7 @@ describe('StepInvalidator', () => {
             const invalidator = makeInvalidator(steps, { [StepKey.Vad]: ['fake@0'] });
             await makeQueue(steps).ensureQueueForEncounter(encounter);
             const vadItem = await itemOf(StepKey.Vad);
-            const planItem = await itemOf(StepKey.Windowing);
+            const planItem = await itemOf(StepKey.Segmenting);
             const asrItem = await itemOf(StepKey.Asr);
             const prosodyItem = await itemOf(StepKey.Prosody);
             await rewind([vadItem, planItem, asrItem, prosodyItem]);
@@ -192,7 +192,7 @@ describe('StepInvalidator', () => {
             const invalidator = makeInvalidator(steps, { [StepKey.Vad]: ['fake@0'] });
             await makeQueue(steps).ensureQueueForEncounter(encounter);
             const vadItem = await itemOf(StepKey.Vad);
-            const planItem = await itemOf(StepKey.Windowing);
+            const planItem = await itemOf(StepKey.Segmenting);
             const asrItem = await itemOf(StepKey.Asr);
             const prosodyItem = await itemOf(StepKey.Prosody);
             for (const item of [vadItem, planItem, asrItem, prosodyItem]) {
@@ -219,7 +219,7 @@ describe('StepInvalidator', () => {
             await makeQueue(steps).ensureQueueForEncounter(encounter);
             await rewind([
                 await itemOf(StepKey.Vad),
-                await itemOf(StepKey.Windowing),
+                await itemOf(StepKey.Segmenting),
                 await itemOf(StepKey.Asr),
                 await itemOf(StepKey.Prosody),
             ]);

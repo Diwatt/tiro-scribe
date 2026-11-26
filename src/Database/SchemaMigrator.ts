@@ -9,7 +9,7 @@ import type { SchemaMigration } from './SchemaMigration';
  * transaction also bumps user_version — a killed boot either keeps the
  * migration applied with its version stored, or the old rows with the old
  * version. Re-running a satisfied database applies nothing. The queue unit
- * keeps the window exclusive: no foreign write can join the transaction and
+ * keeps the segment exclusive: no foreign write can join the transaction and
  * be destroyed by its rollback.
  */
 export class SchemaMigrator {

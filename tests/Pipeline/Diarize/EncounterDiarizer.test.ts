@@ -24,7 +24,7 @@ import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
-const WINDOW_MS = 32;
+const SEGMENT_MS = 32;
 const SILENT_PROBABILITY = 0.1;
 const VOICED_PROBABILITY = 0.9;
 const PATIENT_AMPLITUDE = 1000;
@@ -40,7 +40,7 @@ const IDENTITY_MATRIX = [
     [0, 0, 0, 1],
 ];
 
-type WindowSpec = { amplitude: number; probability: number };
+type FrameSpec = { amplitude: number; probability: number };
 
 class FakeReader {
     public readonly close = jest.fn().mockResolvedValue(undefined);
@@ -59,22 +59,22 @@ class FakeReader {
 
 const makeReader = (chunks: Uint8Array[]): DecryptedStreamReader => new FakeReader(chunks) as unknown as DecryptedStreamReader;
 
-const makeChunk = (specs: WindowSpec[]): Uint8Array => {
+const makeChunk = (specs: FrameSpec[]): Uint8Array => {
     const samples = new Int16Array(specs.length * WINDOW_SAMPLES);
-    specs.forEach((spec, windowIndex) => {
-        samples.fill(spec.amplitude, windowIndex * WINDOW_SAMPLES, (windowIndex + 1) * WINDOW_SAMPLES);
+    specs.forEach((spec, segmentIndex) => {
+        samples.fill(spec.amplitude, segmentIndex * WINDOW_SAMPLES, (segmentIndex + 1) * WINDOW_SAMPLES);
     });
 
     return new Uint8Array(samples.buffer);
 };
 
-const silence = (nbWindows: number): WindowSpec[] =>
-    Array.from({ length: nbWindows }, () => ({ amplitude: 0, probability: SILENT_PROBABILITY }));
+const silence = (nbFrames: number): FrameSpec[] =>
+    Array.from({ length: nbFrames }, () => ({ amplitude: 0, probability: SILENT_PROBABILITY }));
 
-const voiced = (nbWindows: number, amplitude: number): WindowSpec[] =>
-    Array.from({ length: nbWindows }, () => ({ amplitude, probability: VOICED_PROBABILITY }));
+const voiced = (nbFrames: number, amplitude: number): FrameSpec[] =>
+    Array.from({ length: nbFrames }, () => ({ amplitude, probability: VOICED_PROBABILITY }));
 
-const makeVad = (specs: WindowSpec[]) => {
+const makeVad = (specs: FrameSpec[]) => {
     const probabilities = specs.map((spec) => spec.probability);
 
     return {
@@ -99,7 +99,7 @@ const makeEmbedder = () => ({
     }),
 });
 
-const makeDiarizer = (specs: WindowSpec[], embedder = makeEmbedder()): {
+const makeDiarizer = (specs: FrameSpec[], embedder = makeEmbedder()): {
     diarizer: EncounterDiarizer;
     vad: ReturnType<typeof makeVad>;
     embedder: ReturnType<typeof makeEmbedder>;

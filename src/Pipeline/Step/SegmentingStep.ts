@@ -1,9 +1,9 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { AsrWindow } from '@/Entity/AsrWindow';
+import { AsrSegment } from '@/Entity/AsrSegment';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { StepKey } from '@/Entity/StepKey';
-import { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
@@ -11,33 +11,33 @@ import type { ReservedModels } from '../ModelLoading/ReservedModels';
 import type { Step } from './Step';
 
 /**
- * WindowingStep - the asr window planner over the vad phrase map: one unit
- * emits EVERY AsrWindow whose bounds are fixed past the cursor, without ever
- * rewriting an emitted window (the live lot (e) prerequisite) - the planner
+ * SegmentingStep - the asr segment planner over the vad phrase map: one unit
+ * emits EVERY AsrSegment whose bounds are fixed past the cursor, without ever
+ * rewriting an emitted segment (the live lot (e) prerequisite) - the planner
  * only re-arranges persisted rows, its compute is negligible. The fills of
- * several runs into one <=30 s window are the packing acceleration, disabled
- * until the WER validation (frozen decision) — one run per window until then.
+ * several runs into one <=30 s segment are the packing acceleration, disabled
+ * until the WER validation (frozen decision) — one run per segment until then.
  */
-export class WindowingStep implements Step {
+export class SegmentingStep implements Step {
     /** The version of the planning rules, not a model: this step runs no
-     * inference, it re-arranges the vad step's phrase map into asr windows. */
-    public static readonly MODEL_VERSION = 'window-plan@v3';
+     * inference, it re-arranges the vad step's phrase map into asr segments. */
+    public static readonly MODEL_VERSION = 'segment-plan@v3';
 
-    public readonly key = StepKey.Windowing;
+    public readonly key = StepKey.Segmenting;
     public readonly dependsOn: readonly StepKey[] = [StepKey.Vad];
-    public readonly cursorUnit = CursorUnit.WindowIndex;
-    public readonly modelVersion = WindowingStep.MODEL_VERSION;
+    public readonly cursorUnit = CursorUnit.SegmentIndex;
+    public readonly modelVersion = SegmentingStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
     public readonly needs: StepNeeds = new StepNeeds({ capability: null, estimatedRamBytes: 0, canUseAccelerator: false });
 
     public constructor(
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
-        private readonly asrWindowRepository: AsrWindowRepository,
+        private readonly asrSegmentRepository: AsrSegmentRepository,
         private readonly logger: AppLogger,
     ) {}
 
     public async hasPersistedOutput(encounterId: string): Promise<boolean> {
-        return this.asrWindowRepository.existsAtIndex(encounterId, 0);
+        return this.asrSegmentRepository.existsAtIndex(encounterId, 0);
     }
 
     public async isUnitReady(encounterId: string, cursor: number): Promise<boolean> {
@@ -61,16 +61,16 @@ export class WindowingStep implements Step {
             return cursor; // no fixed bounds beyond the cursor: the unit is done
         }
 
-        // one unit: every window whose bounds are fixed past the cursor
-        const windows = phrases
+        // one unit: every segment whose bounds are fixed past the cursor
+        const segments = phrases
             .slice(cursor)
-            .map((phrase, offset) => AsrWindow.create(encounterId, cursor + offset, phrase.getStartMs(), phrase.getEndMs()));
-        await this.asrWindowRepository.persistMany(windows); // the worker checkpoints the cursor after the unit
+            .map((phrase, offset) => AsrSegment.create(encounterId, cursor + offset, phrase.getStartMs(), phrase.getEndMs()));
+        await this.asrSegmentRepository.persistMany(segments); // the worker checkpoints the cursor after the unit
 
-        this.logger.debug('[WindowingStep] windows emitted', {
+        this.logger.debug('[SegmentingStep] segments emitted', {
             encounterUuid: encounterId,
-            fromWindowIndex: cursor,
-            nbWindows: phrases.length - cursor,
+            fromSegmentIndex: cursor,
+            nbSegments: phrases.length - cursor,
         });
 
         return phrases.length;
@@ -81,19 +81,19 @@ export class WindowingStep implements Step {
         // no resource to release: the planner only reads persisted rows
     }
 
-    /** Windows are never rewritten, only deleted: an invalidation replay
+    /** Segments are never rewritten, only deleted: an invalidation replay
      * re-emits the whole list from the (new) phrase map. */
     public async clearOutput(encounterId: string): Promise<void> {
-        await this.asrWindowRepository.deleteByEncounter(encounterId);
+        await this.asrSegmentRepository.deleteByEncounter(encounterId);
     }
 }
 
 Container.register(
-    WindowingStep,
+    SegmentingStep,
     () =>
-        new WindowingStep(
+        new SegmentingStep(
             Container.get(SpokenPhraseRepository),
-            Container.get(AsrWindowRepository),
+            Container.get(AsrSegmentRepository),
             Container.get(AppLogger),
         ),
 );

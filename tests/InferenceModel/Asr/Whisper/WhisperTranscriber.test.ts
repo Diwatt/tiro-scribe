@@ -48,7 +48,7 @@ describe(WhisperTranscriber, () => {
         expect(run.segments[0]).toMatchObject({ startMs: 0, endMs: 1000, text: ' premiere phrase' });
         expect(run.segments[1]).toMatchObject({
             startMs: 1040,
-            endMs: WhisperTranscriber.WINDOW_MS,
+            endMs: WhisperTranscriber.SEGMENT_MS,
             text: ' fin',
         });
         // the picked token scores 12 over ~51k competitors at 0: a high but
@@ -65,10 +65,10 @@ describe(WhisperTranscriber, () => {
         expect(backend.nbMemorizeCalls).toBe(1);
     });
 
-    it('stops at the model memory cap and closes the trailing text at the window length', async () => {
+    it('stops at the model memory cap and closes the trailing text at the segment length', async () => {
         const backend = new WhisperTestBackend();
         // a rotating tail of 26 distinct ids: no repeated block, and 26 distinct
-        // ids in the 32-token review window keeps the compression guard silent —
+        // ids in the 32-token review segment keeps the compression guard silent —
         // the memory cap is what ends the run
         const fillerTail = Array.from({ length: 253 }, (_, index) => 500 + (index % 26));
         backend.tokensToEmit = [0, 0, 50365, ...fillerTail];
@@ -82,7 +82,7 @@ describe(WhisperTranscriber, () => {
         expect(run.loopBreakMs).toBeNull();
         expect(run.segments).toHaveLength(1);
         expect(run.segments[0].startMs).toBe(0);
-        expect(run.segments[0].endMs).toBe(WhisperTranscriber.WINDOW_MS);
+        expect(run.segments[0].endMs).toBe(WhisperTranscriber.SEGMENT_MS);
         expect(run.segments[0].confidence).toBeGreaterThan(0.5);
     });
 
@@ -103,7 +103,7 @@ describe(WhisperTranscriber, () => {
         expect(run.segments).toHaveLength(2);
         expect(run.segments[0]).toMatchObject({ startMs: 0, endMs: 1000, text: ' premiere phrase' });
         expect(run.segments[0].confidence).toBeGreaterThan(0.5);
-        expect(run.segments[1]).toMatchObject({ startMs: 1000, endMs: WhisperTranscriber.WINDOW_MS, text: ' premiere' });
+        expect(run.segments[1]).toMatchObject({ startMs: 1000, endMs: WhisperTranscriber.SEGMENT_MS, text: ' premiere' });
         expect(run.segments[1].confidence).toBe(WhisperTranscriber.LOOP_BREAK_CONFIDENCE);
     });
 
@@ -131,7 +131,7 @@ describe(WhisperTranscriber, () => {
         expect(() => decoder.transcribe(waveform, 'fr')).toThrow(AsrException);
     });
 
-    it('rejects a waveform shorter than the frozen 30 s window', async () => {
+    it('rejects a waveform shorter than the frozen 30 s segment', async () => {
         const decoder = await makeDecoder(new WhisperTestBackend());
 
         expect(() => decoder.transcribe(new Float32Array(100), 'fr')).toThrow(AsrException);

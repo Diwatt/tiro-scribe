@@ -10,7 +10,7 @@ import type { StepKey } from '@/Entity/StepKey';
  * changes the behavior without touching the steps.
  *
  * Today the Default profile runs every step of the background graph in
- * background; the plan's live vad and windowing land with lot (e) and will
+ * background; the plan's live vad and segmenting land with lot (e) and will
  * make getModeOf vary per step.
  */
 export class ProcessingProfile {
@@ -35,7 +35,7 @@ export class ProcessingProfile {
 
     public getModeOf(_stepKey: StepKey): ExecutionMode {
         // The per-step mapping of the plan's Default profile (vad and
-        // windowing live) lands with lot (e); today every step follows the
+        // segmenting live) lands with lot (e); today every step follows the
         // profile's single mode.
         return this.modeOf(_stepKey);
     }

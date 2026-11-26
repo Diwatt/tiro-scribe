@@ -8,7 +8,7 @@ const GOLDEN_PATH = path.join(__dirname, 'fixtures', 'whisper_decode_golden.json
 
 interface GoldenCase {
     readonly mode: string;
-    readonly window: string;
+    readonly segment: string;
     readonly tokens: readonly number[];
     readonly expected: string;
 }

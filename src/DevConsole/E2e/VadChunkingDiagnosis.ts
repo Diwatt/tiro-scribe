@@ -2,11 +2,11 @@ import { WhisperTranscriber } from '@/InferenceModel/Asr';
 import type { Vad } from '@/InferenceModel/Vad';
 import type { PcmSampleConverter } from '@/Math';
 import type { CutPhrase } from '@/Pipeline';
-import { AudioCutter, AudioCutterPolicy, VadWindowFramer } from '@/Pipeline';
+import { AudioCutter, AudioCutterPolicy, VadFramer } from '@/Pipeline';
 import { AssertionResult } from './AssertionResult';
 
 /**
- * Runs the exact production cutting stack (VadWindowFramer + Silero VAD +
+ * Runs the exact production cutting stack (VadFramer + Silero VAD +
  * AudioCutter) over the fixture PCM twice - once as a single continuous chunk,
  * once in chunks the size of the decrypted blocks the pipeline really reads -
  * so a cut that depends on chunk boundaries shows up before the
@@ -49,15 +49,15 @@ export class VadChunkingDiagnosis {
     private async cutPhraseBounds(vad: Vad, chunks: readonly Uint8Array[]): Promise<readonly CutPhrase[]> {
         const config = vad.getConfig();
         vad.reset();
-        const framer = new VadWindowFramer(config.windowSamples);
-        const cutter = AudioCutter.createForVadConfig(config, AudioCutterPolicy.createForAsr(WhisperTranscriber.WINDOW_MS));
+        const framer = new VadFramer(config.windowSamples);
+        const cutter = AudioCutter.createForVadConfig(config, AudioCutterPolicy.createForAsr(WhisperTranscriber.SEGMENT_MS));
         const phrases: CutPhrase[] = [];
 
         for (const chunk of chunks) {
             const samples = this.sampleConverter.int16ToFloat32(this.sampleConverter.bytesToInt16(chunk));
-            for (const window of framer.frame(samples)) {
-                const speechProbability = await vad.run(window);
-                const phrase = cutter.cut(window, speechProbability);
+            for (const segment of framer.frame(samples)) {
+                const speechProbability = await vad.run(segment);
+                const phrase = cutter.cut(segment, speechProbability);
                 if (phrase !== null) {
                     phrases.push(phrase);
                 }

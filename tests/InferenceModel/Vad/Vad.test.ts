@@ -106,7 +106,7 @@ describe('Vad', () => {
     });
 
     describe('run', () => {
-        it('returns the speech probability for one window', async () => {
+        it('returns the speech probability for one segment', async () => {
             const { vad, executorch } = createHarness();
             await vad.initialize();
 
@@ -116,7 +116,7 @@ describe('Vad', () => {
             expect(executorch.run).toHaveBeenCalledTimes(1);
         });
 
-        it('feeds the audio window and the recurrent state to the program', async () => {
+        it('feeds the audio segment and the recurrent state to the program', async () => {
             const { vad, executorch } = createHarness();
             await vad.initialize();
 
@@ -129,7 +129,7 @@ describe('Vad', () => {
             expect(Array.from(runInputs[1].data as Float32Array)).toEqual(new Array(STATE_SIZE).fill(0));
         });
 
-        it('carries the returned state into the next window', async () => {
+        it('carries the returned state into the next segment', async () => {
             const stateOutput = new Float32Array(STATE_SIZE).fill(0.5);
             const { vad, executorch } = createHarness({ runOutput: [new Float32Array([SPEECH_PROBABILITY]), stateOutput] });
             await vad.initialize();
@@ -141,7 +141,7 @@ describe('Vad', () => {
             expect(Array.from(secondCallInputs[1].data as Float32Array)).toEqual(Array.from(stateOutput));
         });
 
-        it('starts the next window from zero state after reset', async () => {
+        it('starts the next segment from zero state after reset', async () => {
             const stateOutput = new Float32Array(STATE_SIZE).fill(0.5);
             const { vad, executorch } = createHarness({ runOutput: [new Float32Array([SPEECH_PROBABILITY]), stateOutput] });
             await vad.initialize();
@@ -154,7 +154,7 @@ describe('Vad', () => {
             expect(Array.from(resetCallInputs[1].data as Float32Array)).toEqual(new Array(STATE_SIZE).fill(0));
         });
 
-        it('rejects a window of the wrong length without running the program', async () => {
+        it('rejects a segment of the wrong length without running the program', async () => {
             const { vad, executorch } = createHarness();
             await vad.initialize();
 
@@ -176,7 +176,7 @@ describe('Vad', () => {
             return harness;
         };
 
-        it('feeds zero context followed by the window on the first call', async () => {
+        it('feeds zero context followed by the segment on the first call', async () => {
             const { vad, executorch } = await createRunningVad();
             const chunk = new Float32Array(WINDOW_SAMPLES).fill(0.25);
 
@@ -189,7 +189,7 @@ describe('Vad', () => {
             expect(Array.from(programData.subarray(CONTEXT_SAMPLES))).toEqual(Array.from(chunk));
         });
 
-        it('slides the tail of the previous window into the next call', async () => {
+        it('slides the tail of the previous segment into the next call', async () => {
             const { vad, executorch } = await createRunningVad();
             const firstChunk = new Float32Array(WINDOW_SAMPLES).fill(0.25);
             await vad.run(firstChunk);
@@ -204,7 +204,7 @@ describe('Vad', () => {
             expect(Array.from(programData.subarray(CONTEXT_SAMPLES))).toEqual(Array.from(secondChunk));
         });
 
-        it('starts the next window from zero context after reset', async () => {
+        it('starts the next segment from zero context after reset', async () => {
             const { vad, executorch } = await createRunningVad();
             await vad.run(new Float32Array(WINDOW_SAMPLES).fill(0.25));
             vad.reset();

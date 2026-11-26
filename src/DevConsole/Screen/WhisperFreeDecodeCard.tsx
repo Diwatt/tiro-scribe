@@ -22,11 +22,11 @@ export const WhisperFreeDecodeCard = ({ isLoading, status, error, result, onRun 
                     Whisper free-decode benchmark (production decoding loop)
                 </Text>
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
-                    Transcribes the 27 podcast windows with the production WhisperEngine. Relaunch the app first for a fresh
-                    process. Results are written next to the windows; read peak RSS and threads from adb afterwards.
+                    Transcribes the 27 podcast segments with the production WhisperEngine. Relaunch the app first for a fresh
+                    process. Results are written next to the segments; read peak RSS and threads from adb afterwards.
                 </Text>
                 <Button mode="contained" onPress={onRun} loading={isLoading} disabled={isLoading}>
-                    Run 27-window free decode
+                    Run 27-segment free decode
                 </Button>
                 {status != null && (
                     <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 8 }}>
@@ -48,13 +48,13 @@ export const WhisperFreeDecodeCard = ({ isLoading, status, error, result, onRun 
                             RTF {result.realTimeFactor.toFixed(3)} ({Math.round(result.wallMs)} ms / {Math.round(result.audioDurationMs)} ms
                             audio) — {result.nbLoopBreaks} loop break(s)
                         </Text>
-                        {result.windows.map((window) => (
-                            <Text key={window.windowNumber} variant="bodySmall" style={{ color: theme.colors.outline }}>
-                                w{String(window.windowNumber).padStart(2, '0')}: {window.nbGeneratedTokens} tok,{' '}
-                                {window.nbDecodeSteps} steps, RTF {window.realTimeFactor.toFixed(2)}, enc{' '}
-                                {Math.round(window.encodeMs)} ms, dec {Math.round(window.decodeMs)} ms
-                                {window.nbLoopBreaks > 0 ? `, loop@${window.loopBreakMs ?? '?'}ms` : ''}
-                                {window.isTruncated ? ', truncated' : ''}
+                        {result.segments.map((segment) => (
+                            <Text key={segment.segmentNumber} variant="bodySmall" style={{ color: theme.colors.outline }}>
+                                 s{String(segment.segmentNumber).padStart(2, '0')}: {segment.nbGeneratedTokens} tok,{' '}
+                                {segment.nbDecodeSteps} steps, RTF {segment.realTimeFactor.toFixed(2)}, enc{' '}
+                                {Math.round(segment.encodeMs)} ms, dec {Math.round(segment.decodeMs)} ms
+                                {segment.nbLoopBreaks > 0 ? `, loop@${segment.loopBreakMs ?? '?'}ms` : ''}
+                                {segment.isTruncated ? ', truncated' : ''}
                             </Text>
                         ))}
                     </View>

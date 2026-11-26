@@ -14,7 +14,7 @@ import { FixtureException } from '../Exception/FixtureException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 
 /**
- * ViewModel of the Whisper teacher-forcing benchmark card: times the turbo .pte pair over the 20 podcast windows,
+ * ViewModel of the Whisper teacher-forcing benchmark card: times the turbo .pte pair over the 20 podcast segments,
  * replaying the reference tokens, in each timestamps mode the fixture declares. Writes
  * `whisper_bench_results.json` next to the inputs. Peak RSS and thread count come from adb after the run.
  */
@@ -50,20 +50,20 @@ export class WhisperTeacherForcingState {
     }
 
     /** Errors land in the state; they are not rethrown. */
-    public async run(encoderPath: string, statePath: string, fixturePath: string, windowDirectory: string): Promise<void> {
+    public async run(encoderPath: string, statePath: string, fixturePath: string, fixtureDirectory: string): Promise<void> {
         this.state$.set(new WhisperTeacherForcingSnapshot(true, 'loading fixture'));
 
         try {
             const fixture = TeacherForcingFixture.parse(await new File(`file://${fixturePath}`).text());
             WhisperTeacherForcingState.assertFixtureMatchesPrograms(fixture, encoderPath, statePath);
             const modes = fixture.getTimestampsModes();
-            const windowNames = fixture.getWindowNames(modes[0]);
-            if (windowNames.length === 0) {
-                throw new FixtureException('Teacher-forcing fixture declares no windows', 'FIXTURE_EMPTY');
+            const segmentNames = fixture.getSegmentNames(modes[0]);
+            if (segmentNames.length === 0) {
+                throw new FixtureException('Teacher-forcing fixture declares no segments', 'FIXTURE_EMPTY');
             }
 
             this.state$.status.set('reading wav files');
-            const waveforms = await this.decodeWindows(windowNames, windowDirectory);
+            const waveforms = await this.decodeSegments(segmentNames, fixtureDirectory);
             const audioDurationMs = [...waveforms.values()].reduce(
                 (total, waveform) => total + AudioFormat.getDurationMsOf(waveform.length),
                 0,
@@ -85,14 +85,14 @@ export class WhisperTeacherForcingState {
                         await WhisperTeacherForcingState.sleep(this.coolDownBetweenModesMs);
                     }
                     this.state$.status.set(`running ${mode}`);
-                    modeResults.push(this.decodeMode(decoder, fixture, windowNames, waveforms, mode, audioDurationMs));
+                    modeResults.push(this.decodeMode(decoder, fixture, segmentNames, waveforms, mode, audioDurationMs));
                     this.state$.result.set(
                         new WhisperTeacherForcingResult(loadMs, encoderBackends, stateBackends, [...modeResults]),
                     );
                 }
 
                 this.state$.status.set('writing run archive');
-                await this.writeRunArchive(windowDirectory);
+                await this.writeRunArchive(fixtureDirectory);
 
                 this.state$.status.set('done');
             } finally {
@@ -110,51 +110,51 @@ export class WhisperTeacherForcingState {
     private decodeMode(
         decoder: WhisperTeacherForcedDecoder,
         fixture: TeacherForcingFixture,
-        windowNames: readonly string[],
+        segmentNames: readonly string[],
         waveforms: ReadonlyMap<string, Float32Array>,
         mode: TimestampsMode,
         audioDurationMs: number,
     ): WhisperTeacherForcingModeResult {
         decoder.startMode();
-        const windows = windowNames.map((windowName) =>
-            decoder.decodeWindow(
-                windowName,
-                WhisperTeacherForcingState.requireWaveform(waveforms, windowName),
-                fixture.getSegments(windowName, mode),
+        const segments = segmentNames.map((segmentName) =>
+            decoder.decodeSegment(
+                segmentName,
+                WhisperTeacherForcingState.requireWaveform(waveforms, segmentName),
+                fixture.getSegments(segmentName, mode),
                 mode,
             ),
         );
 
-        return decoder.finishMode(mode, audioDurationMs, windows);
+        return decoder.finishMode(mode, audioDurationMs, segments);
     }
 
-    /** @throws {FixtureException} When a window WAV is not exactly 30 s. */
-    private async decodeWindows(
-        windowNames: readonly string[],
-        windowDirectory: string,
+    /** @throws {FixtureException} When a segment WAV is not exactly 30 s. */
+    private async decodeSegments(
+        segmentNames: readonly string[],
+        fixtureDirectory: string,
     ): Promise<Map<string, Float32Array>> {
         const waveforms = new Map<string, Float32Array>();
-        for (const windowName of windowNames) {
-            const waveform = await this.audioFileDecoder.decodeFile(`${windowDirectory}${windowName}.wav`);
+        for (const segmentName of segmentNames) {
+            const waveform = await this.audioFileDecoder.decodeFile(`${fixtureDirectory}${segmentName}.wav`);
             if (waveform.length !== WhisperTeacherForcedDecoder.NB_WAVEFORM_SAMPLES) {
                 throw new FixtureException(
-                    `${windowName}.wav has ${waveform.length} samples, expected ${WhisperTeacherForcedDecoder.NB_WAVEFORM_SAMPLES}`,
+                    `${segmentName}.wav has ${waveform.length} samples, expected ${WhisperTeacherForcedDecoder.NB_WAVEFORM_SAMPLES}`,
                     'FIXTURE_WINDOW_LENGTH',
                 );
             }
-            waveforms.set(windowName, waveform);
+            waveforms.set(segmentName, waveform);
         }
 
         return waveforms;
     }
 
-    /** Writes both modes with per-window stats in execution order, for thermal-drift analysis. */
-    private async writeRunArchive(windowDirectory: string): Promise<void> {
+    /** Writes both modes with per-segment stats in execution order, for thermal-drift analysis. */
+    private async writeRunArchive(fixtureDirectory: string): Promise<void> {
         const result = this.state$.result.get();
         if (result == null) {
             throw new FixtureException('No benchmark result to write', 'FIXTURE_EMPTY');
         }
-        const archiveFile = new File(`file://${windowDirectory}${WhisperTeacherForcingState.RESULTS_FILE}`);
+        const archiveFile = new File(`file://${fixtureDirectory}${WhisperTeacherForcingState.RESULTS_FILE}`);
         await archiveFile.write(JSON.stringify(result));
         this.logger.debug('[WhisperTeacherForcingState] run archive written', { archivePath: archiveFile.uri });
     }
@@ -179,10 +179,10 @@ export class WhisperTeacherForcingState {
         }
     }
 
-    private static requireWaveform(waveforms: ReadonlyMap<string, Float32Array>, windowName: string): Float32Array {
-        const waveform = waveforms.get(windowName);
+    private static requireWaveform(waveforms: ReadonlyMap<string, Float32Array>, segmentName: string): Float32Array {
+        const waveform = waveforms.get(segmentName);
         if (waveform == null) {
-            throw new FixtureException(`No decoded waveform for '${windowName}'`, 'FIXTURE_MISSING_WINDOW');
+            throw new FixtureException(`No decoded waveform for '${segmentName}'`, 'FIXTURE_MISSING_SEGMENT');
         }
 
         return waveform;

@@ -8,7 +8,7 @@ import { WhisperTranscriptionResult } from './WhisperTranscriptionResult';
 import type { WhisperTokenDecoder } from './WhisperTokenDecoder';
 
 /**
- * WhisperTranscriber – Turns one 30 s window of speech into dated transcript
+ * WhisperTranscriber – Turns one 30 s segment of speech into dated transcript
  * segments: it encodes the audio, then lets the model choose its next token
  * again and again until the transcript ends, the model memory is full or the
  * tail turns into a stuck loop. The token rules (grammar, mass gate,
@@ -20,13 +20,13 @@ import type { WhisperTokenDecoder } from './WhisperTokenDecoder';
  * measured for its words; a broken loop is cut back to one occurrence of the
  * repeated pattern and its segment is marked with a low confidence. Natural
  * speech repetitions (hesitations, echoes) are never touched: the audit over
- * the 27 v3 podcast windows measured healthy tails at a distinct-token ratio
+ * the 27 v3 podcast segments measured healthy tails at a distinct-token ratio
  * of at most 2.13 and the single real loop at 16 — the threshold sits far
  * from both.
  */
 export class WhisperTranscriber {
-    public static readonly WINDOW_MS = 30_000;
-    /** One timestamp token spans 20 ms of the window. */
+    public static readonly SEGMENT_MS = 30_000;
+    /** One timestamp token spans 20 ms of the segment. */
     public static readonly MS_PER_TIMESTAMP = 20;
     /** Loop guard: how many trailing tokens the stuck-loop check reviews. */
     public static readonly LOOP_REVIEW_TOKENS = 32;
@@ -48,7 +48,7 @@ export class WhisperTranscriber {
         private readonly tokenRules: NextTokenRules,
     ) {}
 
-    /** Transcribes one 30 s window into a dated transcript; the transcript
+    /** Transcribes one 30 s segment into a dated transcript; the transcript
      * language is imposed, never guessed. */
     public transcribe(waveform: Float32Array, languageTag: string): WhisperTranscriptionResult {
         this.validateWaveform(waveform);
@@ -191,7 +191,7 @@ export class WhisperTranscriber {
         return recent.length / new Set(recent).size > WhisperTranscriber.LOOP_COMPRESSION_RATIO;
     }
 
-    /** Window time of the last emitted timestamp: where the loop was cut. */
+    /** Segment time of the last emitted timestamp: where the loop was cut. */
     private lastTimestampMs(generatedTail: readonly number[]): number | null {
         for (let index = generatedTail.length - 1; index >= 0; index--) {
             const token = generatedTail[index];
@@ -258,7 +258,7 @@ export class WhisperTranscriber {
 
     /** Cuts the generated tokens into dated segments: text framed by a closed
      * timestamp pair is one segment; trailing text under an unclosed timestamp
-     * closes at the window length (nothing is dropped). A broken loop marks
+     * closes at the segment length (nothing is dropped). A broken loop marks
      * the segment holding the kept pattern with a low confidence. */
     private segmentsFromTokens(
         tokens: readonly number[],
@@ -288,7 +288,7 @@ export class WhisperTranscriber {
             textLogProbs.push(tokenLogProbs[index]);
         }
 
-        this.appendSegment(segments, startMs, WhisperTranscriber.WINDOW_MS, textTokens, textLogProbs, isLoopBroken);
+        this.appendSegment(segments, startMs, WhisperTranscriber.SEGMENT_MS, textTokens, textLogProbs, isLoopBroken);
 
         return segments;
     }
@@ -333,7 +333,7 @@ export class WhisperTranscriber {
     private validateWaveform(waveform: Float32Array): void {
         if (waveform.length !== WhisperModel.WAVEFORM_SAMPLES) {
             throw new AsrException(
-                `Whisper expects ${WhisperModel.WAVEFORM_SAMPLES} samples per window, got ${waveform.length}`,
+                `Whisper expects ${WhisperModel.WAVEFORM_SAMPLES} samples per segment, got ${waveform.length}`,
             );
         }
         for (const sample of waveform) {

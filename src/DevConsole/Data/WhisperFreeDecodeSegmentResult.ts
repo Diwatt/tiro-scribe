@@ -1,9 +1,9 @@
 import type { AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
 
-/** Transcript, decoder counters and timings of one window of the Whisper free-decode benchmark. */
-export class WhisperFreeDecodeWindowResult {
+/** Transcript, decoder counters and timings of one segment of the Whisper free-decode benchmark. */
+export class WhisperFreeDecodeSegmentResult {
     private constructor(
-        public readonly windowNumber: number,
+        public readonly segmentNumber: number,
         public readonly audioDurationMs: number,
         public readonly text: string,
         public readonly segments: readonly SpeechSegment[],
@@ -20,19 +20,19 @@ export class WhisperFreeDecodeWindowResult {
     ) {}
 
     public static fromTranscription(
-        windowNumber: number,
+        segmentNumber: number,
         audioDurationMs: number,
         wallMs: number,
         transcription: AsrTranscription,
-    ): WhisperFreeDecodeWindowResult {
+    ): WhisperFreeDecodeSegmentResult {
         const report = transcription.report;
         const text = transcription.segments
             .map((segment) => segment.text.trim())
             .filter((segmentText) => segmentText.length > 0)
             .join(' ');
 
-        return new WhisperFreeDecodeWindowResult(
-            windowNumber,
+        return new WhisperFreeDecodeSegmentResult(
+            segmentNumber,
             audioDurationMs,
             text,
             transcription.segments,

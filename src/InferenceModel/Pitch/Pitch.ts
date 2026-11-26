@@ -11,7 +11,7 @@ import { PitchEstimate } from './PitchEstimate';
 /**
  * Pitch – CREPE fundamental frequency estimation over a frozen ExecuTorch program.
  *
- * Stateless per frame: each call turns one PCM analysis window into a pitch
+ * Stateless per frame: each call turns one PCM analysis segment into a pitch
  * estimate. Frames below the voiced threshold return hz = 0 so callers can
  * distinguish unvoiced frames from actual low pitches.
  */

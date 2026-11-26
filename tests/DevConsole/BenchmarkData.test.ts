@@ -5,9 +5,9 @@ import { SpectrogramBenchmarkResult } from '@/DevConsole/Data/SpectrogramBenchma
 import { TimingStats } from '@/DevConsole/Data/TimingStats';
 import { VadPitchSmokeSnapshot } from '@/DevConsole/Data/VadPitchSmokeSnapshot';
 import { WhisperFreeDecodeResult } from '@/DevConsole/Data/WhisperFreeDecodeResult';
-import { WhisperFreeDecodeWindowResult } from '@/DevConsole/Data/WhisperFreeDecodeWindowResult';
+import { WhisperFreeDecodeSegmentResult } from '@/DevConsole/Data/WhisperFreeDecodeSegmentResult';
 import { WhisperTeacherForcingModeResult } from '@/DevConsole/Data/WhisperTeacherForcingModeResult';
-import { WhisperTeacherForcingWindowResult } from '@/DevConsole/Data/WhisperTeacherForcingWindowResult';
+import { WhisperTeacherForcingSegmentResult } from '@/DevConsole/Data/WhisperTeacherForcingSegmentResult';
 import { AsrTranscription, AsrTranscriptionReport, SpeechSegment, TimestampsMode } from '@/InferenceModel/Asr';
 
 const makeTranscription = (nbLoopBreaks: number): AsrTranscription =>
@@ -18,8 +18,8 @@ const makeTranscription = (nbLoopBreaks: number): AsrTranscription =>
         new AsrTranscriptionReport(1, 4, 3, 0, false, nbLoopBreaks, nbLoopBreaks > 0 ? 800 : null, 10, 20, 30),
     );
 
-const makeTeacherForcingWindow = (nbTokensMatched: number, nbTokensChecked: number): WhisperTeacherForcingWindowResult =>
-    new WhisperTeacherForcingWindowResult('window_01', 1, 1, 1, nbTokensChecked, nbTokensMatched, nbTokensChecked, TimingStats.fromDurations([1]));
+const makeTeacherForcingSegment = (nbTokensMatched: number, nbTokensChecked: number): WhisperTeacherForcingSegmentResult =>
+    new WhisperTeacherForcingSegmentResult('window_01', 1, 1, 1, nbTokensChecked, nbTokensMatched, nbTokensChecked, TimingStats.fromDurations([1]));
 
 describe('VadPitchSmokeSnapshot.getVerdict', () => {
     const check = (id: SmokeCheckId, status: SmokeCheckStatus): SmokeCheck =>
@@ -81,47 +81,47 @@ describe('SpectrogramBenchmarkResult.create', () => {
     });
 });
 
-describe('WhisperFreeDecodeWindowResult.fromTranscription', () => {
+describe('WhisperFreeDecodeSegmentResult.fromTranscription', () => {
     it('joins the non-blank segment texts and copies the report counters', () => {
-        const window = WhisperFreeDecodeWindowResult.fromTranscription(3, 1000, 250, makeTranscription(1));
+        const segment = WhisperFreeDecodeSegmentResult.fromTranscription(3, 1000, 250, makeTranscription(1));
 
-        expect(window.windowNumber).toBe(3);
-        expect(window.text).toBe('bonjour à tous');
-        expect(window.nbGeneratedTokens).toBe(3);
-        expect(window.nbDecodeSteps).toBe(4);
-        expect(window.nbLoopBreaks).toBe(1);
-        expect(window.loopBreakMs).toBe(800);
-        expect(window.encodeMs).toBe(10);
-        expect(window.decodeMs).toBe(20);
-        expect(window.tokenIds).toEqual([5, 6, 7]);
-        expect(window.realTimeFactor).toBe(0.25);
+        expect(segment.segmentNumber).toBe(3);
+        expect(segment.text).toBe('bonjour à tous');
+        expect(segment.nbGeneratedTokens).toBe(3);
+        expect(segment.nbDecodeSteps).toBe(4);
+        expect(segment.nbLoopBreaks).toBe(1);
+        expect(segment.loopBreakMs).toBe(800);
+        expect(segment.encodeMs).toBe(10);
+        expect(segment.decodeMs).toBe(20);
+        expect(segment.tokenIds).toEqual([5, 6, 7]);
+        expect(segment.realTimeFactor).toBe(0.25);
     });
 
     it('reports a zero real-time factor for zero-length audio', () => {
-        expect(WhisperFreeDecodeWindowResult.fromTranscription(1, 0, 250, makeTranscription(0)).realTimeFactor).toBe(0);
+        expect(WhisperFreeDecodeSegmentResult.fromTranscription(1, 0, 250, makeTranscription(0)).realTimeFactor).toBe(0);
     });
 });
 
 describe('WhisperFreeDecodeResult.create', () => {
     const encryptionRoundTrip = new EncryptionRoundTripTiming(2000, 5, 7, 64_000);
 
-    it('sums audio, wall time and loop breaks over the windows', () => {
-        const windows = [
-            WhisperFreeDecodeWindowResult.fromTranscription(1, 1000, 200, makeTranscription(1)),
-            WhisperFreeDecodeWindowResult.fromTranscription(2, 1000, 300, makeTranscription(2)),
+    it('sums audio, wall time and loop breaks over the segments', () => {
+        const segments = [
+            WhisperFreeDecodeSegmentResult.fromTranscription(1, 1000, 200, makeTranscription(1)),
+            WhisperFreeDecodeSegmentResult.fromTranscription(2, 1000, 300, makeTranscription(2)),
         ];
 
-        const result = WhisperFreeDecodeResult.create('whisper', '1.0', 'e.pte', 's.pte', 'fr', 40, windows, encryptionRoundTrip);
+        const result = WhisperFreeDecodeResult.create('whisper', '1.0', 'e.pte', 's.pte', 'fr', 40, segments, encryptionRoundTrip);
 
         expect(result.audioDurationMs).toBe(2000);
         expect(result.wallMs).toBe(500);
         expect(result.realTimeFactor).toBe(0.25);
         expect(result.nbLoopBreaks).toBe(3);
-        expect(result.windows).toHaveLength(2);
+        expect(result.segments).toHaveLength(2);
         expect(result.encryptionRoundTrip).toBe(encryptionRoundTrip);
     });
 
-    it('reports a zero real-time factor without any window', () => {
+    it('reports a zero real-time factor without any segment', () => {
         const result = WhisperFreeDecodeResult.create('whisper', '1.0', 'e.pte', 's.pte', 'fr', 40, [], encryptionRoundTrip);
 
         expect(result.realTimeFactor).toBe(0);
@@ -131,7 +131,7 @@ describe('WhisperFreeDecodeResult.create', () => {
 describe('WhisperTeacherForcingModeResult.create', () => {
     const stats = TimingStats.fromDurations([1]);
 
-    it('derives the real-time factor and sums the token agreement over the windows', () => {
+    it('derives the real-time factor and sums the token agreement over the segments', () => {
         const result = WhisperTeacherForcingModeResult.create(
             TimestampsMode.WithTimestamps,
             60_000,
@@ -139,7 +139,7 @@ describe('WhisperTeacherForcingModeResult.create', () => {
             stats,
             stats,
             stats,
-            [makeTeacherForcingWindow(3, 4), makeTeacherForcingWindow(2, 5)],
+            [makeTeacherForcingSegment(3, 4), makeTeacherForcingSegment(2, 5)],
         );
 
         expect(result.realTimeFactor).toBe(0.5);

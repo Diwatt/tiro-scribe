@@ -46,7 +46,7 @@ const QueueItemSchema = defineEntity({
             as plain text on purpose: p.enum would emit a CHECK constraint that freezes the
             key list into the table, and a new step must never require a table rebuild. */
         step: p.string().default(StepKey.Vad),
-        /** Unit of processingOffset: ms of stream, window index or clip index. Plain text,
+        /** Unit of processingOffset: ms of stream, segment index or clip index. Plain text,
             same freeze-free rule as step. */
         cursorUnit: p.string().default(CursorUnit.Ms),
         /** Version of the model that produced the persisted output (invalidation key). */

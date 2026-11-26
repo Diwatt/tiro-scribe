@@ -27,7 +27,7 @@ describe(DecoderStepTensors, () => {
         expect(Array.from(nextTokenStep.getActiveMask())).toEqual([1, 1, 1, 0]);
     });
 
-    it('drops the previous window slots when a new window restarts at position 0', () => {
+    it('drops the previous segment slots when a new segment restarts at position 0', () => {
         const nextTokenStep = new DecoderStepTensors(4, 3);
         nextTokenStep.prepare(1, 3);
 

@@ -1,10 +1,10 @@
 /**
- * AudioCutter Zero-Loss Tests - the v3 invariant: every voiced window fed to
+ * AudioCutter Zero-Loss Tests - the v3 invariant: every voiced segment fed to
  * the cutter appears in exactly one collected CutPhrase (512 samples, no
  * duplication, no loss). Silence may only be absent in the middle of long
  * gaps. Every input stays a contiguous, ordered, sub-30 s slice of the stream.
  *
- * Each window encodes its stream index in its samples (index * 1000 + 7,
+ * Each segment encodes its stream index in its samples (index * 1000 + 7,
  * exact in float32 for these lengths) so emissions can be counted globally.
  */
 
@@ -26,16 +26,16 @@ const MAX_RUN_SAMPLES = (CUTTER_POLICY.maxRunMs * SAMPLE_RATE_HZ) / 1000;
 const ENCODING_STRIDE = 1000;
 const ENCODING_OFFSET = 7;
 
-type ProbabilityBlock = readonly [probability: number, nbWindows: number];
+type ProbabilityBlock = readonly [probability: number, nbFrames: number];
 
-const encodedWindow = (windowIndex: number): Float32Array => {
-    const window = new Float32Array(WINDOW_SAMPLES);
-    window.fill(windowIndex * ENCODING_STRIDE + ENCODING_OFFSET);
+const encodedFrame = (segmentIndex: number): Float32Array => {
+    const segment = new Float32Array(WINDOW_SAMPLES);
+    segment.fill(segmentIndex * ENCODING_STRIDE + ENCODING_OFFSET);
 
-    return window;
+    return segment;
 };
 
-const encodedValueOf = (windowIndex: number): number => windowIndex * ENCODING_STRIDE + ENCODING_OFFSET;
+const encodedValueOf = (segmentIndex: number): number => segmentIndex * ENCODING_STRIDE + ENCODING_OFFSET;
 
 const probabilitiesOf = (blocks: readonly ProbabilityBlock[]): number[] => {
     const probabilities: number[] = [];
@@ -48,7 +48,7 @@ const probabilitiesOf = (blocks: readonly ProbabilityBlock[]): number[] => {
     return probabilities;
 };
 
-const voicedWindowIndices = (blocks: readonly ProbabilityBlock[]): number[] => {
+const voicedFrameIndices = (blocks: readonly ProbabilityBlock[]): number[] => {
     const indices: number[] = [];
     let streamIndex = 0;
     for (const block of blocks) {
@@ -79,7 +79,7 @@ const runStream = (blocks: readonly ProbabilityBlock[]): CutPhrase[] => {
     const probabilities = probabilitiesOf(blocks);
     const collected: CutPhrase[] = [];
     for (let index = 0; index < probabilities.length; index += 1) {
-        const input = cutter.cut(encodedWindow(index), probabilities[index]);
+        const input = cutter.cut(encodedFrame(index), probabilities[index]);
         if (input !== null) {
             collected.push(input);
         }
@@ -121,12 +121,12 @@ const expectZeroLossInvariants = (inputs: readonly CutPhrase[]): void => {
     }
 };
 
-const expectWindowsInStreamOrder = (input: CutPhrase): void => {
+const expectFramesInStreamOrder = (input: CutPhrase): void => {
     const samples = input.getSamples();
-    const nbWindows = samples.length / WINDOW_SAMPLES;
+    const nbFrames = samples.length / WINDOW_SAMPLES;
     let previousValue = -1;
-    for (let windowIndex = 0; windowIndex < nbWindows; windowIndex += 1) {
-        const value = samples[windowIndex * WINDOW_SAMPLES];
+    for (let segmentIndex = 0; segmentIndex < nbFrames; segmentIndex += 1) {
+        const value = samples[segmentIndex * WINDOW_SAMPLES];
         expect(value).toBeGreaterThan(previousValue);
         expect(value % ENCODING_STRIDE).toBe(ENCODING_OFFSET);
         previousValue = value;
@@ -135,9 +135,9 @@ const expectWindowsInStreamOrder = (input: CutPhrase): void => {
 
 const expectVoicedSamplesCountedExactlyOnce = (
     counts: Map<number, number>,
-    windowIndices: readonly number[],
+    frameIndices: readonly number[],
 ): void => {
-    for (const index of windowIndices) {
+    for (const index of frameIndices) {
         expect(counts.get(encodedValueOf(index))).toBe(WINDOW_SAMPLES);
     }
 };
@@ -149,7 +149,7 @@ const expectSilenceAbsent = (counts: Map<number, number>, fromIndex: number, unt
 };
 
 describe('AudioCutter - Zero Loss', () => {
-    it('mixed speech pattern: every voiced window is collected exactly once, long-gap silence is dropped', () => {
+    it('mixed speech pattern: every voiced segment is collected exactly once, long-gap silence is dropped', () => {
         const blocks: readonly ProbabilityBlock[] = [
             [SILENT, 30],
             [VOICED, 200],
@@ -167,9 +167,9 @@ describe('AudioCutter - Zero Loss', () => {
         expect(inputs).toHaveLength(2);
         expectZeroLossInvariants(inputs);
         for (const input of inputs) {
-            expectWindowsInStreamOrder(input);
+            expectFramesInStreamOrder(input);
         }
-        expectVoicedSamplesCountedExactlyOnce(countSamples(inputs), voicedWindowIndices(blocks));
+        expectVoicedSamplesCountedExactlyOnce(countSamples(inputs), voicedFrameIndices(blocks));
         expectSilenceAbsent(countSamples(inputs), 344, 372);
     });
 
@@ -181,9 +181,9 @@ describe('AudioCutter - Zero Loss', () => {
         expect(inputs).toHaveLength(4);
         expectZeroLossInvariants(inputs);
         for (const input of inputs) {
-            expectWindowsInStreamOrder(input);
+            expectFramesInStreamOrder(input);
         }
-        expectVoicedSamplesCountedExactlyOnce(countSamples(inputs), voicedWindowIndices(blocks));
+        expectVoicedSamplesCountedExactlyOnce(countSamples(inputs), voicedFrameIndices(blocks));
         expectSilenceAbsent(countSamples(inputs), 0, 14);
     });
 });

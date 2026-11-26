@@ -17,7 +17,7 @@ import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 
 export const WINDOW_SAMPLES = 512;
 export const SAMPLE_RATE_HZ = 16_000;
-export const WINDOW_MS = 32;
+export const SEGMENT_MS = 32;
 export const VOICE_PROBABILITY = 0.9;
 export const SILENCE_PROBABILITY = 0.1;
 /** Small cutting policy so tests stay tiny: a 200 ms voice run closes on a
@@ -26,10 +26,10 @@ export const TEST_POLICY = new AudioCutterPolicy(2000, 200, 50, 100, 200, 50, 0.
 
 export class StepTestVad {
     public reset = jest.fn((): void => {
-        this.windowIndex = 0;
+        this.segmentIndex = 0;
     });
     public run: jest.Mock;
-    private windowIndex = 0;
+    private segmentIndex = 0;
 
     public constructor(private readonly probabilities: readonly number[], private readonly failAtCall: number = -1) {
         this.run = jest.fn(async (): Promise<number> => {
@@ -38,10 +38,10 @@ export class StepTestVad {
                 throw new Error('vad killed mid-stream');
             }
             // deterministic from a fresh VAD state: every unit re-runs the same
-            // windows from the reset, so the probabilities stay window-aligned
+            // segments from the reset, so the probabilities stay segment-aligned
             // across the unit replays (the production model re-computes them)
-            const probability = this.probabilities[this.windowIndex] ?? SILENCE_PROBABILITY;
-            this.windowIndex += 1;
+            const probability = this.probabilities[this.segmentIndex] ?? SILENCE_PROBABILITY;
+            this.segmentIndex += 1;
 
             return probability;
         });
@@ -89,13 +89,13 @@ export class StepTestEngine implements AsrEngine {
     public failFromCall = -1;
     /** The test sets it to advance the manual clock inside a transcription:
      * the unit then lasts exactly what the test advanced, explicitly. */
-    public onWindowTranscribed: (() => void) | null = null;
+    public onSegmentTranscribed: (() => void) | null = null;
     public readonly identity: AsrEngineIdentity;
     public readonly profile: AsrEngineSpec;
     private transcribeMock: jest.Mock;
 
     public constructor(
-        private readonly windowTexts: readonly string[],
+        private readonly segmentTexts: readonly string[],
         identityName = 'fake-asr',
         maxAudioMs = 30_000,
     ) {
@@ -104,12 +104,12 @@ export class StepTestEngine implements AsrEngine {
         this.transcribeMock = jest.fn(async (audio: Float32Array, _options: AsrTranscriptionOptions): Promise<AsrTranscription> => {
             const callIndex = this.transcribeMock.mock.calls.length;
             if (this.failAtCall === callIndex || (this.failFromCall >= 0 && callIndex >= this.failFromCall)) {
-                throw new Error('engine killed mid-window');
+                throw new Error('engine killed mid-segment');
             }
             const durationMs = Math.round((audio.length / SAMPLE_RATE_HZ) * 1000);
             this.calls.push({ durationMs });
-            this.onWindowTranscribed?.();
-            const text = this.windowTexts[callIndex - 1] ?? '';
+            this.onSegmentTranscribed?.();
+            const text = this.segmentTexts[callIndex - 1] ?? '';
 
             return new AsrTranscription(
                 [new SpeechSegment(0, durationMs, text, 0.9)],
@@ -137,20 +137,20 @@ export class StepTestEngine implements AsrEngine {
     }
 }
 
-/** Builds the encrypted-stream chunks: every 32 ms window carries the
+/** Builds the encrypted-stream chunks: every 32 ms segment carries the
  * probability of the spec (the samples themselves are unused by the fake VAD). */
-export const makeStreamChunks = (probabilities: readonly number[], windowsPerChunk: number): Uint8Array[] => {
-    const bytesPerWindow = WINDOW_SAMPLES * 2;
+export const makeStreamChunks = (probabilities: readonly number[], framesPerChunk: number): Uint8Array[] => {
+    const bytesPerFrame = WINDOW_SAMPLES * 2;
     const chunks: Uint8Array[] = [];
-    for (let start = 0; start < probabilities.length; start += windowsPerChunk) {
-        const nbWindows = Math.min(windowsPerChunk, probabilities.length - start);
-        chunks.push(new Uint8Array(nbWindows * bytesPerWindow));
+    for (let start = 0; start < probabilities.length; start += framesPerChunk) {
+        const nbFrames = Math.min(framesPerChunk, probabilities.length - start);
+        chunks.push(new Uint8Array(nbFrames * bytesPerFrame));
     }
 
     return chunks;
 };
 
-export const streamEndMs = (nbWindows: number): number => nbWindows * WINDOW_MS;
+export const streamEndMs = (nbFrames: number): number => nbFrames * SEGMENT_MS;
 
 export const msToSamples = (durationMs: number): number => Math.round(AudioFormat.getNbSamplesOf(durationMs));
 
@@ -207,9 +207,9 @@ export class FakeStep implements Step {
 }
 
 /** Speech/silence script: one voiced run, one gap, one voiced run, one gap. */
-export const TWO_RUN_SCRIPT = (voiceWindows: number, gapWindows: number): number[] => {
-    const voice = Array.from({ length: voiceWindows }, () => VOICE_PROBABILITY);
-    const silence = Array.from({ length: gapWindows }, () => SILENCE_PROBABILITY);
+export const TWO_RUN_SCRIPT = (voiceFrames: number, gapFrames: number): number[] => {
+    const voice = Array.from({ length: voiceFrames }, () => VOICE_PROBABILITY);
+    const silence = Array.from({ length: gapFrames }, () => SILENCE_PROBABILITY);
 
     return [...voice, ...silence, ...voice, ...silence];
 };

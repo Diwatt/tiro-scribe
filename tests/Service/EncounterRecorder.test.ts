@@ -57,7 +57,7 @@ describe('EncounterRecorder', () => {
         recordingStatus = new RecordingStatus();
         encounterRepository = makeEncounterRepository();
         therapistRepository = { findCurrent: jest.fn(async (): Promise<Therapist | null> => new Therapist({})) } as unknown as TherapistRepository;
-        pipeline = { enqueueEncounter: jest.fn((): void => {}) } as unknown as PipelineLifecycle;
+        pipeline = { enqueueEncounter: jest.fn(async (): Promise<void> => undefined) } as unknown as PipelineLifecycle;
         recorder = new EncounterRecorder(
             encounterRepository,
             therapistRepository,
@@ -103,6 +103,31 @@ describe('EncounterRecorder', () => {
         expect(encounterRepository.updateStatus).toHaveBeenCalledWith(expect.anything(), EncounterStatus.ToProcess, 5000);
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
         expect(pipeline.enqueueEncounter).toHaveBeenCalledWith(expect.objectContaining({ uuid: encounterUuid }));
+    });
+
+    it('at the stopped announcement the queue already holds the session items', async () => {
+        const announcementOrder: string[] = [];
+        pipeline = {
+            enqueueEncounter: jest.fn(async (): Promise<void> => {
+                announcementOrder.push('enqueued');
+            }),
+        } as unknown as PipelineLifecycle;
+        recorder = new EncounterRecorder(
+            encounterRepository,
+            therapistRepository,
+            () => secureRecorder,
+            recordingStatus,
+            pipeline,
+            makeLogger(),
+        );
+        recordingStatus.onRecordingStopped(() => {
+            announcementOrder.push('stopped');
+        });
+
+        await recorder.start();
+        await recorder.stop();
+
+        expect(announcementOrder).toEqual(['enqueued', 'stopped']);
     });
 
     it('stop persists the duration the native stream measured, never a caller-provided one', async () => {

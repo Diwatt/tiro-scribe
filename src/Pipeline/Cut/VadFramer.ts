@@ -1,38 +1,38 @@
 import { PipelineException } from '@/Exception';
 
 /**
- * VadWindowFramer - frames free-size stream chunks into whole VAD windows
+ * VadFramer - frames free-size stream chunks into whole VAD frames
  * (windowSamples each), carrying leftover samples across chunks so nothing is
  * lost or duplicated. The final leftover samples are returned by
  * takeLeftover() at the end of the stream.
  */
-export class VadWindowFramer {
+export class VadFramer {
     private leftover: Float32Array = new Float32Array(0);
 
     public constructor(private readonly windowSamples: number) {
         if (windowSamples <= 0) {
-            throw new PipelineException(`VadWindowFramer requires a positive window size, got ${windowSamples}`);
+            throw new PipelineException(`VadFramer requires a positive frame size, got ${windowSamples}`);
         }
     }
 
     public frame(samples: Float32Array): Float32Array[] {
-        const merged = this.leftover.length === 0 ? samples : VadWindowFramer.concat([this.leftover, samples]);
-        const nbWindows = Math.floor(merged.length / this.windowSamples);
-        const windows: Float32Array[] = [];
+        const merged = this.leftover.length === 0 ? samples : VadFramer.concat([this.leftover, samples]);
+        const nbFrames = Math.floor(merged.length / this.windowSamples);
+        const frames: Float32Array[] = [];
 
-        for (let index = 0; index < nbWindows; index += 1) {
+        for (let index = 0; index < nbFrames; index += 1) {
             const start = index * this.windowSamples;
-            windows.push(merged.subarray(start, start + this.windowSamples));
+            frames.push(merged.subarray(start, start + this.windowSamples));
         }
 
-        this.leftover = VadWindowFramer.copy(merged.subarray(nbWindows * this.windowSamples));
+        this.leftover = VadFramer.copy(merged.subarray(nbFrames * this.windowSamples));
 
-        return windows;
+        return frames;
     }
 
     /**
      * End of the stream: returns the leftover samples that never filled a
-     * whole window (empty when everything was framed), and clears them.
+     * whole frame (empty when everything was framed), and clears them.
      */
     public takeLeftover(): Float32Array {
         const leftover = this.leftover;

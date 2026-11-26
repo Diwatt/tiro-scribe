@@ -10,7 +10,7 @@ export enum PipelinePhase {
 
 /**
  * PipelineTimings - cumulative wall-clock cost of the pull-pipeline phases
- * across one run: native chunk decryption, PCM conversion, per-window VAD,
+ * across one run: native chunk decryption, PCM conversion, per-segment VAD,
  * speech cutting and ASR. It owns the timing math: a caller measures with
  * Date.now() and hands the duration over, and the decrypt remainder (pull
  * wall time minus the measured JS phases) is attributed by the class.

@@ -5,7 +5,7 @@ import type { SpeechSegment } from '../Transcript/SpeechSegment';
  * cut (each carrying its token confidence), how many tokens it generated and
  * how many of them were Whisper special tokens, decode steps it ran, whether
  * it stopped without a clean end (memory cap or broken loop), how many loops
- * were broken and where the last one was cut (window time of the last emitted
+ * were broken and where the last one was cut (segment time of the last emitted
  * timestamp, null when none was emitted), the generated token stream the
  * segments were decoded from, and the encode/decode wall time split (decode
  * covers memorize + the whole loop).

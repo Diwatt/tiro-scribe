@@ -2,32 +2,32 @@ import type { AudioCutterPolicy } from './AudioCutterPolicy';
 
 /**
  * AudioPhraseVoiceLog - the open spoken phrase's voice journal, one entry per
- * window: did that window hear speech (probability at or above the policy
- * silence threshold; padding windows count as silent). It answers the
+ * segment: did that segment hear speech (probability at or above the policy
+ * silence threshold; padding segments count as silent). It answers the
  * closing-boundary questions: does the phrase end in a silence gap long enough
- * to close it, and how many silent windows trail.
+ * to close it, and how many silent segments trail.
  */
 export class AudioPhraseVoiceLog {
     private flags: boolean[] = [];
-    private readonly gapWindows: number;
+    private readonly gapFrames: number;
 
     public constructor(
         private readonly policy: AudioCutterPolicy,
         sampleRateHz: number,
         windowSamples: number,
     ) {
-        const windowMs = (windowSamples / sampleRateHz) * 1000;
-        this.gapWindows = Math.ceil(policy.speechGapMs / windowMs);
+        const frameMs = (windowSamples / sampleRateHz) * 1000;
+        this.gapFrames = Math.ceil(policy.speechGapMs / frameMs);
     }
 
-    /** Whether the window at the given index was voiced. */
-    public isVoicedAt(windowIndex: number): boolean {
-        return this.flags[windowIndex];
+    /** Whether the segment at the given index was voiced. */
+    public isVoicedAt(segmentIndex: number): boolean {
+        return this.flags[segmentIndex];
     }
 
-    /** Padding windows (pre-roll) enter the phrase as non-voiced. */
-    public markPadding(nbWindows: number): void {
-        for (let index = 0; index < nbWindows; index += 1) {
+    /** Padding segments (pre-roll) enter the phrase as non-voiced. */
+    public markPadding(nbFrames: number): void {
+        for (let index = 0; index < nbFrames; index += 1) {
             this.flags.push(false);
         }
     }
@@ -37,10 +37,10 @@ export class AudioPhraseVoiceLog {
     }
 
     public hasClosingGap(): boolean {
-        return this.getNbTrailingSilentWindows() >= this.gapWindows;
+        return this.getNbTrailingSilentFrames() >= this.gapFrames;
     }
 
-    public getNbTrailingSilentWindows(): number {
+    public getNbTrailingSilentFrames(): number {
         let count = 0;
         for (let index = this.flags.length - 1; index >= 0; index -= 1) {
             if (this.flags[index]) {
@@ -52,8 +52,8 @@ export class AudioPhraseVoiceLog {
         return count;
     }
 
-    public keepFrom(nbWindows: number): void {
-        this.flags = this.flags.slice(nbWindows);
+    public keepFrom(nbFrames: number): void {
+        this.flags = this.flags.slice(nbFrames);
     }
 
     public clear(): void {

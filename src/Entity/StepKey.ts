@@ -9,7 +9,7 @@ export enum StepKey {
     Record = 'record',
     Vad = 'vad',
     Prosody = 'prosody',
-    Windowing = 'windowing',
+    Segmenting = 'segmenting',
     Asr = 'asr',
     Diarize = 'diarize',
     Speakers = 'speakers',

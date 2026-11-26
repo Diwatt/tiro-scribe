@@ -142,14 +142,14 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     }
 
     /** Finds or creates the transcription row ON THE UNIT'S FORK and replaces
-     * the turns of one window: the asr step's window checkpoint. A replay
-     * replaces the turns of a window by range, never duplicating. Loading on
-     * the fork keeps consecutive windows from writing over a stale cached row. */
-    public async replaceWindowTurns(
+     * the turns of one segment: the asr step's segment checkpoint. A replay
+     * replaces the turns of a segment by range, never duplicating. Loading on
+     * the fork keeps consecutive segments from writing over a stale cached row. */
+    public async replaceSegmentTurns(
         encounter: Encounter,
         modelName: string,
         modelVersion: string,
-        windowIndex: number,
+        segmentIndex: number,
         turns: SpeechTurn[],
     ): Promise<void> {
         await this.runWrite(async (entityManager) => {
@@ -166,7 +166,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
                 });
             row.setModelName(modelName);
             row.setModelVersion(modelVersion);
-            row.replaceWindowTurns(windowIndex, turns);
+            row.replaceSegmentTurns(segmentIndex, turns);
             entityManager.persist(row);
             await entityManager.flush();
         });

@@ -1,7 +1,7 @@
 {
-    "windows": [
-        { "window": 1, "text": "Hello there. General greeting." },
-        { "window": 2, "text": "Second window text." },
-        { "window": 3, "text": "Third window text." }
+    "segments": [
+        { "segment": 1, "text": "Hello there. General greeting." },
+        { "segment": 2, "text": "Second segment text." },
+        { "segment": 3, "text": "Third segment text." }
     ]
 }

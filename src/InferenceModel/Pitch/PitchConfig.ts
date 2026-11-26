@@ -20,7 +20,7 @@ export class PitchConfig {
             }),
         })
         .refine((data) => data.pitch_args.frame_samples > data.pitch_args.min_frequency_hz, {
-            message: 'frame_samples must exceed min_frequency_hz for a meaningful analysis window',
+            message: 'frame_samples must exceed min_frequency_hz for a meaningful analysis segment',
         });
 
     public constructor(

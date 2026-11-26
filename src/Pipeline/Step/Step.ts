@@ -11,7 +11,7 @@ import type { ReservedModels } from '../ModelLoading/ReservedModels';
  * StepNeeds, so the worker and the queue never hard-code a step name - adding
  * a step means adding it to the StepGraph, nothing else. The step persists its
  * own output; the worker checkpoints the cursor on the queue item, and a
- * replay is idempotent per window/range.
+ * replay is idempotent per segment/range.
  */
 export interface Step {
     /** The graph key of this step (the persisted QueueItem.step value). */
@@ -32,14 +32,14 @@ export interface Step {
      * truth while a fully produced one keeps its upstream output untouched. */
     hasPersistedOutput(encounterId: string): Promise<boolean>;
     /** Whether one unit exists beyond the cursor, judged from the upstream
-     * persisted state (per-unit dependency: asr runs as soon as its window row
+     * persisted state (per-unit dependency: asr runs as soon as its segment row
      * exists, even while the upstream step item is still pending). */
     isUnitReady(encounterId: string, cursor: number): Promise<boolean>;
     /** Runs ONE unit - the per-step unit size: one vad unit covers one audio
      * slice (VadStep.UNIT_SLICE_MS, ~60 s, calibrated on device) and persists
-     * every run the slice closed; one windowing unit emits EVERY window whose
+     * every run the slice closed; one segmenting unit emits EVERY segment whose
      * bounds are fixed past the cursor (row planning only, negligible
-     * compute); one asr unit is ONE window (the inference worth pacing). One
+     * compute); one asr unit is ONE segment (the inference worth pacing). One
      * unit per call is what lets the worker consult the budget between units.
      * The step checks signal.aborted before touching anything: an aborted
      * unit persists nothing. The worker checkpoints the returned cursor on

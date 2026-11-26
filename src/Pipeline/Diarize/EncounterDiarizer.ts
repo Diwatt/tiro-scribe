@@ -17,7 +17,7 @@ import { SpeakerTimeline } from './SpeakerTimeline';
  * the therapist or the patient. The stream replays through its own
  * RecordingCutter with the diarization policy (short single-voice phrases,
  * AudioCutterPolicy.createForDiarization()), so voiceprints never mix voices the
- * way a full ASR window would; every phrase is embedded with CAM++, projected
+ * way a full ASR segment would; every phrase is embedded with CAM++, projected
  * with the therapist's matrix and compared to the enrolled therapist biocode
  * at the calibrated match threshold — below the threshold is the patient
  * (two-speaker encounter assumption: every non-therapist voice groups as

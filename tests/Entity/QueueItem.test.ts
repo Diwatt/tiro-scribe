@@ -51,14 +51,14 @@ describe('QueueItem', () => {
                 'encounter-1',
                 '/audio/chunk-1.dat',
                 StepKey.Asr,
-                CursorUnit.WindowIndex,
+                CursorUnit.SegmentIndex,
                 ExecutionMode.Background,
             );
 
             expect(item.getEncounterId()).toBe('encounter-1');
             expect(item.getEncryptedAudioPath()).toBe('/audio/chunk-1.dat');
             expect(item.getStep()).toBe(StepKey.Asr);
-            expect(item.getCursorUnit()).toBe(CursorUnit.WindowIndex);
+            expect(item.getCursorUnit()).toBe(CursorUnit.SegmentIndex);
             expect(item.getExecutionMode()).toBe(ExecutionMode.Background);
             expect(item.getProcessingOffset()).toBe(0);
             expect(item.getModelVersion()).toBe('');
@@ -197,10 +197,10 @@ describe('QueueItem', () => {
         it('fails the item with the message and consumes one retry', () => {
             const item = new QueueItem({ encounterId: 'encounter-1' });
 
-            item.markAsFailed('window read failed');
+            item.markAsFailed('segment read failed');
 
             expect(item.getStatus()).toBe(QueueItemStatus.Failed);
-            expect(item.getErrorMessage()).toBe('window read failed');
+            expect(item.getErrorMessage()).toBe('segment read failed');
             expect(item.getNbRetries()).toBe(1);
         });
     });

@@ -22,7 +22,7 @@ import { VadStep } from '@/Pipeline/Step/VadStep';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
-import { TEST_POLICY, StepTestReader, StepTestVad, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from './StepTestHarness';
+import { TEST_POLICY, StepTestReader, StepTestVad, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from './StepTestHarness';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 
 jest.mock('secure-recorder', () => ({
@@ -37,9 +37,9 @@ const openedPulls: Array<{ path: string; reader: StepTestReader }> = [];
 const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
 const CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
 const STREAM_BYTES = CHUNKS.reduce((total, chunk) => total + chunk.length, 0);
-const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * WINDOW_MS;
+const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * SEGMENT_MS;
 /** The other encounter's recording: shorter, all voice, closed by the tail flush. */
-const OTHER_STREAM_DURATION_MS = 32 * WINDOW_MS;
+const OTHER_STREAM_DURATION_MS = 32 * SEGMENT_MS;
 const OTHER_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES.slice(0, 32), 16);
 const UNIT_SLICE_MS = 2000;
 
@@ -221,7 +221,7 @@ describe('VadStep', () => {
     });
 
     it('covers a stream that ends before its declared duration and logs the truncation', async () => {
-        const silentScript = Array.from({ length: 6 }, () => 0.05); // 6 windows = 192 ms of silence, the truncated-recording shape
+        const silentScript = Array.from({ length: 6 }, () => 0.05); // 6 segments = 192 ms of silence, the truncated-recording shape
         const declaredMs = 64_680;
         encounter.setTotalDuration(declaredMs);
         (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {

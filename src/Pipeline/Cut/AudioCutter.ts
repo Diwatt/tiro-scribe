@@ -15,10 +15,10 @@ export enum AudioCutterState {
 
 /**
  * AudioCutter - V3 spoken phrase state machine (13/11/2026). The VAD never drops
- * audio: it only anchors window boundaries inside real pauses. The cutter only
- * decides: voice starts, each window is appended to the open AudioPhrase, and a
+ * audio: it only anchors segment boundaries inside real pauses. The cutter only
+ * decides: voice starts, each segment is appended to the open AudioPhrase, and a
  * policy boundary closes the phrase (real pause, energy minimum, stream end).
- * AudioPhrase owns the stored windows, the voice log and the stream
+ * AudioPhrase owns the stored segments, the voice log and the stream
  * geometry; PreRoll owns the padding exchange between runs. Every threshold
  * comes from the injected AudioCutterPolicy. createForVadConfig assembles the full
  * cutting stack from the VAD config.
@@ -35,38 +35,38 @@ export class AudioCutter {
         private readonly runSplitPoint: AudioPhraseSplitPoint,
     ) {
         if (windowSamples <= 0) {
-            throw new PipelineException(`AudioCutter requires a positive window size, got ${windowSamples}`);
+            throw new PipelineException(`AudioCutter requires a positive frame size, got ${windowSamples}`);
         }
     }
 
     /**
-     * Listen to one VAD window with its speech probability; returns the phrase
-     * input that closes on this window, null otherwise.
+     * Listen to one VAD segment with its speech probability; returns the phrase
+     * input that closes on this segment, null otherwise.
      */
-    public cut(window: Float32Array, speechProbability: number): CutPhrase | null {
-        if (window.length !== this.windowSamples) {
+    public cut(segment: Float32Array, speechProbability: number): CutPhrase | null {
+        if (segment.length !== this.windowSamples) {
             throw new PipelineException(
-                `AudioCutter expects ${this.windowSamples} samples per window, got ${window.length}`,
+                `AudioCutter expects ${this.windowSamples} samples per frame, got ${segment.length}`,
             );
         }
 
-        this.receivedSamples += window.length;
+        this.receivedSamples += segment.length;
 
         if (this.state === AudioCutterState.WaitingForVoice) {
-            return this.waitForVoice(window, speechProbability);
+            return this.waitForVoice(segment, speechProbability);
         }
 
-        return this.collectVoice(window, speechProbability);
+        return this.collectVoice(segment, speechProbability);
     }
 
     /** Flushes the phrase still open at the end of the stream (including a
-     * residual fragment below the minimum window — it can only be the tail
+     * residual fragment below the minimum segment — it can only be the tail
      * of an energy cut, which rule 5 allows to stand alone). */
     public flushOpenPhrase(): CutPhrase | null {
         return this.phrase.flushAll();
     }
 
-    /** The cutting stack assembled for the VAD window size of the active config. */
+    /** The cutting stack assembled for the VAD segment size of the active config. */
     public static createForVadConfig(config: VadConfig, policy: AudioCutterPolicy): AudioCutter {
         return new AudioCutter(
             config.windowSamples,
@@ -89,22 +89,22 @@ export class AudioCutter {
         this.state = AudioCutterState.WaitingForVoice;
     }
 
-    private waitForVoice(window: Float32Array, speechProbability: number): CutPhrase | null {
+    private waitForVoice(segment: Float32Array, speechProbability: number): CutPhrase | null {
         if (speechProbability < this.policy.voicedThreshold) {
-            this.preRoll.addWindow(window);
+            this.preRoll.addFrame(segment);
 
             return null;
         }
 
-        const paddingWindows = this.preRoll.takeStoredWindows();
-        this.phrase.startAt(this.receivedSamples - this.windowSamples, paddingWindows, window, speechProbability);
+        const paddingFrames = this.preRoll.takeStoredFrames();
+        this.phrase.startAt(this.receivedSamples - this.windowSamples, paddingFrames, segment, speechProbability);
         this.state = AudioCutterState.CollectingVoice;
 
         return null;
     }
 
-    private collectVoice(window: Float32Array, speechProbability: number): CutPhrase | null {
-        this.phrase.append(window, speechProbability);
+    private collectVoice(segment: Float32Array, speechProbability: number): CutPhrase | null {
+        this.phrase.append(segment, speechProbability);
 
         return this.cutWhenBoundaryReached();
     }
@@ -133,7 +133,7 @@ export class AudioCutter {
     }
 
     private closeRun(): void {
-        this.preRoll.replaceWindows(this.phrase.closeForNextPhrase(this.preRoll.capacity));
+        this.preRoll.replaceFrames(this.phrase.closeForNextPhrase(this.preRoll.capacity));
         this.state = AudioCutterState.WaitingForVoice;
     }
 }

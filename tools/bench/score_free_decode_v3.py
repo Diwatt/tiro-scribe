@@ -181,16 +181,16 @@ def main():
     run_id = ARCHIVE_PATH.stem
     events = []
     for row in rows:
-        labels = {'window': row['window']}
+        labels = {'segment': row['window']}
         if row['wer'] is not None:
-            events.append({'run_id': run_id, 'metric': 'window_wer', 'value': row['wer'], 'unit': 'ratio', 'labels': labels})
+            events.append({'run_id': run_id, 'metric': 'segment_wer', 'value': row['wer'], 'unit': 'ratio', 'labels': labels})
         if row['tokenSimilarity'] is not None:
             events.append(
-                {'run_id': run_id, 'metric': 'window_token_similarity', 'value': row['tokenSimilarity'], 'unit': 'ratio', 'labels': labels}
+                {'run_id': run_id, 'metric': 'segment_token_similarity', 'value': row['tokenSimilarity'], 'unit': 'ratio', 'labels': labels}
             )
-        events.append({'run_id': run_id, 'metric': 'window_encode_ms', 'value': row['encodeMs'], 'unit': 'ms', 'labels': labels})
-        events.append({'run_id': run_id, 'metric': 'window_decode_ms', 'value': row['decodeMs'], 'unit': 'ms', 'labels': labels})
-        events.append({'run_id': run_id, 'metric': 'window_wall_ms', 'value': row['wallMs'], 'unit': 'ms', 'labels': labels})
+        events.append({'run_id': run_id, 'metric': 'segment_encode_ms', 'value': row['encodeMs'], 'unit': 'ms', 'labels': labels})
+        events.append({'run_id': run_id, 'metric': 'segment_decode_ms', 'value': row['decodeMs'], 'unit': 'ms', 'labels': labels})
+        events.append({'run_id': run_id, 'metric': 'segment_wall_ms', 'value': row['wallMs'], 'unit': 'ms', 'labels': labels})
     events.append(
         {'run_id': run_id, 'metric': 'aggregate_wer', 'value': score['aggregate']['werMean'], 'unit': 'ratio', 'labels': {}}
     )

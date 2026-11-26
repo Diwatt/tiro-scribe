@@ -1,7 +1,7 @@
 import type { EncryptionRoundTripTiming } from './EncryptionRoundTripTiming';
-import type { WhisperFreeDecodeWindowResult } from './WhisperFreeDecodeWindowResult';
+import type { WhisperFreeDecodeSegmentResult } from './WhisperFreeDecodeSegmentResult';
 
-/** Whole Whisper free-decode run: engine, loaded programs, totals and per-window results in execution order. */
+/** Whole Whisper free-decode run: engine, loaded programs, totals and per-segment results in execution order. */
 export class WhisperFreeDecodeResult {
     private constructor(
         public readonly engineName: string,
@@ -14,11 +14,11 @@ export class WhisperFreeDecodeResult {
         public readonly wallMs: number,
         public readonly realTimeFactor: number,
         public readonly nbLoopBreaks: number,
-        public readonly windows: readonly WhisperFreeDecodeWindowResult[],
+        public readonly segments: readonly WhisperFreeDecodeSegmentResult[],
         public readonly encryptionRoundTrip: EncryptionRoundTripTiming,
     ) {}
 
-    /** Sums the windows into run totals. */
+    /** Sums the segments into run totals. */
     public static create(
         engineName: string,
         engineVersion: string,
@@ -26,12 +26,12 @@ export class WhisperFreeDecodeResult {
         stateFileName: string,
         languageTag: string,
         loadMs: number,
-        windows: readonly WhisperFreeDecodeWindowResult[],
+        segments: readonly WhisperFreeDecodeSegmentResult[],
         encryptionRoundTrip: EncryptionRoundTripTiming,
     ): WhisperFreeDecodeResult {
-        const audioDurationMs = windows.reduce((total, window) => total + window.audioDurationMs, 0);
-        const wallMs = windows.reduce((total, window) => total + window.wallMs, 0);
-        const nbLoopBreaks = windows.reduce((total, window) => total + window.nbLoopBreaks, 0);
+        const audioDurationMs = segments.reduce((total, segment) => total + segment.audioDurationMs, 0);
+        const wallMs = segments.reduce((total, segment) => total + segment.wallMs, 0);
+        const nbLoopBreaks = segments.reduce((total, segment) => total + segment.nbLoopBreaks, 0);
 
         return new WhisperFreeDecodeResult(
             engineName,
@@ -44,7 +44,7 @@ export class WhisperFreeDecodeResult {
             wallMs,
             audioDurationMs > 0 ? wallMs / audioDurationMs : 0,
             nbLoopBreaks,
-            [...windows],
+            [...segments],
             encryptionRoundTrip,
         );
     }

@@ -17,15 +17,15 @@ const VALID_FIXTURE = {
 };
 
 describe(TeacherForcingFixture, () => {
-    it('parses a valid fixture and exposes sorted window names', () => {
+    it('parses a valid fixture and exposes sorted segment names', () => {
         const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
 
         expect(fixture.suppressTokens).toEqual([1, 2, 3]);
-        expect(fixture.getWindowNames(TimestampsMode.WithoutTimestamps)).toEqual(['window_01', 'window_02']);
-        expect(fixture.getWindowNames(TimestampsMode.WithTimestamps)).toEqual(['window_01']);
+        expect(fixture.getSegmentNames(TimestampsMode.WithoutTimestamps)).toEqual(['window_01', 'window_02']);
+        expect(fixture.getSegmentNames(TimestampsMode.WithTimestamps)).toEqual(['window_01']);
     });
 
-    it('exposes the segments of a window', () => {
+    it('exposes the segments of a segment', () => {
         const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
 
         expect(fixture.getSegments('window_01', TimestampsMode.WithoutTimestamps)).toEqual([{ seek: 0, tokens: [50258, 50265, 50360, 50364, 5] }]);
@@ -40,7 +40,7 @@ describe(TeacherForcingFixture, () => {
 
         expect(fixture.getTimestampsModes()).toEqual(['notimestamps', 'timestamps']);
         expect(singleMode.getTimestampsModes()).toEqual(['notimestamps']);
-        expect(singleMode.getWindowNames(TimestampsMode.WithTimestamps)).toEqual([]);
+        expect(singleMode.getSegmentNames(TimestampsMode.WithTimestamps)).toEqual([]);
     });
 
     it('accepts a fixture declaring a single mode', () => {
@@ -78,7 +78,7 @@ describe(TeacherForcingFixture, () => {
         expect(() => TeacherForcingFixture.parse('not json')).toThrow(FixtureException);
     });
 
-    it('throws on an unknown window', () => {
+    it('throws on an unknown segment', () => {
         const fixture = TeacherForcingFixture.parse(JSON.stringify(VALID_FIXTURE));
 
         expect(() => fixture.getSegments('window_99', TimestampsMode.WithoutTimestamps)).toThrow(FixtureException);

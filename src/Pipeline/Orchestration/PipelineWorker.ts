@@ -33,7 +33,7 @@ export enum UnitRunResult {
  * a granted unit with an AbortSignal, honors a waiting answer interruptibly
  * and stops on a refusal. It decides nothing about the device - reason values
  * serve the logs only. The worker checkpoints the returned cursor on the queue
- * item; a replay is idempotent per window/range, so a crash between the
+ * item; a replay is idempotent per segment/range, so a crash between the
  * step's output flush and this cursor flush never duplicates a result.
  */
 export class PipelineWorker {

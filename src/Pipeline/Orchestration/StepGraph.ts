@@ -4,7 +4,7 @@ import { PipelineException } from '@/Exception';
 import type { Step } from '../Step';
 import { AsrStep } from '../Step/AsrStep';
 import { VadStep } from '../Step/VadStep';
-import { WindowingStep } from '../Step/WindowingStep';
+import { SegmentingStep } from '../Step/SegmentingStep';
 
 /**
  * StepGraph - the declared step graph (docs/plan-pipeline-live-differe.md
@@ -109,5 +109,5 @@ export class StepGraph {
 
 Container.register(
     StepGraph,
-    () => new StepGraph([Container.get(VadStep), Container.get(WindowingStep), Container.get(AsrStep)]),
+    () => new StepGraph([Container.get(VadStep), Container.get(SegmentingStep), Container.get(AsrStep)]),
 );

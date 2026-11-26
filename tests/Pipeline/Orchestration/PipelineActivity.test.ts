@@ -7,7 +7,7 @@
  */
 
 import { ENTITY_CLASSES } from '@/Entity';
-import { AsrWindow } from '@/Entity/AsrWindow';
+import { AsrSegment } from '@/Entity/AsrSegment';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
@@ -38,14 +38,14 @@ import {
     ThermalAndPowerSaverSlowdown,
     UnitProvisioner,
     VadStep,
-    WindowingStep,
+    SegmentingStep,
     PaceSettings,
 } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { Step } from '@/Pipeline/Step';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import type { AsrWindowRepository } from '@/Repository/AsrWindowRepository';
+import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { SecureRecorder } from 'secure-recorder';
@@ -54,7 +54,7 @@ import type { MikroORM } from '@mikro-orm/sql';
 import type { Clock } from '@/Pipeline/Clock';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { ManualClock, FakeDeviceStateReader, nominalState } from '../ComputeBudget/ComputeBudgetTestHarness';
-import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, WINDOW_MS, makeStreamChunks } from '../Step/StepTestHarness';
+import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 
 jest.mock('secure-recorder', () => ({
     SecureRecorder: {
@@ -65,7 +65,7 @@ jest.mock('secure-recorder', () => ({
 const mockReader = { current: null as StepTestReader | null };
 
 const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
-const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * WINDOW_MS;
+const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * SEGMENT_MS;
 const STREAM_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
 const ALL_WINDOW_TEXTS = Array.from({ length: 20 }, (_, index) => `turn ${index}`);
 
@@ -129,12 +129,12 @@ describe('PipelineActivity', () => {
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
-    let asrWindowRepository: AsrWindowRepository;
+    let asrSegmentRepository: AsrSegmentRepository;
 
     const buildRealSteps = (): Step[] => [
         new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
-        new WindowingStep(spokenPhraseRepository, asrWindowRepository, makeLogger()),
-        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrWindowRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
+        new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger()),
+        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
     ];
 
     const buildWorker = (
@@ -174,7 +174,7 @@ describe('PipelineActivity', () => {
         queueItemRepository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
-        asrWindowRepository = em.getRepository(AsrWindow) as unknown as AsrWindowRepository;
+        asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
         engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
         await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
         await em.flush();

@@ -6,13 +6,13 @@ import type { PcmSampleConverter } from '@/Math';
 import type { CutPhrase } from './CutPhrase';
 import { AudioCutter } from './AudioCutter';
 import type { AudioCutterPolicy } from './AudioCutterPolicy';
-import { VadWindowFramer } from './VadWindowFramer';
+import { VadFramer } from './VadFramer';
 import { PipelinePhase, type PipelineTimings } from '../PipelineTimings';
 
 /**
  * ResumableRecordingCut - the recording cut of one background pass, held open
  * across units: each call consumes one decrypted chunk through the exact
- * production stack (VadWindowFramer + Silero VAD + AudioCutter) and returns
+ * production stack (VadFramer + Silero VAD + AudioCutter) and returns
  * the run inputs that chunk closed. The VAD state, the framer leftover and
  * the open phrase survive between calls, so the card is identical to an
  * uninterrupted run; the covered audio is tracked in samples, so the caller
@@ -34,7 +34,7 @@ export class ResumableRecordingCut {
             vad,
             await SecureRecorder.openDecryptedStream(encryptedPath),
             sampleConverter,
-            new VadWindowFramer(config.windowSamples),
+            new VadFramer(config.windowSamples),
             AudioCutter.createForVadConfig(config, cutterPolicy),
         );
     }
@@ -48,7 +48,7 @@ export class ResumableRecordingCut {
         private readonly vad: Vad,
         private readonly reader: DecryptedStreamReader,
         private readonly sampleConverter: PcmSampleConverter,
-        private readonly framer: VadWindowFramer,
+        private readonly framer: VadFramer,
         private readonly cutter: AudioCutter,
     ) {
         this.iterator = reader[Symbol.asyncIterator]();
@@ -133,9 +133,9 @@ export class ResumableRecordingCut {
         const samples = this.convertChunk(chunk, timings);
         this.nbCoveredSamples += samples.length;
         const runs: CutPhrase[] = [];
-        for (const vadWindow of this.framer.frame(samples)) {
-            const speechProbability = await this.runVad(vadWindow, timings);
-            const asrInput = this.cutOnVadWindow(vadWindow, speechProbability, timings);
+        for (const vadFrame of this.framer.frame(samples)) {
+            const speechProbability = await this.runVad(vadFrame, timings);
+            const asrInput = this.cutOnVadFrame(vadFrame, speechProbability, timings);
             if (asrInput !== null) {
                 runs.push(asrInput);
             }
@@ -153,17 +153,17 @@ export class ResumableRecordingCut {
         return samples;
     }
 
-    private async runVad(vadWindow: Float32Array, timings: PipelineTimings): Promise<number> {
+    private async runVad(vadFrame: Float32Array, timings: PipelineTimings): Promise<number> {
         const startedAt = Date.now();
-        const probability = await this.vad.run(vadWindow);
+        const probability = await this.vad.run(vadFrame);
         timings.add(PipelinePhase.Vad, Date.now() - startedAt);
 
         return probability;
     }
 
-    private cutOnVadWindow(vadWindow: Float32Array, speechProbability: number, timings: PipelineTimings): CutPhrase | null {
+    private cutOnVadFrame(vadFrame: Float32Array, speechProbability: number, timings: PipelineTimings): CutPhrase | null {
         const startedAt = Date.now();
-        const asrInput = this.cutter.cut(vadWindow, speechProbability);
+        const asrInput = this.cutter.cut(vadFrame, speechProbability);
         timings.add(PipelinePhase.Cut, Date.now() - startedAt);
 
         return asrInput;

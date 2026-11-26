@@ -2,7 +2,7 @@ import { PipelineException } from '@/Exception';
 
 /**
  * AudioCutterPolicy - thresholds of the v3 spoken phrase policy, all durations in
- * milliseconds so the policy stays independent from the VAD window size.
+ * milliseconds so the policy stays independent from the VAD segment size.
  * maxRunMs is a property of the active ASR (its frozen encoder input:
  * 30000 for Whisper turbo); the other values are the
  * cutting defaults validated on the podcast fixture. speechGapMs is the
@@ -51,7 +51,7 @@ export class AudioCutterPolicy {
         }
     }
 
-    /** The validated v3 defaults, scaled to the input window of the active ASR. */
+    /** The validated v3 defaults, scaled to the input segment of the active ASR. */
     public static createForAsr(maxRunMs: number): AudioCutterPolicy {
         return new AudioCutterPolicy(
             maxRunMs,

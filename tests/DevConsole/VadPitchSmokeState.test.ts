@@ -186,7 +186,7 @@ describe('VadPitchSmokeState', () => {
         expect(vad.reset).toHaveBeenCalledTimes(2);
     });
 
-    it('drops the trailing partial window instead of feeding a short one', async () => {
+    it('drops the trailing partial segment instead of feeding a short one', async () => {
         const vad = createFakeVad(0.95, 0.01);
         const nbDecodedSamples = WINDOW_SAMPLES * 2 + 10;
         const smoke = createSmoke(vad, createFakePitch(0), nbDecodedSamples);

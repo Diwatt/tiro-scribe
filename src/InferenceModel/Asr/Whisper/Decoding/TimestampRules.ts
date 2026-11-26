@@ -3,9 +3,9 @@ import { AllowedNextTokens } from './AllowedNextTokens';
 import type { WhisperModelSettings } from '../WhisperModelSettings';
 
 /**
- * TimestampsMode - which prompt family a window decodes with: timestamps
+ * TimestampsMode - which prompt family a segment decodes with: timestamps
  * (text interleaved with per-segment `<|0.00|>`-style tokens) or notimestamps
- * (plain text for the whole window).
+ * (plain text for the whole segment).
  */
 export enum TimestampsMode {
     WithTimestamps = 'timestamps',

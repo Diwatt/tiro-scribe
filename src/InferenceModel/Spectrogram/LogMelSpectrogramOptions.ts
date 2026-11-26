@@ -4,7 +4,7 @@ import { AbstractMelGeometryOptions } from './AbstractMelGeometryOptions';
 
 /**
  * LogMelSpectrogramOptions – geometry of the normalized log-mel spectrogram
- * (ASR reference): 16 kHz, 10 ms shift, 25 ms window, 128 mel bands, 0.97
+ * (ASR reference): 16 kHz, 10 ms shift, 25 ms segment, 128 mel bands, 0.97
  * preemphasis.
  */
 export class LogMelSpectrogramOptions extends AbstractMelGeometryOptions {

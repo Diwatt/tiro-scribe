@@ -123,7 +123,7 @@ describe('SpeakerId', () => {
             expect(runInputs[0].shape).toEqual([1, FIXED_TIME_FRAMES, NUM_MEL_BINS]);
         });
 
-        it('truncates features longer than the frozen window', async () => {
+        it('truncates features longer than the frozen segment', async () => {
             const { speakerId, executorch } = createHarness();
             await speakerId.initialize();
 
@@ -134,7 +134,7 @@ describe('SpeakerId', () => {
             expect(runInputs[0].data.length).toBe(FIXED_TIME_FRAMES * NUM_MEL_BINS);
         });
 
-        it('pads features shorter than the frozen window with zeros', async () => {
+        it('pads features shorter than the frozen segment with zeros', async () => {
             const { speakerId, executorch } = createHarness();
             await speakerId.initialize();
 

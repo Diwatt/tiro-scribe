@@ -120,7 +120,7 @@ describe('kysely-expo durability (real SQLite via node:sqlite)', () => {
     it('commits an explicit em.transactional block that survives reopen', async () => {
         const orm = await initOrm(new NodeSqliteDatabase(databaseFile));
         const writeQueue = new DatabaseWriteQueue(() => orm.em.fork());
-        // the SchemaMigrator shape: the window writes through its own
+        // the SchemaMigrator shape: the segment writes through its own
         // transaction em — a repository call here would park the connection
         const created = await writeQueue.run((entityManager) =>
             entityManager.transactional(async (transactionEntityManager) => {

@@ -3,15 +3,15 @@ import type { CutPhrase } from './CutPhrase';
 import type { CutPhraseBuilder } from './CutPhraseBuilder';
 import type { AudioPhraseSplitPoint } from './AudioPhraseSplitPoint';
 import type { AudioPhraseVoiceLog } from './AudioPhraseVoiceLog';
-import { AudioPhraseWindow } from './AudioPhraseWindow';
+import { AudioPhraseFrame } from './AudioPhraseFrame';
 
 /**
- * AudioPhrase - the spoken phrase being assembled: the windows stored through
+ * AudioPhrase - the spoken phrase being assembled: the segments stored through
  * the builder, their voice log and the stream geometry (anchors, durations,
- * window/sample conversions). A phrase is the speech span between two cut
+ * segment/sample conversions). A phrase is the speech span between two cut
  * boundaries — bounded by real pauses, or split at its quietest frame when a
  * long phrase outgrows the ASR's frozen input. It opens on the voice onset
- * with its pre-roll padding, grows one VAD window at a time, and flushing it
+ * with its pre-roll padding, grows one VAD segment at a time, and flushing it
  * produces one CutPhrase; closing hands the trailing padding back for the
  * next phrase.
  */
@@ -26,30 +26,30 @@ export class AudioPhrase {
     ) {
         if (windowSamples <= 0 || sampleRateHz <= 0) {
             throw new PipelineException(
-                `AudioPhrase requires a positive window size and sample rate, got ${windowSamples} / ${sampleRateHz}`,
+                `AudioPhrase requires a positive frame size and sample rate, got ${windowSamples} / ${sampleRateHz}`,
             );
         }
     }
 
-    public append(window: Float32Array, speechProbability: number): void {
-        const windowStartSample = this.endSample;
+    public append(segment: Float32Array, speechProbability: number): void {
+        const frameStartSample = this.endSample;
         this.endSample += this.windowSamples;
-        this.appendWindow(window, windowStartSample, speechProbability);
+        this.appendFrame(segment, frameStartSample, speechProbability);
     }
 
-    /** Hands the trailing padding windows back for the next run, then clears the run. */
-    public closeForNextPhrase(trailingPaddingWindows: number): readonly Float32Array[] {
-        const paddingWindows = this.builder.copyTailWindows(trailingPaddingWindows);
+    /** Hands the trailing padding segments back for the next run, then clears the run. */
+    public closeForNextPhrase(trailingPaddingFrames: number): readonly Float32Array[] {
+        const paddingFrames = this.builder.copyTailFrames(trailingPaddingFrames);
         this.reset();
 
-        return paddingWindows;
+        return paddingFrames;
     }
 
     /** Cuts the run at the last silence frame minus the trailing padding the
         next run keeps, never past the max run. */
-    public cutAtLastSilence(trailingPaddingWindows: number, maxRunMs: number): CutPhrase | null {
+    public cutAtLastSilence(trailingPaddingFrames: number, maxRunMs: number): CutPhrase | null {
         const endSample = Math.min(
-            this.endSample - (this.voiceLog.getNbTrailingSilentWindows() - trailingPaddingWindows) * this.windowSamples,
+            this.endSample - (this.voiceLog.getNbTrailingSilentFrames() - trailingPaddingFrames) * this.windowSamples,
             this.builder.getFirstStoredStreamSample() + this.toSamples(maxRunMs),
         );
 
@@ -77,54 +77,54 @@ export class AudioPhrase {
     /** Splits the run at the quietest frame of the energy search tail; the
         voice log tail stays for the continuation run. */
     public splitAtQuietestFrame(splitPoint: AudioPhraseSplitPoint): CutPhrase | null {
-        const nbWindows = splitPoint.getNbWindowsBeforeCut(this.getCandidateWindows());
-        const asrInput = this.builder.flushThrough(nbWindows);
-        this.voiceLog.keepFrom(nbWindows);
+        const nbFrames = splitPoint.getNbFramesBeforeCut(this.getCandidateFrames());
+        const asrInput = this.builder.flushThrough(nbFrames);
+        this.voiceLog.keepFrom(nbFrames);
 
         return asrInput;
     }
 
-    /** Opens the run at the given window position, storing the pre-roll padding
-        windows ahead of it on the stream clock. */
+    /** Opens the run at the given segment position, storing the pre-roll padding
+        segments ahead of it on the stream clock. */
     public startAt(
-        windowStartSample: number,
-        preRollWindows: readonly Float32Array[],
-        window: Float32Array,
+        frameStartSample: number,
+        preRollFrames: readonly Float32Array[],
+        segment: Float32Array,
         speechProbability: number,
     ): void {
-        const nbPaddingWindows = preRollWindows.length;
-        const runStartSample = windowStartSample - nbPaddingWindows * this.windowSamples;
-        for (let index = 0; index < nbPaddingWindows; index += 1) {
-            this.builder.store(preRollWindows[index], runStartSample + index * this.windowSamples);
+        const nbPaddingFrames = preRollFrames.length;
+        const runStartSample = frameStartSample - nbPaddingFrames * this.windowSamples;
+        for (let index = 0; index < nbPaddingFrames; index += 1) {
+            this.builder.store(preRollFrames[index], runStartSample + index * this.windowSamples);
         }
-        this.voiceLog.markPadding(nbPaddingWindows);
-        this.endSample = windowStartSample + this.windowSamples;
-        this.appendWindow(window, windowStartSample, speechProbability);
+        this.voiceLog.markPadding(nbPaddingFrames);
+        this.endSample = frameStartSample + this.windowSamples;
+        this.appendFrame(segment, frameStartSample, speechProbability);
     }
 
-    /** Zips every stored window with its voice log into the split candidates. */
-    private getCandidateWindows(): readonly AudioPhraseWindow[] {
-        const storedWindows = this.builder.getStoredWindows();
-        const candidates: AudioPhraseWindow[] = [];
-        for (let index = 0; index < storedWindows.length; index += 1) {
-            candidates.push(new AudioPhraseWindow(storedWindows[index], this.voiceLog.isVoicedAt(index)));
+    /** Zips every stored segment with its voice log into the split candidates. */
+    private getCandidateFrames(): readonly AudioPhraseFrame[] {
+        const storedFrames = this.builder.getStoredFrames();
+        const candidates: AudioPhraseFrame[] = [];
+        for (let index = 0; index < storedFrames.length; index += 1) {
+            candidates.push(new AudioPhraseFrame(storedFrames[index], this.voiceLog.isVoicedAt(index)));
         }
 
         return candidates;
     }
 
-    private appendWindow(window: Float32Array, windowStartSample: number, speechProbability: number): void {
-        this.builder.store(window, windowStartSample);
+    private appendFrame(segment: Float32Array, frameStartSample: number, speechProbability: number): void {
+        this.builder.store(segment, frameStartSample);
         this.voiceLog.appendProbability(speechProbability);
     }
 
     private cutBefore(endSample: number): CutPhrase | null {
-        const nbWindows = Math.max(
+        const nbFrames = Math.max(
             0,
             Math.floor((endSample - this.builder.getFirstStoredStreamSample()) / this.windowSamples),
         );
 
-        return this.builder.flushThrough(nbWindows);
+        return this.builder.flushThrough(nbFrames);
     }
 
     private toMs(samples: number): number {

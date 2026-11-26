@@ -14,7 +14,7 @@ const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
 const SILENT_PROBABILITY = 0.1;
 const VOICED_PROBABILITY = 0.9;
-/** Windows with speech; every other window is silent. */
+/** Frames with speech; every other frame is silent. */
 const VOICED_WINDOWS = new Set([2, 3, 4, 5, 6, 7, 8, 9, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
 
 const makePcm = (nbSamples: number): Uint8Array => {
@@ -25,18 +25,18 @@ const makePcm = (nbSamples: number): Uint8Array => {
 };
 
 const makeVad = (): { getConfig: () => { windowSamples: number; sampleRateHz: number }; reset: jest.Mock; run: jest.Mock } => {
-    let nbWindowsRun = 0;
+    let nbFramesRun = 0;
 
     return {
         getConfig: () => ({ windowSamples: WINDOW_SAMPLES, sampleRateHz: SAMPLE_RATE_HZ }),
         reset: jest.fn(() => {
-            nbWindowsRun = 0;
+            nbFramesRun = 0;
         }),
         run: jest.fn(async () => {
-            const windowIndex = nbWindowsRun;
-            nbWindowsRun += 1;
+            const segmentIndex = nbFramesRun;
+            nbFramesRun += 1;
 
-            return VOICED_WINDOWS.has(windowIndex) ? VOICED_PROBABILITY : SILENT_PROBABILITY;
+            return VOICED_WINDOWS.has(segmentIndex) ? VOICED_PROBABILITY : SILENT_PROBABILITY;
         }),
     };
 };
@@ -83,7 +83,7 @@ describe(VadChunkingDiagnosis, () => {
         expect(assertions.map((assertion) => assertion.isPassed)).toEqual([true, true]);
     });
 
-    it('cuts identical phrase bounds when the stream ends on a partial window', async () => {
+    it('cuts identical phrase bounds when the stream ends on a partial segment', async () => {
         const pcm = makePcm(41 * WINDOW_SAMPLES + 100);
         const continuous = await diagnosis.cutWithOneChunk(makeVad() as unknown as Vad, pcm);
         const chunked = await diagnosis.cutWithDecryptedChunks(makeVad() as unknown as Vad, pcm);

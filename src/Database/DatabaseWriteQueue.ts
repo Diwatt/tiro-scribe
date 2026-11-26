@@ -6,7 +6,7 @@ import { Database } from './Database';
  * DatabaseWriteQueue - the single write path over the one SQLite connection.
  * Every write runs as one exclusive unit on its own EntityManager fork: the
  * queue serializes the moments (a fire-and-forget write waits its turn instead
- * of silently joining a foreign transaction window whose rollback destroyed
+ * of silently joining a foreign transaction segment whose rollback destroyed
  * its rows), the fork isolates the contents (a unit of work starts empty and
  * dies with its unit, so no flush can ever write another stream's pending
  * entities). Reads stay outside the queue: the connection already serializes
