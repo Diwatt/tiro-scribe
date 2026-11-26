@@ -12,25 +12,33 @@ import { AbstractRepository } from './AbstractRepository';
  */
 export class SpokenPhraseRepository extends AbstractRepository<SpokenPhrase> {
     /** Replaces every phrase starting inside [startMs, endMs) with the given
-     * ones, in one flush (the slice is selected in code: the ORM's `$`-prefixed
-     * operators would trip the naming convention lint). */
+     * ones, in one serialized write unit (the slice is selected in code: the
+     * ORM's `$`-prefixed operators would trip the naming convention lint). */
     public async replacePhrasesStartingBetween(
         encounterId: string,
         startMs: number,
         endMs: number,
         phrases: SpokenPhrase[],
     ): Promise<void> {
-        const em = this.getEntityManager();
         const encounterPhrases = await this.findByEncounter(encounterId);
-        for (const phrase of encounterPhrases) {
-            if (phrase.getStartMs() >= startMs && phrase.getStartMs() < endMs) {
-                em.remove(phrase);
+        const removed = encounterPhrases.filter(
+            (phrase) => phrase.getStartMs() >= startMs && phrase.getStartMs() < endMs,
+        );
+        await this.runWrite(async (entityManager) => {
+            for (const phrase of removed) {
+                entityManager.remove(entityManager.merge(phrase));
             }
-        }
-        for (const phrase of phrases) {
-            em.persist(phrase);
-        }
-        await em.flush();
+            for (const phrase of phrases) {
+                entityManager.persist(phrase);
+            }
+            await entityManager.flush();
+        });
+    }
+
+    /** Deletes every phrase row of the encounter: an invalidation replay
+     * rebuilds the whole map from the recording. */
+    public async deleteByEncounter(encounterId: string): Promise<void> {
+        await this.runWrite((entityManager) => entityManager.nativeDelete(SpokenPhrase, { encounterId }));
     }
 
     /** The phrase map in stream order. */

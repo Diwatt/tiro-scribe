@@ -9,7 +9,9 @@ const mockEncounterRepo = {
     persist: jest.fn(),
 };
 
-const mockPatientUpsert = jest.fn();
+const mockPatientRepo = {
+    persist: jest.fn(),
+};
 
 const mockQueueItemRepo = {
     persist: jest.fn(),
@@ -18,22 +20,24 @@ const mockQueueItemRepo = {
 jest.mock('@/Core/Container', () => ({
     Container: {
         register: jest.fn(),
-        get: jest.fn(() => undefined),
+        get: (key: unknown): unknown => {
+            if (key === require('@/Repository/EncounterRepository').EncounterRepository) {
+                return mockEncounterRepo;
+            }
+            if (key === require('@/Repository/PatientRepository').PatientRepository) {
+                return mockPatientRepo;
+            }
+            if (key === require('@/Repository/QueueItemRepository').QueueItemRepository) {
+                return mockQueueItemRepo;
+            }
+
+            return undefined;
+        },
     },
 }));
 
 jest.mock('@/Database/Database', () => ({
-    Database: {
-        getEntityManager: () => ({
-            getRepository: (EntityClass: unknown) => {
-                if (EntityClass === require('../helpers/fakeEntities').FakeEncounter) {
-                    return mockEncounterRepo;
-                }
-                return mockQueueItemRepo;
-            },
-            upsert: mockPatientUpsert,
-        }),
-    },
+    Database: {},
 }));
 
 // Real entities need Stage 3 decorator metadata that Jest cannot load — see tests/Entity.
@@ -76,8 +80,8 @@ describe('EncounterSeeder', () => {
 
             expect(seededEncounter.patient.getEncounterId()).toBe(seededEncounter.encounter.getUuid());
             expect(seededEncounter.patient.getBiocode()).toBe('');
-            expect(mockPatientUpsert).toHaveBeenCalledTimes(1);
-            expect(mockPatientUpsert).toHaveBeenCalledWith(seededEncounter.patient);
+            expect(mockPatientRepo.persist).toHaveBeenCalledTimes(1);
+            expect(mockPatientRepo.persist).toHaveBeenCalledWith(seededEncounter.patient);
         });
 
         it('persists a queue item in Waiting/Pending carrying the encounter and the encrypted path', async () => {
@@ -107,7 +111,7 @@ describe('EncounterSeeder', () => {
 
             await expect(seeder.seed(THERAPIST_UUID, ENCRYPTED_PATH, 65_000)).rejects.toThrow('db is locked');
 
-            expect(mockPatientUpsert).not.toHaveBeenCalled();
+            expect(mockPatientRepo.persist).not.toHaveBeenCalled();
             expect(mockQueueItemRepo.persist).not.toHaveBeenCalled();
         });
     });

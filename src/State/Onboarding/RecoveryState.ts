@@ -4,6 +4,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Therapist } from '@/Entity/Therapist';
+import { TherapistRepository } from '@/Repository/TherapistRepository';
 import { Localization } from '@/Localization';
 import { DatabaseKeyEncryption, DatabaseKeyfile, RecoveryKit } from '@/Security';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
@@ -112,7 +113,7 @@ export class RecoveryState extends AbstractState {
         }
 
         try {
-            await Database.getEntityManager().getRepository(Therapist).persist(therapist);
+            await Container.get(TherapistRepository).persist(therapist);
 
             // Ensure startup orchestration completes before attempting navigation.
             // Awaiting helps guarantee the AppStartup's state flips to Ready.

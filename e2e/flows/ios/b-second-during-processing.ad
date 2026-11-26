@@ -14,5 +14,7 @@ wait text "Dev Console" 10000
 press 'role="button" label="E2E" || label="E2E"'
 wait text "b · second recording while processing" 10000
 press 'role="button" label="b · second recording while processing" || label="b · second recording while processing"'
-wait text "b-second-during-processing — PASS" 300000
+# two encounters at x10 over a duty-cycled budget: the pass waits out both
+# encounters plus the real-time second recording
+wait text "b-second-during-processing — PASS" 600000
 close

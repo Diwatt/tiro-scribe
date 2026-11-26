@@ -145,7 +145,7 @@ export class PipelineWorker {
                 continue;
             }
             item.claim();
-            await this.queueItemRepository.flush();
+            await this.queueItemRepository.persist(item);
             this.activity.setCurrentUnit(new ActivityUnit(encounter.getUuid(), step.key, item.getProcessingOffset()));
 
             return new ClaimedUnit(step, encounter, item);
@@ -168,7 +168,7 @@ export class PipelineWorker {
             return;
         }
         item.checkpoint(item.getProcessingOffset(), step.modelVersion, true);
-        await this.queueItemRepository.flush();
+        await this.queueItemRepository.persist(item);
         this.logger.info('[PipelineWorker] step completed without upstream work', {
             step: step.key,
             encounterUuid: item.getEncounterId(),
@@ -243,12 +243,12 @@ export class PipelineWorker {
                 step.dependsOn,
             );
             item.checkpoint(newCursor, step.modelVersion, isStepComplete && isEveryDependencyCompleted);
-            await this.queueItemRepository.flush();
+            await this.queueItemRepository.persist(item);
         } catch (error: unknown) {
             succeeded = false;
             const message = error instanceof Error ? error.message : String(error);
             item.markAsFailed(message);
-            await this.queueItemRepository.flush();
+            await this.queueItemRepository.persist(item);
             this.logger.error('[PipelineWorker] unit failed', {
                 step: step.key,
                 encounterUuid: encounter.getUuid(),
@@ -263,7 +263,7 @@ export class PipelineWorker {
      * item stays visible to the next pass. */
     private async releaseClaimed(item: QueueItem): Promise<void> {
         item.release();
-        await this.queueItemRepository.flush();
+        await this.queueItemRepository.persist(item);
         this.activity.setCurrentUnit(null);
     }
 

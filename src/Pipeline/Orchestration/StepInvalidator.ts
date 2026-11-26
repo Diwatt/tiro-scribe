@@ -1,4 +1,5 @@
 import { Container } from '@/Core/Container';
+import type { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import type { StepKey } from '@/Entity/StepKey';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
@@ -62,6 +63,7 @@ export class StepInvalidator {
             }
             await stepToReset.clearOutput(encounterId);
         }
+        const touchedItems: QueueItem[] = [];
         for (const key of toReset) {
             const item = await this.queueItemRepository.findByEncounterAndStep(encounterId, key);
             if (item == null) {
@@ -72,8 +74,9 @@ export class StepInvalidator {
             item.setNbRetries(0);
             item.setErrorMessage('');
             item.setModelVersion('');
+            touchedItems.push(item);
         }
-        await this.queueItemRepository.flush();
+        await this.queueItemRepository.persistMany(touchedItems);
     }
 
     /** The step plus its descendants, plus the declared ancestors walked back

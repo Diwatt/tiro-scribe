@@ -24,6 +24,12 @@ export class AsrWindowRepository extends AbstractRepository<AsrWindow> {
     public async countForEncounter(encounterId: string): Promise<number> {
         return this.count({ encounterId });
     }
+
+    /** Deletes every window row of the encounter: an invalidation replay
+     * re-emits the whole list. */
+    public async deleteByEncounter(encounterId: string): Promise<void> {
+        await this.runWrite((entityManager) => entityManager.nativeDelete(AsrWindow, { encounterId }));
+    }
 }
 
 Container.register(AsrWindowRepository, () => Database.getEntityManager().getRepository(AsrWindow));

@@ -5,7 +5,9 @@
  */
 
 export { AsrWindowRepository } from './AsrWindowRepository';
+export { DownloadQueueRepository } from './DownloadQueueRepository';
 export { EncounterRepository } from './EncounterRepository';
+export { PatientRepository } from './PatientRepository';
 export { QueueItemRepository } from './QueueItemRepository';
 export { SpokenPhraseRepository } from './SpokenPhraseRepository';
 export { TherapistRepository } from './TherapistRepository';

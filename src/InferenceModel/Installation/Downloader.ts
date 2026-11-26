@@ -1,10 +1,9 @@
 import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Database } from '@/Database/Database';
 import { InferenceModelDownloaderException } from '@/Exception';
 import type { ModelConfig } from '../../Api';
-import { DownloadQueue } from '../../Entity';
+import { DownloadQueueRepository } from '../../Repository';
 import { ConfigProvider } from './ConfigProvider';
 import { ChecksumVerifier } from './ChecksumVerifier';
 import { ModelInstallationFeed } from './ModelInstallationFeed';
@@ -207,7 +206,7 @@ Container.register(Downloader, () => {
             logger,
             // lazy: the ORM is not ready while the boot graph resolves
             // (same constraint as the TherapistRepository accessor in AppStartup)
-            () => Database.getEntityManager().getRepository(DownloadQueue),
+            () => Container.get(DownloadQueueRepository),
             new ChecksumVerifier(),
             new ModelArtifactStorage(logger, appConfig),
             Container.get(ModelInstallationFeed),

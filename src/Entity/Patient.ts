@@ -10,6 +10,7 @@ import type { Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
+import { PatientRepository } from '@/Repository/PatientRepository';
 import { Encounter } from './Encounter';
 
 dayjs.extend(utc);
@@ -17,6 +18,7 @@ dayjs.extend(utc);
 const PatientSchema = defineEntity({
     name: 'Patient',
     tableName: 'patients',
+    repository: () => PatientRepository,
     properties: {
         /** Projected-voice biocode (from Biocode service). */
         biocode: p.string().length(64).default(''),
