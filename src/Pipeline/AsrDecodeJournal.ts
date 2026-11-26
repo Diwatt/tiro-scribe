@@ -17,7 +17,7 @@ export class AsrDecodeJournal {
 
     /** Returns every added report and empties the journal: the caller owns
      * them from here on. */
-    public removeReports(): readonly AsrWindowDecodeReport[] {
+    public clearReports(): readonly AsrWindowDecodeReport[] {
         const removedReports = [...this.reports];
         this.reports.length = 0;
 

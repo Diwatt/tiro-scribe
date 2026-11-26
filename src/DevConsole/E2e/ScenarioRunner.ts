@@ -358,7 +358,7 @@ export class ScenarioRunner {
      * the cap/loop/truncation evidence a transcript diagnosis needs. */
     private writeDecodeMetrics(runDirectory: ScenarioRunDirectory): void {
         const platform = Platform.OS;
-        for (const report of this.decodeJournal.removeReports()) {
+        for (const report of this.decodeJournal.clearReports()) {
             const labels = { window: report.windowIndex, platform, model: report.modelName };
             runDirectory.recordMetric('window_nb_steps', report.nbDecodeSteps, 'count', labels);
             runDirectory.recordMetric('window_nb_tokens', report.nbGeneratedTokens, 'count', labels);
