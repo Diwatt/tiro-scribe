@@ -1,12 +1,12 @@
 {
     "platforms": ["ios", "android"],
     "ios": {
-        "deploymentTarget": "16.0",
+        "deploymentTarget": "26.0",
         "supportsTablet": true,
         "supportsPhone": true
     },
     "android": {
-        "minSdkVersion": 29,
+        "minSdkVersion": 31,
         "targetSdkVersion": 35,
         "supportsTablet": true,
         "supportsPhone": true,
