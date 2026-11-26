@@ -5,7 +5,7 @@ Pod::Spec.new do |s|
   s.description    = 'Reads the device thermal status (iOS ProcessInfo.thermalState, Android PowerManager) and memory signals (iOS os_proc_available_memory, Android ActivityManager) and emits thermal change events; headroom on Android only'
   s.author         = 'Tiro Scribe'
   s.homepage       = 'https://github.com/Diwatt/tiro-scribe'
-  s.platforms      = { :ios => '16.4' }
+  s.platforms      = { :ios => '26.0' }
   s.source         = { git: '' }
   s.static_framework = true
 

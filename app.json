@@ -45,7 +45,7 @@
             "buildArchs": [
               "arm64-v8a"
             ],
-            "minSdkVersion": 29,
+            "minSdkVersion": 31,
             "compileSdkVersion": 37,
             "targetSdkVersion": 36,
             "kotlinVersion": "2.0.21",
@@ -55,7 +55,7 @@
             ]
           },
           "ios": {
-            "deploymentTarget": "17.0",
+            "deploymentTarget": "26.0",
             "useFrameworks": "static"
           }
         }
