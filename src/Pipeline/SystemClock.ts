@@ -4,7 +4,9 @@ import type { Clock } from './Clock';
 /**
  * SystemClock - the real Clock: wall time for now(), a settled timeout for
  * sleep(). The same instance serves the worker's measurements and the
- * budgets' waits.
+ * budgets' waits. The sleep is the plain JS timer: whether it fires inside a
+ * granted background segment is measured, not assumed - the SystemClock
+ * decision (pure timer vs injected NativeTimer) follows those measurements.
  */
 export class SystemClock implements Clock {
     public now(): number {
@@ -16,9 +18,7 @@ export class SystemClock implements Clock {
             return Promise.resolve();
         }
 
-        return new Promise((resolve) => {
-            setTimeout(resolve, durationMs);
-        });
+        return new Promise<void>((resolve) => setTimeout(resolve, durationMs));
     }
 }
 

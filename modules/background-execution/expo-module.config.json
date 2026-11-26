@@ -1,0 +1,17 @@
+{
+    "platforms": ["ios", "android"],
+    "ios": {
+        "deploymentTarget": "26.0",
+        "podspecPath": "BackgroundExecution.podspec",
+        "supportsTablet": true,
+        "supportsPhone": true,
+        "modules": ["BackgroundExecutionModule"]
+    },
+    "android": {
+        "minSdkVersion": 31,
+        "targetSdkVersion": 36,
+        "supportsTablet": true,
+        "supportsPhone": true,
+        "modules": ["expo.modules.backgroundexecution.BackgroundExecutionModule"]
+    }
+}

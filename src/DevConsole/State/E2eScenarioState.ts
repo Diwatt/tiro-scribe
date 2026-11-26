@@ -59,6 +59,8 @@ export class E2eScenarioState {
                 return this.scenarioRunner.runThermalWait();
             case E2eScenario.ChargingWait:
                 return this.scenarioRunner.runChargingWait();
+            case E2eScenario.BackgroundDaemon:
+                return this.scenarioRunner.runBackgroundDaemon();
         }
     }
 }

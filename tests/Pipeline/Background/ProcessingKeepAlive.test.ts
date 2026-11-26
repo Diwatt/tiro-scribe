@@ -1,0 +1,278 @@
+import { Container } from '@/Core/Container';
+import { StepKey } from '@/Entity/StepKey';
+import { ProcessingKeepAlive } from '@/Pipeline/Background/ProcessingKeepAlive';
+import { ActivityUnit } from '@/Pipeline/Orchestration/ActivityUnit';
+import { ActivityPhase, PipelineActivitySnapshot } from '@/Pipeline/Orchestration/PipelineActivitySnapshot';
+import type { ExecutionGrant, Release } from 'background-execution';
+import { ReleaseCause } from 'background-execution';
+import { AppRegistry } from 'react-native';
+
+describe('ProcessingKeepAlive', () => {
+    const REMAINING_TEXT = (count: number) => `${count} séances en attente`;
+
+    const makeLocalization = () =>
+        ({
+            getLocale: () => 'fr',
+            getTranslationFunctions: () => ({
+                backgroundExecution: {
+                    remainingEncounters: ({ count }: { count: number }) => REMAINING_TEXT(count),
+                },
+            }),
+        }) as never;
+
+    const makeGrant = () => {
+        const releasedListeners: Array<(release: Release) => void> = [];
+        const grant = {
+            isReleased: false,
+            updateProgress: jest.fn(),
+            release: jest.fn(async () => {
+                grant.isReleased = true;
+                const release: Release = { cause: ReleaseCause.ReleasedByApp, reason: 'queue_empty' };
+                for (const listener of [...releasedListeners]) {
+                    listener(release);
+                }
+            }),
+            onReleased: jest.fn((listener: (release: Release) => void) => {
+                releasedListeners.push(listener);
+
+                return () => undefined;
+            }),
+        };
+
+        return grant as unknown as ExecutionGrant;
+    };
+
+    const makeDeps = (nbPendingItems: number, nbRemainingEncounters: number) => {
+        const grant = makeGrant();
+        const execution = {
+            assertAvailable: jest.fn(),
+            request: jest.fn(async () => grant),
+        };
+        let onRecordingStarted: () => void = () => undefined;
+        let onRecordingStopped: () => void = () => undefined;
+        const recordingStatus = {
+            onRecordingStarted: jest.fn((listener: () => void) => {
+                onRecordingStarted = listener;
+
+                return () => undefined;
+            }),
+            onRecordingStopped: jest.fn((listener: () => void) => {
+                onRecordingStopped = listener;
+
+                return () => undefined;
+            }),
+        };
+        let activityListener: ((snapshot: PipelineActivitySnapshot) => void) = () => undefined;
+        const activity = {
+            subscribe: jest.fn((listener: (snapshot: PipelineActivitySnapshot) => void) => {
+                activityListener = listener;
+
+                return () => undefined;
+            }),
+        };
+        const queueItemRepository = {
+            findProcessable: jest.fn(async () => Array.from({ length: nbPendingItems }, () => ({}))),
+            countEncountersWithUnfinishedWork: jest.fn(async () => nbRemainingEncounters),
+        };
+
+        return {
+            grant,
+            execution,
+            recordingStatus,
+            activity,
+            queueItemRepository,
+            pressRecordingStarted: () => onRecordingStarted(),
+            pressRecordingStopped: () => onRecordingStopped(),
+            publishUnit: (next: ActivityUnit | null) =>
+                activityListener(new PipelineActivitySnapshot(ActivityPhase.Processing, next, null, null, null, 0)),
+        };
+    };
+
+    const makeKeepAlive = (deps: ReturnType<typeof makeDeps>) =>
+        new ProcessingKeepAlive(
+            deps.execution as never,
+            deps.recordingStatus as never,
+            deps.activity as never,
+            deps.queueItemRepository as never,
+            makeLocalization(),
+            { info: jest.fn(), debug: jest.fn(), error: jest.fn() } as never,
+        );
+
+    const flush = async (): Promise<void> => {
+        for (let i = 0; i < 8; i += 1) {
+            await Promise.resolve();
+        }
+    };
+
+    it('start() surfaces a missing native module right away', () => {
+        const deps = makeDeps(0, 0);
+        (deps.execution.assertAvailable as jest.Mock).mockImplementation(() => {
+            throw new Error('BackgroundExecution native module unavailable.');
+        });
+
+        expect(() => makeKeepAlive(deps).start()).toThrow('BackgroundExecution native module unavailable.');
+        expect(deps.recordingStatus.onRecordingStopped).not.toHaveBeenCalled();
+    });
+
+    it('a session stop with pending work requests the grant and announces the opening', async () => {
+        const deps = makeDeps(4, 2);
+        const keepAlive = makeKeepAlive(deps);
+        const opened = jest.fn();
+        keepAlive.onGrantOpened(opened);
+        keepAlive.start();
+
+        deps.pressRecordingStopped();
+        await flush();
+
+        expect(deps.execution.request).toHaveBeenCalledWith({ title: REMAINING_TEXT(2), totalUnits: 4 });
+        expect(opened).toHaveBeenCalledTimes(1);
+    });
+
+    it('a session stop with an empty queue never requests the grant', async () => {
+        const deps = makeDeps(0, 0);
+        const keepAlive = makeKeepAlive(deps);
+        const opened = jest.fn();
+        keepAlive.onGrantOpened(opened);
+        keepAlive.start();
+
+        deps.pressRecordingStopped();
+        await flush();
+
+        expect(deps.execution.request).not.toHaveBeenCalled();
+        expect(opened).not.toHaveBeenCalled();
+    });
+
+    it('every finished unit reports the progress one unit at a time', async () => {
+        const deps = makeDeps(4, 2);
+        const keepAlive = makeKeepAlive(deps);
+        keepAlive.start();
+        deps.pressRecordingStopped();
+        await flush();
+
+        deps.publishUnit(new ActivityUnit('e-1', StepKey.Asr, 0)); // the first unit claims: nothing finished yet
+        deps.publishUnit(new ActivityUnit('e-1', StepKey.Asr, 512)); // the first unit settled
+        deps.publishUnit(null); // the second unit settled
+        await flush();
+
+        expect(deps.grant.updateProgress).toHaveBeenCalledTimes(2);
+        expect(deps.grant.updateProgress).toHaveBeenNthCalledWith(1, {
+            title: REMAINING_TEXT(2),
+            completedUnits: 1,
+            totalUnits: 4,
+        });
+        expect(deps.grant.updateProgress).toHaveBeenNthCalledWith(2, {
+            title: REMAINING_TEXT(2),
+            completedUnits: 2,
+            totalUnits: 4,
+        });
+    });
+
+    it('an empty queue hands the grant back and the closing announcement follows', async () => {
+        const deps = makeDeps(4, 2);
+        const keepAlive = makeKeepAlive(deps);
+        const closing = jest.fn();
+        keepAlive.onGrantClosing(closing);
+        keepAlive.start();
+        deps.pressRecordingStopped();
+        await flush();
+        (deps.queueItemRepository.countEncountersWithUnfinishedWork as jest.Mock).mockResolvedValue(0);
+
+        deps.publishUnit(new ActivityUnit('e-1', StepKey.Asr, 0));
+        deps.publishUnit(new ActivityUnit('e-1', StepKey.Asr, 512)); // the first unit settled: the queue is out of work
+        await flush();
+
+        expect(deps.grant.release).toHaveBeenCalledTimes(1);
+        expect(closing).toHaveBeenCalledTimes(1);
+        expect(deps.grant.isReleased).toBe(true);
+    });
+
+    it('a recording start hands the grant over, the stop that follows requests a fresh one', async () => {
+        const deps = makeDeps(4, 2);
+        const keepAlive = makeKeepAlive(deps);
+        keepAlive.start();
+        deps.pressRecordingStopped();
+        await flush();
+        expect(deps.grant.release).not.toHaveBeenCalled();
+
+        deps.pressRecordingStarted();
+        await flush();
+        expect(deps.grant.release).toHaveBeenCalledTimes(1);
+        expect(deps.execution.request).toHaveBeenCalledTimes(1);
+
+        deps.pressRecordingStopped();
+        await flush();
+        expect(deps.execution.request).toHaveBeenCalledTimes(2);
+    });
+
+    it('stop() hands the grant over: its release resolves the Headless task', async () => {
+        const deps = makeDeps(4, 2);
+        const keepAlive = makeKeepAlive(deps);
+        keepAlive.start();
+        deps.pressRecordingStopped();
+        await flush();
+
+        keepAlive.stop();
+        await flush();
+
+        expect(deps.grant.release).toHaveBeenCalledTimes(1);
+        expect(deps.grant.isReleased).toBe(true);
+    });
+
+    it('a refused request is logged and leaves the app usable', async () => {
+        const deps = makeDeps(4, 2);
+        (deps.execution.request as jest.Mock).mockImplementation(async () => {
+            throw new Error('The system refused the foreground service start');
+        });
+        const keepAlive = makeKeepAlive(deps);
+        const opened = jest.fn();
+        keepAlive.onGrantOpened(opened);
+        keepAlive.start();
+
+        deps.pressRecordingStopped();
+        await flush();
+
+        expect(opened).not.toHaveBeenCalled();
+    });
+
+    it('a released grant stops the progress updates until the next session end', async () => {
+        const deps = makeDeps(4, 2);
+        const keepAlive = makeKeepAlive(deps);
+        keepAlive.start();
+        deps.pressRecordingStopped();
+        await flush();
+
+        (deps.grant as { isReleased: boolean }).isReleased = true;
+        deps.publishUnit(new ActivityUnit('e-1', StepKey.Asr, 0));
+        deps.publishUnit(new ActivityUnit('e-1', StepKey.Asr, 512));
+        await flush();
+
+        expect(deps.grant.updateProgress).not.toHaveBeenCalled();
+    });
+
+    it('the Headless task promise holds until the grant releases', async () => {
+        let taskProvider: ((taskData?: never) => unknown) | null = null;
+        const registerSpy = jest.spyOn(AppRegistry, 'registerHeadlessTask').mockImplementation((_key, provider) => {
+            taskProvider = provider;
+        });
+        const deps = makeDeps(4, 2);
+        const keepAlive = makeKeepAlive(deps);
+        keepAlive.start();
+        deps.pressRecordingStopped();
+        await flush();
+        expect(taskProvider).not.toBeNull();
+
+        let hasResolved = false;
+        const headlessTask = taskProvider!() as () => Promise<void>;
+        void headlessTask().then(() => {
+            hasResolved = true;
+        });
+        await flush();
+        expect(hasResolved).toBe(false);
+
+        await deps.grant.release();
+        await flush();
+        expect(hasResolved).toBe(true);
+
+        registerSpy.mockRestore();
+    });
+});

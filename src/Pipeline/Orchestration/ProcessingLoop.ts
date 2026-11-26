@@ -1,6 +1,7 @@
 import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Util/ErrorMessage';
-import type { PipelineWorker } from './PipelineWorker';
+import { PipelineWorker } from './PipelineWorker';
 
 /**
  * ProcessingLoop - the single processing guarantee: at most one loop runs, a
@@ -134,3 +135,5 @@ export class ProcessingLoop {
         }
     }
 }
+
+Container.register(ProcessingLoop, () => new ProcessingLoop(Container.get(PipelineWorker), Container.get(AppLogger)));

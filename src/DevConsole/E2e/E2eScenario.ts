@@ -7,4 +7,5 @@ export enum E2eScenario {
     ModelUnavailable = 'd-model-unavailable',
     ThermalWait = 'e-thermal-wait',
     ChargingWait = 'e-charging-wait',
+    BackgroundDaemon = 'f-background-daemon',
 }

@@ -429,6 +429,10 @@ type RootTranslation = {
         /** Enter Tiro */
         enter: string;
     };
+    backgroundExecution: {
+        /** {count} encounters remaining */
+        remainingEncounters: RequiredParams<'count'>;
+    };
     homeScreen: {
         /** Encounters */
         title: string;
@@ -1397,6 +1401,10 @@ export type TranslationFunctions = {
         wifi: () => LocalizedString;
         /** Enter Tiro */
         enter: () => LocalizedString;
+    };
+    backgroundExecution: {
+        /** {count} encounters remaining */
+        remainingEncounters: (arg: { count: unknown }) => LocalizedString;
     };
     homeScreen: {
         /** Encounters */
