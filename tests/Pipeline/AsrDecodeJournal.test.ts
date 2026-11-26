@@ -6,25 +6,25 @@ function makeReport(windowIndex: number, encounterUuid = 'encounter-1'): AsrWind
 }
 
 describe(AsrDecodeJournal, () => {
-    it('returns the added reports in order and empties the journal on removeReports', () => {
+    it('returns the added reports in order and empties the journal on clearReports', () => {
         const journal = new AsrDecodeJournal();
         journal.add(makeReport(0));
         journal.add(makeReport(1));
 
-        const reports = journal.removeReports();
+        const reports = journal.clearReports();
 
         expect(reports.map((report) => report.windowIndex)).toEqual([0, 1]);
-        expect(journal.removeReports()).toEqual([]);
+        expect(journal.clearReports()).toEqual([]);
     });
 
-    it('keeps the reports of distinct encounters until one removeReports call returns them all', () => {
+    it('keeps the reports of distinct encounters until one clearReports call returns them all', () => {
         const journal = new AsrDecodeJournal();
         journal.add(makeReport(0, 'encounter-a'));
         journal.add(makeReport(0, 'encounter-b'));
 
-        const reports = journal.removeReports();
+        const reports = journal.clearReports();
 
         expect(reports.map((report) => report.encounterUuid)).toEqual(['encounter-a', 'encounter-b']);
-        expect(journal.removeReports()).toEqual([]);
+        expect(journal.clearReports()).toEqual([]);
     });
 });
