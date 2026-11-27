@@ -2,6 +2,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { ModelInstallationFeed } from '@/InferenceModel';
+import type { Release } from 'background-execution';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import type { GrantFeed } from '../Background/GrantFeed';
 import { ProcessingKeepAlive } from '../Background/ProcessingKeepAlive';
@@ -37,7 +38,7 @@ import { StepQueue } from './StepQueue';
 export class PipelineLifecycle {
     private readonly unsubscribers: Array<() => void> = [];
     private countedGrantPeriod: GrantPeriod | null = null;
-    private settlingGrantPeriod: GrantPeriod | null = null;
+    private finalizingGrantPeriod: GrantPeriod | null = null;
 
     public constructor(
         private readonly boot: PipelineBoot,
@@ -62,7 +63,7 @@ export class PipelineLifecycle {
         // one settling: a pass finishing after its period closed still lands
         // in that period's count, a reopened period takes the new units over
         this.loop.onFinished((nbUnits: number) =>
-            (this.countedGrantPeriod ?? this.settlingGrantPeriod)?.addUnits(nbUnits),
+            (this.countedGrantPeriod ?? this.finalizingGrantPeriod)?.addUnits(nbUnits),
         );
     }
 
@@ -78,7 +79,7 @@ export class PipelineLifecycle {
             this.modelInstallationFeed.onModelInstalled(() => this.resumeAfterAnnouncement()),
             this.foregroundFeed.onForeground(() => this.resumeAfterAnnouncement()),
             this.grantFeed.onGrantOpened(() => this.openGrantPeriod()),
-            this.grantFeed.onGrantClosing(() => this.closeGrantPeriod()),
+            this.grantFeed.onGrantClosing((release) => this.closeGrantPeriod(release)),
         );
         this.loop.trackPendingTask(this.prepareProcessing('boot', () => this.boot.run()));
     }
@@ -132,27 +133,28 @@ export class PipelineLifecycle {
     /** The grant period is closing: the current unit settles (its checkpoint
      * stands) and the processing pauses. The period keeps counting until its
      * report lands - the interrupted unit belongs to it - so a second grant
-     * closing is a no-op, one report per period. */
-    private closeGrantPeriod(): void {
+     * closing is a no-op, one report per period. The release the native side
+     * announced rides to the report. */
+    private closeGrantPeriod(release: Release): void {
         this.loop.pause();
         const grantPeriod = this.countedGrantPeriod;
         if (grantPeriod == null) {
             return;
         }
         this.countedGrantPeriod = null;
-        this.settlingGrantPeriod = grantPeriod;
-        void this.settleGrantPeriod(grantPeriod, this.clock.now());
+        this.finalizingGrantPeriod = grantPeriod;
+        void this.finalizeGrantPeriod(grantPeriod, this.clock.now(), release);
     }
 
     /** Fire-and-forget, the same shape as the boot and the enqueue: the feed's
      * grant closing is a synchronous notification, the close path never blocks
      * it. The report lands on idle - the run harness reads the journal only
      * after its own waitUntilIdle(). */
-    private async settleGrantPeriod(grantPeriod: GrantPeriod, closedAtMs: number): Promise<void> {
+    private async finalizeGrantPeriod(grantPeriod: GrantPeriod, closedAtMs: number, release: Release): Promise<void> {
         await this.loop.waitUntilIdle();
-        this.grantPeriodJournal.log(grantPeriod.close(closedAtMs));
-        if (this.settlingGrantPeriod === grantPeriod) {
-            this.settlingGrantPeriod = null;
+        this.grantPeriodJournal.log(grantPeriod.close(closedAtMs, release));
+        if (this.finalizingGrantPeriod === grantPeriod) {
+            this.finalizingGrantPeriod = null;
         }
     }
 

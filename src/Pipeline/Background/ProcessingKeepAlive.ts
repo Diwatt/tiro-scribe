@@ -31,7 +31,7 @@ export class ProcessingKeepAlive implements GrantFeed {
     public static readonly KEEP_ALIVE_TASK_KEY = 'BackgroundExecutionKeepAlive';
 
     private readonly openedEvent = new Event();
-    private readonly closingEvent = new Event();
+    private readonly closingEvent = new Event<Release>();
     private readonly unsubscribers: Array<() => void> = [];
     private grant: ExecutionGrant | null = null;
     private isRequesting = false;
@@ -87,8 +87,9 @@ export class ProcessingKeepAlive implements GrantFeed {
         return this.openedEvent.subscribe(listener);
     }
 
-    /** Subscribes to the grant-closing flip: the returned function unsubscribes. */
-    public onGrantClosing(listener: () => void): () => void {
+    /** Subscribes to the grant-closing flip: the listener receives the release
+     * the native side announced; the returned function unsubscribes. */
+    public onGrantClosing(listener: (release: Release) => void): () => void {
         return this.closingEvent.subscribe(listener);
     }
 
@@ -153,7 +154,7 @@ export class ProcessingKeepAlive implements GrantFeed {
         this.releaseKeepAliveTask?.();
         this.releaseKeepAliveTask = null;
         this.logger.info('[ProcessingKeepAlive] grant released', { cause: release.cause, reason: release.reason });
-        this.closingEvent.emit();
+        this.closingEvent.emit(release);
     }
 
     /** The activity publication: a fresh unit means the previous one settled.
