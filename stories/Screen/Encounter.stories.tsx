@@ -53,6 +53,7 @@ function ScreenStory({ initialTab, voice }: ScreenStoryProps): React.JSX.Element
             title={EncounterSample.TITLE}
             duration={`${EncounterSample.DURATION_MINUTES} min`}
             lines={EncounterSample.LINES}
+            timeline={EncounterSample.TIMELINE}
             voice={voice}
             selectedTab={tab}
             onSelectTab={setTab}

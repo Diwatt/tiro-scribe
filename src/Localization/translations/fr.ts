@@ -454,6 +454,9 @@ const fr: Translation = {
     encounterDetail: {
         defaultPatientName: 'Sujet',
         durationMinutes: '{nb} min',
+        talkSection: 'Temps de parole',
+        talkTurns: '{nb} tours',
+        talkShare: '{percent} % du temps de parole',
         titleFormat: 'dddd D MMMM · HH:mm',
         tabsLabel: 'Vue',
         tabTranscript: 'Transcription',

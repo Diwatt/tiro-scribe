@@ -4,11 +4,12 @@ import type { Duration } from 'dayjs/plugin/duration';
 import duration from 'dayjs/plugin/duration';
 import { Speaker } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
-import type { SpeechTurn } from '@/Entity';
+import { SpeechTurn } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { EncounterVoice } from './EncounterVoice';
 import { HabitStatus } from './HabitStatus';
+import { SpeakerTalkTimeline } from './SpeakerTalkTimeline';
 import { TranscriptLine } from './TranscriptLine';
 import { TurnTiming } from './TurnTiming';
 import { VoiceTrack } from './VoiceTrack';
@@ -30,8 +31,6 @@ export class EncounterScreenDisplay {
     /** [TO BE CALIBRATED ON DEVICE] the mean token probability the decoder
      * measured: a broken loop already forces 0.2 at the source. */
     public static readonly UNCERTAIN_TRANSCRIPTION_BELOW = 0.6;
-
-    private static readonly THERAPIST_LABEL = 'therapist';
 
     public constructor(private readonly localization: Localization) {}
 
@@ -66,6 +65,12 @@ export class EncounterScreenDisplay {
                 this.isUncertain(speechTurn),
             );
         });
+    }
+
+    /** The speaking-time facts of the fiche: runs, per-speaker talk and the
+     * patient's share, read from the stored turns. */
+    public getSpeakerTimelineOf(speechTurns: readonly SpeechTurn[], totalDurationMs: number): SpeakerTalkTimeline {
+        return SpeakerTalkTimeline.of(speechTurns, totalDurationMs);
     }
 
     /** The voice tab stays neutral until prosody lands: no measure, no
@@ -105,7 +110,7 @@ export class EncounterScreenDisplay {
     private toSpeaker(speakerLabel: string): Speaker {
         // The diarizer's own assumption holds for the display: only the enrolled
         // therapist voice is named, every other voice reads as the patient.
-        if (speakerLabel === EncounterScreenDisplay.THERAPIST_LABEL) {
+        if (speakerLabel === SpeechTurn.THERAPIST_SPEAKER_LABEL) {
             return Speaker.Therapist;
         }
 

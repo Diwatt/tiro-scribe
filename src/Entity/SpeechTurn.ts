@@ -7,6 +7,9 @@
     checkpoint key); pre-pipeline whole-stream runs store 0. */
 export class SpeechTurn {
     public static readonly UNATTRIBUTED_SPEAKER_LABEL = 'unattributed';
+    /** The only named voice: the enrolled therapist. Every other label reads
+     * as the patient (the display's binary assumption, the diarizer's own). */
+    public static readonly THERAPIST_SPEAKER_LABEL = 'therapist';
 
     public constructor(
         public id: string,

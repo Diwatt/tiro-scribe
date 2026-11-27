@@ -454,6 +454,9 @@ const en: BaseTranslation = {
     encounterDetail: {
         defaultPatientName: 'Subject',
         durationMinutes: '{nb} min',
+        talkSection: 'Speaking time',
+        talkTurns: '{nb} turns',
+        talkShare: '{percent}% of speaking time',
         titleFormat: 'dddd D MMM · HH:mm',
         tabsLabel: 'View',
         tabTranscript: 'Transcript',
