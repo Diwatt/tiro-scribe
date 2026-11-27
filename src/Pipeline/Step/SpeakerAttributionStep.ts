@@ -10,9 +10,11 @@ import { TimedText } from '@/InferenceModel/Asr';
 import { SpeakerId, type TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { Vad } from '@/InferenceModel/Vad';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { PatientMatcher } from '@/Service/PatientMatcher';
 import { TherapistEnrollment } from '@/Service/TherapistEnrollment';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
+import { DiarizationResult } from '../Diarize/DiarizationResult';
 import { EncounterDiarizer } from '../Diarize/EncounterDiarizer';
 import { EncounterDiarizerFactory } from '../Diarize/EncounterDiarizerFactory';
 import type { ReservedModels } from '../ModelLoading/ReservedModels';
@@ -55,6 +57,7 @@ export class SpeakerAttributionStep implements Step {
         private readonly diarizerFactory: EncounterDiarizerFactory,
         private readonly therapistEnrollment: TherapistEnrollment,
         private readonly encounterRepository: EncounterRepository,
+        private readonly patientMatcher: PatientMatcher,
         private readonly logger: AppLogger,
     ) {}
 
@@ -101,13 +104,22 @@ export class SpeakerAttributionStep implements Step {
 
         const encryptedPath = this.getEncryptedPathOf(encounter);
         const diarizer = await this.diarizerFactory.create(models);
-        const attributedTurns = await this.attributeTurns(transcription, encryptedPath, voiceReference, diarizer);
-        await this.encounterRepository.applySpeakerAttribution(encounter, attributedTurns);
+        const diarization = await this.attributeTurns(transcription, encryptedPath, voiceReference, diarizer);
+        await this.encounterRepository.applySpeakerAttribution(encounter, diarization.attributedTurns);
+        if (diarization.patientBiocode === null) {
+            this.logger.debug('[SpeakerAttributionStep] encounter carries no patient biocode', {
+                encounterUuid: encounterId,
+                reason: 'no measured patient phrase',
+            });
+
+            return cursor + 1;
+        }
+        await this.patientMatcher.attachMatchingPatient(encounter, diarization.patientBiocode);
 
         this.logger.debug('[SpeakerAttributionStep] encounter attributed', {
             encounterUuid: encounterId,
-            nbTurns: attributedTurns.length,
-            nbTherapistTurns: attributedTurns.filter((turn) => turn.speakerLabel === EncounterDiarizer.THERAPIST)
+            nbTurns: diarization.attributedTurns.length,
+            nbTherapistTurns: diarization.attributedTurns.filter((turn) => turn.speakerLabel === EncounterDiarizer.THERAPIST)
                 .length,
         });
 
@@ -130,21 +142,22 @@ export class SpeakerAttributionStep implements Step {
         encryptedPath: string,
         voiceReference: TherapistVoiceReference,
         diarizer: EncounterDiarizer,
-    ): Promise<SpeechTurn[]> {
+    ): Promise<DiarizationResult<SpeechTurn>> {
         const turns = transcription.getSpeechTurns();
         const timedTexts: TimedText[] = turns.map((turn) => new TimedText(turn.startTime, turn.endTime, turn.text));
-        const attributedUnits = await diarizer.attributeSpeakers(timedTexts, encryptedPath, voiceReference);
-        if (attributedUnits.length !== turns.length) {
+        const diarization = await diarizer.attributeSpeakers(timedTexts, encryptedPath, voiceReference);
+        if (diarization.attributedTurns.length !== turns.length) {
             throw new PipelineException(
-                `The diarizer returned ${attributedUnits.length} labels for ${turns.length} turns of the encounter`,
+                `The diarizer returned ${diarization.attributedTurns.length} labels for ${turns.length} turns of the encounter`,
             );
         }
-
-        return turns.map((turn, index) => {
-            const attributed = attributedUnits[index];
+        const attributedTurns = turns.map((turn, index) => {
+            const attributed = diarization.attributedTurns[index];
 
             return SpeechTurn.withAttributionOf(turn, attributed.speakerLabel, attributed.speakerConfidence);
         });
+
+        return new DiarizationResult(attributedTurns, diarization.patientBiocode);
     }
 
     private async requireEncounter(encounterId: string): Promise<Encounter> {
@@ -179,6 +192,7 @@ Container.register(
             Container.get(EncounterDiarizerFactory),
             Container.get(TherapistEnrollment),
             Container.get(EncounterRepository),
+            Container.get(PatientMatcher),
             Container.get(AppLogger),
         ),
 );
