@@ -14,8 +14,11 @@ import Foundation
 @MainActor
 public final class PendingExecutionRequest {
     /** Arms a delayed fire and returns its cancellation: the module passes
-     * the main task scheduler, the tests a manual one. */
-    public typealias Scheduler = (_ deadlineMs: UInt64, _ fire: @escaping () -> Void) -> () -> Void
+     * the main task scheduler, the tests a manual one. Main-actor isolated as
+     * a whole, the fire and the returned cancellation included (Sendable
+     * closures by construction): everything settles on the main actor, from
+     * the deadline to the rejection. */
+    public typealias Scheduler = @MainActor (_ deadlineMs: UInt64, _ fire: @escaping @MainActor () -> Void) -> @MainActor () -> Void
 
     /** The main-task scheduler the module uses. */
     public static let mainScheduler: Scheduler = { deadlineMs, fire in
@@ -28,7 +31,7 @@ public final class PendingExecutionRequest {
     }
 
     private var isSettled = false
-    private var cancelDeadline: (() -> Void)?
+    private var cancelDeadline: (@MainActor () -> Void)?
     private let onExpired: () -> Void
 
     public init(scheduler: @escaping Scheduler, deadlineMs: UInt64, onExpired: @escaping () -> Void) {
