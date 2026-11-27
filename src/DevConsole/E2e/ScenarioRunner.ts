@@ -5,9 +5,10 @@ import type { Release } from 'background-execution';
 import { AppLogger } from '@/Core/AppLogger';
 import { BuildStamp } from '@/Core/BuildStamp';
 import { Container } from '@/Core/Container';
-import type { Encounter, SpeechTurn } from '@/Entity';
+import type { Encounter } from '@/Entity';
 import type { AsrSegment } from '@/Entity/AsrSegment';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { ModelInstallationFeed } from '@/InferenceModel';
 import { Whisper } from '@/InferenceModel/Asr';
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
@@ -590,7 +591,8 @@ export class ScenarioRunner {
     ): Promise<AssertionResult[]> {
         const segments = await this.asrSegmentRepository.findByEncounter(encounter.getUuid());
         const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
-        const segmentTexts = ScenarioRunner.getSegmentTexts(transcription?.getSpeechTurns() ?? [], segments);
+        const speechTurns = transcription?.getSpeechTurns() ?? [];
+        const segmentTexts = ScenarioRunner.getSegmentTexts(speechTurns, segments);
         const queueItems = await this.queueItemRepository.findByEncounter(encounter.getUuid());
         const processingStatus = EncounterProcessingStatus.fromQueueItems(queueItems);
         const nbWaitingEncounters = Container.get(HomeState).nbWaitingEncounters.get();
@@ -605,6 +607,11 @@ export class ScenarioRunner {
             ...new TranscriptAssertion(golden.textGolden.expectedTexts, segmentTexts).evaluate(),
             quality.evaluate(),
             new AssertionResult('transcriptFull', true, SegmentText.fullTranscriptOf(segmentTexts)),
+            new AssertionResult(
+                'speakerAttribution',
+                ScenarioRunner.isFullyAttributed(speechTurns),
+                ScenarioRunner.speakerLabelCountsOf(speechTurns),
+            ),
             new AssertionResult(
                 'queueTranscribed',
                 processingStatus.isTranscribed,
@@ -624,6 +631,22 @@ export class ScenarioRunner {
             await GoldenText.read(ScenarioRunner.getDocumentsPath(ScenarioRunner.GOLDEN_TEXT_REFERENCE_PATH)),
             await HumanTruth.read(ScenarioRunner.getDocumentsPath(ScenarioRunner.HUMAN_TRUTH_PATH)),
         );
+    }
+
+    /** Every turn must carry a speaker: an unattributed turn means the diarization
+     * pass did not attribute (no enrolled therapist, or a failed attribution unit). */
+    private static isFullyAttributed(turns: readonly SpeechTurn[]): boolean {
+        return turns.length > 0 && turns.every((turn) => turn.speakerLabel !== SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL);
+    }
+
+    /** The distinct speaker labels of the transcript with their turn counts, in first-seen order. */
+    private static speakerLabelCountsOf(turns: readonly SpeechTurn[]): string {
+        const nbTurnsPerLabel = new Map<string, number>();
+        for (const turn of turns) {
+            nbTurnsPerLabel.set(turn.speakerLabel, (nbTurnsPerLabel.get(turn.speakerLabel) ?? 0) + 1);
+        }
+
+        return [...nbTurnsPerLabel.entries()].map(([label, nbTurns]) => `${label}: ${nbTurns}`).join(', ');
     }
 
     /** Joins the speech turns of each segment in speaking order, numbered from 1 like the golden reference. */
