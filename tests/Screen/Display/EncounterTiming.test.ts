@@ -57,14 +57,16 @@ describe('PaceNote', () => {
 
 describe('TranscriptLine timing', () => {
     it('wraps plain text in a single speech segment with no timing', () => {
-        const line = TranscriptLine.create(Speaker.Patient, 'Not really.', '03:26');
+        const line = TranscriptLine.create('line-0', Speaker.Patient, 'Subject', 'Not really.', '03:26');
         expect(line.segments).toHaveLength(1);
         expect(line.timing).toBe(TurnTiming.NONE);
     });
 
     it('joins spoken segments and skips pauses in its text', () => {
         const line = TranscriptLine.createSegmented(
+            'line-1',
             Speaker.Patient,
+            'Subject',
             [TranscriptSegment.speech('Not really.'), TranscriptSegment.pause(3400), TranscriptSegment.speech('It was tense.')],
             '03:26',
         );

@@ -11,13 +11,13 @@ export class StoryFixture {
     ];
 
     public static readonly LINES: ReadonlyArray<TranscriptLine> = [
-        TranscriptLine.create(Speaker.Therapist, 'How has the week been since last time?', '02:14'),
-        TranscriptLine.create(Speaker.Patient, 'Rather better. I sleep a little more, I wake up less at night.', '02:20'),
-        TranscriptLine.create(Speaker.Therapist, 'What changed, in your view?', '02:41'),
-        TranscriptLine.create(Speaker.Patient, 'I went back to work, mornings only. It makes me get up.', '02:47'),
-        TranscriptLine.create(Speaker.Patient, 'And in the evening I am tired, so I stay off my phone.', '03:05'),
-        TranscriptLine.create(Speaker.Therapist, 'And with your sister, could you talk again?', '03:18'),
-        TranscriptLine.create(Speaker.Patient, 'Not really. We met on Sunday, it was tense.', '03:26'),
+        TranscriptLine.create('story-0', Speaker.Therapist, 'You', 'How has the week been since last time?', '02:14'),
+        TranscriptLine.create('story-1', Speaker.Patient, 'Subject', 'Rather better. I sleep a little more, I wake up less at night.', '02:20'),
+        TranscriptLine.create('story-2', Speaker.Therapist, 'You', 'What changed, in your view?', '02:41'),
+        TranscriptLine.create('story-3', Speaker.Patient, 'Subject', 'I went back to work, mornings only. It makes me get up.', '02:47'),
+        TranscriptLine.create('story-4', Speaker.Patient, 'Subject', 'And in the evening I am tired, so I stay off my phone.', '03:05'),
+        TranscriptLine.create('story-5', Speaker.Therapist, 'You', 'And with your sister, could you talk again?', '03:18'),
+        TranscriptLine.create('story-6', Speaker.Patient, 'Subject', 'Not really. We met on Sunday, it was tense.', '03:26'),
     ];
 
     public static readonly RECENT: ReadonlyArray<EncounterPreview> = [

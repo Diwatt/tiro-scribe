@@ -1,15 +1,16 @@
-import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
 import type { Duration } from 'dayjs/plugin/duration';
 import duration from 'dayjs/plugin/duration';
 import { Speaker } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
-import type { Encounter, SpeechTurn } from '@/Entity';
+import type { SpeechTurn } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { EncounterVoice } from './EncounterVoice';
 import { HabitStatus } from './HabitStatus';
 import { TranscriptLine } from './TranscriptLine';
+import { TurnTiming } from './TurnTiming';
 import { VoiceTrack } from './VoiceTrack';
 
 dayjs.extend(duration);
@@ -21,40 +22,50 @@ dayjs.extend(duration);
  * until prosody lands). The React components stay dumb.
  */
 export class EncounterScreenDisplay {
+    /** Display threshold only: an attribution labelled below it shows a doubt
+     * mark on the speaker, the stored confidence never changes. */
+    public static readonly UNCERTAIN_ATTRIBUTION_BELOW = 0.5;
+
     private static readonly THERAPIST_LABEL = 'therapist';
 
     public constructor(private readonly localization: Localization) {}
 
     /** The fiche's heading title, in the app's date wording. */
-    public titleOf(createdAt: Dayjs): string {
+    public getTitleOf(createdAt: Dayjs): string {
         return createdAt.format(this.translationFunctions().encounterDetail.titleFormat());
     }
 
     /** The patient label shown while the fiche carries no real patient name. */
-    public patientName(): string {
+    public getPatientName(): string {
         return this.translationFunctions().encounterDetail.defaultPatientName();
     }
 
     /** The readable fiche duration ('52 min'). */
-    public durationOf(totalDurationMs: number): string {
+    public getDurationOf(totalDurationMs: number): string {
         return this.translationFunctions().encounterDetail.durationMinutes({
             nb: this.minutesOf(dayjs.duration(totalDurationMs)),
         });
     }
 
-    public linesOf(speechTurns: ReadonlyArray<SpeechTurn>): ReadonlyArray<TranscriptLine> {
-        return speechTurns.map((speechTurn) =>
-            TranscriptLine.create(
-                this.toSpeaker(speechTurn.speakerLabel),
+    public getLinesOf(speechTurns: readonly SpeechTurn[]): readonly TranscriptLine[] {
+        return speechTurns.map((speechTurn) => {
+            const speaker = this.toSpeaker(speechTurn.speakerLabel);
+
+            return TranscriptLine.create(
+                speechTurn.id,
+                speaker,
+                this.speakerLabelOf(speaker),
                 speechTurn.text,
                 this.formatTurnTime(speechTurn.startTime),
-            ),
-        );
+                TurnTiming.NONE,
+                this.isAttributionUncertain(speechTurn),
+            );
+        });
     }
 
     /** The voice tab stays neutral until prosody lands: no measure, no
      * shift, no habit. */
-    public neutralVoiceOf(totalDurationMs: number): EncounterVoice {
+    public getNeutralVoiceOf(totalDurationMs: number): EncounterVoice {
         const durationMinutes = this.minutesOf(dayjs.duration(totalDurationMs));
 
         return new EncounterVoice(
@@ -87,7 +98,29 @@ export class EncounterScreenDisplay {
     }
 
     private toSpeaker(speakerLabel: string): Speaker {
-        return speakerLabel === EncounterScreenDisplay.THERAPIST_LABEL ? Speaker.Therapist : Speaker.Patient;
+        // The diarizer's own assumption holds for the display: only the enrolled
+        // therapist voice is named, every other voice reads as the patient.
+        if (speakerLabel === EncounterScreenDisplay.THERAPIST_LABEL) {
+            return Speaker.Therapist;
+        }
+
+        return Speaker.Patient;
+    }
+
+    private speakerLabelOf(speaker: Speaker): string {
+        const encounter = this.translationFunctions().encounter;
+        if (speaker === Speaker.Therapist) {
+            return encounter.you();
+        }
+
+        return encounter.patient();
+    }
+
+    private isAttributionUncertain(speechTurn: SpeechTurn): boolean {
+        return (
+            speechTurn.speakerConfidence !== null &&
+            speechTurn.speakerConfidence < EncounterScreenDisplay.UNCERTAIN_ATTRIBUTION_BELOW
+        );
     }
 }
 

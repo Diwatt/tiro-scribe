@@ -37,35 +37,58 @@ export class EncounterSample {
         'Back on the week, more regular sleep, work…',
     );
 
-    public static readonly LINES: ReadonlyArray<TranscriptLine> = [
-        TranscriptLine.create(Speaker.Therapist, 'How has the week been since last time?', '02:14'),
+    public static readonly LINES: readonly TranscriptLine[] = [
+        TranscriptLine.create('sample-0', Speaker.Therapist, 'You', 'How has the week been since last time?', '02:14'),
         TranscriptLine.create(
+            'sample-1',
             Speaker.Patient,
+            'Subject',
             'Rather better. I sleep a little more, I wake up less at night.',
             '02:20',
             new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 2400)),
         ),
-        TranscriptLine.create(Speaker.Therapist, 'What changed, in your view?', '02:41'),
+        TranscriptLine.create('sample-2', Speaker.Therapist, 'You', 'What changed, in your view?', '02:41'),
         TranscriptLine.createSegmented(
+            'sample-3',
             Speaker.Patient,
+            'Subject',
             [
-                TranscriptSegment.speech('I went back to work, mornings only. It makes me get up. And in the evening I am tired,'),
+                TranscriptSegment.speech(
+                    'I went back to work, mornings only. It makes me get up. And in the evening I am tired,',
+                ),
                 TranscriptSegment.pause(2100),
                 TranscriptSegment.speech('so I stay off my phone.'),
             ],
             '02:47',
             new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 1100), new PaceNote(PaceKind.Fast, 172)),
         ),
-        TranscriptLine.create(Speaker.Therapist, 'And at the weekend, do you', '03:12', TurnTiming.createInterrupted()),
         TranscriptLine.create(
+            'sample-4',
+            Speaker.Therapist,
+            'You',
+            'And at the weekend, do you',
+            '03:12',
+            TurnTiming.createInterrupted(),
+        ),
+        TranscriptLine.create(
+            'sample-5',
             Speaker.Patient,
+            'Subject',
             'The weekend is the same, I see people.',
             '03:14',
             new TurnTiming(new TurnCue(TurnCueKind.Overlap, 1300)),
         ),
-        TranscriptLine.create(Speaker.Therapist, 'And with your sister, could you talk again?', '03:18'),
+        TranscriptLine.create(
+            'sample-6',
+            Speaker.Therapist,
+            'You',
+            'And with your sister, could you talk again?',
+            '03:18',
+        ),
         TranscriptLine.createSegmented(
+            'sample-7',
             Speaker.Patient,
+            'Subject',
             [
                 TranscriptSegment.speech('Not really.'),
                 TranscriptSegment.pause(3400),
@@ -110,15 +133,18 @@ export class EncounterSample {
     );
 
     private static getIntensity(): VoiceTrack {
-        const values = Array.from({ length: 52 }, (_, index) => 62 - 18 * Math.sin((index / 51) * Math.PI) + (index % 5) * 1.5);
+        const values = Array.from(
+            { length: 52 },
+            (_, index) => 62 - 18 * Math.sin((index / 51) * Math.PI) + (index % 5) * 1.5,
+        );
 
         return new VoiceTrack(values, 30, 75);
     }
 
-    private static measures(hasHabit: boolean): ReadonlyArray<VoiceMeasure> {
+    private static measures(hasHabit: boolean): readonly VoiceMeasure[] {
         const habit = (low: number, high: number, median: number): HabitRange | null =>
             hasHabit ? new HabitRange(low, high, median) : null;
-        const recent = (...outOfRange: number[]): ReadonlyArray<RecentMark> =>
+        const recent = (...outOfRange: number[]): readonly RecentMark[] =>
             [0, 1, 2, 3, 4, 5].map((index) => {
                 if (!hasHabit) {
                     return index < 3 ? RecentMark.Missing : RecentMark.InRange;
@@ -158,7 +184,14 @@ export class EncounterSample {
                 recent(4, 5),
                 trend(MeasureTrendKind.Rising, 5),
             ),
-            new VoiceMeasure(VoiceMeasureKind.ResponseDelay, hasHabit ? 1.4 : 0.4, 0, 4, habit(0.9, 2.1, 1.3), recent()),
+            new VoiceMeasure(
+                VoiceMeasureKind.ResponseDelay,
+                hasHabit ? 1.4 : 0.4,
+                0,
+                4,
+                habit(0.9, 2.1, 1.3),
+                recent(),
+            ),
             new VoiceMeasure(VoiceMeasureKind.TalkTime, hasHabit ? 58 : 63, 30, 90, habit(51, 67, 60), recent()),
             new VoiceMeasure(VoiceMeasureKind.TurnLength, hasHabit ? 14 : 11, 0, 30, habit(9, 16, 12), recent()),
             new VoiceMeasure(VoiceMeasureKind.Overlaps, hasHabit ? 3 : 2, 0, 15, habit(1, 6, 3), recent(1)),

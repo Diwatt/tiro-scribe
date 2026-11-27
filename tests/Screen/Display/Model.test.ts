@@ -42,9 +42,9 @@ describe('PatientSummary', () => {
 
 describe('TranscriptLine', () => {
     const lines = [
-        TranscriptLine.create(Speaker.Patient, 'a', '00:01'),
-        TranscriptLine.create(Speaker.Patient, 'b', '00:02'),
-        TranscriptLine.create(Speaker.Therapist, 'c', '00:03'),
+        TranscriptLine.create('line-0', Speaker.Patient, 'Subject', 'a', '00:01'),
+        TranscriptLine.create('line-1', Speaker.Patient, 'Subject', 'b', '00:02'),
+        TranscriptLine.create('line-2', Speaker.Therapist, 'You', 'c', '00:03'),
     ];
 
     it('is first of group at the start of the transcript', () => {
