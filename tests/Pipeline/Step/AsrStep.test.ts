@@ -260,7 +260,7 @@ describe('AsrStep', () => {
     it('declares its model needs to the budget', () => {
         const step = makeStep();
 
-        expect(step.needs.capability).toBe(Whisper.CAPABILITY);
+        expect(step.needs.capabilities).toEqual([Whisper.CAPABILITY]);
         expect(step.needs.canUseAccelerator).toBe(false);
     });
 });

@@ -2,12 +2,12 @@ import { Container } from '@/Core/Container';
 import { InsufficientMemoryException, ModelUnavailableException } from '@/Exception';
 import type { Clock } from '../Clock';
 import type { DeviceState } from '../DeviceState/DeviceState';
+import { ModelCache } from '../ModelLoading/ModelCache';
 import { SystemClock } from '../SystemClock';
 import { ComputeBudget } from './ComputeBudget';
 import { BudgetAnswer, WaitReason } from './Data/BudgetAnswer';
 import { ComputeTarget, ExecutionBackend } from './Data/ComputeTarget';
 import type { StepNeeds } from './Data/StepNeeds';
-import { ModelCache } from '../ModelLoading/ModelCache';
 
 /**
  * UnitProvisioner - prepares what an admitted unit needs to run, shared by
@@ -43,10 +43,10 @@ export class UnitProvisioner {
             throw error;
         }
 
-        return BudgetAnswer.granted(await this.getTargetOf(needs), this.models.reserve(needs.capability));
+        return BudgetAnswer.granted(await this.getTargetOf(needs), this.models.reserve(needs.capabilities));
     }
 
-    /** Ends the reservation of a settled unit: the cache may evict again. */
+    /** Ends the reservation of a settled unit: the cache may free again. */
     public releaseReservations(): void {
         this.models.releaseReservations();
     }

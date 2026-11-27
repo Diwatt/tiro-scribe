@@ -44,7 +44,7 @@ export class VadStep implements Step {
     public readonly modelVersion = VadStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
     public readonly needs: StepNeeds = new StepNeeds({
-        capability: Vad.CAPABILITY,
+        capabilities: [Vad.CAPABILITY],
         estimatedRamBytes: VadStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,
     });
