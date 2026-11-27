@@ -6,8 +6,10 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
+import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import { Therapist } from '@/Entity/Therapist';
-import type { SpeechTurn, Transcription } from '@/Entity/Transcription';
+import type { Transcription } from '@/Entity/Transcription';
+import { PipelineException } from '@/Exception';
 import { EncounterNotFound } from '@/Exception/EncounterNotFound';
 import { AbstractRepository } from './AbstractRepository';
 
@@ -175,6 +177,40 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     /** Whether a transcription row exists for the encounter. */
     public async existsTranscriptionOf(encounterId: string): Promise<boolean> {
         return (await this.transcriptionRepository.findOne({ encounterId })) !== null;
+    }
+
+    /** Persists the diarization outcome on the unit's fork: the attributed
+     * turns replace the stored ones turn by turn, the ASR identity stays. */
+    public async applySpeakerAttribution(encounter: Encounter, attributedTurns: readonly SpeechTurn[]): Promise<void> {
+        await this.runWrite(async (entityManager) => {
+            const row = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
+                encounterId: encounter.getUuid(),
+            });
+            if (row == null) {
+                throw new PipelineException(
+                    `The speaker attribution found no transcription for encounter ${encounter.getUuid()}`,
+                );
+            }
+            row.applySpeakerAttribution(attributedTurns);
+            entityManager.persist(row);
+            await entityManager.flush();
+        });
+    }
+
+    /** Every turn back to unattributed, text and bounds untouched: the speaker
+     * attribution's clearOutput. No transcription row is a silent no-op. */
+    public async resetSpeakerAttributionOf(encounterId: string): Promise<void> {
+        await this.runWrite(async (entityManager) => {
+            const row = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
+                encounterId,
+            });
+            if (row == null) {
+                return;
+            }
+            row.resetSpeakerAttribution();
+            entityManager.persist(row);
+            await entityManager.flush();
+        });
     }
 
     private async ensureExists(encounter: Encounter): Promise<void> {

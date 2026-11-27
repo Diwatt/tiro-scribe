@@ -1,4 +1,5 @@
-import { SpeechTurn, Transcription } from '../../src/Entity/Transcription';
+import { SpeechTurn } from '../../src/Entity/SpeechTurn';
+import { Transcription } from '../../src/Entity/Transcription';
 
 describe('Transcription', () => {
     it('derives the total duration from the latest speechTurn end', () => {
@@ -55,6 +56,96 @@ describe('Transcription', () => {
 
             const turns = transcription.getSpeechTurns();
             expect(turns.map((turn) => turn.id)).toEqual(['a', 'legacy', 'b']);
+        });
+    });
+
+    describe('speaker attribution', () => {
+        const attributedTranscription = (): Transcription => {
+            const transcription = new Transcription({
+                speechTurns: [
+                    new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 0),
+                    new SpeechTurn('turn-2', 1200, 2500, 'second', 'unattributed', 0.8, 'fr', null, 1),
+                ],
+            });
+            transcription.applySpeakerAttribution([
+                SpeechTurn.withAttributionOf(transcription.getSpeechTurns()[0], 'therapist', 1),
+                SpeechTurn.withAttributionOf(transcription.getSpeechTurns()[1], 'patient', 0.5),
+            ]);
+
+            return transcription;
+        };
+
+        it('withAttributionOf moves only the speaker fields', () => {
+            const source = new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 3);
+            const attributed = SpeechTurn.withAttributionOf(source, 'therapist', 0.7);
+
+            expect(attributed.id).toBe('turn-1');
+            expect(attributed.startTime).toBe(0);
+            expect(attributed.endTime).toBe(800);
+            expect(attributed.text).toBe('first');
+            expect(attributed.confidence).toBe(0.9);
+            expect(attributed.languageTag).toBe('fr');
+            expect(attributed.segmentIndex).toBe(3);
+            expect(attributed.speakerLabel).toBe('therapist');
+            expect(attributed.speakerConfidence).toBe(0.7);
+        });
+
+        it('resetAttributionOf brings the turn back to its pre-diarization state', () => {
+            const source = new SpeechTurn('turn-1', 0, 800, 'first', 'therapist', 0.9, 'fr', 0.7, 0);
+            const reset = SpeechTurn.resetAttributionOf(source);
+
+            expect(reset.speakerLabel).toBe(SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL);
+            expect(reset.speakerConfidence).toBeNull();
+            expect(reset.text).toBe('first');
+        });
+
+        it('applySpeakerAttribution moves the speaker fields of every stored turn', () => {
+            const transcription = attributedTranscription();
+            const turns = transcription.getSpeechTurns();
+
+            expect(turns.map((turn) => turn.speakerLabel)).toEqual(['therapist', 'patient']);
+            expect(turns.map((turn) => turn.speakerConfidence)).toEqual([1, 0.5]);
+            expect(turns.map((turn) => turn.text)).toEqual(['first', 'second']);
+            expect(turns.map((turn) => [turn.startTime, turn.endTime])).toEqual([
+                [0, 800],
+                [1200, 2500],
+            ]);
+            expect(turns.map((turn) => turn.segmentIndex)).toEqual([0, 1]);
+        });
+
+        it('applySpeakerAttribution rejects a count mismatch and a turn order mix-up', () => {
+            const transcription = new Transcription({
+                speechTurns: [new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 0)],
+            });
+
+            expect(() => transcription.applySpeakerAttribution([])).toThrow('carries 0 turns for 1 stored turns');
+            expect(() =>
+                transcription.applySpeakerAttribution([
+                    new SpeechTurn('other-id', 0, 800, 'first', 'therapist', 0.9, 'fr', 1, 0),
+                ]),
+            ).toThrow('mismatches the stored turn turn-1');
+        });
+
+        it('resetSpeakerAttribution unattributes every turn and keeps the text', () => {
+            const transcription = attributedTranscription();
+            transcription.resetSpeakerAttribution();
+
+            const turns = transcription.getSpeechTurns();
+            expect(turns.map((turn) => turn.speakerLabel)).toEqual([
+                SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL,
+                SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL,
+            ]);
+            expect(turns.map((turn) => turn.speakerConfidence)).toEqual([null, null]);
+            expect(turns.map((turn) => turn.text)).toEqual(['first', 'second']);
+        });
+
+        it('hasSpeakerAttribution follows the attribution state', () => {
+            const unattributed = new Transcription({
+                speechTurns: [new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 0)],
+            });
+            expect(unattributed.hasSpeakerAttribution()).toBe(false);
+
+            expect(attributedTranscription().hasSpeakerAttribution()).toBe(true);
         });
     });
 });

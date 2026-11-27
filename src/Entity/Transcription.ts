@@ -7,32 +7,9 @@
 
 import { defineEntity, p } from '@mikro-orm/core';
 import { v4 as uuidv4 } from 'uuid';
+import { PipelineException } from '@/Exception';
 import { Encounter } from './Encounter';
-
-/** One speech unit; raw ASR output. startTime/endTime in milliseconds from recording start.
-    speakerLabel stays UNATTRIBUTED_SPEAKER_LABEL until the diarization pass; speakerConfidence
-    is null before diarization (never attributed), then carries the attribution reliability
-    (0-1): 1 = one measured voice span, diluted when the unit straddles speakers or its label
-    was deduced, 0 when attributed from a stream that held no measurable voice.
-    segmentIndex is the planned ASR segment that produced the unit (the per-segment
-    checkpoint key); pre-pipeline whole-stream runs store 0. */
-export class SpeechTurn {
-    public static readonly UNATTRIBUTED_SPEAKER_LABEL = 'unattributed';
-
-    public constructor(
-        public id: string,
-        public startTime: number,
-        public endTime: number,
-        public text: string,
-        public speakerLabel: string,
-        public confidence: number,
-        /** BCP-47-ish tag predicted by the multilingual ASR (e.g. 'fr'); null when unknown. */
-        public languageTag: string | null = null,
-        /** null before the diarization pass; 0-1 attribution reliability afterwards. */
-        public speakerConfidence: number | null = null,
-        public segmentIndex = 0,
-    ) {}
-}
+import { SpeechTurn } from './SpeechTurn';
 
 const TranscriptionSchema = defineEntity({
     name: 'Transcription',
@@ -101,6 +78,36 @@ export class Transcription extends TranscriptionSchema.class {
     public replaceSegmentTurns(segmentIndex: number, turns: SpeechTurn[]): void {
         const kept = this.turnsOutsideSegment(segmentIndex);
         this.speechTurns = Transcription.inReadingOrder([...kept, ...turns]);
+    }
+
+    /** Applies the diarization outcome turn by turn (same order, same ids):
+     * only the speaker label and confidence move. */
+    public applySpeakerAttribution(attributedTurns: readonly SpeechTurn[]): void {
+        if (attributedTurns.length !== this.speechTurns.length) {
+            throw new PipelineException(
+                `The speaker attribution carries ${attributedTurns.length} turns for ${this.speechTurns.length} stored turns`,
+            );
+        }
+        this.speechTurns = this.speechTurns.map((turn, index) => {
+            const attributed = attributedTurns[index] as SpeechTurn;
+            if (attributed.id !== turn.id) {
+                throw new PipelineException(`The speaker attribution mismatches the stored turn ${turn.id}`);
+            }
+
+            return SpeechTurn.withAttributionOf(turn, attributed.speakerLabel, attributed.speakerConfidence);
+        });
+    }
+
+    /** Every turn back to unattributed: the text, bounds and segment plan stay. */
+    public resetSpeakerAttribution(): void {
+        this.speechTurns = this.speechTurns.map((turn) => SpeechTurn.resetAttributionOf(turn));
+    }
+
+    /** Whether the diarization pass already labelled the turns. */
+    public hasSpeakerAttribution(): boolean {
+        return this.speechTurns.some(
+            (turn) => turn.speakerLabel !== SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL || turn.speakerConfidence !== null,
+        );
     }
 
     public setEncounterId(value: string): void {

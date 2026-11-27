@@ -3,8 +3,9 @@ import type { StepKey } from '@/Entity/StepKey';
 import { PipelineException } from '@/Exception';
 import type { Step } from '../Step';
 import { AsrStep } from '../Step/AsrStep';
-import { VadStep } from '../Step/VadStep';
 import { SegmentingStep } from '../Step/SegmentingStep';
+import { SpeakerAttributionStep } from '../Step/SpeakerAttributionStep';
+import { VadStep } from '../Step/VadStep';
 
 /**
  * StepGraph - the declared step graph (docs/plan-pipeline-live-differe.md
@@ -109,5 +110,11 @@ export class StepGraph {
 
 Container.register(
     StepGraph,
-    () => new StepGraph([Container.get(VadStep), Container.get(SegmentingStep), Container.get(AsrStep)]),
+    () =>
+        new StepGraph([
+            Container.get(VadStep),
+            Container.get(SegmentingStep),
+            Container.get(AsrStep),
+            Container.get(SpeakerAttributionStep),
+        ]),
 );

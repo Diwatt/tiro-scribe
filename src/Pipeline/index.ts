@@ -70,5 +70,6 @@ export { RecordingSampleReader } from './Recording/RecordingSampleReader';
 export type { Step } from './Step';
 export { AsrStep } from './Step/AsrStep';
 export { SegmentingStep } from './Step/SegmentingStep';
+export { SpeakerAttributionStep } from './Step/SpeakerAttributionStep';
 export { VadStep } from './Step/VadStep';
 export { SystemClock } from './SystemClock';

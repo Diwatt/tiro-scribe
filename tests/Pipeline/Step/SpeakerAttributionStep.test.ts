@@ -1,0 +1,270 @@
+/**
+ * SpeakerAttributionStep tests: one unit per encounter attributes every turn
+ * through the diarizer (labels and confidences move, text, bounds and the
+ * segment plan stay), the replay is idempotent, a missing therapist completes
+ * the unit without touching the turns, and clearOutput resets the attribution
+ * only - the asr output is never re-run.
+ */
+
+import { Encounter } from '@/Entity/Encounter';
+import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { StepKey } from '@/Entity/StepKey';
+import { Transcription } from '@/Entity/Transcription';
+import type { AppLogger } from '@/Core/AppLogger';
+import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { TherapistEnrollment } from '@/Service/TherapistEnrollment';
+import { Vad } from '@/InferenceModel/Vad';
+import { SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
+import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
+import type { EncounterDiarizerFactory } from '@/Pipeline/Diarize/EncounterDiarizerFactory';
+import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
+import { SpeakerLabeledText } from '@/Pipeline/Diarize/SpeakerLabeledText';
+import { SpeakerAttributionStep } from '@/Pipeline/Step/SpeakerAttributionStep';
+import { VadStep } from '@/Pipeline/Step/VadStep';
+import { TimedText } from '@/InferenceModel/Asr';
+
+const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+
+const makeEncounter = (): Encounter =>
+    new Encounter({ uuid: 'encounter-1', encryptedAudioPaths: ['recordings/encounter-1.dat'] });
+
+const makeTranscription = (): Transcription =>
+    new Transcription({
+        encounterId: 'encounter-1',
+        modelName: 'asr-whisper-large-v3-turbo-int8',
+        modelVersion: '8da8w-v2',
+        speechTurns: [
+            new SpeechTurn('turn-1', 0, 800, 'first', SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 0.9, 'fr', null, 0),
+            new SpeechTurn('turn-2', 1200, 2500, 'second', SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 0.8, 'fr', null, 1),
+        ],
+    });
+
+class FakeDiarizer {
+    public readonly labels: string[];
+    public readonly attributeSpeakers: jest.Mock;
+
+    public constructor(labels: readonly string[]) {
+        this.labels = [...labels];
+        this.attributeSpeakers = jest.fn(async (timedTexts: readonly TimedText[]): Promise<SpeakerLabeledText[]> =>
+            timedTexts.map(
+                (timedText, index) =>
+                    new SpeakerLabeledText(timedText, this.labels[index] ?? 'patient', index === 1 ? 0.4 : 1),
+            ),
+        );
+    }
+}
+
+class FakeDiarizerFactory {
+    public readonly diarizer: FakeDiarizer;
+    public readonly create: jest.Mock;
+
+    public constructor(diarizer: FakeDiarizer) {
+        this.diarizer = diarizer;
+        this.create = jest.fn(async (): Promise<EncounterDiarizer> => this.diarizer as unknown as EncounterDiarizer);
+    }
+}
+
+const makeVoiceReference = (): TherapistVoiceReference => ({ therapistUuid: 'therapist-1' }) as TherapistVoiceReference;
+
+const makeModels = (): ReservedModels =>
+    ReservedModels.create(
+        new Map([
+            [Vad.CAPABILITY, { name: 'fake-vad' }],
+            [SpeakerId.CAPABILITY, { name: 'fake-campp' }],
+        ]),
+    );
+
+describe('SpeakerAttributionStep', () => {
+    const TARGET = new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS);
+
+    const makeStep = (
+        repository: EncounterRepository,
+        enrollment: TherapistEnrollment,
+        factory: EncounterDiarizerFactory,
+    ): SpeakerAttributionStep => new SpeakerAttributionStep(factory, enrollment, repository, makeLogger());
+
+    const makeRepository = (transcription: Transcription | null): EncounterRepository =>
+        ({
+            findOne: jest.fn(async (): Promise<Encounter> => makeEncounter()),
+            existsTranscriptionOf: jest.fn(async (): Promise<boolean> => transcription !== null),
+            findTranscriptionOf: jest.fn(async (): Promise<Transcription | null> => transcription),
+            applySpeakerAttribution: jest.fn(async (): Promise<void> => {}),
+            resetSpeakerAttributionOf: jest.fn(async (): Promise<void> => {
+                transcription?.resetSpeakerAttribution();
+            }),
+        }) as unknown as EncounterRepository;
+
+    const makeEnrollment = (reference: TherapistVoiceReference | null): TherapistEnrollment =>
+        ({ findVoiceReference: jest.fn(async (): Promise<TherapistVoiceReference | null> => reference) }) as unknown as TherapistEnrollment;
+
+    it('declares the speaker-attribution unit: asr dependency, clip cursor, vad and speaker_id needs', () => {
+        const step = makeStep(
+            makeRepository(makeTranscription()),
+            makeEnrollment(makeVoiceReference()),
+            new FakeDiarizerFactory(new FakeDiarizer(['therapist'])) as unknown as EncounterDiarizerFactory,
+        );
+
+        expect(step.key).toBe(StepKey.SpeakerAttribution);
+        expect(step.dependsOn).toEqual([StepKey.Asr]);
+        expect(step.modelVersion).toBe('speaker-campp@1.0.0');
+        expect(step.cursorUnit).toBe('clipIndex');
+        expect(step.isCoveredByExistingTranscription).toBe(false);
+        expect(step.needs.capabilities).toEqual([Vad.CAPABILITY, SpeakerId.CAPABILITY]);
+        expect(step.needs.estimatedRamBytes).toBeGreaterThan(VadStep.ESTIMATED_RAM_BYTES);
+    });
+
+    it('attributes every turn and persists the outcome, keeping text, bounds and the segment plan', async () => {
+        const transcription = makeTranscription();
+        const repository = makeRepository(transcription);
+        const factory = new FakeDiarizerFactory(new FakeDiarizer(['therapist', 'patient']));
+        const step = makeStep(repository, makeEnrollment(makeVoiceReference()), factory as unknown as EncounterDiarizerFactory);
+
+        const newCursor = await step.runUnit(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(),
+            new AbortController().signal,
+        );
+
+        expect(newCursor).toBe(1);
+        expect(factory.create).toHaveBeenCalledWith(makeModels());
+        const [persistedEncounter, persistedTurns] = (repository.applySpeakerAttribution as jest.Mock).mock
+            .calls[0] as unknown as [Encounter, SpeechTurn[]];
+        expect(persistedEncounter.getUuid()).toBe('encounter-1');
+        expect(persistedTurns.map((turn) => turn.speakerLabel)).toEqual(['therapist', 'patient']);
+        expect(persistedTurns.map((turn) => turn.speakerConfidence)).toEqual([1, 0.4]);
+        expect(persistedTurns.map((turn) => turn.id)).toEqual(['turn-1', 'turn-2']);
+        expect(persistedTurns.map((turn) => turn.text)).toEqual(['first', 'second']);
+        expect(persistedTurns.map((turn) => [turn.startTime, turn.endTime])).toEqual([
+            [0, 800],
+            [1200, 2500],
+        ]);
+        expect(persistedTurns.map((turn) => turn.segmentIndex)).toEqual([0, 1]);
+    });
+
+    it('replays idempotently: a second run re-attributes the stored turns without duplicating them', async () => {
+        const transcription = makeTranscription();
+        const repository = makeRepository(transcription);
+        const factory = new FakeDiarizerFactory(new FakeDiarizer(['patient', 'therapist']));
+        const step = makeStep(repository, makeEnrollment(makeVoiceReference()), factory as unknown as EncounterDiarizerFactory);
+        const models = makeModels();
+
+        await step.runUnit('encounter-1', 0, TARGET, models, new AbortController().signal);
+        const nbPersistCalls = (repository.applySpeakerAttribution as jest.Mock).mock.calls.length;
+        await step.runUnit('encounter-1', 0, TARGET, models, new AbortController().signal);
+
+        expect((repository.applySpeakerAttribution as jest.Mock).mock.calls).toHaveLength(nbPersistCalls + 1);
+        const persistedTurns = (repository.applySpeakerAttribution as jest.Mock).mock.calls[1][1] as SpeechTurn[];
+        expect(persistedTurns).toHaveLength(2);
+        expect(persistedTurns.map((turn) => turn.speakerLabel)).toEqual(['patient', 'therapist']);
+    });
+
+    it('completes without attributing when no therapist is enrolled', async () => {
+        const repository = makeRepository(makeTranscription());
+        const factory = new FakeDiarizerFactory(new FakeDiarizer(['therapist']));
+        const step = makeStep(repository, makeEnrollment(null), factory as unknown as EncounterDiarizerFactory);
+
+        const newCursor = await step.runUnit('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
+
+        expect(newCursor).toBe(1);
+        expect(factory.create).not.toHaveBeenCalled();
+        expect(repository.applySpeakerAttribution).not.toHaveBeenCalled();
+    });
+
+    it('returns the cursor untouched when the asr output is missing', async () => {
+        const repository = makeRepository(null);
+        const factory = new FakeDiarizerFactory(new FakeDiarizer(['therapist']));
+        const step = makeStep(
+            repository,
+            makeEnrollment(makeVoiceReference()),
+            factory as unknown as EncounterDiarizerFactory,
+        );
+
+        const newCursor = await step.runUnit('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
+
+        expect(newCursor).toBe(0);
+        expect(factory.create).not.toHaveBeenCalled();
+    });
+
+    it('persists nothing when the unit is aborted', async () => {
+        const controller = new AbortController();
+        controller.abort();
+        const repository = makeRepository(makeTranscription());
+        const factory = new FakeDiarizerFactory(new FakeDiarizer(['therapist']));
+        const step = makeStep(
+            repository,
+            makeEnrollment(makeVoiceReference()),
+            factory as unknown as EncounterDiarizerFactory,
+        );
+
+        const newCursor = await step.runUnit('encounter-1', 0, TARGET, makeModels(), controller.signal);
+
+        expect(newCursor).toBe(0);
+        expect(factory.create).not.toHaveBeenCalled();
+        expect(repository.applySpeakerAttribution).not.toHaveBeenCalled();
+    });
+
+    it('isUnitReady answers ready once at cursor zero with an asr output, never past it', async () => {
+        const repository = makeRepository(makeTranscription());
+        const step = makeStep(
+            repository,
+            makeEnrollment(null),
+            new FakeDiarizerFactory(new FakeDiarizer(['therapist'])) as unknown as EncounterDiarizerFactory,
+        );
+
+        expect(await step.isUnitReady('encounter-1', 0)).toBe(true);
+        expect(await step.isUnitReady('encounter-1', 1)).toBe(false);
+        (repository.existsTranscriptionOf as jest.Mock).mockImplementationOnce(async () => false);
+        expect(await step.isUnitReady('encounter-1', 0)).toBe(false);
+    });
+
+    it('hasPersistedOutput answers whether at least one turn carries an attribution', async () => {
+        const attributed = makeTranscription();
+        attributed.applySpeakerAttribution([
+            SpeechTurn.withAttributionOf(attributed.getSpeechTurns()[0], 'therapist', 1),
+            SpeechTurn.withAttributionOf(attributed.getSpeechTurns()[1], 'patient', 0.5),
+        ]);
+        const repository = makeRepository(attributed);
+        const step = makeStep(
+            repository,
+            makeEnrollment(null),
+            new FakeDiarizerFactory(new FakeDiarizer(['therapist'])) as unknown as EncounterDiarizerFactory,
+        );
+
+        expect(await step.hasPersistedOutput('encounter-1')).toBe(true);
+
+        const unattributed = makeTranscription();
+        (repository.findTranscriptionOf as jest.Mock).mockImplementationOnce(async () => unattributed);
+        expect(await step.hasPersistedOutput('encounter-1')).toBe(false);
+    });
+
+    it('clearOutput resets the attribution only: the text and bounds stay for the replay', async () => {
+        const transcription = makeTranscription();
+        transcription.applySpeakerAttribution([
+            SpeechTurn.withAttributionOf(transcription.getSpeechTurns()[0], 'therapist', 1),
+            SpeechTurn.withAttributionOf(transcription.getSpeechTurns()[1], 'patient', 0.5),
+        ]);
+        const repository = makeRepository(transcription);
+        const step = makeStep(
+            repository,
+            makeEnrollment(null),
+            new FakeDiarizerFactory(new FakeDiarizer(['therapist'])) as unknown as EncounterDiarizerFactory,
+        );
+
+        await step.clearOutput('encounter-1');
+
+        expect(transcription.hasSpeakerAttribution()).toBe(false);
+        expect(transcription.getSpeechTurns().map((turn) => turn.speakerLabel)).toEqual([
+            SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL,
+            SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL,
+        ]);
+        expect(transcription.getSpeechTurns().map((turn) => turn.text)).toEqual(['first', 'second']);
+        expect(transcription.getSpeechTurns().map((turn) => [turn.startTime, turn.endTime])).toEqual([
+            [0, 800],
+            [1200, 2500],
+        ]);
+        expect(transcription.getSpeechTurns().map((turn) => turn.segmentIndex)).toEqual([0, 1]);
+    });
+});
