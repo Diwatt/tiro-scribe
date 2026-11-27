@@ -1,7 +1,7 @@
 /**
- * Patient entity: one row per patient (client) in an encounter.
- * Join with Encounter via encounterId. Local processing yields biocode; server recognition yields serverPatientUuid.
- * No names stored. Therapist is on Encounter.therapistId, not in this table.
+ * Patient entity: one row per patient (client), shared across sessions - the multi-session identity
+ * is the biocode. Encounters point at their patient (Encounter.patientId); a patient never points
+ * at one encounter. No names stored. Therapist is on Encounter.therapistId, not in this table.
  */
 
 import { defineEntity, p } from '@mikro-orm/core';
@@ -11,7 +11,6 @@ import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { PatientRepository } from '@/Repository/PatientRepository';
-import { Encounter } from './Encounter';
 
 dayjs.extend(utc);
 
@@ -20,11 +19,10 @@ const PatientSchema = defineEntity({
     tableName: 'patients',
     repository: () => PatientRepository,
     properties: {
-        /** Projected-voice biocode (from Biocode service). */
-        biocode: p.string().length(64).default(''),
+        /** Projected-voice biocode (from Biocode service), the JSON numeric array Biocode persists as. */
+        biocode: p.json<number[]>().onCreate(() => []),
         /** UTC, stored as ISO string. */
         createdAt: p.type(DayjsType).onCreate(() => dayjs.utc()),
-        encounterId: p.manyToOne(Encounter).deleteRule('cascade').mapToPk(),
         /** Server-assigned patient UUID after recognition; null until then. */
         serverPatientUuid: p.string().length(36).nullable(),
         /** UTC, stored as ISO string. */
@@ -37,23 +35,18 @@ export class Patient extends PatientSchema.class {
     public constructor(data: Partial<Patient> = {}) {
         super();
         this.uuid = data.uuid ?? uuidv4();
-        this.biocode = data.biocode ?? '';
+        this.biocode = data.biocode ?? [];
         this.createdAt = data.createdAt ?? dayjs.utc();
-        this.encounterId = data.encounterId ?? '';
         this.serverPatientUuid = data.serverPatientUuid ?? null;
         this.updatedAt = data.updatedAt ?? dayjs.utc();
     }
 
-    public getBiocode(): string {
+    public getBiocode(): number[] {
         return this.biocode;
     }
 
     public getCreatedAt(): Dayjs {
         return this.createdAt;
-    }
-
-    public getEncounterId(): string {
-        return this.encounterId;
     }
 
     public getServerPatientUuid(): string | null {
@@ -68,16 +61,12 @@ export class Patient extends PatientSchema.class {
         return this.uuid;
     }
 
-    public setBiocode(value: string): void {
+    public setBiocode(value: number[]): void {
         this.biocode = value;
     }
 
     public setCreatedAt(value: Dayjs): void {
         this.createdAt = value;
-    }
-
-    public setEncounterId(value: string): void {
-        this.encounterId = value;
     }
 
     public setServerPatientUuid(value: string | null): void {

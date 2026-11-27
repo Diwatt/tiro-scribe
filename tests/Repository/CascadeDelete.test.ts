@@ -6,18 +6,18 @@ import { Transcription } from '@/Entity/Transcription';
 import { createTestOrm } from '../helpers/mikroOrm';
 
 describe('FK delete rules', () => {
-    test('deleting an Encounter cascades to Patient, Transcription, ProsodyMetrics', async () => {
+    test('deleting an Encounter cascades to Transcription and ProsodyMetrics and leaves its patient alive', async () => {
         const orm = await createTestOrm([Therapist, Encounter, Patient, Transcription, ProsodyMetrics]);
         const em = orm.em;
         const therapist = new Therapist();
         await em.upsert(therapist);
-        const encounter = new Encounter({ therapistId: therapist.uuid });
+        const patient = new Patient();
+        await em.upsert(patient);
+        const encounter = new Encounter({ therapistId: therapist.uuid, patientId: patient.uuid });
         await em.upsert(encounter);
 
-        const patient = new Patient({ encounterId: encounter.uuid });
         const transcription = new Transcription({ encounterId: encounter.uuid });
         const prosody = new ProsodyMetrics({ encounterId: encounter.uuid });
-        await em.upsert(patient);
         await em.upsert(transcription);
         await em.upsert(prosody);
 
@@ -25,9 +25,28 @@ describe('FK delete rules', () => {
         // vider l'identity map : findOne par PK sert le cache sinon
         em.clear();
 
-        expect(await em.findOne(Patient, patient.uuid)).toBeNull();
+        expect(await em.findOne(Patient, patient.uuid)).not.toBeNull();
         expect(await em.findOne(Transcription, transcription.uuid)).toBeNull();
         expect(await em.findOne(ProsodyMetrics, prosody.uuid)).toBeNull();
+        await orm.close(true);
+    });
+
+    test('deleting a Patient detaches its encounters instead of deleting them', async () => {
+        const orm = await createTestOrm([Therapist, Encounter, Patient]);
+        const em = orm.em;
+        const therapist = new Therapist();
+        await em.upsert(therapist);
+        const patient = new Patient();
+        await em.upsert(patient);
+        const encounter = new Encounter({ therapistId: therapist.uuid, patientId: patient.uuid });
+        await em.upsert(encounter);
+
+        await em.nativeDelete(Patient, patient.uuid);
+        em.clear();
+
+        const reloaded = await em.findOne(Encounter, encounter.uuid);
+        expect(reloaded).not.toBeNull();
+        expect(reloaded?.getPatientId()).toBeNull();
         await orm.close(true);
     });
 
