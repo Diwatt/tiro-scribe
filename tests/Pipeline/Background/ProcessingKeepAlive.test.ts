@@ -182,7 +182,7 @@ describe('ProcessingKeepAlive', () => {
         await flush();
 
         expect(deps.grant.release).toHaveBeenCalledTimes(1);
-        expect(closing).toHaveBeenCalledTimes(1);
+        expect(closing).toHaveBeenCalledWith({ cause: ReleaseCause.ReleasedByApp, reason: 'queue_empty' });
         expect(deps.grant.isReleased).toBe(true);
     });
 

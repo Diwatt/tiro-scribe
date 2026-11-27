@@ -68,6 +68,8 @@ import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { ManualClock, FakeDeviceStateReader, nominalState, roomyMemory } from '../ComputeBudget/ComputeBudgetTestHarness';
+import type { Release } from 'background-execution';
+import { ReleaseCause } from 'background-execution';
 import { StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 
 jest.mock('secure-recorder', () => ({
@@ -157,13 +159,13 @@ class FakeForegroundFeed implements ForegroundFeed {
      * the grant flips. */
 class FakeGrantFeed implements GrantFeed {
     private readonly openedEvent = new Event();
-    private readonly closingEvent = new Event();
+    private readonly closingEvent = new Event<Release>();
 
     public onGrantOpened(listener: () => void): () => void {
         return this.openedEvent.subscribe(listener);
     }
 
-    public onGrantClosing(listener: () => void): () => void {
+    public onGrantClosing(listener: (release: Release) => void): () => void {
         return this.closingEvent.subscribe(listener);
     }
 
@@ -171,8 +173,8 @@ class FakeGrantFeed implements GrantFeed {
         this.openedEvent.emit();
     }
 
-    public notifyGrantClosing(): void {
-        this.closingEvent.emit();
+    public notifyGrantClosing(release: Release): void {
+        this.closingEvent.emit(release);
     }
 }
 
@@ -734,7 +736,8 @@ describe('PipelineLifecycle', () => {
         await nextHold;
         // the segment closes mid-hold: the finished units count for the segment,
         // the unit still in flight settles after the pause and replays later
-        backgroundFeed.notifyGrantClosing();
+        const release: Release = { cause: ReleaseCause.ReleasedBySystem, reason: 'timeout' };
+        backgroundFeed.notifyGrantClosing(release);
         engine.onSegmentTranscribed = null;
         await lifecycle.waitUntilIdle();
         countWhileOpen();
@@ -758,6 +761,29 @@ describe('PipelineLifecycle', () => {
         expect(reports[0].nbUnits).toBe(nbUnitsWhileOpen);
         expect(reports[0].nbUnits).toBeGreaterThan(0);
         expect(reports[0].durationMs).toBeGreaterThan(0);
+        expect(reports[0].release.cause).toBe(ReleaseCause.ReleasedBySystem);
+        expect(reports[0].release.reason).toBe('timeout');
+    });
+
+    it('the journalled grant period report carries both timestamps and the exact release', async () => {
+        const clock = new ManualClock();
+        buildLifecycle(clock);
+        lifecycle.start();
+        await lifecycle.waitUntilIdle();
+
+        backgroundFeed.notifyGrantOpened();
+        clock.advance(30_000);
+        const release: Release = { cause: ReleaseCause.ReleasedByApp, reason: 'queue_empty' };
+        backgroundFeed.notifyGrantClosing(release);
+        await lifecycle.waitUntilIdle();
+
+        const reports = grantPeriodJournal.clearReports();
+        expect(reports).toHaveLength(1);
+        expect(reports[0].openedAtMs).toBe(0);
+        expect(reports[0].closedAtMs).toBe(30_000);
+        expect(reports[0].durationMs).toBe(30_000);
+        expect(reports[0].release.cause).toBe(ReleaseCause.ReleasedByApp);
+        expect(reports[0].release.reason).toBe('queue_empty');
     });
 
     it('an installer notification resets the backoff and cancels the scheduled timer', async () => {
