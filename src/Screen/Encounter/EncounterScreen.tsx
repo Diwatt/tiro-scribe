@@ -3,7 +3,7 @@ import type React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { NavigationBar, RoundIconButton, ScreenFrame, SegmentedControl, Tag } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import { type EncounterVoice, EncounterTab, type TranscriptLine } from '@/Screen/Display';
+import { EncounterTab, type EncounterVoice, type SpeakerTalkTimeline, type TranscriptLine } from '@/Screen/Display';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 import { EncounterTranscriptTab } from './EncounterTranscriptTab';
@@ -13,7 +13,8 @@ interface Props {
     patientName: string;
     title: string;
     duration: string;
-    lines: ReadonlyArray<TranscriptLine>;
+    lines: readonly TranscriptLine[];
+    timeline: SpeakerTalkTimeline;
     voice: EncounterVoice;
     selectedTab: EncounterTab;
     onSelectTab?: (tab: EncounterTab) => void;
@@ -72,7 +73,7 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                 onChange={(index) => props.onSelectTab?.(index as EncounterTab)}
             />
             {props.selectedTab === EncounterTab.Transcript ? (
-                <EncounterTranscriptTab lines={props.lines} />
+                <EncounterTranscriptTab lines={props.lines} timeline={props.timeline} />
             ) : (
                 <EncounterVoiceTab voice={props.voice} />
             )}

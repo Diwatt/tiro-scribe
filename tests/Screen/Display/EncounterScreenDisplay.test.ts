@@ -124,6 +124,18 @@ describe('EncounterScreenDisplay', () => {
         expect(lines[0].isUncertain).toBe(false);
     });
 
+    it('builds the speaker timeline with the binary speaker mapping', () => {
+        const timeline = display.getSpeakerTimelineOf(
+            [makeSpeechTurn('therapist', 60_000, 'You speak.'), makeSpeechTurn('unattributed', 120_000, 'The patient speaks.')],
+            3_120_000,
+        );
+
+        expect(timeline.therapist.nbTurns).toBe(1);
+        expect(timeline.patient.nbTurns).toBe(1);
+        expect(timeline.patientShare).toBe(0.5);
+        expect(timeline.isEmpty()).toBe(false);
+    });
+
     it('builds a neutral voice without measures, shift or habit', () => {
         const voice = display.getNeutralVoiceOf(3_120_000);
 
