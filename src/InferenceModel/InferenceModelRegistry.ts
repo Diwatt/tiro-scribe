@@ -54,7 +54,7 @@ export class InferenceModelRegistry {
 
             return;
         }
-        // An eviction disposed the cached instance: initialize() rebuilds it
+        // The model store may have freed this instance: initialize() rebuilds it
         // from the installed artifacts instead of handing out a dead engine.
         if (!(await cached.isReady())) {
             await cached.initialize();
