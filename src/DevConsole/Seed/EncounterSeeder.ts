@@ -4,18 +4,17 @@ import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
-import { Patient } from '@/Entity/Patient';
 import { QueueItem } from '@/Entity/QueueItem';
 import { StepKey } from '@/Entity/StepKey';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { PatientRepository } from '@/Repository/PatientRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { SeededEncounter } from '../Data/SeededEncounter';
 import { FixtureException } from '../Exception/FixtureException';
 
 /**
- * Inserts an encounter for an encrypted .dat file: Encounter (ToProcess), Patient with an empty biocode, and the
- * VAD QueueItem that starts the step queue. The pipeline then processes it like a recorded session.
+ * Inserts an encounter for an encrypted .dat file: Encounter (ToProcess) and the VAD QueueItem that starts
+ * the step queue. The pipeline then processes it like a recorded session; the diarization pass
+ * creates or attaches the Patient (no placeholder row: a patient is born from a measured biocode).
  */
 export class EncounterSeeder {
     public constructor(private readonly logger: AppLogger) {}
@@ -28,7 +27,6 @@ export class EncounterSeeder {
         encounter.addEncryptedAudioPathWithDuration(encryptedPath, durationMs);
         encounter.setStatus(EncounterStatus.ToProcess);
 
-        const patient = new Patient({ encounterId: encounter.getUuid() });
         const queueItem = QueueItem.createForStep(
             encounter.getUuid(),
             encryptedPath,
@@ -38,17 +36,15 @@ export class EncounterSeeder {
         );
 
         await Container.get(EncounterRepository).persist(encounter);
-        await Container.get(PatientRepository).persist(patient);
         await Container.get(QueueItemRepository).persist(queueItem);
 
         this.logger.info('EncounterSeeder: encounter seeded', {
             encounterUuid: encounter.getUuid(),
-            patientUuid: patient.getUuid(),
             queueItemUuid: queueItem.getUuid(),
             durationMs,
         });
 
-        return new SeededEncounter(encounter, patient, queueItem);
+        return new SeededEncounter(encounter, queueItem);
     }
 
     private static assertValidArguments(therapistUuid: string, encryptedPath: string, durationMs: number): void {

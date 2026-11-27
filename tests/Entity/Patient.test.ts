@@ -2,15 +2,19 @@ import { Patient } from '@/Entity/Patient';
 
 describe('Patient (entity)', () => {
     it('applies defaults on construction', () => {
-        const patient = new Patient({ encounterId: 'e-1' });
+        const patient = new Patient();
         expect(patient.getUuid()).toHaveLength(36);
-        expect(patient.getBiocode()).toBe('');
+        expect(patient.getBiocode()).toEqual([]);
         expect(patient.getServerPatientUuid()).toBeNull();
-        expect(patient.getEncounterId()).toBe('e-1');
+    });
+
+    it('carries the projected biocode across sessions', () => {
+        const patient = new Patient({ biocode: [0.9, 0.1] });
+        expect(patient.getBiocode()).toEqual([0.9, 0.1]);
     });
 
     it('round-trips the server patient uuid', () => {
-        const patient = new Patient({ encounterId: 'e-1' });
+        const patient = new Patient();
         patient.setServerPatientUuid('srv-123');
         expect(patient.getServerPatientUuid()).toBe('srv-123');
     });

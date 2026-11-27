@@ -9,10 +9,6 @@ const mockEncounterRepo = {
     persist: jest.fn(),
 };
 
-const mockPatientRepo = {
-    persist: jest.fn(),
-};
-
 const mockQueueItemRepo = {
     persist: jest.fn(),
 };
@@ -23,9 +19,6 @@ jest.mock('@/Core/Container', () => ({
         get: (key: unknown): unknown => {
             if (key === require('@/Repository/EncounterRepository').EncounterRepository) {
                 return mockEncounterRepo;
-            }
-            if (key === require('@/Repository/PatientRepository').PatientRepository) {
-                return mockPatientRepo;
             }
             if (key === require('@/Repository/QueueItemRepository').QueueItemRepository) {
                 return mockQueueItemRepo;
@@ -42,7 +35,6 @@ jest.mock('@/Database/Database', () => ({
 
 // Real entities need Stage 3 decorator metadata that Jest cannot load — see tests/Entity.
 jest.mock('@/Entity/Encounter', () => ({ Encounter: require('../helpers/fakeEntities').FakeEncounter }));
-jest.mock('@/Entity/Patient', () => ({ Patient: require('../helpers/fakeEntities').FakePatient }));
 jest.mock('@/Entity/QueueItem', () => ({ QueueItem: require('../helpers/fakeEntities').FakeQueueItem }));
 
 import { EncounterSeeder } from '@/DevConsole/Seed/EncounterSeeder';
@@ -74,16 +66,6 @@ describe('EncounterSeeder', () => {
             expect(mockEncounterRepo.persist).toHaveBeenCalledWith(seededEncounter.encounter);
         });
 
-        it('persists a patient attached to the encounter with an empty biocode', async () => {
-            const seeder = createSeeder();
-            const seededEncounter = await seeder.seed(THERAPIST_UUID, ENCRYPTED_PATH, 65_000);
-
-            expect(seededEncounter.patient.getEncounterId()).toBe(seededEncounter.encounter.getUuid());
-            expect(seededEncounter.patient.getBiocode()).toBe('');
-            expect(mockPatientRepo.persist).toHaveBeenCalledTimes(1);
-            expect(mockPatientRepo.persist).toHaveBeenCalledWith(seededEncounter.patient);
-        });
-
         it('persists a queue item in Waiting/Pending carrying the encounter and the encrypted path', async () => {
             const seeder = createSeeder();
             const seededEncounter = await seeder.seed(THERAPIST_UUID, ENCRYPTED_PATH, 65_000);
@@ -96,12 +78,11 @@ describe('EncounterSeeder', () => {
             expect(mockQueueItemRepo.persist).toHaveBeenCalledWith(seededEncounter.queueItem);
         });
 
-        it('returns a summary carrying the three entity uuids', async () => {
+        it('returns a summary carrying the encounter and queue item uuids', async () => {
             const seeder = createSeeder();
             const seededEncounter = await seeder.seed(THERAPIST_UUID, ENCRYPTED_PATH, 65_000);
 
             expect(seededEncounter.getSummary()).toContain(seededEncounter.encounter.getUuid());
-            expect(seededEncounter.getSummary()).toContain(seededEncounter.patient.getUuid());
             expect(seededEncounter.getSummary()).toContain(seededEncounter.queueItem.getUuid());
         });
 
@@ -111,7 +92,6 @@ describe('EncounterSeeder', () => {
 
             await expect(seeder.seed(THERAPIST_UUID, ENCRYPTED_PATH, 65_000)).rejects.toThrow('db is locked');
 
-            expect(mockPatientRepo.persist).not.toHaveBeenCalled();
             expect(mockQueueItemRepo.persist).not.toHaveBeenCalled();
         });
     });
