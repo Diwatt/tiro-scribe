@@ -1,0 +1,184 @@
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
+import { CursorUnit } from '@/Entity/CursorUnit';
+import type { Encounter } from '@/Entity/Encounter';
+import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { StepKey } from '@/Entity/StepKey';
+import type { Transcription } from '@/Entity/Transcription';
+import { PipelineException } from '@/Exception';
+import { TimedText } from '@/InferenceModel/Asr';
+import { SpeakerId, type TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
+import { Vad } from '@/InferenceModel/Vad';
+import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { TherapistEnrollment } from '@/Service/TherapistEnrollment';
+import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
+import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
+import { EncounterDiarizer } from '../Diarize/EncounterDiarizer';
+import { EncounterDiarizerFactory } from '../Diarize/EncounterDiarizerFactory';
+import type { ReservedModels } from '../ModelLoading/ReservedModels';
+import type { Step } from './Step';
+import { VadStep } from './VadStep';
+
+/**
+ * SpeakerAttributionStep - the per-encounter diarization pass: ONE unit
+ * attributes every transcribed turn of the encounter (the diarization replays
+ * the encrypted recording once, so the unit is the whole encounter and the
+ * cursor moves 0 -> 1). It consumes the asr step's transcription row - only
+ * the speaker label and confidence of each turn move, the text, the bounds
+ * and the segment plan stay. Without an enrolled therapist the unit completes
+ * with every turn left unattributed: the attribution is a business feature,
+ * not a precondition of the transcript.
+ */
+export class SpeakerAttributionStep implements Step {
+    /** The artifact identity the diarization carries: changing the speaker
+     * model invalidates THIS step only - the asr output is never re-run. */
+    public static readonly MODEL_VERSION = 'speaker-campp@1.0.0';
+    /** [TO BE CALIBRATED ON DEVICE] the CAM++ encoder plus mel buffers. */
+    public static readonly CAMPP_ESTIMATED_RAM_BYTES = 96_000_000;
+    /** The unit holds the vad and the CAM++ models at once: their RAM adds up
+     * in the budget. */
+    public static readonly ESTIMATED_RAM_BYTES =
+        VadStep.ESTIMATED_RAM_BYTES + SpeakerAttributionStep.CAMPP_ESTIMATED_RAM_BYTES;
+
+    public readonly key = StepKey.SpeakerAttribution;
+    public readonly dependsOn: readonly StepKey[] = [StepKey.Asr];
+    public readonly cursorUnit = CursorUnit.ClipIndex;
+    public readonly modelVersion = SpeakerAttributionStep.MODEL_VERSION;
+    public readonly isCoveredByExistingTranscription = false;
+    public readonly needs: StepNeeds = new StepNeeds({
+        capabilities: [Vad.CAPABILITY, SpeakerId.CAPABILITY],
+        estimatedRamBytes: SpeakerAttributionStep.ESTIMATED_RAM_BYTES,
+        canUseAccelerator: false,
+    });
+
+    public constructor(
+        private readonly diarizerFactory: EncounterDiarizerFactory,
+        private readonly therapistEnrollment: TherapistEnrollment,
+        private readonly encounterRepository: EncounterRepository,
+        private readonly logger: AppLogger,
+    ) {}
+
+    public async hasPersistedOutput(encounterId: string): Promise<boolean> {
+        const transcription = await this.findTranscription(encounterId);
+
+        return transcription?.hasSpeakerAttribution() ?? false;
+    }
+
+    /** One unit per encounter: ready at cursor zero once the asr output
+     * exists, and never again past it. */
+    public async isUnitReady(encounterId: string, cursor: number): Promise<boolean> {
+        if (cursor !== 0) {
+            return false;
+        }
+
+        return this.encounterRepository.existsTranscriptionOf(encounterId);
+    }
+
+    public async runUnit(
+        encounterId: string,
+        cursor: number,
+        _target: ComputeTarget,
+        models: ReservedModels,
+        signal: AbortSignal,
+    ): Promise<number> {
+        if (signal.aborted) {
+            return cursor; // aborted before anything: the unit persists nothing
+        }
+        const encounter = await this.requireEncounter(encounterId);
+        const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
+        if (transcription == null) {
+            return cursor; // the asr output vanished under the item: nothing to attribute
+        }
+        const voiceReference = await this.therapistEnrollment.findVoiceReference();
+        if (voiceReference === null) {
+            this.logger.debug('[SpeakerAttributionStep] encounter left unattributed', {
+                encounterUuid: encounterId,
+                reason: 'no enrolled therapist',
+            });
+
+            return cursor + 1;
+        }
+
+        const encryptedPath = this.getEncryptedPathOf(encounter);
+        const diarizer = await this.diarizerFactory.create(models);
+        const attributedTurns = await this.attributeTurns(transcription, encryptedPath, voiceReference, diarizer);
+        await this.encounterRepository.applySpeakerAttribution(encounter, attributedTurns);
+
+        this.logger.debug('[SpeakerAttributionStep] encounter attributed', {
+            encounterUuid: encounterId,
+            nbTurns: attributedTurns.length,
+            nbTherapistTurns: attributedTurns.filter((turn) => turn.speakerLabel === EncounterDiarizer.THERAPIST)
+                .length,
+        });
+
+        return cursor + 1;
+    }
+
+    /** Nothing is held open across units: the diarizer lives for the one unit. */
+    public async releaseResources(): Promise<void> {
+        // no resource to release: the diarizer lives for the one unit
+    }
+
+    /** The attribution only: the turns go back to unattributed, the text and
+     * bounds stay - a replayed diarization never re-runs the asr. */
+    public async clearOutput(encounterId: string): Promise<void> {
+        await this.encounterRepository.resetSpeakerAttributionOf(encounterId);
+    }
+
+    private async attributeTurns(
+        transcription: Transcription,
+        encryptedPath: string,
+        voiceReference: TherapistVoiceReference,
+        diarizer: EncounterDiarizer,
+    ): Promise<SpeechTurn[]> {
+        const turns = transcription.getSpeechTurns();
+        const timedTexts: TimedText[] = turns.map((turn) => new TimedText(turn.startTime, turn.endTime, turn.text));
+        const attributedUnits = await diarizer.attributeSpeakers(timedTexts, encryptedPath, voiceReference);
+        if (attributedUnits.length !== turns.length) {
+            throw new PipelineException(
+                `The diarizer returned ${attributedUnits.length} labels for ${turns.length} turns of the encounter`,
+            );
+        }
+
+        return turns.map((turn, index) => {
+            const attributed = attributedUnits[index];
+
+            return SpeechTurn.withAttributionOf(turn, attributed.speakerLabel, attributed.speakerConfidence);
+        });
+    }
+
+    private async requireEncounter(encounterId: string): Promise<Encounter> {
+        const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
+        if (encounter == null) {
+            throw new PipelineException(`The speaker attribution step found no encounter ${encounterId}`);
+        }
+
+        return encounter;
+    }
+
+    private getEncryptedPathOf(encounter: Encounter): string {
+        const encryptedPath = encounter.getEncryptedAudioPaths()[0];
+        if (encryptedPath == null || encryptedPath === '') {
+            throw new PipelineException(`The encounter ${encounter.getUuid()} carries no encrypted audio path`);
+        }
+
+        return encryptedPath;
+    }
+
+    private async findTranscription(encounterId: string): Promise<Transcription | null> {
+        const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
+
+        return encounter == null ? null : this.encounterRepository.findTranscriptionOf(encounter);
+    }
+}
+
+Container.register(
+    SpeakerAttributionStep,
+    () =>
+        new SpeakerAttributionStep(
+            Container.get(EncounterDiarizerFactory),
+            Container.get(TherapistEnrollment),
+            Container.get(EncounterRepository),
+            Container.get(AppLogger),
+        ),
+);
