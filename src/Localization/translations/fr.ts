@@ -238,6 +238,11 @@ const fr: Translation = {
     },
     backgroundExecution: {
         remainingEncounters: '{count} séances restantes',
+        permissionTitle: 'Suivre la transcription en arrière-plan',
+        permissionBody:
+            "Tiro Scribe affiche une notification discrète pendant la transcription d'une séance lorsque l'application est en arrière-plan. Aucune donnée clinique n'y apparaît.",
+        permissionAllow: 'Autoriser les notifications',
+        permissionLater: 'Plus tard',
     },
     homeScreen: {
         title: 'Séances',

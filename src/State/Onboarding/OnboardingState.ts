@@ -1,24 +1,29 @@
-/**
- * OnboardingState – ViewModel for the onboarding wizard. Orchestrates flow via Entity (Therapist),
- * Database (MikroORM), and Service (VoiceCalibrator). Manages observables and RecoveryKit (UI-bound).
- */
-
 import { computed, type ObservableComputed, observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity/Therapist';
 import { type AccountCreationResult, AccountState } from './AccountState';
+import { NotificationPermissionState } from './NotificationPermissionState';
+import { OnboardingStep, type PendingTherapistProvider } from './OnboardingStep';
 import { ProfileState } from './ProfileState';
 import { RecoveryState } from './RecoveryState';
-import { OnboardingStep, type PendingPasswordProvider, type PendingTherapistProvider } from './OnboardingStep';
 import { VoiceState } from './VoiceState';
 
 /** Re-export for consumers. */
-export type { OnboardingStep, PendingPasswordProvider, PendingTherapistProvider, ValidationResult } from './OnboardingStep';
+export type {
+    OnboardingStep,
+    PendingPasswordProvider,
+    PendingTherapistProvider,
+    ValidationResult,
+} from './OnboardingStep';
 
 /** Number of steps in the onboarding wizard (progress UI). */
 export const ONBOARDING_STEPS = Object.keys(OnboardingStep).length / 2; // enum has both keys and values
 
+/**
+ * OnboardingState – ViewModel for the onboarding wizard. Orchestrates flow via Entity (Therapist),
+ * Database (MikroORM), and Service (VoiceCalibrator). Manages observables and RecoveryKit (UI-bound).
+ */
 export class OnboardingState implements PendingTherapistProvider {
     public readonly step = observable<OnboardingStep>(OnboardingStep.Account);
 
@@ -34,10 +39,11 @@ export class OnboardingState implements PendingTherapistProvider {
         public readonly profile: ProfileState,
         public readonly voice: VoiceState,
         public readonly recovery: RecoveryState,
+        public readonly notificationPermission: NotificationPermissionState,
         private readonly logger: AppLogger,
     ) {
         // aggregate values that depend on all children
-        const children = [this.account, this.profile, this.voice, this.recovery] as const;
+        const children = [this.account, this.profile, this.voice, this.recovery, this.notificationPermission] as const;
         this.error = computed(() => {
             for (const s of children) {
                 const e = s.error.get();
@@ -71,7 +77,8 @@ export class OnboardingState implements PendingTherapistProvider {
         this.logger.debug('[OnboardingState] goToStep', { step, stepBefore: this.step.get() });
         this.step.set(step);
         if (step === OnboardingStep.Voice) {
-            this.voice.checkPermission().catch(() => {});
+            // VoiceState handles permission errors itself
+            void this.voice.checkPermission();
             this.voice.ensureSpeakerModel().catch(() => {
                 // swallow; voice state already updates global activity status
             });
@@ -87,6 +94,7 @@ export class OnboardingState implements PendingTherapistProvider {
         this.profile.reset();
         this.voice.reset();
         this.recovery.reset();
+        this.notificationPermission.reset();
     }
 
     public handleAccountSuccess(result: AccountCreationResult): void {
@@ -94,7 +102,8 @@ export class OnboardingState implements PendingTherapistProvider {
         this.pendingPassword.set(result.password);
         this.recovery.recoveryCode.set(result.recoveryCode);
         this.step.set(OnboardingStep.Voice);
-        this.voice.checkPermission().catch(() => {});
+        // VoiceState handles permission errors itself
+        void this.voice.checkPermission();
         this.voice.ensureSpeakerModel().catch(() => {
             // errors are surfaced by the voice state itself
         });
@@ -124,7 +133,8 @@ Container.register(OnboardingState, () => {
     const profile = Container.get(ProfileState);
     const voice = Container.get(VoiceState);
     const recovery = Container.get(RecoveryState);
+    const notificationPermission = Container.get(NotificationPermissionState);
 
     // sub‑states are already wired by the OnboardingState constructor
-    return new OnboardingState(account, profile, voice, recovery, logger);
+    return new OnboardingState(account, profile, voice, recovery, notificationPermission, logger);
 });

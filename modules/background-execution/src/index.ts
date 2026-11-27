@@ -3,6 +3,7 @@ export type {
     ExecutionRequestOptions,
     GrantProgress,
     NativeBackgroundExecution,
+    NotificationPermissionResponse,
     Release,
     ReleasedEventPayload,
     ReleaseListener,

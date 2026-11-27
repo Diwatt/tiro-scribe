@@ -91,6 +91,13 @@ public class BackgroundExecutionModule: Module {
                 self.continuedProcessing.release()
             }
         }
+
+        /// No runtime posting-notification dialog exists on iOS: the port
+        /// answers refused without opening anything, matching the Android
+        /// method name (the JS contract is shared).
+        AsyncFunction("requestNotificationPermission") { (promise: Promise) in
+            promise.resolve(["granted": false])
+        }
     }
 
     func emitReleased(cause: String, reason: String) {

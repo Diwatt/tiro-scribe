@@ -432,6 +432,14 @@ type RootTranslation = {
     backgroundExecution: {
         /** {count} encounters remaining */
         remainingEncounters: RequiredParams<'count'>;
+        /** Track transcription in the background */
+        permissionTitle: string;
+        /** Tiro Scribe shows a discreet notification while transcribing a session in the background. No clinical data is ever displayed. */
+        permissionBody: string;
+        /** Allow notifications */
+        permissionAllow: string;
+        /** Later */
+        permissionLater: string;
     };
     homeScreen: {
         /** Encounters */
@@ -1405,6 +1413,14 @@ export type TranslationFunctions = {
     backgroundExecution: {
         /** {count} encounters remaining */
         remainingEncounters: (arg: { count: unknown }) => LocalizedString;
+        /** Track transcription in the background */
+        permissionTitle: () => LocalizedString;
+        /** Tiro Scribe shows a discreet notification while transcribing a session in the background. No clinical data is ever displayed. */
+        permissionBody: () => LocalizedString;
+        /** Allow notifications */
+        permissionAllow: () => LocalizedString;
+        /** Later */
+        permissionLater: () => LocalizedString;
     };
     homeScreen: {
         /** Encounters */

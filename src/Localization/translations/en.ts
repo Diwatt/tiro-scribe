@@ -238,6 +238,11 @@ const en: BaseTranslation = {
     },
     backgroundExecution: {
         remainingEncounters: '{count} encounters remaining',
+        permissionTitle: 'Track transcription in the background',
+        permissionBody:
+            'Tiro Scribe shows a discreet notification while transcribing a session in the background. No clinical data is ever displayed.',
+        permissionAllow: 'Allow notifications',
+        permissionLater: 'Later',
     },
     homeScreen: {
         title: 'Encounters',

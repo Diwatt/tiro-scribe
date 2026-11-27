@@ -8,6 +8,7 @@ describe('ExecutionGrant', () => {
             request: jest.fn(async () => undefined),
             updateProgress: jest.fn(async () => undefined),
             release: jest.fn(async () => undefined),
+            requestNotificationPermission: jest.fn(async () => ({ granted: false })),
             addListener: jest.fn((_event: 'released', listener: (payload: ReleasedEventPayload) => void) => {
                 releasedListeners.push(listener);
 

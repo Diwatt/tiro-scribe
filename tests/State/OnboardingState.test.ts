@@ -5,7 +5,17 @@ jest.mock('@legendapp/state', () => jest.requireActual('../stubs/LegendAppStateS
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 jest.mock('expo-print', () => ({ printToFileAsync: jest.fn() }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
+jest.mock('expo-modules-core', () => ({
+    ...jest.requireActual('expo-modules-core'),
+    requireNativeModule: () => mockBackgroundExecutionModule,
+}));
+
+const mockBackgroundExecutionModule = {
+    requestNotificationPermission: jest.fn(async () => ({ granted: false })),
+} as unknown as import('background-execution').NativeBackgroundExecution;
+
 import { Container } from '@/Core/Container';
+import type { Therapist } from '@/Entity/Therapist';
 import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { Localization } from '@/Localization';
@@ -59,6 +69,26 @@ describe('OnboardingState', () => {
 
         expect(state.voice.isSpeakerModelDownloading.get()).toBe(true);
         expect(Container.get(GlobalActivityStatus).getStatus()).toBe(ActivityStatus.Pending);
+    });
+
+    it('checks the microphone permission when entering the voice step', () => {
+        const state = Container.get(OnboardingState);
+        const checkPermission = jest.spyOn(state.voice, 'checkPermission').mockResolvedValue(undefined);
+
+        state.goToStep(OnboardingStep.Voice);
+
+        expect(checkPermission).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks the microphone permission when the account is created', () => {
+        const state = Container.get(OnboardingState);
+        const checkPermission = jest.spyOn(state.voice, 'checkPermission').mockResolvedValue(undefined);
+        const result = { therapist: {} as unknown as Therapist, recoveryCode: 'recovery-code', password: 'password' };
+
+        state.handleAccountSuccess(result);
+
+        expect(state.step.get()).toBe(OnboardingStep.Voice);
+        expect(checkPermission).toHaveBeenCalledTimes(1);
     });
 
     it('marks the speaker model ready when the download completes', async () => {
