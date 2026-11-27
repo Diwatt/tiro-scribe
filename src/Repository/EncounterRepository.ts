@@ -213,6 +213,25 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         });
     }
 
+    /** Points the encounter at its attached patient on the unit's fork: the
+     * link never overwrites a patient the encounter already carries. */
+    public async attachPatient(encounter: Encounter, patientUuid: string): Promise<void> {
+        await this.runWrite(async (entityManager) => {
+            const row = await entityManager.findOne(Encounter, { uuid: encounter.getUuid() });
+            if (row == null) {
+                throw new PipelineException(
+                    `The patient attachment found no encounter ${encounter.getUuid()}`,
+                );
+            }
+            if (row.getPatientId() !== null) {
+                return;
+            }
+            row.setPatientId(patientUuid);
+            entityManager.persist(row);
+            await entityManager.flush();
+        });
+    }
+
     private async ensureExists(encounter: Encounter): Promise<void> {
         if (!(await this.exists(encounter.getUuid()))) {
             throw new EncounterNotFound(encounter.getUuid());
