@@ -1,6 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { SecureRecorder } from 'secure-recorder';
+import type { Release } from 'background-execution';
 import { AppLogger } from '@/Core/AppLogger';
 import { BuildStamp } from '@/Core/BuildStamp';
 import { Container } from '@/Core/Container';
@@ -321,17 +322,19 @@ export class ScenarioRunner {
             const feed = Container.get(ProcessingKeepAlive);
             let sawGrantOpened = false;
             let sawGrantClosed = false;
+            let lastRelease: Release | null = null;
             let nbUnitsInBackground = 0;
             const unsubscribers = [
                 feed.onGrantOpened(() => {
                     sawGrantOpened = true;
                 }),
-                feed.onGrantClosing(() => {
+                feed.onGrantClosing((release) => {
                     sawGrantClosed = true;
+                    lastRelease = release;
                 }),
                 lifecycle.onProcessingFinished((nbUnits) => {
                     // the units finished since the grant opened count for the
-                    // background proof, the settling tail included: the release
+                    // background proof, the finalizing tail included: the release
                     // lands between the last unit's write and the pass end, so
                     // gating on the open flip would drop the pass's own units.
                     // The system (agent-device, dumpsys) holds the app-state
@@ -341,6 +344,13 @@ export class ScenarioRunner {
                     }
                 }),
             ];
+            const grantClosedDetail = (): string => {
+                if (!sawGrantClosed || lastRelease == null) {
+                    return 'still open';
+                }
+
+                return `the grant closed once the queue was out of work (cause ${lastRelease.cause}, reason ${lastRelease.reason})`;
+            };
             try {
                 const fixture = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_FAST);
                 await this.waitForDaemonFlip('the grant to open', () => sawGrantOpened);
@@ -377,11 +387,7 @@ export class ScenarioRunner {
                         nbUnitsInBackground >= ScenarioRunner.MIN_UNITS_IN_BACKGROUND,
                         `${nbUnitsInBackground} units finished while the app was backgrounded`,
                     ),
-                    new AssertionResult(
-                        'daemonGrantClosed',
-                        sawGrantClosed,
-                        sawGrantClosed ? 'the grant closed once the queue was out of work' : 'still open',
-                    ),
+                    new AssertionResult('daemonGrantClosed', sawGrantClosed, grantClosedDetail()),
                 ];
             } finally {
                 for (const unsubscribe of unsubscribers) {
@@ -486,11 +492,19 @@ export class ScenarioRunner {
     }
 
     /** Persists the granted background-processing periods the lifecycle
-     * closed during this run: the source, the duration and the units finished
-     * inside each. */
+     * closed during this run: the open and close events (timestamps, source,
+     * exact release cause) plus the duration and the units finished inside
+     * each. */
     private writeGrantPeriodMetrics(runDirectory: ScenarioRunDirectory): void {
         const platform = Platform.OS;
         for (const report of this.grantPeriodJournal.clearReports()) {
+            runDirectory.recordMetric('background_grant_opened', report.openedAtMs, 'ms', { platform, source: report.source });
+            runDirectory.recordMetric('background_grant_closed', report.closedAtMs, 'ms', {
+                platform,
+                source: report.source,
+                cause: report.release.cause,
+                reason: report.release.reason,
+            });
             const labels = { platform, source: report.source };
             runDirectory.recordMetric('background_grant_ms', report.durationMs, 'ms', labels);
             runDirectory.recordMetric('background_grant_units', report.nbUnits, 'count', labels);
