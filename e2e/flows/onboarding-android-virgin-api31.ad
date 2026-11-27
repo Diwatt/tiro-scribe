@@ -1,0 +1,32 @@
+context platform=android timeout=900000 retries=1
+# Disposable onboarding replay for a virgin AVD below API 33: the
+# POST_NOTIFICATIONS card never shows up (isEligible is false below API 33)
+# and the microphone runtime permission is pre-granted by adb (no system
+# dialog in between). The master password comes from ${UNLOCK_SECRET},
+# injected by the npm script from .agents/secrets.env - it is never typed
+# by hand and never written here.
+open com.tiroscribe.app --relaunch
+# First launch lands on the welcome screen; any relaunch before the wizard
+# finished lands on the orphaned-vault reset. The replay tolerates both by
+# starting from the reset: it exists on a virgin AVD too (the boot creates
+# the unfinished vault as soon as the app loads once).
+wait text "Reset and start setup" 180000
+press 'role="button" label="Reset and start setup" || label="Reset and start setup"'
+wait text "Erase permanently" 30000
+press 'role="button" label="Erase permanently" || label="Erase permanently"'
+wait text "Get started" 60000
+press 'role="button" label="Get started" || label="Get started"'
+wait text "Master password" 30000
+fill 'role="text-field" label="Email" || label="Email"' 'bench@local.test'
+fill 'role="text-field" label="Master password" || label="Master password"' "${UNLOCK_SECRET}"
+fill 'role="text-field" label="Confirmation" || label="Confirmation"' "${UNLOCK_SECRET}"
+press 'role="button" label="Create my vault" || label="Create my vault"'
+# The voice step goes straight to the speaker model download, then to
+# calibration: wait the download out through its status text.
+wait absent 'role="text" label="Downloading speaker identification model…"' 600000
+press 'role="button" label="Start calibration" || label="Start calibration"'
+wait text "I stored it somewhere safe" 300000
+press 'role="checkbox" label="I stored it somewhere safe" || label="I stored it somewhere safe"'
+press 'role="button" label="Continue" || label="Continue"'
+wait text "Start an encounter" 120000
+close
