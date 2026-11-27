@@ -139,6 +139,33 @@ describe('Transcription', () => {
             expect(turns.map((turn) => turn.text)).toEqual(['first', 'second']);
         });
 
+        it('re-reads plain JSON turns and moves their speaker fields through the statics', () => {
+            const stored = new Transcription({
+                encounterId: '',
+                modelName: '',
+                modelVersion: '',
+                speechTurns: JSON.parse(
+                    JSON.stringify([
+                        new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 0),
+                        new SpeechTurn('turn-2', 1200, 2500, 'second', 'unattributed', 0.4, 'fr', 0.85, 1),
+                    ]),
+                ),
+            });
+
+            stored.applySpeakerAttribution([
+                SpeechTurn.withAttributionOf(stored.getSpeechTurns()[0], 'therapist', 1),
+                SpeechTurn.withAttributionOf(stored.getSpeechTurns()[1], 'patient', 0.5),
+            ]);
+
+            const turns = stored.getSpeechTurns();
+            expect(turns.map((turn) => turn.speakerLabel)).toEqual(['therapist', 'patient']);
+            expect(turns.map((turn) => turn.confidence)).toEqual([0.9, 0.4]);
+            stored.resetSpeakerAttribution();
+            const resetTurns = stored.getSpeechTurns();
+            expect(resetTurns.map((turn) => turn.speakerConfidence)).toEqual([null, null]);
+            expect(resetTurns.map((turn) => turn.text)).toEqual(['first', 'second']);
+        });
+
         it('hasSpeakerAttribution follows the attribution state', () => {
             const unattributed = new Transcription({
                 speechTurns: [new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 0)],

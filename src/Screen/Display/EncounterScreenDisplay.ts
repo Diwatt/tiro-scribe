@@ -22,9 +22,14 @@ dayjs.extend(duration);
  * until prosody lands). The React components stay dumb.
  */
 export class EncounterScreenDisplay {
-    /** Display threshold only: an attribution labelled below it shows a doubt
-     * mark on the speaker, the stored confidence never changes. */
-    public static readonly UNCERTAIN_ATTRIBUTION_BELOW = 0.5;
+    /** Display thresholds only: a diluted speaker confidence (a turn straddling
+     * two speakers, or carrying a deduced label) and a mean token probability
+     * below the transcription threshold show a doubt mark on the turn, the
+     * stored values never change. */
+    public static readonly UNCERTAIN_SPEAKER_BELOW = 0.9;
+    /** [TO BE CALIBRATED ON DEVICE] the mean token probability the decoder
+     * measured: a broken loop already forces 0.2 at the source. */
+    public static readonly UNCERTAIN_TRANSCRIPTION_BELOW = 0.6;
 
     private static readonly THERAPIST_LABEL = 'therapist';
 
@@ -58,7 +63,7 @@ export class EncounterScreenDisplay {
                 speechTurn.text,
                 this.formatTurnTime(speechTurn.startTime),
                 TurnTiming.NONE,
-                this.isAttributionUncertain(speechTurn),
+                this.isUncertain(speechTurn),
             );
         });
     }
@@ -116,11 +121,15 @@ export class EncounterScreenDisplay {
         return encounter.patient();
     }
 
-    private isAttributionUncertain(speechTurn: SpeechTurn): boolean {
-        return (
+    /** A turn reads doubtful when its speaker is diluted below the speaker
+     * threshold or when the ASR measured the words themselves below the
+     * transcription threshold: the same doubt mark carries both ([mot ?]). */
+    private isUncertain(speechTurn: SpeechTurn): boolean {
+        const isSpeakerUncertain =
             speechTurn.speakerConfidence !== null &&
-            speechTurn.speakerConfidence < EncounterScreenDisplay.UNCERTAIN_ATTRIBUTION_BELOW
-        );
+            speechTurn.speakerConfidence < EncounterScreenDisplay.UNCERTAIN_SPEAKER_BELOW;
+
+        return isSpeakerUncertain || speechTurn.confidence < EncounterScreenDisplay.UNCERTAIN_TRANSCRIPTION_BELOW;
     }
 }
 
