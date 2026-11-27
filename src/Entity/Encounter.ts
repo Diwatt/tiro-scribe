@@ -1,19 +1,21 @@
 /**
  * Encounter entity: metadata only. Transcript and prosody live in Transcription / ProsodyMetrics.
- * Patients live in Patient entity (join on encounterId): biocode from local processing, serverPatientUuid from server recognition. No names.
+ * The attached patient lives in Patient entity (patientId, set by the diarization matching):
+ * biocode identity shared across sessions. No names.
  * isIncognito (Bunker): when true, transcript is stored encrypted on the server.
  */
 
 import { defineEntity, p } from '@mikro-orm/core';
-import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { EncounterStatus } from './EncounterStatus';
+import { Patient } from './Patient';
 import { Therapist } from './Therapist';
 import type { Transcription } from './Transcription';
-import { EncounterStatus } from './EncounterStatus';
 
 dayjs.extend(utc);
 
@@ -24,16 +26,28 @@ const EncounterSchema = defineEntity({
     tableName: 'encounters',
     repository: () => EncounterRepository,
     properties: {
-        uuid: p.uuid().length(36).primary().onCreate(() => uuidv4()),
+        uuid: p
+            .uuid()
+            .length(36)
+            .primary()
+            .onCreate(() => uuidv4()),
         /** UTC, stored as ISO string; use dayjs in UTC mode. */
-        createdAt: p.type(DayjsType).index().onCreate(() => dayjs.utc()),
+        createdAt: p
+            .type(DayjsType)
+            .index()
+            .onCreate(() => dayjs.utc()),
         /** File paths to encrypted audio chunks. */
         encryptedAudioPaths: p.json<string[]>().onCreate(() => []),
         /** Incognito (Bunker): when true, transcript is stored encrypted on the server. */
         isIncognito: p.boolean().default(false).index(),
         /** Imposed transcript language (BCP-47-ish tag); prefilled from the therapist default. */
         languageTag: p.string().default('fr'),
-        status: p.enum(() => EncounterStatus).default(EncounterStatus.Recording).index(),
+        /** The patient the diarization attached this encounter to (null while no biocode matched or was extracted). */
+        patientId: p.manyToOne(Patient).nullable().deleteRule('set null').mapToPk(),
+        status: p
+            .enum(() => EncounterStatus)
+            .default(EncounterStatus.Recording)
+            .index(),
         /** UTC when this encounter was synced to cloud (null = not synced). */
         syncedAt: p.type(DayjsType).nullable(),
         /** References Therapist (UUID). Real column for REFERENCES constraint. */
@@ -41,7 +55,11 @@ const EncounterSchema = defineEntity({
         /** Duration in milliseconds (whole number). */
         totalDuration: p.integer().default(0),
         /** UTC, stored as ISO string; use dayjs in UTC mode. */
-        updatedAt: p.type(DayjsType).index().onCreate(() => dayjs.utc()).onUpdate(() => dayjs.utc()),
+        updatedAt: p
+            .type(DayjsType)
+            .index()
+            .onCreate(() => dayjs.utc())
+            .onUpdate(() => dayjs.utc()),
     },
 });
 
@@ -56,6 +74,7 @@ export class Encounter extends EncounterSchema.class {
         this.encryptedAudioPaths = data.encryptedAudioPaths ?? [];
         this.isIncognito = data.isIncognito ?? false;
         this.languageTag = data.languageTag ?? Encounter.DEFAULT_LANGUAGE_TAG;
+        this.patientId = data.patientId ?? null;
         this.status = data.status ?? EncounterStatus.Recording;
         this.syncedAt = data.syncedAt ?? null;
         this.therapistId = data.therapistId ?? '';
@@ -104,6 +123,10 @@ export class Encounter extends EncounterSchema.class {
         return this.languageTag;
     }
 
+    public getPatientId(): string | null {
+        return this.patientId ?? null;
+    }
+
     public getStatus(): EncounterStatus {
         return this.status;
     }
@@ -146,6 +169,10 @@ export class Encounter extends EncounterSchema.class {
 
     public setLanguageTag(value: string): void {
         this.languageTag = value;
+    }
+
+    public setPatientId(value: string | null): void {
+        this.patientId = value;
     }
 
     public setStatus(value: EncounterStatus): void {

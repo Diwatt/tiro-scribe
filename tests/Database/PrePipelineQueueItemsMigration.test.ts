@@ -52,7 +52,7 @@ const describePrePipelineBase = async () => {
     const reference = await createOrm(ENTITY_CLASSES);
     await reference.schema.create();
     const parents = await reference.em.execute(
-        `select name, sql from sqlite_master where type = 'table' and name in ('therapists', 'encounters', 'transcriptions') and sql is not null`,
+        `select name, sql from sqlite_master where type = 'table' and name in ('therapists', 'patients', 'encounters', 'transcriptions') and sql is not null`,
     );
     await reference.close(true);
 

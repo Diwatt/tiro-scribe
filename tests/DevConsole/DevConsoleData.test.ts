@@ -81,14 +81,13 @@ describe('AudioEncryptionResult', () => {
 });
 
 describe('SeededEncounter', () => {
-    it('summarizes the three seeded uuids', () => {
+    it('summarizes the seeded encounter and queue item uuids', () => {
         const seededEncounter = new SeededEncounter(
             { getUuid: () => 'encounter-1' } as never,
-            { getUuid: () => 'patient-1' } as never,
             { getUuid: () => 'queue-item-1' } as never,
         );
 
-        expect(seededEncounter.getSummary()).toBe('encounter=encounter-1 patient=patient-1 queueItem=queue-item-1');
+        expect(seededEncounter.getSummary()).toBe('encounter=encounter-1 queueItem=queue-item-1');
     });
 });
 
