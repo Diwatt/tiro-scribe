@@ -34,7 +34,7 @@ export function EncounterTranscriptTab({ lines }: Props): React.JSX.Element {
                         ? LL.encounterDetail.paceFast({ rate: pace.wordsPerMinute })
                         : LL.encounterDetail.paceSlow({ rate: pace.wordsPerMinute })
                     : null;
-                const doubtMark = line.isAttributionUncertain ? <Text style={STYLES.doubt}>?</Text> : null;
+                const doubtMark = line.isUncertain ? <Text style={STYLES.doubt}>?</Text> : null;
 
                 return (
                     <View key={line.id}>
