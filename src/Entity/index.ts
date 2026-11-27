@@ -24,16 +24,25 @@ export const ENTITY_CLASSES: Options['entities'] = [
     AsrSegment,
 ];
 
+export { CursorUnit } from './CursorUnit';
 export { DetectedSpeakerProfile } from './DetectedSpeakerProfile';
-
-export { VoiceFrame } from './ProsodyMetrics';
-export { SpeechTurn } from './Transcription';
 export { DownloadQueueStatus } from './DownloadQueueStatus';
 export { EncounterStatus } from './EncounterStatus';
 export { EntityType } from './EntityType';
 export { ExecutionMode } from './ExecutionMode';
-export { CursorUnit } from './CursorUnit';
 export { PipelineStage } from './PipelineStage';
-export { StepKey } from './StepKey';
+export { VoiceFrame } from './ProsodyMetrics';
 export { QueueItemStatus } from './QueueItemStatus';
-export { AsrSegment, DownloadQueue, Encounter, Patient, ProsodyMetrics, QueueItem, SpokenPhrase, Therapist, Transcription };
+export { SpeechTurn } from './SpeechTurn';
+export { StepKey } from './StepKey';
+export {
+    AsrSegment,
+    DownloadQueue,
+    Encounter,
+    Patient,
+    ProsodyMetrics,
+    QueueItem,
+    SpokenPhrase,
+    Therapist,
+    Transcription,
+};

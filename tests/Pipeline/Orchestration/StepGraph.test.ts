@@ -81,4 +81,53 @@ describe('StepGraph', () => {
         expect(graph.getStep(StepKey.Vad)?.modelVersion).toBe('fake@1');
         expect(graph.getStep(StepKey.Asr)).toBeUndefined();
     });
+
+    describe('the shipped graph', () => {
+        const shippedGraph = (): StepGraph =>
+            new StepGraph(
+                graphOf([
+                    [StepKey.Vad, []],
+                    [StepKey.Segmenting, [StepKey.Vad]],
+                    [StepKey.Asr, [StepKey.Segmenting]],
+                    [StepKey.SpeakerAttribution, [StepKey.Asr]],
+                ]),
+            );
+
+        it('orders vad -> segmenting -> asr -> speaker-attribution whatever the declaration order', () => {
+            const graph = new StepGraph(
+                graphOf([
+                    [StepKey.SpeakerAttribution, [StepKey.Asr]],
+                    [StepKey.Vad, []],
+                    [StepKey.Asr, [StepKey.Segmenting]],
+                    [StepKey.Segmenting, [StepKey.Vad]],
+                ]),
+            );
+
+            expect(graph.getSteps().map((step) => step.key)).toEqual([
+                StepKey.Vad,
+                StepKey.Segmenting,
+                StepKey.Asr,
+                StepKey.SpeakerAttribution,
+            ]);
+        });
+
+        it('a speaker model change rewinds the attribution only: the asr output stays', () => {
+            expect(shippedGraph().computeStepsToReset(StepKey.SpeakerAttribution)).toEqual([
+                StepKey.SpeakerAttribution,
+            ]);
+        });
+
+        it('an asr model change rewinds the attribution with it', () => {
+            expect(shippedGraph().computeStepsToReset(StepKey.Asr)).toEqual([StepKey.Asr, StepKey.SpeakerAttribution]);
+        });
+
+        it('a vad change rewinds every downstream step', () => {
+            expect(shippedGraph().computeStepsToReset(StepKey.Vad)).toEqual([
+                StepKey.Vad,
+                StepKey.Segmenting,
+                StepKey.Asr,
+                StepKey.SpeakerAttribution,
+            ]);
+        });
+    });
 });
