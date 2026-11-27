@@ -1,4 +1,5 @@
 import { RecentMark, Speaker } from '@/Components/Kit';
+import { SpeechTurn } from '@/Entity';
 import {
     EncounterPreview,
     EncounterVoice,
@@ -13,6 +14,8 @@ import {
     RejectedMeasureKind,
     ShiftDirection,
     ShiftedMeasure,
+    SpeakerTalk,
+    SpeakerTalkTimeline,
     TranscriptLine,
     TranscriptSegment,
     TurnCue,
@@ -26,6 +29,7 @@ import {
 /** Hard-coded placeholder encounter for the screens, until real transcripts and voice measures are wired. Invented content. */
 export class EncounterSample {
     public static readonly DURATION_MINUTES = 52;
+    public static readonly DURATION_MS = EncounterSample.DURATION_MINUTES * SpeakerTalk.MS_PER_MINUTE;
     public static readonly ID = 'sample';
     public static readonly PATIENT_NAME = 'Subject Lotus';
     public static readonly TITLE = 'Wednesday 4 Nov. · 10:30';
@@ -98,6 +102,24 @@ export class EncounterSample {
             new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 4900), new PaceNote(PaceKind.Slow, 96)),
         ),
     ];
+
+    public static readonly TURNS: readonly SpeechTurn[] = [
+        new SpeechTurn('sample-turn-0', 134_000, 138_500, 'How has the week been since last time?', 'therapist', 0.9),
+        new SpeechTurn('sample-turn-1', 140_000, 152_500, 'Rather better. I sleep a little more, I wake up less at night.', 'patient', 0.9),
+        new SpeechTurn('sample-turn-2', 161_000, 164_000, 'What changed, in your view?', 'therapist', 0.9),
+        new SpeechTurn('sample-turn-3', 165_000, 216_000, 'I went back to work, mornings only. It makes me get up. And in the evening I am tired, so I stay off my phone.', 'patient', 0.9),
+        new SpeechTurn('sample-turn-4', 220_000, 228_500, 'And at the weekend, do you see people?', 'therapist', 0.9),
+        new SpeechTurn('sample-turn-5', 229_000, 240_000, 'The weekend is the same, I see people.', 'patient', 0.9),
+        new SpeechTurn('sample-turn-6', 246_000, 252_000, 'And with your sister, could you talk again?', 'therapist', 0.9),
+        new SpeechTurn('sample-turn-7', 1_456_000, 1_512_000, 'We met on Sunday, it was tense. I left early.', 'patient', 0.9),
+        new SpeechTurn('sample-turn-8', 1_516_000, 1_522_500, 'What made it tense?', 'therapist', 0.9),
+        new SpeechTurn('sample-turn-9', 2_620_000, 2_745_000, 'She asked about work again. I did not want to explain, I changed the subject and we stopped there.', 'patient', 0.9),
+    ];
+
+    public static readonly TIMELINE: SpeakerTalkTimeline = SpeakerTalkTimeline.of(
+        EncounterSample.TURNS,
+        EncounterSample.DURATION_MS,
+    );
 
     public static readonly VOICE: EncounterVoice = new EncounterVoice(
         new HabitStatus(8, 24, true),

@@ -2,15 +2,26 @@ import type React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { CueDivider, PauseMark, TranscriptEntry } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import { DecimalLabel, PaceKind, TranscriptLine, type TurnCue, TurnCueKind } from '@/Screen/Display';
+import {
+    DecimalLabel,
+    PaceKind,
+    type PaceNote,
+    type SpeakerTalkTimeline,
+    TranscriptLine,
+    type TranscriptSegment,
+    type TurnCue,
+    TurnCueKind,
+} from '@/Screen/Display';
 import { PaperInk } from '@/theme/PaperInk';
+import { SpeakerTimelineBar } from './SpeakerTimelineBar';
 
 interface Props {
-    lines: ReadonlyArray<TranscriptLine>;
+    lines: readonly TranscriptLine[];
+    timeline: SpeakerTalkTimeline;
 }
 
 /** Transcript with timing cues only: response delays, long silences, overlaps and out-of-range pace. */
-export function EncounterTranscriptTab({ lines }: Props): React.JSX.Element {
+export function EncounterTranscriptTab({ lines, timeline }: Props): React.JSX.Element {
     const { LL, locale } = useLocalization();
     const cueLabel = (cue: TurnCue): string => {
         const seconds = DecimalLabel.formatSeconds(cue.durationMs, locale);
@@ -26,15 +37,10 @@ export function EncounterTranscriptTab({ lines }: Props): React.JSX.Element {
 
     return (
         <View style={STYLES.list}>
+            <SpeakerTimelineBar timeline={timeline} />
             <Text style={STYLES.note}>{LL.encounterDetail.timingNote()}</Text>
             {lines.map((line, index) => {
                 const { cue, pace, isInterrupted } = line.timing;
-                const paceLabel = pace
-                    ? pace.kind === PaceKind.Fast
-                        ? LL.encounterDetail.paceFast({ rate: pace.wordsPerMinute })
-                        : LL.encounterDetail.paceSlow({ rate: pace.wordsPerMinute })
-                    : null;
-                const doubtMark = line.isUncertain ? <Text style={STYLES.doubt}>?</Text> : null;
 
                 return (
                     <View key={line.id}>
@@ -52,41 +58,73 @@ export function EncounterTranscriptTab({ lines }: Props): React.JSX.Element {
                             time={line.time}
                             isFirstOfGroup={TranscriptLine.isFirstOfGroup(lines, index)}
                             isLastOfGroup={TranscriptLine.isLastOfGroup(lines, index)}
-                            headerAccessory={
-                                doubtMark || paceLabel ? (
-                                    <>
-                                        {doubtMark}
-                                        {paceLabel ? <Text style={STYLES.pace}>{paceLabel}</Text> : null}
-                                    </>
-                                ) : null
-                            }
-                            content={
-                                <>
-                                    {line.segments.map((segment, segmentIndex) =>
-                                        segment.isPause() ? (
-                                            <PauseMark
-                                                // biome-ignore lint/suspicious/noArrayIndexKey: segments keep their reading order
-                                                key={segmentIndex}
-                                                label={LL.encounterDetail.pauseShort({
-                                                    seconds: DecimalLabel.formatSeconds(segment.durationMs, locale),
-                                                })}
-                                                accessibilityLabel={LL.encounterDetail.pauseLong({
-                                                    seconds: DecimalLabel.formatSeconds(segment.durationMs, locale),
-                                                })}
-                                            />
-                                        ) : (
-                                            // biome-ignore lint/suspicious/noArrayIndexKey: segments keep their reading order
-                                            <Text key={segmentIndex}>{`${segmentIndex ? ' ' : ''}${segment.text} `}</Text>
-                                        ),
-                                    )}
-                                    {isInterrupted ? <Text style={STYLES.cut}>…</Text> : null}
-                                </>
-                            }
+                            headerAccessory={<TurnAccessory isUncertain={line.isUncertain} pace={pace} />}
+                            content={<TurnSegments segments={line.segments} isInterrupted={isInterrupted} />}
                         />
                     </View>
                 );
             })}
         </View>
+    );
+}
+
+interface TurnAccessoryProps {
+    isUncertain: boolean;
+    pace: PaceNote | null;
+}
+
+/** The doubt mark and the pace note above one turn, when the turn carries either. */
+function TurnAccessory({ isUncertain, pace }: TurnAccessoryProps): React.JSX.Element | null {
+    const { LL } = useLocalization();
+    const doubtMark = isUncertain ? <Text style={STYLES.doubt}>?</Text> : null;
+    const paceLabel =
+        pace === null
+            ? null
+            : pace.kind === PaceKind.Fast
+              ? LL.encounterDetail.paceFast({ rate: pace.wordsPerMinute })
+              : LL.encounterDetail.paceSlow({ rate: pace.wordsPerMinute });
+    if (doubtMark === null && paceLabel === null) {
+        return null;
+    }
+
+    return (
+        <>
+            {doubtMark}
+            {paceLabel === null ? null : <Text style={STYLES.pace}>{paceLabel}</Text>}
+        </>
+    );
+}
+
+interface TurnSegmentsProps {
+    segments: readonly TranscriptSegment[];
+    isInterrupted: boolean;
+}
+
+/** The words and pause marks of one turn: the reading order is the stored one. */
+function TurnSegments({ segments, isInterrupted }: TurnSegmentsProps): React.JSX.Element {
+    const { LL, locale } = useLocalization();
+
+    return (
+        <>
+            {segments.map((segment, segmentIndex) =>
+                segment.isPause() ? (
+                    <PauseMark
+                        // biome-ignore lint/suspicious/noArrayIndexKey: segments keep their reading order
+                        key={segmentIndex}
+                        label={LL.encounterDetail.pauseShort({
+                            seconds: DecimalLabel.formatSeconds(segment.durationMs, locale),
+                        })}
+                        accessibilityLabel={LL.encounterDetail.pauseLong({
+                            seconds: DecimalLabel.formatSeconds(segment.durationMs, locale),
+                        })}
+                    />
+                ) : (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: segments keep their reading order
+                    <Text key={segmentIndex}>{`${segmentIndex ? ' ' : ''}${segment.text} `}</Text>
+                ),
+            )}
+            {isInterrupted ? <Text style={STYLES.cut}>…</Text> : null}
+        </>
     );
 }
 

@@ -830,6 +830,20 @@ type RootTranslation = {
          * @param {unknown} nb
          */
         durationMinutes: RequiredParams<'nb'>;
+        /** Temps de parole */
+        talkSection: string;
+        /**
+         * {nb} tours
+         *
+         * @param {unknown} nb
+         */
+        talkTurns: RequiredParams<'nb'>;
+        /**
+         * {percent} % du temps de parole
+         *
+         * @param {unknown} percent
+         */
+        talkShare: RequiredParams<'percent'>;
         /** dddd D MMM · HH:mm (a dayjs format template) */
         titleFormat: string;
         /** View */
@@ -1805,6 +1819,9 @@ export type TranslationFunctions = {
     encounterDetail: {
         defaultPatientName: () => LocalizedString;
         durationMinutes: (arg: { nb: unknown }) => LocalizedString;
+        talkSection: () => LocalizedString;
+        talkTurns: (arg: { nb: unknown }) => LocalizedString;
+        talkShare: (arg: { percent: unknown }) => LocalizedString;
         titleFormat: () => LocalizedString;
         /** View */
         tabsLabel: () => LocalizedString;

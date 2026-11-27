@@ -56,6 +56,7 @@ function EncounterRoute(): React.JSX.Element {
             title={snapshot.encounter === null ? '' : display.getTitleOf(snapshot.encounter.getCreatedAt())}
             duration={display.getDurationOf(snapshot.encounter?.getTotalDuration() ?? 0)}
             lines={display.getLinesOf(snapshot.speechTurns)}
+            timeline={display.getSpeakerTimelineOf(snapshot.speechTurns, snapshot.encounter?.getTotalDuration() ?? 0)}
             voice={display.getNeutralVoiceOf(snapshot.encounter?.getTotalDuration() ?? 0)}
             selectedTab={selectedTab}
             onSelectTab={setSelectedTab}
