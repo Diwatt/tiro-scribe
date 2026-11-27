@@ -47,7 +47,7 @@ export class AsrStep implements Step {
     public readonly modelVersion = AsrStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
     public readonly needs: StepNeeds = new StepNeeds({
-        capability: Whisper.CAPABILITY,
+        capabilities: [Whisper.CAPABILITY],
         estimatedRamBytes: AsrStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,
     });

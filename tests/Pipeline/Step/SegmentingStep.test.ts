@@ -101,6 +101,6 @@ describe('SegmentingStep', () => {
     });
 
     it('declares no model need: the planner runs no inference', () => {
-        expect(step.needs.capability).toBeNull();
+        expect(step.needs.capabilities).toEqual([]);
     });
 });
