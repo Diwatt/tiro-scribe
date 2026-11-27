@@ -4,8 +4,8 @@ import { TurnTiming } from './TurnTiming';
 
 /** One speechTurn of a transcript, attributed to a localized speaker label,
  * with its timing cues. The id is the speechTurn the line was built from: it
- * keys the rendered list across refreshes. isAttributionUncertain marks a
- * speaker the diarization labelled below the display reliability threshold. */
+ * keys the rendered list across refreshes. isUncertain marks a turn whose
+ * speaker or whose own words read doubtful on the display thresholds. */
 export class TranscriptLine {
     private constructor(
         public readonly id: string,
@@ -14,7 +14,7 @@ export class TranscriptLine {
         public readonly segments: readonly TranscriptSegment[],
         public readonly time: string,
         public readonly timing: TurnTiming,
-        public readonly isAttributionUncertain: boolean,
+        public readonly isUncertain: boolean,
     ) {}
 
     public get text(): string {
@@ -31,7 +31,7 @@ export class TranscriptLine {
         text: string,
         time: string,
         timing = TurnTiming.NONE,
-        isAttributionUncertain = false,
+        isUncertain = false,
     ): TranscriptLine {
         return new TranscriptLine(
             id,
@@ -40,7 +40,7 @@ export class TranscriptLine {
             [TranscriptSegment.speech(text)],
             time,
             timing,
-            isAttributionUncertain,
+            isUncertain,
         );
     }
 
@@ -51,9 +51,9 @@ export class TranscriptLine {
         segments: readonly TranscriptSegment[],
         time: string,
         timing = TurnTiming.NONE,
-        isAttributionUncertain = false,
+        isUncertain = false,
     ): TranscriptLine {
-        return new TranscriptLine(id, speaker, speakerLabel, segments, time, timing, isAttributionUncertain);
+        return new TranscriptLine(id, speaker, speakerLabel, segments, time, timing, isUncertain);
     }
 
     public static isFirstOfGroup(lines: readonly TranscriptLine[], index: number): boolean {

@@ -17,8 +17,13 @@ const makeEncounter = (): Encounter =>
         totalDuration: 3_120_000,
     });
 
-const makeSpeechTurn = (speakerLabel: string, startTimeMs: number, text: string, speakerConfidence: number | null = null): SpeechTurn =>
-    new SpeechTurn(`turn-${startTimeMs}`, startTimeMs, startTimeMs + 1_500, text, speakerLabel, 0.9, null, speakerConfidence);
+const makeSpeechTurn = (
+    speakerLabel: string,
+    startTimeMs: number,
+    text: string,
+    speakerConfidence: number | null = null,
+    confidence = 0.9,
+): SpeechTurn => new SpeechTurn(`turn-${startTimeMs}`, startTimeMs, startTimeMs + 1_500, text, speakerLabel, confidence, null, speakerConfidence);
 
 const localized = (label: (translation: TranslationFunctions) => string): string => {
     return label(localization.getTranslationFunctions(localization.getLocale()));
@@ -64,27 +69,59 @@ describe('EncounterScreenDisplay', () => {
         expect(lines[1].time).toBe('61:01');
     });
 
-    it('marks an attribution below the display threshold as uncertain', () => {
+    it('marks a diluted speaker confidence as uncertain', () => {
         const lines = display.getLinesOf([makeSpeechTurn('therapist', 10_000, 'Doubtful turn.', 0.3)]);
 
-        expect(lines[0].isAttributionUncertain).toBe(true);
+        expect(lines[0].isUncertain).toBe(true);
     });
 
-    it('marks an attribution at or above the display threshold as certain', () => {
+    it('marks a turn straddling two speakers as uncertain', () => {
+        const lines = display.getLinesOf([makeSpeechTurn('patient', 10_000, 'Voices mixed here.', 0.85)]);
+
+        expect(lines[0].isUncertain).toBe(true);
+    });
+
+    it('marks a speaker confidence at the display threshold as certain', () => {
         const lines = display.getLinesOf([
-            makeSpeechTurn('therapist', 10_000, 'Measured span.', 0.5),
-            makeSpeechTurn('patient', 20_000, 'Confident turn.', 0.9),
+            makeSpeechTurn('patient', 10_000, 'Measured span.', 0.9),
+            makeSpeechTurn('therapist', 20_000, 'Fully measured turn.', 0.95),
         ]);
 
-        expect(lines[0].isAttributionUncertain).toBe(false);
-        expect(lines[1].isAttributionUncertain).toBe(false);
+        expect(lines[0].isUncertain).toBe(false);
+        expect(lines[1].isUncertain).toBe(false);
     });
 
-    it('never marks a turn without an attribution confidence as uncertain', () => {
-        const lines = display.getLinesOf([makeSpeechTurn('unattributed', 10_000, 'No voice measured.')]);
+    it('marks a low ASR confidence as uncertain', () => {
+        const lines = display.getLinesOf([makeSpeechTurn('patient', 10_000, 'Hesitant words.', null, 0.5)]);
+
+        expect(lines[0].isUncertain).toBe(true);
+    });
+
+    it('marks a broken-loop confidence as uncertain', () => {
+        const lines = display.getLinesOf([makeSpeechTurn('patient', 10_000, 'Stuck decode tail.', null, 0.2)]);
+
+        expect(lines[0].isUncertain).toBe(true);
+    });
+
+    it('keeps a confident turn unmarked', () => {
+        const lines = display.getLinesOf([makeSpeechTurn('patient', 10_000, 'Confident turn.', 0.9, 0.9)]);
+
+        expect(lines[0].isUncertain).toBe(false);
+    });
+
+    it('reads a legacy plain turn without missing-field errors and without a doubt mark', () => {
+        const legacyTurn = {
+            id: 'legacy-turn',
+            startTime: 40_000,
+            endTime: 42_000,
+            text: 'Stored before the pipeline.',
+            speakerLabel: 'unattributed',
+            confidence: 0.9,
+        } as unknown as SpeechTurn;
+        const lines = display.getLinesOf([legacyTurn]);
 
         expect(lines[0].speaker).toBe(Speaker.Patient);
-        expect(lines[0].isAttributionUncertain).toBe(false);
+        expect(lines[0].isUncertain).toBe(false);
     });
 
     it('builds a neutral voice without measures, shift or habit', () => {
