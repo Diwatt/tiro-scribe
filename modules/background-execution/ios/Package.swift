@@ -12,7 +12,10 @@ let package = Package(
       path: ".",
       exclude: [
         "Tests",
-        "BackgroundExecutionModule.swift"
+        // Requires an Xcode target linking ExpoModulesCore (Expo Exception base
+        // class); only the module wrapper rejects with it.
+        "BackgroundExecutionModule.swift",
+        "Error/ExecutionRequestException.swift"
       ]
     ),
     .testTarget(

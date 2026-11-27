@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:ts": "jest --passWithNoTests",
     "test:android": "cd ../../android && ./gradlew :background-execution:testDebugUnitTest",
-    "test:ios": "cd ios && xcodebuild test -scheme BackgroundExecution-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro'"
+    "test:ios": "cd ios && xcodebuild test -scheme BackgroundExecution-Package -destination 'platform=iOS Simulator,name=iPhone 17'"
   },
   "keywords": [
     "react-native",
