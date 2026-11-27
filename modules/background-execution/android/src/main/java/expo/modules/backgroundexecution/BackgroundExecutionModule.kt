@@ -1,5 +1,6 @@
 package expo.modules.backgroundexecution
 
+import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,7 @@ import com.facebook.react.bridge.ReactContext
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.interfaces.permissions.Permissions
 import expo.modules.backgroundexecution.exception.ExecutionRequestException
 import expo.modules.backgroundexecution.keepalive.GrantNotification
 import expo.modules.backgroundexecution.keepalive.KeepAlive
@@ -111,6 +113,10 @@ class BackgroundExecutionModule : Module() {
 
             AsyncFunction("release") {
                 releaseGrant()
+            }
+
+            AsyncFunction("requestNotificationPermission") { promise: Promise ->
+                Permissions.askForPermissionsWithPermissionsManager(appContext.permissions, promise, Manifest.permission.POST_NOTIFICATIONS)
             }
         }
 
