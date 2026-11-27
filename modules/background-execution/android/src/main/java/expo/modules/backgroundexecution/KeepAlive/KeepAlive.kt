@@ -76,6 +76,8 @@ class KeepAlive : Service() {
     }
 
     private fun startInForeground(notification: android.app.Notification) {
+        // A refused POST_NOTIFICATIONS never fails this call: the notification
+        // is silently hidden and the grant stays granted, by design.
         val serviceType = ForegroundServiceTypePolicy.serviceTypeFor(android.os.Build.VERSION.SDK_INT)
         if (serviceType == ForegroundServiceTypePolicy.NO_TYPE) {
             startForeground(GrantNotification.NOTIFICATION_ID, notification)

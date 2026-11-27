@@ -24,6 +24,12 @@ export interface ReleasedEventPayload {
     reason: string;
 }
 
+/** The answer of the native posting-notification permission request:
+ * whether the user granted it. */
+export interface NotificationPermissionResponse {
+    granted: boolean;
+}
+
 /** The request of one grant: the localized notification title and the total
  * the progress bar is built against. */
 export interface ExecutionRequestOptions {
@@ -38,6 +44,7 @@ export interface NativeBackgroundExecution {
     request(options: ExecutionRequestOptions): Promise<void>;
     updateProgress(progress: GrantProgress): Promise<void>;
     release(): Promise<void>;
+    requestNotificationPermission(): Promise<NotificationPermissionResponse>;
     addListener(event: 'released', listener: (payload: ReleasedEventPayload) => void): { remove: () => void };
 }
 
