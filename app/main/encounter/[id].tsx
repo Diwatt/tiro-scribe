@@ -10,8 +10,8 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { EncounterScreen } from '@/Screen/Encounter/EncounterScreen';
 import { EncounterScreenDisplay, EncounterTab } from '@/Screen/Display';
+import { EncounterScreen } from '@/Screen/Encounter/EncounterScreen';
 import { EncounterScreenState } from '@/State/EncounterScreenState';
 import type { ExtendedTheme } from '@/theme/AppTheme';
 
@@ -52,11 +52,11 @@ function EncounterRoute(): React.JSX.Element {
 
     return (
         <EncounterScreen
-            patientName={display.patientName()}
-            title={snapshot.encounter === null ? '' : display.titleOf(snapshot.encounter.getCreatedAt())}
-            duration={display.durationOf(snapshot.encounter?.getTotalDuration() ?? 0)}
-            lines={display.linesOf(snapshot.speechTurns)}
-            voice={display.neutralVoiceOf(snapshot.encounter?.getTotalDuration() ?? 0)}
+            patientName={display.getPatientName()}
+            title={snapshot.encounter === null ? '' : display.getTitleOf(snapshot.encounter.getCreatedAt())}
+            duration={display.getDurationOf(snapshot.encounter?.getTotalDuration() ?? 0)}
+            lines={display.getLinesOf(snapshot.speechTurns)}
+            voice={display.getNeutralVoiceOf(snapshot.encounter?.getTotalDuration() ?? 0)}
             selectedTab={selectedTab}
             onSelectTab={setSelectedTab}
             onBack={() => Container.get(AppRouter).back()}
