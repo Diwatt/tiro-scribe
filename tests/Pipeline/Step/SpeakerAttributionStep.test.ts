@@ -1,11 +1,13 @@
 /**
  * SpeakerAttributionStep tests: one unit per encounter attributes every turn
  * through the diarizer (labels and confidences move, text, bounds and the
- * segment plan stay), the replay is idempotent, a missing therapist completes
- * the unit without touching the turns, and clearOutput resets the attribution
- * only - the asr output is never re-run.
+ * segment plan stay), hands the measured patient biocode to the matcher, the
+ * replay is idempotent, a missing therapist completes the unit without
+ * touching the turns, and clearOutput resets the attribution only - the asr
+ * output is never re-run.
  */
 
+import dayjs from 'dayjs';
 import { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/StepKey';
@@ -14,13 +16,15 @@ import type { AppLogger } from '@/Core/AppLogger';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TherapistEnrollment } from '@/Service/TherapistEnrollment';
 import { Vad } from '@/InferenceModel/Vad';
-import { SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
+import { Biocode, SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import type { EncounterDiarizerFactory } from '@/Pipeline/Diarize/EncounterDiarizerFactory';
 import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
+import { DiarizationResult } from '@/Pipeline/Diarize/DiarizationResult';
 import { SpeakerLabeledText } from '@/Pipeline/Diarize/SpeakerLabeledText';
 import { SpeakerAttributionStep } from '@/Pipeline/Step/SpeakerAttributionStep';
+import type { PatientMatcher } from '@/Service/PatientMatcher';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { TimedText } from '@/InferenceModel/Asr';
 
@@ -28,6 +32,9 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
 
 const makeEncounter = (): Encounter =>
     new Encounter({ uuid: 'encounter-1', encryptedAudioPaths: ['recordings/encounter-1.dat'] });
+
+const makePatientMatcher = (): PatientMatcher =>
+    ({ attachMatchingPatient: jest.fn(async (): Promise<void> => {}) }) as unknown as PatientMatcher;
 
 const makeTranscription = (): Transcription =>
     new Transcription({
@@ -42,15 +49,21 @@ const makeTranscription = (): Transcription =>
 
 class FakeDiarizer {
     public readonly labels: string[];
+    public readonly patientBiocode: Biocode | null;
     public readonly attributeSpeakers: jest.Mock;
 
-    public constructor(labels: readonly string[]) {
+    public constructor(labels: readonly string[], patientBiocode: Biocode | null = null) {
         this.labels = [...labels];
-        this.attributeSpeakers = jest.fn(async (timedTexts: readonly TimedText[]): Promise<SpeakerLabeledText[]> =>
-            timedTexts.map(
-                (timedText, index) =>
-                    new SpeakerLabeledText(timedText, this.labels[index] ?? 'patient', index === 1 ? 0.4 : 1),
-            ),
+        this.patientBiocode = patientBiocode;
+        this.attributeSpeakers = jest.fn(
+            async (timedTexts: readonly TimedText[]): Promise<DiarizationResult<SpeakerLabeledText>> =>
+                new DiarizationResult(
+                    timedTexts.map(
+                        (timedText, index) =>
+                            new SpeakerLabeledText(timedText, this.labels[index] ?? 'patient', index === 1 ? 0.4 : 1),
+                    ),
+                    this.patientBiocode,
+                ),
         );
     }
 }
@@ -82,7 +95,8 @@ describe('SpeakerAttributionStep', () => {
         repository: EncounterRepository,
         enrollment: TherapistEnrollment,
         factory: EncounterDiarizerFactory,
-    ): SpeakerAttributionStep => new SpeakerAttributionStep(factory, enrollment, repository, makeLogger());
+        patientMatcher: PatientMatcher = makePatientMatcher(),
+    ): SpeakerAttributionStep => new SpeakerAttributionStep(factory, enrollment, repository, patientMatcher, makeLogger());
 
     const makeRepository = (transcription: Transcription | null): EncounterRepository =>
         ({
@@ -164,13 +178,53 @@ describe('SpeakerAttributionStep', () => {
     it('completes without attributing when no therapist is enrolled', async () => {
         const repository = makeRepository(makeTranscription());
         const factory = new FakeDiarizerFactory(new FakeDiarizer(['therapist']));
-        const step = makeStep(repository, makeEnrollment(null), factory as unknown as EncounterDiarizerFactory);
+        const patientMatcher = makePatientMatcher();
+        const step = makeStep(repository, makeEnrollment(null), factory as unknown as EncounterDiarizerFactory, patientMatcher);
 
         const newCursor = await step.runUnit('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
 
         expect(newCursor).toBe(1);
         expect(factory.create).not.toHaveBeenCalled();
         expect(repository.applySpeakerAttribution).not.toHaveBeenCalled();
+        expect(patientMatcher.attachMatchingPatient).not.toHaveBeenCalled();
+    });
+
+    it('hands the measured patient biocode to the matcher once the attribution is persisted', async () => {
+        const repository = makeRepository(makeTranscription());
+        const patientMatcher = makePatientMatcher();
+        const patientBiocode = new Biocode([0.5, 0.5], 1, dayjs());
+        const step = makeStep(
+            repository,
+            makeEnrollment(makeVoiceReference()),
+            new FakeDiarizerFactory(new FakeDiarizer(['patient'], patientBiocode)) as unknown as EncounterDiarizerFactory,
+            patientMatcher,
+        );
+
+        const newCursor = await step.runUnit('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
+
+        expect(newCursor).toBe(1);
+        const [matchedEncounter, matchedBiocode] = (patientMatcher.attachMatchingPatient as jest.Mock).mock
+            .calls[0] as unknown as [Encounter, Biocode];
+        expect(matchedEncounter.getUuid()).toBe('encounter-1');
+        expect(matchedBiocode.projectedVector).toEqual([0.5, 0.5]);
+        expect(repository.applySpeakerAttribution).toHaveBeenCalled();
+    });
+
+    it('persists the attribution without matching when no patient voice was measured', async () => {
+        const repository = makeRepository(makeTranscription());
+        const patientMatcher = makePatientMatcher();
+        const step = makeStep(
+            repository,
+            makeEnrollment(makeVoiceReference()),
+            new FakeDiarizerFactory(new FakeDiarizer(['patient'])) as unknown as EncounterDiarizerFactory,
+            patientMatcher,
+        );
+
+        const newCursor = await step.runUnit('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
+
+        expect(newCursor).toBe(1);
+        expect(patientMatcher.attachMatchingPatient).not.toHaveBeenCalled();
+        expect(repository.applySpeakerAttribution).toHaveBeenCalled();
     });
 
     it('returns the cursor untouched when the asr output is missing', async () => {

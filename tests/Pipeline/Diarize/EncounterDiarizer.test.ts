@@ -6,7 +6,8 @@
  * M - Many: two phrases attribute their units; a unit straddling both speakers stays whole
  *     and diluted; a too-short trailing phrase is deduced from its neighbor (never dropped)
  * B - Boundaries: threshold at the calibrated 0.4 decides the speaker
- * I - Interfaces: VAD reset per replay, reader closed even on abandon, one CAM++ call per phrase
+ * I - Interfaces: VAD reset per replay, reader closed even on abandon, one CAM++ call per phrase;
+ *     the result carries the aggregated patient biocode (null without a measured patient phrase)
  * E - Exceptions: embedder failures propagate out of attributeSpeakers
  */
 
@@ -158,17 +159,18 @@ describe('EncounterDiarizer', () => {
         const { diarizer, vad, embedder, reader } = makeDiarizer(specs);
         const units = [new TimedText(1000, 3000, 'premiere voix'), new TimedText(6000, 8000, 'seconde voix')];
 
-        const attributed = await diarizer.attributeSpeakers(units, '/fixtures/session.dat', makeVoiceReference());
+        const diarization = await diarizer.attributeSpeakers(units, '/fixtures/session.dat', makeVoiceReference());
 
         expect(vad.reset).toHaveBeenCalledTimes(1);
         expect(reader.close).toHaveBeenCalledTimes(1);
         expect(embedder.extract).toHaveBeenCalledTimes(2);
-        expect(attributed).toHaveLength(2);
-        expect(attributed[0].timedText.text).toBe('premiere voix');
-        expect(attributed[0].speakerLabel).toBe(EncounterDiarizer.PATIENT);
-        expect(attributed[0].speakerConfidence).toBe(1);
-        expect(attributed[1].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
-        expect(attributed[1].speakerConfidence).toBe(1);
+        expect(diarization.attributedTurns).toHaveLength(2);
+        expect(diarization.attributedTurns[0].timedText.text).toBe('premiere voix');
+        expect(diarization.attributedTurns[0].speakerLabel).toBe(EncounterDiarizer.PATIENT);
+        expect(diarization.attributedTurns[0].speakerConfidence).toBe(1);
+        expect(diarization.attributedTurns[1].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
+        expect(diarization.attributedTurns[1].speakerConfidence).toBe(1);
+        expect(diarization.patientBiocode?.projectedVector).toEqual([0, 1, 0, 0]);
     });
 
     it('keeps a unit straddling two speakers whole and dilutes its confidence', async () => {
@@ -182,7 +184,8 @@ describe('EncounterDiarizer', () => {
         const { diarizer } = makeDiarizer(specs);
         const straddling = new TimedText(1000, 8480, 'dialogue');
 
-        const [attribution] = await diarizer.attributeSpeakers([straddling], '/fixtures/mix.dat', makeVoiceReference());
+        const diarization = await diarizer.attributeSpeakers([straddling], '/fixtures/mix.dat', makeVoiceReference());
+        const attribution = diarization.attributedTurns[0];
 
         expect(attribution.timedText.startMs).toBe(1000);
         expect(attribution.timedText.endMs).toBe(8480);
@@ -200,23 +203,24 @@ describe('EncounterDiarizer', () => {
         const { diarizer, embedder } = makeDiarizer(specs);
         const units = [new TimedText(1000, 3000, 'voix psy'), new TimedText(4700, 5200, 'fragment court')];
 
-        const attributed = await diarizer.attributeSpeakers(units, '/fixtures/short.dat', makeVoiceReference());
+        const diarization = await diarizer.attributeSpeakers(units, '/fixtures/short.dat', makeVoiceReference());
 
         expect(embedder.extract).toHaveBeenCalledTimes(2);
-        expect(attributed[0].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
-        expect(attributed[1].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
-        expect(attributed[1].speakerConfidence).toBe(SpeakerTimeline.DEDUCED_CONFIDENCE);
+        expect(diarization.attributedTurns[0].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
+        expect(diarization.attributedTurns[1].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
+        expect(diarization.attributedTurns[1].speakerConfidence).toBe(SpeakerTimeline.DEDUCED_CONFIDENCE);
     });
 
     it('still attributes every unit when the stream holds no voice', async () => {
         const { diarizer, reader } = makeDiarizer(silence(20));
         const units = [new TimedText(0, 1000, 'texte')];
 
-        const attributed = await diarizer.attributeSpeakers(units, '/fixtures/silence.dat', makeVoiceReference());
+        const diarization = await diarizer.attributeSpeakers(units, '/fixtures/silence.dat', makeVoiceReference());
 
         expect(reader.close).toHaveBeenCalledTimes(1);
-        expect(attributed[0].speakerLabel).toBe(EncounterDiarizer.PATIENT);
-        expect(attributed[0].speakerConfidence).toBe(0);
+        expect(diarization.attributedTurns[0].speakerLabel).toBe(EncounterDiarizer.PATIENT);
+        expect(diarization.attributedTurns[0].speakerConfidence).toBe(0);
+        expect(diarization.patientBiocode).toBeNull();
     });
 
     it('propagates embedder failures out of attributeSpeakers', async () => {

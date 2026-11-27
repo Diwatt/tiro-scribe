@@ -1,3 +1,5 @@
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { TimedText } from '@/InferenceModel/Asr';
 import type {
@@ -6,11 +8,15 @@ import type {
     SpeakerVectorExtractor,
     TherapistVoiceReference,
 } from '@/InferenceModel/SpeakerRecognition';
+import { Biocode } from '@/InferenceModel/SpeakerRecognition';
 import type { RecordingCutter } from '../Cut/RecordingCutter';
 import { PipelineTimings } from '../PipelineTimings';
-import { SpeakerLabeledText } from './SpeakerLabeledText';
+import { DiarizationResult } from './DiarizationResult';
 import { SpeakerLabeledPhrase } from './SpeakerLabeledPhrase';
+import { SpeakerLabeledText } from './SpeakerLabeledText';
 import { SpeakerTimeline } from './SpeakerTimeline';
+
+dayjs.extend(utc);
 
 /**
  * EncounterDiarizer - second pipeline pass: attributes dated text units to
@@ -46,8 +52,8 @@ export class EncounterDiarizer {
         timedTexts: readonly TimedText[],
         encryptedPath: string,
         voiceReference: TherapistVoiceReference,
-    ): Promise<SpeakerLabeledText[]> {
-        const timeline = await this.buildTimeline(encryptedPath, voiceReference);
+    ): Promise<DiarizationResult<SpeakerLabeledText>> {
+        const { timeline, patientVectors } = await this.buildTimeline(encryptedPath, voiceReference);
         const attributed = timeline.getPhraseSpeakers().length
             ? timedTexts.map((timedText) => timeline.attribute(timedText))
             : timedTexts.map((timedText) => new SpeakerLabeledText(timedText, EncounterDiarizer.PATIENT, 0));
@@ -61,17 +67,44 @@ export class EncounterDiarizer {
             nbTherapistTexts,
             nbPatientTexts: attributed.length - nbTherapistTexts,
             nbDilutedTexts,
+            nbPatientPhrases: patientVectors.length,
         });
 
-        return attributed;
+        return new DiarizationResult(attributed, this.patientBiocodeOf(patientVectors));
     }
 
-    /** Replays the recording once and measures one CAM++ voiceprint per phrase. */
+    /** The mean projected vector of the measured patient phrases: the multi-
+     * session identity this encounter's patient carries forward. Null when no
+     * phrase reached the reliable voiceprint duration. */
+    private patientBiocodeOf(patientVectors: readonly number[][]): Biocode | null {
+        if (patientVectors.length === 0) {
+            return null;
+        }
+        const nbDimensions = patientVectors[0].length;
+        const mean = new Array<number>(nbDimensions).fill(0);
+        for (const vector of patientVectors) {
+            for (let dimension = 0; dimension < nbDimensions; dimension += 1) {
+                mean[dimension] += vector[dimension];
+            }
+        }
+
+        return new Biocode(
+            mean.map((sum) => sum / patientVectors.length),
+            SpeakerTimeline.MEASURED_CONFIDENCE,
+            dayjs.utc(),
+        );
+    }
+
+    /** Replays the recording once and measures one CAM++ voiceprint per phrase.
+     * The projected vectors of the patient phrases long enough for a reliable
+     * voiceprint are collected alongside: they aggregate into the patient
+     * biocode the multi-session matching compares across encounters. */
     private async buildTimeline(
         encryptedPath: string,
         voiceReference: TherapistVoiceReference,
-    ): Promise<SpeakerTimeline> {
+    ): Promise<{ timeline: SpeakerTimeline; patientVectors: number[][] }> {
         const phraseSpeakers: SpeakerLabeledPhrase[] = [];
+        const patientVectors: number[][] = [];
         let embeddingMs = 0;
 
         for await (const asrInput of this.inputSource.cutAll(encryptedPath, new PipelineTimings())) {
@@ -96,6 +129,9 @@ export class EncounterDiarizer {
                         voiceprintMs,
                     ),
                 );
+                if (speakerLabel === EncounterDiarizer.PATIENT && voiceprintMs >= SpeakerTimeline.MIN_VOICEPRINT_MS) {
+                    patientVectors.push(phraseBiocode.projectedVector);
+                }
                 this.logPhrase(segment.startMs, segment.endMs, similarity, speakerVector, speakerLabel);
             }
         }
@@ -107,7 +143,7 @@ export class EncounterDiarizer {
             embeddingMs,
         });
 
-        return timeline;
+        return { timeline, patientVectors };
     }
 
     private logPhrase(
