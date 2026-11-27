@@ -3,7 +3,7 @@ import { PipelineException } from '@/Exception';
 /**
  * ReservedModels - the loaded models an execution holds reserved from the
  * budget: a frozen view captured at the grant, typed through get<TModel>. The
- * budget never evicts a reserved model; the reservation ends at the settle.
+ * budget never frees a reserved model; the reservation ends at the settle.
  */
 export class ReservedModels {
     private constructor(private readonly entries: ReadonlyMap<string, unknown>) {}

@@ -1,5 +1,5 @@
 /** Loads a model by catalogue capability on the budget's behalf and releases
- * it at eviction: the store keeps the loaded model until it can evict it. */
+ * it when the store frees it: the store keeps the loaded model until then. */
 export interface ModelLoader {
     load(capability: string): Promise<unknown>;
 

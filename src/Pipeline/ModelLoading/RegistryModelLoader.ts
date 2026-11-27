@@ -16,7 +16,7 @@ export class RegistryModelLoader implements ModelLoader {
         return this.runtime.getModel(capability);
     }
 
-    /** Eviction releases what the model holds: every catalogue model owns its
+    /** Freeing releases what the model holds: every catalogue model owns its
      * engine end to end, and the registry re-initializes the disposed instance
      * on the next load. Test doubles without dispose stay untouched. */
     public async unload(_capability: string, model: unknown): Promise<void> {
