@@ -33,6 +33,7 @@ export { ExecutionMode } from './ExecutionMode';
 export { PipelineStage } from './PipelineStage';
 export { VoiceFrame } from './ProsodyMetrics';
 export { QueueItemStatus } from './QueueItemStatus';
+export { RecoveryStatus } from './RecoveryStatus';
 export { SpeechTurn } from './SpeechTurn';
 export { StepKey } from './StepKey';
 export {

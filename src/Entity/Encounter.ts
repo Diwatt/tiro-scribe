@@ -14,6 +14,7 @@ import { DayjsType } from '@/Database/DayjsType';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { EncounterStatus } from './EncounterStatus';
 import { Patient } from './Patient';
+import { RecoveryStatus } from './RecoveryStatus';
 import { Therapist } from './Therapist';
 import type { Transcription } from './Transcription';
 
@@ -44,6 +45,8 @@ const EncounterSchema = defineEntity({
         languageTag: p.string().default('fr'),
         /** The patient the diarization attached this encounter to (null while no biocode matched or was extracted). */
         patientId: p.manyToOne(Patient).nullable().deleteRule('set null').mapToPk(),
+        /** How the capture ended when the boot recovery took a crash-cut session over (null = clean stop). */
+        recoveryStatus: p.enum(() => RecoveryStatus).nullable(),
         status: p
             .enum(() => EncounterStatus)
             .default(EncounterStatus.Recording)
@@ -75,6 +78,7 @@ export class Encounter extends EncounterSchema.class {
         this.isIncognito = data.isIncognito ?? false;
         this.languageTag = data.languageTag ?? Encounter.DEFAULT_LANGUAGE_TAG;
         this.patientId = data.patientId ?? null;
+        this.recoveryStatus = data.recoveryStatus ?? null;
         this.status = data.status ?? EncounterStatus.Recording;
         this.syncedAt = data.syncedAt ?? null;
         this.therapistId = data.therapistId ?? '';
@@ -127,6 +131,10 @@ export class Encounter extends EncounterSchema.class {
         return this.patientId ?? null;
     }
 
+    public getRecoveryStatus(): RecoveryStatus | null {
+        return this.recoveryStatus ?? null;
+    }
+
     public getStatus(): EncounterStatus {
         return this.status;
     }
@@ -173,6 +181,10 @@ export class Encounter extends EncounterSchema.class {
 
     public setPatientId(value: string | null): void {
         this.patientId = value;
+    }
+
+    public setRecoveryStatus(value: RecoveryStatus | null): void {
+        this.recoveryStatus = value;
     }
 
     public setStatus(value: EncounterStatus): void {
