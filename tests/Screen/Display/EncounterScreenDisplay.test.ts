@@ -171,4 +171,14 @@ describe('EncounterScreenDisplay', () => {
             localized((translation) => translation.encounterDetail.noSpeechDetected()),
         );
     });
+
+    it('builds a home preview row from the encounter identity, locale weekday and excerpt', () => {
+        const preview = display.getPreviewOf('uuid-1', dayjs.utc('2026-11-04T10:30:00.000Z'), 'Back on the week');
+
+        expect(preview.id).toBe('uuid-1');
+        expect(preview.patientName).toBe('Subject');
+        expect(preview.when).toBe('Wednesday');
+        expect(preview.excerpt).toBe('Back on the week');
+        expect(preview.getInitial()).toBe('S');
+    });
 });

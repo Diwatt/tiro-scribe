@@ -474,6 +474,7 @@ type RootTranslation = {
         nextCharge: string;
         /** Recent */
         recent: string;
+        recentDateFormat: string;
         /** Your encounters will appear here once recorded. */
         empty: string;
         /** Models are not installed */
@@ -1483,6 +1484,7 @@ export type TranslationFunctions = {
         nextCharge: () => LocalizedString;
         /** Recent */
         recent: () => LocalizedString;
+        recentDateFormat: () => LocalizedString;
         /** Your encounters will appear here once recorded. */
         empty: () => LocalizedString;
         /** Models are not installed */

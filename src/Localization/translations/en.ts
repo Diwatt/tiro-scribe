@@ -261,6 +261,7 @@ const en: BaseTranslation = {
         waiting: '{count} waiting',
         nextCharge: 'At next charge',
         recent: 'Recent',
+        recentDateFormat: 'dddd',
         empty: 'Your encounters will appear here once recorded.',
         setupTitle: 'Models are not installed',
         setupBody: 'Transcription is unavailable until then.',

@@ -164,3 +164,17 @@ describe('EncounterRepository markRecovered', () => {
         await close();
     });
 });
+
+describe('EncounterRepository findRecent', () => {
+    test('returns the newest encounters first, up to the limit', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-old', createdAt: dayjs.utc('2026-01-01T10:00:00Z') }));
+        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-mid', createdAt: dayjs.utc('2026-02-01T10:00:00Z') }));
+        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-new', createdAt: dayjs.utc('2026-03-01T10:00:00Z') }));
+
+        const recent = await repository.findRecent(2);
+
+        expect(recent.map((encounter) => encounter.getUuid())).toEqual(['enc-new', 'enc-mid']);
+        await close();
+    });
+});
