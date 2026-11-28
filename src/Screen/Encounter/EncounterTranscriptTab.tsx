@@ -39,6 +39,7 @@ export function EncounterTranscriptTab({ lines, timeline }: Props): React.JSX.El
         <View style={STYLES.list}>
             <SpeakerTimelineBar timeline={timeline} />
             <Text style={STYLES.note}>{LL.encounterDetail.timingNote()}</Text>
+            {lines.length === 0 ? <Text style={STYLES.empty}>{LL.encounterDetail.noSpeechDetected()}</Text> : null}
             {lines.map((line, index) => {
                 const { cue, pace, isInterrupted } = line.timing;
 
@@ -130,6 +131,14 @@ function TurnSegments({ segments, isInterrupted }: TurnSegmentsProps): React.JSX
 
 const STYLES = StyleSheet.create({
     cut: { color: PaperInk.TEXT_SOFT },
+    empty: {
+        fontSize: 13,
+        lineHeight: 18,
+        color: PaperInk.TEXT_MUTED,
+        textAlign: 'center',
+        paddingVertical: 28,
+        paddingHorizontal: 6,
+    },
     doubt: {
         paddingHorizontal: 8,
         paddingVertical: 2,

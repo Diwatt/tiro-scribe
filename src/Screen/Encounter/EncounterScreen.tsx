@@ -16,6 +16,7 @@ interface Props {
     lines: readonly TranscriptLine[];
     timeline: SpeakerTalkTimeline;
     voice: EncounterVoice;
+    recoveryNotice?: string | null;
     selectedTab: EncounterTab;
     onSelectTab?: (tab: EncounterTab) => void;
     onBack?: () => void;
@@ -51,6 +52,7 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                     {props.title}
                 </Text>
                 <Text style={TypeScale.CAPTION}>{LL.encounter.meta({ duration: props.duration })}</Text>
+                {props.recoveryNotice != null ? <Text style={TypeScale.CAPTION}>{props.recoveryNotice}</Text> : null}
             </View>
             {nbOut > 0 && props.selectedTab === EncounterTab.Transcript ? (
                 <Pressable
