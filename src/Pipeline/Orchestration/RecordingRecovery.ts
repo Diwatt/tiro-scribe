@@ -1,30 +1,29 @@
-import { SecureRecorder } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { RecordingStatus } from '@/Pipeline/DeviceState/RecordingStatus';
+import type { RecordedAudioInspector } from '@/Pipeline/Recording/RecordedAudioInspector';
+import { SecureRecordedAudioInspector } from '@/Pipeline/Recording/SecureRecordedAudioInspector';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-
-type MeasureRecordedAudio = (encryptedPath: string) => Promise<number>;
 
 /**
  * RecordingRecovery - the boot-time handling of a session a crash cut short:
  * an encounter left Recording or Paused never went through stop(), so its
  * persisted duration is stale and the native session it held is gone. The
- * audio the encrypted file actually carries becomes the encounter duration
- * and the encounter moves to ToProcess, where the queue backfill picks it
- * up. A capture that is still live (a hot pipeline rebuild during an active
- * recording) skips the whole pass: the encounter it records belongs to the
- * running session, never to recovery.
+ * inspection reads what the encrypted file actually carries - its duration
+ * and whether its stream ends without the flagged terminator - and the
+ * encounter moves to ToProcess carrying the interruption signal, where the
+ * queue backfill picks it up. A capture that is still live (a hot pipeline
+ * rebuild during an active recording) skips the whole pass: the encounter it
+ * records belongs to the running session, never to recovery.
  */
 export class RecordingRecovery {
     public constructor(
         private readonly logger: AppLogger,
         private readonly encounterRepository: EncounterRepository,
         private readonly recordingStatus: RecordingStatus,
-        private readonly measureRecordedAudio: MeasureRecordedAudio = (encryptedPath) =>
-            SecureRecorder.measureRecordedAudio(encryptedPath),
+        private readonly inspector: RecordedAudioInspector,
     ) {}
 
     public async recoverInterruptedRecordings(): Promise<void> {
@@ -45,11 +44,12 @@ export class RecordingRecovery {
 
     private async recover(encounter: Encounter): Promise<void> {
         try {
-            const recordedDurationMs = await this.measureRecordedAudio(encounter.getEncryptedAudioPaths()[0] ?? '');
-            await this.encounterRepository.updateStatus(encounter, EncounterStatus.ToProcess, recordedDurationMs);
+            const inspection = await this.inspector.inspect(encounter.getEncryptedAudioPaths()[0] ?? '');
+            await this.encounterRepository.markRecovered(encounter, inspection.durationMs, inspection.recovery);
             this.logger.info('[RecordingRecovery] recovered interrupted recording', {
                 encounterUuid: encounter.getUuid(),
-                recordedDurationMs,
+                recordedDurationMs: inspection.durationMs,
+                recovery: inspection.recovery,
             });
         } catch (error: unknown) {
             this.logger.error('[RecordingRecovery] recovery failed', {
@@ -67,5 +67,6 @@ Container.register(
             Container.get(AppLogger),
             Container.get(EncounterRepository),
             Container.get(RecordingStatus),
+            Container.get(SecureRecordedAudioInspector),
         ),
 );
