@@ -149,7 +149,37 @@ cd android
 
 ---
 
-## 6. Troubleshooting quick recipe
+## 6. Dependency patches
+
+Dependencies are patched with `pnpm patch`; every patch is registered under
+`patchedDependencies` in `pnpm-workspace.yaml`. Four ship today: the two
+MikroORM ones (`@mikro-orm/core@7.2.7`, `@mikro-orm/sql@7.2.7`),
+`react-native-executorch` and `react-native-blob-util@0.25.1`. When a patch
+target moves (dependency bump), re-derive it before building: the bundle
+builds from the patched copy, so a stale patch fails loudly at install time.
+
+### Why `react-native-blob-util@0.25.1` is patched
+
+The package ships Flow syntax in its runtime `.js` files (`?string`,
+`?number`, `?Promise<any>` nullable types, parameter annotations). This
+repo's `babel.config.js` transforms **every** `.js` file — node_modules
+included — with `@babel/plugin-transform-typescript`
+(`allExtensions: true, isTSX: true`), because other dependencies carry
+TypeScript inside their `.js` sources. Flow's `?T` nullable syntax is not
+TypeScript: the transform cannot parse those files as written and the
+bundle fails on them.
+
+The patch strips the Flow annotations from the five affected files
+(`class/ReactNativeBlobUtilBlobResponse.js`,
+`class/ReactNativeBlobUtilReadStream.js`, `fs.js`, `polyfill/Blob.js`,
+`polyfill/FileReader.js`), leaving plain JavaScript the TypeScript
+transform accepts. After a package bump, re-apply the same stripping
+through `pnpm patch` / `pnpm patch-commit` — the exact removals live in
+`patches/react-native-blob-util@0.25.1.patch`.
+
+---
+
+## 7. Troubleshooting quick recipe
 
 When a build error occurs, follow this sequence:
 
