@@ -7,6 +7,7 @@ import { Container } from '@/Core/Container';
 import { RecoveryStatus, SpeechTurn } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
+import { EncounterPreview } from './EncounterPreview';
 import { EncounterVoice } from './EncounterVoice';
 import { HabitStatus } from './HabitStatus';
 import { SpeakerTalkTimeline } from './SpeakerTalkTimeline';
@@ -104,6 +105,18 @@ export class EncounterScreenDisplay {
      * no speech says so instead of showing a blank transcript. */
     public getNoSpeechNotice(): string {
         return this.translationFunctions().encounterDetail.noSpeechDetected();
+    }
+
+    /** One row of the home's recent list: the generic subject label (no names
+     * exist on the device), the locale weekday and the transcript's opening
+     * words as the excerpt. */
+    public getPreviewOf(uuid: string, createdAt: Dayjs, excerpt: string): EncounterPreview {
+        return new EncounterPreview(
+            uuid,
+            this.getPatientName(),
+            createdAt.format(this.translationFunctions().homeScreen.recentDateFormat()),
+            excerpt,
+        );
     }
 
     private translationFunctions(): TranslationFunctions {

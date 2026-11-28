@@ -7,17 +7,16 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { HomeState } from '@/State/HomeState';
-import { EncounterSample } from './Encounter/EncounterSample';
 import { EncountersHomeScreen } from './Encounter/EncountersHomeScreen';
 
 export const Home = observer((): React.JSX.Element => {
     const { LL, locale } = useLocalization();
     const homeState = Container.get(HomeState);
     const nbWaitingEncounters = homeState.nbWaitingEncounters.get();
-    const executors = homeState.executors.get();
-    const isDownloading = executors.isDownloading$.get();
-    const currentCapability = executors.currentCapability$.get();
-    const currentCapabilityProgress = executors.currentCapabilityProgress$.get();
+    const activeDownloads = homeState.activeDownloads.get();
+    const isDownloading = activeDownloads.isDownloading$.get();
+    const currentCapability = activeDownloads.currentCapability$.get();
+    const currentCapabilityProgress = activeDownloads.currentCapabilityProgress$.get();
     const setupModalVisible = homeState.setupModalVisible.get();
     const setupBannerVisible = homeState.setupBannerVisible.get();
     const downloadSizeMB = homeState.downloadSizeMB.get();
@@ -34,7 +33,7 @@ export const Home = observer((): React.JSX.Element => {
         <View style={{ flex: 1 }}>
             <EncountersHomeScreen
                 dateLabel={dateLabel}
-                recent={[EncounterSample.PREVIEW]}
+                recent={homeState.recentEncounters.get()}
                 nbWaitingEncounters={nbWaitingEncounters}
                 onOpenEncounter={(id) => Container.get(AppRouter).push(`/main/encounter/${id}`)}
                 isSetupNeeded={setupBannerVisible && !isDownloading}
