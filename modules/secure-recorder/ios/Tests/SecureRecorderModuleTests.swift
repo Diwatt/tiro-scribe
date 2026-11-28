@@ -69,6 +69,23 @@ class SecureRecorderModuleTests: XCTestCase {
   }
   
   // MARK: - Z - Zero Cases (Empty/Null/Missing Data)
+
+  func testDestroyShredsAnExistingEncryptedFile() throws {
+    let encryptedFile = tempDir.appendingPathComponent("destroy-me.dat")
+    try Data("payload".utf8).write(to: encryptedFile)
+    XCTAssertTrue(FileManager.default.fileExists(atPath: encryptedFile.path))
+
+    try module.destroy(encryptedPath: encryptedFile.path)
+
+    XCTAssertFalse(FileManager.default.fileExists(atPath: encryptedFile.path))
+  }
+
+  func testDestroyIsIdempotentWhenTheFileIsAlreadyGone() throws {
+    let missingFile = tempDir.appendingPathComponent("destroy-ghost.dat")
+
+    XCTAssertNoThrow(try module.destroy(encryptedPath: missingFile.path))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: missingFile.path))
+  }
   
   func testStartRecordingInternalThrowsWhenSessionIdIsEmpty() async {
     do {

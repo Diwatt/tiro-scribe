@@ -93,6 +93,10 @@ public class SecureRecorderModule: Module {
       return try self.measureRecordedAudio(encryptedPath: encryptedPath)
     }
 
+    AsyncFunction("destroy") { (encryptedPath: String) -> Void in
+      return try self.destroy(encryptedPath: encryptedPath)
+    }
+
     AsyncFunction("openDecryptedStream") { (encryptedPath: String) -> String in
       return try await self.openDecryptedStream(encryptedPath: encryptedPath)
     }
@@ -312,6 +316,13 @@ public class SecureRecorderModule: Module {
     }
 
     return RecordedAudioMeasurer.measureDurationMs(of: reader, bytesPerSecond: audioConfig.bytesPerSecond)
+  }
+
+  /// Shreds an encrypted recording off the disk: zeroed before unlink, and a
+  /// no-op when the file is already gone (the pipeline destroys every path of
+  /// an encounter whose whole graph settled completed).
+  internal func destroy(encryptedPath: String) throws {
+    try FileShredder.shred(fileURL: URL(fileURLWithPath: encryptedPath))
   }
 
   /**
