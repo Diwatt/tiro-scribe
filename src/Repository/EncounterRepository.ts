@@ -6,6 +6,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
+import type { RecoveryStatus } from '@/Entity/RecoveryStatus';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import { Therapist } from '@/Entity/Therapist';
 import type { Transcription } from '@/Entity/Transcription';
@@ -34,6 +35,29 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
             encounterUuid: encounter.getUuid(),
             status,
             durationMs,
+        });
+    }
+
+    /** Completes the boot recovery of a crash-cut session: the real duration,
+        the interruption signal and straight to ToProcess for the backfill.
+
+        @throws {EncounterNotFound} If the encounter does not exist in storage. */
+    public async markRecovered(
+        encounter: Encounter,
+        recordedDurationMs: number,
+        recovery: RecoveryStatus | null,
+    ): Promise<void> {
+        await this.ensureExists(encounter);
+        encounter.setStatus(EncounterStatus.ToProcess);
+        encounter.setTotalDuration(recordedDurationMs);
+        encounter.setRecoveryStatus(recovery);
+        encounter.setUpdatedAt(dayjs.utc());
+        await this.persist(encounter);
+
+        this.logger.debug('[EncounterRepository] recovered encounter marked', {
+            encounterUuid: encounter.getUuid(),
+            recordedDurationMs,
+            recovery,
         });
     }
 
@@ -219,9 +243,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         await this.runWrite(async (entityManager) => {
             const row = await entityManager.findOne(Encounter, { uuid: encounter.getUuid() });
             if (row == null) {
-                throw new PipelineException(
-                    `The patient attachment found no encounter ${encounter.getUuid()}`,
-                );
+                throw new PipelineException(`The patient attachment found no encounter ${encounter.getUuid()}`);
             }
             if (row.getPatientId() !== null) {
                 return;

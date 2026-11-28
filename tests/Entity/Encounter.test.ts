@@ -8,6 +8,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
+import { RecoveryStatus } from '@/Entity/RecoveryStatus';
 
 dayjs.extend(utc);
 
@@ -34,6 +35,18 @@ describe('Encounter', () => {
             expect(encounter.getEncryptedAudioPaths()).toEqual([]);
             expect(encounter.getIsIncognito()).toBe(false);
             expect(encounter.getTotalDuration()).toBe(0);
+            expect(encounter.getRecoveryStatus()).toBeNull();
+        });
+    });
+
+    describe('setRecoveryStatus', () => {
+        it('carries the interruption signal round trip', () => {
+            const encounter = new Encounter({ therapistId: 'therapist-1' });
+
+            encounter.setRecoveryStatus(RecoveryStatus.Interrupted);
+            expect(encounter.getRecoveryStatus()).toBe(RecoveryStatus.Interrupted);
+            encounter.setRecoveryStatus(null);
+            expect(encounter.getRecoveryStatus()).toBeNull();
         });
     });
 
