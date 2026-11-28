@@ -111,36 +111,36 @@ export class AppStartup {
         const ll = this.localization.getLL();
         this.setSpeakerStatus(ActivityStatus.Pending, ll.download.speakerModel());
 
-        let executor: ModelDownload;
+        let download: ModelDownload;
         try {
-            executor = await this.downloader.download('speaker_id');
+            download = await this.downloader.download('speaker_id');
         } catch (err) {
             this.markSpeakerDownloadFailed(err, err instanceof Error ? err.stack : undefined);
             return;
         }
 
         // update UI as progress events arrive
-        executor.progress$.onChange(({ value: progress }) => {
+        download.progress$.onChange(({ value: progress }) => {
             const percentage = Math.round(progress);
             this.setSpeakerStatus(ActivityStatus.Pending, `${ll.download.speakerModel()} ${percentage}%`);
         });
 
         // watch state changes, plus the state that may already be terminal
-        executor.state$.onChange(({ value: state }) => {
-            this.handleDownloadState(executor, state, bootStart);
+        download.state$.onChange(({ value: state }) => {
+            this.handleDownloadState(download, state, bootStart);
         });
-        this.handleDownloadState(executor, executor.getState(), bootStart);
+        this.handleDownloadState(download, download.getState(), bootStart);
     }
 
     /** Surfaces success or failure of the speaker download; covers the
         already-terminal case before our subscription fired. */
-    private handleDownloadState(executor: ModelDownload, state: DownloadState, bootStart: number): void {
+    private handleDownloadState(download: ModelDownload, state: DownloadState, bootStart: number): void {
         if (state === DownloadState.Completed) {
             this.showSpeakerDownloadSuccess(bootStart);
             return;
         }
         if (state === DownloadState.Failed || state === DownloadState.Cancelled) {
-            this.markSpeakerDownloadFailed(executor.getError());
+            this.markSpeakerDownloadFailed(download.getError());
         }
     }
 

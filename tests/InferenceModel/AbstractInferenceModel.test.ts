@@ -29,7 +29,7 @@ class ProbeModel extends AbstractInferenceModel {
 }
 
 describe('AbstractInferenceModel', () => {
-    let downloader: { ensureDownloaded: jest.Mock; hasIntactFiles: jest.Mock; reinstall: jest.Mock };
+    let downloader: { ensureDownloaded: jest.Mock; isBundleCorrupted: jest.Mock; reinstall: jest.Mock };
 
     const makeModel = (loadBundle: () => Promise<void>): ProbeModel =>
         new ProbeModel(downloader as unknown as Downloader, {} as unknown as ExecuTorchRuntime, makeLogger(), loadBundle);
@@ -37,14 +37,14 @@ describe('AbstractInferenceModel', () => {
     beforeEach(() => {
         downloader = {
             ensureDownloaded: jest.fn(async () => {}),
-            hasIntactFiles: jest.fn(async () => true),
+            isBundleCorrupted: jest.fn(async () => false),
             reinstall: jest.fn(async () => {}),
         };
     });
 
     it('a load failure on corrupted artifacts reinstalls them and surfaces as unavailable', async () => {
         const hydrateError = new Error('AccessFailed: the program file is invalid');
-        downloader.hasIntactFiles.mockResolvedValue(false);
+        downloader.isBundleCorrupted.mockResolvedValue(true);
         const model = makeModel(async () => {
             throw hydrateError;
         });
@@ -52,7 +52,7 @@ describe('AbstractInferenceModel', () => {
         const failure = model.initialize();
         await expect(failure).rejects.toBeInstanceOf(ModelUnavailableException);
         await expect(failure).rejects.toMatchObject({ capability: CAPABILITY });
-        expect(downloader.hasIntactFiles).toHaveBeenCalledWith(CAPABILITY);
+        expect(downloader.isBundleCorrupted).toHaveBeenCalledWith(CAPABILITY);
         expect(downloader.reinstall).toHaveBeenCalledWith(CAPABILITY);
         expect(downloader.ensureDownloaded).toHaveBeenCalledWith(CAPABILITY);
     });
@@ -64,7 +64,7 @@ describe('AbstractInferenceModel', () => {
         });
 
         await expect(model.initialize()).rejects.toBe(hydrateError);
-        expect(downloader.hasIntactFiles).toHaveBeenCalledWith(CAPABILITY);
+        expect(downloader.isBundleCorrupted).toHaveBeenCalledWith(CAPABILITY);
         expect(downloader.reinstall).not.toHaveBeenCalled();
     });
 
@@ -72,7 +72,7 @@ describe('AbstractInferenceModel', () => {
         const model = makeModel(async () => {});
 
         await expect(model.initialize()).resolves.toBeUndefined();
-        expect(downloader.hasIntactFiles).not.toHaveBeenCalled();
+        expect(downloader.isBundleCorrupted).not.toHaveBeenCalled();
         expect(downloader.reinstall).not.toHaveBeenCalled();
     });
 });
