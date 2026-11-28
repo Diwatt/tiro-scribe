@@ -153,6 +153,8 @@ const fr: Translation = {
         submit: 'Déverrouiller',
         errorWrongPassword: 'Mot de passe maître incorrect.',
         errorKeyfile: 'Cet appareil ne peut pas lire son fichier de sécurité.',
+        errorVaultUnavailable: 'Le coffre n\'a pas pu être ouvert. Tes séances restent chiffrées et rien n\'a été modifié.',
+        openVaultRecovery: 'Problème persistant ? Réinitialiser le coffre…',
     },
     vaultRecovery: {
         title: 'Configuration du coffre inachevée',
