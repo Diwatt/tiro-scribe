@@ -5,6 +5,7 @@ import { Localization } from '@/Localization';
 import { DatabaseKeyEncryption, DatabaseKeyfile } from '@/Security';
 import { AppStartup, StartupState } from '@/State/AppStartup';
 import { UnlockState } from '@/State/Start/UnlockState';
+import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
 
 jest.mock('@legendapp/state', () => jest.requireActual('../../stubs/LegendAppStateStub'));
 
@@ -24,6 +25,7 @@ describe('UnlockState', () => {
             unlockVault: {
                 errorWrongPassword: () => 'wrong password',
                 errorKeyfile: () => 'keyfile unreadable',
+                errorVaultUnavailable: () => 'vault unavailable',
             },
         })),
     } as unknown as Localization;
@@ -38,12 +40,23 @@ describe('UnlockState', () => {
         stateObservable: { get: jest.fn(() => StartupState.Ready) },
     } as unknown as AppStartup;
     const mockRouter = { replace: jest.fn() } as unknown as AppRouter;
+    const mockVaultRecovery = {
+        markBootAsFailed: jest.fn(),
+    } as unknown as VaultRecoveryState;
 
     const content = { version: 1, slots: { password: {}, recovery: {} } };
 
     beforeEach(() => {
         jest.clearAllMocks();
-        unlockState = new UnlockState(mockLogger, mockKeyfile, mockKeyWrap, mockOrchestrator, mockRouter, mockLocalization);
+        unlockState = new UnlockState(
+            mockLogger,
+            mockKeyfile,
+            mockKeyWrap,
+            mockOrchestrator,
+            mockRouter,
+            mockLocalization,
+            mockVaultRecovery,
+        );
     });
 
     describe('unlock', () => {
@@ -60,9 +73,10 @@ describe('UnlockState', () => {
             expect(mockOrchestrator.run).toHaveBeenCalledTimes(1);
             expect(mockRouter.replace).toHaveBeenCalledWith('/main');
             expect(unlockState.error.get()).toBeUndefined();
+            expect(unlockState.isRecoveryOffered.get()).toBe(false);
         });
 
-        it('stays locked on a wrong password', async () => {
+        it('stays locked on a wrong password without offering the recovery', async () => {
             mockKeyfile.read = jest.fn().mockResolvedValue(content);
             mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue(null);
             unlockState.password.set('wrong-password');
@@ -70,6 +84,7 @@ describe('UnlockState', () => {
             await unlockState.unlock();
 
             expect(unlockState.error.get()).toBe('wrong password');
+            expect(unlockState.isRecoveryOffered.get()).toBe(false);
             expect(Database.initialize).not.toHaveBeenCalled();
             expect(mockRouter.replace).not.toHaveBeenCalled();
         });
@@ -82,6 +97,60 @@ describe('UnlockState', () => {
             expect(unlockState.error.get()).toBe('keyfile unreadable');
             expect(mockKeyWrap.decryptWithPassword).not.toHaveBeenCalled();
             expect(Database.initialize).not.toHaveBeenCalled();
+        });
+
+        it('reports an unusable vault and offers the recovery when the database fails to open', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            (Database.initialize as jest.Mock).mockRejectedValueOnce(new Error('file is not a database'));
+
+            // the promise resolves: the failure is caught, never left unhandled
+            await unlockState.unlock();
+
+            expect(unlockState.error.get()).toBe('vault unavailable');
+            expect(unlockState.isRecoveryOffered.get()).toBe(true);
+            expect(mockOrchestrator.run).not.toHaveBeenCalled();
+            expect(mockRouter.replace).not.toHaveBeenCalled();
+        });
+
+        it('reports an app-startup failure as an unusable vault too', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            mockOrchestrator.run = jest.fn().mockRejectedValue(new Error('model gate failed'));
+
+            await unlockState.unlock();
+
+            expect(unlockState.error.get()).toBe('vault unavailable');
+            expect(unlockState.isRecoveryOffered.get()).toBe(true);
+            expect(mockRouter.replace).not.toHaveBeenCalled();
+        });
+
+        it('hands the technical detail to the recovery screen and routes there', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            (Database.initialize as jest.Mock).mockRejectedValueOnce(new Error('file is not a database'));
+            await unlockState.unlock();
+
+            unlockState.openVaultRecovery();
+
+            expect(mockVaultRecovery.markBootAsFailed).toHaveBeenCalledWith('file is not a database');
+            expect(mockRouter.replace).toHaveBeenCalledWith('/recovery');
+        });
+
+        it('clears the recovery offer when the vault opens on a retry', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            // a prior suite step left a permanently rejecting orchestrator: re-arm it
+            mockOrchestrator.run = jest.fn();
+            (Database.initialize as jest.Mock).mockRejectedValueOnce(new Error('file is not a database'));
+            await unlockState.unlock();
+            expect(unlockState.isRecoveryOffered.get()).toBe(true);
+
+            await unlockState.unlock();
+
+            expect(unlockState.isRecoveryOffered.get()).toBe(false);
+            expect(unlockState.error.get()).toBeUndefined();
+            expect(mockRouter.replace).toHaveBeenCalledWith('/main');
         });
 
         it('routes to onboarding when no session exists after unlock', async () => {
@@ -116,14 +185,18 @@ describe('UnlockState', () => {
     });
 
     describe('reset', () => {
-        it('clears the password and the error', () => {
+        it('clears the password, the error and the recovery offer', () => {
             unlockState.password.set('master-password');
-            unlockState.error.set('wrong password');
+            unlockState.error.set('vault unavailable');
+            unlockState.isRecoveryOffered.set(true);
+            unlockState.technicalMessage.set('file is not a database');
 
             unlockState.reset();
 
             expect(unlockState.password.get()).toBe('');
             expect(unlockState.error.get()).toBeUndefined();
+            expect(unlockState.isRecoveryOffered.get()).toBe(false);
+            expect(unlockState.technicalMessage.get()).toBe('');
         });
     });
 });

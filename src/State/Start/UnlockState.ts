@@ -1,8 +1,10 @@
 /**
  * UnlockState – Auth-gated boot ViewModel: decrypts the database key from the
  * keyfile with the master password, then opens the database and routes. A
- * wrong password leaves the error set and the app locked (cf.
- * docs/AUTH_GATED_BOOT.md).
+ * wrong password leaves the error set and the app locked; a vault that fails
+ * to open (corrupt database, schema, unexpected) is never silent either - the
+ * error is classified, shown, and the explicit recovery route is offered
+ * (cf. docs/AUTH_GATED_BOOT.md).
  */
 
 import { observable } from '@legendapp/state';
@@ -14,11 +16,18 @@ import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { ENTITY_CLASSES } from '@/Entity';
 import { Localization } from '@/Localization';
 import { DatabaseKeyEncryption, DatabaseKeyfile, type DatabaseKeyfileData } from '@/Security';
-import { AbstractState } from '@/State/Onboarding/AbstractState';
 import { AppStartup, StartupState } from '@/State/AppStartup';
+import { AbstractState } from '@/State/Onboarding/AbstractState';
+import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
 
 export class UnlockState extends AbstractState {
     public readonly password = observable<string>('');
+    /** Whether the explicit vault-reset route is offered: set only when the
+     * vault itself failed to open, never on a wrong password. */
+    public readonly isRecoveryOffered = observable(false);
+    /** The raw failure message, carried to the recovery screen when the user
+     * chooses the reset route. Never holds the password. */
+    public readonly technicalMessage = observable('');
 
     public constructor(
         logger: AppLogger,
@@ -27,46 +36,99 @@ export class UnlockState extends AbstractState {
         private readonly appStartup: AppStartup,
         private readonly router: AppRouter,
         private readonly localization: Localization,
+        private readonly vaultRecovery: VaultRecoveryState,
     ) {
         super(logger);
     }
 
     public async unlock(): Promise<void> {
-        await this.runAsyncAction(async () => {
-            this.error.set(undefined);
-            const ll = this.localization.getLL();
+        await this.runAsyncAction(() => this.runUnlockSequence());
+    }
 
-            let content: DatabaseKeyfileData;
-            try {
-                content = await this.keyfile.read();
-            } catch (error: unknown) {
-                this.logger.error('[UnlockState] keyfile unreadable', {
-                    error: error instanceof Error ? error.message : String(error),
-                });
-                this.error.set(ll.unlockVault.errorKeyfile());
-
-                return;
-            }
-
-            const dbKey = this.keyEncryption.decryptWithPassword(content, this.password.get());
-            if (dbKey == null) {
-                this.error.set(ll.unlockVault.errorWrongPassword());
-
-                return;
-            }
-
-            await Database.initialize({ entities: ENTITY_CLASSES, dbKey });
-            await DatabaseSurvivalProbe.run(dbKey, this.logger);
-            await this.appStartup.run();
-
-            const state = this.appStartup.stateObservable.get();
-            this.router.replace(state === StartupState.Onboarding ? '/onboarding' : '/main');
-        });
+    /** The explicit recovery route after a technical vault failure: the raw
+     * failure detail travels to the recovery screen (the password never
+     * travels), the unlock screen stays available for a plain retry. */
+    public openVaultRecovery(): void {
+        this.vaultRecovery.markBootAsFailed(this.technicalMessage.get());
+        this.router.replace('/recovery');
     }
 
     public reset(): void {
         super.reset();
         this.password.set('');
+        this.isRecoveryOffered.set(false);
+        this.technicalMessage.set('');
+    }
+
+    /** The unlock sequence: every failure mode is caught, classified and shown
+     * on the screen - the sequence never rejects and never leaves the lock
+     * silent. A step whose failure is already displayed just ends the
+     * sequence. */
+    private async runUnlockSequence(): Promise<void> {
+        this.clearFailure();
+
+        const content = await this.readKeyfile();
+        if (content === null) {
+            return;
+        }
+
+        const dbKey = this.keyEncryption.decryptWithPassword(content, this.password.get());
+        if (dbKey === null) {
+            this.error.set(this.localization.getLL().unlockVault.errorWrongPassword());
+
+            return;
+        }
+
+        await this.openVault(dbKey);
+        if (this.isRecoveryOffered.get()) {
+            return;
+        }
+
+        this.routeAfterUnlock();
+    }
+
+    private clearFailure(): void {
+        this.error.set(undefined);
+        this.isRecoveryOffered.set(false);
+    }
+
+    /** The keyfile content, or null when reading failed (the reason is
+     * already shown). */
+    private async readKeyfile(): Promise<DatabaseKeyfileData | null> {
+        try {
+            return await this.keyfile.read();
+        } catch (error: unknown) {
+            this.logger.error('[UnlockState] keyfile unreadable', {
+                error: error instanceof Error ? error.message : String(error),
+            });
+            this.error.set(this.localization.getLL().unlockVault.errorKeyfile());
+
+            return null;
+        }
+    }
+
+    /** Opens the database and runs the startup. On failure the reason is
+     * classified and shown, and isRecoveryOffered flags the sequence to stop. */
+    private async openVault(dbKey: string): Promise<void> {
+        try {
+            await Database.initialize({ entities: ENTITY_CLASSES, dbKey });
+            await DatabaseSurvivalProbe.run(dbKey, this.logger);
+            await this.appStartup.run();
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.error('[UnlockState] vault failed to open', {
+                message,
+                stack: error instanceof Error ? error.stack : undefined,
+            });
+            this.technicalMessage.set(message);
+            this.error.set(this.localization.getLL().unlockVault.errorVaultUnavailable());
+            this.isRecoveryOffered.set(true);
+        }
+    }
+
+    private routeAfterUnlock(): void {
+        const state = this.appStartup.stateObservable.get();
+        this.router.replace(state === StartupState.Onboarding ? '/onboarding' : '/main');
     }
 }
 
@@ -78,5 +140,13 @@ Container.register(UnlockState, () => {
     const router = Container.get(AppRouter);
     const localization = Container.get(Localization);
 
-    return new UnlockState(logger, keyfile, keyEncryption, appStartup, router, localization);
+    return new UnlockState(
+        logger,
+        keyfile,
+        keyEncryption,
+        appStartup,
+        router,
+        localization,
+        Container.get(VaultRecoveryState),
+    );
 });

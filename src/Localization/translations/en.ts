@@ -153,6 +153,8 @@ const en: BaseTranslation = {
         submit: 'Unlock',
         errorWrongPassword: 'Wrong master password.',
         errorKeyfile: 'This device cannot read its security keyfile.',
+        errorVaultUnavailable: 'The vault could not be opened. Your encounters stay encrypted and nothing was changed.',
+        openVaultRecovery: 'Still failing? Reset the vault…',
     },
     vaultRecovery: {
         title: 'Vault setup incomplete',
