@@ -8,92 +8,21 @@
  * row of one encounter onto the index).
  */
 
-import { ENTITY_CLASSES } from '@/Entity';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { QueueItem } from '@/Entity/QueueItem';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { StepKey } from '@/Entity/StepKey';
-import type { AppLogger } from '@/Core/AppLogger';
 import { PrePipelineQueueItemsPurge } from '@/Database/PrePipelineQueueItemsPurge';
-import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
 import { SchemaMigrator } from '@/Database/SchemaMigrator';
-import initSqlJs from 'sql.js';
-import { MikroORM, SqliteDriver } from '@mikro-orm/sql';
-import type { SqlEntityManager } from '@mikro-orm/sql';
-import { SqlJsDialect } from '../helpers/SqlJsDialect';
-
-const migrationQueueOf = (orm: { em: { fork: () => SqlEntityManager } }): DatabaseWriteQueue =>
-    new DatabaseWriteQueue(() => orm.em.fork());
-
-/** queue_items exactly as the pre-lot-a schema generated it: no step,
- * cursor_unit, model_version or execution_mode column, no unique index, the
- * encounter FK on encounter_id_uuid (the mapToPk column naming). */
-const LEGACY_QUEUE_ITEMS_DDL = `CREATE TABLE \`queue_items\` (\`uuid\` text not null primary key, \`created_at\` datetime not null, \`encounter_id_uuid\` text not null default '', \`encrypted_audio_path\` text not null default '', \`error_message\` text not null default '', \`max_retries\` integer not null default 3, \`metadata\` json not null, \`pipeline_stage\` text check (\`pipeline_stage\` in ('waiting', 'transcribing', 'anonymizing', 'to_sync')) not null default 'waiting', \`priority\` integer not null default 1, \`processing_offset\` integer not null default 0, \`progress_percent\` integer not null default 0, \`nb_retries\` integer not null default 0, \`status\` text check (\`status\` in ('pending', 'running', 'paused', 'completed', 'failed')) not null default 'pending', \`updated_at\` datetime not null, constraint \`queue_items_encounter_id_uuid_foreign\` foreign key (\`encounter_id_uuid\`) references \`encounters\` (\`uuid\`) on delete cascade)`;
-
-const LEGACY_TIMESTAMP = '2026-11-10T09:00:00.000Z';
-
-const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
-
-async function createOrm(entities: Parameters<typeof MikroORM.init>[0]['entities']) {
-    const engine = await initSqlJs();
-
-    return MikroORM.init({
-        driver: SqliteDriver,
-        entities,
-        dbName: ':memory:',
-        driverOptions: new SqlJsDialect(engine),
-        allowGlobalContext: true,
-    });
-}
-
-const describePrePipelineBase = async () => {
-    // The untouched parent tables come from the real generated schema: the lot
-    // never changed them, so their DDL is exactly what HEAD had.
-    const reference = await createOrm(ENTITY_CLASSES);
-    await reference.schema.create();
-    const parents = await reference.em.execute(
-        `select name, sql from sqlite_master where type = 'table' and name in ('therapists', 'patients', 'encounters', 'transcriptions') and sql is not null`,
-    );
-    await reference.close(true);
-
-    const orm = await createOrm(ENTITY_CLASSES);
-    for (const table of parents as Array<{ name: string; sql: string }>) {
-        await orm.schema.execute(table.sql);
-    }
-    await orm.schema.execute(LEGACY_QUEUE_ITEMS_DDL);
-
-    await orm.schema.execute(
-        `insert into therapists (uuid, biocode, email, encrypted_master_key_primary, encrypted_master_key_recovery, default_language_tag, master_key_check_hash, password_hash, recovery_code_hash)
-         values ('therapist-1', '[]', 't@example.com', '', '', 'fr', '', '', '')`,
-    );
-    await orm.schema.execute(
-        `insert into encounters (uuid, created_at, encrypted_audio_paths, is_incognito, language_tag, status, therapist_id_uuid, total_duration, updated_at)
-         values ('encounter-1', '${LEGACY_TIMESTAMP}', '[]', 0, 'fr', 'recording', 'therapist-1', 2600, '${LEGACY_TIMESTAMP}')`,
-    );
-    // The legitimate data: a transcript of the pre-pipeline era (turns without a
-    // segmentIndex key), produced by the same encounter whose queue items are purged.
-    await orm.schema.execute(
-        `insert into transcriptions (uuid, encounter_id_uuid, model_name, model_version, speech_turns)
-         values ('pre-pipeline-transcript-1', 'encounter-1', 'whisper-large-v3-turbo-int8', '8da8w-v2',
-           '[{"id":"turn-1","startTime":0,"endTime":1200,"text":"ancient turn one","speakerLabel":"unattributed","confidence":0.9}]')`,
-    );
-    // The purged data: FixtureLoader queue items, never wired to a processing step.
-    await orm.schema.execute(
-        `insert into queue_items (uuid, created_at, encounter_id_uuid, encrypted_audio_path, error_message, max_retries, metadata, pipeline_stage, priority, processing_offset, progress_percent, nb_retries, status, updated_at)
-         values
-           ('item-done', '${LEGACY_TIMESTAMP}', 'encounter-1', '/audio/one.dat', '', 3, '{}', 'transcribing', 2, 1200, 40, 1, 'failed', '${LEGACY_TIMESTAMP}'),
-           ('item-waiting', '${LEGACY_TIMESTAMP}', 'encounter-1', '/audio/two.dat', '', 3, '{}', 'waiting', 1, 0, 0, 0, 'pending', '${LEGACY_TIMESTAMP}')`,
-    );
-
-    return orm;
-};
+import { SchemaMigrationChain } from '@/Database/SchemaMigrationChain';
+import { createLegacySchemaOrm, makeLogger, migrationQueueOf } from '../helpers/PrePipelineLegacySchema';
 
 describe('PrePipelineQueueItemsMigration', () => {
     it('purges the pre-pipeline queue items, updates additively and keeps the legitimate rows', async () => {
-        const orm = await describePrePipelineBase();
+        const orm = await createLegacySchemaOrm();
         const logger = makeLogger();
 
-        await new SchemaMigrator(migrationQueueOf(orm), [new PrePipelineQueueItemsPurge()], logger).run();
+        await new SchemaMigrator(migrationQueueOf(orm), SchemaMigrationChain.boot, logger).run();
 
         expect((await orm.em.execute('pragma user_version'))[0].user_version).toBe(PrePipelineQueueItemsPurge.VERSION);
 
@@ -124,6 +53,21 @@ describe('PrePipelineQueueItemsMigration', () => {
         expect(storedTurns[0].segmentIndex).toBeUndefined();
         expect(turnRows[0].model_name).toBe('whisper-large-v3-turbo-int8');
 
+        // The populated patient rows survive: no orphan rebuild table, the
+        // encounter keeps its attached patient, the biocode stays readable.
+        const orphanTempTables = await orm.em.execute(
+            `select name from sqlite_master where type = 'table' and name like '%__temp_alter%'`,
+        );
+        expect(orphanTempTables).toHaveLength(0);
+        const patientRows = await orm.em.execute(`select uuid, biocode from patients where uuid = 'patient-1'`);
+        expect(patientRows).toHaveLength(1);
+        expect(JSON.parse(patientRows[0].biocode as string)).toEqual([0.12, -0.34]);
+        const encounterRows = await orm.em.execute(
+            `select patient_id_uuid from encounters where uuid = 'encounter-1'`,
+        );
+        expect(encounterRows).toHaveLength(1);
+        expect(encounterRows[0].patient_id_uuid).toBe('patient-1');
+
         const createdTables = await orm.em.execute(`select name from sqlite_master where type = 'table'`);
         expect(createdTables.map((table: Record<string, unknown>) => table.name)).toEqual(
             expect.arrayContaining(['spoken_phrases', 'asr_segments']),
@@ -150,9 +94,9 @@ describe('PrePipelineQueueItemsMigration', () => {
     });
 
     it('replays nothing on the second boot', async () => {
-        const orm = await describePrePipelineBase();
+        const orm = await createLegacySchemaOrm();
         const logger = makeLogger();
-        const migrator = new SchemaMigrator(migrationQueueOf(orm), [new PrePipelineQueueItemsPurge()], logger);
+        const migrator = new SchemaMigrator(migrationQueueOf(orm), SchemaMigrationChain.boot, logger);
 
         await migrator.run();
         await orm.schema.update();
