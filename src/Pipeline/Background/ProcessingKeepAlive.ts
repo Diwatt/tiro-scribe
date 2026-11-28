@@ -8,7 +8,7 @@ import { Localization } from '@/Localization';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { RecordingStatus } from '../DeviceState/RecordingStatus';
-import type { ActivityUnit } from '../Orchestration/ActivityUnit';
+import type { ActivityJob } from '../Orchestration/ActivityJob';
 import { PipelineActivity } from '../Orchestration/PipelineActivity';
 import type { PipelineActivitySnapshot } from '../Orchestration/PipelineActivitySnapshot';
 import type { GrantFeed } from './GrantFeed';
@@ -17,9 +17,9 @@ import type { GrantFeed } from './GrantFeed';
  * ProcessingKeepAlive - the session-end side of the grant, and the
  * GrantFeed the lifecycle subscribes to: a recording stop
  * requests the grant when work is pending (the title carries the localized
- * remaining encounters, the bar the units), a recording start hands it over
+ * remaining encounters, the bar the jobs), a recording start hands it over
  * at once - the stop that follows requests a fresh one - the activity
- * publication drives the progress one finished unit at a time (the system
+ * publication drives the progress one finished job at a time (the system
  * reclaims first the tasks that barely progress), and an empty queue hands
  * the grant back. It drives nothing of the processing itself and reads the
  * queue, never writes it.
@@ -37,9 +37,9 @@ export class ProcessingKeepAlive implements GrantFeed {
     private isRequesting = false;
     private isStarted = false;
     private releaseKeepAliveTask: (() => void) | null = null;
-    private totalUnits = 0;
-    private nbUnitsFinished = 0;
-    private lastUnit: ActivityUnit | null = null;
+    private totalJobs = 0;
+    private nbJobsFinished = 0;
+    private lastJob: ActivityJob | null = null;
 
     public constructor(
         private readonly execution: BackgroundExecution,
@@ -51,7 +51,7 @@ export class ProcessingKeepAlive implements GrantFeed {
     ) {}
 
     /** Fire-and-forget: registers the Headless task the native keep-alive
-     * starts at the grant, subscribes the recording turns and the per-unit
+     * starts at the grant, subscribes the recording turns and the per-job
      * progress. The native module surfaces a missing-module error right here,
      * at startup - never at the first session end. */
     public start(): void {
@@ -126,18 +126,18 @@ export class ProcessingKeepAlive implements GrantFeed {
                 return;
             }
             const nbRemainingEncounters = await this.queueItemRepository.countEncountersWithUnfinishedWork();
-            this.totalUnits = pendingItems.length;
-            this.nbUnitsFinished = 0;
-            this.lastUnit = null;
+            this.totalJobs = pendingItems.length;
+            this.nbJobsFinished = 0;
+            this.lastJob = null;
             const grant = await this.execution.request({
                 title: this.remainingText(nbRemainingEncounters),
-                totalUnits: this.totalUnits,
+                totalUnits: this.totalJobs,
             });
             grant.onReleased((release) => this.handleReleased(release));
             this.grant = grant;
             this.openedEvent.emit();
             this.logger.info('[ProcessingKeepAlive] background execution granted', {
-                totalUnits: this.totalUnits,
+                totalJobs: this.totalJobs,
                 nbEncounters: nbRemainingEncounters,
             });
         } catch (error: unknown) {
@@ -157,21 +157,21 @@ export class ProcessingKeepAlive implements GrantFeed {
         this.closingEvent.emit(release);
     }
 
-    /** The activity publication: a fresh unit means the previous one settled.
-     * While the grant is open, every settled unit reports the progress - the
+    /** The activity publication: a fresh job means the previous one finished.
+     * While the grant is open, every finished job reports the progress - the
      * system reclaims first the tasks that barely progress - and an empty
      * queue hands the grant back. */
     private handleActivity(snapshot: PipelineActivitySnapshot): void {
-        const unit = snapshot.currentUnit;
-        if (unit === this.lastUnit) {
+        const job = snapshot.currentJob;
+        if (job === this.lastJob) {
             return;
         }
-        const hasFinishedUnit = this.lastUnit !== null;
-        this.lastUnit = unit;
-        if (hasFinishedUnit) {
-            this.nbUnitsFinished += 1;
+        const hasFinishedJob = this.lastJob !== null;
+        this.lastJob = job;
+        if (hasFinishedJob) {
+            this.nbJobsFinished += 1;
         }
-        if (this.grant == null || this.grant.isReleased || !hasFinishedUnit) {
+        if (this.grant == null || this.grant.isReleased || !hasFinishedJob) {
             return;
         }
         void this.reportProgress();
@@ -182,9 +182,9 @@ export class ProcessingKeepAlive implements GrantFeed {
         if (grant == null || grant.isReleased) {
             return;
         }
-        // the count lands before the await: two units settling back to back
+        // the count lands before the await: two jobs settling back to back
         // report their own share, not a double-counted one
-        const completedUnits = Math.min(this.nbUnitsFinished, this.totalUnits);
+        const completedJobs = Math.min(this.nbJobsFinished, this.totalJobs);
         try {
             const nbRemainingEncounters = await this.queueItemRepository.countEncountersWithUnfinishedWork();
             if (nbRemainingEncounters === 0) {
@@ -194,8 +194,8 @@ export class ProcessingKeepAlive implements GrantFeed {
             }
             await grant.updateProgress({
                 title: this.remainingText(nbRemainingEncounters),
-                completedUnits,
-                totalUnits: this.totalUnits,
+                completedUnits: completedJobs,
+                totalUnits: this.totalJobs,
             });
         } catch (error: unknown) {
             this.logger.error('[ProcessingKeepAlive] background execution progress failed', {

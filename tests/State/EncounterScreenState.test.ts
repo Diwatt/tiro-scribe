@@ -30,12 +30,12 @@ const queueItemRepositoryMock = {
     findByEncounter: jest.fn(),
 };
 
-let processingFinishedListener: ((nbUnits: number) => void) | null = null;
+let processingFinishedListener: ((nbJobs: number) => void) | null = null;
 let unsubscribeProcessingFinished: jest.Mock | null = null;
 
 const pipelineLifecycleMock = (): PipelineLifecycle =>
     ({
-        onProcessingFinished: jest.fn((listener: (nbUnits: number) => void): (() => void) => {
+        onProcessingFinished: jest.fn((listener: (nbJobs: number) => void): (() => void) => {
             processingFinishedListener = listener;
             unsubscribeProcessingFinished = jest.fn(() => {
                 processingFinishedListener = null;

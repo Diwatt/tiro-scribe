@@ -1,6 +1,6 @@
 /**
- * AsrStep tests: ONE segment per unit - the worker consults the budget between
- * segments - over a recording reader held open across the units (the stream is
+ * AsrStep tests: ONE segment per job - the worker consults the budget between
+ * segments - over a recording reader held open across the jobs (the stream is
  * decrypted once: blocks read = stream size), the turns are persisted per
  * segment and a mid-segment kill resumes idempotently (the turns of a segment are
  * replaced, never duplicated).
@@ -111,7 +111,7 @@ describe('AsrStep', () => {
     const runSlot = async (step: AsrStep, engine: AsrEngine, cursor: number): Promise<number> => {
         const models = ReservedModels.create(new Map([[Whisper.CAPABILITY, engine]]));
 
-        return step.runUnit(
+        return step.runJob(
             encounter.getUuid(),
             cursor,
             new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
@@ -120,19 +120,19 @@ describe('AsrStep', () => {
         );
     };
 
-    it('transcribes one segment per unit, holds the reader open and never disposes the reserved engine', async () => {
+    it('transcribes one segment per job, holds the reader open and never disposes the reserved engine', async () => {
         const engine = new StepTestEngine(['one', 'two', 'three']);
         const disposeSpy = jest.spyOn(engine, 'dispose');
         const step = makeStep();
 
         const cursors = [await runSlot(step, engine, 0), await runSlot(step, engine, 1), await runSlot(step, engine, 2)];
 
-        // one unit per call: the worker checkpoints between them and consults the budget again
+        // one job per call: the worker checkpoints between them and consults the budget again
         expect(cursors).toEqual([1, 2, 3]);
         expect(engine.calls.map((call) => call.durationMs)).toEqual([1000, 1000, 1000]);
-        // the engine is reserved: its lifecycle belongs to the budget, not to the unit
+        // the engine is reserved: its lifecycle belongs to the budget, not to the job
         expect(disposeSpy).not.toHaveBeenCalled();
-        // the reader stayed open across the three units: one open, blocks read = stream size
+        // the reader stayed open across the three jobs: one open, blocks read = stream size
         expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(1);
         expect(mockReader.current?.servedBytes).toBe(STREAM_BYTES);
 
@@ -222,12 +222,12 @@ describe('AsrStep', () => {
         await expect(runSlot(makeStep(), engine, 0)).rejects.toBeInstanceOf(PipelineException);
     });
 
-    it('reads each encounter from its own recording: alternating units never cross the audio', async () => {
+    it('reads each encounter from its own recording: alternating jobs never cross the audio', async () => {
         const engine = new StepTestEngine(['a-one', 'b-one', 'a-two']);
         const step = makeStep();
         const models = ReservedModels.create(new Map([[Whisper.CAPABILITY, engine]]));
-        const runUnit = (enc: Encounter, cursor: number): Promise<number> =>
-            step.runUnit(
+        const runJob = (enc: Encounter, cursor: number): Promise<number> =>
+            step.runJob(
                 enc.getUuid(),
                 cursor,
                 new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
@@ -235,9 +235,9 @@ describe('AsrStep', () => {
                 new AbortController().signal,
             );
 
-        await runUnit(encounter, 0); // opens the reader of A
-        await runUnit(encounterB, 0); // another encounter: closes A's reader, opens B's
-        await runUnit(encounter, 1); // back to A: closes B's reader, re-opens A's from the beginning
+        await runJob(encounter, 0); // opens the reader of A
+        await runJob(encounterB, 0); // another encounter: closes A's reader, opens B's
+        await runJob(encounter, 1); // back to A: closes B's reader, re-opens A's from the beginning
 
         const turnsOf = async (enc: Encounter): Promise<Array<[number, string]>> =>
             ((await encounterRepository.findTranscriptionOf(enc))?.getSpeechTurns() ?? []).map((turn) => [turn.segmentIndex, turn.text]);

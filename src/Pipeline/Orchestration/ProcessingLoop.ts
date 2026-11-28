@@ -10,14 +10,14 @@ import { PipelineWorker } from './PipelineWorker';
  * the worker: a request resumes it first, a pause stops it. The loop does not
  * decide anything: a failed pass is only a signal (onFailed) the lifecycle
  * routes to the retry, a completed one clears it the same way (onSucceeded),
- * and the processing-finished listeners always receive the unit count, after
+ * and the processing-finished listeners always receive the job count, after
  * a success and after a failure alike.
  */
 export class ProcessingLoop {
     private loopRunning = false;
     private workPending = false;
     private loop: Promise<void> | null = null;
-    private readonly processingFinishedListeners = new Set<(nbUnits: number) => void>();
+    private readonly processingFinishedListeners = new Set<(nbJobs: number) => void>();
     private readonly processingFailedListeners = new Set<() => void>();
     private readonly processingSucceededListeners = new Set<() => void>();
     /** The tail of the launch chain: waitUntilIdle() awaits it to cover the
@@ -37,7 +37,7 @@ export class ProcessingLoop {
         this.request();
     }
 
-    /** Stops the loop after the running unit and aborts the running one
+    /** Stops the loop after the running job and aborts the running one
      * between its inner steps: a recording started. */
     public pause(): void {
         this.worker.requestStop();
@@ -60,8 +60,8 @@ export class ProcessingLoop {
     }
 
     /** Subscribes to the processing-finished event: the listener receives the
-     * number of units the pass ran; the returned function unsubscribes. */
-    public onFinished(listener: (nbUnits: number) => void): () => void {
+     * number of jobs the pass ran; the returned function unsubscribes. */
+    public onFinished(listener: (nbJobs: number) => void): () => void {
         this.processingFinishedListeners.add(listener);
 
         return () => {
@@ -98,11 +98,11 @@ export class ProcessingLoop {
     }
 
     private async processUntilDone(): Promise<void> {
-        let nbUnits = 0;
+        let nbJobs = 0;
         try {
             while (this.workPending) {
                 this.workPending = false;
-                nbUnits += await this.worker.processPending();
+                nbJobs += await this.worker.processPending();
             }
             this.notifyProcessingSucceeded();
         } catch (error: unknown) {
@@ -112,14 +112,14 @@ export class ProcessingLoop {
             this.loopRunning = false;
             this.loop = null;
         }
-        this.notifyProcessingFinished(nbUnits);
+        this.notifyProcessingFinished(nbJobs);
     }
 
     /** Notified before the pass's promise resolves: a subscriber that awaits
      * waitUntilIdle() always reads an up-to-date count. */
-    private notifyProcessingFinished(nbUnits: number): void {
+    private notifyProcessingFinished(nbJobs: number): void {
         for (const listener of this.processingFinishedListeners) {
-            listener(nbUnits);
+            listener(nbJobs);
         }
     }
 

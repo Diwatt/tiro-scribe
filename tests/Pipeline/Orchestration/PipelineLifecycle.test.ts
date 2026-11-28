@@ -40,6 +40,7 @@ import {
     VadStep,
     WaitReason,
     SegmentingStep,
+    AudioDestroyer,
 } from '@/Pipeline';
 import { ModelUnavailableException } from '@/Exception';
 import { ModelInstallationFeed } from '@/InferenceModel';
@@ -60,7 +61,7 @@ import { GrantPeriodJournal } from '@/Pipeline/GrantPeriodJournal';
 import { GrantPeriodReport } from '@/Pipeline/GrantPeriodReport';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
-import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
+import { JobPreparation } from '@/Pipeline/ComputeBudget/JobPreparation';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -88,6 +89,16 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
 
 const engine = new StepTestEngine(Array.from({ length: 40 }, (_, index) => `turn ${index}`));
 const vad = new StepTestVad(SPEC_PROBABILITIES);
+
+/** Never touches the native shred: the lifecycle orchestration is what these
+ * tests observe, the shredding decision itself lives in AudioDestroyer. */
+class AudioDestroyerSpy extends AudioDestroyer {
+    public constructor(queueItemRepository: QueueItemRepository, encounterRepository: EncounterRepository) {
+        super(queueItemRepository, encounterRepository, makeLogger());
+    }
+
+    public async destroyIfFullyProcessed(): Promise<void> {}
+}
 
 /** Loads the scripted engines the steps reserve from the budget; the asr
  * model starts unavailable when a test simulates a still-installing model. */
@@ -118,6 +129,19 @@ class CountingWorker extends PipelineWorker {
     public maxActive = 0;
     public nbCalls = 0;
     public failuresRemaining = 0;
+
+    public constructor(
+        registry: StepGraph,
+        queueItemRepository: QueueItemRepository,
+        encounterRepository: EncounterRepository,
+        budget: ComputeBudget,
+        clock: Clock,
+        logger: AppLogger,
+        audioDestroyer: AudioDestroyer,
+        activity: PipelineActivity,
+    ) {
+        super(registry, queueItemRepository, encounterRepository, budget, clock, logger, audioDestroyer, activity);
+    }
 
     public async processPending(): Promise<number> {
         this.active += 1;
@@ -227,11 +251,12 @@ describe('PipelineLifecycle', () => {
                 deviceStateReader,
                 new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
                 clock,
-                new UnitProvisioner(new ModelCache(modelLoader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(modelLoader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             ),
             clock,
             makeLogger(),
+            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
             activity,
         );
         recordingRecovery = { recoverInterruptedRecordings: jest.fn(async (): Promise<void> => {}) };
@@ -328,10 +353,10 @@ describe('PipelineLifecycle', () => {
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
     });
 
-    it('publishes the processed unit count through onProcessingFinished, unsubscribable', async () => {
+    it('publishes the processed job count through onProcessingFinished, unsubscribable', async () => {
         const counts: number[] = [];
-        const unsubscribe = lifecycle.onProcessingFinished((nbUnits) => {
-            counts.push(nbUnits);
+        const unsubscribe = lifecycle.onProcessingFinished((nbJobs) => {
+            counts.push(nbJobs);
         });
 
         lifecycle.start();
@@ -374,7 +399,7 @@ describe('PipelineLifecycle', () => {
 
         // the dev runner requests mid-hold: the loop processes again on exit, never in parallel
         lifecycle.enqueueEncounter(encounters[1]);
-        engine.onSegmentTranscribed = null; // the remaining units last nothing
+        engine.onSegmentTranscribed = null; // the remaining jobs last nothing
         clock.advance(held.durationMs);
         await lifecycle.waitUntilIdle();
 
@@ -434,7 +459,7 @@ describe('PipelineLifecycle', () => {
         // the pass runs and holds on the first duty-cycle pause
         lifecycle.start();
         const held = await hold;
-        // the remaining units last nothing: once the stop releases the
+        // the remaining jobs last nothing: once the stop releases the
         // processing, no further transcription may hold it on a pause nobody advances
         engine.onSegmentTranscribed = null;
         // the capture opens mid-hold: the recorder marks the session, the
@@ -712,7 +737,7 @@ describe('PipelineLifecycle', () => {
         expect(activity.getSnapshot().wait).toBeNull();
     });
 
-    it('a closing background grant stops the worker after the running unit and reports it', async () => {
+    it('a closing background grant stops the worker after the running job and reports it', async () => {
         const clock = new ManualClock();
         buildLifecycle(clock);
         // every asr segment transcription lasts what the test advances: the
@@ -723,19 +748,19 @@ describe('PipelineLifecycle', () => {
         const hold = clock.whenHolding();
         lifecycle.start();
         const held = await hold;
-        // the segment opens while the pass holds, then at least one unit
+        // the segment opens while the pass holds, then at least one job
         // processes inside it; the counting covers the drain: the interrupted
-        // unit belongs to the segment too
+        // job belongs to the segment too
         backgroundFeed.notifyGrantOpened();
-        let nbUnitsWhileOpen = 0;
-        const countWhileOpen = lifecycle.onProcessingFinished((nbUnits: number) => {
-            nbUnitsWhileOpen += nbUnits;
+        let nbJobsWhileOpen = 0;
+        const countWhileOpen = lifecycle.onProcessingFinished((nbJobs: number) => {
+            nbJobsWhileOpen += nbJobs;
         });
         const nextHold = clock.whenHolding();
         clock.advance(20_000);
         await nextHold;
-        // the segment closes mid-hold: the finished units count for the segment,
-        // the unit still in flight settles after the pause and replays later
+        // the segment closes mid-hold: the finished jobs count for the segment,
+        // the job still in flight finishes after the pause and replays later
         const release: Release = { cause: ReleaseCause.ReleasedBySystem, reason: 'timeout' };
         backgroundFeed.notifyGrantClosing(release);
         engine.onSegmentTranscribed = null;
@@ -756,10 +781,10 @@ describe('PipelineLifecycle', () => {
         const reports = grantPeriodJournal.clearReports();
         expect(reports.length).toBe(1);
         expect(reports[0].source).toBe(GrantPeriodReport.SESSION_ENDED);
-        // one report = every unit finished from the opening to the idle: the
-        // passes inside the period and the interrupted unit alike
-        expect(reports[0].nbUnits).toBe(nbUnitsWhileOpen);
-        expect(reports[0].nbUnits).toBeGreaterThan(0);
+        // one report = every job finished from the opening to the idle: the
+        // passes inside the period and the interrupted job alike
+        expect(reports[0].nbJobs).toBe(nbJobsWhileOpen);
+        expect(reports[0].nbJobs).toBeGreaterThan(0);
         expect(reports[0].durationMs).toBeGreaterThan(0);
         expect(reports[0].release.cause).toBe(ReleaseCause.ReleasedBySystem);
         expect(reports[0].release.reason).toBe('timeout');

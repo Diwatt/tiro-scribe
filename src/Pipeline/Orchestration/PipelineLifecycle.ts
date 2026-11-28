@@ -30,7 +30,7 @@ import { StepQueue } from './StepQueue';
  * a fresh model, a foreground return or a due retry resumes it - so a failed
  * start or an abandoned session can never freeze the queue. A background
  * grant runs the same pattern: opened, the processing resumes; closing, it
- * pauses after the running unit and journals the segment report. start() and
+ * pauses after the running job and journals the segment report. start() and
  * enqueueEncounter() are fire-and-forget: they
  * launch their work, log the failures and return at once - whoever needs the
  * processed queue awaits waitUntilIdle().
@@ -61,9 +61,9 @@ export class PipelineLifecycle {
         this.retry.onRetryDue(() => this.loop.resumeProcessing());
         // the finished passes count for the live grant period, or for the
         // one settling: a pass finishing after its period closed still lands
-        // in that period's count, a reopened period takes the new units over
-        this.loop.onFinished((nbUnits: number) =>
-            (this.countedGrantPeriod ?? this.finalizingGrantPeriod)?.addUnits(nbUnits),
+        // in that period's count, a reopened period takes the new jobs over
+        this.loop.onFinished((nbJobs: number) =>
+            (this.countedGrantPeriod ?? this.finalizingGrantPeriod)?.addJobs(nbJobs),
         );
     }
 
@@ -116,13 +116,13 @@ export class PipelineLifecycle {
     }
 
     /** Subscribes to the processing-finished event: the listener receives the
-     * number of units the pass ran; the returned function unsubscribes. */
-    public onProcessingFinished(listener: (nbUnits: number) => void): () => void {
+     * number of jobs the pass ran; the returned function unsubscribes. */
+    public onProcessingFinished(listener: (nbJobs: number) => void): () => void {
         return this.loop.onFinished(listener);
     }
 
     /** The grant period opened: the processing resumes for as long as it
-     * stays open, its finished units counted for the report. A fresh period
+     * stays open, its finished jobs counted for the report. A fresh period
      * is a fresh event: any scheduled retry dies with it, the backoff
      * resets. */
     private openGrantPeriod(): void {
@@ -130,9 +130,9 @@ export class PipelineLifecycle {
         this.resumeAfterAnnouncement();
     }
 
-    /** The grant period is closing: the current unit settles (its checkpoint
+    /** The grant period is closing: the current job finishes (its checkpoint
      * stands) and the processing pauses. The period keeps counting until its
-     * report lands - the interrupted unit belongs to it - so a second grant
+     * report lands - the interrupted job belongs to it - so a second grant
      * closing is a no-op, one report per period. The release the native side
      * announced rides to the report. */
     private closeGrantPeriod(release: Release): void {

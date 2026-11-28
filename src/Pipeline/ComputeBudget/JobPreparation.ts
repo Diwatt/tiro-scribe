@@ -10,18 +10,18 @@ import { ComputeTarget, ExecutionBackend } from './Data/ComputeTarget';
 import type { StepNeeds } from './Data/StepNeeds';
 
 /**
- * UnitProvisioner - prepares what an admitted unit needs to run, shared by
+ * JobPreparation - prepares what an admitted job needs to run, shared by
  * every budget instead of an abstract base class: the demanded model must
  * load within the known memory reading (unknown readings never block) and
- * stays reserved until the unit settles; the compute target answers where it
+ * stays reserved until the job finishes; the compute target answers where it
  * runs - the accelerator only when the step declares it possible and the
  * platform probe answers available, everything else on cpu. It prepares, it
- * never schedules: WHEN a unit may run is the budget's decision (the
+ * never schedules: WHEN a job may run is the budget's decision (the
  * execution mode travels with askToRun). A memory shortage or a model the
  * loader reports unavailable waits with the budget's retry delay - neither
  * consumes a retry; any other load failure is a real error and propagates.
  */
-export class UnitProvisioner {
+export class JobPreparation {
     public constructor(
         private readonly models: ModelCache,
         private readonly isAcceleratorAvailable: () => Promise<boolean>,
@@ -29,7 +29,7 @@ export class UnitProvisioner {
         private readonly retryDelayMs: number,
     ) {}
 
-    public async provision(needs: StepNeeds, state: DeviceState): Promise<BudgetAnswer> {
+    public async prepare(needs: StepNeeds, state: DeviceState): Promise<BudgetAnswer> {
         try {
             await this.models.load(needs, state.memory);
         } catch (error) {
@@ -46,7 +46,7 @@ export class UnitProvisioner {
         return BudgetAnswer.granted(await this.getTargetOf(needs), this.models.reserve(needs.capabilities));
     }
 
-    /** Ends the reservation of a settled unit: the cache may free again. */
+    /** Ends the reservation of a finished job: the cache may free again. */
     public releaseReservations(): void {
         this.models.releaseReservations();
     }
@@ -60,11 +60,11 @@ export class UnitProvisioner {
     }
 }
 
-// TODO(gpu backend): no accelerator probe exists yet - every unit grants on cpu until then
+// TODO(gpu backend): no accelerator probe exists yet - every job grants on cpu until then
 Container.register(
-    UnitProvisioner,
+    JobPreparation,
     () =>
-        new UnitProvisioner(
+        new JobPreparation(
             Container.get(ModelCache),
             async () => false,
             Container.get(SystemClock),

@@ -1,7 +1,7 @@
 /**
- * VadStep tests: one unit covers one audio slice through the pull held open
- * across units - the stream is decrypted once per pass (blocks read = stream
- * size, never per unit), the card ends up identical to an uninterrupted run,
+ * VadStep tests: one job covers one audio slice through the pull held open
+ * across jobs - the stream is decrypted once per pass (blocks read = stream
+ * size, never per job), the card ends up identical to an uninterrupted run,
  * the pull belongs to one encounter, and an interruption replays the stream
  * exactly once (fresh pull, deterministic VAD state).
  */
@@ -41,7 +41,7 @@ const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * SEGMENT_MS;
 /** The other encounter's recording: shorter, all voice, closed by the tail flush. */
 const OTHER_STREAM_DURATION_MS = 32 * SEGMENT_MS;
 const OTHER_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES.slice(0, 32), 16);
-const UNIT_SLICE_MS = 2000;
+const JOB_SLICE_MS = 2000;
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
@@ -63,7 +63,7 @@ describe('VadStep', () => {
     const runSlot = async (vadStep: VadStep, testVad: StepTestVad, enc: Encounter, cursor: number, signal?: AbortSignal): Promise<number> => {
         const models = ReservedModels.create(new Map([[Vad.CAPABILITY, testVad.asVad()]]));
 
-        return vadStep.runUnit(
+        return vadStep.runJob(
             enc.getUuid(),
             cursor,
             new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
@@ -72,8 +72,8 @@ describe('VadStep', () => {
         );
     };
 
-    const makeStep = (unitSliceMs: number): VadStep =>
-        new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger(), unitSliceMs);
+    const makeStep = (jobSliceMs: number): VadStep =>
+        new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger(), jobSliceMs);
 
     beforeEach(async () => {
         orm = await createTestOrm(ENTITY_CLASSES);
@@ -91,7 +91,7 @@ describe('VadStep', () => {
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
         vad = new StepTestVad(SPEC_PROBABILITIES);
-        step = makeStep(UNIT_SLICE_MS);
+        step = makeStep(JOB_SLICE_MS);
         openedPulls.length = 0;
         (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation((path: string) => {
             const reader = new StepTestReader(path === '/audio/other.dat' ? OTHER_CHUNKS : CHUNKS);
@@ -106,12 +106,12 @@ describe('VadStep', () => {
         await orm.close(true);
     });
 
-    it('covers the file over slice units with one open pull: blocks read = stream size', async () => {
+    it('covers the file over slice jobs with one open pull: blocks read = stream size', async () => {
         let cursor = 0;
         while (cursor < STREAM_DURATION_MS) {
             const next = await runSlot(step, vad, encounter, cursor);
             if (next === cursor) {
-                throw new Error('the vad unit stopped advancing');
+                throw new Error('the vad job stopped advancing');
             }
             cursor = next;
         }
@@ -120,7 +120,7 @@ describe('VadStep', () => {
         // split at the 2000 ms policy limit, closed by the gaps
         expect(cursor).toBe(STREAM_DURATION_MS);
         expect((await persistedRunsOf(encounter)).length).toBe(4);
-        // the pull stayed open across the units: ONE open, and the stream was decrypted exactly once
+        // the pull stayed open across the jobs: ONE open, and the stream was decrypted exactly once
         expect(openedPulls).toHaveLength(1);
         expect(openedPulls[0].reader.servedBytes).toBe(STREAM_BYTES);
     });
@@ -145,14 +145,14 @@ describe('VadStep', () => {
         expect(expected.length).toBeGreaterThan(0);
     });
 
-    it('binds the pull to one encounter: alternating units never cross the recordings', async () => {
+    it('binds the pull to one encounter: alternating jobs never cross the recordings', async () => {
         await runSlot(step, vad, encounter, 0);
         await runSlot(step, vad, encounterB, 0); // another encounter: closes A's pull, opens B's
         await runSlot(step, vad, encounter, 2048); // back to A: closes B's pull, re-opens A's
 
         expect(openedPulls).toHaveLength(3);
         expect(openedPulls.map((pull) => pull.path)).toEqual(['/audio/session.dat', '/audio/other.dat', '/audio/session.dat']);
-        // every encounter was pulled from its own stream, each decrypted in full for its units
+        // every encounter was pulled from its own stream, each decrypted in full for its jobs
         const servedOf = (path: string): number[] => openedPulls.filter((pull) => pull.path === path).map((pull) => pull.reader.servedBytes);
         expect(servedOf('/audio/session.dat').every((bytes) => bytes > 0)).toBe(true);
         const runsB = await persistedRunsOf(encounterB);
@@ -175,20 +175,20 @@ describe('VadStep', () => {
 
         const opensBeforeKill = openedPulls.length;
         const killedVad = new StepTestVad(SPEC_PROBABILITIES, 30);
-        const killedStep = makeStep(UNIT_SLICE_MS);
+        const killedStep = makeStep(JOB_SLICE_MS);
         await expect(runSlot(killedStep, killedVad, encounter, 0)).rejects.toThrow('vad killed mid-stream');
         expect(await persistedRunsOf(encounter)).toEqual([]);
         const killedPull = openedPulls[openedPulls.length - 1];
         expect(killedPull.reader.servedBytes).toBeLessThan(STREAM_BYTES);
 
         // the resume drops the dead pull, opens a fresh one and replays the
-        // stream ONCE from the beginning: the same reader serves every unit
+        // stream ONCE from the beginning: the same reader serves every job
         const recoveredVad = new StepTestVad(SPEC_PROBABILITIES);
         let cursor = 0;
         while (cursor < STREAM_DURATION_MS) {
             const next = await runSlot(killedStep, recoveredVad, encounter, cursor);
             if (next === cursor) {
-                throw new Error('the vad unit stopped advancing');
+                throw new Error('the vad job stopped advancing');
             }
             cursor = next;
         }
@@ -198,13 +198,13 @@ describe('VadStep', () => {
         expect(await persistedRunsOf(encounter)).toEqual(expected);
     });
 
-    it('persists nothing when the signal aborts mid-unit, and the next unit replays', async () => {
+    it('persists nothing when the signal aborts mid-job, and the next job replays', async () => {
         const controller = new AbortController();
         const pending = runSlot(step, vad, encounter, 0, controller.signal);
         controller.abort();
         const cursor = await pending;
 
-        // the unit returns the unchanged cursor and persists nothing; the pull was closed
+        // the job returns the unchanged cursor and persists nothing; the pull was closed
         expect(cursor).toBe(0);
         expect(await persistedRunsOf(encounter)).toEqual([]);
 
@@ -212,12 +212,12 @@ describe('VadStep', () => {
         expect(next).toBeGreaterThan(0);
     });
 
-    it('a unit is ready while the file is not covered, and none once covered', async () => {
-        await expect(step.isUnitReady(encounter.getUuid(), 0)).resolves.toBe(true);
+    it('a job is ready while the file is not covered, and none once covered', async () => {
+        await expect(step.isJobReady(encounter.getUuid(), 0)).resolves.toBe(true);
 
         await runSlot(step, vad, encounter, 0);
 
-        await expect(step.isUnitReady(encounter.getUuid(), STREAM_DURATION_MS)).resolves.toBe(false);
+        await expect(step.isJobReady(encounter.getUuid(), STREAM_DURATION_MS)).resolves.toBe(false);
     });
 
     it('covers a stream that ends before its declared duration and logs the truncation', async () => {
@@ -230,11 +230,11 @@ describe('VadStep', () => {
             return Promise.resolve(reader.asReader());
         });
         const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
-        const truncatedStep = new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, logger, UNIT_SLICE_MS);
+        const truncatedStep = new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, logger, JOB_SLICE_MS);
 
         const cursor = await runSlot(truncatedStep, new StepTestVad(silentScript), encounter, 0);
 
-        // the covered audio is the truth: the unit ends exhausted at the declared cursor, zero phrases cut
+        // the covered audio is the truth: the job ends exhausted at the declared cursor, zero phrases cut
         expect(cursor).toBe(declaredMs);
         expect(await persistedRunsOf(encounter)).toHaveLength(0);
         expect(logger.error).toHaveBeenCalledTimes(1);

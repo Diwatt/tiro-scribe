@@ -23,7 +23,7 @@ const PIPELINE_SOURCES = [
 
 const ALLOWED_BUDGET_IMPORTS = [
     'ComputeBudget/ComputeBudget',
-    'ComputeBudget/Data/UnitReport',
+    'ComputeBudget/Data/JobReport',
     'ComputeBudget/Data/StepNeeds',
     'ComputeBudget/Data/BudgetAnswer',
     'ComputeBudget/Data/ComputeTarget',

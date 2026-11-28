@@ -4,15 +4,15 @@ import type { Release } from 'background-execution';
 import { ReleaseCause } from 'background-execution';
 
 describe(GrantPeriod, () => {
-    it('counts the units of every finished pass and carries the source into the report', () => {
+    it('counts the jobs of every finished pass and carries the source into the report', () => {
         const grantPeriod = new GrantPeriod(GrantPeriodReport.SESSION_ENDED, 1_000);
-        grantPeriod.addUnits(2);
-        grantPeriod.addUnits(3);
+        grantPeriod.addJobs(2);
+        grantPeriod.addJobs(3);
 
         const report = grantPeriod.close(9_000, RELEASE);
 
         expect(report.source).toBe(GrantPeriodReport.SESSION_ENDED);
-        expect(report.nbUnits).toBe(5);
+        expect(report.nbJobs).toBe(5);
     });
 
     it('fixes the duration from the opening to the closing', () => {
@@ -25,7 +25,7 @@ describe(GrantPeriod, () => {
 
     it('the report carries both timestamps and the exact release the native side announced', () => {
         const grantPeriod = new GrantPeriod(GrantPeriodReport.SESSION_ENDED, 1_000);
-        grantPeriod.addUnits(4);
+        grantPeriod.addJobs(4);
 
         const report = grantPeriod.close(31_000, RELEASE);
 

@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { DeviceState } from '../DeviceState/DeviceState';
 import type { Pace } from '../ComputeBudget/Data/Pace';
-import type { ActivityUnit } from './ActivityUnit';
+import type { ActivityJob } from './ActivityJob';
 import type { ActivityWait } from './ActivityWait';
 import { ActivityPhase, PipelineActivitySnapshot } from './PipelineActivitySnapshot';
 
@@ -32,8 +32,8 @@ export class PipelineActivity {
         };
     }
 
-    public setCurrentUnit(unit: ActivityUnit | null): void {
-        this.publish(this.snapshot.clone().setCurrentUnit(unit));
+    public setCurrentJob(job: ActivityJob | null): void {
+        this.publish(this.snapshot.clone().setCurrentJob(job));
     }
 
     public setLastDeviceState(state: DeviceState | null): void {

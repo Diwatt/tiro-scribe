@@ -46,7 +46,7 @@ const QueueItemSchema = defineEntity({
             as plain text on purpose: p.enum would emit a CHECK constraint that freezes the
             key list into the table, and a new step must never require a table rebuild. */
         step: p.string().default(StepKey.Vad),
-        /** Unit of processingOffset: ms of stream, segment index or clip index. Plain text,
+        /** Job of processingOffset: ms of stream, segment index or clip index. Plain text,
             same freeze-free rule as step. */
         cursorUnit: p.string().default(CursorUnit.Ms),
         /** Version of the model that produced the persisted output (invalidation key). */
@@ -238,15 +238,15 @@ export class QueueItem extends QueueItemSchema.class {
         this.setErrorMessage('');
     }
 
-    /** The claimed unit did not run (waiting or refused): back to Pending so
+    /** The claimed job did not run (waiting or refused): back to Pending so
      * the next pick can claim it again - a claimed-but-not-run item would sit
      * invisible until the orphan reset. */
     public release(): void {
         this.setStatus(QueueItemStatus.Pending);
     }
 
-    /** The settled unit: the cursor advances and the step either completes or
-     * stays Pending for its next unit. */
+    /** The finished job: the cursor advances and the step either completes or
+     * stays Pending for its next job. */
     public checkpoint(newCursor: number, modelVersion: string, isComplete: boolean): void {
         this.setProcessingOffset(newCursor);
         this.setModelVersion(modelVersion);

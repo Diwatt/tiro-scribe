@@ -1,8 +1,8 @@
 /**
- * SpeakerAttributionStep tests: one unit per encounter attributes every turn
+ * SpeakerAttributionStep tests: one job per encounter attributes every turn
  * through the diarizer (labels and confidences move, text, bounds and the
  * segment plan stay), hands the measured patient biocode to the matcher, the
- * replay is idempotent, a missing therapist completes the unit without
+ * replay is idempotent, a missing therapist completes the job without
  * touching the turns, and clearOutput resets the attribution only - the asr
  * output is never re-run.
  */
@@ -112,7 +112,7 @@ describe('SpeakerAttributionStep', () => {
     const makeEnrollment = (reference: TherapistVoiceReference | null): TherapistEnrollment =>
         ({ findVoiceReference: jest.fn(async (): Promise<TherapistVoiceReference | null> => reference) }) as unknown as TherapistEnrollment;
 
-    it('declares the speaker-attribution unit: asr dependency, clip cursor, vad and speaker_id needs', () => {
+    it('declares the speaker-attribution job: asr dependency, clip cursor, vad and speaker_id needs', () => {
         const step = makeStep(
             makeRepository(makeTranscription()),
             makeEnrollment(makeVoiceReference()),
@@ -134,7 +134,7 @@ describe('SpeakerAttributionStep', () => {
         const factory = new FakeDiarizerFactory(new FakeDiarizer(['therapist', 'patient']));
         const step = makeStep(repository, makeEnrollment(makeVoiceReference()), factory as unknown as EncounterDiarizerFactory);
 
-        const newCursor = await step.runUnit(
+        const newCursor = await step.runJob(
             'encounter-1',
             0,
             TARGET,
@@ -165,9 +165,9 @@ describe('SpeakerAttributionStep', () => {
         const step = makeStep(repository, makeEnrollment(makeVoiceReference()), factory as unknown as EncounterDiarizerFactory);
         const models = makeModels();
 
-        await step.runUnit('encounter-1', 0, TARGET, models, new AbortController().signal);
+        await step.runJob('encounter-1', 0, TARGET, models, new AbortController().signal);
         const nbPersistCalls = (repository.applySpeakerAttribution as jest.Mock).mock.calls.length;
-        await step.runUnit('encounter-1', 0, TARGET, models, new AbortController().signal);
+        await step.runJob('encounter-1', 0, TARGET, models, new AbortController().signal);
 
         expect((repository.applySpeakerAttribution as jest.Mock).mock.calls).toHaveLength(nbPersistCalls + 1);
         const persistedTurns = (repository.applySpeakerAttribution as jest.Mock).mock.calls[1][1] as SpeechTurn[];
@@ -181,7 +181,7 @@ describe('SpeakerAttributionStep', () => {
         const patientMatcher = makePatientMatcher();
         const step = makeStep(repository, makeEnrollment(null), factory as unknown as EncounterDiarizerFactory, patientMatcher);
 
-        const newCursor = await step.runUnit('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
+        const newCursor = await step.runJob('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
 
         expect(newCursor).toBe(1);
         expect(factory.create).not.toHaveBeenCalled();
@@ -200,7 +200,7 @@ describe('SpeakerAttributionStep', () => {
             patientMatcher,
         );
 
-        const newCursor = await step.runUnit('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
+        const newCursor = await step.runJob('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
 
         expect(newCursor).toBe(1);
         const [matchedEncounter, matchedBiocode] = (patientMatcher.attachMatchingPatient as jest.Mock).mock
@@ -220,7 +220,7 @@ describe('SpeakerAttributionStep', () => {
             patientMatcher,
         );
 
-        const newCursor = await step.runUnit('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
+        const newCursor = await step.runJob('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
 
         expect(newCursor).toBe(1);
         expect(patientMatcher.attachMatchingPatient).not.toHaveBeenCalled();
@@ -236,13 +236,13 @@ describe('SpeakerAttributionStep', () => {
             factory as unknown as EncounterDiarizerFactory,
         );
 
-        const newCursor = await step.runUnit('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
+        const newCursor = await step.runJob('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
 
         expect(newCursor).toBe(0);
         expect(factory.create).not.toHaveBeenCalled();
     });
 
-    it('persists nothing when the unit is aborted', async () => {
+    it('persists nothing when the job is aborted', async () => {
         const controller = new AbortController();
         controller.abort();
         const repository = makeRepository(makeTranscription());
@@ -253,14 +253,14 @@ describe('SpeakerAttributionStep', () => {
             factory as unknown as EncounterDiarizerFactory,
         );
 
-        const newCursor = await step.runUnit('encounter-1', 0, TARGET, makeModels(), controller.signal);
+        const newCursor = await step.runJob('encounter-1', 0, TARGET, makeModels(), controller.signal);
 
         expect(newCursor).toBe(0);
         expect(factory.create).not.toHaveBeenCalled();
         expect(repository.applySpeakerAttribution).not.toHaveBeenCalled();
     });
 
-    it('isUnitReady answers ready once at cursor zero with an asr output, never past it', async () => {
+    it('isJobReady answers ready once at cursor zero with an asr output, never past it', async () => {
         const repository = makeRepository(makeTranscription());
         const step = makeStep(
             repository,
@@ -268,10 +268,10 @@ describe('SpeakerAttributionStep', () => {
             new FakeDiarizerFactory(new FakeDiarizer(['therapist'])) as unknown as EncounterDiarizerFactory,
         );
 
-        expect(await step.isUnitReady('encounter-1', 0)).toBe(true);
-        expect(await step.isUnitReady('encounter-1', 1)).toBe(false);
+        expect(await step.isJobReady('encounter-1', 0)).toBe(true);
+        expect(await step.isJobReady('encounter-1', 1)).toBe(false);
         (repository.existsTranscriptionOf as jest.Mock).mockImplementationOnce(async () => false);
-        expect(await step.isUnitReady('encounter-1', 0)).toBe(false);
+        expect(await step.isJobReady('encounter-1', 0)).toBe(false);
     });
 
     it('hasPersistedOutput answers whether at least one turn carries an attribution', async () => {

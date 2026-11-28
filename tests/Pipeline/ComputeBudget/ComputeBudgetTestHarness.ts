@@ -10,7 +10,7 @@ import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
  * own) and a device signals stub whose state the test sets per case.
  */
 export class PendingSleep {
-    public readonly settled: Promise<void>;
+    public readonly resolved: Promise<void>;
     public readonly durationMs: number;
     public readonly deadlineMs: number;
     private release: (() => void) | null = null;
@@ -18,7 +18,7 @@ export class PendingSleep {
     private constructor(durationMs: number, deadlineMs: number) {
         this.durationMs = durationMs;
         this.deadlineMs = deadlineMs;
-        this.settled = new Promise<void>((resolve) => {
+        this.resolved = new Promise<void>((resolve) => {
             this.release = resolve;
         });
     }
@@ -61,12 +61,12 @@ export class ManualClock implements Clock {
         if (sleep.isDueAt(this.currentTimeMs)) {
             this.expireDueSleeps();
 
-            return sleep.settled;
+            return sleep.resolved;
         }
         this.resolveListeners(this.requestedListeners, sleep);
         this.resolveListeners(this.holdingListeners, sleep);
 
-        return sleep.settled;
+        return sleep.resolved;
     }
 
     /** Advances the time and expires every due sleep, earliest deadline first. */

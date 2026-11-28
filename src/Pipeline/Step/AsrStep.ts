@@ -22,15 +22,15 @@ import type { RecordingSampleReader } from '../Recording/RecordingSampleReader';
 import type { Step } from './Step';
 
 /**
- * AsrStep - the per-segment ASR pass: ONE segment per unit (the budget consults
+ * AsrStep - the per-segment ASR pass: ONE segment per job (the budget consults
  * the device between segments), over the recording reader held open across the
- * consecutive units of a pass (RecordingReaderCache, tied to ONE
+ * consecutive jobs of a pass (RecordingReaderCache, tied to ONE
  * encounter). The carry cursor follows the sequential reads, so a pass
  * decrypts its recording once and the worker releases it when the pass stops
  * or finishes. The engine is reserved from the budget (loaded once, kept across
  * slots) and never created nor disposed here. The turns of a segment are
  * persisted per segment through the encounter aggregate; the worker
- * checkpoints the cursor after the unit, and a replay replaces the turns of a
+ * checkpoints the cursor after the job, and a replay replaces the turns of a
  * segment by range, so a crash never duplicates a result.
  */
 export class AsrStep implements Step {
@@ -64,11 +64,11 @@ export class AsrStep implements Step {
         return this.encounterRepository.existsTranscriptionOf(encounterId);
     }
 
-    public async isUnitReady(encounterId: string, cursor: number): Promise<boolean> {
+    public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
         return this.asrSegmentRepository.existsAtIndex(encounterId, cursor);
     }
 
-    public async runUnit(
+    public async runJob(
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
@@ -76,14 +76,14 @@ export class AsrStep implements Step {
         signal: AbortSignal,
     ): Promise<number> {
         if (signal.aborted) {
-            return cursor; // aborted before anything: the unit persists nothing
+            return cursor; // aborted before anything: the job persists nothing
         }
         const encounter = await this.requireEncounter(encounterId);
         const engine = models.get<AsrEngine>(Whisper.CAPABILITY);
         const language = encounter.getLanguageTag() ?? Encounter.DEFAULT_LANGUAGE_TAG;
         const segment = await this.asrSegmentRepository.findAtIndex(encounterId, cursor);
         if (segment == null) {
-            return cursor; // nothing left beyond the cursor: the unit is done
+            return cursor; // nothing left beyond the cursor: the job is done
         }
 
         const startSample = Math.round(AudioFormat.getNbSamplesOf(segment.getStartMs()));
@@ -93,7 +93,7 @@ export class AsrStep implements Step {
         return segment.getSegmentIndex() + 1;
     }
 
-    /** The recording reader held open across units: the worker releases it
+    /** The recording reader held open across jobs: the worker releases it
      * when the pass stops or finishes. */
     public async releaseResources(): Promise<void> {
         await this.heldReader.release();

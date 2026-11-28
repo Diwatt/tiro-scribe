@@ -22,10 +22,10 @@ import type { Step } from './Step';
 /**
  * VadStep - the background vad pass: cuts the encrypted recording through the
  * exact production stack (VadFramer + Silero VAD + AudioCutter) with the
- * cut held open across units (ResumableRecordingCut). One unit covers one audio
- * slice of unitSliceMs (~60 s, calibrated on device), persisting every run the
+ * cut held open across jobs (ResumableRecordingCut). One job covers one audio
+ * slice of jobSliceMs (~60 s, calibrated on device), persisting every run the
  * slice closed; the covered audio is the cursor. The cut belongs to ONE
- * encounter: another encounter's unit closes it and the next unit re-opens its
+ * encounter: another encounter's job closes it and the next job re-opens its
  * own recording. The pass replays from the beginning once per interruption - a
  * fresh cut is deterministic from a fresh VAD state, already persisted runs
  * (endMs <= cursor) are skipped, and the final card is identical to an
@@ -35,8 +35,8 @@ export class VadStep implements Step {
     public static readonly MODEL_VERSION = 'silero-vad@5';
     /** [TO BE CALIBRATED ON DEVICE] runtime plus model headroom. */
     public static readonly ESTIMATED_RAM_BYTES = 64_000_000;
-    /** [TO BE CALIBRATED ON DEVICE] the audio one vad unit covers. */
-    public static readonly UNIT_SLICE_MS = 60_000;
+    /** [TO BE CALIBRATED ON DEVICE] the audio one vad job covers. */
+    public static readonly JOB_SLICE_MS = 60_000;
 
     public readonly key = StepKey.Vad;
     public readonly dependsOn: readonly StepKey[] = [];
@@ -58,10 +58,10 @@ export class VadStep implements Step {
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
-        private readonly unitSliceMs: number = VadStep.UNIT_SLICE_MS,
+        private readonly jobSliceMs: number = VadStep.JOB_SLICE_MS,
     ) {}
 
-    public async isUnitReady(encounterId: string, cursor: number): Promise<boolean> {
+    public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
         const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
 
         return encounter != null && encounter.getTotalDuration() > cursor;
@@ -71,7 +71,7 @@ export class VadStep implements Step {
         return (await this.spokenPhraseRepository.count({ encounterId })) > 0;
     }
 
-    public async runUnit(
+    public async runJob(
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
@@ -82,12 +82,12 @@ export class VadStep implements Step {
         const encounter = await this.requireEncounter(encounterId);
         const recordingCut = await this.getOpenCut(encounter, vad);
         const timings = new PipelineTimings();
-        const sliceEndMs = cursor + this.unitSliceMs;
+        const sliceEndMs = cursor + this.jobSliceMs;
         const runs: CutPhrase[] = [];
 
         while (!recordingCut.isExhausted() && recordingCut.getCoveredMs() < sliceEndMs) {
             if (signal.aborted) {
-                // aborted: the consumed audio is discarded, the unit persists
+                // aborted: the consumed audio is discarded, the job persists
                 // nothing and a fresh cut replays the stream deterministically
                 await this.releaseResources();
 
@@ -122,7 +122,7 @@ export class VadStep implements Step {
 
         const newCursor = recordingCut.isExhausted() ? encounter.getTotalDuration() : Math.max(cursor, recordingCut.getCoveredMs());
 
-        this.logger.debug('[VadStep] unit done', {
+        this.logger.debug('[VadStep] job done', {
             encounterUuid: encounterId,
             coveredMs: newCursor,
             nbRuns: runs.length,
@@ -153,7 +153,7 @@ export class VadStep implements Step {
         await this.spokenPhraseRepository.deleteByEncounter(encounterId);
     }
 
-    /** The cut belongs to one encounter: another encounter's unit or a cut
+    /** The cut belongs to one encounter: another encounter's job or a cut
      * closed by an internal error drops the held one. */
     private async getOpenCut(encounter: Encounter, vad: Vad): Promise<ResumableRecordingCut> {
         const isAnotherEncounter = this.recordingCut != null && this.recordingCutEncounterId !== encounter.getUuid();
