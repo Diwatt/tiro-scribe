@@ -18,6 +18,7 @@ export { InvalidAudioFormatError } from './InvalidAudioFormatError';
 export { InvalidDimensionError } from './InvalidDimensionError';
 export { InvalidKeyfileException } from './InvalidKeyfileException';
 export { InvalidMasterKeyException } from './InvalidMasterKeyException';
+export { DownloadNetworkRefusal, ModelDownloadBlockedException } from './ModelDownloadBlockedException';
 export { ModelUnavailableException } from './ModelUnavailableException';
 export { NoActiveRecordingError, RecordingFilePathNotAvailableError } from './NoActiveRecordingError';
 export { NoActiveSubscriptionError } from './NoActiveSubscriptionError';

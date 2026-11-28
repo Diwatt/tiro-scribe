@@ -1,5 +1,7 @@
 import type { InferenceModelFile, ModelConfig } from '@/Api';
 import type { AppLogger } from '@/Core/AppLogger';
+import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
+import { DownloadNetworkPolicy } from '@/InferenceModel/Installation/DownloadNetworkPolicy';
 import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
@@ -36,6 +38,7 @@ describe('Downloader', () => {
     let storage: { getFile: jest.Mock; hasAllFiles: jest.Mock; erase: jest.Mock };
     let checksums: { verify: jest.Mock };
     let queueManager: { getActiveDownload: jest.Mock; add: jest.Mock; getOrCreateDownload: jest.Mock };
+    let networkPolicy: { assertDownloadAllowed: jest.Mock };
     let state$: ReturnType<typeof observable<DownloadState>>;
 
     const makeDownloader = (): Downloader => {
@@ -47,6 +50,7 @@ describe('Downloader', () => {
             storage as unknown as ModelArtifactStorage,
             queueManager as unknown as ModelDownloadQueue,
             { getConfig: jest.fn(async () => config) } as unknown as ConfigProvider,
+            networkPolicy as unknown as DownloadNetworkPolicy,
             { notifyModelInstalled: jest.fn() } as unknown as ModelInstallationFeed,
             checksums as unknown as ChecksumVerifier,
         );
@@ -62,6 +66,7 @@ describe('Downloader', () => {
         };
         checksums = { verify: jest.fn() };
         state$ = observable<DownloadState>(DownloadState.Downloading);
+        networkPolicy = { assertDownloadAllowed: jest.fn(async () => undefined) };
         queueManager = {
             getActiveDownload: jest.fn(() => undefined),
             add: jest.fn(async () => ({}) as never),
@@ -107,6 +112,38 @@ describe('Downloader', () => {
 
             expect(storage.erase).not.toHaveBeenCalled();
             expect(queueManager.add).not.toHaveBeenCalled();
+        });
+
+        it('defers instead of erasing when the network policy refuses', async () => {
+            networkPolicy.assertDownloadAllowed.mockRejectedValue(
+                new ModelDownloadBlockedException(DownloadNetworkRefusal.WifiRequired),
+            );
+
+            await expect(makeDownloader().reinstall(CAPABILITY)).resolves.toBeUndefined();
+
+            expect(storage.erase).not.toHaveBeenCalled();
+            expect(queueManager.add).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('download', () => {
+        it('throws the structured refusal before queueing when the network policy refuses', async () => {
+            networkPolicy.assertDownloadAllowed.mockRejectedValue(
+                new ModelDownloadBlockedException(DownloadNetworkRefusal.WifiRequired),
+            );
+
+            const failure = makeDownloader().download(CAPABILITY);
+
+            await expect(failure).rejects.toBeInstanceOf(ModelDownloadBlockedException);
+            await expect(failure).rejects.toMatchObject({ refusal: DownloadNetworkRefusal.WifiRequired });
+            expect(queueManager.add).not.toHaveBeenCalled();
+        });
+
+        it('queues the download when the network policy allows it', async () => {
+            await makeDownloader().download(CAPABILITY);
+
+            expect(networkPolicy.assertDownloadAllowed).toHaveBeenCalledTimes(1);
+            expect(queueManager.add).toHaveBeenCalledTimes(1);
         });
     });
 });
