@@ -29,10 +29,16 @@ const mockVerify = jest.fn().mockResolvedValue(undefined);
 const mockGetFile = jest.fn().mockReturnValue({ uri: 'file://models/test-file.bin' });
 const mockEnsureDirectories = jest.fn().mockResolvedValue(undefined);
 const mockWake = jest.fn();
+const mockPartFile = { uri: 'file://models/test-file.bin.part', exists: true };
+const mockPromote = jest.fn();
+const mockDiscard = jest.fn();
 
 jest.mock('@/InferenceModel/Installation/HttpFileTransfer', () => ({
     HttpFileTransfer: jest.fn().mockImplementation(() => ({
         download: mockDownload,
+        partFile: mockPartFile,
+        promote: mockPromote,
+        discard: mockDiscard,
     })),
 }));
 
@@ -165,7 +171,7 @@ describe('ModelDownload', () => {
             expect(mockWake).not.toHaveBeenCalled();
         });
 
-        it('should call checksumVerifier.verify after download completes', async () => {
+        it('should call checksumVerifier.verify on the downloaded part', async () => {
             const file = makeFile();
             const config = makeConfig([file]);
             const download = new ModelDownload(
@@ -179,10 +185,38 @@ describe('ModelDownload', () => {
             await download.start();
 
             expect(mockVerify).toHaveBeenCalledTimes(1);
-            expect(mockVerify).toHaveBeenCalledWith(
-                { uri: 'file://models/test-file.bin' },
-                file.hash,
+            expect(mockVerify).toHaveBeenCalledWith(mockPartFile, file.hash);
+        });
+
+        it('promotes the verified part to its destination', async () => {
+            const download = new ModelDownload(
+                mockLogger,
+                makeQueueEntity(),
+                makeConfig([makeFile()]),
+                { verify: mockVerify } as any,
+                { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
             );
+
+            await download.start();
+
+            expect(mockPromote).toHaveBeenCalledTimes(1);
+            expect(mockDiscard).not.toHaveBeenCalled();
+        });
+
+        it('discards the part and never promotes it when the checksum fails', async () => {
+            mockVerify.mockRejectedValueOnce(new InferenceModelDownloaderException('Hash mismatch'));
+            const download = new ModelDownload(
+                mockLogger,
+                makeQueueEntity(),
+                makeConfig([makeFile()]),
+                { verify: mockVerify } as any,
+                { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
+            );
+
+            await expect(download.start()).rejects.toThrow(InferenceModelDownloaderException);
+
+            expect(mockDiscard).toHaveBeenCalledTimes(1);
+            expect(mockPromote).not.toHaveBeenCalled();
         });
 
         it('should calculate overall progress correctly for multiple files', async () => {
