@@ -1,6 +1,8 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { RecordingTooShortError } from '@/Exception/RecordingTooShortError';
+import { VoiceCalibrationException } from '@/Exception';
+import { VoiceCalibrationIssue } from '@/Exception/VoiceCalibrationIssue';
 import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
 import { SpeakerVector } from '@/InferenceModel/SpeakerRecognition/SpeakerVector';
@@ -41,7 +43,7 @@ const mockProjectionMatrixFactory = {
     create: jest.fn<number[][], [masterKey: string, inputDim: number]>(),
 };
 
-const createCalibrator = (): VoiceCalibrator =>
+const createCalibrator = (isRealDevice = false): VoiceCalibrator =>
     new VoiceCalibrator(
         mockRecorderFns as any,
         mockSpeakerVectorExtractor as any,
@@ -49,7 +51,18 @@ const createCalibrator = (): VoiceCalibrator =>
         mockBiocodeFactory as any,
         mockLoggerFns as any,
         mockProjectionMatrixFactory as any,
+        isRealDevice,
     );
+
+const CALIBRATION_MS = 5000;
+const SAMPLES_PER_MS = 16;
+/** One second of speech-level audio (0.1 RMS) inside an otherwise silent sample. */
+const voicedRangePcm = (durationMs: number, voicedFromMs: number, voicedToMs: number, amplitude = 0.1): Float32Array => {
+    const pcm = new Float32Array(durationMs * SAMPLES_PER_MS).fill(0);
+    pcm.fill(amplitude, voicedFromMs * SAMPLES_PER_MS, voicedToMs * SAMPLES_PER_MS);
+
+    return pcm;
+};
 
 describe('VoiceCalibrator – ZOMBIE tests', () => {
     beforeEach(() => {
@@ -178,5 +191,68 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
 
         await expect(calibrator.captureVoiceSample(1000)).rejects.toThrow(error);
         expect(mockRuntimeFns.load).not.toHaveBeenCalled();
+    });
+
+    it('Quality – rejects a silent sample on a real device before loading the model', async () => {
+        const calibrator = createCalibrator(true);
+
+        await expect(calibrator.generateBiocode('key', new Float32Array(CALIBRATION_MS * SAMPLES_PER_MS))).rejects.toMatchObject(
+            { issue: VoiceCalibrationIssue.SilentSample },
+        );
+        expect(mockRuntimeFns.load).not.toHaveBeenCalled();
+        expect(mockSpeakerVectorExtractor.extract).not.toHaveBeenCalled();
+    });
+
+    it('Quality – rejects a sample carrying too little speech on a real device', async () => {
+        const calibrator = createCalibrator(true);
+
+        await expect(
+            calibrator.generateBiocode('key', voicedRangePcm(CALIBRATION_MS, 0, 1000)),
+        ).rejects.toMatchObject({ issue: VoiceCalibrationIssue.SpeechTooShort });
+        expect(mockSpeakerVectorExtractor.extract).not.toHaveBeenCalled();
+    });
+
+    it('Quality – rejects a clipping sample on a real device', async () => {
+        const calibrator = createCalibrator(true);
+
+        await expect(calibrator.generateBiocode('key', voicedRangePcm(CALIBRATION_MS, 0, CALIBRATION_MS, 1))).rejects.toMatchObject(
+            { issue: VoiceCalibrationIssue.SaturatedSample },
+        );
+    });
+
+    it('Quality – rejects a degenerate zero embedding before storing it', async () => {
+        mockSpeakerVectorExtractor.extract.mockResolvedValue(new SpeakerVector([0, 0, 0], 0));
+        const calibrator = createCalibrator(true);
+
+        await expect(
+            calibrator.generateBiocode('key', voicedRangePcm(CALIBRATION_MS, 0, CALIBRATION_MS)),
+        ).rejects.toMatchObject({ issue: VoiceCalibrationIssue.DegenerateVector });
+        expect(mockBiocodeFactory.create).not.toHaveBeenCalled();
+    });
+
+    it('Quality – rejects a non-finite embedding before storing it', async () => {
+        mockSpeakerVectorExtractor.extract.mockResolvedValue(new SpeakerVector([Number.NaN, 0.2, 0.3], 0.9));
+        const calibrator = createCalibrator(false);
+
+        await expect(
+            calibrator.generateBiocode('key', new Float32Array([0.1, 0.2, 0.3])),
+        ).rejects.toMatchObject({ issue: VoiceCalibrationIssue.DegenerateVector });
+    });
+
+    it('Quality – keeps calibration usable in silence on the emulator', async () => {
+        const calibrator = createCalibrator(false);
+
+        const biocode = await calibrator.generateBiocode('key', new Float32Array(CALIBRATION_MS * SAMPLES_PER_MS));
+
+        expect(biocode).toBe(mockBiocode);
+        expect(mockSpeakerVectorExtractor.extract).toHaveBeenCalled();
+    });
+
+    it('Quality – accepts a speech-level sample on a real device', async () => {
+        const calibrator = createCalibrator(true);
+
+        const biocode = await calibrator.generateBiocode('key', voicedRangePcm(CALIBRATION_MS, 0, 4000));
+
+        expect(biocode).toBe(mockBiocode);
     });
 });
