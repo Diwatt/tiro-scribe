@@ -8,19 +8,20 @@ import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { Clock } from '../Clock';
 import { ComputeBudget } from '../ComputeBudget/ComputeBudget';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
-import { UnitReport } from '../ComputeBudget/Data/UnitReport';
+import { JobReport } from '../ComputeBudget/Data/JobReport';
 import type { ReservedModels } from '../ModelLoading/ReservedModels';
-import { ActivityUnit } from './ActivityUnit';
-import { ClaimedUnit } from './ClaimedUnit';
+import { AudioDestroyer } from '../Recording/AudioDestroyer';
+import type { Step } from '../Step';
+import { SystemClock } from '../SystemClock';
+import { ActivityJob } from './ActivityJob';
+import { ClaimedJob } from './ClaimedJob';
 import { PipelineActivity } from './PipelineActivity';
 import { ActivityPhase } from './PipelineActivitySnapshot';
-import type { Step } from '../Step';
 import { StepGraph } from './StepGraph';
-import { SystemClock } from '../SystemClock';
 
-/** How one picked unit ended: the loop counts Ran, keeps looping on Waiting
+/** How one picked job ended: the loop counts Ran, keeps looping on Waiting
  * and stops on Stopped or Idle. */
-export enum UnitRunResult {
+export enum JobRunResult {
     Ran = 'ran',
     Waiting = 'waiting',
     Stopped = 'stopped',
@@ -28,9 +29,9 @@ export enum UnitRunResult {
 }
 
 /**
- * PipelineWorker - processes the processable units of the step graph, one unit
+ * PipelineWorker - processes the processable jobs of the step graph, one job
  * per budget call (docs/plan-compute-budget.md § 5): it asks the budget, runs
- * a granted unit with an AbortSignal, honors a waiting answer interruptibly
+ * a granted job with an AbortSignal, honors a waiting answer interruptibly
  * and stops on a refusal. It decides nothing about the device - reason values
  * serve the logs only. The worker checkpoints the returned cursor on the queue
  * item; a replay is idempotent per segment/range, so a crash between the
@@ -47,12 +48,13 @@ export class PipelineWorker {
         private readonly budget: ComputeBudget,
         private readonly clock: Clock,
         private readonly logger: AppLogger,
+        private readonly audioDestroyer: AudioDestroyer,
         // SAFETY: default is a fresh unobserved activity; production resolves
         // the container singleton so the dev overlay sees the real processing.
         private readonly activity: PipelineActivity = new PipelineActivity(),
     ) {}
 
-    /** Asks the loop to stop after the running unit and aborts the running one
+    /** Asks the loop to stop after the running job and aborts the running one
      * between its inner steps; used when a recording starts. */
     public requestStop(): void {
         this.stopRequested = true;
@@ -66,39 +68,39 @@ export class PipelineWorker {
         this.stopRequested = false;
     }
 
-    /** Processes every processable unit under the budget; returns the number of units run. */
+    /** Processes every processable job under the budget; returns the number of jobs run. */
     public async processPending(): Promise<number> {
         const nbOrphans = await this.queueItemRepository.resetOrphanClaims();
         if (nbOrphans > 0) {
             this.logger.warn('[PipelineWorker] orphan claims reset to pending', { nbOrphans });
         }
 
-        let nbUnits = 0;
+        let nbJobs = 0;
         let hasFailed = false;
         try {
-            let result: UnitRunResult;
+            let result: JobRunResult;
             do {
                 this.activity.setPhase(ActivityPhase.Processing);
                 result = await this.pickAndRun();
-                if (result === UnitRunResult.Ran) {
-                    nbUnits += 1;
+                if (result === JobRunResult.Ran) {
+                    nbJobs += 1;
                 }
-            } while (result === UnitRunResult.Ran || result === UnitRunResult.Waiting);
+            } while (result === JobRunResult.Ran || result === JobRunResult.Waiting);
         } catch (error: unknown) {
             hasFailed = true;
             throw error;
         } finally {
-            this.activity.setPhase(this.phaseAfterPass(hasFailed));
+            this.activity.setPhase(this.getPhaseAfterPass(hasFailed));
             await this.releaseStepResources();
         }
 
-        return nbUnits;
+        return nbJobs;
     }
 
-    /** The worker is the only phase writer: a failed pass settles on Waiting
+    /** The worker is the only phase writer: a failed pass ends on Waiting
      * (the retry publishes the wait detail right after), a stop on Paused, a
      * clean pass on Idle. */
-    private phaseAfterPass(hasFailed: boolean): ActivityPhase {
+    private getPhaseAfterPass(hasFailed: boolean): ActivityPhase {
         if (this.stopRequested) {
             return ActivityPhase.Paused;
         }
@@ -106,38 +108,38 @@ export class PipelineWorker {
     }
 
     /** The pass stopped or finished: the steps close what they held open across
-     * units (the asr recording reader), so no reader survives a pause. */
+     * jobs (the asr recording reader), so no reader survives a pause. */
     private async releaseStepResources(): Promise<void> {
         for (const step of this.graph.getSteps()) {
             await step.releaseResources();
         }
     }
 
-    private async pickAndRun(): Promise<UnitRunResult> {
+    private async pickAndRun(): Promise<JobRunResult> {
         if (this.stopRequested) {
-            return UnitRunResult.Stopped;
+            return JobRunResult.Stopped;
         }
         const candidates = await this.queueItemRepository.findProcessable();
         this.activity.setNbProcessables(candidates.length);
         const claimed = await this.claimFirstReady(candidates);
         if (claimed == null) {
-            return UnitRunResult.Idle;
+            return JobRunResult.Idle;
         }
 
         return this.runClaimed(claimed.step, claimed.encounter, claimed.item);
     }
 
-    /** Claims the first candidate whose unit is ready, and completes the ones
-     * whose upstream output is frozen (see completeItemWithoutUpstreamWork);
-     * null when no candidate is actionable this pass. */
-    private async claimFirstReady(candidates: readonly QueueItem[]): Promise<ClaimedUnit | null> {
+    /** Claims the first candidate whose job is ready, and completes the ones
+     * whose upstream output is frozen (see completeItemWithoutJob); null when
+     * no candidate is actionable this pass. */
+    private async claimFirstReady(candidates: readonly QueueItem[]): Promise<ClaimedJob | null> {
         for (const item of candidates) {
             const step = this.graph.getStep(item.getStep());
             if (step == null) {
                 continue; // queued step whose implementation is not in the graph yet
             }
-            if (!(await step.isUnitReady(item.getEncounterId(), item.getProcessingOffset()))) {
-                await this.completeItemWithoutUpstreamWork(step, item);
+            if (!(await step.isJobReady(item.getEncounterId(), item.getProcessingOffset()))) {
+                await this.completeItemWithoutJob(step, item);
                 continue;
             }
             const encounter = await this.encounterRepository.findOne({ uuid: item.getEncounterId() });
@@ -146,20 +148,20 @@ export class PipelineWorker {
             }
             item.claim();
             await this.queueItemRepository.persist(item);
-            this.activity.setCurrentUnit(new ActivityUnit(encounter.getUuid(), step.key, item.getProcessingOffset()));
+            this.activity.setCurrentJob(new ActivityJob(encounter.getUuid(), step.key, item.getProcessingOffset()));
 
-            return new ClaimedUnit(step, encounter, item);
+            return new ClaimedJob(step, encounter, item);
         }
 
         return null;
     }
 
-    /** A step whose every dependency completed and whose unit is still not ready
+    /** A step whose every dependency completed and whose job is still not ready
      * will never receive input: its upstream output is frozen (an invalidation
-     * rewinds the whole downstream chain), so the item completes without a unit.
+     * rewinds the whole downstream chain), so the item completes without a job.
      * This is how an encounter whose recording stream ended shorter than its
      * declared duration finishes as transcribed. */
-    private async completeItemWithoutUpstreamWork(step: Step, item: QueueItem): Promise<void> {
+    private async completeItemWithoutJob(step: Step, item: QueueItem): Promise<void> {
         const isEveryDependencyCompleted = await this.queueItemRepository.isEveryDependencyCompleted(
             item.getEncounterId(),
             step.dependsOn,
@@ -169,6 +171,7 @@ export class PipelineWorker {
         }
         item.checkpoint(item.getProcessingOffset(), step.modelVersion, true);
         await this.queueItemRepository.persist(item);
+        await this.audioDestroyer.destroyIfFullyProcessed(item.getEncounterId());
         this.logger.info('[PipelineWorker] step completed without upstream work', {
             step: step.key,
             encounterUuid: item.getEncounterId(),
@@ -176,38 +179,38 @@ export class PipelineWorker {
         });
     }
 
-    private async runClaimed(step: Step, encounter: Encounter, item: QueueItem): Promise<UnitRunResult> {
+    private async runClaimed(step: Step, encounter: Encounter, item: QueueItem): Promise<JobRunResult> {
         const controller = new AbortController();
         this.running = controller;
         try {
             const answer = await this.budget.askToRun(step.needs, item.getExecutionMode());
             if (answer.isRefused()) {
-                this.logger.info('[PipelineWorker] budget refused the unit', { step: step.key, reason: answer.reason });
+                this.logger.info('[PipelineWorker] budget refused the job', { step: step.key, reason: answer.reason });
                 await this.releaseClaimed(item);
 
-                return UnitRunResult.Stopped;
+                return JobRunResult.Stopped;
             }
             if (answer.isWaiting()) {
-                this.logger.info('[PipelineWorker] budget waits on the unit', {
+                this.logger.info('[PipelineWorker] budget waits on the job', {
                     step: step.key,
                     reason: answer.reason,
                 });
                 await this.releaseClaimed(item);
                 this.activity.setPhase(ActivityPhase.Waiting);
-                await this.waitInterruptibly(answer.getRetryAfter(), controller.signal);
+                await this.waitForRetryAfter(answer.getRetryAfter(), controller.signal);
 
-                return UnitRunResult.Waiting;
+                return JobRunResult.Waiting;
             }
 
             await this.runGranted(step, encounter, item, answer.getTarget(), answer.getModels(), controller.signal);
 
-            return UnitRunResult.Ran;
+            return JobRunResult.Ran;
         } catch (error: unknown) {
             // the claim never survives a thrown error: a still-claimed item is invisible to the next pass
-            this.logger.error('[PipelineWorker] unit aborted while claimed', {
+            this.logger.error('[PipelineWorker] job aborted while claimed', {
                 step: step.key,
                 encounterUuid: encounter.getUuid(),
-                message: PipelineWorker.messageOf(error),
+                message: PipelineWorker.getErrorMessage(error),
             });
             if (item.getStatus() === QueueItemStatus.Running) {
                 await this.releaseClaimed(item);
@@ -215,7 +218,7 @@ export class PipelineWorker {
             throw error;
         } finally {
             this.running = null;
-            this.activity.setCurrentUnit(null);
+            this.activity.setCurrentJob(null);
         }
     }
 
@@ -230,55 +233,59 @@ export class PipelineWorker {
         const startedAtMs = this.clock.now();
         let succeeded = true;
         try {
-            const newCursor = await step.runUnit(
+            const newCursor = await step.runJob(
                 encounter.getUuid(),
                 item.getProcessingOffset(),
                 target,
                 models,
                 signal,
             );
-            const isStepComplete = !(await step.isUnitReady(encounter.getUuid(), newCursor));
+            const isStepComplete = !(await step.isJobReady(encounter.getUuid(), newCursor));
             const isEveryDependencyCompleted = await this.queueItemRepository.isEveryDependencyCompleted(
                 encounter.getUuid(),
                 step.dependsOn,
             );
             item.checkpoint(newCursor, step.modelVersion, isStepComplete && isEveryDependencyCompleted);
             await this.queueItemRepository.persist(item);
+            if (item.getStatus() === QueueItemStatus.Completed) {
+                await this.audioDestroyer.destroyIfFullyProcessed(encounter.getUuid());
+            }
         } catch (error: unknown) {
             succeeded = false;
             const message = error instanceof Error ? error.message : String(error);
             item.markAsFailed(message);
             await this.queueItemRepository.persist(item);
-            this.logger.error('[PipelineWorker] unit failed', {
+            this.logger.error('[PipelineWorker] job failed', {
                 step: step.key,
                 encounterUuid: encounter.getUuid(),
                 message,
             });
         }
 
-        await this.budget.settleFinishedUnit(step.key, new UnitReport(this.clock.now() - startedAtMs, succeeded));
+        await this.budget.reportFinishedJob(step.key, new JobReport(this.clock.now() - startedAtMs, succeeded));
     }
 
-    /** Returns a claimed item to pending and clears the running unit: the
+    /** Returns a claimed item to pending and clears the running job: the
      * item stays visible to the next pass. */
     private async releaseClaimed(item: QueueItem): Promise<void> {
         item.release();
         await this.queueItemRepository.persist(item);
-        this.activity.setCurrentUnit(null);
+        this.activity.setCurrentJob(null);
     }
 
-    /** The single waiting path of the worker: the budget's until promise,
-     * interrupted by a stop request. A stop asked while the claim or its
-     * flush was still running has already aborted the signal: the wait
-     * returns at once instead of listening for an event that never fires. */
-    private async waitInterruptibly(until: Promise<void>, signal: AbortSignal): Promise<void> {
+    /** The single waiting path of the worker: holds the budget's retry-after
+     * promise until it elapses, and returns at once when a stop request aborted
+     * the signal in between (a stop asked while the claim or its flush was
+     * still running has already aborted it: the wait ends instead of listening
+     * for an event that never fires). */
+    private async waitForRetryAfter(retryAfter: Promise<void>, signal: AbortSignal): Promise<void> {
         if (signal.aborted) {
             return;
         }
         let onAbort: (() => void) | null = null;
         try {
             await Promise.race([
-                until,
+                retryAfter,
                 new Promise<void>((resolve) => {
                     onAbort = () => resolve();
                     signal.addEventListener('abort', onAbort, { once: true });
@@ -291,7 +298,7 @@ export class PipelineWorker {
         }
     }
 
-    private static messageOf(error: unknown): string {
+    private static getErrorMessage(error: unknown): string {
         return error instanceof Error ? error.message : String(error);
     }
 }
@@ -306,6 +313,7 @@ Container.register(
             Container.get(ComputeBudget),
             Container.get(SystemClock),
             Container.get(AppLogger),
+            Container.get(AudioDestroyer),
             Container.get(PipelineActivity),
         ),
 );

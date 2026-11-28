@@ -11,7 +11,7 @@ import type { ReservedModels } from '../ModelLoading/ReservedModels';
 import type { Step } from './Step';
 
 /**
- * SegmentingStep - the asr segment planner over the vad phrase map: one unit
+ * SegmentingStep - the asr segment planner over the vad phrase map: one job
  * emits EVERY AsrSegment whose bounds are fixed past the cursor, without ever
  * rewriting an emitted segment (the live lot (e) prerequisite) - the planner
  * only re-arranges persisted rows, its compute is negligible. The fills of
@@ -40,13 +40,13 @@ export class SegmentingStep implements Step {
         return this.asrSegmentRepository.existsAtIndex(encounterId, 0);
     }
 
-    public async isUnitReady(encounterId: string, cursor: number): Promise<boolean> {
+    public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
         const nbPhrases = await this.spokenPhraseRepository.count({ encounterId });
 
         return nbPhrases > cursor;
     }
 
-    public async runUnit(
+    public async runJob(
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
@@ -58,14 +58,14 @@ export class SegmentingStep implements Step {
         }
         const phrases = await this.spokenPhraseRepository.findByEncounter(encounterId);
         if (phrases.length <= cursor) {
-            return cursor; // no fixed bounds beyond the cursor: the unit is done
+            return cursor; // no fixed bounds beyond the cursor: the job is done
         }
 
-        // one unit: every segment whose bounds are fixed past the cursor
+        // one job: every segment whose bounds are fixed past the cursor
         const segments = phrases
             .slice(cursor)
             .map((phrase, offset) => AsrSegment.create(encounterId, cursor + offset, phrase.getStartMs(), phrase.getEndMs()));
-        await this.asrSegmentRepository.persistMany(segments); // the worker checkpoints the cursor after the unit
+        await this.asrSegmentRepository.persistMany(segments); // the worker checkpoints the cursor after the job
 
         this.logger.debug('[SegmentingStep] segments emitted', {
             encounterUuid: encounterId,
@@ -76,7 +76,7 @@ export class SegmentingStep implements Step {
         return phrases.length;
     }
 
-    /** Nothing is held open across units: the planner only reads persisted rows. */
+    /** Nothing is held open across jobs: the planner only reads persisted rows. */
     public async releaseResources(): Promise<void> {
         // no resource to release: the planner only reads persisted rows
     }

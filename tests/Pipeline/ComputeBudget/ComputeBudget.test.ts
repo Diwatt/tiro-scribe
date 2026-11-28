@@ -12,9 +12,9 @@ import { ModelUnavailableException } from '@/Exception';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { StepKey } from '@/Entity/StepKey';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
-import { UnitReport } from '@/Pipeline/ComputeBudget/Data/UnitReport';
+import { JobReport } from '@/Pipeline/ComputeBudget/Data/JobReport';
 import { ModelCache, type ModelLoader } from '@/Pipeline/ModelLoading/ModelCache';
-import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
+import { JobPreparation } from '@/Pipeline/ComputeBudget/JobPreparation';
 import { WaitReason, RefusedReason } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import { ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
@@ -70,20 +70,20 @@ const gentleState = (): DeviceState => {
 
 describe('ComputeBudget', () => {
     describe('the duty-cycle pause', () => {
-        it('a Gentle 20 s unit waits 20 s before the next request (the required manual-clock test)', async () => {
+        it('a Gentle 20 s job waits 20 s before the next request (the required manual-clock test)', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(gentleState());
             const budget = new ComputeBudget(
                 signals,
                 paceRulesOf(true),
                 clock,
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
             const granted = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
             expect(granted.isGranted()).toBe(true);
-            await budget.settleFinishedUnit(StepKey.Vad, new UnitReport(20000, true));
+            await budget.reportFinishedJob(StepKey.Vad, new JobReport(20000, true));
 
             const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
@@ -99,12 +99,12 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 clock,
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
             await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
-            await budget.settleFinishedUnit(StepKey.Vad, new UnitReport(60000, true));
+            await budget.reportFinishedJob(StepKey.Vad, new JobReport(60000, true));
 
             const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
@@ -112,19 +112,19 @@ describe('ComputeBudget', () => {
             expect(pendingDurations(clock)).toEqual([CooldownPause.MAX_PAUSE_MS]);
         });
 
-        it('a unit in the Normal regime waits 10 % of its duration before the next request', async () => {
+        it('a job in the Normal regime waits 10 % of its duration before the next request', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(nominalState());
             const budget = new ComputeBudget(
                 signals,
                 paceRulesOf(true),
                 clock,
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
             await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
-            await budget.settleFinishedUnit(StepKey.Vad, new UnitReport(10000, true));
+            await budget.reportFinishedJob(StepKey.Vad, new JobReport(10000, true));
 
             const answer = await budget.askToRun(noModelNeeds(), ExecutionMode.Background);
 
@@ -139,12 +139,12 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
             const granted = await budget.askToRun(noModelNeeds(), ExecutionMode.Now);
-            await budget.settleFinishedUnit(StepKey.Vad, new UnitReport(20000, true));
+            await budget.reportFinishedJob(StepKey.Vad, new JobReport(20000, true));
 
             const next = await budget.askToRun(noModelNeeds(), ExecutionMode.Now);
 
@@ -163,7 +163,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -181,7 +181,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -199,7 +199,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -216,7 +216,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -235,7 +235,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 clock,
-                new UnitProvisioner(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -255,7 +255,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -274,7 +274,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -293,7 +293,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -309,7 +309,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 clock,
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -328,7 +328,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -347,7 +347,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -365,7 +365,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -384,7 +384,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -408,7 +408,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -426,7 +426,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 clock,
-                new UnitProvisioner(new ModelCache(new UnavailableForAsrLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new UnavailableForAsrLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -446,7 +446,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -465,7 +465,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -484,7 +484,7 @@ describe('ComputeBudget', () => {
             expect(loader.nbLoadsPerCapability.get('model-a')).toBe(1);
 
             // after the report the reserve ends: model-b's demand unloads model-a
-            await budget.settleFinishedUnit(StepKey.Vad, new UnitReport(1000, true));
+            await budget.reportFinishedJob(StepKey.Vad, new JobReport(1000, true));
             const answerBAgain = await budget.askToRun(heavyRequirements(), ExecutionMode.Now);
             expect(answerBAgain.isWaiting()).toBe(true);
             expect(loader.nbLoadsPerCapability.get('model-a')).toBe(1);
@@ -502,7 +502,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => true, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => true, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -518,7 +518,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -535,7 +535,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), probe, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), probe, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 
@@ -552,7 +552,7 @@ describe('ComputeBudget', () => {
                 signals,
                 paceRulesOf(true),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new CountingLoader()), async () => true, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new CountingLoader()), async () => true, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             );
 

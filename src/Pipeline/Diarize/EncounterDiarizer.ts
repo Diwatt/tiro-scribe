@@ -19,7 +19,7 @@ import { SpeakerTimeline } from './SpeakerTimeline';
 dayjs.extend(utc);
 
 /**
- * EncounterDiarizer - second pipeline pass: attributes dated text units to
+ * EncounterDiarizer - second pipeline pass: attributes dated text jobs to
  * the therapist or the patient. The stream replays through its own
  * RecordingCutter with the diarization policy (short single-voice phrases,
  * AudioCutterPolicy.createForDiarization()), so voiceprints never mix voices the
@@ -28,7 +28,7 @@ dayjs.extend(utc);
  * at the calibrated match threshold — below the threshold is the patient
  * (two-speaker encounter assumption: every non-therapist voice groups as
  * "patient"). The consecutive phrase speakers form a SpeakerTimeline and each
- * dated text unit takes the majority speaker over its interval; a unit
+ * dated text job takes the majority speaker over its interval; a job
  * straddling two speakers keeps its bounds with a diluted confidence.
  */
 export class EncounterDiarizer {
@@ -44,8 +44,8 @@ export class EncounterDiarizer {
     ) {}
 
     /**
-     * Attributes each dated text unit to the majority speaker over its
-     * interval, from a replay of the encrypted recording. Every unit receives
+     * Attributes each dated text job to the majority speaker over its
+     * interval, from a replay of the encrypted recording. Every job receives
      * an attribution (zero loss) and keeps its bounds.
      */
     public async attributeSpeakers(
@@ -57,13 +57,13 @@ export class EncounterDiarizer {
         const attributed = timeline.getPhraseSpeakers().length
             ? timedTexts.map((timedText) => timeline.attribute(timedText))
             : timedTexts.map((timedText) => new SpeakerLabeledText(timedText, EncounterDiarizer.PATIENT, 0));
-        const nbTherapistTexts = attributed.filter((unit) => unit.speakerLabel === EncounterDiarizer.THERAPIST).length;
+        const nbTherapistTexts = attributed.filter((job) => job.speakerLabel === EncounterDiarizer.THERAPIST).length;
         const nbDilutedTexts = attributed.filter(
-            (unit) => unit.speakerConfidence < SpeakerTimeline.MEASURED_CONFIDENCE,
+            (job) => job.speakerConfidence < SpeakerTimeline.MEASURED_CONFIDENCE,
         ).length;
 
-        this.logger.debug('[EncounterDiarizer] units attributed', {
-            nbUnits: attributed.length,
+        this.logger.debug('[EncounterDiarizer] jobs attributed', {
+            nbJobs: attributed.length,
             nbTherapistTexts,
             nbPatientTexts: attributed.length - nbTherapistTexts,
             nbDilutedTexts,

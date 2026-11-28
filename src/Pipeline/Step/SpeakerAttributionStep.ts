@@ -22,12 +22,12 @@ import type { Step } from './Step';
 import { VadStep } from './VadStep';
 
 /**
- * SpeakerAttributionStep - the per-encounter diarization pass: ONE unit
+ * SpeakerAttributionStep - the per-encounter diarization pass: ONE job
  * attributes every transcribed turn of the encounter (the diarization replays
- * the encrypted recording once, so the unit is the whole encounter and the
+ * the encrypted recording once, so the job is the whole encounter and the
  * cursor moves 0 -> 1). It consumes the asr step's transcription row - only
  * the speaker label and confidence of each turn move, the text, the bounds
- * and the segment plan stay. Without an enrolled therapist the unit completes
+ * and the segment plan stay. Without an enrolled therapist the job completes
  * with every turn left unattributed: the attribution is a business feature,
  * not a precondition of the transcript.
  */
@@ -37,7 +37,7 @@ export class SpeakerAttributionStep implements Step {
     public static readonly MODEL_VERSION = 'speaker-campp@1.0.0';
     /** [TO BE CALIBRATED ON DEVICE] the CAM++ encoder plus mel buffers. */
     public static readonly CAMPP_ESTIMATED_RAM_BYTES = 96_000_000;
-    /** The unit holds the vad and the CAM++ models at once: their RAM adds up
+    /** The job holds the vad and the CAM++ models at once: their RAM adds up
      * in the budget. */
     public static readonly ESTIMATED_RAM_BYTES =
         VadStep.ESTIMATED_RAM_BYTES + SpeakerAttributionStep.CAMPP_ESTIMATED_RAM_BYTES;
@@ -67,9 +67,9 @@ export class SpeakerAttributionStep implements Step {
         return transcription?.hasSpeakerAttribution() ?? false;
     }
 
-    /** One unit per encounter: ready at cursor zero once the asr output
+    /** One job per encounter: ready at cursor zero once the asr output
      * exists, and never again past it. */
-    public async isUnitReady(encounterId: string, cursor: number): Promise<boolean> {
+    public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
         if (cursor !== 0) {
             return false;
         }
@@ -77,7 +77,7 @@ export class SpeakerAttributionStep implements Step {
         return this.encounterRepository.existsTranscriptionOf(encounterId);
     }
 
-    public async runUnit(
+    public async runJob(
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
@@ -85,7 +85,7 @@ export class SpeakerAttributionStep implements Step {
         signal: AbortSignal,
     ): Promise<number> {
         if (signal.aborted) {
-            return cursor; // aborted before anything: the unit persists nothing
+            return cursor; // aborted before anything: the job persists nothing
         }
         const encounter = await this.requireEncounter(encounterId);
         const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
@@ -126,9 +126,9 @@ export class SpeakerAttributionStep implements Step {
         return cursor + 1;
     }
 
-    /** Nothing is held open across units: the diarizer lives for the one unit. */
+    /** Nothing is held open across jobs: the diarizer lives for the one job. */
     public async releaseResources(): Promise<void> {
-        // no resource to release: the diarizer lives for the one unit
+        // no resource to release: the diarizer lives for the one job
     }
 
     /** The attribution only: the turns go back to unattributed, the text and

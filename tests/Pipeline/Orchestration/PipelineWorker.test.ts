@@ -1,8 +1,8 @@
 /**
  * PipelineWorker tests: the claim/run/checkpoint loop over the real steps.
- * Orphan Running claims reset without consuming a retry; units are gated per
+ * Orphan Running claims reset without consuming a retry; jobs are gated per
  * cursor (asr runs as soon as its segment row exists, even with plan pending);
- * an item only completes when its upstream step completed; a failed unit
+ * an item only completes when its upstream step completed; a failed job
  * consumes one retry per attempt; and a mid-segment kill resumes into the exact
  * uninterrupted transcript, replaying the interrupted slot idempotently.
  */
@@ -23,7 +23,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AsrDecodeJournal, AsrStep, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, UnitRunResult, VadStep, SegmentingStep, PaceSettings, PaceRules, CooldownPause, ThermalAndPowerSaverSlowdown, ProcessingProfile } from '@/Pipeline';
+import { AsrDecodeJournal, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, JobRunResult, VadStep, SegmentingStep, PaceSettings, PaceRules, CooldownPause, ThermalAndPowerSaverSlowdown, ProcessingProfile } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
 import { BudgetAnswer as BudgetAnswerClass, RefusedReason } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
@@ -31,7 +31,7 @@ import type { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
-import { UnitProvisioner } from '@/Pipeline/ComputeBudget/UnitProvisioner';
+import { JobPreparation } from '@/Pipeline/ComputeBudget/JobPreparation';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
@@ -47,7 +47,7 @@ import { createTestOrm } from '../../helpers/mikroOrm';
 import { ManualClock, FakeDeviceStateReader, roomyMemory, nominalState } from '../ComputeBudget/ComputeBudgetTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
-import { UnitReport } from '@/Pipeline/ComputeBudget/Data/UnitReport';
+import { JobReport } from '@/Pipeline/ComputeBudget/Data/JobReport';
 
 jest.mock('secure-recorder', () => ({
     SecureRecorder: {
@@ -57,20 +57,35 @@ jest.mock('secure-recorder', () => ({
 
 const mockReader = { current: null as StepTestReader | null };
 
+const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+
+/** Never touches the native shred: the worker's consultation points are what
+ * these tests observe, the shredding decision itself lives in AudioDestroyer. */
+class AudioDestroyerSpy extends AudioDestroyer {
+    public nbCalls = 0;
+
+    public constructor(queueItemRepository: QueueItemRepository, encounterRepository: EncounterRepository) {
+        super(queueItemRepository, encounterRepository, makeLogger());
+    }
+
+    public async destroyIfFullyProcessed(): Promise<void> {
+        this.nbCalls = this.nbCalls + 1;
+    }
+}
+
 const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
 const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * SEGMENT_MS;
 const STREAM_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
 const ALL_WINDOW_TEXTS = Array.from({ length: 20 }, (_, index) => `turn ${index}`);
 
-const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
-
 /** The scripted ASR engine the TestModelLoader hands out as the reserved asr model. */
 const engineRef = { current: new StepTestEngine(Array.from({ length: 20 }, (_, index) => `turn ${index}`)) };
 
-/** Counts the budget calls the worker makes: one ask and one settle per unit. */
+/** Counts the budget calls the worker makes: one ask and one finished-job
+ * report per job. */
 class CountingBudget extends ComputeBudget {
     public nbAsks = 0;
-    public readonly nbSettlesPerStep = new Map<StepKey, number>();
+    public readonly nbFinishedReportsPerStep = new Map<StepKey, number>();
 
     public async askToRun(needs: StepNeeds, mode: ExecutionMode): Promise<BudgetAnswer> {
         this.nbAsks += 1;
@@ -78,10 +93,10 @@ class CountingBudget extends ComputeBudget {
         return super.askToRun(needs, mode);
     }
 
-    public async settleFinishedUnit(stepKey: StepKey, outcome: UnitReport): Promise<void> {
-        this.nbSettlesPerStep.set(stepKey, (this.nbSettlesPerStep.get(stepKey) ?? 0) + 1);
+    public async reportFinishedJob(stepKey: StepKey, outcome: JobReport): Promise<void> {
+        this.nbFinishedReportsPerStep.set(stepKey, (this.nbFinishedReportsPerStep.get(stepKey) ?? 0) + 1);
 
-        return super.settleFinishedUnit(stepKey, outcome);
+        return super.reportFinishedJob(stepKey, outcome);
     }
 }
 
@@ -152,9 +167,10 @@ describe('PipelineWorker', () => {
         new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
     ];
 
-    const buildWorker = (extraSteps: readonly Step[] = [], clock: Clock = new ManualClock()): { worker: PipelineWorker; asrStep: AsrStep } => {
+    const buildWorker = (extraSteps: readonly Step[] = [], clock: Clock = new ManualClock()): { worker: PipelineWorker; asrStep: AsrStep; destroyer: AudioDestroyerSpy } => {
         const steps = buildRealSteps();
         const registry = new StepGraph([...steps, ...extraSteps]);
+        const destroyer = new AudioDestroyerSpy(queueItemRepository, encounterRepository);
 
         return {
             worker: new PipelineWorker(
@@ -165,13 +181,15 @@ describe('PipelineWorker', () => {
                     new FakeDeviceStateReader(nominalState()),
                     new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
                     clock,
-                    new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                    new JobPreparation(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                     makeLogger(),
                 ),
                 clock,
                 makeLogger(),
+                destroyer,
             ),
             asrStep: steps[2] as AsrStep,
+            destroyer,
         };
     };
 
@@ -240,7 +258,7 @@ describe('PipelineWorker', () => {
         expect(await worker.processPending()).toBe(6);
     });
 
-    it('a missing model holds the unit without consuming a retry, the model arriving later completes it', async () => {
+    it('a missing model holds the job without consuming a retry, the model arriving later completes it', async () => {
         const loader = new FlakyAsrLoader();
         const clock = new ManualClock();
         const steps = buildRealSteps();
@@ -253,14 +271,15 @@ describe('PipelineWorker', () => {
                 new FakeDeviceStateReader(nominalState()),
                 new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
                 clock,
-                new UnitProvisioner(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             ),
             clock,
             makeLogger(),
+            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
         );
 
-        // the processing reaches the asr unit: it waits on the missing model and
+        // the processing reaches the asr job: it waits on the missing model and
         // holds on the retry wait (the zero-length duty pauses pass on their own)
         const hold = clock.whenHolding();
         const processed = worker.processPending();
@@ -273,13 +292,13 @@ describe('PipelineWorker', () => {
 
         loader.isAsrAvailable = true;
         clock.advance(held.durationMs); // the retry wait is over: the model loads and the processing completes
-        expect(await processed).toBe(6); // 1 vad slice unit + 1 segmenting unit + 4 asr segments
+        expect(await processed).toBe(6); // 1 vad slice job + 1 segmenting job + 4 asr segments
         const completed = await itemOf(StepKey.Asr);
         expect(completed.getStatus()).toBe(QueueItemStatus.Completed);
         expect(completed.getNbRetries()).toBe(0);
     });
 
-    it('a missing vad model holds the first unit without a retry or an orphan claim, its arrival completes the chain', async () => {
+    it('a missing vad model holds the first job without a retry or an orphan claim, its arrival completes the chain', async () => {
         const loader = new FlakyVadLoader();
         const clock = new ManualClock();
         const registry = new StepGraph(buildRealSteps());
@@ -291,14 +310,15 @@ describe('PipelineWorker', () => {
                 new FakeDeviceStateReader(nominalState()),
                 new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
                 clock,
-                new UnitProvisioner(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             ),
             clock,
             makeLogger(),
+            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
         );
 
-        // the processing hits the vad unit first: it waits on the missing model and
+        // the processing hits the vad job first: it waits on the missing model and
         // holds on the retry wait (the zero-length duty pauses pass on their own)
         const hold = clock.whenHolding();
         const processed = worker.processPending();
@@ -311,18 +331,18 @@ describe('PipelineWorker', () => {
 
         loader.isVadAvailable = true;
         clock.advance(held.durationMs); // the retry wait is over: the model loads and the processing completes
-        expect(await processed).toBe(6); // 1 vad slice unit + 1 segmenting unit + 4 asr segments
+        expect(await processed).toBe(6); // 1 vad slice job + 1 segmenting job + 4 asr segments
         const completed = await itemOf(StepKey.Vad);
         expect(completed.getStatus()).toBe(QueueItemStatus.Completed);
         expect(completed.getNbRetries()).toBe(0);
     });
 
-    it('runs the whole chain once over the per-step unit sizes and completes every step with its model version', async () => {
+    it('runs the whole chain once over the per-step job sizes and completes every step with its model version', async () => {
         const { worker } = buildWorker();
 
-        const nbUnits = await worker.processPending();
+        const nbJobs = await worker.processPending();
 
-        expect(nbUnits).toBe(6); // 1 vad slice unit (the stream fits one slice) + 1 segmenting unit (all fixed segments) + 4 asr segments
+        expect(nbJobs).toBe(6); // 1 vad slice job (the stream fits one slice) + 1 segmenting job (all fixed segments) + 4 asr segments
         const vad = await itemOf(StepKey.Vad);
         const plan = await itemOf(StepKey.Segmenting);
         const asr = await itemOf(StepKey.Asr);
@@ -339,15 +359,37 @@ describe('PipelineWorker', () => {
         expect(turns.map((turn) => turn.segmentIndex)).toEqual(segments.map((segment) => segment.getSegmentIndex()));
     });
 
-    it('resets an orphan Running claim without consuming a retry, then runs the unit', async () => {
+    it('consults the audio destroyer after every completed item', async () => {
+        const { worker, destroyer } = buildWorker();
+
+        await worker.processPending();
+
+        // vad, segmenting and the closing asr checkpoint each consult the
+        // destroyer; the shred decision itself stays in AudioDestroyer
+        expect(destroyer.nbCalls).toBe(3);
+    });
+
+    it('never consults the audio destroyer for a failed item', async () => {
+        engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
+        engineRef.current.failFromCall = 1;
+        const { worker, destroyer } = buildWorker();
+
+        await worker.processPending();
+
+        // vad and segmenting completed, every asr attempt failed: the
+        // failing step never checkpoints a completed item
+        expect(destroyer.nbCalls).toBe(2);
+    });
+
+    it('resets an orphan Running claim without consuming a retry, then runs the job', async () => {
         const asr = await itemOf(StepKey.Asr);
         asr.setStatus(QueueItemStatus.Running);
         asr.setNbRetries(2);
         await orm.em.flush();
 
-        const nbUnits = await buildWorker().worker.processPending();
+        const nbJobs = await buildWorker().worker.processPending();
 
-        expect(nbUnits).toBe(6);
+        expect(nbJobs).toBe(6);
         // the forked writes leave the caller's entity a detached copy: the row
         // is re-read from the store
         const processed = await itemOf(StepKey.Asr);
@@ -355,13 +397,13 @@ describe('PipelineWorker', () => {
         expect(processed.getNbRetries()).toBe(2);
     });
 
-    it('returns a claimed item to pending without consuming a retry when provisioning throws', async () => {
+    it('returns a claimed item to pending without consuming a retry when the preparation throws', async () => {
         const throwingBudget = {
             async askToRun(): Promise<BudgetAnswer> {
                 throw new Error('encoder load failed');
             },
-            async settleFinishedUnit(): Promise<void> {},
-        };
+            async reportFinishedJob(): Promise<void> {},
+        } as unknown as ComputeBudget;
         const worker = new PipelineWorker(
             new StepGraph(buildRealSteps()),
             queueItemRepository,
@@ -369,6 +411,7 @@ describe('PipelineWorker', () => {
             throwingBudget as unknown as ComputeBudget,
             new ManualClock(),
             makeLogger(),
+            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
         );
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
@@ -385,19 +428,19 @@ describe('PipelineWorker', () => {
         expect(asr.getErrorMessage()).toBe('');
     });
 
-    it('runs the asr unit as soon as its segment exists at the cursor, without waiting for the segmenting step', async () => {
+    it('runs the asr job as soon as its segment exists at the cursor, without waiting for the segmenting step', async () => {
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
         vad.setProcessingOffset(STREAM_DURATION_MS);
         await orm.em.persist(AsrSegment.create(encounter.getUuid(), 0, 0, 1000));
         await orm.em.flush();
 
-        const nbUnits = await buildWorker().worker.processPending();
+        const nbJobs = await buildWorker().worker.processPending();
 
-        // only the asr unit ran: the segmenting step closed without a unit (the
+        // only the asr job ran: the segmenting step closed without a job (the
         // vad produced no phrase and never will), then the asr ran on its segment
         // and closed on the same pass - the truncated chain ends fully done
-        expect(nbUnits).toBe(1);
+        expect(nbJobs).toBe(1);
         const plan = await itemOf(StepKey.Segmenting);
         const asr = await itemOf(StepKey.Asr);
         expect(plan.getStatus()).toBe(QueueItemStatus.Completed);
@@ -422,21 +465,21 @@ describe('PipelineWorker', () => {
         planItem.setProcessingOffset(segmentsMs.length);
         await orm.em.flush();
 
-        const unitMs = 20000;
+        const jobMs = 20000;
         const clock = new ManualClock();
         // each segment transcription lasts exactly what the test advances: a
-        // 20 s unit in Gentle owes its full duration back as a pause
+        // 20 s job in Gentle owes its full duration back as a pause
         engineRef.current.onSegmentTranscribed = () => {
-            clock.advance(unitMs);
+            clock.advance(jobMs);
         };
         const budget = new CountingBudget(
             new FakeDeviceStateReader(gentleState()),
             new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
             clock,
-            new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+            new JobPreparation(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
             makeLogger(),
         );
-        const worker = new PipelineWorker(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, budget, clock, makeLogger());
+        const worker = new PipelineWorker(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, budget, clock, makeLogger(), new AudioDestroyerSpy(queueItemRepository, encounterRepository));
 
         const firstHold = clock.whenHolding();
         const processed = worker.processPending();
@@ -445,17 +488,17 @@ describe('PipelineWorker', () => {
         clock.advance(first.durationMs); // the first segment's pause is paid
         const second = await secondHold;
         clock.advance(second.durationMs); // the second segment's pause is paid
-        const nbUnits = await processed;
+        const nbJobs = await processed;
 
         // one budget call per segment: the duty cycle consults the device between
         // segments, and a waiting answer hands the claim back so the next pick
         // can run again
-        expect(nbUnits).toBe(3);
-        expect(budget.nbSettlesPerStep.get(StepKey.Asr)).toBe(3);
+        expect(nbJobs).toBe(3);
+        expect(budget.nbFinishedReportsPerStep.get(StepKey.Asr)).toBe(3);
         expect(await persistedTurns()).toHaveLength(3);
         // every segment in Gentle owes its full duration back: two pauses were
-        // paid between the segments, the third stays owed for the next pass
-        expect([first, second].map((sleep) => sleep.durationMs)).toEqual([unitMs, unitMs]);
+        // served between the segments, the third stays pending for the next pass
+        expect([first, second].map((sleep) => sleep.durationMs)).toEqual([jobMs, jobMs]);
         expect(clock.getPendingSleeps()).toEqual([]);
     });
 
@@ -483,7 +526,7 @@ describe('PipelineWorker', () => {
         expect(asr.getProcessingOffset()).toBe(1);
     });
 
-    it('completes a chain starved of upstream output without spending a unit, as a truncated recording needs', async () => {
+    it('completes a chain starved of upstream output without spending a job, as a truncated recording needs', async () => {
         // the 2e96b934 shape: the vad consumed a stream shorter than the declared
         // duration (silence only), zero phrases came out, and segmenting and asr
         // must close instead of starving the home counter forever
@@ -492,27 +535,27 @@ describe('PipelineWorker', () => {
         vad.setProcessingOffset(STREAM_DURATION_MS);
         await orm.em.flush();
 
-        const nbUnits = await buildWorker().worker.processPending();
+        const nbJobs = await buildWorker().worker.processPending();
 
-        expect(nbUnits).toBe(0);
+        expect(nbJobs).toBe(0);
         expect((await itemOf(StepKey.Segmenting)).getStatus()).toBe(QueueItemStatus.Completed);
         expect((await itemOf(StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
         expect(await persistedTurns()).toHaveLength(0);
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
     });
 
-    it('never closes a downstream item without a unit when its upstream produced input', async () => {
+    it('never closes a downstream item without a job when its upstream produced input', async () => {
         // a finished vad with a non-empty phrase map is live input: segmenting
-        // must RUN its planning unit, not be closed at a zero cursor
+        // must RUN its planning job, not be closed at a zero cursor
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
         vad.setProcessingOffset(STREAM_DURATION_MS);
         await orm.em.persist(SpokenPhrase.create(encounter.getUuid(), 0, 1000, VadStep.MODEL_VERSION));
         await orm.em.flush();
 
-        const nbUnits = await buildWorker().worker.processPending();
+        const nbJobs = await buildWorker().worker.processPending();
 
-        expect(nbUnits).toBe(2);
+        expect(nbJobs).toBe(2);
         const plan = await itemOf(StepKey.Segmenting);
         expect(plan.getStatus()).toBe(QueueItemStatus.Completed);
         expect(plan.getProcessingOffset()).toBe(1);
@@ -530,7 +573,7 @@ describe('PipelineWorker', () => {
             async askToRun(): Promise<BudgetAnswer> {
                 return BudgetAnswerClass.refused(RefusedReason.RecordingInProgress);
             },
-            async settleFinishedUnit(): Promise<void> {},
+            async reportFinishedJob(): Promise<void> {},
         };
         const worker = new PipelineWorker(
             new StepGraph(buildRealSteps()),
@@ -539,6 +582,7 @@ describe('PipelineWorker', () => {
             refusingBudget as unknown as ComputeBudget,
             new ManualClock(),
             makeLogger(),
+            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
         );
 
         await worker.processPending();
@@ -554,10 +598,10 @@ describe('PipelineWorker', () => {
         engineRef.current.failFromCall = 1;
         const { worker } = buildWorker();
 
-        const nbUnits = await worker.processPending();
+        const nbJobs = await worker.processPending();
 
         // vad + plan succeeded; asr attempted until its retry budget ran out
-        expect(nbUnits).toBe(5);
+        expect(nbJobs).toBe(5);
         const asr = await itemOf(StepKey.Asr);
         expect(asr.getStatus()).toBe(QueueItemStatus.Failed);
         expect(asr.getNbRetries()).toBe(3);
@@ -577,7 +621,7 @@ describe('PipelineWorker', () => {
         const expectedTurns = await persistedTurns();
         expect(expectedTurns.length).toBeGreaterThan(0);
 
-        // a later build registers an enrichment step consuming the asr output: its single unit
+        // a later build registers an enrichment step consuming the asr output: its single job
         // is ready once the asr cursor moved, and it completes after it caught up
         const enrichment = new FakeStep(
             StepKey.Prosody,
@@ -595,10 +639,10 @@ describe('PipelineWorker', () => {
         );
         expect(await queueItemRepository.find({ encounterId: encounter.getUuid() })).toHaveLength(4);
 
-        const nbUnits = await buildWorker([enrichment]).worker.processPending();
+        const nbJobs = await buildWorker([enrichment]).worker.processPending();
 
         // only the added step ran: the processed steps are not processable anymore
-        expect(nbUnits).toBe(1);
+        expect(nbJobs).toBe(1);
         expect(enrichment.nbRunCalls).toBe(1);
         const enrichmentItem = await itemOf(StepKey.Prosody);
         expect(enrichmentItem.getStatus()).toBe(QueueItemStatus.Completed);
@@ -620,7 +664,7 @@ describe('PipelineWorker', () => {
 
         await resetPipelineState();
 
-        // killed run: the process dies inside the asr unit before anything was
+        // killed run: the process dies inside the asr job before anything was
         // checkpointed. The crashed pass carries only vad and segmenting - the
         // asr step is not in its graph, so the asr item stays exactly as the
         // dead process left it (no requestStop, no clean exit: a crash)
@@ -636,21 +680,22 @@ describe('PipelineWorker', () => {
                 new FakeDeviceStateReader(nominalState()),
                 new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
                 new ManualClock(),
-                new UnitProvisioner(new ModelCache(new TestModelLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobPreparation(new ModelCache(new TestModelLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
                 makeLogger(),
             ),
             new ManualClock(),
             makeLogger(),
+            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
         );
         await killed.processPending();
 
-        // the claim is persisted, the unit dies, and the worker catch never runs: the process is gone
+        // the claim is persisted, the job dies, and the worker catch never runs: the process is gone
         const asr = await itemOf(StepKey.Asr);
         asr.setStatus(QueueItemStatus.Running);
         asr.setErrorMessage('');
         await orm.em.flush();
         await expect(
-            (steps[2] as AsrStep).runUnit(
+            (steps[2] as AsrStep).runJob(
                 encounter.getUuid(),
                 asr.getProcessingOffset(),
                 new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
@@ -660,15 +705,15 @@ describe('PipelineWorker', () => {
         ).rejects.toThrow('engine killed mid-segment');
 
         expect(asr.getStatus()).toBe(QueueItemStatus.Running);
-        // the interrupted unit persists nothing
+        // the interrupted job persists nothing
         expect(await persistedTurns()).toEqual([]);
 
         // resume: the orphan claim is reset and the pass re-runs the whole asr step
         const resumeEngine = new StepTestEngine(ALL_WINDOW_TEXTS);
         engineRef.current = resumeEngine;
-        const nbUnits = await buildWorker().worker.processPending();
+        const nbJobs = await buildWorker().worker.processPending();
 
-        expect(nbUnits).toBe(expected.length);
+        expect(nbJobs).toBe(expected.length);
         // the forked writes leave the caller's entity a detached copy: the row
         // is re-read from the store
         const resumed = await itemOf(StepKey.Asr);
@@ -714,9 +759,9 @@ describe('PipelineWorker', () => {
                 expect(item.getModelVersion()).toBe('whisper-large-v3-turbo-int8@8da8w-v2');
             }
 
-            const nbUnits = await buildWorker().worker.processPending();
+            const nbJobs = await buildWorker().worker.processPending();
 
-            expect(nbUnits).toBe(0);
+            expect(nbJobs).toBe(0);
             // The existing turns stay exactly as stored: nothing mixed in, nothing re-run.
             expect(await persistedTurns()).toEqual(expectedTurns);
         });
@@ -738,9 +783,9 @@ describe('PipelineWorker', () => {
                 expect(item.getModelVersion()).toBe('');
             }
 
-            const nbUnits = await buildWorker().worker.processPending();
+            const nbJobs = await buildWorker().worker.processPending();
 
-            expect(nbUnits).toBe(6);
+            expect(nbJobs).toBe(6);
             const turns = await persistedTurns();
             expect(turns.length).toBeGreaterThan(0);
             for (const turn of turns) {

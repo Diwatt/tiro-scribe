@@ -43,7 +43,7 @@ const makeLogger = (): AppLogger =>
 describe('HomeState', () => {
     let orm: InstanceType<typeof MikroORM>;
     let queueItemRepository: QueueItemRepository;
-    let processingListener: ((nbUnits: number) => void) | null;
+    let processingListener: ((nbJobs: number) => void) | null;
     let homeState: HomeState;
 
     const tick = async (): Promise<void> => {
@@ -52,7 +52,7 @@ describe('HomeState', () => {
 
     const buildState = (): void => {
         const lifecycle = {
-            onProcessingFinished: jest.fn((listener: (nbUnits: number) => void): (() => void) => {
+            onProcessingFinished: jest.fn((listener: (nbJobs: number) => void): (() => void) => {
                 processingListener = listener;
 
                 return () => {};

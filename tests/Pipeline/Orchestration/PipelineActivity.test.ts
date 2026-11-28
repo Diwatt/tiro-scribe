@@ -1,8 +1,8 @@
 /**
  * PipelineActivity tests: the transitions the worker and the budget publish
  * over the real steps. A full pass publishes idle -> processing -> waiting
- * (with the budget's reason) -> processing -> idle; a requested stop settles on
- * paused; the current unit clears when the unit ends, on success and on a
+ * (with the budget's reason) -> processing -> idle; a requested stop ends on
+ * paused; the current job clears when the job ends, on success and on a
  * thrown error alike.
  */
 
@@ -36,10 +36,11 @@ import {
     StepGraph,
     StepQueue,
     ThermalAndPowerSaverSlowdown,
-    UnitProvisioner,
+    JobPreparation,
     VadStep,
     SegmentingStep,
     PaceSettings,
+    AudioDestroyer,
 } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { Step } from '@/Pipeline/Step';
@@ -64,12 +65,22 @@ jest.mock('secure-recorder', () => ({
 
 const mockReader = { current: null as StepTestReader | null };
 
+const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+
+/** Never touches the native shred: the activity phases are what these tests
+ * observe, the shredding decision itself lives in AudioDestroyer. */
+class AudioDestroyerSpy extends AudioDestroyer {
+    public constructor(queueItemRepository: QueueItemRepository, encounterRepository: EncounterRepository) {
+        super(queueItemRepository, encounterRepository, makeLogger());
+    }
+
+    public async destroyIfFullyProcessed(): Promise<void> {}
+}
+
 const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
 const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * SEGMENT_MS;
 const STREAM_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
 const ALL_WINDOW_TEXTS = Array.from({ length: 20 }, (_, index) => `turn ${index}`);
-
-const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
 /** Pumps microtasks until the pass published the phase: a hold resolves on
  * the wait's sleep request, a few ticks before the worker released the claim
@@ -115,11 +126,11 @@ class FlakyVadLoader extends TestModelLoader {
     }
 }
 
-/** A step whose unit always throws: the failure path clears the current unit. */
+/** A step whose job always throws: the failure path clears the current job. */
 class ThrowingStep extends FakeStep {
-    public async runUnit(): Promise<number> {
+    public async runJob(): Promise<number> {
         this.nbRunCalls += 1;
-        throw new Error('the unit exploded');
+        throw new Error('the job exploded');
     }
 }
 
@@ -146,7 +157,7 @@ describe('PipelineActivity', () => {
             new FakeDeviceStateReader(nominalState()),
             new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
             clock,
-            new UnitProvisioner(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+            new JobPreparation(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
             makeLogger(),
             activity,
         ),
@@ -158,6 +169,7 @@ describe('PipelineActivity', () => {
             budget,
             clock,
             makeLogger(),
+            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
             activity,
         );
 
@@ -213,7 +225,7 @@ describe('PipelineActivity', () => {
         expect(heldSnapshot.wait?.waitingFor).toBeNull();
         expect(heldSnapshot.wait?.startedAtMs).toBe(clock.now());
         expect(heldSnapshot.wait?.totalMs).toBe(ComputeBudget.MEMORY_RETRY_DELAY_MS);
-        expect(heldSnapshot.currentUnit).toBeNull();
+        expect(heldSnapshot.currentJob).toBeNull();
         expect(heldSnapshot.nbProcessables).toBeGreaterThan(0);
         expect(heldSnapshot.lastDeviceState).not.toBeNull();
 
@@ -224,7 +236,7 @@ describe('PipelineActivity', () => {
         const finalSnapshot = activity.getSnapshot();
         expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
         expect(finalSnapshot.wait).toBeNull();
-        expect(finalSnapshot.currentUnit).toBeNull();
+        expect(finalSnapshot.currentJob).toBeNull();
         expect(finalSnapshot.pace).not.toBeNull();
         expect(finalSnapshot.lastDeviceState).not.toBeNull();
         expect(finalSnapshot.nbProcessables).toBe(0);
@@ -234,7 +246,7 @@ describe('PipelineActivity', () => {
         expect(phasesSeen[phasesSeen.length - 1]).toBe(ActivityPhase.Idle);
     });
 
-    it('a requested stop settles the activity on paused until the resume processes again', async () => {
+    it('a requested stop ends the activity on paused until the resume processes again', async () => {
         const activity = new PipelineActivity();
         const worker = buildWorker(activity);
 
@@ -242,7 +254,7 @@ describe('PipelineActivity', () => {
         expect(activity.getSnapshot().phase).toBe(ActivityPhase.Paused);
         expect(await worker.processPending()).toBe(0);
         expect(activity.getSnapshot().phase).toBe(ActivityPhase.Paused);
-        expect(activity.getSnapshot().currentUnit).toBeNull();
+        expect(activity.getSnapshot().currentJob).toBeNull();
 
         worker.resume();
         expect(await worker.processPending()).toBe(6);
@@ -250,26 +262,26 @@ describe('PipelineActivity', () => {
         expect(activity.getSnapshot().wait).toBeNull();
     });
 
-    it('the current unit is visible while a unit runs and cleared once it ends', async () => {
+    it('the current job is visible while a job runs and cleared once it ends', async () => {
         const activity = new PipelineActivity();
-        const unitsSeen: Array<{ step: StepKey; offset: number } | null> = [];
+        const jobsSeen: Array<{ step: StepKey; offset: number } | null> = [];
         activity.subscribe(() => {
-            const unit = activity.getSnapshot().currentUnit;
-            const previous = unitsSeen[unitsSeen.length - 1];
-            if (unit?.step !== previous?.step || unit?.offset !== previous?.offset || (unit == null) !== (previous == null)) {
-                unitsSeen.push(unit == null ? null : { step: unit.step, offset: unit.offset });
+            const job = activity.getSnapshot().currentJob;
+            const previous = jobsSeen[jobsSeen.length - 1];
+            if (job?.step !== previous?.step || job?.offset !== previous?.offset || (job == null) !== (previous == null)) {
+                jobsSeen.push(job == null ? null : { step: job.step, offset: job.offset });
             }
         });
 
         const worker = buildWorker(activity);
         expect(await worker.processPending()).toBe(6);
 
-        expect(unitsSeen[0]).toEqual({ step: StepKey.Vad, offset: 0 });
-        expect(unitsSeen[unitsSeen.length - 1]).toBeNull();
-        expect(unitsSeen.some((unit) => unit?.step === StepKey.Asr)).toBe(true);
+        expect(jobsSeen[0]).toEqual({ step: StepKey.Vad, offset: 0 });
+        expect(jobsSeen[jobsSeen.length - 1]).toBeNull();
+        expect(jobsSeen.some((job) => job?.step === StepKey.Asr)).toBe(true);
     });
 
-    it('a failed unit clears the current unit and the pass settles back on idle without rejecting', async () => {
+    it('a failed job clears the current job and the pass returns to idle without rejecting', async () => {
         const activity = new PipelineActivity();
         const throwing = new ThrowingStep(StepKey.Prosody, [], CursorUnit.Ms, 'throwing@1');
         await queueItemRepository.persist(
@@ -281,26 +293,26 @@ describe('PipelineActivity', () => {
 
         const finalSnapshot = activity.getSnapshot();
         expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
-        expect(finalSnapshot.currentUnit).toBeNull();
+        expect(finalSnapshot.currentJob).toBeNull();
         expect(throwing.nbRunCalls).toBe(3); // one attempt per retry budget, then the item stops being processable
     });
 
-    it('a provisioning error clears the current unit and rejects the pass with the activity settled on waiting', async () => {
+    it('a preparation error clears the current job and rejects the pass with the activity waiting', async () => {
         const activity = new PipelineActivity();
         const throwingBudget = {
             async askToRun(): Promise<never> {
                 throw new Error('encoder load failed');
             },
-            async settleFinishedUnit(): Promise<void> {},
+            async reportFinishedJob(): Promise<void> {},
         } as unknown as ComputeBudget;
         const worker = buildWorker(activity, [], new TestModelLoader(), new ManualClock(), throwingBudget);
 
         await expect(worker.processPending()).rejects.toThrow('encoder load failed');
 
-        // the worker is the only phase writer: a failed pass settles on
+        // the worker is the only phase writer: a failed pass ends on
         // waiting, the retry publishes the wait detail right after
         const finalSnapshot = activity.getSnapshot();
         expect(finalSnapshot.phase).toBe(ActivityPhase.Waiting);
-        expect(finalSnapshot.currentUnit).toBeNull();
+        expect(finalSnapshot.currentJob).toBeNull();
     });
 });
