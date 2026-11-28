@@ -40,15 +40,18 @@ describe('OnboardingState', () => {
         // ensure we start with a fresh state
         Container.get(OnboardingState).reset();
 
-        // stub downloader behaviour; simulate downloading then completion
+        // stub downloader behaviour; simulate downloading then completion (the
+        // stub satisfies the whole ModelDownload contract, cancel included)
         jest.spyOn(Container.get(Downloader), 'download').mockResolvedValue({
             state$: { onChange: (cb: any) => {
                 // transition to completed shortly after
                 setTimeout(() => cb({ value: DownloadState.Completed }), 100);
             }},
-            progress$: { onChange: (_: any) => {} },
-            getState: () => DownloadState.Downloading,
-            getError: () => undefined,
+            progress$: { onChange: (_: any) => (): void => {} },
+            getState: (): DownloadState => DownloadState.Downloading,
+            getError: (): undefined => undefined,
+            isDownloading: (): boolean => true,
+            cancel: jest.fn(),
         } as any);
 
         Container.get(Localization).getTranslationFunctions('en');

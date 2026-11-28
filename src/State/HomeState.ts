@@ -12,7 +12,9 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
+import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
 import { ActiveModelDownloads } from '@/InferenceModel/Installation/ActiveModelDownloads';
+import { DownloadNetworkPolicy } from '@/InferenceModel/Installation/DownloadNetworkPolicy';
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import { PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -37,13 +39,13 @@ export class HomeState {
     public readonly recentEncounters: Observable<EncounterPreview[]> = observable([]);
 
     private readonly wifiVerifier: WifiVerifier;
-    private wifiCheckInterval: ReturnType<typeof setInterval> | null = null;
-    private readonly wifiCheckIntervalMs = 2000;
+    private wifiRetryUnsubscribe: (() => void) | null = null;
 
     public constructor(
         private readonly logger: AppLogger,
         private readonly appRouter: AppRouter,
         private readonly modelSetup: Installer,
+        private readonly networkPolicy: DownloadNetworkPolicy,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly screenDisplay: EncounterScreenDisplay,
@@ -72,8 +74,7 @@ export class HomeState {
 
         const modelsReady = await this.isAllModelsReady();
         if (!modelsReady) {
-            // Check Wi-Fi status and determine next action
-            await this.checkWifiAndProceed();
+            await this.beginDownloadOrSurfaceRefusal();
         }
         this.initialized.set(true);
     }
@@ -84,13 +85,14 @@ export class HomeState {
      */
     public async openWifiSettings(): Promise<void> {
         await this.wifiVerifier.openSettings();
-        await this.startWifiMonitoring();
+        this.startWifiMonitoring();
     }
 
     /**
      * Proceed with download on cellular network (user confirmed).
      */
     public async proceedWithCellularDownload(): Promise<void> {
+        this.networkPolicy.approveCellular();
         await this.beginModelDownload();
     }
 
@@ -145,20 +147,27 @@ export class HomeState {
         }
     }
 
-    /**
-     * Check Wi-Fi status and either start download or show modal.
-     */
-    private async checkWifiAndProceed(): Promise<void> {
-        const isConnected = await this.wifiVerifier.isConnected();
-
-        if (isConnected) {
-            // Wi-Fi is available - start download immediately
+    /** Begins the download; the network gate stays the one decision, the wifi
+     * modal asks for the cellular consent and the banner covers offline. */
+    private async beginDownloadOrSurfaceRefusal(): Promise<void> {
+        try {
             await this.beginModelDownload();
-        } else {
-            // Wi-Fi not available - show modal to prompt user
+        } catch (error) {
+            if (!(error instanceof ModelDownloadBlockedException)) {
+                throw error;
+            }
+            await this.surfaceNetworkRefusal(error.refusal);
+        }
+    }
+
+    private async surfaceNetworkRefusal(refusal: DownloadNetworkRefusal): Promise<void> {
+        if (refusal === DownloadNetworkRefusal.WifiRequired) {
             this.downloadSizeMB.set(Math.round(await this.modelSetup.getTotalDownloadSizeMB()));
             this.presentSetupModal();
+
+            return;
         }
+        this.setupBannerVisible.set(true);
     }
 
     private async refreshNbWaitingEncounters(): Promise<void> {
@@ -195,32 +204,32 @@ export class HomeState {
         }
     }
 
-    /**
-     * Start periodically checking for Wi-Fi connectivity.
-     * When Wi-Fi becomes available, automatically begins the model download.
-     */
-    private async startWifiMonitoring(): Promise<void> {
-        if (this.wifiCheckInterval !== null) {
+    /** Retries the download the moment the policy allows it again: wifi
+     * turned back on, or the consent covers the connection. */
+    private startWifiMonitoring(): void {
+        if (this.wifiRetryUnsubscribe !== null) {
             return;
         }
-
-        this.wifiCheckInterval = setInterval(async () => {
-            const isConnected = await this.wifiVerifier.isConnected();
-            if (isConnected) {
-                await this.stopWifiMonitoring();
-                await this.beginModelDownload();
-            }
-        }, this.wifiCheckIntervalMs);
+        this.wifiRetryUnsubscribe = this.networkPolicy.onDownloadAllowed(() => {
+            void this.retryDownloadUntilAllowed();
+        });
     }
 
-    /**
-     * Stop the Wi-Fi connectivity check interval.
-     */
-    private async stopWifiMonitoring(): Promise<void> {
-        if (this.wifiCheckInterval !== null) {
-            clearInterval(this.wifiCheckInterval);
-            this.wifiCheckInterval = null;
+    private async retryDownloadUntilAllowed(): Promise<void> {
+        try {
+            await this.beginModelDownload();
+            this.stopWifiMonitoring();
+        } catch (error) {
+            if (!(error instanceof ModelDownloadBlockedException)) {
+                const message = error instanceof Error ? error.message : String(error);
+                this.logger.error('[HomeState] retry download failed', { message });
+            }
         }
+    }
+
+    private stopWifiMonitoring(): void {
+        this.wifiRetryUnsubscribe?.();
+        this.wifiRetryUnsubscribe = null;
     }
 }
 
@@ -234,6 +243,7 @@ Container.register(
             Container.get(AppLogger),
             Container.get(AppRouter),
             Container.get(Installer),
+            Container.get(DownloadNetworkPolicy),
             Container.get(QueueItemRepository),
             Container.get(EncounterRepository),
             Container.get(EncounterScreenDisplay),

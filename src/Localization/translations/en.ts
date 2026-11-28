@@ -121,6 +121,8 @@ const en: BaseTranslation = {
         speakerModelProgress: 'Downloading speaker identification model… {percentage}%',
         speakerModelSuccess: 'Speaker model downloaded successfully',
         speakerModelError: 'Failed to download speaker model',
+        wifiRequired: 'Connect to Wi-Fi to download the model',
+        offline: 'No internet connection. The download resumes when you are back online',
     },
     ui: {
         language: 'Interface language',

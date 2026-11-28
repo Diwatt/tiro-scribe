@@ -230,6 +230,10 @@ type RootTranslation = {
         speakerModelSuccess: string;
         /** Failed to download speaker model */
         speakerModelError: string;
+        /** Connect to Wi-Fi to download the model */
+        wifiRequired: string;
+        /** No internet connection. The download resumes when you are back online */
+        offline: string;
     };
     ui: {
         /** Interface language */
@@ -1240,6 +1244,10 @@ export type TranslationFunctions = {
         speakerModelSuccess: () => LocalizedString;
         /** Failed to download speaker model */
         speakerModelError: () => LocalizedString;
+        /** Connect to Wi-Fi to download the model */
+        wifiRequired: () => LocalizedString;
+        /** No internet connection. The download resumes when you are back online */
+        offline: () => LocalizedString;
     };
     ui: {
         /** Interface language */
