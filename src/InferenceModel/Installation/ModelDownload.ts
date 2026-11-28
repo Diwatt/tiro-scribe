@@ -161,9 +161,9 @@ export class ModelDownload {
         this.currentFileProgress$.set(0);
 
         const destination = this.artifactStorage.getFile(this.modelConfig, file);
-        const downloader = new HttpFileTransfer(destination, this.logger);
+        const transfer = new HttpFileTransfer(destination, this.logger);
 
-        await downloader.download(file.url, file.sizeBytes, (chunkProgress: number) => {
+        await transfer.download(file.url, file.sizeBytes, (chunkProgress: number) => {
             const fileBytesDownloaded = chunkProgress * file.sizeBytes;
             const currentFileProgress = chunkProgress * 100;
 
@@ -175,8 +175,15 @@ export class ModelDownload {
             this.setProgress(progressPercent);
         });
 
-        // Verify hash using the strict 64KB chunk reader
-        await this.checksumVerifier.verify(destination, file.hash);
+        // the strict checksum gates the promotion: a corrupted part is
+        // discarded (never reused) and surfaces as a download failure
+        try {
+            await this.checksumVerifier.verify(transfer.partFile, file.hash);
+        } catch (error: unknown) {
+            transfer.discard();
+            throw error;
+        }
+        await transfer.promote();
     }
 
     /**
