@@ -284,6 +284,10 @@ type RootTranslation = {
         errorWrongPassword: string;
         /** This device cannot read its security keyfile. */
         errorKeyfile: string;
+        /** The vault could not be opened. Your encounters stay encrypted and nothing was changed. */
+        errorVaultUnavailable: string;
+        /** Still failing? Reset the vault… */
+        openVaultRecovery: string;
     };
     vaultRecovery: {
         /** Vault setup incomplete */
@@ -1287,6 +1291,10 @@ export type TranslationFunctions = {
         errorWrongPassword: () => LocalizedString;
         /** This device cannot read its security keyfile. */
         errorKeyfile: () => LocalizedString;
+        /** The vault could not be opened. Your encounters stay encrypted and nothing was changed. */
+        errorVaultUnavailable: () => LocalizedString;
+        /** Still failing? Reset the vault… */
+        openVaultRecovery: () => LocalizedString;
     };
     vaultRecovery: {
         /** Vault setup incomplete */

@@ -1,7 +1,7 @@
 import { observer } from '@legendapp/state/react';
 import { CircleAlert } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Notice, PillButton, ScreenFrame, TiroMark } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
@@ -56,6 +56,15 @@ export const UnlockGateScreen = observer(function UnlockGateScreen(): React.JSX.
             {unlock.error.get() != null ? (
                 <Notice text={unlock.error.get() ?? ''} icon={CircleAlert} tone={Tone.Danger} />
             ) : null}
+            {unlock.isRecoveryOffered.get() ? (
+                <Pressable
+                    onPress={() => unlock.openVaultRecovery()}
+                    accessibilityRole="button"
+                    style={STYLES.recovery}
+                >
+                    <Text style={STYLES.recoveryText}>{LL.unlockVault.openVaultRecovery()}</Text>
+                </Pressable>
+            ) : null}
         </ScreenFrame>
     );
 });
@@ -74,6 +83,14 @@ const STYLES = StyleSheet.create({
         gap: 2,
     },
     input: { fontSize: 17, color: PaperInk.TEXT, paddingVertical: 4 },
+    recovery: { paddingVertical: 6 },
+    recoveryText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: PaperInk.OCHRE_INK,
+        textDecorationLine: 'underline',
+        textAlign: 'center',
+    },
     tile: {
         width: 96,
         height: 96,
