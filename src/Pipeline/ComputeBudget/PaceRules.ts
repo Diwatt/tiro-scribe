@@ -66,15 +66,15 @@ export class PaceRules {
 
     /** Duty cycle: see CooldownPause - Full and Paused never wait (the scheduler
      * stops the queue before asking a Paused pause). */
-    public getPauseAfter(pace: Pace, lastUnitDurationMs: number): number {
-        return this.dutyPause.getPauseAfter(pace, lastUnitDurationMs);
+    public getPauseAfter(pace: Pace, lastJobDurationMs: number): number {
+        return this.dutyPause.getPauseAfter(pace, lastJobDurationMs);
     }
 
-    /** The now decision of an explicit user demand: the pace and the owed
-     * pause are skipped but the unit never bypasses everything (plan § 4) -
+    /** The now decision of an explicit user demand: the pace and the pending
+     * duty pause are skipped but the job never bypasses everything (plan § 4) -
      * a strained device waits, a running recording refuses (a user demand
      * must not kill the phone). Full carries no duty pause, so a granted
-     * now unit never waits. */
+     * now job never waits. */
     private getNowDecisionOf(state: DeviceState): PaceDecision {
         if (state.isThermalSevereOrWorse()) {
             return PaceDecision.waiting(WaitReason.ThermalSevereOrWorse, WaitingFor.Cooling);

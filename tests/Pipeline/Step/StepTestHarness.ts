@@ -37,9 +37,9 @@ export class StepTestVad {
             if (this.failAtCall === callIndex) {
                 throw new Error('vad killed mid-stream');
             }
-            // deterministic from a fresh VAD state: every unit re-runs the same
+            // deterministic from a fresh VAD state: every job re-runs the same
             // segments from the reset, so the probabilities stay segment-aligned
-            // across the unit replays (the production model re-computes them)
+            // across the job replays (the production model re-computes them)
             const probability = this.probabilities[this.segmentIndex] ?? SILENCE_PROBABILITY;
             this.segmentIndex += 1;
 
@@ -88,7 +88,7 @@ export class StepTestEngine implements AsrEngine {
     /** Fails this call and every later one: the engine stays dead for the rest of the run. */
     public failFromCall = -1;
     /** The test sets it to advance the manual clock inside a transcription:
-     * the unit then lasts exactly what the test advanced, explicitly. */
+     * the job then lasts exactly what the test advanced, explicitly. */
     public onSegmentTranscribed: (() => void) | null = null;
     public readonly identity: AsrEngineIdentity;
     public readonly profile: AsrEngineSpec;
@@ -155,7 +155,7 @@ export const streamEndMs = (nbFrames: number): number => nbFrames * SEGMENT_MS;
 export const msToSamples = (durationMs: number): number => Math.round(AudioFormat.getNbSamplesOf(durationMs));
 
 /** A scripted step for the graph tests: declares key, dependencies, cursor
- * unit, model version and needs, counts its unit runs and output clears, and
+ * job, model version and needs, counts its job runs and output clears, and
  * never persists output (the worker flushes the item itself). */
 export class FakeStep implements Step {
     public nbRunCalls = 0;
@@ -176,7 +176,7 @@ export class FakeStep implements Step {
         this.needs = needs;
     }
 
-    public async isUnitReady(encounterId: string, cursor: number): Promise<boolean> {
+    public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
         return this.isReady(encounterId, cursor);
     }
 
@@ -184,8 +184,8 @@ export class FakeStep implements Step {
         return this.hasProducedOutput(encounterId);
     }
 
-    /** One unit advances the cursor by one; the worker checkpoints it. */
-    public async runUnit(
+    /** One job advances the cursor by one; the worker checkpoints it. */
+    public async runJob(
         _encounterId: string,
         cursor: number,
         _target: ComputeTarget,

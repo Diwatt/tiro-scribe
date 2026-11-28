@@ -2,7 +2,7 @@ import type { Release } from 'background-execution';
 
 /**
  * GrantPeriodReport - one closed granted background-processing period: when
- * it opened and closed, how long it stayed open, how many units the pipeline
+ * it opened and closed, how long it stayed open, how many jobs the pipeline
  * finished inside it, with the metrics label naming the context it opened in
  * and the exact release the native side announced. The lifecycle logs one
  * report per grant period into the journal; a run harness clears it into its
@@ -16,7 +16,7 @@ export class GrantPeriodReport {
         public readonly openedAtMs: number,
         public readonly closedAtMs: number,
         public readonly durationMs: number,
-        public readonly nbUnits: number,
+        public readonly nbJobs: number,
         public readonly release: Release,
     ) {}
 }

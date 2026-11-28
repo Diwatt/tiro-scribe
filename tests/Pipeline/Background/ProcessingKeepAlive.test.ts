@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import { StepKey } from '@/Entity/StepKey';
 import { ProcessingKeepAlive } from '@/Pipeline/Background/ProcessingKeepAlive';
-import { ActivityUnit } from '@/Pipeline/Orchestration/ActivityUnit';
+import { ActivityJob } from '@/Pipeline/Orchestration/ActivityJob';
 import { ActivityPhase, PipelineActivitySnapshot } from '@/Pipeline/Orchestration/PipelineActivitySnapshot';
 import type { ExecutionGrant, Release } from 'background-execution';
 import { ReleaseCause } from 'background-execution';
@@ -83,7 +83,7 @@ describe('ProcessingKeepAlive', () => {
             queueItemRepository,
             pressRecordingStarted: () => onRecordingStarted(),
             pressRecordingStopped: () => onRecordingStopped(),
-            publishUnit: (next: ActivityUnit | null) =>
+            publishJob: (next: ActivityJob | null) =>
                 activityListener(new PipelineActivitySnapshot(ActivityPhase.Processing, next, null, null, null, 0)),
         };
     };
@@ -142,16 +142,16 @@ describe('ProcessingKeepAlive', () => {
         expect(opened).not.toHaveBeenCalled();
     });
 
-    it('every finished unit reports the progress one unit at a time', async () => {
+    it('every finished job reports the progress one job at a time', async () => {
         const deps = makeDeps(4, 2);
         const keepAlive = makeKeepAlive(deps);
         keepAlive.start();
         deps.pressRecordingStopped();
         await flush();
 
-        deps.publishUnit(new ActivityUnit('e-1', StepKey.Asr, 0)); // the first unit claims: nothing finished yet
-        deps.publishUnit(new ActivityUnit('e-1', StepKey.Asr, 512)); // the first unit settled
-        deps.publishUnit(null); // the second unit settled
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0)); // the first job claims: nothing finished yet
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512)); // the first job finished
+        deps.publishJob(null); // the second job finished
         await flush();
 
         expect(deps.grant.updateProgress).toHaveBeenCalledTimes(2);
@@ -177,8 +177,8 @@ describe('ProcessingKeepAlive', () => {
         await flush();
         (deps.queueItemRepository.countEncountersWithUnfinishedWork as jest.Mock).mockResolvedValue(0);
 
-        deps.publishUnit(new ActivityUnit('e-1', StepKey.Asr, 0));
-        deps.publishUnit(new ActivityUnit('e-1', StepKey.Asr, 512)); // the first unit settled: the queue is out of work
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0));
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512)); // the first job finished: the queue is out of work
         await flush();
 
         expect(deps.grant.release).toHaveBeenCalledTimes(1);
@@ -242,8 +242,8 @@ describe('ProcessingKeepAlive', () => {
         await flush();
 
         (deps.grant as { isReleased: boolean }).isReleased = true;
-        deps.publishUnit(new ActivityUnit('e-1', StepKey.Asr, 0));
-        deps.publishUnit(new ActivityUnit('e-1', StepKey.Asr, 512));
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0));
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512));
         await flush();
 
         expect(deps.grant.updateProgress).not.toHaveBeenCalled();

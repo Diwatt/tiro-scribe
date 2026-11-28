@@ -3,27 +3,27 @@ import { Container } from '@/Core/Container';
 import type { ExecutionMode } from '@/Entity/ExecutionMode';
 import type { StepKey } from '@/Entity/StepKey';
 import type { Clock } from '../Clock';
-import { ActivityWait } from '../Orchestration/ActivityWait';
-import { PipelineActivity } from '../Orchestration/PipelineActivity';
 import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';
 import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
+import { ActivityWait } from '../Orchestration/ActivityWait';
+import { PipelineActivity } from '../Orchestration/PipelineActivity';
 import { SystemClock } from '../SystemClock';
 import { BudgetAnswer, WaitReason } from './Data/BudgetAnswer';
 import type { Pace } from './Data/Pace';
 import { type PaceDecision, WaitingFor } from './Data/PaceDecision';
 import type { StepNeeds } from './Data/StepNeeds';
-import type { UnitReport } from './Data/UnitReport';
+import type { JobReport } from './Data/JobReport';
 import { PaceRules } from './PaceRules';
-import { UnitProvisioner } from './UnitProvisioner';
+import { JobPreparation } from './JobPreparation';
 
 /**
- * ComputeBudget - the guichet the pipeline worker asks before every unit
- * (docs/plan-compute-budget.md § 5): can the phone afford this unit, and how.
+ * ComputeBudget - the guichet the pipeline worker asks before every job
+ * (docs/plan-compute-budget.md § 5): can the phone afford this job, and how.
  * The pace rules decide - the duty-cycle pace from the device signals and
  * the execution mode written by the processing profile - and the budget turns
- * a wait cause into an until promise, surfaces the owed duty-cycle pause and
- * asks the unit provisioner for the model and memory checks. The worker knows
- * this class only. report records duration and outcome without ever waiting;
+ * a wait cause into an until promise, surfaces the duty-cycle pause pending
+ * from the last job and asks the job preparation to ready the models and
+ * the compute target. The worker knows this class only. report records duration and outcome without ever waiting;
  * the duty-cycle pause surfaces at the next askToRun as a waiting answer.
  */
 export class ComputeBudget {
@@ -33,14 +33,14 @@ export class ComputeBudget {
     // (thermal, power saver) - the device proof pass tunes it.
     private static readonly COOLING_RETRY_DELAY_MS = 60000;
 
-    private pauseOwedMs = 0;
-    private paceOfLastUnit: Pace | null = null;
+    private pendingPauseMs = 0;
+    private paceOfLastJob: Pace | null = null;
 
     public constructor(
         private readonly deviceStateReader: DeviceStateReader,
         private readonly paceRules: PaceRules,
         private readonly clock: Clock,
-        private readonly provisioner: UnitProvisioner,
+        private readonly preparation: JobPreparation,
         private readonly logger: AppLogger,
         // SAFETY: default is a fresh unobserved activity; production resolves
         // the container singleton so the dev overlay sees the real processing
@@ -58,18 +58,23 @@ export class ComputeBudget {
             // the wait reason's single read point: the activity takes it here
             const reason = decision.getWaitReason();
             this.activity.setWait(
-                new ActivityWait(reason, decision.waitCause, this.clock.now(), ComputeBudget.totalMsOf(decision.waitCause)),
+                new ActivityWait(
+                    reason,
+                    decision.waitCause,
+                    this.clock.now(),
+                    ComputeBudget.getPlannedWaitMs(decision.waitCause),
+                ),
             );
 
             return BudgetAnswer.waiting(reason, this.waitPromiseOf(decision));
         }
-        if (this.pauseOwedMs > 0) {
-            return this.waitOwedPause();
+        if (this.pendingPauseMs > 0) {
+            return this.waitPendingPause();
         }
 
-        this.paceOfLastUnit = decision.getPace();
+        this.paceOfLastJob = decision.getPace();
         this.activity.setPace(decision.getPace());
-        const answer = await this.provisioner.provision(needs, state);
+        const answer = await this.preparation.prepare(needs, state);
         if (answer.isWaiting()) {
             this.activity.setWait(
                 new ActivityWait(answer.getWaitReason(), null, this.clock.now(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
@@ -79,24 +84,26 @@ export class ComputeBudget {
         return answer;
     }
 
-    public async settleFinishedUnit(stepKey: StepKey, result: UnitReport): Promise<void> {
-        this.provisioner.releaseReservations();
-        this.pauseOwedMs =
-            this.paceOfLastUnit == null ? 0 : this.paceRules.getPauseAfter(this.paceOfLastUnit, result.durationMs);
-        this.paceOfLastUnit = null;
-        this.logger.debug('[ComputeBudget] unit settled', {
+    /** Takes the finished-job report: the reservations free and the pace
+     * registers the duty-cycle pause pending after the finished job. */
+    public async reportFinishedJob(stepKey: StepKey, result: JobReport): Promise<void> {
+        this.preparation.releaseReservations();
+        this.pendingPauseMs =
+            this.paceOfLastJob == null ? 0 : this.paceRules.getPauseAfter(this.paceOfLastJob, result.durationMs);
+        this.paceOfLastJob = null;
+        this.logger.debug('[ComputeBudget] finished job reported', {
             step: stepKey,
             durationMs: result.durationMs,
             succeeded: result.succeeded,
-            pauseOwedMs: this.pauseOwedMs,
+            pendingPauseMs: this.pendingPauseMs,
         });
     }
 
-    /** One way to wait: the pause becomes an until promise, consumed once. */
-    private waitOwedPause(): BudgetAnswer {
-        const until = this.clock.sleep(this.pauseOwedMs);
-        this.activity.setWait(new ActivityWait(WaitReason.CooldownPause, null, this.clock.now(), this.pauseOwedMs));
-        this.pauseOwedMs = 0;
+    /** One way to wait: the pending pause becomes an until promise, consumed once. */
+    private waitPendingPause(): BudgetAnswer {
+        const until = this.clock.sleep(this.pendingPauseMs);
+        this.activity.setWait(new ActivityWait(WaitReason.CooldownPause, null, this.clock.now(), this.pendingPauseMs));
+        this.pendingPauseMs = 0;
 
         return BudgetAnswer.waiting(WaitReason.CooldownPause, until);
     }
@@ -117,9 +124,9 @@ export class ComputeBudget {
     }
 
     /** How long the budget planned the wait: the charger resolves on the
-     * battery event instead of a delay, the cooling and the mode waits on
-     * their fixed retry delays. */
-    private static totalMsOf(waitCause: WaitingFor | null): number | null {
+     * battery event instead of a delay (null), the cooling and the mode waits
+     * on their fixed retry delays. */
+    private static getPlannedWaitMs(waitCause: WaitingFor | null): number | null {
         if (waitCause === WaitingFor.Charging) {
             return null;
         }
@@ -138,7 +145,7 @@ Container.register(
             Container.get(SystemDeviceStateReader),
             Container.get(PaceRules),
             Container.get(SystemClock),
-            Container.get(UnitProvisioner),
+            Container.get(JobPreparation),
             Container.get(AppLogger),
             Container.get(PipelineActivity),
         ),
