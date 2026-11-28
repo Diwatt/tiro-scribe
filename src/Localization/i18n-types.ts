@@ -86,6 +86,14 @@ type RootTranslation = {
         errorAccountCreation: string;
         /** Voice calibration failed. */
         errorVoiceCalibration: string;
+        /** We did not hear anything. Check that the microphone is not muted and speak up. */
+        errorVoiceCalibrationSilent: string;
+        /** The sound clips. Move a bit away from the microphone and speak more softly. */
+        errorVoiceCalibrationSaturated: string;
+        /** Not enough speech. Speak naturally for the whole duration. */
+        errorVoiceCalibrationSpeechTooShort: string;
+        /** The voice profile could not be established. Try again in a quieter place. */
+        errorVoiceCalibrationDegenerate: string;
         /** Microphone permission was denied. */
         errorPermissionDenied: string;
         /** Recording in progress... */
@@ -1081,6 +1089,14 @@ export type TranslationFunctions = {
         errorAccountCreation: () => LocalizedString;
         /** Voice calibration failed. */
         errorVoiceCalibration: () => LocalizedString;
+        /** We did not hear anything. Check that the microphone is not muted and speak up. */
+        errorVoiceCalibrationSilent: () => LocalizedString;
+        /** The sound clips. Move a bit away from the microphone and speak more softly. */
+        errorVoiceCalibrationSaturated: () => LocalizedString;
+        /** Not enough speech. Speak naturally for the whole duration. */
+        errorVoiceCalibrationSpeechTooShort: () => LocalizedString;
+        /** The voice profile could not be established. Try again in a quieter place. */
+        errorVoiceCalibrationDegenerate: () => LocalizedString;
         /** Microphone permission was denied. */
         errorPermissionDenied: () => LocalizedString;
         /** Recording in progress. */

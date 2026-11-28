@@ -3,17 +3,18 @@ import { SecureRecorder } from 'secure-recorder';
 import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { Downloader } from '@/InferenceModel/Installation/Downloader';
+import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
+import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { Localization } from '@/Localization';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import { VoiceCalibrator } from '@/Service';
-import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
-import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
-import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { EventLoop } from '@/Util/EventLoop';
 import { AbstractState } from './AbstractState';
 import type { PendingTherapistProvider } from './OnboardingStep';
+import { VoiceCalibrationWording } from './VoiceCalibrationWording';
 
 export class VoiceState extends AbstractState {
     public readonly calibrationPhase = observable<'idle' | 'recording' | 'processing'>('idle');
@@ -96,7 +97,6 @@ export class VoiceState extends AbstractState {
                 }
             });
         } catch (error: unknown) {
-            const ll = this.localization.getLL();
             this.logger.debug('[VoiceState] calibrateVoice failed', {
                 error,
                 message: ErrorMessage.toString(error),
@@ -104,7 +104,7 @@ export class VoiceState extends AbstractState {
                 durationMs: this.appConfig.voiceCalibrationDurationMs,
                 therapistUuid: this.pendingTherapistProvider?.getPendingTherapist()?.uuid,
             });
-            this.error.set(ll.onboarding.errorVoiceCalibration());
+            this.error.set(VoiceCalibrationWording.messageOf(this.localization, error));
         } finally {
             this.calibrationPhase.set('idle');
         }
