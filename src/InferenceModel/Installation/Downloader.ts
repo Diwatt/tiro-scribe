@@ -4,15 +4,15 @@ import { Container } from '@/Core/Container';
 import { InferenceModelDownloaderException } from '@/Exception';
 import type { ModelConfig } from '../../Api';
 import { DownloadQueueRepository } from '../../Repository';
-import { ConfigProvider } from './ConfigProvider';
 import { ChecksumVerifier } from './ChecksumVerifier';
-import { ModelInstallationFeed } from './ModelInstallationFeed';
-import { ModelDownload } from './ModelDownload';
-import { ModelDownloadQueue } from './ModelDownloadQueue';
+import { ConfigProvider } from './ConfigProvider';
+import { DownloadState } from './DownloadState';
 import type { ModelArtifact } from './ModelArtifact';
 import type { InferenceModelFileRole } from './ModelArtifactStorage';
 import { ModelArtifactStorage } from './ModelArtifactStorage';
-import { DownloadState } from './DownloadState';
+import { ModelDownload } from './ModelDownload';
+import { ModelDownloadQueue } from './ModelDownloadQueue';
+import { ModelInstallationFeed } from './ModelInstallationFeed';
 
 // Re-export types from Api
 export type { ModelConfig } from '../../Api';
@@ -35,7 +35,7 @@ export class Downloader {
      * otherwise the download (with checksum verification) is started in the
      * background while this method returns.  The returned `ModelDownload`
      * is already running – callers may subscribe to its `state$`, `progress$` and
-     * `error$` streams to follow progress or await `executor.start()` themselves.
+     * `error$` streams to follow progress or await `download.start()` themselves.
      */
     public async download(capability: string, localization?: string): Promise<ModelDownload> {
         const config = await this.getConfig(capability, localization);
@@ -43,7 +43,7 @@ export class Downloader {
         if (this.artifactStorage.hasAllFiles(config)) {
             this.logger.debug(`Model ${config.capability} (${config.id}) already exists`);
 
-            const completedExecutor = ModelDownload.createCompleted(
+            const completedDownload = ModelDownload.createCompleted(
                 config.capability,
                 config,
                 this.logger,
@@ -52,36 +52,36 @@ export class Downloader {
                 this.installationFeed,
             );
 
-            return completedExecutor;
+            return completedDownload;
         }
 
         const queueItem = await this.downloadTaskManager.add(config.capability, localization);
-        const executor = this.downloadTaskManager.getOrCreateExecutor(queueItem, config);
+        const download = this.downloadTaskManager.getOrCreateDownload(queueItem, config);
 
-        executor.start().catch(() => {
+        download.start().catch(() => {
             // Rejection is intentional and will be handled by the caller.
         });
 
-        return executor;
+        return download;
     }
 
     /**
      * Downloads the model bundle if needed and resolves once every file is on
-     * disk. Unlike download(), the returned executor is guaranteed completed
+     * disk. Unlike download(), the returned download is guaranteed completed
      * (or the promise rejects), so callers can read artifacts immediately.
      */
     public async ensureDownloaded(capability: string, localization?: string): Promise<ModelDownload> {
-        const executor = await this.download(capability, localization);
-        await this.waitForExecutor(executor);
-        return executor;
+        const download = await this.download(capability, localization);
+        await this.waitForDownload(download);
+        return download;
     }
 
     /** Re-checksums every installed file of the capability against its install
-     * hash: true only when all present files match. Files absent from disk are
-     * ignored - their absence is the standard download path's business, not
+     * hash: true when the bundle reads back corrupted. Files absent from disk
+     * are ignored - their absence is the standard download path's business, not
      * corruption. Never runs on a healthy load: the checksums are read only
      * after a failed load. */
-    public async hasIntactFiles(capability: string): Promise<boolean> {
+    public async isBundleCorrupted(capability: string): Promise<boolean> {
         const config = await this.getConfig(capability);
         for (const file of config.files) {
             const local = this.artifactStorage.getFile(config, file);
@@ -96,11 +96,11 @@ export class Downloader {
                     message: error instanceof Error ? error.message : String(error),
                 });
 
-                return false;
+                return true;
             }
         }
 
-        return true;
+        return false;
     }
 
     /** Erases the capability's whole bundle and hands the re-download to the
@@ -172,25 +172,24 @@ export class Downloader {
         return this.configProvider.getTotalSize(appLanguage);
     }
 
-    private waitForExecutor(executor: ModelDownload): Promise<void> {
-        const terminalError = (state: DownloadState): InferenceModelDownloaderException =>
-            new InferenceModelDownloaderException(`Model download ended with state ${state}`);
-
+    /** Waits for the download to reach a terminal state: Completed
+     * resolves, Failed and Cancelled reject. The wait reads the current state
+     * before subscribing - the download may have completed between download()
+     * and this wait. */
+    private waitForDownload(download: ModelDownload): Promise<void> {
         return new Promise<void>((resolve, reject) => {
-            const settle = (state: DownloadState): void => {
+            const close = (state: DownloadState): void => {
                 if (state === DownloadState.Completed) {
-                    unsubscribe();
                     resolve();
                 } else if (state === DownloadState.Failed || state === DownloadState.Cancelled) {
-                    unsubscribe();
-                    reject(terminalError(state));
+                    reject(new InferenceModelDownloaderException(`Model download ended with state ${state}`));
+                } else {
+                    return;
                 }
+                unsubscribe();
             };
-            const unsubscribe = executor.state$.onChange(({ value }) => {
-                settle(value);
-            });
-            // the download may have completed between download() and this subscription
-            settle(executor.state$.get());
+            const unsubscribe = download.state$.onChange(({ value }) => close(value));
+            close(download.state$.get());
         });
     }
 }

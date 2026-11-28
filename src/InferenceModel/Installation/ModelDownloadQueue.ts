@@ -1,9 +1,3 @@
-/**
- * ModelDownloadQueue – Tracks active download sessions.
- * Persists queue entries via DownloadQueueRepository and caches one executor
- * per capability while its download runs.
- */
-
 import type { ModelConfig } from '@/Api';
 import type { AppLogger } from '@/Core/AppLogger';
 import { DownloadQueue } from '@/Entity/DownloadQueue';
@@ -11,10 +5,15 @@ import { DownloadQueueStatus } from '@/Entity/DownloadQueueStatus';
 import { InferenceModelDownloaderException } from '@/Exception';
 import type { DownloadQueueRepository } from '@/Repository/DownloadQueueRepository';
 import type { ChecksumVerifier } from './ChecksumVerifier';
-import { ModelInstallationFeed } from './ModelInstallationFeed';
 import type { ModelArtifactStorage } from './ModelArtifactStorage';
 import { ModelDownload } from './ModelDownload';
+import type { ModelInstallationFeed } from './ModelInstallationFeed';
 
+/**
+ * ModelDownloadQueue – Tracks active download sessions.
+ * Persists queue entries via DownloadQueueRepository and caches one download
+ * per capability while its download runs.
+ */
 export class ModelDownloadQueue {
     private readonly activeDownloads: Map<string, ModelDownload> = new Map();
 
@@ -73,16 +72,16 @@ export class ModelDownloadQueue {
         return this.activeDownloads.get(capability);
     }
 
-    public getOrCreateExecutor(queueEntity: DownloadQueue, config: ModelConfig): ModelDownload {
-        // If an executor already exists for this capability, return it
+    public getOrCreateDownload(queueEntity: DownloadQueue, config: ModelConfig): ModelDownload {
+        // If a download already exists for this capability, return it
         const existing = this.activeDownloads.get(queueEntity.capability);
         if (existing) {
-            this.logger.debug(`Executor already exists for capability ${queueEntity.capability}`);
+            this.logger.debug(`Download already exists for capability ${queueEntity.capability}`);
             return existing;
         }
 
-        // Otherwise create and cache a new executor
-        const executor = new ModelDownload(
+        // Otherwise create and cache a new download
+        const download = new ModelDownload(
             this.logger,
             queueEntity,
             config,
@@ -90,8 +89,9 @@ export class ModelDownloadQueue {
             this.artifactStorage,
             this.installationFeed,
         );
-        this.activeDownloads.set(queueEntity.capability, executor);
-        this.logger.debug(`Created download executor for capability ${queueEntity.capability}`);
-        return executor;
+        this.activeDownloads.set(queueEntity.capability, download);
+        this.logger.debug(`Created download for capability ${queueEntity.capability}`);
+
+        return download;
     }
 }

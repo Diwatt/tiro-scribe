@@ -49,7 +49,7 @@ describe('InferenceModelRegistry', () => {
         getTotalSize: jest.fn(),
         download: jest.fn(),
         getLocalPath: jest.fn(),
-        hasIntactFiles: jest.fn(async (): Promise<boolean> => true),
+        isBundleCorrupted: jest.fn(async (): Promise<boolean> => false),
         reinstall: jest.fn(async (): Promise<void> => {}),
     };
 

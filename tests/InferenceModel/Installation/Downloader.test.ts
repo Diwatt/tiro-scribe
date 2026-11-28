@@ -35,12 +35,12 @@ describe('Downloader', () => {
     let localFile: { uri: string; exists: boolean } & Record<string, unknown>;
     let storage: { getFile: jest.Mock; hasAllFiles: jest.Mock; erase: jest.Mock };
     let checksums: { verify: jest.Mock };
-    let queueManager: { getActiveDownload: jest.Mock; add: jest.Mock; getOrCreateExecutor: jest.Mock };
+    let queueManager: { getActiveDownload: jest.Mock; add: jest.Mock; getOrCreateDownload: jest.Mock };
     let state$: ReturnType<typeof observable<DownloadState>>;
 
     const makeDownloader = (): Downloader => {
-        const executor = { state$, start: jest.fn(async (): Promise<void> => {}) } as unknown as ModelDownload;
-        queueManager.getOrCreateExecutor.mockReturnValue(executor);
+        const download = { state$, start: jest.fn(async (): Promise<void> => {}) } as unknown as ModelDownload;
+        queueManager.getOrCreateDownload.mockReturnValue(download);
 
         return new Downloader(
             makeLogger(),
@@ -65,28 +65,28 @@ describe('Downloader', () => {
         queueManager = {
             getActiveDownload: jest.fn(() => undefined),
             add: jest.fn(async () => ({}) as never),
-            getOrCreateExecutor: jest.fn(),
+            getOrCreateDownload: jest.fn(),
         };
     });
 
-    describe('hasIntactFiles', () => {
-        it('is true when every installed file matches its install hash', async () => {
+    describe('isBundleCorrupted', () => {
+        it('is false when every installed file matches its install hash', async () => {
             checksums.verify.mockResolvedValue(undefined);
 
-            await expect(makeDownloader().hasIntactFiles(CAPABILITY)).resolves.toBe(true);
+            await expect(makeDownloader().isBundleCorrupted(CAPABILITY)).resolves.toBe(false);
             expect(checksums.verify).toHaveBeenCalledWith(localFile, 'goodhash');
         });
 
-        it('is false on the first checksum mismatch', async () => {
+        it('is true on the first checksum mismatch', async () => {
             checksums.verify.mockRejectedValue(new Error('Hash mismatch for encoder.pte'));
 
-            await expect(makeDownloader().hasIntactFiles(CAPABILITY)).resolves.toBe(false);
+            await expect(makeDownloader().isBundleCorrupted(CAPABILITY)).resolves.toBe(true);
         });
 
         it('ignores files absent from disk: their absence is the download path, not corruption', async () => {
             localFile.exists = false;
 
-            await expect(makeDownloader().hasIntactFiles(CAPABILITY)).resolves.toBe(true);
+            await expect(makeDownloader().isBundleCorrupted(CAPABILITY)).resolves.toBe(false);
             expect(checksums.verify).not.toHaveBeenCalled();
         });
     });

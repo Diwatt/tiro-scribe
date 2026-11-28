@@ -89,18 +89,18 @@ const makeQueueEntity = (status: DownloadQueueStatus = DownloadQueueStatus.Pendi
 
 const makeFeed = (): ModelInstallationFeed => ({ notifyModelInstalled: mockWake } as unknown as ModelInstallationFeed);
 
-const waitForExecutorState = async (
-    executor: ModelDownload,
+const waitForDownloadState = async (
+    download: ModelDownload,
     expected: DownloadState,
 ): Promise<void> => {
     const maxAttempts = 100;
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-        if (executor.getState() === expected) {
+        if (download.getState() === expected) {
             return;
         }
         await Promise.resolve();
     }
-    throw new Error(`Executor did not reach state "${expected}" (current: "${executor.getState()}")`);
+    throw new Error(`Download did not reach state "${expected}" (current: "${download.getState()}")`);
 };
 
 // ---------------------------------------------------------------------------
@@ -118,7 +118,7 @@ describe('ModelDownload', () => {
     describe('start', () => {
         it('should set currentFileProgress to 100 after each file downloads', async () => {
             const config = makeConfig([makeFile()]);
-            const executor = new ModelDownload(
+            const download = new ModelDownload(
                 mockLogger,
                 makeQueueEntity(),
                 config,
@@ -126,14 +126,14 @@ describe('ModelDownload', () => {
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
             );
 
-            await executor.start();
+            await download.start();
 
             // final onProgress(1) → 100%
-            expect(executor.currentFileProgress$.get()).toBe(100);
+            expect(download.currentFileProgress$.get()).toBe(100);
         });
 
         it('notifies the installation feed exactly once when the download completes', async () => {
-            const executor = new ModelDownload(
+            const download = new ModelDownload(
                 mockLogger,
                 makeQueueEntity(),
                 makeConfig([makeFile()]),
@@ -142,15 +142,15 @@ describe('ModelDownload', () => {
                 makeFeed(),
             );
 
-            await executor.start();
+            await download.start();
 
-            expect(executor.getState()).toBe(DownloadState.Completed);
+            expect(download.getState()).toBe(DownloadState.Completed);
             expect(mockWake).toHaveBeenCalledTimes(1);
         });
 
         it('never notifies the installation feed when the download fails', async () => {
             mockDownload.mockRejectedValueOnce(new Error('network down'));
-            const executor = new ModelDownload(
+            const download = new ModelDownload(
                 mockLogger,
                 makeQueueEntity(),
                 makeConfig([makeFile()]),
@@ -159,16 +159,16 @@ describe('ModelDownload', () => {
                 makeFeed(),
             );
 
-            await expect(executor.start()).rejects.toThrow('network down');
+            await expect(download.start()).rejects.toThrow('network down');
 
-            expect(executor.getState()).toBe(DownloadState.Failed);
+            expect(download.getState()).toBe(DownloadState.Failed);
             expect(mockWake).not.toHaveBeenCalled();
         });
 
         it('should call checksumVerifier.verify after download completes', async () => {
             const file = makeFile();
             const config = makeConfig([file]);
-            const executor = new ModelDownload(
+            const download = new ModelDownload(
                 mockLogger,
                 makeQueueEntity(),
                 config,
@@ -176,7 +176,7 @@ describe('ModelDownload', () => {
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
             );
 
-            await executor.start();
+            await download.start();
 
             expect(mockVerify).toHaveBeenCalledTimes(1);
             expect(mockVerify).toHaveBeenCalledWith(
@@ -191,27 +191,27 @@ describe('ModelDownload', () => {
             const config = makeConfig([fileA, fileB]);
 
             const progressValues: number[] = [];
-            const executor = new ModelDownload(
+            const download = new ModelDownload(
                 mockLogger,
                 makeQueueEntity(),
                 config,
                 { verify: mockVerify } as any,
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
             );
-            const dispose = executor.progress$.onChange(({ value }) => {
+            const dispose = download.progress$.onChange(({ value }) => {
                 if (value !== progressValues[progressValues.length - 1]) {
                     progressValues.push(value);
                 }
             });
 
-            await executor.start();
+            await download.start();
             dispose();
 
             // Each file's downloader fires chunk progress 0.5 then 1
             // File A: 0 + 0.5*1000 / 4000 = 12.5%, 0 + 1*1000 / 4000 = 25%
             // File B: 1000 + 0.5*3000 / 4000 = 62.5%, 1000 + 1*3000 / 4000 = 100%
             expect(progressValues).toEqual([12.5, 25, 62.5, 100]);
-            expect(executor.progress$.get()).toBe(100);
+            expect(download.progress$.get()).toBe(100);
         });
 
         it('should set currentFileName for each file in sequence', async () => {
@@ -220,20 +220,20 @@ describe('ModelDownload', () => {
             const config = makeConfig([fileA, fileB]);
 
             const fileNames: string[] = [];
-            const executor = new ModelDownload(
+            const download = new ModelDownload(
                 mockLogger,
                 makeQueueEntity(),
                 config,
                 { verify: mockVerify } as any,
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
             );
-            const dispose = executor.currentFileName$.onChange(({ value }) => {
+            const dispose = download.currentFileName$.onChange(({ value }) => {
                 if (value) {
                     fileNames.push(value);
                 }
             });
 
-            await executor.start();
+            await download.start();
             dispose();
 
             expect(fileNames).toEqual(['alpha.bin', 'bravo.bin']);
@@ -241,7 +241,7 @@ describe('ModelDownload', () => {
 
         it('should emit Pending, Downloading then Completed when a pending download succeeds', async () => {
             const config = makeConfig([makeFile()]);
-            const executor = new ModelDownload(
+            const download = new ModelDownload(
                 mockLogger,
                 makeQueueEntity(DownloadQueueStatus.Pending),
                 config,
@@ -250,12 +250,12 @@ describe('ModelDownload', () => {
             );
 
             const observedStates: DownloadState[] = [];
-            const dispose = executor.state$.onChange(
+            const dispose = download.state$.onChange(
                 ({ value }) => observedStates.push(value),
                 { initial: true },
             );
 
-            await executor.start();
+            await download.start();
             dispose();
 
             expect(observedStates).toEqual([
@@ -269,7 +269,7 @@ describe('ModelDownload', () => {
             mockDownload.mockRejectedValueOnce(new Error('Network failure'));
 
             const config = makeConfig([makeFile()]);
-            const executor = new ModelDownload(
+            const download = new ModelDownload(
                 mockLogger,
                 makeQueueEntity(),
                 config,
@@ -277,10 +277,10 @@ describe('ModelDownload', () => {
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
             );
 
-            await expect(executor.start()).rejects.toThrow('Network failure');
+            await expect(download.start()).rejects.toThrow('Network failure');
 
-            expect(executor.getState()).toBe(DownloadState.Failed);
-            expect(executor.getError()).toBe('Network failure');
+            expect(download.getState()).toBe(DownloadState.Failed);
+            expect(download.getError()).toBe('Network failure');
         });
 
         it('should transition to Failed when checksum verification throws', async () => {
@@ -289,7 +289,7 @@ describe('ModelDownload', () => {
             );
 
             const config = makeConfig([makeFile()]);
-            const executor = new ModelDownload(
+            const download = new ModelDownload(
                 mockLogger,
                 makeQueueEntity(),
                 config,
@@ -297,29 +297,29 @@ describe('ModelDownload', () => {
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
             );
 
-            await expect(executor.start()).rejects.toThrow('Hash mismatch for file');
+            await expect(download.start()).rejects.toThrow('Hash mismatch for file');
 
-            expect(executor.getState()).toBe(DownloadState.Failed);
+            expect(download.getState()).toBe(DownloadState.Failed);
         });
 
         it('should update currentFileProgress$ with intermediate values during download', async () => {
             const config = makeConfig([makeFile({ sizeBytes: 2000 })]);
 
             const fileProgressValues: number[] = [];
-            const executor = new ModelDownload(
+            const download = new ModelDownload(
                 mockLogger,
                 makeQueueEntity(),
                 config,
                 { verify: mockVerify } as any,
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
             );
-            const dispose = executor.currentFileProgress$.onChange(({ value }) => {
+            const dispose = download.currentFileProgress$.onChange(({ value }) => {
                 if (value !== fileProgressValues[fileProgressValues.length - 1]) {
                     fileProgressValues.push(value);
                 }
             });
 
-            await executor.start();
+            await download.start();
             dispose();
 
             // Mock fires chunk progress 0.5 → 50%, then 1 → 100%
@@ -330,7 +330,7 @@ describe('ModelDownload', () => {
     describe('cancel', () => {
         it('should be a no-op when not in downloading state', () => {
             const config = makeConfig([makeFile()]);
-            const executor = new ModelDownload(
+            const download = new ModelDownload(
                 mockLogger,
                 makeQueueEntity(DownloadQueueStatus.Completed),
                 config,
@@ -338,16 +338,16 @@ describe('ModelDownload', () => {
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
             );
 
-            executor.cancel();
+            download.cancel();
 
-            expect(executor.getState()).toBe(DownloadState.Completed);
-            expect(executor.getError()).toBeUndefined();
+            expect(download.getState()).toBe(DownloadState.Completed);
+            expect(download.getError()).toBeUndefined();
         });
 
         it('should cancel an in-progress download with a cancellation error', async () => {
             mockDownload.mockImplementationOnce(() => new Promise<void>(() => {}));
             const config = makeConfig([makeFile()]);
-            const executor = new ModelDownload(
+            const download = new ModelDownload(
                 mockLogger,
                 makeQueueEntity(DownloadQueueStatus.Pending),
                 config,
@@ -355,21 +355,21 @@ describe('ModelDownload', () => {
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
             );
 
-            const startPromise = executor.start();
+            const startPromise = download.start();
             startPromise.catch(() => {});
-            await waitForExecutorState(executor, DownloadState.Downloading);
+            await waitForDownloadState(download, DownloadState.Downloading);
 
-            executor.cancel();
+            download.cancel();
 
-            expect(executor.getState()).toBe(DownloadState.Cancelled);
-            expect(executor.getError()).toBe('Download cancelled by user');
+            expect(download.getState()).toBe(DownloadState.Cancelled);
+            expect(download.getError()).toBe('Download cancelled by user');
         });
     });
 
     describe('createCompleted', () => {
-        it('should return an executor with Completed state and 100 progress', () => {
+        it('should return a download with Completed state and 100 progress', () => {
             const config = makeConfig();
-            const executor = ModelDownload.createCompleted(
+            const download = ModelDownload.createCompleted(
                 'test_capability',
                 config,
                 mockLogger,
@@ -377,13 +377,13 @@ describe('ModelDownload', () => {
                 { verify: mockVerify } as any,
             );
 
-            expect(executor.getState()).toBe(DownloadState.Completed);
-            expect(executor.progress$.get()).toBe(100);
+            expect(download.getState()).toBe(DownloadState.Completed);
+            expect(download.progress$.get()).toBe(100);
         });
 
         it('never notifies the installation feed: the files were already there', () => {
             const feed = makeFeed();
-            const executor = ModelDownload.createCompleted(
+            const download = ModelDownload.createCompleted(
                 'test_capability',
                 makeConfig(),
                 mockLogger,
@@ -392,7 +392,7 @@ describe('ModelDownload', () => {
                 feed,
             );
 
-            expect(executor.getState()).toBe(DownloadState.Completed);
+            expect(download.getState()).toBe(DownloadState.Completed);
             expect(mockWake).not.toHaveBeenCalled();
         });
     });

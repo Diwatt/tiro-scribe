@@ -23,7 +23,7 @@ export class VoiceState extends AbstractState {
     public readonly isSpeakerModelReady = observable<boolean>(false);
     public readonly speakerModelProgress = observable<number>(0);
 
-    private modelDownloadExecutor: ModelDownload | null = null;
+    private modelDownload: ModelDownload | null = null;
     private pendingTherapistProvider: PendingTherapistProvider | null = null;
     private onCalibrationSuccess?: () => void;
 
@@ -152,10 +152,10 @@ export class VoiceState extends AbstractState {
             this.isSpeakerModelDownloading.set(true);
             this.globalActivityStatus.setStatus(ActivityStatus.Pending, ll.download.speakerModel());
 
-            const executor = await downloader.download('speaker_id');
-            this.modelDownloadExecutor = executor;
+            const download = await downloader.download('speaker_id');
+            this.modelDownload = download;
 
-            executor.progress$.onChange(({ value: progress }) => {
+            download.progress$.onChange(({ value: progress }) => {
                 this.speakerModelProgress.set(progress);
                 const percentage = Math.round(progress);
                 const message = `${ll.download.speakerModel()} ${percentage}%`;
@@ -166,26 +166,26 @@ export class VoiceState extends AbstractState {
                 if (state === DownloadState.Completed) {
                     this.markSpeakerModelReady(ll);
                 } else if (state === DownloadState.Failed || state === DownloadState.Cancelled) {
-                    this.markSpeakerModelFailed(ll, executor.getError());
+                    this.markSpeakerModelFailed(ll, download.getError());
                 }
             };
 
-            executor.state$.onChange(handleStateChange);
+            download.state$.onChange(handleStateChange);
 
-            const initialState = executor.getState();
+            const initialState = download.getState();
             if (initialState === DownloadState.Completed) {
                 this.markSpeakerModelReady(ll);
             } else if (initialState === DownloadState.Failed || initialState === DownloadState.Cancelled) {
-                this.markSpeakerModelFailed(ll, executor.getError());
+                this.markSpeakerModelFailed(ll, download.getError());
             }
 
             await new Promise<void>((resolve, reject) => {
-                executor.state$.onChange(({ value: state }) => {
+                download.state$.onChange(({ value: state }) => {
                     if (state === DownloadState.Completed) {
                         resolve();
                     }
                     if (state === DownloadState.Failed || state === DownloadState.Cancelled) {
-                        reject(executor.getError());
+                        reject(download.getError());
                     }
                 });
             });
@@ -204,13 +204,9 @@ export class VoiceState extends AbstractState {
     public reset(): void {
         super.reset();
 
-        if (
-            this.modelDownloadExecutor &&
-            typeof this.modelDownloadExecutor.isDownloading === 'function' &&
-            this.modelDownloadExecutor.isDownloading()
-        ) {
-            if (typeof this.modelDownloadExecutor.cancel === 'function') {
-                this.modelDownloadExecutor.cancel();
+        if (this.modelDownload && typeof this.modelDownload.isDownloading === 'function' && this.modelDownload.isDownloading()) {
+            if (typeof this.modelDownload.cancel === 'function') {
+                this.modelDownload.cancel();
             }
         }
 
@@ -219,7 +215,7 @@ export class VoiceState extends AbstractState {
         this.isSpeakerModelDownloading.set(false);
         this.isSpeakerModelReady.set(false);
         this.speakerModelProgress.set(0);
-        this.modelDownloadExecutor = null;
+        this.modelDownload = null;
     }
 
     private markSpeakerModelReady(ll: ReturnType<Localization['getLL']>): void {

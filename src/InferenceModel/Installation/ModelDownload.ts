@@ -1,18 +1,17 @@
-/**
- * ModelDownload – Executes a single download task with state and progress tracking.
- * Single Responsibility: Execute the download process for a queued item.
- */
-
 import { observable } from '@legendapp/state';
 import type { InferenceModelFile, ModelConfig } from '@/Api';
 import type { AppLogger } from '@/Core/AppLogger';
 import { DownloadQueue } from '@/Entity/DownloadQueue';
-import { ModelInstallationFeed } from './ModelInstallationFeed';
 import type { ChecksumVerifier } from './ChecksumVerifier';
+import { DownloadState } from './DownloadState';
 import { HttpFileTransfer } from './HttpFileTransfer';
 import type { ModelArtifactStorage } from './ModelArtifactStorage';
-import { DownloadState } from './DownloadState';
+import { ModelInstallationFeed } from './ModelInstallationFeed';
 
+/**
+ * ModelDownload – Executes a single download task with state and progress tracking.
+ * Single Responsibility: Execute the download process for a queued item.
+ */
 export class ModelDownload {
     /** Error message used to identify user‑cancelled downloads */
     private static readonly CANCELLATION_ERROR_MESSAGE = 'Download cancelled by user';
@@ -55,15 +54,15 @@ export class ModelDownload {
     }
 
     /**
-     * Create a dummy executor already in the `Completed` state.
+     * Create a download already in the `Completed` state.
      *
      * This is used when the model files are already present locally and we
      * want to hand back an observable object without performing any download
-     * work or touching the queue database. The returned executor will report
+     * work or touching the queue database. The returned download will report
      * `state$ === DownloadState.Completed` and `progress$ === 100`.
      *
      * Note: the underlying `queueEntity` is a throwaway object that is **not**
-     * persisted anywhere; its only purpose is to satisfy the executor's
+     * persisted anywhere; its only purpose is to satisfy the download's
      * constructor requirements.
      */
     public static createCompleted(
@@ -77,12 +76,19 @@ export class ModelDownload {
         // use entity helper to avoid repeating fields inline
         const fakeQueue = DownloadQueue.createCompleted(capability);
 
-        const executor = new ModelDownload(logger, fakeQueue, config, checksumVerifier, artifactStorage, installationFeed);
+        const download = new ModelDownload(
+            logger,
+            fakeQueue,
+            config,
+            checksumVerifier,
+            artifactStorage,
+            installationFeed,
+        );
         // make sure observables are in the completed state using setters
-        executor.setState(DownloadState.Completed);
-        executor.setProgress(100);
+        download.setState(DownloadState.Completed);
+        download.setProgress(100);
 
-        return executor;
+        return download;
     }
 
     public getError(): string | undefined {
@@ -94,7 +100,7 @@ export class ModelDownload {
     }
 
     /**
-     * Check if executor is in downloading state.
+     * Check if the download is in downloading state.
      */
     public isDownloading(): boolean {
         const currentState = this.getState();
@@ -195,7 +201,7 @@ export class ModelDownload {
     }
 
     /**
-     * Total bytes for all files in this executor's model config.
+     * Total bytes for all files in this download's model config.
      */
     private get totalBytes(): number {
         return this.modelConfig.files.reduce((sum, file) => sum + file.sizeBytes, 0);
