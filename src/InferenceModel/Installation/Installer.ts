@@ -1,13 +1,12 @@
-/**
- * Installer - Handles inference model download orchestration.
- */
-
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { ActiveModelDownloads } from './ActiveModelDownloads';
 import { Downloader } from './Downloader';
 import type { ModelDownload } from './ModelDownload';
 
+/**
+ * Installer - Handles inference model download orchestration.
+ */
 export class Installer {
     private static readonly CAPABILITIES = ['vad', 'pitch', 'speaker_id', 'asr'] as const;
 
@@ -23,10 +22,12 @@ export class Installer {
         try {
             const appLanguage = this.localization.getLocale();
             for (const capability of Installer.CAPABILITIES) {
-                if (!(await this.modelDownloader.isModelDownloaded(capability, appLanguage))) {
+                const isModelDownloaded = await this.modelDownloader.isModelDownloaded(capability, appLanguage);
+                if (!isModelDownloaded) {
                     return false;
                 }
             }
+
             return true;
         } catch {
             return false;
@@ -40,6 +41,7 @@ export class Installer {
         try {
             const appLanguage = this.localization.getLocale();
             const sizeBytes = await this.modelDownloader.getTotalSize(appLanguage);
+
             return sizeBytes / (1024 * 1024);
         } catch {
             return 0;
@@ -47,20 +49,21 @@ export class Installer {
     }
 
     /**
-     * Get executor collection for all required models.
+     * Get the active download collection for all required models.
      */
-    public async getExecutors(): Promise<ActiveModelDownloads> {
+    public async getActiveDownloads(): Promise<ActiveModelDownloads> {
         const appLanguage = this.localization.getLocale();
-        const executorCollection = new ActiveModelDownloads();
-        const executors: ModelDownload[] = [];
+        const activeDownloads = new ActiveModelDownloads();
+        const downloads: ModelDownload[] = [];
 
         for (const capability of Installer.CAPABILITIES) {
-            const executor = await this.modelDownloader.download(capability, appLanguage);
-            executors.push(executor);
+            const download = await this.modelDownloader.download(capability, appLanguage);
+            downloads.push(download);
         }
 
-        executorCollection.setExecutors(executors);
-        return executorCollection;
+        activeDownloads.setDownloads(downloads);
+
+        return activeDownloads;
     }
 }
 

@@ -1,13 +1,13 @@
 /**
- * ActiveModelDownloads - Manages a collection of download executors with computed state.
+ * ActiveModelDownloads - Manages a collection of active downloads with computed state.
  *
  * Provides derived observables for the active download, as displayed on the Home screen.
  */
 
 import type { Observable } from '@legendapp/state';
 import { observable } from '@legendapp/state';
-import type { ModelDownload } from './ModelDownload';
 import { DownloadState } from './DownloadState';
+import type { ModelDownload } from './ModelDownload';
 
 export class ActiveModelDownloads {
     public readonly isDownloading$: Observable<boolean>;
@@ -15,7 +15,7 @@ export class ActiveModelDownloads {
     public readonly currentFileName$: Observable<string | undefined>;
     public readonly currentFileProgress$: Observable<number>;
     public readonly currentCapabilityProgress$: Observable<number>;
-    private readonly executors: ModelDownload[] = [];
+    private readonly downloads: ModelDownload[] = [];
     private disposeFns: (() => void)[] = [];
 
     public constructor() {
@@ -27,16 +27,16 @@ export class ActiveModelDownloads {
     }
 
     /**
-     * Set executors and subscribe to their state changes.
+     * Set the active downloads and subscribe to their state changes.
      */
-    public setExecutors(executors: ModelDownload[]): void {
+    public setDownloads(downloads: ModelDownload[]): void {
         this.dispose();
-        this.executors.length = 0;
-        this.executors.push(...executors);
+        this.downloads.length = 0;
+        this.downloads.push(...downloads);
 
-        for (const executor of executors) {
-            const disposeState = executor.state$.onChange(() => this.updateComputed());
-            const disposeProgress = executor.progress$.onChange(() => this.updateComputed());
+        for (const download of downloads) {
+            const disposeState = download.state$.onChange(() => this.updateComputed());
+            const disposeProgress = download.progress$.onChange(() => this.updateComputed());
             this.disposeFns.push(disposeState, disposeProgress);
         }
 
@@ -54,7 +54,7 @@ export class ActiveModelDownloads {
     }
 
     private updateComputed(): void {
-        if (this.executors.length === 0) {
+        if (this.downloads.length === 0) {
             this.isDownloading$.set(false);
             this.currentCapability$.set(undefined);
             this.currentFileName$.set(undefined);
@@ -64,21 +64,21 @@ export class ActiveModelDownloads {
         }
 
         let isDownloading = false;
-        let activeExecutor: ModelDownload | undefined;
+        let activeDownload: ModelDownload | undefined;
 
-        for (const executor of this.executors) {
-            if (executor.getState() === DownloadState.Downloading) {
+        for (const download of this.downloads) {
+            if (download.getState() === DownloadState.Downloading) {
                 isDownloading = true;
-                if (activeExecutor === undefined) {
-                    activeExecutor = executor;
+                if (activeDownload === undefined) {
+                    activeDownload = download;
                 }
             }
         }
 
         this.isDownloading$.set(isDownloading);
-        this.currentCapability$.set(activeExecutor?.capability);
-        this.currentFileName$.set(activeExecutor?.currentFileName$.get());
-        this.currentFileProgress$.set(activeExecutor?.currentFileProgress$.get() ?? 0);
-        this.currentCapabilityProgress$.set(activeExecutor?.progress$.get() ?? 0);
+        this.currentCapability$.set(activeDownload?.capability);
+        this.currentFileName$.set(activeDownload?.currentFileName$.get());
+        this.currentFileProgress$.set(activeDownload?.currentFileProgress$.get() ?? 0);
+        this.currentCapabilityProgress$.set(activeDownload?.progress$.get() ?? 0);
     }
 }

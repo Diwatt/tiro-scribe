@@ -58,12 +58,12 @@ describe('Installer', () => {
         await expect(installerOf(downloader).getTotalDownloadSizeMB()).resolves.toBe(1054);
     });
 
-    it('getExecutors downloads every capability through the queue', async () => {
+    it('getActiveDownloads downloads every capability through the queue', async () => {
         const downloader = {
-            download: jest.fn(async (_capability: string, _appLanguage?: string): Promise<ModelDownload> => makeDownloadingExecutor()),
+            download: jest.fn(async (_capability: string, _appLanguage?: string): Promise<ModelDownload> => makeDownloadingDownload()),
         };
 
-        const collection = await installerOf(downloader).getExecutors();
+        const collection = await installerOf(downloader).getActiveDownloads();
 
         expect(downloader.download).toHaveBeenCalledTimes(4);
         const capabilities = downloader.download.mock.calls.map((call) => call[0]);
@@ -73,7 +73,7 @@ describe('Installer', () => {
 
     /** The shape ActiveModelDownloads subscribes to: real Legend observables,
      * a downloading state. */
-    const makeDownloadingExecutor = (): ModelDownload =>
+    const makeDownloadingDownload = (): ModelDownload =>
         ({
             capability: 'vad',
             state$: observable(DownloadState.Downloading),

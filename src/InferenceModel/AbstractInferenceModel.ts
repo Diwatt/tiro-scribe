@@ -1,8 +1,8 @@
-import { ModelUnavailableException } from '@/Exception';
 import type { AppLogger } from '@/Core/AppLogger';
-import type { Downloader } from './Installation/Downloader';
+import { ModelUnavailableException } from '@/Exception';
 import type { ExecuTorchRuntime } from './ExecuTorch';
 import { ExecuTorchBundle } from './ExecuTorch';
+import type { Downloader } from './Installation/Downloader';
 
 /**
  * AbstractInferenceModel – Lifecycle only. Every capability owns its inference engine
@@ -37,10 +37,10 @@ export abstract class AbstractInferenceModel {
             this.logger.error(`[${this.bundle.getCapability()}] Failed to initialize`, { error });
             // a load that failed on installed files re-checksums them once: a
             // corrupted bundle is erased, re-downloaded by the installer and
-            // the case falls back to plain unavailable (the unit waits, no
-            // retry consumed); intact files leave the error untouched (the
+            // the case falls back to plain unavailable (the job waits, no
+            // retry consumed); an intact bundle leaves the error untouched (the
             // processing backoff applies)
-            if (!(await this.downloader.hasIntactFiles(this.bundle.getCapability()))) {
+            if (await this.downloader.isBundleCorrupted(this.bundle.getCapability())) {
                 await this.downloader.reinstall(this.bundle.getCapability());
                 throw new ModelUnavailableException(
                     `The ${this.bundle.getCapability()} artifacts failed checksum verification: erased, re-downloading`,
