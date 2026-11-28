@@ -471,6 +471,8 @@ const en: BaseTranslation = {
         outOfHabitMany: '{count} measures out of habit',
         persistent: 'including {count} over several encounters',
         timingNote: 'Timing cues: response delay, silences over 2 s, overlaps, and pace when it leaves the encounter range.',
+        recoveredRecordingNotice: 'Interrupted recording — the audio recovered up to the interruption was transcribed.',
+        noSpeechDetected: 'No speech detected',
         responseDelay: 'response after {seconds} s',
         silence: 'silence {seconds} s',
         overlap: 'talks over you · {seconds} s',

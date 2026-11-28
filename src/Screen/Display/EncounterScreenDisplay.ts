@@ -4,7 +4,7 @@ import type { Duration } from 'dayjs/plugin/duration';
 import duration from 'dayjs/plugin/duration';
 import { Speaker } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
-import { SpeechTurn } from '@/Entity';
+import { RecoveryStatus, SpeechTurn } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { EncounterVoice } from './EncounterVoice';
@@ -88,6 +88,22 @@ export class EncounterScreenDisplay {
             new VoiceTrack([], 0, 0),
             durationMinutes,
         );
+    }
+
+    /** The neutral interruption notice of the fiche, null when the capture
+     * ended clean: the fiche states the fact, it never interprets it. */
+    public getRecoveryNoticeOf(recovery: RecoveryStatus | null): string | null {
+        if (recovery !== RecoveryStatus.Interrupted) {
+            return null;
+        }
+
+        return this.translationFunctions().encounterDetail.recoveredRecordingNotice();
+    }
+
+    /** The transcript's empty-state wording: a finished session that carried
+     * no speech says so instead of showing a blank transcript. */
+    public getNoSpeechNotice(): string {
+        return this.translationFunctions().encounterDetail.noSpeechDetected();
     }
 
     private translationFunctions(): TranslationFunctions {

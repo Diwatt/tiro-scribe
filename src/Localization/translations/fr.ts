@@ -471,6 +471,8 @@ const fr: Translation = {
         outOfHabitMany: '{count} mesures hors habitude',
         persistent: 'dont {count} depuis plusieurs séances',
         timingNote: 'Repères de temps : délai de réponse, silences de plus de 2 s, chevauchements, et débit quand il sort de la plage de la séance.',
+        recoveredRecordingNotice: 'Enregistrement interrompu — l\'audio récupéré jusqu\'à l\'interruption a été transcrit.',
+        noSpeechDetected: 'Aucune parole détectée',
         responseDelay: 'réponse après {seconds} s',
         silence: 'silence {seconds} s',
         overlap: 'parle par-dessus vous · {seconds} s',

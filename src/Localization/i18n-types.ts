@@ -872,6 +872,8 @@ type RootTranslation = {
         persistent: RequiredParams<'count'>;
         /** Timing cues: response delay, silences over 2 s, overlaps, and pace when it leaves the encounter range. */
         timingNote: string;
+        recoveredRecordingNotice: string;
+        noSpeechDetected: string;
         /** response after {seconds} s */
         responseDelay: RequiredParams<'seconds'>;
         /** silence {seconds} s */
@@ -1861,6 +1863,8 @@ export type TranslationFunctions = {
         persistent: (arg: { count: unknown }) => LocalizedString;
         /** Timing cues: response delay, silences over 2 s, overlaps, and pace when it leaves the encounter range. */
         timingNote: () => LocalizedString;
+        recoveredRecordingNotice: () => LocalizedString;
+        noSpeechDetected: () => LocalizedString;
         /** response after {seconds} s */
         responseDelay: (arg: { seconds: unknown }) => LocalizedString;
         /** silence {seconds} s */
