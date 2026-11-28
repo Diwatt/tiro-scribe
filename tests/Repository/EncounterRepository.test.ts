@@ -2,6 +2,8 @@ import { Encounter } from '@/Entity/Encounter';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { SpeechTurn } from '@/Entity';
+import { RecoveryStatus } from '@/Entity/RecoveryStatus';
+import { EncounterStatus } from '@/Entity/EncounterStatus';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { createTestOrm } from '../helpers/mikroOrm';
@@ -130,6 +132,35 @@ describe('EncounterRepository transcription + lookups', () => {
 
         const latest = await repository.findLatest();
         expect(latest?.getUuid()).toBe('enc-new');
+        await close();
+    });
+});
+
+describe('EncounterRepository markRecovered', () => {
+    test('marks the recovered encounter ToProcess with the real duration and the interruption signal', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+        const encounter = makeEncounter(therapistUuid, { encryptedAudioPaths: ['/audio/crash.dat'] });
+        await repository.persist(encounter);
+
+        await repository.markRecovered(encounter, 64_680, RecoveryStatus.Interrupted);
+
+        const reloaded = await repository.findOne({ uuid: encounter.getUuid() });
+        expect(reloaded?.getStatus()).toBe(EncounterStatus.ToProcess);
+        expect(reloaded?.getTotalDuration()).toBe(64_680);
+        expect(reloaded?.getRecoveryStatus()).toBe(RecoveryStatus.Interrupted);
+        await close();
+    });
+
+    test('a clean stream recovery leaves the signal null', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+        const encounter = makeEncounter(therapistUuid, { encryptedAudioPaths: ['/audio/clean.dat'] });
+        await repository.persist(encounter);
+
+        await repository.markRecovered(encounter, 1_500, null);
+
+        const reloaded = await repository.findOne({ uuid: encounter.getUuid() });
+        expect(reloaded?.getStatus()).toBe(EncounterStatus.ToProcess);
+        expect(reloaded?.getRecoveryStatus()).toBeNull();
         await close();
     });
 });
