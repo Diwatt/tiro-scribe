@@ -131,6 +131,11 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return this.find({ status }, { orderBy: { createdAt: 'asc' } });
     }
 
+    /** The most recent encounters, newest first: the home's recent list. */
+    public async findRecent(limit: number): Promise<Encounter[]> {
+        return this.find({}, { orderBy: { createdAt: 'desc' }, limit });
+    }
+
     /** Finds the encounter of a recording or creates it as ToProcess: the
      * entry point the pipeline queue needs before any step runs. */
     public async findOrCreateForRecording(encryptedPath: string, therapistId: string): Promise<Encounter> {

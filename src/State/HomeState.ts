@@ -15,11 +15,16 @@ import { Container } from '@/Core/Container';
 import { ActiveModelDownloads } from '@/InferenceModel/Installation/ActiveModelDownloads';
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import { PipelineLifecycle } from '@/Pipeline';
+import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import { type EncounterPreview, EncounterScreenDisplay } from '@/Screen/Display';
 import { WifiVerifier } from '@/Service/WifiVerifier';
 
 export class HomeState {
-    public readonly executors: Observable<ActiveModelDownloads> = observable(new ActiveModelDownloads());
+    /** How many encounters the home's recent list carries. */
+    public static readonly RECENT_ENCOUNTER_MAX = 5;
+
+    public readonly activeDownloads: Observable<ActiveModelDownloads> = observable(new ActiveModelDownloads());
     public readonly setupModalVisible: Observable<boolean> = observable(false);
     public readonly setupBannerVisible: Observable<boolean> = observable(false);
     public readonly downloadSizeMB: Observable<number> = observable(0);
@@ -27,6 +32,9 @@ export class HomeState {
     /** The encounters whose queue still holds work, counted from the queue
      * repository at construction and on every pipeline processing-finished event. */
     public readonly nbWaitingEncounters: Observable<number> = observable(0);
+    /** The most recent encounters as the home lists them, refreshed on every
+     * pipeline processing-finished event. */
+    public readonly recentEncounters: Observable<EncounterPreview[]> = observable([]);
 
     private readonly wifiVerifier: WifiVerifier;
     private wifiCheckInterval: ReturnType<typeof setInterval> | null = null;
@@ -37,13 +45,17 @@ export class HomeState {
         private readonly appRouter: AppRouter,
         private readonly modelSetup: Installer,
         private readonly queueItemRepository: QueueItemRepository,
+        private readonly encounterRepository: EncounterRepository,
+        private readonly screenDisplay: EncounterScreenDisplay,
         private readonly pipelineLifecycle: PipelineLifecycle,
     ) {
         this.wifiVerifier = new WifiVerifier();
         this.pipelineLifecycle.onProcessingFinished(() => {
             void this.refreshNbWaitingEncounters();
+            void this.refreshRecentEncounters();
         });
         void this.refreshNbWaitingEncounters();
+        void this.refreshRecentEncounters();
     }
 
     /**
@@ -95,7 +107,7 @@ export class HomeState {
     public async beginModelDownload(): Promise<void> {
         this.setupModalVisible.set(false);
         this.setupBannerVisible.set(false);
-        this.executors.set(await this.modelSetup.getExecutors());
+        this.activeDownloads.set(await this.modelSetup.getActiveDownloads());
     }
 
     /**
@@ -158,6 +170,31 @@ export class HomeState {
         }
     }
 
+    /** The home's recent list reads the persisted encounters (newest first):
+     * the excerpt is the transcript's opening words, empty while the session
+     * still waits for its passes. */
+    private async refreshRecentEncounters(): Promise<void> {
+        try {
+            const encounters = await this.encounterRepository.findRecent(HomeState.RECENT_ENCOUNTER_MAX);
+            const previews: EncounterPreview[] = [];
+            for (const encounter of encounters) {
+                const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
+                const firstTurn = transcription?.getSpeechTurns()[0];
+                previews.push(
+                    this.screenDisplay.getPreviewOf(
+                        encounter.getUuid(),
+                        encounter.getCreatedAt(),
+                        firstTurn?.text ?? '',
+                    ),
+                );
+            }
+            this.recentEncounters.set(previews);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.error('[HomeState] recent encounters failed', { message });
+        }
+    }
+
     /**
      * Start periodically checking for Wi-Fi connectivity.
      * When Wi-Fi becomes available, automatically begins the model download.
@@ -198,6 +235,8 @@ Container.register(
             Container.get(AppRouter),
             Container.get(Installer),
             Container.get(QueueItemRepository),
+            Container.get(EncounterRepository),
+            Container.get(EncounterScreenDisplay),
             Container.get(PipelineLifecycle),
         ),
 );
