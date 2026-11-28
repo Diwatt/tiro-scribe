@@ -1,5 +1,6 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
 import { Localization } from '@/Localization';
 import { AppStartup, StartupState } from '@/State/AppStartup';
 import { GlobalActivityStatus, ActivityStatus } from '@/State/GlobalActivityStatus';
@@ -12,7 +13,7 @@ const mockTherapistRepository = { getAccessStatus: jest.fn() };
 const mockDownloader = { download: jest.fn() };
 const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 
-const makeExecutorStub = () => ({
+const makeDownloadStub = () => ({
     state$: {
         onChange: (cb: (arg: { value: DownloadState }) => void) => {
             // Initially in downloading state
@@ -53,7 +54,7 @@ describe('AppStartup', () => {
 
         // stub the therapist repository so we don't hit a real database
         mockTherapistRepository.getAccessStatus.mockReset().mockResolvedValue(TherapistAccessStatus.NoTherapist);
-        mockDownloader.download.mockReset().mockResolvedValue(makeExecutorStub() as never);
+        mockDownloader.download.mockReset().mockResolvedValue(makeDownloadStub() as never);
         mockLogger.debug.mockReset();
         mockLogger.info.mockReset();
         mockLogger.warn.mockReset();
@@ -179,5 +180,32 @@ describe('AppStartup', () => {
         await orchestrator.run();
         expect(orchestrator.stateObservable.get()).toBe(StartupState.VaultInaccessible);
         expect(mockDownloader.download).not.toHaveBeenCalled();
+    });
+
+    it('surfaces the wifi-required refusal in the speaker download status', async () => {
+        mockDownloader.download.mockRejectedValueOnce(new ModelDownloadBlockedException(DownloadNetworkRefusal.WifiRequired));
+
+        await orchestrator.run();
+
+        expect(activityStatus.getStatus()).toBe(ActivityStatus.Error);
+        expect(activityStatus.getMessage()).toBe('Connect to Wi-Fi to download the model');
+    });
+
+    it('surfaces the offline refusal in the speaker download status', async () => {
+        mockDownloader.download.mockRejectedValueOnce(new ModelDownloadBlockedException(DownloadNetworkRefusal.Offline));
+
+        await orchestrator.run();
+
+        expect(activityStatus.getStatus()).toBe(ActivityStatus.Error);
+        expect(activityStatus.getMessage()).toBe('No internet connection. The download resumes when you are back online');
+    });
+
+    it('keeps the generic speaker failure message for non-network errors', async () => {
+        mockDownloader.download.mockRejectedValueOnce(new Error('boom'));
+
+        await orchestrator.run();
+
+        expect(activityStatus.getStatus()).toBe(ActivityStatus.Error);
+        expect(activityStatus.getMessage()).toBe('Failed to download speaker model');
     });
 });

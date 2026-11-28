@@ -8,6 +8,7 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
+import { ModelDownloadFailureMessage } from '@/InferenceModel/Installation/ModelDownloadFailureMessage';
 import { Localization } from '@/Localization';
 import { PipelineLifecycle, ProcessingKeepAlive } from '@/Pipeline';
 import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
@@ -145,9 +146,8 @@ export class AppStartup {
     }
 
     private markSpeakerDownloadFailed(error: unknown, errorDetails?: unknown): void {
-        const ll = this.localization.getLL();
         this.logger.error('Speaker model download failed', { error, errorDetails });
-        this.setSpeakerStatus(ActivityStatus.Error, ll.download.speakerModelError());
+        this.setSpeakerStatus(ActivityStatus.Error, ModelDownloadFailureMessage.getFor(this.localization, error));
     }
 
     private setSpeakerStatus(status: ActivityStatus, message: string, autoHideDelayMs?: number): void {

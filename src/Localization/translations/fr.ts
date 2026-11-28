@@ -121,6 +121,8 @@ const fr: Translation = {
         speakerModelProgress: "Téléchargement du modèle d'identification du locuteur… {percentage}%",
         speakerModelSuccess: 'Modèle de locuteur téléchargé avec succès',
         speakerModelError: 'Échec du téléchargement du modèle de locuteur',
+        wifiRequired: 'Connecte-toi au Wi-Fi pour télécharger le modèle',
+        offline: 'Pas de connexion internet. Le téléchargement reprendra au retour du réseau',
     },
     ui: {
         language: "Langue de l'interface",

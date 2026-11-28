@@ -3,17 +3,17 @@ import { SecureRecorder } from 'secure-recorder';
 import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import type { Therapist } from '@/Entity/Therapist';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
-import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { Localization } from '@/Localization';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import { VoiceCalibrator } from '@/Service';
-import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
+import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { EventLoop } from '@/Util/EventLoop';
 import { AbstractState } from './AbstractState';
 import type { PendingTherapistProvider } from './OnboardingStep';
+import { SpeakerModelPreparation } from './SpeakerModelPreparation';
 import { VoiceCalibrationWording } from './VoiceCalibrationWording';
 
 export class VoiceState extends AbstractState {
@@ -23,20 +23,26 @@ export class VoiceState extends AbstractState {
     public readonly isSpeakerModelReady = observable<boolean>(false);
     public readonly speakerModelProgress = observable<number>(0);
 
-    private modelDownload: ModelDownload | null = null;
+    private readonly speakerModelPreparation: SpeakerModelPreparation;
     private pendingTherapistProvider: PendingTherapistProvider | null = null;
     private onCalibrationSuccess?: () => void;
 
     public constructor(
         logger: AppLogger,
         private readonly localization: Localization,
-        private readonly inferenceModelDownloader: Downloader,
-        private readonly globalActivityStatus: GlobalActivityStatus,
+        inferenceModelDownloader: Downloader,
+        globalActivityStatus: GlobalActivityStatus,
         private readonly masterKeyVault: MasterKeyVault,
         private readonly appConfig: AppConfig,
         private readonly voiceCalibrator: VoiceCalibrator,
     ) {
         super(logger);
+        this.speakerModelPreparation = new SpeakerModelPreparation(
+            inferenceModelDownloader,
+            globalActivityStatus,
+            localization,
+            logger,
+        );
     }
 
     /**
@@ -60,7 +66,6 @@ export class VoiceState extends AbstractState {
         if (this.isSpeakerModelDownloading.get()) {
             return;
         }
-
         if (!this.hasPermission.get()) {
             this.logger.error('[VoiceState] calibrateVoice called without permission');
             return;
@@ -74,36 +79,11 @@ export class VoiceState extends AbstractState {
                     throw new Error('Pending therapist missing during calibration');
                 }
 
-                this.logger.debug('[VoiceState] masterKeyVault load', {
-                    therapistUuid: therapist.uuid,
-                });
-                const masterKey = await this.masterKeyVault.load(therapist.uuid);
-
-                this.calibrationPhase.set('recording');
-                this.logger.debug('[VoiceState] captureVoiceSample', { therapistUuid: therapist.uuid });
-                const pcm = await this.voiceCalibrator.captureVoiceSample(this.appConfig.voiceCalibrationDurationMs);
-
-                this.calibrationPhase.set('processing');
-                // yield to allow UI to update before the compute-heavy biocode step
-                await EventLoop.yield();
-
-                this.logger.debug('[VoiceState] generateBiocode', { therapistUuid: therapist.uuid });
-                const biocode = await this.voiceCalibrator.generateBiocode(masterKey, pcm);
-
-                therapist.biocode = biocode.projectedVector;
-
-                if (typeof this.onCalibrationSuccess === 'function') {
-                    this.onCalibrationSuccess();
-                }
+                await this.calibrate(therapist);
+                this.onCalibrationSuccess?.();
             });
         } catch (error: unknown) {
-            this.logger.debug('[VoiceState] calibrateVoice failed', {
-                error,
-                message: ErrorMessage.toString(error),
-                stack: error instanceof Error ? error.stack : undefined,
-                durationMs: this.appConfig.voiceCalibrationDurationMs,
-                therapistUuid: this.pendingTherapistProvider?.getPendingTherapist()?.uuid,
-            });
+            this.logCalibrationFailure(error);
             this.error.set(VoiceCalibrationWording.messageOf(this.localization, error));
         } finally {
             this.calibrationPhase.set('idle');
@@ -134,100 +114,60 @@ export class VoiceState extends AbstractState {
         }
     }
 
+    /** Downloads the speaker model once; the preparation owns the download
+     * mechanics, the flags here feed the onboarding screens only. */
     public async ensureSpeakerModel(): Promise<void> {
         if (this.isSpeakerModelReady.get()) {
             return;
         }
-
-        const ll = this.localization.getLL();
-        const downloader = this.inferenceModelDownloader;
-
-        const existing = await downloader.getLocalPath('speaker_id');
-        if (existing) {
-            this.isSpeakerModelReady.set(true);
-            return;
-        }
+        this.isSpeakerModelDownloading.set(true);
 
         try {
-            this.isSpeakerModelDownloading.set(true);
-            this.globalActivityStatus.setStatus(ActivityStatus.Pending, ll.download.speakerModel());
-
-            const download = await downloader.download('speaker_id');
-            this.modelDownload = download;
-
-            download.progress$.onChange(({ value: progress }) => {
-                this.speakerModelProgress.set(progress);
-                const percentage = Math.round(progress);
-                const message = `${ll.download.speakerModel()} ${percentage}%`;
-                this.globalActivityStatus.setStatus(ActivityStatus.Pending, message);
-            });
-
-            const handleStateChange = ({ value: state }: { value: DownloadState }) => {
-                if (state === DownloadState.Completed) {
-                    this.markSpeakerModelReady(ll);
-                } else if (state === DownloadState.Failed || state === DownloadState.Cancelled) {
-                    this.markSpeakerModelFailed(ll, download.getError());
-                }
-            };
-
-            download.state$.onChange(handleStateChange);
-
-            const initialState = download.getState();
-            if (initialState === DownloadState.Completed) {
-                this.markSpeakerModelReady(ll);
-            } else if (initialState === DownloadState.Failed || initialState === DownloadState.Cancelled) {
-                this.markSpeakerModelFailed(ll, download.getError());
-            }
-
-            await new Promise<void>((resolve, reject) => {
-                download.state$.onChange(({ value: state }) => {
-                    if (state === DownloadState.Completed) {
-                        resolve();
-                    }
-                    if (state === DownloadState.Failed || state === DownloadState.Cancelled) {
-                        reject(download.getError());
-                    }
-                });
-            });
-        } catch (err) {
-            const errorMsg = err instanceof Error ? err.message : String(err);
-            this.logger.error('Speaker model download failed', {
-                error: errorMsg,
-                errorDetails: err instanceof Error ? err.stack : undefined,
-            });
-            this.globalActivityStatus.setStatus(ActivityStatus.Error, ll.download.speakerModelError());
+            await this.speakerModelPreparation.prepare((progress) => this.speakerModelProgress.set(progress));
+            this.isSpeakerModelReady.set(true);
+        } finally {
             this.isSpeakerModelDownloading.set(false);
-            throw err;
         }
     }
 
     public reset(): void {
         super.reset();
-
-        if (this.modelDownload && typeof this.modelDownload.isDownloading === 'function' && this.modelDownload.isDownloading()) {
-            if (typeof this.modelDownload.cancel === 'function') {
-                this.modelDownload.cancel();
-            }
-        }
+        this.speakerModelPreparation.cancel();
 
         this.calibrationPhase.set('idle');
         this.hasPermission.set(false);
         this.isSpeakerModelDownloading.set(false);
         this.isSpeakerModelReady.set(false);
         this.speakerModelProgress.set(0);
-        this.modelDownload = null;
     }
 
-    private markSpeakerModelReady(ll: ReturnType<Localization['getLL']>): void {
-        this.isSpeakerModelReady.set(true);
-        this.isSpeakerModelDownloading.set(false);
-        this.globalActivityStatus.setStatus(ActivityStatus.Success, ll.download.speakerModelSuccess(), undefined, 3000);
+    /** The calibration sequence itself: vault key, voice capture, projected
+     * biocode; the phases feed the onboarding progress UI. */
+    private async calibrate(therapist: Therapist): Promise<void> {
+        this.logger.debug('[VoiceState] masterKeyVault load', { therapistUuid: therapist.uuid });
+        const masterKey = await this.masterKeyVault.load(therapist.uuid);
+
+        this.calibrationPhase.set('recording');
+        this.logger.debug('[VoiceState] captureVoiceSample', { therapistUuid: therapist.uuid });
+        const pcm = await this.voiceCalibrator.captureVoiceSample(this.appConfig.voiceCalibrationDurationMs);
+
+        this.calibrationPhase.set('processing');
+        // yield to allow UI to update before the compute-heavy biocode step
+        await EventLoop.yield();
+
+        this.logger.debug('[VoiceState] generateBiocode', { therapistUuid: therapist.uuid });
+        const biocode = await this.voiceCalibrator.generateBiocode(masterKey, pcm);
+        therapist.biocode = biocode.projectedVector;
     }
 
-    private markSpeakerModelFailed(ll: ReturnType<Localization['getLL']>, error?: unknown): void {
-        this.logger.error('Speaker model download failed', { error });
-        this.globalActivityStatus.setStatus(ActivityStatus.Error, ll.download.speakerModelError());
-        this.isSpeakerModelDownloading.set(false);
+    private logCalibrationFailure(error: unknown): void {
+        this.logger.debug('[VoiceState] calibrateVoice failed', {
+            error,
+            message: ErrorMessage.toString(error),
+            stack: error instanceof Error ? error.stack : undefined,
+            durationMs: this.appConfig.voiceCalibrationDurationMs,
+            therapistUuid: this.pendingTherapistProvider?.getPendingTherapist()?.uuid,
+        });
     }
 }
 
