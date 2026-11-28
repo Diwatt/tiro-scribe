@@ -71,6 +71,12 @@ class NativeSecureRecorder implements NativeSecureRecorderModule {
         return this.getNativeModule().then((nativeModule) => nativeModule.measureRecordedAudio(encryptedPath));
     }
 
+    /** Shreds an encrypted recording off the disk (zeroed before unlink); a
+     * no-op when the file is already gone. */
+    public async destroy(encryptedPath: string): Promise<void> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.destroy(encryptedPath));
+    }
+
     public async openDecryptedStream(encryptedPath: string): Promise<string> {
         return this.getNativeModule().then((nativeModule) => nativeModule.openDecryptedStream(encryptedPath));
     }

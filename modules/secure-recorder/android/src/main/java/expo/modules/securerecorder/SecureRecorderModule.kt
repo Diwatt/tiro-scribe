@@ -127,6 +127,10 @@ class SecureRecorderModule(
       measureRecordedAudio(encryptedPath)
     }
 
+    AsyncFunction("destroy") { encryptedPath: String ->
+      destroy(encryptedPath)
+    }
+
     AsyncFunction("openDecryptedStream") { encryptedPath: String ->
       openDecryptedStream(encryptedPath)
     }
@@ -439,6 +443,13 @@ class SecureRecorderModule(
     RandomAccessFile(encryptedFile, "r").use { reader ->
       return RecordedAudioMeasurer.measureDurationMs(reader, audioConfig.bytesPerSecond)
     }
+  }
+
+  /** Shreds an encrypted recording off the disk: zeroed before unlink, and a
+   * no-op when the file is already gone (the pipeline destroys every path of
+   * an encounter whose whole graph settled completed). */
+  internal fun destroy(encryptedPath: String) {
+    FileShredder.shred(File(encryptedPath))
   }
 
   /**

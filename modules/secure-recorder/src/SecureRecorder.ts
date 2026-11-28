@@ -351,6 +351,12 @@ export class SecureRecorder {
         return await SecureRecorderModule.measureRecordedAudio(encryptedPath);
     }
 
+    /** Shreds an encrypted recording off the disk (zeroed before unlink); a
+     * no-op when the file is already gone. */
+    public static async destroy(encryptedPath: string): Promise<void> {
+        return await SecureRecorderModule.destroy(encryptedPath);
+    }
+
     private async syncState(): Promise<void> {
         const status = await this.nativeModule.getStatus();
         this.updateStateFromStatus(status);

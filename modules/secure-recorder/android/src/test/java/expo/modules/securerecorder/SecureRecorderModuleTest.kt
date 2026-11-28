@@ -432,6 +432,27 @@ class SecureRecorderModuleTest {
     assertTrue(module.hasPermission())
   }
 
+  // MARK: - Destroy
+
+  @Test
+  fun `destroy shreds an existing encrypted file`() {
+    val encryptedFile = writeEncryptedFile(listOf("payload".toByteArray()))
+    assertTrue(encryptedFile.exists())
+
+    module.destroy(encryptedFile.absolutePath)
+
+    assertFalse(encryptedFile.exists())
+  }
+
+  @Test
+  fun `destroy is idempotent when the file is already gone`() {
+    val missingFile = File(androidContext.filesDir, "destroy_ghost_${System.currentTimeMillis()}.dat")
+
+    module.destroy(missingFile.absolutePath)
+
+    assertFalse(missingFile.exists())
+  }
+
   // MARK: - Helpers
 
   private fun startModuleSession(paused: Boolean = false) {
