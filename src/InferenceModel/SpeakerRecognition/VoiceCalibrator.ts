@@ -4,16 +4,23 @@
 
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { VoiceCalibrationException } from '@/Exception';
+import { VoiceCalibrationIssue } from '@/Exception/VoiceCalibrationIssue';
 import { ProjectionMatrixFactory } from '@/Math/ProjectionMatrixFactory';
 import { VoiceCalibrationRecorder } from '@/Service/VoiceCalibrationRecorder';
-import { SpeakerId } from './SpeakerId';
 import { InferenceModelRegistry } from '../InferenceModelRegistry';
 import type { Biocode } from './Biocode';
 import { BiocodeFactory } from './BiocodeFactory';
+import { CalibrationSampleQuality } from './CalibrationSampleQuality';
+import { SpeakerId } from './SpeakerId';
+import type { SpeakerVector } from './SpeakerVector';
 import { SpeakerVectorExtractor } from './SpeakerVectorExtractor';
 
 export class VoiceCalibrator {
     private modelInitialized = false;
+    /** A unit-length embedding is the extractor's contract; below this norm the
+     * model answered with a zero or near-zero vector - never stored. */
+    public static readonly DEGENERATE_VECTOR_NORM_BELOW = 1e-6;
 
     public constructor(
         private readonly recorder: VoiceCalibrationRecorder,
@@ -22,6 +29,7 @@ export class VoiceCalibrator {
         private readonly biocodeFactory: BiocodeFactory,
         private readonly logger: AppLogger,
         private readonly projectionMatrixFactory: ProjectionMatrixFactory,
+        private readonly isRealDevice: boolean,
     ) {}
 
     /**
@@ -39,7 +47,9 @@ export class VoiceCalibrator {
         } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : undefined;
             const errorStack = error instanceof Error ? error.stack : undefined;
-            interface WithOriginalError { originalError?: unknown };
+            interface WithOriginalError {
+                originalError?: unknown;
+            }
             const originalError = (error as WithOriginalError).originalError;
             const originalErrorStack = originalError instanceof Error ? originalError.stack : undefined;
 
@@ -60,10 +70,12 @@ export class VoiceCalibrator {
      */
     public async generateBiocode(masterKey: string, pcm: Float32Array): Promise<Biocode> {
         try {
+            this.assertUsableSample(pcm);
             await this.ensureModel(SpeakerId.CAPABILITY);
 
             // Extract speaker vector from PCM
             const speakerVector = await this.speakerVectorExtractor.extract(pcm);
+            this.assertUsableVector(speakerVector);
 
             // Generate projection matrix based on master key and vector length
             const projectionMatrix = this.projectionMatrixFactory.create(masterKey, speakerVector.vector.length);
@@ -72,7 +84,9 @@ export class VoiceCalibrator {
         } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : undefined;
             const errorStack = error instanceof Error ? error.stack : undefined;
-            interface WithOriginalError { originalError?: unknown };
+            interface WithOriginalError {
+                originalError?: unknown;
+            }
             const originalError = (error as WithOriginalError).originalError;
             const originalErrorStack = originalError instanceof Error ? originalError.stack : undefined;
 
@@ -88,7 +102,7 @@ export class VoiceCalibrator {
     }
 
     /**
-     * Ensure the ONNX model session for the given capability is ready.
+     /** Ensure the ONNX model session for the given capability is ready.
      * The runtime handles downloads and session caching directly.
      */
     private async ensureModel(capability: string): Promise<void> {
@@ -98,6 +112,33 @@ export class VoiceCalibrator {
 
         await this.runtime.load(capability);
         this.modelInitialized = true;
+    }
+
+    /** The speech and clipping gate runs only on a real device: the emulator
+     * microphone feeds silence and calibration stays usable there - the same
+     * tolerance the recorder applies to a short capture. */
+    private assertUsableSample(pcm: Float32Array): void {
+        if (!this.isRealDevice) {
+            return;
+        }
+        const issue = CalibrationSampleQuality.of(pcm).getBlockingIssue();
+        if (issue !== null) {
+            throw new VoiceCalibrationException(issue, `The calibration sample was rejected: ${issue}`);
+        }
+    }
+
+    /** A degenerate embedding is rejected everywhere: a zero or non-finite
+     * biocode would poison the diarization matching silently. */
+    private assertUsableVector(speakerVector: SpeakerVector): void {
+        const vector = speakerVector.vector;
+        const isFiniteVector = vector.every((value) => Number.isFinite(value));
+        const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+        if (vector.length === 0 || !isFiniteVector || norm < VoiceCalibrator.DEGENERATE_VECTOR_NORM_BELOW) {
+            throw new VoiceCalibrationException(
+                VoiceCalibrationIssue.DegenerateVector,
+                'The speaker model produced an unusable embedding',
+            );
+        }
     }
 }
 
@@ -112,5 +153,6 @@ Container.register(
             new BiocodeFactory(),
             Container.get(AppLogger),
             Container.get(ProjectionMatrixFactory),
+            VoiceCalibrationRecorder.isRealDevice(),
         ),
 );

@@ -1,0 +1,78 @@
+import { AudioFormat } from '@/Core/AudioFormat';
+import { VoiceCalibrationIssue } from '@/Exception';
+
+/**
+ * CalibrationSampleQuality - the measured quality of one calibration sample,
+ * read straight from the decoded PCM (no model, no VAD): how much of it
+ * carries speech-level energy and how much of it clips. The blocking issue
+ * decides whether the sample may become a biocode - the first finding wins,
+ * in the order the therapist can act on them (nothing heard, then clipping,
+ * then too little speech). Thresholds are display-of-record values, to be
+ * calibrated on device.
+ */
+export class CalibrationSampleQuality {
+    /** Analysis windows of 30 ms (the pipeline's own time scale). */
+    public static readonly WINDOW_MS = 30;
+    /** A window at or above this RMS (about -34 dBFS) counts as speech: well
+     * above a phone mic's room noise, far below a normal speaking level. */
+    public static readonly SPEECH_RMS_ABOVE = 0.02;
+    /** The voiced time a usable calibration sample must carry. */
+    public static readonly MIN_SPEECH_MS = 2000;
+    /** A sample at or beyond this magnitude is clipping (int16 plateau). */
+    public static readonly SATURATION_LEVEL = 0.99;
+    /** The clipped-sample ratio a usable sample stays under. */
+    public static readonly SATURATION_RATIO_MAX = 0.02;
+
+    public constructor(
+        public readonly nbWindows: number,
+        public readonly voicedMs: number,
+        public readonly saturationRatio: number,
+    ) {}
+
+    public static of(pcm: Float32Array): CalibrationSampleQuality {
+        const windowSamples = AudioFormat.SAMPLES_PER_MS * CalibrationSampleQuality.WINDOW_MS;
+        const nbWindows = Math.floor(pcm.length / windowSamples);
+        let nbVoicedWindows = 0;
+        let nbSaturatedSamples = 0;
+        for (let offset = 0; offset + windowSamples <= pcm.length; offset += windowSamples) {
+            if (CalibrationSampleQuality.isVoicedWindow(pcm, offset, windowSamples)) {
+                nbVoicedWindows = nbVoicedWindows + 1;
+            }
+        }
+        for (const sample of pcm) {
+            if (Math.abs(sample) >= CalibrationSampleQuality.SATURATION_LEVEL) {
+                nbSaturatedSamples = nbSaturatedSamples + 1;
+            }
+        }
+
+        return new CalibrationSampleQuality(
+            nbWindows,
+            nbVoicedWindows * CalibrationSampleQuality.WINDOW_MS,
+            pcm.length === 0 ? 0 : nbSaturatedSamples / pcm.length,
+        );
+    }
+
+    /** The first reason to reject the sample, null when the sample is usable. */
+    public getBlockingIssue(): VoiceCalibrationIssue | null {
+        if (this.nbWindows === 0 || this.voicedMs === 0) {
+            return VoiceCalibrationIssue.SilentSample;
+        }
+        if (this.saturationRatio > CalibrationSampleQuality.SATURATION_RATIO_MAX) {
+            return VoiceCalibrationIssue.SaturatedSample;
+        }
+        if (this.voicedMs < CalibrationSampleQuality.MIN_SPEECH_MS) {
+            return VoiceCalibrationIssue.SpeechTooShort;
+        }
+
+        return null;
+    }
+
+    private static isVoicedWindow(pcm: Float32Array, offset: number, windowSamples: number): boolean {
+        let sumOfSquares = 0;
+        for (let index = offset; index < offset + windowSamples; index = index + 1) {
+            sumOfSquares = sumOfSquares + pcm[index] * pcm[index];
+        }
+
+        return Math.sqrt(sumOfSquares / windowSamples) >= CalibrationSampleQuality.SPEECH_RMS_ABOVE;
+    }
+}

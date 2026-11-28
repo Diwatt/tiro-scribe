@@ -141,8 +141,10 @@ export class VoiceCalibrationRecorder {
     }
 
     /** Some test environments (e.g. vitest module mocks) may not surface the
-     * isDevice export: assume a real device there. */
-    private static isRealDevice(): boolean {
+     * isDevice export: assume a real device there. The quality control shares
+     * this fact: the emulator microphone feeds silence, calibration stays
+     * usable there. */
+    public static isRealDevice(): boolean {
         try {
             return Boolean(Device.isDevice);
         } catch {

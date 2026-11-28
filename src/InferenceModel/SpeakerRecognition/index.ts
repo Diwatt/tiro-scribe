@@ -1,6 +1,7 @@
 export { Biocode } from './Biocode';
 export { BiocodeFactory } from './BiocodeFactory';
 export { BiocodeGenerator } from './BiocodeGenerator';
+export { CalibrationSampleQuality } from './CalibrationSampleQuality';
 export { SpeakerId } from './SpeakerId';
 export { SpeakerIdConfig } from './SpeakerIdConfig';
 export { SpeakerMelSpectrogramExtractor } from './SpeakerMelSpectrogramExtractor';
