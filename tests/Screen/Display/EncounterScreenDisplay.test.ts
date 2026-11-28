@@ -2,7 +2,7 @@ import { Speaker } from '@/Components/Kit';
 import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { Encounter, SpeechTurn } from '@/Entity';
+import { Encounter, RecoveryStatus, SpeechTurn } from '@/Entity';
 import dayjs from 'dayjs';
 
 const localization = new Localization();
@@ -154,5 +154,21 @@ describe('EncounterScreenDisplay', () => {
         expect(display.getPatientName()).toBe('Subject');
         expect(display.getTitleOf(makeEncounter().getCreatedAt())).toBe('Wednesday 4 Nov · 10:30');
         expect(display.getDurationOf(3_120_000)).toBe('52 min');
+    });
+
+    it('surfaces the neutral recovery notice on an interrupted capture', () => {
+        expect(display.getRecoveryNoticeOf(RecoveryStatus.Interrupted)).toBe(
+            localized((translation) => translation.encounterDetail.recoveredRecordingNotice()),
+        );
+    });
+
+    it('a clean ending carries no recovery notice', () => {
+        expect(display.getRecoveryNoticeOf(null)).toBeNull();
+    });
+
+    it('the transcript empty state says no speech was detected', () => {
+        expect(display.getNoSpeechNotice()).toBe(
+            localized((translation) => translation.encounterDetail.noSpeechDetected()),
+        );
     });
 });
