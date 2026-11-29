@@ -33,7 +33,7 @@ export enum RefusedReason {
 }
 
 /**
- * BudgetAnswer - the guichet's answer to one unit request: granted (run on
+ * BudgetAnswer - the guichet's answer to one job request: granted (run on
  * the target with the reserved models), waiting (an until promise built by
  * the budget - cooldown pause, memory) or refused (the loop stops). The
  * worker reads the answer, never a device event.

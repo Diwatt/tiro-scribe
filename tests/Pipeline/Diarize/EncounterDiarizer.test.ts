@@ -1,9 +1,9 @@
 /**
  * EncounterDiarizer Tests - ZOMBIE Methodology
  *
- * Z - Zero: a stream with no voice phrase still attributes every unit (patient, confidence 0)
- * O - One: one phrase pairs with one unit and carries one speaker at full confidence
- * M - Many: two phrases attribute their units; a unit straddling both speakers stays whole
+ * Z - Zero: a stream with no voice phrase still attributes every job (patient, confidence 0)
+ * O - One: one phrase pairs with one job and carries one speaker at full confidence
+ * M - Many: two phrases attribute their jobs; a job straddling both speakers stays whole
  *     and diluted; a too-short trailing phrase is deduced from its neighbor (never dropped)
  * B - Boundaries: threshold at the calibrated 0.4 decides the speaker
  * I - Interfaces: VAD reset per replay, reader closed even on abandon, one CAM++ call per phrase;
@@ -148,7 +148,7 @@ describe('EncounterDiarizer', () => {
         jest.restoreAllMocks();
     });
 
-    it('attributes two phrases to their units at full confidence', async () => {
+    it('attributes two phrases to their jobs at full confidence', async () => {
         const specs = [
             ...silence(20),
             ...voiced(110, PATIENT_AMPLITUDE),
@@ -157,9 +157,9 @@ describe('EncounterDiarizer', () => {
             ...silence(5),
         ];
         const { diarizer, vad, embedder, reader } = makeDiarizer(specs);
-        const units = [new TimedText(1000, 3000, 'premiere voix'), new TimedText(6000, 8000, 'seconde voix')];
+        const jobs = [new TimedText(1000, 3000, 'premiere voix'), new TimedText(6000, 8000, 'seconde voix')];
 
-        const diarization = await diarizer.attributeSpeakers(units, '/fixtures/session.dat', makeVoiceReference());
+        const diarization = await diarizer.attributeSpeakers(jobs, '/fixtures/session.dat', makeVoiceReference());
 
         expect(vad.reset).toHaveBeenCalledTimes(1);
         expect(reader.close).toHaveBeenCalledTimes(1);
@@ -173,7 +173,7 @@ describe('EncounterDiarizer', () => {
         expect(diarization.patientBiocode?.projectedVector).toEqual([0, 1, 0, 0]);
     });
 
-    it('keeps a unit straddling two speakers whole and dilutes its confidence', async () => {
+    it('keeps a job straddling two speakers whole and dilutes its confidence', async () => {
         const specs = [
             ...silence(20),
             ...voiced(110, PATIENT_AMPLITUDE),
@@ -201,9 +201,9 @@ describe('EncounterDiarizer', () => {
             ...voiced(15, PATIENT_AMPLITUDE),
         ];
         const { diarizer, embedder } = makeDiarizer(specs);
-        const units = [new TimedText(1000, 3000, 'voix psy'), new TimedText(4700, 5200, 'fragment court')];
+        const jobs = [new TimedText(1000, 3000, 'voix psy'), new TimedText(4700, 5200, 'fragment court')];
 
-        const diarization = await diarizer.attributeSpeakers(units, '/fixtures/short.dat', makeVoiceReference());
+        const diarization = await diarizer.attributeSpeakers(jobs, '/fixtures/short.dat', makeVoiceReference());
 
         expect(embedder.extract).toHaveBeenCalledTimes(2);
         expect(diarization.attributedTurns[0].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
@@ -211,11 +211,11 @@ describe('EncounterDiarizer', () => {
         expect(diarization.attributedTurns[1].speakerConfidence).toBe(SpeakerTimeline.DEDUCED_CONFIDENCE);
     });
 
-    it('still attributes every unit when the stream holds no voice', async () => {
+    it('still attributes every job when the stream holds no voice', async () => {
         const { diarizer, reader } = makeDiarizer(silence(20));
-        const units = [new TimedText(0, 1000, 'texte')];
+        const jobs = [new TimedText(0, 1000, 'texte')];
 
-        const diarization = await diarizer.attributeSpeakers(units, '/fixtures/silence.dat', makeVoiceReference());
+        const diarization = await diarizer.attributeSpeakers(jobs, '/fixtures/silence.dat', makeVoiceReference());
 
         expect(reader.close).toHaveBeenCalledTimes(1);
         expect(diarization.attributedTurns[0].speakerLabel).toBe(EncounterDiarizer.PATIENT);

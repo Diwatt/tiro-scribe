@@ -7,8 +7,8 @@ import { AbstractState } from './AbstractState';
 /**
  * NotificationPermissionState - the onboarding decision on the posting
  * notification: the card offers the system request or a decline, and once
- * answered the card never comes back. A refusal settles the answer too:
- * the background service runs without the notification anyway.
+ * answered the card never comes back. A refusal answers too: the background
+ * service runs without the notification anyway.
  */
 export class NotificationPermissionState extends AbstractState {
     public readonly hasAnswered = observable<boolean>(false);
@@ -40,7 +40,7 @@ export class NotificationPermissionState extends AbstractState {
     }
 
     /** The later button: refuses the card without the dialog, the wizard
-     * goes on - the answer settles without the permission being asked. */
+     * goes on - the answer is given without the permission being asked. */
     public decline(): void {
         if (this.hasAnswered.get()) {
             return;

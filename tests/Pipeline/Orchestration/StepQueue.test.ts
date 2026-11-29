@@ -1,6 +1,6 @@
 /**
  * StepQueue tests: one pending background item per registered step, the
- * cursor unit each runner declares, a second pass that neither duplicates nor
+ * cursor job each runner declares, a second pass that neither duplicates nor
  * overwrites live state, and a startup backfill that gives existing
  * encounters their missing items. The invalidation walk lives in
  * StepInvalidator.test.ts.
@@ -64,7 +64,7 @@ describe('StepQueue', () => {
         await orm.close(true);
     });
 
-    it('creates one pending background item per registered step with the cursor unit the runner declares', async () => {
+    it('creates one pending background item per registered step with the cursor job the runner declares', async () => {
         await makeQueue(scheduledSteps()).ensureQueueForEncounter(encounter);
 
         const vad = await itemOf(StepKey.Vad);

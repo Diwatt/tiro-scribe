@@ -11,7 +11,7 @@ export interface DevOverlayCardProps {
 /**
  * DevOverlayCard - the expanded overlay panel: the phone grid (charger,
  * battery, thermal, power saver, memory, recording) above the processing
- * grid (phase, running unit, wait reason and its cause, cooldown remaining,
+ * grid (phase, running job, wait reason and its cause, cooldown remaining,
  * pace, queue counters). Every value carries a stable testID.
  */
 export function DevOverlayCard({ snapshot, onCollapse }: DevOverlayCardProps): React.JSX.Element {
@@ -55,7 +55,7 @@ export function DevOverlayCard({ snapshot, onCollapse }: DevOverlayCardProps): R
                     Processing
                 </Text>
                 <OverlayValue testID="overlay-phase" label="Phase" value={snapshot.getPhaseLabel()} />
-                <OverlayValue testID="overlay-current-unit" label="Unit" value={snapshot.getUnitLabel() ?? 'none'} />
+                <OverlayValue testID="overlay-current-job" label="Job" value={snapshot.getJobLabel() ?? 'none'} />
                 <OverlayValue testID="overlay-wait-reason" label="Wait" value={snapshot.getWaitLabel() ?? 'none'} />
                 <OverlayValue
                     testID="overlay-waiting-for"
