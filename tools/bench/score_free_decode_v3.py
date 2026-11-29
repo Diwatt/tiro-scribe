@@ -80,8 +80,12 @@ def main():
     excluded = reference['meta'].get('knownLimitation', {}).get('window')
 
     rows = []
-    for device in archive['windows']:
-        window = device['windowNumber']
+    # Archive schemas across app generations: windows[]+windowNumber (intermediate),
+    # windows[]+window (Pixel T1) and segments[]+segmentNumber (current app).
+    device_windows = archive.get('windows') or archive.get('segments')
+    for device in device_windows:
+        window = device.get('windowNumber') or device.get('window') or device.get('segmentNumber')
+        device.setdefault('realTimeFactor', device.get('rtf'))
         mac = mac_by_window.get(window)
         if mac is None:
             raise SystemExit(f"device window {window} has no Mac reference — regenerate the reference")
@@ -113,7 +117,7 @@ def main():
     score = {
         'archive': str(ARCHIVE_PATH),
         'reference': str(REFERENCE_PATH),
-        'identity': f"{archive['engineName']} {archive['engineVersion']}",
+        'identity': f"{archive.get('engineName', archive.get('identityName', 'unknown'))} {archive.get('engineVersion', archive.get('identityVersion', 'unknown'))}",
         'aggregate': {
             'nbWindows': len(aggregate),
             'werMean': statistics.fmean(row['wer'] for row in aggregate if row['wer'] is not None),
