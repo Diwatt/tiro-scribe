@@ -36,7 +36,7 @@ export interface PendingPasswordProvider {
  * Callback interface for handling successful account creation.
  * Called when account creation completes to transition to the next step.
  */
-export type AccountSuccessHandler = (result: AccountCreationResult) => void;
+export type AccountSuccessCallback = (result: AccountCreationResult) => void;
 
 export type ValidationResult =
     | { success: true }

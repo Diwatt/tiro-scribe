@@ -32,4 +32,4 @@ export class RestoreSchema {
         });
 }
 
-export type RestoreFormData = z.infer<typeof RestoreSchema.form>;
+export type RestoreFormInput = z.infer<typeof RestoreSchema.form>;

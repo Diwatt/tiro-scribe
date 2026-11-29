@@ -7,7 +7,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Notice, PillButton, ScreenFrame } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { type RestoreFormData, RestoreSchema } from '@/State/Start';
+import { type RestoreFormInput, RestoreSchema } from '@/State/Start';
 import { RestoreState } from '@/State/Start/RestoreState';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
@@ -27,7 +27,7 @@ export const RestoreScreen = observer(function RestoreScreen({ onBack }: Props):
     const { LL } = useLocalization();
     const restore = Container.get(RestoreState);
 
-    const { watch, setValue, handleSubmit, formState } = useForm<RestoreFormData>({
+    const { watch, setValue, handleSubmit, formState } = useForm<RestoreFormInput>({
         defaultValues: RestoreSchema.defaults,
         resolver: zodResolver(RestoreSchema.form),
         mode: 'onSubmit',

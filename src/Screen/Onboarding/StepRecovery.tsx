@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { Container } from '@/Core/Container';
 import { RecoveryKitStepScreen } from '@/Screen/Start/RecoveryKitStepScreen';
-import type { OnboardingFormData } from '@/State/Onboarding';
+import type { OnboardingFormInput } from '@/State/Onboarding';
 import { OnboardingState } from '@/State/Onboarding/OnboardingState';
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
 
 /** Onboarding recovery step bound to RecoveryState (PDF kit, clipboard, finalize). */
 export const StepRecovery = observer(function StepRecovery({ step, total }: Props): React.JSX.Element {
-    const { watch, setValue } = useFormContext<OnboardingFormData>();
+    const { watch, setValue } = useFormContext<OnboardingFormInput>();
     const onboarding = Container.get(OnboardingState);
     const recovery = onboarding.recovery;
     const isStored = Boolean(watch('recoveryCodeSaveConfirmed'));

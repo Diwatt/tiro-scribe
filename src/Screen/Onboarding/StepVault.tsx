@@ -7,7 +7,7 @@ import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { LanguageOption, PracticeLanguage } from '@/Screen/Display';
 import { VaultStepScreen } from '@/Screen/Start/VaultStepScreen';
-import type { OnboardingFormData } from '@/State/Onboarding';
+import type { OnboardingFormInput } from '@/State/Onboarding';
 import { OnboardingState } from '@/State/Onboarding/OnboardingState';
 
 interface Props {
@@ -18,7 +18,7 @@ interface Props {
 /** Onboarding step 1: working language + master password, bound to the onboarding form. */
 export const StepVault = observer(function StepVault({ step, total }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const { watch, setValue, handleSubmit, formState } = useFormContext<OnboardingFormData>();
+    const { watch, setValue, handleSubmit, formState } = useFormContext<OnboardingFormInput>();
     const onboarding = Container.get(OnboardingState);
     const isBusy = onboarding.account.isBusy.get();
     const accountError = onboarding.account.error.get();

@@ -1,6 +1,6 @@
 id: no-noise-naming
 language: TSX
-severity: warning
+severity: error
 message: "Project glossary: noise word (Detail, Info, Data, Manager, Helper, Util, Handler, Processor, Hub, Misc, Common, Base) - name the role it plays (docs/plan-nommage-inference-pipeline.md 1.4)"
 files:
   - "src/**"
