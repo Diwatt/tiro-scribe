@@ -30,6 +30,7 @@ export class AudioRecording {
 
     public readonly isRecording$: ObservableComputed<boolean>;
     public readonly formattedDuration$: ObservableComputed<string>;
+    public readonly isSessionOpen$: ObservableComputed<boolean>;
 
     private durationIntervalId: ReturnType<typeof setInterval> | null = null;
     private recordingStartTime: number | null = null;
@@ -45,6 +46,13 @@ export class AudioRecording {
 
         this.formattedDuration$ = computed(() => {
             return AudioRecording.formatDuration(this.durationMs.get());
+        });
+
+        // True while the native capture session is open (recording or paused): the signal the screen
+        // uses to close a session left open by a system-gesture dismissal instead of leaking it orphaned.
+        this.isSessionOpen$ = computed(() => {
+            const state = this.state.get();
+            return state === RecorderState.Recording || state === RecorderState.Paused || this.isPaused.get();
         });
     }
 
