@@ -39,13 +39,15 @@ class AudioRecorder {
    */
   internal func start() throws -> AudioRecord {
     // Configure audio session for recording
-    // ISOMORPHIC with Android: .record + .measurement = unprocessed audio (equivalent to
-    // Android MediaRecorder.AudioSource.UNPROCESSED). Measurement mode minimizes/removes
-    // system signal processing (AGC, noise reduction) for clean input.
+    // ISOMORPHIC with Android: .record + .default. The default mode keeps the system AGC
+    // active, which the built-in iPad microphones require: with .measurement (unprocessed
+    // input) the microphone reads near the noise floor while speech is present and the
+    // voice calibration cannot detect speech.
     let audioSession = sessionFactory()
     
     do {
-      try audioSession.setCategory(.record, mode: .measurement, options: [])
+      try audioSession.setCategory(.record, mode: .default, options: [])
+      try selectFrontDataSource(session: audioSession)
       try audioSession.setActive(true, options: [])
     } catch {
       throw SecureRecorderError.initializationFailed("Failed to configure audio session: \(error.localizedDescription)")
@@ -54,7 +56,7 @@ class AudioRecorder {
     // Create and prepare audio engine
     let engine = factory()
     let inputNode = engine.audioInputNode
-    
+
     // Prepare engine (doesn't start it - that happens in AudioRecord.startRecording())
     engine.prepare()
     
@@ -109,5 +111,23 @@ class AudioRecorder {
     if record.state != AudioRecord.STATE_UNINITIALIZED {
       record.release()
     }
+  }
+
+  /**
+   * Route the built-in microphone that suits face-to-face speech capture.
+   *
+   * The system default data source can be a near-silent physical microphone: on iPad Pro
+   * the default "Top" source reads at -80 dBFS while speech is present, so relying on the
+   * system choice makes calibration fail. The directional cardioid source is the front
+   * microphone used by dictation apps. Match it by polar pattern (data source names are
+   * localized) and keep the system default when no such source exists.
+   */
+  private func selectFrontDataSource(session: AudioSessionProtocol) throws {
+    guard let audioSession = session as? AVAudioSession,
+          let input = audioSession.availableInputs?.first,
+          let dataSource = input.dataSources?.first(where: { $0.supportedPolarPatterns?.contains(.cardioid) == true }) else {
+      return
+    }
+    try input.setPreferredDataSource(dataSource)
   }
 }
