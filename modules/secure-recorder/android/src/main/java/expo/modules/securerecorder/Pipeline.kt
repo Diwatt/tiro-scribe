@@ -30,7 +30,6 @@ internal class Pipeline(
 ) {
   internal suspend fun process() {
     val buffer = ByteArray(audioConfig.bufferSize)
-    val startTime = System.currentTimeMillis()
     var iteration = 0
 
     try {
@@ -54,9 +53,6 @@ internal class Pipeline(
         }
         
         val bytesRead = captureSource.read(buffer, 0, buffer.size)
-        val now = System.currentTimeMillis()
-        val elapsedSinceStart = now - startTime
-        Log.d("SecureRecorder", "Pipeline iter=$iteration bytesRead=$bytesRead elapsed=${elapsedSinceStart}ms")
         if (bytesRead > 0) {
           val dataToWrite = buffer.copyOfRange(0, bytesRead)
           encryptionStream.write(dataToWrite)
