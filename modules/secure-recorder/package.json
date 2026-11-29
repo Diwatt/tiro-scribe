@@ -25,7 +25,7 @@
     "build:ios": "cd ../../ios && xcodebuild build -workspace TiroScribe.xcworkspace -scheme TiroScribe -destination 'platform=iOS Simulator,name=iPhone 15'",
     "test:unit": "pnpm run test:android && pnpm run test:ios",
     "test:android": "cd ../../android && ./gradlew :secure-recorder:testDebugUnitTest",
-    "test:ios": "cd ../../ios && xcodebuild test -workspace TiroScribe.xcworkspace -scheme TiroScribe -destination 'platform=iOS Simulator,name=iPhone 15' -only-testing:TiroScribeTests",
+    "test:ios": "cd ios && xcodebuild test -scheme SecureRecorder-Package -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5),OS=27.2'",
     "test:integration": "jest __tests__/integration.test.ts"
   },
   "keywords": [

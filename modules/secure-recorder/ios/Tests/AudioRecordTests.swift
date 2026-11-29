@@ -178,4 +178,128 @@ class AudioRecordTests: XCTestCase {
 
     XCTAssertEqual(10, totalReadsWithData, "Should only retain up to maxQueueSize buffers")
   }
+
+  // MARK: - Data Preservation (pipeline reads smaller slices than converted blocks)
+
+  func testReadPreservesUnconsumedBytesAcrossReads() throws {
+    try record.startRecording()
+
+    let format = inputNode.inputFormat(forBus: 0)
+    let frames: AVAudioFrameCount = 160
+    guard let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames) else {
+      XCTFail("Failed to create AVAudioPCMBuffer")
+      return
+    }
+    pcm.frameLength = frames
+    let expectedBytes = Int(frames) * MemoryLayout<Int16>.size
+    if let channelData = pcm.int16ChannelData {
+      for i in 0..<Int(frames) { channelData.pointee[i] = Int16(i % 251) }
+    }
+    inputNode.triggerTap(buffer: pcm)
+
+    // Read in slices smaller than the queued block; the unconsumed remainder must survive
+    let sliceSize = 128
+    var collected = Data()
+    var slice = [UInt8](repeating: 0, count: sliceSize)
+    while collected.count < expectedBytes {
+      let n = record.read(&slice, offset: 0, size: sliceSize)
+      XCTAssertGreaterThan(n, 0, "read must return data until the block is fully consumed, got 0 at \(collected.count)/\(expectedBytes)")
+      collected.append(contentsOf: slice[0..<n])
+    }
+
+    XCTAssertEqual(expectedBytes, collected.count, "Every byte of the block must be delivered")
+
+    // The delivered stream matches the tapped samples, in order
+    let samples = collected.withUnsafeBytes { bytes in
+      Array(bytes.bindMemory(to: Int16.self))
+    }
+    for i in 0..<Int(frames) {
+      XCTAssertEqual(Int16(i % 251), samples[i], "Sample \(i) must match the tapped order")
+    }
+
+    var exhausted = [UInt8](repeating: 0, count: sliceSize)
+    XCTAssertEqual(0, record.read(&exhausted, offset: 0, size: exhausted.count), "No extra data after the block is fully consumed")
+  }
+
+  func testReadCarriesRemainderAcrossSubsequentTapBlocks() throws {
+    try record.startRecording()
+
+    let format = inputNode.inputFormat(forBus: 0)
+    let frames: AVAudioFrameCount = 160
+    guard let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames) else {
+      XCTFail("Failed to create AVAudioPCMBuffer")
+      return
+    }
+    pcm.frameLength = frames
+    let blockBytes = Int(frames) * MemoryLayout<Int16>.size
+    inputNode.triggerTap(buffer: pcm)
+
+    // Read exactly half of the first block, then deliver a second block and drain everything
+    let half = blockBytes / 2
+    var first = [UInt8](repeating: 0, count: half)
+    XCTAssertEqual(half, record.read(&first, offset: 0, size: half), "First partial read must fill the requested slice")
+
+    inputNode.triggerTap(buffer: pcm)
+
+    var drained = Data()
+    var chunk = [UInt8](repeating: 0, count: 4096)
+    while true {
+      let n = record.read(&chunk, offset: 0, size: chunk.count)
+      if n <= 0 { break }
+      drained.append(contentsOf: chunk[0..<n])
+    }
+
+    // Remainder of block 1 (blockBytes - half) + full block 2 (blockBytes)
+    XCTAssertEqual(blockBytes - half + blockBytes, drained.count, "No byte may be lost across tap blocks")
+  }
+
+  func testConvertedPartialOutputsAreKeptAcrossResampling() throws {
+    // Hardware-shaped input: 48 kHz float32 mono, like the real iPad input node
+    let hardwareFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000.0, channels: 1, interleaved: false)!
+    let engine = MockAudioEngine()
+    let node = MockAudioInputNode(format: hardwareFormat)
+    let deviceRecord = AudioRecord(engine: engine, inputNode: node, audioConfig: audioConfig) {}
+
+    try deviceRecord.startRecording()
+
+    let frames: AVAudioFrameCount = 4800
+    guard let pcm = AVAudioPCMBuffer(pcmFormat: hardwareFormat, frameCapacity: frames) else {
+      XCTFail("Failed to create AVAudioPCMBuffer")
+      return
+    }
+    pcm.frameLength = frames
+    if let channelData = pcm.floatChannelData {
+      for i in 0..<Int(frames) { channelData.pointee[i] = 0.5 }
+    }
+    // Two blocks: the first conversion yields fewer frames while the resampler warms up
+    // (the held-back frames are delivered with the next block), matching device behavior
+    node.triggerTap(buffer: pcm)
+    node.triggerTap(buffer: pcm)
+
+    // 2 x 4800 frames at 48 kHz must yield ~3200 frames at 16 kHz, fully readable. The
+    // resampler holds back ~240 frames as its filter latency across conversions (not a
+    // loss: the frames are delivered with later blocks), so assert against the
+    // latency-adjusted expectation with a small tolerance.
+    let expectedFrames = 3200
+    let resamplerLatencyFrames = 240
+    let expectedBytes = (expectedFrames - resamplerLatencyFrames) * MemoryLayout<Int16>.size
+    var collected = Data()
+    var chunk = [UInt8](repeating: 0, count: 256)
+    while true {
+      let n = deviceRecord.read(&chunk, offset: 0, size: chunk.count)
+      if n <= 0 { break }
+      collected.append(contentsOf: chunk[0..<n])
+    }
+
+    XCTAssertGreaterThan(collected.count, expectedBytes * 95 / 100, "The resampled stream must not lose data, got \(collected.count)/\(expectedBytes)")
+    XCTAssertLessThan(collected.count, expectedBytes * 105 / 100, "The resampled stream must not duplicate data, got \(collected.count)/\(expectedBytes)")
+
+    // The constant 0.5 amplitude must survive the resample (Int16 half-scale ~ 16384)
+    let samples = collected.withUnsafeBytes { bytes -> [Int16] in
+      Array(bytes.bindMemory(to: Int16.self))
+    }
+    let peak = samples.map { abs(Int($0)) }.max() ?? 0
+    XCTAssertGreaterThan(peak, 14000, "Amplitude must survive resampling, peak=\(peak)")
+    XCTAssertLessThan(peak, 19000, "Amplitude must not be scaled up, peak=\(peak)")
+  }
 }

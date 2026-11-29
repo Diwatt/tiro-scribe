@@ -278,8 +278,8 @@ class MockAudioInputNode: AudioInputNodeProtocol {
   private var installedTap: ((AVAudioPCMBuffer, AVAudioTime) -> Void)?
   private let fmt: AVAudioFormat
 
-  init() {
-    self.fmt = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000.0, channels: 1, interleaved: true)!
+  init(format: AVAudioFormat? = nil) {
+    self.fmt = format ?? AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000.0, channels: 1, interleaved: true)!
   }
 
   func inputFormat(forBus bus: AVAudioNodeBus) -> AVAudioFormat {
