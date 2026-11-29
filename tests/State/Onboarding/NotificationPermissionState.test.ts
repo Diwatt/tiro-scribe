@@ -17,7 +17,7 @@ describe('NotificationPermissionState', () => {
         expect(new NotificationPermissionState(makeLogger(), makePermission(false).permission).isEligible).toBe(false);
     });
 
-    it('settles the answer with the granted system dialog', async () => {
+    it('answers with the granted system dialog', async () => {
         const { permission, request } = makePermission(true);
         request.mockResolvedValue(NotificationPermissionAnswer.Granted);
         const state = new NotificationPermissionState(makeLogger(), permission);
@@ -29,7 +29,7 @@ describe('NotificationPermissionState', () => {
         expect(state.isGranted.get()).toBe(true);
     });
 
-    it('settles the answer with the refused system dialog', async () => {
+    it('answers with the refused system dialog', async () => {
         const { permission, request } = makePermission(true);
         request.mockResolvedValue(NotificationPermissionAnswer.Refused);
         const state = new NotificationPermissionState(makeLogger(), permission);
@@ -64,7 +64,7 @@ describe('NotificationPermissionState', () => {
         expect(state.isGranted.get()).toBe(true);
     });
 
-    it('decline keeps an already settled answer', async () => {
+    it('decline keeps an already given answer', async () => {
         const { permission, request } = makePermission(true);
         request.mockResolvedValue(NotificationPermissionAnswer.Granted);
         const state = new NotificationPermissionState(makeLogger(), permission);

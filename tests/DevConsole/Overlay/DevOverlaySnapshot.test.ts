@@ -5,7 +5,7 @@
 
 import {
     ActivityPhase,
-    ActivityUnit,
+    ActivityJob,
     ActivityWait,
     DeviceMemory,
     DeviceState,
@@ -31,7 +31,7 @@ describe('DevOverlaySnapshot', () => {
         const snapshot = DevOverlaySnapshot.idle();
 
         expect(snapshot.getPhaseLabel()).toBe('idle');
-        expect(snapshot.getUnitLabel()).toBeNull();
+        expect(snapshot.getJobLabel()).toBeNull();
         expect(snapshot.getWaitLabel()).toBeNull();
         expect(snapshot.getPaceLabel()).toBeNull();
         expect(snapshot.getBatteryLabel()).toBe('? %');
@@ -44,7 +44,7 @@ describe('DevOverlaySnapshot', () => {
     it('the running case formats the asr segment progression, the battery and the memory', () => {
         const activitySnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityUnit('enc-1', StepKey.Asr, 2),
+            new ActivityJob('enc-1', StepKey.Asr, 2),
             null,
             Pace.Normal,
             deviceState(),
@@ -52,7 +52,7 @@ describe('DevOverlaySnapshot', () => {
         );
         const snapshot = snapshotOf(activitySnapshot, 8);
 
-        expect(snapshot.getUnitLabel()).toBe('Asr 2/8');
+        expect(snapshot.getJobLabel()).toBe('Asr 2/8');
         expect(snapshot.getPhaseLabel()).toBe('processing');
         expect(snapshot.getPaceLabel()).toBe('normal');
         expect(snapshot.getBatteryLabel()).toBe('87% ⚡');
@@ -64,7 +64,7 @@ describe('DevOverlaySnapshot', () => {
     it('the vad unit formats as its stream position and the segmenting unit as its index', () => {
         const vadSnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityUnit('enc-1', StepKey.Vad, 63_000),
+            new ActivityJob('enc-1', StepKey.Vad, 63_000),
             null,
             Pace.Gentle,
             deviceState(),
@@ -72,15 +72,15 @@ describe('DevOverlaySnapshot', () => {
         );
         const segmentingSnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityUnit('enc-1', StepKey.Segmenting, 3),
+            new ActivityJob('enc-1', StepKey.Segmenting, 3),
             null,
             Pace.Gentle,
             deviceState(),
             1,
         );
 
-        expect(snapshotOf(vadSnapshot).getUnitLabel()).toBe('Vad 63s');
-        expect(snapshotOf(segmentingSnapshot).getUnitLabel()).toBe('Segmenting 3');
+        expect(snapshotOf(vadSnapshot).getJobLabel()).toBe('Vad 63s');
+        expect(snapshotOf(segmentingSnapshot).getJobLabel()).toBe('Segmenting 3');
     });
 
     it('the waiting case formats the wait and its remaining cooldown', () => {
@@ -95,7 +95,7 @@ describe('DevOverlaySnapshot', () => {
         const snapshot = snapshotOf(activitySnapshot);
 
         expect(snapshot.getWaitLabel()).toBe('cooldown-pause');
-        expect(snapshot.getUnitLabel()).toBeNull();
+        expect(snapshot.getJobLabel()).toBeNull();
         expect(snapshot.getCooldownRemainingMs(11_000)).toBe(10_000);
         expect(snapshot.getCooldownRemainingMs(31_000)).toBe(0);
     });
@@ -119,7 +119,7 @@ describe('DevOverlaySnapshot', () => {
     it('a live push overwrites the battery and thermal readings without touching the memory label', () => {
         const activitySnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityUnit('enc-1', StepKey.Vad, 1000),
+            new ActivityJob('enc-1', StepKey.Vad, 1000),
             null,
             Pace.Normal,
             deviceState(),

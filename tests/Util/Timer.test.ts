@@ -10,13 +10,13 @@ describe('Timer', () => {
 
         const promise = Timer.sleep(1234);
         jest.advanceTimersByTime(1233);
-        let settled = false;
-        promise.then(() => (settled = true));
+        let resolved = false;
+        promise.then(() => (resolved = true));
         // not yet
-        expect(settled).toBe(false);
+        expect(resolved).toBe(false);
 
         jest.advanceTimersByTime(1);
         await promise; // now should resolve
-        expect(settled).toBe(true);
+        expect(resolved).toBe(true);
     });
 });

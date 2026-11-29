@@ -1,5 +1,5 @@
 /**
- * ModelCache tests over the step capabilities list: a unit loads EVERY
+ * ModelCache tests over the step capabilities list: a job loads EVERY
  * capability it declares (the speaker attribution holds vad and speaker_id
  * together), already loaded capabilities are never reloaded, the memory gate
  * judges the step's whole RAM estimate, and a reservation protects every
@@ -49,7 +49,7 @@ describe('ModelCache', () => {
         expect(loader.nbLoadsPerCapability.get('speaker_id')).toBe(1);
     });
 
-    it('loads only the capabilities a previous unit left missing', async () => {
+    it('loads only the capabilities a previous job left missing', async () => {
         const loader = new FakeLoader();
         const cache = new ModelCache(loader);
 

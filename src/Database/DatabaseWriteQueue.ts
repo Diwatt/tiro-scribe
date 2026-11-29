@@ -1,5 +1,5 @@
-import { Container } from '@/Core/Container';
 import type { SqlEntityManager } from '@mikro-orm/sql';
+import { Container } from '@/Core/Container';
 import { Database } from './Database';
 
 /**
@@ -17,17 +17,14 @@ export class DatabaseWriteQueue {
 
     public constructor(private readonly fork: () => SqlEntityManager = Database.forkForWrite) {}
 
-    /** Resolves the write's result once every write issued before it settled:
+    /** Resolves the write's result once every write issued before it ran:
      * each unit waits its turn, then runs alone on a fresh fork. A rejecting
      * write rejects its own caller and leaves the queue usable. */
     public async run<R>(write: (entityManager: SqlEntityManager) => Promise<R>): Promise<R> {
-        const settled = this.tail.then(() => write(this.fork()));
-        this.tail = settled.then(
-            () => undefined,
-            () => undefined,
-        );
+        const chained = this.tail.then(() => write(this.fork()));
+        this.tail = chained.catch(() => undefined);
 
-        return settled;
+        return chained;
     }
 }
 

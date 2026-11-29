@@ -11,7 +11,7 @@ import type { PipelineTimings } from '../PipelineTimings';
  * hands out each CutPhrase the AudioCutter closes. Two lifecycles over the
  * same stack: cutAll() is the one-shot generator of the live passes (always
  * closed, even when the consumer stops early), open() is the open cut of
- * the background pass (ResumableRecordingCut, held across units, closed by its owner).
+ * the background pass (ResumableRecordingCut, held across jobs, closed by its owner).
  * The caller owns the PipelineTimings it passes in (decrypt, convert, vad and
  * cut are tracked here; pass a throwaway instance when not tracked).
  */
@@ -22,7 +22,7 @@ export class RecordingCutter {
         private readonly cutterPolicy: AudioCutterPolicy,
     ) {}
 
-    /** The open cut of one recording: the background pass holds it across units
+    /** The open cut of one recording: the background pass holds it across jobs
         and closes it when the pass stops or finishes. */
     public async open(encryptedPath: string): Promise<ResumableRecordingCut> {
         return ResumableRecordingCut.open(this.vad, this.sampleConverter, this.cutterPolicy, encryptedPath);

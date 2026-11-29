@@ -41,7 +41,7 @@ class FakeDeviceStatusFacade extends DeviceStatus {
 }
 
 /** A clock whose sleeps never resolve: only the charging event or the initial
- * reading can settle the wait, so a resolved test proves which one did. */
+ * reading can resolve the wait, so a resolved test proves which one did. */
 class PendingClock implements Clock {
     public now(): number {
         return 0;

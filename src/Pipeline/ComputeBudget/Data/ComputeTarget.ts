@@ -1,5 +1,5 @@
 /**
- * ComputeTarget - what the unit runs on: the backend and the thread count.
+ * ComputeTarget - what the job runs on: the backend and the thread count.
  * While the thread-pool resize is known unsafe (doubling or tripling the pool
  * corrupts the encoder - archive/bench-threadpool), DEFAULT_THREADS is the
  * only value ComputeTarget ever carries: the threads parameter type is the

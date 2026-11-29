@@ -11,6 +11,6 @@ export interface DeviceStateReader {
     /** Resolves once the phone is charging (checked first - an already
      * plugged phone never transitions), on the next battery-state event, or
      * after the implementation's guard delay when the platform listener is
-     * unavailable. Always resolves: the waiting unit re-asks after it. */
+     * unavailable. Always resolves: the waiting job re-asks after it. */
     whenCharging(): Promise<void>;
 }

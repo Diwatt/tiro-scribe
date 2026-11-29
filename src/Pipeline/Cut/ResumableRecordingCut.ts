@@ -11,12 +11,12 @@ import { PipelinePhase, type PipelineTimings } from '../PipelineTimings';
 
 /**
  * ResumableRecordingCut - the recording cut of one background pass, held open
- * across units: each call consumes one decrypted chunk through the exact
+ * across jobs: each call consumes one decrypted chunk through the exact
  * production stack (VadFramer + Silero VAD + AudioCutter) and returns
  * the run inputs that chunk closed. The VAD state, the framer leftover and
  * the open phrase survive between calls, so the card is identical to an
  * uninterrupted run; the covered audio is tracked in samples, so the caller
- * paces its units by audio time. The cut belongs to one recording: any
+ * paces its jobs by audio time. The cut belongs to one recording: any
  * internal error closes it, and the consumer replays from the beginning once
  * per interruption (a fresh cut is deterministic from a fresh VAD state).
  */
