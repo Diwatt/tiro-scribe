@@ -43,6 +43,12 @@ class AudioRecord {
   private let queueLock = NSLock()
   private var converter: AVAudioConverter?
   private var targetFormat: AVAudioFormat?
+
+  // Unconsumed remainder of the last converted block, so read() never discards data:
+  // the pipeline reads 256-byte slices while converted blocks are larger, and without
+  // this carry the surplus of every block was silently dropped (401 ms captured per 5 s)
+  private var pendingBytes: Data?
+  private var pendingReadOffset = 0
   
   internal init(engine: AudioEngineProtocol, inputNode: AudioInputNodeProtocol, audioConfig: AudioConfig, onRelease: @escaping () -> Void) {
     self.engine = engine
@@ -169,20 +175,30 @@ class AudioRecord {
     queueLock.lock()
     defer { queueLock.unlock() }
     
-    // Check if data is available
-    guard !audioBufferQueue.isEmpty else {
+    // Consume the pending remainder first; take the next queued block once it is fully read
+    if pendingBytes == nil, !audioBufferQueue.isEmpty {
+      pendingBytes = audioBufferQueue.removeFirst()
+      pendingReadOffset = 0
+    }
+    
+    guard let pending = pendingBytes else {
       return 0 // No data available (non-blocking, isomorphic: Android returns 0 when no data)
     }
     
-    // Get data from queue
-    let data = audioBufferQueue.removeFirst()
-    let bytesToCopy = min(size, data.count)
+    let remainingBytes = pending.count - pendingReadOffset
+    let bytesToCopy = min(size, remainingBytes)
     
     // Copy to buffer (memory-safe)
-    data.withUnsafeBytes { bytes in
+    pending.withUnsafeBytes { bytes in
       guard let baseAddress = bytes.baseAddress else { return }
-      // Use memcpy for safe memory copy
-      memcpy(buffer.advanced(by: offset), baseAddress, bytesToCopy)
+      let source = baseAddress.advanced(by: pendingReadOffset)
+      memcpy(buffer.advanced(by: offset), source, bytesToCopy)
+    }
+    
+    pendingReadOffset += bytesToCopy
+    if pendingReadOffset >= pending.count {
+      pendingBytes = nil
+      pendingReadOffset = 0
     }
     
     return bytesToCopy
@@ -220,6 +236,8 @@ class AudioRecord {
     queueLock.lock()
     defer { queueLock.unlock() }
     audioBufferQueue.removeAll()
+    pendingBytes = nil
+    pendingReadOffset = 0
   }
   
   /**
@@ -257,6 +275,8 @@ class AudioRecord {
     queueLock.lock()
     defer { queueLock.unlock() }
     audioBufferQueue.removeAll()
+    pendingBytes = nil
+    pendingReadOffset = 0
   }
   
   /**
@@ -327,20 +347,28 @@ class AudioRecord {
     // Calculate output buffer size
     let inputFrameCount = inputBuffer.frameLength
     let ratio = targetFormat.sampleRate / inputBuffer.format.sampleRate
-    let outputFrameCount = AVAudioFrameCount(Double(inputFrameCount) * ratio)
+    let outputFrameCount = AVAudioFrameCount(Double(inputFrameCount) * ratio) + 1
     
     guard let outputBuffer = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: outputFrameCount) else {
       return nil
     }
     
-    // Convert
+    // Convert, feeding the input exactly once. The strict "keep only .haveData" pattern
+    // discarded every partial output that arrives with .inputRanDry, losing data at the
+    // 48 kHz -> 16 kHz resample boundary; any output with frames is valid here.
     var error: NSError?
-    let status = converter.convert(to: outputBuffer, error: &error) { _, outStatus in
+    var inputConsumed = false
+    _ = converter.convert(to: outputBuffer, error: &error) { _, outStatus in
+      if inputConsumed {
+        outStatus.pointee = .noDataNow
+        return nil
+      }
+      inputConsumed = true
       outStatus.pointee = .haveData
       return inputBuffer
     }
     
-    guard status == .haveData, error == nil else {
+    guard error == nil, outputBuffer.frameLength > 0 else {
       return nil
     }
     
