@@ -38,4 +38,4 @@ export class OnboardingSchema {
     });
 }
 
-export type OnboardingFormData = z.infer<typeof OnboardingSchema.form>;
+export type OnboardingFormInput = z.infer<typeof OnboardingSchema.form>;

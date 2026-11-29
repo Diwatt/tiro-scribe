@@ -7,7 +7,7 @@
 
 import { Container } from '@/Core/Container';
 import { Cryptography } from './Cryptography';
-import { DatabaseKeyfile, type DatabaseKeyfileData } from './DatabaseKeyfile';
+import { DatabaseKeyfile, type DatabaseKeyfileContent } from './DatabaseKeyfile';
 import { EncryptedDatabaseKey } from './EncryptedDatabaseKey';
 import { RecoveryCode } from './RecoveryCode';
 
@@ -29,7 +29,7 @@ export class DatabaseKeyEncryption {
     ) {}
 
     /** Builds the keyfile content at vault creation: the dbKey encrypted under password + recovery code. */
-    public create(input: DatabaseKeyfileCreateInput): DatabaseKeyfileData {
+    public create(input: DatabaseKeyfileCreateInput): DatabaseKeyfileContent {
         const passwordSalt = this.crypto.salt(input.therapistUuid, DatabaseKeyEncryption.PASSWORD_SALT_TAG);
         const recoverySalt = this.crypto.salt(input.therapistUuid, DatabaseKeyEncryption.RECOVERY_SALT_TAG);
 
@@ -43,7 +43,7 @@ export class DatabaseKeyEncryption {
     }
 
     /** Re-encrypts the password slot under a new password; the recovery slot is untouched. */
-    public changePassword(content: DatabaseKeyfileData, dbKey: string, newPassword: string): DatabaseKeyfileData {
+    public changePassword(content: DatabaseKeyfileContent, dbKey: string, newPassword: string): DatabaseKeyfileContent {
         return {
             ...content,
             slots: {
@@ -54,14 +54,14 @@ export class DatabaseKeyEncryption {
     }
 
     /** Decrypts the dbKey with the password; null when the password is wrong. */
-    public decryptWithPassword(content: DatabaseKeyfileData, password: string): string | null {
+    public decryptWithPassword(content: DatabaseKeyfileContent, password: string): string | null {
         const encryptedKey = content.slots.password;
 
         return encryptedKey.decrypt(this.crypto.keyFromPassword(password, encryptedKey.salt), this.crypto);
     }
 
     /** Decrypts the dbKey with the recovery code; null when the code is wrong. */
-    public decryptWithRecoveryCode(content: DatabaseKeyfileData, recoveryCode: string): string | null {
+    public decryptWithRecoveryCode(content: DatabaseKeyfileContent, recoveryCode: string): string | null {
         const encryptedKey = content.slots.recovery;
 
         return encryptedKey.decrypt(this.recovery.keyFromCode(recoveryCode, encryptedKey.salt), this.crypto);

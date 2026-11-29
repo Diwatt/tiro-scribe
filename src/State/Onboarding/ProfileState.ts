@@ -3,7 +3,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { AbstractState } from './AbstractState';
-import { FormValidator, type ProfileStepData } from './FormValidator';
+import { FormValidator, type ProfileStepInput } from './FormValidator';
 import type { ValidationResult } from './OnboardingStep';
 
 export class ProfileState extends AbstractState {
@@ -16,7 +16,7 @@ export class ProfileState extends AbstractState {
         this.practiceLanguages.set([this.locale]);
     }
 
-    public getProfileStepValidation(data: ProfileStepData): ValidationResult {
+    public getProfileStepValidation(data: ProfileStepInput): ValidationResult {
         const validator = new FormValidator();
         const result = validator.validateProfile(data);
         this.logger.debug('[ProfileState] getProfileStepValidation', {

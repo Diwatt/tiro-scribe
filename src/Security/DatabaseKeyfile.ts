@@ -41,7 +41,7 @@ export class DatabaseKeyfile {
     }
 
     /** Parses and validates keyfile JSON from disk; throws on invalid JSON, shape or version. */
-    public parse(rawJson: string): DatabaseKeyfileData {
+    public parse(rawJson: string): DatabaseKeyfileContent {
         let parsedJson: unknown;
         try {
             parsedJson = JSON.parse(rawJson) as unknown;
@@ -63,7 +63,7 @@ export class DatabaseKeyfile {
         return result.data;
     }
 
-    public async read(): Promise<DatabaseKeyfileData> {
+    public async read(): Promise<DatabaseKeyfileContent> {
         const raw = await DatabaseKeyfile.getFile().text();
 
         return this.parse(raw);
@@ -73,7 +73,7 @@ export class DatabaseKeyfile {
      * overwrite, so a kill mid-write can never leave a half-written JSON at the
      * keyfile path (cf. docs/AUTH_GATED_BOOT.md — a torn keyfile would brick
      * the next boot). */
-    public async write(content: DatabaseKeyfileData): Promise<void> {
+    public async write(content: DatabaseKeyfileContent): Promise<void> {
         const target = DatabaseKeyfile.getFile();
         // the new file-system API does not create parents on write: the SQLite
         // folder normally exists (expo-sqlite made it with the database), but the
@@ -96,6 +96,6 @@ export class DatabaseKeyfile {
     }
 }
 
-export type DatabaseKeyfileData = z.infer<typeof DatabaseKeyfile.schema>;
+export type DatabaseKeyfileContent = z.infer<typeof DatabaseKeyfile.schema>;
 
 Container.register(DatabaseKeyfile, () => new DatabaseKeyfile());

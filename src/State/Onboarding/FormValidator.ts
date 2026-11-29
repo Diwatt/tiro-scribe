@@ -3,23 +3,23 @@
  */
 
 import type { ZodType } from 'zod';
-import type { OnboardingFormData } from './OnboardingSchema';
+import type { OnboardingFormInput } from './OnboardingSchema';
 import { OnboardingSchema } from './OnboardingSchema';
 import type { ValidationResult } from './OnboardingStep';
 
-export type ProfileStepData = Pick<OnboardingFormData, 'language' | 'qualifications' | 'experience' | 'methods'>;
+export type ProfileStepInput = Pick<OnboardingFormInput, 'language' | 'qualifications' | 'experience' | 'methods'>;
 
 export type OnboardingValidationScope = 'profile' | 'form';
 
 export class FormValidator {
-    public validate(data: OnboardingFormData, scope: OnboardingValidationScope = 'form'): ValidationResult {
+    public validate(data: OnboardingFormInput, scope: OnboardingValidationScope = 'form'): ValidationResult {
         if (scope === 'profile') {
             return this.validateProfile(data);
         }
         return this.runValidation(data, OnboardingSchema.form);
     }
 
-    public validateProfile(data: ProfileStepData): ValidationResult {
+    public validateProfile(data: ProfileStepInput): ValidationResult {
         const profileSchema = OnboardingSchema.formBase.pick({
             language: true,
             qualifications: true,
