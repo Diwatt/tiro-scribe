@@ -1,6 +1,6 @@
 import { observer, useSelector } from '@legendapp/state/react';
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { RecorderState } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
@@ -26,6 +26,19 @@ export const RecordingScreen = observer((): React.JSX.Element => {
             audioRecording.start();
         }
     }, [autoStart, audioRecording, isRecording, isPaused, logger]);
+
+    // A system-gesture dismissal bypasses the SlideToConfirm stop: close any session left open
+    // (stop() is idempotent, so the normal stop path stays a no-op here).
+    useFocusEffect(
+        useCallback(() => {
+            return () => {
+                if (audioRecording.isSessionOpen$.get()) {
+                    logger.debug('[RecordingScreen] Screen dismissed with an open session, stopping the capture');
+                    void audioRecording.stop();
+                }
+            };
+        }, [audioRecording, logger]),
+    );
 
     const handleTogglePause = async (): Promise<void> => {
         if (isPaused) {
