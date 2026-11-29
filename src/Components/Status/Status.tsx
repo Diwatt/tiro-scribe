@@ -14,7 +14,7 @@ export interface StatusColors {
     shadowColor: string;
 }
 
-export interface StatusBaseProps {
+export interface StatusProps {
     title: string;
     subtitle?: string;
     icon: ReactNode;
@@ -23,7 +23,7 @@ export interface StatusBaseProps {
     children?: ReactNode;
 }
 
-export function Status({ title, subtitle, icon, state, iconBgOverride, children }: StatusBaseProps): React.JSX.Element {
+export function Status({ title, subtitle, icon, state, iconBgOverride, children }: StatusProps): React.JSX.Element {
     const theme = useTheme<ExtendedTheme>();
     const statusColors = getThemeColorsForStatusState(theme, state);
 

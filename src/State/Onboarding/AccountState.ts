@@ -6,8 +6,8 @@ import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
 import { TherapistAccount } from '@/Security/TherapistAccount';
 import { AbstractState } from './AbstractState';
-import type { OnboardingFormData } from './OnboardingSchema';
-import type { AccountSuccessHandler } from './OnboardingStep';
+import type { OnboardingFormInput } from './OnboardingSchema';
+import type { AccountSuccessCallback } from './OnboardingStep';
 
 export interface AccountCreationResult {
     therapist: Therapist;
@@ -16,7 +16,7 @@ export interface AccountCreationResult {
 }
 
 export class AccountState extends AbstractState {
-    private onSuccess?: AccountSuccessHandler;
+    private onSuccess?: AccountSuccessCallback;
 
     public constructor(
         logger: AppLogger,
@@ -25,11 +25,11 @@ export class AccountState extends AbstractState {
         super(logger);
     }
 
-    public setOnSuccess(handler: AccountSuccessHandler): void {
+    public setOnSuccess(handler: AccountSuccessCallback): void {
         this.onSuccess = handler;
     }
 
-    public async submit(data: OnboardingFormData, defaultLanguageTag: string): Promise<void> {
+    public async submit(data: OnboardingFormInput, defaultLanguageTag: string): Promise<void> {
         await this.runAsyncAction(async () => {
             const input = this.buildAccountInput(data, defaultLanguageTag);
             const crypto = new Cryptography();
@@ -45,7 +45,7 @@ export class AccountState extends AbstractState {
         });
     }
 
-    private buildAccountInput(data: OnboardingFormData, defaultLanguageTag: string): CreateTherapistInput {
+    private buildAccountInput(data: OnboardingFormInput, defaultLanguageTag: string): CreateTherapistInput {
         return {
             email: data.email,
             password: data.password,

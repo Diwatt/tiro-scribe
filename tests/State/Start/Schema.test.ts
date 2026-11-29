@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { RestoreSchema, type RestoreFormData } from '@/State/Start';
+import { RestoreSchema, type RestoreFormInput } from '@/State/Start';
 
-const parse = (data: Partial<RestoreFormData>): z.ZodSafeParseResult<RestoreFormData> =>
+const parse = (data: Partial<RestoreFormInput>): z.ZodSafeParseResult<RestoreFormInput> =>
     RestoreSchema.form.safeParse({ ...RestoreSchema.defaults, ...data });
 
 const VALID_PASSWORD = 'longenough';

@@ -4,7 +4,7 @@
 
 export { Cryptography } from './Cryptography';
 export { DatabaseKeyEncryption, type DatabaseKeyfileCreateInput } from './DatabaseKeyEncryption';
-export { DatabaseKeyfile, type DatabaseKeyfileData } from './DatabaseKeyfile';
+export { DatabaseKeyfile, type DatabaseKeyfileContent } from './DatabaseKeyfile';
 export {
     type CompatibilityMatrix,
     DeviceCompatibilityGate,

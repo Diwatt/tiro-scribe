@@ -6,7 +6,7 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization/Localization';
-import { type OnboardingFormData, OnboardingSchema } from '@/State/Onboarding';
+import { type OnboardingFormInput, OnboardingSchema } from '@/State/Onboarding';
 import { OnboardingState } from '@/State/Onboarding/OnboardingState';
 import { OnboardingStep } from '@/State/Onboarding/OnboardingStep';
 import { PaperInk } from '@/theme/PaperInk';
@@ -29,7 +29,7 @@ export const OnboardingScreen = observer((_props: OnboardingScreenProps): React.
     const visibleSteps = [OnboardingStep.Account, OnboardingStep.Voice, OnboardingStep.Recovery];
     const total = visibleSteps.length;
 
-    const methods = useForm<OnboardingFormData>({
+    const methods = useForm<OnboardingFormInput>({
         defaultValues: { ...OnboardingSchema.defaults, language: locale },
         resolver: zodResolver(OnboardingSchema.form),
         mode: 'onSubmit',

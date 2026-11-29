@@ -15,7 +15,7 @@ import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { ENTITY_CLASSES } from '@/Entity';
 import { Localization } from '@/Localization';
-import { DatabaseKeyEncryption, DatabaseKeyfile, type DatabaseKeyfileData } from '@/Security';
+import { DatabaseKeyEncryption, DatabaseKeyfile, type DatabaseKeyfileContent } from '@/Security';
 import { AppStartup, StartupState } from '@/State/AppStartup';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
 import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
@@ -94,7 +94,7 @@ export class UnlockState extends AbstractState {
 
     /** The keyfile content, or null when reading failed (the reason is
      * already shown). */
-    private async readKeyfile(): Promise<DatabaseKeyfileData | null> {
+    private async readKeyfile(): Promise<DatabaseKeyfileContent | null> {
         try {
             return await this.keyfile.read();
         } catch (error: unknown) {
