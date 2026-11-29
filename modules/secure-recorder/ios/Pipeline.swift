@@ -54,7 +54,6 @@ class Pipeline {
     let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: audioConfig.bufferSize)
     defer { buffer.deallocate() }
 
-    let startTime = Date()
     var iteration = 0
 
     while recordingTimer.isActive && !Task.isCancelled {
@@ -79,9 +78,6 @@ class Pipeline {
 
       // Read audio data from the capture source (isomorphic: matches Android captureSource.read())
       let bytesRead = captureSource.read(buffer, offset: 0, size: audioConfig.bufferSize)
-      let now = Date()
-      let elapsedSinceStart = now.timeIntervalSince(startTime)
-      print("[SecureRecorder][Pipeline] iter=\(iteration) bytesRead=\(bytesRead) elapsed=\(elapsedSinceStart)s")
 
       if bytesRead > 0 {
         // Convert buffer to Data for encryption
