@@ -43,7 +43,7 @@ export class EncounterRecorder {
 
         await this.ensurePermission();
 
-        // Marked before the capture opens: while the running unit finishes,
+        // Marked before the capture opens: while the running job finishes,
         // the budget already refuses to starve the recording. A failed start
         // resets the flag - the lifecycle reacts to the flips itself, the
         // recorder never drives the pipeline directly.

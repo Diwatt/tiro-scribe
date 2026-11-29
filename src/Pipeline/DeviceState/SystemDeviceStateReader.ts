@@ -15,15 +15,15 @@ import { ThermalStatusMapper } from './ThermalStatusMapper';
  * headroom plus the memory reading from the device-status native module,
  * charging, power saver and battery level from expo-battery, the recording
  * state from RecordingStatus. The native side rate-limits the measured headroom
- * (at most one system call per second), so a state per unit stays cheap; failing
+ * (at most one system call per second), so a state per job stays cheap; failing
  * readings land as null (unknown - never blocks). The reading is pulled per
- * unit; expo-battery also ships Battery.addBatteryLevelListener (iOS and
+ * job; expo-battery also ships Battery.addBatteryLevelListener (iOS and
  * Android, docs.expo.dev/versions/latest/sdk/battery) if a cached state ever
- * needs push updates - the per-unit pull makes it unnecessary today.
+ * needs push updates - the per-job pull makes it unnecessary today.
  */
 export class SystemDeviceStateReader implements DeviceStateReader {
     /** The guard delay of whenCharging when the platform listener is
-     * unavailable: the waiting unit re-asks after it. */
+     * unavailable: the waiting job re-asks after it. */
     private static readonly CHARGING_WAIT_FALLBACK_MS = 30000;
 
     public constructor(
@@ -68,7 +68,7 @@ export class SystemDeviceStateReader implements DeviceStateReader {
     public async whenCharging(): Promise<void> {
         const charging = ChargingWait.start(SystemDeviceStateReader.isChargingOf);
         try {
-            await Promise.race([charging.settled, this.clock.sleep(SystemDeviceStateReader.CHARGING_WAIT_FALLBACK_MS)]);
+            await Promise.race([charging.resolved, this.clock.sleep(SystemDeviceStateReader.CHARGING_WAIT_FALLBACK_MS)]);
         } finally {
             charging.dispose();
         }

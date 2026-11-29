@@ -81,8 +81,8 @@ export class ScenarioRunner {
     /** Poll cadence while the scenario waits for a daemon grant flip. */
     private static readonly DAEMON_POLL_MS = 250;
     /** The grant keeps the process alive through the whole queue: the
-     * background proof is the unit count it finished with no visible activity. */
-    private static readonly MIN_UNITS_IN_BACKGROUND = 3;
+     * background proof is the job count it finished with no visible activity. */
+    private static readonly MIN_JOBS_IN_BACKGROUND = 3;
 
     /** Encounters this run created: the cleanup deletes them whatever the scenario outcome. */
     private createdEncounters: Encounter[] = [];
@@ -121,12 +121,12 @@ export class ScenarioRunner {
             let first: RecordedFixture | null = null;
             let second: RecordedFixture | null = null;
 
-            const nbUnits = await this.countProcessedUnits(async () => {
+            const nbJobs = await this.countProcessedJobs(async () => {
                 first = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_FAST);
                 second = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_REAL_TIME);
                 await Container.get(PipelineLifecycle).waitUntilIdle();
             });
-            runDirectory.recordMetric('nb_units', nbUnits, 'count');
+            runDirectory.recordMetric('nb_units', nbJobs, 'count');
             const firstFixture = ScenarioRunner.requireFixture(first);
             const secondFixture = ScenarioRunner.requireFixture(second);
 
@@ -179,7 +179,7 @@ export class ScenarioRunner {
             let fixture: RecordedFixture | null = null;
             let wasHiddenDuringRun = false;
 
-            const nbUnits = await this.countProcessedUnits(async () => {
+            const nbJobs = await this.countProcessedJobs(async () => {
                 try {
                     await hider.hide();
                     fixture = await this.recordFixture(ScenarioRunner.PLAYBACK_SPEED_FAST);
@@ -195,7 +195,7 @@ export class ScenarioRunner {
                 }
                 await Container.get(PipelineLifecycle).waitUntilIdle();
             });
-            runDirectory.recordMetric('nb_units', nbUnits, 'count');
+            runDirectory.recordMetric('nb_units', nbJobs, 'count');
 
             const fixtureRecorded = ScenarioRunner.requireFixture(fixture);
             const processed = fixtureRecorded.encounter;
@@ -324,7 +324,7 @@ export class ScenarioRunner {
             let sawGrantOpened = false;
             let sawGrantClosed = false;
             let lastRelease: Release | null = null;
-            let nbUnitsInBackground = 0;
+            let nbJobsInBackground = 0;
             const unsubscribers = [
                 feed.onGrantOpened(() => {
                     sawGrantOpened = true;
@@ -333,15 +333,15 @@ export class ScenarioRunner {
                     sawGrantClosed = true;
                     lastRelease = release;
                 }),
-                lifecycle.onProcessingFinished((nbUnits) => {
-                    // the units finished since the grant opened count for the
+                lifecycle.onProcessingFinished((nbJobs) => {
+                    // the jobs finished since the grant opened count for the
                     // background proof, the finalizing tail included: the release
-                    // lands between the last unit's write and the pass end, so
-                    // gating on the open flip would drop the pass's own units.
+                    // lands between the last job's write and the pass end, so
+                    // gating on the open flip would drop the pass's own jobs.
                     // The system (agent-device, dumpsys) holds the app-state
                     // truth, the scenario never reads it
                     if (sawGrantOpened) {
-                        nbUnitsInBackground += nbUnits;
+                        nbJobsInBackground += nbJobs;
                     }
                 }),
             ];
@@ -371,7 +371,7 @@ export class ScenarioRunner {
                     runDirectory,
                 );
                 await lifecycle.waitUntilIdle();
-                runDirectory.recordMetric('nb_units_in_background', nbUnitsInBackground, 'count');
+                runDirectory.recordMetric('nb_units_in_background', nbJobsInBackground, 'count');
 
                 return [
                     golden.reference.identityAssertion(),
@@ -384,9 +384,9 @@ export class ScenarioRunner {
                         sawGrantOpened ? 'the grant opened at the session end' : 'never opened',
                     ),
                     new AssertionResult(
-                        'daemonUnitsInBackground',
-                        nbUnitsInBackground >= ScenarioRunner.MIN_UNITS_IN_BACKGROUND,
-                        `${nbUnitsInBackground} units finished while the app was backgrounded`,
+                        'daemonJobsInBackground',
+                        nbJobsInBackground >= ScenarioRunner.MIN_JOBS_IN_BACKGROUND,
+                        `${nbJobsInBackground} jobs finished while the app was backgrounded`,
                     ),
                     new AssertionResult('daemonGrantClosed', sawGrantClosed, grantClosedDetail()),
                 ];
@@ -494,7 +494,7 @@ export class ScenarioRunner {
 
     /** Persists the granted background-processing periods the lifecycle
      * closed during this run: the open and close events (timestamps, source,
-     * exact release cause) plus the duration and the units finished inside
+     * exact release cause) plus the duration and the jobs finished inside
      * each. */
     private writeGrantPeriodMetrics(runDirectory: ScenarioRunDirectory): void {
         const platform = Platform.OS;
@@ -508,21 +508,21 @@ export class ScenarioRunner {
             });
             const labels = { platform, source: report.source };
             runDirectory.recordMetric('background_grant_ms', report.durationMs, 'ms', labels);
-            runDirectory.recordMetric('background_grant_units', report.nbUnits, 'count', labels);
+            runDirectory.recordMetric('background_grant_units', report.nbJobs, 'count', labels);
         }
     }
 
-    /** Records the fixture, waits until the queue is processed, and records the processed unit count. */
+    /** Records the fixture, waits until the queue is processed, and records the processed job count. */
     private async recordAndProcess(
         runDirectory: ScenarioRunDirectory,
         playbackSpeed: number,
     ): Promise<RecordedFixture> {
         let fixture: RecordedFixture | null = null;
-        const nbUnits = await this.countProcessedUnits(async () => {
+        const nbJobs = await this.countProcessedJobs(async () => {
             fixture = await this.recordFixture(playbackSpeed);
             await Container.get(PipelineLifecycle).waitUntilIdle();
         });
-        runDirectory.recordMetric('nb_units', nbUnits, 'count');
+        runDirectory.recordMetric('nb_units', nbJobs, 'count');
 
         return ScenarioRunner.requireFixture(fixture);
     }
@@ -568,10 +568,10 @@ export class ScenarioRunner {
         return new CaptureAssertion(expectedPcm, capturedChunks).evaluate();
     }
 
-    private async countProcessedUnits(action: () => Promise<void>): Promise<number> {
-        let nbUnits = 0;
-        const unsubscribe = Container.get(PipelineLifecycle).onProcessingFinished((nbProcessedUnits) => {
-            nbUnits += nbProcessedUnits;
+    private async countProcessedJobs(action: () => Promise<void>): Promise<number> {
+        let nbJobs = 0;
+        const unsubscribe = Container.get(PipelineLifecycle).onProcessingFinished((nbProcessedJobs) => {
+            nbJobs += nbProcessedJobs;
         });
         try {
             await action();
@@ -579,7 +579,7 @@ export class ScenarioRunner {
             unsubscribe();
         }
 
-        return nbUnits;
+        return nbJobs;
     }
 
     /** Segment bounds, transcripts, quality guard, queue status and the home counter of one encounter, prefixed with `label`. */
@@ -634,7 +634,7 @@ export class ScenarioRunner {
     }
 
     /** Every turn must carry a speaker: an unattributed turn means the diarization
-     * pass did not attribute (no enrolled therapist, or a failed attribution unit). */
+     * pass did not attribute (no enrolled therapist, or a failed attribution job). */
     private static isFullyAttributed(turns: readonly SpeechTurn[]): boolean {
         return turns.length > 0 && turns.every((turn) => turn.speakerLabel !== SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL);
     }

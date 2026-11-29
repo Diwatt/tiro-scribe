@@ -1,5 +1,5 @@
 /**
- * SpeakerLabeledPhrase - one diarization voice unit: the stream bounds of an
+ * SpeakerLabeledPhrase - one diarization voice job: the stream bounds of an
  * audio phrase, its decided speaker, the CAM++ similarity behind the decision,
  * the speaker confidence (SpeakerTimeline.MEASURED_CONFIDENCE for a measured
  * phrase, SpeakerTimeline.DEDUCED_CONFIDENCE when the label was deduced from

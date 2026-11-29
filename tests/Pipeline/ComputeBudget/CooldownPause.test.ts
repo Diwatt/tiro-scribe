@@ -3,11 +3,11 @@ import { CooldownPause, Pace } from '@/Pipeline';
 describe('CooldownPause', () => {
     const dutyPause = new CooldownPause();
 
-    it('pauses gentle for the full duration of the last unit', () => {
+    it('pauses gentle for the full duration of the last job', () => {
         expect(dutyPause.getPauseAfter(Pace.Gentle, 20000)).toBe(20000);
     });
 
-    it('pauses normal for a tenth of the last unit', () => {
+    it('pauses normal for a tenth of the last job', () => {
         expect(dutyPause.getPauseAfter(Pace.Normal, 20000)).toBe(2000);
     });
 

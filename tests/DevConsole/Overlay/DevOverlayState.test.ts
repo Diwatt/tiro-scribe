@@ -9,7 +9,7 @@ import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import {
     ActivityPhase,
-    ActivityUnit,
+    ActivityJob,
     ActivityWait,
     DeviceMemory,
     DeviceState,
@@ -67,13 +67,13 @@ describe('DevOverlayState', () => {
         activity.setLastDeviceState(
             new DeviceState(ThermalStatus.Nominal, 0.2, false, true, false, 0.87, new DeviceMemory(1_000_000_000, 8_000_000_000, false)),
         );
-        activity.setCurrentUnit(new ActivityUnit('enc-1', StepKey.Asr, 2));
+        activity.setCurrentJob(new ActivityJob('enc-1', StepKey.Asr, 2));
         activity.setPace(Pace.Normal);
         await pumpMicrotasks();
 
         const snapshot = state.snapshot$.get();
         expect(snapshot.activity.phase).toBe(ActivityPhase.Processing);
-        expect(snapshot.getUnitLabel()).toBe('Asr 2/8');
+        expect(snapshot.getJobLabel()).toBe('Asr 2/8');
         expect(snapshot.getQueueLabel()).toBeNull(); // the database is closed: no counters yet
     });
 

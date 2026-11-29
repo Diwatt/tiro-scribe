@@ -9,12 +9,12 @@ import type { ReservedModels } from '../ModelLoading/ReservedModels';
 import { EncounterDiarizer } from './EncounterDiarizer';
 
 /**
- * EncounterDiarizerFactory - wires the reserved models of a granted unit into
+ * EncounterDiarizerFactory - wires the reserved models of a granted job into
  * an EncounterDiarizer: the vad capability drives a RecordingCutter with the
  * diarization policy (short single-voice phrases,
  * AudioCutterPolicy.createForDiarization() - decoupled from the ASR input
  * segment) and the speaker vector extractor embeds every phrase. The models
- * come from the unit's reservation, never from a second load.
+ * come from the job's reservation, never from a second load.
  */
 export class EncounterDiarizerFactory {
     public constructor(

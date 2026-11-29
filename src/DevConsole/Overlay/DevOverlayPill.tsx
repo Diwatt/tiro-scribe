@@ -11,11 +11,11 @@ export interface DevOverlayPillProps {
 /**
  * DevOverlayPill - the collapsed overlay: one compact row with the battery
  * and charger state, the thermal level and the processing headline - the
- * running unit, or the pace, or the reason the processing waits on. A tap expands
+ * running job, or the pace, or the reason the processing waits on. A tap expands
  * the full panel.
  */
 export function DevOverlayPill({ snapshot, onExpand }: DevOverlayPillProps): React.JSX.Element {
-    const headline = snapshot.getUnitLabel() ?? snapshot.getWaitLabel() ?? snapshot.getPaceLabel() ?? snapshot.getPhaseLabel();
+    const headline = snapshot.getJobLabel() ?? snapshot.getWaitLabel() ?? snapshot.getPaceLabel() ?? snapshot.getPhaseLabel();
 
     return (
         <Pressable testID="overlay-pill" onPress={onExpand}>
@@ -26,7 +26,7 @@ export function DevOverlayPill({ snapshot, onExpand }: DevOverlayPillProps): Rea
                 <Text testID="overlay-pill-thermal" variant="labelSmall" style={STYLES.text}>
                     {snapshot.getThermalLabel()}
                 </Text>
-                <Text testID="overlay-pill-unit" variant="labelSmall" style={STYLES.text}>
+                <Text testID="overlay-pill-job" variant="labelSmall" style={STYLES.text}>
                     {headline}
                 </Text>
             </Surface>

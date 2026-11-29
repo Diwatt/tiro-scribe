@@ -5,10 +5,10 @@ import { SpeakerOverlap } from './SpeakerOverlap';
 
 /**
  * SpeakerTimeline - the consecutive phrase speakers of the diarization replay,
- * queried to attribute dated text units. Each unit keeps its bounds and takes
+ * queried to attribute dated text jobs. Each job keeps its bounds and takes
  * the majority speaker over its interval; the speaker confidence is the
  * purity of the majority (overlap ratio) times the reliability of the phrase
- * speakers it overlaps, so a unit straddling two speakers is diluted. A phrase
+ * speakers it overlaps, so a job straddling two speakers is diluted. A phrase
  * too short for a reliable voiceprint is never dropped: its label is deduced
  * from the previous one (or the next one when it opens the stream) with the
  * deduced confidence.
@@ -25,7 +25,7 @@ export class SpeakerTimeline {
         return new SpeakerTimeline(SpeakerTimeline.deduceShortPhrases(measuredPhraseSpeakers));
     }
 
-    /** Attributes one unit: majority speaker over its interval, zero loss. */
+    /** Attributes one job: majority speaker over its interval, zero loss. */
     public attribute(timedText: TimedText): SpeakerLabeledText {
         if (this.phraseSpeakers.length === 0) {
             return this.unmeasured(timedText);
@@ -48,7 +48,7 @@ export class SpeakerTimeline {
         return this.phraseSpeakers;
     }
 
-    /** No voice was measured: the unit keeps its bounds with a zero confidence. */
+    /** No voice was measured: the job keeps its bounds with a zero confidence. */
     private unmeasured(timedText: TimedText): SpeakerLabeledText {
         return new SpeakerLabeledText(timedText, '', 0);
     }

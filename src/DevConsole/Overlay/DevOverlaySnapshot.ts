@@ -1,8 +1,7 @@
-import { ActivityPhase, PipelineActivitySnapshot } from '@/Pipeline';
 import { StepKey } from '@/Entity';
-import type { Pace } from '@/Pipeline/ComputeBudget/Data/Pace';
-import { QueueCounts } from './QueueCounts';
+import { ActivityPhase, PipelineActivitySnapshot } from '@/Pipeline';
 import { PhoneReading } from './PhoneReading';
+import type { QueueCounts } from './QueueCounts';
 
 /**
  * DevOverlaySnapshot - one display-ready reading for the dev overlay: the
@@ -23,21 +22,21 @@ export class DevOverlaySnapshot {
         return new DevOverlaySnapshot(PipelineActivitySnapshot.initial(), null, PhoneReading.unread(), null);
     }
 
-    /** The display unit label: the asr segment progression, the vad stream
+    /** The display job label: the asr segment progression, the vad stream
      * position or the segmenting index. */
-    public getUnitLabel(): string | null {
-        const step = this.activity.currentUnit?.step ?? null;
+    public getJobLabel(): string | null {
+        const step = this.activity.currentJob?.step ?? null;
         if (step == null || this.activity.phase === ActivityPhase.Idle) {
             return null;
         }
         if (step === StepKey.Asr && this.nbAsrSegments != null && this.nbAsrSegments > 0) {
-            return `Asr ${this.activity.currentUnit?.offset}/${this.nbAsrSegments}`;
+            return `Asr ${this.activity.currentJob?.offset}/${this.nbAsrSegments}`;
         }
         if (step === StepKey.Vad) {
-            return `Vad ${Math.round((this.activity.currentUnit?.offset ?? 0) / 1000)}s`;
+            return `Vad ${Math.round((this.activity.currentJob?.offset ?? 0) / 1000)}s`;
         }
 
-        return `Segmenting ${this.activity.currentUnit?.offset ?? 0}`;
+        return `Segmenting ${this.activity.currentJob?.offset ?? 0}`;
     }
 
     public getWaitLabel(): string | null {

@@ -2,7 +2,7 @@ import * as Battery from 'expo-battery';
 
 /**
  * ChargingWait - one wait for the phone to start charging, behind the
- * SystemDeviceStateReader.whenCharging contract: settled resolves on the first
+ * SystemDeviceStateReader.whenCharging contract: the wait resolves on the first
  * charging signal (the initial reading - a phone already plugged never
  * transitions - or a battery-state event) and dispose removes the subscription
  * whatever the outcome. Listener unavailability (Expo Go, missing native
@@ -11,14 +11,14 @@ import * as Battery from 'expo-battery';
  * getBatteryStateAsync).
  */
 export class ChargingWait {
-    public readonly settled: Promise<void>;
+    public readonly resolved: Promise<void>;
 
     private subscription: Battery.Subscription | null = null;
-    private resolveSettled: (() => void) | null = null;
+    private resolveResolved: (() => void) | null = null;
 
     private constructor(private readonly isChargingOf: (batteryState: Battery.BatteryState) => boolean) {
-        this.settled = new Promise<void>((resolve) => {
-            this.resolveSettled = resolve;
+        this.resolved = new Promise<void>((resolve) => {
+            this.resolveResolved = resolve;
         });
     }
 
@@ -42,7 +42,7 @@ export class ChargingWait {
         try {
             this.subscription = Battery.addBatteryStateListener(({ batteryState }) => {
                 if (this.isChargingOf(batteryState)) {
-                    this.settle();
+                    this.markResolved();
                 }
             });
         } catch {
@@ -50,14 +50,14 @@ export class ChargingWait {
         }
     }
 
-    /** A phone already plugged never transitions: the initial reading settles
+    /** A phone already plugged never transitions: the initial reading resolves
      * the wait on the spot; a failed reading is left to the event or the guard
      * delay. */
     private readInitial(): void {
         Battery.getBatteryStateAsync()
             .then((batteryState) => {
                 if (this.isChargingOf(batteryState)) {
-                    this.settle();
+                    this.markResolved();
                 }
             })
             .catch(() => {
@@ -65,9 +65,9 @@ export class ChargingWait {
             });
     }
 
-    private settle(): void {
+    private markResolved(): void {
         this.subscription?.remove();
         this.subscription = null;
-        this.resolveSettled?.();
+        this.resolveResolved?.();
     }
 }

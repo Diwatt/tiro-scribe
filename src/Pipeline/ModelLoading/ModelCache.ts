@@ -16,7 +16,7 @@ export type { ModelLoader };
  * device.
  *
  * @throws InsufficientMemoryException when the known available memory stays
- * below the unit's demand even after freeing every unreserved model.
+ * below the job's demand even after freeing every unreserved model.
  * @throws ModelUnavailableException when the loader reports the model as
  * unavailable - the budget waits, the queue item never fails.
  */
@@ -36,7 +36,7 @@ export class ModelCache {
             // SAFETY: same reading - freeing can only release memory; a load that still fails the reading throws
             if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
                 throw new InsufficientMemoryException(
-                    `The unit needs ${needs.estimatedRamBytes} bytes of RAM for ${needs.capabilities.join(', ')}, below the known available memory`,
+                    `The job needs ${needs.estimatedRamBytes} bytes of RAM for ${needs.capabilities.join(', ')}, below the known available memory`,
                 );
             }
         }
