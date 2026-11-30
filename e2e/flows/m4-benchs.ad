@@ -1,0 +1,13 @@
+context platform=android timeout=420000 retries=1
+# M4 benchs: unlock, open the dev console and land on the Benchmark tab. The
+# session stays open on purpose - the benchs are then driven interactively
+# (refs), one card at a time.
+open com.tiroscribe.app --relaunch
+wait text "Tiro is locked" 30000
+fill 'role="text-field" label="Master password" || label="Master password"' "${UNLOCK_SECRET}"
+keyboard enter
+wait text "Start an encounter" 30000
+open com.tiroscribe.app tiro-scribe://dev-console
+wait text "Dev Console" 10000
+press 'role="button" label="Benchmark" || label="Benchmark"'
+wait text "Speaker fbank parity" 10000
