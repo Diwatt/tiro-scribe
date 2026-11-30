@@ -20,14 +20,14 @@ export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | nul
 
     const therapistShare = timeline.patientShare === null ? null : 1 - timeline.patientShare;
     const rowOf = (label: string, color: string, talk: SpeakerTalk, share: number | null): React.JSX.Element => {
-        const shareLabel = share === null ? '' : ` · ${LL.encounterDetail.talkShare({ percent: Math.round(share * 100) })}`;
+        const shareLabel = share === null ? '' : ` · ${LL.encounterScreen.talkShare({ percent: Math.round(share * 100) })}`;
 
         return (
             <View key={label} style={STYLES.row}>
                 <View style={[STYLES.dot, { backgroundColor: color }]} />
                 <Text style={STYLES.rowLabel}>{label}</Text>
                 <Text style={STYLES.rowNumbers}>
-                    {`${LL.encounterDetail.durationMinutes({ nb: talk.getSpokenMinutes() })} · ${LL.encounterDetail.talkTurns({ nb: talk.nbTurns })}${shareLabel}`}
+                    {`${LL.encounterScreen.durationMinutes({ nb: talk.getSpokenMinutes() })} · ${LL.encounterScreen.talkTurns({ nb: talk.nbTurns })}${shareLabel}`}
                 </Text>
             </View>
         );
@@ -35,7 +35,7 @@ export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | nul
 
     return (
         <View style={STYLES.section}>
-            <SectionLabel label={LL.encounterDetail.talkSection()} />
+            <SectionLabel label={LL.encounterScreen.talkSection()} />
             {timeline.totalDurationMs > 0 ? (
                 <View style={STYLES.bar}>
                     {timeline.spans.map((span) => {

@@ -158,7 +158,7 @@ describe('EncounterScreenDisplay', () => {
 
     it('surfaces the neutral recovery notice on an interrupted capture', () => {
         expect(display.getRecoveryNoticeOf(RecoveryStatus.Interrupted)).toBe(
-            localized((translation) => translation.encounterDetail.recoveredRecordingNotice()),
+            localized((translation) => translation.encounterScreen.recoveredRecordingNotice()),
         );
     });
 
@@ -168,7 +168,7 @@ describe('EncounterScreenDisplay', () => {
 
     it('the transcript empty state says no speech was detected', () => {
         expect(display.getNoSpeechNotice()).toBe(
-            localized((translation) => translation.encounterDetail.noSpeechDetected()),
+            localized((translation) => translation.encounterScreen.noSpeechDetected()),
         );
     });
 

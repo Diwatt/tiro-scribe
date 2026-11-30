@@ -464,7 +464,7 @@ const en: BaseTranslation = {
         passage: 'The North Wind and the Sun were disputing which was the stronger, when a traveller came along wrapped in a warm cloak.',
         footnote: 'Your voice print never leaves this phone',
     },
-    encounterDetail: {
+    encounterScreen: {
         defaultPatientName: 'Subject',
         durationMinutes: '{nb} min',
         talkSection: 'Speaking time',

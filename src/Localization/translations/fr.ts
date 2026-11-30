@@ -464,7 +464,7 @@ const fr: Translation = {
         passage: 'Le vent du nord et le soleil se disputaient, chacun assurant qu\'il était le plus fort, quand ils virent un voyageur qui s\'avançait, enveloppé dans son manteau.',
         footnote: 'Votre empreinte vocale ne quitte pas ce téléphone',
     },
-    encounterDetail: {
+    encounterScreen: {
         defaultPatientName: 'Sujet',
         durationMinutes: '{nb} min',
         talkSection: 'Temps de parole',

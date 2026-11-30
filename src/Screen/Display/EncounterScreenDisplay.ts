@@ -37,17 +37,17 @@ export class EncounterScreenDisplay {
 
     /** The fiche's heading title, in the app's date wording. */
     public getTitleOf(createdAt: Dayjs): string {
-        return createdAt.format(this.translationFunctions().encounterDetail.titleFormat());
+        return createdAt.format(this.translationFunctions().encounterScreen.titleFormat());
     }
 
     /** The patient label shown while the fiche carries no real patient name. */
     public getPatientName(): string {
-        return this.translationFunctions().encounterDetail.defaultPatientName();
+        return this.translationFunctions().encounterScreen.defaultPatientName();
     }
 
     /** The readable fiche duration ('52 min'). */
     public getDurationOf(totalDurationMs: number): string {
-        return this.translationFunctions().encounterDetail.durationMinutes({
+        return this.translationFunctions().encounterScreen.durationMinutes({
             nb: this.minutesOf(dayjs.duration(totalDurationMs)),
         });
     }
@@ -98,13 +98,13 @@ export class EncounterScreenDisplay {
             return null;
         }
 
-        return this.translationFunctions().encounterDetail.recoveredRecordingNotice();
+        return this.translationFunctions().encounterScreen.recoveredRecordingNotice();
     }
 
     /** The transcript's empty-state wording: a finished session that carried
      * no speech says so instead of showing a blank transcript. */
     public getNoSpeechNotice(): string {
-        return this.translationFunctions().encounterDetail.noSpeechDetected();
+        return this.translationFunctions().encounterScreen.noSpeechDetected();
     }
 
     /** One row of the home's recent list: the generic subject label (no names
