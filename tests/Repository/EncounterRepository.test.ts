@@ -136,6 +136,56 @@ describe('EncounterRepository transcription + lookups', () => {
     });
 });
 
+describe('EncounterRepository replaceSegmentTurns', () => {
+    test('stamps the model identity and the bundle checksum on a fresh transcription row', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+        const encounter = makeEncounter(therapistUuid);
+        await repository.persist(encounter);
+
+        await repository.replaceSegmentTurns(
+            encounter,
+            'asr-whisper-large-v3-turbo-int8',
+            '3.1',
+            'checksum-1',
+            0,
+            makeSpeechTurns('v1'),
+        );
+
+        const row = await repository.findTranscriptionOf(encounter);
+        expect(row?.getModelName()).toBe('asr-whisper-large-v3-turbo-int8');
+        expect(row?.getModelVersion()).toBe('3.1');
+        expect(row?.getModelFileChecksum()).toBe('checksum-1');
+        await close();
+    });
+
+    test('replaces the stored checksum when a later segment carries a new bundle', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+        const encounter = makeEncounter(therapistUuid);
+        await repository.persist(encounter);
+
+        await repository.replaceSegmentTurns(
+            encounter,
+            'asr-whisper-large-v3-turbo-int8',
+            '3.1',
+            'checksum-1',
+            0,
+            makeSpeechTurns('v1'),
+        );
+        await repository.replaceSegmentTurns(
+            encounter,
+            'asr-whisper-large-v3-turbo-int8',
+            '3.1',
+            'checksum-2',
+            1,
+            makeSpeechTurns('v2'),
+        );
+
+        const row = await repository.findTranscriptionOf(encounter);
+        expect(row?.getModelFileChecksum()).toBe('checksum-2');
+        await close();
+    });
+});
+
 describe('EncounterRepository markRecovered', () => {
     test('marks the recovered encounter ToProcess with the real duration and the interruption signal', async () => {
         const { repository, therapistUuid, close } = await makeRepository();

@@ -2,6 +2,20 @@ import { SpeechTurn } from '../../src/Entity/SpeechTurn';
 import { Transcription } from '../../src/Entity/Transcription';
 
 describe('Transcription', () => {
+    describe('model file checksum trace', () => {
+        it('defaults to an empty string', () => {
+            expect(new Transcription().getModelFileChecksum()).toBe('');
+        });
+
+        it('carries the bundle checksum through the constructor and the setter', () => {
+            const transcription = new Transcription({ modelFileChecksum: 'checksum-1' });
+            expect(transcription.getModelFileChecksum()).toBe('checksum-1');
+
+            transcription.setModelFileChecksum('checksum-2');
+            expect(transcription.getModelFileChecksum()).toBe('checksum-2');
+        });
+    });
+
     it('derives the total duration from the latest speechTurn end', () => {
         const transcription = new Transcription({
             speechTurns: [

@@ -144,6 +144,7 @@ export class AsrStep implements Step {
             encounter,
             identity.name,
             identity.version,
+            identity.bundleChecksum,
             segment.getSegmentIndex(),
             turns,
         );
