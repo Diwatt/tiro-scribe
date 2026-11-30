@@ -1,5 +1,6 @@
 import { Container } from '@/Core/Container';
 import { StepKey } from '@/Entity/StepKey';
+import { GrantPeriodReport } from '@/Pipeline';
 import { ProcessingKeepAlive } from '@/Pipeline/Background/ProcessingKeepAlive';
 import { ActivityJob } from '@/Pipeline/Orchestration/ActivityJob';
 import { ActivityPhase, PipelineActivitySnapshot } from '@/Pipeline/Orchestration/PipelineActivitySnapshot';
@@ -126,6 +127,7 @@ describe('ProcessingKeepAlive', () => {
 
         expect(deps.execution.request).toHaveBeenCalledWith({ title: REMAINING_TEXT(2), totalUnits: 4 });
         expect(opened).toHaveBeenCalledTimes(1);
+        expect(opened).toHaveBeenCalledWith(GrantPeriodReport.SESSION_ENDED);
     });
 
     it('a session stop with an empty queue never requests the grant', async () => {

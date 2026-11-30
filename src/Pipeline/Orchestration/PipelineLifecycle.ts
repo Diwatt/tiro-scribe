@@ -12,7 +12,6 @@ import type { ForegroundFeed } from '../DeviceState/ForegroundFeed';
 import { RecordingStatus } from '../DeviceState/RecordingStatus';
 import { GrantPeriod } from '../GrantPeriod';
 import { GrantPeriodJournal } from '../GrantPeriodJournal';
-import { GrantPeriodReport } from '../GrantPeriodReport';
 import { SystemClock } from '../SystemClock';
 import { FailedProcessingRetry } from './FailedProcessingRetry';
 import { PipelineActivity } from './PipelineActivity';
@@ -78,7 +77,7 @@ export class PipelineLifecycle {
             this.recordingStatus.onRecordingStopped(() => this.resumeAfterAnnouncement()),
             this.modelInstallationFeed.onModelInstalled(() => this.resumeAfterAnnouncement()),
             this.foregroundFeed.onForeground(() => this.resumeAfterAnnouncement()),
-            this.grantFeed.onGrantOpened(() => this.openGrantPeriod()),
+            this.grantFeed.onGrantOpened((source) => this.openGrantPeriod(source)),
             this.grantFeed.onGrantClosing((release) => this.closeGrantPeriod(release)),
         );
         this.loop.trackPendingTask(this.prepareProcessing('boot', () => this.boot.run()));
@@ -122,11 +121,11 @@ export class PipelineLifecycle {
     }
 
     /** The grant period opened: the processing resumes for as long as it
-     * stays open, its finished jobs counted for the report. A fresh period
-     * is a fresh event: any scheduled retry dies with it, the backoff
-     * resets. */
-    private openGrantPeriod(): void {
-        this.countedGrantPeriod = new GrantPeriod(GrantPeriodReport.SESSION_ENDED, this.clock.now());
+     * stays open, its finished jobs counted for the report. The announced
+     * source rides to the report. A fresh period is a fresh event: any
+     * scheduled retry dies with it, the backoff resets. */
+    private openGrantPeriod(source: string): void {
+        this.countedGrantPeriod = new GrantPeriod(source, this.clock.now());
         this.resumeAfterAnnouncement();
     }
 
