@@ -6,12 +6,12 @@ jest.mock('@/Database/Database', () => ({
 
 import { Database } from '@/Database/Database';
 import { AppBoot, AppBootDestination } from '@/State/Start/AppBoot';
-import { VaultBootRoute } from '@/State/Start/VaultGate';
+import { VaultBootRoute, VaultOrphanState } from '@/State/Start/VaultGate';
 
 type BootHarness = {
     boot: AppBoot;
-    vaultGate: { getBootRoute: jest.Mock; createVault: jest.Mock };
-    recoveryState: { markBootAsFailed: jest.Mock };
+    vaultGate: { getBootRoute: jest.Mock; getOrphanState: jest.Mock; createVault: jest.Mock };
+    recoveryState: { markBootAsFailed: jest.Mock; markOrphanState: jest.Mock };
     logger: { error: jest.Mock };
 };
 
@@ -23,9 +23,10 @@ describe('AppBoot', () => {
     }): BootHarness => {
         const vaultGate = {
             getBootRoute: jest.fn().mockResolvedValue(VaultBootRoute.Unlock),
+            getOrphanState: jest.fn().mockReturnValue(null),
             createVault: jest.fn().mockResolvedValue(undefined),
         };
-        const recoveryState = { markBootAsFailed: jest.fn() };
+        const recoveryState = { markBootAsFailed: jest.fn(), markOrphanState: jest.fn() };
         const logger = { error: jest.fn() };
         const boot = new AppBoot(
             {
@@ -59,14 +60,17 @@ describe('AppBoot', () => {
             jest.mocked(harness.vaultGate.getBootRoute).mockResolvedValue(VaultBootRoute.Unlock);
 
             expect(await harness.boot.start()).toBe(AppBootDestination.Unlock);
+            expect(harness.recoveryState.markOrphanState).not.toHaveBeenCalled();
             expect(harness.vaultGate.createVault).not.toHaveBeenCalled();
         });
 
-        it('routes to recovery when the vault is orphaned', async () => {
+        it('routes to recovery when the vault is orphaned and names the classified state', async () => {
             const harness = createBoot();
             jest.mocked(harness.vaultGate.getBootRoute).mockResolvedValue(VaultBootRoute.Recovery);
+            harness.vaultGate.getOrphanState.mockReturnValue(VaultOrphanState.SetupInterrupted);
 
             expect(await harness.boot.start()).toBe(AppBootDestination.Recovery);
+            expect(harness.recoveryState.markOrphanState).toHaveBeenCalledWith(VaultOrphanState.SetupInterrupted);
             expect(harness.vaultGate.createVault).not.toHaveBeenCalled();
         });
 
