@@ -402,6 +402,10 @@ const fr: Translation = {
         about: 'À propos',
         footer: 'Tiro {version} · gratuit, sans serveur. Rien de ce que vous enregistrez ne quitte ce téléphone.',
     },
+    voicePage: {
+        detail: 'Enregistrez quelques secondes de votre voix : Tiro met à jour l\'empreinte qui distingue votre voix de celle de vos patients.',
+        done: 'Voix recalibrée. Les prochaines séances utiliseront la nouvelle empreinte.',
+    },
     profilePage: {
         title: 'Votre profil',
         transcription: 'Transcription',

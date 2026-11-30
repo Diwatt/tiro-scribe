@@ -402,6 +402,10 @@ const en: BaseTranslation = {
         about: 'About',
         footer: 'Tiro {version} · free, serverless. Nothing you record leaves this phone.',
     },
+    voicePage: {
+        detail: 'Record a few seconds of your voice: Tiro updates the voice print that tells your voice apart from your patients\'.',
+        done: 'Voice recalibrated. Upcoming encounters will use the new print.',
+    },
     profilePage: {
         title: 'Your profile',
         transcription: 'Transcription',
