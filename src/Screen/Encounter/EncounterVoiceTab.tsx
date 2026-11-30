@@ -29,55 +29,55 @@ export function EncounterVoiceTab({ voice }: Props): React.JSX.Element {
         const seconds = DecimalLabel.formatSeconds(rejected.durationMs, locale);
         switch (rejected.kind) {
             case RejectedMeasureKind.Pitch:
-                return LL.encounterDetail.rejectedPitch({ hertz: rejected.value, seconds });
+                return LL.encounterScreen.rejectedPitch({ hertz: rejected.value, seconds });
             case RejectedMeasureKind.Pause:
-                return LL.encounterDetail.rejectedPause({ seconds, time: rejected.time });
+                return LL.encounterScreen.rejectedPause({ seconds, time: rejected.time });
             case RejectedMeasureKind.Pace:
-                return LL.encounterDetail.rejectedPace({ rate: rejected.value });
+                return LL.encounterScreen.rejectedPace({ rate: rejected.value });
         }
     };
     const rejectedReason = (rejected: RejectedMeasure): string => {
         switch (rejected.kind) {
             case RejectedMeasureKind.Pitch:
-                return LL.encounterDetail.rejectedPitchWhy();
+                return LL.encounterScreen.rejectedPitchWhy();
             case RejectedMeasureKind.Pause:
-                return LL.encounterDetail.rejectedPauseWhy();
+                return LL.encounterScreen.rejectedPauseWhy();
             case RejectedMeasureKind.Pace:
-                return LL.encounterDetail.rejectedPaceWhy();
+                return LL.encounterScreen.rejectedPaceWhy();
         }
     };
 
     return (
         <View style={STYLES.tab}>
-            <SectionLabel label={LL.encounterDetail.habitSection()} />
+            <SectionLabel label={LL.encounterScreen.habitSection()} />
             <View style={STYLES.chips}>
                 <Text style={[STYLES.chip, hasHabit && STYLES.chipGood]}>
                     {hasHabit
-                        ? LL.encounterDetail.comparable()
-                        : LL.encounterDetail.building({
+                        ? LL.encounterScreen.comparable()
+                        : LL.encounterScreen.building({
                               current: status.nbComparableEncounters,
                               total: HabitStatus.REQUIRED_ENCOUNTERS,
                           })}
                 </Text>
-                <Text style={STYLES.chip}>{LL.encounterDetail.spoken({ minutes: status.spokenMinutes })}</Text>
-                {status.isLowNoise ? <Text style={STYLES.chip}>{LL.encounterDetail.lowNoise()}</Text> : null}
+                <Text style={STYLES.chip}>{LL.encounterScreen.spoken({ minutes: status.spokenMinutes })}</Text>
+                {status.isLowNoise ? <Text style={STYLES.chip}>{LL.encounterScreen.lowNoise()}</Text> : null}
                 {hasHabit ? (
                     <Text style={STYLES.chip}>
-                        {LL.encounterDetail.rangeOver({ count: status.nbComparableEncounters })}
+                        {LL.encounterScreen.rangeOver({ count: status.nbComparableEncounters })}
                     </Text>
                 ) : null}
             </View>
 
             {hasHabit ? (
                 <Panel style={jointShift ? STYLES.jointPanel : undefined}>
-                    <Text style={STYLES.cardTitle}>{LL.encounterDetail.jointTitle()}</Text>
+                    <Text style={STYLES.cardTitle}>{LL.encounterScreen.jointTitle()}</Text>
                     <Text style={STYLES.body}>
                         {jointShift
-                            ? LL.encounterDetail.jointSummary({
+                            ? LL.encounterScreen.jointSummary({
                                   count: jointShift.measures.length,
                                   encounters: jointShift.nbEncounters,
                               })
-                            : LL.encounterDetail.jointNone()}
+                            : LL.encounterScreen.jointNone()}
                     </Text>
                     {jointShift?.measures.map((shifted) => {
                         const isUp = shifted.direction === ShiftDirection.Up;
@@ -88,20 +88,20 @@ export function EncounterVoiceTab({ voice }: Props): React.JSX.Element {
                                 <Text style={STYLES.shiftName}>{VoiceMeasureWording.measureName(LL, shifted.kind)}</Text>
                                 <View style={STYLES.shiftDirection}>
                                     <Text style={STYLES.shiftLabel}>
-                                        {isUp ? LL.encounterDetail.rising() : LL.encounterDetail.falling()}
+                                        {isUp ? LL.encounterScreen.rising() : LL.encounterScreen.falling()}
                                     </Text>
                                     <Arrow size={14} color={PaperInk.OCHRE_INK} strokeWidth={2.6} />
                                 </View>
                             </View>
                         );
                     })}
-                    <Text style={STYLES.footnote}>{LL.encounterDetail.jointFootnote()}</Text>
+                    <Text style={STYLES.footnote}>{LL.encounterScreen.jointFootnote()}</Text>
                 </Panel>
             ) : (
                 <View style={STYLES.ghost}>
-                    <Text style={[STYLES.cardTitle, STYLES.ghostText]}>{LL.encounterDetail.jointTitle()}</Text>
+                    <Text style={[STYLES.cardTitle, STYLES.ghostText]}>{LL.encounterScreen.jointTitle()}</Text>
                     <Text style={[STYLES.body, STYLES.ghostText]}>
-                        {LL.encounterDetail.jointUnavailable({
+                        {LL.encounterScreen.jointUnavailable({
                             required: HabitStatus.REQUIRED_ENCOUNTERS,
                             missing: status.getNbMissing(),
                         })}
@@ -131,8 +131,8 @@ export function EncounterVoiceTab({ voice }: Props): React.JSX.Element {
             {voice.rejected.length > 0 ? (
                 <Panel isPadded={false}>
                     <View style={STYLES.rejectedHead}>
-                        <Text style={STYLES.cardTitle}>{LL.encounterDetail.rejectedTitle()}</Text>
-                        <Text style={STYLES.footnote}>{LL.encounterDetail.rejectedBody()}</Text>
+                        <Text style={STYLES.cardTitle}>{LL.encounterScreen.rejectedTitle()}</Text>
+                        <Text style={STYLES.footnote}>{LL.encounterScreen.rejectedBody()}</Text>
                     </View>
                     {voice.rejected.map((rejected) => (
                         <View key={`${rejected.kind}-${rejected.time}-${rejected.value}`} style={STYLES.rejected}>
@@ -146,12 +146,12 @@ export function EncounterVoiceTab({ voice }: Props): React.JSX.Element {
                 </Panel>
             ) : null}
 
-            <SectionLabel label={LL.encounterDetail.encounterSection()} />
+            <SectionLabel label={LL.encounterScreen.encounterSection()} />
             <Panel>
                 <View style={STYLES.chartHead}>
-                    <Text style={STYLES.cardTitle}>{LL.encounterDetail.pitchTitle()}</Text>
+                    <Text style={STYLES.cardTitle}>{LL.encounterScreen.pitchTitle()}</Text>
                     <Text style={STYLES.chartMeta}>
-                        {LL.encounterDetail.pitchSummary({
+                        {LL.encounterScreen.pitchSummary({
                             median: DecimalLabel.format(voice.pitch.getMedian(), locale),
                         })}
                     </Text>
@@ -163,38 +163,38 @@ export function EncounterVoiceTab({ voice }: Props): React.JSX.Element {
                     scaleMin={voice.pitch.scaleMin}
                     scaleMax={voice.pitch.scaleMax}
                     height={96}
-                    label={LL.encounterDetail.pitchTitle()}
+                    label={LL.encounterScreen.pitchTitle()}
                 />
                 <View style={STYLES.axis}>
-                    <Text style={STYLES.axisText}>{LL.encounterDetail.axisStart()}</Text>
+                    <Text style={STYLES.axisText}>{LL.encounterScreen.axisStart()}</Text>
                     <Text style={STYLES.axisText}>
-                        {LL.encounterDetail.axisMinutes({ minutes: Math.round(voice.durationMinutes / 2) })}
+                        {LL.encounterScreen.axisMinutes({ minutes: Math.round(voice.durationMinutes / 2) })}
                     </Text>
                     <Text style={STYLES.axisText}>
-                        {LL.encounterDetail.axisMinutes({ minutes: voice.durationMinutes })}
+                        {LL.encounterScreen.axisMinutes({ minutes: voice.durationMinutes })}
                     </Text>
                 </View>
             </Panel>
             <Panel>
                 <View style={STYLES.chartHead}>
-                    <Text style={STYLES.cardTitle}>{LL.encounterDetail.paceTitle()}</Text>
-                    <Text style={STYLES.chartMeta}>{LL.encounterDetail.unitWordsPerMinute()}</Text>
+                    <Text style={STYLES.cardTitle}>{LL.encounterScreen.paceTitle()}</Text>
+                    <Text style={STYLES.chartMeta}>{LL.encounterScreen.unitWordsPerMinute()}</Text>
                 </View>
                 <BarChart
                     values={voice.pace.values}
                     scaleMax={voice.pace.scaleMax}
                     height={56}
                     highlightBelow={EncounterVoice.SLOW_PACE_BELOW}
-                    label={LL.encounterDetail.paceTitle()}
+                    label={LL.encounterScreen.paceTitle()}
                 />
                 <Text style={STYLES.footnote}>
-                    {LL.encounterDetail.paceFootnote({ threshold: EncounterVoice.SLOW_PACE_BELOW })}
+                    {LL.encounterScreen.paceFootnote({ threshold: EncounterVoice.SLOW_PACE_BELOW })}
                 </Text>
             </Panel>
             <Panel>
                 <View style={STYLES.chartHead}>
-                    <Text style={STYLES.cardTitle}>{LL.encounterDetail.intensityTitle()}</Text>
-                    <Text style={STYLES.chartMeta}>{LL.encounterDetail.intensityUnit()}</Text>
+                    <Text style={STYLES.cardTitle}>{LL.encounterScreen.intensityTitle()}</Text>
+                    <Text style={STYLES.chartMeta}>{LL.encounterScreen.intensityUnit()}</Text>
                 </View>
                 <LineChart
                     values={voice.intensity.values}
@@ -203,23 +203,23 @@ export function EncounterVoiceTab({ voice }: Props): React.JSX.Element {
                     height={44}
                     color={PaperInk.INK}
                     strokeWidth={1.6}
-                    label={LL.encounterDetail.intensityTitle()}
+                    label={LL.encounterScreen.intensityTitle()}
                 />
             </Panel>
 
             <View style={STYLES.quality} accessibilityRole="button">
                 <View style={STYLES.qualityText}>
-                    <Text style={STYLES.cardTitle}>{LL.encounterDetail.voiceQuality()}</Text>
-                    <Text style={STYLES.footnote}>{LL.encounterDetail.voiceQualityDetail()}</Text>
+                    <Text style={STYLES.cardTitle}>{LL.encounterScreen.voiceQuality()}</Text>
+                    <Text style={STYLES.footnote}>{LL.encounterScreen.voiceQualityDetail()}</Text>
                 </View>
                 <ChevronRight size={18} color={PaperInk.CHEVRON} strokeWidth={2.4} />
             </View>
 
             <View style={STYLES.legend}>
-                <Text style={STYLES.footnote}>{LL.encounterDetail.legendBand()}</Text>
-                <Text style={STYLES.footnote}>{LL.encounterDetail.legendRecent()}</Text>
-                <Text style={STYLES.footnote}>{LL.encounterDetail.legendLevel()}</Text>
-                <Text style={STYLES.footnote}>{LL.encounterDetail.legendNeutral()}</Text>
+                <Text style={STYLES.footnote}>{LL.encounterScreen.legendBand()}</Text>
+                <Text style={STYLES.footnote}>{LL.encounterScreen.legendRecent()}</Text>
+                <Text style={STYLES.footnote}>{LL.encounterScreen.legendLevel()}</Text>
+                <Text style={STYLES.footnote}>{LL.encounterScreen.legendNeutral()}</Text>
             </View>
         </View>
     );

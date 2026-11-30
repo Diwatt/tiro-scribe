@@ -9,14 +9,14 @@ const LL = new Proxy(
 
 describe('VoiceMeasureWording', () => {
     it.each(Object.values(VoiceMeasureGroup))('names the %s group', (group) => {
-        expect(VoiceMeasureWording.groupName(LL, group)).toMatch(/^encounterDetail\.group/);
+        expect(VoiceMeasureWording.groupName(LL, group)).toMatch(/^encounterScreen\.group/);
     });
 
     it.each(Object.values(VoiceMeasureKind))('names the %s measure', (kind) => {
-        expect(VoiceMeasureWording.measureName(LL, kind)).toMatch(/^encounterDetail\./);
+        expect(VoiceMeasureWording.measureName(LL, kind)).toMatch(/^encounterScreen\./);
     });
 
     it.each(Object.values(VoiceMeasureKind))('gives a unit to the %s measure', (kind) => {
-        expect(VoiceMeasureWording.unit(LL, kind)).toMatch(/^encounterDetail\.unit/);
+        expect(VoiceMeasureWording.unit(LL, kind)).toMatch(/^encounterScreen\.unit/);
     });
 });

@@ -27,19 +27,19 @@ export function EncounterTranscriptTab({ lines, timeline }: Props): React.JSX.El
         const seconds = DecimalLabel.formatSeconds(cue.durationMs, locale);
         switch (cue.kind) {
             case TurnCueKind.Overlap:
-                return LL.encounterDetail.overlap({ seconds });
+                return LL.encounterScreen.overlap({ seconds });
             case TurnCueKind.Silence:
-                return LL.encounterDetail.silence({ seconds });
+                return LL.encounterScreen.silence({ seconds });
             case TurnCueKind.ResponseDelay:
-                return LL.encounterDetail.responseDelay({ seconds });
+                return LL.encounterScreen.responseDelay({ seconds });
         }
     };
 
     return (
         <View style={STYLES.list}>
             <SpeakerTimelineBar timeline={timeline} />
-            <Text style={STYLES.note}>{LL.encounterDetail.timingNote()}</Text>
-            {lines.length === 0 ? <Text style={STYLES.empty}>{LL.encounterDetail.noSpeechDetected()}</Text> : null}
+            <Text style={STYLES.note}>{LL.encounterScreen.timingNote()}</Text>
+            {lines.length === 0 ? <Text style={STYLES.empty}>{LL.encounterScreen.noSpeechDetected()}</Text> : null}
             {lines.map((line, index) => {
                 const { cue, pace, isInterrupted } = line.timing;
 
@@ -82,8 +82,8 @@ function TurnAccessory({ isUncertain, pace }: TurnAccessoryProps): React.JSX.Ele
         pace === null
             ? null
             : pace.kind === PaceKind.Fast
-              ? LL.encounterDetail.paceFast({ rate: pace.wordsPerMinute })
-              : LL.encounterDetail.paceSlow({ rate: pace.wordsPerMinute });
+              ? LL.encounterScreen.paceFast({ rate: pace.wordsPerMinute })
+              : LL.encounterScreen.paceSlow({ rate: pace.wordsPerMinute });
     if (doubtMark === null && paceLabel === null) {
         return null;
     }
@@ -112,10 +112,10 @@ function TurnSegments({ segments, isInterrupted }: TurnSegmentsProps): React.JSX
                     <PauseMark
                         // biome-ignore lint/suspicious/noArrayIndexKey: segments keep their reading order
                         key={segmentIndex}
-                        label={LL.encounterDetail.pauseShort({
+                        label={LL.encounterScreen.pauseShort({
                             seconds: DecimalLabel.formatSeconds(segment.durationMs, locale),
                         })}
-                        accessibilityLabel={LL.encounterDetail.pauseLong({
+                        accessibilityLabel={LL.encounterScreen.pauseLong({
                             seconds: DecimalLabel.formatSeconds(segment.durationMs, locale),
                         })}
                     />

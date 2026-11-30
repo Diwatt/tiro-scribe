@@ -844,7 +844,7 @@ type RootTranslation = {
         /** Your voice print never leaves this phone */
         footnote: string;
     };
-    encounterDetail: {
+    encounterScreen: {
         /** Subject */
         defaultPatientName: string;
         /**
@@ -1864,7 +1864,7 @@ export type TranslationFunctions = {
         /** Your voice print never leaves this phone */
         footnote: () => LocalizedString;
     };
-    encounterDetail: {
+    encounterScreen: {
         defaultPatientName: () => LocalizedString;
         durationMinutes: (arg: { nb: unknown }) => LocalizedString;
         talkSection: () => LocalizedString;
