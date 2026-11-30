@@ -25,7 +25,18 @@ export enum VaultBootRoute {
     Recovery = 'recovery',
 }
 
+/** The two shapes an orphaned vault takes at boot: classified so the reset
+ * journey (log and recovery screen) names which one it stands in. */
+export enum VaultOrphanState {
+    /** Database without its keyfile: onboarding was killed before finalize. */
+    SetupInterrupted = 'setup_interrupted',
+    /** Keyfile without its database. */
+    KeyfileOrphan = 'keyfile_orphan',
+}
+
 export class VaultGate {
+    private orphanState: VaultOrphanState | null = null;
+
     public constructor(
         private readonly keyfile: DatabaseKeyfile,
         private readonly appConfig: AppConfig,
@@ -37,12 +48,23 @@ export class VaultGate {
         const hasKeyfile = await this.keyfile.exists();
         const hasDatabase = await SqlCipherConnection.exists(this.appConfig.databaseName);
         if (hasKeyfile !== hasDatabase) {
-            this.logger.debug('[VaultGate] orphaned vault state detected', { hasKeyfile, hasDatabase });
+            this.orphanState = hasDatabase ? VaultOrphanState.SetupInterrupted : VaultOrphanState.KeyfileOrphan;
+            this.logger.debug('[VaultGate] orphaned vault state detected', {
+                orphan: this.orphanState,
+                hasKeyfile,
+                hasDatabase,
+            });
 
             return VaultBootRoute.Recovery;
         }
+        this.orphanState = null;
 
         return hasKeyfile ? VaultBootRoute.Unlock : VaultBootRoute.FirstInstall;
+    }
+
+    /** The classified orphan of the last getBootRoute(), null on a coherent vault. */
+    public getOrphanState(): VaultOrphanState | null {
+        return this.orphanState;
     }
 
     /** First install: creates the vault — a RAM-held dbKey and a freshly opened
