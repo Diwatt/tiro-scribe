@@ -180,6 +180,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         encounter: Encounter,
         modelName: string,
         modelVersion: string,
+        modelFileChecksum: string,
         segmentIndex: number,
         turns: SpeechTurn[],
     ): Promise<void> {
@@ -193,10 +194,12 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
                     encounterId: encounter.getUuid(),
                     modelName,
                     modelVersion,
+                    modelFileChecksum,
                     speechTurns: [],
                 });
             row.setModelName(modelName);
             row.setModelVersion(modelVersion);
+            row.setModelFileChecksum(modelFileChecksum);
             row.replaceSegmentTurns(segmentIndex, turns);
             entityManager.persist(row);
             await entityManager.flush();

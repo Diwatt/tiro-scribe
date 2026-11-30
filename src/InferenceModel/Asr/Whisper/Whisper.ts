@@ -1,9 +1,9 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { AsrException, ModelUnavailableException } from '@/Exception';
 import { AbstractInferenceModel } from '../../AbstractInferenceModel';
+import type { ExecuTorchRuntime } from '../../ExecuTorch';
 import type { Downloader } from '../../Installation/Downloader';
 import type { InferenceModelFileRole } from '../../Installation/ModelArtifactStorage';
-import type { ExecuTorchRuntime } from '../../ExecuTorch';
 import type { AsrEngine } from '../AsrEngine';
 import { AsrEngineIdentity } from '../Contract/AsrEngineIdentity';
 import type { AsrEngineSpec } from '../Contract/AsrEngineSpec';
@@ -32,11 +32,7 @@ export class Whisper extends AbstractInferenceModel implements AsrEngine {
 
     private engine: WhisperEngine | null = null;
 
-    public constructor(
-        downloader: Downloader,
-        executorch: ExecuTorchRuntime,
-        logger: AppLogger,
-    ) {
+    public constructor(downloader: Downloader, executorch: ExecuTorchRuntime, logger: AppLogger) {
         super(Whisper.CAPABILITY, downloader, executorch, logger);
     }
 
@@ -71,19 +67,23 @@ export class Whisper extends AbstractInferenceModel implements AsrEngine {
         const encoderPath = await this.getProgramPath(Whisper.ENCODER_ROLE);
         const statePath = await this.getProgramPath(Whisper.DECODER_ROLE);
         const vocab = Whisper.parseAsset(await this.bundle.readText(Whisper.TOKENIZER_ROLE, 'vocab'), 'vocab.json');
-        const addedTokens = Whisper.parseAsset(await this.bundle.readText(Whisper.ADDED_TOKENS_ROLE, 'added tokens'), 'added_tokens.json');
+        const addedTokens = Whisper.parseAsset(
+            await this.bundle.readText(Whisper.ADDED_TOKENS_ROLE, 'added tokens'),
+            'added_tokens.json',
+        );
         const generationConfig = Whisper.parseAsset(
             await this.bundle.readText(Whisper.GENERATION_CONFIG_ROLE, 'generation config'),
             'generation_config.json',
         );
         const config = await this.downloader.getConfig(Whisper.CAPABILITY);
+        const identity = AsrEngineIdentity.fromConfig(config);
         const { ReactNativeExecuTorchBackend } = await import('../../ExecuTorch/ReactNativeExecuTorchBackend');
 
         this.engine = new WhisperEngine(
             new WhisperModel(new ReactNativeExecuTorchBackend()),
             WhisperTokenDecoder.fromAssets(vocab, addedTokens),
             WhisperModelSettings.fromAssets(generationConfig, addedTokens),
-            new AsrEngineIdentity(config.id, config.version),
+            identity,
             encoderPath,
             statePath,
         );
@@ -106,7 +106,9 @@ export class Whisper extends AbstractInferenceModel implements AsrEngine {
         try {
             return JSON.parse(text);
         } catch (error: unknown) {
-            throw new AsrException(`The installed ${fileName} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+            throw new AsrException(
+                `The installed ${fileName} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+            );
         }
     }
 
