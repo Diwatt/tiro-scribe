@@ -1,4 +1,4 @@
-/** What the voice calibration step currently shows. */
+/** What the voice calibration UI currently shows (onboarding step and settings page). */
 export enum CalibrationStatus {
     Downloading = 'downloading',
     NeedsPermission = 'needsPermission',

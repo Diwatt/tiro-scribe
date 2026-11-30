@@ -1,8 +1,8 @@
 import { observer } from '@legendapp/state/react';
 import type React from 'react';
 import { Container } from '@/Core/Container';
-import { CalibrationStatus } from '@/Screen/Display';
 import { VoiceStepScreen } from '@/Screen/Start/VoiceStepScreen';
+import { CalibrationStatus } from '@/State/Onboarding/CalibrationStatus';
 import { OnboardingState } from '@/State/Onboarding/OnboardingState';
 import { NotificationPermissionCard } from './NotificationPermissionCard';
 
@@ -16,17 +16,7 @@ export const StepVoice = observer(function StepVoice({ step, total }: Props): Re
     const onboarding = Container.get(OnboardingState);
     const voice = onboarding.voice;
     const notificationPermission = onboarding.notificationPermission;
-    const phase = voice.calibrationPhase.get();
-    const isBusy = voice.isBusy.get();
-    const status = voice.isSpeakerModelDownloading.get()
-        ? CalibrationStatus.Downloading
-        : !voice.hasPermission.get()
-          ? CalibrationStatus.NeedsPermission
-          : isBusy && phase === 'recording'
-            ? CalibrationStatus.Recording
-            : isBusy
-              ? CalibrationStatus.Processing
-              : CalibrationStatus.Ready;
+    const status = voice.getCalibrationStatus();
     // the notification card waits for the microphone answer and steps aside
     // while the calibration runs - the system dialog would sit over the recording
     const isNotificationCardVisible =

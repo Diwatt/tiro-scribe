@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Notice, Panel, PillButton } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import { CalibrationStatus } from '@/Screen/Display';
+import { CalibrationStatus } from '@/State/Onboarding/CalibrationStatus';
 import { FontFamily } from '@/theme/FontFamily';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';

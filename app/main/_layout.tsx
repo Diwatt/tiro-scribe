@@ -23,6 +23,7 @@ export default function MainLayout(): React.JSX.Element {
                     animation: 'fade',
                 }}
             />
+            <Stack.Screen name="settings-voice" />
         </Stack>
     );
 }

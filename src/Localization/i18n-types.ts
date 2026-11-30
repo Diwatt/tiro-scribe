@@ -734,6 +734,12 @@ type RootTranslation = {
         /** Tiro {version} · free, serverless. Nothing you record leaves this phone. */
         footer: RequiredParams<'version'>;
     };
+    voicePage: {
+        /** Record a few seconds of your voice: Tiro updates the voice print that tells your voice apart from your patients'. */
+        detail: string;
+        /** Voice recalibrated. Upcoming encounters will use the new print. */
+        done: string;
+    };
     profilePage: {
         /** Your profile */
         title: string;
@@ -1747,6 +1753,12 @@ export type TranslationFunctions = {
         about: () => LocalizedString;
         /** Tiro {version} · free, serverless. Nothing you record leaves this phone. */
         footer: (arg: { version: unknown }) => LocalizedString;
+    };
+    voicePage: {
+        /** Record a few seconds of your voice: Tiro updates the voice print that tells your voice apart from your patients'. */
+        detail: () => LocalizedString;
+        /** Voice recalibrated. Upcoming encounters will use the new print. */
+        done: () => LocalizedString;
     };
     profilePage: {
         /** Your profile */

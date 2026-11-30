@@ -26,6 +26,7 @@ export function SettingsScreen(): React.JSX.Element {
             storageValue=""
             processingValue=""
             version={Constants.expoConfig?.version ?? ''}
+            onVoice={() => router.push('/main/settings-voice')}
             onAbout={handleAbout}
         />
     );

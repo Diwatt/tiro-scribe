@@ -12,6 +12,7 @@ import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { EventLoop } from '@/Util/EventLoop';
 import { AbstractState } from './AbstractState';
+import { CalibrationStatus } from './CalibrationStatus';
 import type { PendingTherapistProvider } from './OnboardingStep';
 import { SpeakerModelPreparation } from './SpeakerModelPreparation';
 import { VoiceCalibrationWording } from './VoiceCalibrationWording';
@@ -22,10 +23,12 @@ export class VoiceState extends AbstractState {
     public readonly isSpeakerModelDownloading = observable<boolean>(false);
     public readonly isSpeakerModelReady = observable<boolean>(false);
     public readonly speakerModelProgress = observable<number>(0);
+    public readonly isCalibrated = observable<boolean>(false);
 
     private readonly speakerModelPreparation: SpeakerModelPreparation;
     private pendingTherapistProvider: PendingTherapistProvider | null = null;
     private onCalibrationSuccess?: () => void;
+    private calibrationPersistence: ((therapist: Therapist) => Promise<void> | void) | null = null;
 
     public constructor(
         logger: AppLogger,
@@ -57,6 +60,12 @@ export class VoiceState extends AbstractState {
         this.onCalibrationSuccess = handler;
     }
 
+    /** Settings reuse: persists the calibrated row immediately. Onboarding
+     * keeps its own end-of-flow persistence and never sets this. */
+    public setCalibrationPersistence(persistence: ((therapist: Therapist) => Promise<void> | void) | null): void {
+        this.calibrationPersistence = persistence;
+    }
+
     public async calibrateVoice(): Promise<void> {
         this.logger.debug('[VoiceState] calibrateVoice', {
             hasPendingTherapist: this.pendingTherapistProvider?.getPendingTherapist() != null,
@@ -72,6 +81,7 @@ export class VoiceState extends AbstractState {
         }
 
         this.error.set(undefined);
+        this.isCalibrated.set(false);
         try {
             await this.runAsyncAction(async () => {
                 const therapist = this.pendingTherapistProvider?.getPendingTherapist();
@@ -82,6 +92,7 @@ export class VoiceState extends AbstractState {
                 await this.calibrate(therapist);
                 this.onCalibrationSuccess?.();
             });
+            this.isCalibrated.set(true);
         } catch (error: unknown) {
             this.logCalibrationFailure(error);
             this.error.set(VoiceCalibrationWording.messageOf(this.localization, error));
@@ -130,6 +141,23 @@ export class VoiceState extends AbstractState {
         }
     }
 
+    /** Derived display status; reactive as long as read inside an observer render. */
+    public getCalibrationStatus(): CalibrationStatus {
+        if (this.isSpeakerModelDownloading.get()) {
+            return CalibrationStatus.Downloading;
+        }
+        if (!this.hasPermission.get()) {
+            return CalibrationStatus.NeedsPermission;
+        }
+        if (!this.isBusy.get()) {
+            return CalibrationStatus.Ready;
+        }
+
+        return this.calibrationPhase.get() === 'recording'
+            ? CalibrationStatus.Recording
+            : CalibrationStatus.Processing;
+    }
+
     public reset(): void {
         super.reset();
         this.speakerModelPreparation.cancel();
@@ -139,6 +167,7 @@ export class VoiceState extends AbstractState {
         this.isSpeakerModelDownloading.set(false);
         this.isSpeakerModelReady.set(false);
         this.speakerModelProgress.set(0);
+        this.isCalibrated.set(false);
     }
 
     /** The calibration sequence itself: vault key, voice capture, projected
@@ -158,6 +187,7 @@ export class VoiceState extends AbstractState {
         this.logger.debug('[VoiceState] generateBiocode', { therapistUuid: therapist.uuid });
         const biocode = await this.voiceCalibrator.generateBiocode(masterKey, pcm);
         therapist.biocode = biocode.projectedVector;
+        await this.calibrationPersistence?.(therapist);
     }
 
     private logCalibrationFailure(error: unknown): void {
