@@ -3,7 +3,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
 import { DatabaseKeyEncryption, DatabaseKeyfile } from '@/Security';
-import { AppStartup, StartupState } from '@/State/AppStartup';
+import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { UnlockState } from '@/State/Start/UnlockState';
 import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
 

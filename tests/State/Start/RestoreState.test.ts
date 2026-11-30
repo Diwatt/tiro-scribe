@@ -9,7 +9,7 @@ import { Localization } from '@/Localization';
 import { TherapistRepository } from '@/Repository';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import { TherapistAccount } from '@/Security/TherapistAccount';
-import { AppStartup } from '@/State/AppStartup';
+import { AppStartup } from '@/State/Start/AppStartup';
 
 jest.mock('@/Core/Container', () => ({
     Container: { get: jest.fn(), register: jest.fn() },

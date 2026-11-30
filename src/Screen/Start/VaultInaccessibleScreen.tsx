@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { PillButton, ScreenFrame, TiroMark } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { AppStartup, StartupState } from '@/State/AppStartup';
+import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 
