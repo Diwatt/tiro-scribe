@@ -153,7 +153,7 @@ describe('UnlockState', () => {
             expect(mockRouter.replace).toHaveBeenCalledWith('/main');
         });
 
-        it('routes to onboarding when no session exists after unlock', async () => {
+        it('routes to restore when the unlocked vault carries no therapist, never a second onboarding', async () => {
             mockKeyfile.read = jest.fn().mockResolvedValue(content);
             mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
             mockOrchestrator.run = jest.fn().mockImplementation(async () => {
@@ -162,7 +162,31 @@ describe('UnlockState', () => {
 
             await unlockState.unlock();
 
-            expect(mockRouter.replace).toHaveBeenCalledWith('/onboarding');
+            expect(mockRouter.replace).toHaveBeenCalledWith('/restore');
+        });
+
+        it('routes to restore when the master key is missing after unlock', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            mockOrchestrator.run = jest.fn().mockImplementation(async () => {
+                (mockOrchestrator.stateObservable.get as jest.Mock).mockReturnValue(StartupState.Restore);
+            });
+
+            await unlockState.unlock();
+
+            expect(mockRouter.replace).toHaveBeenCalledWith('/restore');
+        });
+
+        it('routes to vault-inaccessible when the keychain is unreadable after unlock', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            mockOrchestrator.run = jest.fn().mockImplementation(async () => {
+                (mockOrchestrator.stateObservable.get as jest.Mock).mockReturnValue(StartupState.VaultInaccessible);
+            });
+
+            await unlockState.unlock();
+
+            expect(mockRouter.replace).toHaveBeenCalledWith('/vault-inaccessible');
         });
 
         it('toggles isBusy while unlocking', async () => {
