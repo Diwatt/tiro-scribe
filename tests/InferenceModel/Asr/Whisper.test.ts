@@ -95,7 +95,7 @@ describe('Whisper', () => {
             expect.anything(),
             expect.anything(),
             expect.anything(),
-            new AsrEngineIdentity('asr-whisper-large-v3-turbo-int8', '8da8w-v2'),
+            AsrEngineIdentity.fromConfig(CATALOGUE_CONFIG),
             '/bundle/encode.pte',
             '/bundle/state.pte',
         );

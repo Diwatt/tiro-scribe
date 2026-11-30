@@ -1,6 +1,6 @@
 /**
  * Transcription entity: list of speechTurns (raw ASR output) and model metadata per encounter.
- * Only speechTurns (SpeechTurn[]) and modelName, modelVersion; no server-side analysis.
+ * Only speechTurns (SpeechTurn[]) and modelName, modelVersion, modelFileChecksum; no server-side analysis.
  * Time coherence: SpeechTurn.startTime and endTime are in milliseconds from recording start (same time base as ProsodyMetrics VoiceFrame and Encounter.totalDuration).
  * One-to-one with Encounter; cascade delete when encounter is removed.
  */
@@ -27,6 +27,9 @@ const TranscriptionSchema = defineEntity({
         modelName: p.string().length(64).default(''),
         /** ASR model version (e.g. 3.1). */
         modelVersion: p.string().length(16).default(''),
+        /** Combined checksum of the bundle files the catalogue declared for the ASR model
+            (sha256 of the sorted per-file digests; trace only, never an invalidation key). */
+        modelFileChecksum: p.string().length(64).default(''),
         /** Time-series of speechTurns (raw Whisper/ASR output). */
         speechTurns: p.json<SpeechTurn[]>().onCreate(() => []),
     },
@@ -39,11 +42,16 @@ export class Transcription extends TranscriptionSchema.class {
         this.encounterId = data.encounterId ?? '';
         this.modelName = data.modelName ?? '';
         this.modelVersion = data.modelVersion ?? '';
+        this.modelFileChecksum = data.modelFileChecksum ?? '';
         this.speechTurns = data.speechTurns ?? [];
     }
 
     public getEncounterId(): string {
         return this.encounterId;
+    }
+
+    public getModelFileChecksum(): string {
+        return this.modelFileChecksum;
     }
 
     public getModelName(): string {
@@ -112,6 +120,10 @@ export class Transcription extends TranscriptionSchema.class {
 
     public setEncounterId(value: string): void {
         this.encounterId = value;
+    }
+
+    public setModelFileChecksum(value: string): void {
+        this.modelFileChecksum = value;
     }
 
     public setModelName(value: string): void {
