@@ -10,7 +10,8 @@ import { TherapistSeeder } from '../Seed/TherapistSeeder';
 
 /** ViewModel of the Psy tab: enroll the dev therapist from a time range of a recording. */
 export class TherapistEnrollmentState {
-    private static readonly DEV_ACCOUNT: CreateTherapistInput = {
+    /** The dev therapist every enrollment-based bench seeds: shared by the Psy tab and the benches. */
+    public static readonly DEV_ACCOUNT: CreateTherapistInput = {
         email: 'dev@tiro-scribe.local',
         password: 'dev-password-123',
         defaultLanguageTag: 'fr',

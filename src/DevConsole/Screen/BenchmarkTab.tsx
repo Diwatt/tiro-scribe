@@ -1,9 +1,15 @@
 import { observer } from '@legendapp/state/react';
 import React from 'react';
 import { Container } from '@/Core/Container';
+import { SpeakerCalibrationState } from '../State/SpeakerCalibrationState';
+import { SpectrogramParityState } from '../State/SpectrogramParityState';
+import { TwoVoiceDiarizationState } from '../State/TwoVoiceDiarizationState';
 import { VadPitchSmokeState } from '../State/VadPitchSmokeState';
 import { WhisperFreeDecodeState } from '../State/WhisperFreeDecodeState';
 import { WhisperTeacherForcingState } from '../State/WhisperTeacherForcingState';
+import { SpeakerCalibrationCard } from './SpeakerCalibrationCard';
+import { SpectrogramParityCard } from './SpectrogramParityCard';
+import { TwoVoiceDiarizationCard } from './TwoVoiceDiarizationCard';
 import { VadPitchSmokeCard } from './VadPitchSmokeCard';
 import { WhisperFreeDecodeCard } from './WhisperFreeDecodeCard';
 import { WhisperTeacherForcingCard } from './WhisperTeacherForcingCard';
@@ -17,10 +23,16 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
     const vadPitchSmoke = Container.get(VadPitchSmokeState);
     const whisperTeacherForcing = Container.get(WhisperTeacherForcingState);
     const whisperFreeDecode = Container.get(WhisperFreeDecodeState);
+    const twoVoiceDiarization = Container.get(TwoVoiceDiarizationState);
+    const speakerCalibration = Container.get(SpeakerCalibrationState);
+    const spectrogramParity = Container.get(SpectrogramParityState);
 
     const smokeSnapshot = vadPitchSmoke.state$.get();
     const teacherForcingSnapshot = whisperTeacherForcing.state$.get();
     const freeDecodeSnapshot = whisperFreeDecode.state$.get();
+    const twoVoiceSnapshot = twoVoiceDiarization.state$.get();
+    const calibrationSnapshot = speakerCalibration.state$.get();
+    const paritySnapshot = spectrogramParity.state$.get();
 
     // Stable references: the autorun effects below depend on these callbacks.
     const runVadPitchSmoke = React.useCallback((): void => {
@@ -63,6 +75,49 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
                 error={smokeSnapshot.error}
                 onWavPathChange={(path) => vadPitchSmoke.setVoiceWavPath(path)}
                 onRun={runVadPitchSmoke}
+            />
+
+            <TwoVoiceDiarizationCard
+                enrollmentStartMs={twoVoiceDiarization.enrollmentStartMs.get()}
+                enrollmentEndMs={twoVoiceDiarization.enrollmentEndMs.get()}
+                isLoading={twoVoiceSnapshot.isLoading}
+                checks={twoVoiceSnapshot.checks}
+                verdict={twoVoiceSnapshot.getVerdict()}
+                error={twoVoiceSnapshot.error}
+                onEnrollmentStartChange={(input) => twoVoiceDiarization.setEnrollmentStartMs(input)}
+                onEnrollmentEndChange={(input) => twoVoiceDiarization.setEnrollmentEndMs(input)}
+                onRun={() => {
+                    twoVoiceDiarization.runWithFormValues().catch(() => undefined);
+                }}
+            />
+
+            <SpeakerCalibrationCard
+                therapistStartMs={speakerCalibration.therapistStartMs.get()}
+                therapistEndMs={speakerCalibration.therapistEndMs.get()}
+                patientStartMs={speakerCalibration.patientStartMs.get()}
+                patientEndMs={speakerCalibration.patientEndMs.get()}
+                isLoading={calibrationSnapshot.isLoading}
+                checks={calibrationSnapshot.checks}
+                verdict={calibrationSnapshot.getVerdict()}
+                error={calibrationSnapshot.error}
+                onTherapistStartChange={(input) => speakerCalibration.setTherapistStartMs(input)}
+                onTherapistEndChange={(input) => speakerCalibration.setTherapistEndMs(input)}
+                onPatientStartChange={(input) => speakerCalibration.setPatientStartMs(input)}
+                onPatientEndChange={(input) => speakerCalibration.setPatientEndMs(input)}
+                onRun={() => {
+                    speakerCalibration.runWithFormValues().catch(() => undefined);
+                }}
+            />
+
+            <SpectrogramParityCard
+                isLoading={paritySnapshot.isLoading}
+                checks={paritySnapshot.checks}
+                verdict={paritySnapshot.getVerdict()}
+                error={paritySnapshot.error}
+                result={spectrogramParity.parityResult.get()}
+                onRun={() => {
+                    spectrogramParity.runWithDefaultFiles().catch(() => undefined);
+                }}
             />
         </>
     );
