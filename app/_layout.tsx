@@ -24,18 +24,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppErrorBoundary } from '@/Components/AppErrorBoundary';
 import { AppToast } from '@/Components/AppToast';
 import ObservedGlobalActivityBar from '@/Components/GlobalActivityBar';
-import { ServicesProvider } from '@/Context/ServicesProvider';
 import { initAppLocale } from '@/Localization';
 import { APP_THEME } from '@/theme/AppTheme';
 import DevOverlayGate from './dev-overlay';
 
 const queryClient = new QueryClient();
-
-const services = {
-    speakerProcessor: null,
-    anonymizerService: null,
-    audioProcessingService: null,
-};
 
 export default function RootLayout(): React.JSX.Element {
     useEffect(() => {
@@ -48,17 +41,15 @@ export default function RootLayout(): React.JSX.Element {
                 <SafeAreaProvider>
                     <QueryClientProvider client={queryClient}>
                         <PaperProvider theme={APP_THEME}>
-                            <ServicesProvider services={services}>
-                                <View style={{ flex: 1 }}>
-                                    <Slot />
-                                    <ObservedGlobalActivityBar />
-                                    {/* SAFETY: in release bundling metro.config.js resolves
-                                     * the gate to an empty module, so the default
-                                     * export is undefined and nothing renders. */}
-                                    {DevOverlayGate != null && <DevOverlayGate />}
-                                </View>
-                                <AppToast />
-                            </ServicesProvider>
+                            <View style={{ flex: 1 }}>
+                                <Slot />
+                                <ObservedGlobalActivityBar />
+                                {/* SAFETY: in release bundling metro.config.js resolves
+                                 * the gate to an empty module, so the default
+                                 * export is undefined and nothing renders. */}
+                                {DevOverlayGate != null && <DevOverlayGate />}
+                            </View>
+                            <AppToast />
                         </PaperProvider>
                     </QueryClientProvider>
                 </SafeAreaProvider>
