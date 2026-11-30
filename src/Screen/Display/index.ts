@@ -1,5 +1,4 @@
 export { AnalysisStage } from './AnalysisStage';
-export { CalibrationStatus } from './CalibrationStatus';
 export { DecimalLabel } from './DecimalLabel';
 export { DeviceRequirement } from './DeviceRequirement';
 export { EncounterPreview } from './EncounterPreview';
