@@ -6,8 +6,8 @@ import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry'
 import { Pitch, type PitchEstimate } from '@/InferenceModel/Pitch';
 import type { PitchConfig } from '@/InferenceModel/Pitch/PitchConfig';
 import { Vad } from '@/InferenceModel/Vad';
+import { BenchCheckSnapshot } from '../Data/BenchCheckSnapshot';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Data/SmokeCheck';
-import { VadPitchSmokeSnapshot } from '../Data/VadPitchSmokeSnapshot';
 import { BenchmarkException } from '../Exception/BenchmarkException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 
@@ -31,7 +31,7 @@ export class VadPitchSmokeState {
         [880, SmokeCheckId.PitchTone880],
     ]);
 
-    public readonly state$ = observable(new VadPitchSmokeSnapshot(VadPitchSmokeState.createPendingChecks()));
+    public readonly state$ = observable(new BenchCheckSnapshot(VadPitchSmokeState.createPendingChecks()));
     public readonly voiceWavPath$ = observable(
         `${Paths.document.uri.replace('file://', '')}${VadPitchSmokeState.DEFAULT_WAV_FILE_NAME}`,
     );
@@ -56,7 +56,7 @@ export class VadPitchSmokeState {
 
     /** @throws {BenchmarkException} When the voice audio is empty, after reporting it in the state. */
     public async run(voiceWavPath: string): Promise<void> {
-        this.state$.set(new VadPitchSmokeSnapshot(VadPitchSmokeState.createPendingChecks(), true));
+        this.state$.set(new BenchCheckSnapshot(VadPitchSmokeState.createPendingChecks(), true));
 
         try {
             const voiceSamples = await this.audioFileDecoder.decodeFile(voiceWavPath);
@@ -173,7 +173,9 @@ export class VadPitchSmokeState {
         isVoice: boolean,
     ): void {
         const mean = probabilities.reduce((total, value) => total + value, 0) / probabilities.length;
-        const threshold = isVoice ? VadPitchSmokeState.MIN_VOICE_PROBABILITY : VadPitchSmokeState.MAX_SILENCE_PROBABILITY;
+        const threshold = isVoice
+            ? VadPitchSmokeState.MIN_VOICE_PROBABILITY
+            : VadPitchSmokeState.MAX_SILENCE_PROBABILITY;
         const isPassed = isVoice ? mean > threshold : mean < threshold;
         this.completeCheck(
             checkId,
@@ -189,7 +191,12 @@ export class VadPitchSmokeState {
         this.updateCheck(checkId, SmokeCheckStatus.Running, '', null);
     }
 
-    private completeCheck(checkId: SmokeCheckId, isPassed: boolean, summary: string, failureReason: string | null): void {
+    private completeCheck(
+        checkId: SmokeCheckId,
+        isPassed: boolean,
+        summary: string,
+        failureReason: string | null,
+    ): void {
         this.updateCheck(checkId, isPassed ? SmokeCheckStatus.Passed : SmokeCheckStatus.Failed, summary, failureReason);
     }
 
@@ -223,7 +230,8 @@ export class VadPitchSmokeState {
     private static synthesizeTone(frequencyHz: number, sampleRateHz: number, nbSamples: number): Float32Array {
         const tone = new Float32Array(nbSamples);
         for (let index = 0; index < nbSamples; index += 1) {
-            tone[index] = VadPitchSmokeState.TONE_AMPLITUDE * Math.sin((2 * Math.PI * frequencyHz * index) / sampleRateHz);
+            tone[index] =
+                VadPitchSmokeState.TONE_AMPLITUDE * Math.sin((2 * Math.PI * frequencyHz * index) / sampleRateHz);
         }
 
         return tone;
