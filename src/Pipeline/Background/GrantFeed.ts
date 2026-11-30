@@ -10,8 +10,9 @@ import type { Release } from 'background-execution';
  * announcement model as ForegroundFeed.
  */
 export interface GrantFeed {
-    /** Subscribes to the grant-opened flip: the returned function unsubscribes. */
-    onGrantOpened(listener: () => void): () => void;
+    /** Subscribes to the grant-opened flip: the listener receives the source
+     * the window opened with; the returned function unsubscribes. */
+    onGrantOpened(listener: (source: string) => void): () => void;
 
     /** Subscribes to the grant-closing flip: the listener receives the release
      * the native side announced; the returned function unsubscribes. */
