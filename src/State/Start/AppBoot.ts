@@ -38,6 +38,10 @@ export class AppBoot {
         try {
             const destination = await this.resolveVaultDestination();
             if (destination != null) {
+                // the recovery screen names which orphan the reset stands in
+                if (destination === AppBootDestination.Recovery) {
+                    this.recoveryState.markOrphanState(this.vaultGate.getOrphanState());
+                }
                 return destination;
             }
 

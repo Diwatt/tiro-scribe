@@ -13,10 +13,16 @@ import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
 import { AppStartup, StartupState } from '@/State/AppStartup';
-import { VaultGate } from './VaultGate';
+import { VaultGate, VaultOrphanState } from './VaultGate';
 
 export class VaultRecoveryState extends AbstractState {
-    /** Raw failure detail carried from the gate (empty for the plain orphan case). */
+    private static readonly ORPHAN_DETAILS: Record<VaultOrphanState, string> = {
+        [VaultOrphanState.SetupInterrupted]: 'setup interrupted: the database exists without its keyfile',
+        [VaultOrphanState.KeyfileOrphan]: 'keyfile orphan: the keyfile exists without its database',
+    };
+
+    /** Raw failure detail carried from the gate: a boot failure message or the
+     * classified orphan state, shown on the recovery screen. */
     public readonly detail = observable<string>('');
 
     /** Two-step reset: the screen proposes, the user confirms, only then the vault is wiped. */
@@ -34,6 +40,16 @@ export class VaultRecoveryState extends AbstractState {
 
     public markBootAsFailed(detail: string): void {
         this.detail.set(detail);
+    }
+
+    /** Names the classified orphan the gate met at boot; null stays a no-op -
+     * the unlock-failure path carries its detail through markBootAsFailed. */
+    public markOrphanState(state: VaultOrphanState | null): void {
+        if (state === null) {
+            return;
+        }
+        this.detail.set(VaultRecoveryState.ORPHAN_DETAILS[state]);
+        this.logger.debug('[VaultRecoveryState] orphan state classified', { orphan: state });
     }
 
     /** Arms the destructive confirmation shown by the screen. */

@@ -2,7 +2,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
 import { AppStartup, StartupState } from '@/State/AppStartup';
-import { VaultGate } from '@/State/Start/VaultGate';
+import { VaultGate, VaultOrphanState } from '@/State/Start/VaultGate';
 import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
 
 jest.mock('@legendapp/state', () => jest.requireActual('../../stubs/LegendAppStateStub'));
@@ -70,6 +70,29 @@ describe(VaultRecoveryState, () => {
         recovery.markBootAsFailed('Database key does not match');
 
         expect(recovery.detail.get()).toBe('Database key does not match');
+    });
+
+    it('surfaces the classified setup-interrupted orphan on the detail', () => {
+        const recovery = create();
+        recovery.markOrphanState(VaultOrphanState.SetupInterrupted);
+
+        expect(recovery.detail.get()).toBe('setup interrupted: the database exists without its keyfile');
+        expect(mockLogger.debug).toHaveBeenCalled();
+    });
+
+    it('surfaces the classified keyfile orphan on the detail', () => {
+        const recovery = create();
+        recovery.markOrphanState(VaultOrphanState.KeyfileOrphan);
+
+        expect(recovery.detail.get()).toBe('keyfile orphan: the keyfile exists without its database');
+    });
+
+    it('keeps the detail untouched when no orphan was classified', () => {
+        const recovery = create();
+        recovery.markOrphanState(null);
+
+        expect(recovery.detail.get()).toBe('');
+        expect(mockLogger.debug).not.toHaveBeenCalled();
     });
 
     it('clears the detail on reset', () => {

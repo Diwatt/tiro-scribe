@@ -6,7 +6,7 @@ import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { VaultAlreadyPresentException } from '@/Exception';
 import { DatabaseKeyfile } from '@/Security';
 import { AppStartup } from '@/State/AppStartup';
-import { VaultBootRoute, VaultGate } from '@/State/Start/VaultGate';
+import { VaultBootRoute, VaultGate, VaultOrphanState } from '@/State/Start/VaultGate';
 
 jest.mock('@/Core/Container', () => ({
     Container: {
@@ -59,14 +59,27 @@ describe(VaultGate, () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(false);
             jest.mocked(SqlCipherConnection.exists).mockResolvedValue(true);
 
-            expect(await createGate().getBootRoute()).toBe(VaultBootRoute.Recovery);
+            const gate = createGate();
+            expect(await gate.getBootRoute()).toBe(VaultBootRoute.Recovery);
+            expect(gate.getOrphanState()).toBe(VaultOrphanState.SetupInterrupted);
         });
 
         it('routes to recovery for a keyfile without its database', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(true);
             jest.mocked(SqlCipherConnection.exists).mockResolvedValue(false);
 
-            expect(await createGate().getBootRoute()).toBe(VaultBootRoute.Recovery);
+            const gate = createGate();
+            expect(await gate.getBootRoute()).toBe(VaultBootRoute.Recovery);
+            expect(gate.getOrphanState()).toBe(VaultOrphanState.KeyfileOrphan);
+        });
+
+        it('reports no orphan state when the vault is coherent', async () => {
+            mockKeyfile.exists = jest.fn().mockResolvedValue(true);
+            jest.mocked(SqlCipherConnection.exists).mockResolvedValue(true);
+
+            const gate = createGate();
+            expect(await gate.getBootRoute()).toBe(VaultBootRoute.Unlock);
+            expect(gate.getOrphanState()).toBeNull();
         });
     });
 
