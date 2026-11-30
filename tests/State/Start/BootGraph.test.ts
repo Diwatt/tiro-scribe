@@ -1,6 +1,5 @@
 import { Container } from '@/Core/Container';
-import { AppStartup } from '@/State/AppStartup';
-import { AppBoot } from '@/State/Start/AppBoot';
+import { AppStartup } from '@/State/Start/AppStartup';
 import { Splash } from '@/State/Start/Splash';
 
 describe('Boot graph', () => {
@@ -12,11 +11,9 @@ describe('Boot graph', () => {
 
     it('resolves every service the gate screen loads while the database is still uninitialized', () => {
         const appStartup = Container.get(AppStartup);
-        const appBoot = Container.get(AppBoot);
         const splash = Container.get(Splash);
 
         expect(appStartup).toBeInstanceOf(AppStartup);
-        expect(appBoot).toBeInstanceOf(AppBoot);
         expect(splash).toBeInstanceOf(Splash);
     });
 

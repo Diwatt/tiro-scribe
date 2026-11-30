@@ -16,7 +16,7 @@ import { Localization } from '@/Localization';
 import { TherapistRepository } from '@/Repository';
 import { MasterKeyVault, RecoveryCode, TherapistAccount } from '@/Security';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
-import { AppStartup } from '@/State/AppStartup';
+import { AppStartup } from '@/State/Start/AppStartup';
 
 export class RestoreState extends AbstractState {
     public readonly recoveryCode = observable<string>('');

@@ -1,9 +1,7 @@
 /**
- * VaultGate – Returns the boot route from what is on disk (keyfile vs database
- * file) and owns the fresh-vault creation. A database without its keyfile
- * (setup killed mid-onboarding) or a keyfile without its database is an
- * orphan: it routes to the explicit recovery screen instead of failing the
- * boot on a wrong random key (cf. docs/AUTH_GATED_BOOT.md).
+ * VaultLifecycle – Owns the vault files' lifecycle on disk: classifies what
+ * lies there (coherent vault, one of the two orphans, nothing), creates the
+ * fresh vault, wipes an orphaned one (cf. docs/AUTH_GATED_BOOT.md).
  */
 
 import { AppConfig } from '@/Core/AppConfig';
@@ -14,70 +12,53 @@ import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { ENTITY_CLASSES } from '@/Entity';
 import { VaultAlreadyPresentException } from '@/Exception';
 import { Cryptography, DatabaseKeyfile } from '@/Security';
-import { AppStartup } from '@/State/AppStartup';
 
-export enum VaultBootRoute {
-    /** Keyfile and database present: normal auth-gated unlock. */
-    Unlock = 'unlock',
-    /** Nothing on disk: first install, a vault is created with a RAM-held key. */
-    FirstInstall = 'first_install',
-    /** Keyfile and database disagree: explicit recovery screen. */
-    Recovery = 'recovery',
-}
-
-/** The two shapes an orphaned vault takes at boot: classified so the reset
- * journey (log and recovery screen) names which one it stands in. */
-export enum VaultOrphanState {
+/** What the vault files look like on disk at classification time. */
+export enum VaultFileState {
+    /** Keyfile and database present and coherent: the vault awaits its unlock. */
+    Present = 'present',
+    /** Nothing on disk: first install territory. */
+    Absent = 'absent',
     /** Database without its keyfile: onboarding was killed before finalize. */
     SetupInterrupted = 'setup_interrupted',
     /** Keyfile without its database. */
     KeyfileOrphan = 'keyfile_orphan',
 }
 
-export class VaultGate {
-    private orphanState: VaultOrphanState | null = null;
-
+export class VaultLifecycle {
     public constructor(
         private readonly keyfile: DatabaseKeyfile,
         private readonly appConfig: AppConfig,
-        private readonly appStartup: AppStartup,
         private readonly logger: AppLogger,
     ) {}
 
-    public async getBootRoute(): Promise<VaultBootRoute> {
+    /** Reads the vault file state from disk: the keyfile and the database
+        file must coexist for the vault to be usable — either alone is an
+        orphan, neither means an empty disk. */
+    public async getFileState(): Promise<VaultFileState> {
         const hasKeyfile = await this.keyfile.exists();
         const hasDatabase = await SqlCipherConnection.exists(this.appConfig.databaseName);
         if (hasKeyfile !== hasDatabase) {
-            this.orphanState = hasDatabase ? VaultOrphanState.SetupInterrupted : VaultOrphanState.KeyfileOrphan;
-            this.logger.debug('[VaultGate] orphaned vault state detected', {
-                orphan: this.orphanState,
-                hasKeyfile,
-                hasDatabase,
-            });
+            const state = hasDatabase ? VaultFileState.SetupInterrupted : VaultFileState.KeyfileOrphan;
+            this.logger.debug('[VaultLifecycle] orphaned vault files detected', { state, hasKeyfile, hasDatabase });
 
-            return VaultBootRoute.Recovery;
+            return state;
         }
-        this.orphanState = null;
 
-        return hasKeyfile ? VaultBootRoute.Unlock : VaultBootRoute.FirstInstall;
-    }
-
-    /** The classified orphan of the last getBootRoute(), null on a coherent vault. */
-    public getOrphanState(): VaultOrphanState | null {
-        return this.orphanState;
+        return hasKeyfile ? VaultFileState.Present : VaultFileState.Absent;
     }
 
     /** First install: creates the vault — a RAM-held dbKey and a freshly opened
      * database. The keyfile itself is written atomically at onboarding finalize,
      * before any vault data is persisted — a kill before that point leaves an
-     * orphan, handled by the recovery route on the next boot. Refuses to run
-     * over existing vault files: a wipe is an explicit user action first
-     * (VaultRecoveryState.resetVaultFiles, after user confirmation). */
+     * orphan, handled by the recovery route on the next boot. The caller runs
+     * the startup session resolution right after. Refuses to run over existing
+     * vault files: a wipe is an explicit user action first
+     * (VaultRecoveryState.resetVault, after user confirmation). */
     public async createVault(): Promise<void> {
         await this.refuseExistingVaultFiles();
         const dbKey = Container.get(Cryptography).randomKey(32);
         await Database.initialize({ entities: ENTITY_CLASSES, dbKey });
-        await this.appStartup.run();
     }
 
     /** Recovery: removes the orphaned database (with WAL/SHM sidecars) and any
@@ -93,7 +74,10 @@ export class VaultGate {
         const hasKeyfile = await this.keyfile.exists();
         const hasDatabase = await SqlCipherConnection.exists(this.appConfig.databaseName);
         if (hasKeyfile || hasDatabase) {
-            this.logger.error('[VaultGate] refused to create a vault over existing files', { hasKeyfile, hasDatabase });
+            this.logger.error('[VaultLifecycle] refused to create a vault over existing files', {
+                hasKeyfile,
+                hasDatabase,
+            });
             throw new VaultAlreadyPresentException(
                 'A vault already exists on disk; wipe it explicitly (recovery reset) before creating a fresh one.',
                 { hasKeyfile, hasDatabase },
@@ -103,12 +87,7 @@ export class VaultGate {
 }
 
 Container.register(
-    VaultGate,
+    VaultLifecycle,
     () =>
-        new VaultGate(
-            Container.get(DatabaseKeyfile),
-            Container.get(AppConfig),
-            Container.get(AppStartup),
-            Container.get(AppLogger),
-        ),
+        new VaultLifecycle(Container.get(DatabaseKeyfile), Container.get(AppConfig), Container.get(AppLogger)),
 );

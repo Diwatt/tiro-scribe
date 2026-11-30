@@ -1,28 +1,30 @@
-/**
- * AppStartup – Hardware check → auth check → state for routing.
- * Singleton. Run run() on app mount. State is observable via state$.
- */
-
 import type { Observable } from '@legendapp/state';
 import { observable } from '@legendapp/state';
+import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { Database } from '@/Database/Database';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
+import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
+import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { ModelDownloadFailureMessage } from '@/InferenceModel/Installation/ModelDownloadFailureMessage';
 import { Localization } from '@/Localization';
 import { PipelineLifecycle, ProcessingKeepAlive } from '@/Pipeline';
+import { TherapistAccessStatus, TherapistRepository } from '@/Repository/TherapistRepository';
 import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
-import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
-import { DownloadState } from '../InferenceModel/Installation/DownloadState';
-import type { ModelDownload } from '../InferenceModel/Installation/ModelDownload';
-import { TherapistAccessStatus, TherapistRepository } from '../Repository/TherapistRepository';
-import { ActivityStatus } from './GlobalActivityStatus';
+import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
+import { VaultFileState, VaultLifecycle } from './VaultLifecycle';
+import { VaultRecoveryState } from './VaultRecoveryState';
 
 export enum StartupState {
     /** Initial state. */
     Booting = 'booting',
     /** Device incompatible. */
     HardwareRejected = 'hardware_rejected',
+    /** Vault files on disk: the user must unlock before anything else. */
+    Unlock = 'unlock',
+    /** The vault files disagree (orphan): the recovery screen takes over. */
+    Recovery = 'recovery',
     /** Device OK, no user/session. */
     Onboarding = 'onboarding',
     /** Device OK, user has session. */
@@ -33,6 +35,12 @@ export enum StartupState {
     VaultInaccessible = 'vault_inaccessible',
 }
 
+/**
+ * AppStartup – The app startup, end to end: a one-shot cold-boot sequence
+ * (dev-requested reset, device gate, vault classification) then the
+ * re-evaluable session state that decides where the app lands after each
+ * vault opening. State is observable; routeFor maps it to its screen.
+ */
 export class AppStartup {
     /** The success bar never flashes before the startup delay elapsed. */
     private static readonly AUTO_HIDE_DELAY_MS = 3000;
@@ -43,12 +51,15 @@ export class AppStartup {
     public constructor(
         initialState: StartupState,
         private readonly activityStatus: GlobalActivityStatus,
+        private readonly appConfig: AppConfig,
         private readonly deviceGate: DeviceCompatibilityGate,
         private readonly downloader: Downloader,
         private readonly getAccessStatus: () => Promise<TherapistAccessStatus>,
         private readonly localization: Localization,
         private readonly logger: AppLogger,
         private readonly pipelineStart: () => void,
+        private readonly recoveryState: VaultRecoveryState,
+        private readonly vaultLifecycle: VaultLifecycle,
     ) {
         this.state = observable<StartupState>(initialState);
     }
@@ -60,6 +71,10 @@ export class AppStartup {
                 return null;
             case StartupState.HardwareRejected:
                 return '/incompatible';
+            case StartupState.Unlock:
+                return '/unlock';
+            case StartupState.Recovery:
+                return '/recovery';
             case StartupState.Onboarding:
                 return '/onboarding';
             case StartupState.Ready:
@@ -71,12 +86,49 @@ export class AppStartup {
         }
     }
 
+    /** One-shot cold boot: dev-requested reset, device gate, then the vault
+        files' classification decides between unlock, recovery and first-install
+        creation. */
+    public async start(): Promise<void> {
+        await AppStartup.resetDatabaseIfDevRequested(this.appConfig);
+
+        if (!this.deviceGate.isCompatible()) {
+            this.state.set(StartupState.HardwareRejected);
+            return;
+        }
+
+        try {
+            const fileState = await this.vaultLifecycle.getFileState();
+            switch (fileState) {
+                case VaultFileState.SetupInterrupted:
+                case VaultFileState.KeyfileOrphan:
+                    // the recovery screen names which orphan the reset stands in
+                    this.recoveryState.markOrphanState(fileState);
+                    this.state.set(StartupState.Recovery);
+                    return;
+                case VaultFileState.Present:
+                    this.state.set(StartupState.Unlock);
+                    return;
+                case VaultFileState.Absent:
+                    await this.vaultLifecycle.createVault();
+                    await this.run();
+            }
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.error('[Gate] boot failed', { message });
+            this.recoveryState.markBootAsFailed(message);
+
+            this.state.set(StartupState.Recovery);
+        }
+    }
+
     public async run(): Promise<void> {
         const bootStart = Date.now();
 
         this.state.set(StartupState.Booting);
 
-        // show an initial pending status during app boot; hide it after 5 seconds
+        // re-checked on every run: unlock, restore or recovery may re-enter
+        // long after the cold boot cleared the same gate
         const compatible = this.deviceGate.isCompatible();
         if (!compatible) {
             this.state.set(StartupState.HardwareRejected);
@@ -173,6 +225,18 @@ export class AppStartup {
         }
         show();
     }
+
+    private static async resetDatabaseIfDevRequested(appConfig: AppConfig): Promise<void> {
+        if (!appConfig.isDev || !appConfig.shouldClearDbOnLaunch) {
+            return;
+        }
+
+        try {
+            await Database.reset();
+        } catch {
+            // dev-only convenience: a failed reset must not block the boot
+        }
+    }
 }
 
 Container.register(
@@ -181,10 +245,11 @@ Container.register(
         new AppStartup(
             StartupState.Booting,
             Container.get(GlobalActivityStatus),
+            Container.get(AppConfig),
             Container.get(DeviceCompatibilityGate),
             Container.get(Downloader),
             // lazy: the ORM instantiates TherapistRepository itself and is not
-            // ready while the AppBoot graph resolves (RecoveryState builds
+            // ready while the startup graph resolves (RecoveryState builds
             // before Database.initialize)
             () => Container.get(TherapistRepository).getAccessStatus(),
             Container.get(Localization),
@@ -195,5 +260,7 @@ Container.register(
                 Container.get(PipelineLifecycle).start();
                 Container.get(ProcessingKeepAlive).start();
             },
+            Container.get(VaultRecoveryState),
+            Container.get(VaultLifecycle),
         ),
 );

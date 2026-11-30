@@ -8,7 +8,7 @@ import { TherapistRepository } from '@/Repository/TherapistRepository';
 import { Localization } from '@/Localization';
 import { DatabaseKeyEncryption, DatabaseKeyfile, RecoveryKit } from '@/Security';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
-import { AppStartup } from '@/State/AppStartup';
+import { AppStartup } from '@/State/Start/AppStartup';
 import { AbstractState } from './AbstractState';
 import type { PendingPasswordProvider, PendingTherapistProvider } from './OnboardingStep';
 

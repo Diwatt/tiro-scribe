@@ -16,8 +16,8 @@ import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { ENTITY_CLASSES } from '@/Entity';
 import { Localization } from '@/Localization';
 import { DatabaseKeyEncryption, DatabaseKeyfile, type DatabaseKeyfileContent } from '@/Security';
-import { AppStartup, StartupState } from '@/State/AppStartup';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
+import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
 
 export class UnlockState extends AbstractState {

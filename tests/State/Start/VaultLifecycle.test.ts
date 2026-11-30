@@ -5,8 +5,7 @@ import { Database } from '@/Database/Database';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { VaultAlreadyPresentException } from '@/Exception';
 import { DatabaseKeyfile } from '@/Security';
-import { AppStartup } from '@/State/AppStartup';
-import { VaultBootRoute, VaultGate, VaultOrphanState } from '@/State/Start/VaultGate';
+import { VaultFileState, VaultLifecycle } from '@/State/Start/VaultLifecycle';
 
 jest.mock('@/Core/Container', () => ({
     Container: {
@@ -26,13 +25,12 @@ jest.mock('@/Database/SqlCipherConnection', () => ({
     },
 }));
 
-describe(VaultGate, () => {
+describe(VaultLifecycle, () => {
     const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() } as unknown as AppLogger;
     const mockKeyfile = { exists: jest.fn(), delete: jest.fn() } as unknown as DatabaseKeyfile;
     const mockAppConfig = { databaseName: 'tiro-scribe.sqlite' } as AppConfig;
-    const mockOrchestrator = { run: jest.fn() } as unknown as AppStartup;
 
-    const createGate = (): VaultGate => new VaultGate(mockKeyfile, mockAppConfig, mockOrchestrator, mockLogger);
+    const createLifecycle = (): VaultLifecycle => new VaultLifecycle(mockKeyfile, mockAppConfig, mockLogger);
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -40,99 +38,82 @@ describe(VaultGate, () => {
         jest.mocked(SqlCipherConnection.exists).mockResolvedValue(false);
     });
 
-    describe('getBootRoute', () => {
-        it('routes to unlock when the keyfile and the database are both present', async () => {
+    describe('getFileState', () => {
+        it('classifies a coherent vault as present', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(true);
             jest.mocked(SqlCipherConnection.exists).mockResolvedValue(true);
 
-            expect(await createGate().getBootRoute()).toBe(VaultBootRoute.Unlock);
+            expect(await createLifecycle().getFileState()).toBe(VaultFileState.Present);
         });
 
-        it('routes to first install when nothing is on disk', async () => {
+        it('reads an empty disk as absent', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(false);
             jest.mocked(SqlCipherConnection.exists).mockResolvedValue(false);
 
-            expect(await createGate().getBootRoute()).toBe(VaultBootRoute.FirstInstall);
+            expect(await createLifecycle().getFileState()).toBe(VaultFileState.Absent);
         });
 
-        it('routes to recovery for a database without its keyfile (setup killed mid-onboarding)', async () => {
+        it('reads a database without its keyfile as a setup interruption', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(false);
             jest.mocked(SqlCipherConnection.exists).mockResolvedValue(true);
 
-            const gate = createGate();
-            expect(await gate.getBootRoute()).toBe(VaultBootRoute.Recovery);
-            expect(gate.getOrphanState()).toBe(VaultOrphanState.SetupInterrupted);
+            expect(await createLifecycle().getFileState()).toBe(VaultFileState.SetupInterrupted);
         });
 
-        it('routes to recovery for a keyfile without its database', async () => {
+        it('reads a keyfile without its database as a keyfile orphan', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(true);
             jest.mocked(SqlCipherConnection.exists).mockResolvedValue(false);
 
-            const gate = createGate();
-            expect(await gate.getBootRoute()).toBe(VaultBootRoute.Recovery);
-            expect(gate.getOrphanState()).toBe(VaultOrphanState.KeyfileOrphan);
-        });
-
-        it('reports no orphan state when the vault is coherent', async () => {
-            mockKeyfile.exists = jest.fn().mockResolvedValue(true);
-            jest.mocked(SqlCipherConnection.exists).mockResolvedValue(true);
-
-            const gate = createGate();
-            expect(await gate.getBootRoute()).toBe(VaultBootRoute.Unlock);
-            expect(gate.getOrphanState()).toBeNull();
+            expect(await createLifecycle().getFileState()).toBe(VaultFileState.KeyfileOrphan);
         });
     });
 
     describe('createVault', () => {
-        it('initializes the database with a fresh RAM-held key and runs the orchestrator', async () => {
-            await createGate().createVault();
+        it('initializes the database with a fresh RAM-held key', async () => {
+            await createLifecycle().createVault();
 
             expect(Database.initialize).toHaveBeenCalledWith(
                 expect.objectContaining({ dbKey: 'fresh-ram-key' }),
             );
-            expect(mockOrchestrator.run).toHaveBeenCalledTimes(1);
         });
 
         it('refuses to create a vault when a keyfile already exists', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(true);
 
-            await expect(createGate().createVault()).rejects.toBeInstanceOf(VaultAlreadyPresentException);
+            await expect(createLifecycle().createVault()).rejects.toBeInstanceOf(VaultAlreadyPresentException);
             expect(Database.initialize).not.toHaveBeenCalled();
-            expect(mockOrchestrator.run).not.toHaveBeenCalled();
             expect(mockLogger.error).toHaveBeenCalled();
         });
 
         it('refuses to create a vault when the database file already exists', async () => {
             jest.mocked(SqlCipherConnection.exists).mockResolvedValue(true);
 
-            await expect(createGate().createVault()).rejects.toBeInstanceOf(VaultAlreadyPresentException);
+            await expect(createLifecycle().createVault()).rejects.toBeInstanceOf(VaultAlreadyPresentException);
             expect(Database.initialize).not.toHaveBeenCalled();
-            expect(mockOrchestrator.run).not.toHaveBeenCalled();
             expect(mockLogger.error).toHaveBeenCalled();
         });
 
         it('creates a new vault after an explicit reset wiped the existing files', async () => {
             jest.mocked(SqlCipherConnection.exists).mockResolvedValueOnce(true);
 
-            const gate = createGate();
-            await expect(gate.createVault()).rejects.toBeInstanceOf(VaultAlreadyPresentException);
+            const lifecycle = createLifecycle();
+            await expect(lifecycle.createVault()).rejects.toBeInstanceOf(VaultAlreadyPresentException);
             expect(Database.initialize).not.toHaveBeenCalled();
 
-            await gate.resetVaultFiles();
+            await lifecycle.resetVaultFiles();
 
             expect(SqlCipherConnection.deleteDatabaseFiles).toHaveBeenCalledWith('tiro-scribe.sqlite');
             expect(mockKeyfile.delete).toHaveBeenCalledTimes(1);
 
-            await gate.createVault();
+            await lifecycle.createVault();
 
             expect(Database.initialize).toHaveBeenCalledTimes(1);
-            expect(mockOrchestrator.run).toHaveBeenCalledTimes(1);
         });
     });
 
     describe('resetVaultFiles', () => {
         it('deletes the database files and the keyfile leftovers', async () => {
-            await createGate().resetVaultFiles();
+            await createLifecycle().resetVaultFiles();
 
             expect(SqlCipherConnection.deleteDatabaseFiles).toHaveBeenCalledWith('tiro-scribe.sqlite');
             expect(mockKeyfile.delete).toHaveBeenCalledTimes(1);
@@ -140,6 +121,6 @@ describe(VaultGate, () => {
     });
 
     it('resolves its collaborators from the container', () => {
-        expect(() => Container.get(VaultGate)).not.toThrow();
+        expect(() => Container.get(VaultLifecycle)).not.toThrow();
     });
 });
