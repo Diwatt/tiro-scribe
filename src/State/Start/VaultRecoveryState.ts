@@ -12,13 +12,16 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
-import { AppStartup, StartupState } from '@/State/AppStartup';
-import { VaultGate, VaultOrphanState } from './VaultGate';
+import { AppStartup, StartupState } from './AppStartup';
+import { VaultFileState, VaultLifecycle } from './VaultLifecycle';
 
 export class VaultRecoveryState extends AbstractState {
-    private static readonly ORPHAN_DETAILS: Record<VaultOrphanState, string> = {
-        [VaultOrphanState.SetupInterrupted]: 'setup interrupted: the database exists without its keyfile',
-        [VaultOrphanState.KeyfileOrphan]: 'keyfile orphan: the keyfile exists without its database',
+    private static readonly ORPHAN_DETAILS: Record<
+        VaultFileState.SetupInterrupted | VaultFileState.KeyfileOrphan,
+        string
+    > = {
+        [VaultFileState.SetupInterrupted]: 'setup interrupted: the database exists without its keyfile',
+        [VaultFileState.KeyfileOrphan]: 'keyfile orphan: the keyfile exists without its database',
     };
 
     /** Raw failure detail carried from the gate: a boot failure message or the
@@ -30,8 +33,8 @@ export class VaultRecoveryState extends AbstractState {
 
     public constructor(
         logger: AppLogger,
-        private readonly vaultGate: VaultGate,
-        private readonly appStartup: AppStartup,
+        private readonly vaultLifecycle: VaultLifecycle,
+        private readonly getStartup: () => AppStartup,
         private readonly router: AppRouter,
         private readonly localization: Localization,
     ) {
@@ -42,12 +45,9 @@ export class VaultRecoveryState extends AbstractState {
         this.detail.set(detail);
     }
 
-    /** Names the classified orphan the gate met at boot; null stays a no-op -
-     * the unlock-failure path carries its detail through markBootAsFailed. */
-    public markOrphanState(state: VaultOrphanState | null): void {
-        if (state === null) {
-            return;
-        }
+    /** Names the classified orphan the boot met; the unlock-failure path
+        carries its own detail through markBootAsFailed. */
+    public markOrphanState(state: VaultFileState.SetupInterrupted | VaultFileState.KeyfileOrphan): void {
         this.detail.set(VaultRecoveryState.ORPHAN_DETAILS[state]);
         this.logger.debug('[VaultRecoveryState] orphan state classified', { orphan: state });
     }
@@ -70,8 +70,8 @@ export class VaultRecoveryState extends AbstractState {
             const ll = this.localization.getLL();
 
             try {
-                await this.vaultGate.resetVaultFiles();
-                await this.vaultGate.createVault();
+                await this.vaultLifecycle.resetVaultFiles();
+                await this.vaultLifecycle.createVault();
             } catch (error: unknown) {
                 const message = error instanceof Error ? error.message : String(error);
                 this.logger.error('[VaultRecoveryState] reset failed', { message });
@@ -80,7 +80,9 @@ export class VaultRecoveryState extends AbstractState {
                 return;
             }
 
-            const state = this.appStartup.stateObservable.get();
+            const startup = this.getStartup();
+            await startup.run();
+            const state = startup.stateObservable.get();
             // A fresh vault never holds a session, so this lands on /onboarding;
             // /main is only defensive (device rejected after the files were wiped).
             this.router.replace(state === StartupState.Onboarding ? '/onboarding' : '/main');
@@ -99,8 +101,10 @@ Container.register(VaultRecoveryState, () => {
 
     return new VaultRecoveryState(
         logger,
-        Container.get(VaultGate),
-        Container.get(AppStartup),
+        Container.get(VaultLifecycle),
+        // lazy: AppStartup holds this state, so the instance resolves only at
+        // the reset call (a factory-time get would cycle the Container)
+        () => Container.get(AppStartup),
         Container.get(AppRouter),
         Container.get(Localization),
     );

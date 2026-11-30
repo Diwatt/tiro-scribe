@@ -1,7 +1,7 @@
 /**
  * Gate screen – Single boot entry point.
- * Runs AppBoot once, shows spinner, redirects to the boot route; the
- * AppStartup state drives the post-bootstrap routing.
+ * Runs the AppStartup cold boot once, shows the launch screen; every
+ * startup state, boot destinations included, routes through routeFor.
  * No other screen mounts until this gate completes.
  */
 
@@ -11,9 +11,8 @@ import type React from 'react';
 import { useEffect, useMemo, useRef } from 'react';
 import { Container } from '@/Core/Container';
 import { LaunchScreen } from '@/Screen/Start/LaunchScreen';
-import { AppBoot } from '../src/State/Start/AppBoot';
+import { AppStartup, StartupState } from '../src/State/Start/AppStartup';
 import { Splash } from '../src/State/Start/Splash';
-import { AppStartup, StartupState } from '../src/State/AppStartup';
 
 export default observer(function GateScreen(): React.JSX.Element | null {
     const router = useRouter();
@@ -27,14 +26,8 @@ export default observer(function GateScreen(): React.JSX.Element | null {
         }
         bootStarted.current = true;
 
-        (async () => {
-            const destination = await Container.get(AppBoot).start();
-            if (destination != null) {
-                router.replace(destination);
-                await splash.hide();
-            }
-        })();
-    }, [router, splash.hide]);
+        void Container.get(AppStartup).start();
+    }, []);
 
     const state = appStartup.stateObservable.get();
 

@@ -1,8 +1,8 @@
 import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
-import { AppStartup, StartupState } from '@/State/AppStartup';
-import { VaultGate, VaultOrphanState } from '@/State/Start/VaultGate';
+import { AppStartup, StartupState } from '@/State/Start/AppStartup';
+import { VaultFileState, VaultLifecycle } from '@/State/Start/VaultLifecycle';
 import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
 
 jest.mock('@legendapp/state', () => jest.requireActual('../../stubs/LegendAppStateStub'));
@@ -16,10 +16,10 @@ describe(VaultRecoveryState, () => {
             },
         })),
     } as unknown as Localization;
-    const mockVaultGate = {
+    const mockVaultLifecycle = {
         resetVaultFiles: jest.fn(),
         createVault: jest.fn(),
-    } as unknown as VaultGate;
+    } as unknown as VaultLifecycle;
     const mockOrchestrator = {
         run: jest.fn(),
         stateObservable: { get: jest.fn(() => StartupState.Onboarding) },
@@ -27,7 +27,7 @@ describe(VaultRecoveryState, () => {
     const mockRouter = { replace: jest.fn() } as unknown as AppRouter;
 
     const create = (): VaultRecoveryState =>
-        new VaultRecoveryState(mockLogger, mockVaultGate, mockOrchestrator, mockRouter, mockLocalization);
+        new VaultRecoveryState(mockLogger, mockVaultLifecycle, () => mockOrchestrator, mockRouter, mockLocalization);
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -38,8 +38,9 @@ describe(VaultRecoveryState, () => {
 
         await recovery.resetVault();
 
-        expect(mockVaultGate.resetVaultFiles).toHaveBeenCalledTimes(1);
-        expect(mockVaultGate.createVault).toHaveBeenCalledTimes(1);
+        expect(mockVaultLifecycle.resetVaultFiles).toHaveBeenCalledTimes(1);
+        expect(mockVaultLifecycle.createVault).toHaveBeenCalledTimes(1);
+        expect(mockOrchestrator.run).toHaveBeenCalledTimes(1);
         expect(mockRouter.replace).toHaveBeenCalledWith('/onboarding');
         expect(recovery.error.get()).toBeUndefined();
     });
@@ -56,12 +57,13 @@ describe(VaultRecoveryState, () => {
     });
 
     it('keeps the screen mounted with the reset error when the reset fails', async () => {
-        mockVaultGate.resetVaultFiles = jest.fn().mockRejectedValue(new Error('disk full'));
+        mockVaultLifecycle.resetVaultFiles = jest.fn().mockRejectedValue(new Error('disk full'));
         const recovery = create();
 
         await recovery.resetVault();
 
         expect(recovery.error.get()).toBe('reset failed');
+        expect(mockOrchestrator.run).not.toHaveBeenCalled();
         expect(mockRouter.replace).not.toHaveBeenCalled();
     });
 
@@ -74,7 +76,7 @@ describe(VaultRecoveryState, () => {
 
     it('surfaces the classified setup-interrupted orphan on the detail', () => {
         const recovery = create();
-        recovery.markOrphanState(VaultOrphanState.SetupInterrupted);
+        recovery.markOrphanState(VaultFileState.SetupInterrupted);
 
         expect(recovery.detail.get()).toBe('setup interrupted: the database exists without its keyfile');
         expect(mockLogger.debug).toHaveBeenCalled();
@@ -82,17 +84,9 @@ describe(VaultRecoveryState, () => {
 
     it('surfaces the classified keyfile orphan on the detail', () => {
         const recovery = create();
-        recovery.markOrphanState(VaultOrphanState.KeyfileOrphan);
+        recovery.markOrphanState(VaultFileState.KeyfileOrphan);
 
         expect(recovery.detail.get()).toBe('keyfile orphan: the keyfile exists without its database');
-    });
-
-    it('keeps the detail untouched when no orphan was classified', () => {
-        const recovery = create();
-        recovery.markOrphanState(null);
-
-        expect(recovery.detail.get()).toBe('');
-        expect(mockLogger.debug).not.toHaveBeenCalled();
     });
 
     it('clears the detail on reset', () => {
