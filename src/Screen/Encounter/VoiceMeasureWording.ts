@@ -6,59 +6,59 @@ export class VoiceMeasureWording {
     public static groupName(LL: TranslationFunctions, group: VoiceMeasureGroup): string {
         switch (group) {
             case VoiceMeasureGroup.Pitch:
-                return LL.encounterDetail.groupPitch();
+                return LL.encounterScreen.groupPitch();
             case VoiceMeasureGroup.Rhythm:
-                return LL.encounterDetail.groupRhythm();
+                return LL.encounterScreen.groupRhythm();
             case VoiceMeasureGroup.Exchange:
-                return LL.encounterDetail.groupExchange();
+                return LL.encounterScreen.groupExchange();
             case VoiceMeasureGroup.Intensity:
-                return LL.encounterDetail.groupIntensity();
+                return LL.encounterScreen.groupIntensity();
         }
     }
 
     public static measureName(LL: TranslationFunctions, kind: VoiceMeasureKind): string {
         switch (kind) {
             case VoiceMeasureKind.MedianPitch:
-                return LL.encounterDetail.medianPitch();
+                return LL.encounterScreen.medianPitch();
             case VoiceMeasureKind.PitchVariability:
-                return LL.encounterDetail.pitchVariability();
+                return LL.encounterScreen.pitchVariability();
             case VoiceMeasureKind.Pace:
-                return LL.encounterDetail.pace();
+                return LL.encounterScreen.pace();
             case VoiceMeasureKind.LongPauses:
-                return LL.encounterDetail.longPauses();
+                return LL.encounterScreen.longPauses();
             case VoiceMeasureKind.ResponseDelay:
-                return LL.encounterDetail.responseDelayName();
+                return LL.encounterScreen.responseDelayName();
             case VoiceMeasureKind.TalkTime:
-                return LL.encounterDetail.talkTime();
+                return LL.encounterScreen.talkTime();
             case VoiceMeasureKind.TurnLength:
-                return LL.encounterDetail.turnLength();
+                return LL.encounterScreen.turnLength();
             case VoiceMeasureKind.Overlaps:
-                return LL.encounterDetail.overlaps();
+                return LL.encounterScreen.overlaps();
             case VoiceMeasureKind.IntensityVariability:
-                return LL.encounterDetail.intensityVariability();
+                return LL.encounterScreen.intensityVariability();
         }
     }
 
     public static unit(LL: TranslationFunctions, kind: VoiceMeasureKind): string {
         switch (kind) {
             case VoiceMeasureKind.MedianPitch:
-                return LL.encounterDetail.unitHertz();
+                return LL.encounterScreen.unitHertz();
             case VoiceMeasureKind.PitchVariability:
-                return LL.encounterDetail.unitSemitones();
+                return LL.encounterScreen.unitSemitones();
             case VoiceMeasureKind.Pace:
-                return LL.encounterDetail.unitWordsPerMinute();
+                return LL.encounterScreen.unitWordsPerMinute();
             case VoiceMeasureKind.LongPauses:
-                return LL.encounterDetail.unitPauses();
+                return LL.encounterScreen.unitPauses();
             case VoiceMeasureKind.ResponseDelay:
-                return LL.encounterDetail.unitSeconds();
+                return LL.encounterScreen.unitSeconds();
             case VoiceMeasureKind.TalkTime:
-                return LL.encounterDetail.unitPercent();
+                return LL.encounterScreen.unitPercent();
             case VoiceMeasureKind.TurnLength:
-                return LL.encounterDetail.unitAverageSeconds();
+                return LL.encounterScreen.unitAverageSeconds();
             case VoiceMeasureKind.Overlaps:
-                return LL.encounterDetail.unitTimes();
+                return LL.encounterScreen.unitTimes();
             case VoiceMeasureKind.IntensityVariability:
-                return LL.encounterDetail.unitDecibels();
+                return LL.encounterScreen.unitDecibels();
         }
     }
 }

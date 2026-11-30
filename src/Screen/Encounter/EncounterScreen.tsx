@@ -30,7 +30,7 @@ export function EncounterScreen(props: Props): React.JSX.Element {
     const nbOut = props.voice.getNbOutOfHabit();
     const nbPersistent = props.voice.getNbPersistent();
     const summary =
-        nbOut === 1 ? LL.encounterDetail.outOfHabitOne() : LL.encounterDetail.outOfHabitMany({ count: nbOut });
+        nbOut === 1 ? LL.encounterScreen.outOfHabitOne() : LL.encounterScreen.outOfHabitMany({ count: nbOut });
 
     return (
         <ScreenFrame>
@@ -63,13 +63,13 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                     <View style={STYLES.bannerDot} />
                     <Text style={STYLES.bannerText}>
                         <Text style={STYLES.bannerStrong}>{summary}</Text>
-                        {nbPersistent > 0 ? ` · ${LL.encounterDetail.persistent({ count: nbPersistent })}` : ''}
+                        {nbPersistent > 0 ? ` · ${LL.encounterScreen.persistent({ count: nbPersistent })}` : ''}
                     </Text>
                 </Pressable>
             ) : null}
             <SegmentedControl
-                label={LL.encounterDetail.tabsLabel()}
-                options={[LL.encounterDetail.tabTranscript(), LL.encounterDetail.tabVoice()]}
+                label={LL.encounterScreen.tabsLabel()}
+                options={[LL.encounterScreen.tabTranscript(), LL.encounterScreen.tabVoice()]}
                 badges={[null, nbOut > 0 ? String(nbOut) : null]}
                 selectedIndex={props.selectedTab}
                 onChange={(index) => props.onSelectTab?.(index as EncounterTab)}

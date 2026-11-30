@@ -27,13 +27,13 @@ export function VoiceMeasureRow({ measure }: Props): React.JSX.Element {
         }
         switch (trend.kind) {
             case MeasureTrendKind.Above:
-                return LL.encounterDetail.trendAbove({ count: trend.nbEncounters });
+                return LL.encounterScreen.trendAbove({ count: trend.nbEncounters });
             case MeasureTrendKind.Below:
-                return LL.encounterDetail.trendBelow({ count: trend.nbEncounters });
+                return LL.encounterScreen.trendBelow({ count: trend.nbEncounters });
             case MeasureTrendKind.Rising:
-                return LL.encounterDetail.trendRising({ count: trend.nbEncounters });
+                return LL.encounterScreen.trendRising({ count: trend.nbEncounters });
             case MeasureTrendKind.Falling:
-                return LL.encounterDetail.trendFalling({ count: trend.nbEncounters });
+                return LL.encounterScreen.trendFalling({ count: trend.nbEncounters });
         }
     };
 
@@ -46,7 +46,7 @@ export function VoiceMeasureRow({ measure }: Props): React.JSX.Element {
                 </Text>
                 <RecentStrip
                     marks={measure.recent}
-                    label={LL.encounterDetail.recentLabel({ count: nbOut, total: measure.recent.length })}
+                    label={LL.encounterScreen.recentLabel({ count: nbOut, total: measure.recent.length })}
                 />
             </View>
             <View style={STYLES.right}>
@@ -59,8 +59,8 @@ export function VoiceMeasureRow({ measure }: Props): React.JSX.Element {
                 />
                 <Text style={STYLES.caption}>
                     {habit
-                        ? LL.encounterDetail.usual({ low: format(habit.low), high: format(habit.high) })
-                        : LL.encounterDetail.habitFrom({ required: HabitStatus.REQUIRED_ENCOUNTERS })}
+                        ? LL.encounterScreen.usual({ low: format(habit.low), high: format(habit.high) })
+                        : LL.encounterScreen.habitFrom({ required: HabitStatus.REQUIRED_ENCOUNTERS })}
                 </Text>
                 {isOut ? (
                     <>
@@ -68,8 +68,8 @@ export function VoiceMeasureRow({ measure }: Props): React.JSX.Element {
                             <LevelDots level={measure.getDeviationLevel()} />
                             <Text style={STYLES.excessText}>
                                 {excess > 0
-                                    ? LL.encounterDetail.excessAbove({ amount: format(excess), unit })
-                                    : LL.encounterDetail.excessBelow({ amount: format(-excess), unit })}
+                                    ? LL.encounterScreen.excessAbove({ amount: format(excess), unit })
+                                    : LL.encounterScreen.excessBelow({ amount: format(-excess), unit })}
                             </Text>
                         </View>
                         {trend ? <Text style={STYLES.trend}>{trendLabel()}</Text> : null}
