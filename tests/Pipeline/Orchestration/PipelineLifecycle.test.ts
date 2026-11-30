@@ -182,10 +182,10 @@ class FakeForegroundFeed implements ForegroundFeed {
     /** The test GrantFeed: the lifecycle's subscription reacts to
      * the grant flips. */
 class FakeGrantFeed implements GrantFeed {
-    private readonly openedEvent = new Event();
+    private readonly openedEvent = new Event<string>();
     private readonly closingEvent = new Event<Release>();
 
-    public onGrantOpened(listener: () => void): () => void {
+    public onGrantOpened(listener: (source: string) => void): () => void {
         return this.openedEvent.subscribe(listener);
     }
 
@@ -193,8 +193,8 @@ class FakeGrantFeed implements GrantFeed {
         return this.closingEvent.subscribe(listener);
     }
 
-    public notifyGrantOpened(): void {
-        this.openedEvent.emit();
+    public notifyGrantOpened(source: string): void {
+        this.openedEvent.emit(source);
     }
 
     public notifyGrantClosing(release: Release): void {
@@ -698,7 +698,7 @@ describe('PipelineLifecycle', () => {
         await lifecycle.stop();
         const nbCallsBeforeGrant = worker.nbCalls;
 
-        backgroundFeed.notifyGrantOpened();
+        backgroundFeed.notifyGrantOpened(GrantPeriodReport.SESSION_ENDED);
         await lifecycle.waitUntilIdle();
 
         expect(worker.nbCalls).toBe(nbCallsBeforeGrant);
@@ -719,7 +719,7 @@ describe('PipelineLifecycle', () => {
 
         // the daemon opens the background grant before the deadline: a fresh
         // event, the retry dies and the processing resumes over the same cursors
-        backgroundFeed.notifyGrantOpened();
+        backgroundFeed.notifyGrantOpened(GrantPeriodReport.SESSION_ENDED);
         await lifecycle.waitUntilIdle();
         expect(activity.getSnapshot().wait).toBeNull();
         for (const encounter of encounters) {
@@ -751,7 +751,7 @@ describe('PipelineLifecycle', () => {
         // the segment opens while the pass holds, then at least one job
         // processes inside it; the counting covers the drain: the interrupted
         // job belongs to the segment too
-        backgroundFeed.notifyGrantOpened();
+        backgroundFeed.notifyGrantOpened(GrantPeriodReport.SESSION_ENDED);
         let nbJobsWhileOpen = 0;
         const countWhileOpen = lifecycle.onProcessingFinished((nbJobs: number) => {
             nbJobsWhileOpen += nbJobs;
@@ -769,7 +769,7 @@ describe('PipelineLifecycle', () => {
         expect(worker.maxActive).toBe(1);
 
         // the reopening resumes over the checkpointed cursors
-        backgroundFeed.notifyGrantOpened();
+        backgroundFeed.notifyGrantOpened(GrantPeriodReport.SESSION_ENDED);
         lifecycle.enqueueEncounter(encounters[0]);
         await lifecycle.waitUntilIdle();
         for (const encounter of encounters) {
@@ -796,7 +796,7 @@ describe('PipelineLifecycle', () => {
         lifecycle.start();
         await lifecycle.waitUntilIdle();
 
-        backgroundFeed.notifyGrantOpened();
+        backgroundFeed.notifyGrantOpened(GrantPeriodReport.SESSION_ENDED);
         clock.advance(30_000);
         const release: Release = { cause: ReleaseCause.ReleasedByApp, reason: 'queue_empty' };
         backgroundFeed.notifyGrantClosing(release);
@@ -804,11 +804,28 @@ describe('PipelineLifecycle', () => {
 
         const reports = grantPeriodJournal.clearReports();
         expect(reports).toHaveLength(1);
+        expect(reports[0].source).toBe(GrantPeriodReport.SESSION_ENDED);
         expect(reports[0].openedAtMs).toBe(0);
         expect(reports[0].closedAtMs).toBe(30_000);
         expect(reports[0].durationMs).toBe(30_000);
         expect(reports[0].release.cause).toBe(ReleaseCause.ReleasedByApp);
         expect(reports[0].release.reason).toBe('queue_empty');
+    });
+
+    it('the announced source is the one the report journals', async () => {
+        const clock = new ManualClock();
+        buildLifecycle(clock);
+        lifecycle.start();
+        await lifecycle.waitUntilIdle();
+
+        backgroundFeed.notifyGrantOpened('probe_source');
+        const release: Release = { cause: ReleaseCause.ReleasedByApp, reason: 'queue_empty' };
+        backgroundFeed.notifyGrantClosing(release);
+        await lifecycle.waitUntilIdle();
+
+        const reports = grantPeriodJournal.clearReports();
+        expect(reports).toHaveLength(1);
+        expect(reports[0].source).toBe('probe_source');
     });
 
     it('an installer notification resets the backoff and cancels the scheduled timer', async () => {

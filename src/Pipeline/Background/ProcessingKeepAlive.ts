@@ -8,6 +8,7 @@ import { Localization } from '@/Localization';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { RecordingStatus } from '../DeviceState/RecordingStatus';
+import { GrantPeriodReport } from '../GrantPeriodReport';
 import type { ActivityJob } from '../Orchestration/ActivityJob';
 import { PipelineActivity } from '../Orchestration/PipelineActivity';
 import type { PipelineActivitySnapshot } from '../Orchestration/PipelineActivitySnapshot';
@@ -30,7 +31,7 @@ export class ProcessingKeepAlive implements GrantFeed {
      * the React timers and event dispatchers awake in the background. */
     public static readonly KEEP_ALIVE_TASK_KEY = 'BackgroundExecutionKeepAlive';
 
-    private readonly openedEvent = new Event();
+    private readonly openedEvent = new Event<string>();
     private readonly closingEvent = new Event<Release>();
     private readonly unsubscribers: Array<() => void> = [];
     private grant: ExecutionGrant | null = null;
@@ -82,8 +83,9 @@ export class ProcessingKeepAlive implements GrantFeed {
         this.isStarted = false;
     }
 
-    /** Subscribes to the grant-opened flip: the returned function unsubscribes. */
-    public onGrantOpened(listener: () => void): () => void {
+    /** Subscribes to the grant-opened flip: the listener receives the source
+     * the window opened with; the returned function unsubscribes. */
+    public onGrantOpened(listener: (source: string) => void): () => void {
         return this.openedEvent.subscribe(listener);
     }
 
@@ -135,7 +137,7 @@ export class ProcessingKeepAlive implements GrantFeed {
             });
             grant.onReleased((release) => this.handleReleased(release));
             this.grant = grant;
-            this.openedEvent.emit();
+            this.openedEvent.emit(GrantPeriodReport.SESSION_ENDED);
             this.logger.info('[ProcessingKeepAlive] background execution granted', {
                 totalJobs: this.totalJobs,
                 nbEncounters: nbRemainingEncounters,
