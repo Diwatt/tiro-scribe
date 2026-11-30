@@ -3,7 +3,7 @@ import { EncryptionRoundTripTiming } from '@/DevConsole/Data/EncryptionRoundTrip
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Data/SmokeCheck';
 import { SpectrogramBenchmarkResult } from '@/DevConsole/Data/SpectrogramBenchmarkResult';
 import { TimingStats } from '@/DevConsole/Data/TimingStats';
-import { VadPitchSmokeSnapshot } from '@/DevConsole/Data/VadPitchSmokeSnapshot';
+import { BenchCheckSnapshot } from '@/DevConsole/Data/BenchCheckSnapshot';
 import { WhisperFreeDecodeResult } from '@/DevConsole/Data/WhisperFreeDecodeResult';
 import { WhisperFreeDecodeSegmentResult } from '@/DevConsole/Data/WhisperFreeDecodeSegmentResult';
 import { WhisperTeacherForcingModeResult } from '@/DevConsole/Data/WhisperTeacherForcingModeResult';
@@ -21,12 +21,12 @@ const makeTranscription = (nbLoopBreaks: number): AsrTranscription =>
 const makeTeacherForcingSegment = (nbTokensMatched: number, nbTokensChecked: number): WhisperTeacherForcingSegmentResult =>
     new WhisperTeacherForcingSegmentResult('window_01', 1, 1, 1, nbTokensChecked, nbTokensMatched, nbTokensChecked, TimingStats.fromDurations([1]));
 
-describe('VadPitchSmokeSnapshot.getVerdict', () => {
+describe('BenchCheckSnapshot.getVerdict', () => {
     const check = (id: SmokeCheckId, status: SmokeCheckStatus): SmokeCheck =>
         SmokeCheck.create(id, 'label').withStatus(status, '', null);
 
     it('is failed as soon as one check failed', () => {
-        const snapshot = new VadPitchSmokeSnapshot([
+        const snapshot = new BenchCheckSnapshot([
             check(SmokeCheckId.VadVoice, SmokeCheckStatus.Passed),
             check(SmokeCheckId.VadSilence, SmokeCheckStatus.Failed),
         ]);
@@ -35,7 +35,7 @@ describe('VadPitchSmokeSnapshot.getVerdict', () => {
     });
 
     it('is passed only when every check passed', () => {
-        const snapshot = new VadPitchSmokeSnapshot([
+        const snapshot = new BenchCheckSnapshot([
             check(SmokeCheckId.VadVoice, SmokeCheckStatus.Passed),
             check(SmokeCheckId.VadSilence, SmokeCheckStatus.Passed),
         ]);
@@ -44,7 +44,7 @@ describe('VadPitchSmokeSnapshot.getVerdict', () => {
     });
 
     it('is pending while a check is not finished', () => {
-        const snapshot = new VadPitchSmokeSnapshot([
+        const snapshot = new BenchCheckSnapshot([
             check(SmokeCheckId.VadVoice, SmokeCheckStatus.Passed),
             check(SmokeCheckId.VadSilence, SmokeCheckStatus.Running),
         ]);
@@ -53,7 +53,7 @@ describe('VadPitchSmokeSnapshot.getVerdict', () => {
     });
 
     it('is pending without any check', () => {
-        expect(new VadPitchSmokeSnapshot().getVerdict()).toBe(SmokeCheckStatus.Pending);
+        expect(new BenchCheckSnapshot().getVerdict()).toBe(SmokeCheckStatus.Pending);
     });
 });
 

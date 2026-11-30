@@ -1,7 +1,7 @@
 import { type SmokeCheck, SmokeCheckStatus } from './SmokeCheck';
 
-/** Observable state of {@link VadPitchSmokeState}. */
-export class VadPitchSmokeSnapshot {
+/** Observable state of one checks-driven bench: its rows, the loading flag and the run error. */
+export class BenchCheckSnapshot {
     public constructor(
         public readonly checks: readonly SmokeCheck[] = [],
         public readonly isLoading: boolean = false,
