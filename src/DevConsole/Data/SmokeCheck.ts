@@ -12,6 +12,11 @@ export enum SmokeCheckId {
     PitchTone440 = 'pitch-440',
     PitchTone880 = 'pitch-880',
     PitchSilence = 'pitch-silence',
+    DiarizationEnrollment = 'diarization-enrollment',
+    DiarizationCapture = 'diarization-capture',
+    DiarizationAttribution = 'diarization-attribution',
+    CalibrationSeparation = 'calibration-separation',
+    ParityFbank = 'parity-fbank',
 }
 
 /** One row of the VAD/Pitch smoke test: what is checked, its status, the measured values and why it failed. */
