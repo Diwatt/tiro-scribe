@@ -30,11 +30,11 @@ describe('AppStartup', () => {
     let orchestrator: AppStartup;
     const pipelineStart = jest.fn();
 
-    const makeOrchestrator = (): AppStartup =>
+    const makeOrchestrator = (isCompatible = true): AppStartup =>
         new AppStartup(
             StartupState.Booting,
             activityStatus,
-            { isCompatible: jest.fn(() => true) } as unknown as DeviceCompatibilityGate,
+            { isCompatible: jest.fn(() => isCompatible) } as unknown as DeviceCompatibilityGate,
             mockDownloader as unknown as Downloader,
             mockTherapistRepository.getAccessStatus,
             Container.get(Localization),
@@ -139,6 +139,17 @@ describe('AppStartup', () => {
         expect(activityStatus.getStatus()).toBe(ActivityStatus.Success);
     });
 
+    it('rejects the device before reading the vault when the hardware gate fails', async () => {
+        orchestrator = makeOrchestrator(false);
+
+        await orchestrator.run();
+
+        expect(orchestrator.stateObservable.get()).toBe(StartupState.HardwareRejected);
+        expect(mockTherapistRepository.getAccessStatus).not.toHaveBeenCalled();
+        expect(mockDownloader.download).not.toHaveBeenCalled();
+        expect(pipelineStart).not.toHaveBeenCalled();
+    });
+
     it('updates state$ to Onboarding when no active session exists', async () => {
         await orchestrator.run();
         expect(orchestrator.stateObservable.get()).toBe(StartupState.Onboarding);
@@ -207,5 +218,18 @@ describe('AppStartup', () => {
 
         expect(activityStatus.getStatus()).toBe(ActivityStatus.Error);
         expect(activityStatus.getMessage()).toBe('Failed to download speaker model');
+    });
+
+    describe('routeFor', () => {
+        it.each([
+            [StartupState.Booting, null],
+            [StartupState.HardwareRejected, '/incompatible'],
+            [StartupState.Onboarding, '/onboarding'],
+            [StartupState.Ready, '/main'],
+            [StartupState.Restore, '/restore'],
+            [StartupState.VaultInaccessible, '/vault-inaccessible'],
+        ])('maps %s to %s', (state, route) => {
+            expect(AppStartup.routeFor(state)).toBe(route);
+        });
     });
 });
