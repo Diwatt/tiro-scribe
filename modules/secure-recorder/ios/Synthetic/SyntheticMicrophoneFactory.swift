@@ -13,6 +13,9 @@ internal final class SyntheticMicrophoneFactory {
   private let playhead: SyntheticPlayhead
   private let playbackSpeed: Double
   private var lastSessionId: String?
+  private let exhaustionLock = NSLock()
+  private var isExhausted = false
+  private var exhaustionContinuation: CheckedContinuation<Void, Never>?
 
   private init(wavFile: WavFile, playhead: SyntheticPlayhead, playbackSpeed: Double) {
     self.wavFile = wavFile
@@ -26,7 +29,37 @@ internal final class SyntheticMicrophoneFactory {
       playhead.rewind()
     }
 
-    return SyntheticMicrophone(wavFile: wavFile, playhead: playhead, playbackSpeed: playbackSpeed)
+    return SyntheticMicrophone(wavFile: wavFile, playhead: playhead, playbackSpeed: playbackSpeed) { [weak self] in
+      self?.markExhausted()
+    }
+  }
+
+  /** Suspends until the replay exhausts its file; returns at once when it
+   * already has (the wait bridges the read loop to the DEV-only module
+   * function the bench stops the capture on). */
+  internal func waitForExhaustion() async {
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      exhaustionLock.lock()
+      defer { exhaustionLock.unlock() }
+      if isExhausted {
+        continuation.resume()
+      } else {
+        exhaustionContinuation = continuation
+      }
+    }
+  }
+
+  /** Resumes the waiter the first time the replay runs out; later exhausted
+   * reads are no-ops. */
+  private func markExhausted() {
+    exhaustionLock.lock()
+    defer { exhaustionLock.unlock() }
+    guard !isExhausted else {
+      return
+    }
+    isExhausted = true
+    exhaustionContinuation?.resume()
+    exhaustionContinuation = nil
   }
 
   /** Releases the open WAV handle the replay reads from. */

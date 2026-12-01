@@ -65,6 +65,11 @@ class NativeSecureRecorder implements NativeSecureRecorderModule {
         return this.getNativeModule().then((nativeModule) => nativeModule.uninstallSyntheticMicrophone());
     }
 
+    /** DEV ONLY: see NativeSecureRecorderModule.waitForSyntheticExhaustion. */
+    public async waitForSyntheticExhaustion(): Promise<void> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.waitForSyntheticExhaustion());
+    }
+
     /** The audio duration an encrypted recording actually carries, in
      * milliseconds, walked from its sealed frames without decrypting. */
     public async measureRecordedAudio(encryptedPath: string): Promise<number> {

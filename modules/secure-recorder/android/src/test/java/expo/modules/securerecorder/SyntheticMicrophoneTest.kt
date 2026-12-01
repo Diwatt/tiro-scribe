@@ -11,6 +11,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import expo.modules.securerecorder.exception.InitializationException
 import expo.modules.securerecorder.synthetic.SyntheticMicrophoneFactory
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /**
  * Unit tests for the synthetic microphone (runs in both unit-test variants).
@@ -96,6 +99,28 @@ class SyntheticMicrophoneTest {
 
     assertEquals(0, source.read(ByteArray(1024), 0, 1024))
     assertEquals(0, source.read(ByteArray(1024), 0, 1024))
+  }
+
+  @Test
+  fun `an exhausted replay releases the exhaustion waiter`() {
+    val factory = SyntheticMicrophoneFactory.fromWav(wavFile.absolutePath, 1000.0)
+    val source = factory.create("session-1")
+    source.startRecording()
+    source.read(ByteArray(pcmBytes.size / 2), 0, pcmBytes.size / 2)
+
+    runBlocking {
+      val waiter = launch { factory.waitForExhaustion() }
+      delay(50)
+      assertEquals(pcmBytes.size / 2, source.read(ByteArray(pcmBytes.size / 2), 0, pcmBytes.size / 2))
+      // the read past the end marks the exhaustion the waiter holds on
+      assertEquals(0, source.read(ByteArray(1024), 0, 1024))
+      waiter.join()
+    }
+
+    // a wait on an already exhausted replay returns at once
+    runBlocking {
+      factory.waitForExhaustion()
+    }
   }
 
   @Test
