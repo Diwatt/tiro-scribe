@@ -22,7 +22,7 @@ import { VadStep } from '@/Pipeline/Step/VadStep';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
-import { TEST_POLICY, StepTestReader, StepTestVad, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from './StepTestHarness';
+import { TEST_POLICY, StepTestReader, StepTestVad, TWO_RUN_SCRIPT, SEGMENT_MS, VOICE_PROBABILITY, SILENCE_PROBABILITY, makeStreamChunks } from './StepTestHarness';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 
 jest.mock('secure-recorder', () => ({
@@ -42,6 +42,10 @@ const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * SEGMENT_MS;
 const OTHER_STREAM_DURATION_MS = 32 * SEGMENT_MS;
 const OTHER_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES.slice(0, 32), 16);
 const JOB_SLICE_MS = 2000;
+/** Voice/silence script builders for one cut scenario (frames of SEGMENT_MS). */
+const VOICE_SCRIPT = (frames: number): number[] => Array.from({ length: frames }, () => VOICE_PROBABILITY);
+const SILENCE_SCRIPT = (frames: number): number[] => Array.from({ length: frames }, () => SILENCE_PROBABILITY);
+const BOUNDARY_STREAM_DURATION_MS = (50 + 13 + 34 + 34 + 19) * SEGMENT_MS;
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
@@ -210,6 +214,44 @@ describe('VadStep', () => {
 
         const next = await runSlot(step, vad, encounter, 0);
         expect(next).toBeGreaterThan(0);
+    });
+
+    it('persists a phrase whose emission lands one slice after the slice its endMs belongs to', async () => {
+        // the production trap: a maxRun split emits its phrase on the frame that
+        // crosses the policy limit - one slice after the slice the phrase end
+        // belongs to. The cursor already covers the phrase end when the emission
+        // happens, and the phrase must persist anyway (the replace is idempotent
+        // by bounds). The second run is the nominal case: emitted with its end
+        // still ahead of the job cursor.
+        const boundaryScript = [
+            ...SILENCE_SCRIPT(50), // frames 0-49: waiting for voice
+            ...VOICE_SCRIPT(13), // frames 50-62: the phrase (416 ms, over minRun)
+            ...SILENCE_SCRIPT(34), // frames 63-96: the closing gap completes at frame 66 - inside the NEXT slice
+            ...VOICE_SCRIPT(34), // frames 97-130: the nominal second phrase
+            ...SILENCE_SCRIPT(19), // frames 131-149: its closing gap
+        ];
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {
+            const reader = new StepTestReader(makeStreamChunks(boundaryScript, 16));
+
+            return Promise.resolve(reader.asReader());
+        });
+        const boundaryStep = makeStep(JOB_SLICE_MS);
+        let cursor = 0;
+        while (cursor < BOUNDARY_STREAM_DURATION_MS) {
+            const next = await runSlot(boundaryStep, new StepTestVad(boundaryScript), encounter, cursor);
+            if (next === cursor) {
+                throw new Error('the vad job stopped advancing');
+            }
+            cursor = next;
+        }
+
+        // [1568, 2048]: emitted at frame 66 (job at cursor 2048) while its endMs
+        // equals that cursor - persisted despite the covered audio already
+        // reaching past it. [3072, 4224]: the nominal emission.
+        expect(await persistedRunsOf(encounter)).toEqual([
+            [1568, 2048],
+            [3072, 4224],
+        ]);
     });
 
     it('a job is ready while the file is not covered, and none once covered', async () => {
