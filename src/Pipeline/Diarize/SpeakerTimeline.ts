@@ -1,6 +1,7 @@
 import type { TimedText } from '@/InferenceModel/Asr';
-import { SpeakerLabeledText } from './SpeakerLabeledText';
+import type { DiarizationPolicy } from './DiarizationPolicy';
 import { SpeakerLabeledPhrase } from './SpeakerLabeledPhrase';
+import { SpeakerLabeledText } from './SpeakerLabeledText';
 import { SpeakerOverlap } from './SpeakerOverlap';
 
 /**
@@ -14,15 +15,13 @@ import { SpeakerOverlap } from './SpeakerOverlap';
  * deduced confidence.
  */
 export class SpeakerTimeline {
-    public static readonly MEASURED_CONFIDENCE = 1;
-    public static readonly DEDUCED_CONFIDENCE = 0.3;
-    /** Below this duration a CAM++ voiceprint is not considered reliable. */
-    public static readonly MIN_VOICEPRINT_MS = 1000;
+    public constructor(public readonly phraseSpeakers: readonly SpeakerLabeledPhrase[]) {}
 
-    private constructor(private readonly phraseSpeakers: readonly SpeakerLabeledPhrase[]) {}
-
-    public static create(measuredPhraseSpeakers: readonly SpeakerLabeledPhrase[]): SpeakerTimeline {
-        return new SpeakerTimeline(SpeakerTimeline.deduceShortPhrases(measuredPhraseSpeakers));
+    public static create(
+        measuredPhraseSpeakers: readonly SpeakerLabeledPhrase[],
+        policy: DiarizationPolicy,
+    ): SpeakerTimeline {
+        return new SpeakerTimeline(SpeakerTimeline.deduceShortPhrases(measuredPhraseSpeakers, policy));
     }
 
     /** Attributes one job: majority speaker over its interval, zero loss. */
@@ -33,19 +32,15 @@ export class SpeakerTimeline {
 
         const durationMs = timedText.endMs - timedText.startMs;
         if (durationMs <= 0) {
-            return this.attributedTo(timedText, this.phraseCovering(timedText.startMs));
+            return this.attributedTo(timedText, this.getCoveringPhrase(timedText.startMs));
         }
 
         const overlaps = this.overlapsByLabel(timedText);
         if (overlaps.size === 0) {
-            return this.attributedTo(timedText, this.nearestPhrase(timedText.startMs));
+            return this.attributedTo(timedText, this.getNearestPhrase(timedText.startMs));
         }
 
         return this.attributedByMajority(timedText, overlaps, durationMs);
-    }
-
-    public getPhraseSpeakers(): readonly SpeakerLabeledPhrase[] {
-        return this.phraseSpeakers;
     }
 
     /** No voice was measured: the job keeps its bounds with a zero confidence. */
@@ -103,9 +98,12 @@ export class SpeakerTimeline {
         return new SpeakerLabeledText(timedText, majorityLabel, Math.min(1, purity * reliability));
     }
 
-    private static deduceShortPhrases(measuredPhraseSpeakers: readonly SpeakerLabeledPhrase[]): SpeakerLabeledPhrase[] {
+    private static deduceShortPhrases(
+        measuredPhraseSpeakers: readonly SpeakerLabeledPhrase[],
+        policy: DiarizationPolicy,
+    ): SpeakerLabeledPhrase[] {
         return measuredPhraseSpeakers.map((phraseSpeaker, index) => {
-            if (phraseSpeaker.voiceprintMs >= SpeakerTimeline.MIN_VOICEPRINT_MS) {
+            if (phraseSpeaker.voiceprintMs >= policy.minPhraseMs) {
                 return phraseSpeaker;
             }
 
@@ -119,17 +117,20 @@ export class SpeakerTimeline {
                 phraseSpeaker.endMs,
                 neighbor.speakerLabel,
                 phraseSpeaker.similarity,
-                SpeakerTimeline.DEDUCED_CONFIDENCE,
+                policy.deducedConfidence,
                 phraseSpeaker.voiceprintMs,
             );
         });
     }
 
-    private nearestPhrase(timeMs: number): SpeakerLabeledPhrase {
+    private getNearestPhrase(timeMs: number): SpeakerLabeledPhrase {
         let nearest = this.phraseSpeakers[0] as SpeakerLabeledPhrase;
         let bestDistance = Number.POSITIVE_INFINITY;
         for (const phraseSpeaker of this.phraseSpeakers) {
-            const distance = timeMs < phraseSpeaker.startMs ? phraseSpeaker.startMs - timeMs : Math.max(0, timeMs - phraseSpeaker.endMs);
+            const distance =
+                timeMs < phraseSpeaker.startMs
+                    ? phraseSpeaker.startMs - timeMs
+                    : Math.max(0, timeMs - phraseSpeaker.endMs);
             if (distance < bestDistance) {
                 bestDistance = distance;
                 nearest = phraseSpeaker;
@@ -139,14 +140,20 @@ export class SpeakerTimeline {
         return nearest;
     }
 
-    private phraseCovering(timeMs: number): SpeakerLabeledPhrase {
-        const covering = this.phraseSpeakers.find((phraseSpeaker) => timeMs >= phraseSpeaker.startMs && timeMs < phraseSpeaker.endMs);
+    /** The stored phrase the instant falls in, else the closest stored one:
+     * the first phrase when the instant opens before the stream, the last one
+     * when it trails behind. */
+    private getCoveringPhrase(timeMs: number): SpeakerLabeledPhrase {
+        const covering = this.phraseSpeakers.find(
+            (phraseSpeaker) => timeMs >= phraseSpeaker.startMs && timeMs < phraseSpeaker.endMs,
+        );
         if (covering !== undefined) {
             return covering;
         }
+        if (timeMs < (this.phraseSpeakers[0] as SpeakerLabeledPhrase).startMs) {
+            return this.phraseSpeakers[0] as SpeakerLabeledPhrase;
+        }
 
-        return timeMs < (this.phraseSpeakers[0] as SpeakerLabeledPhrase).startMs
-            ? (this.phraseSpeakers[0] as SpeakerLabeledPhrase)
-            : (this.phraseSpeakers[this.phraseSpeakers.length - 1] as SpeakerLabeledPhrase);
+        return this.phraseSpeakers[this.phraseSpeakers.length - 1] as SpeakerLabeledPhrase;
     }
 }

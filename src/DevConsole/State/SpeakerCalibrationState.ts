@@ -9,6 +9,7 @@ import {
     SpeakerVectorExtractor,
     type TherapistVoiceReference,
 } from '@/InferenceModel/SpeakerRecognition';
+import { DiarizationPolicy } from '@/Pipeline/Diarize/DiarizationPolicy';
 import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
 import { TherapistEnrollment } from '@/Service/TherapistEnrollment';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
@@ -26,8 +27,8 @@ import { TherapistEnrollmentState } from './TherapistEnrollmentState';
  * known solo ranges (therapist, patient), cut into fixed chunks, projects
  * them with the therapist's matrix and scores every chunk against both voice
  * profiles. The genuine and impostor similarity distributions come out
- * measured - the cross-match the 0.40 verification threshold and the 0.38
- * patient threshold stand on.
+ * measured - the cross-match behind the 0.75 therapist naming floor the
+ * in-session split stands on.
  */
 export class SpeakerCalibrationState {
     public static readonly DEFAULT_WAV_FILE_NAME = 'podcast_16k.wav';
@@ -249,14 +250,15 @@ export class SpeakerCalibrationState {
             );
             return;
         }
+        const policy = DiarizationPolicy.create();
         const isSeparated =
-            genuine.every((cell) => cell.minSimilarity >= EncounterDiarizer.MATCH_THRESHOLD) &&
-            impostor.every((cell) => cell.maxSimilarity < EncounterDiarizer.MATCH_THRESHOLD);
+            genuine.every((cell) => cell.minSimilarity >= policy.therapistNamingFloor) &&
+            impostor.every((cell) => cell.maxSimilarity < policy.therapistNamingFloor);
         if (!isSeparated) {
             this.markFailed(
                 SmokeCheckId.CalibrationSeparation,
                 summary,
-                `genuine and impostor distributions overlap the ${EncounterDiarizer.MATCH_THRESHOLD} threshold`,
+                `genuine and impostor distributions overlap the ${policy.therapistNamingFloor} threshold`,
             );
             return;
         }

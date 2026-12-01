@@ -1,6 +1,9 @@
 import { TimedText } from '@/InferenceModel/Asr';
+import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/DiarizationPolicy';
 import { SpeakerLabeledPhrase } from '../../../src/Pipeline/Diarize/SpeakerLabeledPhrase';
 import { SpeakerTimeline } from '../../../src/Pipeline/Diarize/SpeakerTimeline';
+
+const policy = DiarizationPolicy.create();
 
 const job = (startMs: number, endMs: number): TimedText => new TimedText(startMs, endMs, 'texte');
 
@@ -8,12 +11,12 @@ const phraseSpeaker = (
     startMs: number,
     endMs: number,
     label: string,
-    confidence = SpeakerTimeline.MEASURED_CONFIDENCE,
+    confidence = 1,
     voiceprintMs = 10000,
 ) => new SpeakerLabeledPhrase(startMs, endMs, label, 0.8, confidence, voiceprintMs);
 
 const makeTimeline = (): SpeakerTimeline =>
-    SpeakerTimeline.create([phraseSpeaker(0, 10000, 'therapist'), phraseSpeaker(10000, 20000, 'patient')]);
+    SpeakerTimeline.create([phraseSpeaker(0, 10000, 'therapist'), phraseSpeaker(10000, 20000, 'patient')], policy);
 
 describe('SpeakerTimeline', () => {
     it('attributes a job inside one measured phraseSpeaker with full confidence', () => {
@@ -41,32 +44,35 @@ describe('SpeakerTimeline', () => {
     });
 
     it('deduces the label of a too-short phraseSpeaker from the previous phraseSpeaker with a low confidence', () => {
-        const timeline = SpeakerTimeline.create([
-            phraseSpeaker(0, 5000, 'therapist'),
-            phraseSpeaker(5000, 5400, 'patient', SpeakerTimeline.MEASURED_CONFIDENCE, 400),
-            phraseSpeaker(5400, 15000, 'patient'),
-        ]);
+        const timeline = SpeakerTimeline.create(
+            [
+                phraseSpeaker(0, 5000, 'therapist'),
+                phraseSpeaker(5000, 5400, 'patient', 1, 400),
+                phraseSpeaker(5400, 15000, 'patient'),
+            ],
+            policy,
+        );
 
         const attribution = timeline.attribute(job(5100, 5300));
 
         expect(attribution.speakerLabel).toBe('therapist');
-        expect(attribution.speakerConfidence).toBe(SpeakerTimeline.DEDUCED_CONFIDENCE);
+        expect(attribution.speakerConfidence).toBe(policy.deducedConfidence);
     });
 
     it('deduces the label of a short opening phraseSpeaker from the next phraseSpeaker', () => {
-        const timeline = SpeakerTimeline.create([
-            phraseSpeaker(0, 600, 'therapist', SpeakerTimeline.MEASURED_CONFIDENCE, 500),
-            phraseSpeaker(600, 10000, 'patient'),
-        ]);
+        const timeline = SpeakerTimeline.create(
+            [phraseSpeaker(0, 600, 'therapist', 1, 500), phraseSpeaker(600, 10000, 'patient')],
+            policy,
+        );
 
         const attribution = timeline.attribute(job(0, 600));
 
         expect(attribution.speakerLabel).toBe('patient');
-        expect(attribution.speakerConfidence).toBe(SpeakerTimeline.DEDUCED_CONFIDENCE);
+        expect(attribution.speakerConfidence).toBe(policy.deducedConfidence);
     });
 
     it('never loses a job: a job in an uncovered gap falls back to the nearest phraseSpeaker', () => {
-        const timeline = SpeakerTimeline.create([phraseSpeaker(1000, 5000, 'therapist')]);
+        const timeline = SpeakerTimeline.create([phraseSpeaker(1000, 5000, 'therapist')], policy);
 
         const before = timeline.attribute(job(-500, 200));
         const after = timeline.attribute(job(6000, 8000));
@@ -77,11 +83,14 @@ describe('SpeakerTimeline', () => {
     });
 
     it('attributes every job on a fragmented timeline (zero loss)', () => {
-        const timeline = SpeakerTimeline.create([
-            phraseSpeaker(0, 4000, 'therapist'),
-            phraseSpeaker(6000, 9000, 'patient'),
-            phraseSpeaker(12000, 20000, 'therapist'),
-        ]);
+        const timeline = SpeakerTimeline.create(
+            [
+                phraseSpeaker(0, 4000, 'therapist'),
+                phraseSpeaker(6000, 9000, 'patient'),
+                phraseSpeaker(12000, 20000, 'therapist'),
+            ],
+            policy,
+        );
         const jobs = [job(500, 1500), job(6500, 7500), job(13000, 15000), job(19000, 21000)];
 
         const attributions = jobs.map((timedText) => timeline.attribute(timedText));
@@ -99,7 +108,7 @@ describe('SpeakerTimeline', () => {
     });
 
     it('attributes with zero confidence when the timeline holds no phraseSpeaker', () => {
-        const timeline = SpeakerTimeline.create([]);
+        const timeline = SpeakerTimeline.create([], policy);
 
         const attribution = timeline.attribute(job(0, 1000));
 
