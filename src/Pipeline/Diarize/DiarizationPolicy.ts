@@ -1,0 +1,58 @@
+/**
+ * DiarizationPolicy - the calibrated thresholds of the speaker pass: the
+ * phrase reliability floor, the margin scale of the phrase confidence, the
+ * net-margin gate of the patient fingerprint, the mono-voice guard, the gross
+ * therapist naming floor and the deduced confidence of short phrases. Build
+ * it through create(): the values are calibration results, update them only
+ * from a new calibration campaign, never per deployment.
+ */
+export class DiarizationPolicy {
+    /** The margin scale of the phrase confidence:
+     * sigmoid(40 × 0.055) ≈ 0.9, so a clear win clears the display's doubt
+     * mark and a toss-up lands in the gray band at 0.5. */
+    public static readonly CALIBRATED_CONFIDENCE_MARGIN_SCALE = 40;
+    /** The confidence a too-short phrase carries when its label was deduced
+     * from a neighboring phrase instead of measured. */
+    public static readonly CALIBRATED_DEDUCED_CONFIDENCE = 0.3;
+    /** Below this duration a CAM++ voiceprint is not reliable enough: it
+     * neither seeds a voice nor joins the patient fingerprint, and its
+     * label is deduced from the neighbors. */
+    public static readonly CALIBRATED_MIN_PHRASE_MS = 1000;
+    /** Two centroids at least this similar mean one voice, not two: the guard
+     * a 2-means split of a single voice always falls into (both halves are
+     * the same words). Coarse bound calibrated on the 01/12 iPad runs - two
+     * real voices in an average room sit far below it. */
+    public static readonly CALIBRATED_MONO_SPEAKER_ABOVE = 0.95;
+    /** A phrase at or above this confidence carries a net margin over the
+     * other voice: only those join the patient fingerprint (the ambiguous
+     * ones would smear it). Aligned with the display's doubt mark through the
+     * same confidence scale. */
+    public static readonly CALIBRATED_NET_MARGIN_ABOVE = 0.9;
+    /** Gross naming floor calibrated on 01/12 from three iPad Pro speaker
+     * bench runs on podcast_16k.wav (ranges 97000-118000 / 158500-174000 ms):
+     * genuine chunks score 0.766-0.904, impostor chunks 0.612-0.743 - a voice
+     * that stays below this floor against the therapist biocode is never
+     * named "therapist" (the session carried none). */
+    public static readonly CALIBRATED_THERAPIST_NAMING_FLOOR = 0.75;
+
+    public constructor(
+        public readonly confidenceMarginScale: number,
+        public readonly deducedConfidence: number,
+        public readonly minPhraseMs: number,
+        public readonly monoSpeakerAbove: number,
+        public readonly netMarginAbove: number,
+        public readonly therapistNamingFloor: number,
+    ) {}
+
+    /** The calibrated values of the 01/12 iPad Pro campaign. */
+    public static create(): DiarizationPolicy {
+        return new DiarizationPolicy(
+            DiarizationPolicy.CALIBRATED_CONFIDENCE_MARGIN_SCALE,
+            DiarizationPolicy.CALIBRATED_DEDUCED_CONFIDENCE,
+            DiarizationPolicy.CALIBRATED_MIN_PHRASE_MS,
+            DiarizationPolicy.CALIBRATED_MONO_SPEAKER_ABOVE,
+            DiarizationPolicy.CALIBRATED_NET_MARGIN_ABOVE,
+            DiarizationPolicy.CALIBRATED_THERAPIST_NAMING_FLOOR,
+        );
+    }
+}
