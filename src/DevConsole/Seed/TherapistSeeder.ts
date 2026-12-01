@@ -5,7 +5,7 @@ import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { Therapist } from '@/Entity/Therapist';
 import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
-import { TherapistRepository } from '@/Repository/TherapistRepository';
+import { EncounterRepository, TherapistRepository } from '@/Repository';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
 import { TherapistAccount } from '@/Security/TherapistAccount';
@@ -51,6 +51,7 @@ export class TherapistSeeder {
 
         const repository = Container.get(TherapistRepository);
         await repository.persist(therapist);
+        await Container.get(EncounterRepository).reassignAllTo(therapist.uuid);
         await this.deleteOtherTherapists(therapist.uuid);
         await this.masterKeyVault.save(therapist.uuid, artifacts.masterKey);
         await DatabaseSurvivalProbe.run(Database.getDatabaseKey(), this.logger);

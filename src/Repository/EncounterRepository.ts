@@ -245,6 +245,19 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         });
     }
 
+    /** Moves every encounter under the single therapist: the re-seed keeps
+     * the REFERENCES constraint valid before the stale therapist rows go. */
+    public async reassignAllTo(therapistUuid: string): Promise<void> {
+        await this.runWrite((entityManager) =>
+            entityManager.nativeUpdate(
+                Encounter,
+                { therapistId: { $ne: therapistUuid } },
+                { therapistId: therapistUuid },
+            ),
+        );
+        this.logger.debug('[EncounterRepository] encounters reassigned to the seeded therapist', { therapistUuid });
+    }
+
     /** Points the encounter at its attached patient on the unit's fork: the
      * link never overwrites a patient the encounter already carries. */
     public async attachPatient(encounter: Encounter, patientUuid: string): Promise<void> {
