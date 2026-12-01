@@ -17,6 +17,7 @@ export { PatientStatus } from './PatientStatus';
 export { PatientSummary } from './PatientSummary';
 export { PracticeLanguage } from './PracticeLanguage';
 export { QueuedEncounter } from './QueuedEncounter';
+export { QueueDisplay } from './QueueDisplay';
 export { RejectedMeasure, RejectedMeasureKind } from './RejectedMeasure';
 export { RunningEncounter } from './RunningEncounter';
 export { ShiftDirection, ShiftedMeasure } from './ShiftedMeasure';
