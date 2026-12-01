@@ -228,3 +228,45 @@ describe('EncounterRepository findRecent', () => {
         await close();
     });
 });
+
+describe('EncounterRepository reassignAllTo', () => {
+    const makeRepositoryWithStale = async () => {
+        const context = await makeRepository();
+        const stale = new Therapist();
+        stale.setUuid('therapist-stale');
+        await context.repository.getEntityManager().upsert(stale);
+
+        return context;
+    };
+
+    test('moves every encounter of the stale therapists under the new one', async () => {
+        const { repository, therapistUuid, close } = await makeRepositoryWithStale();
+        await repository.persist(makeEncounter('therapist-stale', { uuid: 'enc-a', encryptedAudioPaths: ['/fixtures/a.dat'] }));
+        await repository.persist(makeEncounter('therapist-stale', { uuid: 'enc-b', encryptedAudioPaths: ['/fixtures/b.dat'] }));
+        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-c', encryptedAudioPaths: ['/fixtures/c.dat'] }));
+
+        await repository.reassignAllTo(therapistUuid);
+
+        const encounters = await repository.listAll();
+        expect(encounters.map((encounter) => encounter.getTherapistId())).toEqual([
+            therapistUuid,
+            therapistUuid,
+            therapistUuid,
+        ]);
+        await close();
+    });
+
+    test('lets the stale therapist row be deleted without a foreign key failure', async () => {
+        const { repository, therapistUuid, close } = await makeRepositoryWithStale();
+        const em = repository.getEntityManager();
+        await repository.persist(makeEncounter('therapist-stale', { uuid: 'enc-a', encryptedAudioPaths: ['/fixtures/a.dat'] }));
+
+        await repository.reassignAllTo(therapistUuid);
+        await em.nativeDelete(Therapist, { uuid: 'therapist-stale' });
+        em.clear();
+
+        expect(await em.findOne(Therapist, { uuid: 'therapist-stale' })).toBeNull();
+        expect((await repository.findOne('enc-a'))?.getTherapistId()).toBe(therapistUuid);
+        await close();
+    });
+});
