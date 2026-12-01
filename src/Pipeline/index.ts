@@ -55,6 +55,7 @@ export { ReservedModels } from './ModelLoading/ReservedModels';
 export { ActivityJob } from './Orchestration/ActivityJob';
 export { ActivityWait } from './Orchestration/ActivityWait';
 export { EncounterProcessingStatus, EncounterProcessingStatusKind } from './Orchestration/EncounterProcessingStatus';
+export { EncounterProgress } from './Orchestration/EncounterProgress';
 export { PipelineActivity } from './Orchestration/PipelineActivity';
 export { ActivityPhase, PipelineActivitySnapshot } from './Orchestration/PipelineActivitySnapshot';
 export { PipelineLifecycle } from './Orchestration/PipelineLifecycle';

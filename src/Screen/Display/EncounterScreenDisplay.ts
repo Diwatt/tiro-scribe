@@ -27,11 +27,14 @@ export class EncounterScreenDisplay {
     /** Display thresholds only: a diluted speaker confidence (a turn straddling
      * two speakers, or carrying a deduced label) and a mean token probability
      * below the transcription threshold show a doubt mark on the turn, the
-     * stored values never change. */
+     * stored values never change. The speaker confidence is the in-session
+     * voice split's margin signal (VoiceSplit): 0.9 is the boundary
+     * between a toss-up and a clear win, exactly the gray band. */
     public static readonly UNCERTAIN_SPEAKER_BELOW = 0.9;
     /** [TO BE CALIBRATED ON DEVICE] the mean token probability the decoder
      * measured: a broken loop already forces 0.2 at the source. */
     public static readonly UNCERTAIN_TRANSCRIPTION_BELOW = 0.6;
+    public static readonly BYTES_PER_GIGABYTE = 1024 ** 3;
 
     public constructor(private readonly localization: Localization) {}
 
@@ -48,7 +51,15 @@ export class EncounterScreenDisplay {
     /** The readable fiche duration ('52 min'). */
     public getDurationOf(totalDurationMs: number): string {
         return this.translationFunctions().encounterScreen.durationMinutes({
-            nb: this.minutesOf(dayjs.duration(totalDurationMs)),
+            nb: this.getMinutesOf(dayjs.duration(totalDurationMs)),
+        });
+    }
+
+    /** The home's free-storage line, floored to whole gigabytes: the display
+     * never promises more room than the device holds. */
+    public getFreeSpaceOf(availableDiskBytes: number): string {
+        return this.translationFunctions().homeScreen.freeSpace({
+            size: Math.floor(availableDiskBytes / EncounterScreenDisplay.BYTES_PER_GIGABYTE),
         });
     }
 
@@ -77,7 +88,7 @@ export class EncounterScreenDisplay {
     /** The voice tab stays neutral until prosody lands: no measure, no
      * shift, no habit. */
     public getNeutralVoiceOf(totalDurationMs: number): EncounterVoice {
-        const durationMinutes = this.minutesOf(dayjs.duration(totalDurationMs));
+        const durationMinutes = this.getMinutesOf(dayjs.duration(totalDurationMs));
 
         return new EncounterVoice(
             new HabitStatus(0, 0, false),
@@ -89,6 +100,16 @@ export class EncounterScreenDisplay {
             new VoiceTrack([], 0, 0),
             durationMinutes,
         );
+    }
+
+    /** The fiche's rank caption ('3ᵉ séance'), undefined while no patient is
+     * attached so the caption row stays empty. */
+    public getRankOf(rank: number | null): string | undefined {
+        if (rank === null) {
+            return undefined;
+        }
+
+        return this.translationFunctions().encounter.nth({ rank });
     }
 
     /** The neutral interruption notice of the fiche, null when the capture
@@ -125,13 +146,13 @@ export class EncounterScreenDisplay {
 
     /** The minutes a duration spans: the plugin's format reads modulo (61 min
      * reads 01), so the total comes from asMinutes(). */
-    private minutesOf(total: Duration): number {
+    private getMinutesOf(total: Duration): number {
         return Math.floor(total.asMinutes());
     }
 
     private formatTurnTime(startTimeMs: number): string {
         const total = dayjs.duration(startTimeMs);
-        const minutes = this.minutesOf(total);
+        const minutes = this.getMinutesOf(total);
 
         return `${String(minutes).padStart(2, '0')}:${total.format('ss')}`;
     }

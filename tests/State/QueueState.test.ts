@@ -1,0 +1,231 @@
+import type { AppLogger } from '@/Core/AppLogger';
+import { CursorUnit } from '@/Entity/CursorUnit';
+import { Encounter } from '@/Entity/Encounter';
+import { QueueItem } from '@/Entity/QueueItem';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { StepKey } from '@/Entity/StepKey';
+import {
+    ActivityJob,
+    ActivityPhase,
+    ActivityWait,
+    DeviceState,
+    PipelineActivity,
+    type PipelineLifecycle,
+    ThermalStatus,
+    WaitingFor,
+    WaitReason,
+} from '@/Pipeline';
+import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
+import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import { QueueState } from '@/State/QueueState';
+
+const ENCOUNTER_A = 'enc-a';
+const ENCOUNTER_B = 'enc-b';
+
+const makeLogger = (): AppLogger =>
+    ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
+
+const tick = async (): Promise<void> => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+describe('QueueState', () => {
+    let logger: AppLogger;
+    let activity: PipelineActivity;
+    let processingListener: ((nbJobs: number) => void) | null;
+    let encounterIds: string[];
+    const queueItemRepository = {
+        findEncounterIdsWithUnfinishedWork: jest.fn(async (): Promise<string[]> => encounterIds),
+        findByEncounter: jest.fn(async (encounterId: string): Promise<QueueItem[]> => [
+            new QueueItem({ encounterId, step: StepKey.Vad, cursorUnit: CursorUnit.Ms, processingOffset: 30_000 }),
+        ]),
+    };
+    const encounterRepository = {
+        findOne: jest.fn(
+            async ({ uuid }: { uuid: string }): Promise<Encounter | null> =>
+                uuid === 'enc-gone' ? null : new Encounter({ uuid, totalDuration: 60_000 }),
+        ),
+    };
+    const asrSegmentRepository = { countForEncounter: jest.fn(async (): Promise<number> => 0) };
+
+    const buildState = (): QueueState =>
+        new QueueState(
+            logger,
+            queueItemRepository as unknown as QueueItemRepository,
+            encounterRepository as unknown as EncounterRepository,
+            asrSegmentRepository as unknown as AsrSegmentRepository,
+            activity,
+            {
+                onProcessingFinished: jest.fn((listener: (nbJobs: number) => void): (() => void) => {
+                    processingListener = listener;
+
+                    return () => {};
+                }),
+            } as unknown as PipelineLifecycle,
+        );
+
+    const claim = (encounterId: string, step: StepKey): void => {
+        activity.setPhase(ActivityPhase.Processing);
+        activity.setCurrentJob(new ActivityJob(encounterId, step, 0));
+    };
+
+    beforeEach(() => {
+        logger = makeLogger();
+        activity = new PipelineActivity();
+        processingListener = null;
+        encounterIds = [ENCOUNTER_A, ENCOUNTER_B];
+        queueItemRepository.findEncounterIdsWithUnfinishedWork.mockClear();
+    });
+
+    it('reads the queued encounters and their progress at construction', async () => {
+        const state = buildState();
+        await tick();
+
+        const snapshot = state.snapshot$.get();
+        expect(snapshot.running).toBeNull();
+        expect(snapshot.waiting.map((queued) => queued.encounter.getUuid())).toEqual([ENCOUNTER_A, ENCOUNTER_B]);
+        expect(snapshot.waiting[0].progress.getRatio()).toBe(0.5);
+    });
+
+    it('skips a queued encounter whose row is gone', async () => {
+        encounterIds = ['enc-gone', ENCOUNTER_A];
+        const state = buildState();
+        await tick();
+
+        expect(state.snapshot$.get().waiting.map((queued) => queued.encounter.getUuid())).toEqual([ENCOUNTER_A]);
+    });
+
+    it('marks the encounter of a claimed job as running', async () => {
+        const state = buildState();
+        await tick();
+
+        claim(ENCOUNTER_B, StepKey.Asr);
+        await tick();
+
+        const snapshot = state.snapshot$.get();
+        expect(snapshot.running?.encounter.getUuid()).toBe(ENCOUNTER_B);
+        expect(snapshot.running?.runningStep).toBe(StepKey.Asr);
+        expect(snapshot.waiting.map((queued) => queued.encounter.getUuid())).toEqual([ENCOUNTER_A]);
+    });
+
+    it('keeps the running encounter between two jobs of the same pass', async () => {
+        const state = buildState();
+        claim(ENCOUNTER_A, StepKey.Vad);
+        await tick();
+
+        activity.setCurrentJob(null);
+        await tick();
+
+        expect(state.snapshot$.get().running?.encounter.getUuid()).toBe(ENCOUNTER_A);
+    });
+
+    it('keeps the running encounter while the pass waits inside the budget', async () => {
+        const state = buildState();
+        claim(ENCOUNTER_A, StepKey.Vad);
+        await tick();
+
+        activity.setCurrentJob(null);
+        activity.setPhase(ActivityPhase.Waiting);
+        await tick();
+
+        expect(state.snapshot$.get().running?.encounter.getUuid()).toBe(ENCOUNTER_A);
+    });
+
+    it('clears the running encounter once the pass stops', async () => {
+        const state = buildState();
+        claim(ENCOUNTER_A, StepKey.Vad);
+        await tick();
+
+        activity.setCurrentJob(null);
+        activity.setPhase(ActivityPhase.Idle);
+        await tick();
+
+        expect(state.snapshot$.get().running).toBeNull();
+    });
+
+    it('does not reread the queue when the activity republishes the same job', async () => {
+        buildState();
+        claim(ENCOUNTER_A, StepKey.Vad);
+        await tick();
+        const nbReads = queueItemRepository.findEncounterIdsWithUnfinishedWork.mock.calls.length;
+
+        activity.setNbProcessables(3);
+        await tick();
+
+        expect(queueItemRepository.findEncounterIdsWithUnfinishedWork.mock.calls.length).toBe(nbReads);
+    });
+
+    it('rereads the queue when a processing pass finishes', async () => {
+        const state = buildState();
+        await tick();
+
+        encounterIds = [ENCOUNTER_B];
+        processingListener?.(1);
+        await tick();
+
+        expect(state.snapshot$.get().waiting.map((queued) => queued.encounter.getUuid())).toEqual([ENCOUNTER_B]);
+    });
+
+    it('reads charging from the last device state the budget read', async () => {
+        activity.setLastDeviceState(new DeviceState(ThermalStatus.Nominal, null, false, true, false, null, null));
+        const state = buildState();
+        await tick();
+
+        expect(state.snapshot$.get().isCharging).toBe(true);
+    });
+
+    it('reads not charging before the budget read the device', async () => {
+        const state = buildState();
+        await tick();
+
+        expect(state.snapshot$.get().isCharging).toBe(false);
+    });
+
+    it('flags the failed pass backoff as waiting for a retry', async () => {
+        const state = buildState();
+        await tick();
+
+        activity.setPhase(ActivityPhase.Waiting);
+        activity.setWait(
+            new ActivityWait(WaitReason.ProcessingFailed, null, Date.now(), 5 * 60_000),
+        );
+        await state.refresh();
+
+        expect(state.snapshot$.get().isWaitingForRetry).toBe(true);
+    });
+
+    it('does not flag another wait as waiting for a retry', async () => {
+        const state = buildState();
+        await tick();
+
+        activity.setPhase(ActivityPhase.Waiting);
+        activity.setWait(new ActivityWait(WaitReason.ChargingRequired, WaitingFor.Charging, Date.now(), null));
+        await state.refresh();
+
+        expect(state.snapshot$.get().isWaitingForRetry).toBe(false);
+    });
+
+    it('runs one more read when a refresh lands during a read', async () => {
+        const state = buildState();
+        await tick();
+        queueItemRepository.findEncounterIdsWithUnfinishedWork.mockClear();
+
+        const first = state.refresh();
+        const second = state.refresh();
+        await Promise.all([first, second]);
+
+        expect(queueItemRepository.findEncounterIdsWithUnfinishedWork).toHaveBeenCalledTimes(2);
+    });
+
+    it('logs a failed read and keeps the last snapshot', async () => {
+        const state = buildState();
+        await tick();
+        queueItemRepository.findEncounterIdsWithUnfinishedWork.mockRejectedValueOnce(new Error('database closed'));
+
+        await state.refresh();
+
+        expect(logger.error).toHaveBeenCalledWith('[QueueState] queue read failed', { message: 'database closed' });
+        expect(state.snapshot$.get().waiting).toHaveLength(2);
+    });
+});

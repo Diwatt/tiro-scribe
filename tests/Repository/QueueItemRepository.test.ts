@@ -127,4 +127,27 @@ describe('QueueItemRepository', () => {
 
         expect(await repository.countEncountersWithUnfinishedWork()).toBe(1);
     });
+    it('findEncounterIdsWithUnfinishedWork lists each unfinished encounter once, oldest queued first', async () => {
+        const olderEncounter = new Encounter({ encryptedAudioPaths: ['/audio/older.dat'], therapistId: encounter.getTherapistId() });
+        const doneEncounter = new Encounter({ encryptedAudioPaths: ['/audio/done.dat'], therapistId: encounter.getTherapistId() });
+        await orm.em.persist(olderEncounter);
+        await orm.em.persist(doneEncounter);
+        await orm.em.flush();
+        const queue = (encounterId: string, step: StepKey, createdAt: string, status: QueueItemStatus): QueueItem => {
+            const item = QueueItem.createForStep(encounterId, '/audio/x.dat', step, CursorUnit.Ms, ExecutionMode.Background);
+            item.setCreatedAt(dayjs.utc(createdAt));
+            item.setStatus(status);
+
+            return item;
+        };
+        await repository.persist(queue(encounter.getUuid(), StepKey.Vad, '2026-01-03T00:00:00Z', QueueItemStatus.Running));
+        await repository.persist(queue(encounter.getUuid(), StepKey.Asr, '2026-01-04T00:00:00Z', QueueItemStatus.Pending));
+        await repository.persist(queue(olderEncounter.getUuid(), StepKey.Vad, '2026-01-01T00:00:00Z', QueueItemStatus.Failed));
+        await repository.persist(queue(doneEncounter.getUuid(), StepKey.Vad, '2026-01-02T00:00:00Z', QueueItemStatus.Completed));
+
+        expect(await repository.findEncounterIdsWithUnfinishedWork()).toEqual([
+            olderEncounter.getUuid(),
+            encounter.getUuid(),
+        ]);
+    });
 });

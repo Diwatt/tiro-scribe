@@ -45,6 +45,21 @@ export class QueueItemRepository extends AbstractRepository<QueueItem> {
         return encounterIds.size;
     }
 
+    /** The encounters whose queue still holds work, in the order their
+     * oldest unfinished item was queued: the transcription queue lists them. */
+    public async findEncounterIdsWithUnfinishedWork(): Promise<string[]> {
+        const [pending, running, failed] = await Promise.all([
+            this.find({ status: QueueItemStatus.Pending }),
+            this.find({ status: QueueItemStatus.Running }),
+            this.find({ status: QueueItemStatus.Failed }),
+        ]);
+        const ordered = [...pending, ...running, ...failed].sort(
+            (first, second) => first.getCreatedAt().valueOf() - second.getCreatedAt().valueOf(),
+        );
+
+        return [...new Set<string>(ordered.map((item) => item.getEncounterId()))];
+    }
+
     /** Every queue item, any status: the startup walks read the stamps. */
     public async listAll(): Promise<QueueItem[]> {
         return this.find({});

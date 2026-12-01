@@ -328,6 +328,10 @@ type RootTranslation = {
         yours: string;
         /** Recommended phones */
         recommended: string;
+        /** Recommended devices: {devices}. */
+        recommendedList: RequiredParams<'devices'>;
+        /** Learn more */
+        learnMore: string;
     };
     welcome: {
         /** Your encounters, transcribed without leaving your phone */
@@ -426,6 +430,8 @@ type RootTranslation = {
         copied: string;
         /** Save as PDF */
         share: string;
+        /** Recovery code */
+        codeLabel: string;
     };
     models: {
         /** Step {current} · On-device intelligence */
@@ -440,10 +446,16 @@ type RootTranslation = {
         voice: string;
         /** Mini summary */
         summary: string;
-        /** On Wi-Fi · you can already record */
+        /** On Wi-Fi */
         wifi: string;
         /** Enter Tiro */
         enter: string;
+        /** Ready */
+        ready: string;
+        /** Waiting */
+        waiting: string;
+        /** You can already record: the download continues in the background. */
+        background: string;
     };
     backgroundExecution: {
         /** {count} encounters remaining */
@@ -503,6 +515,10 @@ type RootTranslation = {
         emptyReadTitle: string;
         /** Transcript, your notes and a mini summary on demand. */
         emptyReadBody: string;
+        /** {count} out of habit */
+        outOfHabit: RequiredParams<'count'>;
+        /** {size} GB free */
+        freeSpace: RequiredParams<'size'>;
     };
     preEncounter: {
         /** Ready to record */
@@ -571,10 +587,14 @@ type RootTranslation = {
         speakers: string;
         /** Resumes where it stopped if the app closes */
         resumes: string;
+        /** {stage} · {percent}% · resumes where it stopped if the app closes */
+        runningDetail: RequiredParams<'percent' | 'stage'>;
         /** Next */
         next: string;
         /** pending */
         pending: string;
+        /** Failed pass · retrying automatically */
+        retryWait: string;
         /** Interrupted at {percent}% */
         interrupted: RequiredParams<'percent'>;
         /** Resume */
@@ -621,6 +641,8 @@ type RootTranslation = {
     analysis: {
         /** Analysis */
         title: string;
+        /** Encounter */
+        back: string;
         /** Decryption */
         decrypt: string;
         /** In memory, never on disk */
@@ -653,7 +675,7 @@ type RootTranslation = {
         itIs: RequiredParams<'name'>;
         /** Other subject… */
         other: string;
-        /** Recognition compares the voice print, never the content. You can correct it later. */
+        /** Recognition compares the voice print, never the content. You can correct it later from the encounter. */
         footnote: string;
     };
     exportSheet: {
@@ -667,7 +689,7 @@ type RootTranslation = {
         text: string;
         /** Content */
         content: string;
-        /** Transcript */
+        /** Full transcript */
         transcript: string;
         /** Mini summary */
         summary: string;
@@ -675,11 +697,11 @@ type RootTranslation = {
         notes: string;
         /** Mask proper names */
         maskNames: string;
-        /** Replaced by [NAME] */
+        /** People and places replaced by [NAME], [PLACE] */
         maskNamesDetail: string;
         /** Share… */
         share: string;
-        /** The file leaves the phone only through the share sheet you choose. */
+        /** The file is created on the device, then handed to the app you choose. */
         footnote: string;
     };
     patientList: {
@@ -695,6 +717,22 @@ type RootTranslation = {
         sort: string;
         /** Subjects appear after their first analysed encounter. */
         empty: string;
+        /**
+         * Subject {number}
+         * @param {unknown} number
+         */
+        pseudonym: RequiredParams<'number'>;
+        /** 1 encounter */
+        encounterOne: string;
+        /**
+         * {nb} encounters
+         * @param {unknown} nb
+         */
+        encounterMany: RequiredParams<'nb'>;
+        /** Analysing */
+        analysing: string;
+        /** MMM D */
+        dateFormat: string;
     };
     patientSheet: {
         /** Recognised by voice · {count} encounters */
@@ -715,6 +753,8 @@ type RootTranslation = {
         yourNote: RequiredParams<'note'>;
         /** Previous encounters */
         previous: string;
+        /** MMMM D, YYYY */
+        dateFormat: string;
     };
     settingsHome: {
         /** Settings */
@@ -731,6 +771,20 @@ type RootTranslation = {
         voice: string;
         /** About */
         about: string;
+        /** Master password */
+        securityPassword: string;
+        /** Master password and Face ID */
+        securityPasswordAndBiometry: string;
+        /**
+         * {size} MB
+         * @param {unknown} size
+         */
+        sizeMegabytes: RequiredParams<'size'>;
+        /**
+         * {size} GB
+         * @param {unknown} size
+         */
+        sizeGigabytes: RequiredParams<'size'>;
         /** Tiro {version} · free, serverless. Nothing you record leaves this phone. */
         footer: RequiredParams<'version'>;
     };
@@ -883,6 +937,8 @@ type RootTranslation = {
         persistent: RequiredParams<'count'>;
         /** Timing cues: response delay, silences over 2 s, overlaps, and pace when it leaves the encounter range. */
         timingNote: string;
+        /** transcribed on device · audio destroyed */
+        processedOnDevice: string;
         recoveredRecordingNotice: string;
         noSpeechDetected: string;
         /** response after {seconds} s */
@@ -1348,6 +1404,10 @@ export type TranslationFunctions = {
         yours: () => LocalizedString;
         /** Recommended phones */
         recommended: () => LocalizedString;
+        /** Recommended devices: {devices}. */
+        recommendedList: (arg: { devices: unknown }) => LocalizedString;
+        /** Learn more */
+        learnMore: () => LocalizedString;
     };
     welcome: {
         /** Your encounters, transcribed without leaving your phone */
@@ -1446,6 +1506,8 @@ export type TranslationFunctions = {
         copied: () => LocalizedString;
         /** Save as PDF */
         share: () => LocalizedString;
+        /** Recovery code */
+        codeLabel: () => LocalizedString;
     };
     models: {
         /** Step {current} · On-device intelligence */
@@ -1460,10 +1522,16 @@ export type TranslationFunctions = {
         voice: () => LocalizedString;
         /** Mini summary */
         summary: () => LocalizedString;
-        /** On Wi-Fi · you can already record */
+        /** On Wi-Fi */
         wifi: () => LocalizedString;
         /** Enter Tiro */
         enter: () => LocalizedString;
+        /** Ready */
+        ready: () => LocalizedString;
+        /** Waiting */
+        waiting: () => LocalizedString;
+        /** You can already record: the download continues in the background. */
+        background: () => LocalizedString;
     };
     backgroundExecution: {
         /** {count} encounters remaining */
@@ -1523,6 +1591,10 @@ export type TranslationFunctions = {
         emptyReadTitle: () => LocalizedString;
         /** Transcript, your notes and a mini summary on demand. */
         emptyReadBody: () => LocalizedString;
+        /** {count} out of habit */
+        outOfHabit: (arg: { count: unknown }) => LocalizedString;
+        /** {size} GB free */
+        freeSpace: (arg: { size: unknown }) => LocalizedString;
     };
     preEncounter: {
         /** Ready to record */
@@ -1591,10 +1663,14 @@ export type TranslationFunctions = {
         speakers: () => LocalizedString;
         /** Resumes where it stopped if the app closes */
         resumes: () => LocalizedString;
+        /** {stage} · {percent}% · resumes where it stopped if the app closes */
+        runningDetail: (arg: { percent: unknown; stage: unknown }) => LocalizedString;
         /** Next */
         next: () => LocalizedString;
         /** pending */
         pending: () => LocalizedString;
+        /** Failed pass · retrying automatically */
+        retryWait: () => LocalizedString;
         /** Interrupted at {percent}% */
         interrupted: (arg: { percent: unknown }) => LocalizedString;
         /** Resume */
@@ -1641,6 +1717,8 @@ export type TranslationFunctions = {
     analysis: {
         /** Analysis */
         title: () => LocalizedString;
+        /** Encounter */
+        back: () => LocalizedString;
         /** Decryption */
         decrypt: () => LocalizedString;
         /** In memory, never on disk */
@@ -1673,7 +1751,7 @@ export type TranslationFunctions = {
         itIs: (arg: { name: unknown }) => LocalizedString;
         /** Other subject… */
         other: () => LocalizedString;
-        /** Recognition compares the voice print, never the content. You can correct it later. */
+        /** Recognition compares the voice print, never the content. You can correct it later from the encounter. */
         footnote: () => LocalizedString;
     };
     exportSheet: {
@@ -1687,7 +1765,7 @@ export type TranslationFunctions = {
         text: () => LocalizedString;
         /** Content */
         content: () => LocalizedString;
-        /** Transcript */
+        /** Full transcript */
         transcript: () => LocalizedString;
         /** Mini summary */
         summary: () => LocalizedString;
@@ -1695,11 +1773,11 @@ export type TranslationFunctions = {
         notes: () => LocalizedString;
         /** Mask proper names */
         maskNames: () => LocalizedString;
-        /** Replaced by [NAME] */
+        /** People and places replaced by [NAME], [PLACE] */
         maskNamesDetail: () => LocalizedString;
         /** Share… */
         share: () => LocalizedString;
-        /** The file leaves the phone only through the share sheet you choose. */
+        /** The file is created on the device, then handed to the app you choose. */
         footnote: () => LocalizedString;
     };
     patientList: {
@@ -1715,6 +1793,16 @@ export type TranslationFunctions = {
         sort: () => LocalizedString;
         /** Subjects appear after their first analysed encounter. */
         empty: () => LocalizedString;
+        /** Subject {number} */
+        pseudonym: (arg: { number: unknown }) => LocalizedString;
+        /** 1 encounter */
+        encounterOne: () => LocalizedString;
+        /** {nb} encounters */
+        encounterMany: (arg: { nb: unknown }) => LocalizedString;
+        /** Analysing */
+        analysing: () => LocalizedString;
+        /** MMM D */
+        dateFormat: () => LocalizedString;
     };
     patientSheet: {
         /** Recognised by voice · {count} encounters */
@@ -1735,6 +1823,8 @@ export type TranslationFunctions = {
         yourNote: (arg: { note: unknown }) => LocalizedString;
         /** Previous encounters */
         previous: () => LocalizedString;
+        /** MMMM D, YYYY */
+        dateFormat: () => LocalizedString;
     };
     settingsHome: {
         /** Settings */
@@ -1751,6 +1841,14 @@ export type TranslationFunctions = {
         voice: () => LocalizedString;
         /** About */
         about: () => LocalizedString;
+        /** Master password */
+        securityPassword: () => LocalizedString;
+        /** Master password and Face ID */
+        securityPasswordAndBiometry: () => LocalizedString;
+        /** {size} MB */
+        sizeMegabytes: (arg: { size: unknown }) => LocalizedString;
+        /** {size} GB */
+        sizeGigabytes: (arg: { size: unknown }) => LocalizedString;
         /** Tiro {version} · free, serverless. Nothing you record leaves this phone. */
         footer: (arg: { version: unknown }) => LocalizedString;
     };
@@ -1885,6 +1983,8 @@ export type TranslationFunctions = {
         persistent: (arg: { count: unknown }) => LocalizedString;
         /** Timing cues: response delay, silences over 2 s, overlaps, and pace when it leaves the encounter range. */
         timingNote: () => LocalizedString;
+        /** transcribed on device · audio destroyed */
+        processedOnDevice: () => LocalizedString;
         recoveredRecordingNotice: () => LocalizedString;
         noSpeechDetected: () => LocalizedString;
         /** response after {seconds} s */
