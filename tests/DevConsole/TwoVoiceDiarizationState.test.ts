@@ -1,6 +1,10 @@
 import { TwoVoiceDiarizationState, TwoVoiceAttributionSummary } from '@/DevConsole/State/TwoVoiceDiarizationState';
 import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SecureRecorder } from 'secure-recorder';
+import { TimeRange } from '@/DevConsole/Data/TimeRange';
+import { CaptureAssertion } from '@/DevConsole/E2e/CaptureAssertion';
+import { Timer } from '@/Util/Timer';
 
 const UNCERTAIN_CONFIDENCE = 0.5;
 
@@ -42,6 +46,73 @@ describe('TwoVoiceDiarizationState.summarizeTurns', () => {
         expect(summary.nbUnattributedTurns).toBe(1);
         expect(summary.nbTherapistTurns).toBe(0);
         expect(summary.nbPatientTurns).toBe(0);
+    });
+});
+
+describe('TwoVoiceDiarizationState.run', () => {
+    it('drains the pipeline before installing the synthetic microphone', async () => {
+        const callOrder: string[] = [];
+        const logger = { debug: jest.fn(), info: jest.fn(), error: jest.fn() };
+        const lifecycle = {
+            waitUntilIdle: jest.fn(async () => {
+                callOrder.push('drain');
+            }),
+        };
+        const state = new TwoVoiceDiarizationState(
+            logger as any,
+            {
+                start: jest.fn(async () => {
+                    callOrder.push('start');
+
+                    return 'encounter-1';
+                }),
+                stop: jest.fn(async () => {
+                    callOrder.push('stop');
+                }),
+            } as any,
+            lifecycle as any,
+            { subscribe: jest.fn(() => () => {}) } as any,
+            { seedFromRecording: jest.fn().mockResolvedValue({ getUuid: () => 'therapist-1' }) } as any,
+            { findVoiceReference: jest.fn().mockResolvedValue({ vector: [] }) } as any,
+            {
+                findOne: jest.fn().mockResolvedValue({
+                    getUuid: () => 'encounter-1',
+                    getEncryptedAudioPaths: () => ['/captures/encounter-1.dat'],
+                }),
+                findTranscriptionOf: jest.fn().mockResolvedValue({
+                    getSpeechTurns: () => [
+                        new SpeechTurn('turn-1', 0, 1000, 'hello', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9, null, 1, 0),
+                    ],
+                }),
+            } as any,
+        );
+        const installSpy = jest
+            .spyOn(SecureRecorder, 'installSyntheticMicrophone')
+            .mockImplementation(async () => {
+                callOrder.push('install');
+            });
+        const uninstallSpy = jest.spyOn(SecureRecorder, 'uninstallSyntheticMicrophone').mockResolvedValue();
+        const sleepSpy = jest.spyOn(Timer, 'sleep').mockResolvedValue();
+        const readFixtureSpy = jest
+            .spyOn(CaptureAssertion, 'readFixturePcm')
+            .mockResolvedValue(new Float32Array(16_000));
+        const decryptSpy = jest.spyOn(CaptureAssertion, 'decryptRecordings').mockResolvedValue([]);
+        const evaluateSpy = jest.spyOn(CaptureAssertion.prototype, 'evaluate').mockReturnValue([]);
+
+        try {
+            await state.run('/captures/podcast_16k.wav', new TimeRange(97_000, 118_000));
+        } finally {
+            installSpy.mockRestore();
+            uninstallSpy.mockRestore();
+            sleepSpy.mockRestore();
+            readFixtureSpy.mockRestore();
+            decryptSpy.mockRestore();
+            evaluateSpy.mockRestore();
+        }
+
+        // the capture only opens on a drained pipeline: drain, install, start,
+        // stop, then the post-processing drain
+        expect(callOrder).toEqual(['drain', 'install', 'start', 'stop', 'drain']);
     });
 });
 

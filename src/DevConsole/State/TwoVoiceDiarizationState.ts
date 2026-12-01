@@ -167,6 +167,10 @@ export class TwoVoiceDiarizationState {
 
     private async captureReplay(wavPath: string): Promise<Encounter> {
         this.markRunning(SmokeCheckId.DiarizationCapture);
+        // a capture never competes with a backfill: the pipeline drains first,
+        // otherwise a running job saturates the JS thread and the replay timer
+        // never fires
+        await this.pipelineLifecycle.waitUntilIdle();
         const audioDurationMs = await this.readAudioDurationMs(wavPath);
         const replayMs = audioDurationMs / TwoVoiceDiarizationState.PLAYBACK_SPEED;
         await SecureRecorder.installSyntheticMicrophone(wavPath, TwoVoiceDiarizationState.PLAYBACK_SPEED);
