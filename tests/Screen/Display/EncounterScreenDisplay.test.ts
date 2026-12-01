@@ -181,4 +181,13 @@ describe('EncounterScreenDisplay', () => {
         expect(preview.excerpt).toBe('Back on the week');
         expect(preview.getInitial()).toBe('S');
     });
+
+    it('formats the fiche rank caption from the locale and hides it while no patient is attached', () => {
+        expect(display.getRankOf(3)).toBe(localized((translation) => translation.encounter.nth({ rank: 3 })));
+        expect(display.getRankOf(null)).toBeUndefined();
+    });
+
+    it('formats the free-storage line from floored whole gigabytes', () => {
+        expect(display.getFreeSpaceOf(43 * 1024 ** 3 + 512 * 1024 ** 2)).toBe('43 GB free');
+    });
 });
