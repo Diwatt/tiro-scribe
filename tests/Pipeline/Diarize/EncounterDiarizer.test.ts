@@ -5,7 +5,8 @@
  * O - One: one phrase pairs with one job and carries one speaker at full confidence
  * M - Many: two phrases attribute their jobs; a job straddling both speakers stays whole
  *     and diluted; a too-short trailing phrase is deduced from its neighbor (never dropped)
- * B - Boundaries: threshold at the calibrated 0.4 decides the speaker
+ * B - Boundaries: an equidistant phrase lands in the gray band (confidence 0.5);
+ *     a session whose voice never reaches the therapist naming floor stays patient
  * I - Interfaces: VAD reset per replay, reader closed even on abandon, one CAM++ call per phrase;
  *     the result carries the aggregated patient biocode (null without a measured patient phrase)
  * E - Exceptions: embedder failures propagate out of attributeSpeakers
@@ -19,9 +20,11 @@ import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
 import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
 import { TimedText } from '@/InferenceModel/Asr';
+import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/DiarizationPolicy';
 import { EncounterDiarizer } from '../../../src/Pipeline/Diarize/EncounterDiarizer';
-import { SpeakerTimeline } from '../../../src/Pipeline/Diarize/SpeakerTimeline';
 import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
+
+const POLICY = DiarizationPolicy.create();
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
@@ -30,7 +33,7 @@ const SILENT_PROBABILITY = 0.1;
 const VOICED_PROBABILITY = 0.9;
 const PATIENT_AMPLITUDE = 1000;
 const THERAPIST_AMPLITUDE = 2000;
-const AMPLITUDE_DECISION_THRESHOLD = 1500;
+const AMPLITUDE_SPLIT_THRESHOLD = 1500;
 
 const THERAPIST_RAW = [1, 0, 0, 0];
 const PATIENT_RAW = [0, 1, 0, 0];
@@ -93,7 +96,7 @@ const makeEmbedder = () => ({
         }
 
         const meanAmplitude = (total / pcm.length) * 32768;
-        const raw = meanAmplitude > AMPLITUDE_DECISION_THRESHOLD ? THERAPIST_RAW : PATIENT_RAW;
+        const raw = meanAmplitude > AMPLITUDE_SPLIT_THRESHOLD ? THERAPIST_RAW : PATIENT_RAW;
         const magnitude = Math.sqrt(raw.reduce((sum, value) => sum + value * value, 0));
 
         return { vector: raw.map((value) => value / magnitude), confidence: 1 };
@@ -208,7 +211,7 @@ describe('EncounterDiarizer', () => {
         expect(embedder.extract).toHaveBeenCalledTimes(2);
         expect(diarization.attributedTurns[0].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
         expect(diarization.attributedTurns[1].speakerLabel).toBe(EncounterDiarizer.THERAPIST);
-        expect(diarization.attributedTurns[1].speakerConfidence).toBe(SpeakerTimeline.DEDUCED_CONFIDENCE);
+        expect(diarization.attributedTurns[1].speakerConfidence).toBe(POLICY.deducedConfidence);
     });
 
     it('still attributes every job when the stream holds no voice', async () => {
@@ -221,6 +224,27 @@ describe('EncounterDiarizer', () => {
         expect(diarization.attributedTurns[0].speakerLabel).toBe(EncounterDiarizer.PATIENT);
         expect(diarization.attributedTurns[0].speakerConfidence).toBe(0);
         expect(diarization.patientBiocode).toBeNull();
+    });
+
+    it('names a single-voice session below the naming floor patient and still fingerprints it', async () => {
+        const specs = [
+            ...silence(20),
+            ...voiced(110, PATIENT_AMPLITUDE),
+            ...silence(20),
+            ...voiced(110, PATIENT_AMPLITUDE),
+            ...silence(5),
+        ];
+        const { diarizer } = makeDiarizer(specs);
+        const jobs = [new TimedText(1000, 3000, 'voix une'), new TimedText(6000, 8000, 'voix deux')];
+
+        const diarization = await diarizer.attributeSpeakers(jobs, '/fixtures/mono-patient.dat', makeVoiceReference());
+
+        expect(diarization.attributedTurns[0].speakerLabel).toBe(EncounterDiarizer.PATIENT);
+        expect(diarization.attributedTurns[1].speakerLabel).toBe(EncounterDiarizer.PATIENT);
+        expect(diarization.attributedTurns[0].speakerConfidence).toBe(1);
+        // the voice is a measured patient voiceprint: the fingerprint carries it
+        expect(diarization.patientBiocode?.projectedVector).toEqual([0, 1, 0, 0]);
+        expect(diarization.patientBiocode?.confidence).toBe(1);
     });
 
     it('propagates embedder failures out of attributeSpeakers', async () => {
