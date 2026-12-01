@@ -112,10 +112,8 @@ export class VadStep implements Step {
         }
 
         for (const asrInput of runs) {
-            if (asrInput.endMs <= cursor) {
-                continue; // already persisted before the interruption: replayed only to rebuild the cut state
-            }
-            // the deterministic bounds replace the rows of the same range, so a replay never duplicates a run
+            // every emission persists: the replace is idempotent by bounds, and a
+            // maxRun split emits its phrase one slice after the slice its endMs belongs to
             await this.spokenPhraseRepository.replacePhrasesStartingBetween(
                 encounterId,
                 asrInput.startMs,
