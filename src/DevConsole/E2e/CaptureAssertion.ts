@@ -20,6 +20,13 @@ export class CaptureAssertion {
         return [this.assertByteCount(), this.assertSha256()];
     }
 
+    /** Reads the fixture WAV duration in milliseconds from its header. */
+    public static async readFixtureDurationMs(wavPath: string): Promise<number> {
+        const bytes = await Container.get(AudioFileReader).readBytes(wavPath);
+
+        return WavHeader.fromBytes(bytes).getDurationMs();
+    }
+
     /** Reads the raw PCM the fixture WAV carries: the data chunk bytes, header stripped. */
     public static async readFixturePcm(wavPath: string): Promise<Uint8Array> {
         const bytes = await Container.get(AudioFileReader).readBytes(wavPath);

@@ -54,6 +54,14 @@ export class WavHeader {
         throw new AudioIngestException('WAV file has no data chunk', 'INVALID_WAV_FILE');
     }
 
+    /** The data duration in whole milliseconds, from the format and the data chunk size. */
+    public getDurationMs(): number {
+        const bytesPerFrame = (this.bitsPerSample / 8) * this.nbChannels;
+        const nbFrames = this.dataSizeBytes / bytesPerFrame;
+
+        return Math.round((nbFrames / this.sampleRateHz) * 1000);
+    }
+
     public isPcm(): boolean {
         return this.audioFormat === WavHeader.PCM_FORMAT;
     }

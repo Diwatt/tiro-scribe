@@ -4,7 +4,6 @@ import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { SecureRecorder } from 'secure-recorder';
 import { TimeRange } from '@/DevConsole/Data/TimeRange';
 import { CaptureAssertion } from '@/DevConsole/E2e/CaptureAssertion';
-import { Timer } from '@/Util/Timer';
 
 const UNCERTAIN_CONFIDENCE = 0.5;
 
@@ -75,9 +74,13 @@ describe('TwoVoiceDiarizationState.run', () => {
             { seedFromRecording: jest.fn().mockResolvedValue({ getUuid: () => 'therapist-1' }) } as any,
             { findVoiceReference: jest.fn().mockResolvedValue({ vector: [] }) } as any,
             {
-                findOne: jest.fn().mockResolvedValue({
-                    getUuid: () => 'encounter-1',
-                    getEncryptedAudioPaths: () => ['/captures/encounter-1.dat'],
+                findOne: jest.fn(async () => {
+                    callOrder.push('find');
+
+                    return {
+                        getUuid: () => 'encounter-1',
+                        getEncryptedAudioPaths: () => ['/captures/encounter-1.dat'],
+                    };
                 }),
                 findTranscriptionOf: jest.fn().mockResolvedValue({
                     getSpeechTurns: () => [
@@ -91,28 +94,41 @@ describe('TwoVoiceDiarizationState.run', () => {
             .mockImplementation(async () => {
                 callOrder.push('install');
             });
+        const exhaustionSpy = jest
+            .spyOn(SecureRecorder, 'waitForSyntheticExhaustion')
+            .mockImplementation(async () => {
+                callOrder.push('exhausted');
+            });
         const uninstallSpy = jest.spyOn(SecureRecorder, 'uninstallSyntheticMicrophone').mockResolvedValue();
-        const sleepSpy = jest.spyOn(Timer, 'sleep').mockResolvedValue();
         const readFixtureSpy = jest
             .spyOn(CaptureAssertion, 'readFixturePcm')
-            .mockResolvedValue(new Float32Array(16_000));
-        const decryptSpy = jest.spyOn(CaptureAssertion, 'decryptRecordings').mockResolvedValue([]);
+            .mockResolvedValue(new Uint8Array(16_000));
+        const readDurationSpy = jest
+            .spyOn(CaptureAssertion, 'readFixtureDurationMs')
+            .mockResolvedValue(600_000);
+        const decryptSpy = jest.spyOn(CaptureAssertion, 'decryptRecordings').mockImplementation(async () => {
+            callOrder.push('assert');
+
+            return [];
+        });
         const evaluateSpy = jest.spyOn(CaptureAssertion.prototype, 'evaluate').mockReturnValue([]);
 
         try {
             await state.run('/captures/podcast_16k.wav', new TimeRange(97_000, 118_000));
         } finally {
             installSpy.mockRestore();
+            exhaustionSpy.mockRestore();
             uninstallSpy.mockRestore();
-            sleepSpy.mockRestore();
             readFixtureSpy.mockRestore();
+            readDurationSpy.mockRestore();
             decryptSpy.mockRestore();
             evaluateSpy.mockRestore();
         }
 
-        // the capture only opens on a drained pipeline: drain, install, start,
-        // stop, then the post-processing drain
-        expect(callOrder).toEqual(['drain', 'install', 'start', 'stop', 'drain']);
+        // the capture only opens on a drained pipeline and stops on the
+        // source's own exhaustion signal; the byte-identity assertion reads
+        // the recording before the final drain (the .dat is destroyed there)
+        expect(callOrder).toEqual(['drain', 'install', 'start', 'exhausted', 'stop', 'find', 'assert', 'drain']);
     });
 });
 

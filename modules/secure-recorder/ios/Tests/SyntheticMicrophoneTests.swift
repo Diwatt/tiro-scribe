@@ -82,6 +82,25 @@ class SyntheticMicrophoneTests: XCTestCase {
     XCTAssertEqual(0, readOnce(source, byteCount: 1024))
   }
 
+  func testAnExhaustedReplayReleasesTheExhaustionWaiter() async throws {
+    let factory = try SyntheticMicrophoneFactory.fromWav(wavPath: wavFileURL.path, playbackSpeed: 1000.0)
+    let source = factory.create(sessionId: "session-1")
+    source.startRecording()
+    XCTAssertEqual(pcmBytes.count / 2, readOnce(source, byteCount: pcmBytes.count / 2))
+
+    let waiter = Task { await factory.waitForExhaustion() }
+    // give the parked waiter a chance to suspend before the replay runs out
+    try await Task.sleep(nanoseconds: 50_000_000)
+    XCTAssertEqual(pcmBytes.count / 2, readOnce(source, byteCount: pcmBytes.count / 2))
+    // the read past the end marks the exhaustion the waiter holds on
+    XCTAssertEqual(0, readOnce(source, byteCount: 1024))
+
+    await waiter.value
+
+    // a wait on an already exhausted replay returns at once
+    await factory.waitForExhaustion()
+  }
+
   func testACaptureRoundTripsThroughEncryptionAndDecryptionByteIdentically() throws {
     let factory = try SyntheticMicrophoneFactory.fromWav(wavPath: wavFileURL.path, playbackSpeed: 1000.0)
     let source = factory.create(sessionId: "session-1")

@@ -11,7 +11,6 @@ import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
 import { EncounterRepository } from '@/Repository';
 import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
 import { EncounterRecorder, TherapistEnrollment } from '@/Service';
-import { Timer } from '@/Util/Timer';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
 import { BenchCheckSnapshot } from '../Data/BenchCheckSnapshot';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Data/SmokeCheck';
@@ -33,8 +32,6 @@ import { TherapistEnrollmentState } from './TherapistEnrollmentState';
  */
 export class TwoVoiceDiarizationState {
     public static readonly PLAYBACK_SPEED = 10;
-    /** Wall-clock margin over the replay duration: the exhausted synthetic source returns 0 bytes. */
-    public static readonly CAPTURE_MARGIN_MS = 2000;
     public static readonly DEFAULT_WAV_FILE_NAME = 'podcast_16k.wav';
 
     public readonly state$ = observable(new BenchCheckSnapshot(TwoVoiceDiarizationState.createPendingChecks()));
@@ -88,10 +85,12 @@ export class TwoVoiceDiarizationState {
 
     public async run(wavPath: string, enrollmentRange: TimeRange): Promise<void> {
         this.state$.set(new BenchCheckSnapshot(TwoVoiceDiarizationState.createPendingChecks(), true));
-
+        // the attribution wall spans the capture AND the whole pipeline: the
+        // subscription lives until the report, not until the capture ends
+        const attributionUnsubscribe = this.trackAttributionJob();
         try {
             await this.seedTherapist(wavPath, enrollmentRange);
-            const encounter = await this.recordDialogue(wavPath);
+            const encounter = await this.captureReplay(wavPath);
             await this.reportAttribution(encounter, wavPath);
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
@@ -99,6 +98,7 @@ export class TwoVoiceDiarizationState {
             this.logger.error('[TwoVoiceDiarizationState] failed', { message });
             throw error;
         } finally {
+            attributionUnsubscribe();
             this.state$.isLoading.set(false);
         }
     }
@@ -153,37 +153,27 @@ export class TwoVoiceDiarizationState {
         );
     }
 
-    private async recordDialogue(wavPath: string): Promise<Encounter> {
-        const attributionUnsubscribe = this.trackAttributionJob();
-        let encounter: Encounter;
-        try {
-            encounter = await this.captureReplay(wavPath);
-        } finally {
-            attributionUnsubscribe();
-        }
-
-        return encounter;
-    }
-
     private async captureReplay(wavPath: string): Promise<Encounter> {
         this.markRunning(SmokeCheckId.DiarizationCapture);
         // a capture never competes with a backfill: the pipeline drains first,
-        // otherwise a running job saturates the JS thread and the replay timer
-        // never fires
+        // so the capture and the running forwards never share the JS thread
         await this.pipelineLifecycle.waitUntilIdle();
-        const audioDurationMs = await this.readAudioDurationMs(wavPath);
-        const replayMs = audioDurationMs / TwoVoiceDiarizationState.PLAYBACK_SPEED;
+        const audioDurationMs = await CaptureAssertion.readFixtureDurationMs(wavPath);
         await SecureRecorder.installSyntheticMicrophone(wavPath, TwoVoiceDiarizationState.PLAYBACK_SPEED);
         try {
             const encounterUuid = await this.encounterRecorder.start();
-            await Timer.sleep(replayMs + TwoVoiceDiarizationState.CAPTURE_MARGIN_MS);
+            // the source announces its own exhaustion: a JS timer never fires
+            // during a long replay (observed twice on the iPad Pro)
+            await SecureRecorder.waitForSyntheticExhaustion();
             await this.encounterRecorder.stop();
-            await this.pipelineLifecycle.waitUntilIdle();
             const encounter = await this.encounterRepository.findOne({ uuid: encounterUuid });
             if (encounter == null) {
                 throw new BenchmarkException(`The recording persisted no encounter (${encounterUuid})`, 'NO_ENCOUNTER');
             }
+            // the final pass destroys the .dat: the byte-identity assertion reads
+            // the recording before the pipeline ends (the ScenarioRunner order)
             await this.assertCapture(wavPath, encounter);
+            await this.pipelineLifecycle.waitUntilIdle();
             this.markPassed(
                 SmokeCheckId.DiarizationCapture,
                 `encounter ${encounterUuid} captured ${(audioDurationMs / 1000).toFixed(0)} s of dialogue (x${TwoVoiceDiarizationState.PLAYBACK_SPEED})`,
@@ -193,12 +183,6 @@ export class TwoVoiceDiarizationState {
         } finally {
             await SecureRecorder.uninstallSyntheticMicrophone();
         }
-    }
-
-    private async readAudioDurationMs(wavPath: string): Promise<number> {
-        const pcm = await CaptureAssertion.readFixturePcm(wavPath);
-
-        return (pcm.length / 16) * 1000;
     }
 
     private async assertCapture(wavPath: string, encounter: Encounter): Promise<void> {

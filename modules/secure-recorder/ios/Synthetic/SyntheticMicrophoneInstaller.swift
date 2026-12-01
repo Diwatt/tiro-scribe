@@ -23,5 +23,16 @@ internal enum SyntheticMicrophoneInstaller {
     factory?.close()
     factory = nil
   }
+
+  /** Suspends until the installed replay exhausts its file - the DEV-only
+   * signal the bench stops the capture on, in place of a JS timer that never
+   * fires during a long replay. */
+  internal static func waitForExhaustion() async throws {
+    guard let factory else {
+      throw SecureRecorderError.initializationFailed("No synthetic microphone installed")
+    }
+
+    await factory.waitForExhaustion()
+  }
 }
 #endif

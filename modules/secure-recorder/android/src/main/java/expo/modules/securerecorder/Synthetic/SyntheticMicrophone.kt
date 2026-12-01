@@ -10,12 +10,14 @@ import kotlin.math.min
  * consume identical buffers whether the microphone or this source feeds them.
  * One step per read: wait for the position to fall due, read the bytes, move
  * the playhead forward. An exhausted replay keeps ticking at the same cadence
- * and returns 0, so the recording ends the way a user stops a real one.
+ * and returns 0, so the recording ends the way a user stops a real one; the
+ * first exhausted read announces the replay's end through onExhausted.
  */
 internal class SyntheticMicrophone internal constructor(
   private val wavFile: WavFile,
   private val playhead: SyntheticPlayhead,
   playbackSpeed: Double,
+  private val onExhausted: (() -> Unit)? = null,
 ) : CaptureSource {
   private val pacer = SyntheticCapturePacer(playbackSpeed)
   private var started = false
@@ -33,6 +35,7 @@ internal class SyntheticMicrophone internal constructor(
 
     val chunkBytes = min(length, wavFile.countRemainingBytesFrom(playhead.position))
     if (chunkBytes <= 0) {
+      onExhausted?.invoke()
       pacer.waitOneBufferDuration(length)
 
       return 0

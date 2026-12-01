@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.securerecorder.exception.*
@@ -121,6 +122,10 @@ class SecureRecorderModule(
 
     AsyncFunction("uninstallSyntheticMicrophone") {
       uninstallSyntheticMicrophone()
+    }
+
+    AsyncFunction("waitForSyntheticExhaustion").Coroutine<Unit> {
+      waitForSyntheticExhaustion()
     }
 
     AsyncFunction("measureRecordedAudio") { encryptedPath: String ->
@@ -508,6 +513,15 @@ class SecureRecorderModule(
     if (isAppDebuggable()) {
       SyntheticMicrophoneInstaller.uninstall(this)
     }
+  }
+
+  /** DEV ONLY: suspends until the installed replay exhausts its file. Same
+   * gate as the install: refuses a non-debuggable app. */
+  internal suspend fun waitForSyntheticExhaustion() {
+    if (!isAppDebuggable()) {
+      throw InitializationException("Synthetic microphone is only compiled into development builds")
+    }
+    SyntheticMicrophoneInstaller.waitForExhaustion()
   }
 
   /**
