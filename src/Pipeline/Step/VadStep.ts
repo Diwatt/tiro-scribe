@@ -1,21 +1,22 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import type { Encounter } from '@/Entity/Encounter';
 import { CursorUnit } from '@/Entity/CursorUnit';
-import { PipelineException } from '@/Exception';
+import type { Encounter } from '@/Entity/Encounter';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { StepKey } from '@/Entity/StepKey';
+import { PipelineException } from '@/Exception';
 import { WhisperTranscriber } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
-import type { ReservedModels } from '../ModelLoading/ReservedModels';
+import { EventLoop } from '@/Util/EventLoop';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
-import { ResumableRecordingCut } from '../Cut/ResumableRecordingCut';
 import { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
 import type { CutPhrase } from '../Cut/CutPhrase';
+import { ResumableRecordingCut } from '../Cut/ResumableRecordingCut';
+import type { ReservedModels } from '../ModelLoading/ReservedModels';
 import { PipelinePhase, PipelineTimings } from '../PipelineTimings';
 import type { Step } from './Step';
 
@@ -94,6 +95,9 @@ export class VadStep implements Step {
                 return cursor;
             }
             runs.push(...(await recordingCut.cutNextChunk(timings)));
+            // the JS thread breathes between chunks: the vad windows of a whole
+            // slice run synchronously, the timers and the UI get a window back
+            await EventLoop.yield();
         }
         runs.push(...(await recordingCut.cutRemainder(timings)));
 
@@ -120,7 +124,9 @@ export class VadStep implements Step {
             );
         }
 
-        const newCursor = recordingCut.isExhausted() ? encounter.getTotalDuration() : Math.max(cursor, recordingCut.getCoveredMs());
+        const newCursor = recordingCut.isExhausted()
+            ? encounter.getTotalDuration()
+            : Math.max(cursor, recordingCut.getCoveredMs());
 
         this.logger.debug('[VadStep] job done', {
             encounterUuid: encounterId,

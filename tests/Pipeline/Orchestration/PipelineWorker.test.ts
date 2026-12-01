@@ -20,6 +20,7 @@ import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
+import { EventLoop } from '@/Util/EventLoop';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
@@ -367,6 +368,19 @@ describe('PipelineWorker', () => {
         // vad, segmenting and the closing asr checkpoint each consult the
         // destroyer; the shred decision itself stays in AudioDestroyer
         expect(destroyer.nbCalls).toBe(3);
+    });
+
+    it('yields to the JS event loop between the jobs of a pass', async () => {
+        const yieldSpy = jest.spyOn(EventLoop, 'yield').mockResolvedValue();
+        const { worker } = buildWorker();
+
+        const nbJobs = await worker.processPending();
+
+        // one yield per loop iteration: six ran jobs plus the closing idle pick
+        // keep the timers and the UI alive during a whole backfill
+        expect(nbJobs).toBe(6);
+        expect(yieldSpy.mock.calls.length).toBeGreaterThanOrEqual(nbJobs);
+        yieldSpy.mockRestore();
     });
 
     it('never consults the audio destroyer for a failed item', async () => {

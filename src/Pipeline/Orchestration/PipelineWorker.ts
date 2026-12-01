@@ -5,6 +5,7 @@ import type { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import { EventLoop } from '@/Util/EventLoop';
 import type { Clock } from '../Clock';
 import { ComputeBudget } from '../ComputeBudget/ComputeBudget';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
@@ -85,6 +86,10 @@ export class PipelineWorker {
                 if (result === JobRunResult.Ran) {
                     nbJobs += 1;
                 }
+                // the JS thread breathes between jobs: a native forward holds it
+                // synchronously for seconds, without this yield the timers and
+                // the UI never get an event-loop window during a whole backfill
+                await EventLoop.yield();
             } while (result === JobRunResult.Ran || result === JobRunResult.Waiting);
         } catch (error: unknown) {
             hasFailed = true;
