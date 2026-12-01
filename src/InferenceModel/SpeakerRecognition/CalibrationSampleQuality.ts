@@ -13,9 +13,13 @@ import { VoiceCalibrationIssue } from '@/Exception';
 export class CalibrationSampleQuality {
     /** Analysis windows of 30 ms (the pipeline's own time scale). */
     public static readonly WINDOW_MS = 30;
-    /** A window at or above this RMS (about -34 dBFS) counts as speech: well
-     * above a phone mic's room noise, far below a normal speaking level. */
-    public static readonly SPEECH_RMS_ABOVE = 0.02;
+    /** A window at or above this RMS (about -44 dBFS) counts as speech: above
+     * a room's noise floor (the podcast fixture floors around 0.002 while its
+     * speech windows sit between 0.007 and 0.015), still far below a phone
+     * mic speaking at close range (0.1+). Calibrated on 30/11 from the
+     * podcast_16k.wav measurements (the 0.02 first guess rejected a real
+     * room-level capture as speech_too_short). */
+    public static readonly SPEECH_RMS_ABOVE = 0.006;
     /** The voiced time a usable calibration sample must carry. */
     public static readonly MIN_SPEECH_MS = 2000;
     /** A sample at or beyond this magnitude is clipping (int16 plateau). */
