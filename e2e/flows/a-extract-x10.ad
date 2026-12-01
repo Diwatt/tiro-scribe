@@ -1,16 +1,17 @@
-context platform=android timeout=420000 retries=1
-# Scenario (a): the synthetic microphone records the extract at x10 and the
-# the processing transcribes it; the verdict asserts windows, bounds and tokens against
-# the golden reference.
-open com.tiroscribe.app --relaunch
-wait text "Tiro is locked" 30000
-fill 'role="text-field" label="Master password" || label="Master password"' "${UNLOCK_SECRET}"
-keyboard enter
-wait text "Start an encounter" 30000
-open com.tiroscribe.app tiro-scribe://dev-console
-wait text "Dev Console" 10000
-press 'role="button" label="E2E" || label="E2E"'
-wait text "a · extract at x10 → transcribed" 10000
-press 'role="button" label="a · extract at x10 → transcribed" || label="a · extract at x10 → transcribed"'
-wait text "a-complete-transcription — PASS" 300000
+context platform=android device="Pixel 8" kind=emulator theme=unknown
+open "com.tiroscribe.app" --relaunch
+wait "text" "Tiro is locked" 30000
+# agent-device:target-v1 {"role":"edittext","label":"Master password","ancestry":[],"sibling":0,"viewportOrder":0,"rect":{"x":86,"y":1909,"width":908,"height":84},"verification":"verified"}
+fill "role=\"edittext\" label=\"Master password\" editable=true || label=\"Master password\" editable=true" "${UNLOCK_SECRET}"
+keyboard "enter"
+wait "text" "Start an encounter" 30000
+open "com.tiroscribe.app" "tiro-scribe://dev-console"
+wait "text" "Dev Console" 10000
+# agent-device:target-v1 {"role":"radiobutton","label":"E2E","ancestry":[],"sibling":6,"viewportOrder":0,"rect":{"x":785,"y":622,"width":245,"height":95},"verification":"verified"}
+press "role=\"radiobutton\" label=\"E2E\" || label=\"E2E\""
+wait "text" "a · extract at x10 → transcribed" 10000
+# agent-device:target-v1 {"role":"button","label":"a · extract at x10 → transcribed","ancestry":[{"role":"scrollview"}],"sibling":3,"viewportOrder":0,"scrollRegion":{"role":"scrollview"},"rect":{"x":87,"y":1299,"width":906,"height":115},"verification":"verified"}
+press "role=\"button\" label=\"a · extract at x10 → transcribed\" || label=\"a · extract at x10 → transcribed\""
+wait "text" "a-complete-transcription — PASS" 300000
 close
+# agent-device:heal-complete
