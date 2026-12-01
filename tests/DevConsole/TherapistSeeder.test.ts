@@ -1,8 +1,16 @@
 jest.mock('@/Core/Container', () => ({
     Container: {
         register: jest.fn(),
-        get: (key: unknown): unknown =>
-            key === require('@/Repository/TherapistRepository').TherapistRepository ? mockRepository : undefined,
+        get: (key: unknown): unknown => {
+            if (key === require('@/Repository/TherapistRepository').TherapistRepository) {
+                return mockRepository;
+            }
+            if (key === require('@/Repository/EncounterRepository').EncounterRepository) {
+                return mockEncounterRepository;
+            }
+
+            return undefined;
+        },
     },
 }));
 
@@ -16,6 +24,10 @@ const mockRepository = {
     persist: jest.fn().mockResolvedValue(undefined),
     findAll: jest.fn().mockResolvedValue([]),
     delete: jest.fn().mockResolvedValue(undefined),
+};
+
+const mockEncounterRepository = {
+    reassignAllTo: jest.fn().mockResolvedValue(undefined),
 };
 
 jest.mock('expo-file-system', () => jest.requireActual('expo-file-system'));
@@ -102,8 +114,13 @@ describe('TherapistSeeder', () => {
         );
         expect(deps.therapist.setBiocode).toHaveBeenCalledWith([0.1, 0.2, 0.3]);
         expect(deps.repository.persist).toHaveBeenCalledWith(therapist);
+        expect(mockEncounterRepository.reassignAllTo).toHaveBeenCalledTimes(1);
+        expect(mockEncounterRepository.reassignAllTo).toHaveBeenCalledWith('therapist-uuid-7');
         expect(deps.repository.delete).toHaveBeenCalledTimes(1);
         expect(deps.repository.delete).toHaveBeenCalledWith(staleProfile);
+        expect(mockEncounterRepository.reassignAllTo.mock.invocationCallOrder[0]).toBeLessThan(
+            deps.repository.delete.mock.invocationCallOrder[0],
+        );
         expect(deps.vault.save).toHaveBeenCalledWith('therapist-uuid-7', 'master-key');
     });
 
