@@ -4,7 +4,7 @@ import { ErrorCode } from './ErrorCode';
 import { ErrorNormalizer } from './ErrorNormalizer';
 import { PermissionManager } from './PermissionManager';
 import { RecorderState } from './RecorderState';
-import { type RecordingStatus, SecureRecorderModule, type RecordedAudio } from './SecureRecorderModule';
+import { type RecordedAudio, type RecordingStatus, SecureRecorderModule } from './SecureRecorderModule';
 import type { EventEmitter, NativeRecorderModule, SecureRecorderError, StatusChangeEvent } from './Type';
 
 // Re-export for convenience
@@ -343,6 +343,19 @@ export class SecureRecorder {
      */
     public static async uninstallSyntheticMicrophone(): Promise<void> {
         return await SecureRecorderModule.uninstallSyntheticMicrophone();
+    }
+
+    /**
+     * Suspends until the installed replay exhausts its file, so a capture stops
+     * on the source's own end-of-replay signal: a JS timer never fires during
+     * a long replay. The native gate refuses a release app.
+     *
+     * DEV ONLY: see installSyntheticMicrophone.
+     *
+     * @throws {SecureRecorderError} if the app is not debuggable or no synthetic microphone is installed
+     */
+    public static async waitForSyntheticExhaustion(): Promise<void> {
+        return await SecureRecorderModule.waitForSyntheticExhaustion();
     }
 
     /** Measures the audio duration an encrypted recording actually carries, in

@@ -30,4 +30,14 @@ internal object SyntheticMicrophoneInstaller {
     factory?.close()
     factory = null
   }
+
+  /** Suspends until the installed replay exhausts its file - the DEV-only
+   * signal the bench stops the capture on, in place of a JS timer that never
+   * fires during a long replay. */
+  internal suspend fun waitForExhaustion() {
+    val current = synchronized(this) { factory }
+      ?: throw InitializationException("No synthetic microphone installed")
+
+    current.waitForExhaustion()
+  }
 }

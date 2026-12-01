@@ -89,6 +89,14 @@ public class SecureRecorderModule: Module {
       #endif
     }
 
+    AsyncFunction("waitForSyntheticExhaustion") { () -> Void in
+      #if DEBUG
+      try await SyntheticMicrophoneInstaller.waitForExhaustion()
+      #else
+      throw SecureRecorderError.initializationFailed("Synthetic microphone is only compiled into development builds")
+      #endif
+    }
+
     AsyncFunction("measureRecordedAudio") { (encryptedPath: String) -> Int in
       return try self.measureRecordedAudio(encryptedPath: encryptedPath)
     }

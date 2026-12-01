@@ -8,18 +8,24 @@ import Foundation
  * feeds them. One step per read: wait for the position to fall due, read the
  * bytes, move the playhead forward. An exhausted replay keeps ticking at the
  * same cadence and returns 0, so the recording ends the way a user stops a
- * real one (isomorphic with Android SyntheticMicrophone).
+ * One step per read: wait for the position to fall due, read the bytes, move
+ * the playhead forward. An exhausted replay keeps ticking at the same cadence
+ * and returns 0, so the recording ends the way a user stops a real one; the
+ * first exhausted read announces the replay's end through onExhausted
+ * (isomorphic with Android SyntheticMicrophone).
  */
 internal final class SyntheticMicrophone: CaptureSource {
   private let wavFile: WavFile
   private let playhead: SyntheticPlayhead
   private let pacer: SyntheticCapturePacer
+  private let onExhausted: (() -> Void)?
   private var started = false
 
-  internal init(wavFile: WavFile, playhead: SyntheticPlayhead, playbackSpeed: Double) {
+  internal init(wavFile: WavFile, playhead: SyntheticPlayhead, playbackSpeed: Double, onExhausted: (() -> Void)? = nil) {
     self.wavFile = wavFile
     self.playhead = playhead
     self.pacer = SyntheticCapturePacer(playbackSpeed: playbackSpeed)
+    self.onExhausted = onExhausted
   }
 
   internal func startRecording() {
@@ -35,6 +41,7 @@ internal final class SyntheticMicrophone: CaptureSource {
 
     let chunkBytes = min(size, wavFile.countRemainingBytesFrom(position: playhead.position))
     if chunkBytes <= 0 {
+      onExhausted?()
       pacer.waitOneBufferDuration(bufferLength: size)
 
       return 0
