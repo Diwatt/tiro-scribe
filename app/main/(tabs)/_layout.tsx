@@ -8,6 +8,7 @@ import type React from 'react';
 import { StyleSheet } from 'react-native';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
+import { Typeface } from '@/theme/Typeface';
 
 export default function TabsLayout(): React.JSX.Element {
     const { LL } = useLocalization();
@@ -18,7 +19,7 @@ export default function TabsLayout(): React.JSX.Element {
                 headerShown: false,
                 tabBarActiveTintColor: PaperInk.INK,
                 tabBarInactiveTintColor: PaperInk.TEXT_MUTED,
-                tabBarActiveBackgroundColor: 'rgba(42,32,27,0.08)',
+                tabBarActiveBackgroundColor: PaperInk.ACCENT_SOFT,
                 tabBarStyle: STYLES.bar,
                 tabBarItemStyle: STYLES.item,
                 tabBarLabelStyle: STYLES.label,
@@ -28,21 +29,21 @@ export default function TabsLayout(): React.JSX.Element {
                 name="index"
                 options={{
                     title: LL.shell.tabEncounters(),
-                    tabBarIcon: ({ color, size }) => <Mic size={size} color={color} />,
+                    tabBarIcon: ({ color }) => <Mic size={23} color={color} strokeWidth={2.1} />,
                 }}
             />
             <Tabs.Screen
                 name="patients"
                 options={{
                     title: LL.shell.tabPatients(),
-                    tabBarIcon: ({ color, size }) => <Users size={size} color={color} />,
+                    tabBarIcon: ({ color }) => <Users size={23} color={color} strokeWidth={2.1} />,
                 }}
             />
             <Tabs.Screen
                 name="settings"
                 options={{
                     title: LL.shell.tabSettings(),
-                    tabBarIcon: ({ color, size }) => <SlidersHorizontal size={size} color={color} />,
+                    tabBarIcon: ({ color }) => <SlidersHorizontal size={23} color={color} strokeWidth={2.1} />,
                 }}
             />
         </Tabs>
@@ -60,13 +61,15 @@ const STYLES = StyleSheet.create({
         paddingHorizontal: 6,
         borderRadius: 33,
         borderTopWidth: 0,
-        backgroundColor: 'rgba(255,253,249,0.94)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.95)',
+        backgroundColor: 'rgba(255,255,255,0.82)',
         shadowColor: PaperInk.INK,
-        shadowOpacity: 0.16,
+        shadowOpacity: 0.12,
         shadowRadius: 15,
         shadowOffset: { width: 0, height: 10 },
         elevation: 8,
     },
     item: { height: 54, marginTop: 6, borderRadius: 27, overflow: 'hidden' },
-    label: { fontSize: 11, fontWeight: '600' },
+    label: Typeface.resolve({ fontSize: 11, fontWeight: '600' }),
 });

@@ -2,7 +2,7 @@
  * QueueItem entity: the processing state of one pipeline step for an Encounter
  * (one item per encounter+step, unique index). Tracks the step, the execution
  * mode and the resume cursor (processingOffset in cursorUnit) so a killed run
- * resumes where it stopped. Created by StepQueue, claimed and checkpointed
+ * resumes where it stopped. Created by StepQueue, reserved and checkpointed
  * by PipelineWorker.
  */
 
@@ -232,14 +232,14 @@ export class QueueItem extends QueueItemSchema.class {
         this.uuid = value;
     }
 
-    /** The worker takes the item: Running, with the stale error cleared. */
-    public claim(): void {
+    /** The worker reserves the item: Running, with the stale error cleared. */
+    public reserve(): void {
         this.setStatus(QueueItemStatus.Running);
         this.setErrorMessage('');
     }
 
-    /** The claimed job did not run (waiting or refused): back to Pending so
-     * the next pick can claim it again - a claimed-but-not-run item would sit
+    /** The reserved job did not run (waiting or refused): back to Pending so
+     * the next pick can reserve it again - a reserved-but-not-run item would sit
      * invisible until the orphan reset. */
     public release(): void {
         this.setStatus(QueueItemStatus.Pending);

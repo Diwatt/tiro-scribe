@@ -1,7 +1,7 @@
 import { BellRing } from 'lucide-react-native';
 import type React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { Panel, PillButton } from '@/Components/Kit';
+import { Pressable, StyleSheet } from 'react-native';
+import { Panel, PillButton, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { FontFamily } from '@/theme/FontFamily';
 import { PaperInk } from '@/theme/PaperInk';

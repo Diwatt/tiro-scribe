@@ -12,6 +12,26 @@ installQuickCrypto();
 setTelemetryEnabled(false);
 
 import 'react-native-gesture-handler';
+import {
+    IBMPlexMono_300Light,
+    IBMPlexMono_400Regular,
+    IBMPlexMono_500Medium,
+    IBMPlexMono_600SemiBold,
+    IBMPlexMono_700Bold,
+} from '@expo-google-fonts/ibm-plex-mono';
+import {
+    IBMPlexSans_300Light,
+    IBMPlexSans_300Light_Italic,
+    IBMPlexSans_400Regular,
+    IBMPlexSans_400Regular_Italic,
+    IBMPlexSans_500Medium,
+    IBMPlexSans_500Medium_Italic,
+    IBMPlexSans_600SemiBold,
+    IBMPlexSans_600SemiBold_Italic,
+    IBMPlexSans_700Bold,
+    IBMPlexSans_700Bold_Italic,
+    useFonts,
+} from '@expo-google-fonts/ibm-plex-sans';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Slot } from 'expo-router';
 import type React from 'react';
@@ -29,11 +49,35 @@ import { APP_THEME } from '@/theme/AppTheme';
 import DevOverlayGate from './dev-overlay';
 
 const queryClient = new QueryClient();
+const PLEX_FONTS = {
+    IBMPlexMono_300Light,
+    IBMPlexMono_400Regular,
+    IBMPlexMono_500Medium,
+    IBMPlexMono_600SemiBold,
+    IBMPlexMono_700Bold,
+    IBMPlexSans_300Light,
+    IBMPlexSans_300Light_Italic,
+    IBMPlexSans_400Regular,
+    IBMPlexSans_400Regular_Italic,
+    IBMPlexSans_500Medium,
+    IBMPlexSans_500Medium_Italic,
+    IBMPlexSans_600SemiBold,
+    IBMPlexSans_600SemiBold_Italic,
+    IBMPlexSans_700Bold,
+    IBMPlexSans_700Bold_Italic,
+};
 
 export default function RootLayout(): React.JSX.Element {
+    const [areFontsLoaded, fontError] = useFonts(PLEX_FONTS);
+
     useEffect(() => {
         initAppLocale();
     }, []);
+
+    // System fonts are the fallback if Plex fails to load.
+    if (!areFontsLoaded && fontError === null) {
+        return <View style={{ flex: 1 }} />;
+    }
 
     return (
         <GestureHandlerRootView style={{ flex: 1 }}>

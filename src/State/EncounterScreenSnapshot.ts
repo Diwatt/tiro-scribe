@@ -9,11 +9,13 @@ export class EncounterScreenSnapshot {
         public readonly encounter: Encounter | null,
         public readonly speechTurns: readonly SpeechTurn[],
         public readonly queueStatus: EncounterProcessingStatusKind,
+        /** The encounter's rank among its patient's encounters, null while no patient is attached. */
+        public readonly rank: number | null = null,
         public readonly isLoading = false,
         public readonly error: string | null = null,
     ) {}
 
     public static createLoading(): EncounterScreenSnapshot {
-        return new EncounterScreenSnapshot(null, [], EncounterProcessingStatusKind.Waiting, true, null);
+        return new EncounterScreenSnapshot(null, [], EncounterProcessingStatusKind.Waiting, null, true, null);
     }
 }

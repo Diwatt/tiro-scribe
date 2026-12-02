@@ -1,0 +1,109 @@
+import { Fact } from '@/Components/Kit';
+import { Container } from '@/Core/Container';
+import type { Encounter } from '@/Entity';
+import type { TranslationFunctions } from '@/Localization';
+import { Localization } from '@/Localization';
+import type { Dayjs } from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
+import dayjs from 'dayjs';
+import { EncounterRow } from './EncounterRow';
+import { EncounterScreenDisplay } from './EncounterScreenDisplay';
+import { PatientStatus } from './PatientStatus';
+import { PatientSummary } from './PatientSummary';
+
+dayjs.extend(relativeTime);
+
+/**
+ * PatientDisplay - the patients wording: no name exists on the device, so a
+ * patient reads as a numbered pseudonym (its creation rank); dates, encounter
+ * counts and durations follow the app locale.
+ */
+export class PatientDisplay {
+    public constructor(
+        private readonly localization: Localization,
+        private readonly encounterScreenDisplay: EncounterScreenDisplay,
+    ) {}
+
+    /** The ago label of the last encounter ('3 days ago'). */
+    public getAgoOf(createdAt: Dayjs, now: Dayjs): string {
+        return createdAt.from(now);
+    }
+
+    /** The sheet's facts: first encounter, cumulated and average duration; none without encounters. */
+    public getFactsOf(encountersNewestFirst: readonly Encounter[]): Fact[] {
+        const firstEncounter = encountersNewestFirst[encountersNewestFirst.length - 1];
+        if (firstEncounter === undefined) {
+            return [];
+        }
+        const patientSheet = this.translationFunctions().patientSheet;
+        const totalDurationMs = encountersNewestFirst.reduce((total, encounter) => total + encounter.getTotalDuration(), 0);
+
+        return [
+            new Fact(patientSheet.firstEncounter(), this.getSheetDateOf(firstEncounter.getCreatedAt())),
+            new Fact(patientSheet.total(), this.encounterScreenDisplay.getDurationOf(totalDurationMs)),
+            new Fact(
+                patientSheet.average(),
+                this.encounterScreenDisplay.getDurationOf(totalDurationMs / encountersNewestFirst.length),
+            ),
+        ];
+    }
+
+    public getNbEncountersLabelOf(nbEncounters: number): string {
+        const patientList = this.translationFunctions().patientList;
+
+        return nbEncounters === 1 ? patientList.encounterOne() : patientList.encounterMany({ nb: nbEncounters });
+    }
+
+    /** The pseudonym of the patient at this 1-based creation rank ('Subject 3'). */
+    public getPseudonymOf(rank: number): string {
+        return this.translationFunctions().patientList.pseudonym({ number: rank });
+    }
+
+    /** One earlier encounter of the sheet: date, duration and the transcript's opening words. */
+    public getRowOf(encounter: Encounter, excerpt: string): EncounterRow {
+        return new EncounterRow(
+            encounter.getUuid(),
+            this.getSheetDateOf(encounter.getCreatedAt()),
+            this.encounterScreenDisplay.getDurationOf(encounter.getTotalDuration()),
+            excerpt,
+        );
+    }
+
+    /** One row of the patients list; a patient whose encounters still wait for their passes reads as analysing. */
+    public getSummaryOf(
+        patientUuid: string,
+        rank: number,
+        encountersNewestFirst: readonly Encounter[],
+        isAnalysing: boolean,
+    ): PatientSummary {
+        const patientList = this.translationFunctions().patientList;
+        const lastEncounter = encountersNewestFirst[0];
+
+        return new PatientSummary(
+            patientUuid,
+            this.getPseudonymOf(rank),
+            lastEncounter === undefined ? '' : lastEncounter.getCreatedAt().format(patientList.dateFormat()),
+            this.getNbEncountersLabelOf(encountersNewestFirst.length),
+            isAnalysing ? PatientStatus.Analysing : PatientStatus.None,
+            isAnalysing ? patientList.analysing() : '',
+        );
+    }
+
+    /** The last encounter's heading, in the encounter fiche's wording. */
+    public getTitleOf(encounter: Encounter): string {
+        return this.encounterScreenDisplay.getTitleOf(encounter.getCreatedAt());
+    }
+
+    private getSheetDateOf(createdAt: Dayjs): string {
+        return createdAt.format(this.translationFunctions().patientSheet.dateFormat());
+    }
+
+    private translationFunctions(): TranslationFunctions {
+        return this.localization.getTranslationFunctions(this.localization.getLocale());
+    }
+}
+
+Container.register(
+    PatientDisplay,
+    () => new PatientDisplay(Container.get(Localization), Container.get(EncounterScreenDisplay)),
+);

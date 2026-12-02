@@ -1,8 +1,8 @@
 import { CircleAlert, Lock, Mic, Square } from 'lucide-react-native';
 import type React from 'react';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Notice, Panel, PillButton } from '@/Components/Kit';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Notice, Panel, PillButton, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { CalibrationStatus } from '@/State/Onboarding/CalibrationStatus';
 import { FontFamily } from '@/theme/FontFamily';

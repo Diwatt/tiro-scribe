@@ -24,6 +24,7 @@ const mockLogger = {
 const encounterRepositoryMock = {
     findOne: jest.fn(),
     findTranscriptionOf: jest.fn(),
+    getRankForPatient: jest.fn(async (): Promise<number | null> => null),
 };
 
 const queueItemRepositoryMock = {
@@ -94,6 +95,29 @@ describe('EncounterScreenState', () => {
             expect(snapshot.speechTurns[0].text).toBe('How has the week been?');
             expect(snapshot.speechTurns[0].startTime).toBe(134_000);
             expect(snapshot.queueStatus).toBe(EncounterProcessingStatusKind.Waiting);
+        });
+
+        it('exposes the encounter rank its patient reached', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
+            encounterRepositoryMock.getRankForPatient.mockResolvedValueOnce(12);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            expect(state.snapshot$.get().rank).toBe(12);
+        });
+
+        it('keeps the rank null while no patient is attached', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            expect(state.snapshot$.get().rank).toBeNull();
         });
 
         it('keeps empty turns when the encounter has no transcription yet', async () => {

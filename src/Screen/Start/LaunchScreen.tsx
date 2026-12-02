@@ -1,7 +1,7 @@
 import { Lock } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { ProgressBar, TiroMark } from '@/Components/Kit';
+import { StyleSheet, View } from 'react-native';
+import { ProgressBar, Text, TiroMark } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { FontFamily } from '@/theme/FontFamily';
 import { PaperInk } from '@/theme/PaperInk';
@@ -54,5 +54,5 @@ const STYLES = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    word: { fontSize: 52, color: PaperInk.BRAND_INK, fontFamily: FontFamily.SCRIPT },
+    word: { fontSize: 58, lineHeight: 70, color: PaperInk.BRAND_INK, fontFamily: FontFamily.SCRIPT },
 });

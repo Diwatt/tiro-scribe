@@ -18,22 +18,23 @@ import { DownloadNetworkPolicy } from '@/InferenceModel/Installation/DownloadNet
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import { PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { type EncounterPreview, EncounterScreenDisplay } from '@/Screen/Display';
+import { DiskSpace } from '@/Service/DiskSpace';
 import { WifiVerifier } from '@/Service/WifiVerifier';
 
 export class HomeState {
     /** How many encounters the home's recent list carries. */
     public static readonly RECENT_ENCOUNTER_MAX = 5;
+    public static readonly QUEUE_PATH = '/main/queue';
 
     public readonly activeDownloads: Observable<ActiveModelDownloads> = observable(new ActiveModelDownloads());
     public readonly setupModalVisible: Observable<boolean> = observable(false);
     public readonly setupBannerVisible: Observable<boolean> = observable(false);
     public readonly downloadSizeMB: Observable<number> = observable(0);
     public readonly initialized: Observable<boolean> = observable(false);
-    /** The encounters whose queue still holds work, counted from the queue
-     * repository at construction and on every pipeline processing-finished event. */
-    public readonly nbWaitingEncounters: Observable<number> = observable(0);
+    /** The free space left on the device, read at construction and on every
+     * pipeline processing-finished event; null when the platform could not answer. */
+    public readonly availableDiskBytes: Observable<number | null> = observable<number | null>(null);
     /** The most recent encounters as the home lists them, refreshed on every
      * pipeline processing-finished event. */
     public readonly recentEncounters: Observable<EncounterPreview[]> = observable([]);
@@ -46,17 +47,17 @@ export class HomeState {
         private readonly appRouter: AppRouter,
         private readonly modelSetup: Installer,
         private readonly networkPolicy: DownloadNetworkPolicy,
-        private readonly queueItemRepository: QueueItemRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly screenDisplay: EncounterScreenDisplay,
         private readonly pipelineLifecycle: PipelineLifecycle,
+        private readonly diskSpace: DiskSpace,
     ) {
         this.wifiVerifier = new WifiVerifier();
         this.pipelineLifecycle.onProcessingFinished(() => {
-            void this.refreshNbWaitingEncounters();
+            this.refreshAvailableDiskBytes();
             void this.refreshRecentEncounters();
         });
-        void this.refreshNbWaitingEncounters();
+        this.refreshAvailableDiskBytes();
         void this.refreshRecentEncounters();
     }
 
@@ -135,6 +136,11 @@ export class HomeState {
         this.setupBannerVisible.set(false);
     }
 
+    /** Opens the transcription queue from the home tiles. */
+    public openQueue(): void {
+        this.appRouter.push(HomeState.QUEUE_PATH);
+    }
+
     /**
      * Navigate to recording screen using the app router.
      */
@@ -170,12 +176,12 @@ export class HomeState {
         this.setupBannerVisible.set(true);
     }
 
-    private async refreshNbWaitingEncounters(): Promise<void> {
+    private refreshAvailableDiskBytes(): void {
         try {
-            this.nbWaitingEncounters.set(await this.queueItemRepository.countEncountersWithUnfinishedWork());
+            this.availableDiskBytes.set(this.diskSpace.getAvailableBytes());
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
-            this.logger.error('[HomeState] waiting count failed', { message });
+            this.logger.error('[HomeState] free disk space read failed', { message });
         }
     }
 
@@ -244,9 +250,9 @@ Container.register(
             Container.get(AppRouter),
             Container.get(Installer),
             Container.get(DownloadNetworkPolicy),
-            Container.get(QueueItemRepository),
             Container.get(EncounterRepository),
             Container.get(EncounterScreenDisplay),
             Container.get(PipelineLifecycle),
+            Container.get(DiskSpace),
         ),
 );

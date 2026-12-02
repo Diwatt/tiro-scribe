@@ -1,0 +1,83 @@
+import type { TranslationFunctions } from '@/Localization';
+import { Localization } from '@/Localization';
+import { SettingsDisplay } from '@/Screen/Display/SettingsDisplay';
+import { StorageFootprint } from '@/Service/StorageFootprint';
+import { PaperInk } from '@/theme/PaperInk';
+
+const localization = new Localization();
+const display = new SettingsDisplay(localization);
+
+const localized = (label: (translation: TranslationFunctions) => string): string => {
+    return label(localization.getTranslationFunctions(localization.getLocale()));
+};
+
+describe('SettingsDisplay', () => {
+    it('takes the first letter of the first two words as initials', () => {
+        expect(display.getInitialsOf('  marie claire Dupont ')).toBe('MC');
+    });
+
+    it('has no initials without a name', () => {
+        expect(display.getInitialsOf(null)).toBe('');
+    });
+
+    it('names a practice language in the app locale', () => {
+        expect(display.getLanguageLabelOf('fr')).toBe(localized((translation) => translation.languageName.fr()));
+    });
+
+    it('keeps an undeclared language tag as is', () => {
+        expect(display.getLanguageLabelOf('pt-BR')).toBe('pt-BR');
+    });
+
+    it('joins email and language in the profile detail', () => {
+        const language = localized((translation) => translation.languageName.en());
+
+        expect(display.getProfileDetailOf('v@tiro.dev', 'en')).toBe(`v@tiro.dev · ${language}`);
+    });
+
+    it('drops an empty email from the profile detail', () => {
+        expect(display.getProfileDetailOf('', 'en')).toBe(localized((translation) => translation.languageName.en()));
+    });
+
+    it('names the master password alone without a biometry slot', () => {
+        expect(display.getSecurityLabelOf(false)).toBe(
+            localized((translation) => translation.settingsHome.securityPassword()),
+        );
+    });
+
+    it('names the master password and Face ID with a biometry slot', () => {
+        expect(display.getSecurityLabelOf(true)).toBe(
+            localized((translation) => translation.settingsHome.securityPasswordAndBiometry()),
+        );
+    });
+
+    it('labels a size below one gigabyte in megabytes', () => {
+        expect(display.getSizeLabelOf(42_400_000)).toBe(
+            localized((translation) => translation.settingsHome.sizeMegabytes({ size: '42' })),
+        );
+    });
+
+    it('labels a size from one gigabyte up in gigabytes with one decimal', () => {
+        const expected = localized((translation) =>
+            translation.settingsHome.sizeGigabytes({
+                size: new Intl.NumberFormat(localization.getLocale(), {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1,
+                }).format(1.5),
+            }),
+        );
+
+        expect(display.getSizeLabelOf(1_500_000_000)).toBe(expected);
+    });
+
+    it('slices the usage bar into models, encrypted audio and database', () => {
+        const shares = display.getSharesOf(new StorageFootprint(3_000_000, 2_000_000, 800_000_000));
+
+        expect(shares.map((share) => share.label)).toEqual([
+            localized((translation) => translation.storagePage.models()),
+            localized((translation) => translation.storagePage.pending()),
+            localized((translation) => translation.storagePage.transcripts()),
+        ]);
+        expect(shares.map((share) => share.megabytes)).toEqual([800, 3, 2]);
+        expect(shares.map((share) => share.color)).toEqual([PaperInk.ACCENT, PaperInk.OCHRE, PaperInk.PROGRESS]);
+    });
+});
