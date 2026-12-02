@@ -97,6 +97,7 @@ export class PipelineWorker {
         } finally {
             this.activity.setPhase(this.getPhaseAfterPass(hasFailed));
             await this.releaseStepResources();
+            await this.budget.releaseModels();
         }
 
         return nbJobs;

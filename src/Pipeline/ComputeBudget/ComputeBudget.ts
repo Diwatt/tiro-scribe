@@ -99,6 +99,12 @@ export class ComputeBudget {
         });
     }
 
+    /** The pass ended (queue idle, a stop or a failure): the loaded models
+     * return their RAM to the OS. */
+    public async releaseModels(): Promise<void> {
+        await this.preparation.releaseModels();
+    }
+
     /** One way to wait: the pending pause becomes an until promise, consumed once. */
     private waitPendingPause(): BudgetAnswer {
         const until = this.clock.sleep(this.pendingPauseMs);
