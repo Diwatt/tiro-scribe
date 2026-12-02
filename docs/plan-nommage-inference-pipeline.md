@@ -17,9 +17,16 @@ ce que c'est sans ouvrir le fichier. La clarté prime sur la concision.
 2. **Un dossier = une question**, nommée par un nom, jamais un verbe (`Cut/`,
    pas `Segmentation/`).
 3. **Pas de fichiers en vrac** à la racine d'un domaine quand ils ont un sous-domaine.
-4. **Pas de mots vides** seuls : `Manager`, `Processor`, `Collection`, `Type`, `Drain`.
-   Un nom court qui reprend le sous-dossier est au contraire bon : `Installation/Installer`,
-   `Installation/ConfigProvider`, `Installation/Downloader`, `Vad/Vad`.
+4. **Pas de mots vides** (noise words) : `Detail`, `Info`, `Data`, `Manager`, `Helper`, `Util(s)`,
+   `Handler`, `Processor`, `Hub`, `Misc`, `Common`, `Base`, plus `Collection`, `Type`, `Drain`.
+   Nommer le rôle, pas la position (`EncounterScreen`, pas `EncounterDetailScreen` ;
+   `AccountSuccessCallback`, pas `AccountSuccessHandler`). Un nom court qui reprend le
+   sous-dossier est au contraire bon : `Installation/Installer`, `Installation/ConfigProvider`,
+   `Installation/Downloader`, `Vad/Vad`. Gardé en warning par la règle ast-grep `no-noise-naming`
+   (fixtures `rules-tests/no-noise-naming-test.yml`). Exemptions : le préfixe `Abstract` (convenu),
+   les noms de tiers (`ErrorInfo` de React, `BaseTranslation`/`BaseLocale` de typesafe-i18n,
+   généré `src/Api/generated`), et les classes natives imposées par la spec SecureRecorder
+   (`KeyManager`, `PermissionManager`, `StreamDecryptionManager`, `EventHandler`).
 
 ## 2. Arborescence cible
 

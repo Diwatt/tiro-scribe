@@ -41,7 +41,7 @@ final class RecordedAudioMeasurerTests: XCTestCase {
 
   func testAFrameTheFileCannotHoldWholeIsIgnoredAndTheWalkStopsCleanly() throws {
     try writeRecording(plaintextChunkSizes: [SealedAudioBlock.maxPlaintextLength, 2816], terminate: false)
-    try appendFrame(sizeClaimed: 100, payloadBytes: 10)
+    try appendFrame(declaredSize: 100, payloadBytes: 10)
 
     let reader = try FileHandle(forReadingFrom: outputFile)
     defer {
@@ -64,7 +64,7 @@ final class RecordedAudioMeasurerTests: XCTestCase {
 
   func testAnAberrantFrameSizeEndsTheWalkBeforeItCountsTheTail() throws {
     try writeRecording(plaintextChunkSizes: [SealedAudioBlock.maxPlaintextLength, 2816], terminate: false)
-    try appendFrame(sizeClaimed: SealedAudioBlock.maxFrameSize + 1, payloadBytes: SealedAudioBlock.maxFrameSize + 1)
+    try appendFrame(declaredSize: SealedAudioBlock.maxFrameSize + 1, payloadBytes: SealedAudioBlock.maxFrameSize + 1)
 
     let reader = try FileHandle(forReadingFrom: outputFile)
     defer {
@@ -91,18 +91,18 @@ final class RecordedAudioMeasurerTests: XCTestCase {
     }
   }
 
-  /// Appends one raw frame header claiming the given size, followed by fewer bytes than claimed when the payload is short.
-  private func appendFrame(sizeClaimed: Int, payloadBytes: Int) throws {
+  /// Appends one raw frame header declaring the given size, followed by fewer bytes than declared when the payload is short.
+  private func appendFrame(declaredSize: Int, payloadBytes: Int) throws {
     let writer = try FileHandle(forUpdating: outputFile)
     defer {
       try? writer.close()
     }
     writer.seekToEndOfFile()
     var sizeBytes = [UInt8](repeating: 0, count: 4)
-    sizeBytes[0] = UInt8((sizeClaimed >> 24) & 0xFF)
-    sizeBytes[1] = UInt8((sizeClaimed >> 16) & 0xFF)
-    sizeBytes[2] = UInt8((sizeClaimed >> 8) & 0xFF)
-    sizeBytes[3] = UInt8(sizeClaimed & 0xFF)
+    sizeBytes[0] = UInt8((declaredSize >> 24) & 0xFF)
+    sizeBytes[1] = UInt8((declaredSize >> 16) & 0xFF)
+    sizeBytes[2] = UInt8((declaredSize >> 8) & 0xFF)
+    sizeBytes[3] = UInt8(declaredSize & 0xFF)
     writer.write(Data(sizeBytes))
     writer.write(Data(count: payloadBytes))
   }

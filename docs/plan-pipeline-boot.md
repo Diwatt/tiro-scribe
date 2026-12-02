@@ -66,7 +66,7 @@ que `InsufficientMemoryException` → `Deferred(MemoryInsufficient)`.
   dans ce lot. **Le worker continue tant que l'OS laisse tourner le process.** Sur iOS, le JS est
   suspendu peu après la mise en arrière-plan hors enregistrement : l'exécution s'arrête là, et la
   reprise au retour au premier plan repose sur les curseurs checkpointés (replays idempotents) et
-  les claims orphelins reset au boot (`resetOrphanClaims`). Une app tuée par l'OS est déjà
+  les réservations orphelines reset au boot (`resetOrphanReservations`). Une app tuée par l'OS est déjà
   résiliente par les mêmes mécanismes.
 - **Verrouillage du coffre** : il n'existe PAS de re-lock dans l'app aujourd'hui — le coffre se
   referme à la mort du process, le mot de passe est redemandé au boot suivant (AUTH_GATED_BOOT).
@@ -94,7 +94,7 @@ du graphe.
 ## 4. UI minimale
 
 - **« Transcrite » = file terminée, pas présence d'une ligne** : l'ASR écrit fenêtre par fenêtre,
-  une `Transcription` existe dès la première fenêtre. `EncounterDetailState` (et `nbWaiting$`)
+  une `Transcription` existe dès la première fenêtre. `EncounterScreenState` (et `nbWaiting$`)
   dérivent l'état des **QueueItem** : toutes les étapes déclarées de la séance `Completed` =
   transcrite ; au moins une `Running` ou une séance partiellement traitée = en cours.
 - **« Attente / en cours »** : les briques sont dessinées mais jamais alimentées —
@@ -119,7 +119,7 @@ du graphe.
    reprise exactement au curseur checkpointé, aucune fenêtre rejouée deux fois.
 5. **Arrêt propre (verrouillage)** → `PipelineLifecycle.stop()` pendant un drain : boucle
    sortie, lecteur ASR fermé (`releaseResources`), aucun item laissé `Running` après
-   `resetOrphanClaims`.
+   `resetOrphanReservations`.
 6. **Séance à moitié traitée** → état « en cours », jamais « transcrite » (dérivation par la
    file, § 4).
 

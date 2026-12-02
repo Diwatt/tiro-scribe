@@ -128,7 +128,7 @@ bun.lockb
 # Fixtures audio locales de dev — jamais versionnées
 fixtures-local/
 
-# Sortie de la preuve bundle release (scripts/ReleaseBundleProof.ts) — jamais versionnée
+# Sortie de la preuve bundle release (scripts/Proof/ReleaseBundleProof.ts) — jamais versionnée
 .release-proof/
 
 # Venv Python des outils d'export/bench (tools/requirements.txt) — jamais versionné
@@ -149,3 +149,8 @@ modules/secure-recorder/android/.cxx/
 modules/secure-recorder/android/build/
 modules/secure-recorder/build/
 .argent/
+# @generated expo skills start
+.agents/skills/expo-sqlite
+.claude/skills/expo-sqlite
+# @generated expo skills end
+expo-main/

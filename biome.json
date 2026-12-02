@@ -171,7 +171,7 @@
 			},
 			"performance": {
 				"noAccumulatingSpread": "warn",
-				"noJsxPropsBind": "info"
+				"noJsxPropsBind": "off"
 			},
 			"nursery": {
 				"noFloatingPromises": "warn",
@@ -192,8 +192,9 @@
 				"rules": {
 					"style": {
 						"noDefaultExport": "off",
-						"useNamingConvention": "off",
-						"useFilenamingConvention": "off"
+						"useComponentExportOnlyModules": "off",
+						"useFilenamingConvention": "off",
+						"useNamingConvention": "off"
 					}
 				}
 			}
@@ -231,6 +232,14 @@
 						"noEmptyBlockStatements": "error",
 						"useIterableCallbackReturn": "error"
 					}
+				}
+			}
+		},
+		{
+			"includes": ["metro.config.js"],
+			"linter": {
+				"rules": {
+					"style": { "noCommonJs": "off" }
 				}
 			}
 		},
