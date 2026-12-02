@@ -37,6 +37,8 @@ Project-level steering documents (`TODO.md`, `docs/`) keep the existing French c
 
 The agent **never sends code and never deploys by itself**, and this generalizes to **every outbound action**: anything that leaves the local workspace or mutates an external system — `git commit` / `push` / `merge`, posting comments or approvals, publishing artifacts — requires an explicit, per-action "go" from the user in the current conversation. The agent prepares, explains, and proposes; **the user executes the decision**. A past authorization never carries over. Purely read-only inspection (`git status`, `git log`, `git diff`, `git show`, `git blame`) never requires approval.
 
+**Review before staging:** the user reviews changes in Zed's Edits panel, which tracks the working tree — a `git add` moves files into the index and empties that view. Never stage before the user's explicit post-review go, even when the commit itself was already approved: leave the changes unstaged until the review is done, then run the targeted add and the commit at once.
+
 ### Git
 
 Never run mutating git commands (`commit`, `push`, `pull`, `branch`, `stash`, `merge`, `rebase`, `tag`) unless the user explicitly asks for that exact operation in the current conversation. Read-only inspection is allowed and must use `--no-pager`.
@@ -52,16 +54,19 @@ You have access to MCP servers. Use them proactively:
 - **Context7:** ALWAYS use this tool to read the latest official documentation for `expo`, `expo-router`, `react-native`, `react-native-paper`, `@mikro-orm/core`, `@legendapp/state`, and `zod` before using their APIs to prevent hallucinations
 - **Sequential Thinking:** Use this tool to break down complex architectural changes or MVVM refactoring before writing the code
 
-### Device & UI Debugging (Argent MCP)
+### Device & UI Debugging (agent-device)
 
-Argent MCP is installed (global `@swmansion/argent`) and exposes live device tools: `list-devices`, `boot-device`, `launch-app`, `describe`, `screenshot`, `gesture-tap`, `gesture-swipe`, `keyboard`, `await-ui-element`, plus `debugger-*` (Metro/React tree, logs), `view-network-logs` and the `react-profiler-*` / `native-profiler-*` suites.
+`agent-device` (global npm CLI) is the device-pilot tool: session-based automation with `@refs`, selectors (id/role/text/label), and `--settle` waits. Full guides live in the CLI itself: `agent-device help workflow` (refs, selectors, waits, recovery), plus `help react-native`, `help debugging`, `help gestures` — read the matching guide before a new kind of interaction
 
-- **Skills first:** detailed guides live in `.agents/skills/argent-*` (setup, device interaction, iOS, TV, e2e, profiling, screenshot diff). Read the matching skill before any device interaction
-- **Boot through Argent:** start devices with `boot-device` (AVD: `Pixel_8` — profile `pixel_8` factory settings plus `hw.ramSize=4096` (MB, no suffix — a `4G` value is silently ignored), `disk.dataPartition.size=12G`, `hw.gpu.enabled=yes`), never manually — a manually booted emulator is invisible to Argent. Android package: `com.tiroscribe.app`. A 2 GB AVD gets the ASR bundle killed by lmkd right after model load — keep 4 GB
-- **UX/UI debugging loop:** the user names a screen → agent navigates itself (`launch-app`, `gesture-tap`), captures evidence (`screenshot` + `describe` accessibility tree with tap coordinates), and audits against Material Design 3, touch targets (48dp), and contrast — cross-referencing `Screen/`, `State/` and `theme/` source code
+- **Start with open:** `agent-device open com.tiroscribe.app --foreground` starts the session and returns the initial interactive snapshot with refs. Do not probe first with `devices`/`apps`/`snapshot` — list them only for an unknown app id, never invent one. End every session with `agent-device close`
+- **Act then read the diff:** `press|click|fill|scroll|back <target> --settle` acts, waits for quiet, and prints the UI diff — continue from that diff. Run `snapshot -i` only when the diff lacks the next target. Verify expectations with the diff, `wait text "..."`, `wait <selector>`, or `wait absent <selector>` — a bare screenshot is not verification
+- **Boot through agent-device:** `agent-device boot` (AVD: `Pixel_8` — profile `pixel_8` factory settings plus `hw.ramSize=4096` (MB, no suffix — a `4G` value is silently ignored), `disk.dataPartition.size=12G`, `hw.gpu.enabled=yes`), never manually. Android package: `com.tiroscribe.app`. A 2 GB AVD gets the ASR bundle killed by lmkd right after model load — keep 4 GB
+- **UX/UI debugging loop:** the user names a screen → agent navigates itself (`open`, `click`), captures evidence (`snapshot`, `screenshot`), and audits against Material Design 3, touch targets (48dp), and contrast — cross-referencing `Screen/`, `State/` and `theme/` source code
 - The Android 16 KB compatibility dialog at launch is dev-only; dismiss it ("Don't Show Again")
-- **Device doctor (`pnpm dev <sub>`)**: bench plumbing outside Argent's scope — `report` (bench readiness: Mac RAM, Metro, adb reverse, keyfile, models/fixtures, VmHWM, battery/thermal), `mem`, `thermal`, `pool`, `card`/`pull` for bench results. Device interaction (taps, typing, screenshots, app restart) stays with the Argent tools — never duplicated in the doctor
-- **MCP reliability (2026-11-18)**: the tool-server spawned on demand by `argent mcp` auto-stops after 30 min idle — the historical cause of "lost MCP". A permanent daemon runs under launchd (`dev.argent.toolserver`, 127.0.0.1:3001, `argent link` persisted); `.zed/settings.json` must use absolute paths for node and the argent cli.js (context servers inherit neither the project cwd nor the terminal PATH). Real stop: `launchctl unload ~/Library/LaunchAgents/dev.argent.toolserver.plist`
+- **Device doctor (`pnpm dev <sub>`)**: bench plumbing outside agent-device's scope — `report` (bench readiness: Mac RAM, Metro, adb reverse, keyfile, models/fixtures, VmHWM, battery/thermal), `mem`, `thermal`, `pool`, `card`/`pull` for bench results. Device interaction (taps, typing, screenshots, app restart) stays with agent-device — never duplicated in the doctor
+- **E2E (`e2e/flows/*.ad`):** one versioned `.ad` per scenario — suite `pnpm e2e`, single flow `pnpm e2e:one e2e/flows/<name>.ad`. One named session (`--session tiro-e2e`), device pinned by `agent-device.json`
+- **E2E secret (blocking):** the unlock secret NEVER enters a `.ad` — flows reference `${UNLOCK_SECRET}`, the npm script injects it from `.agents/secrets.env` as `AD_VAR_UNLOCK_SECRET`. Never run `replay -u` on a script carrying the secret (retired anyway: ADR 0012 never edits `.ad`)
+- **E2E pitfalls:** kill/relaunch with `open com.tiroscribe.app --relaunch` (boots straight to the lock gate); `--timeout 400000` is required on replay/test — a flow header `timeout=` does not extend the daemon request deadline; a failed replay that held the device claim leaves session + claim in its own detached daemon (state dir named in the error log): recover with `agent-device --state-dir <dir> close --session tiro-e2e`, or `device status --stale` + `device release --stale` if the owner is dead
 
 ### Build & Memory Guardrails (critical)
 
@@ -70,7 +75,7 @@ The dev Mac (24 GB) has hard-frozen when a native build, the Android emulator, M
 - **Use the pnpm scripts, never the raw tools:** `pnpm android:dev`, `pnpm ios:dev`, or `pnpm heavy <name> <minFreePercent> <command...>` for anything else heavy. Never run `expo run:*`, `gradlew`, `xcodebuild`, `pod install` or extraction of `fixtures-local/` archives (`tar`, `bsdtar`) directly
 - **Never run two heavy tasks in parallel,** not even from separate agents or background shells. Wait for the previous one to finish
 - **Thresholds:** native build ≥ 40 % free memory, emulator boot ≥ 35 %, Metro/install ≥ 30 %. Check with `memory_pressure` before anything not wrapped by `HeavyTask`
-- **Emulator via Argent:** `boot-device` is not wrapped by the guard. Before calling it, check that free memory is ≥ 35 % and that no `HeavyTask` is running (`$TMPDIR/tiro-heavy.lock` absent). `pnpm android:dev` refuses to start while an emulator is running, so use `pnpm start` for Metro only once Argent has booted one
+- **Emulator via agent-device:** `agent-device boot` is not wrapped by the guard. Before calling it, check that free memory is ≥ 35 % and that no `HeavyTask` is running (`$TMPDIR/tiro-heavy.lock` absent). `pnpm android:dev` refuses to start while an emulator is running, so use `pnpm start` for Metro only once agent-device has booted one
 - **Android ABI:** only `arm64-v8a` is built (Pixel 8 / Apple Silicon emulator). Do not widen `buildArchs` or `reactNativeArchitectures` without asking
 - **Never run `pnpm prebuild`, `prebuild:clean`, `clean:native` or `android:fresh` / `ios:fresh` without an explicit request:** `android/` and `ios/` are versioned and would be overwritten
 - If a guarded script aborts for lack of memory, report the top consumers it prints and ask the user. Do not retry in a loop or bypass the guard
@@ -127,7 +132,7 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 - **NO abbreviations** (`pk`, `fk`) — Full words only. Exceptions: `id`, `uid`
 - **NO JSDoc for simple methods** — Self-documenting code preferred
 - **NO hand-written `interface`/`type` for untrusted payloads** — Define a Zod schema and infer (`z.infer<typeof Schema>`): API responses, form input, any external JSON. Trusted internal domain data uses classes with `readonly` fields + static factory, never bare `type`/`interface` aliases. A dataclass earns its file when it crosses a class boundary or carries domain meaning (options, results) — an internal helper object inside one class stays an inferred object, and trivially derivable metadata is recomputed, never shipped
-- **NO data shapes as bare `interface`/`type`** — Every domain data structure is a **dataclass**: a named class with `public readonly` fields built through a static factory (`ExecuTorchRunInput.create(...)`), including options and result payloads passed between classes. `interface`/`type` are reserved for typing third-party shapes and Zod inference (`z.infer<...>`)
+- **NO data shapes as bare `interface`/`type`** — Every domain data structure is a **dataclass**: a named class with `public readonly` fields, built through the constructor or a static factory **when the factory adds value** (Zod at the boundary, validation, meaningful defaults, computation, shape conversion) — an identity `create()` that only forwards its arguments is banned (`ExecuTorchRunInput.create(...)` is legitimate: it validates dimensions), including options and result payloads passed between classes. `interface`/`type` are reserved for typing third-party shapes and Zod inference (`z.infer<...>`)
 
 ### Tooling & Formatting
 
@@ -240,7 +245,7 @@ The iOS (Swift) and Android (Kotlin) implementations MUST be structurally identi
 
 ### Bench artifacts (bench-metrics-v1)
 - Every bench run writes its numbers to a standard `metrics.jsonl` (one JSON line per measurement: `run_id`, `metric`, `value`, `unit`, `labels`) plus a `meta.json` (device, models + MD5, protocol, thermal); tensor dumps go to standard `.npy`
-- Producers: DevConsole bench cards (`BenchMetrics`), `tools/bench/score_free_decode_v3.py`, `tools/bench/compare_tensors.py --out`
+- Producers: DevConsole bench cards (`BenchMetricsWriter`), `tools/bench/score_free_decode_v3.py`, `tools/bench/compare_tensors.py --out`
 - ALL bench analysis goes through DuckDB SQL (`tools/bench/README.md`): comparisons, aggregations, regression checks, report queries. If a query is missing, add it to the versioned SQL recipes there — NEVER write a one-off Python/JS analysis script, a bespoke binary/JSON format, or manual jq/grep pipelines over `metrics.jsonl`
 
 ### Biome
@@ -373,7 +378,7 @@ Precedence: **project rule > TypeScript style guide ([ts.dev/style](https://ts.d
 | **Repositories** — Doctrine style: `findByEmail()`, `findOneById()`, `persist()`, `flush()` | Doctrine ORM (review) |
 | **Abstract / exceptions** — `Abstract` prefix for abstract classes (`AbstractMelGeometryOptions`), `Exception` suffix. ast-grep `abstract-prefix` | Symfony Coding Standards |
 | **Member order** — public → protected → private, checked by a textual scanner in `NamingStyle.test.ts` (the TS 7 compiler API is no longer exposed) | Symfony Coding Standards |
-| **Factories** — `Foo.create(...)` or the constructor, never `Foo.new()`. ast-grep `no-rust-new-factory` | Symfony |
+| **Factories** — a static factory must add value beyond the constructor (validation, meaningful defaults, computation, shape conversion, named variant); an identity `create()` that only forwards its arguments to the constructor is banned — call the constructor. Never `Foo.new()`. ast-grep `no-rust-new-factory`, `no-identity-create-factory` | Symfony + project |
 | **Failures** — throw a domain exception (`ModelCache.load` raises `InsufficientMemoryException`); no `try*()` answering a boolean, no `unwrap()`. No rule encodes a method name — an inline `ast-grep-ignore` with its reason instead. ast-grep `no-rust-try-conversion`, `no-rust-unwrap` | Symfony |
 | **Conversions** — a verb naming the destination or `getXXX()`, never `into*()` / `as*()`. ast-grep `no-rust-into-conversion`, `no-rust-as-conversion` | Symfony |
 | **Rust vocabulary** — `Outcome` → `Result` (`UnitOutcome` → `UnitRunResult`); `borrow`/`lend`/`takeBack` → `reserve`/`release` (`BorrowedModels` → `ReservedModels`, `ModelCache.reserve()`, `releaseReservations()`). ast-grep `no-rust-vocabulary` (warning) | Symfony (Lock component vocabulary) |
@@ -389,7 +394,9 @@ Sources (official):
 One word, one meaning (plan `docs/plan-nommage-inference-pipeline.md` § 1):
 **Step** = one step of the pipeline graph; **Run** = the verb execute; **Profile** = the processing
 profile; **Runtime** = ExecuTorch; **Asr** = the generic ASR contract; **now** = the time;
-**Model** = a loaded inference model. A folder answers one question, named by a noun, never a verb.
+**Model** = a loaded inference model; **Job** = one reservation of one queue item, executed once —
+the atomic quantity the compute budget grants, prepares and reports on (not the persisted
+item, not the step). A folder answers one question, named by a noun, never a verb.
 No loose words alone: `Manager`, `Processor`, `Collection`, `Setup`, `Type`.
 
 ### Audio pipeline glossary
@@ -433,7 +440,7 @@ All runtime singleton instances live in `src/Core/Container.ts`, registered as c
 
 - **Rich entities:** derived behavior lives on entities (`isActive()`, `getCostUsd()`-style getters), not in query classes or free functions
 - **One repository per aggregate root:** a repository covers an aggregate and its graph (`Encounter` → transcriptions, prosody metrics), not a table. Only the owning repository touches the database for its aggregate
-- **Named classes over anonymous shapes:** no bare `type`/`interface` aliases for domain data, no positional-argument constructor bursts — named classes, `readonly` fields, static factories
+- **Named classes over anonymous shapes:** no bare `type`/`interface` aliases for domain data, no positional-argument constructor bursts — named classes, `readonly` fields; a static factory only when it adds value beyond the constructor
 
 ---
 

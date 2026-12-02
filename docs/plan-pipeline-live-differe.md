@@ -130,7 +130,7 @@ Whisper turbo ≈ **2,7 Go en RAM** (VmHWM mesuré 2,6-2,7 Go **[VÉRIFIÉ]**) p
 **~3 s de chargement** [VÉRIFIÉ]. Ces deux chiffres décident de tout le reste :
 
 - **Charger/décharger par fenêtre est exclu** : 3 s × N fenêtres et un churn mémoire
-  pour rien. Une charge = un créneau de traitement (au claim de la première unité
+  pour rien. Une charge = un créneau de traitement (à la réservation de la première unité
   `asr`), un déchargement = fin du créneau ou inactivité (aucune fenêtre depuis X min,
   valeur initiale 5 min [À TESTER]).
 - **Pendant une séance** (profil par défaut) : Whisper reste chargé tant que l'ASR
@@ -226,7 +226,7 @@ son nom — un test d'architecture (`StepGraphNeutrality`) l'interdit — et
 - **Pas de bibliothèque de file externe** : react-native-job-queue et équivalents ont leur
   propre SQLite non chiffrée, ne gèrent ni dépendances entre étapes ni budget de dosage
   **[SOURCÉ : docs du projet]**. L'ordonnanceur s'écrit en TypeScript sur QueueItem +
-  SQLCipher + MikroORM : `nextUnitOfWork()` (dépendances ∧ mode ∧ signaux), claim,
+  SQLCipher + MikroORM : `nextUnitOfWork()` (dépendances ∧ mode ∧ signaux), réservation,
   checkpoint par unité, reprise au curseur.
 - Les briques externes servent seulement de **réveil** :
   - **expo-background-task** (à ajouter, SDK 58) **[SOURCÉ]** : `TaskManager.defineTask` +

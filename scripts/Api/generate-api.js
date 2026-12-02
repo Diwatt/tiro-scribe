@@ -2,16 +2,17 @@
  * Run @hey-api/openapi-ts from its isolated toolchain so generated Types match the API (snake_case).
  * The generator drives the TypeScript compiler API (SyntaxKind, NewLineKind...), which the
  * project-wide typescript@7 no longer ships — the toolchain pins its own TS 6.0.3
- * (see scripts/api-generator/package.json). No key transform; output: src/Api/generated.
+ * (see scripts/Api/api-generator/package.json). No key transform; output: src/Api/generated.
  * Run: pnpm generate:api
  */
 
-const { execSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
+import { execSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import { Checkout } from '../Checkout.ts';
 
-const ROOT = path.join(__dirname, '..');
-const TOOLCHAIN = path.join(__dirname, 'api-generator');
+const ROOT = Checkout.ROOT;
+const TOOLCHAIN = path.join(import.meta.dirname, 'api-generator');
 const SPEC_YAML = path.join(ROOT, 'src/Api/spec.yaml');
 const GENERATED = path.join(ROOT, 'src/Api/generated');
 const CONFIG = path.join(ROOT, 'openapi-ts.config.mjs');

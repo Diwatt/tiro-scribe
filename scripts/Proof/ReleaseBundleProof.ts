@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { HeavyTask } from './HeavyTask.ts';
+import { Checkout } from '../Checkout.ts';
+import { HeavyTask } from '../HeavyTask.ts';
 
 const OUTPUT_DIRECTORY = '.release-proof';
 const FORBIDDEN_MARKERS = [
@@ -56,7 +57,7 @@ class ReleaseBundleProof {
         // --dev makes the flag truthy-string and produces a dev bundle instead
         const status = await new HeavyTask('release-bundle-proof', ReleaseBundleProof.EXPORT_MEMORY_PERCENT).run(() =>
             HeavyTask.exec('pnpm', ['exec', 'expo', 'export', '--platform', 'android', '--output-dir', OUTPUT_DIRECTORY], {
-                cwd: path.join(import.meta.dirname, '..'),
+                cwd: Checkout.ROOT,
             }),
         );
         if (status !== 0) {

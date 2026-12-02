@@ -1,23 +1,29 @@
 # TODO — Tiro Scribe : plan de développement
 
-> **Réécrit le 11/11/2026** à la suite de `AUDIT.md`. L'ancien TODO (journal détaillé, chiffres de bench, pièges device, comptes rendus des items terminés) est conservé à l'identique dans `docs/archive/TODO-2026-11-11.md`.
+> **Mis à jour le 23/11/2026.** Réécrit le 11/11 à la suite de `AUDIT.md` ; l'ancien TODO (journal détaillé, chiffres de bench, pièges device, comptes rendus) est conservé dans `docs/archive/TODO-2026-11-11.md`.
 >
 > **Ce fichier ne contient que ce qui reste à faire.** Un item terminé est supprimé ; son compte rendu va dans le commit ou dans la doc concernée.
 >
-> **Sources compagnes :** architecture `docs/app_design_architecture.md` · moteur d'inférence et recettes d'export `docs/inference-stack-executorch.md` · build `docs/build-and-compilation-guide.md` · boot protégé `docs/AUTH_GATED_BOOT.md`.
+> **Sources compagnes :** architecture `docs/app_design_architecture.md` · moteur d'inférence `docs/inference-stack-executorch.md` · build `docs/build-and-compilation-guide.md` · boot protégé `docs/AUTH_GATED_BOOT.md` · E2E `docs/plan-e2e-fake-mic.md` · nommage `docs/plan-nommage-inference-pipeline.md`.
 >
-> **Règle de livraison :** l'agent prépare, l'utilisateur exécute. Aucun commit, push ou action sortante sans « go » explicite dans la conversation courante.
+> **Règle de livraison :** l'agent prépare, l'utilisateur exécute. Aucun commit, push ou action sortante sans « go » explicite dans la conversation courante. Un seul agent à la fois sur le repo, l'émulateur et Metro.
 >
 > **[ARBITRAGE]** = décision non prise ; ne pas coder au-delà.
 
 ---
 
-## 1. État au 11/11/2026
+## 1. État au 23/11/2026
 
-- **Santé :** type-check 0 erreur · Jest 908 verts / 914 (6 skipped, 106 suites).
-- **Ce qui marche :** onboarding (compte, calibrage voix, recovery kit, modèles) · enregistrement chiffré (enveloppe KEK/DEK, format v2) · base SQLCipher avec boot protégé par mot de passe · VAD, découpage, diarisation et front-end mel natif, **exercés depuis la DevConsole uniquement**.
-- **Ce qui manque :** aucun ASR validé (Parakeet disqualifié le 10/11, Whisper turbo en cours d'export) · aucun traitement déclenché après un enregistrement réel · écrans de résultats sur données d'exemple · aucune exécution en arrière-plan.
-- **Stack :** RN 0.88.0 · Expo 58 (expo-router, dev-client) · Hermes · `@legendapp/state` · Paper MD3 + Lucide · expo-sqlite (SQLCipher) + MikroORM 7.2.7 (kysely-expo) · `react-native-executorch` 0.10.7 · quick-crypto · modules natifs `secure-recorder` et `mel-spectrogram` (Nitro) · pnpm · Jest 30 · Biome · typesafe-i18n (en/fr).
+- **Santé :** tsc 0 erreur · Jest ≈ 1 443 verts (5-6 skipped) · naming:check 0 · E2E agent-device 6/6 (≈ 10 min) · `proof:bundle` vert, vérifié en CI.
+- **Ce qui marche (Android, émulateur) :**
+  - onboarding complet, dont le téléchargement de tous les modèles depuis le catalogue (Whisper turbo compris, 1,1 Go, checksums vérifiés) ;
+  - enregistrement chiffré (KEK/DEK, format v2), durée **mesurée** sur l'audio écrit, récupération au boot des séances interrompues par un crash ;
+  - pipeline en steps `vad → windowing → asr` (Whisper large-v3-turbo int8), déclenché à la fin de chaque séance, reprenable par curseurs ;
+  - budget de calcul : allure selon thermique, économiseur, batterie et chargeur ; effacement total pendant un enregistrement ;
+  - robustesse : modèle absent (attente), modèle corrompu (réinstallation), erreur passagère (réessai 2 → 5 → 15 → 30 min), kill en plein traitement (reprise), retour au premier plan (reprise), séance sans parole (close) ;
+  - outillage : faux micro natif (debug), 6 scénarios E2E contre une référence figée, overlay de dev, preuve que rien de dev n'entre dans le bundle release.
+- **Ce qui manque :** diarisation débranchée depuis le 20/11 (tours `unattributed`) · aucune exécution garantie app cachée · iOS jamais testé de bout en bout · aucune mesure sur device physique · écrans en partie sur données d'exemple · pas de gate Wi-Fi · catalogue servi par un mock HTTP non authentifié.
+- **Stack :** RN 0.88.0 · Expo 58 (expo-router, dev-client) · Hermes · `@legendapp/state` (côté UI uniquement) · Paper MD3 + Lucide · expo-sqlite (SQLCipher) + MikroORM 7.2.7 (kysely-expo) · `react-native-executorch` 0.11.0 (patché `share_memory_arenas`) · quick-crypto · modules natifs `secure-recorder`, `device-status`, `mel-spectrogram` (Nitro) · pnpm · Jest 30 · Biome · ast-grep · typesafe-i18n (en/fr) · agent-device (E2E).
 
 ---
 
@@ -26,150 +32,161 @@
 | Sujet | Décision |
 |---|---|
 | **Gratuité** (06/11, confirmé 11/11) | L'app est gratuite. Ne devient payant que ce qu'un coût récurrent impose. |
-| **Serveur** (11/11) | À retirer. Son seul rôle actuel est la configuration de l'app : annoncer le catalogue de modèles, par exemple un nouveau modèle qui améliore la qualité. Mécanisme de remplacement **[ARBITRAGE]** (item M2). Aucune mesure, aucune donnée de séance ne passe par un serveur. |
+| **Serveur** (11/11) | À retirer. Son seul rôle est d'annoncer le catalogue de modèles. Mécanisme de remplacement **[ARBITRAGE]** (item M2 « catalogue »). Aucune mesure, aucune donnée de séance ne passe par un serveur. |
+| **Modèles** (23/11) | Fichiers hébergés sur le dépôt Hugging Face `Diwatt/tiro-scribe-models`, décrits par le catalogue (capacité, id, version, fichiers par rôle, taille, sha256). L'app ne lit un modèle que par l'installeur, par rôle, jamais par nom de fichier. Chemins distincts par modèle (l'installeur juge un modèle installé dès que ses fichiers sont présents). |
+| **Versions supportées** (26/11) | iOS 26 et plus (seul iOS qui permet de continuer un traitement lancé par l'utilisateur : `BGContinuedProcessingTask`). Android 12 (API 31) et plus, soit ~78 % du parc (distribution du 26/11) ; Android 15+ seul n'en couvrait que ~41 %. Un appareil qui ne se met pas à jour n'est pas supporté. Le seuil de RAM (`HardwareGuard`, M6) exclut en plus les appareils trop justes. |
 | **Incognito** (05/11, confirmé 11/11) | Hors V1. |
-| **Cycle de vie de l'audio** (11/11) | L'analyse est **un seul run** composé de plusieurs passes sur l'audio (qualité ASR, diarisation, prosodie…). L'audio n'existe jamais en clair sur disque : déchiffré en RAM, bloc par bloc. **Il est détruit à la fin de l'analyse complète** (transcription, résumé, prosodie), dans tous les cas. Pas de lecture audio, pas d'option de conservation. Conséquence : une étape d'analyse ajoutée plus tard ne s'applique pas aux séances déjà traitées. |
-| **Moteur d'inférence** (28/10) | ExecuTorch, seul moteur. ORT retiré le 03/11. Graphes figés en taille d'entrée. `Runtime` est la seule interface vers le moteur. |
-| **Interchangeabilité** (28/10) | Aucune fidélité à un modèle. Dimensions, sample rate et paramètres lus depuis la config du modèle actif. Changer de modèle de locuteur impose de recalibrer les biocodes ; pas de rétro-compatibilité avant la release. |
-| **ASR** (10/11) | Cible : **Whisper large-v3-turbo** en `.pte` custom. Parakeet-TDT disqualifié (bascule FR→EN, 57,6 % de WER en fp32 sur les fenêtres corrigées). Plan B : whisper-small du catalogue `react-native-executorch`. |
-| **Limite ASR connue** (13/11) | Les passages où **deux personnes parlent en même temps** produisent des erreurs de transcription (mots inventés, sens perdu) — constaté sur les 20 fenêtres du podcast (jugements `fixtures-local/jugements_podcast_8da8w-v2.json`). Limite acceptée pour la V1 : pas de correction dédiée, ces passages doivent rester signalables (voir détecteur de mots inexistants, `fixtures-local/detect_non_words.mjs`). Convention posée (13/11) pour la vérité terrain : `[?]` = mot inaudible, `[mot ?]` = passage douteux (overlap) — zones exclues du scoring. |
-| **Limite découpage VAD / fenêtrage** (13/11) | Mesuré sur les 20 fenêtres : le cutter remplit chaque fenêtre à 28 s de parole cumulée, donc **11 frontières inter-fenêtres coupent la parole en plein mot** (ex. « f/ait » W1→W2, le VAD avalant la consonne faible) et **8 sautent 0,5–2,4 s de podcast** jamais décodées (ex. « ça remonte » coupé W5→W6) ; 54 s de silence retirées intra-fenêtre (joints audibles type « montage », W11) et du bruit gardé par endroits (W7, W11 → hallucinations). Pistes : padding ~200 ms des spans VAD, fusion des gaps < 300 ms, chevauchement inter-fenêtres (stride) avec déduplication. Vérité terrain 20/20 : `fixtures-local/podcast_reference/`. |
-| **Correction LLM** (13/11) | Variantes de correction mesurées sur Mac via **llama.cpp** (Gemma 4 E2B GGUF) — accepted pour la mesure qualité. **À revalider avec ExecuTorch sur le téléphone** avant toute intégration app. Les résultats Mac ne valident pas le runtime cible (règle de validation d'un modèle, 10/11). |
-| **Validation d'un modèle** (10/11) | Tout modèle, et toute variante quantifiée, est mesuré **sur les fixtures du domaine et sur le runtime cible** avant tout travail d'intégration. Un WER sur corpus public valide le harnais, pas le modèle. |
-| **Langue ASR** (14/11) | Langue toujours imposée au moteur — aucun mode de détection libre (ce qui a disqualifié Parakeet). Langue par défaut sur le thérapeute (onboarding : un seul choix), langue sur chaque encounter (préremplie, modifiable) transmise au pipeline ; changer celle d'une séance déjà transcrite relance la transcription après confirmation de l'utilisateur. |
-| **Renommages vs données persistées** (15/11) | `QueueItem.retry_count` → `nb_retries` : **nouvelle colonne `nb_retries`**, la valeur de `retry_count` n'est pas reprise — le sync schéma étant additif, les bases existantes gardent une colonne `retry_count` inutilisée. Diarisation : le libellé persisté reste `'patient'` (valeur inchangée, `Speaker.Subject` n'a jamais été persisté). Aucune app avec données à conserver (pipeline ASR jamais en prod) → pas de migration prévue avant la release. |
-| **Lecture de l'audio** (06/11) | Pull itératif : `SecureRecorder.openDecryptedStream(path)` → `readNext()` / `close()`. Le chemin push est supprimé. |
-| **Autres modèles** | Locuteur : CAM++ (512-d) · VAD : Silero v5 · Pitch : CREPE tiny en place, remis en cause (item M5). |
-| **Biocode** (28/10) | `Biocode = ProjectionMatrix × SpeakerVector`, matching par cosinus. Seuils calibrés le 09/11 : 0,40 (thérapeute / patient), 0,38 (multi-séances). |
-| **Mesures vocales** (09/11) | Toutes calculées sur l'appareil, en différé. L'app mesure, elle n'interprète pas. Pas de repère de population. |
-| **Pas de temps réel** | Le thérapeute ne regarde pas l'écran en séance. Les timestamps servent au post-traitement. |
-| **Fixtures audio** | Voix réelles pour toute mesure de qualité ; elles ne quittent jamais la machine de dev ni l'appareil. Les voix de synthèse ne servent que de golden technique (parité, smoke tests). |
-| **Outils conservés** | Lucide · ESLint pour l'ordre des membres uniquement · Storybook et DevConsole, à exclure du bundle release. |
+| **Cycle de vie de l'audio** (11/11) | L'analyse est **un seul run** composé de plusieurs passes. L'audio n'existe jamais en clair sur disque : déchiffré en RAM, bloc par bloc. **Il est détruit à la fin de l'analyse complète**, dans tous les cas. Pas de lecture audio, pas d'option de conservation. Une étape ajoutée plus tard ne s'applique pas aux séances déjà traitées. |
+| **Durée d'une séance** (22/11) | Mesurée par le natif sur l'audio écrit (octets en clair / octets par seconde), jamais déclarée par l'appelant ; recalculée depuis le fichier pour une séance interrompue par un crash. |
+| **Pipeline** (22/11) | Graphe de steps (`Step`, `StepGraph`), une file `QueueItem` par (encounter, step), curseurs en base. `PipelineLifecycle` est la seule porte d'entrée ; il réagit à des annonces (enregistrement, modèle installé, premier plan, réessai) et ne fait aucun traitement lui-même. Un step déclare sa capacité de catalogue ; ajouter une passe = un step de plus. |
+| **Moteur d'inférence** (28/10) | ExecuTorch, seul moteur. Graphes figés en taille d'entrée. Tout `.pte` passe par `ReactNativeExecuTorchBackend` (fichier absent → `ModelUnavailableException`). |
+| **Interchangeabilité** (28/10) | Aucune fidélité à un modèle. Dimensions, sample rate et paramètres lus depuis la config du modèle actif. Changer de modèle de locuteur impose de recalibrer les biocodes. |
+| **ASR** (10/11, intégré 23/11) | **Whisper large-v3-turbo** int8 8da8w-v2 (encode 664 Mo + state 440 Mo). Parakeet abandonné et supprimé (22/11). Plan B : whisper-small du catalogue `react-native-executorch`. |
+| **Limite ASR connue** (13/11) | Les passages où **deux personnes parlent en même temps** produisent des erreurs. Limite acceptée pour la V1 : ces passages doivent rester signalables (M4). Convention de vérité terrain : `[?]` = inaudible, `[mot ?]` = douteux (overlap), exclus du scoring. |
+| **Correction LLM** (13/11) | Mesurée sur Mac via llama.cpp (Gemma 4 E2B GGUF). **À revalider avec ExecuTorch sur le téléphone** avant toute intégration. |
+| **Validation d'un modèle** (10/11) | Tout modèle et toute variante quantifiée sont mesurés **sur les fixtures du domaine et sur le runtime cible** avant intégration. |
+| **Langue ASR** (14/11) | Toujours imposée au moteur. Langue par défaut sur le thérapeute, langue sur chaque encounter (modifiable) ; la changer après transcription relance la transcription après confirmation. |
+| **Renommages vs données persistées** (15/11) | Pas de migration de données avant la release (aucune donnée à conserver). Les valeurs persistées (statuts, libellés) ne changent qu'avec une vérification explicite. |
+| **Lecture de l'audio** (06/11) | Pull itératif : `openDecryptedStream(path)` → `readNext()` / `close()`. |
+| **Autres modèles** | Locuteur : CAM++ (512-d) · VAD : Silero v5 · Pitch : CREPE tiny, remis en cause (M5). |
+| **Biocode** (28/10) | `Biocode = ProjectionMatrix × SpeakerVector`, matching par cosinus. Seuils : 0,40 (thérapeute / patient), 0,38 (multi-séances). |
+| **Mesures vocales** (09/11) | Calculées sur l'appareil, en différé. L'app mesure, elle n'interprète pas. |
+| **Fixtures audio** | Voix réelles pour toute mesure de qualité ; elles ne quittent jamais la machine de dev ni l'appareil. L'E2E n'utilise que `podcast_16k.wav` (et son extrait), jamais d'audio clinique. |
+| **E2E** (22/11) | agent-device (Argent retiré). Scripts `.ad` versionnés dans `e2e/flows/`, secret uniquement via `${UNLOCK_SECRET}` / `AD_VAR_*`, jamais `replay -u` sur un script avec secret. Un scénario attend un état publié (testID, `PipelineActivity`), jamais un délai fixe. Référence golden versionnée (`e2e/golden/`), poussée par un seul script sur chaque plateforme, citée par son sha256 dans chaque verdict ; un verdict porte aussi le stamp du bundle testé (`STALE_BUNDLE` sinon). Capture et bornes : une golden commune, au bit près. Texte : une golden par plateforme (le runtime diffère, constat du 25/11), plus une garde de qualité contre la vérité humaine. |
+| **Outillage hors release** (22/11) | DevConsole, overlay, faux micro, Storybook : absents du bundle release, prouvé par `pnpm proof:bundle` (CI `bundle-proof.yml`). Faux micro Android : gate d'exécution `FLAG_DEBUGGABLE` (choix validé) ; iOS : `#if DEBUG`. |
+| **Nommage** (20-23/11) | Doctrine `AGENTS.md` + règles ast-grep : précédence projet > TypeScript > Symfony ; pas de préfixe `I` ni de suffixe `Interface` ; pas d'idiomes Rust ; vocabulaire `wait` (jamais `defer`) et `processing` (jamais `drain`) ; mots vides interdits (`Detail`, `Info`, `Data`, `Manager`…, liste en cours). |
+| **Outils conservés** | Lucide · ESLint pour l'ordre des membres uniquement · Storybook et DevConsole (hors release). |
 
 ---
 
 ## 3. Pièges actifs
 
-Les pièges device et build détaillés (émulateur, Nitro, CocoaPods, adb) sont dans l'archive et dans `docs/inference-stack-executorch.md`.
-
 | Piège | Règle |
 |---|---|
-| **Patchs pnpm** | Trois patchs : `@mikro-orm/core@7.2.7`, `@mikro-orm/sql@7.2.7`, `react-native-blob-util@0.25.1`. Chaque bump MikroORM casse les deux premiers : `pnpm patch <pkg>` → `perl scripts/patch-mikroorm.pl <dir>` → `pnpm patch-commit <dir>`. Ne jamais supprimer `pnpm-lock.yaml`. |
-| **Config Babel** | Metro ne relit pas `babel.config.js` à chaud : arrêter Metro puis `pnpm exec expo start --dev-client --port 8081 --reset-cache`. |
-| **`.so` périmé après un bump de module natif** | Symptôme : warning de version Nitro et `TypeError: undefined is not a function` dans quick-crypto. Le cache de build Gradle ressert l'ancien binaire. Correctif : clean Gradle puis rebuild, via les scripts `pnpm`. |
-| **DevConsole** | Côté UI, préfixe `file://` obligatoire ; côté natif, chemin POSIX sans préfixe. Charger une fixture exige un thérapeute persisté. |
-| **Un seul Metro** | Un serveur Storybook resté sur le même port sert un autre bundle. |
-| **Device physique** | `10.0.2.2` est injoignable : `.env.local` avec l'IP LAN, puis redémarrer Metro. |
-| **AVD** | 4 Go de RAM (`hw.ramSize=4096`, sans suffixe). À 2 Go, l'app est tuée après le chargement de l'ASR. |
-| **Page de 16 KB** | Bloquant pour Google Play (item M6). |
-| **Échec d'unlock non classé (bug UI, noté le 16/11)** | Un mauvais mot de passe au Gate remonte en snackbar brute `Uncaught (in promise) Error: Cipher.final(...)` au lieu du message i18n classé par `CryptoEngine.isAuthenticationFailure` (le bridge crypto ne produit pas des `Error` JS du royaume courant). Lot UX séparé après le bench device. |
-| **Reset du coffre en échec sur état orphelin (bug, noté le 18/11)** | « Reset and start setup » échoue quand l'état vault est orphelin (`hasKeyfile: false`, log `[VaultRecoveryState] reset failed`) — probablement l'alias AndroidKeyStore non supprimé (`pm clear` ne purge pas le Keystore). Contournement : réinstaller l'app (l'uninstall purge le Keystore). Même lot UX que le bug unlock. |
+| **Patchs pnpm** | Quatre patchs : `@mikro-orm/core@7.2.7`, `@mikro-orm/sql@7.2.7` (chaque bump MikroORM les casse : `pnpm patch` → `perl scripts/patch-mikroorm.pl <dir>` → `pnpm patch-commit`), `react-native-blob-util@0.25.1`, `react-native-executorch` (`share_memory_arenas = true`, indispensable au state `.pte` multi-méthodes). Ne jamais supprimer `pnpm-lock.yaml`. |
+| **APK périmé** | `Cannot find native module 'X'` = APK plus ancien que `package.json`. Rebuild incrémental (`pnpm heavy … :app:assembleDebug`) + `adb install -r` avant chaque série de runs. |
+| **Config Babel** | Metro ne relit pas `babel.config.js` à chaud : arrêter Metro puis `--reset-cache`. |
+| **`.so` périmé après un bump natif** | Warning de version Nitro, `TypeError: undefined is not a function` dans quick-crypto : clean Gradle puis rebuild. |
+| **Un seul agent, un seul Metro** | Chaque sauvegarde dans `src/` ou `app/` recharge l'app et la reverrouille : un agent qui édite pendant qu'un autre rejoue un scénario tue le replay. |
+| **`proof:bundle`** | S'auto-protège avec `HeavyTask` : ne jamais l'envelopper dans `pnpm heavy` (deadlock). Exige ~40 % de mémoire libre : couper l'émulateur si besoin. |
+| **Secrets** | `.agents/secrets.env` doit être en fins de ligne Unix (le CRLF casse la saisie hors runner). Le secret ne passe que par un `.ad` avec `${UNLOCK_SECRET}`. |
+| **Banc émulateur** | Le chargeur virtuel est toujours branché : simuler un débranchement par `FakeDeviceStateReader.simulateChargerUnplugged()`. Un émulateur frais télécharge 1,1 Go à l'onboarding. Play Store désactivé (ses mises à jour tuaient l'app en plein traitement). 6 Go de RAM (`hw.ramSize=6144`, décision du 23/11) : à 4 Go, l'app lancée ne laisse que ~1,2 Go disponibles et le budget refuse l'ASR en boucle (seuil 1,6 Go). Chaque run E2E raté laisse des encounters non finis qui chargent les boots suivants : un scénario nettoie ses encounters. |
+| **Session agent-device orpheline** | Un replay en échec peut laisser session et claim dans son daemon : `agent-device --state-dir <dir> close --session tiro-e2e`, ou `device status --stale` + `device release --stale`. |
+| **DevConsole** | Côté UI, préfixe `file://` obligatoire ; côté natif, chemin POSIX sans préfixe. |
+| **Device physique** | `10.0.2.2` injoignable : `.env.local` avec l'IP LAN, puis redémarrer Metro (catalogue servi par `pnpm mock:server`). |
+| **Page de 16 KB** | Bloquant pour Google Play (M6). |
+| **Échec d'unlock non classé (16/11)** | Mauvais mot de passe → snackbar brute `Cipher.final(...)` au lieu du message i18n. Lot UX (M2). |
+| **Reset du coffre (18/11, 21/11)** | « Reset and start setup » réussit sur un setup interrompu par un crash, échoue sur l'état orphelin (`hasKeyfile: false`, alias AndroidKeyStore non purgé ; contournement : réinstaller). Lot UX (M2). |
 
 ---
 
 ## 4. Jalons
 
-Ordre impératif jusqu'à M2. Objectif de chaque jalon : rapprocher le moment où une séance réelle traverse l'app sans DevConsole.
+Ordre : M0 → M1 (mesures) en parallèle de M2 → M3 → M4. Objectif : une séance réelle traverse l'app, sur Android et iOS, et la transcription avance même app cachée.
 
 ### M0 — Stabiliser
 
-- [ ] **Durabilité de la base** : les écritures sont annulées à la mort du processus (commit kysely-expo perdu, cf. `docs/handoff-asr-langue-anglaise.md` §5). Appliquer le correctif identifié, conserver `KyselyExpoDurability.test.ts` et `DatabaseSurvivalProbe`. *Sortie : le thérapeute survit à un démarrage à froid, sur émulateur et sur device.*
-- [ ] **CI** : ajouter `pnpm run type-check` à `ci.yml`.
-- [ ] **Dépôt** : retirer `repomix-output.xml` et `nohup.out` du suivi · supprimer la branche `spike/executorch` · statuer sur `tiro-scribe.sqlite` (base en clair à la racine, ignorée par git ; l'audit la croyait dans l'historique — faux, vérifié par `git log --all`).
-- [ ] **Aligner `AGENTS.md`** : fichiers `docs/CONTEXT.md` et `docs/PROGRESS.md` référencés mais inexistants · modèles périmés (Whisper Medium, BERT) · `src/Navigation/` disparu · format de fichier audio v2 · règles contradictoires (constantes de module, suffixes `Manager` et `Error`). Détail : `AUDIT.md` §6.
-- [ ] Documenter la raison du patch `react-native-blob-util`.
+- [ ] **Évolution du schéma** (constat du 24/11) : une colonne `NOT NULL` ajoutée à `encounters` par la synchronisation additive (`schema.update()`) a fait reconstruire la table sur SQLite ; la reconstruction a échoué sur la base peuplée, laissé `encounters__temp_alter` orpheline, et **chaque déverrouillage échouait ensuite en silence** (« Tiro is locked », promesse non attrapée). Les tests partaient d'une base vide. Règles : toute modification d'une table existante passe par une migration versionnée (`SchemaMigrator`) ; un test échoue si le schéma des entités diverge du schéma obtenu par les migrations ; les migrations sont testées sur une base peuplée ; décider le retrait de la synchronisation additive (avant M6).
+- [ ] **Course sur la connexion SQLite** (constat du 24/11, non reproduit le 25/11) : « Transaction is already committed » (kysely) au lancement d'un scénario, à froid, sur Android. Cause de fond identifiée le 25/11 : une seule connexion kysely-expo, un `EntityManager` global, et plusieurs écrivains lancés sans attente (boot du pipeline pendant que l'UI post-unlock écrit, `markRecordingStopped()` qui relance le worker pendant que `stop()` écrit encore, reprises au premier plan ou après installation). Reproduire l'entrelacement dans un test jest, puis sérialiser les transactions.
+- [ ] **Déverrouillage jamais muet** : toute erreur après la saisie du mot de passe (`UnlockState.unlock()`) s'affiche et propose la voie de récupération, au lieu d'une promesse non attrapée.
+- [ ] **CI** : ajouter `pnpm run type-check` (et naming:check) à `ci.yml`.
+- [ ] **Dépôt** : retirer `repomix-output.xml` et `nohup.out` du suivi (`git rm --cached` puis commit `.gitignore`) · supprimer la branche `spike/executorch` · statuer sur `tiro-scribe.sqlite` · supprimer la branche distante `sauvegarde/pipeline-asr-v3` (entièrement contenue dans `dev`) · supprimer les vestiges ONNX Parakeet du dépôt HF (`asr/{en,low,mid,high,multi}`).
+- [ ] **Aligner `AGENTS.md`** : fichiers référencés inexistants, modèles périmés, `src/Navigation/` disparu, règles contradictoires. Détail : `AUDIT.md` §6.
+- [x] Documenter la raison du patch `react-native-blob-util` (docs/build-and-compilation-guide.md, section « Dependency patches »).
 
-### M1 — Décision ASR (Whisper large-v3-turbo)
+### M1 — Qualité et performance de l'ASR
 
-- [ ] **[ARBITRAGE] Écrire les seuils go / no-go avant de mesurer** : taille téléchargée, pic RSS, WER sur fixtures du domaine, RTF, sur Pixel 10a et sur un iPhone physique. En cas d'échec : plan B, sans prolonger le spike.
-- [x] **Quantification (11/11)** : recette react-native-executorch répliquée (`quantize_` torchao avant `torch.export` + `aten.linear` préservé via `_core_aten_ops_exception_list` + `AddmmToLinearTransform`). **Int8 8da8w-pc VALIDÉE** : encode 664 Mo (fp32 2 550), state 440 Mo (fp32 953), encode Mac 1 216 ms, pas 10,2 ms (fp32 13,4), WER 18,9/18,2 % sur les 5 corrigées (fp32 20,8/18,4). Int4-g32 rejetée : dépaquage correct (cos 0,99985 vs eager quantisé) mais cos 0,99495 vs fp32 eager (< 0,999) et WER 58 %. Fp16 : non supporté par le partitionner XNNPACK 1.4.1 (`ConfigPrecisionType` = FP32/STATIC_QUANT/DYNAMIC_QUANT uniquement ; le catalogue ne publie pas de xnnpack fp16). L'essai 8da8w PT2E précédent était un no-op (quantification jamais appliquée aux poids — cf. mémoire agentmemory).
-- [x] **Bench device 3.4 (14/11)** : mesure A relancée après le patch RNE — concordance device à 98 % (le compteur argmax 27 % du 11/11 était la signature de l'arena non partagée, cf. item ci-dessous). Procédure : `docs/bench-turbo-3-4.md`. Reste avant le go intégration : RTF sur fenêtres pleines et pic mémoire sur device (items ci-dessous).
-- [x] **Patch RNE `share_memory_arenas` (fait 14/11)** : RNE 0.10.7 construisait `executorch::extension::Module(modelPath)` avec `share_memory_arenas = false` (défaut) alors que notre state `.pte` multi-méthodes repose sur `share_mutable_buffers=True` (arena partagée mem_id 2, pattern LLM) — chaque méthode recevait des buffers frais et `decode_step` lisait un `kv_cross` jamais rempli → cross-attention muette → forced-argmax calibré 24-27 % (`fixtures-local/diagnostic_argmax_34.md`). Correctif appliqué : `cpp/core/model.cpp` passe `share_memory_arenas = true` (param 6 du ctor Module), persisté via `pnpm patch`, rebuild natif gardé. Note doc Module : avec l'arena partagée, consommer/copier les sorties avant l'exécution suivante (notre contrat lit les logits immédiatement → OK).
-- [x] **Harnais argmax corrigé (fait 14/11)** : (a) `suppress_tokens` + règles timestamps appliqués avant l'argmax côté TS ; (b) `device_teacher_forcing.json` régénéré avec les `.pte` de la variante testée et vérifié au chargement du bench (la référence fp32-contre-int8 du 11/11 est retirée).
-- [ ] **Piste quantification à évaluer plus tard sur le WER (12/11)** : la recette 8da8w-pc (activations dynamiques per-row) dévie d'elle-même du fp32 en eager pur (cos 0,980 sur fenêtre réelle — scales per-row dominés par un outlier, frames de silence écrasées) ; la PT2E statique calibrée est bien meilleure en eager (cos 0,997). À réévaluer sur le WER, pas sur le cosinus.
-- [ ] Post-bench, test à bas coût : la version int8-int4 turbo de `larryliu0820` (mainteneur ExecuTorch, HF) passée dans notre harnais WER (interface adaptée, notre contrat inchangé). Si son WER tient (~2 pts de notre int8), identifier sa recette de quantification pour l'appliquer à NOS exports (objectif : int4 correct, ~500 Mo au lieu de 1,1 Go).
-- [ ] Ouvrir une issue `software-mansion/react-native-executorch` pour demander si Whisper large-v3-turbo est prévu au catalogue (aucun .pte turbo officiel à ce jour ; l'utilisateur s'en charge). **Y ajouter (12/11) : exposer `share_memory_arenas` dans `loadModel`** — sans ce flag, tout programme multi-méthodes exporté avec `share_mutable_buffers=true` (pattern LLM) lit des buffers frais par méthode ; requis pour tout contrat stateful type fill/step.
-- [ ] Quantifier l'embedding des tokens du décodeur (et vérifier qu'il n'est pas stocké en double avec la projection finale `proj_out`, toutes deux 51866×1280) : gain ~200 Mo de téléchargement.
-- [ ] L'encoder Parakeet déployé utilisait la même famille int4 torchao que notre essai turbo cassé (dépaquage int4 faux dès l'encoder, cosinus −0,07) : sa dégradation (89,6 % vs 57,6 % fp32) pourrait venir du même bug. Hors sujet aujourd'hui (Parakeet disqualifié), à requalifier seulement si Parakeet revient.
-- [ ] Mesure sur device (Pixel 10a, puis iPhone physique) : RTF sur fenêtres pleines, pic mémoire, chargement à froid.
-- [ ] Instrumenter la mémoire native par programme : gels de l'émulateur sur les runs longs, fuite suspectée.
-- [ ] **Intégration dans l'app** — plan validé le 14/11, en étapes livrables :
-  - **T1 — Décodeur libre de production** : nos `.pte` Whisper (encode, `fill_cross_kv`, `decode_step` — état gardé dans le programme ; pas de « joint », c'est Parakeet) · tokenizer BPE · boucle autoregressive avec les règles de timestamps HF · détection de boucles · entrée audio en float [-1, 1]. Validation : concordance avec le Mac et WER contre la référence continue (144 phrases). **Étapes 2 et 3 faites (14/11)** : ids lus des fichiers du modèle, processeurs paramétrés, tokenizer BPE validé HF, noms par rôle métier, tenseurs réutilisés, boucles par séquences. **Étape 4 faite le 15/11** : `WhisperEngine` (contrat `AsrEngine` — langue imposée, identité en propriété d'instance, padding de l'audio par le moteur), `WhisperRun` (compteurs de run : pas, tokens, cap, boucles), confiance de segment **mesurée** (softmax du token choisi après règles, moyenne des log-probabilités ramenée à [0, 1] — plus jamais 1 constant), `languageProbability` retirée du contrat (langue toujours imposée), ids du bench lus de `generation_config.json` + `added_tokens.json` (à pousser dans Documents à côté des `.pte` ; la liste de suppression reste celle de la fixture). **Gardes anti-boucle refondues le 15/11 après mesure** (`fixtures-local/measure_loop_guards.py`, 27 fenêtres v3 : l'ancienne garde compression 1,35 coupait 16/27 fenêtres saines à tort, la garde bloc coupait des reprises réelles type « non, non, non ») : garde bloc supprimée, critère unique = ratio tokens-distincts > 5 sur 32 roulants (sain ≤ 2,13, vraie boucle 16), coupure à l'occurrence unique du motif, segment marqué `LOOP_BREAK_CONFIDENCE`, `loopBreakMs` (temps du dernier timestamp) au rapport, pistes conditionnelles notées en M1. **Reste T1** : concordance Mac et WER device en décodage libre contre la référence continue (144 phrases).
-  - **T2 — Modèle de production + matériel** : `MAX_AUDIO_MS = 30 000`, `MODEL_NAME`/`MODEL_VERSION` turbo, entrée de catalogue et téléchargement · intégration `HardwareGuard` (1,1 Go de téléchargement, ~2,5 Go de pic mémoire) avec un seuil de RAM minimale.
-  - **T3 — Bascule pipeline** : fenêtre 30 s (`AudioCutterPolicy.forAsr`) · réattribution des mots aux segments VAD par les timestamps Whisper · plusieurs `SpeechTurns` par run (la diarization découplée consomme déjà les unités datées) · WER/RTF/pic RSS sur device vs Parakeet (langue imposée au passage). Benchs device selon `docs/protocole-bench-device.md` (batterie < 30 °C avant run, thermique relevée début/fin, relevé périodique de VmRSS pendant P6 — question ouverte du pic mémoire, cf. `docs/execution-stack-whisper.md` §3).
-  - **T4 — Retrait Parakeet** (item suivant) une fois T1-T3 verts.
-- [ ] **Service au premier plan (Android) pour le traitement de nuit** : compagnon du worklet (prérequis T3, cf. `docs/execution-stack-whisper.md` §4) — une fois la boucle de transcription sortie du fil de l'interface, le service au premier plan garantit que le traitement différé sur chargeur ne se fait pas tuer par le système.
-- [ ] Retirer le code propre à Parakeet (décodeur TDT, plomberie `predict_lang`, entrée de catalogue) une fois turbo validé sur device.
-- [ ] **Gardes anti-boucle — pistes à n'activer que si les données le justifient** (audit 15/11 : `fixtures-local/measure_loop_guards.py` → `loop_guards_v3_report.json`, 27 fenêtres v3) : (a) boucle coupée **en milieu de fenêtre** → relancer le décodage depuis le dernier timestamp fiable sur le reste de la fenêtre ; (b) **texte daté au-delà de la dernière parole détectée par la VAD** → signal d'hallucination. Seuil actuel : ratio tokens-distincts > 5 sur 32 roulants (sain ≤ 2,13, vraie boucle 16) — **à revalider sur la référence continue (144 phrases) et des enregistrements cliniques** avant gel.
-- [ ] Réévaluer la sélection de l'ASR par device au premier lancement (échelle de modèles, repli automatique) à la lumière de la taille de turbo.
+- [ ] **[ARBITRAGE] Seuils go / no-go avant de mesurer** : taille téléchargée, pic RSS, WER sur fixtures du domaine, RTF, sur Pixel 10a et sur un iPhone physique. En cas d'échec : plan B.
+- [ ] **Mesures device** (Pixel 10a, puis iPhone) : RTF sur fenêtres pleines, pic mémoire, chargement à froid, podcast complet, sonde de gel JS (`JsFreezeProbe`, commit 3 du plan E2E, `metrics.jsonl`). C'est elle qui décide de l'urgence du worklet.
+- [ ] **Écart ASR iOS / Android** (constat du 25/11) : même `.pte`, mêmes fenêtres au bit près, sortie déterministe sur chaque plateforme, mais textes différents (simulateur iOS : 13,2 % de WER contre la vérité humaine sur l'extrait, Android 10,7 %). Le nombre de threads n'y est pour rien (testé à 4 et 6). Cause probable : les builds ExecuTorch / XNNPACK embarqués par `react-native-executorch` diffèrent entre plateformes (noyaux de quantification dynamique). Échantillon trop petit (203 mots) pour conclure : mesurer sur le podcast complet et la référence continue, **sur un iPhone physique** (le simulateur exécute une autre tranche du binaire). Si l'écart se confirme : versions et options de build par plateforme, question aux mainteneurs RNE.
+- [ ] **Worklet** : sortir la boucle de transcription du fil de l'interface si la sonde montre un gel.
+- [ ] **T1 — reste** : concordance Mac et WER device en décodage libre contre la référence continue (144 phrases ; la correction de la référence est à faire côté F.).
+- [ ] Instrumenter la mémoire native par programme (gels de l'émulateur sur les runs longs, fuite suspectée).
+- [ ] Piste int4 : la version int8-int4 turbo de `larryliu0820` dans notre harnais WER ; si elle tient (~2 pts de notre int8), reprendre sa recette pour nos exports (~500 Mo au lieu de 1,1 Go).
+- [ ] Quantifier l'embedding des tokens du décodeur (vérifier le doublon avec `proj_out`) : ~200 Mo de moins.
+- [ ] Piste PT2E statique calibrée (cos 0,997 en eager vs 0,980 pour 8da8w-pc) : à juger sur le WER.
+- [ ] Issue `react-native-executorch` : Whisper turbo au catalogue ? exposer `share_memory_arenas` dans `loadModel` (l'utilisateur s'en charge).
+- [ ] Gardes anti-boucle : pistes (relance depuis le dernier timestamp fiable ; texte daté au-delà de la dernière parole VAD) à n'activer que si les données le justifient ; seuil actuel à revalider sur la référence continue et des enregistrements cliniques.
+- [ ] Réévaluer la sélection de l'ASR par device (échelle de modèles, repli) à la lumière de la taille de turbo.
 
-### M2 — Tranche verticale : de l'enregistrement au transcript
+### M2 — App utilisable de bout en bout
 
-*Sortie du jalon : une séance enregistrée au micro s'affiche transcrite, sans DevConsole et sans serveur.*
+*Sortie : une séance enregistrée au micro s'affiche transcrite, fiche et accueil sur données réelles, sans DevConsole, téléchargements maîtrisés.*
 
-- [ ] `stop()` crée un `QueueItem` pour l'encounter.
-- [ ] **Run d'analyse** qui consomme les `QueueItem`. Première passe : VAD → découpage → ASR → `Transcription` persistée (`SpeechTurn`, bornes des segments, probabilités VAD par fenêtre).
-- [x] **[IMPLÉMENTÉ 13/11] Règles de découpe v3 appliquées au pipeline production** (coupes dans les silences uniquement, marge 200 ms, silences courts ≤ 500 ms conservés, aucune parole jetée — le discard < 2 s perdait 11 % de la parole sur la fixture podcast, coupe au point d’énergie minimale au-delà de 30 s, fenêtre < 5 s jamais isolée, hystérésis VAD 0,5/0,35). `AsrRunInputBuilder` réécrit : 1 segment continu par input, offset 0, ancre de flux. Invariant « zéro perte » : `tests/Pipeline/AudioCutterZeroLoss.test.ts` (71 tests Pipeline verts). Plan : `docs/plan-audiocutter-v3.md`.
-- [ ] Reprise après interruption : `QueueItem.processingOffset` et checkpoint par segment en base.
-- [ ] **Destruction de l'audio en fin d'analyse** : exposer un `destroy(path)` natif (Kotlin et Swift) et l'appeler quand toutes les passes sont terminées.
-- [ ] Écrans sur données réelles : `HomeScreen`, `TranscriptDetailScreen`, `SubjectsScreen` ; `EncounterSample` ne sert plus qu'à Storybook.
-- [ ] **[ARBITRAGE] Catalogue de modèles sans serveur** : comment l'app apprend qu'un modèle existe ou change. Pistes : catalogue embarqué et mis à jour avec l'app · fichier statique hébergé avec les modèles et vérifié par l'app. Puis rendre `EXPO_PUBLIC_API_BASE_URL` non obligatoire et retirer le mock du chemin de release.
-- [ ] **Signature de transcription issue de l'artefact téléchargé** : aujourd'hui la signature vient des constantes statiques `Asr.MODEL_NAME`/`MODEL_VERSION`, tamponnées dans `StreamTranscription` par le `StreamTranscriber` ; à terme elle doit venir de l'artefact téléchargé (nom, version, empreinte du fichier) pour garantir qu'elle correspond au modèle réellement exécuté.
-- [ ] Décider du sort de `/profile-attributes` (étape profil retirée de l'onboarding V1).
-- [ ] Downloader : audit (reprise par `Range`, checksum strict, gate Wi-Fi, file persistée) · évaluer l'embarquement de Silero et CAM++ en assets pour ne télécharger que l'ASR.
+- [ ] **Destruction de l'audio en fin d'analyse** : `destroy(path)` natif (Kotlin et Swift) appelé quand toutes les passes d'un encounter sont terminées.
+- [ ] **Enregistrement incomplet** : exposer `recoveryStatus` en TS ; signal persisté et visible sur la fiche quand l'audio est plus court que prévu ou interrompu ; une séance sans parole affiche « aucune parole détectée », pas un transcript vide. On transcrit toujours ce qui existe (jamais `Failed` pour une troncature).
+- [ ] **Fiche séance** : renommer `EncounterDetail*` → `EncounterScreen*` ; statuer sur `TranscriptDetailScreen` (doublon probable de l'onglet Transcription) ; écrans sur données réelles (`HomeScreen`, fiche, `SubjectsScreen`) ; `EncounterSample` ne sert plus qu'à Storybook.
+- [ ] **Organisation de `src/Screen`** : un seul sens pour le suffixe `Screen` (une page = une route), branchement de l'état dans les routes `app/`, écrans purs (props seules, story) dans `src/Screen`, un dossier par fonctionnalité contenant ses parties, ses modèles d'affichage et son presenter (fin du fourre-tout `Display/`), `XScreenDisplay` → `XPresenter`, doublons et wrappers supprimés.
+- [ ] **Écrans non branchés** (~1 080 lignes signalées par knip : `UnlockScreen`, `QueueScreen`, `EncounterHubScreen`, `AnalysisScreen`, `ExportSheet`, `PreEncounterSheet`, `PatientSheetScreen`, `Setting/*PageScreen`, `ModelsStepScreen`, `IncompatibleScreen`) : **[ARBITRAGE]** maquettes de la future UI ou restes à supprimer.
+- [ ] **Gate Wi-Fi des téléchargements** (constat du 23/11) : aucun contrôle réseau dans `InferenceModel/` ; l'onboarding passe 1,1 Go en cellulaire avec simple confirmation, la réinstallation après corruption sans rien demander. Une seule gate, côté `Downloader`, avec l'audit : reprise par `Range`, file persistée, checksum strict.
+- [ ] **[ARBITRAGE] Catalogue sans serveur et authentifié** : aujourd'hui servi par un mock HTTP en LAN non authentifié, alors que ses hashes décident quel binaire d'inférence s'exécute. Pistes : catalogue embarqué et mis à jour avec l'app · fichier statique hébergé sur HF (HTTPS) et **signé** (clé publique embarquée). Puis rendre `EXPO_PUBLIC_API_BASE_URL` non obligatoire et retirer le mock du chemin de release.
+- [ ] **Traçabilité** : ajouter l'empreinte du fichier (sha256 du catalogue) au stamp `id@version` des transcriptions.
+- [ ] Évaluer l'embarquement de Silero et CAM++ en assets pour ne télécharger que l'ASR.
 - [ ] Parcours d'initialisation complet : vérification matérielle → téléchargement avec taille affichée → prêt ; écran `incompatible` branché.
 - [ ] Boot : écran d'erreur quand la base existante est illisible (crash aujourd'hui).
-- [ ] Écrire `keyfile.json` de façon atomique avant toute écriture en base ; une base sans keyfile mène à une réinitialisation explicite.
-- [ ] Cas limite : base présente sans session ouverte → l'utilisateur peut créer un second thérapeute ; le diriger vers `/restore`.
+- [ ] `keyfile.json` écrit de façon atomique avant toute écriture en base ; base sans keyfile → réinitialisation explicite.
+- [ ] Base présente sans session ouverte → diriger vers `/restore` (pas de second thérapeute).
+- [ ] **Lot UX coffre** : message i18n sur mauvais mot de passe ; classer et journaliser les deux états du reset (setup interrompu, état orphelin).
+- [ ] Décider du sort de `/profile-attributes`.
 - [ ] `Context/ServicesProvider` : brancher ou supprimer les services `null`.
 
-### M3 — Traitement différé
+### M3 — iOS et traitement en arrière-plan (« daemon »)
 
-*Sortie : le comportement réel est connu et assumé dans l'UX, même si la réponse est « app ouverte, téléphone branché ».*
+*Sortie : sur Android et iOS, une séance terminée continue d'être transcrite app cachée, dans les limites de chaque système, et ces limites sont mesurées et assumées dans l'UX.*
 
-- [ ] **Spike arrière-plan** : une analyse lancée depuis Hermes survit-elle écran verrouillé, sur chargeur ? iOS (`BGProcessingTask`) et Android (`WorkManager`, service de premier plan).
-- [ ] Processus tué pendant une analyse : la clé de base n'existe qu'en RAM après saisie du mot de passe. Vérifier le comportement actuel ; piste : file d'attente chiffrée (schéma KEK/DEK) importée en base au prochain déverrouillage.
-- [ ] Planificateur soumis au déverrouillage et kit de récupération sur l'écran d'unlock (`docs/AUTH_GATED_BOOT.md`, étapes 3 à 6).
-- [ ] Mesurer la durée du PBKDF2 à 600 000 itérations au déverrouillage ; documenter s'il tourne en natif.
-- [ ] Bench soutenu de 30 minutes, téléphone en charge : courbe du temps par segment (throttling thermique).
+**M3a — iOS au simulateur : fait le 25/11** (build, SQLCipher, onboarding, suite agent-device 6/6 sur iOS ; écart ASR suivi en M1).
+
+**M3b — Faisabilité : rapport du 25/11.** Android : service au premier plan `mediaProcessing` (API 35+, 6 h / 24 h remises à zéro au premier plan) viable en fin de séance ; WorkManager ne peut pas démarrer ce service depuis l'arrière-plan, donc pas de long traitement après que l'app a été tuée. iOS : `BGContinuedProcessingTask` (iOS 26) viable en fin de séance, à valider sur iPhone (debug BGTaskScheduler impossible au simulateur) ; `BGProcessingTask` relance l'app tuée mais coffre verrouillé. Mode audio : banni.
+
+**Décision du coffre (réveil à froid)** — **[ARBITRAGE]**, par défaut option (b) : on ne traite que tant que l'app est vivante (service Android, tâche continuée iOS), aucun changement cryptographique. Alternative si le besoin « nuit, app tuée » se confirme : une file de travail et une boîte de sortie chiffrées par une clé matérielle accessible après le premier déverrouillage (comme la clé audio), importées en base au déverrouillage suivant ; conséquence : des transcripts existent temporairement hors de la protection du mot de passe. La clé de base lisible sans secret humain est rejetée.
+
+**M3c — Implémentation, dans l'ordre**
+- [ ] **Lot A** : contrat TS sur le modèle des autres annonces (un flux souscrit dans `start()`, désabonné dans `stop()`, ouverture et fermeture d'une fenêtre de traitement en arrière-plan, avec sa source) ; l'API publique de `PipelineLifecycle` ne grossit pas. Métriques.
+- [ ] **Lot B — les deux plateformes ensemble, isomorphe** (décision du 26/11) : un seul module `background-processing`, Kotlin et Swift isomorphes (mêmes classes, mêmes méthodes, même contrat), une façade TS. iOS 26+ : `BGContinuedProcessingTask`. Android : un seul service au premier plan, dont seul le type déclaré dépend de la version (≥ 35 `mediaProcessing` avec `onTimeout` du système ; 34 `specialUse`, déclaration Play Console ; 31-33 sans type) ; pas de minuterie artificielle sous 35, le service s'arrête quand la file est vide. Ce qui ne se prouve que sur appareil est listé et validé avant diffusion.
+- [ ] **Matrice de test** : AVD API 31 (minimum), 34, 35 et 37 ; simulateur iOS 26 (minimum) et le plus récent disponible. Suite E2E complète sur la version la plus récente ; scénario d'arrière-plan sur chaque version de la matrice.
+- [ ] **Lot D** (après mesure du besoin) : nuit, app tuée — seulement si l'option alternative du coffre est retenue. Utiliser alors `expo-background-task` (WorkManager / BGTaskScheduler, tranches de quelques minutes planifiées par le système) plutôt qu'écrire ce code nous-mêmes ; il ne remplace pas le module `background-processing`, qui couvre la fin de séance (traitement immédiat, long, avec progression).
+- [ ] E2E : scénario « séance terminée → app en arrière-plan → transcrite » sur Android et iOS.
+- [ ] Bench soutenu de 30 minutes en charge, app cachée : temps par unité, throttling thermique.
 - [ ] Robustesse de l'enregistrement : une heure écran verrouillé, appel entrant, perte du focus audio, disque plein.
+- [ ] Mesurer le PBKDF2 (600 000 itérations) au déverrouillage ; documenter s'il tourne en natif.
+- [ ] Planificateur soumis au déverrouillage et kit de récupération sur l'écran d'unlock (`docs/AUTH_GATED_BOOT.md`, étapes 3 à 6).
 
 ### M4 — Locuteurs
 
-- [ ] Brancher la diarisation (`EncounterDiarizer`) comme passe du run d'analyse et persister `speakerLabel` (patient / thérapeute).
-- [ ] **Marquage automatique « incertain » (13/11, à concevoir)** : l'app marque elle-même dans le transcript les passages où deux personnes parlent en même temps — au lieu d'attendre une correction manuelle. Piste actée : détection par la **diarisation** (deux voix actives simultanément, `EncounterDiarizer`), aidée par la **confiance Whisper** (mots faiblement probables), avec un champ `confidence` sur les tours de parole. Rendu distinct dans le transcript (même sémantique que la convention manuelle `[mot ?]` de la vérité terrain).
+- [ ] **Brancher la diarisation** (débranchée depuis la suppression de `StreamTranscriber`, `a31c8596`, 20/11) : `SpeakerAttributionStep` (`StepKey 'speaker-attribution'`, `dependsOn: asr`, une unité par encounter, rejouable), autour de `EncounterDiarizerFactory` existant. `StepNeeds.capabilities` devient une liste (vad + speaker_id) pour que la RAM de CAM++ reste dans le budget. Stamp propre (`speaker-campp@<version>`) : changer de modèle de locuteur relance la diarisation seule. `clearOutput` remet `unattributed` sans toucher à la transcription.
+- [ ] Rendu : locuteur par tour (thérapeute / patient) dans l'onglet Transcription de la fiche ; tour à faible confiance marqué « ? ».
+- [ ] E2E : tous les tours labellisés et cohérents sur le podcast (mono-voix) ; exactitude réelle sur une fixture à deux voix (locale, jamais clinique) en bench DevConsole.
+- [ ] **Marquage automatique « incertain »** : passages à deux voix simultanées (diarisation) aidés de la confiance Whisper ; champ `confidence` par tour ; même sémantique que `[mot ?]`.
 - [ ] Recréer le biocode du thérapeute avec le front-end actuel (fbank 80 natif + normalisation par bande).
-- [ ] Parité fbank natif ↔ torchaudio-kaldi sur device : le seuil 0,40 suppose les deux équivalents.
-- [ ] Contrôle de qualité du calibrage à l'onboarding (cohérence du biocode avant persistance).
+- [ ] Parité fbank natif ↔ torchaudio-kaldi sur device (le seuil 0,40 suppose l'équivalence).
+- [ ] Contrôle de qualité du calibrage à l'onboarding.
 - [ ] Imposteurs multi-thérapeutes dans le harnais de calibration.
-- [ ] `Patient` : biocode différent de celui du thérapeute → nouveau patient ; deuxième séance du même duo → même patient (seuil 0,38).
-- [ ] Timeline par locuteur : durée parlée, nombre de tours, bornes, ratio patient / thérapeute.
-- [ ] Validation de bout en bout sur fixtures réelles : tours et labels corrects, patient créé puis reconnu.
+- [ ] **Recalibrage vocal après onboarding** : le thérapeute persisté garde son biocode à vie, sans chemin de re-capture. Deux motifs : biocodes dégradés stockés avant le contrôle qualité (installations passées, captures émulateur bypassées), voix qui dérive dans le temps (maladie, âge) — les scores de matching se dégradent sans erreur visible. Chemin naturel : action « recalibrer la voix » dans un écran de réglages (recapture + `setBiocode`, pattern `TherapistSeeder.seedFromRecording`).
+- [ ] `Patient` : biocode différent du thérapeute → nouveau patient ; deuxième séance du même duo → même patient (0,38).
+- [ ] Timeline par locuteur : durée parlée, tours, ratio patient / thérapeute.
+- [ ] Validation de bout en bout sur fixtures réelles.
 
 ### M5 — Résumé et prosodie
 
 - [ ] **[ARBITRAGE] Périmètre de la première bêta** : résumé et prosodie en font-ils partie, ou la bêta sort-elle après M4 ?
-- [ ] **Résumé de séance** : **[ARBITRAGE]** modèle (candidat : Gemma 4 E2B via `react-native-executorch`). Prérequis : `Runtime.unload` pour décharger l'ASR avant de charger le LLM. Affirmations citées et vérifiées par le code, aucune interprétation clinique.
-- [ ] **[ARBITRAGE] Hauteur (F0)** : SwiftF0, FCPE ou CREPE tiny, départagés par un harnais sur nos fixtures de parole (précision en cents, temps par frame).
-- [ ] Passe prosodie sur les segments du patient : `VoiceFrame[]` (hauteur, énergie RMS, pente spectrale, périodicité) → `ProsodyMetrics`.
-- [ ] Rythme et échange : débit, pauses, latence de réponse, dérivés des segments VAD, des timestamps et des labels.
+- [ ] **Résumé de séance** : **[ARBITRAGE]** modèle (candidat : Gemma 4 E2B via `react-native-executorch`). Prérequis : décharger l'ASR avant le LLM (`ModelCache`). Affirmations citées et vérifiées par le code, aucune interprétation clinique.
+- [ ] **[ARBITRAGE] Hauteur (F0)** : SwiftF0, FCPE ou CREPE tiny, départagés sur nos fixtures (précision en cents, temps par frame).
+- [ ] Passe prosodie (un step) sur les segments du patient : `VoiceFrame[]` → `ProsodyMetrics`.
+- [ ] Rythme et échange : débit, pauses, latence de réponse.
 - [ ] Qualité vocale et timbre : jitter, shimmer, HNR, CPP, formants F1/F2, VSA.
-- [ ] Écran « Habitude » : plage personnelle p5–p95 à partir de 5 séances comparables, mise en avant par critères statistiques neutres.
-- [ ] **[ARBITRAGE] Cadre réglementaire** : validation par un juriste (MDR pour la mise en avant statistique et le résumé ; consentement du patient ; données de santé et empreinte vocale au sens du RGPD).
+- [ ] Écran « Habitude » : plage personnelle p5–p95 à partir de 5 séances comparables.
+- [ ] **[ARBITRAGE] Cadre réglementaire** : MDR, consentement du patient, données de santé et empreinte vocale (RGPD).
 - [ ] DSP client : normalisation EBU R128 pour la transcription uniquement.
 - [ ] Alignement des mots du transcript sur les `VoiceFrame`.
-- [ ] **[ARBITRAGE]** Périmètre des données détaillées persistées par séance (`HighResTranscription`).
-- [ ] Traçabilité : chaque résultat signé `modelName` / `modelVersion`, avec `model_hash`.
-- [ ] Bench du pipeline complet sur Pixel 10a, étage par étage, sur `psycho_tcc_16k.wav`, `entretien_clinique_lea_16k.wav` et `farfield_tv_16k.wav`. Décider alors de la lecture par lots de 64 blocs.
+- [ ] **[ARBITRAGE]** Données détaillées persistées par séance (`HighResTranscription`).
+- [ ] Bench du pipeline complet sur Pixel 10a, étage par étage (`psycho_tcc_16k.wav`, `entretien_clinique_lea_16k.wav`, `farfield_tv_16k.wav`).
 
 ### M6 — Bêta distribuable
 
 - [ ] Alignement 16 KB de toutes les bibliothèques natives (`check-elf-alignment`).
-- [ ] Build release avec minification : vérifier quick-crypto, Nitro et ExecuTorch.
-- [ ] DevConsole et Storybook hors du bundle release.
+- [ ] Build release minifié : vérifier quick-crypto, Nitro et ExecuTorch.
 - [ ] EAS : à trancher.
-- [ ] `HardwareGuard` : seuils de RAM et de modèle à recaler sur les mesures de turbo ; mesure sur l'appareil le plus bas de gamme supporté, Android et iOS.
-- [ ] Migrations de base versionnées (aujourd'hui : synchronisation additive au lancement).
+- [ ] `HardwareGuard` : seuils de RAM et de modèle recalés sur turbo (1,1 Go téléchargés, ~2,5 Go de pic mesuré — `AsrStep.ESTIMATED_RAM_BYTES` = 1,6 Go est sous-estimé), mesurés sur l'appareil le plus bas de gamme supporté, Android et iOS. Sur un appareil trop juste, le budget attend indéfiniment (`memory-insufficient`) : l'app doit le dire au thérapeute (appareil insuffisant) au lieu d'attendre en silence.
 - [ ] Tests d'écran : réparer le rendu des composants sous Jest (`react-native/react-private-interface` introuvable).
 - [ ] Exclure la base et le keyfile des sauvegardes iCloud et Android.
 
@@ -177,18 +194,20 @@ Ordre impératif jusqu'à M2. Objectif de chaque jalon : rapprocher le moment o�
 
 ## 5. Hygiène (au fil de l'eau, jamais bloquant)
 
-- [ ] Dépendances sans import : `@react-native-async-storage/async-storage`, `@react-native-community/datetimepicker` (et son plugin `app.json`), `expo-audio`, `msw`, `@react-native-vector-icons/material-design-icons` (vérifier d'abord que Paper n'en dépend pas). `babel-jest` 29 avec Jest 30.
-- [ ] Mocks : un seul mécanisme (`json-server` ou `msw`).
+- [ ] **Code mort** : knip en devDependency avec une config qui connaît expo-router, Storybook, jest et les workspaces (`pnpm deadcode`) ; rapport, puis décision fichier par fichier.
+- [ ] **Mots vides** : inventaire des noms contenant `Detail`, `Info`, `Data`, `Manager`, `Helper`, `Util(s)`, `Handler`, `Processor`, `Hub`, `Misc`, `Common` ; règle ast-grep en warning ; renommages par lots.
+- [ ] **`secure-recorder`, nommage temps 2** : `Session` → `EncryptedRecordingSession`, `Pipeline` → `EncryptedCaptureLoop`, `EncryptionStream` → `EncryptedFileWriter`, `StreamDecryptionManager` → `EncryptedFileReader`, `KeyManager` → `RecordingKeyStore`, `RecordingTimer` → `RecordingStopwatch`, fusion `State` + `RecorderState`, suppression des suffixes `*Interface` / `*Protocol` (plan du 21/11). Réduire la couche TS (`ErrorNormalizer`) ; supprimer `build/` suivi et `verification.txt` s'ils sont obsolètes.
+- [ ] Dépendances sans import : `@react-native-async-storage/async-storage`, `@react-native-community/datetimepicker`, `msw`, `json-server` et les scripts de mock inutilisés, `@react-native-vector-icons/material-design-icons` ; dépendances utilisées mais non déclarées (`expo-updates`, `metro-config`, plugins babel). `babel-jest` 29 avec Jest 30.
+- [ ] Remplacements : `mathjs` → opérations sur `Float32Array` (dédupliquer `Biocode.similarityTo` / `VectorProjection.cosineSimilarity`) · `uuid` + `react-native-get-random-values` → `crypto.randomUUID` de quick-crypto · `lodash` (1 usage) → natif · `dayjs` → millisecondes + `Intl` · un seul paradigme de formulaire · `typesafe-i18n` → dictionnaire typé. `PermissionManager` de `secure-recorder` → API de permission d'`expo-audio`.
 - [ ] `docs/api-generation.md` décrit encore OpenAPI-Generator ; le script utilise `@hey-api/openapi-ts`.
 - [ ] `src/Util/` (`ErrorMessage`, `EventLoop`, `Timer`) : rattacher à des classes de domaine.
-- [ ] Exceptions : 31 fichiers, suffixes mélangés (`*Error`, `*Exception`, `EncounterNotFound`) ; supprimer `TranscriptionNotImplementedError` ; regrouper celles référencées une seule fois.
-- [ ] Purger les mentions ONNX des commentaires et des fixtures de tests.
-- [ ] Bumps restants : `lucide-react-native` 0.575 → 1.x · `uuid` 13 → 14.
-- [ ] Remplacements : `mathjs` → opérations sur `Float32Array` (et dédupliquer `Biocode.similarityTo` / `VectorProjection.cosineSimilarity`) · `uuid` + `react-native-get-random-values` + `expo-crypto` → quick-crypto · `dayjs` → millisecondes entières + `Intl` (les dates d'`Encounter` sont encore en Dayjs) · `lodash` (1 fichier) → natif · un seul paradigme de formulaire · `typesafe-i18n` → dictionnaire typé.
-- [ ] Module `secure-recorder` : réduire la couche TS (`SecureRecorder.ts`, `ErrorNormalizer.ts`) · supprimer `build/` suivi et `verification.txt` s'ils sont obsolètes.
+- [ ] Exceptions : suffixes mélangés (`*Error`, `*Exception`, `EncounterNotFound`) ; regrouper celles référencées une seule fois.
+- [ ] Purger les mentions ONNX et Parakeet restantes des commentaires, fixtures et docs actives.
+- [ ] Bumps : `lucide-react-native` 0.575 → 1.x · `uuid` 13 → 14 · agent-device à jour.
 - [ ] Conversion int16 → float32 dans le natif plutôt qu'en JS.
-- [ ] Builds : tester les prebuilts SDK 58 (`buildReactNativeFromSource`, `useFrameworks: 'static'`) · comparer un prebuild temporaire aux dossiers `ios/` et `android/` versionnés avant toute décision CNG.
-- [ ] DevConsole : nommage déterministe `${name}.dat` (rattachement perdu après redémarrage).
+- [ ] Builds : tester les prebuilts SDK 58 · décision CNG (prebuild à chaque build) ou dossiers natifs versionnés tenus alignés sur `app.json` par une vérification automatique.
+- [ ] iOS : `NSPhotoLibraryUsageDescription` sans usage réel (à retirer) · `PrivacyInfo.xcprivacy` est manuel, à protéger de tout prebuild `--clean` · `UIViewControllerBasedStatusBarAppearance` (false dans le repo, true au prebuild) à trancher.
+- [ ] E2E : un dossier de run vide apparaît au relancement de l'app pendant un scénario (reprise automatique de l'état de la carte ?).
 - [ ] Scripts `preios` et `clean:metro` redondants.
 - [ ] Tests natifs : `SecureRecorderModuleTests.swift` exclu du package · 7 skips Keychain · AndroidKeyStore matériel à couvrir par un test instrumenté.
 
@@ -196,24 +215,24 @@ Ordre impératif jusqu'à M2. Objectif de chaque jalon : rapprocher le moment o�
 
 ## 6. Après la V1
 
-Le design détaillé de ces chantiers est dans l'archive ou dans la doc citée. Ne pas les démarrer avant M6.
+Ne pas les démarrer avant M6.
 
-- **Recherche sémantique sur les transcripts** (embeddings, recherche hybride, questions longitudinales par patient) : `docs/EMBEDDINGS.md`.
+- **Recherche sémantique sur les transcripts** : `docs/EMBEDDINGS.md`.
 - **Recherche plein texte** (FTS5).
 - **Témoin de fiabilité par l'ASR de l'OS**, puis fusion arbitrée : archive, section P3.
-- **Anonymisation** (NER) : évaluer OpenMed-PII-French, GLiNER-PII, `privacyFilter`.
+- **Anonymisation** (NER) : OpenMed-PII-French, GLiNER-PII, `privacyFilter`.
 - **Incognito** : définition à terminer.
-- **Sauvegarde et restauration entre appareils** : `docs/BACKUP_RESTORE.md`. Premier candidat à un coût récurrent, donc à une offre payante.
+- **Sauvegarde et restauration entre appareils** : `docs/BACKUP_RESTORE.md`. Premier candidat à un coût récurrent.
 - **Correction du texte après ASR** (lexique médical, grammaire) : uniquement en local.
 - **Bench sur parc d'appareils** : `docs/bench.md`.
-- **Optimisations** : encodeur CoreML sur iOS si l'iPhone le plus ancien ne tient pas une nuit de charge · pipelining entre segments.
+- **Optimisations** : encodeur CoreML sur iOS · GPU / NPU quand disponible · pipelining entre segments · packing de fenêtres (−19 % mesuré, après WER).
 
 ---
 
 ## 7. Vision (hors périmètre du développement immédiat)
 
 - **« Verify, Don't Trust »** : code client open source, preuves vérifiables, jamais d'enrichissement spéculatif.
-- **Gratuité** : pas d'infrastructure à payer, donc pas d'abonnement. Les hypothèses financières des anciennes notes (abonnement, seuil de rentabilité) sont caduques et restent à reprendre.
+- **Gratuité** : pas d'infrastructure à payer, donc pas d'abonnement.
 - **SCIC** : réserves impartageables, gouvernance en trois collèges (salariés, scientifiques avec veto moral, utilisateurs bêta-testeurs).
 - **Neutralité clinique** : l'app mesure et signale des changements ; elle ne diagnostique pas. Le sentiment est hors périmètre.
-- **Écartés** : Parakeet-TDT · Voxtral · Canary · `react-native-sherpa-onnx` · ONNX Runtime · Vulkan et NPU sur Android.
+- **Écartés** : Parakeet-TDT · Voxtral · Canary · `react-native-sherpa-onnx` · ONNX Runtime · Vulkan et NPU sur Android · Argent (remplacé par agent-device).

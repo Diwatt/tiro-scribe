@@ -58,7 +58,7 @@ décodeur est sa sortie déterministe, pas celle de l'autre plateforme :
   podcast public (fenêtres corrigées à la main, alignées sur les bornes) :
   elle entre dans git, contrairement à l'audio clinique.
 
-`scripts/PushGolden.ts` pousse les trois fichiers de la plateforme
+`scripts/E2e/PushGolden.ts` pousse les trois fichiers de la plateforme
 (`e2e_reference_w03.json`, `.text.json`, `.truth.json` dans
 `e2e-reference/`) ; le verdict cite les deux sha256 (golden commune +
 texte de plateforme).

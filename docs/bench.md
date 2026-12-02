@@ -165,7 +165,7 @@ Points d'intégration avec l'app :
   le job summary → artefacts.
 - Scripts helpers TS (convention `HeavyTask.ts` : classes, entry
   `process.argv[1] === import.meta.filename`, invocation
-  `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/X.ts`) :
+  `node scripts/X.ts` — `scripts/package.json` déclare `"type": "module"`) :
   - `DeviceBenchMatrix` : profil → flags `--device model=...,version=...` ;
   - `DeviceBenchAggregate` : JSON du bucket → tableau markdown (appareil, OS,
     RAM, RTF médian, pic mémoire, verdict ✅/❌, raison). **Piège corrigé en

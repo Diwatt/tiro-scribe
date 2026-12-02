@@ -1,6 +1,7 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
+import { Checkout } from './Checkout.ts';
 import { HeavyTask } from './HeavyTask.ts';
 
 const AVD_NAME = 'Pixel_8';
@@ -14,7 +15,6 @@ const BOOT_POLL_MS = 2000;
 class AndroidDev {
     private readonly _adb: string;
     private readonly _emulator: string;
-    private readonly _root: string = path.join(import.meta.dirname, '..');
 
     public constructor() {
         const sdkDirectory = path.join(os.homedir(), 'Library/Android/sdk');
@@ -47,7 +47,7 @@ class AndroidDev {
     private async build(): Promise<void> {
         const status = await new HeavyTask('android-build', 40).run(() =>
             HeavyTask.exec('./gradlew', [':app:assembleDebug', '-PreactNativeArchitectures=arm64-v8a'], {
-                cwd: path.join(this._root, 'android'),
+                cwd: Checkout.ANDROID_DIRECTORY,
             }),
         );
         if (status !== 0) {
@@ -73,7 +73,7 @@ class AndroidDev {
     }
 
     private async startMetro(): Promise<void> {
-        const status = await new HeavyTask('android-metro', 30).run(() => HeavyTask.exec('npx', ['expo', 'run:android'], { cwd: this._root }));
+        const status = await new HeavyTask('android-metro', 30).run(() => HeavyTask.exec('npx', ['expo', 'run:android'], { cwd: Checkout.ROOT }));
         process.exit(status);
     }
 
