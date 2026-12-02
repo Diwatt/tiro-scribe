@@ -21,7 +21,7 @@ export { AudioCutterPolicy } from './Cut/AudioCutterPolicy';
 export { AudioPhrase } from './Cut/AudioPhrase';
 export { AudioPhraseFrame } from './Cut/AudioPhraseFrame';
 export { AudioPhraseSplitPoint } from './Cut/AudioPhraseSplitPoint';
-export { AudioPhraseVoiceLog } from './Cut/AudioPhraseVoiceLog';
+export { AudioPhraseVoicing } from './Cut/AudioPhraseVoicing';
 export { AudioSegment } from './Cut/AudioSegment';
 export { CutPhrase } from './Cut/CutPhrase';
 export { CutPhraseBuilder } from './Cut/CutPhraseBuilder';

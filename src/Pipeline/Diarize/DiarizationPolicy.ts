@@ -34,6 +34,12 @@ export class DiarizationPolicy {
      * that stays below this floor against the therapist biocode is never
      * named "therapist" (the session carried none). */
     public static readonly CALIBRATED_THERAPIST_NAMING_FLOOR = 0.75;
+    /** The median window over the consecutive phrase labels that settles each
+     * phrase on its neighbourhood's majority voice. Offline bench 01/12/2026
+     * (podcast_16k.wav against pyannote 3.1, fixtures-local/gate_check.py):
+     * patient recall 80% at w3 versus 77% at w5 - w3 keeps the patient's short
+     * turns. */
+    public static readonly CALIBRATED_MEDIAN_WINDOW_PHRASES = 3;
 
     public constructor(
         public readonly confidenceMarginScale: number,
@@ -42,6 +48,7 @@ export class DiarizationPolicy {
         public readonly monoSpeakerAbove: number,
         public readonly netMarginAbove: number,
         public readonly therapistNamingFloor: number,
+        public readonly medianWindowPhrases: number,
     ) {}
 
     /** The calibrated values of the 01/12 iPad Pro campaign. */
@@ -53,6 +60,7 @@ export class DiarizationPolicy {
             DiarizationPolicy.CALIBRATED_MONO_SPEAKER_ABOVE,
             DiarizationPolicy.CALIBRATED_NET_MARGIN_ABOVE,
             DiarizationPolicy.CALIBRATED_THERAPIST_NAMING_FLOOR,
+            DiarizationPolicy.CALIBRATED_MEDIAN_WINDOW_PHRASES,
         );
     }
 }

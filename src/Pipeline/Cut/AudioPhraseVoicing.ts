@@ -1,13 +1,13 @@
 import type { AudioCutterPolicy } from './AudioCutterPolicy';
 
 /**
- * AudioPhraseVoiceLog - the open spoken phrase's voice journal, one entry per
- * segment: did that segment hear speech (probability at or above the policy
- * silence threshold; padding segments count as silent). It answers the
- * closing-boundary questions: does the phrase end in a silence gap long enough
- * to close it, and how many silent segments trail.
+ * AudioPhraseVoicing - the open spoken phrase's voicing, one flag per frame:
+ * did that frame hear speech (probability at or above the policy silence
+ * threshold; padding frames count as unvoiced). It answers the
+ * closing-boundary questions: does the phrase end in a silence gap long
+ * enough to close it, and how many silent frames trail.
  */
-export class AudioPhraseVoiceLog {
+export class AudioPhraseVoicing {
     private flags: boolean[] = [];
     private readonly gapFrames: number;
 
@@ -23,6 +23,19 @@ export class AudioPhraseVoiceLog {
     /** Whether the segment at the given index was voiced. */
     public isVoicedAt(segmentIndex: number): boolean {
         return this.flags[segmentIndex];
+    }
+
+    /** The voiced segments among the first nbFrames (the frames a flush commits). */
+    public countVoicedThrough(nbFrames: number): number {
+        let count = 0;
+        const limit = Math.min(nbFrames, this.flags.length);
+        for (let index = 0; index < limit; index += 1) {
+            if (this.flags[index]) {
+                count += 1;
+            }
+        }
+
+        return count;
     }
 
     /** Padding segments (pre-roll) enter the phrase as non-voiced. */

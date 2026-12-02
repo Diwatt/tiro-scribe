@@ -19,7 +19,7 @@ import { CutPhraseBuilder } from '../../../src/Pipeline/Cut/CutPhraseBuilder';
 import { PreRoll } from '../../../src/Pipeline/Cut/PreRoll';
 import { AudioPhrase } from '../../../src/Pipeline/Cut/AudioPhrase';
 import { AudioPhraseSplitPoint } from '../../../src/Pipeline/Cut/AudioPhraseSplitPoint';
-import { AudioPhraseVoiceLog } from '../../../src/Pipeline/Cut/AudioPhraseVoiceLog';
+import { AudioPhraseVoicing } from '../../../src/Pipeline/Cut/AudioPhraseVoicing';
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
@@ -35,7 +35,7 @@ type ProbabilityBlock = readonly [probability: number, nbFrames: number];
 const makeCollaborators = () => {
     const phrase = new AudioPhrase(
         new CutPhraseBuilder(WINDOW_SAMPLES, SAMPLE_RATE_HZ),
-        new AudioPhraseVoiceLog(CUTTER_POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES),
+        new AudioPhraseVoicing(CUTTER_POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES),
         WINDOW_SAMPLES,
         SAMPLE_RATE_HZ,
     );

@@ -15,7 +15,7 @@ import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
 import { CutPhraseBuilder } from '../../../src/Pipeline/Cut/CutPhraseBuilder';
 import { AudioPhrase } from '../../../src/Pipeline/Cut/AudioPhrase';
 import { AudioPhraseSplitPoint } from '../../../src/Pipeline/Cut/AudioPhraseSplitPoint';
-import { AudioPhraseVoiceLog } from '../../../src/Pipeline/Cut/AudioPhraseVoiceLog';
+import { AudioPhraseVoicing } from '../../../src/Pipeline/Cut/AudioPhraseVoicing';
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
@@ -28,7 +28,7 @@ const SMALL_MAX_POLICY = new AudioCutterPolicy(640, 96, 64, 512, 960, 64, 0.5, 0
 const makeRun = (policy: AudioCutterPolicy = POLICY): AudioPhrase =>
     new AudioPhrase(
         new CutPhraseBuilder(WINDOW_SAMPLES, SAMPLE_RATE_HZ),
-        new AudioPhraseVoiceLog(policy, SAMPLE_RATE_HZ, WINDOW_SAMPLES),
+        new AudioPhraseVoicing(policy, SAMPLE_RATE_HZ, WINDOW_SAMPLES),
         WINDOW_SAMPLES,
         SAMPLE_RATE_HZ,
     );
@@ -143,7 +143,7 @@ describe('AudioPhrase', () => {
             () =>
                 new AudioPhrase(
                     new CutPhraseBuilder(WINDOW_SAMPLES, SAMPLE_RATE_HZ),
-                    new AudioPhraseVoiceLog(POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES),
+                    new AudioPhraseVoicing(POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES),
                     0,
                     SAMPLE_RATE_HZ,
                 ),
@@ -152,7 +152,7 @@ describe('AudioPhrase', () => {
             () =>
                 new AudioPhrase(
                     new CutPhraseBuilder(WINDOW_SAMPLES, SAMPLE_RATE_HZ),
-                    new AudioPhraseVoiceLog(POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES),
+                    new AudioPhraseVoicing(POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES),
                     WINDOW_SAMPLES,
                     -SAMPLE_RATE_HZ,
                 ),

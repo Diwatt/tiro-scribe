@@ -52,13 +52,13 @@ describe('CutPhraseBuilder', () => {
             const builder = makeBuilder();
             builder.store(frameAt(0), 0);
 
-            expect(builder.flushThrough(0)).toBeNull();
+            expect(builder.flushThrough(0, 0)).toBeNull();
             expect(builder.getNbStoredSamples()).toBe(WINDOW_SAMPLES);
             expect(builder.getFirstStoredStreamSample()).toBe(0);
         });
 
         it('should return null on an empty builder', () => {
-            expect(makeBuilder().flushThrough(1)).toBeNull();
+            expect(makeBuilder().flushThrough(1, 0)).toBeNull();
         });
 
         it('should return exactly the first segments as one contiguous segment at input offset 0', () => {
@@ -67,7 +67,7 @@ describe('CutPhraseBuilder', () => {
             builder.store(frameAt(3 * WINDOW_SAMPLES), 3 * WINDOW_SAMPLES);
             builder.store(frameAt(4 * WINDOW_SAMPLES), 4 * WINDOW_SAMPLES);
 
-            const input = builder.flushThrough(2);
+            const input = builder.flushThrough(2, 2);
             const segment = input?.getSegments()[0];
 
             expect(input).not.toBeNull();
@@ -77,6 +77,7 @@ describe('CutPhraseBuilder', () => {
             expect(segment?.streamStartSample).toBe(2 * WINDOW_SAMPLES);
             expect(segment?.startMs).toBe(2 * SEGMENT_MS);
             expect(segment?.endMs).toBe(4 * SEGMENT_MS);
+            expect(input?.voicedMs).toBe(2 * SEGMENT_MS);
             expect(input?.getSamples().length).toBe(2 * WINDOW_SAMPLES);
             expect(input?.getSamples()[0]).toBe(2 * WINDOW_SAMPLES);
             expect(input?.getSamples()[WINDOW_SAMPLES]).toBe(3 * WINDOW_SAMPLES);
@@ -88,12 +89,12 @@ describe('CutPhraseBuilder', () => {
             builder.store(frameAt(3 * WINDOW_SAMPLES), 3 * WINDOW_SAMPLES);
             builder.store(frameAt(4 * WINDOW_SAMPLES), 4 * WINDOW_SAMPLES);
 
-            builder.flushThrough(2);
+            builder.flushThrough(2, 1);
 
             expect(builder.getFirstStoredStreamSample()).toBe(4 * WINDOW_SAMPLES);
             expect(builder.getNbStoredSamples()).toBe(WINDOW_SAMPLES);
 
-            const input = builder.flushThrough(1);
+            const input = builder.flushThrough(1, 1);
 
             expect(input?.getSegments()[0].streamStartSample).toBe(4 * WINDOW_SAMPLES);
             expect(input?.startMs).toBe(4 * SEGMENT_MS);
@@ -104,7 +105,7 @@ describe('CutPhraseBuilder', () => {
             builder.store(frameAt(0), 0);
             builder.store(frameAt(WINDOW_SAMPLES), WINDOW_SAMPLES);
 
-            const input = builder.flushThrough(10);
+            const input = builder.flushThrough(10, 2);
 
             expect(input?.getSamples().length).toBe(2 * WINDOW_SAMPLES);
             expect(builder.getNbStoredSamples()).toBe(0);
@@ -141,14 +142,15 @@ describe('CutPhraseBuilder', () => {
             builder.store(frameAt(0), 0);
             builder.store(frameAt(WINDOW_SAMPLES), WINDOW_SAMPLES);
 
-            const input = builder.flushAll();
+            const input = builder.flushAll(1);
 
+            expect(input?.voicedMs).toBe(SEGMENT_MS);
             expect(input?.getSamples().length).toBe(2 * WINDOW_SAMPLES);
             expect(builder.getNbStoredSamples()).toBe(0);
         });
 
         it('should return null when nothing is stored', () => {
-            expect(makeBuilder().flushAll()).toBeNull();
+            expect(makeBuilder().flushAll(0)).toBeNull();
         });
     });
 

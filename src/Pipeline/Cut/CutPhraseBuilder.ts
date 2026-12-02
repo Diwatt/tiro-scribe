@@ -1,6 +1,6 @@
 import { PipelineException } from '@/Exception';
-import { CutPhrase } from './CutPhrase';
 import { AudioSegment } from './AudioSegment';
+import { CutPhrase } from './CutPhrase';
 
 /**
  * CutPhraseBuilder - holds the continuous run of VAD segments handed over by
@@ -40,6 +40,10 @@ export class CutPhraseBuilder {
         return this.storedFrames.length * this.windowSamples;
     }
 
+    public getNbStoredFrames(): number {
+        return this.storedFrames.length;
+    }
+
     public getStoredFrames(): readonly Float32Array[] {
         return this.storedFrames;
     }
@@ -56,23 +60,24 @@ export class CutPhraseBuilder {
         return this.storedFrames.slice(keepFrom).map((segment) => CutPhraseBuilder.copy(segment));
     }
 
-    /** Commits the first nbFrames as one continuous AudioSegment
-        and keeps the tail stored for the next input. */
-    public flushThrough(nbFrames: number): CutPhrase | null {
+    /** Commits the first nbFrames as one continuous AudioSegment (voicedMs
+        carrying the speech the voice log heard in them) and keeps the tail
+        stored for the next input. */
+    public flushThrough(nbFrames: number, voicedFrames: number): CutPhrase | null {
         const nbCommittedFrames = this.clampNbFrames(nbFrames);
         if (nbCommittedFrames === 0) {
             return null;
         }
 
-        const asrInput = this.commitHead(nbCommittedFrames);
+        const asrInput = this.commitHead(nbCommittedFrames, voicedFrames);
         this.keepTail(nbCommittedFrames);
 
         return asrInput;
     }
 
     /** Returns every stored segment; null when nothing is stored. */
-    public flushAll(): CutPhrase | null {
-        return this.flushThrough(this.storedFrames.length);
+    public flushAll(voicedFrames: number): CutPhrase | null {
+        return this.flushThrough(this.storedFrames.length, voicedFrames);
     }
 
     public reset(): void {
@@ -86,11 +91,12 @@ export class CutPhraseBuilder {
 
     /** Packs the head segments into one input: a single AudioSegment covering
         the stored samples, at stream anchor firstStoredStreamSample. */
-    private commitHead(nbFrames: number): CutPhrase {
+    private commitHead(nbFrames: number, voicedFrames: number): CutPhrase {
         const streamStartSample = this.firstStoredStreamSample;
         const nbSamples = nbFrames * this.windowSamples;
         const startMs = this.toMilliseconds(streamStartSample);
         const endMs = this.toMilliseconds(streamStartSample + nbSamples);
+        const voicedMs = Math.round(((voicedFrames * this.windowSamples) / this.sampleRateHz) * 1000);
 
         return CutPhrase.create(
             this.sampleRateHz,
@@ -98,6 +104,7 @@ export class CutPhraseBuilder {
             endMs,
             [new AudioSegment(startMs, endMs, 0, nbSamples, streamStartSample)],
             CutPhraseBuilder.concat(this.storedFrames.slice(0, nbFrames)),
+            voicedMs,
         );
     }
 
