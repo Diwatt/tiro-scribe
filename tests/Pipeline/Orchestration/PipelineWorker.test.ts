@@ -417,6 +417,7 @@ describe('PipelineWorker', () => {
                 throw new Error('encoder load failed');
             },
             async reportFinishedJob(): Promise<void> {},
+            async releaseModels(): Promise<void> {},
         } as unknown as ComputeBudget;
         const worker = new PipelineWorker(
             new StepGraph(buildRealSteps()),
@@ -525,6 +526,19 @@ describe('PipelineWorker', () => {
         expect(spyStep.nbReleaseCalls).toBe(1);
     });
 
+    it('frees the loaded models when the pass finishes', async () => {
+        const releaseSpy = jest.spyOn(ComputeBudget.prototype, 'releaseModels');
+        const { worker } = buildWorker();
+
+        try {
+            await worker.processPending();
+
+            expect(releaseSpy).toHaveBeenCalledTimes(1);
+        } finally {
+            releaseSpy.mockRestore();
+        }
+    });
+
     it('completes the asr item only once its upstream segmenting step completed', async () => {
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
@@ -588,6 +602,7 @@ describe('PipelineWorker', () => {
                 return BudgetAnswerClass.refused(RefusedReason.RecordingInProgress);
             },
             async reportFinishedJob(): Promise<void> {},
+            async releaseModels(): Promise<void> {},
         };
         const worker = new PipelineWorker(
             new StepGraph(buildRealSteps()),

@@ -31,6 +31,7 @@ export class JobPreparation {
 
     public async prepare(needs: StepNeeds, state: DeviceState): Promise<BudgetAnswer> {
         try {
+            await this.models.freeExcept(needs.capabilities);
             await this.models.load(needs, state.memory);
         } catch (error) {
             if (error instanceof InsufficientMemoryException) {
@@ -49,6 +50,11 @@ export class JobPreparation {
     /** Ends the reservation of a finished job: the cache may free again. */
     public releaseReservations(): void {
         this.models.releaseReservations();
+    }
+
+    /** The pass ended: every unreserved model returns its RAM to the OS. */
+    public async releaseModels(): Promise<void> {
+        await this.models.freeUnreserved();
     }
 
     private async getTargetOf(needs: StepNeeds): Promise<ComputeTarget> {

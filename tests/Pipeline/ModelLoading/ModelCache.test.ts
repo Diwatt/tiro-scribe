@@ -101,4 +101,43 @@ describe('ModelCache', () => {
         await cache.load(needsOf(['vad'], 64_000_000), memoryNeverShort());
         expect(loader.nbLoadsPerCapability.get('vad')).toBe(2);
     });
+
+    it('freeExcept unloads the models the next demand does not list and keeps the demanded one loaded', async () => {
+        const loader = new FakeLoader();
+        const cache = new ModelCache(loader);
+
+        await cache.load(needsOf(['vad', 'asr'], 1_700_000_000), memoryNeverShort());
+        await cache.freeExcept(['vad']);
+
+        expect(loader.nbUnloadsPerCapability.get('asr')).toBe(1);
+        expect(loader.nbUnloadsPerCapability.get('vad')).toBeUndefined();
+        await cache.load(needsOf(['vad'], 64_000_000), memoryNeverShort());
+        expect(loader.nbLoadsPerCapability.get('vad')).toBe(1);
+    });
+
+    it('freeExcept spares a reserved model the next demand does not list', async () => {
+        const loader = new FakeLoader();
+        const cache = new ModelCache(loader);
+
+        await cache.load(needsOf(['vad', 'asr'], 1_700_000_000), memoryNeverShort());
+        cache.reserve(['vad']);
+        await cache.freeExcept(['speaker_id']);
+
+        expect(loader.nbUnloadsPerCapability.get('asr')).toBe(1);
+        expect(loader.nbUnloadsPerCapability.get('vad')).toBeUndefined();
+    });
+
+    it('freeUnreserved unloads every unreserved model and keeps reserved instances', async () => {
+        const loader = new FakeLoader();
+        const cache = new ModelCache(loader);
+
+        await cache.load(needsOf(['vad', 'asr'], 1_700_000_000), memoryNeverShort());
+        cache.reserve(['vad']);
+        await cache.freeUnreserved();
+
+        expect(loader.nbUnloadsPerCapability.get('asr')).toBe(1);
+        expect(loader.nbUnloadsPerCapability.get('vad')).toBeUndefined();
+        await cache.load(needsOf(['vad'], 64_000_000), memoryNeverShort());
+        expect(loader.nbLoadsPerCapability.get('vad')).toBe(1);
+    });
 });

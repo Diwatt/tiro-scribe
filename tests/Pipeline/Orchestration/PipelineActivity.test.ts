@@ -304,6 +304,7 @@ describe('PipelineActivity', () => {
                 throw new Error('encoder load failed');
             },
             async reportFinishedJob(): Promise<void> {},
+            async releaseModels(): Promise<void> {},
         } as unknown as ComputeBudget;
         const worker = buildWorker(activity, [], new TestModelLoader(), new ManualClock(), throwingBudget);
 
