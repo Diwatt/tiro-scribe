@@ -1,13 +1,13 @@
 import { PipelineException } from '@/Exception';
+import { AudioPhraseFrame } from './AudioPhraseFrame';
+import type { AudioPhraseSplitPoint } from './AudioPhraseSplitPoint';
+import type { AudioPhraseVoicing } from './AudioPhraseVoicing';
 import type { CutPhrase } from './CutPhrase';
 import type { CutPhraseBuilder } from './CutPhraseBuilder';
-import type { AudioPhraseSplitPoint } from './AudioPhraseSplitPoint';
-import type { AudioPhraseVoiceLog } from './AudioPhraseVoiceLog';
-import { AudioPhraseFrame } from './AudioPhraseFrame';
 
 /**
  * AudioPhrase - the spoken phrase being assembled: the segments stored through
- * the builder, their voice log and the stream geometry (anchors, durations,
+ * the builder, their voicing and the stream geometry (anchors, durations,
  * segment/sample conversions). A phrase is the speech span between two cut
  * boundaries — bounded by real pauses, or split at its quietest frame when a
  * long phrase outgrows the ASR's frozen input. It opens on the voice onset
@@ -20,7 +20,7 @@ export class AudioPhrase {
 
     public constructor(
         private readonly builder: CutPhraseBuilder,
-        private readonly voiceLog: AudioPhraseVoiceLog,
+        private readonly voicing: AudioPhraseVoicing,
         private readonly windowSamples: number,
         private readonly sampleRateHz: number,
     ) {
@@ -49,7 +49,7 @@ export class AudioPhrase {
         next run keeps, never past the max run. */
     public cutAtLastSilence(trailingPaddingFrames: number, maxRunMs: number): CutPhrase | null {
         const endSample = Math.min(
-            this.endSample - (this.voiceLog.getNbTrailingSilentFrames() - trailingPaddingFrames) * this.windowSamples,
+            this.endSample - (this.voicing.getNbTrailingSilentFrames() - trailingPaddingFrames) * this.windowSamples,
             this.builder.getFirstStoredStreamSample() + this.toSamples(maxRunMs),
         );
 
@@ -57,7 +57,7 @@ export class AudioPhrase {
     }
 
     public flushAll(): CutPhrase | null {
-        return this.builder.flushAll();
+        return this.builder.flushAll(this.voicing.countVoicedThrough(this.builder.getNbStoredFrames()));
     }
 
     public getDurationMs(): number {
@@ -65,12 +65,12 @@ export class AudioPhrase {
     }
 
     public hasClosingGap(): boolean {
-        return this.voiceLog.hasClosingGap();
+        return this.voicing.hasClosingGap();
     }
 
     public reset(): void {
         this.builder.reset();
-        this.voiceLog.clear();
+        this.voicing.clear();
         this.endSample = 0;
     }
 
@@ -78,8 +78,8 @@ export class AudioPhrase {
         voice log tail stays for the continuation run. */
     public splitAtQuietestFrame(splitPoint: AudioPhraseSplitPoint): CutPhrase | null {
         const nbFrames = splitPoint.getNbFramesBeforeCut(this.getCandidateFrames());
-        const asrInput = this.builder.flushThrough(nbFrames);
-        this.voiceLog.keepFrom(nbFrames);
+        const asrInput = this.builder.flushThrough(nbFrames, this.voicing.countVoicedThrough(nbFrames));
+        this.voicing.keepFrom(nbFrames);
 
         return asrInput;
     }
@@ -97,7 +97,7 @@ export class AudioPhrase {
         for (let index = 0; index < nbPaddingFrames; index += 1) {
             this.builder.store(preRollFrames[index], runStartSample + index * this.windowSamples);
         }
-        this.voiceLog.markPadding(nbPaddingFrames);
+        this.voicing.markPadding(nbPaddingFrames);
         this.endSample = frameStartSample + this.windowSamples;
         this.appendFrame(segment, frameStartSample, speechProbability);
     }
@@ -107,7 +107,7 @@ export class AudioPhrase {
         const storedFrames = this.builder.getStoredFrames();
         const candidates: AudioPhraseFrame[] = [];
         for (let index = 0; index < storedFrames.length; index += 1) {
-            candidates.push(new AudioPhraseFrame(storedFrames[index], this.voiceLog.isVoicedAt(index)));
+            candidates.push(new AudioPhraseFrame(storedFrames[index], this.voicing.isVoicedAt(index)));
         }
 
         return candidates;
@@ -115,7 +115,7 @@ export class AudioPhrase {
 
     private appendFrame(segment: Float32Array, frameStartSample: number, speechProbability: number): void {
         this.builder.store(segment, frameStartSample);
-        this.voiceLog.appendProbability(speechProbability);
+        this.voicing.appendProbability(speechProbability);
     }
 
     private cutBefore(endSample: number): CutPhrase | null {
@@ -124,7 +124,7 @@ export class AudioPhrase {
             Math.floor((endSample - this.builder.getFirstStoredStreamSample()) / this.windowSamples),
         );
 
-        return this.builder.flushThrough(nbFrames);
+        return this.builder.flushThrough(nbFrames, this.voicing.countVoicedThrough(nbFrames));
     }
 
     private toMs(samples: number): number {

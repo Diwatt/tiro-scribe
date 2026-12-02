@@ -154,13 +154,13 @@ describe('EncounterDiarizer', () => {
     it('attributes two phrases to their jobs at full confidence', async () => {
         const specs = [
             ...silence(20),
-            ...voiced(110, PATIENT_AMPLITUDE),
+            ...voiced(55, PATIENT_AMPLITUDE),
             ...silence(20),
-            ...voiced(110, THERAPIST_AMPLITUDE),
+            ...voiced(55, THERAPIST_AMPLITUDE),
             ...silence(5),
         ];
         const { diarizer, vad, embedder, reader } = makeDiarizer(specs);
-        const jobs = [new TimedText(1000, 3000, 'premiere voix'), new TimedText(6000, 8000, 'seconde voix')];
+        const jobs = [new TimedText(1000, 2000, 'premiere voix'), new TimedText(3500, 4800, 'seconde voix')];
 
         const diarization = await diarizer.attributeSpeakers(jobs, '/fixtures/session.dat', makeVoiceReference());
 
@@ -179,19 +179,19 @@ describe('EncounterDiarizer', () => {
     it('keeps a job straddling two speakers whole and dilutes its confidence', async () => {
         const specs = [
             ...silence(20),
-            ...voiced(110, PATIENT_AMPLITUDE),
+            ...voiced(55, PATIENT_AMPLITUDE),
             ...silence(20),
-            ...voiced(110, THERAPIST_AMPLITUDE),
+            ...voiced(55, THERAPIST_AMPLITUDE),
             ...silence(5),
         ];
         const { diarizer } = makeDiarizer(specs);
-        const straddling = new TimedText(1000, 8480, 'dialogue');
+        const straddling = new TimedText(1000, 5000, 'dialogue');
 
         const diarization = await diarizer.attributeSpeakers([straddling], '/fixtures/mix.dat', makeVoiceReference());
         const attribution = diarization.attributedTurns[0];
 
         expect(attribution.timedText.startMs).toBe(1000);
-        expect(attribution.timedText.endMs).toBe(8480);
+        expect(attribution.timedText.endMs).toBe(5000);
         expect(attribution.speakerLabel).toBe(EncounterDiarizer.THERAPIST);
         expect(attribution.speakerConfidence).toBeLessThan(1);
     });
@@ -199,12 +199,12 @@ describe('EncounterDiarizer', () => {
     it('deduces the speaker of a too-short trailing phrase instead of dropping it', async () => {
         const specs = [
             ...silence(20),
-            ...voiced(110, THERAPIST_AMPLITUDE),
-            ...silence(20),
+            ...voiced(55, THERAPIST_AMPLITUDE),
+            ...silence(40),
             ...voiced(15, PATIENT_AMPLITUDE),
         ];
         const { diarizer, embedder } = makeDiarizer(specs);
-        const jobs = [new TimedText(1000, 3000, 'voix psy'), new TimedText(4700, 5200, 'fragment court')];
+        const jobs = [new TimedText(1000, 2000, 'voix psy'), new TimedText(3500, 3900, 'fragment court')];
 
         const diarization = await diarizer.attributeSpeakers(jobs, '/fixtures/short.dat', makeVoiceReference());
 
@@ -229,13 +229,13 @@ describe('EncounterDiarizer', () => {
     it('names a single-voice session below the naming floor patient and still fingerprints it', async () => {
         const specs = [
             ...silence(20),
-            ...voiced(110, PATIENT_AMPLITUDE),
+            ...voiced(55, PATIENT_AMPLITUDE),
             ...silence(20),
-            ...voiced(110, PATIENT_AMPLITUDE),
+            ...voiced(55, PATIENT_AMPLITUDE),
             ...silence(5),
         ];
         const { diarizer } = makeDiarizer(specs);
-        const jobs = [new TimedText(1000, 3000, 'voix une'), new TimedText(6000, 8000, 'voix deux')];
+        const jobs = [new TimedText(1000, 2500, 'voix une'), new TimedText(6000, 8000, 'voix deux')];
 
         const diarization = await diarizer.attributeSpeakers(jobs, '/fixtures/mono-patient.dat', makeVoiceReference());
 
@@ -248,7 +248,7 @@ describe('EncounterDiarizer', () => {
     });
 
     it('propagates embedder failures out of attributeSpeakers', async () => {
-        const specs = [...silence(20), ...voiced(70, PATIENT_AMPLITUDE), ...silence(5)];
+        const specs = [...silence(20), ...voiced(55, PATIENT_AMPLITUDE), ...silence(5)];
         const embedder = makeEmbedder();
         embedder.extract.mockRejectedValueOnce(new Error('inference failure'));
         const { diarizer, reader } = makeDiarizer(specs, embedder);

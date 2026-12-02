@@ -32,10 +32,12 @@ dayjs.extend(utc);
  * determined in-session, robust to the room, the microphone and the
  * voice: no absolute threshold), the voice closest to the enrolled therapist
  * biocode above the gross naming floor becomes "therapist" and every other
- * voice groups as "patient". The consecutive phrase speakers form a
- * SpeakerTimeline and each dated text job takes the majority speaker over its
- * interval; a job straddling two speakers keeps its bounds with a diluted
- * confidence.
+ * voice groups as "patient". Only the phrases whose voiced speech cleared
+ * the policy floor shape the split - a cut that landed in a pause carries a
+ * diluted voiceprint that would drag a centroid. The consecutive phrase
+ * speakers form a SpeakerTimeline and each dated text job takes the majority
+ * speaker over its interval; a job straddling two speakers keeps its bounds
+ * with a diluted confidence.
  */
 export class EncounterDiarizer {
     public static readonly THERAPIST = 'therapist';
@@ -135,11 +137,7 @@ export class EncounterDiarizer {
         policy: DiarizationPolicy,
     ): Promise<SpeakerReplay> {
         const voiceprints = await this.measureVoiceprints(encryptedPath, voiceReference);
-        const split = VoiceSplit.determine(
-            voiceprints.map((voiceprint) => voiceprint.vector),
-            voiceprints.map((voiceprint) => voiceprint.voiceprintMs),
-            policy,
-        );
+        const split = VoiceSplit.determine(voiceprints, policy);
         const voiceLabels = this.labelVoices(split, voiceReference, policy);
 
         const phraseSpeakers = voiceprints.map((voiceprint, index) => {
@@ -185,7 +183,13 @@ export class EncounterDiarizer {
                 const phraseBiocode = this.biocodeFactory.create(speakerVector, voiceReference.projectionMatrix);
                 const voiceprintMs = (segment.nbSamples / asrInput.getSampleRateHz()) * 1000;
                 voiceprints.push(
-                    new PhraseVoiceprint(segment.startMs, segment.endMs, voiceprintMs, phraseBiocode.projectedVector),
+                    new PhraseVoiceprint(
+                        segment.startMs,
+                        segment.endMs,
+                        voiceprintMs,
+                        asrInput.voicedMs,
+                        phraseBiocode.projectedVector,
+                    ),
                 );
             }
         }

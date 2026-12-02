@@ -1,15 +1,36 @@
 import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/DiarizationPolicy';
+import { PhraseVoiceprint } from '../../../src/Pipeline/Diarize/PhraseVoiceprint';
 import { VoiceSplit } from '../../../src/Pipeline/Diarize/VoiceSplit';
 
 const THERAPIST_VOICE = [1, 0, 0, 0];
 const PATIENT_VOICE = [0, 1, 0, 0];
 const LONG_PHRASE_MS = 5000;
 
+const normalize = (vector: number[]): number[] => {
+    const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+
+    return vector.map((value) => value / norm);
+};
+const THERAPIST_JITTERED_VOICES = [
+    normalize([1, 0.05, 0, 0, 0, 0]),
+    normalize([0.95, 0.12, 0, 0, 0, 0]),
+    normalize([1.05, -0.08, 0, 0, 0, 0]),
+];
+const PATIENT_JITTERED_VOICES = [
+    normalize([0.08, 1, 0, 0, 0, 0]),
+    normalize([0.14, 0.95, 0, 0, 0, 0]),
+    normalize([-0.06, 1.04, 0, 0, 0, 0]),
+];
+const OUTLIER_VOICE_HIGH = [0, 0, 1, 0, 0, 0];
+const OUTLIER_VOICE_LOW = [0, 0, -1, 0, 0, 0];
+
+const voiceprint = (vector: number[], voicedMs = LONG_PHRASE_MS, spanMs = LONG_PHRASE_MS): PhraseVoiceprint =>
+    new PhraseVoiceprint(0, spanMs, spanMs, voicedMs, normalize(vector));
+
 describe('VoiceSplit', () => {
     it('splits two distinct voices into two voices', () => {
         const split = VoiceSplit.determine(
-            [THERAPIST_VOICE, THERAPIST_VOICE, PATIENT_VOICE, PATIENT_VOICE],
-            [LONG_PHRASE_MS, LONG_PHRASE_MS, LONG_PHRASE_MS, LONG_PHRASE_MS],
+            [voiceprint(THERAPIST_VOICE), voiceprint(THERAPIST_VOICE), voiceprint(PATIENT_VOICE), voiceprint(PATIENT_VOICE)],
             DiarizationPolicy.create(),
         );
 
@@ -27,8 +48,7 @@ describe('VoiceSplit', () => {
 
     it('keeps a therapist-only session as one group with full confidence', () => {
         const split = VoiceSplit.determine(
-            [THERAPIST_VOICE, THERAPIST_VOICE, THERAPIST_VOICE],
-            [LONG_PHRASE_MS, LONG_PHRASE_MS, LONG_PHRASE_MS],
+            [voiceprint(THERAPIST_VOICE), voiceprint(THERAPIST_VOICE), voiceprint(THERAPIST_VOICE)],
             DiarizationPolicy.create(),
         );
 
@@ -43,8 +63,7 @@ describe('VoiceSplit', () => {
 
     it('keeps a patient-only session as one group too', () => {
         const split = VoiceSplit.determine(
-            [PATIENT_VOICE, PATIENT_VOICE, PATIENT_VOICE],
-            [LONG_PHRASE_MS, LONG_PHRASE_MS, LONG_PHRASE_MS],
+            [voiceprint(PATIENT_VOICE), voiceprint(PATIENT_VOICE), voiceprint(PATIENT_VOICE)],
             DiarizationPolicy.create(),
         );
 
@@ -56,13 +75,18 @@ describe('VoiceSplit', () => {
     });
 
     it('lands an equidistant phrase in the gray band at the 0.5 floor', () => {
-        // the mid voice never seeds a voice (its voiceprint is too short), so
-        // the centroids stay on the two poles and the margin stays zero: a long
-        // toss-up phrase would drag its own centroid instead
+        // the mid voice never shapes a voice (its voiced speech is too short),
+        // so the centroids stay on the two poles and the margin stays zero: a
+        // long toss-up phrase would drag its own centroid instead
         const midVoice = [Math.SQRT1_2, Math.SQRT1_2, 0, 0];
         const split = VoiceSplit.determine(
-            [THERAPIST_VOICE, THERAPIST_VOICE, PATIENT_VOICE, PATIENT_VOICE, midVoice],
-            [LONG_PHRASE_MS, LONG_PHRASE_MS, LONG_PHRASE_MS, LONG_PHRASE_MS, 400],
+            [
+                voiceprint(THERAPIST_VOICE),
+                voiceprint(THERAPIST_VOICE),
+                voiceprint(PATIENT_VOICE),
+                voiceprint(PATIENT_VOICE),
+                voiceprint(midVoice, 400),
+            ],
             DiarizationPolicy.create(),
         );
 
@@ -75,8 +99,7 @@ describe('VoiceSplit', () => {
     it('gives a long mid voice a weak win instead of a full-margin one', () => {
         const midVoice = [Math.SQRT1_2, Math.SQRT1_2, 0, 0];
         const split = VoiceSplit.determine(
-            [THERAPIST_VOICE, PATIENT_VOICE, midVoice],
-            [LONG_PHRASE_MS, LONG_PHRASE_MS, LONG_PHRASE_MS],
+            [voiceprint(THERAPIST_VOICE), voiceprint(PATIENT_VOICE), voiceprint(midVoice)],
             DiarizationPolicy.create(),
         );
 
@@ -91,11 +114,7 @@ describe('VoiceSplit', () => {
 
     it('carries the policy the split was determined with', () => {
         const policy = DiarizationPolicy.create();
-        const split = VoiceSplit.determine(
-            [THERAPIST_VOICE, PATIENT_VOICE],
-            [LONG_PHRASE_MS, LONG_PHRASE_MS],
-            policy,
-        );
+        const split = VoiceSplit.determine([voiceprint(THERAPIST_VOICE), voiceprint(PATIENT_VOICE)], policy);
 
         expect(split.policy).toBe(policy);
     });
@@ -109,12 +128,9 @@ describe('VoiceSplit', () => {
             strictPolicy.monoSpeakerAbove,
             1.1,
             strictPolicy.therapistNamingFloor,
+            strictPolicy.medianWindowPhrases,
         );
-        const split = VoiceSplit.determine(
-            [THERAPIST_VOICE, PATIENT_VOICE],
-            [LONG_PHRASE_MS, LONG_PHRASE_MS],
-            gate,
-        );
+        const split = VoiceSplit.determine([voiceprint(THERAPIST_VOICE), voiceprint(PATIENT_VOICE)], gate);
 
         // the split itself is unchanged, only the gate moves
         expect(split.isSingleVoice).toBe(false);
@@ -137,5 +153,87 @@ describe('VoiceSplit', () => {
         expect(mean[1]).toBeCloseTo(0.4 / Math.sqrt(0.8), 12);
         expect(mean[2]).toBe(0);
         expect(mean[3]).toBe(0);
+    });
+
+    it('repairs an isolated flip and preserves a genuine two-phrase run', () => {
+        expect(VoiceSplit.smoothedSidesOf([0, 1, 0], 3)).toEqual([0, 0, 0]);
+        expect(VoiceSplit.smoothedSidesOf([0, 1, 1, 0], 3)).toEqual([0, 1, 1, 0]);
+        expect(VoiceSplit.smoothedSidesOf([1, 0, 1, 1, 0], 3)).toEqual([1, 1, 1, 1, 0]);
+        expect(VoiceSplit.smoothedSidesOf([0, 0, 0], 3)).toEqual([0, 0, 0]);
+    });
+
+    it('splits two jittered voices even when outlier phrases sit farther apart than the voices', () => {
+        // regression from the offline bench of 01/12/2026: a two-means seeded
+        // with the most distant phrases latched onto energy-cut outliers and
+        // split the encounter into outliers versus everyone - Ward follows the
+        // dense groups instead
+        const vectors = [
+            ...THERAPIST_JITTERED_VOICES,
+            ...PATIENT_JITTERED_VOICES,
+            OUTLIER_VOICE_HIGH,
+            OUTLIER_VOICE_LOW,
+        ];
+        const split = VoiceSplit.determine(vectors.map((vector) => voiceprint(vector)), DiarizationPolicy.create());
+
+        expect(split.isSingleVoice).toBe(false);
+        const therapistVoice = split.assignments[0].voiceIndex;
+        const patientVoice = split.assignments[3].voiceIndex;
+        expect(therapistVoice).not.toBe(patientVoice);
+        expect(split.assignments[1].voiceIndex).toBe(therapistVoice);
+        expect(split.assignments[2].voiceIndex).toBe(therapistVoice);
+        expect(split.assignments[4].voiceIndex).toBe(patientVoice);
+        expect(split.assignments[5].voiceIndex).toBe(patientVoice);
+    });
+
+    it('keeps a genuine patient phrase opening the encounter despite the majority settle', () => {
+        // an isolated flip in the middle is repaired (see smoothedSidesOf), but
+        // a real voice at the stream edge survives: its truncated window ties
+        // and keeps the phrase's own side - the patient often opens alone
+        const split = VoiceSplit.determine(
+            [
+                voiceprint(PATIENT_VOICE),
+                voiceprint(THERAPIST_VOICE),
+                voiceprint(THERAPIST_VOICE),
+                voiceprint(THERAPIST_VOICE),
+                voiceprint(THERAPIST_VOICE),
+            ],
+            DiarizationPolicy.create(),
+        );
+
+        expect(split.isSingleVoice).toBe(false);
+        const therapistVoice = split.assignments[1].voiceIndex;
+        expect(split.assignments[0].voiceIndex).not.toBe(therapistVoice);
+        expect(split.assignments[2].voiceIndex).toBe(therapistVoice);
+        expect(split.assignments[3].voiceIndex).toBe(therapistVoice);
+        expect(split.assignments[4].voiceIndex).toBe(therapistVoice);
+    });
+
+    it('excludes a span-only phrase from shaping the split', () => {
+        // regression from the offline bench of 02/12/2026: a phrase whose
+        // total span clears the floor while its voiced speech does not (an
+        // energy cut that landed in a pause) carries a diluted voiceprint -
+        // left in the clustering it drags a centroid onto the outliers
+        const vectors = [
+            ...THERAPIST_JITTERED_VOICES,
+            ...PATIENT_JITTERED_VOICES,
+            OUTLIER_VOICE_HIGH,
+            OUTLIER_VOICE_LOW,
+        ];
+        const voiceprints = vectors.map((vector, index) =>
+            index < 6 ? voiceprint(vector) : new PhraseVoiceprint(0, LONG_PHRASE_MS, LONG_PHRASE_MS, 600, normalize(vector)),
+        );
+        const split = VoiceSplit.determine(voiceprints, DiarizationPolicy.create());
+
+        expect(split.isSingleVoice).toBe(false);
+        const therapistVoice = split.assignments[0].voiceIndex;
+        const patientVoice = split.assignments[3].voiceIndex;
+        expect(therapistVoice).not.toBe(patientVoice);
+        expect(split.assignments[1].voiceIndex).toBe(therapistVoice);
+        expect(split.assignments[2].voiceIndex).toBe(therapistVoice);
+        expect(split.assignments[4].voiceIndex).toBe(patientVoice);
+        expect(split.assignments[5].voiceIndex).toBe(patientVoice);
+        // the excluded outlier joins the nearest pole with a thin margin
+        // instead of standing as its own voice
+        expect(split.assignments[6].confidence).toBeLessThan(split.assignments[0].confidence);
     });
 });
