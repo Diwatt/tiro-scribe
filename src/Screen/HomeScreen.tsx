@@ -6,13 +6,17 @@ import { WifiRequiredModal } from '@/Components';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
+import { EncounterScreenDisplay, QueueDisplay } from '@/Screen/Display';
 import { HomeState } from '@/State/HomeState';
+import { QueueState } from '@/State/QueueState';
 import { EncountersHomeScreen } from './Encounter/EncountersHomeScreen';
 
 export const Home = observer((): React.JSX.Element => {
     const { LL, locale } = useLocalization();
     const homeState = Container.get(HomeState);
-    const nbWaitingEncounters = homeState.nbWaitingEncounters.get();
+    const queueSnapshot = Container.get(QueueState).snapshot$.get();
+    const queueDisplay = Container.get(QueueDisplay);
+    const availableDiskBytes = homeState.availableDiskBytes.get();
     const activeDownloads = homeState.activeDownloads.get();
     const isDownloading = activeDownloads.isDownloading$.get();
     const currentCapability = activeDownloads.currentCapability$.get();
@@ -34,7 +38,17 @@ export const Home = observer((): React.JSX.Element => {
             <EncountersHomeScreen
                 dateLabel={dateLabel}
                 recent={homeState.recentEncounters.get()}
-                nbWaitingEncounters={nbWaitingEncounters}
+                runningPercent={queueSnapshot.running?.progress.getPercent()}
+                runningDetail={
+                    queueSnapshot.running === null ? undefined : queueDisplay.getRunningDetailOf(queueSnapshot.running)
+                }
+                nbWaitingEncounters={queueSnapshot.waiting.length}
+                freeSpace={
+                    availableDiskBytes === null
+                        ? undefined
+                        : Container.get(EncounterScreenDisplay).getFreeSpaceOf(availableDiskBytes)
+                }
+                onOpenQueue={() => homeState.openQueue()}
                 onOpenEncounter={(id) => Container.get(AppRouter).push(`/main/encounter/${id}`)}
                 isSetupNeeded={setupBannerVisible && !isDownloading}
                 downloadLabel={

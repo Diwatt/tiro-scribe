@@ -1,9 +1,8 @@
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Encounter } from '@/Entity';
 import { EncounterNotFound } from '@/Exception';
-import { PipelineLifecycle, EncounterProcessingStatus, EncounterProcessingStatusKind } from '@/Pipeline';
+import { EncounterProcessingStatus, PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterScreenSnapshot } from './EncounterScreenSnapshot';
@@ -68,8 +67,9 @@ export class EncounterScreenState {
             // row: the asr step writes it segment by segment.
             const queueItems = await this.queueItemRepository.findByEncounter(uuid);
             const queueStatus = EncounterProcessingStatus.fromQueueItems(queueItems).kind;
+            const rank = await this.encounterRepository.getRankForPatient(encounter);
 
-            this.snapshot$.set(new EncounterScreenSnapshot(encounter, speechTurns, queueStatus));
+            this.snapshot$.set(new EncounterScreenSnapshot(encounter, speechTurns, queueStatus, rank));
             this.logger.debug('[EncounterScreenState] loaded', {
                 uuid,
                 nbSpeechTurns: speechTurns.length,

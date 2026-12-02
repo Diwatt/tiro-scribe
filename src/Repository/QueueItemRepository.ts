@@ -84,9 +84,9 @@ export class QueueItemRepository extends AbstractRepository<QueueItem> {
             );
     }
 
-    /** Claims left Running by a killed process go back to Pending without
+    /** Reservations left Running by a killed process go back to Pending without
      * consuming a retry: the work was never proven done or failed. */
-    public async resetOrphanClaims(): Promise<number> {
+    public async resetOrphanReservations(): Promise<number> {
         const orphans = await this.find({ status: QueueItemStatus.Running });
         for (const item of orphans) {
             item.setStatus(QueueItemStatus.Pending);

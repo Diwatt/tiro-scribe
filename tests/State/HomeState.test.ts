@@ -1,6 +1,6 @@
 /**
- * HomeState tests: the waiting-encounters count is read from the queue
- * repository, at construction and on every lifecycle processing-finished event.
+ * HomeState tests: the recent list and the free disk space are read at
+ * construction and on every lifecycle processing-finished event.
  */
 
 import type { MikroORM } from '@mikro-orm/sql';
@@ -12,11 +12,6 @@ import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
 import { ENTITY_CLASSES, SpeechTurn, Transcription } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
-import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import { StepKey } from '@/Entity/StepKey';
-import { CursorUnit } from '@/Entity/CursorUnit';
 import { Therapist } from '@/Entity/Therapist';
 import { ActiveModelDownloads } from '@/InferenceModel/Installation/ActiveModelDownloads';
 import { DownloadNetworkPolicy } from '@/InferenceModel/Installation/DownloadNetworkPolicy';
@@ -27,16 +22,16 @@ import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload'
 import { ConnectionKind, type NetworkStateReader } from '@/InferenceModel/Installation/NetworkStateReader';
 import { PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
 import { Localization } from '@/Localization';
+import type { DiskSpace } from '@/Service/DiskSpace';
 import { HomeState } from '@/State/HomeState';
 import { createTestOrm } from '../helpers/mikroOrm';
 
 dayjs.extend(utc);
 
 // HomeState constructs a WifiVerifier: the two expo ESM modules stay outside
-// these tests, which exercise only the waiting count.
+// these tests, which exercise only the home reads and the download gate.
 jest.mock(
     'expo-network',
     () => ({
@@ -56,7 +51,7 @@ const makeLogger = (): AppLogger =>
 
 describe('HomeState', () => {
     let orm: InstanceType<typeof MikroORM>;
-    let queueItemRepository: QueueItemRepository;
+    let availableBytes: jest.Mock<number, []>;
     let encounterRepository: EncounterRepository;
     let processingListener: ((nbJobs: number) => void) | null;
     let homeState: HomeState;
@@ -85,7 +80,7 @@ describe('HomeState', () => {
             }),
         } as unknown as Downloader);
 
-    const buildState = (installer: Installer = {} as Installer): void => {
+    const buildState = (installer: Installer = {} as Installer, appRouter: AppRouter = {} as AppRouter): void => {
         const lifecycle = {
             onProcessingFinished: jest.fn((listener: (nbJobs: number) => void): (() => void) => {
                 processingListener = listener;
@@ -95,13 +90,13 @@ describe('HomeState', () => {
         } as unknown as PipelineLifecycle;
         homeState = new HomeState(
             makeLogger(),
-            {} as AppRouter,
+            appRouter,
             installer,
             policy,
-            queueItemRepository,
             encounterRepository,
             new EncounterScreenDisplay(new Localization()),
             lifecycle,
+            { getAvailableBytes: availableBytes } as unknown as DiskSpace,
         );
     };
 
@@ -131,22 +126,9 @@ describe('HomeState', () => {
         }
     };
 
-    const seedOnePendingEncounter = async (): Promise<QueueItem> => {
-        const em = orm.em;
-        const therapist = new Therapist({});
-        const encounter = new Encounter({ encryptedAudioPaths: ['/audio/a.dat'], therapistId: therapist.uuid, languageTag: 'fr' });
-        const item = QueueItem.createForStep(encounter.uuid, '/audio/a.dat', StepKey.Vad, CursorUnit.Ms, ExecutionMode.Background);
-        await em.persist(therapist);
-        await em.persist(encounter);
-        await em.persist(item);
-        await em.flush();
-
-        return item;
-    };
-
     beforeEach(async () => {
         orm = await createTestOrm(ENTITY_CLASSES);
-        queueItemRepository = orm.em.getRepository(QueueItem) as unknown as QueueItemRepository;
+        availableBytes = jest.fn((): number => 41_000_000_000);
         encounterRepository = orm.em.getRepository(Encounter) as unknown as EncounterRepository;
         processingListener = null;
         connectionKind = ConnectionKind.Unmetered;
@@ -160,28 +142,38 @@ describe('HomeState', () => {
         await orm.close(true);
     });
 
-    it('counts the waiting encounters at construction', async () => {
-        await seedOnePendingEncounter();
-
+    it('reads the free disk space at construction', async () => {
         buildState();
-        await tick();
 
-        expect(homeState.nbWaitingEncounters.get()).toBe(1);
+        expect(homeState.availableDiskBytes.get()).toBe(41_000_000_000);
     });
 
-    it('refreshes the count when a processing pass finishes', async () => {
-        const item = await seedOnePendingEncounter();
+    it('rereads the free disk space when a processing pass finishes', async () => {
+        buildState();
+        availableBytes.mockReturnValue(39_000_000_000);
+
+        processingListener?.(0);
+
+        expect(homeState.availableDiskBytes.get()).toBe(39_000_000_000);
+    });
+
+    it('keeps the free disk space unknown when the platform cannot answer', async () => {
+        availableBytes.mockImplementation((): number => {
+            throw new Error('storage unavailable');
+        });
 
         buildState();
-        await tick();
-        expect(homeState.nbWaitingEncounters.get()).toBe(1);
 
-        item.setStatus(QueueItemStatus.Completed);
-        await orm.em.flush();
-        processingListener?.(0);
-        await tick();
+        expect(homeState.availableDiskBytes.get()).toBeNull();
+    });
 
-        expect(homeState.nbWaitingEncounters.get()).toBe(0);
+    it('opens the transcription queue', () => {
+        const push = jest.fn();
+        buildState({} as Installer, { push } as unknown as AppRouter);
+
+        homeState.openQueue();
+
+        expect(push).toHaveBeenCalledWith(HomeState.QUEUE_PATH);
     });
 
     it('lists the persisted encounters newest first with their transcript excerpt', async () => {

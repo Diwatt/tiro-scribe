@@ -1,12 +1,13 @@
 import { Check, X } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PillButton, RoundIconButton, SegmentedControl, SwitchRow, Tag } from '@/Components/Kit';
+import { PillButton, RoundIconButton, SegmentedControl, SwitchRow, Tag, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import type { PatientSummary } from '@/Screen/Display';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
+import { SubjectColor } from '@/theme/SubjectColor';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
 
@@ -36,35 +37,39 @@ export function PreEncounterSheet(props: Props): React.JSX.Element {
                     <Text style={[TypeScale.TITLE, STYLES.title]}>{LL.preEncounter.title()}</Text>
                     <RoundIconButton icon={X} label={LL.shell.close()} onPress={props.onClose} />
                 </View>
-                <Text style={STYLES.label}>{LL.preEncounter.who()}</Text>
-                <SegmentedControl
-                    label={LL.preEncounter.who()}
-                    options={[LL.preEncounter.auto(), LL.preEncounter.manual()]}
-                    selectedIndex={props.isManual ? 1 : 0}
-                    onChange={(index) => props.onModeChange?.(index === 1)}
-                />
-                {props.isManual && props.patient ? (
-                    <View style={STYLES.recap}>
-                        <View style={STYLES.patientRow}>
-                            <Text style={STYLES.avatar}>{props.patient.getInitial()}</Text>
-                            <View style={STYLES.flex}>
-                                <Text style={STYLES.patientName}>{props.patient.name}</Text>
-                                <Text style={STYLES.muted}>{props.patient.lastSeen}</Text>
+                <View style={STYLES.who}>
+                    <Text style={STYLES.label}>{LL.preEncounter.who()}</Text>
+                    <SegmentedControl
+                        label={LL.preEncounter.who()}
+                        options={[LL.preEncounter.auto(), LL.preEncounter.manual()]}
+                        selectedIndex={props.isManual ? 1 : 0}
+                        onChange={(index) => props.onModeChange?.(index === 1)}
+                    />
+                    {props.isManual && props.patient ? (
+                        <View style={STYLES.recap}>
+                            <View style={STYLES.patientRow}>
+                                <Text style={[STYLES.avatar, SubjectColor.of(props.patient.name).getAvatarStyle()]}>
+                                    {props.patient.getInitial()}
+                                </Text>
+                                <View style={STYLES.flex}>
+                                    <Text style={STYLES.patientName}>{props.patient.name}</Text>
+                                    <Text style={STYLES.caption}>{props.patient.lastSeen}</Text>
+                                </View>
+                                <Text style={STYLES.link} onPress={props.onChangePatient} accessibilityRole="button">
+                                    {LL.preEncounter.change()}
+                                </Text>
                             </View>
-                            <Text style={STYLES.link} onPress={props.onChangePatient} accessibilityRole="button">
-                                {LL.preEncounter.change()}
-                            </Text>
+                            {props.lastSummary ? (
+                                <Text style={STYLES.summary}>
+                                    <Text style={STYLES.strong}>{LL.preEncounter.lastTime()} </Text>
+                                    {props.lastSummary}
+                                </Text>
+                            ) : null}
                         </View>
-                        {props.lastSummary ? (
-                            <Text style={STYLES.summary}>
-                                <Text style={STYLES.strong}>{LL.preEncounter.lastTime()} </Text>
-                                {props.lastSummary}
-                            </Text>
-                        ) : null}
-                    </View>
-                ) : (
-                    <Text style={STYLES.muted}>{LL.preEncounter.autoHint()}</Text>
-                )}
+                    ) : (
+                        <Text style={STYLES.muted}>{LL.preEncounter.autoHint()}</Text>
+                    )}
+                </View>
                 <View style={STYLES.checks}>
                     {props.checks.map((check) => (
                         <Tag key={check} label={check} tone={Tone.Accent} icon={Check} />
@@ -89,13 +94,12 @@ const STYLES = StyleSheet.create({
         height: 36,
         borderRadius: 18,
         overflow: 'hidden',
-        backgroundColor: PaperInk.INK,
-        color: PaperInk.PAPER,
         fontWeight: '700',
         textAlign: 'center',
         lineHeight: 36,
     },
     backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: PaperInk.SCRIM },
+    caption: { fontSize: 13, color: PaperInk.TEXT_MUTED },
     centered: { textAlign: 'center' },
     checks: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     flex: { flex: 1, gap: 1 },
@@ -106,14 +110,15 @@ const STYLES = StyleSheet.create({
     muted: { fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_MUTED },
     recap: {
         gap: 8,
-        padding: 14,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
         borderRadius: 18,
         borderWidth: 1,
         borderColor: PaperInk.LINE,
         backgroundColor: PaperInk.PAPER,
     },
     sheet: {
-        gap: 14,
+        gap: 16,
         paddingHorizontal: 20,
         paddingTop: 10,
         borderTopLeftRadius: Metric.RADIUS_SHEET,
@@ -125,4 +130,5 @@ const STYLES = StyleSheet.create({
     patientRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     summary: { fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_READING },
     title: { fontSize: 26 },
+    who: { gap: 8 },
 });

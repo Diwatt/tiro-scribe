@@ -1,6 +1,6 @@
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { PillButton, ScreenFrame, TiroMark } from '@/Components/Kit';
+import { StyleSheet, View } from 'react-native';
+import { PillButton, ScreenFrame, Text, TiroMark } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
@@ -30,28 +30,33 @@ export function WelcomeScreen({ onStart, onRestore }: Props): React.JSX.Element 
                 </>
             }
         >
-            <View style={STYLES.tile}>
-                <TiroMark size={58} />
-            </View>
-            <Text style={[TypeScale.LARGE_TITLE, STYLES.title]} accessibilityRole="header">
-                {LL.welcome.title()}
-            </Text>
-            {promises.map(([title, body], index) => (
-                <View key={title} style={STYLES.promise}>
-                    <View style={STYLES.number}>
-                        <Text style={STYLES.numberText}>{index + 1}</Text>
-                    </View>
-                    <View style={STYLES.texts}>
-                        <Text style={TypeScale.HEADLINE}>{title}</Text>
-                        <Text style={TypeScale.SUBHEAD}>{body}</Text>
-                    </View>
+            <View style={STYLES.body}>
+                <View style={STYLES.tile}>
+                    <TiroMark size={58} />
                 </View>
-            ))}
+                <Text style={[TypeScale.LARGE_TITLE, STYLES.title]} accessibilityRole="header">
+                    {LL.welcome.title()}
+                </Text>
+                <View style={STYLES.promises}>
+                    {promises.map(([title, body], index) => (
+                        <View key={title} style={STYLES.promise}>
+                            <View style={STYLES.number}>
+                                <Text style={STYLES.numberText}>{index + 1}</Text>
+                            </View>
+                            <View style={STYLES.texts}>
+                                <Text style={TypeScale.HEADLINE}>{title}</Text>
+                                <Text style={TypeScale.SUBHEAD}>{body}</Text>
+                            </View>
+                        </View>
+                    ))}
+                </View>
+            </View>
         </ScreenFrame>
     );
 }
 
 const STYLES = StyleSheet.create({
+    body: { gap: 28, paddingHorizontal: 8 },
     link: { textAlign: 'center', fontSize: 16, fontWeight: '500', color: PaperInk.ACCENT, paddingVertical: 12 },
     number: {
         width: 40,
@@ -61,11 +66,11 @@ const STYLES = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    numberText: { fontSize: 15, fontWeight: '700', color: PaperInk.ACCENT_DEEP },
+    numberText: { fontSize: 15, fontWeight: '700', color: PaperInk.INK },
     promise: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
+    promises: { gap: 18 },
     texts: { flex: 1, gap: 3 },
     tile: {
-        marginTop: 36,
         width: 68,
         height: 68,
         borderRadius: 18,
@@ -73,5 +78,5 @@ const STYLES = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    title: { lineHeight: 38, marginBottom: 10 },
+    title: { lineHeight: 37, letterSpacing: -0.7 },
 });

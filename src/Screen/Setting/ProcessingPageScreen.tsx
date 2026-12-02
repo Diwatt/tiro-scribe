@@ -1,13 +1,13 @@
 import { Check } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { GroupedList, LargeTitle, ListRow, NavigationBar, ScreenFrame, SectionLabel, SwitchRow } from '@/Components/Kit';
+import { StyleSheet, View } from 'react-native';
+import { GroupedList, LargeTitle, ListRow, NavigationBar, ScreenFrame, SectionLabel, SwitchRow, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TranscriptionTiming } from './TranscriptionTiming';
 
 interface Props {
-    timing: TranscriptionTiming;
+    timing: TranscriptionTiming | null;
     isSummaryPrepared: boolean;
     isNotifying: boolean;
     onBack?: () => void;
@@ -29,40 +29,45 @@ export function ProcessingPageScreen(props: Props): React.JSX.Element {
         <ScreenFrame>
             <NavigationBar backLabel={LL.settingsHome.title()} onBack={props.onBack} />
             <LargeTitle title={LL.settingsHome.processing()} />
-            <SectionLabel label={LL.processingPage.when()} />
-            <GroupedList>
-                {options.map(([timing, title, detail]) => (
-                    <ListRow
-                        key={timing}
-                        title={title}
-                        detail={detail}
-                        trailing={
-                            timing === props.timing ? <Check size={20} color={PaperInk.ACCENT} strokeWidth={2.8} /> : <></>
-                        }
-                        onPress={() => props.onTimingChange?.(timing)}
+            <View style={STYLES.section}>
+                <SectionLabel label={LL.processingPage.when()} />
+                <GroupedList>
+                    {options.map(([timing, title, detail]) => (
+                        <ListRow
+                            key={timing}
+                            title={title}
+                            detail={detail}
+                            trailing={
+                                timing === props.timing ? <Check size={20} color={PaperInk.PROGRESS} strokeWidth={2.8} /> : <></>
+                            }
+                            onPress={() => props.onTimingChange?.(timing)}
+                        />
+                    ))}
+                </GroupedList>
+            </View>
+            <View style={STYLES.section}>
+                <SectionLabel label={LL.processingPage.after()} />
+                <GroupedList>
+                    <SwitchRow
+                        title={LL.processingPage.prepare()}
+                        detail={LL.processingPage.prepareDetail()}
+                        isOn={props.isSummaryPrepared}
+                        onChange={props.onSummaryChange}
                     />
-                ))}
-            </GroupedList>
-            <SectionLabel label={LL.processingPage.after()} />
-            <GroupedList>
-                <SwitchRow
-                    title={LL.processingPage.prepare()}
-                    detail={LL.processingPage.prepareDetail()}
-                    isOn={props.isSummaryPrepared}
-                    onChange={props.onSummaryChange}
-                />
-                <SwitchRow
-                    title={LL.processingPage.notify()}
-                    detail={LL.processingPage.notifyDetail()}
-                    isOn={props.isNotifying}
-                    onChange={props.onNotifyChange}
-                />
-            </GroupedList>
-            <Text style={STYLES.footnote}>{LL.processingPage.footnote()}</Text>
+                    <SwitchRow
+                        title={LL.processingPage.notify()}
+                        detail={LL.processingPage.notifyDetail()}
+                        isOn={props.isNotifying}
+                        onChange={props.onNotifyChange}
+                    />
+                </GroupedList>
+                <Text style={STYLES.footnote}>{LL.processingPage.footnote()}</Text>
+            </View>
         </ScreenFrame>
     );
 }
 
 const STYLES = StyleSheet.create({
-    footnote: { fontSize: 13, lineHeight: 18, color: PaperInk.TEXT_MUTED, paddingHorizontal: 8 },
+    footnote: { fontSize: 13, lineHeight: 19, color: PaperInk.TEXT_MUTED, paddingHorizontal: 16 },
+    section: { gap: 8 },
 });

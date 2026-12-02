@@ -1,0 +1,91 @@
+import { Container } from '@/Core/Container';
+import type { TranslationFunctions } from '@/Localization';
+import { Localization } from '@/Localization';
+import type { StorageFootprint } from '@/Service/StorageFootprint';
+import { PaperInk } from '@/theme/PaperInk';
+import { DecimalLabel } from './DecimalLabel';
+import { PracticeLanguage, type PracticeLanguageCode } from './PracticeLanguage';
+import { StorageShare } from './StorageShare';
+
+/**
+ * SettingsDisplay - the settings wording: therapist initials and profile line,
+ * the configured unlock method, and disk sizes in the locale's units.
+ */
+export class SettingsDisplay {
+    /** Decimal units, as the phone's own storage screen counts them. */
+    public static readonly BYTES_PER_MEGABYTE = 1_000_000;
+    public static readonly MAX_INITIALS = 2;
+    public static readonly MEGABYTES_PER_GIGABYTE = 1_000;
+    public static readonly PROFILE_DETAIL_SEPARATOR = ' · ';
+
+    public constructor(private readonly localization: Localization) {}
+
+    public getInitialsOf(name: string | null): string {
+        const words = (name ?? '').trim().split(/\s+/).filter((word) => word.length > 0);
+
+        return words
+            .slice(0, SettingsDisplay.MAX_INITIALS)
+            .map((word) => word.charAt(0).toUpperCase())
+            .join('');
+    }
+
+    /** The language's name in the app locale; an undeclared tag reads as itself. */
+    public getLanguageLabelOf(languageTag: string): string {
+        if (!SettingsDisplay.isPracticeLanguage(languageTag)) {
+            return languageTag;
+        }
+
+        return this.translationFunctions().languageName[languageTag]();
+    }
+
+    public getProfileDetailOf(email: string, languageTag: string): string {
+        return [email, this.getLanguageLabelOf(languageTag)]
+            .filter((part) => part.length > 0)
+            .join(SettingsDisplay.PROFILE_DETAIL_SEPARATOR);
+    }
+
+    public getSecurityLabelOf(hasBiometry: boolean): string {
+        const settingsHome = this.translationFunctions().settingsHome;
+
+        return hasBiometry ? settingsHome.securityPasswordAndBiometry() : settingsHome.securityPassword();
+    }
+
+    /** The usage bar's slices: models, encrypted audio awaiting its final pass, then the database. */
+    public getSharesOf(storageFootprint: StorageFootprint): StorageShare[] {
+        const storagePage = this.translationFunctions().storagePage;
+
+        return [
+            this.toShare(storagePage.models(), storageFootprint.modelBytes, PaperInk.ACCENT),
+            this.toShare(storagePage.pending(), storageFootprint.audioBytes, PaperInk.OCHRE),
+            this.toShare(storagePage.transcripts(), storageFootprint.databaseBytes, PaperInk.PROGRESS),
+        ];
+    }
+
+    /** Megabytes below one gigabyte, gigabytes with one decimal above. */
+    public getSizeLabelOf(bytes: number): string {
+        const settingsHome = this.translationFunctions().settingsHome;
+        const locale = this.localization.getLocale();
+        const megabytes = bytes / SettingsDisplay.BYTES_PER_MEGABYTE;
+        if (megabytes < SettingsDisplay.MEGABYTES_PER_GIGABYTE) {
+            return settingsHome.sizeMegabytes({ size: DecimalLabel.format(megabytes, locale) });
+        }
+
+        return settingsHome.sizeGigabytes({
+            size: DecimalLabel.format(megabytes / SettingsDisplay.MEGABYTES_PER_GIGABYTE, locale, 1),
+        });
+    }
+
+    private static isPracticeLanguage(languageTag: string): languageTag is PracticeLanguageCode {
+        return (PracticeLanguage.CODES as readonly string[]).includes(languageTag);
+    }
+
+    private toShare(label: string, bytes: number, color: string): StorageShare {
+        return new StorageShare(label, this.getSizeLabelOf(bytes), bytes / SettingsDisplay.BYTES_PER_MEGABYTE, color);
+    }
+
+    private translationFunctions(): TranslationFunctions {
+        return this.localization.getTranslationFunctions(this.localization.getLocale());
+    }
+}
+
+Container.register(SettingsDisplay, () => new SettingsDisplay(Container.get(Localization)));

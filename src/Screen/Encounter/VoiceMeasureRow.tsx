@@ -1,6 +1,6 @@
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { LevelDots, MeasureBar, RecentMark, RecentStrip } from '@/Components/Kit';
+import { StyleSheet, View } from 'react-native';
+import { LevelDots, MeasureBar, RecentMark, RecentStrip, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { DecimalLabel, HabitStatus, MeasureTrendKind, type VoiceMeasure } from '@/Screen/Display';
 import { PaperInk } from '@/theme/PaperInk';
@@ -99,7 +99,7 @@ const STYLES = StyleSheet.create({
         borderColor: PaperInk.LINE,
         backgroundColor: PaperInk.CARD,
     },
-    rowOut: { borderColor: PaperInk.OCHRE_SOFT, backgroundColor: PaperInk.OCHRE_WASH },
+    rowOut: { borderColor: PaperInk.OCHRE_LINE, backgroundColor: PaperInk.OCHRE_WASH },
     trend: { fontSize: 11, lineHeight: 14, color: PaperInk.OCHRE_INK },
     unit: { fontSize: 11, fontWeight: '500', color: PaperInk.TEXT_MUTED },
     value: { fontSize: 17, fontWeight: '700', color: PaperInk.TEXT, fontVariant: ['tabular-nums'] },

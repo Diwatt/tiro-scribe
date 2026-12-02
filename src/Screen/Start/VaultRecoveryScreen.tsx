@@ -1,8 +1,8 @@
 import { observer } from '@legendapp/state/react';
 import { CircleAlert, Vault } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Notice, PillButton, ScreenFrame, TiroMark } from '@/Components/Kit';
+import { StyleSheet, View } from 'react-native';
+import { ButtonKind, Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
@@ -31,6 +31,7 @@ export const VaultRecoveryScreen = observer(function VaultRecoveryScreen(): Reac
             />
             <PillButton
                 label={LL.vaultRecovery.confirmCancel()}
+                kind={ButtonKind.Tonal}
                 onPress={() => recovery.cancelReset()}
                 isDisabled={recovery.isBusy.get()}
             />
@@ -64,6 +65,7 @@ export const VaultRecoveryScreen = observer(function VaultRecoveryScreen(): Reac
 const STYLES = StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 16 },
     centered: { textAlign: 'center' },
+    confirmStack: { gap: 10 },
     icon: { marginTop: 8 },
     tile: {
         width: 96,
@@ -74,5 +76,4 @@ const STYLES = StyleSheet.create({
         justifyContent: 'center',
         marginBottom: 8,
     },
-    confirmStack: { gap: 10 },
 });

@@ -189,6 +189,44 @@ describe('UnlockState', () => {
             expect(mockRouter.replace).toHaveBeenCalledWith('/vault-inaccessible');
         });
 
+        it('routes to the requested post-unlock route instead of the startup route', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            unlockState.postUnlockRoute.set('/dev-console');
+
+            await unlockState.unlock();
+
+            expect(mockRouter.replace).toHaveBeenCalledWith('/dev-console');
+            expect(mockRouter.replace).not.toHaveBeenCalledWith('/main');
+        });
+
+        it('consumes the requested post-unlock route once: a later unlock routes normally', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            // a prior suite step left run()/state on another scenario: re-arm both
+            mockOrchestrator.stateObservable.get = jest.fn(() => StartupState.Ready);
+            mockOrchestrator.run = jest.fn().mockResolvedValue(undefined);
+            unlockState.postUnlockRoute.set('/dev-console');
+            await unlockState.unlock();
+
+            await unlockState.unlock();
+
+            expect(mockRouter.replace).toHaveBeenLastCalledWith('/main');
+            expect(unlockState.postUnlockRoute.get()).toBeNull();
+        });
+
+        it('clears the requested post-unlock route when the recovery is opened', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            (Database.initialize as jest.Mock).mockRejectedValueOnce(new Error('file is not a database'));
+            unlockState.postUnlockRoute.set('/dev-console');
+            await unlockState.unlock();
+
+            unlockState.openVaultRecovery();
+
+            expect(unlockState.postUnlockRoute.get()).toBeNull();
+        });
+
         it('toggles isBusy while unlocking', async () => {
             let resolveRun!: () => void;
             const runPromise = new Promise<void>((resolve) => {
@@ -221,6 +259,14 @@ describe('UnlockState', () => {
             expect(unlockState.error.get()).toBeUndefined();
             expect(unlockState.isRecoveryOffered.get()).toBe(false);
             expect(unlockState.technicalMessage.get()).toBe('');
+        });
+
+        it('clears the requested post-unlock route', () => {
+            unlockState.postUnlockRoute.set('/dev-console');
+
+            unlockState.reset();
+
+            expect(unlockState.postUnlockRoute.get()).toBeNull();
         });
     });
 });

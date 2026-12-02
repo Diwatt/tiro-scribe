@@ -1,6 +1,6 @@
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { CueDivider, PauseMark, TranscriptEntry } from '@/Components/Kit';
+import { StyleSheet, View } from 'react-native';
+import { CueDivider, PauseMark, Text, TranscriptEntry } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import {
     DecimalLabel,

@@ -37,6 +37,17 @@ export class SqlCipherConnection {
         return SqlCipherConnection.getDatabaseFile(databaseName).exists;
     }
 
+    /** Bytes the encrypted database takes on disk, WAL/SHM sidecars included; absent files weigh 0. */
+    public static getDiskSizeOf(databaseName: string): number {
+        const basePath = SqlCipherConnection.getDatabaseFile(databaseName).uri;
+
+        return [basePath, `${basePath}-wal`, `${basePath}-shm`].reduce((total, uri) => {
+            const file = new File(uri);
+
+            return total + (file.exists ? file.size : 0);
+        }, 0);
+    }
+
     /** Deletes the database file and its WAL/SHM sidecars — recovery path only:
      * a stale WAL left behind would corrupt the next database created under the
      * same name. Idempotent: sidecars may simply not exist. */

@@ -1,7 +1,7 @@
-import { Database, Info, Lock, Mic, User, Zap } from 'lucide-react-native';
+import { ChevronRight, Database, Info, Lock, Mic, User, Zap } from 'lucide-react-native';
 import type React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { GroupedList, IconTile, LargeTitle, ListRow, ScreenFrame } from '@/Components/Kit';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { GroupedList, IconTile, LargeTitle, ListRow, ScreenFrame, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
@@ -33,18 +33,19 @@ export function SettingsHomeScreen(props: Props): React.JSX.Element {
                 {props.initials ? (
                     <Text style={STYLES.initials}>{props.initials}</Text>
                 ) : (
-                    <IconTile icon={User} size={52} isRound />
+                    <IconTile icon={User} tone={Tone.You} size={52} isRound />
                 )}
                 <View style={STYLES.flex}>
                     <Text style={STYLES.profileTitle}>{LL.settingsHome.profile()}</Text>
                     <Text style={STYLES.profileDetail}>{props.profileDetail}</Text>
                 </View>
+                <ChevronRight size={16} color={PaperInk.LINE_STRONG} strokeWidth={2.6} />
             </Pressable>
             <GroupedList>
                 <ListRow
                     title={LL.settingsHome.security()}
                     value={props.securityValue}
-                    leading={<IconTile icon={Lock} />}
+                    leading={<IconTile icon={Lock} tone={Tone.Accent} />}
                     onPress={props.onSecurity}
                 />
                 <ListRow
@@ -69,14 +70,14 @@ export function SettingsHomeScreen(props: Props): React.JSX.Element {
 
 const STYLES = StyleSheet.create({
     flex: { flex: 1, gap: 2 },
-    footer: { fontSize: 13, lineHeight: 18, color: PaperInk.TEXT_MUTED, paddingHorizontal: 8 },
+    footer: { fontSize: 13, lineHeight: 19, color: PaperInk.TEXT_MUTED, paddingHorizontal: 8 },
     initials: {
         width: 52,
         height: 52,
         borderRadius: 26,
         overflow: 'hidden',
-        backgroundColor: PaperInk.INK,
-        color: PaperInk.PAPER,
+        backgroundColor: PaperInk.YOU_SOFT,
+        color: PaperInk.YOU_INK,
         fontSize: 19,
         fontWeight: '700',
         textAlign: 'center',
@@ -86,7 +87,8 @@ const STYLES = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 14,
-        padding: 14,
+        paddingHorizontal: 16,
+        paddingVertical: 14,
         borderRadius: Metric.RADIUS_CARD,
         borderWidth: 1,
         borderColor: PaperInk.LINE,

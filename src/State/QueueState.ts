@@ -21,7 +21,7 @@ import { QueueSnapshot } from './QueueSnapshot';
  * QueueState – ViewModel of the background transcription queue, shared by the
  * home tiles and the queue screen: it reads the encounters whose queue still
  * holds work and their progress from the database, and follows the pipeline
- * activity to know which one the worker processes. A new job claim or a
+ * activity to know which one the worker processes. A new job reservation or a
  * finished pass rereads the queue; no reading ever happens per audio frame.
  */
 export class QueueState {
@@ -65,8 +65,9 @@ export class QueueState {
         }
     }
 
-    /** The running job outlives the gap between two claims: it clears only
-     * once the pass stops (idle or paused), and a new claim rereads the queue. */
+    /** The running job outlives the gap between two reservations: it clears
+     * only once the pass stops (idle or paused), and a new reservation rereads
+     * the queue. */
     private followActivity(snapshot: PipelineActivitySnapshot): void {
         const isPassAlive = snapshot.phase === ActivityPhase.Processing || snapshot.phase === ActivityPhase.Waiting;
         const runningJob = isPassAlive ? (snapshot.currentJob ?? this.runningJob) : null;

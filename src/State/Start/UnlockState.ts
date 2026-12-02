@@ -28,6 +28,11 @@ export class UnlockState extends AbstractState {
     /** The raw failure message, carried to the recovery screen when the user
      * chooses the reset route. Never holds the password. */
     public readonly technicalMessage = observable('');
+    /** Route to replace to after a successful unlock instead of the startup
+     * route: the dev console deep link sets it on a locked vault (a cold
+     * deep link skips the boot gate). Consumed once, never leaks to a later
+     * unlock. */
+    public readonly postUnlockRoute = observable<string | null>(null);
 
     public constructor(
         logger: AppLogger,
@@ -49,6 +54,7 @@ export class UnlockState extends AbstractState {
      * failure detail travels to the recovery screen (the password never
      * travels), the unlock screen stays available for a plain retry. */
     public openVaultRecovery(): void {
+        this.postUnlockRoute.set(null);
         this.vaultRecovery.markBootAsFailed(this.technicalMessage.get());
         this.router.replace('/recovery');
     }
@@ -58,6 +64,7 @@ export class UnlockState extends AbstractState {
         this.password.set('');
         this.isRecoveryOffered.set(false);
         this.technicalMessage.set('');
+        this.postUnlockRoute.set(null);
     }
 
     /** The unlock sequence: every failure mode is caught, classified and shown
@@ -128,8 +135,17 @@ export class UnlockState extends AbstractState {
 
     /** The post-unlock route follows the startup state; Onboarding after an
      * unlock means an existing vault opened without its therapist - an
-     * inconsistent vault goes to /restore, never to a second onboarding. */
+     * inconsistent vault goes to /restore, never to a second onboarding.
+     * A requested route (dev console deep link) wins and is consumed once:
+     * the dev console owns its handling of every startup state. */
     private routeAfterUnlock(): void {
+        const requestedRoute = this.postUnlockRoute.get();
+        if (requestedRoute != null) {
+            this.postUnlockRoute.set(null);
+            this.router.replace(requestedRoute);
+            return;
+        }
+
         const state = this.appStartup.stateObservable.get();
         const route = state === StartupState.Onboarding ? '/restore' : AppStartup.routeFor(state);
         if (route != null) {

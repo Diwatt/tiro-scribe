@@ -7,16 +7,15 @@ import { useLocalSearchParams } from 'expo-router';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Text, useTheme } from 'react-native-paper';
+import { Text } from '@/Components/Kit';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { EncounterScreenDisplay, EncounterTab } from '@/Screen/Display';
 import { EncounterScreen } from '@/Screen/Encounter/EncounterScreen';
 import { EncounterScreenState } from '@/State/EncounterScreenState';
-import type { ExtendedTheme } from '@/theme/AppTheme';
+import { PaperInk } from '@/theme/PaperInk';
 
 function EncounterRoute(): React.JSX.Element {
-    const theme = useTheme<ExtendedTheme>();
     const { id } = useLocalSearchParams<{ id?: string }>();
     const state = Container.get(EncounterScreenState);
     const display = Container.get(EncounterScreenDisplay);
@@ -34,16 +33,16 @@ function EncounterRoute(): React.JSX.Element {
 
     if (snapshot.isLoading) {
         return (
-            <View style={[STYLES.centered, { backgroundColor: theme.colors.background }]}>
-                <ActivityIndicator size="large" color={theme.colors.primary} />
+            <View style={STYLES.centered}>
+                <ActivityIndicator size="large" color={PaperInk.PROGRESS} />
             </View>
         );
     }
 
     if (snapshot.error != null) {
         return (
-            <View style={[STYLES.centered, { backgroundColor: theme.colors.background }]}>
-                <Text variant="bodySmall" style={{ color: theme.colors.error }}>
+            <View style={STYLES.centered}>
+                <Text style={STYLES.failure}>
                     {snapshot.error}
                 </Text>
             </View>
@@ -55,6 +54,7 @@ function EncounterRoute(): React.JSX.Element {
             patientName={display.getPatientName()}
             title={snapshot.encounter === null ? '' : display.getTitleOf(snapshot.encounter.getCreatedAt())}
             duration={display.getDurationOf(snapshot.encounter?.getTotalDuration() ?? 0)}
+            rank={display.getRankOf(snapshot.rank)}
             lines={display.getLinesOf(snapshot.speechTurns)}
             timeline={display.getSpeakerTimelineOf(snapshot.speechTurns, snapshot.encounter?.getTotalDuration() ?? 0)}
             voice={display.getNeutralVoiceOf(snapshot.encounter?.getTotalDuration() ?? 0)}
@@ -71,5 +71,6 @@ function EncounterRoute(): React.JSX.Element {
 export default observer(EncounterRoute);
 
 const STYLES = StyleSheet.create({
-    centered: { alignItems: 'center', flex: 1, justifyContent: 'center' },
+    centered: { alignItems: 'center', backgroundColor: PaperInk.PAPER, flex: 1, justifyContent: 'center' },
+    failure: { color: PaperInk.DANGER_INK, fontSize: 13, marginHorizontal: 24, textAlign: 'center' },
 });

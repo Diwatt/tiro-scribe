@@ -1,4 +1,5 @@
 import { Encounter } from '@/Entity/Encounter';
+import { Patient } from '@/Entity/Patient';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { SpeechTurn } from '@/Entity';
@@ -229,6 +230,49 @@ describe('EncounterRepository findRecent', () => {
     });
 });
 
+describe('EncounterRepository patient lookups', () => {
+    const makeRepositoryWithPatients = async () => {
+        const orm = await createTestOrm([Therapist, Patient, Encounter, Transcription]);
+        const therapist = new Therapist();
+        await orm.em.upsert(therapist);
+        await orm.em.upsert(new Patient({ uuid: 'patient-a' }));
+        await orm.em.upsert(new Patient({ uuid: 'patient-b' }));
+        const repository = new EncounterRepository(orm.em, Encounter);
+        await repository.persist(
+            makeEncounter(therapist.uuid, { uuid: 'enc-a-old', patientId: 'patient-a', createdAt: dayjs.utc('2026-01-01T10:00:00Z') }),
+        );
+        await repository.persist(
+            makeEncounter(therapist.uuid, { uuid: 'enc-a-new', patientId: 'patient-a', createdAt: dayjs.utc('2026-03-01T10:00:00Z') }),
+        );
+        await repository.persist(
+            makeEncounter(therapist.uuid, { uuid: 'enc-b', patientId: 'patient-b', createdAt: dayjs.utc('2026-02-01T10:00:00Z') }),
+        );
+        await repository.persist(
+            makeEncounter(therapist.uuid, { uuid: 'enc-none', createdAt: dayjs.utc('2026-04-01T10:00:00Z') }),
+        );
+
+        return { repository, close: () => orm.close(true) };
+    };
+
+    test('findAttachedToPatient skips the unattached encounters, newest first', async () => {
+        const { repository, close } = await makeRepositoryWithPatients();
+
+        const encounters = await repository.findAttachedToPatient();
+
+        expect(encounters.map((encounter) => encounter.getUuid())).toEqual(['enc-a-new', 'enc-b', 'enc-a-old']);
+        await close();
+    });
+
+    test('findByPatient returns only that patient, newest first', async () => {
+        const { repository, close } = await makeRepositoryWithPatients();
+
+        const encounters = await repository.findByPatient('patient-a');
+
+        expect(encounters.map((encounter) => encounter.getUuid())).toEqual(['enc-a-new', 'enc-a-old']);
+        await close();
+    });
+});
+
 describe('EncounterRepository reassignAllTo', () => {
     const makeRepositoryWithStale = async () => {
         const context = await makeRepository();
@@ -267,6 +311,50 @@ describe('EncounterRepository reassignAllTo', () => {
 
         expect(await em.findOne(Therapist, { uuid: 'therapist-stale' })).toBeNull();
         expect((await repository.findOne('enc-a'))?.getTherapistId()).toBe(therapistUuid);
+        await close();
+    });
+});
+
+describe('EncounterRepository getRankForPatient', () => {
+    const makeRankRepository = async (): Promise<{
+        repository: EncounterRepository;
+        therapistUuid: string;
+        patientUuid: string;
+        close: () => Promise<void>;
+    }> => {
+        const orm = await createTestOrm([Therapist, Patient, Encounter, Transcription]);
+        const therapist = new Therapist();
+        const patient = new Patient();
+        await orm.em.upsert(therapist);
+        await orm.em.upsert(patient);
+
+        return {
+            repository: new EncounterRepository(orm.em, Encounter),
+            therapistUuid: therapist.uuid,
+            patientUuid: patient.uuid,
+            close: () => orm.close(true),
+        };
+    };
+
+    test('counts the patient encounters created up to this one, itself included', async () => {
+        const { repository, therapistUuid, patientUuid, close } = await makeRankRepository();
+        const at = (date: string): Partial<Encounter> => ({ patientId: patientUuid, createdAt: dayjs.utc(date) });
+        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-1', ...at('2026-01-01T10:00:00Z') }));
+        const second = makeEncounter(therapistUuid, { uuid: 'enc-2', ...at('2026-02-01T10:00:00Z') });
+        await repository.persist(second);
+        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-3', ...at('2026-03-01T10:00:00Z') }));
+        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-other', createdAt: dayjs.utc('2026-01-15T10:00:00Z') }));
+
+        expect(await repository.getRankForPatient(second)).toBe(2);
+        await close();
+    });
+
+    test('has no rank while no patient is attached', async () => {
+        const { repository, therapistUuid, close } = await makeRankRepository();
+        const encounter = makeEncounter(therapistUuid, { uuid: 'enc-alone' });
+        await repository.persist(encounter);
+
+        expect(await repository.getRankForPatient(encounter)).toBeNull();
         await close();
     });
 });

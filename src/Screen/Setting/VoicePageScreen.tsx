@@ -1,7 +1,7 @@
 import { Check, CircleAlert, Mic } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { GroupedList, LargeTitle, ListRow, NavigationBar, Notice, PillButton, ProgressBar, ScreenFrame } from '@/Components/Kit';
+import { StyleSheet } from 'react-native';
+import { GroupedList, LargeTitle, ListRow, NavigationBar, Notice, PillButton, ProgressBar, ScreenFrame, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { CalibrationStatus } from '@/State/Onboarding/CalibrationStatus';
 import { PaperInk } from '@/theme/PaperInk';
@@ -23,6 +23,7 @@ export function VoicePageScreen(props: Props): React.JSX.Element {
     const isRecording = props.status === CalibrationStatus.Recording;
     const isWaiting = props.status === CalibrationStatus.Downloading || props.status === CalibrationStatus.Processing;
     const needsPermission = props.status === CalibrationStatus.NeedsPermission;
+    const isDownloading = props.status === CalibrationStatus.Downloading;
 
     return (
         <ScreenFrame>
@@ -33,25 +34,27 @@ export function VoicePageScreen(props: Props): React.JSX.Element {
                 <Notice text={LL.voicePage.done()} icon={Check} tone={Tone.Accent} />
             ) : null}
             {props.error ? <Notice text={props.error} icon={CircleAlert} /> : null}
-            <GroupedList>
-                {needsPermission ? (
-                    <ListRow
-                        title={LL.onboarding.grantPermission()}
-                        detail={LL.onboarding.permissionRequired()}
-                        leading={<Mic size={20} color={PaperInk.ACCENT} />}
-                        onPress={props.onGrantPermission}
-                    />
-                ) : null}
-                {props.status === CalibrationStatus.Downloading ? (
-                    <ListRow
-                        title={LL.download.speakerModel()}
-                        detail={`${Math.round(props.speakerModelProgress)} %`}
-                        trailing={
-                            <ProgressBar progress={props.speakerModelProgress} label={LL.download.speakerModel()} />
-                        }
-                    />
-                ) : null}
-            </GroupedList>
+            {needsPermission || isDownloading ? (
+                <GroupedList>
+                    {needsPermission ? (
+                        <ListRow
+                            title={LL.onboarding.grantPermission()}
+                            detail={LL.onboarding.permissionRequired()}
+                            leading={<Mic size={20} color={PaperInk.ACCENT} />}
+                            onPress={props.onGrantPermission}
+                        />
+                    ) : null}
+                    {isDownloading ? (
+                        <ListRow
+                            title={LL.download.speakerModel()}
+                            detail={`${Math.round(props.speakerModelProgress)} %`}
+                            trailing={
+                                <ProgressBar progress={props.speakerModelProgress} label={LL.download.speakerModel()} />
+                            }
+                        />
+                    ) : null}
+                </GroupedList>
+            ) : null}
             <PillButton
                 label={
                     isRecording
@@ -69,5 +72,5 @@ export function VoicePageScreen(props: Props): React.JSX.Element {
 }
 
 const STYLES = StyleSheet.create({
-    detail: { fontSize: 15, lineHeight: 21, color: PaperInk.TEXT_MUTED, paddingHorizontal: 8, marginBottom: 14 },
+    detail: { fontSize: 15, lineHeight: 21, color: PaperInk.TEXT_MUTED, paddingHorizontal: 4 },
 });

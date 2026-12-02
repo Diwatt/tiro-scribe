@@ -1,10 +1,11 @@
 import { Check, CircleAlert, Copy, Printer } from 'lucide-react-native';
 import type React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ButtonKind, Notice, Panel, PillButton } from '@/Components/Kit';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
+import { TypeScale } from '@/theme/TypeScale';
 import { OnboardingStepFrame } from './OnboardingStepFrame';
 
 interface Props {
@@ -20,7 +21,7 @@ interface Props {
     onContinue?: () => void;
 }
 
-/** Onboarding step 3/4: shows the recovery code; continuing requires confirming it is stored. */
+/** Onboarding recovery step: shows the recovery code; continuing requires confirming it is stored. */
 export function RecoveryKitStepScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
@@ -28,12 +29,14 @@ export function RecoveryKitStepScreen(props: Props): React.JSX.Element {
         <OnboardingStepFrame
             step={props.step}
             total={props.total}
+            gap={18}
             overline={LL.kitStep.step({ current: props.step })}
             title={LL.kitStep.title()}
             subtitle={LL.kitStep.subtitle()}
             footer={<PillButton label={LL.kitStep.continue()} onPress={props.onContinue} isDisabled={!props.isStored} />}
         >
-            <Panel isDark>
+            <Panel isTonal style={STYLES.panel}>
+                <Text style={[TypeScale.OVERLINE, STYLES.codeLabel]}>{LL.kitStep.codeLabel()}</Text>
                 <View style={STYLES.code}>
                     {props.codeGroups.map((group, index) => (
                         <Text key={`${group}-${index}`} style={STYLES.group}>
@@ -44,10 +47,22 @@ export function RecoveryKitStepScreen(props: Props): React.JSX.Element {
             </Panel>
             <View style={STYLES.actions}>
                 <View style={STYLES.action}>
-                    <PillButton label={LL.kitStep.share()} icon={Printer} kind={ButtonKind.Outline} height={48} onPress={props.onPrint} />
+                    <PillButton
+                        label={LL.kitStep.print()}
+                        icon={Printer}
+                        kind={ButtonKind.Outline}
+                        height={52}
+                        onPress={props.onPrint}
+                    />
                 </View>
                 <View style={STYLES.action}>
-                    <PillButton label={props.isCopied ? LL.kitStep.copied() : LL.kitStep.copy()} icon={Copy} kind={ButtonKind.Outline} height={48} onPress={props.onCopy} />
+                    <PillButton
+                        label={props.isCopied ? LL.kitStep.copied() : LL.kitStep.copy()}
+                        icon={Copy}
+                        kind={ButtonKind.Outline}
+                        height={52}
+                        onPress={props.onCopy}
+                    />
                 </View>
             </View>
             <Pressable
@@ -70,17 +85,37 @@ const STYLES = StyleSheet.create({
     action: { flex: 1 },
     actions: { flexDirection: 'row', gap: 10 },
     box: {
-        width: 26,
-        height: 26,
-        borderRadius: 8,
+        width: 24,
+        height: 24,
+        borderRadius: 6,
         borderWidth: 2,
         borderColor: PaperInk.LINE_STRONG,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    boxOn: { backgroundColor: PaperInk.ACCENT, borderColor: PaperInk.ACCENT },
-    check: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 4 },
-    checkText: { flex: 1, fontSize: 16, color: PaperInk.TEXT },
-    code: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, paddingVertical: 8 },
-    group: { fontSize: 22, fontWeight: '600', letterSpacing: 2, color: PaperInk.CARD, fontVariant: ['tabular-nums'] },
+    boxOn: { backgroundColor: PaperInk.PROGRESS, borderColor: PaperInk.PROGRESS },
+    check: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        minHeight: 48,
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        borderRadius: 18,
+        borderWidth: 1,
+        borderColor: PaperInk.LINE,
+        backgroundColor: PaperInk.CARD,
+    },
+    checkText: { flex: 1, fontSize: 15, lineHeight: 21, color: PaperInk.TEXT },
+    code: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
+    codeLabel: { fontSize: 12, letterSpacing: 0.7 },
+    group: {
+        width: '33.333%',
+        fontSize: 19,
+        fontWeight: '500',
+        letterSpacing: 0.8,
+        color: PaperInk.INK,
+        fontVariant: ['tabular-nums'],
+    },
+    panel: { padding: 20, gap: 14, borderRadius: 22 },
 });

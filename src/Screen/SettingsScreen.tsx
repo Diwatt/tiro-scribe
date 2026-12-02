@@ -1,34 +1,37 @@
+import { observer } from '@legendapp/state/react';
 import Constants from 'expo-constants';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import type React from 'react';
-import { useState } from 'react';
+import { useCallback } from 'react';
+import { Container } from '@/Core/Container';
+import { SettingsState } from '@/State/SettingsState';
 import { SettingsHomeScreen } from './Setting/SettingsHomeScreen';
 
-/** Settings tab. Tapping "About" five times opens the developer console. */
-export function SettingsScreen(): React.JSX.Element {
+/** Settings tab, read from the device on every focus. Tapping "About" five times opens the developer console. */
+export const SettingsScreen = observer(function SettingsScreen(): React.JSX.Element {
     const router = useRouter();
-    const [nbAboutTaps, setNbAboutTaps] = useState(0);
-    const requiredTaps = 5;
+    const settings = Container.get(SettingsState);
 
-    const handleAbout = (): void => {
-        const nextNbAboutTaps = nbAboutTaps + 1;
-        setNbAboutTaps(nextNbAboutTaps >= requiredTaps ? 0 : nextNbAboutTaps);
-        if (nextNbAboutTaps >= requiredTaps) {
-            router.push('/dev-console');
-        }
-    };
+    useFocusEffect(
+        useCallback(() => {
+            void settings.load();
+        }, [settings]),
+    );
 
     return (
         <SettingsHomeScreen
-            initials=""
-            profileDetail=""
-            securityValue=""
-            storageValue=""
+            initials={settings.initials.get()}
+            profileDetail={settings.profileDetail.get()}
+            securityValue={settings.securityValue.get()}
+            storageValue={settings.storageValue.get()}
             processingValue=""
             version={Constants.expoConfig?.version ?? ''}
+            onProfile={() => router.push('/main/settings-profile')}
+            onSecurity={() => router.push('/main/settings-security')}
+            onStorage={() => router.push('/main/settings-storage')}
+            onProcessing={() => router.push('/main/settings-processing')}
             onVoice={() => router.push('/main/settings-voice')}
-            onAbout={handleAbout}
+            onAbout={() => settings.registerAboutTap()}
         />
     );
-}
-
+});

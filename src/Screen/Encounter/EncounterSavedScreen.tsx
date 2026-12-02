@@ -1,8 +1,8 @@
 import { Check, Plug } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ButtonKind, PillButton } from '@/Components/Kit';
+import { ButtonKind, PillButton, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
@@ -59,7 +59,7 @@ const STYLES = StyleSheet.create({
         paddingHorizontal: 14,
         paddingVertical: 8,
         borderRadius: 18,
-        backgroundColor: 'rgba(143,217,194,0.12)',
+        backgroundColor: 'rgba(221,235,229,0.12)',
     },
     badgeText: { fontSize: 13, fontWeight: '600', color: PaperInk.ACCENT_ON_DARK },
     body: { maxWidth: 280, textAlign: 'center', fontSize: 15, lineHeight: 21, color: PaperInk.NIGHT_TEXT_MUTED },
@@ -80,9 +80,9 @@ const STYLES = StyleSheet.create({
     footer: { alignItems: 'center', gap: 18 },
     range: { fontSize: 13, color: PaperInk.NIGHT_TEXT_MUTED, marginTop: 6 },
     ring: { position: 'absolute', borderRadius: 999 },
-    ringInner: { width: 156, height: 156, backgroundColor: 'rgba(143,217,194,0.07)' },
-    ringMiddle: { width: 208, height: 208, borderWidth: 1, borderColor: 'rgba(143,217,194,0.18)' },
-    ringOuter: { width: 260, height: 260, borderWidth: 1, borderColor: 'rgba(143,217,194,0.10)' },
+    ringInner: { width: 156, height: 156, backgroundColor: 'rgba(221,235,229,0.07)' },
+    ringMiddle: { width: 208, height: 208, borderWidth: 1, borderColor: 'rgba(221,235,229,0.18)' },
+    ringOuter: { width: 260, height: 260, borderWidth: 1, borderColor: 'rgba(221,235,229,0.10)' },
     rings: { width: 260, height: 260, alignItems: 'center', justifyContent: 'center' },
     root: { flex: 1, paddingHorizontal: 24, backgroundColor: PaperInk.NIGHT },
 });
