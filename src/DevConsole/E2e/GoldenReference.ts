@@ -9,7 +9,7 @@ type GoldenReferencePayload = z.infer<typeof GoldenReference.SCHEMA>;
 
 /**
  * Expected segment bounds of the golden run, read from the JSON pushed by
- * scripts/PushGolden.ts. Bounds are bit-exact on every platform; the transcript
+ * scripts/E2e/PushGolden.ts. Bounds are bit-exact on every platform; the transcript
  * words live in the per-platform text golden (GoldenText) and the quality guard
  * scores against the human truth (HumanTruth).
  */

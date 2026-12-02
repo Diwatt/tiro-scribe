@@ -33,10 +33,15 @@ import { TherapistEnrollmentState } from './TherapistEnrollmentState';
 export class TwoVoiceDiarizationState {
     public static readonly PLAYBACK_SPEED = 10;
     public static readonly DEFAULT_WAV_FILE_NAME = 'podcast_16k.wav';
+    /** The pure-therapist window of the fixture (SPEAKER_00 only in the
+     * pyannote ground truth, 02/12): an enrollment there clears the naming
+     * margin 0.08 (0.1088) where the mixed 97000-118000 window sat at 0.0044. */
+    public static readonly BENCH_ENROLLMENT_START_MS = '472200';
+    public static readonly BENCH_ENROLLMENT_END_MS = '489260';
 
     public readonly state$ = observable(new BenchCheckSnapshot(TwoVoiceDiarizationState.createPendingChecks()));
-    public readonly enrollmentStartMs = observable('0');
-    public readonly enrollmentEndMs = observable('0');
+    public readonly enrollmentStartMs = observable(TwoVoiceDiarizationState.BENCH_ENROLLMENT_START_MS);
+    public readonly enrollmentEndMs = observable(TwoVoiceDiarizationState.BENCH_ENROLLMENT_END_MS);
 
     private latestAttributionWallMs = 0;
 
