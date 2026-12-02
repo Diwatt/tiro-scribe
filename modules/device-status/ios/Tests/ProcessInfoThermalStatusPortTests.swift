@@ -56,6 +56,17 @@ class ProcessInfoThermalStatusPortTests: XCTestCase {
     XCTAssertEqual(1, second.count)
   }
 
+  func testRemoveRawStatusListenersDetachesEveryListenerAndStopsThePoller() {
+    var received: [Int] = []
+    port.addRawStatusListener { rawStatus in received.append(rawStatus) }
+
+    port.removeRawStatusListeners()
+
+    XCTAssertNil(timer.setIntervalMs, "the poller stops with the listeners: no tick survives the teardown")
+    timer.fireTick()
+    XCTAssertTrue(received.isEmpty)
+  }
+
   func testStartSetsTheIsomorphicPollInterval() {
     XCTAssertEqual(ThermalStatusPoller.POLL_INTERVAL_MS, timer.setIntervalMs)
   }

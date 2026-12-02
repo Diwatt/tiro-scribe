@@ -97,5 +97,7 @@ class ThermalHeadroomReaderTest {
     }
 
     override fun addRawStatusListener(listener: (Int) -> Unit) = Unit
+
+    override fun removeRawStatusListeners() = Unit
   }
 }

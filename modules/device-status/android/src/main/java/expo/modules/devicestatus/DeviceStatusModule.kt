@@ -13,7 +13,8 @@ import expo.modules.kotlin.modules.ModuleDefinition
  * - getLevel: port.currentRawStatus through ThermalLevelMapper
  * - getHeadroom: ThermalHeadroomReader.read (0 = cool, 1.0 = SEVERE threshold,
  *   null = unknown -> estimated TypeScript-side)
- * - getMemory: memory port (availableBytes, totalBytes, isLowRamDevice)
+ * - getMemory: memory port (availableBytes, totalBytes, isLowRamDevice,
+ *   isUnderMemoryPressure)
  * - onThermalStatusLevelChanged {level}: raw status changes through
  *   ThermalLevelMapper + ThermalLevelChangeTracker (identical behavior and
  *   tests on both sides)
@@ -46,6 +47,10 @@ class DeviceStatusModule(
                 start()
             }
 
+            OnDestroy {
+                stop()
+            }
+
             AsyncFunction("getLevel") {
                 currentLevel()
             }
@@ -59,12 +64,21 @@ class DeviceStatusModule(
             }
         }
 
-    private fun start() {
+    // INTERNAL: test seam - Expo drives them through OnCreate/OnDestroy, the
+    // unit tests call them directly against a recording port.
+    internal fun start() {
         val createdPort = portFactory(context)
         port = createdPort
         headroomReader = headroomReaderFactory(createdPort)
         memoryPort = memoryPortFactory(context)
         createdPort.addRawStatusListener { rawStatus -> onRawStatusChanged(rawStatus) }
+    }
+
+    internal fun stop() {
+        port?.removeRawStatusListeners()
+        port = null
+        headroomReader = null
+        memoryPort = null
     }
 
     private fun currentLevel(): Int {
@@ -82,10 +96,17 @@ class DeviceStatusModule(
             "availableBytes" to port.currentAvailableBytes(),
             "totalBytes" to port.currentTotalBytes(),
             "isLowRamDevice" to port.isLowRamDevice(),
+            "isUnderMemoryPressure" to port.isUnderMemoryPressure(),
         )
     }
 
     private fun onRawStatusChanged(rawStatus: Int) {
+        // SAFETY: a platform listener can fire while the Expo context is
+        // already torn down (empty module registry) - the detached port is the
+        // emission guard.
+        if (port == null) {
+            return
+        }
         val level = ThermalLevelMapper.map(rawStatus)
         if (changeTracker.isNewLevel(level)) {
             sendEvent(LEVEL_CHANGED_EVENT, mapOf("level" to level))

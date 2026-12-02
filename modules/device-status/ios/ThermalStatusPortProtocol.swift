@@ -13,6 +13,9 @@ import Foundation
  *   live for the module's lifetime (both platform sources outlive the app).
  *   IOS SPECIFICITY: thermalState is pull-only, so the port emulates the push
  *   by polling internally through ThermalStatusPoller.
+ * - removeRawStatusListeners: detaches every listener and stops the poller -
+ *   the module calls it at teardown, because a late callback would hit an
+ *   already destroyed Expo module registry.
  */
 protocol ThermalStatusPortProtocol {
     func currentRawStatus() -> Int
@@ -20,4 +23,6 @@ protocol ThermalStatusPortProtocol {
     func currentRawHeadroom() -> Double
 
     func addRawStatusListener(_ listener: @escaping (Int) -> Void)
+
+    func removeRawStatusListeners()
 }

@@ -16,6 +16,7 @@ import android.os.PowerManager
  */
 class PowerManagerThermalStatusPort(context: Context) : ThermalStatusPortInterface {
     private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    private var statusListener: PowerManager.OnThermalStatusChangedListener? = null
 
     override fun currentRawStatus(): Int {
         return powerManager.currentThermalStatus
@@ -30,6 +31,14 @@ class PowerManagerThermalStatusPort(context: Context) : ThermalStatusPortInterfa
     }
 
     override fun addRawStatusListener(listener: (Int) -> Unit) {
-        powerManager.addThermalStatusListener { status -> listener(status) }
+        val systemListener = PowerManager.OnThermalStatusChangedListener { status -> listener(status) }
+        statusListener = systemListener
+        powerManager.addThermalStatusListener(systemListener)
+    }
+
+    override fun removeRawStatusListeners() {
+        val listener = statusListener ?: return
+        powerManager.removeThermalStatusListener(listener)
+        statusListener = null
     }
 }
