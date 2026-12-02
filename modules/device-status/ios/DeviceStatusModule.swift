@@ -9,7 +9,8 @@ import ExpoModulesCore
  * - getLevel: port.currentRawStatus through ThermalLevelMapper
  * - getHeadroom: ThermalHeadroomReader.read (0 = cool, 1.0 = SEVERE threshold,
  *   null = unknown -> estimated TypeScript-side)
- * - getMemory: memory port (availableBytes, totalBytes, isLowRamDevice)
+ * - getMemory: memory port (availableBytes, totalBytes, isLowRamDevice,
+ *   isUnderMemoryPressure)
  * - onThermalStatusLevelChanged {level}: raw status changes through
  *   ThermalLevelMapper + ThermalLevelChangeTracker (identical behavior and
  *   tests on both sides)
@@ -32,6 +33,10 @@ public class DeviceStatusModule: Module {
 
         OnCreate {
             self.start()
+        }
+
+        OnDestroy {
+            self.stop()
         }
 
         AsyncFunction("getLevel") {
@@ -57,6 +62,13 @@ public class DeviceStatusModule: Module {
         }
     }
 
+    private func stop() {
+        port?.removeRawStatusListeners()
+        port = nil
+        headroomReader = nil
+        memoryPort = nil
+    }
+
     private func currentLevel() -> Int {
         return ThermalLevelMapper.map(rawStatus: port?.currentRawStatus() ?? Self.NOMINAL)
     }
@@ -78,10 +90,17 @@ public class DeviceStatusModule: Module {
             "availableBytes": port.currentAvailableBytes(),
             "totalBytes": port.currentTotalBytes(),
             "isLowRamDevice": port.isLowRamDevice(),
+            "isUnderMemoryPressure": port.isUnderMemoryPressure(),
         ]
     }
 
     private func onRawStatusChanged(_ rawStatus: Int) {
+        // SAFETY: a platform callback can fire while the Expo context is
+        // already torn down (empty module registry) - the detached port is
+        // the emission guard.
+        guard port != nil else {
+            return
+        }
         let level = ThermalLevelMapper.map(rawStatus: rawStatus)
         if changeTracker.isNewLevel(level) {
             sendEvent(Self.LEVEL_CHANGED_EVENT, ["level": level])

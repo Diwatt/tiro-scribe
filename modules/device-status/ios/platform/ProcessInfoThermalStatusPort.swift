@@ -29,6 +29,12 @@ class ProcessInfoThermalStatusPort: ThermalStatusPortProtocol {
         rawStatusListeners.append(listener)
     }
 
+    func removeRawStatusListeners() {
+        rawStatusListeners.removeAll()
+        poller?.stop()
+        poller = nil
+    }
+
     private func notifyRawStatus(_ rawStatus: Int) {
         rawStatusListeners.forEach { listener in listener(rawStatus) }
     }
