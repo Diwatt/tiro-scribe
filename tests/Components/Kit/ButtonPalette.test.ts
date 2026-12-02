@@ -20,4 +20,11 @@ describe('ButtonPalette', () => {
         expect(palette.background).toBe(PaperInk.CARD);
         expect(palette.border).toBe(PaperInk.LINE_STRONG);
     });
+
+    it('fills a neutral tonal ground with ink text for tonal buttons', () => {
+        const palette = ButtonPalette.of(ButtonKind.Tonal);
+        expect(palette.background).toBe(PaperInk.ACCENT_SOFT);
+        expect(palette.text).toBe(PaperInk.INK);
+        expect(palette.border).toBe(PaperInk.ACCENT_SOFT);
+    });
 });

@@ -1,7 +1,7 @@
 import type { TextStyle } from 'react-native';
 import { PaperInk } from './PaperInk';
 
-/** iOS-like type scale for the V1 interface (system font, large titles). */
+/** Type scale for the V1 interface (IBM Plex via the Kit Text, large titles). */
 export class TypeScale {
     public static readonly BODY: TextStyle = { fontSize: 16, lineHeight: 22, color: PaperInk.TEXT };
     public static readonly CAPTION: TextStyle = { fontSize: 13, lineHeight: 18, color: PaperInk.TEXT_MUTED };

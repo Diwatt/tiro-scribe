@@ -3,4 +3,5 @@ export enum ButtonKind {
     Light = 'light',
     Outline = 'outline',
     Primary = 'primary',
+    Tonal = 'tonal',
 }

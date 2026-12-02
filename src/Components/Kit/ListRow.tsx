@@ -1,7 +1,8 @@
 import { ChevronRight } from 'lucide-react-native';
 import type React from 'react';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 
@@ -40,7 +41,7 @@ export function ListRow({
             </View>
             {value ? <Text style={STYLES.value}>{value}</Text> : null}
             {trailing}
-            {onPress && !trailing ? <ChevronRight size={16} color={PaperInk.LINE_STRONG} strokeWidth={2.6} /> : null}
+            {onPress && !trailing ? <ChevronRight size={16} color={PaperInk.CHEVRON_SOFT} strokeWidth={2.6} /> : null}
         </View>
     );
 

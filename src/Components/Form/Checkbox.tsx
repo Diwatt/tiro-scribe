@@ -2,7 +2,8 @@ import type React from 'react';
 import { useCallback } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
-import { type StyleProp, StyleSheet, Text, type TextStyle, View } from 'react-native';
+import { type StyleProp, StyleSheet, type TextStyle, View } from 'react-native';
+import { Text } from '@/Components/Kit';
 import { HelperText, Checkbox as PaperCheckbox, useTheme } from 'react-native-paper';
 import type { ExtendedTheme } from '../../theme/AppTheme';
 

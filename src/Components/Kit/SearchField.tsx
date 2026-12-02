@@ -3,6 +3,7 @@ import type React from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
+import { Typeface } from '@/theme/Typeface';
 
 interface Props {
     placeholder: string;
@@ -21,7 +22,7 @@ export function SearchField({ placeholder, value, onChangeText }: Props): React.
                 placeholder={placeholder}
                 placeholderTextColor={PaperInk.TEXT_MUTED}
                 accessibilityLabel={placeholder}
-                style={STYLES.input}
+                style={Typeface.resolve(STYLES.input)}
                 returnKeyType="search"
             />
         </View>

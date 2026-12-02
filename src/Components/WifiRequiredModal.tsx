@@ -1,9 +1,9 @@
 import { observer } from '@legendapp/state/react';
 import { WifiOff } from 'lucide-react-native';
 import type React from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ButtonKind, Notice, PillButton } from '@/Components/Kit';
+import { ButtonKind, Notice, PillButton, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';

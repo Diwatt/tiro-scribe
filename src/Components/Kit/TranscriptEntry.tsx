@@ -1,6 +1,7 @@
 import type React from 'react';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { PaperInk } from '@/theme/PaperInk';
 import { Speaker } from './Speaker';
 
@@ -69,9 +70,9 @@ const STYLES = StyleSheet.create({
     speaker: { fontSize: 13, fontWeight: '700', color: PaperInk.TEXT },
     patientBadge: { backgroundColor: PaperInk.CHIP, color: PaperInk.INK },
     text: { fontSize: 16, lineHeight: 26, color: PaperInk.TEXT_READING, textAlign: 'left' },
-    therapistBadge: { backgroundColor: PaperInk.ACCENT_SOFT, color: PaperInk.ACCENT_DEEP },
+    therapistBadge: { backgroundColor: PaperInk.YOU_SOFT, color: PaperInk.YOU_INK },
     therapistHeader: { flexDirection: 'row-reverse' },
-    therapistSpeaker: { color: PaperInk.ACCENT_DEEP },
+    therapistSpeaker: { color: PaperInk.YOU_INK },
     therapistText: { textAlign: 'right' },
     time: { fontSize: 12, color: PaperInk.TEXT_SOFT, fontVariant: ['tabular-nums'] },
 });
