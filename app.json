@@ -10,6 +10,11 @@
       "**/*"
     ],
     "ios": {
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-dark.png",
+        "tinted": "./assets/icon-tinted.png"
+      },
       "supportsTablet": true,
       "bundleIdentifier": "com.tiroscribe.app",
       "infoPlist": {
@@ -25,7 +30,8 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#F2DCD2"
+        "monochromeImage": "./assets/adaptive-icon-monochrome.png",
+        "backgroundColor": "#DDEBE5"
       }
     },
     "plugins": [
@@ -85,7 +91,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 132,
-          "backgroundColor": "#F5F1EA",
+          "backgroundColor": "#FBFAF8",
           "resizeMode": "contain"
         }
       ]
