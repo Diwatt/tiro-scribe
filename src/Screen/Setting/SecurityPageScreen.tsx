@@ -1,6 +1,7 @@
+import { ChevronRight } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { GroupedList, LargeTitle, ListRow, NavigationBar, ScreenFrame, SectionLabel, SwitchRow } from '@/Components/Kit';
+import { StyleSheet, View } from 'react-native';
+import { GroupedList, LargeTitle, ListRow, NavigationBar, ScreenFrame, SectionLabel, SwitchRow, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 
@@ -23,25 +24,37 @@ export function SecurityPageScreen(props: Props): React.JSX.Element {
         <ScreenFrame>
             <NavigationBar backLabel={LL.settingsHome.title()} onBack={props.onBack} />
             <LargeTitle title={LL.settingsHome.security()} />
-            <SectionLabel label={LL.securityPage.access()} />
-            <GroupedList>
-                <SwitchRow title={LL.securityPage.faceId()} isOn={props.isBiometricOn} onChange={props.onBiometricChange} />
-                <ListRow title={LL.securityPage.autoLock()} value={props.autoLockLabel} onPress={props.onAutoLock} />
-            </GroupedList>
-            <SectionLabel label={LL.securityPage.vault()} />
-            <GroupedList>
-                <ListRow title={LL.securityPage.changePassword()} onPress={props.onChangePassword} />
-                <ListRow
-                    title={LL.securityPage.kit()}
-                    value={props.isKitSaved ? LL.securityPage.kitSaved() : undefined}
-                    onPress={props.onKit}
-                />
-            </GroupedList>
-            <Text style={STYLES.footnote}>{LL.securityPage.footnote()}</Text>
+            <View style={STYLES.section}>
+                <SectionLabel label={LL.securityPage.access()} />
+                <GroupedList>
+                    <SwitchRow title={LL.securityPage.faceId()} isOn={props.isBiometricOn} onChange={props.onBiometricChange} />
+                    <ListRow title={LL.securityPage.autoLock()} value={props.autoLockLabel} onPress={props.onAutoLock} />
+                </GroupedList>
+            </View>
+            <View style={STYLES.section}>
+                <SectionLabel label={LL.securityPage.vault()} />
+                <GroupedList>
+                    <ListRow title={LL.securityPage.changePassword()} onPress={props.onChangePassword} />
+                    <ListRow
+                        title={LL.securityPage.kit()}
+                        trailing={
+                            <View style={STYLES.kitTrailing}>
+                                {props.isKitSaved ? <Text style={STYLES.kitSaved}>{LL.securityPage.kitSaved()}</Text> : null}
+                                <ChevronRight size={16} color={PaperInk.LINE_STRONG} strokeWidth={2.6} />
+                            </View>
+                        }
+                        onPress={props.onKit}
+                    />
+                </GroupedList>
+                <Text style={STYLES.footnote}>{LL.securityPage.footnote()}</Text>
+            </View>
         </ScreenFrame>
     );
 }
 
 const STYLES = StyleSheet.create({
-    footnote: { fontSize: 13, lineHeight: 18, color: PaperInk.TEXT_MUTED, paddingHorizontal: 8 },
+    footnote: { fontSize: 13, lineHeight: 19, color: PaperInk.TEXT_MUTED, paddingHorizontal: 16 },
+    kitSaved: { fontSize: 14, fontWeight: '600', color: PaperInk.INK },
+    kitTrailing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    section: { gap: 8 },
 });

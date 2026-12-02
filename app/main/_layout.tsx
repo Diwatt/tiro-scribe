@@ -24,6 +24,11 @@ export default function MainLayout(): React.JSX.Element {
                 }}
             />
             <Stack.Screen name="settings-voice" />
+            <Stack.Screen name="settings-profile" />
+            <Stack.Screen name="settings-security" />
+            <Stack.Screen name="settings-storage" />
+            <Stack.Screen name="settings-processing" />
+            <Stack.Screen name="patient/[id]" />
         </Stack>
     );
 }

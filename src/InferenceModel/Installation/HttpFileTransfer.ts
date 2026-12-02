@@ -1,4 +1,4 @@
-import { Directory, File } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import type { AppLogger } from '@/Core/AppLogger';
 import { FileEraser } from '@/Core/FileEraser';
 import { InferenceModelDownloaderException } from '@/Exception';
@@ -48,7 +48,9 @@ export class HttpFileTransfer {
                 FileEraser.eraseIfPresent(chunkFile);
                 const isLastAttempt = attempt === HttpFileTransfer.MAX_ATTEMPTS;
                 if (isLastAttempt || !this.isRangeReset(error)) {
-                    throw new InferenceModelDownloaderException(`Download failed: ${HttpFileTransfer.getMessageOf(error)}`);
+                    throw new InferenceModelDownloaderException(
+                        `Download failed: ${HttpFileTransfer.getMessageOf(error)}`,
+                    );
                 }
                 this.logger.warn('[HttpFileTransfer] discarding the part and restarting from zero', {
                     url,

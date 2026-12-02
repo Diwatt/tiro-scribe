@@ -65,7 +65,7 @@ describe('QueueState', () => {
             } as unknown as PipelineLifecycle,
         );
 
-    const claim = (encounterId: string, step: StepKey): void => {
+    const reserve = (encounterId: string, step: StepKey): void => {
         activity.setPhase(ActivityPhase.Processing);
         activity.setCurrentJob(new ActivityJob(encounterId, step, 0));
     };
@@ -96,11 +96,11 @@ describe('QueueState', () => {
         expect(state.snapshot$.get().waiting.map((queued) => queued.encounter.getUuid())).toEqual([ENCOUNTER_A]);
     });
 
-    it('marks the encounter of a claimed job as running', async () => {
+    it('marks the encounter of a reserved job as running', async () => {
         const state = buildState();
         await tick();
 
-        claim(ENCOUNTER_B, StepKey.Asr);
+        reserve(ENCOUNTER_B, StepKey.Asr);
         await tick();
 
         const snapshot = state.snapshot$.get();
@@ -111,7 +111,7 @@ describe('QueueState', () => {
 
     it('keeps the running encounter between two jobs of the same pass', async () => {
         const state = buildState();
-        claim(ENCOUNTER_A, StepKey.Vad);
+        reserve(ENCOUNTER_A, StepKey.Vad);
         await tick();
 
         activity.setCurrentJob(null);
@@ -122,7 +122,7 @@ describe('QueueState', () => {
 
     it('keeps the running encounter while the pass waits inside the budget', async () => {
         const state = buildState();
-        claim(ENCOUNTER_A, StepKey.Vad);
+        reserve(ENCOUNTER_A, StepKey.Vad);
         await tick();
 
         activity.setCurrentJob(null);
@@ -134,7 +134,7 @@ describe('QueueState', () => {
 
     it('clears the running encounter once the pass stops', async () => {
         const state = buildState();
-        claim(ENCOUNTER_A, StepKey.Vad);
+        reserve(ENCOUNTER_A, StepKey.Vad);
         await tick();
 
         activity.setCurrentJob(null);
@@ -146,7 +146,7 @@ describe('QueueState', () => {
 
     it('does not reread the queue when the activity republishes the same job', async () => {
         buildState();
-        claim(ENCOUNTER_A, StepKey.Vad);
+        reserve(ENCOUNTER_A, StepKey.Vad);
         await tick();
         const nbReads = queueItemRepository.findEncounterIdsWithUnfinishedWork.mock.calls.length;
 

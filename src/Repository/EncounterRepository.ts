@@ -136,6 +136,29 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return this.find({}, { orderBy: { createdAt: 'desc' }, limit });
     }
 
+    /** The encounters the diarization attached to a patient, newest first: the patients list groups them. */
+    public async findAttachedToPatient(): Promise<Encounter[]> {
+        return this.find({ patientId: { $ne: null } }, { orderBy: { createdAt: 'desc' } });
+    }
+
+    /** The encounters of one patient, newest first: the patient sheet. */
+    public async findByPatient(patientUuid: string): Promise<Encounter[]> {
+        return this.find({ patientId: patientUuid }, { orderBy: { createdAt: 'desc' } });
+    }
+
+    /** The encounter's rank among its patient's encounters (1 for the first),
+     * counted in creation order; null while no patient is attached. */
+    public async getRankForPatient(encounter: Encounter): Promise<number | null> {
+        const patientId = encounter.getPatientId();
+        if (patientId === null) {
+            return null;
+        }
+        const patientEncounters = await this.find({ patientId });
+        const createdAt = encounter.getCreatedAt().valueOf();
+
+        return patientEncounters.filter((candidate) => candidate.getCreatedAt().valueOf() <= createdAt).length;
+    }
+
     /** Finds the encounter of a recording or creates it as ToProcess: the
      * entry point the pipeline queue needs before any step runs. */
     public async findOrCreateForRecording(encryptedPath: string, therapistId: string): Promise<Encounter> {

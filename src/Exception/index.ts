@@ -22,6 +22,7 @@ export { DownloadNetworkRefusal, ModelDownloadBlockedException } from './ModelDo
 export { ModelUnavailableException } from './ModelUnavailableException';
 export { NoActiveRecordingError, RecordingFilePathNotAvailableError } from './NoActiveRecordingError';
 export { NoActiveSubscriptionError } from './NoActiveSubscriptionError';
+export { PatientNotFoundException } from './PatientNotFoundException';
 export { PipelineException } from './PipelineException';
 export { PitchException } from './PitchException';
 export type { RecordingError } from './RecordingError';

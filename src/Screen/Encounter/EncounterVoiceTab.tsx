@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronRight, CircleSlash } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { BarChart, LineChart, Panel, SectionLabel } from '@/Components/Kit';
+import { StyleSheet, View } from 'react-native';
+import { BarChart, LineChart, Panel, SectionLabel, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import {
     DecimalLabel,
@@ -256,7 +256,7 @@ const STYLES = StyleSheet.create({
     ghostLine: { height: 30, borderRadius: 10, backgroundColor: PaperInk.TRACK },
     ghostText: { color: PaperInk.TEXT_SOFT },
     group: { gap: 6 },
-    jointPanel: { borderColor: PaperInk.OCHRE_SOFT },
+    jointPanel: { borderColor: PaperInk.OCHRE_LINE },
     legend: { gap: 6, paddingHorizontal: 6 },
     quality: {
         flexDirection: 'row',

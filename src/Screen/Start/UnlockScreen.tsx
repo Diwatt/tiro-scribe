@@ -1,7 +1,7 @@
 import { ScanFace } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { PillButton, ScreenFrame, TiroMark } from '@/Components/Kit';
+import { StyleSheet, View } from 'react-native';
+import { PillButton, ScreenFrame, Text, TiroMark } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';

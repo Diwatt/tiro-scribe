@@ -3,8 +3,8 @@ import { observer } from '@legendapp/state/react';
 import { CircleAlert } from 'lucide-react-native';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { Notice, PillButton, ScreenFrame } from '@/Components/Kit';
+import { StyleSheet, TextInput, View } from 'react-native';
+import { Notice, PillButton, ScreenFrame, Text } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { type RestoreFormInput, RestoreSchema } from '@/State/Start';
@@ -13,6 +13,7 @@ import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
+import { Typeface } from '@/theme/Typeface';
 
 interface Props {
     onBack?: () => void;
@@ -64,8 +65,12 @@ export const RestoreScreen = observer(function RestoreScreen({ onBack }: Props):
                 </>
             }
         >
-            <Text style={[TypeScale.TITLE, STYLES.title]}>{LL.restoreVault.title()}</Text>
-            <Text style={[TypeScale.SUBHEAD, STYLES.subtitle]}>{LL.restoreVault.subtitle()}</Text>
+            <View style={STYLES.heading}>
+                <Text style={[TypeScale.TITLE, STYLES.title]} accessibilityRole="header">
+                    {LL.restoreVault.title()}
+                </Text>
+                <Text style={TypeScale.SUBHEAD}>{LL.restoreVault.subtitle()}</Text>
+            </View>
             <View style={STYLES.form}>
                 {fields.map(([label, value, onChange, isSecret], index) => (
                     <View key={label} style={[STYLES.field, index < fields.length - 1 && STYLES.fieldLine]}>
@@ -76,7 +81,7 @@ export const RestoreScreen = observer(function RestoreScreen({ onBack }: Props):
                             secureTextEntry={isSecret}
                             autoCapitalize="none"
                             accessibilityLabel={label}
-                            style={STYLES.input}
+                            style={Typeface.resolve(STYLES.input)}
                         />
                     </View>
                 ))}
@@ -98,8 +103,8 @@ const STYLES = StyleSheet.create({
         borderColor: PaperInk.LINE,
         borderRadius: Metric.RADIUS_CARD,
     },
+    heading: { gap: 6, paddingHorizontal: 4, paddingTop: 52 },
     input: { fontSize: 17, color: PaperInk.TEXT, paddingVertical: 4 },
     link: { textAlign: 'center', fontSize: 16, fontWeight: '500', color: PaperInk.ACCENT, paddingVertical: 12 },
-    subtitle: { textAlign: 'center', paddingHorizontal: 16 },
-    title: { textAlign: 'center', paddingHorizontal: 16 },
+    title: { fontSize: 30, lineHeight: 33, letterSpacing: -0.6 },
 });

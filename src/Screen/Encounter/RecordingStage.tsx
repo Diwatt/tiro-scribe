@@ -1,8 +1,8 @@
 import { Pause, Play } from 'lucide-react-native';
 import type React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SlideToConfirm } from '@/Components/Kit';
+import { SlideToConfirm, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
@@ -82,9 +82,9 @@ const STYLES = StyleSheet.create({
     },
     pauseText: { fontSize: 15, fontWeight: '600', color: PaperInk.NIGHT_TEXT },
     ring: { position: 'absolute', borderRadius: 999 },
-    ringInner: { width: 156, height: 156, backgroundColor: 'rgba(224,80,62,0.08)' },
-    ringMiddle: { width: 208, height: 208, borderWidth: 1, borderColor: 'rgba(224,80,62,0.22)' },
-    ringOuter: { width: 260, height: 260, borderWidth: 1, borderColor: 'rgba(224,80,62,0.14)' },
+    ringInner: { width: 156, height: 156, backgroundColor: 'rgba(217,58,43,0.08)' },
+    ringMiddle: { width: 208, height: 208, borderWidth: 1, borderColor: 'rgba(217,58,43,0.22)' },
+    ringOuter: { width: 260, height: 260, borderWidth: 1, borderColor: 'rgba(217,58,43,0.14)' },
     rings: { width: 260, height: 260, alignItems: 'center', justifyContent: 'center' },
     root: { flex: 1, paddingHorizontal: 24, backgroundColor: PaperInk.NIGHT },
     since: { fontSize: 13, color: PaperInk.NIGHT_TEXT_MUTED, marginTop: 6 },

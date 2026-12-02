@@ -130,6 +130,17 @@ describe('VoiceState', () => {
             expect(voiceState.hasPermission.get()).toBe(false);
         });
 
+        it('checkPermission resolves and keeps hasPermission to false when the check throws', async () => {
+            jest.spyOn(SecureRecorder, 'hasPermission').mockRejectedValue(new Error('microphone unavailable'));
+
+            await expect(voiceState.checkPermission()).resolves.toBeUndefined();
+
+            expect(voiceState.hasPermission.get()).toBe(false);
+            expect(mockLogger.error).toHaveBeenCalledWith('[VoiceState] permission check failed', {
+                error: 'microphone unavailable',
+            });
+        });
+
         it('requestPermission sets hasPermission to true when granted', async () => {
             jest.spyOn(SecureRecorder, 'requestPermission').mockResolvedValue(true);
 

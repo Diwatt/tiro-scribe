@@ -165,6 +165,16 @@ export class ModelArtifactStorage {
         return true;
     }
 
+    /** Bytes every installed model artifact takes on disk; 0 before the first download. */
+    public getTotalSize(): number {
+        const modelsDirectory = new Directory(Paths.document, this.appConfig.artifactStorageDirName);
+        if (!modelsDirectory.exists) {
+            return 0;
+        }
+
+        return modelsDirectory.size ?? 0;
+    }
+
     /**
      * Converts a relative path to an absolute
      * file URI.  The conversion logic lives here so that the expo-file-system

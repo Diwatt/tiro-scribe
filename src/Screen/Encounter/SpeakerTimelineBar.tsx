@@ -1,6 +1,6 @@
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { SectionLabel, Speaker } from '@/Components/Kit';
+import { StyleSheet, View } from 'react-native';
+import { SectionLabel, Speaker, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import type { SpeakerTalk, SpeakerTalkTimeline } from '@/Screen/Display';
 import { PaperInk } from '@/theme/PaperInk';
@@ -66,7 +66,7 @@ export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | nul
     );
 }
 
-const getColorOf = (speaker: Speaker): string => (speaker === Speaker.Therapist ? PaperInk.ACCENT : PaperInk.OCHRE);
+const getColorOf = (speaker: Speaker): string => (speaker === Speaker.Therapist ? PaperInk.YOU : PaperInk.OCHRE);
 
 const STYLES = StyleSheet.create({
     bar: {

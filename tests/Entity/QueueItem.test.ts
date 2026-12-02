@@ -148,12 +148,12 @@ describe('QueueItem', () => {
         });
     });
 
-    describe('claim', () => {
+    describe('reserve', () => {
         it('takes the item Running and clears the stale error', () => {
             const item = new QueueItem({ encounterId: 'encounter-1' });
             item.setErrorMessage('stale failure');
 
-            item.claim();
+            item.reserve();
 
             expect(item.getStatus()).toBe(QueueItemStatus.Running);
             expect(item.getErrorMessage()).toBe('');
@@ -161,9 +161,9 @@ describe('QueueItem', () => {
     });
 
     describe('release', () => {
-        it('returns the claimed item to Pending', () => {
+        it('returns the reserved item to Pending', () => {
             const item = new QueueItem({ encounterId: 'encounter-1' });
-            item.claim();
+            item.reserve();
 
             item.release();
 
