@@ -18,8 +18,12 @@ export class AudioCutterPolicy {
     public static readonly DEFAULT_ENERGY_SEARCH_MS = 5000;
     public static readonly DEFAULT_MIN_CUT_TAIL_MS = 1000;
     public static readonly DEFAULT_VOICED_ENERGY_PENALTY = 1;
-    /** Diarization pass: phrases stay short so CAM++ voiceprints never mix voices. */
-    public static readonly DIARIZATION_MAX_RUN_MS = 5000;
+    /** Diarization pass: phrases stay short so CAM++ voiceprints never mix
+     * voices. Offline bench 01/12/2026 (podcast_16k.wav against pyannote 3.1,
+     * fixtures-local/gate_check.py): at 5000 ms the long phrases mix the two
+     * voices and the patient voice drops out of the split - 2500 ms keeps both
+     * centroids apart. */
+    public static readonly DIARIZATION_MAX_RUN_MS = 2500;
     public static readonly DIARIZATION_MIN_RUN_MS = 1500;
 
     public constructor(

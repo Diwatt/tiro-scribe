@@ -50,6 +50,7 @@ const makePhrase = (startMs: number, endMs: number): CutPhrase => {
         endMs,
         [new AudioSegment(startMs, endMs, 0, nbSamples, 0)],
         new Float32Array(nbSamples),
+        endMs - startMs,
     );
 };
 
