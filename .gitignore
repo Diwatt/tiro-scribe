@@ -140,6 +140,9 @@ __pycache__/
 hf/
 .agents/secrets.env
 
+# Skills agent locaux — jamais versionnés
+.agents/skills/
+
 # Dépendances natives DSP fetchées (CMake fetch_pinned_git / scripts/fetch-knf.sh iOS) — jamais versionnées
 modules/mel-spectrogram/cpp/vendor/
 modules/mel-spectrogram/cpp/.fetchcontent/
