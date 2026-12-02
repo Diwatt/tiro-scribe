@@ -1,4 +1,6 @@
 PODS:
+  - BackgroundExecution (1.0.0):
+    - ExpoModulesCore
   - boost (1.84.0):
     - ReactNativeDependencies
   - DeviceStatus (1.0.0):
@@ -10,7 +12,7 @@ PODS:
   - EXJSONUtils (58.0.1)
   - EXManifests (58.0.1):
     - ExpoModulesCore
-  - Expo (58.0.26):
+  - Expo (58.1.0):
     - ExpoModulesCore
     - ExpoModulesJSI
     - hermes-engine
@@ -37,13 +39,13 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - expo-dev-client (58.0.21):
+  - expo-dev-client (58.0.22):
     - EXManifests
     - expo-dev-launcher
     - expo-dev-menu
     - expo-dev-menu-interface
     - EXUpdatesInterface
-  - expo-dev-launcher (58.0.21):
+  - expo-dev-launcher (58.1.0):
     - EXManifests
     - expo-dev-menu
     - expo-dev-menu-interface
@@ -135,17 +137,17 @@ PODS:
     - ExpoModulesCore
   - ExpoClipboard (58.0.4):
     - ExpoModulesCore
-  - ExpoCrypto (58.0.8):
+  - ExpoCrypto (58.0.9):
     - ExpoModulesCore
   - ExpoDevice (58.0.5):
     - ExpoModulesCore
   - ExpoDomWebView (58.0.2):
     - ExpoModulesCore
-  - ExpoFileSystem (58.0.14):
+  - ExpoFileSystem (58.0.15):
     - ExpoModulesCore
   - ExpoFont (58.0.12):
     - ExpoModulesCore
-  - ExpoGlassEffect (58.0.5):
+  - ExpoGlassEffect (58.0.6):
     - ExpoModulesCore
   - ExpoKeepAwake (58.0.4):
     - ExpoModulesCore
@@ -155,7 +157,7 @@ PODS:
     - ExpoModulesCore
   - ExpoLogBox (58.0.15):
     - React-Core
-  - ExpoModulesCore (58.1.0):
+  - ExpoModulesCore (58.2.0):
     - ExpoModulesJSI
     - hermes-engine
     - RCTRequired
@@ -180,29 +182,29 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - ExpoModulesJSI (58.0.23):
+  - ExpoModulesJSI (58.0.24):
     - React-Core
     - ReactCommon
-  - ExpoModulesWorklets (58.1.0):
+  - ExpoModulesWorklets (58.2.0):
     - ExpoModulesCore
     - ExpoModulesJSI
-  - ExpoModulesWorkletsAdapter (58.1.0):
+  - ExpoModulesWorkletsAdapter (58.2.0):
     - ExpoModulesCore
     - ExpoModulesJSI
     - ExpoModulesWorklets
     - RNWorklets
-  - ExpoNetwork (58.0.5):
+  - ExpoNetwork (58.0.6):
     - ExpoModulesCore
   - ExpoPrint (58.0.9):
     - ExpoModulesCore
-  - ExpoRouter (58.0.32):
+  - ExpoRouter (58.0.33):
     - ExpoModulesCore
     - RNScreens
   - ExpoSecureStore (58.0.3):
     - ExpoModulesCore
-  - ExpoSharing (58.0.23):
+  - ExpoSharing (58.0.24):
     - ExpoModulesCore
-  - ExpoSplashScreen (58.0.14):
+  - ExpoSplashScreen (58.0.15):
     - ExpoModulesCore
   - ExpoSQLite (58.0.18):
     - ExpoModulesCore
@@ -2237,29 +2239,6 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNCMaskedView (0.3.2):
-    - hermes-engine
-    - RCTRequired
-    - RCTTypeSafety
-    - React-bridging
-    - React-Core
-    - React-Core-prebuilt
-    - React-cxxstableapi
-    - React-debug
-    - React-Fabric
-    - React-featureflags
-    - React-graphics
-    - React-ImageManager
-    - React-jsi
-    - React-NativeModulesApple
-    - React-RCTFabric
-    - React-renderercss
-    - React-rendererdebug
-    - React-utils
-    - ReactCodegen
-    - ReactCommon/turbomodule/core
-    - ReactNativeDependencies
-    - Yoga
   - RNDateTimePicker (9.2.1):
     - hermes-engine
     - RCTRequired
@@ -2591,6 +2570,7 @@ PODS:
     - React-Core-prebuilt
 
 DEPENDENCIES:
+  - BackgroundExecution (from `../modules/background-execution`)
   - boost (from `build/rndeps-facades/boost`)
   - DeviceStatus (from `../modules/device-status`)
   - DoubleConversion (from `build/rndeps-facades/DoubleConversion`)
@@ -2616,10 +2596,10 @@ DEPENDENCIES:
   - ExpoLinking (from `../node_modules/expo-linking/ios`)
   - ExpoLocalization (from `../node_modules/expo-localization/ios`)
   - "ExpoLogBox (from `../node_modules/@expo/log-box`)"
-  - ExpoModulesCore (from `../node_modules/expo-modules-core/ExpoModulesCore.podspec`)
+  - ExpoModulesCore (from `../node_modules/expo/node_modules/expo-modules-core/ExpoModulesCore.podspec`)
   - ExpoModulesJSI (from `../node_modules/expo-modules-jsi/apple`)
-  - ExpoModulesWorklets (from `../node_modules/expo-modules-core/ExpoModulesWorklets.podspec`)
-  - ExpoModulesWorkletsAdapter (from `../node_modules/expo-modules-core`)
+  - ExpoModulesWorklets (from `../node_modules/expo/node_modules/expo-modules-core/ExpoModulesWorklets.podspec`)
+  - ExpoModulesWorkletsAdapter (from `../node_modules/expo/node_modules/expo-modules-core`)
   - ExpoNetwork (from `../node_modules/expo-network/ios`)
   - ExpoPrint (from `../node_modules/expo-print/ios/ExpoPrint.podspec`)
   - ExpoRouter (from `../node_modules/expo-router/ios`)
@@ -2723,7 +2703,6 @@ DEPENDENCIES:
   - ReactCommon/turbomodule/core (from `../node_modules/react-native/ReactCommon`)
   - ReactNativeDependencies (from `../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)
   - "RNCAsyncStorage (from `../node_modules/@react-native-async-storage/async-storage`)"
-  - "RNCMaskedView (from `../node_modules/@react-native-masked-view/masked-view`)"
   - "RNDateTimePicker (from `../node_modules/@react-native-community/datetimepicker`)"
   - RNDeviceInfo (from `../node_modules/react-native-device-info`)
   - RNGestureHandler (from `../node_modules/react-native-gesture-handler`)
@@ -2740,6 +2719,8 @@ SPEC REPOS:
     - opencv-rne
 
 EXTERNAL SOURCES:
+  BackgroundExecution:
+    :path: "../modules/background-execution"
   boost:
     :path: build/rndeps-facades/boost
   DeviceStatus:
@@ -2791,13 +2772,13 @@ EXTERNAL SOURCES:
   ExpoLogBox:
     :path: "../node_modules/@expo/log-box"
   ExpoModulesCore:
-    :podspec: "../node_modules/expo-modules-core/ExpoModulesCore.podspec"
+    :podspec: "../node_modules/expo/node_modules/expo-modules-core/ExpoModulesCore.podspec"
   ExpoModulesJSI:
     :path: "../node_modules/expo-modules-jsi/apple"
   ExpoModulesWorklets:
-    :podspec: "../node_modules/expo-modules-core/ExpoModulesWorklets.podspec"
+    :podspec: "../node_modules/expo/node_modules/expo-modules-core/ExpoModulesWorklets.podspec"
   ExpoModulesWorkletsAdapter:
-    :path: "../node_modules/expo-modules-core"
+    :path: "../node_modules/expo/node_modules/expo-modules-core"
   ExpoNetwork:
     :path: "../node_modules/expo-network/ios"
   ExpoPrint:
@@ -3003,8 +2984,6 @@ EXTERNAL SOURCES:
     :podspec: "../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec"
   RNCAsyncStorage:
     :path: "../node_modules/@react-native-async-storage/async-storage"
-  RNCMaskedView:
-    :path: "../node_modules/@react-native-masked-view/masked-view"
   RNDateTimePicker:
     :path: "../node_modules/@react-native-community/datetimepicker"
   RNDeviceInfo:
@@ -3027,41 +3006,42 @@ EXTERNAL SOURCES:
     :path: build/rncore-facades/Yoga
 
 SPEC CHECKSUMS:
+  BackgroundExecution: 2d98c12ead30e9dc5dd79fd5e002446a9284bf96
   boost: 8502bfdc46e2804408af2e163049ece181009af4
-  DeviceStatus: f2338b5277ff8497de06fa9289bf9fdf6a76b4e5
+  DeviceStatus: e4554180c0fcb04766ab1e49e85a0f5f68ff5100
   DoubleConversion: 501a575c40c0b50c89685762dd3e415e6bb26fb0
   EXConstants: aeda76f4be923fc719522ae162dd0b8c6483f9cc
   EXJSONUtils: d59bf6b18639752631a81818559b2675a46f99e2
   EXManifests: b0b83ad894166f7e080b18814c5e73aed46e366e
-  Expo: 3e86b7779ef3e7ffedd56d8cd710df3a3878ff1c
-  expo-dev-client: eff83b1668143764a2576c93d369d4d456aaa650
-  expo-dev-launcher: eea862ce7ab3645e8f2b99e6737797cc25fe73ab
+  Expo: 58f7b09c8b550a1417b8bdeeba7dcdd4056d5338
+  expo-dev-client: d4efe3277e9ba7753e85ba0e8da02782097f68d8
+  expo-dev-launcher: b2eaf685d66abfe2c9b703c6a045c9754975cdad
   expo-dev-menu: b86208e4963fbcd1be7360969e5398fc79db4f37
   expo-dev-menu-interface: a0ae020737b9f6de39689628181ffd572881cca9
   ExpoAsset: eda9e4844b55b78d4e71a0e2de767a038f3a0806
   ExpoAudio: 04b22b00783fe443c15121138f827b808fdf8c71
   ExpoBattery: c6388d95a361634c0c342ac0f30c4cbf78f90261
   ExpoClipboard: 244adf0a38b60ec7105e217042dd266a722f5a5e
-  ExpoCrypto: f9eb48ae9cda6a90357a693b44cc0bda89f6af4a
+  ExpoCrypto: 49e5fad004c5aa19f9fda1266315f3a50d6d5a68
   ExpoDevice: 77a9816436a09a0bfc00f5ace649c6ccb219b96d
   ExpoDomWebView: b2a6d681b9d34c23b1f584321386ca8da1d36afb
-  ExpoFileSystem: 3f4f423755d1ed5ef084caeb3a62c4a3fca0bf12
+  ExpoFileSystem: 9ac4a5737d52190423b9408a80d30ae27a3026c8
   ExpoFont: daea737a2e3742f9a946f2884518e70dd37011f3
-  ExpoGlassEffect: 6594e055df1e0b88d34cc189ba0b21589adec6bf
+  ExpoGlassEffect: 08d1ca0dd20c907c4248522627461872e6bdc0a9
   ExpoKeepAwake: 3dc7cce59bdc13796f772ac54d3af1ca6b6954cd
   ExpoLinking: 62836d27eef5815b20abaebfa7683b18a32bafd1
   ExpoLocalization: ed930f5d68e7b3c2073a04787358839e1a8e1680
   ExpoLogBox: 9bfba7bb99c806b678703e6c62323f3c4785e706
-  ExpoModulesCore: 330969c46aeb5a89ebd916e70bf2e8cec7a2d77d
-  ExpoModulesJSI: 038febce313f317add1a7354a4fb97953662a12b
-  ExpoModulesWorklets: 03d171c0296cdffc054e9570e9393a7655ef360d
-  ExpoModulesWorkletsAdapter: da13d3bb33f427fe5735362bcfff3fb2ba9efec6
-  ExpoNetwork: d6af33a2d31d3d48652b28ac3d67ac85b1cb04f4
+  ExpoModulesCore: 0c4323febe50bdbfe0dfb926906fcc52f5bc0867
+  ExpoModulesJSI: bb7cee52e0461934e852c23383c36a5d11168c00
+  ExpoModulesWorklets: 09e4b95feaa83a1539a5d3b7b7d468562e1fafbd
+  ExpoModulesWorkletsAdapter: fc5c582c653bf4a4bb127071579aeea14383ed2b
+  ExpoNetwork: cfb7231304e44a4962719a17cc1fbc1f6bf31b56
   ExpoPrint: def5f756878c6c7d4a9e05b733250145a8353748
-  ExpoRouter: 01c92a99308a0ebb09fe41fddb2ecb180e78b52b
+  ExpoRouter: 5c647d3dcd79d921709d8e3334de3a01a40ca6a3
   ExpoSecureStore: 76bccb307911bd866852e6161dda9b1e8e281b99
-  ExpoSharing: 4831940284e0dd904b0522e027e85cd286e563d2
-  ExpoSplashScreen: 5df81b55f086d8acc7a24008537514f5379aa6f9
+  ExpoSharing: 6a075312411fc3beaeb9a829b29f2656fd764411
+  ExpoSplashScreen: 8faa4bb34aa5deee97b024ac1060167cf2b25305
   ExpoSQLite: 7e5d706917adab11dde5681e4b08ee370a981807
   ExpoStatusBar: 38eff05a54229c9a388cb56cef29117b8dc77eb1
   EXUpdatesInterface: 1c6a522d0eb0485f4de3fa55d0316288763b3f10
@@ -3159,7 +3139,6 @@ SPEC CHECKSUMS:
   ReactCommon: b63ce798b898ed77c6cfdeb80b18080161f52ed5
   ReactNativeDependencies: a5164c3ebbe90d992022b5d9cbabbf770a6d7d05
   RNCAsyncStorage: 47ffec1d3f091c4a21881654bbd5e2e7f62efbc9
-  RNCMaskedView: a9c7c7992c85d8073707286fb59a857bc786cbd5
   RNDateTimePicker: 8e49fc08840e4359edacb608cb2735ffcaf19236
   RNDeviceInfo: 4c852998208b60dc192ae3529e5867817719ad1e
   RNGestureHandler: ddbdf3f293a498368803f8181ff157271ac05c48
@@ -3167,10 +3146,10 @@ SPEC CHECKSUMS:
   RNScreens: e4c2c2aa9576604868c0b250096c295a487e1d9e
   RNSVG: c3f9498aa208ae99a217dd3d698251677b224890
   RNWorklets: 488806637a21eb17812a48dadca7cb8c698c8cfd
-  SecureRecorder: cb5da2ca2bdb0ebf0105727d11afd29fcc193acf
+  SecureRecorder: ccd15c4502001716cd0e51eff222ab527db08fff
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
 
-PODFILE CHECKSUM: cf8272c0ee1311a89f33e480d7e347a97c91f32a
+PODFILE CHECKSUM: b2f1effacce876e1f9f08c3f23361ae12bf24258
 
 COCOAPODS: 1.16.2
