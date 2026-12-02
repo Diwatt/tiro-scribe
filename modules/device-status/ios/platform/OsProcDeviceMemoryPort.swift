@@ -19,6 +19,10 @@ import Foundation
  */
 class OsProcDeviceMemoryPort: DeviceMemoryPortProtocol {
     private static let LOW_RAM_PHYSICAL_MEMORY_LIMIT_BYTES: UInt64 = 4 * 1024 * 1024 * 1024
+    /** The fixed jetsam margin of the pressure gate: the app stops loading
+     * models while os_proc_available_memory sits under it. To be calibrated
+     * on device. */
+    private static let MEMORY_PRESSURE_MARGIN_BYTES: Int64 = 512 * 1024 * 1024
 
     func currentAvailableBytes() -> Int64 {
         #if targetEnvironment(simulator)
@@ -34,6 +38,13 @@ class OsProcDeviceMemoryPort: DeviceMemoryPortProtocol {
 
     func isLowRamDevice() -> Bool {
         return ProcessInfo.processInfo.physicalMemory <= Self.LOW_RAM_PHYSICAL_MEMORY_LIMIT_BYTES
+    }
+
+    func isUnderMemoryPressure() -> Bool {
+        // READING: the margin is a fixed jetsam budget (to be calibrated on
+        // device): the app stops loading models while os_proc_available_memory
+        // sits under it.
+        return currentAvailableBytes() <= Self.MEMORY_PRESSURE_MARGIN_BYTES
     }
 
     #if targetEnvironment(simulator)

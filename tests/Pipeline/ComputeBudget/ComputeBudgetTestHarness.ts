@@ -177,8 +177,10 @@ export const nominalState = (): DeviceState => {
     return new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, roomyMemory());
 };
 
-export const roomyMemory = (): DeviceMemory => new DeviceMemory(8_000_000_000, 16_000_000_000, false);
+export const roomyMemory = (): DeviceMemory => new DeviceMemory(8_000_000_000, 16_000_000_000, false, false);
 
-export const memoryOf = (availableBytes: number): DeviceMemory => {
-    return new DeviceMemory(availableBytes, 16_000_000_000, false);
+export const memoryOf = (availableBytes: number, isUnderMemoryPressure = false): DeviceMemory => {
+    return new DeviceMemory(availableBytes, 16_000_000_000, false, isUnderMemoryPressure);
 };
+
+export const pressuredMemory = (): DeviceMemory => memoryOf(3_000_000_000, true);
