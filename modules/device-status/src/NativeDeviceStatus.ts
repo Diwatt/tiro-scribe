@@ -4,6 +4,7 @@ export type NativeDeviceMemory = {
     availableBytes: number;
     totalBytes: number;
     isLowRamDevice: boolean;
+    isUnderMemoryPressure: boolean;
 };
 
 export type NativeDeviceStatusModule = {

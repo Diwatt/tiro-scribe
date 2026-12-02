@@ -25,6 +25,15 @@ class ActivityManagerDeviceMemoryPort(context: Context) : DeviceMemoryPortInterf
         return activityManager.isLowRamDevice
     }
 
+    override fun isUnderMemoryPressure(): Boolean {
+        val memoryInfo = readMemoryInfo()
+
+        // READING: the safety margin equals the OS low-memory-killer threshold
+        // itself (~322 MB on a current Pixel), so the gate closes at twice the
+        // kill line - never at the RAM estimate of a step demand.
+        return memoryInfo.availMem <= memoryInfo.threshold * 2
+    }
+
     private fun readMemoryInfo(): ActivityManager.MemoryInfo {
         val memoryInfo = ActivityManager.MemoryInfo()
         activityManager.getMemoryInfo(memoryInfo)

@@ -13,12 +13,15 @@ export type { ModelLoader };
  * first demand, hand out frozen reservations, free what the next grant does
  * not demand and everything unreserved once the queue goes idle - an 8 GB
  * phone never keeps a 1.5 GB ASR model resident through a diarization pass or
- * after the last job. Memory is judged from the caller's signal reading; a
- * null (unknown) reading never blocks a load - the thresholds are calibrated
- * on device.
+ * after the last job. The load gate reads the OS memory-pressure signal (the
+ * low-memory killer margin on Android, the jetsam margin on iOS): a device
+ * under pressure frees first and waits, a tight-but-quiet device loads. A
+ * null (unknown) reading never blocks a load - the pressure flag is
+ * calibrated on device.
  *
- * @throws InsufficientMemoryException when the known available memory stays
- * below the job's demand even after freeing every unreserved model.
+ * @throws InsufficientMemoryException when the OS reading reports memory
+ * pressure - every unreserved model is freed first, the budget waits for a
+ * fresh reading.
  * @throws ModelUnavailableException when the loader reports the model as
  * unavailable - the budget waits, the queue item never fails.
  */
@@ -33,14 +36,12 @@ export class ModelCache {
         if (missing.length === 0) {
             return;
         }
-        if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
+        const isUnderMemoryPressure = memory?.isUnderMemoryPressure ?? false;
+        if (isUnderMemoryPressure) {
             await this.freeUnreserved();
-            // SAFETY: same reading - freeing can only release memory; a load that still fails the reading throws
-            if (this.isKnownToBeShortOf(needs.estimatedRamBytes, memory)) {
-                throw new InsufficientMemoryException(
-                    `The job needs ${needs.estimatedRamBytes} bytes of RAM for ${needs.capabilities.join(', ')}, below the known available memory`,
-                );
-            }
+            throw new InsufficientMemoryException(
+                `The OS reports memory pressure while loading ${needs.capabilities.join(', ')}, the budget waits for the device to breathe`,
+            );
         }
         for (const capability of missing) {
             this.loaded.set(capability, await this.loader.load(capability));
@@ -80,10 +81,6 @@ export class ModelCache {
     /** Ends the reservation: the store may free models again. */
     public releaseReservations(): void {
         this.reserved.clear();
-    }
-
-    private isKnownToBeShortOf(estimatedRamBytes: number, memory: DeviceMemory | null): boolean {
-        return memory?.isKnownToBeBelow(estimatedRamBytes) ?? false;
     }
 }
 

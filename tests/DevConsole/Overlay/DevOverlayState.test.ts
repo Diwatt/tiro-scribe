@@ -65,7 +65,7 @@ describe('DevOverlayState', () => {
 
         activity.setPhase(ActivityPhase.Processing);
         activity.setLastDeviceState(
-            new DeviceState(ThermalStatus.Nominal, 0.2, false, true, false, 0.87, new DeviceMemory(1_000_000_000, 8_000_000_000, false)),
+            new DeviceState(ThermalStatus.Nominal, 0.2, false, true, false, 0.87, new DeviceMemory(1_000_000_000, 8_000_000_000, false, false)),
         );
         activity.setCurrentJob(new ActivityJob('enc-1', StepKey.Asr, 2));
         activity.setPace(Pace.Normal);

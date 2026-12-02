@@ -4,9 +4,12 @@
  * possibility). A job may hold several models at once (the speaker
  * attribution holds the vad and the speaker_id capabilities together): the
  * list is the job's whole demand and estimatedRamBytes covers every model on
- * it. No thermal or battery reading ever crosses this type - the budget
- * decides, the step only states its needs. The execution mode is not a need:
- * the processing profile chooses it (plan § 3).
+ * it. The runtime memory gate reads the OS pressure signal instead of this
+ * estimate: estimatedRamBytes stays the declared floor the HardwareGuard
+ * device gate (M6) will judge against the device total. No thermal or battery
+ * reading ever crosses this type - the budget decides, the step only states
+ * its needs. The execution mode is not a need: the processing profile chooses
+ * it (plan § 3).
  */
 export class StepNeeds {
     public readonly capabilities: readonly string[];

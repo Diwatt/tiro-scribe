@@ -21,7 +21,7 @@ import { LiveSignals } from '@/DevConsole/Overlay/LiveSignals';
 import { PhoneReading } from '@/DevConsole/Overlay/PhoneReading';
 
 const deviceState = (): DeviceState =>
-    new DeviceState(ThermalStatus.Nominal, 0.2, false, true, false, 0.87, new DeviceMemory(3_000_000_000, 8_000_000_000, false));
+    new DeviceState(ThermalStatus.Nominal, 0.2, false, true, false, 0.87, new DeviceMemory(3_000_000_000, 8_000_000_000, false, false));
 
 const snapshotOf = (activitySnapshot: PipelineActivitySnapshot, nbAsrSegments: number | null = null): DevOverlaySnapshot =>
     new DevOverlaySnapshot(activitySnapshot, nbAsrSegments, PhoneReading.fromDeviceState(activitySnapshot.lastDeviceState), null);

@@ -24,8 +24,8 @@ export class DeviceStatus {
     public async getMemoryStatus(): Promise<DeviceMemoryStatus> {
         const memory = await NATIVE_MODULE.getMemory();
 
-        // SAFETY: the native side always returns the three memory fields
-        return DeviceMemoryStatus.create(memory.availableBytes, memory.totalBytes, memory.isLowRamDevice);
+        // SAFETY: the native side always returns the four memory fields
+        return DeviceMemoryStatus.create(memory.availableBytes, memory.totalBytes, memory.isLowRamDevice, memory.isUnderMemoryPressure);
     }
 
     public async onLevelChanged(listener: (status: ThermalStatus) => void): Promise<ThermalLevelSubscription> {
