@@ -1,6 +1,6 @@
 /**
- * PipelineWorker tests: the claim/run/checkpoint loop over the real steps.
- * Orphan Running claims reset without consuming a retry; jobs are gated per
+ * PipelineWorker tests: the reserve/run/checkpoint loop over the real steps.
+ * Orphan Running reservations reset without consuming a retry; jobs are gated per
  * cursor (asr runs as soon as its segment row exists, even with plan pending);
  * an item only completes when its upstream step completed; a failed job
  * consumes one retry per attempt; and a mid-segment kill resumes into the exact
@@ -299,7 +299,7 @@ describe('PipelineWorker', () => {
         expect(completed.getNbRetries()).toBe(0);
     });
 
-    it('a missing vad model holds the first job without a retry or an orphan claim, its arrival completes the chain', async () => {
+    it('a missing vad model holds the first job without a retry or an orphan reservation, its arrival completes the chain', async () => {
         const loader = new FlakyVadLoader();
         const clock = new ManualClock();
         const registry = new StepGraph(buildRealSteps());
@@ -395,7 +395,7 @@ describe('PipelineWorker', () => {
         expect(destroyer.nbCalls).toBe(2);
     });
 
-    it('resets an orphan Running claim without consuming a retry, then runs the job', async () => {
+    it('resets an orphan Running reservation without consuming a retry, then runs the job', async () => {
         const asr = await itemOf(StepKey.Asr);
         asr.setStatus(QueueItemStatus.Running);
         asr.setNbRetries(2);
@@ -411,7 +411,7 @@ describe('PipelineWorker', () => {
         expect(processed.getNbRetries()).toBe(2);
     });
 
-    it('returns a claimed item to pending without consuming a retry when the preparation throws', async () => {
+    it('returns a reserved item to pending without consuming a retry when the preparation throws', async () => {
         const throwingBudget = {
             async askToRun(): Promise<BudgetAnswer> {
                 throw new Error('encoder load failed');
@@ -505,8 +505,8 @@ describe('PipelineWorker', () => {
         const nbJobs = await processed;
 
         // one budget call per segment: the duty cycle consults the device between
-        // segments, and a waiting answer hands the claim back so the next pick
-        // can run again
+        // segments, and a waiting answer hands the reservation back so the next
+        // pick can run again
         expect(nbJobs).toBe(3);
         expect(budget.nbFinishedReportsPerStep.get(StepKey.Asr)).toBe(3);
         expect(await persistedTurns()).toHaveLength(3);
@@ -602,7 +602,7 @@ describe('PipelineWorker', () => {
         await worker.processPending();
 
         // the starved-closure guard held: segmenting stayed pending behind its
-        // upstream, and the refused vad claim went back to pending
+        // upstream, and the refused vad reservation went back to pending
         expect((await itemOf(StepKey.Segmenting)).getStatus()).toBe(QueueItemStatus.Pending);
         expect((await itemOf(StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
     });
@@ -703,7 +703,7 @@ describe('PipelineWorker', () => {
         );
         await killed.processPending();
 
-        // the claim is persisted, the job dies, and the worker catch never runs: the process is gone
+        // the reservation is persisted, the job dies, and the worker catch never runs: the process is gone
         const asr = await itemOf(StepKey.Asr);
         asr.setStatus(QueueItemStatus.Running);
         asr.setErrorMessage('');
@@ -722,7 +722,7 @@ describe('PipelineWorker', () => {
         // the interrupted job persists nothing
         expect(await persistedTurns()).toEqual([]);
 
-        // resume: the orphan claim is reset and the pass re-runs the whole asr step
+        // resume: the orphan reservation is reset and the pass re-runs the whole asr step
         const resumeEngine = new StepTestEngine(ALL_WINDOW_TEXTS);
         engineRef.current = resumeEngine;
         const nbJobs = await buildWorker().worker.processPending();

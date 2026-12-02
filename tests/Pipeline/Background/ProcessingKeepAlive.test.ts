@@ -151,7 +151,7 @@ describe('ProcessingKeepAlive', () => {
         deps.pressRecordingStopped();
         await flush();
 
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0)); // the first job claims: nothing finished yet
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0)); // the first job is reserved: nothing finished yet
         deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512)); // the first job finished
         deps.publishJob(null); // the second job finished
         await flush();

@@ -83,8 +83,8 @@ const STREAM_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
 const ALL_WINDOW_TEXTS = Array.from({ length: 20 }, (_, index) => `turn ${index}`);
 
 /** Pumps microtasks until the pass published the phase: a hold resolves on
- * the wait's sleep request, a few ticks before the worker released the claim
- * and set the wait. */
+ * the wait's sleep request, a few ticks before the worker released the
+ * reservation and set the wait. */
 const snapshotAtPhase = async (activity: PipelineActivity, phase: ActivityPhase): Promise<PipelineActivitySnapshot> => {
     let snapshot = activity.getSnapshot();
     for (let attempt = 0; attempt < 100 && snapshot.phase !== phase; attempt += 1) {

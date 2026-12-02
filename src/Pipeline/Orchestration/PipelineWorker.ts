@@ -15,9 +15,9 @@ import { AudioDestroyer } from '../Recording/AudioDestroyer';
 import type { Step } from '../Step';
 import { SystemClock } from '../SystemClock';
 import { ActivityJob } from './ActivityJob';
-import { ClaimedJob } from './ClaimedJob';
 import { PipelineActivity } from './PipelineActivity';
 import { ActivityPhase } from './PipelineActivitySnapshot';
+import { ReservedJob } from './ReservedJob';
 import { StepGraph } from './StepGraph';
 
 /** How one picked job ended: the loop counts Ran, keeps looping on Waiting
@@ -71,9 +71,9 @@ export class PipelineWorker {
 
     /** Processes every processable job under the budget; returns the number of jobs run. */
     public async processPending(): Promise<number> {
-        const nbOrphans = await this.queueItemRepository.resetOrphanClaims();
+        const nbOrphans = await this.queueItemRepository.resetOrphanReservations();
         if (nbOrphans > 0) {
-            this.logger.warn('[PipelineWorker] orphan claims reset to pending', { nbOrphans });
+            this.logger.warn('[PipelineWorker] orphan reservations reset to pending', { nbOrphans });
         }
 
         let nbJobs = 0;
@@ -126,18 +126,18 @@ export class PipelineWorker {
         }
         const candidates = await this.queueItemRepository.findProcessable();
         this.activity.setNbProcessables(candidates.length);
-        const claimed = await this.claimFirstReady(candidates);
-        if (claimed == null) {
+        const reserved = await this.reserveFirstReady(candidates);
+        if (reserved == null) {
             return JobRunResult.Idle;
         }
 
-        return this.runClaimed(claimed.step, claimed.encounter, claimed.item);
+        return this.runReserved(reserved.step, reserved.encounter, reserved.item);
     }
 
-    /** Claims the first candidate whose job is ready, and completes the ones
+    /** Reserves the first candidate whose job is ready, and completes the ones
      * whose upstream output is frozen (see completeItemWithoutJob); null when
      * no candidate is actionable this pass. */
-    private async claimFirstReady(candidates: readonly QueueItem[]): Promise<ClaimedJob | null> {
+    private async reserveFirstReady(candidates: readonly QueueItem[]): Promise<ReservedJob | null> {
         for (const item of candidates) {
             const step = this.graph.getStep(item.getStep());
             if (step == null) {
@@ -151,11 +151,11 @@ export class PipelineWorker {
             if (encounter == null) {
                 continue;
             }
-            item.claim();
+            item.reserve();
             await this.queueItemRepository.persist(item);
             this.activity.setCurrentJob(new ActivityJob(encounter.getUuid(), step.key, item.getProcessingOffset()));
 
-            return new ClaimedJob(step, encounter, item);
+            return new ReservedJob(step, encounter, item);
         }
 
         return null;
@@ -184,14 +184,14 @@ export class PipelineWorker {
         });
     }
 
-    private async runClaimed(step: Step, encounter: Encounter, item: QueueItem): Promise<JobRunResult> {
+    private async runReserved(step: Step, encounter: Encounter, item: QueueItem): Promise<JobRunResult> {
         const controller = new AbortController();
         this.running = controller;
         try {
             const answer = await this.budget.askToRun(step.needs, item.getExecutionMode());
             if (answer.isRefused()) {
                 this.logger.info('[PipelineWorker] budget refused the job', { step: step.key, reason: answer.reason });
-                await this.releaseClaimed(item);
+                await this.releaseReserved(item);
 
                 return JobRunResult.Stopped;
             }
@@ -200,7 +200,7 @@ export class PipelineWorker {
                     step: step.key,
                     reason: answer.reason,
                 });
-                await this.releaseClaimed(item);
+                await this.releaseReserved(item);
                 this.activity.setPhase(ActivityPhase.Waiting);
                 await this.waitForRetryAfter(answer.getRetryAfter(), controller.signal);
 
@@ -211,14 +211,14 @@ export class PipelineWorker {
 
             return JobRunResult.Ran;
         } catch (error: unknown) {
-            // the claim never survives a thrown error: a still-claimed item is invisible to the next pass
-            this.logger.error('[PipelineWorker] job aborted while claimed', {
+            // the reservation never survives a thrown error: a still-reserved item is invisible to the next pass
+            this.logger.error('[PipelineWorker] job aborted while reserved', {
                 step: step.key,
                 encounterUuid: encounter.getUuid(),
                 message: PipelineWorker.getErrorMessage(error),
             });
             if (item.getStatus() === QueueItemStatus.Running) {
-                await this.releaseClaimed(item);
+                await this.releaseReserved(item);
             }
             throw error;
         } finally {
@@ -270,9 +270,9 @@ export class PipelineWorker {
         await this.budget.reportFinishedJob(step.key, new JobReport(this.clock.now() - startedAtMs, succeeded));
     }
 
-    /** Returns a claimed item to pending and clears the running job: the
+    /** Returns a reserved item to pending and clears the running job: the
      * item stays visible to the next pass. */
-    private async releaseClaimed(item: QueueItem): Promise<void> {
+    private async releaseReserved(item: QueueItem): Promise<void> {
         item.release();
         await this.queueItemRepository.persist(item);
         this.activity.setCurrentJob(null);
@@ -280,8 +280,8 @@ export class PipelineWorker {
 
     /** The single waiting path of the worker: holds the budget's retry-after
      * promise until it elapses, and returns at once when a stop request aborted
-     * the signal in between (a stop asked while the claim or its flush was
-     * still running has already aborted it: the wait ends instead of listening
+     * the signal in between (a stop asked while the reservation or its flush
+     * was still running has already aborted it: the wait ends instead of listening
      * for an event that never fires). */
     private async waitForRetryAfter(retryAfter: Promise<void>, signal: AbortSignal): Promise<void> {
         if (signal.aborted) {

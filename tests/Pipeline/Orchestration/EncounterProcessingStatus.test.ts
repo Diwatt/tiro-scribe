@@ -1,8 +1,8 @@
 /**
  * EncounterProcessingStatus derivation: the queue decides the encounter's processing state.
  * An empty queue waits; every item Completed is transcribed (never inferred
- * from a Transcription row); a running claim or a partially processed chain
- * is processing; everything else waits.
+ * from a Transcription row); a running reservation or a partially processed
+ * chain is processing; everything else waits.
  */
 
 import { QueueItem } from '@/Entity/QueueItem';
@@ -29,7 +29,7 @@ describe('EncounterProcessingStatus', () => {
         expect(EncounterProcessingStatus.fromQueueItems(items).isProcessing).toBe(false);
     });
 
-    it('a running claim is processing', () => {
+    it('a running reservation is processing', () => {
         const items = [makeItem(QueueItemStatus.Pending), makeItem(QueueItemStatus.Running, StepKey.Asr)];
 
         expect(EncounterProcessingStatus.fromQueueItems(items).isProcessing).toBe(true);

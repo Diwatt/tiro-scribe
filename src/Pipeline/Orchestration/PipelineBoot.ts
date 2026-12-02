@@ -1,4 +1,4 @@
-import { AppLogger } from '@/Core/AppLogger';
+import type { AppLogger } from '@/Core/AppLogger';
 import type { RecordingRecovery } from './RecordingRecovery';
 import type { StepInvalidator } from './StepInvalidator';
 import type { StepQueue } from './StepQueue';
