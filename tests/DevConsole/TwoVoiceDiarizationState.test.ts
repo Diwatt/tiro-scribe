@@ -1,5 +1,5 @@
 import { TwoVoiceDiarizationState, TwoVoiceAttributionSummary } from '@/DevConsole/State/TwoVoiceDiarizationState';
-import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
+import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { SecureRecorder } from 'secure-recorder';
 import { TimeRange } from '@/DevConsole/Data/TimeRange';
@@ -14,8 +14,8 @@ describe('TwoVoiceDiarizationState.summarizeTurns', () => {
     it('splits the turns across the two speakers', () => {
         const summary = TwoVoiceDiarizationState.summarizeTurns([
             makeTurn(SpeechTurn.THERAPIST_SPEAKER_LABEL, 1),
-            makeTurn(EncounterDiarizer.PATIENT, 1),
-            makeTurn(EncounterDiarizer.PATIENT, 1),
+            makeTurn(VoiceLabel.PATIENT, 1),
+            makeTurn(VoiceLabel.PATIENT, 1),
         ]);
 
         expect(summary.nbTurns).toBe(3);

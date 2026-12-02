@@ -10,7 +10,7 @@ import {
     type TherapistVoiceReference,
 } from '@/InferenceModel/SpeakerRecognition';
 import { DiarizationPolicy } from '@/Pipeline/Diarize/DiarizationPolicy';
-import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
+import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
 import { TherapistEnrollment } from '@/Service/TherapistEnrollment';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
 import { BenchCheckSnapshot } from '../Data/BenchCheckSnapshot';
@@ -175,22 +175,22 @@ export class SpeakerCalibrationState {
         }
         const profiles = new Map<string, Biocode>([
             [
-                EncounterDiarizer.THERAPIST,
+                VoiceLabel.THERAPIST,
                 biocodeFactory.create(
                     SpeakerCalibrationState.meanProfileOf(therapistChunks),
                     reference.projectionMatrix,
                 ),
             ],
             [
-                EncounterDiarizer.PATIENT,
+                VoiceLabel.PATIENT,
                 biocodeFactory.create(SpeakerCalibrationState.meanProfileOf(patientChunks), reference.projectionMatrix),
             ],
         ]);
 
         const similarities: SpeakerLineSimilarity[] = [];
         for (const [actualVoice, chunks] of [
-            [EncounterDiarizer.THERAPIST, therapistChunks],
-            [EncounterDiarizer.PATIENT, patientChunks],
+            [VoiceLabel.THERAPIST, therapistChunks],
+            [VoiceLabel.PATIENT, patientChunks],
         ] as const) {
             for (const chunkVector of chunks) {
                 const chunkBiocode = biocodeFactory.create(chunkVector, reference.projectionMatrix);
