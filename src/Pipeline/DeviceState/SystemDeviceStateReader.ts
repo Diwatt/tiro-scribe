@@ -55,6 +55,7 @@ export class SystemDeviceStateReader implements DeviceStateReader {
                       memoryReading.availableBytes,
                       memoryReading.totalBytes,
                       memoryReading.isLowRamDevice,
+                      memoryReading.isUnderMemoryPressure,
                   ),
         );
     }

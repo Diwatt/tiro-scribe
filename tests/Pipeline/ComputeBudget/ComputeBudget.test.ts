@@ -1,10 +1,11 @@
 /**
  * The compute budget guichet (docs/plan-compute-budget.md § 2 and § 5): the
  * duty-cycle pause surfaces as a answer answer at the next request, a
- * memory-short reading waits without loading the model, the accelerator is
- * only taken when possible AND available, threads stay 'default', and a
- * reserved model is never unloaded before the report. One manual clock, one
- * counting loader: no real model, no real time.
+ * memory-pressured reading waits without loading the model (a tight but
+ * quiet device loads), the accelerator is only taken when possible AND
+ * available, threads stay 'default', and a reserved model is never unloaded
+ * before the report. One manual clock, one counting loader: no real model,
+ * no real time.
  */
 
 import type { AppLogger } from '@/Core/AppLogger';
@@ -24,7 +25,7 @@ import { CooldownPause } from '@/Pipeline/ComputeBudget/CooldownPause';
 import { ThermalAndPowerSaverSlowdown } from '@/Pipeline/ComputeBudget/ThermalAndPowerSaverSlowdown';
 import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
 import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
-import { ManualClock, FakeDeviceStateReader, memoryOf, nominalState, roomyMemory } from './ComputeBudgetTestHarness';
+import { ManualClock, FakeDeviceStateReader, memoryOf, nominalState, pressuredMemory, roomyMemory } from './ComputeBudgetTestHarness';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
@@ -399,10 +400,29 @@ describe('ComputeBudget', () => {
             expect(loader.nbLoadsPerCapability.get('asr-model')).toBe(1);
         });
 
-        it('a known memory-short reading waits without loading the model', async () => {
+        it('a memory-tight but pressure-free reading loads the model', async () => {
             const loader = new CountingLoader();
             const signals = new FakeDeviceStateReader(
                 new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, memoryOf(1_000_000_000)),
+            );
+            const budget = new ComputeBudget(
+                signals,
+                paceRulesOf(true),
+                new ManualClock(),
+                new JobPreparation(new ModelCache(loader), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                makeLogger(),
+            );
+
+            const answer = await budget.askToRun(asrNeeds(), ExecutionMode.Now);
+
+            expect(answer.isGranted()).toBe(true);
+            expect(loader.nbLoadsPerCapability.get('asr-model')).toBe(1);
+        });
+
+        it('a device under memory pressure waits without loading the model', async () => {
+            const loader = new CountingLoader();
+            const signals = new FakeDeviceStateReader(
+                new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, pressuredMemory()),
             );
             const budget = new ComputeBudget(
                 signals,
@@ -459,7 +479,7 @@ describe('ComputeBudget', () => {
         it('a reserved model is never unloaded before the report, and may be after', async () => {
             const loader = new CountingLoader();
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, memoryOf(2_400_000_000)),
+                new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, roomyMemory()),
             );
             const budget = new ComputeBudget(
                 signals,
@@ -472,7 +492,9 @@ describe('ComputeBudget', () => {
             const grantedA = await budget.askToRun(new StepNeeds({ capabilities: ['model-a'], estimatedRamBytes: 2_000_000_000, canUseAccelerator: false }), ExecutionMode.Now);
             expect(grantedA.isGranted()).toBe(true);
 
-            // while model-a is reserved, model-b does not fit and model-a must not be unloaded to make room
+            // SAFETY: the device falls under pressure while model-a holds its
+            // reservation: the wait must not unload it to make room
+            signals.setState(new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, pressuredMemory()));
             const answerB = await budget.askToRun(heavyRequirements(), ExecutionMode.Now);
             expect(answerB.isWaiting()).toBe(true);
             expect(answerB.reason).toBe(WaitReason.MemoryInsufficient);
@@ -483,12 +505,14 @@ describe('ComputeBudget', () => {
             expect(reGrantedA.isGranted()).toBe(true);
             expect(loader.nbLoadsPerCapability.get('model-a')).toBe(1);
 
-            // after the report the reserve ends: model-b's demand unloads model-a
+            // after the report the reserve ends: the next pressured demand frees model-a without loading model-b
             await budget.reportFinishedJob(StepKey.Vad, new JobReport(1000, true));
             const answerBAgain = await budget.askToRun(heavyRequirements(), ExecutionMode.Now);
             expect(answerBAgain.isWaiting()).toBe(true);
             expect(loader.nbLoadsPerCapability.get('model-a')).toBe(1);
 
+            // the pressure lifts: model-a loads again (a fresh instance after the pressured eviction)
+            signals.setState(new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, roomyMemory()));
             const grantedAAgain = await budget.askToRun(new StepNeeds({ capabilities: ['model-a'], estimatedRamBytes: 2_000_000_000, canUseAccelerator: false }), ExecutionMode.Now);
             expect(grantedAAgain.isGranted()).toBe(true);
             expect(loader.nbLoadsPerCapability.get('model-a')).toBe(2);
