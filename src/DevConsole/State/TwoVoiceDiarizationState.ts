@@ -7,7 +7,7 @@ import type { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/StepKey';
 import { PipelineActivity, PipelineLifecycle } from '@/Pipeline';
-import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
+import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
 import { EncounterRepository } from '@/Repository';
 import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
 import { EncounterRecorder, TherapistEnrollment } from '@/Service';
@@ -114,7 +114,7 @@ export class TwoVoiceDiarizationState {
         for (const turn of turns) {
             if (turn.speakerLabel === SpeechTurn.THERAPIST_SPEAKER_LABEL) {
                 nbTherapistTurns += 1;
-            } else if (turn.speakerLabel === EncounterDiarizer.PATIENT) {
+            } else if (turn.speakerLabel === VoiceLabel.PATIENT) {
                 nbPatientTurns += 1;
             } else {
                 nbUnattributedTurns += 1;
@@ -214,7 +214,7 @@ export class TwoVoiceDiarizationState {
     }
 
     /** Dates the speaker-attribution job from the published activity: the
-     * wall time from the first claim of the job to its last update. */
+     * wall time from the first reservation of the job to its last update. */
     private trackAttributionJob(): () => void {
         let jobStartedAtMs = 0;
         return this.pipelineActivity.subscribe((snapshot) => {

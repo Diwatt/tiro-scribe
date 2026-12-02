@@ -17,6 +17,7 @@ import { SpeakerLabeledPhrase } from './SpeakerLabeledPhrase';
 import { SpeakerLabeledText } from './SpeakerLabeledText';
 import { SpeakerReplay } from './SpeakerReplay';
 import { SpeakerTimeline } from './SpeakerTimeline';
+import { VoiceLabel } from './VoiceLabel';
 import { VoiceSplit } from './VoiceSplit';
 
 dayjs.extend(utc);
@@ -30,8 +31,9 @@ dayjs.extend(utc);
  * projected with the therapist's matrix. The projected voiceprints of the long
  * phrases are split into the session's own two voices (VoiceSplit -
  * determined in-session, robust to the room, the microphone and the
- * voice: no absolute threshold), the voice closest to the enrolled therapist
- * biocode above the gross naming floor becomes "therapist" and every other
+ * voice: no absolute threshold), the voice clearing the enrolled therapist
+ * biocode floor with a margin over the runner-up becomes "therapist" and every
+ * other
  * voice groups as "patient". Only the phrases whose voiced speech cleared
  * the policy floor shape the split - a cut that landed in a pause carries a
  * diluted voiceprint that would drag a centroid. The consecutive phrase
@@ -40,9 +42,6 @@ dayjs.extend(utc);
  * with a diluted confidence.
  */
 export class EncounterDiarizer {
-    public static readonly THERAPIST = 'therapist';
-    public static readonly PATIENT = 'patient';
-
     public constructor(
         private readonly inputSource: RecordingCutter,
         private readonly speakerVectorExtractor: SpeakerVectorExtractor,
@@ -67,7 +66,7 @@ export class EncounterDiarizer {
             policy,
         );
         const attributed = this.getAttributedJobs(timeline, timedTexts);
-        const nbTherapistTexts = attributed.filter((job) => job.speakerLabel === EncounterDiarizer.THERAPIST).length;
+        const nbTherapistTexts = attributed.filter((job) => job.speakerLabel === VoiceLabel.THERAPIST).length;
         const nbGrayBandTexts = attributed.filter((job) => job.speakerConfidence < policy.netMarginAbove).length;
 
         this.logger.debug('[EncounterDiarizer] jobs attributed', {
@@ -85,7 +84,7 @@ export class EncounterDiarizer {
      * as patient with a zero confidence - nothing is ever dropped. */
     private getAttributedJobs(timeline: SpeakerTimeline, timedTexts: readonly TimedText[]): SpeakerLabeledText[] {
         if (timeline.phraseSpeakers.length === 0) {
-            return timedTexts.map((timedText) => new SpeakerLabeledText(timedText, EncounterDiarizer.PATIENT, 0));
+            return timedTexts.map((timedText) => new SpeakerLabeledText(timedText, VoiceLabel.PATIENT, 0));
         }
 
         return timedTexts.map((timedText) => timeline.attribute(timedText));
@@ -106,7 +105,7 @@ export class EncounterDiarizer {
         for (let index = 0; index < voiceprints.length; index += 1) {
             const voiceprint = voiceprints[index];
             const assignment = split.assignments[index];
-            if (voiceLabels[assignment.voiceIndex] !== EncounterDiarizer.PATIENT) {
+            if (voiceLabels[assignment.voiceIndex] !== VoiceLabel.PATIENT) {
                 continue;
             }
             if (voiceprint.voiceprintMs < policy.minPhraseMs || !split.isConfident(index)) {
@@ -142,7 +141,7 @@ export class EncounterDiarizer {
 
         const phraseSpeakers = voiceprints.map((voiceprint, index) => {
             const assignment = split.assignments[index];
-            const speakerLabel = voiceLabels[assignment.voiceIndex] ?? EncounterDiarizer.PATIENT;
+            const speakerLabel = voiceLabels[assignment.voiceIndex] ?? VoiceLabel.PATIENT;
             this.logPhrase(voiceprint, assignment.similarity, speakerLabel);
 
             return new SpeakerLabeledPhrase(
@@ -202,27 +201,20 @@ export class EncounterDiarizer {
         return voiceprints;
     }
 
-    /** Names the two voices: the one closest to the enrolled therapist biocode
-     * above the gross naming floor becomes "therapist", every other voice -
-     * and both voices when none clears the floor (a session without the
-     * therapist) - groups as "patient". */
+    /** Names the voices: the one clearing the naming floor with a margin
+     * over the runner-up becomes "therapist", every other voice - and all
+     * voices when none clears the floor or when the margin cannot separate
+     * them (doubt never names a therapist) - groups as "patient". */
     private labelVoices(
         split: VoiceSplit,
         voiceReference: TherapistVoiceReference,
         policy: DiarizationPolicy,
     ): string[] {
-        let therapistVoiceIndex: number | null = null;
-        let bestSimilarity = policy.therapistNamingFloor;
-        for (let nbVoice = 0; nbVoice < split.centroids.length; nbVoice += 1) {
-            const similarity = this.getSimilarityToTherapist(split.centroids[nbVoice], voiceReference);
-            if (similarity >= bestSimilarity) {
-                bestSimilarity = similarity;
-                therapistVoiceIndex = nbVoice;
-            }
-        }
+        const similarities = split.centroids.map((centroid) => this.getSimilarityToTherapist(centroid, voiceReference));
+        const therapistVoiceIndex = EncounterDiarizer.therapistVoiceOf(similarities, policy);
 
         return split.centroids.map((_, nbVoice) =>
-            nbVoice === therapistVoiceIndex ? EncounterDiarizer.THERAPIST : EncounterDiarizer.PATIENT,
+            nbVoice === therapistVoiceIndex ? VoiceLabel.THERAPIST : VoiceLabel.PATIENT,
         );
     }
 
@@ -259,5 +251,20 @@ export class EncounterDiarizer {
         }
 
         return sum;
+    }
+
+    /** The voice clearing the naming floor with a margin over the runner-up;
+     * a lone voice answers to the floor alone. */
+    private static therapistVoiceOf(similarities: readonly number[], policy: DiarizationPolicy): number | null {
+        const ranked = [...similarities].sort((left, right) => right - left);
+        if ((ranked[0] as number) <= policy.therapistNamingFloor) {
+            return null;
+        }
+        const runnerUp = ranked[1];
+        if (runnerUp !== undefined && (ranked[0] as number) - runnerUp < policy.therapistNamingMargin) {
+            return null;
+        }
+
+        return similarities.indexOf(ranked[0] as number);
     }
 }

@@ -3,10 +3,10 @@ import {
     SpeakerCalibrationState,
     SpeakerLineSimilarity,
 } from '@/DevConsole/State/SpeakerCalibrationState';
-import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
+import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
 
-const THERAPIST = EncounterDiarizer.THERAPIST;
-const PATIENT = EncounterDiarizer.PATIENT;
+const THERAPIST = VoiceLabel.THERAPIST;
+const PATIENT = VoiceLabel.PATIENT;
 
 describe('SpeakerCalibrationState.scoreSimilarityMatrix', () => {
     it('groups one cell per actual-voice/profile pair with the similarity distribution', () => {

@@ -3,6 +3,7 @@ import type { DiarizationPolicy } from './DiarizationPolicy';
 import { SpeakerLabeledPhrase } from './SpeakerLabeledPhrase';
 import { SpeakerLabeledText } from './SpeakerLabeledText';
 import { SpeakerOverlap } from './SpeakerOverlap';
+import { VoiceLabel } from './VoiceLabel';
 
 /**
  * SpeakerTimeline - the consecutive phrase speakers of the diarization replay,
@@ -11,8 +12,9 @@ import { SpeakerOverlap } from './SpeakerOverlap';
  * purity of the majority (overlap ratio) times the reliability of the phrase
  * speakers it overlaps, so a job straddling two speakers is diluted. A phrase
  * too short for a reliable voiceprint is never dropped: its label is deduced
- * from the previous one (or the next one when it opens the stream) with the
- * deduced confidence.
+ * from its neighbours (their shared label, or the patient's when they
+ * disagree) with the deduced confidence. Every tie leans patient: doubt never
+ * names a therapist.
  */
 export class SpeakerTimeline {
     public constructor(public readonly phraseSpeakers: readonly SpeakerLabeledPhrase[]) {}
@@ -86,7 +88,7 @@ export class SpeakerTimeline {
         let weightedConfidenceSum = 0;
         for (const [speakerLabel, overlap] of overlaps) {
             weightedConfidenceSum += overlap.weightedConfidence;
-            if (overlap.overlapMs > majorityOverlapMs) {
+            if (SpeakerTimeline.shouldReplace(speakerLabel, overlap.overlapMs, majorityOverlapMs)) {
                 majorityOverlapMs = overlap.overlapMs;
                 majorityLabel = speakerLabel;
             }
@@ -98,6 +100,16 @@ export class SpeakerTimeline {
         return new SpeakerLabeledText(timedText, majorityLabel, Math.min(1, purity * reliability));
     }
 
+    /** A label takes the majority on a strictly longer overlap, and on an
+     * exact tie when it is the patient's - doubt leans patient. */
+    private static shouldReplace(speakerLabel: string, overlapMs: number, majorityOverlapMs: number): boolean {
+        if (overlapMs !== majorityOverlapMs) {
+            return overlapMs > majorityOverlapMs;
+        }
+
+        return speakerLabel === VoiceLabel.PATIENT;
+    }
+
     private static deduceShortPhrases(
         measuredPhraseSpeakers: readonly SpeakerLabeledPhrase[],
         policy: DiarizationPolicy,
@@ -107,20 +119,40 @@ export class SpeakerTimeline {
                 return phraseSpeaker;
             }
 
-            const neighbor = measuredPhraseSpeakers[index - 1] ?? measuredPhraseSpeakers[index + 1];
-            if (neighbor === undefined) {
+            const label = SpeakerTimeline.deducedLabelOf(
+                measuredPhraseSpeakers[index - 1],
+                measuredPhraseSpeakers[index + 1],
+            );
+            if (label === null) {
                 return phraseSpeaker;
             }
 
             return new SpeakerLabeledPhrase(
                 phraseSpeaker.startMs,
                 phraseSpeaker.endMs,
-                neighbor.speakerLabel,
+                label,
                 phraseSpeaker.similarity,
                 policy.deducedConfidence,
                 phraseSpeaker.voiceprintMs,
             );
         });
+    }
+
+    /** The label a too-short phrase carries: the neighbours' shared label, a
+     * lone neighbour's label, and the patient's when they disagree - doubt
+     * never names a therapist. */
+    private static deducedLabelOf(
+        previous: SpeakerLabeledPhrase | undefined,
+        next: SpeakerLabeledPhrase | undefined,
+    ): string | null {
+        if (previous === undefined) {
+            return next?.speakerLabel ?? null;
+        }
+        if (next === undefined) {
+            return previous.speakerLabel;
+        }
+
+        return previous.speakerLabel === next.speakerLabel ? previous.speakerLabel : VoiceLabel.PATIENT;
     }
 
     private getNearestPhrase(timeMs: number): SpeakerLabeledPhrase {
@@ -131,13 +163,28 @@ export class SpeakerTimeline {
                 timeMs < phraseSpeaker.startMs
                     ? phraseSpeaker.startMs - timeMs
                     : Math.max(0, timeMs - phraseSpeaker.endMs);
-            if (distance < bestDistance) {
+            if (SpeakerTimeline.isNearer(phraseSpeaker.speakerLabel, distance, nearest.speakerLabel, bestDistance)) {
                 bestDistance = distance;
                 nearest = phraseSpeaker;
             }
         }
 
         return nearest;
+    }
+
+    /** A phrase wins on a strictly smaller distance, and on a tie when it is
+     * the patient's - doubt leans patient. */
+    private static isNearer(
+        speakerLabel: string,
+        distance: number,
+        _nearestLabel: string,
+        bestDistance: number,
+    ): boolean {
+        if (distance !== bestDistance) {
+            return distance < bestDistance;
+        }
+
+        return speakerLabel === VoiceLabel.PATIENT;
     }
 
     /** The stored phrase the instant falls in, else the closest stored one:

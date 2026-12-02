@@ -2,7 +2,8 @@
  * DiarizationPolicy - the calibrated thresholds of the speaker pass: the
  * phrase reliability floor, the margin scale of the phrase confidence, the
  * net-margin gate of the patient fingerprint, the mono-voice guard, the gross
- * therapist naming floor and the deduced confidence of short phrases. Build
+ * therapist naming floor, the naming margin of the two voices and the deduced
+ * confidence of short phrases. Build
  * it through create(): the values are calibration results, update them only
  * from a new calibration campaign, never per deployment.
  */
@@ -34,6 +35,11 @@ export class DiarizationPolicy {
      * that stays below this floor against the therapist biocode is never
      * named "therapist" (the session carried none). */
     public static readonly CALIBRATED_THERAPIST_NAMING_FLOOR = 0.75;
+    /** The least gap between the two voices' biocode similarities that still
+     * names the closer one therapist: below it the voices cannot be told
+     * apart against the biocode and doubt keeps them all patient. Offline
+     * 02/12 (naming_margin.py): a pure therapist enrollment clears 0.1088. */
+    public static readonly CALIBRATED_THERAPIST_NAMING_MARGIN = 0.08;
     /** The median window over the consecutive phrase labels that settles each
      * phrase on its neighbourhood's majority voice. Offline bench 01/12/2026
      * (podcast_16k.wav against pyannote 3.1, fixtures-local/gate_check.py):
@@ -48,6 +54,7 @@ export class DiarizationPolicy {
         public readonly monoSpeakerAbove: number,
         public readonly netMarginAbove: number,
         public readonly therapistNamingFloor: number,
+        public readonly therapistNamingMargin: number,
         public readonly medianWindowPhrases: number,
     ) {}
 
@@ -60,6 +67,7 @@ export class DiarizationPolicy {
             DiarizationPolicy.CALIBRATED_MONO_SPEAKER_ABOVE,
             DiarizationPolicy.CALIBRATED_NET_MARGIN_ABOVE,
             DiarizationPolicy.CALIBRATED_THERAPIST_NAMING_FLOOR,
+            DiarizationPolicy.CALIBRATED_THERAPIST_NAMING_MARGIN,
             DiarizationPolicy.CALIBRATED_MEDIAN_WINDOW_PHRASES,
         );
     }

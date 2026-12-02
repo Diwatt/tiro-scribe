@@ -15,8 +15,9 @@ import { TherapistEnrollment } from '@/Service/TherapistEnrollment';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import { DiarizationResult } from '../Diarize/DiarizationResult';
-import { EncounterDiarizer } from '../Diarize/EncounterDiarizer';
+import type { EncounterDiarizer } from '../Diarize/EncounterDiarizer';
 import { EncounterDiarizerFactory } from '../Diarize/EncounterDiarizerFactory';
+import { VoiceLabel } from '../Diarize/VoiceLabel';
 import type { ReservedModels } from '../ModelLoading/ReservedModels';
 import type { Step } from './Step';
 import { VadStep } from './VadStep';
@@ -119,7 +120,7 @@ export class SpeakerAttributionStep implements Step {
         this.logger.debug('[SpeakerAttributionStep] encounter attributed', {
             encounterUuid: encounterId,
             nbTurns: diarization.attributedTurns.length,
-            nbTherapistTurns: diarization.attributedTurns.filter((turn) => turn.speakerLabel === EncounterDiarizer.THERAPIST)
+            nbTherapistTurns: diarization.attributedTurns.filter((turn) => turn.speakerLabel === VoiceLabel.THERAPIST)
                 .length,
         });
 

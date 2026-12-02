@@ -128,6 +128,7 @@ describe('VoiceSplit', () => {
             strictPolicy.monoSpeakerAbove,
             1.1,
             strictPolicy.therapistNamingFloor,
+            strictPolicy.therapistNamingMargin,
             strictPolicy.medianWindowPhrases,
         );
         const split = VoiceSplit.determine([voiceprint(THERAPIST_VOICE), voiceprint(PATIENT_VOICE)], gate);
