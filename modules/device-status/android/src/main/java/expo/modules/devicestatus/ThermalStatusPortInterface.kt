@@ -11,6 +11,10 @@ package expo.modules.devicestatus
  * - addRawStatusListener: push notification of raw status changes; listeners
  *   live for the module's lifetime (both platform sources outlive the app).
  *   iOS emulates the missing push by polling inside its port.
+ * - removeRawStatusListeners: detaches every listener from its platform
+ *   source - the module calls it at teardown, because both sources outlive
+ *   the Expo context and a late callback would hit an already destroyed
+ *   module registry (FATAL IllegalArgumentException).
  */
 interface ThermalStatusPortInterface {
     fun currentRawStatus(): Int
@@ -18,4 +22,6 @@ interface ThermalStatusPortInterface {
     fun currentRawHeadroom(): Double
 
     fun addRawStatusListener(listener: (Int) -> Unit)
+
+    fun removeRawStatusListeners()
 }
