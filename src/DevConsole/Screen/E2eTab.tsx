@@ -1,5 +1,5 @@
 import { observer } from '@legendapp/state/react';
-import React from 'react';
+import type React from 'react';
 import { Container } from '@/Core/Container';
 import type { E2eScenario } from '../E2e/E2eScenario';
 import { E2eScenarioState } from '../State/E2eScenarioState';

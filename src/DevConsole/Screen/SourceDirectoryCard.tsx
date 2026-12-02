@@ -1,11 +1,9 @@
-import { FolderOpen, RefreshCw } from 'lucide-react-native';
+import { FolderOpen, LoaderCircle, RefreshCw } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Text, TextInput } from 'react-native-paper';
-import { ThemedIcon } from '@/Components';
-
-const FolderOpenFieldIcon = ThemedIcon.create({ icon: FolderOpen, size: 20, colorToken: 'onSurfaceVariant' });
-const RefreshCwButtonIcon = ThemedIcon.create({ icon: RefreshCw, size: 18, colorToken: 'onPrimary' });
+import { ButtonKind, Panel, PillButton, RoundIconButton, Text } from '@/Components/Kit';
+import { TypeScale } from '@/theme/TypeScale';
+import { DevConsoleField } from './DevConsoleField';
 
 interface Props {
     readonly directory: string;
@@ -25,43 +23,48 @@ export const SourceDirectoryCard = ({
     onEncryptAll,
 }: Props): React.JSX.Element => {
     return (
-        <Card>
-            <Card.Content>
-                <Text variant="titleSmall" style={{ marginBottom: 8 }}>
-                    Source Directory
-                </Text>
-                <TextInput
-                    mode="outlined"
-                    placeholder="/path/to/audio/files"
-                    value={directory}
-                    onChangeText={onDirectoryChange}
-                    right={<TextInput.Icon icon={FolderOpenFieldIcon} onPress={onScan} />}
-                />
-                <View style={STYLES.buttonRow}>
-                    <Button
-                        mode="contained"
+        <Panel>
+            <Text style={TypeScale.HEADLINE}>Source Directory</Text>
+            <DevConsoleField
+                placeholder="/path/to/audio/files"
+                value={directory}
+                onChangeText={onDirectoryChange}
+                trailing={<RoundIconButton icon={FolderOpen} label="Scan directory" onPress={onScan} />}
+            />
+            <View style={STYLES.buttonRow}>
+                <View style={STYLES.buttonCell}>
+                    <PillButton
+                        kind={ButtonKind.Tonal}
+                        label="Scan"
                         onPress={onScan}
-                        loading={isLoading}
-                        disabled={isLoading || directory.length === 0}
-                        icon={RefreshCwButtonIcon}
-                    >
-                        Scan
-                    </Button>
-                    {hasFiles ? (
-                        <Button mode="outlined" onPress={onEncryptAll} loading={isLoading} disabled={isLoading}>
-                            Encrypt All
-                        </Button>
-                    ) : null}
+                        icon={isLoading ? LoaderCircle : RefreshCw}
+                        isDisabled={isLoading || directory.length === 0}
+                        height={48}
+                    />
                 </View>
-            </Card.Content>
-        </Card>
+                {hasFiles ? (
+                    <View style={STYLES.buttonCell}>
+                        <PillButton
+                            label="Encrypt All"
+                            kind={ButtonKind.Tonal}
+                            onPress={onEncryptAll}
+                            icon={isLoading ? LoaderCircle : undefined}
+                            isDisabled={isLoading}
+                            height={48}
+                        />
+                    </View>
+                ) : null}
+            </View>
+        </Panel>
     );
 };
 
 const STYLES = StyleSheet.create({
+    buttonCell: {
+        flex: 1,
+    },
     buttonRow: {
         flexDirection: 'row',
         gap: 12,
-        marginTop: 12,
     },
 });

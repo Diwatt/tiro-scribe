@@ -1,12 +1,14 @@
-import { Circle, CircleCheck, CircleX, LoaderCircle, Play } from 'lucide-react-native';
+import { Circle, CircleAlert, CircleCheck, CircleX, LoaderCircle, Play } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Text, TextInput, useTheme } from 'react-native-paper';
-import { ThemedIcon } from '@/Components';
-import type { ExtendedTheme } from '@/theme/AppTheme';
-import { SmokeCheck, SmokeCheckStatus } from '../Data/SmokeCheck';
-
-const PlayButtonIcon = ThemedIcon.create({ icon: Play, size: 18, colorToken: 'onPrimary' });
+import { ButtonKind, Notice, Panel, PillButton, Tag, Text } from '@/Components/Kit';
+import { PaperInk } from '@/theme/PaperInk';
+import { Tone } from '@/theme/Tone';
+import { ToneColor } from '@/theme/ToneColor';
+import { TypeScale } from '@/theme/TypeScale';
+import { type SmokeCheck, SmokeCheckStatus } from '../Data/SmokeCheck';
+import { DevConsoleField } from './DevConsoleField';
+import { SmokeCheckTone } from './SmokeCheckTone';
 
 interface Props {
     readonly voiceWavPath: string;
@@ -27,19 +29,6 @@ export const VadPitchSmokeCard = ({
     onWavPathChange,
     onRun,
 }: Props): React.JSX.Element => {
-    const theme = useTheme<ExtendedTheme>();
-
-    const getStatusColor = (status: SmokeCheckStatus): string => {
-        if (status === SmokeCheckStatus.Passed) {
-            return theme.colors.primary;
-        }
-        if (status === SmokeCheckStatus.Failed) {
-            return theme.colors.error;
-        }
-
-        return theme.colors.onSurfaceVariant;
-    };
-
     const getStatusIcon = (status: SmokeCheckStatus): typeof Circle => {
         switch (status) {
             case SmokeCheckStatus.Running:
@@ -55,29 +44,20 @@ export const VadPitchSmokeCard = ({
 
     const renderCheck = (check: SmokeCheck): React.JSX.Element => {
         const CheckStatusIcon = getStatusIcon(check.status);
-        const color = getStatusColor(check.status);
+        const tone = SmokeCheckTone.of(check.status);
+        const color = ToneColor.of(tone).foreground;
 
         return (
             <View key={check.id} style={STYLES.checkRow}>
-                <CheckStatusIcon color={color} size={18} />
+                <CheckStatusIcon color={color} size={18} strokeWidth={2.2} />
                 <View style={STYLES.checkContent}>
                     <View style={STYLES.checkHeader}>
-                        <Text variant="bodyMedium" style={{ color }}>
-                            {check.label}
-                        </Text>
-                        <Text variant="labelSmall" style={{ color }}>
-                            {check.status.toUpperCase()}
-                        </Text>
+                        <Text style={[STYLES.checkLabel, { color }]}>{check.label}</Text>
+                        <Tag label={check.status.toUpperCase()} tone={tone} />
                     </View>
-                    {check.summary.length > 0 && (
-                        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                            {check.summary}
-                        </Text>
-                    )}
+                    {check.summary.length > 0 && <Text style={STYLES.summary}>{check.summary}</Text>}
                     {check.failureReason != null && (
-                        <Text variant="bodySmall" style={{ color: theme.colors.error }}>
-                            {check.failureReason}
-                        </Text>
+                        <Text style={[STYLES.summary, STYLES.failure]}>{check.failureReason}</Text>
                     )}
                 </View>
             </View>
@@ -85,47 +65,34 @@ export const VadPitchSmokeCard = ({
     };
 
     return (
-        <Card>
-            <Card.Content>
-                <Text variant="titleSmall" style={{ marginBottom: 8 }}>
-                    VAD + Pitch smoke test
-                </Text>
-                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
-                    Loads the real models (downloaded on first run) and checks them on known inputs: recorded speech and
-                    silence for VAD, 220/440/880 Hz tones and silence for Pitch
-                </Text>
-                <View style={STYLES.runRow}>
-                    <TextInput
-                        mode="outlined"
-                        label="Voice .wav path (device Documents)"
-                        value={voiceWavPath}
-                        onChangeText={onWavPathChange}
-                        style={STYLES.runInput}
-                    />
-                    <Button
-                        mode="contained"
+        <Panel>
+            <Text style={TypeScale.HEADLINE}>VAD + Pitch smoke test</Text>
+            <Text style={TypeScale.CAPTION}>
+                Loads the real models (downloaded on first run) and checks them on known inputs: recorded speech and
+                silence for VAD, 220/440/880 Hz tones and silence for Pitch
+            </Text>
+            <View style={STYLES.runRow}>
+                <DevConsoleField
+                    label="Voice .wav path (device Documents)"
+                    value={voiceWavPath}
+                    onChangeText={onWavPathChange}
+                    style={STYLES.runInput}
+                />
+                <View style={STYLES.runInput}>
+                    <PillButton
+                        kind={ButtonKind.Tonal}
+                        label="Run"
                         onPress={onRun}
-                        loading={isLoading}
-                        disabled={isLoading || voiceWavPath.length === 0}
-                        icon={PlayButtonIcon}
-                        style={STYLES.runInput}
-                    >
-                        Run
-                    </Button>
+                        icon={isLoading ? LoaderCircle : Play}
+                        isDisabled={isLoading || voiceWavPath.length === 0}
+                        height={48}
+                    />
                 </View>
-                <View style={STYLES.verdictRow}>
-                    <Text variant="titleSmall" style={{ color: getStatusColor(verdict) }}>
-                        Verdict: {verdict.toUpperCase()}
-                    </Text>
-                </View>
-                <View style={STYLES.checkList}>{checks.map(renderCheck)}</View>
-                {error != null && (
-                    <Text variant="bodySmall" style={{ color: theme.colors.error }}>
-                        {error}
-                    </Text>
-                )}
-            </Card.Content>
-        </Card>
+            </View>
+            <Tag label={`Verdict: ${verdict.toUpperCase()}`} tone={SmokeCheckTone.of(verdict)} />
+            <View style={STYLES.checkList}>{checks.map(renderCheck)}</View>
+            {error != null && <Notice text={error} icon={CircleAlert} tone={Tone.Danger} />}
+        </Panel>
     );
 };
 
@@ -140,23 +107,31 @@ const STYLES = StyleSheet.create({
         gap: 8,
         justifyContent: 'space-between',
     },
+    checkLabel: {
+        flex: 1,
+        fontSize: 15,
+        fontWeight: '500',
+    },
     checkList: {
         gap: 12,
-        marginTop: 8,
     },
     checkRow: {
         flexDirection: 'row',
         gap: 10,
     },
+    failure: {
+        color: PaperInk.DANGER_INK,
+    },
     runInput: {
         flex: 1,
+        justifyContent: 'center',
     },
     runRow: {
         flexDirection: 'row',
         gap: 12,
-        marginBottom: 12,
     },
-    verdictRow: {
-        marginTop: 4,
+    summary: {
+        ...TypeScale.FOOTNOTE,
+        fontVariant: ['tabular-nums'],
     },
 });

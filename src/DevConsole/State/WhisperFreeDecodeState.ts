@@ -5,13 +5,13 @@ import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import { AsrTranscriptionOptions, type WhisperEngine } from '@/InferenceModel/Asr';
-import { DocumentsWhisperEngineFactory } from '../Benchmark/DocumentsWhisperEngineFactory';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
+import { DocumentsWhisperEngineFactory } from '../Benchmark/DocumentsWhisperEngineFactory';
 import { EncryptionRoundTripTimer } from '../Benchmark/EncryptionRoundTripTimer';
 import type { EncryptionRoundTripTiming } from '../Data/EncryptionRoundTripTiming';
 import { WhisperFreeDecodeResult } from '../Data/WhisperFreeDecodeResult';
-import { WhisperFreeDecodeSnapshot } from '../Data/WhisperFreeDecodeSnapshot';
 import { WhisperFreeDecodeSegmentResult } from '../Data/WhisperFreeDecodeSegmentResult';
+import { WhisperFreeDecodeSnapshot } from '../Data/WhisperFreeDecodeSnapshot';
 import { FixtureException } from '../Exception/FixtureException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 
@@ -118,7 +118,7 @@ export class WhisperFreeDecodeState {
             this.state$.assign({ error: message, status: 'failed' });
             this.logger.error('[WhisperFreeDecodeState] failed', { message });
         } finally {
-            engine?.dispose();
+            await engine?.dispose();
             this.state$.isLoading.set(false);
         }
     }
@@ -181,7 +181,10 @@ export class WhisperFreeDecodeState {
         return result;
     }
 
-    private static recordSegmentMetrics(metricsWriter: BenchMetricsWriter, segment: WhisperFreeDecodeSegmentResult): void {
+    private static recordSegmentMetrics(
+        metricsWriter: BenchMetricsWriter,
+        segment: WhisperFreeDecodeSegmentResult,
+    ): void {
         const labels = { segment: segment.segmentNumber };
         metricsWriter.record('segment_encode_ms', segment.encodeMs, 'ms', labels);
         metricsWriter.record('segment_decode_ms', segment.decodeMs, 'ms', labels);
