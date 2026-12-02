@@ -2,7 +2,8 @@ import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
-import { Pressable, type StyleProp, Text, View, type ViewStyle } from 'react-native';
+import { Pressable, type StyleProp, View, type ViewStyle } from 'react-native';
+import { Text } from '@/Components/Kit';
 import { HelperText, Menu, useTheme } from 'react-native-paper';
 import type { ExtendedTheme } from '../../theme/AppTheme';
 

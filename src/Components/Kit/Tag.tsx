@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { Tone } from '@/theme/Tone';
 import { ToneColor } from '@/theme/ToneColor';
 
@@ -29,8 +30,8 @@ const STYLES = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 5,
-        paddingHorizontal: 9,
-        paddingVertical: 4,
-        borderRadius: 10,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 8,
     },
 });

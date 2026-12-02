@@ -1,5 +1,6 @@
 import type React from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
+import { Text } from './Text';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 
@@ -22,7 +23,7 @@ export function SwitchRow({ title, detail, isOn, onChange }: Props): React.JSX.E
                 value={isOn}
                 onValueChange={onChange}
                 accessibilityLabel={title}
-                trackColor={{ false: PaperInk.TRACK, true: PaperInk.ACCENT }}
+                trackColor={{ false: PaperInk.TRACK, true: PaperInk.PROGRESS }}
                 thumbColor={PaperInk.WHITE}
                 ios_backgroundColor={PaperInk.TRACK}
             />

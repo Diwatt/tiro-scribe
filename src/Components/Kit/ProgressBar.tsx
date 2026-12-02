@@ -13,7 +13,7 @@ interface Props {
 /** Thin determinate progress bar; progress is a ratio between 0 and 1. */
 export function ProgressBar({
     progress,
-    color = PaperInk.ACCENT,
+    color = PaperInk.PROGRESS,
     track = PaperInk.TRACK,
     height = 6,
     label,

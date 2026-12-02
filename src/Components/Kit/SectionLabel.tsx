@@ -1,5 +1,6 @@
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 
@@ -22,13 +23,14 @@ export function SectionLabel({ label, detail, actionLabel, onAction }: Props): R
                     {actionLabel}
                 </Text>
             ) : detail ? (
-                <Text style={TypeScale.FOOTNOTE}>{detail}</Text>
+                <Text style={STYLES.detail}>{detail}</Text>
             ) : null}
         </View>
     );
 }
 
 const STYLES = StyleSheet.create({
-    action: { fontSize: 15, fontWeight: '500', color: PaperInk.ACCENT },
+    action: { fontSize: 13, fontWeight: '600', color: PaperInk.INK },
+    detail: { ...TypeScale.FOOTNOTE, fontSize: 13 },
     row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 4 },
 });

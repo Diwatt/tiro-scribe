@@ -31,6 +31,7 @@ export { Speaker } from './Speaker';
 export { StepProgress } from './StepProgress';
 export { SwitchRow } from './SwitchRow';
 export { Tag } from './Tag';
+export { Text } from './Text';
 export { TiroMark } from './TiroMark';
 export { TiroMarkShape } from './TiroMarkShape';
 export { TranscriptEntry } from './TranscriptEntry';

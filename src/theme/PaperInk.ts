@@ -1,43 +1,57 @@
 /**
- * "Paper and ink" palette: the single source of raw colors for the V1 interface.
- * Brand colors (terracotta) are reserved for the logo; the interface uses the accent green.
+ * "Graphite ink and soft pastels" palette: the single source of raw colors for the V1 interface.
+ * Soft graphite ink on a near-white ground; each role owns one soft pastel family (container + deep ink of the same hue);
+ * red is reserved for recording.
  */
 export class PaperInk {
-    public static readonly ACCENT = '#17735F';
-    public static readonly ACCENT_DEEP = '#0F5A4A';
-    public static readonly ACCENT_NIGHT = '#134D41';
-    public static readonly ACCENT_ON_DARK = '#BFEBDD';
-    public static readonly ACCENT_SOFT = '#D8EEE6';
-    public static readonly BRAND_INK = '#9A4A33';
-    public static readonly BRAND_GROUND = '#F2DCD2';
-    public static readonly BRAND_MUTED = '#C98A72';
-    public static readonly CARD = '#FFFDF9';
-    public static readonly CHEVRON = '#6B5A4E';
-    public static readonly CHIP = '#EDE6DC';
+    public static readonly ACCENT = '#2E3236';
+    public static readonly ACCENT_DEEP = '#464A4F';
+    public static readonly ACCENT_NIGHT = '#2D5D50';
+    public static readonly ACCENT_ON_DARK = '#DDEBE5';
+    public static readonly ACCENT_SOFT = '#ECEEF0';
+    public static readonly BRAND_INK = '#2E3236';
+    public static readonly BRAND_GROUND = '#DDEBE5';
+    public static readonly BRAND_MUTED = '#B9B4AE';
+    public static readonly CARD = '#FFFFFF';
+    public static readonly CHEVRON = '#6E7378';
+    public static readonly CHEVRON_SOFT = '#94989C';
+    public static readonly CHIP = '#F1EFEC';
     public static readonly DANGER = '#C8402F';
     public static readonly DANGER_INK = '#8A2A1E';
     public static readonly DANGER_SOFT = '#F6DFDA';
-    public static readonly INK = '#2A201B';
-    public static readonly INK_PRESSED = '#4A3B32';
-    public static readonly LINE = '#E8E1D7';
-    public static readonly LINE_STRONG = '#C9BCB0';
-    public static readonly NIGHT = '#16120F';
-    public static readonly NIGHT_TEXT = '#F3EDE7';
-    public static readonly NIGHT_TEXT_MUTED = '#B9ACA1';
-    public static readonly NIGHT_TEXT_SOFT = '#E7DDD4';
-    public static readonly ON_DARK_MUTED = '#CFC3B8';
-    public static readonly OCHRE = '#A86A1F';
-    public static readonly OCHRE_INK = '#7E4E12';
-    public static readonly OCHRE_ON_DARK = '#E8B472';
-    public static readonly OCHRE_SOFT = '#F3E6D3';
-    public static readonly OCHRE_WASH = '#FBF3E8';
-    public static readonly PAPER = '#F5F1EA';
-    public static readonly RECORD = '#E0503E';
-    public static readonly SCRIM = 'rgba(20,15,12,0.42)';
-    public static readonly TEXT = '#221A15';
-    public static readonly TEXT_MUTED = '#5F5148';
-    public static readonly TEXT_READING = '#2B221D';
-    public static readonly TEXT_SOFT = '#6F6158';
-    public static readonly TRACK = '#E0D8CF';
+    public static readonly INK = '#2E3236';
+    public static readonly INK_PRESSED = '#464A4F';
+    public static readonly LINE = '#ECE9E5';
+    public static readonly LINE_STRONG = '#CDD1D4';
+    public static readonly NIGHT = '#141312';
+    public static readonly NIGHT_TEXT = '#F2F0EE';
+    public static readonly NIGHT_TEXT_MUTED = '#ABA6A1';
+    public static readonly NIGHT_TEXT_SOFT = '#E2DFDB';
+    public static readonly ON_DARK_MUTED = '#C9C4BF';
+    public static readonly OCHRE = '#A8841F';
+    public static readonly OCHRE_INK = '#6B5013';
+    public static readonly OCHRE_LINE = '#E9D9AE';
+    public static readonly OCHRE_ON_DARK = '#E3C46A';
+    public static readonly OCHRE_SOFT = '#F5E9CF';
+    public static readonly OCHRE_WASH = '#FAF4E4';
+    public static readonly PAPER = '#FBFAF8';
+    public static readonly PENDING = '#4A6E96';
+    public static readonly PENDING_INK = '#2E4D70';
+    public static readonly PENDING_SOFT = '#DDE7F2';
+    public static readonly PRIVACY_INK = '#44553A';
+    public static readonly PRIVACY_SOFT = '#E3E8DD';
+    public static readonly PROGRESS = '#3F7A69';
+    public static readonly PROGRESS_INK = '#2D5D50';
+    public static readonly PROGRESS_SOFT = '#DDEBE5';
+    public static readonly RECORD = '#D93A2B';
+    public static readonly SCRIM = 'rgba(20,18,16,0.42)';
+    public static readonly TEXT = '#2B2E32';
+    public static readonly TEXT_MUTED = '#62676C';
+    public static readonly TEXT_READING = '#33363A';
+    public static readonly TEXT_SOFT = '#6E7378';
+    public static readonly TRACK = '#E4E1DD';
     public static readonly WHITE = '#FFFFFF';
+    public static readonly YOU = '#5A4C99';
+    public static readonly YOU_INK = '#4B3F80';
+    public static readonly YOU_SOFT = '#E6E1F2';
 }

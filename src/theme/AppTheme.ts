@@ -15,6 +15,7 @@ import { StatusState } from '@/Components/Status/StatusTypes';
 import { ActivityStatus } from '@/State/GlobalActivityStatus';
 import { PaperInk } from '@/theme/PaperInk';
 import { SemanticStatusColors } from '@/theme/SemanticStatusColors';
+import { Typeface } from '@/theme/Typeface';
 
 extend([mixPlugin]);
 
@@ -48,10 +49,10 @@ const PRIMITIVES = {
 const SEMANTIC = {
     error: PaperInk.DANGER_SOFT,
     warning: PaperInk.OCHRE_SOFT,
-    success: PaperInk.ACCENT_SOFT,
+    success: PaperInk.PROGRESS_SOFT,
     info: PaperInk.CHIP,
-    processing: PaperInk.ACCENT_SOFT,
-    pending: PaperInk.OCHRE_SOFT,
+    processing: PaperInk.PROGRESS_SOFT,
+    pending: PaperInk.PENDING_SOFT,
 } as const;
 
 /** Brand colors from primitives; primaryContainer derived. */
@@ -143,9 +144,9 @@ const SEMANTIC_THEME = {
     outlineVariant: PaperInk.LINE,
     shadow: colord(PRIMITIVES.espresso).darken(0.9).toHex(),
     scrim: colord(PRIMITIVES.espresso).darken(1).alpha(0.5).toHex(),
-    inverseSurface: colord(SEMANTIC.success).darken(0.7).toHex(),
-    inverseOnSurface: colord(SEMANTIC.success).lighten(0.9).toHex(),
-    inversePrimary: SEMANTIC.success,
+    inverseSurface: PaperInk.INK,
+    inverseOnSurface: PaperInk.NIGHT_TEXT,
+    inversePrimary: PaperInk.ACCENT_ON_DARK,
     elevation: {
         level0: 'transparent',
         level1: PaperInk.CARD,
@@ -187,6 +188,14 @@ const SEMANTIC_THEME = {
     },
 };
 
+/** MD3 type scale in IBM Plex: each variant's weight picks its Plex family. */
+const PLEX_FONTS = Object.fromEntries(
+    Object.entries(MD3LightTheme.fonts).map(([variant, font]) => [
+        variant,
+        { ...font, fontFamily: Typeface.getFamily(font.fontWeight, false, false), fontWeight: '400' as const },
+    ]),
+) as MD3Theme['fonts'];
+
 // ---------------------------------------------------------------------------
 // Light theme
 // ---------------------------------------------------------------------------
@@ -197,6 +206,7 @@ export const APP_LIGHT_THEME: MD3Theme & { colors: ExtendedColors } = {
         ...MD3LightTheme.colors,
         ...SEMANTIC_THEME,
     },
+    fonts: PLEX_FONTS,
     roundness: 12,
 };
 
@@ -209,6 +219,7 @@ const DARK_SURFACE_LIGHT = colord(SEMANTIC.success).lighten(0.8).toHex();
 
 export const APP_DARK_THEME: MD3Theme & { colors: ExtendedColors } = {
     ...MD3DarkTheme,
+    fonts: PLEX_FONTS,
     colors: {
         ...MD3DarkTheme.colors,
         primary: colord(BRAND.primary).lighten(0.15).toHex(),
