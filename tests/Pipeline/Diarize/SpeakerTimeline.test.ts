@@ -2,6 +2,7 @@ import { TimedText } from '@/InferenceModel/Asr';
 import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/DiarizationPolicy';
 import { SpeakerLabeledPhrase } from '../../../src/Pipeline/Diarize/SpeakerLabeledPhrase';
 import { SpeakerTimeline } from '../../../src/Pipeline/Diarize/SpeakerTimeline';
+import { VoiceLabel } from '../../../src/Pipeline/Diarize/VoiceLabel';
 
 const policy = DiarizationPolicy.create();
 
@@ -36,26 +37,58 @@ describe('SpeakerTimeline', () => {
         expect(attribution.timedText.endMs).toBe(14000);
     });
 
-    it('splits the confidence evenly on an exact tie and keeps the earlier phraseSpeaker', () => {
+    it('settles an exact overlap tie on the patient phraseSpeaker (doubt leans patient)', () => {
         const attribution = makeTimeline().attribute(job(4000, 16000));
 
-        expect(attribution.speakerLabel).toBe('therapist');
+        expect(attribution.speakerLabel).toBe(VoiceLabel.PATIENT);
         expect(attribution.speakerConfidence).toBe(0.5);
     });
 
-    it('deduces the label of a too-short phraseSpeaker from the previous phraseSpeaker with a low confidence', () => {
+    it('deduces a too-short phraseSpeaker between disagreeing neighbours as patient', () => {
         const timeline = SpeakerTimeline.create(
             [
-                phraseSpeaker(0, 5000, 'therapist'),
-                phraseSpeaker(5000, 5400, 'patient', 1, 400),
-                phraseSpeaker(5400, 15000, 'patient'),
+                phraseSpeaker(0, 5000, VoiceLabel.THERAPIST),
+                phraseSpeaker(5000, 5400, VoiceLabel.PATIENT, 1, 400),
+                phraseSpeaker(5400, 15000, VoiceLabel.PATIENT),
             ],
             policy,
         );
 
         const attribution = timeline.attribute(job(5100, 5300));
 
-        expect(attribution.speakerLabel).toBe('therapist');
+        expect(attribution.speakerLabel).toBe(VoiceLabel.PATIENT);
+        expect(attribution.speakerConfidence).toBe(policy.deducedConfidence);
+    });
+
+    it('deduces a too-short phraseSpeaker as patient whatever the neighbour order', () => {
+        const timeline = SpeakerTimeline.create(
+            [
+                phraseSpeaker(0, 5000, VoiceLabel.PATIENT),
+                phraseSpeaker(5000, 5400, VoiceLabel.PATIENT, 1, 400),
+                phraseSpeaker(5400, 15000, VoiceLabel.THERAPIST),
+            ],
+            policy,
+        );
+
+        const attribution = timeline.attribute(job(5100, 5300));
+
+        expect(attribution.speakerLabel).toBe(VoiceLabel.PATIENT);
+        expect(attribution.speakerConfidence).toBe(policy.deducedConfidence);
+    });
+
+    it('deduces a too-short phraseSpeaker between agreeing neighbours as their shared label', () => {
+        const timeline = SpeakerTimeline.create(
+            [
+                phraseSpeaker(0, 5000, VoiceLabel.THERAPIST),
+                phraseSpeaker(5000, 5400, VoiceLabel.PATIENT, 1, 400),
+                phraseSpeaker(5400, 15000, VoiceLabel.THERAPIST),
+            ],
+            policy,
+        );
+
+        const attribution = timeline.attribute(job(5100, 5300));
+
+        expect(attribution.speakerLabel).toBe(VoiceLabel.THERAPIST);
         expect(attribution.speakerConfidence).toBe(policy.deducedConfidence);
     });
 
@@ -80,6 +113,17 @@ describe('SpeakerTimeline', () => {
         expect(before.speakerLabel).toBe('therapist');
         expect(before.speakerConfidence).toBe(1);
         expect(after.speakerLabel).toBe('therapist');
+    });
+
+    it('falls back to the patient phraseSpeaker on an equidistant job', () => {
+        const timeline = SpeakerTimeline.create(
+            [phraseSpeaker(0, 5000, VoiceLabel.THERAPIST), phraseSpeaker(15000, 20000, VoiceLabel.PATIENT)],
+            policy,
+        );
+
+        const attribution = timeline.attribute(job(10000, 11000));
+
+        expect(attribution.speakerLabel).toBe(VoiceLabel.PATIENT);
     });
 
     it('attributes every job on a fragmented timeline (zero loss)', () => {
