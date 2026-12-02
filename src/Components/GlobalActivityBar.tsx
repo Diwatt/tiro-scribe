@@ -2,7 +2,8 @@ import { AlertCircle, AlertTriangle, Check } from 'lucide-react-native';
 import type React from 'react';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Surface, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Surface, useTheme } from 'react-native-paper';
+import { Text } from '@/Components/Kit';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { observer } from '@legendapp/state/react';
@@ -127,7 +128,7 @@ export function GlobalActivityBar(props: GlobalActivityBarProps): React.JSX.Elem
                 >
                     <View style={STYLES.content}>
                         <View style={[STYLES.iconBox, { backgroundColor: iconBackground }]}>{getStatusIcon()}</View>
-                        <Text style={[STYLES.message, { color: text }]} numberOfLines={1} variant="titleMedium">
+                        <Text style={[STYLES.message, { color: text }]} numberOfLines={1}>
                             {displayMessage}
                         </Text>
                     </View>
@@ -194,8 +195,7 @@ const STYLES = StyleSheet.create({
     },
     message: {
         flex: 1,
-        fontWeight: '800',
-        fontSize: 16,
-        letterSpacing: -0.5,
+        fontWeight: '600',
+        fontSize: 15,
     },
 });

@@ -1,7 +1,9 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/Components/Kit';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { PaperInk } from '@/theme/PaperInk';
 
 const LOG_PREFIX = '[TiroScribe]';
 
@@ -58,23 +60,23 @@ const STYLES = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         padding: 24,
-        backgroundColor: '#FAFAFA',
+        backgroundColor: PaperInk.PAPER,
     },
     title: {
         fontSize: 18,
         fontWeight: '700',
-        color: '#2C2C2C',
+        color: PaperInk.TEXT,
         marginBottom: 8,
     },
     message: {
         fontSize: 14,
-        color: '#64748B',
+        color: PaperInk.TEXT_MUTED,
         textAlign: 'center',
         marginBottom: 16,
     },
     hint: {
         fontSize: 12,
-        color: '#94A3B8',
+        color: PaperInk.TEXT_SOFT,
         textAlign: 'center',
     },
 });

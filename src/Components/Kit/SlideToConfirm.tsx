@@ -1,7 +1,8 @@
 import { Square } from 'lucide-react-native';
 import type React from 'react';
 import { useRef, useState } from 'react';
-import { Animated, type LayoutChangeEvent, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { Animated, type LayoutChangeEvent, PanResponder, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { PaperInk } from '@/theme/PaperInk';
 import { SlideMetric } from './SlideMetric';
 

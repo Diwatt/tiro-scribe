@@ -1,9 +1,10 @@
 import type React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { PaperInk } from '@/theme/PaperInk';
+import { Text } from './Text';
 
 interface Props {
-    options: ReadonlyArray<string>;
+    options: readonly string[];
     selectedIndex: number;
     onChange?: (index: number) => void;
     label: string;

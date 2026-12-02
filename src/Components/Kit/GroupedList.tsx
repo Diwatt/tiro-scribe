@@ -32,5 +32,5 @@ const STYLES = StyleSheet.create({
         borderRadius: Metric.RADIUS_CARD,
         overflow: 'hidden',
     },
-    separator: { height: StyleSheet.hairlineWidth, backgroundColor: PaperInk.LINE, marginLeft: Metric.GUTTER },
+    separator: { height: StyleSheet.hairlineWidth, backgroundColor: PaperInk.LINE },
 });

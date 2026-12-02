@@ -26,7 +26,7 @@ export function StepProgress({ current, total, label }: Props): React.JSX.Elemen
                         STYLES.segment,
                         {
                             backgroundColor:
-                                step < current ? PaperInk.INK : step === current ? PaperInk.ACCENT : PaperInk.TRACK,
+                                step < current ? PaperInk.TEXT_SOFT : step === current ? PaperInk.INK : PaperInk.TRACK,
                         },
                     ]}
                 />

@@ -1,6 +1,7 @@
 import { Wrench } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/Components/Kit';
 import { Button, ProgressBar, useTheme } from 'react-native-paper';
 import type { ExtendedTheme } from '@/theme/AppTheme';
 import { Status } from './Status';
