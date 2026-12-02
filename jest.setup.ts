@@ -310,7 +310,7 @@ jest.mock('react-native-paper', () => ({
   ActivityIndicator: () => null,
   Modal: ({ children, visible }: any) => (visible ? children : null),
   Provider: ({ children }: any) => children,
-  MD3LightTheme: {},
+  MD3LightTheme: { fonts: { bodyMedium: { fontFamily: 'System', fontWeight: '400', letterSpacing: 0.25, lineHeight: 20, fontSize: 14 } } },
   MD3DarkTheme: {
     colors: {
       primary: '#000',

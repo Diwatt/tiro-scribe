@@ -1,5 +1,5 @@
-import path from 'node:path';
-import { HeavyTask } from './HeavyTask.ts';
+import { Checkout } from '../Checkout.ts';
+import { HeavyTask } from '../HeavyTask.ts';
 
 /**
  * AndroidReleaseProof - proves the release variant stays healthy with the
@@ -20,7 +20,7 @@ class AndroidReleaseProof {
     public async run(): Promise<void> {
         const status = await new HeavyTask('android-release-proof', AndroidReleaseProof.GRADLE_MEMORY_PERCENT).run(() =>
             HeavyTask.exec('./gradlew', [...AndroidReleaseProof.GRADLE_TASKS, '--console=plain'], {
-                cwd: path.join(import.meta.dirname, '..', 'android'),
+                cwd: Checkout.ANDROID_DIRECTORY,
             }),
         );
         if (status !== 0) {

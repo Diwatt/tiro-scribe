@@ -4,12 +4,13 @@
  * Start mock server with port conflict handling
  */
 
-const { execSync, spawn } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const net = require('net');
+import { execSync, spawn } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import net from 'net';
+import { Checkout } from '../Checkout.ts';
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = Checkout.ROOT;
 const DB_JSON = path.join(ROOT, 'db.json');
 const MOCKS_DIR = path.join(ROOT, 'src/Api/mocks');
 
@@ -141,6 +142,6 @@ async function main() {
     }
 }
 
-if (require.main === module) {
+if (process.argv[1] === import.meta.filename) {
     main();
 }

@@ -1,6 +1,6 @@
 # API client generation
 
-The project currently uses **OpenAPI Generator** (`@openapitools/openapi-generator-cli`) with the **typescript-axios** generator. Config lives in `openapitools.json`; the script is `scripts/generate-api.js` (camelCase transform + generator).
+The project currently uses **OpenAPI Generator** (`@openapitools/openapi-generator-cli`) with the **typescript-axios** generator. Config lives in `openapitools.json`; the script is `scripts/Api/generate-api.js` (camelCase transform + generator).
 
 ## PascalCase filenames (MDC rule)
 

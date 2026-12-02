@@ -46,7 +46,7 @@ class RecordedAudioMeasurerTest {
   @Test
   fun `a frame the file cannot hold whole is ignored and the walk stops cleanly`() {
     writeRecording(plaintextChunkSizes = listOf(SealedAudioBlock.MAX_PLAINTEXT_LENGTH, 2816), terminate = false)
-    appendFrame(sizeClaimed = 100, payloadBytes = 10)
+    appendFrame(declaredSize = 100, payloadBytes = 10)
 
     RandomAccessFile(outputFile, "r").use { reader ->
       assertEquals(600L, RecordedAudioMeasurer.measureDurationMs(reader, bytesPerSecond = 32000))
@@ -65,7 +65,7 @@ class RecordedAudioMeasurerTest {
   @Test
   fun `an aberrant frame size ends the walk before it counts the tail`() {
     writeRecording(plaintextChunkSizes = listOf(SealedAudioBlock.MAX_PLAINTEXT_LENGTH, 2816), terminate = false)
-    appendFrame(sizeClaimed = SealedAudioBlock.MAX_FRAME_SIZE + 1, payloadBytes = SealedAudioBlock.MAX_FRAME_SIZE + 1)
+    appendFrame(declaredSize = SealedAudioBlock.MAX_FRAME_SIZE + 1, payloadBytes = SealedAudioBlock.MAX_FRAME_SIZE + 1)
 
     RandomAccessFile(outputFile, "r").use { reader ->
       assertEquals(600L, RecordedAudioMeasurer.measureDurationMs(reader, bytesPerSecond = 32000))
@@ -85,11 +85,11 @@ class RecordedAudioMeasurerTest {
     }
   }
 
-  /** Appends one raw frame header claiming the given size, followed by fewer bytes than claimed when the payload is short. */
-  private fun appendFrame(sizeClaimed: Int, payloadBytes: Int) {
+  /** Appends one raw frame header declaring the given size, followed by fewer bytes than declared when the payload is short. */
+  private fun appendFrame(declaredSize: Int, payloadBytes: Int) {
     RandomAccessFile(outputFile, "rw").use { writer ->
       writer.seek(writer.length())
-      writer.write(ByteBuffer.allocate(SealedAudioBlock.SIZE_HEADER_LENGTH).putInt(sizeClaimed).array())
+      writer.write(ByteBuffer.allocate(SealedAudioBlock.SIZE_HEADER_LENGTH).putInt(declaredSize).array())
       writer.write(ByteArray(payloadBytes))
     }
   }
