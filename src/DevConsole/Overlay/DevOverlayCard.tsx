@@ -1,6 +1,8 @@
-import { IconButton, Surface, Text, useTheme } from 'react-native-paper';
-import React from 'react';
+import { X } from 'lucide-react-native';
+import type React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/Components/Kit';
+import { PaperInk } from '@/theme/PaperInk';
 import type { DevOverlaySnapshot } from './DevOverlaySnapshot';
 
 export interface DevOverlayCardProps {
@@ -15,21 +17,29 @@ export interface DevOverlayCardProps {
  * pace, queue counters). Every value carries a stable testID.
  */
 export function DevOverlayCard({ snapshot, onCollapse }: DevOverlayCardProps): React.JSX.Element {
-    const theme = useTheme();
     const cooldownMs = snapshot.getCooldownRemainingMs(Date.now());
 
     return (
-        <Surface style={STYLES.card} elevation={4}>
+        <View style={STYLES.card}>
             <View style={STYLES.header}>
                 {/* SAFETY: in a dev-client build the Expo FAB covers the close
                  * button at the panel's corner: the title also collapses. */}
                 <Pressable hitSlop={8} onPress={onCollapse} testID="overlay-collapse">
-                    <Text variant="titleSmall">Dev overlay</Text>
+                    <Text style={STYLES.title}>Dev overlay</Text>
                 </Pressable>
-                <IconButton icon="close" size={16} onPress={onCollapse} testID="overlay-close" />
+                <Pressable
+                    hitSlop={12}
+                    onPress={onCollapse}
+                    testID="overlay-close"
+                    accessibilityRole="button"
+                    accessibilityLabel="Close"
+                    style={STYLES.close}
+                >
+                    <X size={16} color={PaperInk.TEXT_MUTED} />
+                </Pressable>
             </View>
             <ScrollView style={STYLES.content} maximumZoomScale={1} scrollEnabled>
-                <Text variant="labelMedium" style={STYLES.section}>
+                <Text style={STYLES.section}>
                     Phone
                 </Text>
                 <OverlayValue testID="overlay-charging" label="Charging" value={snapshot.device.isCharging ? 'yes' : 'no'} />
@@ -51,7 +61,7 @@ export function DevOverlayCard({ snapshot, onCollapse }: DevOverlayCardProps): R
                     value={snapshot.device.isRecordingInProgress ? 'yes' : 'no'}
                 />
 
-                <Text variant="labelMedium" style={STYLES.section}>
+                <Text style={STYLES.section}>
                     Processing
                 </Text>
                 <OverlayValue testID="overlay-phase" label="Phase" value={snapshot.getPhaseLabel()} />
@@ -75,7 +85,7 @@ export function DevOverlayCard({ snapshot, onCollapse }: DevOverlayCardProps): R
                 />
                 <OverlayValue testID="overlay-queue" label="Queue" value={snapshot.getQueueLabel() ?? 'unknown'} />
             </ScrollView>
-        </Surface>
+        </View>
     );
 }
 
@@ -86,14 +96,10 @@ interface OverlayValueProps {
 }
 
 function OverlayValue({ label, value, testID }: OverlayValueProps): React.JSX.Element {
-    const theme = useTheme();
-
     return (
         <View style={STYLES.row}>
-            <Text variant="labelSmall" style={[STYLES.label, { color: theme.colors.onSurfaceVariant }]}>
-                {label}
-            </Text>
-            <Text testID={testID} variant="labelSmall" style={STYLES.value}>
+            <Text style={STYLES.label}>{label}</Text>
+            <Text testID={testID} style={STYLES.value}>
                 {value}
             </Text>
         </View>
@@ -102,10 +108,26 @@ function OverlayValue({ label, value, testID }: OverlayValueProps): React.JSX.El
 
 const STYLES = StyleSheet.create({
     card: {
-        borderRadius: 12,
+        backgroundColor: PaperInk.CARD,
+        borderColor: PaperInk.LINE,
+        borderRadius: 16,
+        borderWidth: StyleSheet.hairlineWidth,
+        elevation: 4,
         maxHeight: 420,
         minWidth: 240,
-        padding: 8,
+        padding: 12,
+        shadowColor: PaperInk.NIGHT,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.14,
+        shadowRadius: 12,
+    },
+    close: {
+        alignItems: 'center',
+        backgroundColor: PaperInk.ACCENT_SOFT,
+        borderRadius: 12,
+        height: 24,
+        justifyContent: 'center',
+        width: 24,
     },
     content: {
         marginTop: 4,
@@ -116,7 +138,9 @@ const STYLES = StyleSheet.create({
         justifyContent: 'space-between',
     },
     label: {
+        color: PaperInk.TEXT_MUTED,
         flex: 1,
+        fontSize: 11,
     },
     row: {
         flexDirection: 'row',
@@ -124,10 +148,24 @@ const STYLES = StyleSheet.create({
         paddingVertical: 2,
     },
     section: {
-        marginTop: 8,
+        color: PaperInk.TEXT_SOFT,
+        fontSize: 11,
+        fontWeight: '600',
+        letterSpacing: 0.6,
+        marginBottom: 2,
+        marginTop: 10,
+        textTransform: 'uppercase',
+    },
+    title: {
+        color: PaperInk.TEXT,
+        fontSize: 14,
+        fontWeight: '600',
     },
     value: {
+        color: PaperInk.TEXT,
         flex: 2,
+        fontSize: 11,
+        fontVariant: ['tabular-nums'],
         textAlign: 'right',
     },
 });

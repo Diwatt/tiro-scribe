@@ -1,7 +1,7 @@
 import { Directory, File } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Encounter } from '@/Entity';
+import type { Encounter } from '@/Entity';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { ScenarioRunDirectory } from './ScenarioRunDirectory';
 

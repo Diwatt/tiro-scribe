@@ -31,7 +31,7 @@ import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterRecorder } from '@/Service';
-import { HomeState } from '@/State/HomeState';
+import { QueueState } from '@/State/QueueState';
 import { Timer } from '@/Util/Timer';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
 import { AssertionResult } from './AssertionResult';
@@ -359,10 +359,10 @@ export class ScenarioRunner {
                 // holds the background truth, the scenario reads nothing of it
                 await lifecycle.waitUntilIdle();
                 await this.waitForDaemonFlip('the grant to close', () => sawGrantClosed);
-                const homeState = Container.get(HomeState);
+                const queueState = Container.get(QueueState);
                 await this.waitForDaemonFlip(
                     'the queue to run out of work',
-                    () => homeState.nbWaitingEncounters.get() === 0,
+                    () => queueState.snapshot$.get().getNbQueuedEncounters() === 0,
                 );
                 const reference = await this.assertMatchesReference(
                     'backgroundDaemon',
@@ -595,7 +595,7 @@ export class ScenarioRunner {
         const segmentTexts = ScenarioRunner.getSegmentTexts(speechTurns, segments);
         const queueItems = await this.queueItemRepository.findByEncounter(encounter.getUuid());
         const processingStatus = EncounterProcessingStatus.fromQueueItems(queueItems);
-        const nbWaitingEncounters = Container.get(HomeState).nbWaitingEncounters.get();
+        const nbWaitingEncounters = Container.get(QueueState).snapshot$.get().getNbQueuedEncounters();
         const quality = new TranscriptQualityAssertion(golden.truth.truthTexts, segmentTexts);
         runDirectory.recordMetric('transcript_wer', quality.getTotalWer().getPercent(), 'percent', {
             platform: Platform.OS,

@@ -1,8 +1,9 @@
 import { observer } from '@legendapp/state/react';
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Switch, Text } from 'react-native-paper';
+import type React from 'react';
+import { StyleSheet, Switch, View } from 'react-native';
+import { Text } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
+import { PaperInk } from '@/theme/PaperInk';
 import { DevOverlayState } from './DevOverlayState';
 
 /** The dev-console switch of the overlay: label + toggle, persisted by the
@@ -12,13 +13,17 @@ export const DevOverlaySwitch = observer(function DevOverlaySwitch(): React.JSX.
 
     return (
         <View style={STYLES.row}>
-            <Text variant="labelSmall" style={STYLES.label}>
+            <Text style={STYLES.label}>
                 Overlay
             </Text>
             <Switch
                 value={devOverlay.isEnabled$.get()}
                 onValueChange={(value) => devOverlay.setEnabled(value)}
                 testID="overlay-toggle"
+                accessibilityLabel="Overlay"
+                trackColor={{ false: PaperInk.TRACK, true: PaperInk.PROGRESS }}
+                thumbColor={PaperInk.WHITE}
+                ios_backgroundColor={PaperInk.TRACK}
             />
         </View>
     );
@@ -26,6 +31,9 @@ export const DevOverlaySwitch = observer(function DevOverlaySwitch(): React.JSX.
 
 const STYLES = StyleSheet.create({
     label: {
+        color: PaperInk.TEXT_MUTED,
+        fontSize: 13,
+        fontWeight: '600',
         marginHorizontal: 4,
     },
     row: {

@@ -39,6 +39,12 @@ describe('TwoVoiceDiarizationState.summarizeTurns', () => {
         expect(summary.nbUncertainTurns).toBe(0);
     });
 
+    it('pre-fills the pure-therapist bench window of the fixture', () => {
+        const state = makeState();
+
+        expect(state.enrollmentStartMs.get()).toBe(TwoVoiceDiarizationState.BENCH_ENROLLMENT_START_MS);
+        expect(state.enrollmentEndMs.get()).toBe(TwoVoiceDiarizationState.BENCH_ENROLLMENT_END_MS);
+    });
     it('counts an unknown label as unattributed', () => {
         const summary = TwoVoiceDiarizationState.summarizeTurns([makeTurn('something-else', 1)]);
 
@@ -47,6 +53,17 @@ describe('TwoVoiceDiarizationState.summarizeTurns', () => {
         expect(summary.nbPatientTurns).toBe(0);
     });
 });
+
+const makeState = (): TwoVoiceDiarizationState =>
+    new TwoVoiceDiarizationState(
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+    );
 
 describe('TwoVoiceDiarizationState.run', () => {
     it('drains the pipeline before installing the synthetic microphone', async () => {

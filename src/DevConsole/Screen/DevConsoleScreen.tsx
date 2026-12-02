@@ -1,11 +1,14 @@
 import { observer } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ChevronLeft } from 'lucide-react-native';
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconButton, SegmentedButtons, Snackbar, Surface, Text, useTheme } from 'react-native-paper';
+import { LargeTitle, RoundIconButton, SegmentedControl } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
-import type { ExtendedTheme } from '@/theme/AppTheme';
+import { Metric } from '@/theme/Metric';
+import { PaperInk } from '@/theme/PaperInk';
 import { DevOverlaySwitch } from '../Overlay/DevOverlaySwitch';
 import { FixtureIngestState } from '../State/FixtureIngestState';
 import { TherapistEnrollmentState } from '../State/TherapistEnrollmentState';
@@ -16,7 +19,6 @@ import { EnrollmentTab } from './EnrollmentTab';
 import { IngestTab } from './IngestTab';
 
 export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.Element {
-    const theme = useTheme<ExtendedTheme>();
     const insets = useSafeAreaInsets();
     const router = useRouter();
     const fixtureIngest = Container.get(FixtureIngestState);
@@ -29,37 +31,31 @@ export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.
     );
     const enrollment = therapistEnrollment.state$.get();
     const notification = activeTabKey === DevConsoleTabKey.Psy ? enrollment.notification : fixtureIngest.state$.get().notification;
+    const activeTabIndex = DevConsoleTab.ALL.findIndex((tab) => tab.key === activeTabKey);
 
     const handleGoBack = (): void => router.back();
-    const handleTabChange = (value: string): void => setActiveTabKey(value as DevConsoleTabKey);
+    const handleTabChange = (index: number): void => setActiveTabKey(DevConsoleTab.ALL[index].key);
     const handleDismissNotification = (): void => {
         fixtureIngest.dismissNotification();
         therapistEnrollment.dismissNotification();
     };
 
     return (
-        <View style={[STYLES.container, { backgroundColor: theme.colors.background }]}>
-            <Surface style={[STYLES.header, { paddingTop: insets.top + 8 }]} elevation={1}>
-                {/* SAFETY: the switch sits left of the title on purpose: the top-right
+        <View style={STYLES.container}>
+            <View style={[STYLES.header, { paddingTop: insets.top + Metric.SCREEN_TOP }]}>
+                {/* SAFETY: the switch sits on the left, next to the back button, on purpose: the top-right
                  * corner is taken by the overlay pill and the dev client FAB, both
                  * swallow touches there. */}
                 <View style={STYLES.headerRow}>
-                    <IconButton icon="arrow-left" onPress={handleGoBack} />
+                    <RoundIconButton icon={ChevronLeft} label="Back" onPress={handleGoBack} />
                     <DevOverlaySwitch />
-                    <Text variant="titleLarge" style={STYLES.headerTitle}>
-                        Dev Console
-                    </Text>
                 </View>
-                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {DevConsoleTab.getByKey(activeTabKey).description}
-                </Text>
-            </Surface>
-
-            <View style={STYLES.tabs}>
-                <SegmentedButtons
-                    value={activeTabKey}
-                    onValueChange={handleTabChange}
-                    buttons={DevConsoleTab.ALL.map((tab) => ({ value: tab.key, label: tab.label }))}
+                <LargeTitle title="Dev Console" subtitle={DevConsoleTab.getByKey(activeTabKey).description} isCompact />
+                <SegmentedControl
+                    options={DevConsoleTab.ALL.map((tab) => tab.label)}
+                    selectedIndex={activeTabIndex}
+                    onChange={handleTabChange}
+                    label="Dev console tabs"
                 />
             </View>
 
@@ -87,29 +83,28 @@ export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.
 
 const STYLES = StyleSheet.create({
     container: {
+        backgroundColor: PaperInk.PAPER,
         flex: 1,
     },
     content: {
         flex: 1,
     },
     contentContainer: {
-        gap: 16,
-        padding: 16,
+        gap: 14,
+        padding: Metric.GUTTER,
         paddingBottom: 32,
     },
     header: {
-        paddingHorizontal: 8,
+        backgroundColor: PaperInk.PAPER,
+        borderBottomColor: PaperInk.LINE,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        gap: 12,
         paddingBottom: 12,
+        paddingHorizontal: Metric.GUTTER,
     },
     headerRow: {
         alignItems: 'center',
         flexDirection: 'row',
-    },
-    headerTitle: {
-        flex: 1,
-    },
-    tabs: {
-        paddingHorizontal: 16,
-        paddingTop: 8,
+        gap: 12,
     },
 });

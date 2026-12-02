@@ -72,7 +72,7 @@ export class TeacherForcingFixture {
 
     /** @throws {FixtureException} When the segment is absent for this mode. */
     public getSegments(segmentName: string, mode: TimestampsMode): readonly TeacherForcingSegment[] {
-        const segments = (this.segmentsByMode[mode] ?? {})[segmentName];
+        const segments = this.segmentsByMode[mode]?.[segmentName];
         if (segments == null) {
             throw new FixtureException(
                 `Teacher-forcing fixture has no segments for '${segmentName}' (${mode})`,

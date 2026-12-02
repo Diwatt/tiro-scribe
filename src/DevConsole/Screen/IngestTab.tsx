@@ -1,15 +1,15 @@
 import { observer } from '@legendapp/state/react';
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Text, useTheme } from 'react-native-paper';
+import type React from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Text } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
-import type { ExtendedTheme } from '@/theme/AppTheme';
+import { PaperInk } from '@/theme/PaperInk';
+import { TypeScale } from '@/theme/TypeScale';
 import { FixtureIngestState } from '../State/FixtureIngestState';
 import { ScannedAudioFilesCard } from './ScannedAudioFilesCard';
 import { SourceDirectoryCard } from './SourceDirectoryCard';
 
 export const IngestTab = observer(function IngestTab(): React.JSX.Element {
-    const theme = useTheme<ExtendedTheme>();
     const fixtureIngest = Container.get(FixtureIngestState);
     const ingest = fixtureIngest.state$.get();
 
@@ -43,18 +43,14 @@ export const IngestTab = observer(function IngestTab(): React.JSX.Element {
 
             {ingest.files.length === 0 && !ingest.isLoading && ingest.sourceDirectory.length > 0 && (
                 <View style={STYLES.emptyState}>
-                    <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-                        No audio files found in this directory.
-                    </Text>
-                    <Text variant="bodySmall" style={{ color: theme.colors.outline, marginTop: 4 }}>
-                        Supported: .pcm, .wav, .aiff, .aif, .raw
-                    </Text>
+                    <Text style={STYLES.emptyTitle}>No audio files found in this directory.</Text>
+                    <Text style={STYLES.emptyDetail}>Supported: .pcm, .wav, .aiff, .aif, .raw</Text>
                 </View>
             )}
 
             {ingest.isLoading && ingest.files.length === 0 && (
                 <View style={STYLES.emptyState}>
-                    <ActivityIndicator size="large" />
+                    <ActivityIndicator size="large" color={PaperInk.PROGRESS} />
                 </View>
             )}
         </>
@@ -62,9 +58,19 @@ export const IngestTab = observer(function IngestTab(): React.JSX.Element {
 });
 
 const STYLES = StyleSheet.create({
+    emptyDetail: {
+        ...TypeScale.FOOTNOTE,
+        color: PaperInk.TEXT_SOFT,
+        fontVariant: ['tabular-nums'],
+        marginTop: 4,
+    },
     emptyState: {
         alignItems: 'center',
         justifyContent: 'center',
         paddingVertical: 48,
+    },
+    emptyTitle: {
+        ...TypeScale.BODY,
+        color: PaperInk.TEXT_MUTED,
     },
 });

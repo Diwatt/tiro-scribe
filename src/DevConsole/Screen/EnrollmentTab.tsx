@@ -1,5 +1,5 @@
 import { observer } from '@legendapp/state/react';
-import React from 'react';
+import type React from 'react';
 import { Container } from '@/Core/Container';
 import { FixtureIngestState } from '../State/FixtureIngestState';
 import { TherapistEnrollmentState } from '../State/TherapistEnrollmentState';

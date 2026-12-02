@@ -1,15 +1,11 @@
 import { FileAudio, Lock } from 'lucide-react-native';
-import React from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
-import { Button, Card, List, Text, useTheme } from 'react-native-paper';
-import { ThemedIcon } from '@/Components';
-import type { ExtendedTheme } from '@/theme/AppTheme';
+import type React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { ButtonKind, GroupedList, IconTile, ListRow, PillButton, Text } from '@/Components/Kit';
+import { PaperInk } from '@/theme/PaperInk';
+import { Tone } from '@/theme/Tone';
+import { TypeScale } from '@/theme/TypeScale';
 import type { ScannedAudioFile } from '../Data/ScannedAudioFile';
-
-type ListItemIconProps = Parameters<NonNullable<React.ComponentProps<typeof List.Item>['left']>>[0];
-type ListItemActionProps = Parameters<NonNullable<React.ComponentProps<typeof List.Item>['right']>>[0];
-
-const FileAudioListItemIcon = ThemedIcon.create({ icon: FileAudio, size: 24, colorToken: 'primary' });
 
 interface Props {
     readonly files: readonly ScannedAudioFile[];
@@ -19,69 +15,64 @@ interface Props {
 }
 
 export const ScannedAudioFilesCard = ({ files, isLoading, onSeedEncounter, onEncryptFile }: Props): React.JSX.Element => {
-    const theme = useTheme<ExtendedTheme>();
-
-    const getFileKey = React.useCallback((file: ScannedAudioFile): string => file.path, []);
-
-    const renderFileItem = ({ item }: { item: ScannedAudioFile }) => {
+    const renderFileRow = (scannedAudioFile: ScannedAudioFile): React.JSX.Element => {
         const handleSeedEncounter = (): void => {
-            onSeedEncounter(item.encryptedPath ?? '', item.durationMs ?? 0);
+            onSeedEncounter(scannedAudioFile.encryptedPath ?? '', scannedAudioFile.durationMs ?? 0);
         };
         const handleEncryptFile = (): void => {
-            onEncryptFile(item.path);
+            onEncryptFile(scannedAudioFile.path);
         };
-        const renderListItemIcon = (props: ListItemIconProps): React.JSX.Element => (
-            <List.Icon {...props} icon={FileAudioListItemIcon} />
+        const fileActions = scannedAudioFile.isEncrypted() ? (
+            <View style={STYLES.row}>
+                <PillButton
+                    label="Seed"
+                    kind={ButtonKind.Tonal}
+                    onPress={handleSeedEncounter}
+                    isDisabled={isLoading || scannedAudioFile.durationMs == null}
+                    height={36}
+                />
+                <Lock size={20} color={PaperInk.PRIVACY_INK} strokeWidth={2.2} />
+            </View>
+        ) : (
+            <PillButton
+                label="Encrypt"
+                kind={ButtonKind.Tonal}
+                onPress={handleEncryptFile}
+                isDisabled={isLoading}
+                height={36}
+            />
         );
-        const renderItemActions = (props: ListItemActionProps): React.JSX.Element =>
-            item.isEncrypted() ? (
-                <View {...props} style={[STYLES.row, props.style]}>
-                    <Button
-                        mode="contained-tonal"
-                        compact
-                        onPress={handleSeedEncounter}
-                        disabled={isLoading || item.durationMs == null}
-                    >
-                        Seed
-                    </Button>
-                    <Lock size={20} color={theme.colors.primary} />
-                </View>
-            ) : (
-                <Button mode="contained-tonal" compact onPress={handleEncryptFile} disabled={isLoading}>
-                    Encrypt
-                </Button>
-            );
 
         return (
-            <List.Item
-                title={item.name}
-                description={`${item.sizeBytes} bytes`}
-                left={renderListItemIcon}
-                right={renderItemActions}
+            <ListRow
+                key={scannedAudioFile.path}
+                title={scannedAudioFile.name}
+                detail={`${scannedAudioFile.sizeBytes} bytes`}
+                leading={<IconTile icon={FileAudio} tone={scannedAudioFile.isEncrypted() ? Tone.Privacy : Tone.Neutral} />}
+                trailing={fileActions}
             />
         );
     };
 
     return (
-        <Card style={STYLES.card}>
-            <Card.Content>
-                <Text variant="titleSmall" style={{ marginBottom: 8 }}>
-                    Audio files ({files.length})
-                </Text>
-                <FlatList data={files} keyExtractor={getFileKey} renderItem={renderFileItem} scrollEnabled={false} />
-            </Card.Content>
-        </Card>
+        <View style={STYLES.card}>
+            <Text style={[TypeScale.HEADLINE, STYLES.title]}>Audio files ({files.length})</Text>
+            <GroupedList>{files.map(renderFileRow)}</GroupedList>
+        </View>
     );
 };
 
 const STYLES = StyleSheet.create({
     card: {
         flex: 1,
+        gap: 8,
     },
     row: {
         alignItems: 'center',
         flexDirection: 'row',
         gap: 8,
-        paddingRight: 8,
+    },
+    title: {
+        paddingHorizontal: 4,
     },
 });
