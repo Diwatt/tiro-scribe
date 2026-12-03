@@ -453,21 +453,6 @@ jest.mock('react-native-logs', () => {
   };
 });
 
-// ============================================================================
-// HTTP MOCKING
-// ============================================================================
-
-/**
- * msw (Mock Service Worker)
- *
- * NOTE: msw (and msw/node) should not be mocked in the global test setup.
- * Leave the real library unmocked so individual tests can import and configure
- * it as needed (e.g. `import { rest } from 'msw'` and `import { setupServer } from 'msw/node'`).
- *
- * Tests that require HTTP mocking should set up `setupServer` within their
- * own test files or test-specific setup modules.
- */
-
 // NOTE: no global fetch fallback here. Since SDK 56, expo installs expo/fetch
 // as a lazy getter on globalThis; even reading `typeof global.fetch` triggers
 // its initialization, which crashes under Jest (Class extends undefined).
