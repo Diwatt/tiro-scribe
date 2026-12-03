@@ -1,21 +1,19 @@
 jest.mock('@legendapp/state', () => jest.requireActual('../stubs/LegendAppStateStub'));
 
 import { VoiceState } from '@/State/Onboarding/VoiceState';
-import type { PendingTherapistProvider } from '@/State/Onboarding/OnboardingStep';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
 import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
-import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import { AppConfig } from '@/Core/AppConfig';
 import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
+import { Therapist } from '@/Entity';
 
 jest.mock('@/Core/Container', () => ({
     Container: { get: jest.fn(), register: jest.fn() },
 }));
-
 
 describe('VoiceState', () => {
     let voiceState: VoiceState;
@@ -32,32 +30,27 @@ describe('VoiceState', () => {
     } as unknown as Localization;
     const mockDownloader = {} as unknown as Downloader;
     const mockGlobalActivity = { setStatus: jest.fn() } as unknown as GlobalActivityStatus;
-    const mockMasterKeyVault = { load: jest.fn() } as unknown as MasterKeyVault;
     const mockAppConfig = { voiceCalibrationDurationMs: 5000 } as unknown as AppConfig;
     const mockCalibrator = {
         captureVoiceSample: jest.fn<Promise<Float32Array>, []>(),
         generateBiocode: jest.fn<Promise<Biocode>, [Float32Array]>(),
     } as unknown as VoiceCalibrator;
 
-    let therapist: { uuid: string; biocode: unknown };
-    let pendingProvider: PendingTherapistProvider;
+    let therapist: Therapist;
 
-    const createTherapist = (): { uuid: string; biocode: unknown } => ({ uuid: 'thera-1', biocode: undefined });
+    const createTherapist = (): Therapist => new Therapist({ uuid: 'thera-1' });
 
     beforeEach(() => {
         jest.clearAllMocks();
         therapist = createTherapist();
-        pendingProvider = { getPendingTherapist: () => therapist } as unknown as PendingTherapistProvider;
         voiceState = new VoiceState(
             mockLogger,
             mockLocalization,
             mockDownloader,
             mockGlobalActivity,
-            mockMasterKeyVault,
             mockAppConfig,
             mockCalibrator,
         );
-        voiceState.setPendingTherapistProvider(pendingProvider);
         // make sure download flag is false so calibration will proceed
         if (typeof voiceState.isSpeakerModelDownloading?.set === 'function') {
             voiceState.isSpeakerModelDownloading.set(false);
@@ -65,7 +58,6 @@ describe('VoiceState', () => {
     });
 
     it('sets error message if calibrator throws', async () => {
-        mockMasterKeyVault.load = jest.fn().mockResolvedValue('k');
         mockCalibrator.captureVoiceSample = jest.fn().mockRejectedValue(new Error('oops')) as any;
 
         // spy on observable so we can see what gets written
@@ -74,7 +66,7 @@ describe('VoiceState', () => {
         // grant permission so the method proceeds past the guard
         voiceState.hasPermission.set(true);
 
-        await voiceState.calibrateVoice();
+        await voiceState.calibrateVoice(therapist);
         // ensure any observable notifications or timer callbacks propagate
         await new Promise((resolve) => setImmediate(resolve));
 
@@ -161,10 +153,9 @@ describe('VoiceState', () => {
                 voiceState.hasPermission.set(false);
             }
 
-            mockMasterKeyVault.load = jest.fn().mockResolvedValue('key');
             mockCalibrator.captureVoiceSample = jest.fn();
 
-            await voiceState.calibrateVoice();
+            await voiceState.calibrateVoice(therapist);
 
             // Should not call captureVoiceSample since permission is denied
             expect(mockCalibrator.captureVoiceSample).not.toHaveBeenCalled();
@@ -179,12 +170,11 @@ describe('VoiceState', () => {
                 voiceState.hasPermission.set(true);
             }
 
-            mockMasterKeyVault.load = jest.fn().mockResolvedValue('the-key');
             const fakeBiocode = new Biocode([1, 2, 3], 0.8);
             mockCalibrator.captureVoiceSample = jest.fn().mockResolvedValue(new Float32Array([0.1]));
             mockCalibrator.generateBiocode = jest.fn().mockResolvedValue(fakeBiocode);
 
-            await voiceState.calibrateVoice();
+            await voiceState.calibrateVoice(therapist);
 
             expect(mockCalibrator.captureVoiceSample).toHaveBeenCalledWith(mockAppConfig.voiceCalibrationDurationMs);
             expect(mockCalibrator.generateBiocode).toHaveBeenCalledWith(expect.any(Float32Array));
