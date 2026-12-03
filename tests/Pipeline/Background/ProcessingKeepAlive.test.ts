@@ -151,8 +151,8 @@ describe('ProcessingKeepAlive', () => {
         deps.pressRecordingStopped();
         await flush();
 
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0)); // the first job is reserved: nothing finished yet
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512)); // the first job finished
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0, 0)); // the first job is reserved: nothing finished yet
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512, 0)); // the first job finished
         deps.publishJob(null); // the second job finished
         await flush();
 
@@ -179,8 +179,8 @@ describe('ProcessingKeepAlive', () => {
         await flush();
         (deps.queueItemRepository.countEncountersWithUnfinishedWork as jest.Mock).mockResolvedValue(0);
 
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0));
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512)); // the first job finished: the queue is out of work
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0, 0));
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512, 0)); // the first job finished: the queue is out of work
         await flush();
 
         expect(deps.grant.release).toHaveBeenCalledTimes(1);
@@ -244,8 +244,8 @@ describe('ProcessingKeepAlive', () => {
         await flush();
 
         (deps.grant as { isReleased: boolean }).isReleased = true;
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0));
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512));
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0, 0));
+        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512, 0));
         await flush();
 
         expect(deps.grant.updateProgress).not.toHaveBeenCalled();

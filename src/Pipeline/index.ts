@@ -54,6 +54,7 @@ export { RegistryModelLoader } from './ModelLoading/RegistryModelLoader';
 export { ReservedModels } from './ModelLoading/ReservedModels';
 export { ActivityJob } from './Orchestration/ActivityJob';
 export { ActivityWait } from './Orchestration/ActivityWait';
+export { FinishedJob } from './Orchestration/FinishedJob';
 export { EncounterProcessingStatus, EncounterProcessingStatusKind } from './Orchestration/EncounterProcessingStatus';
 export { EncounterProgress } from './Orchestration/EncounterProgress';
 export { PipelineActivity } from './Orchestration/PipelineActivity';
