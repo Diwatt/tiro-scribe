@@ -30,4 +30,15 @@ describe('EncryptedDatabaseKey', () => {
 
         expect(() => slot.decrypt(keyHex, crashing)).toThrow(TypeError);
     });
+
+    it('returns null on the quick-crypto decipher-final failure raised on device (wrong password)', () => {
+        const slot = new EncryptedDatabaseKey(salt, 'dmFsaWQtY2lwaGVydGV4dA==');
+        const crashing = {
+            decrypt: () => {
+                throw new Error('Cipher.final(...): Cipher final failed: error:00000000:lib(0)::reason(0)');
+            },
+        } as unknown as Cryptography;
+
+        expect(slot.decrypt(keyHex, crashing)).toBeNull();
+    });
 });

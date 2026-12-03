@@ -100,6 +100,23 @@ describe('Cryptography', () => {
         });
     });
 
+    describe('isAuthenticationFailure', () => {
+        it('recognizes the Node-style GCM authentication failure', () => {
+            expect(Cryptography.isAuthenticationFailure(new Error('error:1C800064:Provider routines::unable to authenticate data'))).toBe(true);
+        });
+
+        it('recognizes the quick-crypto decipher-final failure raised on device', () => {
+            const deviceError = new Error('Cipher.final(...): Cipher final failed: error:00000000:lib(0)::reason(0)');
+
+            expect(Cryptography.isAuthenticationFailure(deviceError)).toBe(true);
+        });
+
+        it('rejects unrelated crypto errors', () => {
+            expect(Cryptography.isAuthenticationFailure(new Error('bad decrypt: chunk too big'))).toBe(false);
+            expect(Cryptography.isAuthenticationFailure(new TypeError('QuickCrypto crashed'))).toBe(false);
+        });
+    });
+
     describe('hash', () => {
         it('returns the sha256 hex digest of the input', () => {
             expect(crypto.hash('test')).toBe('9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08');
