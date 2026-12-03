@@ -48,7 +48,6 @@ const transformedModules = [
   '@legendapp/state',
   '@mikro-orm',
   '@tanstack',
-  'msw',
   'secure-recorder',
   'uuid',
 ].join('|');
