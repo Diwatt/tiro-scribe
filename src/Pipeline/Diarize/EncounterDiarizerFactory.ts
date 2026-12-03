@@ -1,6 +1,6 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { BiocodeFactory, SpeakerVectorExtractor } from '@/InferenceModel/SpeakerRecognition';
+import { SpeakerVectorExtractor } from '@/InferenceModel/SpeakerRecognition';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
@@ -26,12 +26,7 @@ export class EncounterDiarizerFactory {
         const vad = models.get<Vad>(Vad.CAPABILITY);
         const inputSource = new RecordingCutter(vad, this.sampleConverter, AudioCutterPolicy.createForDiarization());
 
-        return new EncounterDiarizer(
-            inputSource,
-            Container.get(SpeakerVectorExtractor),
-            new BiocodeFactory(),
-            this.logger,
-        );
+        return new EncounterDiarizer(inputSource, Container.get(SpeakerVectorExtractor), this.logger);
     }
 }
 

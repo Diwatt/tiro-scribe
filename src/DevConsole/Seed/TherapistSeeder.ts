@@ -3,7 +3,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
-import { Therapist } from '@/Entity/Therapist';
+import type { Therapist } from '@/Entity/Therapist';
 import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
 import { EncounterRepository, TherapistRepository } from '@/Repository';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
@@ -46,8 +46,8 @@ export class TherapistSeeder {
 
         const { therapist, artifacts } = this.therapistAccount.create(account);
         const voiceSamples = await this.audioFileDecoder.decodeRange(recordingPath, voiceRange);
-        const biocode = await this.voiceCalibrator.generateBiocode(artifacts.masterKey, voiceSamples);
-        therapist.setBiocode(biocode.projectedVector);
+        const biocode = await this.voiceCalibrator.generateBiocode(voiceSamples);
+        therapist.setBiocode(biocode.getVector());
 
         const repository = Container.get(TherapistRepository);
         await repository.persist(therapist);
@@ -59,8 +59,8 @@ export class TherapistSeeder {
         this.logger.info('TherapistSeeder: therapist seeded', {
             uuid: therapist.uuid,
             nbVoiceSamples: voiceSamples.length,
-            biocodeLength: biocode.projectedVector.length,
-            confidence: biocode.confidence,
+            biocodeLength: biocode.getVector().length,
+            confidence: biocode.getConfidence(),
         });
 
         return therapist;

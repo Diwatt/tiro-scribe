@@ -1,20 +1,15 @@
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { SpeakerId } from '@/InferenceModel/SpeakerRecognition';
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
-import { Biocode, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
+import { Biocode, SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { ProjectionMatrixFactory } from '@/Math/ProjectionMatrixFactory';
 import { TherapistRepository } from '@/Repository';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 
-dayjs.extend(utc);
-
 /**
  * TherapistEnrollment - resolves the enrolled therapist into the voice
  * reference the diarization pass compares every segment against: their stored
- * biocode and the projection matrix rebuilt from their master key at the
+ * raw biocode and the patient rotation rebuilt from their master key at the
  * speaker embedding dimension. The key never leaves this service; only a log
  * fingerprint does. Null when no therapist row exists.
  */
@@ -37,9 +32,9 @@ export class TherapistEnrollment {
 
         const masterKey = await this.masterKeyVault.load(therapist.uuid);
         const speakerId = await this.runtime.getModel<SpeakerId>(SpeakerId.CAPABILITY);
-        const projectionMatrix = this.projectionMatrixFactory.create(masterKey, speakerId.getConfig().embeddingDim);
-        const biocode = new Biocode(therapist.getBiocode(), 1, dayjs.utc());
-        const reference = new TherapistVoiceReference(therapist.uuid, biocode, projectionMatrix);
+        const patientRotation = this.projectionMatrixFactory.create(masterKey, speakerId.getConfig().embeddingDim);
+        const biocode = new Biocode(therapist.getBiocode(), 1);
+        const reference = new TherapistVoiceReference(therapist.uuid, biocode, patientRotation);
 
         this.logger.debug('[TherapistEnrollment] voice reference resolved', {
             therapistUuid: reference.therapistUuid,

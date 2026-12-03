@@ -1,4 +1,4 @@
-/** VoiceprintVector - one normalized, projected CAM++ phrase voiceprint: a
+/** VoiceprintVector - one normalized raw CAM++ phrase voiceprint: a
  * fixed-width vector read component-wise, never mutated after measurement. */
 export type VoiceprintVector = readonly number[];
 
@@ -6,7 +6,7 @@ export type VoiceprintVector = readonly number[];
  * PhraseVoiceprint - one diarization replay phrase with its measured voice:
  * the stream bounds, the actual audio duration feeding the reliability checks
  * (distinct from the padded bounds), the speech the VAD heard inside the
- * phrase (the split's eligibility gate) and the projected CAM++ vector.
+ * phrase (the split's eligibility gate) and the raw unit-length CAM++ vector.
  */
 export class PhraseVoiceprint {
     public constructor(

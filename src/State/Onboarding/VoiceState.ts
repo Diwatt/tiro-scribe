@@ -170,12 +170,9 @@ export class VoiceState extends AbstractState {
         this.isCalibrated.set(false);
     }
 
-    /** The calibration sequence itself: vault key, voice capture, projected
-     * biocode; the phases feed the onboarding progress UI. */
+    /** The calibration sequence itself: voice capture, then the raw biocode
+     * of the phone owner's voice; the phases feed the onboarding progress UI. */
     private async calibrate(therapist: Therapist): Promise<void> {
-        this.logger.debug('[VoiceState] masterKeyVault load', { therapistUuid: therapist.uuid });
-        const masterKey = await this.masterKeyVault.load(therapist.uuid);
-
         this.calibrationPhase.set('recording');
         this.logger.debug('[VoiceState] captureVoiceSample', { therapistUuid: therapist.uuid });
         const pcm = await this.voiceCalibrator.captureVoiceSample(this.appConfig.voiceCalibrationDurationMs);
@@ -185,8 +182,8 @@ export class VoiceState extends AbstractState {
         await EventLoop.yield();
 
         this.logger.debug('[VoiceState] generateBiocode', { therapistUuid: therapist.uuid });
-        const biocode = await this.voiceCalibrator.generateBiocode(masterKey, pcm);
-        therapist.biocode = biocode.projectedVector;
+        const biocode = await this.voiceCalibrator.generateBiocode(pcm);
+        therapist.biocode = biocode.getVector();
         await this.calibrationPersistence?.(therapist);
     }
 

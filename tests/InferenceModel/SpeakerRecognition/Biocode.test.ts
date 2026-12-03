@@ -1,120 +1,82 @@
-/**
- * Biocode tests
- * Tests the Biocode value object and BiocodeFactory
- */
-
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
+import { VectorLengthMismatchError } from '@/Exception';
+import { ProjectionMatrix } from '@/Math';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
-import { BiocodeFactory } from '@/InferenceModel/SpeakerRecognition/BiocodeFactory';
 import { SpeakerVector } from '@/InferenceModel/SpeakerRecognition/SpeakerVector';
 
-dayjs.extend(utc);
-
 describe('Biocode', () => {
-    it('creates a biocode with required properties', () => {
-        const projectedVector = [0.1, 0.2, 0.3, 0.4, 0.5];
+    it('hands back its identity only through its getters', () => {
+        const vector = [0.1, 0.2, 0.3, 0.4, 0.5];
         const confidence = 0.95;
-        const createdAt = dayjs.utc();
 
-        const biocode = new Biocode(projectedVector, confidence, createdAt);
+        const biocode = new Biocode(vector, confidence);
 
-        expect(biocode.projectedVector).toEqual(projectedVector);
-        expect(biocode.confidence).toBe(confidence);
-        expect(biocode.createdAt).toEqual(createdAt);
+        expect(biocode.getVector()).toEqual(vector);
+        expect(biocode.getConfidence()).toBe(confidence);
+    });
+
+    it('of wraps the raw speaker vector of the therapist', () => {
+        const speakerVector = new SpeakerVector([0.1, 0.2, 0.3, 0.4, 0.5], 0.95);
+
+        const biocode = Biocode.of(speakerVector);
+
+        expect(biocode.getVector()).toEqual(speakerVector.vector);
+        expect(biocode.getConfidence()).toBe(speakerVector.confidence);
+    });
+
+    it('of copies the speaker vector (the biocode owns its vector)', () => {
+        const speakerVector = new SpeakerVector([0.1, 0.2, 0.3], 0.95);
+        const biocode = Biocode.of(speakerVector);
+
+        speakerVector.vector[0] = 9;
+
+        expect(biocode.getVector()[0]).toBe(0.1);
+    });
+
+    it('forPatient rotates the centroid through the given projection', () => {
+        const rotation = new ProjectionMatrix(new Float32Array([1, -1, 1, 1, -1, 1, -1, -1]));
+        const centroid = [1, 0, 0, 0, 0, 0, 0, 0];
+
+        const biocode = Biocode.forPatient(centroid, rotation, 0.8);
+
+        expect(biocode.getVector()).toEqual(rotation.rotate(centroid));
+        expect(biocode.getConfidence()).toBe(0.8);
+    });
+
+    it('forPatient hands back a unit-length biocode', () => {
+        const rotation = new ProjectionMatrix(new Float32Array(8).fill(1));
+        const centroid = [1, 0, 0, 0, 0, 0, 0, 0];
+
+        const biocode = Biocode.forPatient(centroid, rotation, 0.8);
+
+        const norm = Math.sqrt(biocode.getVector().reduce((sum, value) => sum + value * value, 0));
+        expect(norm).toBeCloseTo(1, 12);
     });
 
     it('calculates similarity correctly', () => {
-        const vector1 = [1, 0, 0];
-        const vector2 = [1, 0, 0];
-        const biocode1 = new Biocode(vector1, 0.9, dayjs.utc());
-        const biocode2 = new Biocode(vector2, 0.9, dayjs.utc());
+        const biocode1 = new Biocode([1, 0, 0], 0.9);
+        const biocode2 = new Biocode([1, 0, 0], 0.9);
 
-        const similarity = biocode1.getSimilarityTo(biocode2);
-        expect(similarity).toBeCloseTo(1.0, 5);
+        expect(biocode1.getSimilarityTo(biocode2)).toBeCloseTo(1.0, 5);
     });
 
     it('handles orthogonal vectors', () => {
-        const vector1 = [1, 0, 0];
-        const vector2 = [0, 1, 0];
-        const biocode1 = new Biocode(vector1, 0.9, dayjs.utc());
-        const biocode2 = new Biocode(vector2, 0.9, dayjs.utc());
+        const biocode1 = new Biocode([1, 0, 0], 0.9);
+        const biocode2 = new Biocode([0, 1, 0], 0.9);
 
-        const similarity = biocode1.getSimilarityTo(biocode2);
-        expect(similarity).toBeCloseTo(0.0, 5);
+        expect(biocode1.getSimilarityTo(biocode2)).toBeCloseTo(0.0, 5);
     });
 
-    it('isSimilarTo with default threshold', () => {
-        const vector1 = [1, 0, 0];
-        const vector2 = [0.9, 0.1, 0];
-        const biocode1 = new Biocode(vector1, 0.9, dayjs.utc());
-        const biocode2 = new Biocode(vector2, 0.9, dayjs.utc());
+    it('throws VectorLengthMismatchError for vector length mismatch', () => {
+        const biocode1 = new Biocode([1, 0, 0], 0.9);
+        const biocode2 = new Biocode([1, 0], 0.9);
 
-        expect(biocode1.isSimilarTo(biocode2)).toBe(true);
-    });
-
-    it('isSimilarTo with custom threshold', () => {
-        const vector1 = [1, 0, 0];
-        const vector2 = [0.5, 0.5, 0];
-        const biocode1 = new Biocode(vector1, 0.9, dayjs.utc());
-        const biocode2 = new Biocode(vector2, 0.9, dayjs.utc());
-
-        expect(biocode1.isSimilarTo(biocode2, 0.7)).toBe(true);
-        expect(biocode1.isSimilarTo(biocode2, 0.9)).toBe(false);
-    });
-
-    it('throws error for vector length mismatch', () => {
-        const vector1 = [1, 0, 0];
-        const vector2 = [1, 0];
-        const biocode1 = new Biocode(vector1, 0.9, dayjs.utc());
-        const biocode2 = new Biocode(vector2, 0.9, dayjs.utc());
-
-        expect(() => biocode1.getSimilarityTo(biocode2)).toThrow('Vector length mismatch');
+        expect(() => biocode1.getSimilarityTo(biocode2)).toThrow(VectorLengthMismatchError);
     });
 
     it('handles zero magnitude vectors', () => {
-        const vector1 = [0, 0, 0];
-        const vector2 = [1, 0, 0];
-        const biocode1 = new Biocode(vector1, 0.9, dayjs.utc());
-        const biocode2 = new Biocode(vector2, 0.9, dayjs.utc());
+        const biocode1 = new Biocode([0, 0, 0], 0.9);
+        const biocode2 = new Biocode([1, 0, 0], 0.9);
 
-        const similarity = biocode1.getSimilarityTo(biocode2);
-        expect(similarity).toBe(0);
-    });
-});
-
-describe('BiocodeFactory', () => {
-    it('creates biocode from speaker vector', () => {
-        const factory = new BiocodeFactory();
-        const speakerVector = new SpeakerVector([0.1, 0.2, 0.3, 0.4, 0.5], 0.95);
-        const projectionMatrix = [
-            [1, 0, 0, 0, 0],
-            [0, 1, 0, 0, 0],
-            [0, 0, 1, 0, 0],
-            [0, 0, 0, 1, 0],
-            [0, 0, 0, 0, 1],
-        ];
-
-        const biocode = factory.create(speakerVector, projectionMatrix);
-
-        expect(biocode.projectedVector).toEqual(speakerVector.vector);
-        expect(biocode.confidence).toBe(speakerVector.confidence);
-        expect(biocode.createdAt).toBeDefined();
-        expect(biocode.createdAt.isUTC()).toBe(true);
-    });
-
-    it('creates biocode with identity projection', () => {
-        const factory = new BiocodeFactory();
-        const speakerVector = new SpeakerVector([0.3, 0.7, 0.1], 0.88);
-        const projectionMatrix = [
-            [1, 0, 0],
-            [0, 1, 0],
-            [0, 0, 1],
-        ];
-
-        const biocode = factory.create(speakerVector, projectionMatrix);
-
-        expect(biocode.projectedVector).toEqual([0.3, 0.7, 0.1]);
-        expect(biocode.confidence).toBe(0.88);
+        expect(biocode1.getSimilarityTo(biocode2)).toBe(0);
     });
 });

@@ -1,8 +1,6 @@
-import {
-    SimilarityCell,
-    SpeakerCalibrationState,
-    SpeakerLineSimilarity,
-} from '@/DevConsole/State/SpeakerCalibrationState';
+import { SimilarityCell } from '@/DevConsole/Data/SimilarityCell';
+import { SpeakerLineSimilarity } from '@/DevConsole/Data/SpeakerLineSimilarity';
+import { SpeakerCalibrationState } from '@/DevConsole/State/SpeakerCalibrationState';
 import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
 
 const THERAPIST = VoiceLabel.THERAPIST;

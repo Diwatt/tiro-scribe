@@ -1,23 +1,20 @@
-/**
- * ProjectionMatrixFactory - Bridge between crypto and linear algebra
- *
- * Takes raw deterministic bytes from Cryptography and produces an orthonormal
- * projection matrix for speaker voice identity projection.
- */
-
-import * as math from 'mathjs';
 import { AppConfig } from '@/Core/AppConfig';
 import { Container } from '@/Core/Container';
 import { InvalidDimensionError, InvalidMasterKeyException } from '../Exception';
 import { Cryptography } from '../Security/Cryptography';
+import { ProjectionMatrix } from './ProjectionMatrix';
 
 /**
- * ProjectionMatrixFactory creates orthonormal projection matrices from cryptographic keys.
- * Instance-based class that requires Cryptography dependency injection.
+ * ProjectionMatrixFactory - derives the therapist's orthogonal rotation from
+ * their master key: one deterministic sign per transform input, drawn from the
+ * cryptography PRF. The matrix itself never persists - it is rebuilt from the
+ * key whenever a patient centroid must be rotated into its biocode.
  */
 export class ProjectionMatrixFactory {
-    /** Upper bound for inputDim/outputDim: beyond it, byte generation would exhaust memory. */
+    /** Upper bound for the dimension: beyond it, byte generation would exhaust memory. */
     public static readonly MAX_DIMENSION = 4096;
+    public static readonly DEFAULT_DIMENSION = 512;
+    private static readonly BYTES_PER_SIGN = 4;
 
     public constructor(
         private readonly crypto: Cryptography,
@@ -25,84 +22,40 @@ export class ProjectionMatrixFactory {
     ) {}
 
     /**
-     * Create an orthonormal projection matrix from a master key
+     * Creates the rotation of the given dimension from a master key: strict
+     * orthogonality by construction (sign-flipped Walsh-Hadamard transform),
+     * deterministic in the key and the salt.
      */
-    public create(masterKey: string | null | undefined, inputDim = 192, outputDim = 128): number[][] {
+    public create(
+        masterKey: string | null | undefined,
+        dimension: number = ProjectionMatrixFactory.DEFAULT_DIMENSION,
+    ): ProjectionMatrix {
         if (!masterKey) {
             throw new InvalidMasterKeyException('Master key must be a non-empty string');
         }
-        this.validateDimension('inputDim', inputDim);
-        this.validateDimension('outputDim', outputDim);
-
-        const rows = outputDim;
-        const cols = inputDim;
-        const flat = this.convertBytesToFloats(masterKey, rows * cols);
-
-        const raw = math.reshape(flat, [rows, cols]);
-        const matrix = this.ensure2DArray(raw);
-
-        //return this.orthonormalize(matrix);
-        return this.fastNormalize(matrix);
-    }
-
-    /**
-     * Convert deterministic bytes to float array in [-1, 1]
-     */
-    private convertBytesToFloats(masterKey: string, nbFloats: number): number[] {
-        const count = Math.ceil(nbFloats);
-        const byteLength = count * 4;
-        const randomBytes = this.crypto.generateDeterministicBytes(masterKey, this.projectionSalt, byteLength);
-
-        // Ensure we have enough bytes
-        if (randomBytes.length < byteLength) {
-            throw new Error(`Insufficient bytes: expected ${byteLength}, got ${randomBytes.length}`);
+        if (!ProjectionMatrix.isPowerOfTwo(dimension)) {
+            throw new InvalidDimensionError(`Projection dimension must be a power of two, got ${dimension}`);
         }
-
-        const result: number[] = [];
-        let offset = 0;
-        for (let i = 0; i < count; i++) {
-            const uint = randomBytes.readUInt32LE(offset);
-            offset += 4;
-            result.push((uint / 0xffffffff) * 2 - 1);
-        }
-        return result;
-    }
-
-    /**
-     * Ensure the result is a 2D number array
-     */
-    private ensure2DArray(raw: unknown): number[][] {
-        if (Array.isArray(raw) && raw.length > 0 && Array.isArray(raw[0])) {
-            return raw as number[][];
-        }
-        return (raw as { toArray(): number[][] }).toArray();
-    }
-
-    /**
-     * Fast normalization of rows to unit length.
-     * Not a true orthonormalization but sufficient for projection purposes and much faster than QR decomposition.
-     * And due to Johnson-Lindenstrauss lemma is should still preserve distances with high probability in high dimensions.
-     */
-    private fastNormalize(matrix: number[][]): number[][] {
-        return matrix.map((row) => {
-            let sumSq = 0;
-            for (const val of row) {
-                sumSq += val * val;
-            }
-            const mag = Math.sqrt(sumSq) || 1; // Fallback to 1 guards against division by zero
-            return row.map((val) => val / mag);
-        });
-    }
-
-    private validateDimension(name: string, value: number): void {
-        if (!Number.isInteger(value) || value <= 0) {
-            throw new InvalidDimensionError(`${name} must be a positive integer, got ${value}`);
-        }
-        if (value > ProjectionMatrixFactory.MAX_DIMENSION) {
+        if (dimension > ProjectionMatrixFactory.MAX_DIMENSION) {
             throw new InvalidDimensionError(
-                `${name} must not exceed ${ProjectionMatrixFactory.MAX_DIMENSION}, got ${value}`,
+                `Projection dimension must not exceed ${ProjectionMatrixFactory.MAX_DIMENSION}, got ${dimension}`,
             );
         }
+
+        return new ProjectionMatrix(this.generateSigns(masterKey, dimension));
+    }
+
+    /** One deterministic sign (+1 / -1) per transform input, from the PRF stream. */
+    private generateSigns(masterKey: string, dimension: number): Float32Array {
+        const byteLength = dimension * ProjectionMatrixFactory.BYTES_PER_SIGN;
+        const randomBytes = this.crypto.generateDeterministicBytes(masterKey, this.projectionSalt, byteLength);
+
+        const signs = new Float32Array(dimension);
+        for (let index = 0; index < dimension; index += 1) {
+            signs[index] = randomBytes.readInt32LE(index * ProjectionMatrixFactory.BYTES_PER_SIGN) >= 0 ? 1 : -1;
+        }
+
+        return signs;
     }
 }
 

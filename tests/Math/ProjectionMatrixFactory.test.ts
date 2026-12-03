@@ -1,20 +1,38 @@
-/**
- * ProjectionMatrixFactory Tests - ZOMBIE Methodology
- * 
- * Z - Zero: Test zero/empty inputs and edge cases
- * O - One: Test single element/minimal inputs
- * M - Many: Test with multiple elements and typical cases
- * B - Boundaries: Test boundary conditions and limits
- * I - Interfaces: Test public API and contract compliance
- * E - Exceptions: Test error handling and edge cases
- */
-
-import { ProjectionMatrixFactory } from '../../src/Math/ProjectionMatrixFactory';
-import { VectorProjection } from '../../src/Math/VectorProjection';
-import { Cryptography } from '../../src/Security/Cryptography';
 import { InvalidDimensionError, InvalidMasterKeyException } from '@/Exception';
+import { ProjectionMatrix } from '../../src/Math/ProjectionMatrix';
+import { ProjectionMatrixFactory } from '../../src/Math/ProjectionMatrixFactory';
+import { Cryptography } from '../../src/Security/Cryptography';
 
-describe('ProjectionMatrixFactory - ZOMBIE Tests', () => {
+const cosineOf = (left: readonly number[], right: readonly number[]): number => {
+    let dot = 0;
+    let normSquaredLeft = 0;
+    let normSquaredRight = 0;
+    for (let index = 0; index < left.length; index += 1) {
+        dot += left[index] * right[index];
+        normSquaredLeft += left[index] * left[index];
+        normSquaredRight += right[index] * right[index];
+    }
+
+    return dot / Math.sqrt(normSquaredLeft * normSquaredRight);
+};
+
+const normOf = (vector: readonly number[]): number => Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+
+const randomUnitVector = (dimension: number): number[] => {
+    const vector = Array.from({ length: dimension }, () => Math.random() * 2 - 1);
+    const norm = normOf(vector);
+
+    return vector.map((value) => value / norm);
+};
+
+const unitBasis = (dimension: number, index: number): number[] => {
+    const vector = new Array<number>(dimension).fill(0);
+    vector[index] = 1;
+
+    return vector;
+};
+
+describe('ProjectionMatrixFactory', () => {
     let crypto: Cryptography;
     let factory: ProjectionMatrixFactory;
     let masterKey: string;
@@ -25,328 +43,123 @@ describe('ProjectionMatrixFactory - ZOMBIE Tests', () => {
         factory = new ProjectionMatrixFactory(crypto, 'biocode_projection');
     });
 
-    describe('Z - Zero Tests', () => {
-        it('should throw InvalidDimensionError for zero dimensions', () => {
-            expect(() => factory.create(masterKey, 0, 0)).toThrow(InvalidDimensionError);
-            expect(() => factory.create(masterKey, 0, 10)).toThrow(InvalidDimensionError);
-            expect(() => factory.create(masterKey, 10, 0)).toThrow(InvalidDimensionError);
+    describe('determinism', () => {
+        it('builds the same rotation for the same key', () => {
+            const vector = randomUnitVector(512);
+            const first = factory.create(masterKey).rotate(vector);
+            const second = factory.create(masterKey).rotate(vector);
+
+            expect(second).toEqual(first);
         });
 
-        it('should throw for empty master key', () => {
-            expect(() => factory.create('', 10, 5)).toThrow(InvalidMasterKeyException);
-        });
-    });
+        it('builds a different rotation for a different key', () => {
+            const otherKey = crypto.keyFromPassword('other-key', crypto.salt('test', 'projection'));
+            const vector = randomUnitVector(512);
 
-    describe('O - One Tests', () => {
-        it('should handle 1x1 matrix', () => {
-            const matrix = factory.create(masterKey, 1, 1);
-            expect(matrix).toHaveLength(1);
-            expect(matrix[0]).toHaveLength(1);
-            expect(typeof matrix[0][0]).toBe('number');
+            expect(factory.create(otherKey).rotate(vector)).not.toEqual(factory.create(masterKey).rotate(vector));
         });
 
-        it('should handle 1xN matrix', () => {
-            const matrix = factory.create(masterKey, 5, 1);
-            expect(matrix).toHaveLength(1);
-            expect(matrix[0]).toHaveLength(5);
+        it('builds a different rotation for a different salt', () => {
+            const saltedFactory = new ProjectionMatrixFactory(crypto, 'different-salt');
+            const vector = randomUnitVector(512);
+
+            expect(saltedFactory.create(masterKey).rotate(vector)).not.toEqual(factory.create(masterKey).rotate(vector));
         });
 
-        it('should handle Nx1 matrix', () => {
-            const matrix = factory.create(masterKey, 1, 5);
-            expect(matrix).toHaveLength(5);
-            matrix.forEach(row => {
-                expect(row).toHaveLength(1);
-            });
-        });
+        it('defaults its salt to biocode_projection', () => {
+            const explicit = new ProjectionMatrixFactory(crypto, 'biocode_projection');
+            const vector = randomUnitVector(512);
 
-        it('should handle single character master key', () => {
-            const singleCharKey = 'a';
-            const matrix = factory.create(singleCharKey, 10, 5);
-            expect(matrix).toHaveLength(5);
-            expect(matrix[0]).toHaveLength(10);
-        });
-
-        it('should create orthonormal 1x1 matrix', () => {
-            const matrix = factory.create(masterKey, 1, 1);
-            const projection = new VectorProjection(matrix);
-            const testVector = [1];
-            const projected = projection.project(testVector);
-            expect(projected).toHaveLength(1);
+            expect(new ProjectionMatrixFactory(crypto).create(masterKey).rotate(vector)).toEqual(
+                explicit.create(masterKey).rotate(vector),
+            );
         });
     });
 
-    describe('M - Many Tests', () => {
-        it('should create matrices with various dimensions', () => {
-            const dimensions = [
-                [2, 2], [3, 2], [5, 3], [10, 5], [20, 10], [50, 25], [100, 50], [192, 128]
-            ];
-            
-            dimensions.forEach(([inputDim, outputDim]) => {
-                const matrix = factory.create(masterKey, inputDim, outputDim);
-                expect(matrix).toHaveLength(outputDim);
-                matrix.forEach(row => {
-                    expect(row).toHaveLength(inputDim);
-                });
-            });
+    describe('orthogonality', () => {
+        it('maps distinct basis vectors to orthogonal images', () => {
+            const rotation = factory.create(masterKey, 512);
+            const nbBasis = 16;
+            const images = Array.from({ length: nbBasis }, (_, index) => rotation.rotate(unitBasis(512, index)));
+
+            for (let left = 0; left < nbBasis; left += 1) {
+                expect(normOf(images[left])).toBeCloseTo(1, 12);
+                for (let right = left + 1; right < nbBasis; right += 1) {
+                    expect(Math.abs(cosineOf(images[left], images[right]))).toBeLessThanOrEqual(1e-6);
+                }
+            }
         });
 
-        it('should create deterministic matrices for same key', () => {
-            const matrix1 = factory.create(masterKey, 10, 5);
-            const matrix2 = factory.create(masterKey, 10, 5);
-            expect(matrix1).toEqual(matrix2);
+        it('preserves the cosine of two vectors through the rotation', () => {
+            const rotation = factory.create(masterKey, 512);
+            const left = randomUnitVector(512);
+            const right = randomUnitVector(512);
+
+            const before = cosineOf(left, right);
+            const after = cosineOf(rotation.rotate(left), rotation.rotate(right));
+
+            expect(Math.abs(after - before)).toBeLessThanOrEqual(1e-6);
         });
 
-        it('should create different matrices for different keys', () => {
-            const key2 = crypto.keyFromPassword('different-key', crypto.salt('test', 'projection'));
-            const matrix1 = factory.create(masterKey, 10, 5);
-            const matrix2 = factory.create(key2, 10, 5);
-            expect(matrix1).not.toEqual(matrix2);
+        it('hands back a unit-length vector at the embedding dimension', () => {
+            const rotation = factory.create(masterKey);
+            const rotated = rotation.rotate(randomUnitVector(512));
+
+            expect(rotation.dimension).toBe(512);
+            expect(rotated).toHaveLength(512);
+            expect(normOf(rotated)).toBeCloseTo(1, 12);
         });
 
-        it('should handle multiple factory instances', () => {
-            const factory1 = new ProjectionMatrixFactory(crypto);
-            const factory2 = new ProjectionMatrixFactory(crypto);
-            
-            const matrix1 = factory1.create(masterKey, 10, 5);
-            const matrix2 = factory2.create(masterKey, 10, 5);
-            expect(matrix1).toEqual(matrix2);
-        });
+        it('changes the vector (the rotation is not the identity)', () => {
+            const rotation = factory.create(masterKey, 512);
+            const vector = randomUnitVector(512);
 
-        it('should create matrices with different salts', () => {
-            const factoryWithSalt = new ProjectionMatrixFactory(crypto, 'different-salt');
-            const matrix1 = factory.create(masterKey, 10, 5);
-            const matrix2 = factoryWithSalt.create(masterKey, 10, 5);
-            expect(matrix1).not.toEqual(matrix2);
-        });
-
-
-        it('should handle large dimension matrices', () => {
-            const largeMatrix = factory.create(masterKey, 100, 50);
-            expect(largeMatrix).toHaveLength(50);
-            largeMatrix.forEach(row => {
-                expect(row).toHaveLength(100);
-            });
+            expect(rotation.rotate(vector)).not.toEqual(vector);
         });
     });
 
-    describe('B - Boundary Tests', () => {
-        it('should handle large practical dimensions', () => {
-            // Keep dimensions reasonable to avoid slow QR decomposition
-            const maxMatrix = factory.create(masterKey, 20, 10);
-            expect(maxMatrix).toHaveLength(10);
-            expect(maxMatrix[0]).toHaveLength(20);
+    describe('exceptions', () => {
+        it.each([null, undefined, ''])('rejects the master key %p', (key) => {
+            expect(() => factory.create(key, 512)).toThrow(InvalidMasterKeyException);
         });
 
-        it('should handle very long master keys', () => {
-            const longKey = 'a'.repeat(10000);
-            const matrix = factory.create(longKey, 10, 5);
-            expect(matrix).toHaveLength(5);
-            expect(matrix[0]).toHaveLength(10);
+        it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 3, 100, Number.MAX_SAFE_INTEGER])(
+            'rejects the dimension %p',
+            (dimension) => {
+                expect(() => factory.create(masterKey, dimension)).toThrow(InvalidDimensionError);
+            },
+        );
+
+        it('rejects a dimension beyond the ceiling', () => {
+            expect(() => factory.create(masterKey, ProjectionMatrixFactory.MAX_DIMENSION * 2)).toThrow(
+                InvalidDimensionError,
+            );
         });
 
-        it('should handle extreme dimension ratios', () => {
-            // Very wide matrix (1 output row, many input dims)
-            const wideMatrix = factory.create(masterKey, 50, 1);
-            expect(wideMatrix).toHaveLength(1);
-            expect(wideMatrix[0]).toHaveLength(50);
-
-            // Very tall matrix (many output rows, 1 input dim)
-            const tallMatrix = factory.create(masterKey, 1, 50);
-            expect(tallMatrix).toHaveLength(50);
-            tallMatrix.forEach(row => {
-                expect(row).toHaveLength(1);
-            });
-        });
-
-        it('should handle square matrices of various sizes', () => {
-            const sizes = [1, 2, 5, 10, 20];
-            sizes.forEach(size => {
-                const squareMatrix = factory.create(masterKey, size, size);
-                expect(squareMatrix).toHaveLength(size);
-                squareMatrix.forEach(row => {
-                    expect(row).toHaveLength(size);
-                });
-            });
-        });
-
-        it('should throw for non-integer dimensions', () => {
-            expect(() => factory.create(masterKey, 10.5, 5.2)).toThrow(InvalidDimensionError);
-        });
-    });
-
-    describe('I - Interface Tests', () => {
-        it('should maintain matrix immutability', () => {
-            const matrix = factory.create(masterKey, 10, 5);
-            const original = structuredClone(matrix);
-            
-            // Modify the returned matrix
-            matrix[0][0] = 999;
-            
-            // Creating another matrix should not be affected
-            const newMatrix = factory.create(masterKey, 10, 5);
-            expect(newMatrix).not.toEqual(matrix);
-            expect(newMatrix[0][0]).not.toBe(999);
-        });
-
-        it('should return new arrays for each call', () => {
-            const matrix1 = factory.create(masterKey, 10, 5);
-            const matrix2 = factory.create(masterKey, 10, 5);
-            expect(matrix1).not.toBe(matrix2);
-            expect(matrix1).toEqual(matrix2);
-        });
-
-        it('should use default configuration salt', () => {
-            const defaultFactory = new ProjectionMatrixFactory(crypto);
-            const explicitDefaultSaltFactory = new ProjectionMatrixFactory(crypto, 'biocode_projection');
-            const differentSaltFactory = new ProjectionMatrixFactory(crypto, 'different-salt');
-
-            const defaultMatrix = defaultFactory.create(masterKey, 10, 5);
-            const explicitSaltMatrix = explicitDefaultSaltFactory.create(masterKey, 10, 5);
-            const differentSaltMatrix = differentSaltFactory.create(masterKey, 10, 5);
-
-            expect(defaultMatrix).toEqual(explicitSaltMatrix);
-            expect(defaultMatrix).not.toEqual(differentSaltMatrix);
-        });
-
-        it('should handle different crypto engines', () => {
-            const crypto2 = new Cryptography();
-            const factory2 = new ProjectionMatrixFactory(crypto2);
-            
-            const key1 = crypto.keyFromPassword('test', crypto.salt('test', 'projection'));
-            const key2 = crypto2.keyFromPassword('test', crypto2.salt('test', 'projection'));
-            
-            const matrix1 = factory.create(key1, 10, 5);
-            const matrix2 = factory2.create(key2, 10, 5);
-            
-            // Just check that both matrices are valid and have same dimensions
-            expect(matrix1).toHaveLength(matrix2.length);
-            matrix1.forEach((row, i) => {
-                expect(row).toHaveLength(matrix2[i].length);
-                row.forEach((val, j) => {
-                    expect(typeof val).toBe('number');
-                    expect(Number.isFinite(val)).toBe(true);
-                });
-            });
-        });
-
-        it('should maintain consistent output types', () => {
-            const matrix = factory.create(masterKey, 10, 5);
-            expect(Array.isArray(matrix)).toBe(true);
-            matrix.forEach(row => {
-                expect(Array.isArray(row)).toBe(true);
-                row.forEach(val => {
-                    expect(typeof val).toBe('number');
-                });
-            });
-        });
-    });
-
-    describe('E - Exception Tests', () => {
-        it('should throw for null master key', () => {
-            expect(() => factory.create(null, 10, 5)).toThrow(InvalidMasterKeyException);
-        });
-
-        it('should throw for undefined master key', () => {
-            expect(() => factory.create(undefined, 10, 5)).toThrow(InvalidMasterKeyException);
-        });
-
-        it('should throw InvalidDimensionError for negative dimensions', () => {
-            expect(() => factory.create(masterKey, -1, 5)).toThrow(InvalidDimensionError);
-            expect(() => factory.create(masterKey, 10, -1)).toThrow(InvalidDimensionError);
-        });
-
-        it('should throw InvalidDimensionError for NaN dimensions', () => {
-            expect(() => factory.create(masterKey, Number.NaN, 5)).toThrow(InvalidDimensionError);
-            expect(() => factory.create(masterKey, 10, Number.NaN)).toThrow(InvalidDimensionError);
-        });
-
-        it('should throw for Infinity dimensions', () => {
-            expect(() => factory.create(masterKey, Number.POSITIVE_INFINITY, 5)).toThrow(InvalidDimensionError);
-            expect(() => factory.create(masterKey, 10, Number.POSITIVE_INFINITY)).toThrow(InvalidDimensionError);
-        });
-
-        it('should throw for extremely large dimensions', () => {
-            expect(() => factory.create(masterKey, Number.MAX_SAFE_INTEGER, 5)).toThrow(InvalidDimensionError);
-            expect(() => factory.create(masterKey, 10, Number.MAX_SAFE_INTEGER)).toThrow(InvalidDimensionError);
-        });
-
-        it('should handle crypto engine failures gracefully', () => {
-            // Mock crypto engine that throws
-            const mockCrypto = {
+        it('propagates crypto engine failures', () => {
+            const failingCrypto = {
                 generateDeterministicBytes: () => {
                     throw new Error('Crypto failed');
-                }
-            } as any;
-            
-            const mockFactory = new ProjectionMatrixFactory(mockCrypto);
-            expect(() => mockFactory.create(masterKey, 10, 5)).toThrow();
+                },
+            } as unknown as Cryptography;
+            const failingFactory = new ProjectionMatrixFactory(failingCrypto);
+
+            expect(() => failingFactory.create(masterKey, 512)).toThrow('Crypto failed');
         });
     });
 
-    describe('Mathematical Properties', () => {
-        it.skip('should create orthonormal matrices', () => {
-            // Note: fastNormalize() only normalizes rows to unit length, it does NOT guarantee
-            // orthonormality (zero dot products between different rows). See ProjectionMatrixFactory.ts
-            // for details on Johnson-Lindenstrauss lemma and why this fast approach is sufficient.
-            const matrix = factory.create(masterKey, 192, 128);
-            const projection = new VectorProjection(matrix);
-            
-            // Test orthonormality: rows should be unit vectors and orthogonal
-            for (let i = 0; i < Math.min(matrix.length, 3); i++) {
-                // Test self-dot product (should be ~1)
-                const selfDot = projection.cosineSimilarity(matrix[i], matrix[i]);
-                expect(selfDot).toBeCloseTo(1, 1);
-                
-                // Test dot product with other rows (should be ~0)
-                for (let j = i + 1; j < Math.min(matrix.length, 3); j++) {
-                    const crossDot = projection.cosineSimilarity(matrix[i], matrix[j]);
-                    expect(crossDot).toBeCloseTo(0, 1);
-                }
+    describe('ProjectionMatrix', () => {
+        it('accepts power-of-two dimensions down to the unit transform', () => {
+            for (const dimension of [1, 2, 4, 512]) {
+                const rotation = factory.create(masterKey, dimension);
+                expect(rotation.rotate(unitBasis(dimension, 0))).toHaveLength(dimension);
             }
         });
 
-        it('should maintain vector projection properties', () => {
-            const matrix = factory.create(masterKey, 192, 128);
-            const projection = new VectorProjection(matrix);
-            
-            const testVector = Array.from({ length: 192 }, () => Math.random());
-            const projected = projection.project(testVector);
-            
-            expect(projected).toHaveLength(128);
-            projected.forEach(val => {
-                expect(typeof val).toBe('number');
-                expect(Number.isFinite(val)).toBe(true);
-            });
-        });
-    });
+        it('rejects a vector whose dimension differs from the rotation', () => {
+            const rotation = factory.create(masterKey, 8);
 
-    describe('Performance Characteristics', () => {
-        it('should handle reasonable computation time', () => {
-            const start = performance.now();
-            factory.create(masterKey, 192, 128);
-            const duration = performance.now() - start;
-            expect(duration).toBeLessThan(1000); // Should complete within 1 second
-        });
-
-        it('should handle memory efficiently', () => {
-            const initialMemory = (performance as any).memory?.usedJSHeapSize || 0;
-            
-            // Create multiple matrices with reasonable dimensions
-            for (let i = 0; i < 3; i++) {
-                factory.create(`key-${i}`, 50, 25);
-            }
-            
-            // Force garbage collection if available
-            if (globalThis.gc) {
-                globalThis.gc();
-            }
-            
-            const finalMemory = (performance as any).memory?.usedJSHeapSize || 0;
-            
-            // Memory usage should be reasonable (this is a rough check)
-            if (initialMemory > 0 && finalMemory > 0) {
-                expect(finalMemory - initialMemory).toBeLessThan(5 * 1024 * 1024); // Less than 5MB
-            }
+            expect(() => rotation.rotate([1, 0, 0])).toThrow(InvalidDimensionError);
         });
     });
 });
