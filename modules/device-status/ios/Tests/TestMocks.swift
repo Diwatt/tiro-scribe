@@ -22,6 +22,10 @@ final class FakeThermalStatusPort: ThermalStatusPortProtocol {
         rawStatusListeners.append(listener)
     }
 
+    func removeRawStatusListeners() {
+        rawStatusListeners.removeAll()
+    }
+
     func emitRawStatus(_ rawStatus: Int) {
         rawStatusListeners.forEach { listener in listener(rawStatus) }
     }
