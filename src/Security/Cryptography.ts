@@ -14,7 +14,7 @@ export class Cryptography {
     public static readonly KEY_BYTES = 32;
     public static readonly PBKDF2_PASSWORD_ITERATIONS = 600_000;
     public static readonly PBKDF2_PRF_ITERATIONS = 1_000;
-    private static readonly GCM_AUTH_FAILURE_MESSAGE = 'unable to authenticate data';
+    private static readonly GCM_AUTH_FAILURE_MESSAGES = ['unable to authenticate data', 'cipher final failed'];
 
     public decrypt(ciphertext: string, keyHex: string): string {
         const key = Buffer.from(keyHex, 'hex');
@@ -64,11 +64,15 @@ export class Cryptography {
     /** True when the error is a GCM authentication failure (wrong key / tampered
      * ciphertext), as raised by decipher.final(). Any other error is internal.
      * Message-based on purpose: the crypto bridge builds its errors outside the
-     * JS realm, so `instanceof Error` is not reliable. */
+     * JS realm, so `instanceof Error` is not reliable. Two shapes exist: the
+     * Node-style 'unable to authenticate data' and the quick-crypto native
+     * bridge 'Cipher final failed' (its decipher-final error carries an empty
+     * OpenSSL reason on device); for a well-formed GCM input a failed final is
+     * the tag check failing. */
     public static isAuthenticationFailure(error: unknown): boolean {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = (error instanceof Error ? error.message : String(error)).toLowerCase();
 
-        return message.toLowerCase().includes(Cryptography.GCM_AUTH_FAILURE_MESSAGE);
+        return Cryptography.GCM_AUTH_FAILURE_MESSAGES.some((authFailureMessage) => message.includes(authFailureMessage));
     }
 
     public keyFromPassword(password: string, salt: string): string {
