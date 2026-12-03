@@ -117,7 +117,7 @@ describe('OnboardingState', () => {
         await Promise.resolve();
         expect(state.voice.isSpeakerModelDownloading.get()).toBe(true);
 
-        await state.voice.calibrateVoice();
+        await state.voice.calibrateVoice(null);
 
         expect(state.voice.isBusy.get()).toBe(false);
         expect(state.voice.error.get()).toBeUndefined();
@@ -130,7 +130,7 @@ describe('OnboardingState', () => {
         state.voice.isSpeakerModelDownloading.set(false);
         state.voice.hasPermission.set(true);
 
-        await state.voice.calibrateVoice();
+        await state.voice.calibrateVoice(null);
 
         expect(ensureSpeakerModel).not.toHaveBeenCalled();
     });
@@ -141,7 +141,7 @@ describe('OnboardingState', () => {
         state.voice.isSpeakerModelDownloading.set(false);
         state.voice.hasPermission.set(true);
 
-        await state.voice.calibrateVoice();
+        await state.voice.calibrateVoice(null);
 
         const ll = Container.get(Localization).getLL();
         expect(state.error.get()).toBe(ll.onboarding.errorVoiceCalibration());

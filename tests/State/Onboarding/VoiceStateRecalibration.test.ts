@@ -6,12 +6,10 @@ jest.mock('@/Core/Container', () => ({
 
 import { CalibrationStatus } from '@/State/Onboarding/CalibrationStatus';
 import { VoiceState } from '@/State/Onboarding/VoiceState';
-import type { PendingTherapistProvider } from '@/State/Onboarding/OnboardingStep';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
-import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import { AppConfig } from '@/Core/AppConfig';
 import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
@@ -30,7 +28,6 @@ const mockLocalization = {
 } as unknown as Localization;
 const mockDownloader = {} as unknown as Downloader;
 const mockGlobalActivity = { setStatus: jest.fn() } as unknown as GlobalActivityStatus;
-const mockMasterKeyVault = { load: jest.fn().mockResolvedValue('master-key') } as unknown as MasterKeyVault;
 const mockAppConfig = { voiceCalibrationDurationMs: 5000 } as unknown as AppConfig;
 const mockCalibrator = {
     captureVoiceSample: jest.fn().mockResolvedValue(new Float32Array(16)),
@@ -39,49 +36,30 @@ const mockCalibrator = {
 
 const makeTherapist = (): Therapist => new Therapist({ uuid: 'thera-1' });
 
-describe('VoiceState recalibration seams', () => {
+describe('VoiceState recalibration', () => {
     let voiceState: VoiceState;
     let therapist: Therapist;
-    let pendingProvider: PendingTherapistProvider;
-    const persist = jest.fn();
 
     beforeEach(() => {
         jest.clearAllMocks();
         therapist = makeTherapist();
-        pendingProvider = { getPendingTherapist: () => therapist };
         voiceState = new VoiceState(
             mockLogger,
             mockLocalization,
             mockDownloader,
             mockGlobalActivity,
-            mockMasterKeyVault,
             mockAppConfig,
             mockCalibrator,
         );
-        voiceState.setPendingTherapistProvider(pendingProvider);
-        voiceState.setCalibrationPersistence(async (therapist) => {
-            await persist(therapist);
-        });
         voiceState.hasPermission.set(true);
     });
 
-    it('the persistence seam saves the calibrated row', async () => {
-        await voiceState.calibrateVoice();
+    it('calibration lands the biocode on the therapist without persisting anything', async () => {
+        await voiceState.calibrateVoice(therapist);
 
-        expect(persist).toHaveBeenCalledWith(therapist);
         expect(therapist.getBiocode()).toEqual([0.9, 0.1]);
         expect(voiceState.isCalibrated.get()).toBe(true);
         expect(voiceState.error.get()).toBeUndefined();
-    });
-
-    it('without a persistence seam the biocode only lands on the therapist', async () => {
-        voiceState.setCalibrationPersistence(null);
-
-        await voiceState.calibrateVoice();
-
-        expect(therapist.getBiocode()).toEqual([0.9, 0.1]);
-        expect(persist).not.toHaveBeenCalled();
-        expect(voiceState.isCalibrated.get()).toBe(true);
     });
 
     it('isCalibrated clears while a second calibration is in flight', async () => {
@@ -94,13 +72,13 @@ describe('VoiceState recalibration seams', () => {
                 }),
         ) as unknown as typeof mockCalibrator.captureVoiceSample;
 
-        const first = voiceState.calibrateVoice();
+        const first = voiceState.calibrateVoice(therapist);
         await tick();
         captureGate.release?.();
         await first;
         expect(voiceState.isCalibrated.get()).toBe(true);
 
-        const second = voiceState.calibrateVoice();
+        const second = voiceState.calibrateVoice(therapist);
         await tick();
         expect(voiceState.isCalibrated.get()).toBe(false);
 
@@ -110,13 +88,10 @@ describe('VoiceState recalibration seams', () => {
     });
 
     it('a missing calibration target reports the fallback wording', async () => {
-        voiceState.setPendingTherapistProvider({ getPendingTherapist: () => null });
-
-        await voiceState.calibrateVoice();
+        await voiceState.calibrateVoice(null);
 
         expect(voiceState.error.get()).toBe('fallback calibration failure');
         expect(voiceState.isCalibrated.get()).toBe(false);
-        expect(persist).not.toHaveBeenCalled();
     });
 
     describe('getCalibrationStatus', () => {
