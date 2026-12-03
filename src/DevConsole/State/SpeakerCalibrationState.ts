@@ -3,8 +3,7 @@ import { Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import {
-    type Biocode,
-    BiocodeFactory,
+    Biocode,
     SpeakerVector,
     SpeakerVectorExtractor,
     type TherapistVoiceReference,
@@ -14,7 +13,9 @@ import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
 import { TherapistEnrollment } from '@/Service/TherapistEnrollment';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
 import { BenchCheckSnapshot } from '../Data/BenchCheckSnapshot';
+import { SimilarityCell } from '../Data/SimilarityCell';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Data/SmokeCheck';
+import { SpeakerLineSimilarity } from '../Data/SpeakerLineSimilarity';
 import { TimeRange } from '../Data/TimeRange';
 import { BenchmarkException } from '../Exception/BenchmarkException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
@@ -24,11 +25,11 @@ import { TherapistEnrollmentState } from './TherapistEnrollmentState';
 /**
  * SpeakerCalibrationState - the calibration harness of the speaker match
  * threshold: on the real dialogue fixture it extracts voice vectors from two
- * known solo ranges (therapist, patient), cut into fixed chunks, projects
- * them with the therapist's matrix and scores every chunk against both voice
- * profiles. The genuine and impostor similarity distributions come out
- * measured - the cross-match behind the 0.75 therapist naming floor the
- * in-session split stands on.
+ * known solo ranges (therapist, patient), cut into fixed chunks, and scores
+ * every chunk against both voice profiles in the raw embedding space - the
+ * same space the in-session split names voices in. The genuine and impostor
+ * similarity distributions come out measured - the cross-match behind the
+ * 0.75 therapist naming floor the in-session split stands on.
  */
 export class SpeakerCalibrationState {
     public static readonly DEFAULT_WAV_FILE_NAME = 'podcast_16k.wav';
@@ -102,8 +103,8 @@ export class SpeakerCalibrationState {
         this.state$.set(new BenchCheckSnapshot(SpeakerCalibrationState.createPendingChecks(), true));
 
         try {
-            const reference = await this.seedAndGetReference(wavPath, therapistRange);
-            const cells = await this.scoreProfiles(wavPath, therapistRange, patientRange, reference);
+            await this.seedAndGetReference(wavPath, therapistRange);
+            const cells = await this.scoreProfiles(wavPath, therapistRange, patientRange);
             this.writeMetrics(cells, wavPath);
             this.reportSeparation(cells);
         } catch (error: unknown) {
@@ -165,26 +166,15 @@ export class SpeakerCalibrationState {
         wavPath: string,
         therapistRange: TimeRange,
         patientRange: TimeRange,
-        reference: TherapistVoiceReference,
     ): Promise<readonly SimilarityCell[]> {
-        const biocodeFactory = new BiocodeFactory();
         const therapistChunks = await this.extractChunkVectorsOf(wavPath, therapistRange);
         const patientChunks = await this.extractChunkVectorsOf(wavPath, patientRange);
         if (therapistChunks.length === 0 || patientChunks.length === 0) {
             throw new BenchmarkException('A solo range is too short for even one chunk of speech', 'RANGE_TOO_SHORT');
         }
         const profiles = new Map<string, Biocode>([
-            [
-                VoiceLabel.THERAPIST,
-                biocodeFactory.create(
-                    SpeakerCalibrationState.meanProfileOf(therapistChunks),
-                    reference.projectionMatrix,
-                ),
-            ],
-            [
-                VoiceLabel.PATIENT,
-                biocodeFactory.create(SpeakerCalibrationState.meanProfileOf(patientChunks), reference.projectionMatrix),
-            ],
+            [VoiceLabel.THERAPIST, Biocode.of(SpeakerCalibrationState.meanProfileOf(therapistChunks))],
+            [VoiceLabel.PATIENT, Biocode.of(SpeakerCalibrationState.meanProfileOf(patientChunks))],
         ]);
 
         const similarities: SpeakerLineSimilarity[] = [];
@@ -193,7 +183,7 @@ export class SpeakerCalibrationState {
             [VoiceLabel.PATIENT, patientChunks],
         ] as const) {
             for (const chunkVector of chunks) {
-                const chunkBiocode = biocodeFactory.create(chunkVector, reference.projectionMatrix);
+                const chunkBiocode = Biocode.of(chunkVector);
                 for (const [profile, profileBiocode] of profiles) {
                     similarities.push(
                         new SpeakerLineSimilarity(actualVoice, profile, chunkBiocode.getSimilarityTo(profileBiocode)),
@@ -218,7 +208,7 @@ export class SpeakerCalibrationState {
         return vectors;
     }
 
-    private async writeMetrics(cells: readonly SimilarityCell[], wavPath: string): Promise<void> {
+    private writeMetrics(cells: readonly SimilarityCell[], wavPath: string): void {
         const writer = new BenchMetricsWriter(
             `speaker-calibration-${Date.now()}`,
             SpeakerCalibrationState.getDocumentsPath('bench/speaker-calibration-metrics.jsonl'),
@@ -326,35 +316,6 @@ export class SpeakerCalibrationState {
 
     private static getDocumentsPath(relativePath: string): string {
         return `${Paths.document.uri.replace('file://', '')}${relativePath}`;
-    }
-}
-
-/** One chunk's similarity toward one enrolled profile. */
-export class SpeakerLineSimilarity {
-    public constructor(
-        public readonly actualVoice: string,
-        public readonly profile: string,
-        public readonly similarity: number,
-    ) {}
-}
-
-/** One (actual voice, enrolled profile) cell of the similarity matrix. */
-export class SimilarityCell {
-    public constructor(
-        public readonly actualVoice: string,
-        public readonly profile: string,
-        public readonly minSimilarity: number,
-        public readonly maxSimilarity: number,
-        public readonly nbChunks: number,
-        private readonly meanSimilarity: number,
-    ) {}
-
-    public static getMean(values: readonly number[]): number {
-        return values.reduce((total, value) => total + value, 0) / values.length;
-    }
-
-    public getMeanSimilarity(): number {
-        return this.meanSimilarity;
     }
 }
 

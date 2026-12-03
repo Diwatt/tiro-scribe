@@ -7,7 +7,6 @@
  * output is never re-run.
  */
 
-import dayjs from 'dayjs';
 import { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/StepKey';
@@ -192,7 +191,7 @@ describe('SpeakerAttributionStep', () => {
     it('hands the measured patient biocode to the matcher once the attribution is persisted', async () => {
         const repository = makeRepository(makeTranscription());
         const patientMatcher = makePatientMatcher();
-        const patientBiocode = new Biocode([0.5, 0.5], 1, dayjs());
+        const patientBiocode = new Biocode([0.5, 0.5], 1);
         const step = makeStep(
             repository,
             makeEnrollment(makeVoiceReference()),
@@ -206,7 +205,7 @@ describe('SpeakerAttributionStep', () => {
         const [matchedEncounter, matchedBiocode] = (patientMatcher.attachMatchingPatient as jest.Mock).mock
             .calls[0] as unknown as [Encounter, Biocode];
         expect(matchedEncounter.getUuid()).toBe('encounter-1');
-        expect(matchedBiocode.projectedVector).toEqual([0.5, 0.5]);
+        expect(matchedBiocode.getVector()).toEqual([0.5, 0.5]);
         expect(repository.applySpeakerAttribution).toHaveBeenCalled();
     });
 

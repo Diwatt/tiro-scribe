@@ -58,7 +58,10 @@ const createDeps = () => {
     const therapistAccount = { create: jest.fn().mockReturnValue({ therapist, artifacts: { masterKey: 'master-key' } }) };
     const vault = { save: jest.fn().mockResolvedValue(undefined) };
     const calibrator = {
-        generateBiocode: jest.fn().mockResolvedValue({ projectedVector: [0.1, 0.2, 0.3], confidence: 0.98 }),
+        generateBiocode: jest.fn().mockResolvedValue({
+            getVector: () => [0.1, 0.2, 0.3],
+            getConfidence: () => 0.98,
+        }),
     };
     const audioFileDecoder = { decodeRange: jest.fn().mockResolvedValue(new Float32Array(480)) };
     const logger = { info: jest.fn(), warn: jest.fn(), debug: jest.fn(), error: jest.fn() };
@@ -108,10 +111,7 @@ describe('TherapistSeeder', () => {
 
         expect(deps.therapistAccount.create).toHaveBeenCalledWith(ACCOUNT);
         expect(deps.audioFileDecoder.decodeRange).toHaveBeenCalledWith(RECORDING_PATH, VOICE_RANGE);
-        expect(deps.calibrator.generateBiocode).toHaveBeenCalledWith(
-            'master-key',
-            expect.any(Float32Array),
-        );
+        expect(deps.calibrator.generateBiocode).toHaveBeenCalledWith(expect.any(Float32Array));
         expect(deps.therapist.setBiocode).toHaveBeenCalledWith([0.1, 0.2, 0.3]);
         expect(deps.repository.persist).toHaveBeenCalledWith(therapist);
         expect(mockEncounterRepository.reassignAllTo).toHaveBeenCalledTimes(1);

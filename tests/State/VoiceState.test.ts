@@ -1,6 +1,3 @@
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
-
 jest.mock('@legendapp/state', () => jest.requireActual('../stubs/LegendAppStateStub'));
 
 import { VoiceState } from '@/State/Onboarding/VoiceState';
@@ -19,7 +16,6 @@ jest.mock('@/Core/Container', () => ({
     Container: { get: jest.fn(), register: jest.fn() },
 }));
 
-dayjs.extend(utc);
 
 describe('VoiceState', () => {
     let voiceState: VoiceState;
@@ -40,7 +36,7 @@ describe('VoiceState', () => {
     const mockAppConfig = { voiceCalibrationDurationMs: 5000 } as unknown as AppConfig;
     const mockCalibrator = {
         captureVoiceSample: jest.fn<Promise<Float32Array>, []>(),
-        generateBiocode: jest.fn<Promise<Biocode>, [string, Float32Array]>(),
+        generateBiocode: jest.fn<Promise<Biocode>, [Float32Array]>(),
     } as unknown as VoiceCalibrator;
 
     let therapist: { uuid: string; biocode: unknown };
@@ -184,15 +180,15 @@ describe('VoiceState', () => {
             }
 
             mockMasterKeyVault.load = jest.fn().mockResolvedValue('the-key');
-            const fakeBiocode = new Biocode([1, 2, 3], 0.8, dayjs.utc());
+            const fakeBiocode = new Biocode([1, 2, 3], 0.8);
             mockCalibrator.captureVoiceSample = jest.fn().mockResolvedValue(new Float32Array([0.1]));
             mockCalibrator.generateBiocode = jest.fn().mockResolvedValue(fakeBiocode);
 
             await voiceState.calibrateVoice();
 
             expect(mockCalibrator.captureVoiceSample).toHaveBeenCalledWith(mockAppConfig.voiceCalibrationDurationMs);
-            expect(mockCalibrator.generateBiocode).toHaveBeenCalledWith('the-key', expect.any(Float32Array));
-            expect(therapist.biocode).toEqual(fakeBiocode.projectedVector);
+            expect(mockCalibrator.generateBiocode).toHaveBeenCalledWith(expect.any(Float32Array));
+            expect(therapist.biocode).toEqual(fakeBiocode.getVector());
         });
 
         it('reset clears hasPermission', () => {

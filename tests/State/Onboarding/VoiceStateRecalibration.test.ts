@@ -34,7 +34,7 @@ const mockMasterKeyVault = { load: jest.fn().mockResolvedValue('master-key') } a
 const mockAppConfig = { voiceCalibrationDurationMs: 5000 } as unknown as AppConfig;
 const mockCalibrator = {
     captureVoiceSample: jest.fn().mockResolvedValue(new Float32Array(16)),
-    generateBiocode: jest.fn().mockResolvedValue({ projectedVector: [0.9, 0.1] } as unknown as Biocode),
+    generateBiocode: jest.fn().mockResolvedValue({ getVector: () => [0.9, 0.1] } as unknown as Biocode),
 } as unknown as VoiceCalibrator;
 
 const makeTherapist = (): Therapist => new Therapist({ uuid: 'thera-1' });

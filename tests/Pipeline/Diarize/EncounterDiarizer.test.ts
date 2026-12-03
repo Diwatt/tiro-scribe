@@ -16,10 +16,10 @@
 
 import type { AppLogger } from '@/Core/AppLogger';
 import { Biocode, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
-import type { BiocodeFactory } from '@/InferenceModel/SpeakerRecognition';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
-import { PcmSampleConverter } from '@/Math';
+import { PcmSampleConverter, ProjectionMatrixFactory } from '@/Math';
+import { Cryptography } from '@/Security';
 import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
 import { TimedText } from '@/InferenceModel/Asr';
 import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/DiarizationPolicy';
@@ -42,12 +42,7 @@ const SIN_20_DEGREES = 0.3420201;
 
 const THERAPIST_RAW = [1, 0, 0, 0];
 const PATIENT_RAW = [0, 1, 0, 0];
-const IDENTITY_MATRIX = [
-    [1, 0, 0, 0],
-    [0, 1, 0, 0],
-    [0, 0, 1, 0],
-    [0, 0, 0, 1],
-];
+const PATIENT_CENTROID = [0, 1, 0, 0];
 
 type FrameSpec = { amplitude: number; probability: number };
 
@@ -119,12 +114,7 @@ const makeDiarizer = (specs: FrameSpec[], embedder = makeEmbedder()): {
     jest.spyOn(SecureRecorder, 'openDecryptedStream').mockResolvedValue(reader as unknown as DecryptedStreamReader);
 
     const inputSource = new RecordingCutter(vad as never, new PcmSampleConverter(), AudioCutterPolicy.createForDiarization());
-    const diarizer = new EncounterDiarizer(
-        inputSource,
-        embedder as never,
-        new StubBiocodeFactory() as unknown as BiocodeFactory,
-        mockLogger,
-    );
+    const diarizer = new EncounterDiarizer(inputSource, embedder as never, mockLogger);
 
     return { diarizer, vad, embedder, reader };
 };
@@ -136,20 +126,11 @@ const mockLogger = {
     warn: jest.fn(),
 } as unknown as AppLogger;
 
-class StubBiocodeFactory {
-    public create(vector: { vector: number[] }, _projectionMatrix: number[][]): Biocode {
-        return new Biocode(vector.vector, 1, mockCreatedAt);
-    }
-}
+const makeVoiceReference = (): TherapistVoiceReference => {
+    const rotation = new ProjectionMatrixFactory(new Cryptography(), 'diarization-test').create('test-master-key', 4);
 
-const mockCreatedAt = { iso: 'mock' } as never;
-
-const makeVoiceReference = (): TherapistVoiceReference =>
-    new TherapistVoiceReference(
-        'therapist-uuid-1',
-        new Biocode(THERAPIST_RAW, 1, mockCreatedAt),
-        IDENTITY_MATRIX,
-    );
+    return new TherapistVoiceReference('therapist-uuid-1', new Biocode(THERAPIST_RAW, 1), rotation);
+};
 
 describe('EncounterDiarizer', () => {
     afterEach(() => {
@@ -166,8 +147,9 @@ describe('EncounterDiarizer', () => {
         ];
         const { diarizer, vad, embedder, reader } = makeDiarizer(specs);
         const jobs = [new TimedText(1000, 2000, 'premiere voix'), new TimedText(3500, 4800, 'seconde voix')];
+        const reference = makeVoiceReference();
 
-        const diarization = await diarizer.attributeSpeakers(jobs, '/fixtures/session.dat', makeVoiceReference());
+        const diarization = await diarizer.attributeSpeakers(jobs, '/fixtures/session.dat', reference);
 
         expect(vad.reset).toHaveBeenCalledTimes(1);
         expect(reader.close).toHaveBeenCalledTimes(1);
@@ -178,7 +160,7 @@ describe('EncounterDiarizer', () => {
         expect(diarization.attributedTurns[0].speakerConfidence).toBe(1);
         expect(diarization.attributedTurns[1].speakerLabel).toBe(VoiceLabel.THERAPIST);
         expect(diarization.attributedTurns[1].speakerConfidence).toBe(1);
-        expect(diarization.patientBiocode?.projectedVector).toEqual([0, 1, 0, 0]);
+        expect(diarization.patientBiocode?.getVector()).toEqual(reference.patientRotation.rotate(PATIENT_CENTROID));
     });
 
     it('keeps a job straddling two speakers whole and dilutes its confidence', async () => {
@@ -241,15 +223,16 @@ describe('EncounterDiarizer', () => {
         ];
         const { diarizer } = makeDiarizer(specs);
         const jobs = [new TimedText(1000, 2500, 'voix une'), new TimedText(6000, 8000, 'voix deux')];
+        const reference = makeVoiceReference();
 
-        const diarization = await diarizer.attributeSpeakers(jobs, '/fixtures/mono-patient.dat', makeVoiceReference());
+        const diarization = await diarizer.attributeSpeakers(jobs, '/fixtures/mono-patient.dat', reference);
 
         expect(diarization.attributedTurns[0].speakerLabel).toBe(VoiceLabel.PATIENT);
         expect(diarization.attributedTurns[1].speakerLabel).toBe(VoiceLabel.PATIENT);
         expect(diarization.attributedTurns[0].speakerConfidence).toBe(1);
         // the voice is a measured patient voiceprint: the fingerprint carries it
-        expect(diarization.patientBiocode?.projectedVector).toEqual([0, 1, 0, 0]);
-        expect(diarization.patientBiocode?.confidence).toBe(1);
+        expect(diarization.patientBiocode?.getVector()).toEqual(reference.patientRotation.rotate(PATIENT_CENTROID));
+        expect(diarization.patientBiocode?.getConfidence()).toBe(1);
     });
 
     it('names the single voice therapist when it clears the naming floor', async () => {
