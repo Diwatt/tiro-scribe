@@ -1,13 +1,17 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { AsrException } from '@/Exception';
 import { WhisperModelSettings } from '@/InferenceModel/Asr';
 
 const MODEL_DIR = path.join(__dirname, '..', '..', '..', '..', 'fixtures-local', 'models', 'whisper-large-v3-turbo');
 
+// Turbo assets live in the gitignored fixtures-local area: skip where absent (CI)
+const isModelAssetsPresent = existsSync(path.join(MODEL_DIR, 'added_tokens.json'));
+const describeWithModelAssets: typeof describe = isModelAssetsPresent ? describe : describe.skip;
+
 const readJson = (fileName: string): unknown => JSON.parse(readFileSync(path.join(MODEL_DIR, fileName), 'utf-8'));
 
-describe(WhisperModelSettings, () => {
+describeWithModelAssets(WhisperModelSettings, () => {
     it('reads the turbo model ids from its own generation config and added tokens', () => {
         const tokens = WhisperModelSettings.fromAssets(readJson('generation_config.json'), readJson('added_tokens.json'));
 

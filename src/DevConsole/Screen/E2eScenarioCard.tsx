@@ -1,9 +1,11 @@
 import { CircleCheck, CircleX, LoaderCircle, Play } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components/Kit';
+import { ButtonKind, Notice, Panel, PillButton, Tag, Text } from '@/Components/Kit';
+import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
+import { ToneColor } from '@/theme/ToneColor';
 import { TypeScale } from '@/theme/TypeScale';
 import type { ScenarioReport } from '../Data/ScenarioReport';
 import type { E2eScenario } from '../E2e/E2eScenario';
@@ -19,15 +21,16 @@ interface Props {
 export const E2eScenarioCard = ({ isRunning, runningScenario, reports, onRun }: Props): React.JSX.Element => {
     const renderReport = (report: ScenarioReport): React.JSX.Element => {
         const ReportIcon = report.isPassed ? CircleCheck : CircleX;
-        const color = report.isPassed ? PaperInk.PROGRESS_INK : PaperInk.DANGER_INK;
+        const tone = report.isPassed ? Tone.Progress : Tone.Danger;
 
         return (
             <View key={report.scenario} style={STYLES.reportRow}>
-                <ReportIcon color={color} size={18} strokeWidth={2.2} />
+                <ReportIcon color={ToneColor.of(tone).foreground} size={18} strokeWidth={2.2} />
                 <View style={STYLES.reportContent}>
-                    <Text style={[STYLES.reportTitle, { color }]}>
-                        {report.scenario} — {report.isPassed ? 'PASS' : 'FAIL'}
-                    </Text>
+                    <View style={STYLES.reportHeader}>
+                        <Text style={STYLES.reportTitle}>{report.scenario}</Text>
+                        <Tag label={report.isPassed ? 'PASS' : 'FAIL'} tone={tone} />
+                    </View>
                     <Text style={TypeScale.CAPTION}>{report.detail}</Text>
                     {report.runDirectoryPath.length > 0 && <Text style={STYLES.path}>{report.runDirectoryPath}</Text>}
                 </View>
@@ -47,11 +50,12 @@ export const E2eScenarioCard = ({ isRunning, runningScenario, reports, onRun }: 
                     <PillButton
                         key={button.scenario}
                         label={button.label}
-                        kind={ButtonKind.Tonal}
+                        kind={ButtonKind.Outline}
                         onPress={() => onRun(button.scenario)}
-                        icon={isRunning && runningScenario === button.scenario ? LoaderCircle : Play}
+                        icon={Play}
+                        isLoading={isRunning && runningScenario === button.scenario}
                         isDisabled={isRunning}
-                        height={44}
+                        height={Metric.PILL_IN_CARD_HEIGHT}
                     />
                 ))}
             </View>
@@ -87,7 +91,15 @@ const STYLES = StyleSheet.create({
         flexDirection: 'row',
         gap: 10,
     },
+    reportHeader: {
+        alignItems: 'center',
+        flexDirection: 'row',
+        gap: 8,
+        justifyContent: 'space-between',
+    },
     reportTitle: {
+        color: PaperInk.TEXT,
+        flex: 1,
         fontSize: 15,
         fontWeight: '600',
     },
