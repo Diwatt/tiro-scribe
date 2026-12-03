@@ -32,7 +32,22 @@ export class TherapistEnrollment {
 
         const masterKey = await this.masterKeyVault.load(therapist.uuid);
         const speakerId = await this.runtime.getModel<SpeakerId>(SpeakerId.CAPABILITY);
-        const patientRotation = this.projectionMatrixFactory.create(masterKey, speakerId.getConfig().embeddingDim);
+        const embeddingDimensions = speakerId.getConfig().embeddingDim;
+        if (therapist.getBiocode().length !== embeddingDimensions) {
+            // A biocode persisted by an earlier speaker model (legacy 128-d
+            // projections) can never match the current embeddings: the job
+            // falls back to unattributed turns and the therapist re-enrolls at
+            // the next onboarding instead of crashing speaker-attribution.
+            this.logger.debug('[TherapistEnrollment] diarization unavailable', {
+                reason: 'therapist voice reference carries another embedding dimension, recalibration required',
+                storedDimensions: therapist.getBiocode().length,
+                expectedDimensions: embeddingDimensions,
+            });
+
+            return null;
+        }
+
+        const patientRotation = this.projectionMatrixFactory.create(masterKey, embeddingDimensions);
         const biocode = new Biocode(therapist.getBiocode(), 1);
         const reference = new TherapistVoiceReference(therapist.uuid, biocode, patientRotation);
 

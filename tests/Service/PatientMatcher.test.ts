@@ -72,4 +72,8 @@ describe('PatientMatcher', () => {
         expect(patientRepository.persist).not.toHaveBeenCalled();
         expect(encounterRepository.attachPatient).not.toHaveBeenCalled();
     });
+
+    it('pins the calibrated multi-session threshold of the 03/12 mean-normed same-channel campaign', () => {
+        expect(PatientMatcher.MULTI_SESSION_MATCH_THRESHOLD).toBe(0.96);
+    });
 });

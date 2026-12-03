@@ -11,11 +11,12 @@ const makeTherapist = () => ({
 
 const makeEnrollment = (
     therapist: object | null = makeTherapist(),
+    embeddingDimensions = 4,
 ): { enrollment: TherapistEnrollment; vault: { load: jest.Mock }; projectionFactory: { create: jest.Mock } } => {
     const vault = { load: jest.fn(async () => 'master-key') };
     const patientRotation = new ProjectionMatrix(new Float32Array([1, 1, 1, 1]));
     const projectionFactory = { create: jest.fn(() => patientRotation) };
-    const runtime = { getModel: jest.fn(async () => ({ getConfig: () => ({ embeddingDim: 4 }) })) };
+    const runtime = { getModel: jest.fn(async () => ({ getConfig: () => ({ embeddingDim: embeddingDimensions }) })) };
     const enrollment = new TherapistEnrollment(
         { findCurrent: jest.fn().mockResolvedValue(therapist) } as never,
         vault as never,
@@ -44,5 +45,20 @@ describe('TherapistEnrollment', () => {
         const { enrollment } = makeEnrollment(null);
 
         expect(await enrollment.findVoiceReference()).toBeNull();
+    });
+
+    it('should return null on a legacy biocode measured at another embedding dimension, without touching the projection', async () => {
+        const legacyTherapist = {
+            uuid: 'therapist-legacy-128',
+            getBiocode: () => new Array<number>(128).fill(0.1),
+        };
+        const { enrollment, projectionFactory } = makeEnrollment(legacyTherapist, 512);
+
+        expect(await enrollment.findVoiceReference()).toBeNull();
+        expect(projectionFactory.create).not.toHaveBeenCalled();
+        expect(mockLogger.debug).toHaveBeenCalledWith(
+            '[TherapistEnrollment] diarization unavailable',
+            expect.objectContaining({ storedDimensions: 128, expectedDimensions: 512 }),
+        );
     });
 });

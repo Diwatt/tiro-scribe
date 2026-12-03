@@ -12,8 +12,9 @@ export class PatientRepository extends AbstractRepository<Patient> {
     }
 
     /** The stored patient whose biocode sits closest to the given one at or
-     * above the threshold, null when every stored biocode is farther away or
-     * not a measured vector (legacy empty strings). Static for the tests. */
+     * above the threshold, null when every stored biocode is farther away,
+     * not a measured vector (legacy empty strings) or was measured at another
+     * embedding dimension (legacy projections). Static for the tests. */
     public async findClosestByBiocode(
         biocode: Biocode,
         threshold: number,
@@ -30,7 +31,7 @@ export class PatientRepository extends AbstractRepository<Patient> {
         let bestSimilarity = threshold;
         for (const patient of patients) {
             const storedBiocode = patient.getBiocode();
-            if (!Array.isArray(storedBiocode) || storedBiocode.length === 0) {
+            if (!Array.isArray(storedBiocode) || !biocode.isCompatibleWith(storedBiocode.length)) {
                 continue;
             }
             const similarity = VectorMath.cosineOf(biocode.getVector(), storedBiocode);

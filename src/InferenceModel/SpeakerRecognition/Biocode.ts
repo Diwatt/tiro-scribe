@@ -32,6 +32,14 @@ export class Biocode {
         private readonly confidence: number,
     ) {}
 
+    /** Whether this biocode was measured at the embedding dimension of the
+     * active speaker model: rows persisted by an earlier model (legacy 128-d
+     * projections) answer false and their consumers skip them instead of
+     * raising a vector length mismatch mid-pipeline. */
+    public isCompatibleWith(embeddingDimensions: number): boolean {
+        return this.vector.length === embeddingDimensions;
+    }
+
     public getConfidence(): number {
         return this.confidence;
     }
