@@ -1,5 +1,5 @@
 import { X } from 'lucide-react-native';
-import type React from 'react';
+import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components/Kit';
 import { PaperInk } from '@/theme/PaperInk';
@@ -13,11 +13,18 @@ export interface DevOverlayCardProps {
 /**
  * DevOverlayCard - the expanded overlay panel: the phone grid (charger,
  * battery, thermal, power saver, memory, recording) above the processing
- * grid (phase, running job, wait reason and its cause, cooldown remaining,
- * pace, queue counters). Every value carries a stable testID.
+ * grid (phase, the running job and its elapsed time, what the pipeline waits
+ * for, the pace, the last finished job, the ready-now count and the queue
+ * counters). A one-second tick re-renders the elapsed times and the wait
+ * countdowns between pipeline publishes. Every value carries a stable testID.
  */
 export function DevOverlayCard({ snapshot, onCollapse }: DevOverlayCardProps): React.JSX.Element {
-    const cooldownMs = snapshot.getCooldownRemainingMs(Date.now());
+    const [nowMs, setNowMs] = React.useState(() => Date.now());
+    React.useEffect(() => {
+        const intervalId = setInterval(() => setNowMs(Date.now()), 1000);
+
+        return () => clearInterval(intervalId);
+    }, []);
 
     return (
         <View style={STYLES.card}>
@@ -65,22 +72,13 @@ export function DevOverlayCard({ snapshot, onCollapse }: DevOverlayCardProps): R
                     Processing
                 </Text>
                 <OverlayValue testID="overlay-phase" label="Phase" value={snapshot.getPhaseLabel()} />
-                <OverlayValue testID="overlay-current-job" label="Job" value={snapshot.getJobLabel() ?? 'none'} />
-                <OverlayValue testID="overlay-wait-reason" label="Wait" value={snapshot.getWaitLabel() ?? 'none'} />
+                <OverlayValue testID="overlay-current-job" label="Job" value={snapshot.getJobLabel(nowMs) ?? 'none'} />
+                <OverlayValue testID="overlay-waiting" label="Waiting" value={snapshot.getWaitingLabel(nowMs) ?? '—'} />
+                <OverlayValue testID="overlay-pace" label="Pace" value={snapshot.getPaceLabel() ?? '—'} />
+                <OverlayValue testID="overlay-last-job" label="Last job" value={snapshot.getLastJobLabel() ?? '—'} />
                 <OverlayValue
-                    testID="overlay-waiting-for"
-                    label="Waiting for"
-                    value={snapshot.activity.wait?.waitingFor ?? 'none'}
-                />
-                <OverlayValue
-                    testID="overlay-cooldown"
-                    label="Cooldown"
-                    value={cooldownMs == null ? 'none' : `${Math.ceil(cooldownMs / 1000)}s`}
-                />
-                <OverlayValue testID="overlay-pace" label="Pace" value={snapshot.getPaceLabel() ?? 'none'} />
-                <OverlayValue
-                    testID="overlay-nb-processables"
-                    label="Processable"
+                    testID="overlay-ready-now"
+                    label="Ready now"
                     value={String(snapshot.activity.nbProcessables)}
                 />
                 <OverlayValue testID="overlay-queue" label="Queue" value={snapshot.getQueueLabel() ?? 'unknown'} />

@@ -67,7 +67,7 @@ describe('QueueState', () => {
 
     const reserve = (encounterId: string, step: StepKey): void => {
         activity.setPhase(ActivityPhase.Processing);
-        activity.setCurrentJob(new ActivityJob(encounterId, step, 0));
+        activity.setCurrentJob(new ActivityJob(encounterId, step, 0, 0));
     };
 
     beforeEach(() => {

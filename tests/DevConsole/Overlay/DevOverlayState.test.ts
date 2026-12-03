@@ -67,13 +67,13 @@ describe('DevOverlayState', () => {
         activity.setLastDeviceState(
             new DeviceState(ThermalStatus.Nominal, 0.2, false, true, false, 0.87, new DeviceMemory(1_000_000_000, 8_000_000_000, false, false)),
         );
-        activity.setCurrentJob(new ActivityJob('enc-1', StepKey.Asr, 2));
+        activity.setCurrentJob(new ActivityJob('enc-1', StepKey.Asr, 2, 1_000));
         activity.setPace(Pace.Normal);
         await pumpMicrotasks();
 
         const snapshot = state.snapshot$.get();
         expect(snapshot.activity.phase).toBe(ActivityPhase.Processing);
-        expect(snapshot.getJobLabel()).toBe('Asr 2/8');
+        expect(snapshot.getJobLabel(1_000)).toBe('Asr · 8 transcribed · 0:00');
         expect(snapshot.getQueueLabel()).toBeNull(); // the database is closed: no counters yet
     });
 
@@ -97,7 +97,7 @@ describe('DevOverlayState', () => {
         await pumpMicrotasks();
 
         const snapshot = state.snapshot$.get();
-        expect(snapshot.getWaitLabel()).toBe('cooldown-pause');
+        expect(snapshot.getWaitingLabel(11_000)).toBe('duty-cycle cooldown · 10s left');
         expect(snapshot.getCooldownRemainingMs(11_000)).toBe(10_000);
     });
 
