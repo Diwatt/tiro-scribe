@@ -1,7 +1,8 @@
-import { CircleAlert, LoaderCircle, Play } from 'lucide-react-native';
+import { CircleAlert, Play } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components/Kit';
+import { Metric } from '@/theme/Metric';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
 import type { SmokeCheck, SmokeCheckStatus } from '../Data/SmokeCheck';
@@ -80,12 +81,12 @@ export const SpeakerCalibrationCard = ({
                 />
             </View>
             <PillButton
-                kind={ButtonKind.Tonal}
+                kind={ButtonKind.Primary}
                 label="Run"
                 onPress={onRun}
-                icon={isLoading ? LoaderCircle : Play}
-                isDisabled={isLoading}
-                height={48}
+                icon={Play}
+                isLoading={isLoading}
+                height={Metric.PILL_IN_CARD_HEIGHT}
             />
             <SmokeCheckList verdict={verdict} checks={checks} />
             {error != null && <Notice text={error} icon={CircleAlert} tone={Tone.Danger} />}

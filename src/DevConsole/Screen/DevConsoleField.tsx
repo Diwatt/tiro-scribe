@@ -16,7 +16,7 @@ interface Props {
     readonly style?: StyleProp<ViewStyle>;
 }
 
-/** Dev console text field in the app look: small caption label above a plain input on a hairline card. */
+/** Dev console text field in the app look: small caption label above a plain input, like the vault form fields. */
 export function DevConsoleField({
     value,
     onChangeText,
@@ -52,16 +52,16 @@ const STYLES = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        minHeight: 52,
-        paddingHorizontal: 14,
-        paddingVertical: 6,
+        minHeight: 56,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
         borderWidth: 1,
-        borderColor: PaperInk.LINE_STRONG,
-        borderRadius: Metric.RADIUS_SMALL,
-        backgroundColor: PaperInk.CARD,
+        borderColor: PaperInk.LINE,
+        borderRadius: Metric.RADIUS_CARD,
+        backgroundColor: PaperInk.PAPER,
     },
-    input: { fontSize: 16, color: PaperInk.TEXT, paddingVertical: 2 },
+    input: { fontSize: 17, color: PaperInk.TEXT, paddingVertical: 2 },
     label: { fontSize: 12, fontWeight: '600', color: PaperInk.TEXT_MUTED },
     numeric: { fontVariant: ['tabular-nums'] },
-    texts: { flex: 1, gap: 1 },
+    texts: { flex: 1, gap: 2 },
 });

@@ -1,7 +1,8 @@
-import { CircleAlert, LoaderCircle } from 'lucide-react-native';
+import { CircleAlert } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components/Kit';
+import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
@@ -24,12 +25,11 @@ export const WhisperFreeDecodeCard = ({ isLoading, status, error, result, onRun 
                 process. Results are written next to the segments; read peak RSS and threads from adb afterwards.
             </Text>
             <PillButton
-                kind={ButtonKind.Tonal}
+                kind={ButtonKind.Primary}
                 label="Run 27-segment free decode"
                 onPress={onRun}
-                icon={isLoading ? LoaderCircle : undefined}
-                isDisabled={isLoading}
-                height={48}
+                isLoading={isLoading}
+                height={Metric.PILL_IN_CARD_HEIGHT}
             />
             {status != null && <Text style={STYLES.status}>Status: {status}</Text>}
             {error != null && <Notice text={error} icon={CircleAlert} tone={Tone.Danger} />}

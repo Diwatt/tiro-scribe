@@ -1,7 +1,8 @@
-import { FileAudio, LoaderCircle, UserRound } from 'lucide-react-native';
+import { FileAudio, UserRound } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ButtonKind, Panel, PillButton, RoundIconButton, Text } from '@/Components/Kit';
+import { Metric } from '@/theme/Metric';
 import { TypeScale } from '@/theme/TypeScale';
 import { DevConsoleField } from './DevConsoleField';
 
@@ -70,12 +71,13 @@ export const TherapistEnrollmentCard = ({
                 />
             </View>
             <PillButton
-                kind={ButtonKind.Tonal}
+                kind={ButtonKind.Primary}
                 label="Enroll therapist"
                 onPress={onEnroll}
-                icon={isLoading ? LoaderCircle : UserRound}
-                isDisabled={isLoading || !isFormValid}
-                height={48}
+                icon={UserRound}
+                isLoading={isLoading}
+                isDisabled={!isFormValid}
+                height={Metric.PILL_IN_CARD_HEIGHT}
             />
         </Panel>
     );
