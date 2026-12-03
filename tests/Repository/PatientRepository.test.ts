@@ -37,6 +37,37 @@ describe('PatientRepository findClosestByBiocode', () => {
         expect(await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.38)).toBeNull();
         await orm.close(true);
     });
+
+    test('skips legacy biocodes measured at another embedding dimension', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+        await repository.persist(new Patient({ uuid: 'patient-legacy-128', biocode: [1, 0, 0, 0] }));
+
+        expect(await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.38)).toBeNull();
+        await orm.close(true);
+    });
+
+    test('never merges a same-channel impostor scoring 0.86 at the calibrated 0.96 threshold', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+        const impostorNorm = Math.sqrt(1 - 0.86 * 0.86);
+        await repository.persist(new Patient({ uuid: 'patient-impostor', biocode: [0.86, impostorNorm] }));
+
+        expect(await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.96)).toBeNull();
+        await orm.close(true);
+    });
+
+    test('still merges the same patient across sessions at the calibrated 0.96 threshold', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+        await repository.persist(new Patient({ uuid: 'patient-same', biocode: [1, 0] }));
+
+        const best = await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.96);
+
+        expect(best?.patient.getUuid()).toBe('patient-same');
+        expect(best?.similarity).toBeCloseTo(1, 5);
+        await orm.close(true);
+    });
 });
 
 describe('PatientRepository findAllInCreationOrder', () => {

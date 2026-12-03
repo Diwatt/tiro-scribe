@@ -15,10 +15,14 @@ import { PatientRepository } from '@/Repository/PatientRepository';
  * matcher never overwrites a manual attachment.
  */
 export class PatientMatcher {
-    /** Calibrated on 09/11 (Gloria fixtures, patient-patient pairs, EER 6,25 %) —
-     * below the 0,40 verification threshold: two sessions of the same patient are
-     * farther apart than two voices of one session. */
-    public static readonly MULTI_SESSION_MATCH_THRESHOLD = 0.38;
+    /** Recalibrated on 03/12 in WHT 512-d on the mean-centred front-end, the
+     * same-channel regime production actually runs in
+     * (fixtures-local/diarlab/calibrate_final_thresholds.py): the same patient
+     * across pseudo-sessions scores 0.972-0.987 while the worst different-person
+     * centroid of the same channel (the session's own therapist) peaks at 0.858
+     * - 0.96 keeps a zero false-merge margin. The inter-day recall on real
+     * multi-day sessions will refine it once those sessions exist. */
+    public static readonly MULTI_SESSION_MATCH_THRESHOLD = 0.96;
 
     public constructor(
         private readonly patientRepository: PatientRepository,

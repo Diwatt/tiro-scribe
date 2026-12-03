@@ -29,17 +29,22 @@ export class DiarizationPolicy {
      * ones would smear it). Aligned with the display's doubt mark through the
      * same confidence scale. */
     public static readonly CALIBRATED_NET_MARGIN_ABOVE = 0.9;
-    /** Gross naming floor calibrated on 01/12 from three iPad Pro speaker
-     * bench runs on podcast_16k.wav (ranges 97000-118000 / 158500-174000 ms):
-     * genuine chunks score 0.766-0.904, impostor chunks 0.612-0.743 - a voice
-     * that stays below this floor against the therapist biocode is never
-     * named "therapist" (the session carried none). */
-    public static readonly CALIBRATED_THERAPIST_NAMING_FLOOR = 0.75;
+    /** Gross naming floor recalibrated on 03/12 on the mean-centred front-end,
+     * the same-channel regime production runs in
+     * (fixtures-local/diarlab/calibrate_final_thresholds.py): a real near-field
+     * onboarding enrollment scores 0.628 against its own session's therapist
+     * centroid, a different voice on the same channel 0.33-0.61, a stranger
+     * far below - 0.55 keeps every genuine enrollment above it and every
+     * stranger below. The previous 0.75 came from the un-centred harness scale
+     * and cut genuine enrollments. */
+    public static readonly CALIBRATED_THERAPIST_NAMING_FLOOR = 0.55;
     /** The least gap between the two voices' biocode similarities that still
      * names the closer one therapist: below it the voices cannot be told
-     * apart against the biocode and doubt keeps them all patient. Offline
-     * 02/12 (naming_margin.py): a pure therapist enrollment clears 0.1088. */
-    public static readonly CALIBRATED_THERAPIST_NAMING_MARGIN = 0.08;
+     * apart against the biocode and doubt keeps them all patient. Recalibrated
+     * on 03/12 (mean-centred front-end, same-channel): a correct enrollment
+     * clears 0.213-0.296 between the two Ward centroids - 0.10 keeps the two
+     * real conditions well above it while still refusing toss-ups. */
+    public static readonly CALIBRATED_THERAPIST_NAMING_MARGIN = 0.10;
     /** The median window over the consecutive phrase labels that settles each
      * phrase on its neighbourhood's majority voice. Offline bench 01/12/2026
      * (podcast_16k.wav against pyannote 3.1, fixtures-local/gate_check.py):
