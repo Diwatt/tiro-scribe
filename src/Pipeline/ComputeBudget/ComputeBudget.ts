@@ -6,6 +6,7 @@ import type { Clock } from '../Clock';
 import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';
 import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
 import { ActivityWait } from '../Orchestration/ActivityWait';
+import { FinishedJob } from '../Orchestration/FinishedJob';
 import { PipelineActivity } from '../Orchestration/PipelineActivity';
 import { SystemClock } from '../SystemClock';
 import { BudgetAnswer, WaitReason } from './Data/BudgetAnswer';
@@ -84,9 +85,11 @@ export class ComputeBudget {
         return answer;
     }
 
-    /** Takes the finished-job report: the reservations free and the pace
-     * registers the duty-cycle pause pending after the finished job. */
+    /** Takes the finished-job report: the reservations free, the pace
+     * registers the duty-cycle pause pending after the finished job and the
+     * activity keeps the outcome for the dev tooling. */
     public async reportFinishedJob(stepKey: StepKey, result: JobReport): Promise<void> {
+        this.activity.setLastJob(new FinishedJob(stepKey, result.durationMs, result.succeeded));
         this.preparation.releaseReservations();
         this.pendingPauseMs =
             this.paceOfLastJob == null ? 0 : this.paceRules.getPauseAfter(this.paceOfLastJob, result.durationMs);

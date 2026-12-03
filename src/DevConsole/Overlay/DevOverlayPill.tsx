@@ -16,7 +16,9 @@ export interface DevOverlayPillProps {
  * the full panel.
  */
 export function DevOverlayPill({ snapshot, onExpand }: DevOverlayPillProps): React.JSX.Element {
-    const headline = snapshot.getJobLabel() ?? snapshot.getWaitLabel() ?? snapshot.getPaceLabel() ?? snapshot.getPhaseLabel();
+    const nowMs = Date.now();
+    const headline =
+        snapshot.getJobLabel(nowMs) ?? snapshot.getWaitingLabel(nowMs) ?? snapshot.getPaceLabel() ?? snapshot.getPhaseLabel();
 
     return (
         <Pressable testID="overlay-pill" onPress={onExpand} style={STYLES.pill}>

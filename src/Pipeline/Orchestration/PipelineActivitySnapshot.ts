@@ -2,6 +2,7 @@ import type { DeviceState } from '../DeviceState/DeviceState';
 import type { Pace } from '../ComputeBudget/Data/Pace';
 import type { ActivityJob } from './ActivityJob';
 import type { ActivityWait } from './ActivityWait';
+import type { FinishedJob } from './FinishedJob';
 
 /** The phase of the one processing loop: idle holds no loop, processing runs
  * jobs, waiting holds inside a budget wait, paused holds a requested stop. */
@@ -28,6 +29,7 @@ export class PipelineActivitySnapshot {
         public pace: Pace | null,
         public lastDeviceState: DeviceState | null,
         public nbProcessables: number,
+        public lastJob: FinishedJob | null = null,
     ) {}
 
     /** The state before the pipeline ever ran. */
@@ -38,7 +40,21 @@ export class PipelineActivitySnapshot {
     /** The instance a writer mutates and publishes next: Legend notifies on
      * the new reference, the readers keep theirs untouched. */
     public clone(): PipelineActivitySnapshot {
-        return new PipelineActivitySnapshot(this.phase, this.currentJob, this.wait, this.pace, this.lastDeviceState, this.nbProcessables);
+        return new PipelineActivitySnapshot(
+            this.phase,
+            this.currentJob,
+            this.wait,
+            this.pace,
+            this.lastDeviceState,
+            this.nbProcessables,
+            this.lastJob,
+        );
+    }
+
+    public setLastJob(lastJob: FinishedJob | null): this {
+        this.lastJob = lastJob;
+
+        return this;
     }
 
     public setCurrentJob(currentJob: ActivityJob | null): this {

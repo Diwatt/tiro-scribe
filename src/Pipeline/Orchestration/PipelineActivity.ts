@@ -3,6 +3,7 @@ import type { DeviceState } from '../DeviceState/DeviceState';
 import type { Pace } from '../ComputeBudget/Data/Pace';
 import type { ActivityJob } from './ActivityJob';
 import type { ActivityWait } from './ActivityWait';
+import type { FinishedJob } from './FinishedJob';
 import { ActivityPhase, PipelineActivitySnapshot } from './PipelineActivitySnapshot';
 
 /**
@@ -34,6 +35,10 @@ export class PipelineActivity {
 
     public setCurrentJob(job: ActivityJob | null): void {
         this.publish(this.snapshot.clone().setCurrentJob(job));
+    }
+
+    public setLastJob(lastJob: FinishedJob | null): void {
+        this.publish(this.snapshot.clone().setLastJob(lastJob));
     }
 
     public setLastDeviceState(state: DeviceState | null): void {

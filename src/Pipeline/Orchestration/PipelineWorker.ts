@@ -154,7 +154,9 @@ export class PipelineWorker {
             }
             item.reserve();
             await this.queueItemRepository.persist(item);
-            this.activity.setCurrentJob(new ActivityJob(encounter.getUuid(), step.key, item.getProcessingOffset()));
+            this.activity.setCurrentJob(
+                new ActivityJob(encounter.getUuid(), step.key, item.getProcessingOffset(), this.clock.now()),
+            );
 
             return new ReservedJob(step, encounter, item);
         }
