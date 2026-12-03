@@ -1,14 +1,13 @@
-import { Circle, CircleAlert, CircleCheck, CircleX, LoaderCircle, Play } from 'lucide-react-native';
+import { CircleAlert, Play } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, Notice, Panel, PillButton, Tag, Text } from '@/Components/Kit';
-import { PaperInk } from '@/theme/PaperInk';
+import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components/Kit';
+import { Metric } from '@/theme/Metric';
 import { Tone } from '@/theme/Tone';
-import { ToneColor } from '@/theme/ToneColor';
 import { TypeScale } from '@/theme/TypeScale';
-import { type SmokeCheck, SmokeCheckStatus } from '../Data/SmokeCheck';
+import type { SmokeCheck, SmokeCheckStatus } from '../Data/SmokeCheck';
 import { DevConsoleField } from './DevConsoleField';
-import { SmokeCheckTone } from './SmokeCheckTone';
+import { SmokeCheckList } from './SmokeCheckList';
 
 interface Props {
     readonly voiceWavPath: string;
@@ -29,41 +28,6 @@ export const VadPitchSmokeCard = ({
     onWavPathChange,
     onRun,
 }: Props): React.JSX.Element => {
-    const getStatusIcon = (status: SmokeCheckStatus): typeof Circle => {
-        switch (status) {
-            case SmokeCheckStatus.Running:
-                return LoaderCircle;
-            case SmokeCheckStatus.Passed:
-                return CircleCheck;
-            case SmokeCheckStatus.Failed:
-                return CircleX;
-            default:
-                return Circle;
-        }
-    };
-
-    const renderCheck = (check: SmokeCheck): React.JSX.Element => {
-        const CheckStatusIcon = getStatusIcon(check.status);
-        const tone = SmokeCheckTone.of(check.status);
-        const color = ToneColor.of(tone).foreground;
-
-        return (
-            <View key={check.id} style={STYLES.checkRow}>
-                <CheckStatusIcon color={color} size={18} strokeWidth={2.2} />
-                <View style={STYLES.checkContent}>
-                    <View style={STYLES.checkHeader}>
-                        <Text style={[STYLES.checkLabel, { color }]}>{check.label}</Text>
-                        <Tag label={check.status.toUpperCase()} tone={tone} />
-                    </View>
-                    {check.summary.length > 0 && <Text style={STYLES.summary}>{check.summary}</Text>}
-                    {check.failureReason != null && (
-                        <Text style={[STYLES.summary, STYLES.failure]}>{check.failureReason}</Text>
-                    )}
-                </View>
-            </View>
-        );
-    };
-
     return (
         <Panel>
             <Text style={TypeScale.HEADLINE}>VAD + Pitch smoke test</Text>
@@ -80,58 +44,30 @@ export const VadPitchSmokeCard = ({
                 />
                 <View style={STYLES.runInput}>
                     <PillButton
-                        kind={ButtonKind.Tonal}
+                        kind={ButtonKind.Primary}
                         label="Run"
                         onPress={onRun}
-                        icon={isLoading ? LoaderCircle : Play}
-                        isDisabled={isLoading || voiceWavPath.length === 0}
-                        height={48}
+                        icon={Play}
+                        isLoading={isLoading}
+                        isDisabled={voiceWavPath.length === 0}
+                        height={Metric.PILL_IN_CARD_HEIGHT}
                     />
                 </View>
             </View>
-            <Tag label={`Verdict: ${verdict.toUpperCase()}`} tone={SmokeCheckTone.of(verdict)} />
-            <View style={STYLES.checkList}>{checks.map(renderCheck)}</View>
+            <SmokeCheckList verdict={verdict} checks={checks} />
             {error != null && <Notice text={error} icon={CircleAlert} tone={Tone.Danger} />}
         </Panel>
     );
 };
 
 const STYLES = StyleSheet.create({
-    checkContent: {
-        flex: 1,
-        gap: 2,
-    },
-    checkHeader: {
-        alignItems: 'center',
-        flexDirection: 'row',
-        gap: 8,
-        justifyContent: 'space-between',
-    },
-    checkLabel: {
-        flex: 1,
-        fontSize: 15,
-        fontWeight: '500',
-    },
-    checkList: {
-        gap: 12,
-    },
-    checkRow: {
-        flexDirection: 'row',
-        gap: 10,
-    },
-    failure: {
-        color: PaperInk.DANGER_INK,
-    },
     runInput: {
         flex: 1,
         justifyContent: 'center',
     },
     runRow: {
+        alignItems: 'center',
         flexDirection: 'row',
         gap: 12,
-    },
-    summary: {
-        ...TypeScale.FOOTNOTE,
-        fontVariant: ['tabular-nums'],
     },
 });

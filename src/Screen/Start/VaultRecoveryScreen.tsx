@@ -31,7 +31,7 @@ export const VaultRecoveryScreen = observer(function VaultRecoveryScreen(): Reac
             />
             <PillButton
                 label={LL.vaultRecovery.confirmCancel()}
-                kind={ButtonKind.Tonal}
+                kind={ButtonKind.Outline}
                 onPress={() => recovery.cancelReset()}
                 isDisabled={recovery.isBusy.get()}
             />

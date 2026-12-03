@@ -1,7 +1,8 @@
-import { FolderOpen, LoaderCircle, RefreshCw } from 'lucide-react-native';
+import { FolderOpen, RefreshCw } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ButtonKind, Panel, PillButton, RoundIconButton, Text } from '@/Components/Kit';
+import { Metric } from '@/theme/Metric';
 import { TypeScale } from '@/theme/TypeScale';
 import { DevConsoleField } from './DevConsoleField';
 
@@ -34,23 +35,23 @@ export const SourceDirectoryCard = ({
             <View style={STYLES.buttonRow}>
                 <View style={STYLES.buttonCell}>
                     <PillButton
-                        kind={ButtonKind.Tonal}
+                        kind={ButtonKind.Primary}
                         label="Scan"
                         onPress={onScan}
-                        icon={isLoading ? LoaderCircle : RefreshCw}
-                        isDisabled={isLoading || directory.length === 0}
-                        height={48}
+                        icon={RefreshCw}
+                        isLoading={isLoading}
+                        isDisabled={directory.length === 0}
+                        height={Metric.PILL_IN_CARD_HEIGHT}
                     />
                 </View>
                 {hasFiles ? (
                     <View style={STYLES.buttonCell}>
                         <PillButton
                             label="Encrypt All"
-                            kind={ButtonKind.Tonal}
+                            kind={ButtonKind.Outline}
                             onPress={onEncryptAll}
-                            icon={isLoading ? LoaderCircle : undefined}
-                            isDisabled={isLoading}
-                            height={48}
+                            isLoading={isLoading}
+                            height={Metric.PILL_IN_CARD_HEIGHT}
                         />
                     </View>
                 ) : null}

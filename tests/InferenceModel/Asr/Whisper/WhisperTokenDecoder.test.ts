@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { AsrException } from '@/Exception';
 import { WhisperTokenDecoder } from '@/InferenceModel/Asr';
@@ -23,7 +23,11 @@ const readJson = (fileName: string): unknown => JSON.parse(readFileSync(path.joi
 
 const makeTokenizer = (): WhisperTokenDecoder => WhisperTokenDecoder.fromAssets(readJson('vocab.json'), readJson('added_tokens.json'));
 
-describe(WhisperTokenDecoder, () => {
+// Turbo assets live in the gitignored fixtures-local area: skip where absent (CI)
+const isModelAssetsPresent = existsSync(path.join(MODEL_DIR, 'added_tokens.json'));
+const describeWithModelAssets: typeof describe = isModelAssetsPresent ? describe : describe.skip;
+
+describeWithModelAssets(WhisperTokenDecoder, () => {
     it('reproduces the HuggingFace tokenizer byte-for-byte on the 40 device reference sequences', () => {
         const golden = JSON.parse(readFileSync(GOLDEN_PATH, 'utf-8')) as GoldenFile;
         const tokenizer = makeTokenizer();

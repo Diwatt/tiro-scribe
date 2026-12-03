@@ -22,6 +22,7 @@ export class PaperInk {
     public static readonly INK = '#2E3236';
     public static readonly INK_PRESSED = '#464A4F';
     public static readonly LINE = '#ECE9E5';
+    public static readonly LINE_BUTTON = '#D7D3CE';
     public static readonly LINE_STRONG = '#CDD1D4';
     public static readonly NIGHT = '#141312';
     public static readonly NIGHT_TEXT = '#F2F0EE';

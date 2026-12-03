@@ -26,20 +26,20 @@ export const ScannedAudioFilesCard = ({ files, isLoading, onSeedEncounter, onEnc
             <View style={STYLES.row}>
                 <PillButton
                     label="Seed"
-                    kind={ButtonKind.Tonal}
+                    kind={ButtonKind.Outline}
                     onPress={handleSeedEncounter}
                     isDisabled={isLoading || scannedAudioFile.durationMs == null}
-                    height={36}
+                    isCompact
                 />
                 <Lock size={20} color={PaperInk.PRIVACY_INK} strokeWidth={2.2} />
             </View>
         ) : (
             <PillButton
                 label="Encrypt"
-                kind={ButtonKind.Tonal}
+                kind={ButtonKind.Outline}
                 onPress={handleEncryptFile}
                 isDisabled={isLoading}
-                height={36}
+                isCompact
             />
         );
 

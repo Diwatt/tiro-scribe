@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { NextTokenRuleInput, TimestampRules, TimestampsMode, WhisperModelSettings } from '@/InferenceModel/Asr';
 
@@ -8,16 +8,24 @@ const MODEL_DIR = path.join(__dirname, '..', '..', '..', '..', 'fixtures-local',
 type ExportedState = [number, number, number, number, number];
 type ExportedSegment = { segment: number; tokenIds: number[]; states: ExportedState[] };
 
-const fixture = JSON.parse(readFileSync(FIXTURE_PATH, 'utf-8')) as { tsBegin: number; segments: ExportedSegment[] };
-const settings = WhisperModelSettings.fromAssets(
-    JSON.parse(readFileSync(path.join(MODEL_DIR, 'generation_config.json'), 'utf-8')),
-    JSON.parse(readFileSync(path.join(MODEL_DIR, 'added_tokens.json'), 'utf-8')),
-);
-const rules = new TimestampRules(settings);
+// Turbo assets live in the gitignored fixtures-local area: skip where absent (CI)
+const isModelAssetsPresent = existsSync(path.join(MODEL_DIR, 'added_tokens.json'));
+const describeWithModelAssets: typeof describe = isModelAssetsPresent ? describe : describe.skip;
 
 const readState = (grammar: NextTokenRuleInput): number[] => Array.from(grammar.toTensorInput()).map(Number);
 
-describe(NextTokenRuleInput, () => {
+describeWithModelAssets(NextTokenRuleInput, () => {
+    let fixture!: { tsBegin: number; segments: ExportedSegment[] };
+    let rules!: TimestampRules;
+
+    beforeAll(() => {
+        fixture = JSON.parse(readFileSync(FIXTURE_PATH, 'utf-8')) as { tsBegin: number; segments: ExportedSegment[] };
+        const settings = WhisperModelSettings.fromAssets(
+            JSON.parse(readFileSync(path.join(MODEL_DIR, 'generation_config.json'), 'utf-8')),
+            JSON.parse(readFileSync(path.join(MODEL_DIR, 'added_tokens.json'), 'utf-8')),
+        );
+        rules = new TimestampRules(settings);
+    });
     it('matches the export on the two opening steps: first choice forces the initial timestamps, text follows', () => {
         const segment = fixture.segments[0];
         const first = rules.computeGrammarState([], true, TimestampsMode.WithTimestamps);

@@ -15,16 +15,14 @@ describe('ButtonPalette', () => {
         expect(palette.text).toBe(PaperInk.NIGHT);
     });
 
-    it('draws an outline on card for outline buttons', () => {
+    it('draws a stone outline on card for outline buttons', () => {
         const palette = ButtonPalette.of(ButtonKind.Outline);
         expect(palette.background).toBe(PaperInk.CARD);
-        expect(palette.border).toBe(PaperInk.LINE_STRONG);
+        expect(palette.border).toBe(PaperInk.LINE_BUTTON);
     });
 
-    it('fills a neutral tonal ground with ink text for tonal buttons', () => {
-        const palette = ButtonPalette.of(ButtonKind.Tonal);
-        expect(palette.background).toBe(PaperInk.ACCENT_SOFT);
-        expect(palette.text).toBe(PaperInk.INK);
-        expect(palette.border).toBe(PaperInk.ACCENT_SOFT);
+    it('fills disabled buttons with stone and muted text', () => {
+        expect(ButtonPalette.DISABLED.background).toBe(PaperInk.LINE_BUTTON);
+        expect(ButtonPalette.DISABLED.text).toBe(PaperInk.TEXT_MUTED);
     });
 });
