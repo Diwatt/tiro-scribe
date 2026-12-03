@@ -1,9 +1,43 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Patient } from '@/Entity/Patient';
+import { Biocode } from '@/InferenceModel/SpeakerRecognition';
 import { createTestOrm } from '../helpers/mikroOrm';
 
 dayjs.extend(utc);
+
+describe('PatientRepository findClosestByBiocode', () => {
+    test('returns the closest patient at or above the threshold', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+        await repository.persist(new Patient({ uuid: 'patient-near', biocode: [1, 0] }));
+        await repository.persist(new Patient({ uuid: 'patient-far', biocode: [0, 1] }));
+
+        const best = await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.38);
+
+        expect(best?.patient.getUuid()).toBe('patient-near');
+        expect(best?.similarity).toBeCloseTo(1, 5);
+        await orm.close(true);
+    });
+
+    test('returns null when every stored biocode is farther than the threshold', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+        await repository.persist(new Patient({ uuid: 'patient-far', biocode: [0, 1] }));
+
+        expect(await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.38)).toBeNull();
+        await orm.close(true);
+    });
+
+    test('skips legacy rows without a measured biocode', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+        await repository.persist(new Patient({ uuid: 'patient-legacy', biocode: [] }));
+
+        expect(await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.38)).toBeNull();
+        await orm.close(true);
+    });
+});
 
 describe('PatientRepository findAllInCreationOrder', () => {
     test('returns the patients oldest first', async () => {

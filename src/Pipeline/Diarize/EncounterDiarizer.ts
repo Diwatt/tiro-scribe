@@ -1,13 +1,8 @@
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { TimedText } from '@/InferenceModel/Asr';
-import type {
-    BiocodeFactory,
-    SpeakerVectorExtractor,
-    TherapistVoiceReference,
-} from '@/InferenceModel/SpeakerRecognition';
+import type { SpeakerVectorExtractor, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition';
+import { type ProjectionMatrix, VectorMath } from '@/Math';
 import type { RecordingCutter } from '../Cut/RecordingCutter';
 import { PipelineTimings } from '../PipelineTimings';
 import { DiarizationPolicy } from './DiarizationPolicy';
@@ -20,32 +15,32 @@ import { SpeakerTimeline } from './SpeakerTimeline';
 import { VoiceLabel } from './VoiceLabel';
 import { VoiceSplit } from './VoiceSplit';
 
-dayjs.extend(utc);
+/** One phrase voting for the patient fingerprint: its voiceprint and the
+ * confidence the split gave it. */
+interface PatientPhrase {
+    vector: VoiceprintVector;
+    confidence: number;
+}
 
 /**
  * EncounterDiarizer - second pipeline pass: attributes dated text jobs to
  * the therapist or the patient. The stream replays through its own
  * RecordingCutter with the diarization policy (short single-voice phrases,
- * AudioCutterPolicy.createForDiarization()), so voiceprints never mix voices the
- * way a full ASR segment would; every phrase is embedded with CAM++ and
- * projected with the therapist's matrix. The projected voiceprints of the long
- * phrases are split into the session's own two voices (VoiceSplit -
- * determined in-session, robust to the room, the microphone and the
- * voice: no absolute threshold), the voice clearing the enrolled therapist
- * biocode floor with a margin over the runner-up becomes "therapist" and every
- * other
- * voice groups as "patient". Only the phrases whose voiced speech cleared
- * the policy floor shape the split - a cut that landed in a pause carries a
- * diluted voiceprint that would drag a centroid. The consecutive phrase
- * speakers form a SpeakerTimeline and each dated text job takes the majority
- * speaker over its interval; a job straddling two speakers keeps its bounds
- * with a diluted confidence.
+ * AudioCutterPolicy.createForDiarization()), so voiceprints never mix voices
+ * the way a full ASR segment would. Every phrase carries the raw unit-length
+ * CAM++ embedding; VoiceSplit cuts the session's own two voices out of the
+ * phrase voiceprints, and the voice clearing the enrolled therapist biocode
+ * floor with a margin over the runner-up becomes "therapist" - every other
+ * voice groups as "patient". Each dated text job takes the majority speaker
+ * of its interval and keeps its bounds; a job straddling two speakers keeps
+ * a diluted confidence. The patient centroid leaves the session only once
+ * transformed: rotated by the therapist's master-key projection into the
+ * persistable biocode.
  */
 export class EncounterDiarizer {
     public constructor(
         private readonly inputSource: RecordingCutter,
         private readonly speakerVectorExtractor: SpeakerVectorExtractor,
-        private readonly biocodeFactory: BiocodeFactory,
         private readonly logger: AppLogger,
     ) {}
 
@@ -60,12 +55,8 @@ export class EncounterDiarizer {
         voiceReference: TherapistVoiceReference,
     ): Promise<DiarizationResult<SpeakerLabeledText>> {
         const policy = DiarizationPolicy.create();
-        const { timeline, voiceprints, split, voiceLabels } = await this.buildTimeline(
-            encryptedPath,
-            voiceReference,
-            policy,
-        );
-        const attributed = this.getAttributedJobs(timeline, timedTexts);
+        const replay = await this.buildTimeline(encryptedPath, voiceReference, policy);
+        const attributed = this.getAttributedJobs(replay.timeline, timedTexts);
         const nbTherapistTexts = attributed.filter((job) => job.speakerLabel === VoiceLabel.THERAPIST).length;
         const nbGrayBandTexts = attributed.filter((job) => job.speakerConfidence < policy.netMarginAbove).length;
 
@@ -76,7 +67,10 @@ export class EncounterDiarizer {
             nbGrayBandTexts,
         });
 
-        return new DiarizationResult(attributed, this.getPatientBiocodeOf(voiceprints, split, voiceLabels, policy));
+        return new DiarizationResult(
+            attributed,
+            this.getPatientBiocodeOf(replay, policy, voiceReference.patientRotation),
+        );
     }
 
     /** The replay either measured phrase speakers and attributes every job
@@ -90,41 +84,44 @@ export class EncounterDiarizer {
         return timedTexts.map((timedText) => timeline.attribute(timedText));
     }
 
-    /** The normalized mean of the patient phrases that cleared the net-margin
-     * gate, with their mean confidence: the multi-session identity this
-     * encounter's patient carries forward. Null when no phrase is both a
-     * measured patient voiceprint and a clear split win. */
+    /** The persistable patient biocode: the centroid of the phrases that
+     * voted patient, rotated by the master-key projection, with their mean
+     * confidence. Null when no phrase both measured a patient voice and
+     * cleared the gates. */
     private getPatientBiocodeOf(
-        voiceprints: readonly PhraseVoiceprint[],
-        split: VoiceSplit,
-        voiceLabels: readonly string[],
+        replay: SpeakerReplay,
         policy: DiarizationPolicy,
+        patientRotation: ProjectionMatrix,
     ): Biocode | null {
-        const vectors: VoiceprintVector[] = [];
-        const confidences: number[] = [];
-        for (let index = 0; index < voiceprints.length; index += 1) {
-            const voiceprint = voiceprints[index];
-            const assignment = split.assignments[index];
-            if (voiceLabels[assignment.voiceIndex] !== VoiceLabel.PATIENT) {
-                continue;
-            }
-            if (voiceprint.voiceprintMs < policy.minPhraseMs || !split.isConfident(index)) {
-                continue;
-            }
-            vectors.push([...voiceprint.vector]);
-            confidences.push(assignment.confidence);
-        }
-        if (vectors.length === 0) {
+        const patientPhrases = this.getPatientPhrasesOf(replay, policy);
+        const centroid = VoiceSplit.normalizedMeanOf(patientPhrases.map((phrase) => phrase.vector));
+        if (centroid === null) {
             return null;
         }
-        const mean = VoiceSplit.normalizedMeanOf(vectors);
-        if (mean === null) {
-            return null;
-        }
-        const confidence = confidences.reduce((sum, value) => sum + value, 0) / confidences.length;
-        this.logger.debug('[EncounterDiarizer] patient fingerprint', { nbPhrases: vectors.length, confidence });
+        const confidence = patientPhrases.reduce((sum, phrase) => sum + phrase.confidence, 0) / patientPhrases.length;
+        this.logger.debug('[EncounterDiarizer] patient fingerprint', {
+            nbPhrases: patientPhrases.length,
+            confidence,
+        });
 
-        return new Biocode([...mean], confidence, dayjs.utc());
+        return Biocode.forPatient(centroid, patientRotation, confidence);
+    }
+
+    /** The phrases that vote for the patient fingerprint: labeled patient,
+     * long enough, and a confident split win. */
+    private getPatientPhrasesOf(replay: SpeakerReplay, policy: DiarizationPolicy): PatientPhrase[] {
+        const { voiceprints, split, voiceLabels } = replay;
+        const phrases: PatientPhrase[] = [];
+        voiceprints.forEach((voiceprint, index) => {
+            const assignment = split.assignments[index];
+            const isPatientVoice = voiceLabels[assignment.voiceIndex] === VoiceLabel.PATIENT;
+            const isLongEnough = voiceprint.voiceprintMs >= policy.minPhraseMs;
+            if (isPatientVoice && isLongEnough && split.isConfident(index)) {
+                phrases.push({ vector: voiceprint.vector, confidence: assignment.confidence });
+            }
+        });
+
+        return phrases;
     }
 
     /** Replays the recording once, measures one CAM++ voiceprint per phrase,
@@ -135,7 +132,7 @@ export class EncounterDiarizer {
         voiceReference: TherapistVoiceReference,
         policy: DiarizationPolicy,
     ): Promise<SpeakerReplay> {
-        const voiceprints = await this.measureVoiceprints(encryptedPath, voiceReference);
+        const voiceprints = await this.measureVoiceprints(encryptedPath);
         const split = VoiceSplit.determine(voiceprints, policy);
         const voiceLabels = this.labelVoices(split, voiceReference, policy);
 
@@ -163,11 +160,8 @@ export class EncounterDiarizer {
         return new SpeakerReplay(SpeakerTimeline.create(phraseSpeakers, policy), voiceprints, split, voiceLabels);
     }
 
-    /** One CAM++ embedding per phrase of the replay. */
-    private async measureVoiceprints(
-        encryptedPath: string,
-        voiceReference: TherapistVoiceReference,
-    ): Promise<PhraseVoiceprint[]> {
+    /** One raw CAM++ embedding per phrase of the replay. */
+    private async measureVoiceprints(encryptedPath: string): Promise<PhraseVoiceprint[]> {
         const voiceprints: PhraseVoiceprint[] = [];
         let embeddingMs = 0;
 
@@ -179,7 +173,6 @@ export class EncounterDiarizer {
                 );
                 embeddingMs += Date.now() - embeddingStartedAt;
 
-                const phraseBiocode = this.biocodeFactory.create(speakerVector, voiceReference.projectionMatrix);
                 const voiceprintMs = (segment.nbSamples / asrInput.getSampleRateHz()) * 1000;
                 voiceprints.push(
                     new PhraseVoiceprint(
@@ -187,7 +180,7 @@ export class EncounterDiarizer {
                         segment.endMs,
                         voiceprintMs,
                         asrInput.voicedMs,
-                        phraseBiocode.projectedVector,
+                        speakerVector.vector,
                     ),
                 );
             }
@@ -219,52 +212,40 @@ export class EncounterDiarizer {
     }
 
     private getSimilarityToTherapist(centroid: VoiceprintVector, voiceReference: TherapistVoiceReference): number {
-        // the centroid already lives in the projected space: the comparison is
-        // a plain cosine against the enrolled biocode, never a re-projection
-        const centroidBiocode = new Biocode([...centroid], 1, dayjs.utc());
-
-        return centroidBiocode.getSimilarityTo(voiceReference.biocode);
+        // voiceprints and the enrolled biocode live in the raw CAM++ space:
+        // the comparison is a plain cosine, no projection on either side
+        return VectorMath.cosineOf(centroid, voiceReference.biocode.getVector());
     }
 
     private logPhrase(voiceprint: PhraseVoiceprint, similarity: number, speakerLabel: string): void {
         this.logger.debug('[EncounterDiarizer] phrase', {
             startMs: voiceprint.startMs,
             endMs: voiceprint.endMs,
-            similarity: EncounterDiarizer.roundThousandths(similarity),
-            vectorNorm: EncounterDiarizer.roundTenThousandths(EncounterDiarizer.getSquaredSum(voiceprint.vector)),
+            similarity: EncounterDiarizer.roundedTo(similarity, 3),
+            vectorSquaredNorm: EncounterDiarizer.roundedTo(VectorMath.squaredSumOf(voiceprint.vector), 4),
             speakerLabel,
         });
     }
 
-    private static roundTenThousandths(value: number): number {
-        return Math.round(value * 10000) / 10000;
-    }
+    private static roundedTo(value: number, decimals: number): number {
+        const unit = 10 ** decimals;
 
-    private static roundThousandths(value: number): number {
-        return Math.round(value * 1000) / 1000;
-    }
-
-    private static getSquaredSum(vector: readonly number[]): number {
-        let sum = 0;
-        for (const value of vector) {
-            sum += value * value;
-        }
-
-        return sum;
+        return Math.round(value * unit) / unit;
     }
 
     /** The voice clearing the naming floor with a margin over the runner-up;
      * a lone voice answers to the floor alone. */
     private static therapistVoiceOf(similarities: readonly number[], policy: DiarizationPolicy): number | null {
         const ranked = [...similarities].sort((left, right) => right - left);
-        if ((ranked[0] as number) <= policy.therapistNamingFloor) {
+        const bestSimilarity = ranked[0];
+        if (bestSimilarity === undefined || bestSimilarity <= policy.therapistNamingFloor) {
             return null;
         }
-        const runnerUp = ranked[1];
-        if (runnerUp !== undefined && (ranked[0] as number) - runnerUp < policy.therapistNamingMargin) {
+        const runnerUpSimilarity = ranked[1];
+        if (runnerUpSimilarity !== undefined && bestSimilarity - runnerUpSimilarity < policy.therapistNamingMargin) {
             return null;
         }
 
-        return similarities.indexOf(ranked[0] as number);
+        return similarities.indexOf(bestSimilarity);
     }
 }

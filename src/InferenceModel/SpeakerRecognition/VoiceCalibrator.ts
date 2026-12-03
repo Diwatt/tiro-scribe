@@ -1,21 +1,18 @@
-/**
- * VoiceCalibrator – Unified voice calibration service
- */
-
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { VoiceCalibrationException } from '@/Exception';
 import { VoiceCalibrationIssue } from '@/Exception/VoiceCalibrationIssue';
-import { ProjectionMatrixFactory } from '@/Math/ProjectionMatrixFactory';
 import { VoiceCalibrationRecorder } from '@/Service/VoiceCalibrationRecorder';
 import { InferenceModelRegistry } from '../InferenceModelRegistry';
-import type { Biocode } from './Biocode';
-import { BiocodeFactory } from './BiocodeFactory';
+import { Biocode } from './Biocode';
 import { CalibrationSampleQuality } from './CalibrationSampleQuality';
 import { SpeakerId } from './SpeakerId';
 import type { SpeakerVector } from './SpeakerVector';
 import { SpeakerVectorExtractor } from './SpeakerVectorExtractor';
 
+/**
+ * VoiceCalibrator – Unified voice calibration service
+ */
 export class VoiceCalibrator {
     private modelInitialized = false;
     /** A unit-length embedding is the extractor's contract; below this norm the
@@ -26,9 +23,7 @@ export class VoiceCalibrator {
         private readonly recorder: VoiceCalibrationRecorder,
         private readonly speakerVectorExtractor: SpeakerVectorExtractor,
         private readonly runtime: InferenceModelRegistry,
-        private readonly biocodeFactory: BiocodeFactory,
         private readonly logger: AppLogger,
-        private readonly projectionMatrixFactory: ProjectionMatrixFactory,
         private readonly isRealDevice: boolean,
     ) {}
 
@@ -66,21 +61,18 @@ export class VoiceCalibrator {
     }
 
     /**
-     * Convert PCM into a Biocode using the speaker embedding model and projection.
+     * Convert PCM into the therapist's biocode: the raw unit-length speaker
+     * embedding, no projection - the phone owner's own voice reference.
      */
-    public async generateBiocode(masterKey: string, pcm: Float32Array): Promise<Biocode> {
+    public async generateBiocode(pcm: Float32Array): Promise<Biocode> {
         try {
             this.assertUsableSample(pcm);
             await this.ensureModel(SpeakerId.CAPABILITY);
 
-            // Extract speaker vector from PCM
             const speakerVector = await this.speakerVectorExtractor.extract(pcm);
             this.assertUsableVector(speakerVector);
 
-            // Generate projection matrix based on master key and vector length
-            const projectionMatrix = this.projectionMatrixFactory.create(masterKey, speakerVector.vector.length);
-
-            return this.biocodeFactory.create(speakerVector, projectionMatrix);
+            return Biocode.of(speakerVector);
         } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : undefined;
             const errorStack = error instanceof Error ? error.stack : undefined;
@@ -150,9 +142,7 @@ Container.register(
             Container.get(VoiceCalibrationRecorder),
             Container.get(SpeakerVectorExtractor),
             Container.get(InferenceModelRegistry),
-            new BiocodeFactory(),
             Container.get(AppLogger),
-            Container.get(ProjectionMatrixFactory),
             VoiceCalibrationRecorder.isRealDevice(),
         ),
 );
