@@ -116,7 +116,6 @@ export class OnboardingState implements PendingTherapistProvider {
     private setupBindings(): void {
         // callbacks that depend on `this`
         this.account.setOnSuccess(this.handleAccountSuccess.bind(this));
-        this.voice.setPendingTherapistProvider(this);
         this.voice.setOnCalibrationSuccess(() => {
             this.goToStep(OnboardingStep.Recovery);
         });

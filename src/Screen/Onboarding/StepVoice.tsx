@@ -32,7 +32,7 @@ export const StepVoice = observer(function StepVoice({ step, total }: Props): Re
             total={total}
             status={status}
             error={voice.error.get()}
-            onStart={() => voice.calibrateVoice()}
+            onStart={() => voice.calibrateVoice(onboarding.getPendingTherapist())}
             onGrantPermission={() => voice.requestPermission()}
             onBack={() => onboarding.reset()}
         >

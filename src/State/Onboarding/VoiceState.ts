@@ -6,14 +6,12 @@ import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity/Therapist';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { Localization } from '@/Localization';
-import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import { VoiceCalibrator } from '@/Service';
 import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { EventLoop } from '@/Util/EventLoop';
 import { AbstractState } from './AbstractState';
 import { CalibrationStatus } from './CalibrationStatus';
-import type { PendingTherapistProvider } from './OnboardingStep';
 import { SpeakerModelPreparation } from './SpeakerModelPreparation';
 import { VoiceCalibrationWording } from './VoiceCalibrationWording';
 
@@ -26,16 +24,13 @@ export class VoiceState extends AbstractState {
     public readonly isCalibrated = observable<boolean>(false);
 
     private readonly speakerModelPreparation: SpeakerModelPreparation;
-    private pendingTherapistProvider: PendingTherapistProvider | null = null;
     private onCalibrationSuccess?: () => void;
-    private calibrationPersistence: ((therapist: Therapist) => Promise<void> | void) | null = null;
 
     public constructor(
         logger: AppLogger,
         private readonly localization: Localization,
         inferenceModelDownloader: Downloader,
         globalActivityStatus: GlobalActivityStatus,
-        private readonly masterKeyVault: MasterKeyVault,
         private readonly appConfig: AppConfig,
         private readonly voiceCalibrator: VoiceCalibrator,
     ) {
@@ -52,23 +47,13 @@ export class VoiceState extends AbstractState {
      * Called by the parent state to provide access to the pending therapist.
      * The state does **not** own the value, merely holds a reference to the provider.
      */
-    public setPendingTherapistProvider(provider: PendingTherapistProvider): void {
-        this.pendingTherapistProvider = provider;
-    }
-
     public setOnCalibrationSuccess(handler: () => void): void {
         this.onCalibrationSuccess = handler;
     }
 
-    /** Settings reuse: persists the calibrated row immediately. Onboarding
-     * keeps its own end-of-flow persistence and never sets this. */
-    public setCalibrationPersistence(persistence: ((therapist: Therapist) => Promise<void> | void) | null): void {
-        this.calibrationPersistence = persistence;
-    }
-
-    public async calibrateVoice(): Promise<void> {
+    public async calibrateVoice(therapist: Therapist | null): Promise<void> {
         this.logger.debug('[VoiceState] calibrateVoice', {
-            hasPendingTherapist: this.pendingTherapistProvider?.getPendingTherapist() != null,
+            hasTherapist: therapist !== null,
             hasPermission: this.hasPermission.get(),
         });
 
@@ -84,9 +69,8 @@ export class VoiceState extends AbstractState {
         this.isCalibrated.set(false);
         try {
             await this.runAsyncAction(async () => {
-                const therapist = this.pendingTherapistProvider?.getPendingTherapist();
-                if (!therapist) {
-                    throw new Error('Pending therapist missing during calibration');
+                if (therapist === null) {
+                    throw new Error('Calibration target missing during calibration');
                 }
 
                 await this.calibrate(therapist);
@@ -94,7 +78,7 @@ export class VoiceState extends AbstractState {
             });
             this.isCalibrated.set(true);
         } catch (error: unknown) {
-            this.logCalibrationFailure(error);
+            this.logCalibrationFailure(error, therapist);
             this.error.set(VoiceCalibrationWording.messageOf(this.localization, error));
         } finally {
             this.calibrationPhase.set('idle');
@@ -184,16 +168,15 @@ export class VoiceState extends AbstractState {
         this.logger.debug('[VoiceState] generateBiocode', { therapistUuid: therapist.uuid });
         const biocode = await this.voiceCalibrator.generateBiocode(pcm);
         therapist.biocode = biocode.getVector();
-        await this.calibrationPersistence?.(therapist);
     }
 
-    private logCalibrationFailure(error: unknown): void {
+    private logCalibrationFailure(error: unknown, therapist: Therapist | null): void {
         this.logger.debug('[VoiceState] calibrateVoice failed', {
             error,
             message: ErrorMessage.toString(error),
             stack: error instanceof Error ? error.stack : undefined,
             durationMs: this.appConfig.voiceCalibrationDurationMs,
-            therapistUuid: this.pendingTherapistProvider?.getPendingTherapist()?.uuid,
+            therapistUuid: therapist?.uuid,
         });
     }
 }
@@ -204,7 +187,6 @@ Container.register(VoiceState, () => {
     const localization = Container.get(Localization);
     const downloader = Container.get(Downloader);
     const globalActivityStatus = Container.get(GlobalActivityStatus);
-    const masterKeyVault = Container.get(MasterKeyVault);
     const appConfig = Container.get(AppConfig);
     const voiceCalibrator = Container.get(VoiceCalibrator);
 
@@ -213,7 +195,6 @@ Container.register(VoiceState, () => {
         localization,
         downloader,
         globalActivityStatus,
-        masterKeyVault,
         appConfig,
         voiceCalibrator,
     );
