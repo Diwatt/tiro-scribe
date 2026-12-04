@@ -7,7 +7,9 @@ describe(E2eTarget, () => {
     });
 
     it('refuses an unknown target and names the known ones', () => {
-        expect(() => E2eTarget.fromName('windows')).toThrow("Unknown target 'windows'. Known targets: android, ios");
+        expect(() => E2eTarget.fromName('windows')).toThrow(
+            "Unknown target 'windows'. Known targets: android, pixel, ios",
+        );
     });
 
     it('derives the agent-device pin file from the name of the target', () => {

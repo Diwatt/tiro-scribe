@@ -1,5 +1,6 @@
 import { TwoVoiceDiarizationState, TwoVoiceAttributionSummary } from '@/DevConsole/State/TwoVoiceDiarizationState';
 import { EnrollmentRecording } from '@/DevConsole/Seed/EnrollmentRecording';
+import { SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Data/SmokeCheck';
 import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { SecureRecorder } from 'secure-recorder';
@@ -40,10 +41,16 @@ describe('TwoVoiceDiarizationState.summarizeTurns', () => {
         expect(summary.nbUncertainTurns).toBe(0);
     });
 
-    it('pre-fills the session fixture as the default enrollment file', () => {
+    it('pre-fills the real close capture as the default enrollment file', () => {
         const state = makeState();
 
-        expect(state.enrollmentWavFileName.get()).toBe(TwoVoiceDiarizationState.DEFAULT_WAV_FILE_NAME);
+        expect(state.enrollmentWavFileName.get()).toBe(TwoVoiceDiarizationState.DEFAULT_ENROLLMENT_CLOSE_FILE_NAME);
+    });
+
+    it('pre-fills the therapist re-seed switch as enabled', () => {
+        const state = makeState();
+
+        expect(state.isTherapistReseedEnabled.get()).toBe(true);
     });
     it('counts an unknown label as unattributed', () => {
         const summary = TwoVoiceDiarizationState.summarizeTurns([makeTurn('something-else', 1)]);
@@ -64,6 +71,21 @@ const makeState = (): TwoVoiceDiarizationState =>
         {} as never,
         {} as never,
     );
+
+/** Stubs the whole capture path so a run reaches the report without fixtures. */
+const spyCaptureFixtures = (): (() => void) => {
+    const spies = [
+        jest.spyOn(SecureRecorder, 'installSyntheticMicrophone').mockImplementation(async () => {}),
+        jest.spyOn(SecureRecorder, 'waitForSyntheticExhaustion').mockImplementation(async () => {}),
+        jest.spyOn(SecureRecorder, 'uninstallSyntheticMicrophone').mockResolvedValue(),
+        jest.spyOn(CaptureAssertion, 'readFixturePcm').mockResolvedValue(new Uint8Array(16_000)),
+        jest.spyOn(CaptureAssertion, 'readFixtureDurationMs').mockResolvedValue(600_000),
+        jest.spyOn(CaptureAssertion, 'decryptRecordings').mockResolvedValue([]),
+        jest.spyOn(CaptureAssertion.prototype, 'evaluate').mockReturnValue([]),
+    ];
+
+    return () => spies.forEach((spy) => spy.mockRestore());
+};
 
 describe('TwoVoiceDiarizationState.run', () => {
     it('drains the pipeline before installing the synthetic microphone', async () => {
@@ -218,6 +240,62 @@ describe('TwoVoiceDiarizationState.run', () => {
         state.setEnrollmentWavFileName('   ');
 
         await expect(state.runWithFormValues()).rejects.toMatchObject({ code: 'ENROLLMENT_FILE_REQUIRED' });
+    });
+
+    it('reuses the enrolled therapist when the re-seed is off', async () => {
+        const seedFromRecording = jest.fn();
+        const findVoiceReference = jest.fn().mockResolvedValue({ vector: [] });
+        const state = new TwoVoiceDiarizationState(
+            { debug: jest.fn(), info: jest.fn(), error: jest.fn() } as any,
+            { start: jest.fn(async () => 'encounter-1'), stop: jest.fn(async () => {}) } as any,
+            { waitUntilIdle: jest.fn(async () => {}) } as any,
+            { subscribe: jest.fn(() => () => {}) } as any,
+            { seedFromRecording } as any,
+            { findVoiceReference } as any,
+            {
+                findOne: jest.fn(async () => ({
+                    getUuid: () => 'encounter-1',
+                    getEncryptedAudioPaths: () => ['/captures/encounter-1.dat'],
+                })),
+                findTranscriptionOf: jest.fn().mockResolvedValue({
+                    getSpeechTurns: () => [
+                        new SpeechTurn('turn-1', 0, 1000, 'hello', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9, null, 1, 0),
+                    ],
+                }),
+            } as any,
+        );
+        const restoreSpies = spyCaptureFixtures();
+
+        try {
+            await state.run('/captures/session.wav', '/captures/enrollment-close.wav', null, false);
+        } finally {
+            restoreSpies();
+        }
+
+        expect(seedFromRecording).not.toHaveBeenCalled();
+        expect(findVoiceReference).toHaveBeenCalledTimes(1);
+        const enrollmentCheck = state.state$.checks
+            .get()
+            .find((check) => check.id === SmokeCheckId.DiarizationEnrollment);
+        expect(enrollmentCheck?.status).toBe(SmokeCheckStatus.Passed);
+        expect(enrollmentCheck?.summary).toContain('reusing the enrolled therapist');
+    });
+
+    it('refuses to run without an enrolled therapist when the re-seed is off', async () => {
+        const state = new TwoVoiceDiarizationState(
+            { debug: jest.fn(), info: jest.fn(), error: jest.fn() } as any,
+            {} as never,
+            {} as never,
+            { subscribe: jest.fn(() => () => {}) } as any,
+            { seedFromRecording: jest.fn() } as any,
+            { findVoiceReference: jest.fn().mockResolvedValue(null) } as any,
+            {} as never,
+        );
+
+        await expect(
+            state.run('/captures/session.wav', '/captures/enrollment-close.wav', null, false),
+        ).rejects.toMatchObject({ code: 'NO_VOICE_REFERENCE' });
+        expect(state.state$.isLoading.get()).toBe(false);
     });
 });
 
