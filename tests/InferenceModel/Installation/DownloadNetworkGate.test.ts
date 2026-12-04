@@ -1,5 +1,5 @@
 import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
-import { DownloadNetworkPolicy } from '@/InferenceModel/Installation/DownloadNetworkPolicy';
+import { DownloadNetworkGate } from '@/InferenceModel/Installation/DownloadNetworkGate';
 import { ConnectionKind, type NetworkStateReader } from '@/InferenceModel/Installation/NetworkStateReader';
 
 interface ReaderStub {
@@ -30,33 +30,33 @@ const makeReader = (initial: ConnectionKind): ReaderStub => {
     };
 };
 
-const makePolicy = (reader: ReaderStub): DownloadNetworkPolicy => new DownloadNetworkPolicy(reader as unknown as NetworkStateReader);
+const makeGate = (reader: ReaderStub): DownloadNetworkGate => new DownloadNetworkGate(reader as unknown as NetworkStateReader);
 
 const tick = async (): Promise<void> => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
-describe('DownloadNetworkPolicy', () => {
+describe('DownloadNetworkGate', () => {
     it('allows a download on an unmetered connection', async () => {
-        await expect(makePolicy(makeReader(ConnectionKind.Unmetered)).assertDownloadAllowed()).resolves.toBeUndefined();
+        await expect(makeGate(makeReader(ConnectionKind.Unmetered)).assertDownloadAllowed()).resolves.toBeUndefined();
     });
 
     it('refuses a cellular download with WifiRequired until the explicit consent', async () => {
-        const refusal = makePolicy(makeReader(ConnectionKind.Cellular)).assertDownloadAllowed();
+        const refusal = makeGate(makeReader(ConnectionKind.Cellular)).assertDownloadAllowed();
 
         await expect(refusal).rejects.toBeInstanceOf(ModelDownloadBlockedException);
         await expect(refusal).rejects.toMatchObject({ refusal: DownloadNetworkRefusal.WifiRequired });
     });
 
     it('allows a cellular download once the consent is granted', async () => {
-        const policy = makePolicy(makeReader(ConnectionKind.Cellular));
+        const policy = makeGate(makeReader(ConnectionKind.Cellular));
         policy.approveCellular();
 
         await expect(policy.assertDownloadAllowed()).resolves.toBeUndefined();
     });
 
     it('never allows an offline download, consent or not', async () => {
-        const policy = makePolicy(makeReader(ConnectionKind.Offline));
+        const policy = makeGate(makeReader(ConnectionKind.Offline));
         policy.approveCellular();
 
         const refusal = policy.assertDownloadAllowed();
@@ -71,7 +71,7 @@ describe('onDownloadAllowed', () => {
         const reader = makeReader(ConnectionKind.Unmetered);
         const listener = jest.fn();
 
-        makePolicy(reader).onDownloadAllowed(listener);
+        makeGate(reader).onDownloadAllowed(listener);
         await tick();
 
         expect(listener).toHaveBeenCalledTimes(1);
@@ -81,7 +81,7 @@ describe('onDownloadAllowed', () => {
     it('fires when the connection turns unmetered', async () => {
         const reader = makeReader(ConnectionKind.Cellular);
         const listener = jest.fn();
-        makePolicy(reader).onDownloadAllowed(listener);
+        makeGate(reader).onDownloadAllowed(listener);
         await tick();
         expect(listener).not.toHaveBeenCalled();
 
@@ -94,7 +94,7 @@ describe('onDownloadAllowed', () => {
     it('keeps waiting while the connection stays refused', async () => {
         const reader = makeReader(ConnectionKind.Cellular);
         const listener = jest.fn();
-        makePolicy(reader).onDownloadAllowed(listener);
+        makeGate(reader).onDownloadAllowed(listener);
         await tick();
 
         reader.emit(ConnectionKind.Cellular);
@@ -106,7 +106,7 @@ describe('onDownloadAllowed', () => {
     it('fires only once even when further allowed readings follow', async () => {
         const reader = makeReader(ConnectionKind.Cellular);
         const listener = jest.fn();
-        makePolicy(reader).onDownloadAllowed(listener);
+        makeGate(reader).onDownloadAllowed(listener);
         await tick();
 
         reader.emit(ConnectionKind.Unmetered);

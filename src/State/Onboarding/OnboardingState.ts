@@ -6,7 +6,7 @@ import { type AccountCreationResult, AccountState } from './AccountState';
 import { NotificationPermissionState } from './NotificationPermissionState';
 import { OnboardingStep, type PendingTherapistProvider } from './OnboardingStep';
 import { ProfileState } from './ProfileState';
-import { RecoveryState } from './RecoveryState';
+import { RecoveryKitStepState } from './RecoveryKitStepState';
 import { VoiceState } from './VoiceState';
 
 /** Re-export for consumers. */
@@ -38,7 +38,7 @@ export class OnboardingState implements PendingTherapistProvider {
         public readonly account: AccountState,
         public readonly profile: ProfileState,
         public readonly voice: VoiceState,
-        public readonly recovery: RecoveryState,
+        public readonly recovery: RecoveryKitStepState,
         public readonly notificationPermission: NotificationPermissionState,
         private readonly logger: AppLogger,
     ) {
@@ -131,7 +131,7 @@ Container.register(OnboardingState, () => {
     const account = Container.get(AccountState);
     const profile = Container.get(ProfileState);
     const voice = Container.get(VoiceState);
-    const recovery = Container.get(RecoveryState);
+    const recovery = Container.get(RecoveryKitStepState);
     const notificationPermission = Container.get(NotificationPermissionState);
 
     // sub‑states are already wired by the OnboardingState constructor

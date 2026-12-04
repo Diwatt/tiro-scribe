@@ -2,7 +2,7 @@ import type { Therapist } from '@/Entity/Therapist';
 
 jest.mock('@legendapp/state', () => jest.requireActual('../../stubs/LegendAppStateStub'));
 
-import { RestoreState } from '@/State/Start/RestoreState';
+import { AccountRestoreState } from '@/State/Start/AccountRestoreState';
 import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
@@ -15,8 +15,8 @@ jest.mock('@/Core/Container', () => ({
     Container: { get: jest.fn(), register: jest.fn() },
 }));
 
-describe('RestoreState', () => {
-    let restoreState: RestoreState;
+describe('AccountRestoreState', () => {
+    let restoreState: AccountRestoreState;
     const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() } as unknown as AppLogger;
     const mockLocalization = {
         getLL: jest.fn(() => ({
@@ -40,7 +40,7 @@ describe('RestoreState', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        restoreState = new RestoreState(
+        restoreState = new AccountRestoreState(
             mockLogger,
             mockRepository,
             mockForge,

@@ -1,5 +1,5 @@
 /**
- * VaultRecoveryState – Explicit recovery path for an orphaned vault (database
+ * OrphanVaultResetState – Explicit recovery path for an orphaned vault (database
  * without keyfile or the reverse, e.g. setup killed mid-onboarding): after the
  * user's explicit confirmation, deletes the orphaned files, re-creates a fresh
  * vault and routes to onboarding. Replaces what used to be an uncaught boot
@@ -15,7 +15,7 @@ import { AbstractState } from '@/State/Onboarding/AbstractState';
 import { AppStartup, StartupState } from './AppStartup';
 import { VaultFileState, VaultLifecycle } from './VaultLifecycle';
 
-export class VaultRecoveryState extends AbstractState {
+export class OrphanVaultResetState extends AbstractState {
     private static readonly ORPHAN_DETAILS: Record<
         VaultFileState.SetupInterrupted | VaultFileState.KeyfileOrphan,
         string
@@ -48,8 +48,8 @@ export class VaultRecoveryState extends AbstractState {
     /** Names the classified orphan the boot met; the unlock-failure path
         carries its own detail through markBootAsFailed. */
     public markOrphanState(state: VaultFileState.SetupInterrupted | VaultFileState.KeyfileOrphan): void {
-        this.detail.set(VaultRecoveryState.ORPHAN_DETAILS[state]);
-        this.logger.debug('[VaultRecoveryState] orphan state classified', { orphan: state });
+        this.detail.set(OrphanVaultResetState.ORPHAN_DETAILS[state]);
+        this.logger.debug('[OrphanVaultResetState] orphan state classified', { orphan: state });
     }
 
     /** Arms the destructive confirmation shown by the screen. */
@@ -74,7 +74,7 @@ export class VaultRecoveryState extends AbstractState {
                 await this.vaultLifecycle.createVault();
             } catch (error: unknown) {
                 const message = error instanceof Error ? error.message : String(error);
-                this.logger.error('[VaultRecoveryState] reset failed', { message });
+                this.logger.error('[OrphanVaultResetState] reset failed', { message });
                 this.error.set(ll.vaultRecovery.errorReset());
 
                 return;
@@ -96,10 +96,10 @@ export class VaultRecoveryState extends AbstractState {
     }
 }
 
-Container.register(VaultRecoveryState, () => {
+Container.register(OrphanVaultResetState, () => {
     const logger = Container.get(AppLogger);
 
-    return new VaultRecoveryState(
+    return new OrphanVaultResetState(
         logger,
         Container.get(VaultLifecycle),
         // lazy: AppStartup holds this state, so the instance resolves only at

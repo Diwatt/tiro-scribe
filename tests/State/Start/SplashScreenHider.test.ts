@@ -3,11 +3,11 @@ jest.mock('expo-splash-screen', () => ({
 }));
 
 import { hideAsync } from 'expo-splash-screen';
-import { Splash } from '@/State/Start/Splash';
+import { SplashScreenHider } from '@/State/Start/SplashScreenHider';
 
-describe('Splash', () => {
+describe('SplashScreenHider', () => {
     it('hides the native splash screen', async () => {
-        await new Splash().hide();
+        await new SplashScreenHider().hide();
 
         expect(hideAsync).toHaveBeenCalledTimes(1);
     });
@@ -15,6 +15,6 @@ describe('Splash', () => {
     it('never throws when the native splash is already gone', async () => {
         jest.mocked(hideAsync).mockRejectedValueOnce(new Error('no splash'));
 
-        await expect(new Splash().hide()).resolves.toBeUndefined();
+        await expect(new SplashScreenHider().hide()).resolves.toBeUndefined();
     });
 });

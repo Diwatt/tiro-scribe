@@ -18,7 +18,7 @@ import { Localization } from '@/Localization';
 import { DatabaseKeyCipher, DatabaseKeyfileStore, type DatabaseKeyfileContent } from '@/Security';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
-import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
+import { OrphanVaultResetState } from '@/State/Start/OrphanVaultResetState';
 
 export class UnlockState extends AbstractState {
     public readonly password = observable<string>('');
@@ -41,7 +41,7 @@ export class UnlockState extends AbstractState {
         private readonly appStartup: AppStartup,
         private readonly router: AppRouter,
         private readonly localization: Localization,
-        private readonly vaultRecovery: VaultRecoveryState,
+        private readonly vaultRecovery: OrphanVaultResetState,
     ) {
         super(logger);
     }
@@ -169,6 +169,6 @@ Container.register(UnlockState, () => {
         appStartup,
         router,
         localization,
-        Container.get(VaultRecoveryState),
+        Container.get(OrphanVaultResetState),
     );
 });

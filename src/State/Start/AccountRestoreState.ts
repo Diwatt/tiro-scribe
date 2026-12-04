@@ -1,5 +1,5 @@
 /**
- * RestoreState – ViewModel for the vault restore (recovery-kit path).
+ * AccountRestoreState – ViewModel for the vault restore (recovery-kit path).
  * Scope: a Therapist row present on this device while the master key is
  * missing from SecureStore (OS backup restore, wiped keychain). Unwraps the
  * master key with the recovery code, re-wraps it under a new password and
@@ -18,7 +18,7 @@ import { MasterKeyVault, RecoveryCode, TherapistAccount } from '@/Security';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
 import { AppStartup } from '@/State/Start/AppStartup';
 
-export class RestoreState extends AbstractState {
+export class AccountRestoreState extends AbstractState {
     public readonly recoveryCode = observable<string>('');
     public readonly newPassword = observable<string>('');
 
@@ -49,9 +49,9 @@ export class RestoreState extends AbstractState {
         try {
             this.router.replace('/main');
         } catch (navError: unknown) {
-            this.logger.debug('[RestoreState] navigation to /main failed', { navError });
+            this.logger.debug('[AccountRestoreState] navigation to /main failed', { navError });
         }
-        this.logger.debug('[RestoreState] restore success');
+        this.logger.debug('[AccountRestoreState] restore success');
     }
 
     /** Unwraps the master key and opens the session; throws VaultRestoreException
@@ -72,7 +72,7 @@ export class RestoreState extends AbstractState {
             );
         } catch (error: unknown) {
             // A wrong recovery code fails the GCM integrity check inside decrypt.
-            this.logger.debug('[RestoreState] recovery code rejected', {
+            this.logger.debug('[AccountRestoreState] recovery code rejected', {
                 error: error instanceof Error ? error.message : String(error),
             });
             throw new VaultRestoreException(
@@ -86,7 +86,7 @@ export class RestoreState extends AbstractState {
             await this.repository.persist(therapist);
             await this.vault.save(therapist.getUuid(), masterKey);
         } catch (error: unknown) {
-            this.logger.error('[RestoreState] restore persistence failed', {
+            this.logger.error('[AccountRestoreState] restore persistence failed', {
                 error: error instanceof Error ? error.message : String(error),
             });
             throw new VaultRestoreException(
@@ -126,7 +126,7 @@ export class RestoreState extends AbstractState {
     }
 }
 
-Container.register(RestoreState, () => {
+Container.register(AccountRestoreState, () => {
     const logger = Container.get(AppLogger);
     const repository = Container.get(TherapistRepository);
     const forge = Container.get(TherapistAccount);
@@ -135,5 +135,5 @@ Container.register(RestoreState, () => {
     const router = Container.get(AppRouter);
     const localization = Container.get(Localization);
 
-    return new RestoreState(logger, repository, forge, vault, appStartup, router, localization);
+    return new AccountRestoreState(logger, repository, forge, vault, appStartup, router, localization);
 });

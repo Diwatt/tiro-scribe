@@ -12,7 +12,7 @@ interface Props {
     total: number;
 }
 
-/** Onboarding recovery step bound to RecoveryState (PDF kit, clipboard, finalize). */
+/** Onboarding recovery step bound to RecoveryKitStepState (PDF kit, clipboard, finalize). */
 export const StepRecovery = observer(function StepRecovery({ step, total }: Props): React.JSX.Element {
     const { watch, setValue } = useFormContext<OnboardingFormInput>();
     const onboarding = Container.get(OnboardingState);

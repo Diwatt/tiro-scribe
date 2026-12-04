@@ -13,7 +13,7 @@ import { ErrorMessage } from '@/Util/ErrorMessage';
 import { EventLoop } from '@/Util/EventLoop';
 import { AbstractState } from './AbstractState';
 import { CalibrationStatus } from './CalibrationStatus';
-import { SpeakerModelPreparation } from './SpeakerModelPreparation';
+import { SpeakerModelPreparer } from './SpeakerModelPreparer';
 import { VoiceCalibrationWording } from './VoiceCalibrationWording';
 
 export class VoiceState extends AbstractState {
@@ -29,7 +29,7 @@ export class VoiceState extends AbstractState {
     public readonly speakerModelProgress = observable<number>(0);
     public readonly isCalibrated = observable<boolean>(false);
 
-    private readonly speakerModelPreparation: SpeakerModelPreparation;
+    private readonly speakerModelPreparer: SpeakerModelPreparer;
     private onCalibrationSuccess?: () => void;
 
     public constructor(
@@ -41,7 +41,7 @@ export class VoiceState extends AbstractState {
         private readonly voiceCalibrator: VoiceCalibrator,
     ) {
         super(logger);
-        this.speakerModelPreparation = new SpeakerModelPreparation(
+        this.speakerModelPreparer = new SpeakerModelPreparer(
             inferenceModelDownloader,
             globalActivityStatus,
             localization,
@@ -161,7 +161,7 @@ export class VoiceState extends AbstractState {
         this.isSpeakerModelDownloading.set(true);
 
         try {
-            await this.speakerModelPreparation.prepare((progress) => this.speakerModelProgress.set(progress));
+            await this.speakerModelPreparer.prepare((progress) => this.speakerModelProgress.set(progress));
             this.isSpeakerModelReady.set(true);
         } finally {
             this.isSpeakerModelDownloading.set(false);
@@ -207,7 +207,7 @@ export class VoiceState extends AbstractState {
 
     public reset(): void {
         super.reset();
-        this.speakerModelPreparation.cancel();
+        this.speakerModelPreparer.cancel();
 
         this.calibrationPhase.set('idle');
         this.calibrationDistance.set(null);

@@ -1,7 +1,7 @@
 import type { InferenceModelFile, ModelConfig } from '@/Api';
 import type { AppLogger } from '@/Core/AppLogger';
 import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
-import { DownloadNetworkPolicy } from '@/InferenceModel/Installation/DownloadNetworkPolicy';
+import { DownloadNetworkGate } from '@/InferenceModel/Installation/DownloadNetworkGate';
 import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
@@ -38,7 +38,7 @@ describe('Downloader', () => {
     let storage: { getFile: jest.Mock; hasAllFiles: jest.Mock; erase: jest.Mock };
     let checksums: { verify: jest.Mock };
     let queueManager: { getActiveDownload: jest.Mock; add: jest.Mock; getOrCreateDownload: jest.Mock };
-    let networkPolicy: { assertDownloadAllowed: jest.Mock };
+    let networkGate: { assertDownloadAllowed: jest.Mock };
     let state$: ReturnType<typeof observable<DownloadState>>;
 
     const makeDownloader = (): Downloader => {
@@ -50,7 +50,7 @@ describe('Downloader', () => {
             storage as unknown as ModelArtifactStorage,
             queueManager as unknown as ModelDownloadQueue,
             { getConfig: jest.fn(async () => config) } as unknown as ConfigProvider,
-            networkPolicy as unknown as DownloadNetworkPolicy,
+            networkGate as unknown as DownloadNetworkGate,
             { notifyModelInstalled: jest.fn() } as unknown as ModelInstallationFeed,
             checksums as unknown as ChecksumVerifier,
         );
@@ -66,7 +66,7 @@ describe('Downloader', () => {
         };
         checksums = { verify: jest.fn() };
         state$ = observable<DownloadState>(DownloadState.Downloading);
-        networkPolicy = { assertDownloadAllowed: jest.fn(async () => undefined) };
+        networkGate = { assertDownloadAllowed: jest.fn(async () => undefined) };
         queueManager = {
             getActiveDownload: jest.fn(() => undefined),
             add: jest.fn(async () => ({}) as never),
@@ -115,7 +115,7 @@ describe('Downloader', () => {
         });
 
         it('defers instead of erasing when the network policy refuses', async () => {
-            networkPolicy.assertDownloadAllowed.mockRejectedValue(
+            networkGate.assertDownloadAllowed.mockRejectedValue(
                 new ModelDownloadBlockedException(DownloadNetworkRefusal.WifiRequired),
             );
 
@@ -128,7 +128,7 @@ describe('Downloader', () => {
 
     describe('download', () => {
         it('throws the structured refusal before queueing when the network policy refuses', async () => {
-            networkPolicy.assertDownloadAllowed.mockRejectedValue(
+            networkGate.assertDownloadAllowed.mockRejectedValue(
                 new ModelDownloadBlockedException(DownloadNetworkRefusal.WifiRequired),
             );
 
@@ -142,7 +142,7 @@ describe('Downloader', () => {
         it('queues the download when the network policy allows it', async () => {
             await makeDownloader().download(CAPABILITY);
 
-            expect(networkPolicy.assertDownloadAllowed).toHaveBeenCalledTimes(1);
+            expect(networkGate.assertDownloadAllowed).toHaveBeenCalledTimes(1);
             expect(queueManager.add).toHaveBeenCalledTimes(1);
         });
     });

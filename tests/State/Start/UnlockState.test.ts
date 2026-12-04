@@ -5,7 +5,7 @@ import { Localization } from '@/Localization';
 import { DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { UnlockState } from '@/State/Start/UnlockState';
-import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
+import { OrphanVaultResetState } from '@/State/Start/OrphanVaultResetState';
 
 jest.mock('@legendapp/state', () => jest.requireActual('../../stubs/LegendAppStateStub'));
 
@@ -42,7 +42,7 @@ describe('UnlockState', () => {
     const mockRouter = { replace: jest.fn() } as unknown as AppRouter;
     const mockVaultRecovery = {
         markBootAsFailed: jest.fn(),
-    } as unknown as VaultRecoveryState;
+    } as unknown as OrphanVaultResetState;
 
     const content = { version: 1, slots: { password: {}, recovery: {} } };
 

@@ -3,11 +3,11 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { VaultFileState, VaultLifecycle } from '@/State/Start/VaultLifecycle';
-import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
+import { OrphanVaultResetState } from '@/State/Start/OrphanVaultResetState';
 
 jest.mock('@legendapp/state', () => jest.requireActual('../../stubs/LegendAppStateStub'));
 
-describe(VaultRecoveryState, () => {
+describe(OrphanVaultResetState, () => {
     const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() } as unknown as AppLogger;
     const mockLocalization = {
         getLL: jest.fn(() => ({
@@ -26,8 +26,8 @@ describe(VaultRecoveryState, () => {
     } as unknown as AppStartup;
     const mockRouter = { replace: jest.fn() } as unknown as AppRouter;
 
-    const create = (): VaultRecoveryState =>
-        new VaultRecoveryState(mockLogger, mockVaultLifecycle, () => mockOrchestrator, mockRouter, mockLocalization);
+    const create = (): OrphanVaultResetState =>
+        new OrphanVaultResetState(mockLogger, mockVaultLifecycle, () => mockOrchestrator, mockRouter, mockLocalization);
 
     beforeEach(() => {
         jest.clearAllMocks();

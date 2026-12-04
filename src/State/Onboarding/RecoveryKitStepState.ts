@@ -11,7 +11,7 @@ import { AppStartup } from '@/State/Start/AppStartup';
 import { AbstractState } from './AbstractState';
 import type { PendingPasswordProvider, PendingTherapistProvider } from './OnboardingStep';
 
-export class RecoveryState extends AbstractState {
+export class RecoveryKitStepState extends AbstractState {
     public readonly recoveryCode = observable<string>('');
     private pendingTherapistProvider: PendingTherapistProvider | null = null;
     private pendingPasswordProvider: PendingPasswordProvider | null = null;
@@ -60,11 +60,11 @@ export class RecoveryState extends AbstractState {
             const uri = await this.recoveryKit.generatePdf(code);
             await this.recoveryKit.share(uri);
             this.globalActivityStatus.setStatus(ActivityStatus.Success, ll.recoveryKit.saved());
-            this.logger.debug('[RecoveryState] generateAndShareRecoveryKit success');
+            this.logger.debug('[RecoveryKitStepState] generateAndShareRecoveryKit success');
             this.globalActivityStatus.reset();
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : ll.recoveryKit.errorGeneric();
-            this.logger.error('[RecoveryState] generateAndShareRecoveryKit failed', { error, message });
+            this.logger.error('[RecoveryKitStepState] generateAndShareRecoveryKit failed', { error, message });
             this.error.set(message);
             this.globalActivityStatus.setStatus(ActivityStatus.Error, message);
         }
@@ -104,7 +104,7 @@ export class RecoveryState extends AbstractState {
                 }),
             );
         } catch (error: unknown) {
-            this.logger.error('[RecoveryState] keyfile write failed', {
+            this.logger.error('[RecoveryKitStepState] keyfile write failed', {
                 error: error instanceof Error ? error.message : String(error),
             });
             this.error.set(ll.onboarding.errorSaveAccount());
@@ -118,17 +118,17 @@ export class RecoveryState extends AbstractState {
             // Awaiting helps guarantee the AppStartup's state flips to Ready.
             await this.appStartup.run();
 
-            this.logger.debug('[RecoveryState] finalize success');
+            this.logger.debug('[RecoveryKitStepState] finalize success');
 
             // Imperative navigation from state layer (explicitly requested).
             // Wrap in try/catch to avoid throwing from navigation into the state flow.
             try {
                 Container.get(AppRouter).replace('/main');
             } catch (navError) {
-                this.logger.debug('[RecoveryState] navigation to /main failed', { navError });
+                this.logger.debug('[RecoveryKitStepState] navigation to /main failed', { navError });
             }
         } catch (error: unknown) {
-            this.logger.debug('[RecoveryState] finalize persist failed', {
+            this.logger.debug('[RecoveryKitStepState] finalize persist failed', {
                 error: error instanceof Error ? error.message : String(error),
             });
             this.error.set(error instanceof Error ? error.message : ll.onboarding.errorSaveAccount());
@@ -143,7 +143,7 @@ export class RecoveryState extends AbstractState {
 }
 
 // DI registration for recovery substate
-Container.register(RecoveryState, () => {
+Container.register(RecoveryKitStepState, () => {
     const logger = Container.get(AppLogger);
     const recoveryKit = new RecoveryKitExporter(logger);
     const keyfile = Container.get(DatabaseKeyfileStore);
@@ -152,7 +152,7 @@ Container.register(RecoveryState, () => {
     const localization = Container.get(Localization);
     const appStartup = Container.get(AppStartup);
 
-    return new RecoveryState(
+    return new RecoveryKitStepState(
         logger,
         recoveryKit,
         keyfile,

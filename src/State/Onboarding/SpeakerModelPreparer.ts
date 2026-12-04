@@ -7,12 +7,12 @@ import type { Localization } from '@/Localization';
 import { ActivityStatus, type GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 
 /**
- * SpeakerModelPreparation - downloads the speaker-id model the voice
+ * SpeakerModelPreparer - downloads the speaker-id model the voice
  * calibration depends on: absent locally it downloads with progress on the
  * global activity bar, resolves once completed and rejects carrying the
  * download error on failure or cancellation.
  */
-export class SpeakerModelPreparation {
+export class SpeakerModelPreparer {
     private static readonly CAPABILITY = 'speaker_id';
 
     private download: ModelDownload | null = null;
@@ -25,13 +25,13 @@ export class SpeakerModelPreparation {
     ) {}
 
     public async prepare(onProgress: (progress: number) => void): Promise<void> {
-        if (await this.downloader.getLocalPath(SpeakerModelPreparation.CAPABILITY)) {
+        if (await this.downloader.getLocalPath(SpeakerModelPreparer.CAPABILITY)) {
             return;
         }
 
         const ll = this.localization.getLL();
         this.globalActivityStatus.setStatus(ActivityStatus.Pending, ll.download.speakerModel());
-        const download = await this.downloader.download(SpeakerModelPreparation.CAPABILITY);
+        const download = await this.downloader.download(SpeakerModelPreparer.CAPABILITY);
         this.download = download;
         try {
             // the subscription dies with the abandoned download object: the

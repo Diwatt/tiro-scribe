@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
 import { AppStartup } from '@/State/Start/AppStartup';
-import { Splash } from '@/State/Start/Splash';
+import { SplashScreenHider } from '@/State/Start/SplashScreenHider';
 
 describe('Boot graph', () => {
     // No jest.mock here: the real Container and the real factories must resolve,
@@ -11,10 +11,10 @@ describe('Boot graph', () => {
 
     it('resolves every service the gate screen loads while the database is still uninitialized', () => {
         const appStartup = Container.get(AppStartup);
-        const splash = Container.get(Splash);
+        const splash = Container.get(SplashScreenHider);
 
         expect(appStartup).toBeInstanceOf(AppStartup);
-        expect(splash).toBeInstanceOf(Splash);
+        expect(splash).toBeInstanceOf(SplashScreenHider);
     });
 
     it('resolves AppStartup twice to the same instance', () => {
