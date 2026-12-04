@@ -288,4 +288,66 @@ describe('EncounterDiarizer', () => {
         ).rejects.toThrow('inference failure');
         expect(reader.close).toHaveBeenCalledTimes(1);
     });
+
+    it('logs the naming decision with the measured similarities when a voice is named', async () => {
+        const specs = [
+            ...silence(20),
+            ...voiced(55, PATIENT_AMPLITUDE),
+            ...silence(20),
+            ...voiced(55, THERAPIST_AMPLITUDE),
+            ...silence(5),
+        ];
+        const { diarizer } = makeDiarizer(specs);
+
+        await diarizer.attributeSpeakers(
+            [new TimedText(1000, 2000, 'premiere voix'), new TimedText(3500, 4800, 'seconde voix')],
+            '/fixtures/named.dat',
+            makeVoiceReference(),
+        );
+
+        const namingCalls = (mockLogger.debug as jest.Mock).mock.calls.filter(
+            (call) => call[0] === '[EncounterDiarizer] centroid naming',
+        );
+        const payload = namingCalls[namingCalls.length - 1]?.[1] as {
+            bestSim: number;
+            secondSim: number;
+            margin: number;
+            floor: number;
+            minMargin: number;
+            decision: string;
+        };
+        expect(payload.decision).toBe('named');
+        expect(payload.floor).toBe(0.55);
+        expect(payload.minMargin).toBe(0.1);
+        expect(payload.bestSim).toBeGreaterThan(payload.floor);
+        expect(payload.margin).toBeGreaterThan(payload.minMargin);
+    });
+
+    it('logs a rejected-floor decision when no voice reaches the naming floor', async () => {
+        const specs = [
+            ...silence(20),
+            ...voiced(55, PATIENT_AMPLITUDE),
+            ...silence(20),
+            ...voiced(55, PATIENT_AMPLITUDE),
+            ...silence(5),
+        ];
+        const { diarizer } = makeDiarizer(specs);
+
+        await diarizer.attributeSpeakers(
+            [new TimedText(1000, 2500, 'voix une'), new TimedText(6000, 8000, 'voix deux')],
+            '/fixtures/rejected-floor.dat',
+            makeVoiceReference(),
+        );
+
+        const namingCalls = (mockLogger.debug as jest.Mock).mock.calls.filter(
+            (call) => call[0] === '[EncounterDiarizer] centroid naming',
+        );
+        const payload = namingCalls[namingCalls.length - 1]?.[1] as {
+            bestSim: number;
+            floor: number;
+            decision: string;
+        };
+        expect(payload.decision).toBe('rejected-floor');
+        expect(payload.bestSim).toBeLessThanOrEqual(payload.floor);
+    });
 });
