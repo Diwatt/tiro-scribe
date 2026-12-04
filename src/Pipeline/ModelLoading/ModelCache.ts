@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
 import { InsufficientMemoryException } from '@/Exception';
-import type { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
+import type { StepRequirements } from '../Throttle/Data/StepRequirements';
 import type { DeviceMemory } from '../DeviceState/DeviceMemory';
 import type { ModelLoader } from './ModelLoader';
 import { RegistryModelLoader } from './RegistryModelLoader';
@@ -9,7 +9,7 @@ import { ReservedModels } from './ReservedModels';
 export type { ModelLoader };
 
 /**
- * ModelCache - the model lifecycle behind the budget (plan § 6): load on
+ * ModelCache - the model lifecycle behind the throttle (plan § 6): load on
  * first demand, hand out frozen reservations, free what the next grant does
  * not demand and everything unreserved once the queue goes idle - an 8 GB
  * phone never keeps a 1.5 GB ASR model resident through a diarization pass or
@@ -20,10 +20,10 @@ export type { ModelLoader };
  * calibrated on device.
  *
  * @throws InsufficientMemoryException when the OS reading reports memory
- * pressure - every unreserved model is freed first, the budget waits for a
+ * pressure - every unreserved model is freed first, the throttle waits for a
  * fresh reading.
  * @throws ModelUnavailableException when the loader reports the model as
- * unavailable - the budget waits, the queue item never fails.
+ * unavailable - the throttle waits, the queue item never fails.
  */
 export class ModelCache {
     private readonly loaded = new Map<string, unknown>();
@@ -31,8 +31,8 @@ export class ModelCache {
 
     public constructor(private readonly loader: ModelLoader) {}
 
-    public async load(needs: StepNeeds, memory: DeviceMemory | null): Promise<void> {
-        const missing = needs.capabilities.filter((capability) => !this.loaded.has(capability));
+    public async load(requirements: StepRequirements, memory: DeviceMemory | null): Promise<void> {
+        const missing = requirements.capabilities.filter((capability) => !this.loaded.has(capability));
         if (missing.length === 0) {
             return;
         }
@@ -40,7 +40,7 @@ export class ModelCache {
         if (isUnderMemoryPressure) {
             await this.freeUnreserved();
             throw new InsufficientMemoryException(
-                `The OS reports memory pressure while loading ${needs.capabilities.join(', ')}, the budget waits for the device to breathe`,
+                `The OS reports memory pressure while loading ${requirements.capabilities.join(', ')}, the throttle waits for the device to breathe`,
             );
         }
         for (const capability of missing) {

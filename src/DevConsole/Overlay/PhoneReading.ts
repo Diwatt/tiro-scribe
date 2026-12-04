@@ -6,7 +6,7 @@ import type { LiveSignals } from './LiveSignals';
 /**
  * PhoneReading - what is known about the phone at one moment: the battery and
  * thermal readings, the power saver, the memory and the recording flag. The
- * memory only refreshes at the budget's per-job read, hence the
+ * memory only refreshes at the throttle's per-job read, hence the
  * memoryIsFromLastProcessing marker; the live battery and thermal pushes overlay
  * the processing-time readings through setLive.
  */
@@ -27,7 +27,7 @@ export class PhoneReading {
         return new PhoneReading(null, false, null, null, false, null, false, false);
     }
 
-    /** The reading the budget made at its last per-job read. */
+    /** The reading the throttle made at its last per-job read. */
     public static fromDeviceState(deviceState: DeviceState | null): PhoneReading {
         if (deviceState == null) {
             return new PhoneReading(null, false, null, null, false, null, true, false);

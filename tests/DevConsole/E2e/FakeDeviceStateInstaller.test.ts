@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import { ComputeBudget } from '@/Pipeline';
+import { Throttle } from '@/Pipeline';
 import { PipelineLifecycle } from '@/Pipeline';
 import { PipelineWorker } from '@/Pipeline';
 import type { DeviceState, DeviceStateReader } from '@/Pipeline';
@@ -51,25 +51,25 @@ const makeLogger = (): AppLogger =>
 describe(FakeDeviceStateInstaller, () => {
     const realReader = new ReaderStandIn();
     const lifecycle = new LifecycleStandIn();
-    let nbBudgetBuilds = 0;
+    let nbThrottleBuilds = 0;
 
     beforeEach(() => {
         lifecycle.nbStops = 0;
         lifecycle.nbStarts = 0;
-        nbBudgetBuilds = 0;
+        nbThrottleBuilds = 0;
         Container.register(SystemDeviceStateReader, () => realReader);
         Container.register(PipelineLifecycle, () => lifecycle as unknown as PipelineLifecycle);
-        Container.register(ComputeBudget, () => {
-            nbBudgetBuilds += 1;
+        Container.register(Throttle, () => {
+            nbThrottleBuilds += 1;
 
-            return { budget: `build-${nbBudgetBuilds}` } as unknown as ComputeBudget;
+            return { throttle: `build-${nbThrottleBuilds}` } as unknown as Throttle;
         });
         Container.register(PipelineWorker, () => ({}) as unknown as PipelineWorker);
         Container.register(HomeState, () => ({}) as unknown as HomeState);
         Container.register(EncounterRecorder, () => ({}) as unknown as EncounterRecorder);
 
         // Resolve once: the installer must rebuild instances built before it ran.
-        Container.get(ComputeBudget);
+        Container.get(Throttle);
         Container.get(PipelineWorker);
         Container.get(HomeState);
         Container.get(EncounterRecorder);
@@ -77,15 +77,15 @@ describe(FakeDeviceStateInstaller, () => {
 
     it('stops the lifecycle, registers the fake reader and rebuilds the chain', async () => {
         const installer = new FakeDeviceStateInstaller(makeLogger());
-        const buildsBefore = nbBudgetBuilds;
+        const buildsBefore = nbThrottleBuilds;
         const stopsBefore = lifecycle.nbStops;
 
         const fake = await installer.install();
 
         expect(fake).toBeInstanceOf(FakeDeviceStateReader);
         expect(Container.get(SystemDeviceStateReader)).toBe(fake);
-        expect(Container.get(ComputeBudget)).not.toBeNull();
-        expect(nbBudgetBuilds).toBe(buildsBefore + 1);
+        expect(Container.get(Throttle)).not.toBeNull();
+        expect(nbThrottleBuilds).toBe(buildsBefore + 1);
         expect(lifecycle.nbStops).toBe(stopsBefore + 1);
         expect(lifecycle.nbStarts).toBe(stopsBefore + 1);
     });

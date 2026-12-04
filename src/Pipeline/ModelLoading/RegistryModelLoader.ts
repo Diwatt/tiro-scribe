@@ -6,7 +6,7 @@ import type { ModelLoader } from './ModelLoader';
  * RegistryModelLoader - resolves the steps' catalogue capabilities onto the
  * runtime registry: the capability IS the catalogue key, so the loader adds no
  * mapping of its own. An absent install raises ModelUnavailableException from
- * the model itself: the budget waits and the installer owns the download -
+ * the model itself: the throttle waits and the installer owns the download -
  * there is no local-asset path anymore, the catalogue is the only source.
  */
 export class RegistryModelLoader implements ModelLoader {

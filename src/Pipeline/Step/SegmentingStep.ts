@@ -5,8 +5,8 @@ import { CursorUnit } from '@/Entity/CursorUnit';
 import { StepKey } from '@/Entity/StepKey';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
-import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
-import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
+import type { ComputeTarget } from '../Throttle/Data/ComputeTarget';
+import { StepRequirements } from '../Throttle/Data/StepRequirements';
 import type { ReservedModels } from '../ModelLoading/ReservedModels';
 import type { Step } from './Step';
 
@@ -28,7 +28,7 @@ export class SegmentingStep implements Step {
     public readonly cursorUnit = CursorUnit.SegmentIndex;
     public readonly modelVersion = SegmentingStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
-    public readonly needs: StepNeeds = new StepNeeds({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false });
+    public readonly requirements: StepRequirements = new StepRequirements({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false });
 
     public constructor(
         private readonly spokenPhraseRepository: SpokenPhraseRepository,

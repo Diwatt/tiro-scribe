@@ -3,40 +3,42 @@ import XCTest
 
 /**
  * Unit tests for ThermalHeadroomReader (iOS/iPadOS).
- * Tests match Android ThermalHeadroomReaderTest on the shared contract (a
- * normalized headroom or null when unknown); the iOS platform side estimates
- * from the raw status, so read() never returns null here, while the Android
- * reader normalizes its measured value (NaN -> null).
+ * Tests match Android ThermalHeadroomReaderTest on the shared contract: the
+ * reader normalizes the port's raw headroom and answers nil when the platform
+ * cannot (NaN). IOS SPECIFICITY: the platform exposes no headroom API, so the
+ * real port always answers NaN and read() always answers nil whatever the
+ * thermal state - the TypeScript layer estimates the headroom from the level
+ * and flags it unmeasured. The rate limiting (cache of the last answer) is
+ * Android only: a NaN answer costs nothing to read here.
  */
 class ThermalHeadroomReaderTests: XCTestCase {
 
-  func testReadEstimatesNominalToZero() {
+  func testReadAnswersThePortHeadroomWhenThePortMeasuresOne() {
+    let port = FakeThermalStatusPort(rawStatus: ProcessInfo.ThermalState.nominal.rawValue, rawHeadroom: 0.42)
+
+    XCTAssertEqual(0.42, ThermalHeadroomReader(port: port).read() ?? -1, accuracy: 0.001)
+  }
+
+  func testReadAnswersNilWhenThePortCannotAnswer() {
     let port = FakeThermalStatusPort(rawStatus: ProcessInfo.ThermalState.nominal.rawValue)
 
-    XCTAssertEqual(0.0, ThermalHeadroomReader(port: port).read() ?? -1, accuracy: 0.001)
+    XCTAssertNil(ThermalHeadroomReader(port: port).read())
   }
 
-  func testReadEstimatesFairToPointFour() {
-    let port = FakeThermalStatusPort(rawStatus: ProcessInfo.ThermalState.fair.rawValue)
+  func testReadAnswersNilWhenThePortCannotAnswerWhateverTheThermalState() {
+    // the reader never turns a thermal level into a headroom
+    let thermalStates = [
+        ProcessInfo.ThermalState.nominal.rawValue,
+        ProcessInfo.ThermalState.fair.rawValue,
+        ProcessInfo.ThermalState.serious.rawValue,
+        ProcessInfo.ThermalState.critical.rawValue,
+        99,
+    ]
 
-    XCTAssertEqual(0.4, ThermalHeadroomReader(port: port).read() ?? -1, accuracy: 0.001)
-  }
+    for rawStatus in thermalStates {
+        let port = FakeThermalStatusPort(rawStatus: rawStatus)
 
-  func testReadEstimatesSeriousToPointSeven() {
-    let port = FakeThermalStatusPort(rawStatus: ProcessInfo.ThermalState.serious.rawValue)
-
-    XCTAssertEqual(0.7, ThermalHeadroomReader(port: port).read() ?? -1, accuracy: 0.001)
-  }
-
-  func testReadEstimatesCriticalToOne() {
-    let port = FakeThermalStatusPort(rawStatus: ProcessInfo.ThermalState.critical.rawValue)
-
-    XCTAssertEqual(1.0, ThermalHeadroomReader(port: port).read() ?? -1, accuracy: 0.001)
-  }
-
-  func testReadFallsBackToCriticalEstimateForUnknownRawStatus() {
-    let port = FakeThermalStatusPort(rawStatus: 99)
-
-    XCTAssertEqual(1.0, ThermalHeadroomReader(port: port).read() ?? -1, accuracy: 0.001)
+        XCTAssertNil(ThermalHeadroomReader(port: port).read(), "thermal state \(rawStatus) must not be estimated")
+    }
   }
 }

@@ -5,7 +5,7 @@ import type { Clock } from '@/Pipeline/Clock';
 import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
 
 /**
- * ComputeBudgetTestHarness - fakes shared by the throttle suites: one manual
+ * ThrottleTestHarness - fakes shared by the throttle suites: one manual
  * clock (in the spirit of Symfony's MockClock: the time never moves on its
  * own) and a device signals stub whose state the test sets per case.
  */
@@ -154,6 +154,7 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         this.state = new DeviceState(
             this.state.thermalStatus,
             this.state.thermalHeadroom,
+            this.state.isThermalHeadroomMeasured,
             this.state.isRecordingInProgress,
             true,
             this.state.isPowerSaverActive,
@@ -174,7 +175,13 @@ export class FakeDeviceStateReader implements DeviceStateReader {
 /** Nominal, on a full battery, no power saver, no recording, roomy memory:
  * the dosed baseline. */
 export const nominalState = (): DeviceState => {
-    return new DeviceState(ThermalStatus.Nominal, null, false, false, false, 1.0, roomyMemory());
+    return new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, roomyMemory());
+};
+
+/** Nominal with a measured headroom sitting in the hysteresis band (between
+ * the release 0.6 and the downgrade 0.7): neither cold nor strained. */
+export const warmState = (): DeviceState => {
+    return new DeviceState(ThermalStatus.Nominal, 0.65, true, false, false, false, 1.0, roomyMemory());
 };
 
 export const roomyMemory = (): DeviceMemory => new DeviceMemory(8_000_000_000, 16_000_000_000, false, false);

@@ -75,7 +75,7 @@ export class DevOverlaySnapshot {
         return `${lastJob.step} ${(lastJob.durationMs / 1000).toFixed(1)}s ${lastJob.succeeded ? 'ok' : 'failed'}`;
     }
 
-    /** The milliseconds left on the budget's planned wait; null on the charger
+    /** The milliseconds left on the throttle's planned wait; null on the charger
      * wait (it resolves on the battery event) and outside a wait. */
     public getCooldownRemainingMs(nowMs: number): number | null {
         const wait = this.activity.wait;

@@ -1,7 +1,7 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { type ClassType, Container } from '@/Core/Container';
 import type { DeviceStateReader } from '@/Pipeline';
-import { ComputeBudget, PipelineLifecycle, PipelineWorker, SystemDeviceStateReader } from '@/Pipeline';
+import { Throttle, PipelineLifecycle, PipelineWorker, SystemDeviceStateReader } from '@/Pipeline';
 import { EncounterRecorder } from '@/Service';
 import { HomeState } from '@/State/HomeState';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
@@ -13,7 +13,7 @@ import { FakeDeviceStateReader } from './FakeDeviceStateReader';
  */
 export class FakeDeviceStateInstaller {
     private static readonly READER_DEPENDENTS: readonly ClassType<unknown>[] = [
-        ComputeBudget,
+        Throttle,
         PipelineWorker,
         PipelineLifecycle,
         HomeState,

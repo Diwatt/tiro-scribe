@@ -1,11 +1,11 @@
 import type { DeviceState } from '../DeviceState/DeviceState';
-import type { Pace } from '../ComputeBudget/Data/Pace';
+import type { Pace } from '../Throttle/Data/Pace';
 import type { ActivityJob } from './ActivityJob';
 import type { ActivityWait } from './ActivityWait';
 import type { FinishedJob } from './FinishedJob';
 
 /** The phase of the one processing loop: idle holds no loop, processing runs
- * jobs, waiting holds inside a budget wait, paused holds a requested stop. */
+ * jobs, waiting holds inside a throttle wait, paused holds a requested stop. */
 export enum ActivityPhase {
     Idle = 'idle',
     Processing = 'processing',
@@ -16,7 +16,7 @@ export enum ActivityPhase {
 /**
  * PipelineActivitySnapshot - one reading of what the pipeline is doing: the
  * phase of the processing loop, the job running at the moment, the wait it holds
- * inside, the pace the budget last granted, the last device state the budget
+ * inside, the pace the throttle last granted, the last device state the throttle
  * read and the processable count the worker last saw. Fields are set on a
  * copy: the writers chain on the copy they will publish, a reader keeps the
  * instance it holds frozen.

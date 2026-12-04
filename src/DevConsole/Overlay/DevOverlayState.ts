@@ -18,7 +18,7 @@ import { QueueCounts } from './QueueCounts';
  * Legend-State observable for the overlay, and completes it with the phone's
  * existing push signals (battery state and level events, thermal level
  * events) plus the queue counters read from the repository. The memory has no
- * push signal: it stays the reading the budget made at its last per-job read,
+ * push signal: it stays the reading the throttle made at its last per-job read,
  * labeled as such. The overlay polls nothing native.
  */
 export class DevOverlayState {

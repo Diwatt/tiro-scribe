@@ -1,14 +1,14 @@
 import type { CursorUnit } from '@/Entity/CursorUnit';
 import type { StepKey } from '@/Entity/StepKey';
-import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
-import type { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
+import type { ComputeTarget } from '../Throttle/Data/ComputeTarget';
+import type { StepRequirements } from '../Throttle/Data/StepRequirements';
 import type { ReservedModels } from '../ModelLoading/ReservedModels';
 
 /**
  * Step - the contract one pipeline step implements (docs/plan-pipeline-
  * live-differe.md § 1). A step is self-describing: its key, its upstream
  * dependencies (graph keys), its cursor job, its model version and its
- * StepNeeds, so the worker and the queue never hard-code a step name - adding
+ * StepRequirements, so the worker and the queue never hard-code a step name - adding
  * a step means adding it to the StepGraph, nothing else. The step persists its
  * own output; the worker checkpoints the cursor on the queue item, and a
  * replay is idempotent per segment/range.
@@ -20,8 +20,8 @@ export interface Step {
     readonly dependsOn: readonly StepKey[];
     readonly cursorUnit: CursorUnit;
     readonly modelVersion: string;
-    /** What one job demands from the device: the budget decides, the step only states. */
-    readonly needs: StepNeeds;
+    /** What one job demands from the device: the throttle decides, the step only states. */
+    readonly requirements: StepRequirements;
     /** Whether an existing transcription row already covers this step: on the
      * backfill of an already-transcribed encounter the queue item is created
      * Completed and the step never re-runs — only an invalidation replays it. */
@@ -40,7 +40,7 @@ export interface Step {
      * every run the slice closed; one segmenting job emits EVERY segment whose
      * bounds are fixed past the cursor (row planning only, negligible
      * compute); one asr job is ONE segment (the inference worth pacing). One
-     * job per call is what lets the worker consult the budget between jobs.
+     * job per call is what lets the worker consult the throttle between jobs.
      * The step checks signal.aborted before touching anything: an aborted
      * job persists nothing. The worker checkpoints the returned cursor on
      * the queue item. */
