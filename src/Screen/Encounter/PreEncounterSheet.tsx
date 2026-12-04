@@ -15,7 +15,7 @@ interface Props {
     isManual: boolean;
     patient?: PatientSummary;
     lastSummary?: string;
-    checks: ReadonlyArray<string>;
+    checks: readonly string[];
     isDoNotDisturb: boolean;
     onModeChange?: (isManual: boolean) => void;
     onChangePatient?: () => void;

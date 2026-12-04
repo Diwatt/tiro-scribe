@@ -14,7 +14,7 @@ import { ENTITY_CLASSES, SpeechTurn, Transcription } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
 import { Therapist } from '@/Entity/Therapist';
 import { ActiveModelDownloads } from '@/InferenceModel/Installation/ActiveModelDownloads';
-import { DownloadNetworkGate } from '@/InferenceModel/Installation/DownloadNetworkGate';
+import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
 import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
@@ -32,7 +32,7 @@ import { createTestOrm } from '../helpers/mikroOrm';
 dayjs.extend(utc);
 
 // The WifiVerifier arrives injected as a stub: the two expo ESM modules stay
-// outside these tests, which exercise only the home reads and the download gate.
+// outside these tests, which exercise only the home reads and the download authorizer.
 jest.mock(
     'expo-network',
     () => ({
@@ -56,21 +56,21 @@ describe('HomeState', () => {
     let encounterRepository: EncounterRepository;
     let processingListener: ((nbJobs: number) => void) | null;
     let homeState: HomeState;
-    let gate: DownloadNetworkGate;
+    let authorizer: DownloadNetworkAuthorizer;
     let connectionKind: ConnectionKind;
 
     const tick = async (): Promise<void> => {
         await new Promise((resolve) => setTimeout(resolve, 0));
     };
 
-    /** The real gate decides; the stubbed installer's downloader delegates to
+    /** The real authorizer decides; the stubbed installer's downloader delegates to
      * it, so the tests exercise the one decision and the home's reaction. */
     const makeInstaller = (): Installer =>
         new Installer(new Localization(), {
             isModelDownloaded: jest.fn(async () => false),
             getTotalSize: jest.fn(async () => 900 * 1024 * 1024),
             download: jest.fn(async (): Promise<ModelDownload> => {
-                await gate.assertDownloadAllowed();
+                await authorizer.assertDownloadAllowed();
 
                 return {
                     state$: observable(DownloadState.Completed),
@@ -93,7 +93,7 @@ describe('HomeState', () => {
             makeLogger(),
             appRouter,
             installer,
-            gate,
+            authorizer,
             encounterRepository,
             new EncounterScreenDisplay(new Localization()),
             lifecycle,
@@ -134,7 +134,7 @@ describe('HomeState', () => {
         encounterRepository = orm.em.getRepository(Encounter) as unknown as EncounterRepository;
         processingListener = null;
         connectionKind = ConnectionKind.Unmetered;
-        gate = new DownloadNetworkGate({
+        authorizer = new DownloadNetworkAuthorizer({
             read: async () => connectionKind,
             onChange: (): (() => void) => (): void => {},
         } as unknown as NetworkStateReader);
@@ -207,7 +207,7 @@ describe('HomeState', () => {
         expect(homeState.recentEncounters.get()[0].excerpt).toBe('The opening words');
     });
 
-    it('presents the wifi modal when the gate refuses on cellular', async () => {
+    it('presents the wifi modal when the authorizer refuses on cellular', async () => {
         connectionKind = ConnectionKind.Cellular;
         buildState(makeInstaller());
         await homeState.ensureSetupComplete();

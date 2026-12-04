@@ -1,10 +1,10 @@
 import { AsrException } from '@/Exception';
-import { ForbiddenTokens } from './ForbiddenTokens';
-import { ChosenToken } from './ChosenToken';
-import { AllowedNextTokens } from './AllowedNextTokens';
-import { TimestampRules, TimestampsMode } from './TimestampRules';
-import type { NextTokenScores } from './NextTokenScores';
 import type { WhisperModelSettings } from '../WhisperModelSettings';
+import { AllowedNextTokens } from './AllowedNextTokens';
+import { ChosenToken } from './ChosenToken';
+import { ForbiddenTokens } from './ForbiddenTokens';
+import type { NextTokenScores } from './NextTokenScores';
+import { TimestampRules, TimestampsMode } from './TimestampRules';
 
 /**
  * NextTokenRules – Decides in ONE pass over the model scores which token comes
@@ -93,7 +93,11 @@ export class NextTokenRules {
      * carries its whole region as one already-summed mass. When the gate
      * closed the text side, its candidates leave the sum like in the
      * reference, which zeroes the region. */
-    private getLogProbabilityOf(chosenScore: number, timestampsLogSumExp: number, isTimestampDominant: boolean): number {
+    private getLogProbabilityOf(
+        chosenScore: number,
+        timestampsLogSumExp: number,
+        isTimestampDominant: boolean,
+    ): number {
         let weightSum = 0;
         if (!isTimestampDominant) {
             for (const score of this.candidateScores) {
@@ -131,17 +135,13 @@ export class NextTokenRules {
         bestTextId: number;
         bestTextScore: number;
     } {
-        const suppressLookup = this.forbiddenTokens.getSuppressedTokenLookup(values.length);
-        const beginSuppressLookup = isFirstGeneratedStep
-            ? this.forbiddenTokens.getBeginSuppressedTokenLookup(values.length)
-            : null;
-        const isTimestampsMode = mode === TimestampsMode.WithTimestamps;
-        const noTimestampsId = this.modelSettings.noTimestampsId;
+        const suppressLookup = this.forbiddenTokens.getSuppressLookup(values.length, isFirstGeneratedStep);
+        const excludedMarkerId = mode === TimestampsMode.WithTimestamps ? this.modelSettings.noTimestampsId : -1;
         let bestGateTextScore = -Infinity;
         let bestTextId = -1;
         let bestTextScore = -Infinity;
         for (let tokenId = zones.textFirstId; tokenId < zones.textEndId; tokenId++) {
-            if (isTimestampsMode && tokenId === noTimestampsId) {
+            if (tokenId === excludedMarkerId) {
                 continue;
             }
             const score = values[tokenId];
@@ -150,7 +150,7 @@ export class NextTokenRules {
                 // carries weight here, like in the reference
                 bestGateTextScore = score;
             }
-            if (suppressLookup[tokenId] === 1 || (beginSuppressLookup !== null && beginSuppressLookup[tokenId] === 1)) {
+            if (suppressLookup[tokenId] === 1) {
                 continue;
             }
             if (score > bestTextScore) {
@@ -158,15 +158,21 @@ export class NextTokenRules {
                 bestTextId = tokenId;
             }
             if (score > bestTextScore - NextTokenRules.CONFIDENCE_CUTOFF) {
-                this.candidateIds.push(tokenId);
-                this.candidateScores.push(score);
-                if (this.candidateIds.length === NextTokenRules.CANDIDATE_REVIEW_LIMIT) {
-                    this.keepClosest(bestTextScore);
-                }
+                this.collectCandidate(tokenId, score, bestTextScore);
             }
         }
 
         return { bestGateTextScore, bestTextId, bestTextScore };
+    }
+
+    /** Buffers a text token within CONFIDENCE_CUTOFF of the current best,
+     * compacting the buffer back to that window once it fills. */
+    private collectCandidate(tokenId: number, score: number, bestTextScore: number): void {
+        this.candidateIds.push(tokenId);
+        this.candidateScores.push(score);
+        if (this.candidateIds.length === NextTokenRules.CANDIDATE_REVIEW_LIMIT) {
+            this.keepClosest(bestTextScore);
+        }
     }
 
     private scanTimestampRegion(

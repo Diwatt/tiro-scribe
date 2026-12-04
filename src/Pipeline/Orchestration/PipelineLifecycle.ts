@@ -1,24 +1,21 @@
+import type { Release } from 'background-execution';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { ModelInstallationFeed } from '@/InferenceModel';
-import type { Release } from 'background-execution';
 import { ErrorMessage } from '@/Util/ErrorMessage';
-import type { BackgroundLeaseObserver } from '../Background/BackgroundLeaseObserver';
 import { BackgroundLeaseCoordinator } from '../Background/BackgroundLeaseCoordinator';
+import { BackgroundLeaseJournal } from '../Background/BackgroundLeaseJournal';
+import type { BackgroundLeaseObserver } from '../Background/BackgroundLeaseObserver';
+import { BackgroundLeaseSession } from '../Background/BackgroundLeaseSession';
 import type { Clock } from '../Clock';
+import { ActiveRecordingTracker } from '../DeviceState/ActiveRecordingTracker';
 import { AppStateForegroundObserver } from '../DeviceState/AppStateForegroundObserver';
 import type { ForegroundObserver } from '../DeviceState/ForegroundObserver';
-import { ActiveRecordingTracker } from '../DeviceState/ActiveRecordingTracker';
-import { BackgroundLeaseSession } from '../Background/BackgroundLeaseSession';
-import { BackgroundLeaseJournal } from '../Background/BackgroundLeaseJournal';
 import { SystemClock } from '../SystemClock';
 import { FailedStepRetrier } from './FailedStepRetrier';
-import { PipelineActivity } from './PipelineActivity';
 import { PipelineBootstrapper } from './PipelineBootstrapper';
 import { ProcessingLoop } from './ProcessingLoop';
-import { InterruptedRecordingRecoverer } from './InterruptedRecordingRecoverer';
-import { StepInvalidator } from './StepInvalidator';
 import { StepQueue } from './StepQueue';
 
 /**
@@ -149,7 +146,11 @@ export class PipelineLifecycle {
      * grant closing is a synchronous notification, the close path never blocks
      * it. The report lands on idle - the run harness reads the journal only
      * after its own waitUntilIdle(). */
-    private async finalizeBackgroundLeaseSession(leaseSession: BackgroundLeaseSession, closedAtMs: number, release: Release): Promise<void> {
+    private async finalizeBackgroundLeaseSession(
+        leaseSession: BackgroundLeaseSession,
+        closedAtMs: number,
+        release: Release,
+    ): Promise<void> {
         await this.loop.waitUntilIdle();
         this.backgroundLeaseJournal.log(leaseSession.close(closedAtMs, release));
         if (this.finalizingLeaseSession === leaseSession) {

@@ -11,7 +11,7 @@ export { DependencyResolutionException } from './DependencyResolutionException';
 export { EncounterNotFoundException } from './EncounterNotFoundException';
 export { ExecuTorchException } from './ExecuTorchException';
 export { FileOperationException } from './FileOperationException';
-export { HardwareGuardException } from './HardwareGuardException';
+export { HardwareVerifierException } from './HardwareVerifierException';
 export { InferenceModelDownloaderException } from './InferenceModelDownloaderException';
 export { InsufficientMemoryException } from './InsufficientMemoryException';
 export { InvalidAudioFormatException } from './InvalidAudioFormatException';

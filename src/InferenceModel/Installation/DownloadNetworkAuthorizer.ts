@@ -4,7 +4,7 @@ import { ExpoNetworkStateReader } from './ExpoNetworkStateReader';
 import { ConnectionKind, type NetworkStateReader } from './NetworkStateReader';
 
 /**
- * DownloadNetworkGate - the one decision every model download passes: an
+ * DownloadNetworkAuthorizer - the one decision every model download passes: an
  * unmetered connection downloads at once, cellular waits for the explicit
  * in-session consent and offline never downloads. It refuses before the
  * download queue is touched, so a refused download leaves no pending entry
@@ -12,7 +12,7 @@ import { ConnectionKind, type NetworkStateReader } from './NetworkStateReader';
  * policy, and onDownloadAllowed signals when wifi is back so a waiting
  * download starts again without polling.
  */
-export class DownloadNetworkGate {
+export class DownloadNetworkAuthorizer {
     private isCellularApproved = false;
 
     public constructor(private readonly reader: NetworkStateReader) {}
@@ -70,4 +70,4 @@ export class DownloadNetworkGate {
     }
 }
 
-Container.register(DownloadNetworkGate, () => new DownloadNetworkGate(Container.get(ExpoNetworkStateReader)));
+Container.register(DownloadNetworkAuthorizer, () => new DownloadNetworkAuthorizer(Container.get(ExpoNetworkStateReader)));

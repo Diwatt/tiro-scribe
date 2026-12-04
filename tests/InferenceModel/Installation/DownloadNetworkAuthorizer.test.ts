@@ -1,5 +1,5 @@
 import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
-import { DownloadNetworkGate } from '@/InferenceModel/Installation/DownloadNetworkGate';
+import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
 import { ConnectionKind, type NetworkStateReader } from '@/InferenceModel/Installation/NetworkStateReader';
 
 interface ReaderStub {
@@ -30,33 +30,33 @@ const makeReader = (initial: ConnectionKind): ReaderStub => {
     };
 };
 
-const makeGate = (reader: ReaderStub): DownloadNetworkGate => new DownloadNetworkGate(reader as unknown as NetworkStateReader);
+const makeAuthorizer = (reader: ReaderStub): DownloadNetworkAuthorizer => new DownloadNetworkAuthorizer(reader as unknown as NetworkStateReader);
 
 const tick = async (): Promise<void> => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
-describe('DownloadNetworkGate', () => {
+describe('DownloadNetworkAuthorizer', () => {
     it('allows a download on an unmetered connection', async () => {
-        await expect(makeGate(makeReader(ConnectionKind.Unmetered)).assertDownloadAllowed()).resolves.toBeUndefined();
+        await expect(makeAuthorizer(makeReader(ConnectionKind.Unmetered)).assertDownloadAllowed()).resolves.toBeUndefined();
     });
 
     it('refuses a cellular download with WifiRequired until the explicit consent', async () => {
-        const refusal = makeGate(makeReader(ConnectionKind.Cellular)).assertDownloadAllowed();
+        const refusal = makeAuthorizer(makeReader(ConnectionKind.Cellular)).assertDownloadAllowed();
 
         await expect(refusal).rejects.toBeInstanceOf(ModelDownloadBlockedException);
         await expect(refusal).rejects.toMatchObject({ refusal: DownloadNetworkRefusal.WifiRequired });
     });
 
     it('allows a cellular download once the consent is granted', async () => {
-        const policy = makeGate(makeReader(ConnectionKind.Cellular));
+        const policy = makeAuthorizer(makeReader(ConnectionKind.Cellular));
         policy.approveCellular();
 
         await expect(policy.assertDownloadAllowed()).resolves.toBeUndefined();
     });
 
     it('never allows an offline download, consent or not', async () => {
-        const policy = makeGate(makeReader(ConnectionKind.Offline));
+        const policy = makeAuthorizer(makeReader(ConnectionKind.Offline));
         policy.approveCellular();
 
         const refusal = policy.assertDownloadAllowed();
@@ -71,7 +71,7 @@ describe('onDownloadAllowed', () => {
         const reader = makeReader(ConnectionKind.Unmetered);
         const listener = jest.fn();
 
-        makeGate(reader).onDownloadAllowed(listener);
+        makeAuthorizer(reader).onDownloadAllowed(listener);
         await tick();
 
         expect(listener).toHaveBeenCalledTimes(1);
@@ -81,7 +81,7 @@ describe('onDownloadAllowed', () => {
     it('fires when the connection turns unmetered', async () => {
         const reader = makeReader(ConnectionKind.Cellular);
         const listener = jest.fn();
-        makeGate(reader).onDownloadAllowed(listener);
+        makeAuthorizer(reader).onDownloadAllowed(listener);
         await tick();
         expect(listener).not.toHaveBeenCalled();
 
@@ -94,7 +94,7 @@ describe('onDownloadAllowed', () => {
     it('keeps waiting while the connection stays refused', async () => {
         const reader = makeReader(ConnectionKind.Cellular);
         const listener = jest.fn();
-        makeGate(reader).onDownloadAllowed(listener);
+        makeAuthorizer(reader).onDownloadAllowed(listener);
         await tick();
 
         reader.emit(ConnectionKind.Cellular);
@@ -106,7 +106,7 @@ describe('onDownloadAllowed', () => {
     it('fires only once even when further allowed readings follow', async () => {
         const reader = makeReader(ConnectionKind.Cellular);
         const listener = jest.fn();
-        makeGate(reader).onDownloadAllowed(listener);
+        makeAuthorizer(reader).onDownloadAllowed(listener);
         await tick();
 
         reader.emit(ConnectionKind.Unmetered);

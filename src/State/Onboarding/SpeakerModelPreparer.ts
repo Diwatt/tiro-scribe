@@ -1,10 +1,11 @@
-import type { AppLogger } from '@/Core/AppLogger';
-import type { Downloader } from '@/InferenceModel/Installation/Downloader';
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
+import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { ModelDownloadFailureMessage } from '@/InferenceModel/Installation/ModelDownloadFailureMessage';
-import type { Localization } from '@/Localization';
-import { ActivityStatus, type GlobalActivityStatus } from '@/State/GlobalActivityStatus';
+import { Localization } from '@/Localization';
+import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 
 /**
  * SpeakerModelPreparer - downloads the speaker-id model the voice
@@ -93,3 +94,14 @@ export class SpeakerModelPreparer {
         });
     }
 }
+
+Container.register(
+    SpeakerModelPreparer,
+    () =>
+        new SpeakerModelPreparer(
+            Container.get(Downloader),
+            Container.get(GlobalActivityStatus),
+            Container.get(Localization),
+            Container.get(AppLogger),
+        ),
+);

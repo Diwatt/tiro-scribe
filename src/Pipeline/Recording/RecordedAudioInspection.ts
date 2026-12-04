@@ -1,4 +1,4 @@
-import { RecoveryStatus } from '@/Entity';
+import type { RecoveryStatus } from '@/Entity';
 
 /**
  * RecordedAudioInspection - what one encrypted recording discloses without a

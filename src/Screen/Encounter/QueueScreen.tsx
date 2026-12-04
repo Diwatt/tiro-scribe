@@ -16,7 +16,7 @@ interface Props {
     nbQueuedEncounters: number;
     overallProgress: number;
     current?: RunningEncounter;
-    next: ReadonlyArray<QueuedEncounter>;
+    next: readonly QueuedEncounter[];
     onBack?: () => void;
     onResume?: (id: string) => void;
 }
@@ -39,7 +39,9 @@ export function QueueScreen(props: Props): React.JSX.Element {
             {props.current ? (
                 <QueueRunningEncounter encounter={props.current} isWaitingForRetry={props.isWaitingForRetry} />
             ) : null}
-            {props.next.length > 0 ? <QueueWaitingEncounters encounters={props.next} onResume={props.onResume} /> : null}
+            {props.next.length > 0 ? (
+                <QueueWaitingEncounters encounters={props.next} onResume={props.onResume} />
+            ) : null}
             <View style={STYLES.footnote}>
                 <Trash2 size={16} color={PaperInk.TEXT_MUTED} strokeWidth={2} />
                 <Text style={[STYLES.muted, STYLES.flex]}>{LL.queue.destroyed()}</Text>

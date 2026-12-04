@@ -1,9 +1,9 @@
 /**
- * HardwareGuard – Gatekeeper for hardware requirements.
+ * HardwareVerifier – Verifies the device meets the hardware requirements.
  * Runs on app launch. Rejects incompatible devices so the app shows "Device Incompatible" and blocks navigation.
  *
  * Handles one single device: minRamGigabytes and minVersion are set in the constructor; isCompatible() checks
- * the current device against those mins. DeviceCompatibilityGate holds the matrix and creates one guard per platform.
+ * the current device against those mins. DeviceCompatibilityVerifier holds the matrix and creates one verifier per platform.
  *
  * Device.osVersion (semver), Device.totalMemory, Device.deviceType (PHONE/TABLET), Device.supportedCpuArchitectures (64-bit).
  * RAM: Device.totalMemory so the gate is stable across restarts and battery saver.
@@ -14,9 +14,9 @@ import * as Device from 'expo-device';
 import { DeviceType } from 'expo-device';
 import semver from 'semver';
 import type { AppLogger } from '@/Core/AppLogger';
-import { HardwareGuardException } from '../Exception';
+import { HardwareVerifierException } from '../Exception';
 
-export class HardwareGuard {
+export class HardwareVerifier {
     // --- public ---
 
     private readonly minRamBytes: number;
@@ -52,7 +52,7 @@ export class HardwareGuard {
     private hasEnoughRam(minRamBytes: number): boolean {
         const total = Device.totalMemory;
         if (total != null && total < minRamBytes) {
-            this.logger.warn('[HardwareGuard] RAM below threshold', { totalMemory: total });
+            this.logger.warn('[HardwareVerifier] RAM below threshold', { totalMemory: total });
             return false;
         }
         return true;
@@ -67,7 +67,7 @@ export class HardwareGuard {
         const actual = (osVersion ?? '').trim();
         const isParseableActual = !!semver.coerce(actual);
         if (!actual || !isParseableActual) {
-            this.logger.warn(`[HardwareGuard] ${platformLabel} OS version unavailable or unparseable`, {
+            this.logger.warn(`[HardwareVerifier] ${platformLabel} OS version unavailable or unparseable`, {
                 osName: Device.osName,
                 osVersion: osVersion ?? null,
             });
@@ -75,14 +75,14 @@ export class HardwareGuard {
         }
         const coercedActual = semver.coerce(actual);
         if (!coercedActual) {
-            this.logger.warn(`[HardwareGuard] ${platformLabel} OS version unavailable or unparseable`, {
+            this.logger.warn(`[HardwareVerifier] ${platformLabel} OS version unavailable or unparseable`, {
                 osName: Device.osName,
                 osVersion: osVersion ?? null,
             });
             return false;
         }
         if (!semver.gte(coercedActual, coercedMin)) {
-            this.logger.warn(`[HardwareGuard] ${platformLabel} OS below minimum version`, {
+            this.logger.warn(`[HardwareVerifier] ${platformLabel} OS below minimum version`, {
                 osName: Device.osName,
                 osVersion: actual,
                 required: coercedMin.version,
@@ -99,7 +99,7 @@ export class HardwareGuard {
             (a) => (a?.toLowerCase().includes('arm64') ?? false) || (a?.toLowerCase().includes('x86_64') ?? false),
         );
         if (archs.length > 0 && !has) {
-            this.logger.warn('[HardwareGuard] No 64-bit CPU (arm64/x86_64)', { supportedCpuArchitectures: archs });
+            this.logger.warn('[HardwareVerifier] No 64-bit CPU (arm64/x86_64)', { supportedCpuArchitectures: archs });
             return false;
         }
         return true;
@@ -109,7 +109,7 @@ export class HardwareGuard {
     private isPhoneOrTablet(): boolean {
         const type = Device.deviceType;
         if (type != null && type !== DeviceType.PHONE && type !== DeviceType.TABLET) {
-            this.logger.warn('[HardwareGuard] Device type not supported', { deviceType: type });
+            this.logger.warn('[HardwareVerifier] Device type not supported', { deviceType: type });
             return false;
         }
         return true;
@@ -117,9 +117,9 @@ export class HardwareGuard {
 
     private validateVersion(minVersion: string): semver.SemVer {
         if (!minVersion || typeof minVersion !== 'string') {
-            throw new HardwareGuardException(
+            throw new HardwareVerifierException(
                 `minSemver is not a valid string: "${minVersion}"`,
-                HardwareGuardException.invalidMinVersion,
+                HardwareVerifierException.invalidMinVersion,
                 undefined,
                 {
                     minSemver: minVersion,
@@ -129,12 +129,12 @@ export class HardwareGuard {
 
         const coerced = semver.coerce(minVersion.trim());
         if (!coerced) {
-            this.logger.error('[HardwareGuard] Failed to parse minVersion', {
+            this.logger.error('[HardwareVerifier] Failed to parse minVersion', {
                 minVersion,
             });
-            throw new HardwareGuardException(
+            throw new HardwareVerifierException(
                 `minSemver is not parseable: "${minVersion}"`,
-                HardwareGuardException.invalidMinVersion,
+                HardwareVerifierException.invalidMinVersion,
                 undefined,
                 {
                     minSemver: minVersion,

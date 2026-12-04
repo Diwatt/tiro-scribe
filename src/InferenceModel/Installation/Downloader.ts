@@ -6,7 +6,7 @@ import type { ModelConfig } from '../../Api';
 import { DownloadQueueRepository } from '../../Repository';
 import { ChecksumVerifier } from './ChecksumVerifier';
 import { ConfigProvider } from './ConfigProvider';
-import { DownloadNetworkGate } from './DownloadNetworkGate';
+import { DownloadNetworkAuthorizer } from './DownloadNetworkAuthorizer';
 import { DownloadState } from './DownloadState';
 import type { ModelArtifact } from './ModelArtifact';
 import type { InferenceModelFileRole } from './ModelArtifactStorage';
@@ -24,7 +24,7 @@ export class Downloader {
         private readonly artifactStorage: ModelArtifactStorage,
         private readonly downloadTaskManager: ModelDownloadQueue,
         private readonly configProvider: ConfigProvider,
-        private readonly networkGate: DownloadNetworkGate,
+        private readonly networkAuthorizer: DownloadNetworkAuthorizer,
         // SAFETY: default is a live feed with no subscribers - a notify is then a no-op
         private readonly installationFeed: ModelInstallationFeed = new ModelInstallationFeed(),
         private readonly checksumVerifier: ChecksumVerifier,
@@ -57,9 +57,9 @@ export class Downloader {
             return completedDownload;
         }
 
-        // the gate refuses before the queue repository is touched: no phantom
+        // the authorizer refuses before the queue repository is touched: no phantom
         // pending entry for a download that may not start
-        await this.networkGate.assertDownloadAllowed();
+        await this.networkAuthorizer.assertDownloadAllowed();
         const queueItem = await this.downloadTaskManager.add(config.capability, localization);
         const download = this.downloadTaskManager.getOrCreateDownload(queueItem, config);
 
@@ -122,7 +122,7 @@ export class Downloader {
 
         const config = await this.getConfig(capability);
         try {
-            await this.networkGate.assertDownloadAllowed();
+            await this.networkAuthorizer.assertDownloadAllowed();
         } catch (error) {
             if (!(error instanceof ModelDownloadBlockedException)) {
                 throw error;
@@ -233,7 +233,7 @@ Container.register(Downloader, () => {
             Container.get(ModelInstallationFeed),
         ),
         new ConfigProvider(logger),
-        Container.get(DownloadNetworkGate),
+        Container.get(DownloadNetworkAuthorizer),
         Container.get(ModelInstallationFeed),
         checksumVerifier,
     );
