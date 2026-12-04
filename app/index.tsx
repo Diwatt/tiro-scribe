@@ -12,13 +12,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Container } from '@/Core/Container';
 import { LaunchScreen } from '@/Screen/Start/LaunchScreen';
 import { AppStartup, StartupState } from '../src/State/Start/AppStartup';
-import { Splash } from '../src/State/Start/Splash';
+import { SplashScreenHider } from '../src/State/Start/SplashScreenHider';
 
 export default observer(function GateScreen(): React.JSX.Element | null {
     const router = useRouter();
     const bootStarted = useRef(false);
     const appStartup = useMemo(() => Container.get(AppStartup), []);
-    const splash = useMemo(() => Container.get(Splash), []);
+    const splash = useMemo(() => Container.get(SplashScreenHider), []);
 
     useEffect(() => {
         if (bootStarted.current) {

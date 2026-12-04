@@ -2,7 +2,7 @@
  * VaultAlreadyPresentException - a vault already exists on disk (keyfile and/or
  * database) but a fresh vault creation was requested. Defense in depth: the
  * existing vault may hold the only copy of the session data — reset must be an
- * explicit user action (VaultRecoveryState), never a silent overwrite.
+ * explicit user action (OrphanVaultResetState), never a silent overwrite.
  */
 
 import { TiroScribeException } from './TiroScribeException';

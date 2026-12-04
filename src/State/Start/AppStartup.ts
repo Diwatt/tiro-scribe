@@ -14,7 +14,7 @@ import { TherapistAccessStatus, TherapistRepository } from '@/Repository/Therapi
 import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { VaultFileState, VaultLifecycle } from './VaultLifecycle';
-import { VaultRecoveryState } from './VaultRecoveryState';
+import { OrphanVaultResetState } from './OrphanVaultResetState';
 
 export enum StartupState {
     /** Initial state. */
@@ -58,7 +58,7 @@ export class AppStartup {
         private readonly localization: Localization,
         private readonly logger: AppLogger,
         private readonly pipelineStart: () => void,
-        private readonly recoveryState: VaultRecoveryState,
+        private readonly orphanVaultReset: OrphanVaultResetState,
         private readonly vaultLifecycle: VaultLifecycle,
     ) {
         this.state = observable<StartupState>(initialState);
@@ -103,7 +103,7 @@ export class AppStartup {
                 case VaultFileState.SetupInterrupted:
                 case VaultFileState.KeyfileOrphan:
                     // the recovery screen names which orphan the reset stands in
-                    this.recoveryState.markOrphanState(fileState);
+                    this.orphanVaultReset.markOrphanState(fileState);
                     this.state.set(StartupState.Recovery);
                     return;
                 case VaultFileState.Present:
@@ -116,7 +116,7 @@ export class AppStartup {
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
             this.logger.error('[Gate] boot failed', { message });
-            this.recoveryState.markBootAsFailed(message);
+            this.orphanVaultReset.markBootAsFailed(message);
 
             this.state.set(StartupState.Recovery);
         }
@@ -249,7 +249,7 @@ Container.register(
             Container.get(DeviceCompatibilityGate),
             Container.get(Downloader),
             // lazy: the ORM instantiates TherapistRepository itself and is not
-            // ready while the startup graph resolves (RecoveryState builds
+            // ready while the startup graph resolves (OrphanVaultResetState builds
             // before Database.initialize)
             () => Container.get(TherapistRepository).getAccessStatus(),
             Container.get(Localization),
@@ -260,7 +260,7 @@ Container.register(
                 Container.get(PipelineLifecycle).start();
                 Container.get(BackgroundLeaseCoordinator).start();
             },
-            Container.get(VaultRecoveryState),
+            Container.get(OrphanVaultResetState),
             Container.get(VaultLifecycle),
         ),
 );
