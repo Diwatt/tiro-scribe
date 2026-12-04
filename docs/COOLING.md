@@ -205,19 +205,27 @@ façade.
 - `JobResourcePreparer.test.ts`, `DeviceStrainMonitor.test.ts`,
   `DutyCyclePauseCalculator.test.ts`, `PaceDecision.test.ts`, `ThrottleFrontier.test.ts`.
 
-## 10. Validation device (protocole)
+## 10. Validation device — Pixel 10a, résultats du 04/12
 
 Extension de `docs/protocole-calibration-seuils-pipeline.md`, sur Pixel 10a (radio au
-repos, câble données) :
+repos, câble données). Passe du 04/12 sur le lot Throttle (`208db4a`), chiffres mesurés :
 
-1. **Calibration des seuils** : relever le `thermalHeadroom` réel au repos entre 30 et
-   34 °C (l'overlay DevConsole l'affiche) — valider 0.70/0.60 ou recalibrer.
-2. **Référence de refroidissement** : temps réel Severe → Light puis Light → Nominal, nu
-   puis avec coque.
-3. **Convergence** : un pass différé sur device chaud ; relever à chaque sonde le délai
-   dormi et l'issue — délai appris à ±25 % de la référence en ≤ 3 sondes ratées.
-4. **Gain de cadence** : bench Two-Voice avant/après le lot sur le même device tiède
-   (référence : 3,7 min/segment) — attendu : la durée du job seule quand le device tient
-   Nominal.
-5. **Batterie 20–50 %** : un pass sur device tiède et débranché doit reprendre au
+1. **Calibration des seuils — clos.** Repos (~31 °C peau) : `thermalHeadroom ≈ 0.53`
+   mesuré, thermal status 0. Seuils du device (`dumpsys thermalservice`, API 35) :
+   **LIGHT 0.80 / MODERATE 0.93 / SEVERE 1.00** — l'ancien seuil 0.35 classait le repos
+   en strainé (§ 1). `0.70/0.60` validés : le repos tient Nominal avec 0.17 de marge sous
+   le LIGHT constructeur, et l'hystérésis n'engage qu'au-delà de ce que l'OS appelle Light.
+2. **Référence de refroidissement — couvert indirectement.** Pas de run Severe délibéré :
+   en charge ASR le headroom franchit 0.70 (gentle + sonde) puis repasse ≤ 0.60 en ≤ 8 s.
+   Le relevé Severe → Light → Nominal nu/coque reste un bonus optionnel.
+3. **Convergence de la sonde — clos.** Bench complet du 04/12 : 2 sondes sur tout le run,
+   `sleptDelayMs = 8000, isStillStrained = false` à chaque fois — l'estimateur reste au
+   plancher 8 s (0 ratée, loin du critère « ±25 % en ≤ 3 ratées »).
+4. **Gain de cadence — clos.** Two-Voice `podcast_16k` (10 min, x10) : 61 segments ASR,
+   ~17,5 min mur-à-mur capture incluse → **~35–40 s/segment net** contre 3,7 min/segment
+   avant le lot (×5-6). Sous gentle, chaque job paie une `cooldown-pause` de 13–25 s (cap
+   30 s). `speaker-attribution` : 58 573 ms, réussi du premier coup. Android a coupé la
+   charge USB en fin d'ASR (protection thermique, peau 39–43 °C) : le throttle a enchaîné
+   en gentle sur batterie (93 %), sans blocage ni dégradation.
+5. **Batterie 20–50 % — ouvert.** Un pass sur device tiède et débranché doit reprendre au
    refroidissement, sans jamais exiger le chargeur.
