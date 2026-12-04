@@ -166,4 +166,30 @@ describe('SpeakerTimeline', () => {
         expect(attribution.speakerLabel).toBe('patient');
         expect(attribution.speakerConfidence).toBe(1);
     });
+
+    it('does not let intra-turn silences dilute a mono-speaker job', () => {
+        // the turn spans 2500ms but only 2000ms of speech: the purity runs
+        // over the phrases' covered span, not over the raw turn bounds
+        const timeline = SpeakerTimeline.create(
+            [phraseSpeaker(0, 1000, VoiceLabel.THERAPIST), phraseSpeaker(1500, 2500, VoiceLabel.THERAPIST)],
+            policy,
+        );
+
+        const attribution = timeline.attribute(job(0, 2500));
+
+        expect(attribution.speakerLabel).toBe(VoiceLabel.THERAPIST);
+        expect(attribution.speakerConfidence).toBe(1);
+    });
+
+    it('keeps a true two-voice overlap in the gray band', () => {
+        const timeline = SpeakerTimeline.create(
+            [phraseSpeaker(0, 1000, VoiceLabel.THERAPIST), phraseSpeaker(1000, 2000, VoiceLabel.PATIENT)],
+            policy,
+        );
+
+        const attribution = timeline.attribute(job(0, 2000));
+
+        expect(attribution.speakerLabel).toBe(VoiceLabel.PATIENT);
+        expect(attribution.speakerConfidence).toBe(0.5);
+    });
 });
