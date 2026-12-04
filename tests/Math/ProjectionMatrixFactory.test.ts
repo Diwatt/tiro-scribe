@@ -1,4 +1,4 @@
-import { InvalidDimensionError, InvalidMasterKeyException } from '@/Exception';
+import { InvalidDimensionException, InvalidMasterKeyException } from '@/Exception';
 import { ProjectionMatrix } from '../../src/Math/ProjectionMatrix';
 import { ProjectionMatrixFactory } from '../../src/Math/ProjectionMatrixFactory';
 import { Cryptography } from '../../src/Security/Cryptography';
@@ -126,13 +126,13 @@ describe('ProjectionMatrixFactory', () => {
         it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 3, 100, Number.MAX_SAFE_INTEGER])(
             'rejects the dimension %p',
             (dimension) => {
-                expect(() => factory.create(masterKey, dimension)).toThrow(InvalidDimensionError);
+                expect(() => factory.create(masterKey, dimension)).toThrow(InvalidDimensionException);
             },
         );
 
         it('rejects a dimension beyond the ceiling', () => {
             expect(() => factory.create(masterKey, ProjectionMatrixFactory.MAX_DIMENSION * 2)).toThrow(
-                InvalidDimensionError,
+                InvalidDimensionException,
             );
         });
 
@@ -159,7 +159,7 @@ describe('ProjectionMatrixFactory', () => {
         it('rejects a vector whose dimension differs from the rotation', () => {
             const rotation = factory.create(masterKey, 8);
 
-            expect(() => rotation.rotate([1, 0, 0])).toThrow(InvalidDimensionError);
+            expect(() => rotation.rotate([1, 0, 0])).toThrow(InvalidDimensionException);
         });
     });
 });

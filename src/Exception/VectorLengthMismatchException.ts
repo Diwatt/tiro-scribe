@@ -1,13 +1,13 @@
 /**
- * VectorLengthMismatchError
+ * VectorLengthMismatchException
  * Thrown when vectors have different lengths in operations that require matching lengths
  */
 
 import { TiroScribeException } from './TiroScribeException';
 
-export class VectorLengthMismatchError extends TiroScribeException {
+export class VectorLengthMismatchException extends TiroScribeException {
     public constructor(message?: string) {
         super(message ?? 'Vectors must have the same length', 'VECTOR_LENGTH_MISMATCH');
-        this.name = 'VectorLengthMismatchError';
+        this.name = 'VectorLengthMismatchException';
     }
 }

@@ -165,7 +165,7 @@ export class AudioRecording {
             this.logger.error('❌ [AudioRecording] Failed to stop recording', {
                 error: this.serializeError(error),
             });
-            // Handle NoActiveRecordingError gracefully - recording may already be stopped
+            // Handle NoActiveRecordingException gracefully - recording may already be stopped
             // Don't re-throw - let State layer handle errors gracefully
             this.state.set(RecorderState.Stopped);
             this.isPaused.set(false);

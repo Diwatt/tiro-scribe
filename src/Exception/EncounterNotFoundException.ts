@@ -1,6 +1,6 @@
 import { TiroScribeException } from './TiroScribeException';
 
-export class EncounterNotFound extends TiroScribeException {
+export class EncounterNotFoundException extends TiroScribeException {
     public constructor(encounterUuid: string) {
         super(
             `Encounter not found: ${encounterUuid}`,
@@ -8,6 +8,6 @@ export class EncounterNotFound extends TiroScribeException {
             undefined,
             { encounterUuid },
         );
-        this.name = 'EncounterNotFound';
+        this.name = 'EncounterNotFoundException';
     }
 }

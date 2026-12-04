@@ -47,7 +47,7 @@ export class Biocode {
     /**
      * Cosine similarity to another Biocode.
      * @returns similarity score in [-1, 1] (in practice 0–1 for normalized vectors)
-     * @throws VectorLengthMismatchError when the two vectors differ in dimension
+     * @throws VectorLengthMismatchException when the two vectors differ in dimension
      */
     public getSimilarityTo(other: Biocode): number {
         return VectorMath.cosineOf(this.vector, other.vector);

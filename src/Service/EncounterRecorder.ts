@@ -5,8 +5,8 @@ import { Container } from '@/Core/Container';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import type { Therapist } from '@/Entity/Therapist';
-import { NoActiveRecordingError, NoActiveTherapistException, RecordingFilePathNotAvailableError } from '@/Exception';
-import { RecordingPermissionError } from '@/Exception/RecordingPermissionError';
+import { NoActiveRecordingException, NoActiveTherapistException, RecordingFilePathNotAvailableException } from '@/Exception';
+import { RecordingPermissionException } from '@/Exception/RecordingPermissionException';
 import { PipelineLifecycle, ActiveRecordingTracker } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
@@ -62,7 +62,7 @@ export class EncounterRecorder {
 
             const filePath = recorder.filePath;
             if (filePath === null) {
-                throw new RecordingFilePathNotAvailableError();
+                throw new RecordingFilePathNotAvailableException();
             }
             // Add file path to encounter before persisting
             encounter.addEncryptedAudioPath(filePath);
@@ -92,7 +92,7 @@ export class EncounterRecorder {
         const paths = encounter.getEncryptedAudioPaths();
 
         if (paths.length === 0) {
-            throw new NoActiveRecordingError();
+            throw new NoActiveRecordingException();
         }
 
         // 1 encounter = 1 file, return the single recording path
@@ -106,7 +106,7 @@ export class EncounterRecorder {
         this.logger.debug('Pausing recording');
 
         if (!this.secureRecorder) {
-            throw new NoActiveRecordingError();
+            throw new NoActiveRecordingException();
         }
 
         const { measuredDurationMs } = await this.secureRecorder.pause();
@@ -119,7 +119,7 @@ export class EncounterRecorder {
         this.logger.debug('Resuming recording');
 
         if (!this.secureRecorder) {
-            throw new NoActiveRecordingError();
+            throw new NoActiveRecordingException();
         }
 
         // Resume continues writing to the same file — 1 encounter = 1 file
@@ -141,7 +141,7 @@ export class EncounterRecorder {
         this.logger.debug('Stopping recording');
 
         if (!this.secureRecorder) {
-            throw new NoActiveRecordingError();
+            throw new NoActiveRecordingException();
         }
 
         const { filePath, measuredDurationMs } = await this.secureRecorder.stop();
@@ -176,11 +176,11 @@ export class EncounterRecorder {
             const granted = await SecureRecorderModule.requestPermission();
 
             if (!granted) {
-                throw new RecordingPermissionError();
+                throw new RecordingPermissionException();
             }
         } catch (error: unknown) {
-            // Re-throw RecordingPermissionError as-is
-            if (error instanceof RecordingPermissionError) {
+            // Re-throw RecordingPermissionException as-is
+            if (error instanceof RecordingPermissionException) {
                 throw error;
             }
 
@@ -208,7 +208,7 @@ export class EncounterRecorder {
 
     private getEncounter(): Encounter {
         if (!this.encounter) {
-            throw new NoActiveRecordingError();
+            throw new NoActiveRecordingException();
         }
         return this.encounter;
     }

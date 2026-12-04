@@ -1,4 +1,4 @@
-import { VectorLengthMismatchError } from '@/Exception';
+import { VectorLengthMismatchException } from '@/Exception';
 import { VectorMath } from '@/Math';
 
 describe('VectorMath', () => {
@@ -24,8 +24,8 @@ describe('VectorMath', () => {
             expect(VectorMath.cosineOf([1, 0], [0, 0])).toBe(0);
         });
 
-        it('throws VectorLengthMismatchError on differing dimensions', () => {
-            expect(() => VectorMath.cosineOf([1, 0, 0], [1, 0])).toThrow(VectorLengthMismatchError);
+        it('throws VectorLengthMismatchException on differing dimensions', () => {
+            expect(() => VectorMath.cosineOf([1, 0, 0], [1, 0])).toThrow(VectorLengthMismatchException);
         });
     });
 

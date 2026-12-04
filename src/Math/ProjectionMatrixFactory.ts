@@ -1,6 +1,6 @@
 import { AppConfig } from '@/Core/AppConfig';
 import { Container } from '@/Core/Container';
-import { InvalidDimensionError, InvalidMasterKeyException } from '../Exception';
+import { InvalidDimensionException, InvalidMasterKeyException } from '../Exception';
 import { Cryptography } from '../Security/Cryptography';
 import { ProjectionMatrix } from './ProjectionMatrix';
 
@@ -34,10 +34,10 @@ export class ProjectionMatrixFactory {
             throw new InvalidMasterKeyException('Master key must be a non-empty string');
         }
         if (!ProjectionMatrix.isPowerOfTwo(dimension)) {
-            throw new InvalidDimensionError(`Projection dimension must be a power of two, got ${dimension}`);
+            throw new InvalidDimensionException(`Projection dimension must be a power of two, got ${dimension}`);
         }
         if (dimension > ProjectionMatrixFactory.MAX_DIMENSION) {
-            throw new InvalidDimensionError(
+            throw new InvalidDimensionException(
                 `Projection dimension must not exceed ${ProjectionMatrixFactory.MAX_DIMENSION}, got ${dimension}`,
             );
         }

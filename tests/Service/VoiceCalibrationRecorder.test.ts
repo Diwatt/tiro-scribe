@@ -4,8 +4,8 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import { AppLogger } from '@/Core/AppLogger';
 import { VoiceCalibrationRecorder } from '@/Service/VoiceCalibrationRecorder';
 import { createFakeRecorder } from '../helpers/FakeVoiceRecorder';
-import { RecordingPermissionError } from '@/Exception/RecordingPermissionError';
-import { RecordingTooShortError } from '@/Exception/RecordingTooShortError';
+import { RecordingPermissionException } from '@/Exception/RecordingPermissionException';
+import { RecordingTooShortException } from '@/Exception/RecordingTooShortException';
 import { Timer } from '@/Util/Timer';
 
 // simple logger stub, we only care that methods exist
@@ -86,7 +86,7 @@ describe('VoiceCalibrationRecorder', () => {
         );
     });
 
-    it('throws RecordingPermissionError when permission denied (no request)', async () => {
+    it('throws RecordingPermissionException when permission denied (no request)', async () => {
         // After the permission gate refactor, ensureRecordingPermission only checks,
         // it never requests permission. requestPermission() is now called from VoiceState.
         jest.spyOn(SecureRecorder, 'hasPermission').mockResolvedValue(false);
@@ -94,7 +94,7 @@ describe('VoiceCalibrationRecorder', () => {
         const fakeRecorder = createFakeRecorder();
         const recorder = new VoiceCalibrationRecorder(mockLogger, (_: string) => fakeRecorder);
 
-        await expect(recorder.capture(0)).rejects.toBeInstanceOf(RecordingPermissionError);
+        await expect(recorder.capture(0)).rejects.toBeInstanceOf(RecordingPermissionException);
         // Verify that requestPermission was never called (not part of the recorder's responsibility)
         expect(SecureRecorder.requestPermission).not.toHaveBeenCalled();
     });
@@ -116,7 +116,7 @@ describe('VoiceCalibrationRecorder', () => {
         expect(fakeRecorder.stop).toHaveBeenCalled();
     });
 
-    it('throws RecordingTooShortError when the recovered PCM is shorter than expected', async () => {
+    it('throws RecordingTooShortException when the recovered PCM is shorter than expected', async () => {
         // produce a single sample but request enough duration to require more
         const int16 = new Int16Array([0]);
         fakeChunks.push(new Uint8Array(int16.buffer));
@@ -126,7 +126,7 @@ describe('VoiceCalibrationRecorder', () => {
 
         // 1000ms -> expect 16000 samples, only one available
         await recorder.capture(1000);
-        await expect(recorder.getPcm()).rejects.toBeInstanceOf(RecordingTooShortError);
+        await expect(recorder.getPcm()).rejects.toBeInstanceOf(RecordingTooShortException);
 
         // error log should include file path and duration
         expect(mockLogger.error).toHaveBeenCalledWith(

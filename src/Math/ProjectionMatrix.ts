@@ -1,4 +1,4 @@
-import { InvalidDimensionError } from '../Exception';
+import { InvalidDimensionException } from '../Exception';
 
 /**
  * ProjectionMatrix - the therapist's secret-derived orthogonal rotation of the
@@ -13,10 +13,10 @@ export class ProjectionMatrix {
 
     public constructor(private readonly signs: Float32Array) {
         if (!signs || signs.length === 0) {
-            throw new InvalidDimensionError('Projection signs cannot be empty');
+            throw new InvalidDimensionException('Projection signs cannot be empty');
         }
         if (!ProjectionMatrix.isPowerOfTwo(signs.length)) {
-            throw new InvalidDimensionError(`Projection dimension must be a power of two, got ${signs.length}`);
+            throw new InvalidDimensionException(`Projection dimension must be a power of two, got ${signs.length}`);
         }
         this.dimension = signs.length;
     }
@@ -33,7 +33,7 @@ export class ProjectionMatrix {
      */
     public rotate(vector: readonly number[]): number[] {
         if (vector.length !== this.dimension) {
-            throw new InvalidDimensionError(
+            throw new InvalidDimensionException(
                 `Vector dimension ${vector.length} does not match projection dimension ${this.dimension}`,
             );
         }
