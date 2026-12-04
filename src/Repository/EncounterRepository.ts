@@ -11,7 +11,7 @@ import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import { Therapist } from '@/Entity/Therapist';
 import type { Transcription } from '@/Entity/Transcription';
 import { PipelineException } from '@/Exception';
-import { EncounterNotFound } from '@/Exception/EncounterNotFound';
+import { EncounterNotFoundException } from '@/Exception/EncounterNotFoundException';
 import { AbstractRepository } from './AbstractRepository';
 
 dayjs.extend(utc);
@@ -20,7 +20,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     /**
      * Transition an encounter to a new status, optionally updating duration.
      *
-     * @throws {EncounterNotFound} If the encounter does not exist in storage.
+     * @throws {EncounterNotFoundException} If the encounter does not exist in storage.
      */
     public async updateStatus(encounter: Encounter, status: EncounterStatus, durationMs?: number): Promise<void> {
         await this.ensureExists(encounter);
@@ -41,7 +41,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     /** Completes the boot recovery of a crash-cut session: the real duration,
         the interruption signal and straight to ToProcess for the backfill.
 
-        @throws {EncounterNotFound} If the encounter does not exist in storage. */
+        @throws {EncounterNotFoundException} If the encounter does not exist in storage. */
     public async markRecovered(
         encounter: Encounter,
         recordedDurationMs: number,
@@ -65,7 +65,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
      * Finalize an encounter after a recording segment:
      * attach the encrypted audio path, accumulate duration, and mark as ToProcess.
      *
-     * @throws {EncounterNotFound} If the encounter does not exist in storage.
+     * @throws {EncounterNotFoundException} If the encounter does not exist in storage.
      */
     public async addRecording(encounter: Encounter, filePath: string, durationMs: number): Promise<void> {
         await this.ensureExists(encounter);
@@ -300,7 +300,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
 
     private async ensureExists(encounter: Encounter): Promise<void> {
         if (!(await this.exists(encounter.getUuid()))) {
-            throw new EncounterNotFound(encounter.getUuid());
+            throw new EncounterNotFoundException(encounter.getUuid());
         }
     }
 

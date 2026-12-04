@@ -1,7 +1,7 @@
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { EncounterNotFound } from '@/Exception';
+import { EncounterNotFoundException } from '@/Exception';
 import { EncounterProcessingStatus, PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
@@ -59,7 +59,7 @@ export class EncounterScreenState {
         try {
             const encounter = await this.encounterRepository.findOne({ uuid });
             if (encounter === null) {
-                throw new EncounterNotFound(uuid);
+                throw new EncounterNotFoundException(uuid);
             }
             const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
             const speechTurns = transcription?.getSpeechTurns() ?? [];

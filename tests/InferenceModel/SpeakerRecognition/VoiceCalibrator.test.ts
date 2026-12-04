@@ -1,4 +1,4 @@
-import { RecordingTooShortError } from '@/Exception/RecordingTooShortError';
+import { RecordingTooShortException } from '@/Exception/RecordingTooShortException';
 import { VoiceCalibrationException } from '@/Exception';
 import { VoiceCalibrationIssue } from '@/Exception/VoiceCalibrationIssue';
 import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
@@ -125,8 +125,8 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
         expect(biocode.getConfidence()).toBe(defaultSpeakerVector.confidence);
     });
 
-    it('Short – propagates RecordingTooShortError from recorder', async () => {
-        const err = new RecordingTooShortError(80000, 5000);
+    it('Short – propagates RecordingTooShortException from recorder', async () => {
+        const err = new RecordingTooShortException(80000, 5000);
         mockRecorderFns.getPcm.mockRejectedValueOnce(err);
 
         const calibrator = createCalibrator();

@@ -1,4 +1,4 @@
-import { VectorLengthMismatchError } from '@/Exception';
+import { VectorLengthMismatchException } from '@/Exception';
 import { ProjectionMatrix } from '@/Math';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
 import { SpeakerVector } from '@/InferenceModel/SpeakerRecognition/SpeakerVector';
@@ -66,11 +66,11 @@ describe('Biocode', () => {
         expect(biocode1.getSimilarityTo(biocode2)).toBeCloseTo(0.0, 5);
     });
 
-    it('throws VectorLengthMismatchError for vector length mismatch', () => {
+    it('throws VectorLengthMismatchException for vector length mismatch', () => {
         const biocode1 = new Biocode([1, 0, 0], 0.9);
         const biocode2 = new Biocode([1, 0], 0.9);
 
-        expect(() => biocode1.getSimilarityTo(biocode2)).toThrow(VectorLengthMismatchError);
+        expect(() => biocode1.getSimilarityTo(biocode2)).toThrow(VectorLengthMismatchException);
     });
 
     it('handles zero magnitude vectors', () => {
