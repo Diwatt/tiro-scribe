@@ -5,8 +5,8 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { TherapistRepository } from '@/Repository';
 import { SettingsDisplay, type StorageShare } from '@/Screen/Display';
-import { DatabaseKeyfile } from '@/Security';
-import { StorageUsage } from '@/Service/StorageUsage';
+import { DatabaseKeyfileStore } from '@/Security';
+import { StorageFootprintReader } from '@/Service/StorageFootprintReader';
 
 /**
  * SettingsState - the settings tab and its pages, read from the device: the
@@ -31,8 +31,8 @@ export class SettingsState {
 
     public constructor(
         private readonly therapistRepository: TherapistRepository,
-        private readonly databaseKeyfile: DatabaseKeyfile,
-        private readonly storageUsage: StorageUsage,
+        private readonly databaseKeyfile: DatabaseKeyfileStore,
+        private readonly storageFootprintReader: StorageFootprintReader,
         private readonly settingsDisplay: SettingsDisplay,
         private readonly appRouter: AppRouter,
         private readonly logger: AppLogger,
@@ -83,7 +83,7 @@ export class SettingsState {
 
     private async loadStorage(): Promise<void> {
         try {
-            const storageFootprint = await this.storageUsage.measure();
+            const storageFootprint = await this.storageFootprintReader.measure();
             this.storageValue.set(this.settingsDisplay.getSizeLabelOf(storageFootprint.getTotalBytes()));
             this.storageShares.set(this.settingsDisplay.getSharesOf(storageFootprint));
         } catch (error: unknown) {
@@ -101,8 +101,8 @@ Container.register(
     () =>
         new SettingsState(
             Container.get(TherapistRepository),
-            Container.get(DatabaseKeyfile),
-            Container.get(StorageUsage),
+            Container.get(DatabaseKeyfileStore),
+            Container.get(StorageFootprintReader),
             Container.get(SettingsDisplay),
             Container.get(AppRouter),
             Container.get(AppLogger),

@@ -19,7 +19,7 @@ import { Installer } from '@/InferenceModel/Installation/Installer';
 import { PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { type EncounterPreview, EncounterScreenDisplay } from '@/Screen/Display';
-import { DiskSpace } from '@/Service/DiskSpace';
+import { DiskSpaceReader } from '@/Service/DiskSpaceReader';
 import { WifiVerifier } from '@/Service/WifiVerifier';
 
 export class HomeState {
@@ -50,7 +50,7 @@ export class HomeState {
         private readonly encounterRepository: EncounterRepository,
         private readonly screenDisplay: EncounterScreenDisplay,
         private readonly pipelineLifecycle: PipelineLifecycle,
-        private readonly diskSpace: DiskSpace,
+        private readonly diskSpace: DiskSpaceReader,
     ) {
         this.wifiVerifier = new WifiVerifier();
         this.pipelineLifecycle.onProcessingFinished(() => {
@@ -253,6 +253,6 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(EncounterScreenDisplay),
             Container.get(PipelineLifecycle),
-            Container.get(DiskSpace),
+            Container.get(DiskSpaceReader),
         ),
 );

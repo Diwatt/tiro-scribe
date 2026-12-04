@@ -5,7 +5,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Localization } from '@/Localization';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
-import { DatabaseKeyEncryption, DatabaseKeyfile, RecoveryKit } from '@/Security';
+import { DatabaseKeyCipher, DatabaseKeyfileStore, RecoveryKitExporter } from '@/Security';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { AppStartup } from '@/State/Start/AppStartup';
 import { AbstractState } from './AbstractState';
@@ -18,9 +18,9 @@ export class RecoveryState extends AbstractState {
 
     public constructor(
         logger: AppLogger,
-        private readonly recoveryKit: RecoveryKit,
-        private readonly keyfile: DatabaseKeyfile,
-        private readonly keyEncryption: DatabaseKeyEncryption,
+        private readonly recoveryKit: RecoveryKitExporter,
+        private readonly keyfile: DatabaseKeyfileStore,
+        private readonly keyEncryption: DatabaseKeyCipher,
         private readonly globalActivityStatus: GlobalActivityStatus,
         private readonly localization: Localization,
         private readonly appStartup: AppStartup,
@@ -145,9 +145,9 @@ export class RecoveryState extends AbstractState {
 // DI registration for recovery substate
 Container.register(RecoveryState, () => {
     const logger = Container.get(AppLogger);
-    const recoveryKit = new RecoveryKit(logger);
-    const keyfile = Container.get(DatabaseKeyfile);
-    const keyEncryption = Container.get(DatabaseKeyEncryption);
+    const recoveryKit = new RecoveryKitExporter(logger);
+    const keyfile = Container.get(DatabaseKeyfileStore);
+    const keyEncryption = Container.get(DatabaseKeyCipher);
     const globalActivityStatus = Container.get(GlobalActivityStatus);
     const localization = Container.get(Localization);
     const appStartup = Container.get(AppStartup);

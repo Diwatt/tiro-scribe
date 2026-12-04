@@ -2,7 +2,7 @@ import { Database } from '@/Database/Database';
 import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
-import { DatabaseKeyEncryption, DatabaseKeyfile } from '@/Security';
+import { DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { UnlockState } from '@/State/Start/UnlockState';
 import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
@@ -31,10 +31,10 @@ describe('UnlockState', () => {
     } as unknown as Localization;
     const mockKeyfile = {
         read: jest.fn(),
-    } as unknown as DatabaseKeyfile;
+    } as unknown as DatabaseKeyfileStore;
     const mockKeyWrap = {
         decryptWithPassword: jest.fn(),
-    } as unknown as DatabaseKeyEncryption;
+    } as unknown as DatabaseKeyCipher;
     const mockOrchestrator = {
         run: jest.fn(),
         stateObservable: { get: jest.fn(() => StartupState.Ready) },

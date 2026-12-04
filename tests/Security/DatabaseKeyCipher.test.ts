@@ -1,13 +1,13 @@
 import { Cryptography } from '@/Security/Cryptography';
-import { DatabaseKeyEncryption } from '@/Security/DatabaseKeyEncryption';
-import { DatabaseKeyfile } from '@/Security/DatabaseKeyfile';
+import { DatabaseKeyCipher } from '@/Security/DatabaseKeyCipher';
+import { DatabaseKeyfileStore } from '@/Security/DatabaseKeyfileStore';
 import { RecoveryCode } from '@/Security/RecoveryCode';
 
-describe('DatabaseKeyEncryption', () => {
+describe('DatabaseKeyCipher', () => {
     const crypto = new Cryptography();
     const recovery = new RecoveryCode();
-    const keyEncryption = new DatabaseKeyEncryption(crypto, recovery);
-    const keyfile = new DatabaseKeyfile();
+    const keyEncryption = new DatabaseKeyCipher(crypto, recovery);
+    const keyfile = new DatabaseKeyfileStore();
 
     const dbKey = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8550';
     const password = 'correct-horse-42';

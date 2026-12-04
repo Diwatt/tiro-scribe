@@ -1,5 +1,5 @@
 /**
- * RecoveryKit – Handles exposing the recovery code as a confidential artifact: copy to clipboard, or PDF + share.
+ * RecoveryKitExporter – Handles exposing the recovery code as a confidential artifact: copy to clipboard, or PDF + share.
  */
 
 import * as Clipboard from 'expo-clipboard';
@@ -8,7 +8,7 @@ import * as Sharing from 'expo-sharing';
 import type { AppLogger } from '@/Core/AppLogger';
 import { RECOVERY_KIT_HTML } from './RecoveryKitTemplate';
 
-export class RecoveryKit {
+export class RecoveryKitExporter {
     public constructor(private readonly logger: AppLogger) {}
 
     /**
@@ -37,7 +37,7 @@ export class RecoveryKit {
     public async share(uri: string): Promise<void> {
         const canShare = await Sharing.isAvailableAsync();
         if (!canShare) {
-            this.logger.error('[RecoveryKit] Sharing not available on this device');
+            this.logger.error('[RecoveryKitExporter] Sharing not available on this device');
             throw new Error('Sharing is not available on this device.');
         }
         await Sharing.shareAsync(uri, {

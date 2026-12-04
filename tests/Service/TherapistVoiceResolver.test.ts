@@ -1,7 +1,7 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { ReferenceDistance } from '@/InferenceModel/SpeakerRecognition';
 import { ProjectionMatrix } from '../../src/Math/ProjectionMatrix';
-import { TherapistEnrollment } from '../../src/Service/TherapistEnrollment';
+import { TherapistVoiceResolver } from '../../src/Service/TherapistVoiceResolver';
 
 const mockLogger = { debug: jest.fn(), error: jest.fn() } as unknown as AppLogger;
 
@@ -14,12 +14,12 @@ const makeTherapist = (farVector: number[] = []) => ({
 const makeEnrollment = (
     therapist: object | null = makeTherapist(),
     embeddingDimensions = 4,
-): { enrollment: TherapistEnrollment; vault: { load: jest.Mock }; projectionFactory: { create: jest.Mock } } => {
+): { enrollment: TherapistVoiceResolver; vault: { load: jest.Mock }; projectionFactory: { create: jest.Mock } } => {
     const vault = { load: jest.fn(async () => 'master-key') };
     const patientRotation = new ProjectionMatrix(new Float32Array([1, 1, 1, 1]));
     const projectionFactory = { create: jest.fn(() => patientRotation) };
     const runtime = { getModel: jest.fn(async () => ({ getConfig: () => ({ embeddingDim: embeddingDimensions }) })) };
-    const enrollment = new TherapistEnrollment(
+    const enrollment = new TherapistVoiceResolver(
         { findCurrent: jest.fn().mockResolvedValue(therapist) } as never,
         vault as never,
         runtime as never,
@@ -30,7 +30,7 @@ const makeEnrollment = (
     return { enrollment, vault, projectionFactory };
 };
 
-describe('TherapistEnrollment', () => {
+describe('TherapistVoiceResolver', () => {
     it('should build the therapist voice reference: vault key, patient rotation at embedding dim, close reference', async () => {
         const { enrollment, vault, projectionFactory } = makeEnrollment();
 
@@ -63,7 +63,7 @@ describe('TherapistEnrollment', () => {
         expect(reference?.hasFarVector()).toBe(false);
         expect(reference?.closeVector).toEqual([0.5, 0.5, 0.5, 0.5]);
         expect(mockLogger.debug).toHaveBeenCalledWith(
-            '[TherapistEnrollment] far reference dropped',
+            '[TherapistVoiceResolver] far reference dropped',
             expect.objectContaining({ storedDimensions: 128, expectedDimensions: 4 }),
         );
     });
@@ -84,7 +84,7 @@ describe('TherapistEnrollment', () => {
         expect(await enrollment.findVoiceReference()).toBeNull();
         expect(projectionFactory.create).not.toHaveBeenCalled();
         expect(mockLogger.debug).toHaveBeenCalledWith(
-            '[TherapistEnrollment] diarization unavailable',
+            '[TherapistVoiceResolver] diarization unavailable',
             expect.objectContaining({ storedDimensions: 128, expectedDimensions: 512 }),
         );
     });

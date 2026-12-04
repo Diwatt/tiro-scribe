@@ -7,7 +7,7 @@ import { Text } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { ENTITY_CLASSES } from '@/Entity';
-import { Cryptography, DatabaseKeyfile } from '@/Security';
+import { Cryptography, DatabaseKeyfileStore } from '@/Security';
 import { UnlockState } from '@/State/Start/UnlockState';
 import { PaperInk } from '@/theme/PaperInk';
 
@@ -33,7 +33,7 @@ function DevConsoleLoader(): React.JSX.Element {
             try {
                 databaseKey = Database.getDatabaseKey();
             } catch {
-                if (await Container.get(DatabaseKeyfile).exists()) {
+                if (await Container.get(DatabaseKeyfileStore).exists()) {
                     // cold deep link skipped the boot gate: unlock there, then land back here
                     Container.get(UnlockState).postUnlockRoute.set('/dev-console');
                     router.replace('/');

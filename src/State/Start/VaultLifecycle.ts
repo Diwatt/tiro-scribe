@@ -11,7 +11,7 @@ import { Database } from '@/Database/Database';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { ENTITY_CLASSES } from '@/Entity';
 import { VaultAlreadyPresentException } from '@/Exception';
-import { Cryptography, DatabaseKeyfile } from '@/Security';
+import { Cryptography, DatabaseKeyfileStore } from '@/Security';
 
 /** What the vault files look like on disk at classification time. */
 export enum VaultFileState {
@@ -27,7 +27,7 @@ export enum VaultFileState {
 
 export class VaultLifecycle {
     public constructor(
-        private readonly keyfile: DatabaseKeyfile,
+        private readonly keyfile: DatabaseKeyfileStore,
         private readonly appConfig: AppConfig,
         private readonly logger: AppLogger,
     ) {}
@@ -89,5 +89,5 @@ export class VaultLifecycle {
 Container.register(
     VaultLifecycle,
     () =>
-        new VaultLifecycle(Container.get(DatabaseKeyfile), Container.get(AppConfig), Container.get(AppLogger)),
+        new VaultLifecycle(Container.get(DatabaseKeyfileStore), Container.get(AppConfig), Container.get(AppLogger)),
 );

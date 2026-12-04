@@ -8,7 +8,7 @@ import { TherapistSimilarity } from './TherapistSimilarity';
  * every segment against: the enrolled therapist's raw capture(s) at the two
  * distances (close ~30 cm, far ~2 m across the room - one reference each,
  * never averaged) and the master key rotation that turns a session's patient
- * centroid into its persistable biocode. Built once by TherapistEnrollment;
+ * centroid into its persistable biocode. Built once by TherapistVoiceResolver;
  * the master key never leaves it. The far reference may be absent (legacy
  * single capture): the close one carries the naming alone.
  */

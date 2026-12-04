@@ -11,7 +11,7 @@ import { SpeakerId, type TherapistVoiceReference } from '@/InferenceModel/Speake
 import { Vad } from '@/InferenceModel/Vad';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientMatcher } from '@/Service/PatientMatcher';
-import { TherapistEnrollment } from '@/Service/TherapistEnrollment';
+import { TherapistVoiceResolver } from '@/Service/TherapistVoiceResolver';
 import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import { DiarizationResult } from '../Diarize/DiarizationResult';
@@ -56,7 +56,7 @@ export class SpeakerAttributionStep implements Step {
 
     public constructor(
         private readonly diarizerFactory: EncounterDiarizerFactory,
-        private readonly therapistEnrollment: TherapistEnrollment,
+        private readonly therapistVoiceResolver: TherapistVoiceResolver,
         private readonly encounterRepository: EncounterRepository,
         private readonly patientMatcher: PatientMatcher,
         private readonly logger: AppLogger,
@@ -93,7 +93,7 @@ export class SpeakerAttributionStep implements Step {
         if (transcription == null) {
             return cursor; // the asr output vanished under the item: nothing to attribute
         }
-        const voiceReference = await this.therapistEnrollment.findVoiceReference();
+        const voiceReference = await this.therapistVoiceResolver.findVoiceReference();
         if (voiceReference === null) {
             this.logger.debug('[SpeakerAttributionStep] encounter left unattributed', {
                 encounterUuid: encounterId,
@@ -191,7 +191,7 @@ Container.register(
     () =>
         new SpeakerAttributionStep(
             Container.get(EncounterDiarizerFactory),
-            Container.get(TherapistEnrollment),
+            Container.get(TherapistVoiceResolver),
             Container.get(EncounterRepository),
             Container.get(PatientMatcher),
             Container.get(AppLogger),

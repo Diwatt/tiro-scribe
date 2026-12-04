@@ -13,7 +13,7 @@ import { StepKey } from '@/Entity/StepKey';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import type { TherapistEnrollment } from '@/Service/TherapistEnrollment';
+import type { TherapistVoiceResolver } from '@/Service/TherapistVoiceResolver';
 import { Vad } from '@/InferenceModel/Vad';
 import { Biocode, SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
@@ -92,7 +92,7 @@ describe('SpeakerAttributionStep', () => {
 
     const makeStep = (
         repository: EncounterRepository,
-        enrollment: TherapistEnrollment,
+        enrollment: TherapistVoiceResolver,
         factory: EncounterDiarizerFactory,
         patientMatcher: PatientMatcher = makePatientMatcher(),
     ): SpeakerAttributionStep => new SpeakerAttributionStep(factory, enrollment, repository, patientMatcher, makeLogger());
@@ -108,8 +108,8 @@ describe('SpeakerAttributionStep', () => {
             }),
         }) as unknown as EncounterRepository;
 
-    const makeEnrollment = (reference: TherapistVoiceReference | null): TherapistEnrollment =>
-        ({ findVoiceReference: jest.fn(async (): Promise<TherapistVoiceReference | null> => reference) }) as unknown as TherapistEnrollment;
+    const makeEnrollment = (reference: TherapistVoiceReference | null): TherapistVoiceResolver =>
+        ({ findVoiceReference: jest.fn(async (): Promise<TherapistVoiceReference | null> => reference) }) as unknown as TherapistVoiceResolver;
 
     it('declares the speaker-attribution job: asr dependency, clip cursor, vad and speaker_id needs', () => {
         const step = makeStep(

@@ -1,7 +1,7 @@
 /**
- * DatabaseKeyfile – The on-disk vault keyfile: format (Zod schema, version)
+ * DatabaseKeyfileStore – The on-disk vault keyfile: format (Zod schema, version)
  * and file I/O. Pure persistence: the encryption of the database key under the
- * unlock secrets lives in DatabaseKeyEncryption (cf. docs/AUTH_GATED_BOOT.md).
+ * unlock secrets lives in DatabaseKeyCipher (cf. docs/AUTH_GATED_BOOT.md).
  */
 
 import { File, Paths } from 'expo-file-system';
@@ -11,7 +11,7 @@ import { FileEraser } from '@/Core/FileEraser';
 import { InvalidKeyfileException } from '@/Exception';
 import { EncryptedDatabaseKey } from './EncryptedDatabaseKey';
 
-export class DatabaseKeyfile {
+export class DatabaseKeyfileStore {
     public static readonly VERSION = 1;
     public static readonly FILE_NAME = 'keyfile.json';
 
@@ -23,10 +23,10 @@ export class DatabaseKeyfile {
         .transform((shape) => new EncryptedDatabaseKey(shape.salt, shape.encrypted));
 
     public static readonly schema = z.object({
-        version: z.literal(DatabaseKeyfile.VERSION),
+        version: z.literal(DatabaseKeyfileStore.VERSION),
         slots: z.object({
-            password: DatabaseKeyfile.slotSchema,
-            recovery: DatabaseKeyfile.slotSchema,
+            password: DatabaseKeyfileStore.slotSchema,
+            recovery: DatabaseKeyfileStore.slotSchema,
             biometry: z
                 .object({
                     alias: z.string().min(1),
@@ -37,7 +37,7 @@ export class DatabaseKeyfile {
     });
 
     public async exists(): Promise<boolean> {
-        return DatabaseKeyfile.getFile().exists;
+        return DatabaseKeyfileStore.getFile().exists;
     }
 
     /** Parses and validates keyfile JSON from disk; throws on invalid JSON, shape or version. */
@@ -52,7 +52,7 @@ export class DatabaseKeyfile {
             );
         }
 
-        const result = DatabaseKeyfile.schema.safeParse(parsedJson);
+        const result = DatabaseKeyfileStore.schema.safeParse(parsedJson);
         if (!result.success) {
             throw new InvalidKeyfileException(
                 'The keyfile content is invalid or carries an unsupported version.',
@@ -64,7 +64,7 @@ export class DatabaseKeyfile {
     }
 
     public async read(): Promise<DatabaseKeyfileContent> {
-        const raw = await DatabaseKeyfile.getFile().text();
+        const raw = await DatabaseKeyfileStore.getFile().text();
 
         return this.parse(raw);
     }
@@ -74,7 +74,7 @@ export class DatabaseKeyfile {
      * keyfile path (cf. docs/AUTH_GATED_BOOT.md — a torn keyfile would brick
      * the next boot). */
     public async write(content: DatabaseKeyfileContent): Promise<void> {
-        const target = DatabaseKeyfile.getFile();
+        const target = DatabaseKeyfileStore.getFile();
         // the new file-system API does not create parents on write: the SQLite
         // folder normally exists (expo-sqlite made it with the database), but the
         // keyfile must not depend on that ordering
@@ -86,16 +86,16 @@ export class DatabaseKeyfile {
 
     /** Removes the keyfile and any leftover temp file (recovery path only). */
     public async delete(): Promise<void> {
-        const keyfileUri = DatabaseKeyfile.getFile().uri;
+        const keyfileUri = DatabaseKeyfileStore.getFile().uri;
         FileEraser.eraseIfPresent(keyfileUri);
         FileEraser.eraseIfPresent(`${keyfileUri}.tmp`);
     }
 
     private static getFile(): File {
-        return new File(Paths.document, 'SQLite', DatabaseKeyfile.FILE_NAME);
+        return new File(Paths.document, 'SQLite', DatabaseKeyfileStore.FILE_NAME);
     }
 }
 
-export type DatabaseKeyfileContent = z.infer<typeof DatabaseKeyfile.schema>;
+export type DatabaseKeyfileContent = z.infer<typeof DatabaseKeyfileStore.schema>;
 
-Container.register(DatabaseKeyfile, () => new DatabaseKeyfile());
+Container.register(DatabaseKeyfileStore, () => new DatabaseKeyfileStore());

@@ -5,13 +5,13 @@ import { InvalidKeyfileException } from '@/Exception';
 // class-based API runs against jest-expo's in-memory filesystem.
 jest.mock('expo-file-system', () => jest.requireActual('expo-file-system'));
 import { Cryptography } from '@/Security/Cryptography';
-import { DatabaseKeyEncryption } from '@/Security/DatabaseKeyEncryption';
-import { DatabaseKeyfile } from '@/Security/DatabaseKeyfile';
+import { DatabaseKeyCipher } from '@/Security/DatabaseKeyCipher';
+import { DatabaseKeyfileStore } from '@/Security/DatabaseKeyfileStore';
 import { RecoveryCode } from '@/Security/RecoveryCode';
 
-describe('DatabaseKeyfile', () => {
-    const keyfile = new DatabaseKeyfile();
-    const keyEncryption = new DatabaseKeyEncryption(new Cryptography(), new RecoveryCode());
+describe('DatabaseKeyfileStore', () => {
+    const keyfile = new DatabaseKeyfileStore();
+    const keyEncryption = new DatabaseKeyCipher(new Cryptography(), new RecoveryCode());
 
     const dbKey = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8550';
     const password = 'correct-horse-42';
@@ -47,7 +47,7 @@ describe('DatabaseKeyfile', () => {
     });
 
     describe('disk I/O (in-memory filesystem)', () => {
-        const keyfilePath = () => new File(Paths.document, 'SQLite', DatabaseKeyfile.FILE_NAME);
+        const keyfilePath = () => new File(Paths.document, 'SQLite', DatabaseKeyfileStore.FILE_NAME);
 
         beforeEach(async () => {
             await keyfile.delete();
