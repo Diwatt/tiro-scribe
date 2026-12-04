@@ -1,7 +1,8 @@
-import type { AppLogger } from '@/Core/AppLogger';
-import type { InterruptedRecordingRecoverer } from './InterruptedRecordingRecoverer';
-import type { StepInvalidator } from './StepInvalidator';
-import type { StepQueue } from './StepQueue';
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
+import { InterruptedRecordingRecoverer } from './InterruptedRecordingRecoverer';
+import { StepInvalidator } from './StepInvalidator';
+import { StepQueue } from './StepQueue';
 
 /**
  * PipelineBootstrapper - the cold start of the pipeline: the recordings a crash left
@@ -27,3 +28,14 @@ export class PipelineBootstrapper {
         this.logger.debug('[PipelineBootstrapper] boot completed');
     }
 }
+
+Container.register(
+    PipelineBootstrapper,
+    () =>
+        new PipelineBootstrapper(
+            Container.get(InterruptedRecordingRecoverer),
+            Container.get(StepQueue),
+            Container.get(StepInvalidator),
+            Container.get(AppLogger),
+        ),
+);

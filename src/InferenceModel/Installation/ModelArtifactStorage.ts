@@ -10,10 +10,11 @@
 
 import { Directory, File, Paths } from 'expo-file-system';
 import type { InferenceModelFile, ModelConfig } from '@/Api';
-import type { AppConfig } from '@/Core/AppConfig';
-import type { AppLogger } from '@/Core/AppLogger';
-import { InferenceModelDownloaderException } from '@/Exception';
+import { AppConfig } from '@/Core/AppConfig';
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
 import { FileEraser } from '@/Core/FileEraser';
+import { InferenceModelDownloaderException } from '@/Exception';
 import { ModelArtifact } from './ModelArtifact';
 
 export type InferenceModelFileRole = NonNullable<InferenceModelFile['role']>;
@@ -221,3 +222,8 @@ export class ModelArtifactStorage {
         }
     }
 }
+
+Container.register(
+    ModelArtifactStorage,
+    () => new ModelArtifactStorage(Container.get(AppLogger), Container.get(AppConfig)),
+);

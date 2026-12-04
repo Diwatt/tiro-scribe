@@ -17,14 +17,14 @@ export type {
     ValidationResult,
 } from './OnboardingStep';
 
-/** Number of steps in the onboarding wizard (progress UI). */
-export const ONBOARDING_STEPS = Object.keys(OnboardingStep).length / 2; // enum has both keys and values
-
 /**
  * OnboardingState – ViewModel for the onboarding wizard. Orchestrates flow via Entity (Therapist),
  * Database (MikroORM), and Service (VoiceCalibrator). Manages observables and RecoveryKitExporter (UI-bound).
  */
 export class OnboardingState implements PendingTherapistProvider {
+    /** Number of steps in the onboarding wizard (progress UI). */
+    public static readonly STEPS = Object.keys(OnboardingStep).length / 2; // enum has both keys and values
+
     public readonly step = observable<OnboardingStep>(OnboardingStep.Account);
 
     // aggregated values derived from the child states

@@ -4,11 +4,9 @@ import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity/Therapist';
-import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { type Biocode, ReferenceDistance } from '@/InferenceModel/SpeakerRecognition';
 import { Localization } from '@/Localization';
 import { VoiceCalibrator } from '@/Service';
-import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { EventLoop } from '@/Util/EventLoop';
 import { AbstractState } from './AbstractState';
@@ -29,24 +27,16 @@ export class VoiceState extends AbstractState {
     public readonly speakerModelProgress = observable<number>(0);
     public readonly isCalibrated = observable<boolean>(false);
 
-    private readonly speakerModelPreparer: SpeakerModelPreparer;
     private onCalibrationSuccess?: () => void;
 
     public constructor(
         logger: AppLogger,
         private readonly localization: Localization,
-        inferenceModelDownloader: Downloader,
-        globalActivityStatus: GlobalActivityStatus,
+        private readonly speakerModelPreparer: SpeakerModelPreparer,
         private readonly appConfig: AppConfig,
         private readonly voiceCalibrator: VoiceCalibrator,
     ) {
         super(logger);
-        this.speakerModelPreparer = new SpeakerModelPreparer(
-            inferenceModelDownloader,
-            globalActivityStatus,
-            localization,
-            logger,
-        );
     }
 
     /**
@@ -251,10 +241,9 @@ export class VoiceState extends AbstractState {
 Container.register(VoiceState, () => {
     const logger = Container.get(AppLogger);
     const localization = Container.get(Localization);
-    const downloader = Container.get(Downloader);
-    const globalActivityStatus = Container.get(GlobalActivityStatus);
+    const speakerModelPreparer = Container.get(SpeakerModelPreparer);
     const appConfig = Container.get(AppConfig);
     const voiceCalibrator = Container.get(VoiceCalibrator);
 
-    return new VoiceState(logger, localization, downloader, globalActivityStatus, appConfig, voiceCalibrator);
+    return new VoiceState(logger, localization, speakerModelPreparer, appConfig, voiceCalibrator);
 });

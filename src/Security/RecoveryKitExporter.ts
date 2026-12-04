@@ -5,7 +5,8 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import type { AppLogger } from '@/Core/AppLogger';
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
 import { RECOVERY_KIT_HTML } from './RecoveryKitTemplate';
 
 export class RecoveryKitExporter {
@@ -58,3 +59,5 @@ export class RecoveryKitExporter {
         return RECOVERY_KIT_HTML.replace('{{RECOVERY_CODE}}', escapedCode).replace('{{DATE}}', date);
     }
 }
+
+Container.register(RecoveryKitExporter, () => new RecoveryKitExporter(Container.get(AppLogger)));

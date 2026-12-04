@@ -52,7 +52,7 @@ Container.register(
     () =>
         new StorageFootprintReader(
             Container.get(EncounterRepository),
-            new ModelArtifactStorage(Container.get(AppLogger), Container.get(AppConfig)),
+            Container.get(ModelArtifactStorage),
             Container.get(AppConfig),
         ),
 );

@@ -3,7 +3,7 @@ import { createHash } from 'react-native-quick-crypto';
 import { ChecksumVerifier } from '@/InferenceModel/Installation/ChecksumVerifier';
 import { InferenceModelDownloaderException } from '@/Exception';
 
-const CHUNK_SIZE = 64 * 1024;
+const CHUNK_SIZE = ChecksumVerifier.CHUNK_SIZE;
 const EMPTY_DIGEST = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 
 const sha256Hex = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex') as string;

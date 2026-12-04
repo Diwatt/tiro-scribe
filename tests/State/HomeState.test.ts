@@ -25,13 +25,14 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
 import { Localization } from '@/Localization';
 import type { DiskSpaceReader } from '@/Service/DiskSpaceReader';
+import type { WifiVerifier } from '@/Service/WifiVerifier';
 import { HomeState } from '@/State/HomeState';
 import { createTestOrm } from '../helpers/mikroOrm';
 
 dayjs.extend(utc);
 
-// HomeState constructs a WifiVerifier: the two expo ESM modules stay outside
-// these tests, which exercise only the home reads and the download gate.
+// The WifiVerifier arrives injected as a stub: the two expo ESM modules stay
+// outside these tests, which exercise only the home reads and the download gate.
 jest.mock(
     'expo-network',
     () => ({
@@ -97,6 +98,7 @@ describe('HomeState', () => {
             new EncounterScreenDisplay(new Localization()),
             lifecycle,
             { getAvailableBytes: availableBytes } as unknown as DiskSpaceReader,
+            { isConnected: jest.fn(async () => true), openSettings: jest.fn(async () => {}) } as unknown as WifiVerifier,
         );
     };
 

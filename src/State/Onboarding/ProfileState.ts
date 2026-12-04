@@ -10,15 +10,18 @@ export class ProfileState extends AbstractState {
     public readonly practiceLanguages = observable<string[]>([]);
     private readonly locale: string;
 
-    public constructor(logger: AppLogger, localization: Localization) {
+    public constructor(
+        logger: AppLogger,
+        localization: Localization,
+        private readonly formValidator: FormValidator,
+    ) {
         super(logger);
         this.locale = localization.getLocale();
         this.practiceLanguages.set([this.locale]);
     }
 
     public getProfileStepValidation(data: ProfileStepInput): ValidationResult {
-        const validator = new FormValidator();
-        const result = validator.validateProfile(data);
+        const result = this.formValidator.validateProfile(data);
         this.logger.debug('[ProfileState] getProfileStepValidation', {
             success: result.success,
             ...(result.success === false && { errorKeys: Object.keys(result.errors.fieldErrors) }),
@@ -37,5 +40,5 @@ export class ProfileState extends AbstractState {
 Container.register(ProfileState, () => {
     const logger = Container.get(AppLogger);
     const localization = Container.get(Localization);
-    return new ProfileState(logger, localization);
+    return new ProfileState(logger, localization, Container.get(FormValidator));
 });
