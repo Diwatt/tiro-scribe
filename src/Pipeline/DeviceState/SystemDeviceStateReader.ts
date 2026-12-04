@@ -3,18 +3,18 @@ import * as Battery from 'expo-battery';
 import { Container } from '@/Core/Container';
 import { SystemClock } from '@/Pipeline/SystemClock';
 import type { Clock } from '../Clock';
-import { ChargingWait } from './ChargingWait';
+import { ChargerAwaiter } from './ChargerAwaiter';
 import { DeviceMemory } from './DeviceMemory';
 import { DeviceState } from './DeviceState';
 import type { DeviceStateReader } from './DeviceStateReader';
-import { RecordingStatus } from './RecordingStatus';
+import { ActiveRecordingTracker } from './ActiveRecordingTracker';
 import { ThermalStatusMapper } from './ThermalStatusMapper';
 
 /**
  * SystemDeviceStateReader - the DeviceStateReader implementation: thermal level and
  * headroom plus the memory reading from the device-status native module,
  * charging, power saver and battery level from expo-battery, the recording
- * state from RecordingStatus. The native side rate-limits the measured headroom
+ * state from ActiveRecordingTracker. The native side rate-limits the measured headroom
  * (at most one system call per second), so a state per job stays cheap; failing
  * readings land as null (unknown - never blocks). The reading is pulled per
  * job; expo-battery also ships Battery.addBatteryLevelListener (iOS and
@@ -27,7 +27,7 @@ export class SystemDeviceStateReader implements DeviceStateReader {
     private static readonly CHARGING_WAIT_FALLBACK_MS = 30000;
 
     public constructor(
-        private readonly recordingStatus: RecordingStatus,
+        private readonly recordingStatus: ActiveRecordingTracker,
         // SAFETY: default is the module facade; tests inject a fake
         private readonly deviceStatus: DeviceStatus = DeviceStatusModule,
         // SAFETY: default is the system clock; tests inject a fake
@@ -65,9 +65,9 @@ export class SystemDeviceStateReader implements DeviceStateReader {
      * the guard delay when the listener is unavailable (docs.expo.dev/
      * versions/latest/sdk/battery). The subscription is removed in every
      * case: an event, the initial reading, or a guard delay that wins the
-     * race (ChargingWait). */
+     * race (ChargerAwaiter). */
     public async whenCharging(): Promise<void> {
-        const charging = ChargingWait.start(SystemDeviceStateReader.isChargingOf);
+        const charging = ChargerAwaiter.start(SystemDeviceStateReader.isChargingOf);
         try {
             await Promise.race([charging.resolved, this.clock.sleep(SystemDeviceStateReader.CHARGING_WAIT_FALLBACK_MS)]);
         } finally {
@@ -87,4 +87,4 @@ export class SystemDeviceStateReader implements DeviceStateReader {
     }
 }
 
-Container.register(SystemDeviceStateReader, () => new SystemDeviceStateReader(Container.get(RecordingStatus), DeviceStatusModule, Container.get(SystemClock)));
+Container.register(SystemDeviceStateReader, () => new SystemDeviceStateReader(Container.get(ActiveRecordingTracker), DeviceStatusModule, Container.get(SystemClock)));

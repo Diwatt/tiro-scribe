@@ -7,16 +7,16 @@ import { Event } from '@/Core/Event';
 import { Localization } from '@/Localization';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { ErrorMessage } from '@/Util/ErrorMessage';
-import { RecordingStatus } from '../DeviceState/RecordingStatus';
-import { GrantPeriodReport } from '../GrantPeriodReport';
+import { ActiveRecordingTracker } from '../DeviceState/ActiveRecordingTracker';
+import { BackgroundLeaseReport } from './BackgroundLeaseReport';
 import type { ActivityJob } from '../Orchestration/ActivityJob';
 import { PipelineActivity } from '../Orchestration/PipelineActivity';
 import type { PipelineActivitySnapshot } from '../Orchestration/PipelineActivitySnapshot';
-import type { GrantFeed } from './GrantFeed';
+import type { BackgroundLeaseObserver } from './BackgroundLeaseObserver';
 
 /**
- * ProcessingKeepAlive - the session-end side of the grant, and the
- * GrantFeed the lifecycle subscribes to: a recording stop
+ * BackgroundLeaseCoordinator - the session-end side of the grant, and the
+ * BackgroundLeaseObserver the lifecycle subscribes to: a recording stop
  * requests the grant when work is pending (the title carries the localized
  * remaining encounters, the bar the jobs), a recording start hands it over
  * at once - the stop that follows requests a fresh one - the activity
@@ -25,7 +25,7 @@ import type { GrantFeed } from './GrantFeed';
  * the grant back. It drives nothing of the processing itself and reads the
  * queue, never writes it.
  */
-export class ProcessingKeepAlive implements GrantFeed {
+export class BackgroundLeaseCoordinator implements BackgroundLeaseObserver {
     /** The JS-side key of the Headless task the native keep-alive starts at
      * the grant and finishes at the release: an active Headless task holds
      * the React timers and event dispatchers awake in the background. */
@@ -44,7 +44,7 @@ export class ProcessingKeepAlive implements GrantFeed {
 
     public constructor(
         private readonly execution: BackgroundExecution,
-        private readonly recordingStatus: RecordingStatus,
+        private readonly recordingStatus: ActiveRecordingTracker,
         private readonly activity: PipelineActivity,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly localization: Localization,
@@ -61,7 +61,7 @@ export class ProcessingKeepAlive implements GrantFeed {
         }
         this.execution.assertAvailable();
         this.isStarted = true;
-        AppRegistry.registerHeadlessTask(ProcessingKeepAlive.KEEP_ALIVE_TASK_KEY, () => () => this.runKeepAliveTask());
+        AppRegistry.registerHeadlessTask(BackgroundLeaseCoordinator.KEEP_ALIVE_TASK_KEY, () => () => this.runKeepAliveTask());
         this.unsubscribers.push(
             this.recordingStatus.onRecordingStarted(() => this.handGrantOverToRecording()),
             this.recordingStatus.onRecordingStopped(() => {
@@ -85,13 +85,13 @@ export class ProcessingKeepAlive implements GrantFeed {
 
     /** Subscribes to the grant-opened flip: the listener receives the source
      * the window opened with; the returned function unsubscribes. */
-    public onGrantOpened(listener: (source: string) => void): () => void {
+    public onLeaseOpened(listener: (source: string) => void): () => void {
         return this.openedEvent.subscribe(listener);
     }
 
     /** Subscribes to the grant-closing flip: the listener receives the release
      * the native side announced; the returned function unsubscribes. */
-    public onGrantClosing(listener: (release: Release) => void): () => void {
+    public onLeaseClosing(listener: (release: Release) => void): () => void {
         return this.closingEvent.subscribe(listener);
     }
 
@@ -123,7 +123,7 @@ export class ProcessingKeepAlive implements GrantFeed {
         try {
             const pendingItems = await this.queueItemRepository.findProcessable();
             if (pendingItems.length === 0) {
-                this.logger.debug('[ProcessingKeepAlive] no pending work at the session stop');
+                this.logger.debug('[BackgroundLeaseCoordinator] no pending work at the session stop');
 
                 return;
             }
@@ -137,13 +137,13 @@ export class ProcessingKeepAlive implements GrantFeed {
             });
             grant.onReleased((release) => this.handleReleased(release));
             this.grant = grant;
-            this.openedEvent.emit(GrantPeriodReport.SESSION_ENDED);
-            this.logger.info('[ProcessingKeepAlive] background execution granted', {
+            this.openedEvent.emit(BackgroundLeaseReport.SESSION_ENDED);
+            this.logger.info('[BackgroundLeaseCoordinator] background execution granted', {
                 totalJobs: this.totalJobs,
                 nbEncounters: nbRemainingEncounters,
             });
         } catch (error: unknown) {
-            this.logger.error('[ProcessingKeepAlive] background execution request failed', {
+            this.logger.error('[BackgroundLeaseCoordinator] background execution request failed', {
                 message: ErrorMessage.toString(error),
             });
         } finally {
@@ -155,7 +155,7 @@ export class ProcessingKeepAlive implements GrantFeed {
         this.grant = null;
         this.releaseKeepAliveTask?.();
         this.releaseKeepAliveTask = null;
-        this.logger.info('[ProcessingKeepAlive] grant released', { cause: release.cause, reason: release.reason });
+        this.logger.info('[BackgroundLeaseCoordinator] grant released', { cause: release.cause, reason: release.reason });
         this.closingEvent.emit(release);
     }
 
@@ -200,7 +200,7 @@ export class ProcessingKeepAlive implements GrantFeed {
                 totalUnits: this.totalJobs,
             });
         } catch (error: unknown) {
-            this.logger.error('[ProcessingKeepAlive] background execution progress failed', {
+            this.logger.error('[BackgroundLeaseCoordinator] background execution progress failed', {
                 message: ErrorMessage.toString(error),
             });
         }
@@ -216,11 +216,11 @@ export class ProcessingKeepAlive implements GrantFeed {
 Container.register(BackgroundExecution, () => new BackgroundExecution());
 
 Container.register(
-    ProcessingKeepAlive,
+    BackgroundLeaseCoordinator,
     () =>
-        new ProcessingKeepAlive(
+        new BackgroundLeaseCoordinator(
             Container.get(BackgroundExecution),
-            Container.get(RecordingStatus),
+            Container.get(ActiveRecordingTracker),
             Container.get(PipelineActivity),
             Container.get(QueueItemRepository),
             Container.get(Localization),

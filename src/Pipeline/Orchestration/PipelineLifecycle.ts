@@ -4,20 +4,20 @@ import type { Encounter } from '@/Entity/Encounter';
 import { ModelInstallationFeed } from '@/InferenceModel';
 import type { Release } from 'background-execution';
 import { ErrorMessage } from '@/Util/ErrorMessage';
-import type { GrantFeed } from '../Background/GrantFeed';
-import { ProcessingKeepAlive } from '../Background/ProcessingKeepAlive';
+import type { BackgroundLeaseObserver } from '../Background/BackgroundLeaseObserver';
+import { BackgroundLeaseCoordinator } from '../Background/BackgroundLeaseCoordinator';
 import type { Clock } from '../Clock';
-import { AppStateForegroundFeed } from '../DeviceState/AppStateForegroundFeed';
-import type { ForegroundFeed } from '../DeviceState/ForegroundFeed';
-import { RecordingStatus } from '../DeviceState/RecordingStatus';
-import { GrantPeriod } from '../GrantPeriod';
-import { GrantPeriodJournal } from '../GrantPeriodJournal';
+import { AppStateForegroundObserver } from '../DeviceState/AppStateForegroundObserver';
+import type { ForegroundObserver } from '../DeviceState/ForegroundObserver';
+import { ActiveRecordingTracker } from '../DeviceState/ActiveRecordingTracker';
+import { BackgroundLeaseSession } from '../Background/BackgroundLeaseSession';
+import { BackgroundLeaseJournal } from '../Background/BackgroundLeaseJournal';
 import { SystemClock } from '../SystemClock';
-import { FailedProcessingRetry } from './FailedProcessingRetry';
+import { FailedStepRetrier } from './FailedStepRetrier';
 import { PipelineActivity } from './PipelineActivity';
-import { PipelineBoot } from './PipelineBoot';
+import { PipelineBootstrapper } from './PipelineBootstrapper';
 import { ProcessingLoop } from './ProcessingLoop';
-import { RecordingRecovery } from './RecordingRecovery';
+import { InterruptedRecordingRecoverer } from './InterruptedRecordingRecoverer';
 import { StepInvalidator } from './StepInvalidator';
 import { StepQueue } from './StepQueue';
 
@@ -36,20 +36,20 @@ import { StepQueue } from './StepQueue';
  */
 export class PipelineLifecycle {
     private readonly unsubscribers: Array<() => void> = [];
-    private countedGrantPeriod: GrantPeriod | null = null;
-    private finalizingGrantPeriod: GrantPeriod | null = null;
+    private countedLeaseSession: BackgroundLeaseSession | null = null;
+    private finalizingLeaseSession: BackgroundLeaseSession | null = null;
 
     public constructor(
-        private readonly boot: PipelineBoot,
+        private readonly boot: PipelineBootstrapper,
         private readonly loop: ProcessingLoop,
-        private readonly retry: FailedProcessingRetry,
+        private readonly retry: FailedStepRetrier,
         private readonly queue: StepQueue,
-        private readonly recordingStatus: RecordingStatus,
+        private readonly recordingStatus: ActiveRecordingTracker,
         private readonly modelInstallationFeed: ModelInstallationFeed,
-        private readonly foregroundFeed: ForegroundFeed,
-        private readonly grantFeed: GrantFeed,
+        private readonly foregroundFeed: ForegroundObserver,
+        private readonly backgroundLeaseObserver: BackgroundLeaseObserver,
         private readonly clock: Clock,
-        private readonly grantPeriodJournal: GrantPeriodJournal,
+        private readonly backgroundLeaseJournal: BackgroundLeaseJournal,
         private readonly logger: AppLogger,
     ) {
         // the loop signals, the lifecycle decides: a failed pass arms the
@@ -62,7 +62,7 @@ export class PipelineLifecycle {
         // one settling: a pass finishing after its period closed still lands
         // in that period's count, a reopened period takes the new jobs over
         this.loop.onFinished((nbJobs: number) =>
-            (this.countedGrantPeriod ?? this.finalizingGrantPeriod)?.addJobs(nbJobs),
+            (this.countedLeaseSession ?? this.finalizingLeaseSession)?.addJobs(nbJobs),
         );
     }
 
@@ -77,8 +77,8 @@ export class PipelineLifecycle {
             this.recordingStatus.onRecordingStopped(() => this.resumeAfterAnnouncement()),
             this.modelInstallationFeed.onModelInstalled(() => this.resumeAfterAnnouncement()),
             this.foregroundFeed.onForeground(() => this.resumeAfterAnnouncement()),
-            this.grantFeed.onGrantOpened((source) => this.openGrantPeriod(source)),
-            this.grantFeed.onGrantClosing((release) => this.closeGrantPeriod(release)),
+            this.backgroundLeaseObserver.onLeaseOpened((source) => this.openBackgroundLeaseSession(source)),
+            this.backgroundLeaseObserver.onLeaseClosing((release) => this.closeBackgroundLeaseSession(release)),
         );
         this.loop.trackPendingTask(this.prepareProcessing('boot', () => this.boot.run()));
     }
@@ -124,8 +124,8 @@ export class PipelineLifecycle {
      * stays open, its finished jobs counted for the report. The announced
      * source rides to the report. A fresh period is a fresh event: any
      * scheduled retry dies with it, the backoff resets. */
-    private openGrantPeriod(source: string): void {
-        this.countedGrantPeriod = new GrantPeriod(source, this.clock.now());
+    private openBackgroundLeaseSession(source: string): void {
+        this.countedLeaseSession = new BackgroundLeaseSession(source, this.clock.now());
         this.resumeAfterAnnouncement();
     }
 
@@ -134,26 +134,26 @@ export class PipelineLifecycle {
      * report lands - the interrupted job belongs to it - so a second grant
      * closing is a no-op, one report per period. The release the native side
      * announced rides to the report. */
-    private closeGrantPeriod(release: Release): void {
+    private closeBackgroundLeaseSession(release: Release): void {
         this.loop.pause();
-        const grantPeriod = this.countedGrantPeriod;
-        if (grantPeriod == null) {
+        const leaseSession = this.countedLeaseSession;
+        if (leaseSession == null) {
             return;
         }
-        this.countedGrantPeriod = null;
-        this.finalizingGrantPeriod = grantPeriod;
-        void this.finalizeGrantPeriod(grantPeriod, this.clock.now(), release);
+        this.countedLeaseSession = null;
+        this.finalizingLeaseSession = leaseSession;
+        void this.finalizeBackgroundLeaseSession(leaseSession, this.clock.now(), release);
     }
 
     /** Fire-and-forget, the same shape as the boot and the enqueue: the feed's
      * grant closing is a synchronous notification, the close path never blocks
      * it. The report lands on idle - the run harness reads the journal only
      * after its own waitUntilIdle(). */
-    private async finalizeGrantPeriod(grantPeriod: GrantPeriod, closedAtMs: number, release: Release): Promise<void> {
+    private async finalizeBackgroundLeaseSession(leaseSession: BackgroundLeaseSession, closedAtMs: number, release: Release): Promise<void> {
         await this.loop.waitUntilIdle();
-        this.grantPeriodJournal.log(grantPeriod.close(closedAtMs, release));
-        if (this.finalizingGrantPeriod === grantPeriod) {
-            this.finalizingGrantPeriod = null;
+        this.backgroundLeaseJournal.log(leaseSession.close(closedAtMs, release));
+        if (this.finalizingLeaseSession === leaseSession) {
+            this.finalizingLeaseSession = null;
         }
     }
 
@@ -182,21 +182,21 @@ Container.register(
     PipelineLifecycle,
     () =>
         new PipelineLifecycle(
-            new PipelineBoot(
-                Container.get(RecordingRecovery),
+            new PipelineBootstrapper(
+                Container.get(InterruptedRecordingRecoverer),
                 Container.get(StepQueue),
                 Container.get(StepInvalidator),
                 Container.get(AppLogger),
             ),
             Container.get(ProcessingLoop),
-            new FailedProcessingRetry(Container.get(SystemClock), Container.get(PipelineActivity)),
+            new FailedStepRetrier(Container.get(SystemClock), Container.get(PipelineActivity)),
             Container.get(StepQueue),
-            Container.get(RecordingStatus),
+            Container.get(ActiveRecordingTracker),
             Container.get(ModelInstallationFeed),
-            Container.get(AppStateForegroundFeed),
-            Container.get(ProcessingKeepAlive),
+            Container.get(AppStateForegroundObserver),
+            Container.get(BackgroundLeaseCoordinator),
             Container.get(SystemClock),
-            Container.get(GrantPeriodJournal),
+            Container.get(BackgroundLeaseJournal),
             Container.get(AppLogger),
         ),
 );

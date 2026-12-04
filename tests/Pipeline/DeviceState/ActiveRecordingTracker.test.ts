@@ -1,14 +1,14 @@
-import { RecordingStatus } from '@/Pipeline/DeviceState/RecordingStatus';
+import { ActiveRecordingTracker } from '@/Pipeline/DeviceState/ActiveRecordingTracker';
 
-describe('RecordingStatus', () => {
+describe('ActiveRecordingTracker', () => {
     it('starts not recording', () => {
-        const watch = new RecordingStatus();
+        const watch = new ActiveRecordingTracker();
 
         expect(watch.isRecordingInProgress()).toBe(false);
     });
 
     it('markRecordingStarted flips the flag on', () => {
-        const watch = new RecordingStatus();
+        const watch = new ActiveRecordingTracker();
 
         watch.markRecordingStarted();
 
@@ -16,7 +16,7 @@ describe('RecordingStatus', () => {
     });
 
     it('markRecordingStopped flips the flag back off', () => {
-        const watch = new RecordingStatus();
+        const watch = new ActiveRecordingTracker();
         watch.markRecordingStarted();
 
         watch.markRecordingStopped();

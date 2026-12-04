@@ -1,5 +1,5 @@
 /**
- * AudioPhraseSplitPoint Tests - where to split a spoken phrase that outgrew the
+ * AudioPhraseSplitPointFinder Tests - where to split a spoken phrase that outgrew the
  * frozen ASR segment.
  *
  * Z - Zero: single segment tail
@@ -9,7 +9,7 @@
  */
 
 import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
-import { AudioPhraseSplitPoint } from '../../../src/Pipeline/Cut/AudioPhraseSplitPoint';
+import { AudioPhraseSplitPointFinder } from '../../../src/Pipeline/Cut/AudioPhraseSplitPointFinder';
 import { AudioPhraseFrame } from '../../../src/Pipeline/Cut/AudioPhraseFrame';
 
 const WINDOW_SAMPLES = 512;
@@ -29,9 +29,9 @@ const flatFrame = (fillValue: number): Float32Array => {
 const makeFrame = (isVoiced: boolean, fillValue = 101): AudioPhraseFrame =>
     new AudioPhraseFrame(flatFrame(fillValue), isVoiced);
 
-const makeSplitPoint = (): AudioPhraseSplitPoint => new AudioPhraseSplitPoint(POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES);
+const makeSplitPoint = (): AudioPhraseSplitPointFinder => new AudioPhraseSplitPointFinder(POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES);
 
-describe('AudioPhraseSplitPoint', () => {
+describe('AudioPhraseSplitPointFinder', () => {
     it('should select the only candidate segment of a minimal tail', () => {
         const splitPoint = makeSplitPoint();
         const frames = new Array(40).fill(null).map(() => makeFrame(true));

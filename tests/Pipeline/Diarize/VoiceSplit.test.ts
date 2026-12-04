@@ -1,6 +1,7 @@
 import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/DiarizationPolicy';
 import { PhraseVoiceprint } from '../../../src/Pipeline/Diarize/PhraseVoiceprint';
 import { VoiceSplit } from '../../../src/Pipeline/Diarize/VoiceSplit';
+import { WardVoiceClusterer } from '../../../src/Pipeline/Diarize/WardVoiceClusterer';
 
 const THERAPIST_VOICE = [1, 0, 0, 0];
 const PATIENT_VOICE = [0, 1, 0, 0];
@@ -157,10 +158,10 @@ describe('VoiceSplit', () => {
     });
 
     it('repairs an isolated flip and preserves a genuine two-phrase run', () => {
-        expect(VoiceSplit.smoothedSidesOf([0, 1, 0], 3)).toEqual([0, 0, 0]);
-        expect(VoiceSplit.smoothedSidesOf([0, 1, 1, 0], 3)).toEqual([0, 1, 1, 0]);
-        expect(VoiceSplit.smoothedSidesOf([1, 0, 1, 1, 0], 3)).toEqual([1, 1, 1, 1, 0]);
-        expect(VoiceSplit.smoothedSidesOf([0, 0, 0], 3)).toEqual([0, 0, 0]);
+        expect(WardVoiceClusterer.smoothedSidesOf([0, 1, 0], 3)).toEqual([0, 0, 0]);
+        expect(WardVoiceClusterer.smoothedSidesOf([0, 1, 1, 0], 3)).toEqual([0, 1, 1, 0]);
+        expect(WardVoiceClusterer.smoothedSidesOf([1, 0, 1, 1, 0], 3)).toEqual([1, 1, 1, 1, 0]);
+        expect(WardVoiceClusterer.smoothedSidesOf([0, 0, 0], 3)).toEqual([0, 0, 0]);
     });
 
     it('splits two jittered voices even when outlier phrases sit farther apart than the voices', () => {

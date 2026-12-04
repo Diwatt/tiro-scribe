@@ -21,7 +21,7 @@ import { Event } from '@/Core/Event';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRecorder } from '@/Service/EncounterRecorder';
-import { RecordingStatus } from '@/Pipeline';
+import { ActiveRecordingTracker } from '@/Pipeline';
 import {
     AsrDecodeJournal,
     AsrStep,
@@ -47,18 +47,18 @@ import { ModelInstallationFeed } from '@/InferenceModel';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import type { ModelLoader } from '@/Pipeline';
-import type { ForegroundFeed } from '@/Pipeline';
+import type { ForegroundObserver } from '@/Pipeline';
 import { DeviceState, ThermalStatus } from '@/Pipeline';
-import type { GrantFeed } from '@/Pipeline/Background/GrantFeed';
+import type { BackgroundLeaseObserver } from '@/Pipeline/Background/BackgroundLeaseObserver';
 import type { Clock } from '@/Pipeline/Clock';
 import type { DeviceStateReader } from '@/Pipeline/DeviceState/DeviceStateReader';
-import { FailedProcessingRetry } from '@/Pipeline/Orchestration/FailedProcessingRetry';
-import { PipelineBoot } from '@/Pipeline/Orchestration/PipelineBoot';
+import { FailedStepRetrier } from '@/Pipeline/Orchestration/FailedStepRetrier';
+import { PipelineBootstrapper } from '@/Pipeline/Orchestration/PipelineBootstrapper';
 import { PipelineWorker } from '@/Pipeline/Orchestration/PipelineWorker';
 import { ProcessingLoop } from '@/Pipeline/Orchestration/ProcessingLoop';
-import type { RecordingRecovery } from '@/Pipeline/Orchestration/RecordingRecovery';
-import { GrantPeriodJournal } from '@/Pipeline/GrantPeriodJournal';
-import { GrantPeriodReport } from '@/Pipeline/GrantPeriodReport';
+import type { InterruptedRecordingRecoverer } from '@/Pipeline/Orchestration/InterruptedRecordingRecoverer';
+import { BackgroundLeaseJournal } from '@/Pipeline/Background/BackgroundLeaseJournal';
+import { BackgroundLeaseReport } from '@/Pipeline/Background/BackgroundLeaseReport';
 import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { JobPreparation } from '@/Pipeline/ComputeBudget/JobPreparation';
@@ -160,8 +160,8 @@ class CountingWorker extends PipelineWorker {
     }
 }
 
-/** The test ForegroundFeed: the lifecycle's subscription reacts to the flip. */
-class FakeForegroundFeed implements ForegroundFeed {
+/** The test ForegroundObserver: the lifecycle's subscription reacts to the flip. */
+class FakeForegroundObserver implements ForegroundObserver {
     private readonly listeners = new Set<() => void>();
 
     public onForeground(listener: () => void): () => void {
@@ -179,25 +179,25 @@ class FakeForegroundFeed implements ForegroundFeed {
     }
 }
 
-    /** The test GrantFeed: the lifecycle's subscription reacts to
+    /** The test BackgroundLeaseObserver: the lifecycle's subscription reacts to
      * the grant flips. */
-class FakeGrantFeed implements GrantFeed {
+class FakeBackgroundLeaseObserver implements BackgroundLeaseObserver {
     private readonly openedEvent = new Event<string>();
     private readonly closingEvent = new Event<Release>();
 
-    public onGrantOpened(listener: (source: string) => void): () => void {
+    public onLeaseOpened(listener: (source: string) => void): () => void {
         return this.openedEvent.subscribe(listener);
     }
 
-    public onGrantClosing(listener: (release: Release) => void): () => void {
+    public onLeaseClosing(listener: (release: Release) => void): () => void {
         return this.closingEvent.subscribe(listener);
     }
 
-    public notifyGrantOpened(source: string): void {
+    public notifyLeaseOpened(source: string): void {
         this.openedEvent.emit(source);
     }
 
-    public notifyGrantClosing(release: Release): void {
+    public notifyLeaseClosing(release: Release): void {
         this.closingEvent.emit(release);
     }
 }
@@ -209,11 +209,11 @@ describe('PipelineLifecycle', () => {
     let worker: CountingWorker;
     let activity: PipelineActivity;
     let lifecycle: PipelineLifecycle;
-    let recordingStatus: RecordingStatus;
+    let recordingStatus: ActiveRecordingTracker;
     let installationFeed: ModelInstallationFeed;
-    let foregroundFeed: FakeForegroundFeed;
-    let backgroundFeed: FakeGrantFeed;
-    let grantPeriodJournal: GrantPeriodJournal;
+    let foregroundFeed: FakeForegroundObserver;
+    let backgroundFeed: FakeBackgroundLeaseObserver;
+    let grantPeriodJournal: BackgroundLeaseJournal;
     let recordingRecovery: { recoverInterruptedRecordings: ReturnType<typeof jest.fn> };
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
@@ -260,19 +260,19 @@ describe('PipelineLifecycle', () => {
             activity,
         );
         recordingRecovery = { recoverInterruptedRecordings: jest.fn(async (): Promise<void> => {}) };
-        recordingStatus = new RecordingStatus();
+        recordingStatus = new ActiveRecordingTracker();
         installationFeed = new ModelInstallationFeed();
-        foregroundFeed = new FakeForegroundFeed();
-        backgroundFeed = new FakeGrantFeed();
-        grantPeriodJournal = new GrantPeriodJournal();
-        const boot = new PipelineBoot(
-            recordingRecovery as unknown as RecordingRecovery,
+        foregroundFeed = new FakeForegroundObserver();
+        backgroundFeed = new FakeBackgroundLeaseObserver();
+        grantPeriodJournal = new BackgroundLeaseJournal();
+        const boot = new PipelineBootstrapper(
+            recordingRecovery as unknown as InterruptedRecordingRecoverer,
             queue,
             new StepInvalidator(registry, queueItemRepository),
             makeLogger(),
         );
         const loop = new ProcessingLoop(worker, makeLogger());
-        const retry = new FailedProcessingRetry(clock, activity);
+        const retry = new FailedStepRetrier(clock, activity);
         lifecycle = new PipelineLifecycle(
             boot,
             loop,
@@ -589,14 +589,14 @@ describe('PipelineLifecycle', () => {
         lifecycle.start();
         await lifecycle.waitUntilIdle();
         const sleep = await scheduled;
-        expect(sleep.durationMs).toBe(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        expect(sleep.durationMs).toBe(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
         const wait = activity.getSnapshot().wait;
         expect(wait?.reason).toBe(WaitReason.ProcessingFailed);
         expect(wait?.startedAtMs).toBe(clock.now());
-        expect(wait?.totalMs).toBe(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        expect(wait?.totalMs).toBe(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
 
         // the retry resumes the processing past the failure: everything processes green
-        clock.advance(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        clock.advance(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
         await lifecycle.waitUntilIdle();
         expect(activity.getSnapshot().wait).toBeNull();
         for (const encounter of encounters) {
@@ -698,7 +698,7 @@ describe('PipelineLifecycle', () => {
         await lifecycle.stop();
         const nbCallsBeforeGrant = worker.nbCalls;
 
-        backgroundFeed.notifyGrantOpened(GrantPeriodReport.SESSION_ENDED);
+        backgroundFeed.notifyLeaseOpened(BackgroundLeaseReport.SESSION_ENDED);
         await lifecycle.waitUntilIdle();
 
         expect(worker.nbCalls).toBe(nbCallsBeforeGrant);
@@ -714,12 +714,12 @@ describe('PipelineLifecycle', () => {
         const scheduled = clock.whenSleepRequested();
         lifecycle.start();
         await lifecycle.waitUntilIdle();
-        expect((await scheduled).durationMs).toBe(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        expect((await scheduled).durationMs).toBe(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
         expect(activity.getSnapshot().wait?.reason).toBe(WaitReason.ProcessingFailed);
 
         // the daemon opens the background grant before the deadline: a fresh
         // event, the retry dies and the processing resumes over the same cursors
-        backgroundFeed.notifyGrantOpened(GrantPeriodReport.SESSION_ENDED);
+        backgroundFeed.notifyLeaseOpened(BackgroundLeaseReport.SESSION_ENDED);
         await lifecycle.waitUntilIdle();
         expect(activity.getSnapshot().wait).toBeNull();
         for (const encounter of encounters) {
@@ -731,7 +731,7 @@ describe('PipelineLifecycle', () => {
 
         // the superseded timer resolves into nothing: no extra pass, no new wait
         const nbCallsAfterResume = worker.nbCalls;
-        clock.advance(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        clock.advance(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
         await lifecycle.waitUntilIdle();
         expect(worker.nbCalls).toBe(nbCallsAfterResume);
         expect(activity.getSnapshot().wait).toBeNull();
@@ -751,7 +751,7 @@ describe('PipelineLifecycle', () => {
         // the segment opens while the pass holds, then at least one job
         // processes inside it; the counting covers the drain: the interrupted
         // job belongs to the segment too
-        backgroundFeed.notifyGrantOpened(GrantPeriodReport.SESSION_ENDED);
+        backgroundFeed.notifyLeaseOpened(BackgroundLeaseReport.SESSION_ENDED);
         let nbJobsWhileOpen = 0;
         const countWhileOpen = lifecycle.onProcessingFinished((nbJobs: number) => {
             nbJobsWhileOpen += nbJobs;
@@ -762,14 +762,14 @@ describe('PipelineLifecycle', () => {
         // the segment closes mid-hold: the finished jobs count for the segment,
         // the job still in flight finishes after the pause and replays later
         const release: Release = { cause: ReleaseCause.ReleasedBySystem, reason: 'timeout' };
-        backgroundFeed.notifyGrantClosing(release);
+        backgroundFeed.notifyLeaseClosing(release);
         engine.onSegmentTranscribed = null;
         await lifecycle.waitUntilIdle();
         countWhileOpen();
         expect(worker.maxActive).toBe(1);
 
         // the reopening resumes over the checkpointed cursors
-        backgroundFeed.notifyGrantOpened(GrantPeriodReport.SESSION_ENDED);
+        backgroundFeed.notifyLeaseOpened(BackgroundLeaseReport.SESSION_ENDED);
         lifecycle.enqueueEncounter(encounters[0]);
         await lifecycle.waitUntilIdle();
         for (const encounter of encounters) {
@@ -780,7 +780,7 @@ describe('PipelineLifecycle', () => {
 
         const reports = grantPeriodJournal.clearReports();
         expect(reports.length).toBe(1);
-        expect(reports[0].source).toBe(GrantPeriodReport.SESSION_ENDED);
+        expect(reports[0].source).toBe(BackgroundLeaseReport.SESSION_ENDED);
         // one report = every job finished from the opening to the idle: the
         // passes inside the period and the interrupted job alike
         expect(reports[0].nbJobs).toBe(nbJobsWhileOpen);
@@ -796,15 +796,15 @@ describe('PipelineLifecycle', () => {
         lifecycle.start();
         await lifecycle.waitUntilIdle();
 
-        backgroundFeed.notifyGrantOpened(GrantPeriodReport.SESSION_ENDED);
+        backgroundFeed.notifyLeaseOpened(BackgroundLeaseReport.SESSION_ENDED);
         clock.advance(30_000);
         const release: Release = { cause: ReleaseCause.ReleasedByApp, reason: 'queue_empty' };
-        backgroundFeed.notifyGrantClosing(release);
+        backgroundFeed.notifyLeaseClosing(release);
         await lifecycle.waitUntilIdle();
 
         const reports = grantPeriodJournal.clearReports();
         expect(reports).toHaveLength(1);
-        expect(reports[0].source).toBe(GrantPeriodReport.SESSION_ENDED);
+        expect(reports[0].source).toBe(BackgroundLeaseReport.SESSION_ENDED);
         expect(reports[0].openedAtMs).toBe(0);
         expect(reports[0].closedAtMs).toBe(30_000);
         expect(reports[0].durationMs).toBe(30_000);
@@ -818,9 +818,9 @@ describe('PipelineLifecycle', () => {
         lifecycle.start();
         await lifecycle.waitUntilIdle();
 
-        backgroundFeed.notifyGrantOpened('probe_source');
+        backgroundFeed.notifyLeaseOpened('probe_source');
         const release: Release = { cause: ReleaseCause.ReleasedByApp, reason: 'queue_empty' };
-        backgroundFeed.notifyGrantClosing(release);
+        backgroundFeed.notifyLeaseClosing(release);
         await lifecycle.waitUntilIdle();
 
         const reports = grantPeriodJournal.clearReports();
@@ -850,7 +850,7 @@ describe('PipelineLifecycle', () => {
         const scheduled = clock.whenSleepRequested();
         lifecycle.start();
         await lifecycle.waitUntilIdle();
-        expect((await scheduled).durationMs).toBe(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        expect((await scheduled).durationMs).toBe(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
         expect(activity.getSnapshot().wait?.reason).toBe(WaitReason.ProcessingFailed);
 
         // the app comes back before the deadline: a fresh user event, the retry
@@ -867,7 +867,7 @@ describe('PipelineLifecycle', () => {
 
         // the superseded timer resolves into nothing: no extra pass, no new wait
         const nbCallsAfterResume = worker.nbCalls;
-        clock.advance(FailedProcessingRetry.BACKOFF_STEPS_MS[0]);
+        clock.advance(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
         await lifecycle.waitUntilIdle();
         expect(worker.nbCalls).toBe(nbCallsAfterResume);
         expect(activity.getSnapshot().wait).toBeNull();

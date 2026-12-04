@@ -9,7 +9,7 @@ import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { ModelDownloadFailureMessage } from '@/InferenceModel/Installation/ModelDownloadFailureMessage';
 import { Localization } from '@/Localization';
-import { PipelineLifecycle, ProcessingKeepAlive } from '@/Pipeline';
+import { PipelineLifecycle, BackgroundLeaseCoordinator } from '@/Pipeline';
 import { TherapistAccessStatus, TherapistRepository } from '@/Repository/TherapistRepository';
 import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
@@ -258,7 +258,7 @@ Container.register(
             // after Database.initialize (the unlock reached Active)
             () => {
                 Container.get(PipelineLifecycle).start();
-                Container.get(ProcessingKeepAlive).start();
+                Container.get(BackgroundLeaseCoordinator).start();
             },
             Container.get(VaultRecoveryState),
             Container.get(VaultLifecycle),
