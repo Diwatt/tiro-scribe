@@ -1,14 +1,14 @@
 import { Container } from '@/Core/Container';
 import { StepKey } from '@/Entity/StepKey';
-import { GrantPeriodReport } from '@/Pipeline';
-import { ProcessingKeepAlive } from '@/Pipeline/Background/ProcessingKeepAlive';
+import { BackgroundLeaseReport } from '@/Pipeline';
+import { BackgroundLeaseCoordinator } from '@/Pipeline/Background/BackgroundLeaseCoordinator';
 import { ActivityJob } from '@/Pipeline/Orchestration/ActivityJob';
 import { ActivityPhase, PipelineActivitySnapshot } from '@/Pipeline/Orchestration/PipelineActivitySnapshot';
 import type { ExecutionGrant, Release } from 'background-execution';
 import { ReleaseCause } from 'background-execution';
 import { AppRegistry } from 'react-native';
 
-describe('ProcessingKeepAlive', () => {
+describe('BackgroundLeaseCoordinator', () => {
     const REMAINING_TEXT = (count: number) => `${count} séances en attente`;
 
     const makeLocalization = () =>
@@ -90,7 +90,7 @@ describe('ProcessingKeepAlive', () => {
     };
 
     const makeKeepAlive = (deps: ReturnType<typeof makeDeps>) =>
-        new ProcessingKeepAlive(
+        new BackgroundLeaseCoordinator(
             deps.execution as never,
             deps.recordingStatus as never,
             deps.activity as never,
@@ -117,25 +117,25 @@ describe('ProcessingKeepAlive', () => {
 
     it('a session stop with pending work requests the grant and announces the opening', async () => {
         const deps = makeDeps(4, 2);
-        const keepAlive = makeKeepAlive(deps);
+        const leaseCoordinator = makeKeepAlive(deps);
         const opened = jest.fn();
-        keepAlive.onGrantOpened(opened);
-        keepAlive.start();
+        leaseCoordinator.onLeaseOpened(opened);
+        leaseCoordinator.start();
 
         deps.pressRecordingStopped();
         await flush();
 
         expect(deps.execution.request).toHaveBeenCalledWith({ title: REMAINING_TEXT(2), totalUnits: 4 });
         expect(opened).toHaveBeenCalledTimes(1);
-        expect(opened).toHaveBeenCalledWith(GrantPeriodReport.SESSION_ENDED);
+        expect(opened).toHaveBeenCalledWith(BackgroundLeaseReport.SESSION_ENDED);
     });
 
     it('a session stop with an empty queue never requests the grant', async () => {
         const deps = makeDeps(0, 0);
-        const keepAlive = makeKeepAlive(deps);
+        const leaseCoordinator = makeKeepAlive(deps);
         const opened = jest.fn();
-        keepAlive.onGrantOpened(opened);
-        keepAlive.start();
+        leaseCoordinator.onLeaseOpened(opened);
+        leaseCoordinator.start();
 
         deps.pressRecordingStopped();
         await flush();
@@ -146,8 +146,8 @@ describe('ProcessingKeepAlive', () => {
 
     it('every finished job reports the progress one job at a time', async () => {
         const deps = makeDeps(4, 2);
-        const keepAlive = makeKeepAlive(deps);
-        keepAlive.start();
+        const leaseCoordinator = makeKeepAlive(deps);
+        leaseCoordinator.start();
         deps.pressRecordingStopped();
         await flush();
 
@@ -171,10 +171,10 @@ describe('ProcessingKeepAlive', () => {
 
     it('an empty queue hands the grant back and the closing announcement follows', async () => {
         const deps = makeDeps(4, 2);
-        const keepAlive = makeKeepAlive(deps);
+        const leaseCoordinator = makeKeepAlive(deps);
         const closing = jest.fn();
-        keepAlive.onGrantClosing(closing);
-        keepAlive.start();
+        leaseCoordinator.onLeaseClosing(closing);
+        leaseCoordinator.start();
         deps.pressRecordingStopped();
         await flush();
         (deps.queueItemRepository.countEncountersWithUnfinishedWork as jest.Mock).mockResolvedValue(0);
@@ -190,8 +190,8 @@ describe('ProcessingKeepAlive', () => {
 
     it('a recording start hands the grant over, the stop that follows requests a fresh one', async () => {
         const deps = makeDeps(4, 2);
-        const keepAlive = makeKeepAlive(deps);
-        keepAlive.start();
+        const leaseCoordinator = makeKeepAlive(deps);
+        leaseCoordinator.start();
         deps.pressRecordingStopped();
         await flush();
         expect(deps.grant.release).not.toHaveBeenCalled();
@@ -208,12 +208,12 @@ describe('ProcessingKeepAlive', () => {
 
     it('stop() hands the grant over: its release resolves the Headless task', async () => {
         const deps = makeDeps(4, 2);
-        const keepAlive = makeKeepAlive(deps);
-        keepAlive.start();
+        const leaseCoordinator = makeKeepAlive(deps);
+        leaseCoordinator.start();
         deps.pressRecordingStopped();
         await flush();
 
-        keepAlive.stop();
+        leaseCoordinator.stop();
         await flush();
 
         expect(deps.grant.release).toHaveBeenCalledTimes(1);
@@ -225,10 +225,10 @@ describe('ProcessingKeepAlive', () => {
         (deps.execution.request as jest.Mock).mockImplementation(async () => {
             throw new Error('The system refused the foreground service start');
         });
-        const keepAlive = makeKeepAlive(deps);
+        const leaseCoordinator = makeKeepAlive(deps);
         const opened = jest.fn();
-        keepAlive.onGrantOpened(opened);
-        keepAlive.start();
+        leaseCoordinator.onLeaseOpened(opened);
+        leaseCoordinator.start();
 
         deps.pressRecordingStopped();
         await flush();
@@ -238,8 +238,8 @@ describe('ProcessingKeepAlive', () => {
 
     it('a released grant stops the progress updates until the next session end', async () => {
         const deps = makeDeps(4, 2);
-        const keepAlive = makeKeepAlive(deps);
-        keepAlive.start();
+        const leaseCoordinator = makeKeepAlive(deps);
+        leaseCoordinator.start();
         deps.pressRecordingStopped();
         await flush();
 
@@ -257,8 +257,8 @@ describe('ProcessingKeepAlive', () => {
             taskProvider = provider;
         });
         const deps = makeDeps(4, 2);
-        const keepAlive = makeKeepAlive(deps);
-        keepAlive.start();
+        const leaseCoordinator = makeKeepAlive(deps);
+        leaseCoordinator.start();
         deps.pressRecordingStopped();
         await flush();
         expect(taskProvider).not.toBeNull();

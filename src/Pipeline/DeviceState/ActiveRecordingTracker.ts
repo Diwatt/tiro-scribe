@@ -1,14 +1,14 @@
 import { Container } from '@/Core/Container';
 
 /**
- * RecordingStatus - the in-memory flag the recorder flips at every recording
+ * ActiveRecordingTracker - the in-memory flag the recorder flips at every recording
  * start and stop. The pace rules read it through the device state: during a
  * recording only Gentle (opt-in) or a pause is allowed, so the pipeline never
  * starves the native capture thread. The pipeline lifecycle subscribes to the
  * same flips: started pauses the processing, stopped resumes it - the recorder
  * announces, the lifecycle reacts.
  */
-export class RecordingStatus {
+export class ActiveRecordingTracker {
     private isRunning = false;
     private readonly startedListeners = new Set<() => void>();
     private readonly stoppedListeners = new Set<() => void>();
@@ -50,4 +50,4 @@ export class RecordingStatus {
     }
 }
 
-Container.register(RecordingStatus, () => new RecordingStatus());
+Container.register(ActiveRecordingTracker, () => new ActiveRecordingTracker());

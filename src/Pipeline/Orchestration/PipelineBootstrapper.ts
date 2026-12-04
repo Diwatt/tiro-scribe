@@ -1,17 +1,17 @@
 import type { AppLogger } from '@/Core/AppLogger';
-import type { RecordingRecovery } from './RecordingRecovery';
+import type { InterruptedRecordingRecoverer } from './InterruptedRecordingRecoverer';
 import type { StepInvalidator } from './StepInvalidator';
 import type { StepQueue } from './StepQueue';
 
 /**
- * PipelineBoot - the cold start of the pipeline: the recordings a crash left
+ * PipelineBootstrapper - the cold start of the pipeline: the recordings a crash left
  * interrupted get their measured duration, every encounter gets its queue
  * rows, and the steps stamped with an outdated model version replay. Throws
  * on failure: the caller decides how the app survives a failed boot.
  */
-export class PipelineBoot {
+export class PipelineBootstrapper {
     public constructor(
-        private readonly recordingRecovery: RecordingRecovery,
+        private readonly recordingRecovery: InterruptedRecordingRecoverer,
         private readonly queue: StepQueue,
         private readonly invalidator: StepInvalidator,
         private readonly logger: AppLogger,
@@ -24,6 +24,6 @@ export class PipelineBoot {
         await this.recordingRecovery.recoverInterruptedRecordings();
         await this.queue.ensureQueueForEveryEncounter();
         await this.invalidator.invalidateOutdatedSteps();
-        this.logger.debug('[PipelineBoot] boot completed');
+        this.logger.debug('[PipelineBootstrapper] boot completed');
     }
 }

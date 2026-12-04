@@ -7,7 +7,7 @@ import { EncounterStatus } from '@/Entity/EncounterStatus';
 import type { Therapist } from '@/Entity/Therapist';
 import { NoActiveRecordingError, NoActiveTherapistException, RecordingFilePathNotAvailableError } from '@/Exception';
 import { RecordingPermissionError } from '@/Exception/RecordingPermissionError';
-import { PipelineLifecycle, RecordingStatus } from '@/Pipeline';
+import { PipelineLifecycle, ActiveRecordingTracker } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
 
@@ -33,7 +33,7 @@ export class EncounterRecorder {
         private readonly encounterRepository: EncounterRepository,
         private readonly therapistRepository: TherapistRepository,
         private readonly secureRecorderFactory: SecureRecorderFactory,
-        private readonly recordingStatus: RecordingStatus,
+        private readonly recordingStatus: ActiveRecordingTracker,
         private readonly pipeline: PipelineLifecycle,
         private readonly logger: AppLogger,
     ) {}
@@ -228,7 +228,7 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(TherapistRepository),
             (sessionId: string) => new SecureRecorderModule(sessionId),
-            Container.get(RecordingStatus),
+            Container.get(ActiveRecordingTracker),
             Container.get(PipelineLifecycle),
             Container.get(AppLogger),
         ),

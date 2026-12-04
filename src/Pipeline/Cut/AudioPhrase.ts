@@ -1,6 +1,6 @@
 import { PipelineException } from '@/Exception';
 import { AudioPhraseFrame } from './AudioPhraseFrame';
-import type { AudioPhraseSplitPoint } from './AudioPhraseSplitPoint';
+import type { AudioPhraseSplitPointFinder } from './AudioPhraseSplitPointFinder';
 import type { AudioPhraseVoicing } from './AudioPhraseVoicing';
 import type { CutPhrase } from './CutPhrase';
 import type { CutPhraseBuilder } from './CutPhraseBuilder';
@@ -76,7 +76,7 @@ export class AudioPhrase {
 
     /** Splits the run at the quietest frame of the energy search tail; the
         voice log tail stays for the continuation run. */
-    public splitAtQuietestFrame(splitPoint: AudioPhraseSplitPoint): CutPhrase | null {
+    public splitAtQuietestFrame(splitPoint: AudioPhraseSplitPointFinder): CutPhrase | null {
         const nbFrames = splitPoint.getNbFramesBeforeCut(this.getCandidateFrames());
         const asrInput = this.builder.flushThrough(nbFrames, this.voicing.countVoicedThrough(nbFrames));
         this.voicing.keepFrom(nbFrames);
