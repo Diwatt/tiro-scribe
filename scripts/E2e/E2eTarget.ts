@@ -12,13 +12,19 @@ export class E2eTarget {
         'tiro-e2e',
         'e2e/flows/a-extract-x10.ad',
     );
+    public static readonly PIXEL: E2eTarget = new E2eTarget(
+        'pixel',
+        'e2e/flows/*.ad',
+        'tiro-e2e-pixel',
+        'e2e/flows/a-extract-x10.ad',
+    );
     public static readonly IOS: E2eTarget = new E2eTarget(
         'ios',
         'e2e/flows/ios/*.ad',
         'tiro-e2e-ios',
         'e2e/flows/ios/a-complete-transcription.ad',
     );
-    private static readonly ALL: readonly E2eTarget[] = [E2eTarget.ANDROID, E2eTarget.IOS];
+    private static readonly ALL: readonly E2eTarget[] = [E2eTarget.ANDROID, E2eTarget.PIXEL, E2eTarget.IOS];
 
     public readonly defaultFlowPath: string;
     public readonly name: string;

@@ -174,7 +174,7 @@ describe(E2eCommand, () => {
 
         it('refuses an unknown target', () => {
             expect(() => E2eCommand.fromArguments(['windows', 'suite'], {})).toThrow(
-                "Unknown target 'windows'. Known targets: android, ios",
+                "Unknown target 'windows'. Known targets: android, pixel, ios",
             );
         });
 

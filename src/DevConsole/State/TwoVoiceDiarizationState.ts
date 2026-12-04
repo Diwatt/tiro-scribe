@@ -25,8 +25,9 @@ import { TherapistEnrollmentState } from './TherapistEnrollmentState';
  * TwoVoiceDiarizationState - the DevConsole bench of the real two-voice
  * dialogue fixture (podcast_16k.wav: ten minutes of French dialog in a
  * deliberately average room): seeds the therapist from the whole enrollment
- * file(s) - a close capture, optionally completed by a far one, the session
- * fixture itself being the default close source - replays the dialogue
+ * file(s) - a close capture, optionally completed by a far one, the real
+ * onboarding captures being the default close source - or reuses the enrolled
+ * therapist when the re-seed is off - replays the dialogue
  * through the synthetic microphone into a real recording, runs the whole
  * pipeline and reports the attribution facts (speaker split, uncertain
  * turns, attribution wall time). No per-turn ground truth exists for the
@@ -36,11 +37,15 @@ import { TherapistEnrollmentState } from './TherapistEnrollmentState';
 export class TwoVoiceDiarizationState {
     public static readonly PLAYBACK_SPEED = 10;
     public static readonly DEFAULT_WAV_FILE_NAME = 'podcast_16k.wav';
+    public static readonly DEFAULT_ENROLLMENT_CLOSE_FILE_NAME = 'onboarding-close-16k.wav';
 
     public readonly state$ = observable(new BenchCheckSnapshot(TwoVoiceDiarizationState.createPendingChecks()));
-    public readonly enrollmentWavFileName = observable(TwoVoiceDiarizationState.DEFAULT_WAV_FILE_NAME);
+    public readonly enrollmentWavFileName = observable(TwoVoiceDiarizationState.DEFAULT_ENROLLMENT_CLOSE_FILE_NAME);
     /** Optional far capture: an empty name enrolls the therapist close-only. */
     public readonly enrollmentFarWavFileName = observable('');
+    /** When off, the bench reuses the therapist already enrolled on the device
+     * instead of rewriting its voice reference. */
+    public readonly isTherapistReseedEnabled = observable(true);
 
     private latestAttributionWallMs = 0;
 
@@ -66,6 +71,10 @@ export class TwoVoiceDiarizationState {
         this.enrollmentFarWavFileName.set(input);
     }
 
+    public setTherapistReseedEnabled(input: boolean): void {
+        this.isTherapistReseedEnabled.set(input);
+    }
+
     public isFormValid(): boolean {
         return this.enrollmentWavFileName.get().trim().length > 0;
     }
@@ -81,6 +90,7 @@ export class TwoVoiceDiarizationState {
             this.enrollmentFarWavFileName.get().trim().length > 0
                 ? TwoVoiceDiarizationState.getDocumentsPath(this.enrollmentFarWavFileName.get().trim())
                 : null,
+            this.isTherapistReseedEnabled.get(),
         );
     }
 
@@ -88,13 +98,18 @@ export class TwoVoiceDiarizationState {
         sessionWavPath: string,
         enrollmentWavPath: string,
         enrollmentFarWavPath: string | null,
+        isTherapistReseedEnabled = true,
     ): Promise<void> {
         this.state$.set(new BenchCheckSnapshot(TwoVoiceDiarizationState.createPendingChecks(), true));
         // the attribution wall spans the capture AND the whole pipeline: the
         // subscription lives until the report, not until the capture ends
         const attributionUnsubscribe = this.trackAttributionJob();
         try {
-            await this.seedTherapist(enrollmentWavPath, enrollmentFarWavPath);
+            if (isTherapistReseedEnabled) {
+                await this.seedTherapist(enrollmentWavPath, enrollmentFarWavPath);
+            } else {
+                await this.requireEnrolledTherapist();
+            }
             const encounter = await this.captureReplay(sessionWavPath);
             await this.reportAttribution(encounter, sessionWavPath);
         } catch (error: unknown) {
@@ -163,6 +178,18 @@ export class TwoVoiceDiarizationState {
             SmokeCheckId.DiarizationEnrollment,
             `therapist ${therapist.getUuid()} seeded from ${closeRecording.recordingPath} (${closeRecording.voiceRange.endMs} ms), ${farSummary}`,
         );
+    }
+
+    /** With the re-seed off, the bench runs on the therapist already enrolled
+     * on the device: the run needs an existing voice reference, never a fresh
+     * seeding. */
+    private async requireEnrolledTherapist(): Promise<void> {
+        this.markRunning(SmokeCheckId.DiarizationEnrollment);
+        const reference = await this.therapistVoiceResolver.findVoiceReference();
+        if (reference === null) {
+            throw new BenchmarkException('No enrolled therapist to reuse: run the re-seed first', 'NO_VOICE_REFERENCE');
+        }
+        this.markPassed(SmokeCheckId.DiarizationEnrollment, 'reusing the enrolled therapist (no re-seed)');
     }
 
     /** The enrollment reads the capture in full: the range spans the file's measured duration. */
