@@ -11,7 +11,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { Therapist } from '@/Entity/Therapist';
-import { NoActiveRecordingError, NoActiveTherapistException } from '@/Exception';
+import { NoActiveRecordingException, NoActiveTherapistException } from '@/Exception';
 import { ActiveRecordingTracker } from '@/Pipeline';
 import type { PipelineLifecycle } from '@/Pipeline';
 import { EncounterRecorder } from '@/Service/EncounterRecorder';
@@ -140,7 +140,7 @@ describe('EncounterRecorder', () => {
     });
 
     it('stop without a recording throws and leaves the flag untouched', async () => {
-        await expect(recorder.stop()).rejects.toThrow(NoActiveRecordingError);
+        await expect(recorder.stop()).rejects.toThrow(NoActiveRecordingException);
 
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
         expect(pipeline.enqueueEncounter).not.toHaveBeenCalled();
@@ -157,7 +157,7 @@ describe('EncounterRecorder', () => {
     });
 
     it('pause without a recording throws', async () => {
-        await expect(recorder.pause()).rejects.toThrow(NoActiveRecordingError);
+        await expect(recorder.pause()).rejects.toThrow(NoActiveRecordingException);
     });
 
     it('cleanup resets the flag', async () => {

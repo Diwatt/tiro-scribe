@@ -15,8 +15,8 @@ import { SecureRecorder } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
-import { RecordingPermissionError } from '@/Exception/RecordingPermissionError';
-import { RecordingTooShortError } from '@/Exception/RecordingTooShortError';
+import { RecordingPermissionException } from '@/Exception/RecordingPermissionException';
+import { RecordingTooShortException } from '@/Exception/RecordingTooShortException';
 import { Timer } from '@/Util/Timer';
 
 type SecureRecorderFactory = (sessionId: string) => SecureRecorder;
@@ -102,7 +102,7 @@ export class VoiceCalibrationRecorder {
             return;
         }
 
-        throw new RecordingPermissionError('Microphone permission is required for voice calibration capture.');
+        throw new RecordingPermissionException('Microphone permission is required for voice calibration capture.');
     }
 
     /** Reads the decrypted chunks into the buffer, normalizing int16 to float;
@@ -187,7 +187,7 @@ export class VoiceCalibrationRecorder {
                 return new Float32Array(expectedSamples);
             }
 
-            throw new RecordingTooShortError(expectedSamples, writtenSamples);
+            throw new RecordingTooShortException(expectedSamples, writtenSamples);
         }
 
         return buffer.subarray(0, writtenSamples);

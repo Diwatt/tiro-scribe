@@ -1,4 +1,4 @@
-import { VectorLengthMismatchError } from '@/Exception';
+import { VectorLengthMismatchException } from '@/Exception';
 
 /**
  * VectorMath - the shared linear algebra over plain number vectors: the
@@ -9,11 +9,11 @@ import { VectorLengthMismatchError } from '@/Exception';
 export class VectorMath {
     /** The scale-invariant cosine of two vectors: 1 for the same direction,
      * 0 when either vector is the zero vector.
-     * @throws VectorLengthMismatchError when the two vectors differ in dimension
+     * @throws VectorLengthMismatchException when the two vectors differ in dimension
      */
     public static cosineOf(left: readonly number[], right: readonly number[]): number {
         if (left.length !== right.length) {
-            throw new VectorLengthMismatchError(`Vector length mismatch: ${left.length} vs ${right.length}`);
+            throw new VectorLengthMismatchException(`Vector length mismatch: ${left.length} vs ${right.length}`);
         }
 
         let dotProduct = 0;
