@@ -1,22 +1,34 @@
 import type { DeviceStateReader } from '@/Pipeline';
-import { DeviceState, type ThermalStatus } from '@/Pipeline';
+import { DeviceState, type ThermalStatus, ThermalStatusMapper } from '@/Pipeline';
+
+/** A cooling wait the simulation holds until the thermal status drops
+ * strictly colder than the status the wait armed on. */
+interface PendingCoolingWait {
+    fromStatus: ThermalStatus;
+    release: () => void;
+}
 
 /**
  * Test double over the real {@link DeviceStateReader}: overrides thermal status, battery level and charger state
  * on demand, and reads everything else from the phone. Plugging the simulated charger releases pending
- * `whenCharging()` waits like the real event would.
+ * `whenCharging()` waits like the real event would, and a simulated thermal status strictly colder than a
+ * pending `whenCooled()` one releases it like the native drop event would.
  */
 export class FakeDeviceStateReader implements DeviceStateReader {
     private batteryLevelOverride: number | null = null;
     private isChargerPluggedOverride = false;
     private isChargerUnpluggedOverride = false;
     private pendingChargingWaits: Array<() => void> = [];
+    private pendingCoolingWaits: PendingCoolingWait[] = [];
     private thermalStatusOverride: ThermalStatus | null = null;
 
     public constructor(private readonly realReader: DeviceStateReader) {}
 
+    /** Simulates the thermal status: a status strictly colder than a pending
+     * cooling wait releases it, like the native level event would. */
     public simulateThermalStatus(status: ThermalStatus): void {
         this.thermalStatusOverride = status;
+        this.releaseCoolingWaitsBelow(status);
     }
 
     public simulateBatteryLevel(level: number): void {
@@ -38,13 +50,14 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         this.releaseChargingWaits();
     }
 
-    /** Back to real readings; pending charging waits are released so nothing hangs. */
+    /** Back to real readings; pending charging and cooling waits are released so nothing hangs. */
     public clearSimulation(): void {
         this.thermalStatusOverride = null;
         this.batteryLevelOverride = null;
         this.isChargerPluggedOverride = false;
         this.isChargerUnpluggedOverride = false;
         this.releaseChargingWaits();
+        this.releaseCoolingWaitsBelow(null);
     }
 
     public async read(): Promise<DeviceState> {
@@ -76,11 +89,46 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         });
     }
 
+    /** Resolves when the simulated thermal status drops strictly colder than
+     * fromStatus, delegating to the real reader outside a thermal simulation. */
+    public whenCooled(fromStatus: ThermalStatus, signal?: AbortSignal): Promise<void> {
+        if (this.thermalStatusOverride === null) {
+            return this.realReader.whenCooled(fromStatus, signal);
+        }
+        if (ThermalStatusMapper.isColderThan(this.thermalStatusOverride, fromStatus)) {
+            return Promise.resolve();
+        }
+
+        return new Promise<void>((resolve) => {
+            const wait: PendingCoolingWait = { fromStatus, release: resolve };
+            this.pendingCoolingWaits.push(wait);
+            signal?.addEventListener(
+                'abort',
+                () => {
+                    this.pendingCoolingWaits = this.pendingCoolingWaits.filter((pending) => pending !== wait);
+                },
+                { once: true },
+            );
+        });
+    }
+
     private releaseChargingWaits(): void {
         const waits = this.pendingChargingWaits;
         this.pendingChargingWaits = [];
         for (const release of waits) {
             release();
+        }
+    }
+
+    /** Releases every pending cooling wait the given status cools past - null
+     * releases all of them (the simulation ended, nothing may hang). */
+    private releaseCoolingWaitsBelow(status: ThermalStatus | null): void {
+        const released = this.pendingCoolingWaits.filter(
+            (wait) => status === null || ThermalStatusMapper.isColderThan(status, wait.fromStatus),
+        );
+        this.pendingCoolingWaits = this.pendingCoolingWaits.filter((wait) => !released.includes(wait));
+        for (const wait of released) {
+            wait.release();
         }
     }
 }

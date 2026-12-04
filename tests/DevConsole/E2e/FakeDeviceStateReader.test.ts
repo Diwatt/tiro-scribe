@@ -4,6 +4,7 @@ import { DeviceState, ThermalStatus } from '@/Pipeline';
 
 class RealReaderStandIn implements DeviceStateReader {
     public nbChargingWaits = 0;
+    public nbCoolingWaits = 0;
 
     public async read(): Promise<DeviceState> {
         return new DeviceState(ThermalStatus.Nominal, 0.5, false, false, false, false, 0.8, null);
@@ -11,6 +12,10 @@ class RealReaderStandIn implements DeviceStateReader {
 
     public async whenCharging(): Promise<void> {
         this.nbChargingWaits += 1;
+    }
+
+    public async whenCooled(): Promise<void> {
+        this.nbCoolingWaits += 1;
     }
 }
 
@@ -21,6 +26,8 @@ class PluggedRealReader implements DeviceStateReader {
     }
 
     public async whenCharging(): Promise<void> {}
+
+    public async whenCooled(): Promise<void> {}
 }
 
 const isSettled = async (promise: Promise<void>): Promise<boolean> => {
@@ -116,6 +123,58 @@ describe(FakeDeviceStateReader, () => {
         expect(realReader.nbChargingWaits).toBe(0);
 
         fake.clearSimulation();
+    });
+
+    it('whenCooled delegates to the real reader outside a thermal simulation', async () => {
+        const realReader = new RealReaderStandIn();
+
+        await new FakeDeviceStateReader(realReader).whenCooled(ThermalStatus.Severe);
+
+        expect(realReader.nbCoolingWaits).toBe(1);
+    });
+
+    it('whenCooled resolves at once when the simulated status is already colder', async () => {
+        const realReader = new RealReaderStandIn();
+        const fake = new FakeDeviceStateReader(realReader);
+        fake.simulateThermalStatus(ThermalStatus.Light);
+
+        await fake.whenCooled(ThermalStatus.Severe);
+
+        expect(realReader.nbCoolingWaits).toBe(0);
+    });
+
+    it('whenCooled stays pending until the simulated status drops strictly colder', async () => {
+        const fake = new FakeDeviceStateReader(new RealReaderStandIn());
+        fake.simulateThermalStatus(ThermalStatus.Severe);
+        const wait = fake.whenCooled(ThermalStatus.Severe);
+
+        // a same-level reading is not a drop
+        fake.simulateThermalStatus(ThermalStatus.Severe);
+        expect(await isSettled(wait)).toBe(false);
+
+        fake.simulateThermalStatus(ThermalStatus.Light);
+        await expect(wait).resolves.toBeUndefined();
+    });
+
+    it('whenCooled ignores a simulated warming-up', async () => {
+        const fake = new FakeDeviceStateReader(new RealReaderStandIn());
+        fake.simulateThermalStatus(ThermalStatus.Light);
+        const wait = fake.whenCooled(ThermalStatus.Light);
+
+        fake.simulateThermalStatus(ThermalStatus.Moderate);
+        expect(await isSettled(wait)).toBe(false);
+
+        fake.clearSimulation();
+    });
+
+    it('clearSimulation releases pending cooling waits so nothing hangs', async () => {
+        const fake = new FakeDeviceStateReader(new RealReaderStandIn());
+        fake.simulateThermalStatus(ThermalStatus.Critical);
+        const wait = fake.whenCooled(ThermalStatus.Critical);
+
+        fake.clearSimulation();
+
+        await expect(wait).resolves.toBeUndefined();
     });
 
     it('simulateChargerUnplugged reports on-battery even when the real charger is plugged', async () => {

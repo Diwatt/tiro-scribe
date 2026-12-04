@@ -6,17 +6,19 @@ import type { Clock } from '../Clock';
 import type { DeviceState } from '../DeviceState/DeviceState';
 import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';
 import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
+import { ThermalStatus } from '../DeviceState/ThermalStatus';
 import { ActivityWait } from '../Orchestration/ActivityWait';
 import { FinishedJob } from '../Orchestration/FinishedJob';
 import { PipelineActivity } from '../Orchestration/PipelineActivity';
 import { SystemClock } from '../SystemClock';
-import { WaitReason, JobAdmission } from './Data/JobAdmission';
+import { CoolingDelayEstimator } from './CoolingDelayEstimator';
+import { CoolingWakeSource } from './Data/CoolingWakeSource';
+import { JobAdmission, WaitReason } from './Data/JobAdmission';
+import type { JobResult } from './Data/JobResult';
 import type { PaceDecision } from './Data/PaceDecision';
 import { ResumeCondition } from './Data/ResumeCondition';
 import type { StepRequirements } from './Data/StepRequirements';
-import type { JobResult } from './Data/JobResult';
 import { WaitPlan } from './Data/WaitPlan';
-import { CoolingDelayEstimator } from './CoolingDelayEstimator';
 import { JobResourcePreparer } from './JobResourcePreparer';
 import { PacePolicy } from './PacePolicy';
 import { ThrottleState } from './ThrottleState';
@@ -32,13 +34,14 @@ import { ThrottleState } from './ThrottleState';
  * preparer to ready the models and the compute target. ThrottleState carries
  * the lifecycle: at most one job in flight, a monotonic cooldown deadline
  * that only its remaining part makes pay, and a cooling probe a cooling wait
- * arms and the next request settles once. The worker knows this class only.
+ * arms and the next request consumes once. The worker knows this class only.
  */
 export class Throttle {
     /** The re-check delay of a wait no event resolves: the session end, the
      * power saver lifting. */
     private static readonly STATE_CHANGE_RETRY_DELAY_MS = 30000;
 
+    private coolingWokenBy: CoolingWakeSource | null = null;
     private state = ThrottleState.idle();
 
     public constructor(
@@ -59,9 +62,10 @@ export class Throttle {
         const deviceState = await this.deviceStateReader.read();
         this.activity.setLastDeviceState(deviceState);
         const decision = this.pacePolicy.determinePace(deviceState, mode);
-        this.settleCoolingProbeOf(decision);
+        this.consumeCoolingProbeOf(decision);
         // a Now demand skips the duty cycle, the pending cooldown included
-        const remainingCooldownMs = mode === ExecutionMode.Now ? 0 : this.state.getRemainingCooldownMs(this.clock.now());
+        const remainingCooldownMs =
+            mode === ExecutionMode.Now ? 0 : this.state.getRemainingCooldownMs(this.clock.now());
         const answer = await this.admitOrWaitFor(requirements, decision, deviceState, remainingCooldownMs);
         this.logger.debug('[Throttle] job asked', {
             thermalStatus: deviceState.thermalStatus,
@@ -119,7 +123,11 @@ export class Throttle {
     /** Admits the job: the state holds the admission while the preparer
      * readies the models, and only a granted preparer marks the job
      * running. A preparer that waits or fails leaves no phantom job. */
-    private async admit(requirements: StepRequirements, decision: PaceDecision, deviceState: DeviceState): Promise<JobAdmission> {
+    private async admit(
+        requirements: StepRequirements,
+        decision: PaceDecision,
+        deviceState: DeviceState,
+    ): Promise<JobAdmission> {
         this.state = this.state.withPreparationStarted();
         let answer: JobAdmission;
         try {
@@ -154,20 +162,23 @@ export class Throttle {
             return JobAdmission.refused(decision.getRefusedReason());
         }
         if (decision.isWaiting()) {
-            return this.answerWaiting(this.getWaitPlanOf(decision));
+            return this.answerWaiting(this.getWaitPlanOf(decision, deviceState));
         }
         if (remainingCooldownMs > 0) {
-            return this.answerWaiting(WaitPlan.forDelay(WaitReason.CooldownPause, null, remainingCooldownMs, this.clock));
+            return this.answerWaiting(
+                WaitPlan.forDelay(WaitReason.CooldownPause, null, remainingCooldownMs, this.clock),
+            );
         }
 
         return this.admit(requirements, decision, deviceState);
     }
 
-    /** The cooling probe armed by the previous cooling wait feeds the learned
-     * delay exactly once: a decision still waiting on cooling grew it, any
-     * other result - another condition, a refusal, a grant - means the thermal
-     * reason lifted and shrinks it. The cooldown deadline is kept. */
-    private settleCoolingProbeOf(decision: PaceDecision): void {
+    /** The cooling probe armed by the previous cooling wait is consumed once
+     * and feeds the learned delay: a decision still waiting on cooling grew
+     * it, any other result - another condition, a refusal, a grant - means
+     * the thermal reason lifted and shrinks it. The cooldown deadline is
+     * kept. */
+    private consumeCoolingProbeOf(decision: PaceDecision): void {
         if (!this.state.isCoolingProbeArmed()) {
             return;
         }
@@ -180,6 +191,7 @@ export class Throttle {
             this.coolingDelayEstimator.registerCooled();
         }
         this.logger.debug('[Throttle] cooling probe', {
+            wokenBy: this.coolingWokenBy,
             sleptDelayMs,
             isStillStrained,
             nextDelayMs: this.coolingDelayEstimator.getRetryDelayMs(),
@@ -202,21 +214,44 @@ export class Throttle {
     }
 
     /** The single wait plan of a waiting decision: the charger resolves on
-     * the battery event (no planned delay), a cooling wait sleeps the learned
-     * probe and arms its feedback, the session end and the power saver
-     * re-check on the state-change delay. */
-    private getWaitPlanOf(decision: PaceDecision): WaitPlan {
+     * the battery event (no planned delay), a cooling wait races the native
+     * thermal event against the learned probe and arms its feedback, the
+     * session end and the power saver re-check on the state-change delay. */
+    private getWaitPlanOf(decision: PaceDecision, deviceState: DeviceState): WaitPlan {
         const reason = decision.getWaitReason();
         if (decision.resumeWhen === ResumeCondition.ChargerConnected) {
             return WaitPlan.forEvent(reason, ResumeCondition.ChargerConnected, this.deviceStateReader.whenCharging());
         }
         if (decision.resumeWhen === ResumeCondition.DeviceCooled) {
-            this.state = this.state.withCoolingProbeArmed();
-
-            return WaitPlan.forDelay(reason, ResumeCondition.DeviceCooled, this.coolingDelayEstimator.getRetryDelayMs(), this.clock);
+            return this.getCoolingWaitPlanOf(reason, deviceState);
         }
 
         return WaitPlan.forDelay(reason, decision.resumeWhen, Throttle.STATE_CHANGE_RETRY_DELAY_MS, this.clock);
+    }
+
+    /** The cooling wait: the native level event wakes it the moment the
+     * device cools below the status read at this request - except on Nominal,
+     * where no level event can ever come (the headroom alone strained the
+     * pace, an Android-only shape) and the learned probe alone decides. The
+     * wake source is captured for the probe's feedback log. */
+    private getCoolingWaitPlanOf(reason: WaitReason, deviceState: DeviceState): WaitPlan {
+        this.state = this.state.withCoolingProbeArmed();
+        this.coolingWokenBy = null;
+        const probeDelayMs = this.coolingDelayEstimator.getRetryDelayMs();
+        if (deviceState.thermalStatus === ThermalStatus.Nominal) {
+            return WaitPlan.forDelay(reason, ResumeCondition.DeviceCooled, probeDelayMs, this.clock);
+        }
+        const abort = new AbortController();
+        const wokenByEvent = this.deviceStateReader
+            .whenCooled(deviceState.thermalStatus, abort.signal)
+            .then(() => true);
+        const probeExpired = this.clock.sleep(probeDelayMs).then(() => false);
+        const until = Promise.race([wokenByEvent, probeExpired]).then((hasEventWoken) => {
+            this.coolingWokenBy = hasEventWoken ? CoolingWakeSource.ThermalEvent : CoolingWakeSource.ProbeTimeout;
+            abort.abort();
+        });
+
+        return WaitPlan.forEventOrDelay(reason, ResumeCondition.DeviceCooled, probeDelayMs, until);
     }
 
     /** One wait, described once: the overlay's metadata and the answer handed
