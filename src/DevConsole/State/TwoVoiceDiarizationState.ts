@@ -17,31 +17,30 @@ import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Data/SmokeCheck';
 import { TimeRange } from '../Data/TimeRange';
 import { CaptureAssertion } from '../E2e/CaptureAssertion';
 import { BenchmarkException } from '../Exception/BenchmarkException';
+import { EnrollmentRecording } from '../Seed/EnrollmentRecording';
 import { TherapistSeeder } from '../Seed/TherapistSeeder';
 import { TherapistEnrollmentState } from './TherapistEnrollmentState';
 
 /**
  * TwoVoiceDiarizationState - the DevConsole bench of the real two-voice
  * dialogue fixture (podcast_16k.wav: ten minutes of French dialog in a
- * deliberately average room): seeds the therapist from a known solo range,
- * replays the dialogue through the synthetic microphone into a real recording,
- * runs the whole pipeline and reports the attribution facts (speaker split,
- * uncertain turns, attribution wall time). No per-turn ground truth exists for
- * the fixture: the accuracy verdict is a physical iPad session (M4 L167), the
+ * deliberately average room): seeds the therapist from the whole enrollment
+ * file(s) - a close capture, optionally completed by a far one, the session
+ * fixture itself being the default close source - replays the dialogue
+ * through the synthetic microphone into a real recording, runs the whole
+ * pipeline and reports the attribution facts (speaker split, uncertain
+ * turns, attribution wall time). No per-turn ground truth exists for the
+ * fixture: the accuracy verdict is a physical iPad session (M4 L167), the
  * distributions themselves come from SpeakerCalibrationState.
  */
 export class TwoVoiceDiarizationState {
     public static readonly PLAYBACK_SPEED = 10;
     public static readonly DEFAULT_WAV_FILE_NAME = 'podcast_16k.wav';
-    /** The pure-therapist window of the fixture (SPEAKER_00 only in the
-     * pyannote ground truth, 02/12): an enrollment there clears the naming
-     * margin 0.08 (0.1088) where the mixed 97000-118000 window sat at 0.0044. */
-    public static readonly BENCH_ENROLLMENT_START_MS = '472200';
-    public static readonly BENCH_ENROLLMENT_END_MS = '489260';
 
     public readonly state$ = observable(new BenchCheckSnapshot(TwoVoiceDiarizationState.createPendingChecks()));
-    public readonly enrollmentStartMs = observable(TwoVoiceDiarizationState.BENCH_ENROLLMENT_START_MS);
-    public readonly enrollmentEndMs = observable(TwoVoiceDiarizationState.BENCH_ENROLLMENT_END_MS);
+    public readonly enrollmentWavFileName = observable(TwoVoiceDiarizationState.DEFAULT_WAV_FILE_NAME);
+    /** Optional far capture: an empty name enrolls the therapist close-only. */
+    public readonly enrollmentFarWavFileName = observable('');
 
     private latestAttributionWallMs = 0;
 
@@ -59,44 +58,45 @@ export class TwoVoiceDiarizationState {
         return this.state$.isLoading.get();
     }
 
-    public setEnrollmentStartMs(input: string): void {
-        this.enrollmentStartMs.set(input);
+    public setEnrollmentWavFileName(input: string): void {
+        this.enrollmentWavFileName.set(input);
     }
 
-    public setEnrollmentEndMs(input: string): void {
-        this.enrollmentEndMs.set(input);
+    public setEnrollmentFarWavFileName(input: string): void {
+        this.enrollmentFarWavFileName.set(input);
     }
 
     public isFormValid(): boolean {
-        const startMs = Number.parseInt(this.enrollmentStartMs.get(), 10);
-        const endMs = Number.parseInt(this.enrollmentEndMs.get(), 10);
-
-        return Number.isFinite(startMs) && Number.isFinite(endMs) && startMs >= 0 && endMs > startMs;
+        return this.enrollmentWavFileName.get().trim().length > 0;
     }
 
     /** @throws {BenchmarkException} When a bench step fails, after reporting it in the state. */
     public async runWithFormValues(): Promise<void> {
         if (!this.isFormValid()) {
-            throw new BenchmarkException('The enrollment range is invalid: start must be before end', 'INVALID_RANGE');
+            throw new BenchmarkException('The enrollment wav file name is required', 'ENROLLMENT_FILE_REQUIRED');
         }
         await this.run(
             TwoVoiceDiarizationState.getDocumentsPath(TwoVoiceDiarizationState.DEFAULT_WAV_FILE_NAME),
-            new TimeRange(
-                Number.parseInt(this.enrollmentStartMs.get(), 10),
-                Number.parseInt(this.enrollmentEndMs.get(), 10),
-            ),
+            TwoVoiceDiarizationState.getDocumentsPath(this.enrollmentWavFileName.get().trim()),
+            this.enrollmentFarWavFileName.get().trim().length > 0
+                ? TwoVoiceDiarizationState.getDocumentsPath(this.enrollmentFarWavFileName.get().trim())
+                : null,
         );
     }
 
-    public async run(wavPath: string, enrollmentRange: TimeRange): Promise<void> {
+    public async run(
+        sessionWavPath: string,
+        enrollmentWavPath: string,
+        enrollmentFarWavPath: string | null,
+    ): Promise<void> {
         this.state$.set(new BenchCheckSnapshot(TwoVoiceDiarizationState.createPendingChecks(), true));
         // the attribution wall spans the capture AND the whole pipeline: the
         // subscription lives until the report, not until the capture ends
         const attributionUnsubscribe = this.trackAttributionJob();
         try {
-            await this.seedTherapist(wavPath, enrollmentRange);
-            const encounter = await this.captureReplay(wavPath);
-            await this.reportAttribution(encounter, wavPath);
+            await this.seedTherapist(enrollmentWavPath, enrollmentFarWavPath);
+            const encounter = await this.captureReplay(sessionWavPath);
+            await this.reportAttribution(encounter, sessionWavPath);
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
             this.state$.error.set(message);
@@ -141,21 +141,33 @@ export class TwoVoiceDiarizationState {
         );
     }
 
-    private async seedTherapist(wavPath: string, enrollmentRange: TimeRange): Promise<void> {
+    private async seedTherapist(wavPath: string, enrollmentFarWavPath: string | null): Promise<void> {
         this.markRunning(SmokeCheckId.DiarizationEnrollment);
+        const closeRecording = new EnrollmentRecording(wavPath, await this.wholeFileRangeOf(wavPath));
+        const farRecording =
+            enrollmentFarWavPath !== null
+                ? new EnrollmentRecording(enrollmentFarWavPath, await this.wholeFileRangeOf(enrollmentFarWavPath))
+                : null;
         const therapist = await this.therapistSeeder.seedFromRecording(
-            wavPath,
-            enrollmentRange,
+            closeRecording.recordingPath,
+            closeRecording.voiceRange,
             TherapistEnrollmentState.DEV_ACCOUNT,
+            farRecording,
         );
         const reference = await this.therapistEnrollment.findVoiceReference();
         if (reference === null) {
             throw new BenchmarkException('The seeded therapist resolved no voice reference', 'NO_VOICE_REFERENCE');
         }
+        const farSummary = farRecording === null ? 'close only' : `close + far (${farRecording.recordingPath})`;
         this.markPassed(
             SmokeCheckId.DiarizationEnrollment,
-            `therapist ${therapist.getUuid()} seeded from ${enrollmentRange.startMs}-${enrollmentRange.endMs} ms`,
+            `therapist ${therapist.getUuid()} seeded from ${closeRecording.recordingPath} (${closeRecording.voiceRange.endMs} ms), ${farSummary}`,
         );
+    }
+
+    /** The enrollment reads the capture in full: the range spans the file's measured duration. */
+    private async wholeFileRangeOf(wavPath: string): Promise<TimeRange> {
+        return new TimeRange(0, await CaptureAssertion.readFixtureDurationMs(wavPath));
     }
 
     private async captureReplay(wavPath: string): Promise<Encounter> {

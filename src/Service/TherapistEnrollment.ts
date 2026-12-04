@@ -1,7 +1,7 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
-import { Biocode, SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
+import { SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { ProjectionMatrixFactory } from '@/Math/ProjectionMatrixFactory';
 import { TherapistRepository } from '@/Repository';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
@@ -9,9 +9,10 @@ import { MasterKeyVault } from '@/Security/MasterKeyVault';
 /**
  * TherapistEnrollment - resolves the enrolled therapist into the voice
  * reference the diarization pass compares every segment against: their stored
- * raw biocode and the patient rotation rebuilt from their master key at the
- * speaker embedding dimension. The key never leaves this service; only a log
- * fingerprint does. Null when no therapist row exists.
+ * raw captures at the two distances (close on the biocode column, far next to
+ * it - never averaged) and the patient rotation rebuilt from their master key
+ * at the speaker embedding dimension. The key never leaves this service; only
+ * a log fingerprint does. Null when no therapist row exists.
  */
 export class TherapistEnrollment {
     public constructor(
@@ -34,7 +35,7 @@ export class TherapistEnrollment {
         const speakerId = await this.runtime.getModel<SpeakerId>(SpeakerId.CAPABILITY);
         const embeddingDimensions = speakerId.getConfig().embeddingDim;
         if (therapist.getBiocode().length !== embeddingDimensions) {
-            // A biocode persisted by an earlier speaker model (legacy 128-d
+            // A reference persisted by an earlier speaker model (legacy 128-d
             // projections) can never match the current embeddings: the job
             // falls back to unattributed turns and the therapist re-enrolls at
             // the next onboarding instead of crashing speaker-attribution.
@@ -48,15 +49,43 @@ export class TherapistEnrollment {
         }
 
         const patientRotation = this.projectionMatrixFactory.create(masterKey, embeddingDimensions);
-        const biocode = new Biocode(therapist.getBiocode(), 1);
-        const reference = new TherapistVoiceReference(therapist.uuid, biocode, patientRotation);
+        // A far capture carried over from another embedding dimension (or an
+        // empty one) degrades the reference to close-only: naming stays alive.
+        const farVector = this.compatibleFarVectorOf(therapist.getFarVector(), embeddingDimensions);
+        const reference = new TherapistVoiceReference(
+            therapist.uuid,
+            therapist.getBiocode(),
+            farVector,
+            patientRotation,
+        );
 
         this.logger.debug('[TherapistEnrollment] voice reference resolved', {
             therapistUuid: reference.therapistUuid,
+            hasFarVector: reference.hasFarVector(),
             keyFingerprint: TherapistEnrollment.keyFingerprint(masterKey),
         });
 
         return reference;
+    }
+
+    /** The stored far capture when it matches the active embedding dimension,
+     * an empty vector otherwise (the naming then runs on the close reference
+     * alone). */
+    private compatibleFarVectorOf(farVector: number[], embeddingDimensions: number): number[] {
+        if (farVector.length === 0) {
+            return farVector;
+        }
+        if (farVector.length !== embeddingDimensions) {
+            this.logger.debug('[TherapistEnrollment] far reference dropped', {
+                reason: 'another embedding dimension, recalibration required',
+                storedDimensions: farVector.length,
+                expectedDimensions: embeddingDimensions,
+            });
+
+            return [];
+        }
+
+        return farVector;
     }
 
     /** Diagnostic-only deterministic fingerprint (length + rolling hash), no secret material. */

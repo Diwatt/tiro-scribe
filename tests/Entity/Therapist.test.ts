@@ -9,9 +9,20 @@ describe('Therapist (entity)', () => {
         const therapist = new Therapist();
         expect(therapist.getUuid()).toHaveLength(36);
         expect(therapist.getBiocode()).toEqual([]);
+        expect(therapist.getFarVector()).toEqual([]);
         expect(therapist.getDefaultLanguageTag()).toBe('fr');
         expect(therapist.getPasswordHash()).toBe('');
         expect(therapist.getYearsOfExperience()).toBeNull();
+    });
+
+    it('keeps the far capture as its own reference, never merged into the close one', () => {
+        const therapist = new Therapist({ biocode: [0.5, 0.5], farVector: [0.1, 0.2] });
+        expect(therapist.getBiocode()).toEqual([0.5, 0.5]);
+        expect(therapist.getFarVector()).toEqual([0.1, 0.2]);
+
+        therapist.setFarVector([0.3]);
+        expect(therapist.getFarVector()).toEqual([0.3]);
+        expect(therapist.getBiocode()).toEqual([0.5, 0.5]);
     });
 
     it('keeps explicit values over defaults', () => {

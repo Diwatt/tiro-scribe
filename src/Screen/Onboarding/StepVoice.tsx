@@ -2,7 +2,6 @@ import { observer } from '@legendapp/state/react';
 import type React from 'react';
 import { Container } from '@/Core/Container';
 import { VoiceStepScreen } from '@/Screen/Start/VoiceStepScreen';
-import { CalibrationStatus } from '@/State/Onboarding/CalibrationStatus';
 import { OnboardingState } from '@/State/Onboarding/OnboardingState';
 import { NotificationPermissionCard } from './NotificationPermissionCard';
 
@@ -18,13 +17,12 @@ export const StepVoice = observer(function StepVoice({ step, total }: Props): Re
     const notificationPermission = onboarding.notificationPermission;
     const status = voice.getCalibrationStatus();
     // the notification card waits for the microphone answer and steps aside
-    // while the calibration runs - the system dialog would sit over the recording
+    // while the microphone flow is active - the system dialog would sit over
+    // the recording
     const isNotificationCardVisible =
         notificationPermission.isEligible &&
         !notificationPermission.hasAnswered.get() &&
-        status !== CalibrationStatus.NeedsPermission &&
-        status !== CalibrationStatus.Recording &&
-        status !== CalibrationStatus.Processing;
+        !voice.isMicrophoneFlowActive();
 
     return (
         <VoiceStepScreen
@@ -32,7 +30,14 @@ export const StepVoice = observer(function StepVoice({ step, total }: Props): Re
             total={total}
             status={status}
             error={voice.error.get()}
-            onStart={() => voice.calibrateVoice(onboarding.getPendingTherapist())}
+            onStart={() => {
+                const therapist = onboarding.getPendingTherapist();
+                if (voice.isAwaitingFarCapture.get()) {
+                    void voice.captureFarVoice(therapist);
+                    return;
+                }
+                void voice.calibrateVoice(therapist);
+            }}
             onGrantPermission={() => voice.requestPermission()}
             onBack={() => onboarding.reset()}
         >

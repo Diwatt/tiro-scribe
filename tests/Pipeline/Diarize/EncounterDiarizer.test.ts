@@ -15,7 +15,7 @@
  */
 
 import type { AppLogger } from '@/Core/AppLogger';
-import { Biocode, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
+import { TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter, ProjectionMatrixFactory } from '@/Math';
@@ -24,6 +24,7 @@ import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
 import { TimedText } from '@/InferenceModel/Asr';
 import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/DiarizationPolicy';
 import { EncounterDiarizer } from '../../../src/Pipeline/Diarize/EncounterDiarizer';
+import { VoiceRecognizer } from '../../../src/Pipeline/Diarize/VoiceRecognizer';
 import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
 import { VoiceLabel } from '../../../src/Pipeline/Diarize/VoiceLabel';
 
@@ -114,7 +115,7 @@ const makeDiarizer = (specs: FrameSpec[], embedder = makeEmbedder()): {
     jest.spyOn(SecureRecorder, 'openDecryptedStream').mockResolvedValue(reader as unknown as DecryptedStreamReader);
 
     const inputSource = new RecordingCutter(vad as never, new PcmSampleConverter(), AudioCutterPolicy.createForDiarization());
-    const diarizer = new EncounterDiarizer(inputSource, embedder as never, mockLogger);
+    const diarizer = new EncounterDiarizer(new VoiceRecognizer(inputSource, embedder as never, mockLogger), mockLogger);
 
     return { diarizer, vad, embedder, reader };
 };
@@ -126,10 +127,10 @@ const mockLogger = {
     warn: jest.fn(),
 } as unknown as AppLogger;
 
-const makeVoiceReference = (): TherapistVoiceReference => {
+const makeVoiceReference = (farVector: number[] = []): TherapistVoiceReference => {
     const rotation = new ProjectionMatrixFactory(new Cryptography(), 'diarization-test').create('test-master-key', 4);
 
-    return new TherapistVoiceReference('therapist-uuid-1', new Biocode(THERAPIST_RAW, 1), rotation);
+    return new TherapistVoiceReference('therapist-uuid-1', THERAPIST_RAW, farVector, rotation);
 };
 
 describe('EncounterDiarizer', () => {
@@ -306,7 +307,7 @@ describe('EncounterDiarizer', () => {
         );
 
         const namingCalls = (mockLogger.debug as jest.Mock).mock.calls.filter(
-            (call) => call[0] === '[EncounterDiarizer] centroid naming',
+            (call) => call[0] === '[VoiceRecognizer] centroid naming',
         );
         const payload = namingCalls[namingCalls.length - 1]?.[1] as {
             bestSim: number;
@@ -340,7 +341,7 @@ describe('EncounterDiarizer', () => {
         );
 
         const namingCalls = (mockLogger.debug as jest.Mock).mock.calls.filter(
-            (call) => call[0] === '[EncounterDiarizer] centroid naming',
+            (call) => call[0] === '[VoiceRecognizer] centroid naming',
         );
         const payload = namingCalls[namingCalls.length - 1]?.[1] as {
             bestSim: number;
@@ -349,5 +350,39 @@ describe('EncounterDiarizer', () => {
         };
         expect(payload.decision).toBe('rejected-floor');
         expect(payload.bestSim).toBeLessThanOrEqual(payload.floor);
+    });
+
+    it('logs the winning reference per centroid on a bimodal reference (the mixed case never names)', async () => {
+        // far capture along the patient direction: each voice matches its own
+        // reference at ~1.0, the margin collapses and doubt stays patient
+        const specs = [
+            ...silence(20),
+            ...voiced(55, PATIENT_AMPLITUDE),
+            ...silence(20),
+            ...voiced(55, THERAPIST_AMPLITUDE),
+            ...silence(5),
+        ];
+        const { diarizer } = makeDiarizer(specs);
+
+        await diarizer.attributeSpeakers(
+            [new TimedText(1000, 2000, 'premiere voix'), new TimedText(3500, 4800, 'seconde voix')],
+            '/fixtures/bimodal.dat',
+            makeVoiceReference(PATIENT_RAW),
+        );
+
+        const namingCalls = (mockLogger.debug as jest.Mock).mock.calls.filter(
+            (call) => call[0] === '[VoiceRecognizer] centroid naming',
+        );
+        const payload = namingCalls[namingCalls.length - 1]?.[1] as {
+            bestSim: number;
+            margin: number;
+            references: string[];
+            decision: string;
+        };
+        expect(payload.bestSim).toBeGreaterThan(0.99);
+        expect(payload.references).toHaveLength(2);
+        expect(new Set(payload.references)).toEqual(new Set(['close', 'far']));
+        expect(payload.margin).toBeLessThan(POLICY.therapistNamingMargin);
+        expect(payload.decision).toBe('rejected-margin');
     });
 });

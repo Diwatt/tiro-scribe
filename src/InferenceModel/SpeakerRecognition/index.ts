@@ -1,9 +1,11 @@
 export { Biocode } from './Biocode';
 export { CalibrationSampleQuality } from './CalibrationSampleQuality';
+export { ReferenceDistance } from './ReferenceDistance';
 export { SpeakerId } from './SpeakerId';
 export { SpeakerIdConfig } from './SpeakerIdConfig';
 export { SpeakerMelSpectrogramExtractor } from './SpeakerMelSpectrogramExtractor';
 export { SpeakerVector } from './SpeakerVector';
 export { SpeakerVectorExtractor } from './SpeakerVectorExtractor';
+export { TherapistSimilarity } from './TherapistSimilarity';
 export { TherapistVoiceReference } from './TherapistVoiceReference';
 export { VoiceCalibrator } from './VoiceCalibrator';

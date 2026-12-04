@@ -78,14 +78,14 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
             />
 
             <TwoVoiceDiarizationCard
-                enrollmentStartMs={twoVoiceDiarization.enrollmentStartMs.get()}
-                enrollmentEndMs={twoVoiceDiarization.enrollmentEndMs.get()}
+                enrollmentWavFileName={twoVoiceDiarization.enrollmentWavFileName.get()}
+                enrollmentFarWavFileName={twoVoiceDiarization.enrollmentFarWavFileName.get()}
                 isLoading={twoVoiceSnapshot.isLoading}
                 checks={twoVoiceSnapshot.checks}
                 verdict={twoVoiceSnapshot.getVerdict()}
                 error={twoVoiceSnapshot.error}
-                onEnrollmentStartChange={(input) => twoVoiceDiarization.setEnrollmentStartMs(input)}
-                onEnrollmentEndChange={(input) => twoVoiceDiarization.setEnrollmentEndMs(input)}
+                onEnrollmentWavFileNameChange={(input) => twoVoiceDiarization.setEnrollmentWavFileName(input)}
+                onEnrollmentFarWavFileNameChange={(input) => twoVoiceDiarization.setEnrollmentFarWavFileName(input)}
                 onRun={() => {
                     twoVoiceDiarization.runWithFormValues().catch(() => undefined);
                 }}

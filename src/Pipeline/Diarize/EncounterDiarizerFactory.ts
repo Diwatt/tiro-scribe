@@ -7,14 +7,17 @@ import { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
 import { RecordingCutter } from '../Cut/RecordingCutter';
 import type { ReservedModels } from '../ModelLoading/ReservedModels';
 import { EncounterDiarizer } from './EncounterDiarizer';
+import { VoiceRecognizer } from './VoiceRecognizer';
 
 /**
  * EncounterDiarizerFactory - wires the reserved models of a granted job into
  * an EncounterDiarizer: the vad capability drives a RecordingCutter with the
  * diarization policy (short single-voice phrases,
  * AudioCutterPolicy.createForDiarization() - decoupled from the ASR input
- * segment) and the speaker vector extractor embeds every phrase. The models
- * come from the job's reservation, never from a second load.
+ * segment), the VoiceRecognizer embeds every phrase and names the session's
+ * voices against the enrolled therapist, and the diarizer attributes the
+ * text jobs. The models come from the job's reservation, never from a
+ * second load.
  */
 export class EncounterDiarizerFactory {
     public constructor(
@@ -25,8 +28,9 @@ export class EncounterDiarizerFactory {
     public async create(models: ReservedModels): Promise<EncounterDiarizer> {
         const vad = models.get<Vad>(Vad.CAPABILITY);
         const inputSource = new RecordingCutter(vad, this.sampleConverter, AudioCutterPolicy.createForDiarization());
+        const voiceRecognizer = new VoiceRecognizer(inputSource, Container.get(SpeakerVectorExtractor), this.logger);
 
-        return new EncounterDiarizer(inputSource, Container.get(SpeakerVectorExtractor), this.logger);
+        return new EncounterDiarizer(voiceRecognizer, this.logger);
     }
 }
 
