@@ -13,7 +13,8 @@ jest.mock('react-native', () => ({
     },
 }));
 
-import { NotificationPermission, NotificationPermissionAnswer } from '@/Service/NotificationPermission';
+import { NativeNotificationPermissionRequester } from '@/Service/NativeNotificationPermissionRequester';
+import { NotificationPermissionAnswer } from '@/Service/NotificationPermissionAnswer';
 import type { NativeBackgroundExecution } from 'background-execution';
 
 let mockPlatformOs = 'android';
@@ -23,7 +24,7 @@ const mockNativeModule = {
     requestNotificationPermission: () => mockRequestPermission(),
 } as unknown as NativeBackgroundExecution;
 
-describe('NotificationPermission', () => {
+describe('NativeNotificationPermissionRequester', () => {
     beforeEach(() => {
         mockPlatformOs = 'android';
         mockPlatformVersion = 33;
@@ -32,27 +33,27 @@ describe('NotificationPermission', () => {
 
     it('is eligible on Android 13 and newer', () => {
         mockPlatformVersion = 33;
-        expect(new NotificationPermission(mockNativeModule).isEligible).toBe(true);
+        expect(new NativeNotificationPermissionRequester(mockNativeModule).isEligible).toBe(true);
 
         mockPlatformVersion = 36;
-        expect(new NotificationPermission(mockNativeModule).isEligible).toBe(true);
+        expect(new NativeNotificationPermissionRequester(mockNativeModule).isEligible).toBe(true);
     });
 
     it('is not eligible on Android 12', () => {
         mockPlatformVersion = 32;
-        expect(new NotificationPermission(mockNativeModule).isEligible).toBe(false);
+        expect(new NativeNotificationPermissionRequester(mockNativeModule).isEligible).toBe(false);
     });
 
     it('is not eligible on iOS', () => {
         mockPlatformOs = 'ios';
         mockPlatformVersion = 26;
-        expect(new NotificationPermission(mockNativeModule).isEligible).toBe(false);
+        expect(new NativeNotificationPermissionRequester(mockNativeModule).isEligible).toBe(false);
     });
 
     it('requests POST_NOTIFICATIONS and answers granted on Android 13+', async () => {
         mockRequestPermission.mockResolvedValue({ granted: true });
 
-        const answer = await new NotificationPermission(mockNativeModule).request();
+        const answer = await new NativeNotificationPermissionRequester(mockNativeModule).request();
 
         expect(mockRequestPermission).toHaveBeenCalledTimes(1);
         expect(answer).toBe(NotificationPermissionAnswer.Granted);
@@ -61,7 +62,7 @@ describe('NotificationPermission', () => {
     it('answers a refused dialog', async () => {
         mockRequestPermission.mockResolvedValue({ granted: false });
 
-        const answer = await new NotificationPermission(mockNativeModule).request();
+        const answer = await new NativeNotificationPermissionRequester(mockNativeModule).request();
 
         expect(answer).toBe(NotificationPermissionAnswer.Refused);
     });
@@ -69,7 +70,7 @@ describe('NotificationPermission', () => {
     it('answers never-ask-again as refused', async () => {
         mockRequestPermission.mockResolvedValue({ granted: false, status: 'never_ask_again' });
 
-        const answer = await new NotificationPermission(mockNativeModule).request();
+        const answer = await new NativeNotificationPermissionRequester(mockNativeModule).request();
 
         expect(answer).toBe(NotificationPermissionAnswer.Refused);
     });
@@ -77,7 +78,7 @@ describe('NotificationPermission', () => {
     it('never opens the dialog on Android 12', async () => {
         mockPlatformVersion = 32;
 
-        const answer = await new NotificationPermission(mockNativeModule).request();
+        const answer = await new NativeNotificationPermissionRequester(mockNativeModule).request();
 
         expect(mockRequestPermission).not.toHaveBeenCalled();
         expect(answer).toBe(NotificationPermissionAnswer.Refused);
@@ -87,7 +88,7 @@ describe('NotificationPermission', () => {
         mockPlatformOs = 'ios';
         mockPlatformVersion = 26;
 
-        const answer = await new NotificationPermission(mockNativeModule).request();
+        const answer = await new NativeNotificationPermissionRequester(mockNativeModule).request();
 
         expect(mockRequestPermission).not.toHaveBeenCalled();
         expect(answer).toBe(NotificationPermissionAnswer.Refused);

@@ -3,8 +3,8 @@
  */
 
 export { Cryptography } from './Cryptography';
-export { DatabaseKeyEncryption, type DatabaseKeyfileCreateInput } from './DatabaseKeyEncryption';
-export { DatabaseKeyfile, type DatabaseKeyfileContent } from './DatabaseKeyfile';
+export { DatabaseKeyCipher, type DatabaseKeyfileCreateInput } from './DatabaseKeyCipher';
+export { type DatabaseKeyfileContent, DatabaseKeyfileStore } from './DatabaseKeyfileStore';
 export {
     type CompatibilityMatrix,
     DeviceCompatibilityGate,
@@ -13,6 +13,6 @@ export {
 export { HardwareGuard } from './HardwareGuard';
 export { MasterKeyVault } from './MasterKeyVault';
 export { RecoveryCode } from './RecoveryCode';
-export { RecoveryKit } from './RecoveryKit';
+export { RecoveryKitExporter } from './RecoveryKitExporter';
 export type { CreateTherapistInput, CreateTherapistResult } from './TherapistAccount';
 export { TherapistAccount } from './TherapistAccount';

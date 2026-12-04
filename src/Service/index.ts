@@ -3,5 +3,7 @@
 
 export { VoiceCalibrator } from '../InferenceModel/SpeakerRecognition/VoiceCalibrator';
 export { EncounterRecorder } from './EncounterRecorder';
-export { NotificationPermission, NotificationPermissionAnswer } from './NotificationPermission';
-export { TherapistEnrollment } from './TherapistEnrollment';
+export { NativeNotificationPermissionRequester } from './NativeNotificationPermissionRequester';
+export { NotificationPermissionAnswer } from './NotificationPermissionAnswer';
+export type { NotificationPermissionRequester } from './NotificationPermissionRequester';
+export { TherapistVoiceResolver } from './TherapistVoiceResolver';

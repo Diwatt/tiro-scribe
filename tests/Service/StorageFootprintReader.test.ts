@@ -33,16 +33,16 @@ import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { Encounter } from '@/Entity';
 import type { ModelArtifactStorage } from '@/InferenceModel/Installation/ModelArtifactStorage';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import { StorageUsage } from '@/Service/StorageUsage';
+import { StorageFootprintReader } from '@/Service/StorageFootprintReader';
 
-const makeStorageUsage = (encounters: Encounter[]): StorageUsage =>
-    new StorageUsage(
+const makeStorageFootprintReader = (encounters: Encounter[]): StorageFootprintReader =>
+    new StorageFootprintReader(
         { listAll: jest.fn().mockResolvedValue(encounters) } as unknown as EncounterRepository,
         { getTotalSize: jest.fn(() => 500_000) } as unknown as ModelArtifactStorage,
         { databaseName: 'tiro-scribe.sqlite' } as AppConfig,
     );
 
-describe('StorageUsage.measure', () => {
+describe('StorageFootprintReader.measure', () => {
     beforeEach(() => {
         mockFileSizes.clear();
     });
@@ -55,7 +55,7 @@ describe('StorageUsage.measure', () => {
             new Encounter({ encryptedAudioPaths: ['file:///documents/b.dat'] }),
         ];
 
-        const storageFootprint = await makeStorageUsage(encounters).measure();
+        const storageFootprint = await makeStorageFootprintReader(encounters).measure();
 
         expect(storageFootprint.audioBytes).toBe(1_000);
         expect(storageFootprint.databaseBytes).toBe(2_000);
@@ -66,7 +66,7 @@ describe('StorageUsage.measure', () => {
     it('weighs an already shredded recording as 0', async () => {
         const encounters = [new Encounter({ encryptedAudioPaths: ['/documents/shredded.dat'] })];
 
-        const storageFootprint = await makeStorageUsage(encounters).measure();
+        const storageFootprint = await makeStorageFootprintReader(encounters).measure();
 
         expect(storageFootprint.audioBytes).toBe(0);
     });

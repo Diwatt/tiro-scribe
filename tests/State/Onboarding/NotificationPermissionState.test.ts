@@ -1,4 +1,4 @@
-import { NotificationPermission } from '@/Service/NotificationPermission';
+import { NativeNotificationPermissionRequester } from '@/Service/NativeNotificationPermissionRequester';
 import { NotificationPermissionAnswer } from '@/Service/NotificationPermissionAnswer';
 import { NotificationPermissionState } from '@/State/Onboarding/NotificationPermissionState';
 
@@ -7,7 +7,7 @@ describe('NotificationPermissionState', () => {
 
     const makePermission = (isEligible: boolean) => {
         const request = jest.fn(async () => NotificationPermissionAnswer.Refused);
-        const permission = { isEligible, request } as unknown as NotificationPermission;
+        const permission = { isEligible, request } as unknown as NativeNotificationPermissionRequester;
 
         return { permission, request };
     };

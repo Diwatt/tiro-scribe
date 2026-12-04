@@ -10,7 +10,7 @@ import {
 } from '@/InferenceModel/SpeakerRecognition';
 import { DiarizationPolicy } from '@/Pipeline/Diarize/DiarizationPolicy';
 import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
-import { TherapistEnrollment } from '@/Service/TherapistEnrollment';
+import { TherapistVoiceResolver } from '@/Service/TherapistVoiceResolver';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
 import { BenchCheckSnapshot } from '../Data/BenchCheckSnapshot';
 import { SimilarityCell } from '../Data/SimilarityCell';
@@ -45,7 +45,7 @@ export class SpeakerCalibrationState {
     public constructor(
         private readonly logger: AppLogger,
         private readonly therapistSeeder: TherapistSeeder,
-        private readonly therapistEnrollment: TherapistEnrollment,
+        private readonly therapistVoiceResolver: TherapistVoiceResolver,
         private readonly audioFileDecoder: AudioFileDecoder,
         private readonly speakerVectorExtractor: SpeakerVectorExtractor,
     ) {}
@@ -148,7 +148,7 @@ export class SpeakerCalibrationState {
             therapistRange,
             TherapistEnrollmentState.DEV_ACCOUNT,
         );
-        const reference = await this.therapistEnrollment.findVoiceReference();
+        const reference = await this.therapistVoiceResolver.findVoiceReference();
         if (reference === null) {
             throw new BenchmarkException(
                 `The seeded therapist ${therapist.getUuid()} resolved no voice reference`,
@@ -325,7 +325,7 @@ Container.register(
         new SpeakerCalibrationState(
             Container.get(AppLogger),
             Container.get(TherapistSeeder),
-            Container.get(TherapistEnrollment),
+            Container.get(TherapistVoiceResolver),
             Container.get(AudioFileDecoder),
             Container.get(SpeakerVectorExtractor),
         ),

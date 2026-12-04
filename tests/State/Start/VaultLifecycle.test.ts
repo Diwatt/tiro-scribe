@@ -4,7 +4,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { VaultAlreadyPresentException } from '@/Exception';
-import { DatabaseKeyfile } from '@/Security';
+import { DatabaseKeyfileStore } from '@/Security';
 import { VaultFileState, VaultLifecycle } from '@/State/Start/VaultLifecycle';
 
 jest.mock('@/Core/Container', () => ({
@@ -27,7 +27,7 @@ jest.mock('@/Database/SqlCipherConnection', () => ({
 
 describe(VaultLifecycle, () => {
     const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() } as unknown as AppLogger;
-    const mockKeyfile = { exists: jest.fn(), delete: jest.fn() } as unknown as DatabaseKeyfile;
+    const mockKeyfile = { exists: jest.fn(), delete: jest.fn() } as unknown as DatabaseKeyfileStore;
     const mockAppConfig = { databaseName: 'tiro-scribe.sqlite' } as AppConfig;
 
     const createLifecycle = (): VaultLifecycle => new VaultLifecycle(mockKeyfile, mockAppConfig, mockLogger);

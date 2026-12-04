@@ -24,7 +24,7 @@ import { PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
 import { Localization } from '@/Localization';
-import type { DiskSpace } from '@/Service/DiskSpace';
+import type { DiskSpaceReader } from '@/Service/DiskSpaceReader';
 import { HomeState } from '@/State/HomeState';
 import { createTestOrm } from '../helpers/mikroOrm';
 
@@ -96,7 +96,7 @@ describe('HomeState', () => {
             encounterRepository,
             new EncounterScreenDisplay(new Localization()),
             lifecycle,
-            { getAvailableBytes: availableBytes } as unknown as DiskSpace,
+            { getAvailableBytes: availableBytes } as unknown as DiskSpaceReader,
         );
     };
 

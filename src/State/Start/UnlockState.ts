@@ -15,7 +15,7 @@ import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { ENTITY_CLASSES } from '@/Entity';
 import { Localization } from '@/Localization';
-import { DatabaseKeyEncryption, DatabaseKeyfile, type DatabaseKeyfileContent } from '@/Security';
+import { DatabaseKeyCipher, DatabaseKeyfileStore, type DatabaseKeyfileContent } from '@/Security';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
@@ -36,8 +36,8 @@ export class UnlockState extends AbstractState {
 
     public constructor(
         logger: AppLogger,
-        private readonly keyfile: DatabaseKeyfile,
-        private readonly keyEncryption: DatabaseKeyEncryption,
+        private readonly keyfile: DatabaseKeyfileStore,
+        private readonly keyEncryption: DatabaseKeyCipher,
         private readonly appStartup: AppStartup,
         private readonly router: AppRouter,
         private readonly localization: Localization,
@@ -156,8 +156,8 @@ export class UnlockState extends AbstractState {
 
 Container.register(UnlockState, () => {
     const logger = Container.get(AppLogger);
-    const keyfile = Container.get(DatabaseKeyfile);
-    const keyEncryption = Container.get(DatabaseKeyEncryption);
+    const keyfile = Container.get(DatabaseKeyfileStore);
+    const keyEncryption = Container.get(DatabaseKeyCipher);
     const appStartup = Container.get(AppStartup);
     const router = Container.get(AppRouter);
     const localization = Container.get(Localization);

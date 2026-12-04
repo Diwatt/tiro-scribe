@@ -10,7 +10,7 @@ import { PipelineActivity, PipelineLifecycle } from '@/Pipeline';
 import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
 import { EncounterRepository } from '@/Repository';
 import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
-import { EncounterRecorder, TherapistEnrollment } from '@/Service';
+import { EncounterRecorder, TherapistVoiceResolver } from '@/Service';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
 import { BenchCheckSnapshot } from '../Data/BenchCheckSnapshot';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Data/SmokeCheck';
@@ -50,7 +50,7 @@ export class TwoVoiceDiarizationState {
         private readonly pipelineLifecycle: PipelineLifecycle,
         private readonly pipelineActivity: PipelineActivity,
         private readonly therapistSeeder: TherapistSeeder,
-        private readonly therapistEnrollment: TherapistEnrollment,
+        private readonly therapistVoiceResolver: TherapistVoiceResolver,
         private readonly encounterRepository: EncounterRepository,
     ) {}
 
@@ -154,7 +154,7 @@ export class TwoVoiceDiarizationState {
             TherapistEnrollmentState.DEV_ACCOUNT,
             farRecording,
         );
-        const reference = await this.therapistEnrollment.findVoiceReference();
+        const reference = await this.therapistVoiceResolver.findVoiceReference();
         if (reference === null) {
             throw new BenchmarkException('The seeded therapist resolved no voice reference', 'NO_VOICE_REFERENCE');
         }
@@ -320,7 +320,7 @@ Container.register(
             Container.get(PipelineLifecycle),
             Container.get(PipelineActivity),
             Container.get(TherapistSeeder),
-            Container.get(TherapistEnrollment),
+            Container.get(TherapistVoiceResolver),
             Container.get(EncounterRepository),
         ),
 );
