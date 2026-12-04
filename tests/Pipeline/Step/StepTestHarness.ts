@@ -6,8 +6,8 @@ import type { Vad, VadConfig } from '@/InferenceModel/Vad';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import type { StepKey } from '@/Entity/StepKey';
 import type { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
-import type { ComputeTarget } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
-import { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
+import type { ComputeTarget } from '@/Pipeline/Throttle/Data/ComputeTarget';
+import { StepRequirements } from '@/Pipeline/Throttle/Data/StepRequirements';
 import type { Step } from '@/Pipeline/Step';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 
@@ -155,14 +155,14 @@ export const streamEndMs = (nbFrames: number): number => nbFrames * SEGMENT_MS;
 export const msToSamples = (durationMs: number): number => Math.round(AudioFormat.getNbSamplesOf(durationMs));
 
 /** A scripted step for the graph tests: declares key, dependencies, cursor
- * job, model version and needs, counts its job runs and output clears, and
+ * job, model version and requirements, counts its job runs and output clears, and
  * never persists output (the worker flushes the item itself). */
 export class FakeStep implements Step {
     public nbRunCalls = 0;
     public nbClearCalls = 0;
     public nbReleaseCalls = 0;
     public readonly isCoveredByExistingTranscription = false;
-    public readonly needs: StepNeeds;
+    public readonly requirements: StepRequirements;
 
     public constructor(
         public readonly key: StepKey,
@@ -171,9 +171,9 @@ export class FakeStep implements Step {
         public readonly modelVersion = 'fake@1',
         private readonly isReady: (encounterId: string, cursor: number) => Promise<boolean> = async (_encounterId, cursor) => cursor < 1,
         private readonly hasProducedOutput: (encounterId: string) => Promise<boolean> = async () => false,
-        needs: StepNeeds = new StepNeeds({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false }),
+        requirements: StepRequirements = new StepRequirements({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false }),
     ) {
-        this.needs = needs;
+        this.requirements = requirements;
     }
 
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {

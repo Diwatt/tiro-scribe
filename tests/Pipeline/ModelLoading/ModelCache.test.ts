@@ -11,7 +11,7 @@ import { InsufficientMemoryException } from '@/Exception';
 import { DeviceMemory } from '@/Pipeline/DeviceState/DeviceMemory';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import type { ModelLoader } from '@/Pipeline/ModelLoading/ModelLoader';
-import { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
+import { StepRequirements } from '@/Pipeline/Throttle/Data/StepRequirements';
 
 class FakeLoader implements ModelLoader {
     public readonly nbLoadsPerCapability = new Map<string, number>();
@@ -28,8 +28,8 @@ class FakeLoader implements ModelLoader {
     }
 }
 
-const needsOf = (capabilities: readonly string[], estimatedRamBytes: number): StepNeeds =>
-    new StepNeeds({ capabilities, estimatedRamBytes, canUseAccelerator: false });
+const requirementsOf = (capabilities: readonly string[], estimatedRamBytes: number): StepRequirements =>
+    new StepRequirements({ capabilities, estimatedRamBytes, canUseAccelerator: false });
 
 const quietMemory = (): DeviceMemory => new DeviceMemory(3_000_000_000, 8_000_000_000, false, false);
 
@@ -39,10 +39,10 @@ describe('ModelCache', () => {
     it('loads every capability of the declared list once', async () => {
         const loader = new FakeLoader();
         const cache = new ModelCache(loader);
-        const needs = needsOf(['vad', 'speaker_id'], 160_000_000);
+        const requirements = requirementsOf(['vad', 'speaker_id'], 160_000_000);
 
-        await cache.load(needs, quietMemory());
-        await cache.load(needs, quietMemory());
+        await cache.load(requirements, quietMemory());
+        await cache.load(requirements, quietMemory());
 
         expect(loader.nbLoadsPerCapability.get('vad')).toBe(1);
         expect(loader.nbLoadsPerCapability.get('speaker_id')).toBe(1);
@@ -52,8 +52,8 @@ describe('ModelCache', () => {
         const loader = new FakeLoader();
         const cache = new ModelCache(loader);
 
-        await cache.load(needsOf(['vad'], 64_000_000), quietMemory());
-        await cache.load(needsOf(['vad', 'speaker_id'], 160_000_000), quietMemory());
+        await cache.load(requirementsOf(['vad'], 64_000_000), quietMemory());
+        await cache.load(requirementsOf(['vad', 'speaker_id'], 160_000_000), quietMemory());
 
         expect(loader.nbLoadsPerCapability.get('vad')).toBe(1);
         expect(loader.nbLoadsPerCapability.get('speaker_id')).toBe(1);
@@ -63,7 +63,7 @@ describe('ModelCache', () => {
         const loader = new FakeLoader();
         const cache = new ModelCache(loader);
 
-        await expect(cache.load(needsOf(['vad', 'speaker_id'], 160_000_000), pressuredMemory())).rejects.toThrow(
+        await expect(cache.load(requirementsOf(['vad', 'speaker_id'], 160_000_000), pressuredMemory())).rejects.toThrow(
             InsufficientMemoryException,
         );
         expect([...loader.nbLoadsPerCapability.keys()]).toEqual([]);
@@ -74,7 +74,7 @@ describe('ModelCache', () => {
         const cache = new ModelCache(loader);
         const tightMemory = new DeviceMemory(600_000_000, 8_000_000_000, false, false);
 
-        await cache.load(needsOf(['vad', 'speaker_id'], 160_000_000), tightMemory);
+        await cache.load(requirementsOf(['vad', 'speaker_id'], 160_000_000), tightMemory);
 
         expect(loader.nbLoadsPerCapability.get('vad')).toBe(1);
         expect(loader.nbLoadsPerCapability.get('speaker_id')).toBe(1);
@@ -84,9 +84,9 @@ describe('ModelCache', () => {
         const loader = new FakeLoader();
         const cache = new ModelCache(loader);
 
-        await cache.load(needsOf(['vad'], 64_000_000), quietMemory());
+        await cache.load(requirementsOf(['vad'], 64_000_000), quietMemory());
         cache.reserve(['vad']);
-        await expect(cache.load(needsOf(['asr'], 1_600_000_000), pressuredMemory())).rejects.toThrow(
+        await expect(cache.load(requirementsOf(['asr'], 1_600_000_000), pressuredMemory())).rejects.toThrow(
             InsufficientMemoryException,
         );
 
@@ -100,15 +100,15 @@ describe('ModelCache', () => {
         const loader = new FakeLoader();
         const cache = new ModelCache(loader);
 
-        await cache.load(needsOf(['vad'], 64_000_000), quietMemory());
-        await expect(cache.load(needsOf(['asr'], 1_600_000_000), pressuredMemory())).rejects.toThrow(
+        await cache.load(requirementsOf(['vad'], 64_000_000), quietMemory());
+        await expect(cache.load(requirementsOf(['asr'], 1_600_000_000), pressuredMemory())).rejects.toThrow(
             InsufficientMemoryException,
         );
 
         expect(loader.nbUnloadsPerCapability.get('vad')).toBe(1);
         expect(() => cache.reserve([]).get('vad')).toThrow('ReservedModels holds no vad model');
 
-        await cache.load(needsOf(['vad'], 64_000_000), quietMemory());
+        await cache.load(requirementsOf(['vad'], 64_000_000), quietMemory());
         expect(loader.nbLoadsPerCapability.get('vad')).toBe(2);
     });
 
@@ -116,12 +116,12 @@ describe('ModelCache', () => {
         const loader = new FakeLoader();
         const cache = new ModelCache(loader);
 
-        await cache.load(needsOf(['vad', 'asr'], 1_700_000_000), quietMemory());
+        await cache.load(requirementsOf(['vad', 'asr'], 1_700_000_000), quietMemory());
         await cache.freeExcept(['vad']);
 
         expect(loader.nbUnloadsPerCapability.get('asr')).toBe(1);
         expect(loader.nbUnloadsPerCapability.get('vad')).toBeUndefined();
-        await cache.load(needsOf(['vad'], 64_000_000), quietMemory());
+        await cache.load(requirementsOf(['vad'], 64_000_000), quietMemory());
         expect(loader.nbLoadsPerCapability.get('vad')).toBe(1);
     });
 
@@ -129,7 +129,7 @@ describe('ModelCache', () => {
         const loader = new FakeLoader();
         const cache = new ModelCache(loader);
 
-        await cache.load(needsOf(['vad', 'asr'], 1_700_000_000), quietMemory());
+        await cache.load(requirementsOf(['vad', 'asr'], 1_700_000_000), quietMemory());
         cache.reserve(['vad']);
         await cache.freeExcept(['speaker_id']);
 
@@ -141,13 +141,13 @@ describe('ModelCache', () => {
         const loader = new FakeLoader();
         const cache = new ModelCache(loader);
 
-        await cache.load(needsOf(['vad', 'asr'], 1_700_000_000), quietMemory());
+        await cache.load(requirementsOf(['vad', 'asr'], 1_700_000_000), quietMemory());
         cache.reserve(['vad']);
         await cache.freeUnreserved();
 
         expect(loader.nbUnloadsPerCapability.get('asr')).toBe(1);
         expect(loader.nbUnloadsPerCapability.get('vad')).toBeUndefined();
-        await cache.load(needsOf(['vad'], 64_000_000), quietMemory());
+        await cache.load(requirementsOf(['vad'], 64_000_000), quietMemory());
         expect(loader.nbLoadsPerCapability.get('vad')).toBe(1);
     });
 });

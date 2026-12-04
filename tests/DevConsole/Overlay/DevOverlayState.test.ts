@@ -65,7 +65,7 @@ describe('DevOverlayState', () => {
 
         activity.setPhase(ActivityPhase.Processing);
         activity.setLastDeviceState(
-            new DeviceState(ThermalStatus.Nominal, 0.2, false, true, false, 0.87, new DeviceMemory(1_000_000_000, 8_000_000_000, false, false)),
+            new DeviceState(ThermalStatus.Nominal, 0.2, false, false, true, false, 0.87, new DeviceMemory(1_000_000_000, 8_000_000_000, false, false)),
         );
         activity.setCurrentJob(new ActivityJob('enc-1', StepKey.Asr, 2, 1_000));
         activity.setPace(Pace.Normal);
@@ -88,7 +88,7 @@ describe('DevOverlayState', () => {
         expect(snapshot.activity.phase).toBe(ActivityPhase.Idle);
     });
 
-    it('publishes the wait the budget recorded', async () => {
+    it('publishes the wait the throttle recorded', async () => {
         const activity = new PipelineActivity();
         const state = new DevOverlayState(activity, () => makeQueueRepository(), () => makeAsrSegmentRepository(8), makeLogger());
 

@@ -1,15 +1,16 @@
-import { PipelineException } from '@/Exception';
 import type { ReservedModels } from '../../ModelLoading/ReservedModels';
+import { PipelineException } from '@/Exception';
 import type { ComputeTarget } from './ComputeTarget';
+import type { WaitPlan } from './WaitPlan';
 
-/** The three possible outcomes of a budget request. */
+/** The three possible outcomes of a job admission request. */
 export enum AnswerKind {
     Granted = 'granted',
     Waiting = 'waiting',
     Refused = 'refused',
 }
 
-/** Why a request waits: reason values serve the logs only, never a decision. */
+/** Why an admission waits: reason values serve the logs only, never a decision. */
 export enum WaitReason {
     CooldownPause = 'cooldown-pause',
     MemoryInsufficient = 'memory-insufficient',
@@ -26,37 +27,37 @@ export enum WaitReason {
     ProcessingFailed = 'processing-failed',
 }
 
-/** Why a request was refused: reason values serve the logs only, never a decision. */
+/** Why an admission was refused: reason values serve the logs only, never a decision. */
 export enum RefusedReason {
     RecordingInProgress = 'recording-in-progress',
     GentleDuringRecordingDisabled = 'gentle-during-recording-disabled',
 }
 
 /**
- * BudgetAnswer - the guichet's answer to one job request: granted (run on
- * the target with the reserved models), waiting (an until promise built by
- * the budget - cooldown pause, memory) or refused (the loop stops). The
- * worker reads the answer, never a device event.
+ * JobAdmission - the guichet's decision on one job request: granted (run on
+ * the target with the reserved models), waiting (one wait plan carrying the
+ * until promise and the overlay's metadata) or refused (the loop stops). The
+ * worker reads the admission, never a device event.
  */
-export class BudgetAnswer {
+export class JobAdmission {
     private constructor(
         public readonly kind: AnswerKind,
         private readonly target: ComputeTarget | null,
         private readonly models: ReservedModels | null,
         public readonly reason: WaitReason | RefusedReason | null,
-        private readonly until: Promise<void> | null,
+        private readonly waitPlan: WaitPlan | null,
     ) {}
 
-    public static granted(target: ComputeTarget, models: ReservedModels): BudgetAnswer {
-        return new BudgetAnswer(AnswerKind.Granted, target, models, null, null);
+    public static granted(target: ComputeTarget, models: ReservedModels): JobAdmission {
+        return new JobAdmission(AnswerKind.Granted, target, models, null, null);
     }
 
-    public static waiting(reason: WaitReason, until: Promise<void>): BudgetAnswer {
-        return new BudgetAnswer(AnswerKind.Waiting, null, null, reason, until);
+    public static waiting(plan: WaitPlan): JobAdmission {
+        return new JobAdmission(AnswerKind.Waiting, null, null, plan.reason, plan);
     }
 
-    public static refused(reason: RefusedReason): BudgetAnswer {
-        return new BudgetAnswer(AnswerKind.Refused, null, null, reason, null);
+    public static refused(reason: RefusedReason): JobAdmission {
+        return new JobAdmission(AnswerKind.Refused, null, null, reason, null);
     }
 
     public isGranted(): boolean {
@@ -73,7 +74,7 @@ export class BudgetAnswer {
 
     public getTarget(): ComputeTarget {
         if (this.target == null) {
-            throw new PipelineException('BudgetAnswer carries no ComputeTarget outside a granted answer');
+            throw new PipelineException('JobAdmission carries no ComputeTarget outside a granted answer');
         }
 
         return this.target;
@@ -81,35 +82,31 @@ export class BudgetAnswer {
 
     public getModels(): ReservedModels {
         if (this.models == null) {
-            throw new PipelineException('BudgetAnswer carries no ReservedModels outside a granted answer');
+            throw new PipelineException('JobAdmission carries no ReservedModels outside a granted answer');
         }
 
         return this.models;
     }
 
-    public getRetryAfter(): Promise<void> {
-        if (this.until == null) {
-            throw new PipelineException('BudgetAnswer carries no until promise outside a waiting answer');
+    /** The wait plan of a waiting answer: the only one that carries it. */
+    public getWaitPlan(): WaitPlan {
+        if (this.waitPlan == null) {
+            throw new PipelineException('JobAdmission carries no wait plan outside a waiting answer');
         }
 
-        return this.until;
+        return this.waitPlan;
+    }
+
+    public getRetryAfter(): Promise<void> {
+        return this.getWaitPlan().until;
     }
 
     /** The refusal's reason: only a refused answer carries one. */
     public getRefusedReason(): RefusedReason {
         if (this.kind !== AnswerKind.Refused) {
-            throw new PipelineException('BudgetAnswer carries no refused reason outside a refused answer');
+            throw new PipelineException('JobAdmission carries no refused reason outside a refused answer');
         }
 
         return this.reason as RefusedReason;
-    }
-
-    /** The wait's reason: only a waiting answer carries one. */
-    public getWaitReason(): WaitReason {
-        if (this.kind !== AnswerKind.Waiting) {
-            throw new PipelineException('BudgetAnswer carries no wait reason outside a waiting answer');
-        }
-
-        return this.reason as WaitReason;
     }
 }

@@ -1,5 +1,5 @@
 /**
- * AsrStep tests: ONE segment per job - the worker consults the budget between
+ * AsrStep tests: ONE segment per job - the worker consults the throttle between
  * segments - over a recording reader held open across the jobs (the stream is
  * decrypted once: blocks read = stream size), the turns are persisted per
  * segment and a mid-segment kill resumes idempotently (the turns of a segment are
@@ -29,7 +29,7 @@ import { AsrDecodeJournal } from '@/Pipeline/AsrDecodeJournal';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { RecordingReaderCache } from '@/Pipeline/Recording/RecordingReaderCache';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
-import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Data/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../../helpers/mikroOrm';
@@ -127,10 +127,10 @@ describe('AsrStep', () => {
 
         const cursors = [await runSlot(step, engine, 0), await runSlot(step, engine, 1), await runSlot(step, engine, 2)];
 
-        // one job per call: the worker checkpoints between them and consults the budget again
+        // one job per call: the worker checkpoints between them and consults the throttle again
         expect(cursors).toEqual([1, 2, 3]);
         expect(engine.calls.map((call) => call.durationMs)).toEqual([1000, 1000, 1000]);
-        // the engine is reserved: its lifecycle belongs to the budget, not to the job
+        // the engine is reserved: its lifecycle belongs to the throttle, not to the job
         expect(disposeSpy).not.toHaveBeenCalled();
         // the reader stayed open across the three jobs: one open, blocks read = stream size
         expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(1);
@@ -257,10 +257,10 @@ describe('AsrStep', () => {
         expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(3);
     });
 
-    it('declares its model needs to the budget', () => {
+    it('declares its model requirements to the throttle', () => {
         const step = makeStep();
 
-        expect(step.needs.capabilities).toEqual([Whisper.CAPABILITY]);
-        expect(step.needs.canUseAccelerator).toBe(false);
+        expect(step.requirements.capabilities).toEqual([Whisper.CAPABILITY]);
+        expect(step.requirements.canUseAccelerator).toBe(false);
     });
 });

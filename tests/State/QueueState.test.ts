@@ -12,7 +12,7 @@ import {
     PipelineActivity,
     type PipelineLifecycle,
     ThermalStatus,
-    WaitingFor,
+    ResumeCondition,
     WaitReason,
 } from '@/Pipeline';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
@@ -120,7 +120,7 @@ describe('QueueState', () => {
         expect(state.snapshot$.get().running?.encounter.getUuid()).toBe(ENCOUNTER_A);
     });
 
-    it('keeps the running encounter while the pass waits inside the budget', async () => {
+    it('keeps the running encounter while the pass waits inside the throttle', async () => {
         const state = buildState();
         reserve(ENCOUNTER_A, StepKey.Vad);
         await tick();
@@ -167,15 +167,15 @@ describe('QueueState', () => {
         expect(state.snapshot$.get().waiting.map((queued) => queued.encounter.getUuid())).toEqual([ENCOUNTER_B]);
     });
 
-    it('reads charging from the last device state the budget read', async () => {
-        activity.setLastDeviceState(new DeviceState(ThermalStatus.Nominal, null, false, true, false, null, null));
+    it('reads charging from the last device state the throttle read', async () => {
+        activity.setLastDeviceState(new DeviceState(ThermalStatus.Nominal, null, false, false, true, false, null, null));
         const state = buildState();
         await tick();
 
         expect(state.snapshot$.get().isCharging).toBe(true);
     });
 
-    it('reads not charging before the budget read the device', async () => {
+    it('reads not charging before the throttle read the device', async () => {
         const state = buildState();
         await tick();
 
@@ -200,7 +200,7 @@ describe('QueueState', () => {
         await tick();
 
         activity.setPhase(ActivityPhase.Waiting);
-        activity.setWait(new ActivityWait(WaitReason.ChargingRequired, WaitingFor.Charging, Date.now(), null));
+        activity.setWait(new ActivityWait(WaitReason.ChargingRequired, ResumeCondition.ChargerConnected, Date.now(), null));
         await state.refresh();
 
         expect(state.snapshot$.get().isWaitingForRetry).toBe(false);

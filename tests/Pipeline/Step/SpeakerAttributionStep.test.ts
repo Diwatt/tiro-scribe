@@ -17,7 +17,7 @@ import type { TherapistVoiceResolver } from '@/Service/TherapistVoiceResolver';
 import { Vad } from '@/InferenceModel/Vad';
 import { Biocode, SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
-import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Data/ComputeTarget';
 import type { EncounterDiarizerFactory } from '@/Pipeline/Diarize/EncounterDiarizerFactory';
 import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
 import { DiarizationResult } from '@/Pipeline/Diarize/DiarizationResult';
@@ -111,7 +111,7 @@ describe('SpeakerAttributionStep', () => {
     const makeEnrollment = (reference: TherapistVoiceReference | null): TherapistVoiceResolver =>
         ({ findVoiceReference: jest.fn(async (): Promise<TherapistVoiceReference | null> => reference) }) as unknown as TherapistVoiceResolver;
 
-    it('declares the speaker-attribution job: asr dependency, clip cursor, vad and speaker_id needs', () => {
+    it('declares the speaker-attribution job: asr dependency, clip cursor, vad and speaker_id requirements', () => {
         const step = makeStep(
             makeRepository(makeTranscription()),
             makeEnrollment(makeVoiceReference()),
@@ -123,8 +123,8 @@ describe('SpeakerAttributionStep', () => {
         expect(step.modelVersion).toBe('speaker-campp@1.0.0');
         expect(step.cursorUnit).toBe('clipIndex');
         expect(step.isCoveredByExistingTranscription).toBe(false);
-        expect(step.needs.capabilities).toEqual([Vad.CAPABILITY, SpeakerId.CAPABILITY]);
-        expect(step.needs.estimatedRamBytes).toBeGreaterThan(VadStep.ESTIMATED_RAM_BYTES);
+        expect(step.requirements.capabilities).toEqual([Vad.CAPABILITY, SpeakerId.CAPABILITY]);
+        expect(step.requirements.estimatedRamBytes).toBeGreaterThan(VadStep.ESTIMATED_RAM_BYTES);
     });
 
     it('attributes every turn and persists the outcome, keeping text, bounds and the segment plan', async () => {

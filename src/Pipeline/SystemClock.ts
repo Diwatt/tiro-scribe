@@ -4,7 +4,7 @@ import type { Clock } from './Clock';
 /**
  * SystemClock - the real Clock: wall time for now(), a resolved timeout for
  * sleep(). The same instance serves the worker's measurements and the
- * budgets' waits. The sleep is the plain JS timer: whether it fires inside a
+ * throttle's waits. The sleep is the plain JS timer: whether it fires inside a
  * granted background segment is measured, not assumed - the SystemClock
  * decision (pure timer vs injected NativeTimer) follows those measurements.
  */

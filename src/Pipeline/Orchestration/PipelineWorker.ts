@@ -7,9 +7,9 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EventLoop } from '@/Util/EventLoop';
 import type { Clock } from '../Clock';
-import { ComputeBudget } from '../ComputeBudget/ComputeBudget';
-import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
-import { JobReport } from '../ComputeBudget/Data/JobReport';
+import { Throttle } from '../Throttle/Throttle';
+import type { ComputeTarget } from '../Throttle/Data/ComputeTarget';
+import { JobResult } from '../Throttle/Data/JobResult';
 import type { ReservedModels } from '../ModelLoading/ReservedModels';
 import { AudioDestroyer } from '../Recording/AudioDestroyer';
 import type { Step } from '../Step';
@@ -31,7 +31,7 @@ export enum JobRunResult {
 
 /**
  * PipelineWorker - processes the processable jobs of the step graph, one job
- * per budget call (docs/plan-compute-budget.md § 5): it asks the budget, runs
+ * per throttle call (docs/plan-compute-budget.md § 5): it asks the throttle, runs
  * a granted job with an AbortSignal, honors a waiting answer interruptibly
  * and stops on a refusal. It decides nothing about the device - reason values
  * serve the logs only. The worker checkpoints the returned cursor on the queue
@@ -46,7 +46,7 @@ export class PipelineWorker {
         private readonly graph: StepGraph,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly encounterRepository: EncounterRepository,
-        private readonly budget: ComputeBudget,
+        private readonly throttle: Throttle,
         private readonly clock: Clock,
         private readonly logger: AppLogger,
         private readonly audioDestroyer: AudioDestroyer,
@@ -69,7 +69,7 @@ export class PipelineWorker {
         this.stopRequested = false;
     }
 
-    /** Processes every processable job under the budget; returns the number of jobs run. */
+    /** Processes every processable job under the throttle; returns the number of jobs run. */
     public async processPending(): Promise<number> {
         const nbOrphans = await this.queueItemRepository.resetOrphanReservations();
         if (nbOrphans > 0) {
@@ -97,7 +97,7 @@ export class PipelineWorker {
         } finally {
             this.activity.setPhase(this.getPhaseAfterPass(hasFailed));
             await this.releaseStepResources();
-            await this.budget.releaseModels();
+            await this.throttle.releaseModels();
         }
 
         return nbJobs;
@@ -191,17 +191,18 @@ export class PipelineWorker {
         const controller = new AbortController();
         this.running = controller;
         try {
-            const answer = await this.budget.askToRun(step.needs, item.getExecutionMode());
+            const answer = await this.throttle.askToRun(step.requirements, item.getExecutionMode());
             if (answer.isRefused()) {
-                this.logger.info('[PipelineWorker] budget refused the job', { step: step.key, reason: answer.reason });
+                this.logger.info('[PipelineWorker] throttle refused the job', { step: step.key, reason: answer.reason });
                 await this.releaseReserved(item);
 
                 return JobRunResult.Stopped;
             }
             if (answer.isWaiting()) {
-                this.logger.info('[PipelineWorker] budget waits on the job', {
+                this.logger.info('[PipelineWorker] throttle waits on the job', {
                     step: step.key,
                     reason: answer.reason,
+                    plannedMs: answer.getWaitPlan().plannedMs,
                 });
                 await this.releaseReserved(item);
                 this.activity.setPhase(ActivityPhase.Waiting);
@@ -270,7 +271,7 @@ export class PipelineWorker {
             });
         }
 
-        await this.budget.reportFinishedJob(step.key, new JobReport(this.clock.now() - startedAtMs, succeeded));
+        await this.throttle.reportFinishedJob(step.key, new JobResult(this.clock.now() - startedAtMs, succeeded));
     }
 
     /** Returns a reserved item to pending and clears the running job: the
@@ -281,7 +282,7 @@ export class PipelineWorker {
         this.activity.setCurrentJob(null);
     }
 
-    /** The single waiting path of the worker: holds the budget's retry-after
+    /** The single waiting path of the worker: holds the throttle's retry-after
      * promise until it elapses, and returns at once when a stop request aborted
      * the signal in between (a stop asked while the reservation or its flush
      * was still running has already aborted it: the wait ends instead of listening
@@ -318,7 +319,7 @@ Container.register(
             Container.get(StepGraph),
             Container.get(QueueItemRepository),
             Container.get(EncounterRepository),
-            Container.get(ComputeBudget),
+            Container.get(Throttle),
             Container.get(SystemClock),
             Container.get(AppLogger),
             Container.get(AudioDestroyer),

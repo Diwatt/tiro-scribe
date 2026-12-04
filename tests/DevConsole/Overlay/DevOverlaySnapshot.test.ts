@@ -14,7 +14,7 @@ import {
     PipelineActivitySnapshot,
     ThermalStatus,
     WaitReason,
-    WaitingFor,
+    ResumeCondition,
     Pace,
 } from '@/Pipeline';
 import { StepKey } from '@/Entity';
@@ -24,7 +24,7 @@ import { PhoneReading } from '@/DevConsole/Overlay/PhoneReading';
 import { QueueCounts } from '@/DevConsole/Overlay/QueueCounts';
 
 const deviceState = (): DeviceState =>
-    new DeviceState(ThermalStatus.Nominal, 0.2, false, true, false, 0.87, new DeviceMemory(3_000_000_000, 8_000_000_000, false, false));
+    new DeviceState(ThermalStatus.Nominal, 0.2, false, false, true, false, 0.87, new DeviceMemory(3_000_000_000, 8_000_000_000, false, false));
 
 const snapshotOf = (
     activitySnapshot: PipelineActivitySnapshot,
@@ -150,7 +150,7 @@ describe('DevOverlaySnapshot', () => {
         const thermalSnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Waiting,
             null,
-            new ActivityWait(WaitReason.ThermalHeadroomLow, WaitingFor.Cooling, 1000, 60_000),
+            new ActivityWait(WaitReason.ThermalHeadroomLow, ResumeCondition.DeviceCooled, 1000, 60_000),
             Pace.Gentle,
             deviceState(),
             2,
@@ -158,7 +158,7 @@ describe('DevOverlaySnapshot', () => {
         const chargingSnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Waiting,
             null,
-            new ActivityWait(WaitReason.ChargingRequired, WaitingFor.Charging, 1000, null),
+            new ActivityWait(WaitReason.ChargingRequired, ResumeCondition.ChargerConnected, 1000, null),
             Pace.Paused,
             deviceState(),
             0,

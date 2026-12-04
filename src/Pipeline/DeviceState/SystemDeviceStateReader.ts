@@ -45,6 +45,7 @@ export class SystemDeviceStateReader implements DeviceStateReader {
         return new DeviceState(
             ThermalStatusMapper.toThermalStatus(thermalReading.level),
             thermalReading.headroom,
+            thermalReading.isHeadroomMeasured,
             this.recordingStatus.isRecordingInProgress(),
             SystemDeviceStateReader.isChargingOf(powerState.batteryState),
             powerState.lowPowerMode === true,

@@ -2,7 +2,7 @@ import type { QueuedEncounterProgress } from './QueuedEncounterProgress';
 
 /** Dataclass holding the observable snapshot of {@link QueueState}: the
  * encounter the worker processes, the ones still waiting, and whether the
- * budget last read the phone charging. Domain data only, the wording lives in
+ * throttle last read the phone charging. Domain data only, the wording lives in
  * QueueDisplay. */
 export class QueueSnapshot {
     public static readonly EMPTY = new QueueSnapshot(null, [], false);

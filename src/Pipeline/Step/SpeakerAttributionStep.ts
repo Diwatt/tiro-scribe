@@ -12,13 +12,13 @@ import { Vad } from '@/InferenceModel/Vad';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientMatcher } from '@/Service/PatientMatcher';
 import { TherapistVoiceResolver } from '@/Service/TherapistVoiceResolver';
-import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
-import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import { DiarizationResult } from '../Diarize/DiarizationResult';
 import type { EncounterDiarizer } from '../Diarize/EncounterDiarizer';
 import { EncounterDiarizerFactory } from '../Diarize/EncounterDiarizerFactory';
 import { VoiceLabel } from '../Diarize/VoiceLabel';
 import type { ReservedModels } from '../ModelLoading/ReservedModels';
+import type { ComputeTarget } from '../Throttle/Data/ComputeTarget';
+import { StepRequirements } from '../Throttle/Data/StepRequirements';
 import type { Step } from './Step';
 import { VadStep } from './VadStep';
 
@@ -39,7 +39,7 @@ export class SpeakerAttributionStep implements Step {
     /** [TO BE CALIBRATED ON DEVICE] the CAM++ encoder plus mel buffers. */
     public static readonly CAMPP_ESTIMATED_RAM_BYTES = 96_000_000;
     /** The job holds the vad and the CAM++ models at once: their RAM adds up
-     * in the budget. */
+     * in the throttle. */
     public static readonly ESTIMATED_RAM_BYTES =
         VadStep.ESTIMATED_RAM_BYTES + SpeakerAttributionStep.CAMPP_ESTIMATED_RAM_BYTES;
 
@@ -48,7 +48,7 @@ export class SpeakerAttributionStep implements Step {
     public readonly cursorUnit = CursorUnit.ClipIndex;
     public readonly modelVersion = SpeakerAttributionStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = false;
-    public readonly needs: StepNeeds = new StepNeeds({
+    public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [Vad.CAPABILITY, SpeakerId.CAPABILITY],
         estimatedRamBytes: SpeakerAttributionStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,

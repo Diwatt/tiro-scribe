@@ -15,7 +15,7 @@ import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { MikroORM } from '@mikro-orm/sql';
 import { SegmentingStep } from '@/Pipeline/Step/SegmentingStep';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
-import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Data/ComputeTarget';
 import { createTestOrm } from '../../helpers/mikroOrm';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
@@ -101,6 +101,6 @@ describe('SegmentingStep', () => {
     });
 
     it('declares no model need: the planner runs no inference', () => {
-        expect(step.needs.capabilities).toEqual([]);
+        expect(step.requirements.capabilities).toEqual([]);
     });
 });

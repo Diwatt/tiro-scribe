@@ -74,7 +74,7 @@ export class ScenarioRunner {
      * the model-unavailable wait (vad and segmenting take a few seconds after the stop). */
     private static readonly MODEL_ABSENCE_MS = 15_000;
     /** How long the scenario waits for the pipeline state (a thermal or charger wait) to
-     * show up in the published activity: the replay and the processing reaching the budget
+     * show up in the published activity: the replay and the processing reaching the throttle
      * take well under a minute, a timeout means the wait never happened and fails the run. */
     private static readonly WAIT_OBSERVE_TIMEOUT_MS = 120_000;
     private static readonly LOW_BATTERY_LEVEL = 0.01;
@@ -248,7 +248,7 @@ export class ScenarioRunner {
                 fake.simulateThermalStatus(ThermalStatus.Severe);
                 const processed = this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
                 // the replay runs under Severe, the stop wakes the processing and the
-                // budget reaches the thermal wait: the lift fires on the published state
+                // throttle reaches the thermal wait: the lift fires on the published state
                 await this.awaitPublishedWait(WaitReason.ThermalSevereOrWorse);
                 const waitedMs = Date.now() - startedAtMs;
                 fake.clearSimulation();
@@ -288,7 +288,7 @@ export class ScenarioRunner {
                 fake.simulateChargerUnplugged();
                 const processed = this.recordAndProcess(runDirectory, ScenarioRunner.PLAYBACK_SPEED_FAST);
                 // the replay runs on an empty battery, the stop wakes the processing and
-                // the budget reaches the battery wait: the charger fires on the published state
+                // the throttle reaches the battery wait: the charger fires on the published state
                 await this.awaitPublishedWait(WaitReason.BatteryLow);
                 const waitedMs = Date.now() - startedAtMs;
                 fake.simulateChargerPlugged();

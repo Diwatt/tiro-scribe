@@ -17,7 +17,7 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
     // TODO(P6): dispatch through wrapAsync on a worklet runtime once RTF is measured on device
     public async loadProgram(path: string): Promise<ExecuTorchProgram> {
         // the native failure for a missing file is untyped: every .pte load crosses
-        // this gate so the budget can wait on an explicit ModelUnavailableException
+        // this gate so the throttle can wait on an explicit ModelUnavailableException
         if (!new File(`file://${path}`).exists) {
             throw new ModelUnavailableException(`The program file is missing: ${path}`);
         }

@@ -3,11 +3,13 @@ import Foundation
 
 final class FakeThermalStatusPort: ThermalStatusPortProtocol {
     var rawStatus: Int
+    var rawHeadroom: Double
 
     private var rawStatusListeners: [(Int) -> Void] = []
 
-    init(rawStatus: Int) {
+    init(rawStatus: Int, rawHeadroom: Double = Double.nan) {
         self.rawStatus = rawStatus
+        self.rawHeadroom = rawHeadroom
     }
 
     func currentRawStatus() -> Int {
@@ -15,7 +17,7 @@ final class FakeThermalStatusPort: ThermalStatusPortProtocol {
     }
 
     func currentRawHeadroom() -> Double {
-        return Double.nan
+        return rawHeadroom
     }
 
     func addRawStatusListener(_ listener: @escaping (Int) -> Void) {

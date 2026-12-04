@@ -53,6 +53,7 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         return new DeviceState(
             this.thermalStatusOverride ?? state.thermalStatus,
             state.thermalHeadroom,
+            state.isThermalHeadroomMeasured,
             state.isRecordingInProgress,
             this.isChargerUnpluggedOverride ? false : this.isChargerPluggedOverride || state.isCharging,
             state.isPowerSaverActive,

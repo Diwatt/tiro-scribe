@@ -4,7 +4,7 @@
  * (a second read throws: nothing downstream re-derives a decision from it).
  */
 
-import { PaceDecision, PaceDecisionKind, WaitingFor, Pace, WaitReason, RefusedReason } from '@/Pipeline';
+import { PaceDecision, PaceDecisionKind, ResumeCondition, Pace, WaitReason, RefusedReason } from '@/Pipeline';
 
 describe('PaceDecision', () => {
     describe('kinds', () => {
@@ -16,10 +16,10 @@ describe('PaceDecision', () => {
         });
 
         it('carries the wait kind with its cause', () => {
-            const decision = PaceDecision.waiting(WaitReason.CooldownPause, WaitingFor.Charging);
+            const decision = PaceDecision.waiting(WaitReason.CooldownPause, ResumeCondition.ChargerConnected);
             expect(decision.kind).toBe(PaceDecisionKind.Waiting);
             expect(decision.isWaiting()).toBe(true);
-            expect(decision.waitCause).toBe(WaitingFor.Charging);
+            expect(decision.resumeWhen).toBe(ResumeCondition.ChargerConnected);
         });
 
         it('carries the refuse kind', () => {
@@ -31,19 +31,19 @@ describe('PaceDecision', () => {
 
     describe('getPace', () => {
         it('throws outside a run decision', () => {
-            expect(() => PaceDecision.waiting(WaitReason.CooldownPause, WaitingFor.RecordingEnd).getPace()).toThrow();
+            expect(() => PaceDecision.waiting(WaitReason.CooldownPause, ResumeCondition.RecordingEnded).getPace()).toThrow();
             expect(() => PaceDecision.refused(RefusedReason.RecordingInProgress).getPace()).toThrow();
         });
     });
 
     describe('readWaitReason', () => {
         it('returns the reason once', () => {
-            const decision = PaceDecision.waiting(WaitReason.CooldownPause, WaitingFor.Charging);
+            const decision = PaceDecision.waiting(WaitReason.CooldownPause, ResumeCondition.ChargerConnected);
             expect(decision.getWaitReason()).toBe(WaitReason.CooldownPause);
         });
 
         it('throws on a second read', () => {
-            const decision = PaceDecision.waiting(WaitReason.CooldownPause, WaitingFor.Charging);
+            const decision = PaceDecision.waiting(WaitReason.CooldownPause, ResumeCondition.ChargerConnected);
             decision.getWaitReason();
             expect(() => decision.getWaitReason()).toThrow();
         });
@@ -68,7 +68,7 @@ describe('PaceDecision', () => {
 
         it('throws outside a refuse decision', () => {
             expect(() => PaceDecision.granted(Pace.Normal).getRefusedReason()).toThrow();
-            expect(() => PaceDecision.waiting(WaitReason.CooldownPause, WaitingFor.RecordingEnd).getRefusedReason()).toThrow();
+            expect(() => PaceDecision.waiting(WaitReason.CooldownPause, ResumeCondition.RecordingEnded).getRefusedReason()).toThrow();
         });
     });
 });

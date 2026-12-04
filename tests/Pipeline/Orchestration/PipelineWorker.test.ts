@@ -24,16 +24,16 @@ import { EventLoop } from '@/Util/EventLoop';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AsrDecodeJournal, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, JobRunResult, VadStep, SegmentingStep, PaceSettings, PaceRules, CooldownPause, ThermalAndPowerSaverSlowdown, ProcessingProfile } from '@/Pipeline';
+import { AsrDecodeJournal, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, JobRunResult, VadStep, SegmentingStep, PaceSettings, PacePolicy, DutyCyclePauseCalculator, DeviceStrainMonitor, ProcessingProfile, CoolingDelayEstimator } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
-import type { BudgetAnswer } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
-import { BudgetAnswer as BudgetAnswerClass, RefusedReason } from '@/Pipeline/ComputeBudget/Data/BudgetAnswer';
-import type { StepNeeds } from '@/Pipeline/ComputeBudget/Data/StepNeeds';
+import type { JobAdmission } from '@/Pipeline/Throttle/Data/JobAdmission';
+import { JobAdmission as JobAdmissionClass, RefusedReason } from '@/Pipeline/Throttle/Data/JobAdmission';
+import type { StepRequirements } from '@/Pipeline/Throttle/Data/StepRequirements';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
-import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Data/ComputeTarget';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
-import { JobPreparation } from '@/Pipeline/ComputeBudget/JobPreparation';
-import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
+import { JobResourcePreparer } from '@/Pipeline/Throttle/JobResourcePreparer';
+import { Throttle } from '@/Pipeline/Throttle/Throttle';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -45,10 +45,10 @@ import type { Clock } from '@/Pipeline/Clock';
 import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
 import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
 import { createTestOrm } from '../../helpers/mikroOrm';
-import { ManualClock, FakeDeviceStateReader, roomyMemory, nominalState } from '../ComputeBudget/ComputeBudgetTestHarness';
+import { ManualClock, FakeDeviceStateReader, roomyMemory, nominalState } from '../Throttle/ThrottleTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
-import { JobReport } from '@/Pipeline/ComputeBudget/Data/JobReport';
+import { JobResult } from '@/Pipeline/Throttle/Data/JobResult';
 
 jest.mock('secure-recorder', () => ({
     SecureRecorder: {
@@ -82,28 +82,28 @@ const ALL_WINDOW_TEXTS = Array.from({ length: 20 }, (_, index) => `turn ${index}
 /** The scripted ASR engine the TestModelLoader hands out as the reserved asr model. */
 const engineRef = { current: new StepTestEngine(Array.from({ length: 20 }, (_, index) => `turn ${index}`)) };
 
-/** Counts the budget calls the worker makes: one ask and one finished-job
+/** Counts the throttle calls the worker makes: one ask and one finished-job
  * report per job. */
-class CountingBudget extends ComputeBudget {
+class CountingThrottle extends Throttle {
     public nbAsks = 0;
     public readonly nbFinishedReportsPerStep = new Map<StepKey, number>();
 
-    public async askToRun(needs: StepNeeds, mode: ExecutionMode): Promise<BudgetAnswer> {
+    public async askToRun(requirements: StepRequirements, mode: ExecutionMode): Promise<JobAdmission> {
         this.nbAsks += 1;
 
-        return super.askToRun(needs, mode);
+        return super.askToRun(requirements, mode);
     }
 
-    public async reportFinishedJob(stepKey: StepKey, outcome: JobReport): Promise<void> {
+    public async reportFinishedJob(stepKey: StepKey, outcome: JobResult): Promise<void> {
         this.nbFinishedReportsPerStep.set(stepKey, (this.nbFinishedReportsPerStep.get(stepKey) ?? 0) + 1);
 
         return super.reportFinishedJob(stepKey, outcome);
     }
 }
 
-const gentleState = (): DeviceState => new DeviceState(ThermalStatus.Light, null, false, false, false, 1.0, roomyMemory());
+const gentleState = (): DeviceState => new DeviceState(ThermalStatus.Light, null, false, false, false, false, 1.0, roomyMemory());
 
-/** Loads the scripted engines the steps reserve from the budget. */
+/** Loads the scripted engines the steps reserve from the throttle. */
 class TestModelLoader implements ModelLoader {
     public async load(capability: string): Promise<unknown> {
         if (capability === Vad.CAPABILITY) {
@@ -178,12 +178,13 @@ describe('PipelineWorker', () => {
                 registry,
                 queueItemRepository,
                 encounterRepository,
-                new ComputeBudget(
+                new Throttle(
                     new FakeDeviceStateReader(nominalState()),
-                    new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+                    new PacePolicy(new PaceSettings(false), new DutyCyclePauseCalculator(), new DeviceStrainMonitor()),
                     clock,
-                    new JobPreparation(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                    new JobResourcePreparer(new ModelCache(new TestModelLoader()), async () => false, clock),
                     makeLogger(),
+                    new CoolingDelayEstimator(),
                 ),
                 clock,
                 makeLogger(),
@@ -268,12 +269,13 @@ describe('PipelineWorker', () => {
             registry,
             queueItemRepository,
             encounterRepository,
-            new ComputeBudget(
+            new Throttle(
                 new FakeDeviceStateReader(nominalState()),
-                new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+                new PacePolicy(new PaceSettings(false), new DutyCyclePauseCalculator(), new DeviceStrainMonitor()),
                 clock,
-                new JobPreparation(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobResourcePreparer(new ModelCache(loader), async () => false, clock),
                 makeLogger(),
+                new CoolingDelayEstimator(),
             ),
             clock,
             makeLogger(),
@@ -285,7 +287,7 @@ describe('PipelineWorker', () => {
         const hold = clock.whenHolding();
         const processed = worker.processPending();
         const held = await hold;
-        expect(held.durationMs).toBe(ComputeBudget.MEMORY_RETRY_DELAY_MS);
+        expect(held.durationMs).toBe(JobResourcePreparer.MEMORY_RETRY_DELAY_MS);
         const asr = await itemOf(StepKey.Asr);
         expect(asr.getStatus()).toBe(QueueItemStatus.Pending);
         expect(asr.getNbRetries()).toBe(0);
@@ -307,12 +309,13 @@ describe('PipelineWorker', () => {
             registry,
             queueItemRepository,
             encounterRepository,
-            new ComputeBudget(
+            new Throttle(
                 new FakeDeviceStateReader(nominalState()),
-                new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+                new PacePolicy(new PaceSettings(false), new DutyCyclePauseCalculator(), new DeviceStrainMonitor()),
                 clock,
-                new JobPreparation(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobResourcePreparer(new ModelCache(loader), async () => false, clock),
                 makeLogger(),
+                new CoolingDelayEstimator(),
             ),
             clock,
             makeLogger(),
@@ -324,7 +327,7 @@ describe('PipelineWorker', () => {
         const hold = clock.whenHolding();
         const processed = worker.processPending();
         const held = await hold;
-        expect(held.durationMs).toBe(ComputeBudget.MEMORY_RETRY_DELAY_MS);
+        expect(held.durationMs).toBe(JobResourcePreparer.MEMORY_RETRY_DELAY_MS);
         const vad = await itemOf(StepKey.Vad);
         expect(vad.getStatus()).toBe(QueueItemStatus.Pending);
         expect(vad.getNbRetries()).toBe(0);
@@ -411,19 +414,19 @@ describe('PipelineWorker', () => {
         expect(processed.getNbRetries()).toBe(2);
     });
 
-    it('returns a reserved item to pending without consuming a retry when the preparation throws', async () => {
-        const throwingBudget = {
-            async askToRun(): Promise<BudgetAnswer> {
+    it('returns a reserved item to pending without consuming a retry when the preparer throws', async () => {
+        const throwingThrottle = {
+            async askToRun(): Promise<JobAdmission> {
                 throw new Error('encoder load failed');
             },
             async reportFinishedJob(): Promise<void> {},
             async releaseModels(): Promise<void> {},
-        } as unknown as ComputeBudget;
+        } as unknown as Throttle;
         const worker = new PipelineWorker(
             new StepGraph(buildRealSteps()),
             queueItemRepository,
             encounterRepository,
-            throwingBudget as unknown as ComputeBudget,
+            throwingThrottle as unknown as Throttle,
             new ManualClock(),
             makeLogger(),
             new AudioDestroyerSpy(queueItemRepository, encounterRepository),
@@ -465,7 +468,7 @@ describe('PipelineWorker', () => {
         expect((await persistedTurns()).map((turn) => turn.segmentIndex)).toEqual([0]);
     });
 
-    it('consults the budget once per asr segment: three gentle segments grant three times and owe three pauses', async () => {
+    it('consults the throttle once per asr segment: three gentle segments grant three times and owe three pauses', async () => {
         // the vad and segmenting steps are already done: exactly three segments to transcribe
         const segmentsMs = [[0, 1000], [1000, 2000], [2000, 3000]] as const;
         for (const [index, [startMs, endMs]] of segmentsMs.entries()) {
@@ -487,14 +490,15 @@ describe('PipelineWorker', () => {
         engineRef.current.onSegmentTranscribed = () => {
             clock.advance(jobMs);
         };
-        const budget = new CountingBudget(
+        const throttle = new CountingThrottle(
             new FakeDeviceStateReader(gentleState()),
-            new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+            new PacePolicy(new PaceSettings(false), new DutyCyclePauseCalculator(), new DeviceStrainMonitor()),
             clock,
-            new JobPreparation(new ModelCache(new TestModelLoader()), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+            new JobResourcePreparer(new ModelCache(new TestModelLoader()), async () => false, clock),
             makeLogger(),
+            new CoolingDelayEstimator(),
         );
-        const worker = new PipelineWorker(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, budget, clock, makeLogger(), new AudioDestroyerSpy(queueItemRepository, encounterRepository));
+        const worker = new PipelineWorker(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, throttle, clock, makeLogger(), new AudioDestroyerSpy(queueItemRepository, encounterRepository));
 
         const firstHold = clock.whenHolding();
         const processed = worker.processPending();
@@ -505,11 +509,11 @@ describe('PipelineWorker', () => {
         clock.advance(second.durationMs); // the second segment's pause is paid
         const nbJobs = await processed;
 
-        // one budget call per segment: the duty cycle consults the device between
+        // one throttle call per segment: the duty cycle consults the device between
         // segments, and a waiting answer hands the reservation back so the next
         // pick can run again
         expect(nbJobs).toBe(3);
-        expect(budget.nbFinishedReportsPerStep.get(StepKey.Asr)).toBe(3);
+        expect(throttle.nbFinishedReportsPerStep.get(StepKey.Asr)).toBe(3);
         expect(await persistedTurns()).toHaveLength(3);
         // every segment in Gentle owes its full duration back: two pauses were
         // served between the segments, the third stays pending for the next pass
@@ -527,7 +531,7 @@ describe('PipelineWorker', () => {
     });
 
     it('frees the loaded models when the pass finishes', async () => {
-        const releaseSpy = jest.spyOn(ComputeBudget.prototype, 'releaseModels');
+        const releaseSpy = jest.spyOn(Throttle.prototype, 'releaseModels');
         const { worker } = buildWorker();
 
         try {
@@ -597,9 +601,9 @@ describe('PipelineWorker', () => {
         const planItem = await itemOf(StepKey.Segmenting);
         planItem.setPriority(QueueItem.DEFAULT_PRIORITY + 1); // picked before its still-pending vad upstream
         await orm.em.flush();
-        const refusingBudget = {
-            async askToRun(): Promise<BudgetAnswer> {
-                return BudgetAnswerClass.refused(RefusedReason.RecordingInProgress);
+        const refusingThrottle = {
+            async askToRun(): Promise<JobAdmission> {
+                return JobAdmissionClass.refused(RefusedReason.RecordingInProgress);
             },
             async reportFinishedJob(): Promise<void> {},
             async releaseModels(): Promise<void> {},
@@ -608,7 +612,7 @@ describe('PipelineWorker', () => {
             new StepGraph(buildRealSteps()),
             queueItemRepository,
             encounterRepository,
-            refusingBudget as unknown as ComputeBudget,
+            refusingThrottle as unknown as Throttle,
             new ManualClock(),
             makeLogger(),
             new AudioDestroyerSpy(queueItemRepository, encounterRepository),
@@ -622,7 +626,7 @@ describe('PipelineWorker', () => {
         expect((await itemOf(StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
     });
 
-    it('marks the item failed and consumes one retry per failed attempt until the budget is out', async () => {
+    it('marks the item failed and consumes one retry per failed attempt until the throttle is out', async () => {
         engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
         engineRef.current.failFromCall = 1;
         const { worker } = buildWorker();
@@ -705,12 +709,13 @@ describe('PipelineWorker', () => {
             new StepGraph([steps[0] as VadStep, steps[1] as SegmentingStep]),
             queueItemRepository,
             encounterRepository,
-            new ComputeBudget(
+            new Throttle(
                 new FakeDeviceStateReader(nominalState()),
-                new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+                new PacePolicy(new PaceSettings(false), new DutyCyclePauseCalculator(), new DeviceStrainMonitor()),
                 new ManualClock(),
-                new JobPreparation(new ModelCache(new TestModelLoader()), async () => false, new ManualClock(), ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobResourcePreparer(new ModelCache(new TestModelLoader()), async () => false, new ManualClock()),
                 makeLogger(),
+                new CoolingDelayEstimator(),
             ),
             new ManualClock(),
             makeLogger(),

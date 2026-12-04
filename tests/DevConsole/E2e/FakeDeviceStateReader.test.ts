@@ -6,7 +6,7 @@ class RealReaderStandIn implements DeviceStateReader {
     public nbChargingWaits = 0;
 
     public async read(): Promise<DeviceState> {
-        return new DeviceState(ThermalStatus.Nominal, 0.5, false, false, false, 0.8, null);
+        return new DeviceState(ThermalStatus.Nominal, 0.5, false, false, false, false, 0.8, null);
     }
 
     public async whenCharging(): Promise<void> {
@@ -17,7 +17,7 @@ class RealReaderStandIn implements DeviceStateReader {
 /** The bench's always-plugged virtual charger: the real reader reports charging. */
 class PluggedRealReader implements DeviceStateReader {
     public async read(): Promise<DeviceState> {
-        return new DeviceState(ThermalStatus.Nominal, 0.5, false, true, false, 1, null);
+        return new DeviceState(ThermalStatus.Nominal, 0.5, false, false, true, false, 1, null);
     }
 
     public async whenCharging(): Promise<void> {}

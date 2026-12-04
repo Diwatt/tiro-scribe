@@ -15,7 +15,7 @@ import { StepGraph } from './StepGraph';
  * record step has no item: the recorder owns its own state. Steps and their
  * cursor jobs come from the injected StepGraph — the queue knows no step
  * The execution mode written on each item comes from the injected
- * ProcessingProfile (plan § 3): one source of truth per item, the budget
+ * ProcessingProfile (plan § 3): one source of truth per item, the throttle
  * applies it. The invalidation walk (model-version change, corrupted output)
  * lives in StepInvalidator.
  */

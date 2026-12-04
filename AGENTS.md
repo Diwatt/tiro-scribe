@@ -395,7 +395,7 @@ One word, one meaning (plan `docs/plan-nommage-inference-pipeline.md` § 1):
 **Step** = one step of the pipeline graph; **Run** = the verb execute; **Profile** = the processing
 profile; **Runtime** = ExecuTorch; **Asr** = the generic ASR contract; **now** = the time;
 **Model** = a loaded inference model; **Job** = one reservation of one queue item, executed once —
-the atomic quantity the compute budget grants, prepares and reports on (not the persisted
+the atomic quantity the throttle grants, prepares and reports on (not the persisted
 item, not the step). A folder answers one question, named by a noun, never a verb.
 No loose words alone: `Manager`, `Processor`, `Collection`, `Setup`, `Type`.
 
@@ -403,7 +403,7 @@ No loose words alone: `Manager`, `Processor`, `Collection`, `Setup`, `Type`.
 
 Two families that must never blend — audio-cutting classes use the `Audio*` prefix, transcript concepts the `Speech*` prefix:
 
-Layout: `src/Pipeline` is split into `Orchestration/` (lifecycle, worker, queue, graph, profile), `Step/` (vad, windowing, asr), `Recording/` (decrypted reading of the encrypted recording), `Cut/` (VAD framing, audio phrase, `CutPhrase`), `Diarize/` (`EncounterDiarizer*`), `ComputeBudget/` (+ `Data/`), `ModelLoading/` and `DeviceState/`; `Clock`, `SystemClock` and `PipelineTimings` stay at the root — consumers import from `@/Pipeline`.
+Layout: `src/Pipeline` is split into `Orchestration/` (lifecycle, worker, queue, graph, profile), `Step/` (vad, windowing, asr), `Recording/` (decrypted reading of the encrypted recording), `Cut/` (VAD framing, audio phrase, `CutPhrase`), `Diarize/` (`EncounterDiarizer*`), `Throttle/` (+ `Data/`), `ModelLoading/` and `DeviceState/`; `Clock`, `SystemClock` and `PipelineTimings` stay at the root — consumers import from `@/Pipeline`.
 
 - **VAD window**: the streaming unit (512 samples @ 16 kHz) framed by `VadWindowFramer`; its size comes from the VAD model config (`vad_args.window_samples`)
 - **Audio phrase** (`AudioPhrase`, `AudioPhraseVoiceLog`, `AudioPhraseSplitPoint`, `AudioPhraseWindow`): the spoken phrase the `AudioCutter` assembles between two cut boundaries — bounded by real pauses, or split at its quietest frame when it outgrows `AudioCutterPolicy.maxRunMs` — the ASR's frozen encoder input

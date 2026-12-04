@@ -14,20 +14,20 @@ import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { AsrDecodeJournal } from '../AsrDecodeJournal';
 import { AsrSegmentDecodeReport } from '../AsrSegmentDecodeReport';
-import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
-import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
+import type { ComputeTarget } from '../Throttle/Data/ComputeTarget';
+import { StepRequirements } from '../Throttle/Data/StepRequirements';
 import type { ReservedModels } from '../ModelLoading/ReservedModels';
 import { RecordingReaderCache } from '../Recording/RecordingReaderCache';
 import type { RecordingSampleReader } from '../Recording/RecordingSampleReader';
 import type { Step } from './Step';
 
 /**
- * AsrStep - the per-segment ASR pass: ONE segment per job (the budget consults
+ * AsrStep - the per-segment ASR pass: ONE segment per job (the throttle consults
  * the device between segments), over the recording reader held open across the
  * consecutive jobs of a pass (RecordingReaderCache, tied to ONE
  * encounter). The carry cursor follows the sequential reads, so a pass
  * decrypts its recording once and the worker releases it when the pass stops
- * or finishes. The engine is reserved from the budget (loaded once, kept across
+ * or finishes. The engine is reserved from the throttle (loaded once, kept across
  * slots) and never created nor disposed here. The turns of a segment are
  * persisted per segment through the encounter aggregate; the worker
  * checkpoints the cursor after the job, and a replay replaces the turns of a
@@ -46,7 +46,7 @@ export class AsrStep implements Step {
     public readonly cursorUnit = CursorUnit.SegmentIndex;
     public readonly modelVersion = AsrStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
-    public readonly needs: StepNeeds = new StepNeeds({
+    public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [Whisper.CAPABILITY],
         estimatedRamBytes: AsrStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,

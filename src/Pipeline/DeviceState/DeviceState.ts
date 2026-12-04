@@ -2,18 +2,21 @@ import type { DeviceMemory } from './DeviceMemory';
 import { ThermalStatus } from './ThermalStatus';
 
 /**
- * DeviceState - one reading of the phone signals the budget consumes:
+ * DeviceState - one reading of the phone signals the throttle consumes:
  * thermal status and headroom, the memory reading, charging and power saver,
  * the battery level, the recording state. thermalHeadroom is normalized (0 =
- * cool, 1.0 = the SEVERE threshold) and null where the platform does not
- * expose it; batteryLevel is 0-1 and null where the platform could not answer;
- * memory is null where the module could not answer - unknown readings never
- * block.
+ * cool, 1.0 = the SEVERE threshold); isThermalHeadroomMeasured tells a
+ * measured value (Android API 31+) from a level-derived estimate (iOS, or an
+ * Android estimator that answered NaN) - thermal rules only trust the
+ * measured one. batteryLevel is 0-1 and null where the platform could not
+ * answer; memory is null where the module could not answer - unknown readings
+ * never block.
  */
 export class DeviceState {
     public constructor(
         public readonly thermalStatus: ThermalStatus,
         public readonly thermalHeadroom: number | null,
+        public readonly isThermalHeadroomMeasured: boolean,
         public readonly isRecordingInProgress: boolean,
         public readonly isCharging: boolean,
         public readonly isPowerSaverActive: boolean,
