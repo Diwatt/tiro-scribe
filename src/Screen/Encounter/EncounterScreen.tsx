@@ -16,7 +16,7 @@ interface Props {
     patientName: string;
     title: string;
     duration: string;
-    rank?: string;
+    rank: string | null;
     lines: readonly TranscriptLine[];
     timeline: SpeakerTalkTimeline;
     voice: EncounterVoice;

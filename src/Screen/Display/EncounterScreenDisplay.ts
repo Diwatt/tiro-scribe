@@ -102,11 +102,11 @@ export class EncounterScreenDisplay {
         );
     }
 
-    /** The fiche's rank caption ('3ᵉ séance'), undefined while no patient is
+    /** The fiche's rank caption ('3ᵉ séance'), null while no patient is
      * attached so the caption row stays empty. */
-    public getRankOf(rank: number | null): string | undefined {
+    public getRankOf(rank: number | null): string | null {
         if (rank === null) {
-            return undefined;
+            return null;
         }
 
         return this.translationFunctions().encounter.nth({ rank });

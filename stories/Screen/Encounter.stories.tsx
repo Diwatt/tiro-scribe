@@ -52,6 +52,7 @@ function ScreenStory({ initialTab, voice }: ScreenStoryProps): React.JSX.Element
             patientName={EncounterSample.PATIENT_NAME}
             title={EncounterSample.TITLE}
             duration={`${EncounterSample.DURATION_MINUTES} min`}
+            rank={null}
             lines={EncounterSample.LINES}
             timeline={EncounterSample.TIMELINE}
             voice={voice}
