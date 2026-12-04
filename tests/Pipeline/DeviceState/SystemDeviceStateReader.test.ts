@@ -1,7 +1,7 @@
 /**
  * SystemDeviceStateReader: thermal through the device-status module facade,
  * charging and power saver through expo-battery (mocked), recording through
- * RecordingStatus. whenCharging resolves on the battery-state event, on an
+ * ActiveRecordingTracker. whenCharging resolves on the battery-state event, on an
  * already-charging initial reading, or after the guard delay - and the
  * subscription is removed exactly once in every case, including when the
  * guard delay wins while the listener is registered.
@@ -11,7 +11,7 @@ import { BatteryState } from 'expo-battery';
 import { DeviceStatus, ThermalStatus as ModuleThermalStatus, ThermalStatusLevel } from 'device-status';
 import { SystemDeviceStateReader } from '@/Pipeline/DeviceState/SystemDeviceStateReader';
 import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
-import { RecordingStatus } from '@/Pipeline/DeviceState/RecordingStatus';
+import { ActiveRecordingTracker } from '@/Pipeline/DeviceState/ActiveRecordingTracker';
 import type { Clock } from '@/Pipeline/Clock';
 
 jest.mock('expo-battery', () => ({
@@ -65,13 +65,13 @@ class RecordingClock implements Clock {
 }
 
 describe('SystemDeviceStateReader', () => {
-    let recordingStatus: RecordingStatus;
+    let recordingStatus: ActiveRecordingTracker;
 
     const makeReader = (clock: Clock): SystemDeviceStateReader =>
         new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null), clock);
 
     beforeEach(() => {
-        recordingStatus = new RecordingStatus();
+        recordingStatus = new ActiveRecordingTracker();
         addBatteryStateListener.mockReset();
         getBatteryStateAsync.mockReset();
         getPowerStateAsync.mockReset();

@@ -19,10 +19,10 @@ import type { Clock, PipelineActivitySnapshot } from '@/Pipeline';
 import {
     AsrDecodeJournal,
     EncounterProcessingStatus,
-    GrantPeriodJournal,
+    BackgroundLeaseJournal,
     PipelineActivity,
     PipelineLifecycle,
-    ProcessingKeepAlive,
+    BackgroundLeaseCoordinator,
     SystemClock,
     ThermalStatus,
     WaitReason,
@@ -95,7 +95,7 @@ export class ScenarioRunner {
         private readonly queueItemRepository: QueueItemRepository,
         private readonly purge: E2eEncounterPurge,
         private readonly decodeJournal: AsrDecodeJournal,
-        private readonly grantPeriodJournal: GrantPeriodJournal,
+        private readonly backgroundLeaseJournal: BackgroundLeaseJournal,
         private readonly clock: Clock,
         private readonly logger: AppLogger,
     ) {}
@@ -320,16 +320,16 @@ export class ScenarioRunner {
         return this.runScenario(E2eScenario.BackgroundDaemon, async (runDirectory) => {
             const golden = await this.readGolden();
             const lifecycle = Container.get(PipelineLifecycle);
-            const feed = Container.get(ProcessingKeepAlive);
+            const feed = Container.get(BackgroundLeaseCoordinator);
             let sawGrantOpened = false;
             let sawGrantClosed = false;
             let lastRelease: Release | null = null;
             let nbJobsInBackground = 0;
             const unsubscribers = [
-                feed.onGrantOpened(() => {
+                feed.onLeaseOpened(() => {
                     sawGrantOpened = true;
                 }),
-                feed.onGrantClosing((release) => {
+                feed.onLeaseClosing((release) => {
                     sawGrantClosed = true;
                     lastRelease = release;
                 }),
@@ -440,7 +440,7 @@ export class ScenarioRunner {
             );
             runDirectory.recordMetric('scenario_wall_ms', Date.now() - startedAtMs, 'ms');
             this.writeDecodeMetrics(runDirectory);
-            this.writeGrantPeriodMetrics(runDirectory);
+            this.writeBackgroundLeaseMetrics(runDirectory);
             await runDirectory.close(result);
             this.logger.info('[ScenarioRunner] scenario done', {
                 scenario,
@@ -496,9 +496,9 @@ export class ScenarioRunner {
      * closed during this run: the open and close events (timestamps, source,
      * exact release cause) plus the duration and the jobs finished inside
      * each. */
-    private writeGrantPeriodMetrics(runDirectory: ScenarioRunDirectory): void {
+    private writeBackgroundLeaseMetrics(runDirectory: ScenarioRunDirectory): void {
         const platform = Platform.OS;
-        for (const report of this.grantPeriodJournal.clearReports()) {
+        for (const report of this.backgroundLeaseJournal.clearReports()) {
             runDirectory.recordMetric('background_grant_opened', report.openedAtMs, 'ms', { platform, source: report.source });
             runDirectory.recordMetric('background_grant_closed', report.closedAtMs, 'ms', {
                 platform,
@@ -750,7 +750,7 @@ Container.register(
             Container.get(QueueItemRepository),
             Container.get(E2eEncounterPurge),
             Container.get(AsrDecodeJournal),
-            Container.get(GrantPeriodJournal),
+            Container.get(BackgroundLeaseJournal),
             Container.get(SystemClock),
             Container.get(AppLogger),
         ),

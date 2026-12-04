@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import '@/Pipeline/Background/ProcessingKeepAlive';
+import '@/Pipeline/Background/BackgroundLeaseCoordinator';
 import type { NativeBackgroundExecution, ReleasedEventPayload } from 'background-execution';
 import { BackgroundExecution, ExecutionRequestException } from 'background-execution';
 import { requireNativeModule } from 'expo-modules-core';

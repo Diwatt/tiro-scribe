@@ -14,7 +14,7 @@ import { PipelineException } from '@/Exception';
 import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
 import { CutPhraseBuilder } from '../../../src/Pipeline/Cut/CutPhraseBuilder';
 import { AudioPhrase } from '../../../src/Pipeline/Cut/AudioPhrase';
-import { AudioPhraseSplitPoint } from '../../../src/Pipeline/Cut/AudioPhraseSplitPoint';
+import { AudioPhraseSplitPointFinder } from '../../../src/Pipeline/Cut/AudioPhraseSplitPointFinder';
 import { AudioPhraseVoicing } from '../../../src/Pipeline/Cut/AudioPhraseVoicing';
 
 const WINDOW_SAMPLES = 512;
@@ -128,7 +128,7 @@ describe('AudioPhrase', () => {
         const run = makeRun();
         run.startAt(0, [], segment(1), VOICED);
         appendVoiced(run, 19);
-        const splitPoint = { getNbFramesBeforeCut: jest.fn(() => 12) } as unknown as AudioPhraseSplitPoint;
+        const splitPoint = { getNbFramesBeforeCut: jest.fn(() => 12) } as unknown as AudioPhraseSplitPointFinder;
 
         const input = run.splitAtQuietestFrame(splitPoint);
 

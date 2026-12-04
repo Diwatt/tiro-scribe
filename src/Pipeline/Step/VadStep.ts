@@ -15,7 +15,7 @@ import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
 import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
 import { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
 import type { CutPhrase } from '../Cut/CutPhrase';
-import { ResumableRecordingCut } from '../Cut/ResumableRecordingCut';
+import { ResumableRecordingCutter } from '../Cut/ResumableRecordingCutter';
 import type { ReservedModels } from '../ModelLoading/ReservedModels';
 import { PipelinePhase, PipelineTimings } from '../PipelineTimings';
 import type { Step } from './Step';
@@ -23,7 +23,7 @@ import type { Step } from './Step';
 /**
  * VadStep - the background vad pass: cuts the encrypted recording through the
  * exact production stack (VadFramer + Silero VAD + AudioCutter) with the
- * cut held open across jobs (ResumableRecordingCut). One job covers one audio
+ * cut held open across jobs (ResumableRecordingCutter). One job covers one audio
  * slice of jobSliceMs (~60 s, calibrated on device), persisting every run the
  * slice closed; the covered audio is the cursor. The cut belongs to ONE
  * encounter: another encounter's job closes it and the next job re-opens its
@@ -50,7 +50,7 @@ export class VadStep implements Step {
         canUseAccelerator: false,
     });
 
-    private recordingCut: ResumableRecordingCut | null = null;
+    private recordingCut: ResumableRecordingCutter | null = null;
     private recordingCutEncounterId: string | null = null;
 
     public constructor(
@@ -159,13 +159,13 @@ export class VadStep implements Step {
 
     /** The cut belongs to one encounter: another encounter's job or a cut
      * closed by an internal error drops the held one. */
-    private async getOpenCut(encounter: Encounter, vad: Vad): Promise<ResumableRecordingCut> {
+    private async getOpenCut(encounter: Encounter, vad: Vad): Promise<ResumableRecordingCutter> {
         const isAnotherEncounter = this.recordingCut != null && this.recordingCutEncounterId !== encounter.getUuid();
         if (isAnotherEncounter || (this.recordingCut?.isClosed() ?? false)) {
             await this.releaseResources();
         }
         if (this.recordingCut == null) {
-            this.recordingCut = await ResumableRecordingCut.open(
+            this.recordingCut = await ResumableRecordingCutter.open(
                 vad,
                 this.sampleConverter,
                 this.cutterPolicy,

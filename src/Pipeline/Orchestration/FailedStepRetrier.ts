@@ -4,7 +4,7 @@ import { ActivityWait } from './ActivityWait';
 import type { PipelineActivity } from './PipelineActivity';
 
 /**
- * FailedProcessingRetry - the delayed retry of a failed pass: one timer per
+ * FailedStepRetrier - the delayed retry of a failed pass: one timer per
  * failure, walked through a backoff (2 -> 5 -> 15 min, capped at 30 min).
  * cancel() kills the live timer and resets the walk at once: every fresh
  * event (an announcement, a successful pass) goes through it. The stopped
@@ -13,7 +13,7 @@ import type { PipelineActivity } from './PipelineActivity';
  * down, nobody would wake for the timer. The publication is limited to the
  * wait detail: the phase itself is the worker's.
  */
-export class FailedProcessingRetry {
+export class FailedStepRetrier {
     public static readonly BACKOFF_STEPS_MS = [120_000, 300_000, 900_000];
     public static readonly BACKOFF_CAP_MS = 1_800_000;
 
@@ -98,10 +98,10 @@ export class FailedProcessingRetry {
     }
 
     private backoffMsOf(): number {
-        if (this.nbConsecutiveFailures > FailedProcessingRetry.BACKOFF_STEPS_MS.length) {
-            return FailedProcessingRetry.BACKOFF_CAP_MS;
+        if (this.nbConsecutiveFailures > FailedStepRetrier.BACKOFF_STEPS_MS.length) {
+            return FailedStepRetrier.BACKOFF_CAP_MS;
         }
 
-        return FailedProcessingRetry.BACKOFF_STEPS_MS[this.nbConsecutiveFailures - 1];
+        return FailedStepRetrier.BACKOFF_STEPS_MS[this.nbConsecutiveFailures - 1];
     }
 }

@@ -2,7 +2,7 @@ import { PipelineException } from '@/Exception';
 import type { VadConfig } from '@/InferenceModel/Vad';
 import type { AudioCutterPolicy } from './AudioCutterPolicy';
 import { AudioPhrase } from './AudioPhrase';
-import { AudioPhraseSplitPoint } from './AudioPhraseSplitPoint';
+import { AudioPhraseSplitPointFinder } from './AudioPhraseSplitPointFinder';
 import { AudioPhraseVoicing } from './AudioPhraseVoicing';
 import type { CutPhrase } from './CutPhrase';
 import { CutPhraseBuilder } from './CutPhraseBuilder';
@@ -32,7 +32,7 @@ export class AudioCutter {
         private readonly policy: AudioCutterPolicy,
         private readonly phrase: AudioPhrase,
         private readonly preRoll: PreRoll,
-        private readonly runSplitPoint: AudioPhraseSplitPoint,
+        private readonly runSplitPoint: AudioPhraseSplitPointFinder,
     ) {
         if (windowSamples <= 0) {
             throw new PipelineException(`AudioCutter requires a positive frame size, got ${windowSamples}`);
@@ -78,7 +78,7 @@ export class AudioCutter {
                 config.sampleRateHz,
             ),
             new PreRoll(policy, config.sampleRateHz, config.windowSamples),
-            new AudioPhraseSplitPoint(policy, config.sampleRateHz, config.windowSamples),
+            new AudioPhraseSplitPointFinder(policy, config.sampleRateHz, config.windowSamples),
         );
     }
 

@@ -1,5 +1,5 @@
 /**
- * EncounterRecorder tests: the recorder flips RecordingStatus around the
+ * EncounterRecorder tests: the recorder flips ActiveRecordingTracker around the
  * physical capture - marked before the capture opens, reset on every exit
  * path (failed start, stop, cleanup). The pipeline lifecycle reacts to those
  * flips itself; the recorder never drives the pipeline directly.
@@ -12,7 +12,7 @@ import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { NoActiveRecordingError, NoActiveTherapistException } from '@/Exception';
-import { RecordingStatus } from '@/Pipeline';
+import { ActiveRecordingTracker } from '@/Pipeline';
 import type { PipelineLifecycle } from '@/Pipeline';
 import { EncounterRecorder } from '@/Service/EncounterRecorder';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -47,14 +47,14 @@ const makeEncounterRepository = (): EncounterRepository =>
 describe('EncounterRecorder', () => {
     let recorder: EncounterRecorder;
     let secureRecorder: SecureRecorder;
-    let recordingStatus: RecordingStatus;
+    let recordingStatus: ActiveRecordingTracker;
     let pipeline: PipelineLifecycle;
     let encounterRepository: EncounterRepository;
     let therapistRepository: TherapistRepository;
 
     beforeEach(() => {
         secureRecorder = makeSecureRecorder();
-        recordingStatus = new RecordingStatus();
+        recordingStatus = new ActiveRecordingTracker();
         encounterRepository = makeEncounterRepository();
         therapistRepository = { findCurrent: jest.fn(async (): Promise<Therapist | null> => new Therapist({})) } as unknown as TherapistRepository;
         pipeline = { enqueueEncounter: jest.fn(async (): Promise<void> => undefined) } as unknown as PipelineLifecycle;

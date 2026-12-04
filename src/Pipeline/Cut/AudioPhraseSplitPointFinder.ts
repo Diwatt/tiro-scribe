@@ -2,13 +2,13 @@ import type { AudioCutterPolicy } from './AudioCutterPolicy';
 import type { AudioPhraseFrame } from './AudioPhraseFrame';
 
 /**
- * AudioPhraseSplitPoint - where to split a spoken phrase that outgrew the frozen
+ * AudioPhraseSplitPointFinder - where to split a spoken phrase that outgrew the frozen
  * ASR input: the quietest frame of the policy energy search tail, preferring
  * non-voiced frames (short internal pauses), never past the policy max phrase
  * and never inside the policy minimum cut tail. getNbFramesBeforeCut returns
  * how many segments to commit before the cut.
  */
-export class AudioPhraseSplitPoint {
+export class AudioPhraseSplitPointFinder {
     private readonly minTailFrames: number;
     private readonly nbMaxFrames: number;
     private readonly searchFrames: number;
@@ -31,7 +31,7 @@ export class AudioPhraseSplitPoint {
         let bestScore = Number.POSITIVE_INFINITY;
         for (let frame = searchStart; frame < nbFrames; frame += 1) {
             const score = this.policy.getFrameScore(
-                AudioPhraseSplitPoint.getRootMeanSquare(storedFrames[frame].samples),
+                AudioPhraseSplitPointFinder.getRootMeanSquare(storedFrames[frame].samples),
                 storedFrames[frame].isVoiced,
             );
             if (score < bestScore) {

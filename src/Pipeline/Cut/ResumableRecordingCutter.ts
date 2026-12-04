@@ -10,7 +10,7 @@ import { VadFramer } from './VadFramer';
 import { PipelinePhase, type PipelineTimings } from '../PipelineTimings';
 
 /**
- * ResumableRecordingCut - the recording cut of one background pass, held open
+ * ResumableRecordingCutter - the recording cut of one background pass, held open
  * across jobs: each call consumes one decrypted chunk through the exact
  * production stack (VadFramer + Silero VAD + AudioCutter) and returns
  * the run inputs that chunk closed. The VAD state, the framer leftover and
@@ -20,17 +20,17 @@ import { PipelinePhase, type PipelineTimings } from '../PipelineTimings';
  * internal error closes it, and the consumer replays from the beginning once
  * per interruption (a fresh cut is deterministic from a fresh VAD state).
  */
-export class ResumableRecordingCut {
+export class ResumableRecordingCutter {
     public static async open(
         vad: Vad,
         sampleConverter: PcmSampleConverter,
         cutterPolicy: AudioCutterPolicy,
         encryptedPath: string,
-    ): Promise<ResumableRecordingCut> {
+    ): Promise<ResumableRecordingCutter> {
         vad.reset();
         const config: VadConfig = vad.getConfig();
 
-        return new ResumableRecordingCut(
+        return new ResumableRecordingCutter(
             vad,
             await SecureRecorder.openDecryptedStream(encryptedPath),
             sampleConverter,

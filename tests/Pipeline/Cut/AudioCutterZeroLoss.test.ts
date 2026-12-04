@@ -14,7 +14,7 @@ import type { CutPhrase } from '../../../src/Pipeline/Cut/CutPhrase';
 import { CutPhraseBuilder } from '../../../src/Pipeline/Cut/CutPhraseBuilder';
 import { PreRoll } from '../../../src/Pipeline/Cut/PreRoll';
 import { AudioPhrase } from '../../../src/Pipeline/Cut/AudioPhrase';
-import { AudioPhraseSplitPoint } from '../../../src/Pipeline/Cut/AudioPhraseSplitPoint';
+import { AudioPhraseSplitPointFinder } from '../../../src/Pipeline/Cut/AudioPhraseSplitPointFinder';
 import { AudioPhraseVoicing } from '../../../src/Pipeline/Cut/AudioPhraseVoicing';
 
 const WINDOW_SAMPLES = 512;
@@ -74,7 +74,7 @@ const runStream = (blocks: readonly ProbabilityBlock[]): CutPhrase[] => {
             SAMPLE_RATE_HZ,
         ),
         new PreRoll(CUTTER_POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES),
-        new AudioPhraseSplitPoint(CUTTER_POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES),
+        new AudioPhraseSplitPointFinder(CUTTER_POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES),
     );
     const probabilities = probabilitiesOf(blocks);
     const collected: CutPhrase[] = [];

@@ -1,7 +1,7 @@
 import * as Battery from 'expo-battery';
 
 /**
- * ChargingWait - one wait for the phone to start charging, behind the
+ * ChargerAwaiter - one wait for the phone to start charging, behind the
  * SystemDeviceStateReader.whenCharging contract: the wait resolves on the first
  * charging signal (the initial reading - a phone already plugged never
  * transitions - or a battery-state event) and dispose removes the subscription
@@ -10,7 +10,7 @@ import * as Battery from 'expo-battery';
  * delay (docs.expo.dev/versions/latest/sdk/battery: addBatteryStateListener,
  * getBatteryStateAsync).
  */
-export class ChargingWait {
+export class ChargerAwaiter {
     public readonly resolved: Promise<void>;
 
     private subscription: Battery.Subscription | null = null;
@@ -23,8 +23,8 @@ export class ChargingWait {
     }
 
     /** Opens the battery-state subscription and checks the initial reading. */
-    public static start(isChargingOf: (batteryState: Battery.BatteryState) => boolean): ChargingWait {
-        const wait = new ChargingWait(isChargingOf);
+    public static start(isChargingOf: (batteryState: Battery.BatteryState) => boolean): ChargerAwaiter {
+        const wait = new ChargerAwaiter(isChargingOf);
         wait.listen();
         wait.readInitial();
 
