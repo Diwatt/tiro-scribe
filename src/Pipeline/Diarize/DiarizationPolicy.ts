@@ -8,10 +8,15 @@
  * from a new calibration campaign, never per deployment.
  */
 export class DiarizationPolicy {
-    /** The margin scale of the phrase confidence:
-     * sigmoid(40 × 0.055) ≈ 0.9, so a clear win clears the display's doubt
-     * mark and a toss-up lands in the gray band at 0.5. */
-    public static readonly CALIBRATED_CONFIDENCE_MARGIN_SCALE = 40;
+    /** The margin scale of the phrase confidence: sigmoid(74 × 0.03) ≈ 0.9,
+     * so a Ward margin of 0.03 already clears the display's doubt mark and a
+     * toss-up lands in the gray band at 0.5. Recalibrated on 04/12 from 40
+     * (gray band at margin 0.055) on the bimodal iPad autopsy
+     * (fixtures-local/diarlab/uncertain_autopsy.py): podcast_16k drops from
+     * 41 to 16 uncertain turns, 88 % of the rescued mono-speaker turns are
+     * correct against pyannote, the residual being true two-voice overlaps -
+     * labels never move, only the doubt. */
+    public static readonly CALIBRATED_CONFIDENCE_MARGIN_SCALE = 74;
     /** The confidence a too-short phrase carries when its label was deduced
      * from a neighboring phrase instead of measured. */
     public static readonly CALIBRATED_DEDUCED_CONFIDENCE = 0.3;

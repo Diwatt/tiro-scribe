@@ -13,4 +13,21 @@ describe('DiarizationPolicy', () => {
 
         expect(policy.therapistNamingMargin).toBeLessThan(0.213);
     });
+
+    it('pins the phrase confidence margin scale of the 04/12 uncertainty calibration', () => {
+        const policy = DiarizationPolicy.create();
+
+        expect(policy.confidenceMarginScale).toBe(74);
+    });
+
+    it('clears the doubt mark at a Ward margin of 0.03 and keeps 0.02 in the gray band', () => {
+        // sigmoid(74 × 0.03) ≈ 0.902, sigmoid(74 × 0.02) ≈ 0.815: the scale
+        // places the confidence floor right at the 0.03 margin the autopsy
+        // validated (fixtures-local/diarlab/uncertain_autopsy.py)
+        const policy = DiarizationPolicy.create();
+        const confidenceOf = (margin: number) => 1 / (1 + Math.exp(-policy.confidenceMarginScale * margin));
+
+        expect(confidenceOf(0.03)).toBeGreaterThanOrEqual(policy.netMarginAbove);
+        expect(confidenceOf(0.02)).toBeLessThan(policy.netMarginAbove);
+    });
 });

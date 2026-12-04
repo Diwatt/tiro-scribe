@@ -8,8 +8,9 @@ import { VoiceLabel } from './VoiceLabel';
 /**
  * SpeakerTimeline - the consecutive phrase speakers of the diarization replay,
  * queried to attribute dated text jobs. Each job keeps its bounds and takes
- * the majority speaker over its interval; the speaker confidence is the
- * purity of the majority (overlap ratio) times the reliability of the phrase
+ * the majority speaker over its interval; the speaker confidence is the purity
+ * of the majority over the phrases' covered span - intra-turn silences never
+ * dilute a turn whose phrases agree - times the reliability of the phrase
  * speakers it overlaps, so a job straddling two speakers is diluted. A phrase
  * too short for a reliable voiceprint is never dropped: its label is deduced
  * from its neighbours (their shared label, or the patient's when they
@@ -42,7 +43,7 @@ export class SpeakerTimeline {
             return this.attributedTo(timedText, this.getNearestPhrase(timedText.startMs));
         }
 
-        return this.attributedByMajority(timedText, overlaps, durationMs);
+        return this.attributedByMajority(timedText, overlaps);
     }
 
     /** No voice was measured: the job keeps its bounds with a zero confidence. */
@@ -77,25 +78,29 @@ export class SpeakerTimeline {
         return overlaps;
     }
 
-    /** Majority label by overlapped duration; confidence = purity of the majority × reliability. */
+    /** Majority label by overlapped duration; confidence = purity of the
+     * majority over the phrases' covered span - intra-turn silences never
+     * dilute a turn whose phrases agree - times the reliability of the phrase
+     * speakers it overlaps. */
     private attributedByMajority(
         timedText: TimedText,
         overlaps: Map<string, SpeakerOverlap>,
-        durationMs: number,
     ): SpeakerLabeledText {
         let majorityLabel = '';
         let majorityOverlapMs = 0;
         let weightedConfidenceSum = 0;
+        let coveredOverlapMs = 0;
         for (const [speakerLabel, overlap] of overlaps) {
             weightedConfidenceSum += overlap.weightedConfidence;
+            coveredOverlapMs += overlap.overlapMs;
             if (SpeakerTimeline.shouldReplace(speakerLabel, overlap.overlapMs, majorityOverlapMs)) {
                 majorityOverlapMs = overlap.overlapMs;
                 majorityLabel = speakerLabel;
             }
         }
 
-        const purity = majorityOverlapMs / durationMs;
-        const reliability = weightedConfidenceSum / durationMs;
+        const purity = majorityOverlapMs / coveredOverlapMs;
+        const reliability = weightedConfidenceSum / coveredOverlapMs;
 
         return new SpeakerLabeledText(timedText, majorityLabel, Math.min(1, purity * reliability));
     }
