@@ -5,11 +5,12 @@
 
 import type { File } from 'expo-file-system';
 import { createHash } from 'react-native-quick-crypto';
+import { Container } from '@/Core/Container';
 import { InferenceModelDownloaderException } from '@/Exception';
 
-const CHUNK_SIZE = 64 * 1024; // 64KB chunks to avoid OOM on Android/Hermes
-
 export class ChecksumVerifier {
+    /** 64KB chunks to avoid OOM on Android/Hermes. */
+    public static readonly CHUNK_SIZE = 64 * 1024;
     /**
      * Verify SHA256 checksum of a file using chunked FileHandle reads.
      * Reads in strict 64KB chunks to prevent Hermes from running out of memory
@@ -27,11 +28,11 @@ export class ChecksumVerifier {
         try {
             const handle = file.open();
             try {
-                let bytes = await handle.readBytes(CHUNK_SIZE);
+                let bytes = await handle.readBytes(ChecksumVerifier.CHUNK_SIZE);
                 while (bytes.length > 0) {
                     hash.update(bytes);
                     totalBytes += bytes.length;
-                    bytes = await handle.readBytes(CHUNK_SIZE);
+                    bytes = await handle.readBytes(ChecksumVerifier.CHUNK_SIZE);
                 }
             } finally {
                 handle.close();
@@ -52,3 +53,5 @@ export class ChecksumVerifier {
         }
     }
 }
+
+Container.register(ChecksumVerifier, () => new ChecksumVerifier());

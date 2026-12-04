@@ -182,14 +182,9 @@ Container.register(
     PipelineLifecycle,
     () =>
         new PipelineLifecycle(
-            new PipelineBootstrapper(
-                Container.get(InterruptedRecordingRecoverer),
-                Container.get(StepQueue),
-                Container.get(StepInvalidator),
-                Container.get(AppLogger),
-            ),
+            Container.get(PipelineBootstrapper),
             Container.get(ProcessingLoop),
-            new FailedStepRetrier(Container.get(SystemClock), Container.get(PipelineActivity)),
+            Container.get(FailedStepRetrier),
             Container.get(StepQueue),
             Container.get(ActiveRecordingTracker),
             Container.get(ModelInstallationFeed),

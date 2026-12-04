@@ -1,7 +1,9 @@
+import { Container } from '@/Core/Container';
 import type { Clock } from '../Clock';
 import { WaitReason } from '../ComputeBudget/Data/BudgetAnswer';
+import { SystemClock } from '../SystemClock';
 import { ActivityWait } from './ActivityWait';
-import type { PipelineActivity } from './PipelineActivity';
+import { PipelineActivity } from './PipelineActivity';
 
 /**
  * FailedStepRetrier - the delayed retry of a failed pass: one timer per
@@ -105,3 +107,8 @@ export class FailedStepRetrier {
         return FailedStepRetrier.BACKOFF_STEPS_MS[this.nbConsecutiveFailures - 1];
     }
 }
+
+Container.register(
+    FailedStepRetrier,
+    () => new FailedStepRetrier(Container.get(SystemClock), Container.get(PipelineActivity)),
+);

@@ -3,6 +3,7 @@
  */
 
 import type { ZodType } from 'zod';
+import { Container } from '@/Core/Container';
 import type { OnboardingFormInput } from './OnboardingSchema';
 import { OnboardingSchema } from './OnboardingSchema';
 import type { ValidationResult } from './OnboardingStep';
@@ -37,3 +38,5 @@ export class FormValidator {
         return { success: false, errors: result.error.flatten() };
     }
 }
+
+Container.register(FormValidator, () => new FormValidator());
