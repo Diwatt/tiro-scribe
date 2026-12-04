@@ -209,6 +209,30 @@ describe('VoiceSplit', () => {
         expect(split.assignments[4].voiceIndex).toBe(therapistVoice);
     });
 
+    it('trusts a thin but real margin since the 04/12 scale (0.044 clears the doubt mark)', () => {
+        // a phrase excluded from the Ward shaping (400ms of voiced speech)
+        // still carries its measured margin: normalize([1, 0.94, 0, 0]) sits
+        // at cos 0.7286 of the therapist centroid and 0.6849 of the patient
+        // one - margin 0.0437, confidence sigmoid(74 × 0.0437) ≈ 0.962. The
+        // previous scale 40 left it at ≈ 0.852, i.e. gray band
+        const nearTherapistVoice = normalize([1, 0.94, 0, 0]);
+        const split = VoiceSplit.determine(
+            [
+                voiceprint(THERAPIST_VOICE),
+                voiceprint(THERAPIST_VOICE),
+                voiceprint(PATIENT_VOICE),
+                voiceprint(PATIENT_VOICE),
+                voiceprint(nearTherapistVoice, 400),
+            ],
+            DiarizationPolicy.create(),
+        );
+
+        expect(split.isSingleVoice).toBe(false);
+        expect(split.assignments[4].confidence).toBeCloseTo(0.962, 2);
+        expect(split.isConfident(4)).toBe(true);
+        expect(split.assignments[4].voiceIndex).toBe(split.assignments[0].voiceIndex);
+    });
+
     it('excludes a span-only phrase from shaping the split', () => {
         // regression from the offline bench of 02/12/2026: a phrase whose
         // total span clears the floor while its voiced speech does not (an
