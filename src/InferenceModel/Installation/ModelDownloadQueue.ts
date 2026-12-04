@@ -68,8 +68,8 @@ export class ModelDownloadQueue {
         }
     }
 
-    public getActiveDownload(capability: string): ModelDownload | undefined {
-        return this.activeDownloads.get(capability);
+    public getActiveDownload(capability: string): ModelDownload | null {
+        return this.activeDownloads.get(capability) ?? null;
     }
 
     public getOrCreateDownload(queueEntity: DownloadQueue, config: ModelConfig): ModelDownload {

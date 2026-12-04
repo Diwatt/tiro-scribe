@@ -75,7 +75,7 @@ export class InferenceModelClient extends AbstractClient {
     private async resolveVariant(
         variants: InferenceModelVariantWithRequirements[],
         appLanguage?: string,
-    ): Promise<InferenceModelVariantWithRequirements | undefined> {
+    ): Promise<InferenceModelVariantWithRequirements | null> {
         // Filter variants asynchronously to keep only those supported by the system
         const validVariants: InferenceModelVariantWithRequirements[] = [];
         for (const variant of variants) {
@@ -92,6 +92,6 @@ export class InferenceModelClient extends AbstractClient {
             }
         }
 
-        return validVariants.find((v) => v.isDefault) ?? validVariants[0];
+        return validVariants.find((v) => v.isDefault) ?? validVariants[0] ?? null;
     }
 }

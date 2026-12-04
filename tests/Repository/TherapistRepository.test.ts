@@ -19,7 +19,7 @@ describe('TherapistRepository', () => {
 
     test('findCurrent returns undefined on an empty table', async () => {
         const orm = await createTestOrm([Therapist]);
-        expect(await orm.em.getRepository(Therapist).findCurrent()).toBeUndefined();
+        expect(await orm.em.getRepository(Therapist).findCurrent()).toBeNull();
         await orm.close(true);
     });
 
