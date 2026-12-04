@@ -6,6 +6,7 @@ import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { SecureRecorder } from 'secure-recorder';
 import { TimeRange } from '@/DevConsole/Data/TimeRange';
 import { CaptureAssertion } from '@/DevConsole/E2e/CaptureAssertion';
+import dayjs from 'dayjs';
 
 const UNCERTAIN_CONFIDENCE = 0.5;
 
@@ -45,6 +46,12 @@ describe('TwoVoiceDiarizationState.summarizeTurns', () => {
         const state = makeState();
 
         expect(state.enrollmentWavFileName.get()).toBe(TwoVoiceDiarizationState.DEFAULT_ENROLLMENT_CLOSE_FILE_NAME);
+    });
+
+    it('dates the metrics run id with a readable sortable timestamp', () => {
+        const runName = TwoVoiceDiarizationState.metricsRunNameOf(dayjs.utc('2026-12-04T20:20:47.000Z'));
+
+        expect(runName).toBe('diarization-2voices-2026-12-04 20:20');
     });
 
     it('pre-fills the therapist re-seed switch as enabled', () => {
