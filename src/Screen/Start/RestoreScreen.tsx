@@ -8,7 +8,7 @@ import { Notice, PillButton, ScreenFrame, Text } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { type RestoreFormInput, RestoreSchema } from '@/State/Start';
-import { RestoreState } from '@/State/Start/RestoreState';
+import { AccountRestoreState } from '@/State/Start/AccountRestoreState';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
@@ -26,7 +26,7 @@ interface Props {
  */
 export const RestoreScreen = observer(function RestoreScreen({ onBack }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const restore = Container.get(RestoreState);
+    const restore = Container.get(AccountRestoreState);
 
     const { watch, setValue, handleSubmit, formState } = useForm<RestoreFormInput>({
         defaultValues: RestoreSchema.defaults,

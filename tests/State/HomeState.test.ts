@@ -14,7 +14,7 @@ import { ENTITY_CLASSES, SpeechTurn, Transcription } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
 import { Therapist } from '@/Entity/Therapist';
 import { ActiveModelDownloads } from '@/InferenceModel/Installation/ActiveModelDownloads';
-import { DownloadNetworkPolicy } from '@/InferenceModel/Installation/DownloadNetworkPolicy';
+import { DownloadNetworkGate } from '@/InferenceModel/Installation/DownloadNetworkGate';
 import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
@@ -55,7 +55,7 @@ describe('HomeState', () => {
     let encounterRepository: EncounterRepository;
     let processingListener: ((nbJobs: number) => void) | null;
     let homeState: HomeState;
-    let policy: DownloadNetworkPolicy;
+    let gate: DownloadNetworkGate;
     let connectionKind: ConnectionKind;
 
     const tick = async (): Promise<void> => {
@@ -69,7 +69,7 @@ describe('HomeState', () => {
             isModelDownloaded: jest.fn(async () => false),
             getTotalSize: jest.fn(async () => 900 * 1024 * 1024),
             download: jest.fn(async (): Promise<ModelDownload> => {
-                await policy.assertDownloadAllowed();
+                await gate.assertDownloadAllowed();
 
                 return {
                     state$: observable(DownloadState.Completed),
@@ -92,7 +92,7 @@ describe('HomeState', () => {
             makeLogger(),
             appRouter,
             installer,
-            policy,
+            gate,
             encounterRepository,
             new EncounterScreenDisplay(new Localization()),
             lifecycle,
@@ -132,7 +132,7 @@ describe('HomeState', () => {
         encounterRepository = orm.em.getRepository(Encounter) as unknown as EncounterRepository;
         processingListener = null;
         connectionKind = ConnectionKind.Unmetered;
-        policy = new DownloadNetworkPolicy({
+        gate = new DownloadNetworkGate({
             read: async () => connectionKind,
             onChange: (): (() => void) => (): void => {},
         } as unknown as NetworkStateReader);
@@ -205,7 +205,7 @@ describe('HomeState', () => {
         expect(homeState.recentEncounters.get()[0].excerpt).toBe('The opening words');
     });
 
-    it('presents the wifi modal when the policy refuses on cellular', async () => {
+    it('presents the wifi modal when the gate refuses on cellular', async () => {
         connectionKind = ConnectionKind.Cellular;
         buildState(makeInstaller());
         await homeState.ensureSetupComplete();

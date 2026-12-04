@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { ButtonKind, Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { VaultRecoveryState } from '@/State/Start/VaultRecoveryState';
+import { OrphanVaultResetState } from '@/State/Start/OrphanVaultResetState';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
@@ -17,30 +17,30 @@ import { TypeScale } from '@/theme/TypeScale';
  */
 export const VaultRecoveryScreen = observer(function VaultRecoveryScreen(): React.JSX.Element {
     const { LL } = useLocalization();
-    const recovery = Container.get(VaultRecoveryState);
-    const detail = recovery.detail.get();
-    const isAwaitingConfirmation = recovery.isAwaitingResetConfirmation.get();
+    const orphanVaultReset = Container.get(OrphanVaultResetState);
+    const detail = orphanVaultReset.detail.get();
+    const isAwaitingConfirmation = orphanVaultReset.isAwaitingResetConfirmation.get();
 
     const footer = isAwaitingConfirmation ? (
         <View style={STYLES.confirmStack}>
             <Notice text={LL.vaultRecovery.confirmBody()} icon={CircleAlert} tone={Tone.Danger} />
             <PillButton
                 label={LL.vaultRecovery.confirmErase()}
-                onPress={() => recovery.resetVault()}
-                isDisabled={recovery.isBusy.get()}
+                onPress={() => orphanVaultReset.resetVault()}
+                isDisabled={orphanVaultReset.isBusy.get()}
             />
             <PillButton
                 label={LL.vaultRecovery.confirmCancel()}
                 kind={ButtonKind.Outline}
-                onPress={() => recovery.cancelReset()}
-                isDisabled={recovery.isBusy.get()}
+                onPress={() => orphanVaultReset.cancelReset()}
+                isDisabled={orphanVaultReset.isBusy.get()}
             />
         </View>
     ) : (
         <PillButton
             label={LL.vaultRecovery.reset()}
-            onPress={() => recovery.proposeReset()}
-            isDisabled={recovery.isBusy.get()}
+            onPress={() => orphanVaultReset.proposeReset()}
+            isDisabled={orphanVaultReset.isBusy.get()}
         />
     );
 
@@ -55,8 +55,8 @@ export const VaultRecoveryScreen = observer(function VaultRecoveryScreen(): Reac
                 <Vault size={22} color={PaperInk.TEXT_MUTED} style={STYLES.icon} />
             </View>
             {detail.length > 0 ? <Notice text={detail} icon={CircleAlert} tone={Tone.Danger} /> : null}
-            {recovery.error.get() != null ? (
-                <Notice text={recovery.error.get() ?? ''} icon={CircleAlert} tone={Tone.Danger} />
+            {orphanVaultReset.error.get() != null ? (
+                <Notice text={orphanVaultReset.error.get() ?? ''} icon={CircleAlert} tone={Tone.Danger} />
             ) : null}
         </ScreenFrame>
     );

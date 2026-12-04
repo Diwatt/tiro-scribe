@@ -1,7 +1,7 @@
 /**
  * Restore route – Vault recovery with a recovery kit (Expo Router).
  * Flow and logic live in src/Screen/Start/RestoreScreen.tsx and
- * src/State/Start/RestoreState.ts.
+ * src/State/Start/AccountRestoreState.ts.
  */
 
 import { router } from 'expo-router';

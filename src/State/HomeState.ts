@@ -14,7 +14,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
 import { ActiveModelDownloads } from '@/InferenceModel/Installation/ActiveModelDownloads';
-import { DownloadNetworkPolicy } from '@/InferenceModel/Installation/DownloadNetworkPolicy';
+import { DownloadNetworkGate } from '@/InferenceModel/Installation/DownloadNetworkGate';
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import { PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -46,7 +46,7 @@ export class HomeState {
         private readonly logger: AppLogger,
         private readonly appRouter: AppRouter,
         private readonly modelSetup: Installer,
-        private readonly networkPolicy: DownloadNetworkPolicy,
+        private readonly networkGate: DownloadNetworkGate,
         private readonly encounterRepository: EncounterRepository,
         private readonly screenDisplay: EncounterScreenDisplay,
         private readonly pipelineLifecycle: PipelineLifecycle,
@@ -93,7 +93,7 @@ export class HomeState {
      * Proceed with download on cellular network (user confirmed).
      */
     public async proceedWithCellularDownload(): Promise<void> {
-        this.networkPolicy.approveCellular();
+        this.networkGate.approveCellular();
         await this.beginModelDownload();
     }
 
@@ -216,7 +216,7 @@ export class HomeState {
         if (this.wifiRetryUnsubscribe !== null) {
             return;
         }
-        this.wifiRetryUnsubscribe = this.networkPolicy.onDownloadAllowed(() => {
+        this.wifiRetryUnsubscribe = this.networkGate.onDownloadAllowed(() => {
             void this.retryDownloadUntilAllowed();
         });
     }
@@ -249,7 +249,7 @@ Container.register(
             Container.get(AppLogger),
             Container.get(AppRouter),
             Container.get(Installer),
-            Container.get(DownloadNetworkPolicy),
+            Container.get(DownloadNetworkGate),
             Container.get(EncounterRepository),
             Container.get(EncounterScreenDisplay),
             Container.get(PipelineLifecycle),
