@@ -1,5 +1,5 @@
 /**
- * Security barrel: crypto, recovery, device/hardware gate.
+ * Security barrel: crypto, recovery, device/hardware verification.
  */
 
 export { Cryptography } from './Cryptography';
@@ -7,10 +7,10 @@ export { DatabaseKeyCipher, type DatabaseKeyfileCreateInput } from './DatabaseKe
 export { type DatabaseKeyfileContent, DatabaseKeyfileStore } from './DatabaseKeyfileStore';
 export {
     type CompatibilityMatrix,
-    DeviceCompatibilityGate,
+    DeviceCompatibilityVerifier,
     type PlatformRequirements,
-} from './DeviceCompatibilityGate';
-export { HardwareGuard } from './HardwareGuard';
+} from './DeviceCompatibilityVerifier';
+export { HardwareVerifier } from './HardwareVerifier';
 export { MasterKeyVault } from './MasterKeyVault';
 export { RecoveryCode } from './RecoveryCode';
 export { RecoveryKitExporter } from './RecoveryKitExporter';

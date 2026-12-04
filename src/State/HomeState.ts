@@ -14,7 +14,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
 import { ActiveModelDownloads } from '@/InferenceModel/Installation/ActiveModelDownloads';
-import { DownloadNetworkGate } from '@/InferenceModel/Installation/DownloadNetworkGate';
+import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import { PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -45,7 +45,7 @@ export class HomeState {
         private readonly logger: AppLogger,
         private readonly appRouter: AppRouter,
         private readonly modelSetup: Installer,
-        private readonly networkGate: DownloadNetworkGate,
+        private readonly networkAuthorizer: DownloadNetworkAuthorizer,
         private readonly encounterRepository: EncounterRepository,
         private readonly screenDisplay: EncounterScreenDisplay,
         private readonly pipelineLifecycle: PipelineLifecycle,
@@ -92,7 +92,7 @@ export class HomeState {
      * Proceed with download on cellular network (user confirmed).
      */
     public async proceedWithCellularDownload(): Promise<void> {
-        this.networkGate.approveCellular();
+        this.networkAuthorizer.approveCellular();
         await this.beginModelDownload();
     }
 
@@ -152,7 +152,7 @@ export class HomeState {
         }
     }
 
-    /** Begins the download; the network gate stays the one decision, the wifi
+    /** Begins the download; the network authorizer stays the one decision, the wifi
      * modal asks for the cellular consent and the banner covers offline. */
     private async beginDownloadOrSurfaceRefusal(): Promise<void> {
         try {
@@ -215,7 +215,7 @@ export class HomeState {
         if (this.wifiRetryUnsubscribe !== null) {
             return;
         }
-        this.wifiRetryUnsubscribe = this.networkGate.onDownloadAllowed(() => {
+        this.wifiRetryUnsubscribe = this.networkAuthorizer.onDownloadAllowed(() => {
             void this.retryDownloadUntilAllowed();
         });
     }
@@ -248,7 +248,7 @@ Container.register(
             Container.get(AppLogger),
             Container.get(AppRouter),
             Container.get(Installer),
-            Container.get(DownloadNetworkGate),
+            Container.get(DownloadNetworkAuthorizer),
             Container.get(EncounterRepository),
             Container.get(EncounterScreenDisplay),
             Container.get(PipelineLifecycle),

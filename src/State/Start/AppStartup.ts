@@ -11,7 +11,7 @@ import { ModelDownloadFailureMessage } from '@/InferenceModel/Installation/Model
 import { Localization } from '@/Localization';
 import { PipelineLifecycle, BackgroundLeaseCoordinator } from '@/Pipeline';
 import { TherapistAccessStatus, TherapistRepository } from '@/Repository/TherapistRepository';
-import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
+import { DeviceCompatibilityVerifier } from '@/Security/DeviceCompatibilityVerifier';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { VaultFileState, VaultLifecycle } from './VaultLifecycle';
 import { OrphanVaultResetState } from './OrphanVaultResetState';
@@ -52,7 +52,7 @@ export class AppStartup {
         initialState: StartupState,
         private readonly activityStatus: GlobalActivityStatus,
         private readonly appConfig: AppConfig,
-        private readonly deviceGate: DeviceCompatibilityGate,
+        private readonly deviceGate: DeviceCompatibilityVerifier,
         private readonly downloader: Downloader,
         private readonly getAccessStatus: () => Promise<TherapistAccessStatus>,
         private readonly localization: Localization,
@@ -246,7 +246,7 @@ Container.register(
             StartupState.Booting,
             Container.get(GlobalActivityStatus),
             Container.get(AppConfig),
-            Container.get(DeviceCompatibilityGate),
+            Container.get(DeviceCompatibilityVerifier),
             Container.get(Downloader),
             // lazy: the ORM instantiates TherapistRepository itself and is not
             // ready while the startup graph resolves (OrphanVaultResetState builds

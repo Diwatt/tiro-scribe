@@ -7,7 +7,7 @@ import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { GlobalActivityStatus, ActivityStatus } from '@/State/GlobalActivityStatus';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
-import { DeviceCompatibilityGate } from '@/Security/DeviceCompatibilityGate';
+import { DeviceCompatibilityVerifier } from '@/Security/DeviceCompatibilityVerifier';
 import { TherapistAccessStatus } from '@/Repository/TherapistRepository';
 import { VaultFileState, VaultLifecycle } from '@/State/Start/VaultLifecycle';
 
@@ -47,7 +47,7 @@ describe('AppStartup', () => {
             StartupState.Booting,
             activityStatus,
             mockAppConfig as never,
-            { isCompatible: jest.fn(() => isCompatible) } as unknown as DeviceCompatibilityGate,
+            { isCompatible: jest.fn(() => isCompatible) } as unknown as DeviceCompatibilityVerifier,
             mockDownloader as unknown as Downloader,
             mockTherapistRepository.getAccessStatus,
             Container.get(Localization),

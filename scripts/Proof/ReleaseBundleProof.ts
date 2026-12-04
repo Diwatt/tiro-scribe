@@ -13,6 +13,8 @@ const FORBIDDEN_MARKERS = [
     'fake device state',
     'dev-overlay',
     'DevOverlay',
+    'DevConsoleLauncher',
+    'dev-console-launcher',
     'overlay-wait-reason',
     'overlay-pill',
     'turbo_encode_xnnpack',

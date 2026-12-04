@@ -11,22 +11,21 @@ import type { WhisperModelSettings } from '../WhisperModelSettings';
  * both lists come from the model's own generation_config.json.
  */
 export class ForbiddenTokens {
-    private beginSuppressLookup: Uint8Array | null = null;
+    private firstStepSuppressLookup: Uint8Array | null = null;
     private suppressLookup: Uint8Array | null = null;
 
     public constructor(private readonly modelSettings: WhisperModelSettings) {}
 
-    /** The lookup of the permanently suppressed tokens, read directly inside
-     * the rules scan (a method call per id would dominate the pass). Built
-     * once per engine; nbTokens sizes it on the first call. */
-    public getSuppressedTokenLookup(nbTokens: number): Uint8Array {
-        return this.requireSuppressLookup(nbTokens);
-    }
-
-    /** The same for the first-step list (a blank and EOS): consulted only on
-     * the first generated step. */
-    public getBeginSuppressedTokenLookup(nbTokens: number): Uint8Array {
-        return this.requireBeginSuppressLookup(nbTokens);
+    /** The lookup of the tokens the current step must never emit: the
+     * permanent list, with the first-step list (a blank and EOS) folded into
+     * the same table on the first generated step. The scan reads the table
+     * directly (a method call per id would dominate the pass), so both lists
+     * merge into one cached array instead of two checks per id; nbTokens
+     * sizes it on the first call. */
+    public getSuppressLookup(nbTokens: number, isFirstGeneratedStep: boolean): Uint8Array {
+        return isFirstGeneratedStep
+            ? this.requireFirstStepSuppressLookup(nbTokens)
+            : this.requireSuppressLookup(nbTokens);
     }
 
     private buildLookup(tokenIds: readonly number[], nbTokens: number): Uint8Array {
@@ -40,12 +39,15 @@ export class ForbiddenTokens {
         return lookup;
     }
 
-    private requireBeginSuppressLookup(nbTokens: number): Uint8Array {
-        if (this.beginSuppressLookup == null) {
-            this.beginSuppressLookup = this.buildLookup(this.modelSettings.beginSuppressTokens, nbTokens);
+    private requireFirstStepSuppressLookup(nbTokens: number): Uint8Array {
+        if (this.firstStepSuppressLookup == null) {
+            this.firstStepSuppressLookup = this.buildLookup(
+                [...this.modelSettings.suppressTokens, ...this.modelSettings.beginSuppressTokens],
+                nbTokens,
+            );
         }
 
-        return this.beginSuppressLookup;
+        return this.firstStepSuppressLookup;
     }
 
     private requireSuppressLookup(nbTokens: number): Uint8Array {
