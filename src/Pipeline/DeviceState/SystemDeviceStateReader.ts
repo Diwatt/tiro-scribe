@@ -3,11 +3,13 @@ import * as Battery from 'expo-battery';
 import { Container } from '@/Core/Container';
 import { SystemClock } from '@/Pipeline/SystemClock';
 import type { Clock } from '../Clock';
+import { ActiveRecordingTracker } from './ActiveRecordingTracker';
 import { ChargerAwaiter } from './ChargerAwaiter';
 import { DeviceMemory } from './DeviceMemory';
 import { DeviceState } from './DeviceState';
 import type { DeviceStateReader } from './DeviceStateReader';
-import { ActiveRecordingTracker } from './ActiveRecordingTracker';
+import { ThermalDropAwaiter } from './ThermalDropAwaiter';
+import type { ThermalStatus } from './ThermalStatus';
 import { ThermalStatusMapper } from './ThermalStatusMapper';
 
 /**
@@ -70,10 +72,35 @@ export class SystemDeviceStateReader implements DeviceStateReader {
     public async whenCharging(): Promise<void> {
         const charging = ChargerAwaiter.start(SystemDeviceStateReader.isChargingOf);
         try {
-            await Promise.race([charging.resolved, this.clock.sleep(SystemDeviceStateReader.CHARGING_WAIT_FALLBACK_MS)]);
+            await Promise.race([
+                charging.resolved,
+                this.clock.sleep(SystemDeviceStateReader.CHARGING_WAIT_FALLBACK_MS),
+            ]);
         } finally {
             charging.dispose();
         }
+    }
+
+    /** Resolves on the first thermal level strictly colder than fromStatus,
+     * through the native level event or the catch-up reading (the drop may
+     * have landed before the subscription - ThermalDropAwaiter). Never
+     * resolves when the listener is unavailable or no drop comes: the
+     * caller's probe delay decides the wait. Never rejects. */
+    public whenCooled(fromStatus: ThermalStatus, signal?: AbortSignal): Promise<void> {
+        const wait = ThermalDropAwaiter.start(
+            fromStatus,
+            this.deviceStatus,
+            () => this.readThermalStatusOf(),
+            signal ?? null,
+        );
+
+        return wait.dropped;
+    }
+
+    private async readThermalStatusOf(): Promise<ThermalStatus> {
+        const reading = await this.deviceStatus.getSnapshot();
+
+        return ThermalStatusMapper.toThermalStatus(reading.level);
     }
 
     private static isChargingOf(batteryState: Battery.BatteryState): boolean {
@@ -88,4 +115,12 @@ export class SystemDeviceStateReader implements DeviceStateReader {
     }
 }
 
-Container.register(SystemDeviceStateReader, () => new SystemDeviceStateReader(Container.get(ActiveRecordingTracker), DeviceStatusModule, Container.get(SystemClock)));
+Container.register(
+    SystemDeviceStateReader,
+    () =>
+        new SystemDeviceStateReader(
+            Container.get(ActiveRecordingTracker),
+            DeviceStatusModule,
+            Container.get(SystemClock),
+        ),
+);

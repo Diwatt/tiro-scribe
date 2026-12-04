@@ -29,6 +29,7 @@ import { DeviceStrainMonitor } from '@/Pipeline/Throttle/DeviceStrainMonitor';
 import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
 import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
 import { ResumeCondition } from '@/Pipeline/Throttle/Data/ResumeCondition';
+import { CoolingWakeSource } from '@/Pipeline/Throttle/Data/CoolingWakeSource';
 import { Pace } from '@/Pipeline/Throttle/Data/Pace';
 import { PipelineActivity } from '@/Pipeline/Orchestration/PipelineActivity';
 import {
@@ -525,6 +526,120 @@ describe('Throttle', () => {
             );
             await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
             expect(pendingDurations(clock)).toEqual([8000]);
+        });
+
+        it('the native thermal event wakes a 40.5 s probe early and the job leaves at once', async () => {
+            const clock = new ManualClock();
+            const signals = new FakeDeviceStateReader(severeState());
+            const logger = makeLogger();
+            const throttle = new Throttle(
+                signals,
+                pacePolicyOf(true),
+                clock,
+                new JobResourcePreparer(new ModelCache(new CountingLoader()), async () => false, clock),
+                logger,
+                new CoolingDelayEstimator(),
+            );
+
+            // climb the probe: 8 -> 12 -> 18 -> 27 -> 40.5 s on a still-strained device
+            await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            clock.advance(8000);
+            await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            clock.advance(12000);
+            await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            clock.advance(18000);
+            await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            clock.advance(27000);
+            const probeWait = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            expect(pendingDurations(clock)).toEqual([40500]);
+
+            // the native level event lands 12 s in: the wait resolves at once,
+            // the listener unsubscribes, and the next request leaves with no
+            // further sleep
+            clock.advance(12000);
+            signals.emitThermalDrop(ThermalStatus.Light);
+            await probeWait.getRetryAfter();
+            expect(signals.getNbCoolingListeners()).toBe(0);
+
+            const granted = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            expect(granted.isGranted()).toBe(true);
+            expect(logger.debug).toHaveBeenCalledWith(
+                '[Throttle] cooling probe',
+                expect.objectContaining({
+                    wokenBy: CoolingWakeSource.ThermalEvent,
+                    sleptDelayMs: 40500,
+                    isStillStrained: false,
+                    nextDelayMs: 30375,
+                }),
+            );
+        });
+
+        it('a thermal event waking a cooling wait leaves the duty pause deadline to pay', async () => {
+            const clock = new ManualClock();
+            const signals = new FakeDeviceStateReader(gentleState());
+            const throttle = throttleWith(clock, signals);
+
+            const granted = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            expect(granted.isGranted()).toBe(true);
+            await throttle.reportFinishedJob(StepKey.Vad, new JobResult(20000, true));
+
+            // the device turns severe: the cooling wait arms on the native event
+            signals.setState(severeState());
+            const cooling = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            expect(cooling.isWaiting()).toBe(true);
+
+            // the event lands 5 s in - the 20 s duty deadline is still running
+            clock.advance(5000);
+            signals.emitThermalDrop(ThermalStatus.Nominal);
+            await cooling.getRetryAfter();
+
+            // back to nominal the job is admissible, but the remaining 15 s
+            // of the pause survive the early wake
+            signals.setState(nominalState());
+            const pause = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            expect(pause.isWaiting()).toBe(true);
+            expect(pause.reason).toBe(WaitReason.CooldownPause);
+
+            // the deadline runs to its end - the orphaned 8 s probe timer of
+            // the early wake is a no-op, like the charger wait's guard delay
+            clock.advance(15000);
+            const admissible = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            expect(admissible.isGranted()).toBe(true);
+        });
+
+        it('a probe that wins the race unsubscribes the thermal listener', async () => {
+            const clock = new ManualClock();
+            const signals = new FakeDeviceStateReader(severeState());
+            const throttle = throttleWith(clock, signals);
+
+            const cooling = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            expect(signals.getNbCoolingListeners()).toBe(1);
+
+            clock.advance(8000);
+            await cooling.getRetryAfter();
+            expect(signals.getNbCoolingListeners()).toBe(0);
+
+            // a late drop has nothing left to resolve
+            signals.emitThermalDrop(ThermalStatus.Nominal);
+            expect(signals.getNbCoolingListeners()).toBe(0);
+        });
+
+        it('a Nominal headroom wait probes on the delay alone, never subscribing', async () => {
+            const clock = new ManualClock();
+            const signals = new FakeDeviceStateReader(
+                new DeviceState(ThermalStatus.Nominal, 0.75, true, true, false, false, 1.0, roomyMemory()),
+            );
+            const throttle = throttleWith(clock, signals);
+
+            // a recording mid-flight with a strained measured headroom: on
+            // Nominal no level event can ever come, so the wait stays
+            // probe-only
+            const waiting = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+
+            expect(waiting.isWaiting()).toBe(true);
+            expect(waiting.reason).toBe(WaitReason.ThermalHeadroomLow);
+            expect(pendingDurations(clock)).toEqual([8000]);
+            expect(signals.getNbCoolingListeners()).toBe(0);
         });
     });
 
@@ -1053,13 +1168,19 @@ describe('Throttle', () => {
             const signals = new FakeDeviceStateReader(severeState());
             const throttle = throttleWithLoggerOf(clock, signals, logger);
 
-            await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            const firstWait = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
             clock.advance(8000);
+            await firstWait.getRetryAfter();
             await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
             expect(logger.debug).toHaveBeenCalledWith(
                 '[Throttle] cooling probe',
-                expect.objectContaining({ sleptDelayMs: 8000, isStillStrained: true, nextDelayMs: 12000 }),
+                expect.objectContaining({
+                    wokenBy: CoolingWakeSource.ProbeTimeout,
+                    sleptDelayMs: 8000,
+                    isStillStrained: true,
+                    nextDelayMs: 12000,
+                }),
             );
         });
     });

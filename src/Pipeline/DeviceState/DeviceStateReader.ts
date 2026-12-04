@@ -1,4 +1,5 @@
 import type { DeviceState } from './DeviceState';
+import { ThermalStatus } from './ThermalStatus';
 
 /**
  * DeviceStateReader - the source of the phone signals the throttle policy
@@ -13,4 +14,12 @@ export interface DeviceStateReader {
      * after the implementation's guard delay when the platform listener is
      * unavailable. Always resolves: the waiting job re-asks after it. */
     whenCharging(): Promise<void>;
+
+    /** Resolves on the first thermal level strictly colder than fromStatus -
+     * a reading taken right after the subscription resolves a drop that
+     * landed between the caller's read and the arming. Never rejects, and
+     * never resolves when the platform listener is unavailable or no drop
+     * comes: the caller's probe delay decides the wait. The signal
+     * unsubscribes the listener. */
+    whenCooled(fromStatus: ThermalStatus, signal?: AbortSignal): Promise<void>;
 }
