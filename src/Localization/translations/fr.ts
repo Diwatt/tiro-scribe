@@ -271,7 +271,7 @@ const fr: Translation = {
         waiting: '{count} en attente',
         nextCharge: 'Au prochain branchement',
         recent: 'Récentes',
-        recentDateFormat: 'dddd',
+        recentDateFormat: 'dddd · HH:mm',
         empty: 'Vos séances apparaîtront ici après leur enregistrement.',
         setupTitle: 'Les modèles ne sont pas installés',
         setupBody: 'La transcription est indisponible d\'ici là.',

@@ -188,7 +188,7 @@ describe('HomeState', () => {
         const recent = homeState.recentEncounters.get();
         expect(recent.map((preview) => preview.id)).toEqual(['enc-newer', 'enc-older']);
         expect(recent[0].excerpt).toBe('Rather better. I sleep a little more.');
-        expect(recent[0].when).toBe('Thursday');
+        expect(recent[0].when).toMatch(/^Thursday · \d{2}:\d{2}$/);
         expect(recent[1].excerpt).toBe('');
     });
 
