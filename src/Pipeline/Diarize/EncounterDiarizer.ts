@@ -205,10 +205,41 @@ export class EncounterDiarizer {
     ): string[] {
         const similarities = split.centroids.map((centroid) => this.getSimilarityToTherapist(centroid, voiceReference));
         const therapistVoiceIndex = EncounterDiarizer.therapistVoiceOf(similarities, policy);
+        this.logNamingDecision(similarities, policy, therapistVoiceIndex);
 
         return split.centroids.map((_, nbVoice) =>
             nbVoice === therapistVoiceIndex ? VoiceLabel.THERAPIST : VoiceLabel.PATIENT,
         );
+    }
+
+    /** The observable of the naming decision: what the two centroids actually
+     * scored against the enrolled therapist, and why the floor or the margin
+     * kept the session unnamed when they did. */
+    private logNamingDecision(
+        similarities: readonly number[],
+        policy: DiarizationPolicy,
+        therapistVoiceIndex: number | null,
+    ): void {
+        const ranked = [...similarities].sort((left, right) => right - left);
+        const bestSim = ranked[0];
+        if (bestSim === undefined) {
+            return;
+        }
+        const secondSim = ranked[1] ?? bestSim;
+        const decision =
+            therapistVoiceIndex !== null
+                ? 'named'
+                : bestSim <= policy.therapistNamingFloor
+                  ? 'rejected-floor'
+                  : 'rejected-margin';
+        this.logger.debug('[EncounterDiarizer] centroid naming', {
+            bestSim: EncounterDiarizer.roundedTo(bestSim, 4),
+            secondSim: EncounterDiarizer.roundedTo(secondSim, 4),
+            margin: EncounterDiarizer.roundedTo(bestSim - secondSim, 4),
+            floor: policy.therapistNamingFloor,
+            minMargin: policy.therapistNamingMargin,
+            decision,
+        });
     }
 
     private getSimilarityToTherapist(centroid: VoiceprintVector, voiceReference: TherapistVoiceReference): number {
