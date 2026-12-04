@@ -26,8 +26,8 @@ import {
     AsrDecodeJournal,
     AsrStep,
     AudioCutterPolicy,
-    CooldownPause,
-    PaceRules,
+    DutyCyclePauseCalculator,
+    PacePolicy,
     PaceSettings,
     PipelineActivity,
     PipelineLifecycle,
@@ -36,7 +36,7 @@ import {
     StepGraph,
     StepInvalidator,
     StepQueue,
-    ThermalAndPowerSaverSlowdown,
+    DeviceStrainMonitor,
     VadStep,
     WaitReason,
     SegmentingStep,
@@ -59,16 +59,17 @@ import { ProcessingLoop } from '@/Pipeline/Orchestration/ProcessingLoop';
 import type { InterruptedRecordingRecoverer } from '@/Pipeline/Orchestration/InterruptedRecordingRecoverer';
 import { BackgroundLeaseJournal } from '@/Pipeline/Background/BackgroundLeaseJournal';
 import { BackgroundLeaseReport } from '@/Pipeline/Background/BackgroundLeaseReport';
-import { ComputeBudget } from '@/Pipeline/ComputeBudget/ComputeBudget';
+import { Throttle } from '@/Pipeline/Throttle/Throttle';
+import { CoolingDelayEstimator } from '@/Pipeline/Throttle/CoolingDelayEstimator';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
-import { JobPreparation } from '@/Pipeline/ComputeBudget/JobPreparation';
+import { JobResourcePreparer } from '@/Pipeline/Throttle/JobResourcePreparer';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { createTestOrm } from '../../helpers/mikroOrm';
-import { ManualClock, FakeDeviceStateReader, nominalState, roomyMemory } from '../ComputeBudget/ComputeBudgetTestHarness';
+import { ManualClock, FakeDeviceStateReader, nominalState, roomyMemory, warmState } from '../Throttle/ThrottleTestHarness';
 import type { Release } from 'background-execution';
 import { ReleaseCause } from 'background-execution';
 import { StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
@@ -100,7 +101,7 @@ class AudioDestroyerSpy extends AudioDestroyer {
     public async destroyIfFullyProcessed(): Promise<void> {}
 }
 
-/** Loads the scripted engines the steps reserve from the budget; the asr
+/** Loads the scripted engines the steps reserve from the throttle; the asr
  * model starts unavailable when a test simulates a still-installing model. */
 class TestModelLoader implements ModelLoader {
     public isAsrUnavailable = false;
@@ -134,13 +135,13 @@ class CountingWorker extends PipelineWorker {
         registry: StepGraph,
         queueItemRepository: QueueItemRepository,
         encounterRepository: EncounterRepository,
-        budget: ComputeBudget,
+        throttle: Throttle,
         clock: Clock,
         logger: AppLogger,
         audioDestroyer: AudioDestroyer,
         activity: PipelineActivity,
     ) {
-        super(registry, queueItemRepository, encounterRepository, budget, clock, logger, audioDestroyer, activity);
+        super(registry, queueItemRepository, encounterRepository, throttle, clock, logger, audioDestroyer, activity);
     }
 
     public async processPending(): Promise<number> {
@@ -232,7 +233,7 @@ describe('PipelineLifecycle', () => {
 
     const buildLifecycle = (
         clock: Clock = new ManualClock(),
-        deviceStateReader: DeviceStateReader = new FakeDeviceStateReader(nominalState()),
+        deviceStateReader: DeviceStateReader = new FakeDeviceStateReader(warmState()),
     ): void => {
         const steps = [
             new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
@@ -247,12 +248,13 @@ describe('PipelineLifecycle', () => {
             registry,
             queueItemRepository,
             encounterRepository,
-            new ComputeBudget(
+            new Throttle(
                 deviceStateReader,
-                new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+                new PacePolicy(new PaceSettings(false), new DutyCyclePauseCalculator(), new DeviceStrainMonitor()),
                 clock,
-                new JobPreparation(new ModelCache(modelLoader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+                new JobResourcePreparer(new ModelCache(modelLoader), async () => false, clock),
                 makeLogger(),
+                new CoolingDelayEstimator(),
             ),
             clock,
             makeLogger(),
@@ -472,6 +474,9 @@ describe('PipelineLifecycle', () => {
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).not.toBe(QueueItemStatus.Failed);
         }
+        // the interruption lasts the remaining pause: the deadline survives the
+        // pass end, and the time gone by pays it
+        clock.advance(held.durationMs);
 
         // the recording stops: the recorder wakes the pipeline, the cursors carry the resume
         await recorder.stop();
@@ -488,12 +493,12 @@ describe('PipelineLifecycle', () => {
         expect(worker.maxActive).toBe(1);
     });
 
-    it('a battery-low pass holds inside the budget until the charger, then finishes', async () => {
-        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
+    it('a battery-low pass holds inside the throttle until the charger, then finishes', async () => {
+        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 0.15, roomyMemory());
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
         buildLifecycle(new ManualClock(), deviceStateReader);
 
-        // the pass holds inside the budget's charger wait: one consultation, nothing ran
+        // the pass holds inside the throttle's charger wait: one consultation, nothing ran
         const hold = deviceStateReader.whenHoldingForCharging();
         lifecycle.start();
         await hold;
@@ -511,7 +516,7 @@ describe('PipelineLifecycle', () => {
 
     it('a thermal-strain pass holds on the cooling delay, then finishes', async () => {
         const clock = new ManualClock();
-        const severe = new DeviceState(ThermalStatus.Severe, null, false, false, false, 1.0, roomyMemory());
+        const severe = new DeviceState(ThermalStatus.Severe, null, false, false, false, false, 1.0, roomyMemory());
         const deviceStateReader = new FakeDeviceStateReader(severe);
         buildLifecycle(clock, deviceStateReader);
 
@@ -537,7 +542,7 @@ describe('PipelineLifecycle', () => {
         buildLifecycle(clock);
         modelLoader.isAsrUnavailable = true;
 
-        // the vad ran, the asr holds inside the budget's model-unavailable wait
+        // the vad ran, the asr holds inside the throttle's model-unavailable wait
         const hold = clock.whenHolding();
         lifecycle.start();
         await hold;
@@ -563,8 +568,8 @@ describe('PipelineLifecycle', () => {
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
     });
 
-    it('a stop() during a budget wait exits at once and nothing resumes it', async () => {
-        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
+    it('a stop() during a throttle wait exits at once and nothing resumes it', async () => {
+        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 0.15, roomyMemory());
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
         buildLifecycle(new ManualClock(), deviceStateReader);
 
@@ -669,7 +674,7 @@ describe('PipelineLifecycle', () => {
     });
 
     it('a foreground return after stop() never resumes the processing', async () => {
-        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
+        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 0.15, roomyMemory());
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
         buildLifecycle(new ManualClock(), deviceStateReader);
 
@@ -688,7 +693,7 @@ describe('PipelineLifecycle', () => {
     });
 
     it('an opened background grant after stop() never resumes the processing', async () => {
-        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, 0.15, roomyMemory());
+        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 0.15, roomyMemory());
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
         buildLifecycle(new ManualClock(), deviceStateReader);
 
@@ -758,7 +763,7 @@ describe('PipelineLifecycle', () => {
         });
         const nextHold = clock.whenHolding();
         clock.advance(20_000);
-        await nextHold;
+        const secondHold = await nextHold;
         // the segment closes mid-hold: the finished jobs count for the segment,
         // the job still in flight finishes after the pause and replays later
         const release: Release = { cause: ReleaseCause.ReleasedBySystem, reason: 'timeout' };
@@ -767,6 +772,9 @@ describe('PipelineLifecycle', () => {
         await lifecycle.waitUntilIdle();
         countWhileOpen();
         expect(worker.maxActive).toBe(1);
+        // the closing lasts the remaining pause: the deadline survives the pass
+        // end, and the time gone by pays it before the reopening resumes
+        clock.advance(secondHold.durationMs);
 
         // the reopening resumes over the checkpointed cursors
         backgroundFeed.notifyLeaseOpened(BackgroundLeaseReport.SESSION_ENDED);

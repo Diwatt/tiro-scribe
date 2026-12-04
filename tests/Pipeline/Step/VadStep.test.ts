@@ -20,7 +20,7 @@ import { PcmSampleConverter } from '@/Math';
 import { Vad } from '@/InferenceModel/Vad';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
-import { ComputeTarget, ExecutionBackend } from '@/Pipeline/ComputeBudget/Data/ComputeTarget';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Data/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
 import { TEST_POLICY, StepTestReader, StepTestVad, TWO_RUN_SCRIPT, SEGMENT_MS, VOICE_PROBABILITY, SILENCE_PROBABILITY, makeStreamChunks } from './StepTestHarness';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';

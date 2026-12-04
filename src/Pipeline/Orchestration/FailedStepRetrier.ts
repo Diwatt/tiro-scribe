@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { Clock } from '../Clock';
-import { WaitReason } from '../ComputeBudget/Data/BudgetAnswer';
 import { SystemClock } from '../SystemClock';
+import { WaitReason } from '../Throttle/Data/JobAdmission';
 import { ActivityWait } from './ActivityWait';
 import { PipelineActivity } from './PipelineActivity';
 

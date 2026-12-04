@@ -5,7 +5,7 @@ import type { StepKey } from '@/Entity/StepKey';
 /**
  * ProcessingProfile - which execution mode every step follows (plan § 3): the
  * user setting and the device tier choose the profile, the queue writes the
- * mode on each QueueItem at creation, the worker reads it back and the budget
+ * mode on each QueueItem at creation, the worker reads it back and the throttle
  * applies it. One source of truth per item: changing the QueueItem mode
  * changes the behavior without touching the steps.
  *
@@ -18,7 +18,7 @@ export class ProcessingProfile {
      * builds the shipped default and exists for the Container registration. */
     public constructor(private readonly modeOf: (stepKey: StepKey) => ExecutionMode = () => ExecutionMode.Background) {}
 
-    /** The shipped profile: everything in the background, dosed by the budget. */
+    /** The shipped profile: everything in the background, dosed by the throttle. */
     public static default(): ProcessingProfile {
         return new ProcessingProfile(() => ExecutionMode.Background);
     }

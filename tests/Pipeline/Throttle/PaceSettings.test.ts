@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import { PaceSettings } from '@/Pipeline/ComputeBudget/Data/PaceSettings';
+import { PaceSettings } from '@/Pipeline/Throttle/Data/PaceSettings';
 
 describe('PaceSettings', () => {
     it('carries the gentle setting it is created with', () => {

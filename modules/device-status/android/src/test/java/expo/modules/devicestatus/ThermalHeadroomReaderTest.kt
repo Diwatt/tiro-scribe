@@ -31,6 +31,17 @@ class ThermalHeadroomReaderTest {
   }
 
   @Test
+  fun `read returns null when the port answers NaN whatever the thermal status`() {
+    // the iOS counterpart: the reader never turns a thermal status into a headroom
+    for (status in listOf(0, 1, 2, 3)) {
+      val port = FakeThermalStatusPort(rawHeadroom = Double.NaN)
+      port.rawStatus = status
+
+      assertNull("thermal status $status must not be estimated", ThermalHeadroomReader(port) { 0L }.read())
+    }
+  }
+
+  @Test
   fun `read within the call interval reuses the cache without calling the port`() {
     val clock = FakeMonotonicClock()
     val port = FakeThermalStatusPort(rawHeadroom = 0.42)
@@ -86,9 +97,10 @@ class ThermalHeadroomReaderTest {
 
   private class FakeThermalStatusPort(var rawHeadroom: Double) : ThermalStatusPortInterface {
     var nbHeadroomCalls = 0
+    var rawStatus: Int = DeviceStatusModule.NOMINAL
 
     override fun currentRawStatus(): Int {
-      return DeviceStatusModule.NOMINAL
+      return rawStatus
     }
 
     override fun currentRawHeadroom(): Double {

@@ -11,8 +11,8 @@ import { PcmSampleConverter } from '@/Math';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { EventLoop } from '@/Util/EventLoop';
-import type { ComputeTarget } from '../ComputeBudget/Data/ComputeTarget';
-import { StepNeeds } from '../ComputeBudget/Data/StepNeeds';
+import type { ComputeTarget } from '../Throttle/Data/ComputeTarget';
+import { StepRequirements } from '../Throttle/Data/StepRequirements';
 import { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
 import type { CutPhrase } from '../Cut/CutPhrase';
 import { ResumableRecordingCutter } from '../Cut/ResumableRecordingCutter';
@@ -44,7 +44,7 @@ export class VadStep implements Step {
     public readonly cursorUnit = CursorUnit.Ms;
     public readonly modelVersion = VadStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
-    public readonly needs: StepNeeds = new StepNeeds({
+    public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [Vad.CAPABILITY],
         estimatedRamBytes: VadStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,

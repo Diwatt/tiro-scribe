@@ -1,7 +1,7 @@
 /**
- * PipelineActivity tests: the transitions the worker and the budget publish
+ * PipelineActivity tests: the transitions the worker and the throttle publish
  * over the real steps. A full pass publishes idle -> processing -> waiting
- * (with the budget's reason) -> processing -> idle; a requested stop ends on
+ * (with the throttle's reason) -> processing -> idle; a requested stop ends on
  * paused; the current job clears when the job ends, on success and on a
  * thrown error alike.
  */
@@ -25,9 +25,9 @@ import {
     ActivityPhase,
     AsrDecodeJournal,
     AsrStep,
-    ComputeBudget,
-    PaceRules,
-    CooldownPause,
+    Throttle,
+    PacePolicy,
+    DutyCyclePauseCalculator,
     PipelineActivity,
     PipelineActivitySnapshot,
     PipelineWorker,
@@ -35,12 +35,13 @@ import {
     RecordingReaderCache,
     StepGraph,
     StepQueue,
-    ThermalAndPowerSaverSlowdown,
-    JobPreparation,
+    DeviceStrainMonitor,
+    JobResourcePreparer,
     VadStep,
     SegmentingStep,
     PaceSettings,
     AudioDestroyer,
+    CoolingDelayEstimator,
 } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { Step } from '@/Pipeline/Step';
@@ -54,7 +55,7 @@ import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import type { Clock } from '@/Pipeline/Clock';
 import { createTestOrm } from '../../helpers/mikroOrm';
-import { ManualClock, FakeDeviceStateReader, nominalState } from '../ComputeBudget/ComputeBudgetTestHarness';
+import { ManualClock, FakeDeviceStateReader, nominalState } from '../Throttle/ThrottleTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 
 jest.mock('secure-recorder', () => ({
@@ -97,7 +98,7 @@ const snapshotAtPhase = async (activity: PipelineActivity, phase: ActivityPhase)
 
 const engineRef = { current: new StepTestEngine(ALL_WINDOW_TEXTS) };
 
-/** Loads the scripted engines the steps reserve from the budget. */
+/** Loads the scripted engines the steps reserve from the throttle. */
 class TestModelLoader implements ModelLoader {
     public async load(capability: string): Promise<unknown> {
         if (capability === Vad.CAPABILITY) {
@@ -153,12 +154,13 @@ describe('PipelineActivity', () => {
         extraSteps: readonly Step[] = [],
         loader: ModelLoader = new TestModelLoader(),
         clock: Clock = new ManualClock(),
-        budget: ComputeBudget = new ComputeBudget(
+        throttle: Throttle = new Throttle(
             new FakeDeviceStateReader(nominalState()),
-            new PaceRules(new PaceSettings(false), new CooldownPause(), new ThermalAndPowerSaverSlowdown()),
+            new PacePolicy(new PaceSettings(false), new DutyCyclePauseCalculator(), new DeviceStrainMonitor()),
             clock,
-            new JobPreparation(new ModelCache(loader), async () => false, clock, ComputeBudget.MEMORY_RETRY_DELAY_MS),
+            new JobResourcePreparer(new ModelCache(loader), async () => false, clock),
             makeLogger(),
+            new CoolingDelayEstimator(),
             activity,
         ),
     ): PipelineWorker =>
@@ -166,7 +168,7 @@ describe('PipelineActivity', () => {
             new StepGraph([...buildRealSteps(), ...extraSteps]),
             queueItemRepository,
             encounterRepository,
-            budget,
+            throttle,
             clock,
             makeLogger(),
             new AudioDestroyerSpy(queueItemRepository, encounterRepository),
@@ -222,9 +224,9 @@ describe('PipelineActivity', () => {
         const heldSnapshot = await snapshotAtPhase(activity, ActivityPhase.Waiting);
         expect(heldSnapshot.phase).toBe(ActivityPhase.Waiting);
         expect(heldSnapshot.wait?.reason).toBe('model-unavailable');
-        expect(heldSnapshot.wait?.waitingFor).toBeNull();
+        expect(heldSnapshot.wait?.resumeWhen).toBeNull();
         expect(heldSnapshot.wait?.startedAtMs).toBe(clock.now());
-        expect(heldSnapshot.wait?.totalMs).toBe(ComputeBudget.MEMORY_RETRY_DELAY_MS);
+        expect(heldSnapshot.wait?.totalMs).toBe(JobResourcePreparer.MEMORY_RETRY_DELAY_MS);
         expect(heldSnapshot.currentJob).toBeNull();
         expect(heldSnapshot.nbProcessables).toBeGreaterThan(0);
         expect(heldSnapshot.lastDeviceState).not.toBeNull();
@@ -297,16 +299,16 @@ describe('PipelineActivity', () => {
         expect(throwing.nbRunCalls).toBe(3); // one attempt per retry budget, then the item stops being processable
     });
 
-    it('a preparation error clears the current job and rejects the pass with the activity waiting', async () => {
+    it('a preparer error clears the current job and rejects the pass with the activity waiting', async () => {
         const activity = new PipelineActivity();
-        const throwingBudget = {
+        const throwingThrottle = {
             async askToRun(): Promise<never> {
                 throw new Error('encoder load failed');
             },
             async reportFinishedJob(): Promise<void> {},
             async releaseModels(): Promise<void> {},
-        } as unknown as ComputeBudget;
-        const worker = buildWorker(activity, [], new TestModelLoader(), new ManualClock(), throwingBudget);
+        } as unknown as Throttle;
+        const worker = buildWorker(activity, [], new TestModelLoader(), new ManualClock(), throwingThrottle);
 
         await expect(worker.processPending()).rejects.toThrow('encoder load failed');
 

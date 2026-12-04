@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
 import type { DeviceState } from '../DeviceState/DeviceState';
-import type { Pace } from '../ComputeBudget/Data/Pace';
+import type { Pace } from '../Throttle/Data/Pace';
 import type { ActivityJob } from './ActivityJob';
 import type { ActivityWait } from './ActivityWait';
 import type { FinishedJob } from './FinishedJob';
@@ -8,7 +8,7 @@ import { ActivityPhase, PipelineActivitySnapshot } from './PipelineActivitySnaps
 
 /**
  * PipelineActivity - the read-only publication of what the pipeline is doing,
- * for the dev tooling: the worker, the budget and the retry set the values
+ * for the dev tooling: the worker, the throttle and the retry set the values
  * already in their hands at the point they arise, and whoever observes reads
  * getSnapshot() or subscribes. Publishing is assignment on a fresh copy only
  * - the class owns one consistency rule: a phase other than Waiting is never
