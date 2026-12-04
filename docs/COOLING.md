@@ -69,8 +69,9 @@ estimateur Android répondeur NaN).
 - **Le feedback est binaire et consommé une fois** par la machine à états (§ 5) : une
   décision qui attend encore sur `DeviceCooled` → `registerStillStrained()` ; tout le reste
   (une autre condition, un refus, un accord) → `registerCooled()`.
-- L'overlay affiche le délai appris via l'`ActivityWait.totalMs` existant. Follow-up : un
-  `whenCooled()` sur le reader résolvant sur l'événement natif de niveau + fallback sonde.
+- L'overlay affiche le délai appris via l'`ActivityWait.totalMs` existant. Le follow-up
+  `whenCooled()` est réalisé (§ 4) : l'événement natif de niveau réveille l'attente dès que
+  le device descend d'un cran, la sonde apprise reste le fallback.
 
 ### 3.4 Ne rien devoir à froid — `DutyCyclePauseCalculator`
 
@@ -93,10 +94,19 @@ l'économiseur.
 | Condition | Résolution | Délai planifié |
 |---|---|---|
 | `ChargerConnected` | événement batterie (`whenCharging()`) | null |
-| `DeviceCooled` | la sonde apprise (`CoolingDelayEstimator`) | 8 s → 60 s |
+| `DeviceCooled` | l'événement natif de niveau (`whenCooled()`), la sonde apprise en fallback (`CoolingDelayEstimator`) | 8 s → 60 s (la sonde) |
 | `PowerSaverDisabled`, `RecordingEnded` | re-vérification (changement d'état) | 30 s |
 | reliquat de pause (`CooldownPause`) | horloge | le reliquat de l'échéance |
 | mémoire / modèle indisponible | horloge | 5 s |
+
+Le `whenCooled()` (ThermalDropAwaiter) souscrit à l'événement natif
+`onThermalStatusLevelChanged` : l'attente se lève à la **première baisse stricte de niveau**
+sous le statut lu à la demande, et une re-lecture juste après l'abonnement rattrape une
+baisse arrivée dans l'intervalle (le natif n'émet que sur changement). Exception : sur
+`Nominal`, aucune baisse de niveau ne peut jamais venir (la tension vient du headroom seul,
+Android API 31+) — l'attente reste sonde-pure, sans souscription. La course événement/sonde
+nourrit le log `[Throttle] cooling probe` (`wokenBy: thermal-event | probe-timeout`) et le
+désabonnement est systématique (résolution, abort, erreur).
 
 Conséquences : en enregistrement à froid (`Nominal` + `Recording` + Gentle activé +
 `PowerSaverActive`), le job attend 30 s au lieu de spin-loop la sonde à 8 s pendant toute
@@ -165,8 +175,10 @@ stateDiagram-v2
 
 Chaque attente est décrite **une fois** : `WaitPlan { reason, resumeWhen, plannedMs, until }`.
 `forDelay()` endort l'horloge, `forEvent()` résout sur un événement (le chargeur) sans
-délai planifié. `JobAdmission.waiting(plan)` et `ActivityWait.ofPlan(plan, now)` (l'overlay)
-dérivent du même objet — l'affichage et le vrai timer ne peuvent plus diverger. Le délai de
+délai planifié, `forEventOrDelay()` course l'événement natif (`whenCooled()`) contre le
+délai de sonde — le `plannedMs` nourrit toujours l'overlay, quel que soit le réveil.
+`JobAdmission.waiting(plan)` et `ActivityWait.ofPlan(plan, now)` (l'overlay)
+derivent du même objet — l'affichage et le vrai timer ne peuvent plus diverger. Le délai de
 reprise mémoire (`JobResourcePreparer.MEMORY_RETRY_DELAY_MS`) n'est plus reconstruit par la
 façade.
 
@@ -184,10 +196,12 @@ façade.
 | `JobAdmission` | donnée | la décision sur une demande de job (`granted`/`waiting`/`refused`) |
 | `PaceDecision`, `Pace`, `PaceSettings` | donnée | la décision de pace et ses paramètres |
 | `ResumeCondition` | donnée (enum) | ce qui lève une attente |
+| `CoolingWakeSource` | donnée (enum) | ce qui a terminé la dernière sonde (événement ou timeout) |
 | `WaitPlan` | donnée | une attente décrite une fois |
 | `StepRequirements` | donnée | ce qu'un step exige du device |
 | `JobResult` | donnée | durée et succès d'un job exécuté |
 | `ComputeTarget` | donnée | où le job s'exécute |
+| `ThermalDropAwaiter` | acteur (DeviceState) | l'attente du drop de niveau natif : baisse stricte, re-lecture de rattrapage, désabonnement systématique |
 
 ## 9. Tests
 
@@ -199,7 +213,13 @@ façade.
   post-job dans les deux sens, `Now` et l'échéance, préparation en attente ou en échec sans
   job fantôme, état post-job illisible, `releaseModels()` libérant une réservation, batterie
   45 % repartant par la sonde sans chargeur), les invariants fail-fast, le power saver sur
-  sa propre condition.
+  sa propre condition, le réveil anticipé par l'événement thermique (sonde 40,5 s réveillée
+  à 12 s, dette de pause conservée, désabonnement une fois la course finie, `Nominal` sans
+  souscription) et le `wokenBy` du log de sonde.
+- `ThermalDropAwaiter.test.ts` : résolution sur baisse stricte, réchauffement ignoré,
+  lecture de rattrapage (baisse arrivée avant l'abonnement), désabonnement sur abort
+  (y compris une souscription réglée après l'abort), listener natif indisponible, niveau
+  natif inconnu.
 - `PacePolicy.test.ts` : la bande 20–50 % plafonne à Gentle et conserve les conditions
   d'attente thermique et power saver ; seul `< 20 %` attend le chargeur.
 - `JobResourcePreparer.test.ts`, `DeviceStrainMonitor.test.ts`,

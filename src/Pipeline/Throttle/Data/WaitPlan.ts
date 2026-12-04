@@ -31,4 +31,16 @@ export class WaitPlan {
     public static forEvent(reason: WaitReason, resumeWhen: ResumeCondition, until: Promise<void>): WaitPlan {
         return new WaitPlan(reason, resumeWhen, null, until);
     }
+
+    /** An event-or-delay wait: the planned delay feeds the overlay while the
+     * until promise resolves on whichever comes first - the event or the
+     * delay. */
+    public static forEventOrDelay(
+        reason: WaitReason,
+        resumeWhen: ResumeCondition,
+        plannedMs: number,
+        until: Promise<void>,
+    ): WaitPlan {
+        return new WaitPlan(reason, resumeWhen, plannedMs, until);
+    }
 }

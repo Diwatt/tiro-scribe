@@ -25,6 +25,8 @@ class ReaderStandIn implements DeviceStateReader {
     }
 
     public async whenCharging(): Promise<void> {}
+
+    public async whenCooled(): Promise<void> {}
 }
 
 class LifecycleStandIn {
@@ -57,7 +59,7 @@ describe(FakeDeviceStateInstaller, () => {
         lifecycle.nbStops = 0;
         lifecycle.nbStarts = 0;
         nbThrottleBuilds = 0;
-        Container.register(SystemDeviceStateReader, () => realReader);
+        Container.register(SystemDeviceStateReader, () => realReader as unknown as SystemDeviceStateReader);
         Container.register(PipelineLifecycle, () => lifecycle as unknown as PipelineLifecycle);
         Container.register(Throttle, () => {
             nbThrottleBuilds += 1;

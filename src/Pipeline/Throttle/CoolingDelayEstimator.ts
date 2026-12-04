@@ -2,7 +2,7 @@ import { Container } from '@/Core/Container';
 
 /**
  * CoolingDelayEstimator - the adaptive anti-chatter floor of the cooling wait: each
- * thermal wait sleeps the learned delay, then a re-read DeviceState settles
+ * thermal wait sleeps the learned delay, then a re-read DeviceState tells
  * whether the device cooled (delay shrinks) or is still strained (delay
  * grows), so a device that sheds heat in seconds loses seconds - not the
  * blind fixed delay it used to sleep. The ceiling stays low because a probe

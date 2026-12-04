@@ -15,4 +15,12 @@ describe('ThermalStatusMapper', () => {
     it('throws for a level outside the known codes', () => {
         expect(() => ThermalStatusMapper.toThermalStatus(99 as ThermalStatusLevel)).toThrow(`No pipeline thermal status maps the module level 99`);
     });
+
+    it('orders the statuses by severity for the drop comparisons', () => {
+        expect(ThermalStatusMapper.isColderThan(ThermalStatus.Nominal, ThermalStatus.Light)).toBe(true);
+        expect(ThermalStatusMapper.isColderThan(ThermalStatus.Light, ThermalStatus.Light)).toBe(false);
+        expect(ThermalStatusMapper.isColderThan(ThermalStatus.Moderate, ThermalStatus.Light)).toBe(false);
+        expect(ThermalStatusMapper.isColderThan(ThermalStatus.Nominal, ThermalStatus.Shutdown)).toBe(true);
+        expect(ThermalStatusMapper.isColderThan(ThermalStatus.Shutdown, ThermalStatus.Critical)).toBe(false);
+    });
 });

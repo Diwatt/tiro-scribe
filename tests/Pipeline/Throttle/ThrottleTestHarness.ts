@@ -3,6 +3,7 @@ import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
 import type { DeviceStateReader } from '@/Pipeline/DeviceState/DeviceStateReader';
 import type { Clock } from '@/Pipeline/Clock';
 import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
+import { ThermalStatusMapper } from '@/Pipeline/DeviceState/ThermalStatusMapper';
 
 /**
  * ThrottleTestHarness - fakes shared by the throttle suites: one manual
@@ -117,6 +118,7 @@ export class ManualClock implements Clock {
 export class FakeDeviceStateReader implements DeviceStateReader {
     private state: DeviceState;
     private chargingListeners: Array<() => void> = [];
+    private coolingListeners: Array<() => void> = [];
     private holdingListeners: Array<() => void> = [];
 
     public constructor(state: DeviceState) {
@@ -141,12 +143,59 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         });
     }
 
+    /** The recorded wait: resolves at once when the current state is already
+     * strictly colder than fromStatus, else when the test drops the thermal
+     * status (emitThermalDrop()) - the abort signal unsubscribes like the
+     * native event disposal would. */
+    public whenCooled(fromStatus: ThermalStatus, signal?: AbortSignal): Promise<void> {
+        if (ThermalStatusMapper.isColderThan(this.state.thermalStatus, fromStatus)) {
+            return Promise.resolve();
+        }
+
+        return new Promise((resolve) => {
+            const release = (): void => {
+                const index = this.coolingListeners.indexOf(release);
+                if (index >= 0) {
+                    this.coolingListeners.splice(index, 1);
+                }
+                signal?.removeEventListener('abort', release);
+                resolve();
+            };
+            this.coolingListeners.push(release);
+            signal?.addEventListener('abort', release, { once: true });
+        });
+    }
+
     /** Resolves when the pass registers a charger wait: the deterministic
      * rendez-vous of the hold tests. */
     public whenHoldingForCharging(): Promise<void> {
         return new Promise((resolve) => {
             this.holdingListeners.push(resolve);
         });
+    }
+
+    /** Test helper: drops the thermal status and resolves the registered
+     * cooling waits, like the native level event would. */
+    public emitThermalDrop(toStatus: ThermalStatus): void {
+        this.setState(
+            new DeviceState(
+                toStatus,
+                this.state.thermalHeadroom,
+                this.state.isThermalHeadroomMeasured,
+                this.state.isRecordingInProgress,
+                this.state.isCharging,
+                this.state.isPowerSaverActive,
+                this.state.batteryLevel,
+                this.state.memory,
+            ),
+        );
+        this.resolveListeners(this.coolingListeners);
+    }
+
+    /** How many cooling waits are still subscribed: the leak guard of the
+     * probe tests. */
+    public getNbCoolingListeners(): number {
+        return this.coolingListeners.length;
     }
 
     /** Test helper: plugs the phone and resolves the registered waits. */
