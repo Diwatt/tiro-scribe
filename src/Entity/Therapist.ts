@@ -13,6 +13,8 @@ const TherapistSchema = defineEntity({
     repository: () => TherapistRepository,
     properties: {
         biocode: p.json<number[]>().onCreate(() => []),
+        /** SQL default required: the additive ALTER TABLE must survive the rows already stored. */
+        farVector: p.json<number[]>().default('[]').onCreate(() => []),
         email: p.string().default(''),
         encryptedMasterKeyPrimary: p.text().default(''),
         encryptedMasterKeyRecovery: p.text().default(''),
@@ -37,6 +39,7 @@ export class Therapist extends TherapistSchema.class {
         super();
         this.uuid = data.uuid ?? uuidv4();
         this.biocode = data.biocode ?? [];
+        this.farVector = data.farVector ?? [];
         this.email = data.email ?? '';
         this.encryptedMasterKeyPrimary = data.encryptedMasterKeyPrimary ?? '';
         this.encryptedMasterKeyRecovery = data.encryptedMasterKeyRecovery ?? '';
@@ -53,6 +56,12 @@ export class Therapist extends TherapistSchema.class {
 
     public getBiocode(): number[] {
         return this.biocode;
+    }
+
+    /** The far-distance enrollment capture (~2 m, cabinet conditions); empty
+     * when the therapist enrolled with a single close capture only. */
+    public getFarVector(): number[] {
+        return this.farVector;
     }
 
     public getEmail(): string {
@@ -113,6 +122,10 @@ export class Therapist extends TherapistSchema.class {
 
     public setBiocode(value: number[]): void {
         this.biocode = value;
+    }
+
+    public setFarVector(value: number[]): void {
+        this.farVector = value;
     }
 
     public setEmail(value: string): void {

@@ -20,16 +20,27 @@ export class SettingsVoiceState {
      * target, speaker model warm-up. */
     public async prepare(): Promise<void> {
         await this.voiceState.checkPermission();
-        this.target = (await this.therapistRepository.findCurrent()) ?? null;
+        this.target = await this.therapistRepository.findCurrent();
         this.voiceState.ensureSpeakerModel().catch(() => {
             // the voice state surfaces the download failure on the global activity bar
         });
     }
 
-    /** Calibrates, then persists the recalibrated row; a failed calibration is
-     * surfaced on the voice state error and never persisted. */
+    /** Calibrates the close capture, then persists the recalibrated row once
+     * both distances are done; a failed calibration is surfaced on the voice
+     * state error and never persisted. */
     public async recalibrate(): Promise<void> {
         await this.voiceState.calibrateVoice(this.target);
+        await this.persistWhenCalibrated();
+    }
+
+    /** The second tap of the recalibration flow: the far capture, then persist. */
+    public async captureFarVoice(): Promise<void> {
+        await this.voiceState.captureFarVoice(this.target);
+        await this.persistWhenCalibrated();
+    }
+
+    private async persistWhenCalibrated(): Promise<void> {
         if (!this.voiceState.isCalibrated.get() || this.target === null) {
             return;
         }

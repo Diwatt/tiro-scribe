@@ -4,7 +4,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import type { Therapist } from '@/Entity/Therapist';
-import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
+import { type Biocode, ReferenceDistance, VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition';
 import { EncounterRepository, TherapistRepository } from '@/Repository';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
@@ -13,10 +13,12 @@ import type { TimeRange } from '../Data/TimeRange';
 import { AudioIngestException } from '../Exception/AudioIngestException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 import { AudioFileReader } from '../Ingest/AudioFileReader';
+import { EnrollmentRecording } from './EnrollmentRecording';
 
 /**
- * Creates the dev therapist with a biocode computed from a time range of a recording where only the therapist
- * speaks, and replaces any previous therapist (the app keeps a single one).
+ * Creates the dev therapist from one close-range enrollment capture and an
+ * optional far-range one (each kept as its own raw reference, never averaged),
+ * and replaces any previous therapist (the app keeps a single one).
  */
 export class TherapistSeeder {
     public constructor(
@@ -27,27 +29,26 @@ export class TherapistSeeder {
         private readonly logger: AppLogger,
     ) {}
 
-    /** @throws {AudioIngestException} When the recording is missing or the range is invalid. */
+    /** @throws {AudioIngestException} When a recording is missing or a range is invalid. */
     public async seedFromRecording(
         recordingPath: string,
         voiceRange: TimeRange,
         account: CreateTherapistInput,
+        farRecording?: EnrollmentRecording | null,
     ): Promise<Therapist> {
-        if (!new File(AudioFileReader.toFileUri(recordingPath)).exists) {
-            throw new AudioIngestException(`Audio file not found: ${recordingPath}`, 'AUDIO_FILE_MISSING');
-        }
-
-        if (!voiceRange.isValid()) {
-            throw new AudioIngestException(
-                `Invalid range: start=${voiceRange.startMs}ms, end=${voiceRange.endMs}ms`,
-                'INVALID_SEGMENT',
-            );
+        const closeRecording = new EnrollmentRecording(recordingPath, voiceRange);
+        this.assertReadable(closeRecording);
+        if (farRecording != null) {
+            this.assertReadable(farRecording);
         }
 
         const { therapist, artifacts } = this.therapistAccount.create(account);
-        const voiceSamples = await this.audioFileDecoder.decodeRange(recordingPath, voiceRange);
-        const biocode = await this.voiceCalibrator.generateBiocode(voiceSamples);
+        const biocode = await this.biocodeOf(closeRecording, ReferenceDistance.Close);
         therapist.setBiocode(biocode.getVector());
+        if (farRecording != null) {
+            const farBiocode = await this.biocodeOf(farRecording, ReferenceDistance.Far);
+            therapist.setFarVector(farBiocode.getVector());
+        }
 
         const repository = Container.get(TherapistRepository);
         await repository.persist(therapist);
@@ -58,9 +59,9 @@ export class TherapistSeeder {
 
         this.logger.info('TherapistSeeder: therapist seeded', {
             uuid: therapist.uuid,
-            nbVoiceSamples: voiceSamples.length,
             biocodeLength: biocode.getVector().length,
             confidence: biocode.getConfidence(),
+            farVectorLength: therapist.getFarVector().length,
         });
 
         return therapist;
@@ -74,6 +75,24 @@ export class TherapistSeeder {
                 await repository.delete(other);
             }
         }
+    }
+
+    private assertReadable(recording: EnrollmentRecording): void {
+        if (!new File(AudioFileReader.toFileUri(recording.recordingPath)).exists) {
+            throw new AudioIngestException(`Audio file not found: ${recording.recordingPath}`, 'AUDIO_FILE_MISSING');
+        }
+        if (!recording.voiceRange.isValid()) {
+            throw new AudioIngestException(
+                `Invalid range: start=${recording.voiceRange.startMs}ms, end=${recording.voiceRange.endMs}ms`,
+                'INVALID_SEGMENT',
+            );
+        }
+    }
+
+    private async biocodeOf(recording: EnrollmentRecording, distance: ReferenceDistance): Promise<Biocode> {
+        const voiceSamples = await this.audioFileDecoder.decodeRange(recording.recordingPath, recording.voiceRange);
+
+        return this.voiceCalibrator.generateBiocode(voiceSamples, distance);
     }
 }
 

@@ -34,11 +34,14 @@ jest.mock('expo-file-system', () => jest.requireActual('expo-file-system'));
 
 import { File } from 'expo-file-system';
 import { TherapistSeeder } from '@/DevConsole/Seed/TherapistSeeder';
+import { EnrollmentRecording } from '@/DevConsole/Seed/EnrollmentRecording';
 import { AudioIngestException } from '@/DevConsole/Exception/AudioIngestException';
 import { AudioFileReader } from '@/DevConsole/Ingest/AudioFileReader';
 import { TimeRange } from '@/DevConsole/Data/TimeRange';
+import { ReferenceDistance } from '@/InferenceModel/SpeakerRecognition';
 
 const RECORDING_PATH = '/data/user/0/files/scene_01.wav';
+const FAR_RECORDING_PATH = '/data/user/0/files/scene_far_01.wav';
 const VOICE_RANGE = new TimeRange(5_000, 35_000);
 const ACCOUNT = {
     email: 'dev@tiro-scribe.local',
@@ -54,6 +57,8 @@ const createDeps = () => {
         uuid: 'therapist-uuid-7',
         email: 'dev@tiro-scribe.local',
         setBiocode: jest.fn(),
+        setFarVector: jest.fn(),
+        getFarVector: () => [0.1, 0.2, 0.3],
     };
     const therapistAccount = { create: jest.fn().mockReturnValue({ therapist, artifacts: { masterKey: 'master-key' } }) };
     const vault = { save: jest.fn().mockResolvedValue(undefined) };
@@ -87,8 +92,8 @@ const createDeps = () => {
 describe('TherapistSeeder', () => {
     const recordingFile = (): File => new File(AudioFileReader.toFileUri(RECORDING_PATH));
 
-    const writeRecording = (): void => {
-        const file = recordingFile();
+    const writeRecording = (path: string = RECORDING_PATH): void => {
+        const file = new File(AudioFileReader.toFileUri(path));
         file.parentDirectory.create({ intermediates: true, idempotent: true });
         file.write(new Uint8Array(96_078));
     };
@@ -111,8 +116,9 @@ describe('TherapistSeeder', () => {
 
         expect(deps.therapistAccount.create).toHaveBeenCalledWith(ACCOUNT);
         expect(deps.audioFileDecoder.decodeRange).toHaveBeenCalledWith(RECORDING_PATH, VOICE_RANGE);
-        expect(deps.calibrator.generateBiocode).toHaveBeenCalledWith(expect.any(Float32Array));
+        expect(deps.calibrator.generateBiocode).toHaveBeenCalledWith(expect.any(Float32Array), ReferenceDistance.Close);
         expect(deps.therapist.setBiocode).toHaveBeenCalledWith([0.1, 0.2, 0.3]);
+        expect(deps.therapist.setFarVector).not.toHaveBeenCalled();
         expect(deps.repository.persist).toHaveBeenCalledWith(therapist);
         expect(mockEncounterRepository.reassignAllTo).toHaveBeenCalledTimes(1);
         expect(mockEncounterRepository.reassignAllTo).toHaveBeenCalledWith('therapist-uuid-7');
@@ -122,6 +128,87 @@ describe('TherapistSeeder', () => {
             deps.repository.delete.mock.invocationCallOrder[0],
         );
         expect(deps.vault.save).toHaveBeenCalledWith('therapist-uuid-7', 'master-key');
+    });
+
+    it('keeps the far capture as its own reference when given, never merged into the close one', async () => {
+        writeRecording();
+        const farFile = new File(AudioFileReader.toFileUri(FAR_RECORDING_PATH));
+        farFile.parentDirectory.create({ intermediates: true, idempotent: true });
+        farFile.write(new Uint8Array(96_078));
+        const deps = createDeps();
+
+        try {
+            await deps.seeder.seedFromRecording(
+                RECORDING_PATH,
+                VOICE_RANGE,
+                ACCOUNT,
+                new EnrollmentRecording(FAR_RECORDING_PATH, new TimeRange(0, 6_000)),
+            );
+
+            expect(deps.calibrator.generateBiocode).toHaveBeenNthCalledWith(
+                1,
+                expect.any(Float32Array),
+                ReferenceDistance.Close,
+            );
+            expect(deps.calibrator.generateBiocode).toHaveBeenNthCalledWith(
+                2,
+                expect.any(Float32Array),
+                ReferenceDistance.Far,
+            );
+            expect(deps.audioFileDecoder.decodeRange).toHaveBeenNthCalledWith(
+                2,
+                FAR_RECORDING_PATH,
+                new TimeRange(0, 6_000),
+            );
+            expect(deps.therapist.setBiocode).toHaveBeenCalledWith([0.1, 0.2, 0.3]);
+            expect(deps.therapist.setFarVector).toHaveBeenCalledWith([0.1, 0.2, 0.3]);
+        } finally {
+            if (farFile.exists) {
+                farFile.delete();
+            }
+        }
+    });
+
+    it('rejects with AUDIO_FILE_MISSING when the far recording does not exist', async () => {
+        writeRecording();
+        const deps = createDeps();
+
+        await expect(
+            deps.seeder.seedFromRecording(
+                RECORDING_PATH,
+                VOICE_RANGE,
+                ACCOUNT,
+                new EnrollmentRecording(FAR_RECORDING_PATH, new TimeRange(0, 6_000)),
+            ),
+        ).rejects.toThrow('Audio file not found');
+
+        expect(deps.therapistAccount.create).not.toHaveBeenCalled();
+        expect(deps.audioFileDecoder.decodeRange).not.toHaveBeenCalled();
+    });
+
+    it('rejects with INVALID_SEGMENT when the far range is invalid', async () => {
+        writeRecording();
+        writeRecording(FAR_RECORDING_PATH);
+        const farFile = new File(AudioFileReader.toFileUri(FAR_RECORDING_PATH));
+        const deps = createDeps();
+
+        try {
+            await expect(
+                deps.seeder.seedFromRecording(
+                    RECORDING_PATH,
+                    VOICE_RANGE,
+                    ACCOUNT,
+                    new EnrollmentRecording(FAR_RECORDING_PATH, new TimeRange(6_000, 0)),
+                ),
+            ).rejects.toThrow('Invalid range');
+
+            expect(deps.therapistAccount.create).not.toHaveBeenCalled();
+            expect(deps.audioFileDecoder.decodeRange).not.toHaveBeenCalled();
+        } finally {
+            if (farFile.exists) {
+                farFile.delete();
+            }
+        }
     });
 
     it('never logs the email or anything derived from the master key', async () => {

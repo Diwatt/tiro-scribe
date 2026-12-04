@@ -5,6 +5,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity/Therapist';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
+import { type Biocode, ReferenceDistance } from '@/InferenceModel/SpeakerRecognition';
 import { Localization } from '@/Localization';
 import { VoiceCalibrator } from '@/Service';
 import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
@@ -17,6 +18,11 @@ import { VoiceCalibrationWording } from './VoiceCalibrationWording';
 
 export class VoiceState extends AbstractState {
     public readonly calibrationPhase = observable<'idle' | 'recording' | 'processing'>('idle');
+    /** The capture distance the calibration sequence is currently taking, null when idle. */
+    public readonly calibrationDistance = observable<ReferenceDistance | null>(null);
+    /** True between the close capture and the far one: the derived status
+     * shows the step-away invitation before the second tap. */
+    public readonly isAwaitingFarCapture = observable<boolean>(false);
     public readonly hasPermission = observable<boolean>(false);
     public readonly isSpeakerModelDownloading = observable<boolean>(false);
     public readonly isSpeakerModelReady = observable<boolean>(false);
@@ -51,6 +57,8 @@ export class VoiceState extends AbstractState {
         this.onCalibrationSuccess = handler;
     }
 
+    /** The first calibration tap: one close capture. The screen then invites
+     * the therapist to step away; captureFarVoice completes the enrollment. */
     public async calibrateVoice(therapist: Therapist | null): Promise<void> {
         this.logger.debug('[VoiceState] calibrateVoice', {
             hasTherapist: therapist !== null,
@@ -73,7 +81,41 @@ export class VoiceState extends AbstractState {
                     throw new Error('Calibration target missing during calibration');
                 }
 
-                await this.calibrate(therapist);
+                const closeBiocode = await this.captureDistance(therapist, ReferenceDistance.Close);
+                therapist.setBiocode(closeBiocode.getVector());
+                this.isAwaitingFarCapture.set(true);
+            });
+        } catch (error: unknown) {
+            this.isAwaitingFarCapture.set(false);
+            this.logCalibrationFailure(error, therapist);
+            this.error.set(VoiceCalibrationWording.messageOf(this.localization, error));
+        } finally {
+            this.calibrationPhase.set('idle');
+            this.calibrationDistance.set(null);
+        }
+    }
+
+    /** The second calibration tap, once the therapist stepped away: the far
+     * capture completes the enrollment and moves onboarding forward. */
+    public async captureFarVoice(therapist: Therapist | null): Promise<void> {
+        if (!this.isAwaitingFarCapture.get()) {
+            return;
+        }
+        this.logger.debug('[VoiceState] captureFarVoice', {
+            hasTherapist: therapist !== null,
+            hasPermission: this.hasPermission.get(),
+        });
+
+        this.error.set(undefined);
+        try {
+            await this.runAsyncAction(async () => {
+                if (therapist === null) {
+                    throw new Error('Calibration target missing during calibration');
+                }
+
+                const farBiocode = await this.captureDistance(therapist, ReferenceDistance.Far);
+                therapist.setFarVector(farBiocode.getVector());
+                this.isAwaitingFarCapture.set(false);
                 this.onCalibrationSuccess?.();
             });
             this.isCalibrated.set(true);
@@ -82,6 +124,7 @@ export class VoiceState extends AbstractState {
             this.error.set(VoiceCalibrationWording.messageOf(this.localization, error));
         } finally {
             this.calibrationPhase.set('idle');
+            this.calibrationDistance.set(null);
         }
     }
 
@@ -125,7 +168,9 @@ export class VoiceState extends AbstractState {
         }
     }
 
-    /** Derived display status; reactive as long as read inside an observer render. */
+    /** Derived display status: the engine phase resolved with the capture
+     * distance in recording and the far wait between captures; reactive as
+     * long as read inside an observer render. */
     public getCalibrationStatus(): CalibrationStatus {
         if (this.isSpeakerModelDownloading.get()) {
             return CalibrationStatus.Downloading;
@@ -134,12 +179,30 @@ export class VoiceState extends AbstractState {
             return CalibrationStatus.NeedsPermission;
         }
         if (!this.isBusy.get()) {
-            return CalibrationStatus.Ready;
+            return this.isAwaitingFarCapture.get() ? CalibrationStatus.AwaitingFarCapture : CalibrationStatus.Ready;
+        }
+        if (this.calibrationPhase.get() !== 'recording') {
+            return CalibrationStatus.Processing;
         }
 
-        return this.calibrationPhase.get() === 'recording'
-            ? CalibrationStatus.Recording
-            : CalibrationStatus.Processing;
+        return this.calibrationDistance.get() === ReferenceDistance.Far
+            ? CalibrationStatus.RecordingFar
+            : CalibrationStatus.RecordingClose;
+    }
+
+    /** Whether the microphone flow owns the interaction right now: the
+     * permission ask, a capture or its embedding compute - the moments a
+     * system dialog or the capture must not be overlaid (the onboarding
+     * notification card steps aside). */
+    public isMicrophoneFlowActive(): boolean {
+        const status = this.getCalibrationStatus();
+
+        return (
+            status === CalibrationStatus.NeedsPermission ||
+            status === CalibrationStatus.RecordingClose ||
+            status === CalibrationStatus.RecordingFar ||
+            status === CalibrationStatus.Processing
+        );
     }
 
     public reset(): void {
@@ -147,6 +210,8 @@ export class VoiceState extends AbstractState {
         this.speakerModelPreparation.cancel();
 
         this.calibrationPhase.set('idle');
+        this.calibrationDistance.set(null);
+        this.isAwaitingFarCapture.set(false);
         this.hasPermission.set(false);
         this.isSpeakerModelDownloading.set(false);
         this.isSpeakerModelReady.set(false);
@@ -154,20 +219,21 @@ export class VoiceState extends AbstractState {
         this.isCalibrated.set(false);
     }
 
-    /** The calibration sequence itself: voice capture, then the raw biocode
-     * of the phone owner's voice; the phases feed the onboarding progress UI. */
-    private async calibrate(therapist: Therapist): Promise<void> {
+    /** The calibration capture for one distance: record, then the raw
+     * unit-length embedding; the phases feed the onboarding progress UI. */
+    private async captureDistance(therapist: Therapist, distance: ReferenceDistance): Promise<Biocode> {
+        this.calibrationDistance.set(distance);
         this.calibrationPhase.set('recording');
-        this.logger.debug('[VoiceState] captureVoiceSample', { therapistUuid: therapist.uuid });
+        this.logger.debug('[VoiceState] captureVoiceSample', { therapistUuid: therapist.uuid, distance });
         const pcm = await this.voiceCalibrator.captureVoiceSample(this.appConfig.voiceCalibrationDurationMs);
 
         this.calibrationPhase.set('processing');
         // yield to allow UI to update before the compute-heavy biocode step
         await EventLoop.yield();
 
-        this.logger.debug('[VoiceState] generateBiocode', { therapistUuid: therapist.uuid });
-        const biocode = await this.voiceCalibrator.generateBiocode(pcm);
-        therapist.biocode = biocode.getVector();
+        this.logger.debug('[VoiceState] generateBiocode', { therapistUuid: therapist.uuid, distance });
+
+        return this.voiceCalibrator.generateBiocode(pcm, distance);
     }
 
     private logCalibrationFailure(error: unknown, therapist: Therapist | null): void {
@@ -190,12 +256,5 @@ Container.register(VoiceState, () => {
     const appConfig = Container.get(AppConfig);
     const voiceCalibrator = Container.get(VoiceCalibrator);
 
-    return new VoiceState(
-        logger,
-        localization,
-        downloader,
-        globalActivityStatus,
-        appConfig,
-        voiceCalibrator,
-    );
+    return new VoiceState(logger, localization, downloader, globalActivityStatus, appConfig, voiceCalibrator);
 });

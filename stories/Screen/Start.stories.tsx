@@ -42,7 +42,7 @@ export const RecoveryKitStep: Story = {
 export const VoiceStep: Story = { render: () => <VoiceStepScreen step={2} total={2} status={CalibrationStatus.Ready} /> };
 
 export const VoiceStepRecording: Story = {
-    render: () => <VoiceStepScreen step={2} total={2} status={CalibrationStatus.Recording} />,
+    render: () => <VoiceStepScreen step={2} total={2} status={CalibrationStatus.RecordingClose} />,
 };
 
 export const VoiceStepPermission: Story = {

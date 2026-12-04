@@ -98,6 +98,10 @@ type RootTranslation = {
         errorPermissionDenied: string;
         /** Recording in progress... */
         voiceRecording: string;
+        /** Recording from a distance... step back about 2 m and keep talking */
+        voiceRecordingFar: string;
+        /** Now step away from the mic — about 2 m — then tap to record again */
+        voiceMoveAwayNow: string;
         /** Generating voice profile... */
         voiceProcessing: string;
         /** Failed to save account. */
@@ -1174,6 +1178,10 @@ export type TranslationFunctions = {
         errorPermissionDenied: () => LocalizedString;
         /** Recording in progress. */
         voiceRecording: () => LocalizedString;
+        /** Recording from a distance. */
+        voiceRecordingFar: () => LocalizedString;
+        /** Now step away from the mic — about 2 m — then tap to record again. */
+        voiceMoveAwayNow: () => LocalizedString;
         /** Generating voice profile. */
         voiceProcessing: () => LocalizedString;
         /** Failed to save account. */

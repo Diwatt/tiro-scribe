@@ -6,6 +6,7 @@
 
 import { VoiceCalibrationIssue } from '@/Exception';
 import { CalibrationSampleQuality } from '@/InferenceModel/SpeakerRecognition/CalibrationSampleQuality';
+import { ReferenceDistance } from '@/InferenceModel/SpeakerRecognition/ReferenceDistance';
 
 const WINDOW_MS = CalibrationSampleQuality.WINDOW_MS;
 const SAMPLES_PER_MS = 16;
@@ -62,6 +63,17 @@ describe('CalibrationSampleQuality', () => {
         const quality = CalibrationSampleQuality.of(makeSampleWithSpeech(8000, 500, 4500));
 
         expect(quality.getBlockingIssue()).toBeNull();
+    });
+
+    it('reads the far floor below the close floor for a same-capture RMS between the two', () => {
+        // 0.004 RMS: voiced at the far floor (0.002), below the close floor (0.006)
+        const inBetweenCapture = makeSample(8000, 0.004);
+        const close = CalibrationSampleQuality.of(inBetweenCapture, ReferenceDistance.Close);
+        const far = CalibrationSampleQuality.of(inBetweenCapture, ReferenceDistance.Far);
+
+        expect(close.voicedMs).toBe(0);
+        expect(close.getBlockingIssue()).toBe(VoiceCalibrationIssue.SilentSample);
+        expect(far.getBlockingIssue()).toBeNull();
     });
 
     it('ignores the trailing partial window', () => {

@@ -44,6 +44,8 @@ const en: BaseTranslation = {
         errorVoiceCalibrationDegenerate: 'The voice profile could not be established. Try again in a quieter place.',
         errorPermissionDenied: 'Microphone permission was denied. Please enable it in Settings to continue.',
         voiceRecording: 'Recording…',
+        voiceRecordingFar: 'Recording from a distance… step back about 2 m and keep talking',
+        voiceMoveAwayNow: 'Now step away from the mic — about 2 m — then tap to record again',
         voiceProcessing: 'Creating voice profile…',
         errorSaveAccount: 'Failed to save account.',
         errorNoRecoveryCode: 'No recovery code available.',

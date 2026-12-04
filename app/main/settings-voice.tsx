@@ -27,6 +27,10 @@ export const SettingsVoiceRoute = observer(function SettingsVoiceRoute(): React.
             isDone={voice.isCalibrated.get()}
             error={voice.error.get()}
             onStart={() => {
+                if (voice.isAwaitingFarCapture.get()) {
+                    void settingsVoice.captureFarVoice();
+                    return;
+                }
                 void settingsVoice.recalibrate();
             }}
             onGrantPermission={() => {

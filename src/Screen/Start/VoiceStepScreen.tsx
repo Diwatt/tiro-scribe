@@ -24,16 +24,17 @@ interface Props {
 /** The round record button: the icon tells the calibration phase. */
 function RecordButton({ status, onStart }: { status: CalibrationStatus; onStart?: () => void }): React.JSX.Element {
     const { LL } = useLocalization();
-    const isRecording = status === CalibrationStatus.Recording;
+    const isRecording = status === CalibrationStatus.RecordingClose || status === CalibrationStatus.RecordingFar;
     const isWaiting = status === CalibrationStatus.Downloading || status === CalibrationStatus.Processing;
+    const isTapEnabled = status === CalibrationStatus.Ready || status === CalibrationStatus.AwaitingFarCapture;
 
     return (
         <Pressable
             onPress={onStart}
-            disabled={status !== CalibrationStatus.Ready}
+            disabled={!isTapEnabled}
             accessibilityRole="button"
             accessibilityLabel={LL.onboarding.startCalibration()}
-            style={[STYLES.record, status !== CalibrationStatus.Ready && !isRecording && STYLES.dimmed]}
+            style={[STYLES.record, !isTapEnabled && !isRecording && STYLES.dimmed]}
         >
             {isWaiting ? (
                 <ActivityIndicator color={PaperInk.WHITE} />
@@ -51,11 +52,17 @@ function StatusText({ status }: { status: CalibrationStatus }): React.JSX.Elemen
     const { LL } = useLocalization();
     let label = LL.onboarding.startCalibration();
     switch (status) {
+        case CalibrationStatus.AwaitingFarCapture:
+            label = LL.onboarding.voiceMoveAwayNow();
+            break;
         case CalibrationStatus.Downloading:
             label = LL.download.speakerModel();
             break;
-        case CalibrationStatus.Recording:
+        case CalibrationStatus.RecordingClose:
             label = LL.onboarding.voiceRecording();
+            break;
+        case CalibrationStatus.RecordingFar:
+            label = LL.onboarding.voiceRecordingFar();
             break;
         case CalibrationStatus.Processing:
             label = LL.onboarding.voiceProcessing();

@@ -6,6 +6,7 @@ import { VoiceCalibrationRecorder } from '@/Service/VoiceCalibrationRecorder';
 import { InferenceModelRegistry } from '../InferenceModelRegistry';
 import { Biocode } from './Biocode';
 import { CalibrationSampleQuality } from './CalibrationSampleQuality';
+import { ReferenceDistance } from './ReferenceDistance';
 import { SpeakerId } from './SpeakerId';
 import type { SpeakerVector } from './SpeakerVector';
 import { SpeakerVectorExtractor } from './SpeakerVectorExtractor';
@@ -61,12 +62,18 @@ export class VoiceCalibrator {
     }
 
     /**
-     * Convert PCM into the therapist's biocode: the raw unit-length speaker
-     * embedding, no projection - the phone owner's own voice reference.
+     * Convert PCM into the therapist's raw unit-length speaker embedding for
+     * one capture distance - no projection, the phone owner's own voice
+     * reference. The speech-quality gate applies the capture distance's
+     * floor: a far capture reads a third of the close-range RMS for the same
+     * voice.
      */
-    public async generateBiocode(pcm: Float32Array): Promise<Biocode> {
+    public async generateBiocode(
+        pcm: Float32Array,
+        distance: ReferenceDistance = ReferenceDistance.Close,
+    ): Promise<Biocode> {
         try {
-            this.assertUsableSample(pcm);
+            this.assertUsableSample(pcm, distance);
             await this.ensureModel(SpeakerId.CAPABILITY);
 
             const speakerVector = await this.speakerVectorExtractor.extract(pcm);
@@ -109,11 +116,11 @@ export class VoiceCalibrator {
     /** The speech and clipping gate runs only on a real device: the emulator
      * microphone feeds silence and calibration stays usable there - the same
      * tolerance the recorder applies to a short capture. */
-    private assertUsableSample(pcm: Float32Array): void {
+    private assertUsableSample(pcm: Float32Array, distance: ReferenceDistance): void {
         if (!this.isRealDevice) {
             return;
         }
-        const issue = CalibrationSampleQuality.of(pcm).getBlockingIssue();
+        const issue = CalibrationSampleQuality.of(pcm, distance).getBlockingIssue();
         if (issue !== null) {
             throw new VoiceCalibrationException(issue, `The calibration sample was rejected: ${issue}`);
         }

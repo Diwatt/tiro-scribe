@@ -44,6 +44,8 @@ const fr: Translation = {
         errorVoiceCalibrationDegenerate: 'Le profil vocal n\'a pas pu être établi. Réessaie dans un endroit plus calme.',
         errorPermissionDenied: 'L\'autorisation du microphone a été refusée. Veuillez l\'activer dans les Réglages pour continuer.',
         voiceRecording: 'Enregistrement…',
+        voiceRecordingFar: 'Enregistrement à distance… recule-toi d\'environ 2 m et continue de parler',
+        voiceMoveAwayNow: 'Maintenant éloigne-toi du micro d\'environ 2 m, puis appuie pour enregistrer',
         voiceProcessing: 'Création du profil vocal…',
         errorSaveAccount: "Échec de l'enregistrement du compte.",
         errorNoRecoveryCode: 'Aucun code de récupération disponible.',
