@@ -1,6 +1,5 @@
 import { File } from 'expo-file-system';
 import { AppConfig } from '@/Core/AppConfig';
-import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { ModelArtifactStorage } from '@/InferenceModel/Installation/ModelArtifactStorage';
@@ -43,7 +42,9 @@ export class StorageFootprintReader {
     }
 
     private static toFileUri(path: string): string {
-        return path.startsWith(StorageFootprintReader.FILE_SCHEME) ? path : `${StorageFootprintReader.FILE_SCHEME}${path}`;
+        return path.startsWith(StorageFootprintReader.FILE_SCHEME)
+            ? path
+            : `${StorageFootprintReader.FILE_SCHEME}${path}`;
     }
 }
 

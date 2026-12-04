@@ -1,5 +1,5 @@
 /**
- * DeviceCompatibilityGate – Compatibility matrix (min RAM, min OS version per platform) and hardware check.
+ * DeviceCompatibilityVerifier – Compatibility matrix (min RAM, min OS version per platform) and hardware check.
  * Runs hardware compatibility only on native (ios/android); other platforms skip the check.
  *
  * RAM rationale (InferenceManager: Whisper medium int8 + NER + speaker): ~1 + 0.5 + 0.3 + 1.5 GB headroom → 3.5 GB.
@@ -9,7 +9,7 @@
 import { Platform } from 'react-native';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { HardwareGuard } from './HardwareGuard';
+import { HardwareVerifier } from './HardwareVerifier';
 
 /** Native platforms we run hardware checks for. RN Platform.OS and expo-device (Device.osName) use strings only; no OS enum. */
 const NATIVE_OS_VALUES = ['ios', 'android'] as const;
@@ -32,10 +32,10 @@ export const DEFAULT_MATRIX: CompatibilityMatrix = {
     android: { minRamGigabytes: 1.5, minSemver: '9.0.0' },
 };
 
-export class DeviceCompatibilityGate {
+export class DeviceCompatibilityVerifier {
     // --- public ---
 
-    private activeGuard: HardwareGuard | null = null;
+    private activeVerifier: HardwareVerifier | null = null;
 
     public constructor(
         private readonly matrix: CompatibilityMatrix = DEFAULT_MATRIX,
@@ -44,25 +44,25 @@ export class DeviceCompatibilityGate {
 
     // --- private ---
 
-    /** Returns true if not ios/android (skip check), or if the platform guard.isCompatible(). */
+    /** Returns true if not ios/android (skip check), or if the platform verifier.isCompatible(). */
     public isCompatible(): boolean {
         const platform = Platform.OS;
         if (!NATIVE_OS.includes(platform as NativeOs)) {
             return true;
         }
-        return this.getActiveGuard(platform as NativeOs).isCompatible();
+        return this.getActiveVerifier(platform as NativeOs).isCompatible();
     }
 
-    private getActiveGuard(platform: NativeOs): HardwareGuard {
-        if (this.activeGuard == null) {
+    private getActiveVerifier(platform: NativeOs): HardwareVerifier {
+        if (this.activeVerifier == null) {
             const requirements = this.matrix[platform];
-            this.activeGuard = new HardwareGuard(this.logger, requirements.minRamGigabytes, requirements.minSemver);
+            this.activeVerifier = new HardwareVerifier(this.logger, requirements.minRamGigabytes, requirements.minSemver);
         }
-        return this.activeGuard;
+        return this.activeVerifier;
     }
 }
 
 Container.register(
-    DeviceCompatibilityGate,
-    () => new DeviceCompatibilityGate(DEFAULT_MATRIX, Container.get(AppLogger)),
+    DeviceCompatibilityVerifier,
+    () => new DeviceCompatibilityVerifier(DEFAULT_MATRIX, Container.get(AppLogger)),
 );

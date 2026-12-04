@@ -33,7 +33,9 @@ export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.
     const notification = activeTabKey === DevConsoleTabKey.Psy ? enrollment.notification : fixtureIngest.state$.get().notification;
     const activeTabIndex = DevConsoleTab.ALL.findIndex((tab) => tab.key === activeTabKey);
 
-    const handleGoBack = (): void => router.back();
+    // SAFETY: deep links open the console with an empty history (router.back()
+    // would strand the user there): back always lands on home.
+    const handleGoBack = (): void => router.replace('/main');
     const handleTabChange = (index: number): void => setActiveTabKey(DevConsoleTab.ALL[index].key);
     const handleDismissNotification = (): void => {
         fixtureIngest.dismissNotification();
