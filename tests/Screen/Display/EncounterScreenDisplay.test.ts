@@ -109,6 +109,12 @@ describe('EncounterScreenDisplay', () => {
         expect(lines[0].isUncertain).toBe(false);
     });
 
+    it('shows the recent list date with the time so same-day benchs tell apart', () => {
+        const preview = display.getPreviewOf(ENCOUNTER_UUID, dayjs('2026-11-04T10:30:00'), 'Opening words.');
+
+        expect(preview.when).toContain('10:30');
+    });
+
     it('reads a legacy plain turn without missing-field errors and without a doubt mark', () => {
         const legacyTurn = {
             id: 'legacy-turn',
@@ -177,7 +183,7 @@ describe('EncounterScreenDisplay', () => {
 
         expect(preview.id).toBe('uuid-1');
         expect(preview.patientName).toBe('Subject');
-        expect(preview.when).toBe('Wednesday');
+        expect(preview.when).toMatch(/^Wednesday · \d{2}:\d{2}$/);
         expect(preview.excerpt).toBe('Back on the week');
         expect(preview.getInitial()).toBe('S');
     });

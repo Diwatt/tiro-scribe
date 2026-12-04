@@ -1,4 +1,5 @@
 import { observable } from '@legendapp/state';
+import dayjs, { type Dayjs } from 'dayjs';
 import { Paths } from 'expo-file-system';
 import { SecureRecorder } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
@@ -38,6 +39,12 @@ export class TwoVoiceDiarizationState {
     public static readonly PLAYBACK_SPEED = 10;
     public static readonly DEFAULT_WAV_FILE_NAME = 'podcast_16k.wav';
     public static readonly DEFAULT_ENROLLMENT_CLOSE_FILE_NAME = 'onboarding-close-16k.wav';
+
+    /** The bench run id the metrics land under: date and time, readable and
+     * sortable, so recent benchs tell apart from older ones in the jsonl. */
+    public static metricsRunNameOf(now: Dayjs): string {
+        return `diarization-2voices-${now.format('YYYY-MM-DD HH:mm')}`;
+    }
 
     public readonly state$ = observable(new BenchCheckSnapshot(TwoVoiceDiarizationState.createPendingChecks()));
     public readonly enrollmentWavFileName = observable(TwoVoiceDiarizationState.DEFAULT_ENROLLMENT_CLOSE_FILE_NAME);
@@ -275,7 +282,7 @@ export class TwoVoiceDiarizationState {
 
     private writeMetrics(summary: TwoVoiceAttributionSummary, wavPath: string): void {
         const writer = new BenchMetricsWriter(
-            `diarization-2voices-${Date.now()}`,
+            TwoVoiceDiarizationState.metricsRunNameOf(dayjs.utc()),
             TwoVoiceDiarizationState.getDocumentsPath('bench/diarization-2voices-metrics.jsonl'),
         );
         writer.record('nb_turns', summary.nbTurns, 'count', { wavPath });
