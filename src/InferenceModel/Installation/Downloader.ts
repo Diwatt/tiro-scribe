@@ -166,7 +166,7 @@ export class Downloader {
         return this.artifactStorage.hasAllFiles(config);
     }
 
-    public async getLocalPath(capability: string, _version?: string): Promise<string | undefined> {
+    public async getLocalPath(capability: string, _version?: string): Promise<string | null> {
         // Try the in-flight download first
         const download = this.downloadTaskManager.getActiveDownload(capability);
         if (download) {
@@ -185,7 +185,7 @@ export class Downloader {
             }
         }
 
-        return undefined;
+        return null;
     }
 
     public async getTotalSize(appLanguage?: string): Promise<number> {

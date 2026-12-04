@@ -4,11 +4,24 @@ import { ProsodyMetrics } from '@/Entity/ProsodyMetrics';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { createTestOrm } from '../helpers/mikroOrm';
+import type { MikroORM } from '@mikro-orm/core';
 
+/** The three FK delete policies of the schema - ours, not the ORM's: a
+ * MikroORM upgrade silently changing a default would corrupt the vault
+ * (orphans, or a wipe reaching the therapist row). One shared boot. */
 describe('FK delete rules', () => {
+    let orm: MikroORM;
+
+    beforeAll(async () => {
+        orm = await createTestOrm([Therapist, Encounter, Patient, Transcription, ProsodyMetrics]);
+    });
+
+    afterAll(async () => {
+        await orm.close(true);
+    });
+
     test('deleting an Encounter cascades to Transcription and ProsodyMetrics and leaves its patient alive', async () => {
-        const orm = await createTestOrm([Therapist, Encounter, Patient, Transcription, ProsodyMetrics]);
-        const em = orm.em;
+        const em = orm.em.fork();
         const therapist = new Therapist();
         await em.upsert(therapist);
         const patient = new Patient();
@@ -28,12 +41,10 @@ describe('FK delete rules', () => {
         expect(await em.findOne(Patient, patient.uuid)).not.toBeNull();
         expect(await em.findOne(Transcription, transcription.uuid)).toBeNull();
         expect(await em.findOne(ProsodyMetrics, prosody.uuid)).toBeNull();
-        await orm.close(true);
     });
 
     test('deleting a Patient detaches its encounters instead of deleting them', async () => {
-        const orm = await createTestOrm([Therapist, Encounter, Patient]);
-        const em = orm.em;
+        const em = orm.em.fork();
         const therapist = new Therapist();
         await em.upsert(therapist);
         const patient = new Patient();
@@ -47,17 +58,14 @@ describe('FK delete rules', () => {
         const reloaded = await em.findOne(Encounter, encounter.uuid);
         expect(reloaded).not.toBeNull();
         expect(reloaded?.getPatientId()).toBeNull();
-        await orm.close(true);
     });
 
     test('deleting a Therapist is restricted while an encounter references it', async () => {
-        const orm = await createTestOrm([Therapist, Encounter]);
-        const em = orm.em;
+        const em = orm.em.fork();
         const therapist = new Therapist();
         await em.upsert(therapist);
         await em.upsert(new Encounter({ therapistId: therapist.uuid }));
 
         await expect(em.nativeDelete(Therapist, therapist.uuid)).rejects.toThrow();
-        await orm.close(true);
     });
 });

@@ -55,7 +55,7 @@ export class SettingsState {
     private async loadProfile(): Promise<void> {
         try {
             const therapist = await this.therapistRepository.findCurrent();
-            if (therapist === undefined) {
+            if (therapist === null) {
                 return;
             }
             this.email.set(therapist.getEmail());

@@ -39,9 +39,9 @@ export class StepGraph {
         this.orderedSteps = StepGraph.getInDependencyOrder(steps);
     }
 
-    /** The registered step of a key, undefined for a key no step declares. */
-    public getStep(key: StepKey): Step | undefined {
-        return this.stepsByKey.get(key);
+    /** The registered step of a key, null for a key no step declares. */
+    public getStep(key: StepKey): Step | null {
+        return this.stepsByKey.get(key) ?? null;
     }
 
     /** Every registered step, dependencies before dependents. */

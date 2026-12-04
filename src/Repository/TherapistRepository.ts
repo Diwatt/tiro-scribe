@@ -23,14 +23,14 @@ export enum TherapistAccessStatus {
 }
 
 export class TherapistRepository extends AbstractRepository<Therapist> {
-    public async findCurrent(): Promise<Therapist | undefined> {
+    public async findCurrent(): Promise<Therapist | null> {
         const therapist = await this.findSingle();
         this.logger.debug('[TherapistRepository] therapist query done', {
             found: therapist != null,
             uuid: therapist?.getUuid() ?? null,
         });
 
-        return therapist ?? undefined;
+        return therapist;
     }
 
     /** Session status for startup routing; distinguishes a missing key from an unreachable keychain. */

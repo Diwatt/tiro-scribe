@@ -184,7 +184,7 @@ describe('EncounterScreenDisplay', () => {
 
     it('formats the fiche rank caption from the locale and hides it while no patient is attached', () => {
         expect(display.getRankOf(3)).toBe(localized((translation) => translation.encounter.nth({ rank: 3 })));
-        expect(display.getRankOf(null)).toBeUndefined();
+        expect(display.getRankOf(null)).toBeNull();
     });
 
     it('formats the free-storage line from floored whole gigabytes', () => {

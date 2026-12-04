@@ -79,7 +79,7 @@ describe('StepGraph', () => {
         const graph = new StepGraph(graphOf([[StepKey.Vad, []]]));
 
         expect(graph.getStep(StepKey.Vad)?.modelVersion).toBe('fake@1');
-        expect(graph.getStep(StepKey.Asr)).toBeUndefined();
+        expect(graph.getStep(StepKey.Asr)).toBeNull();
     });
 
     describe('the shipped graph', () => {
