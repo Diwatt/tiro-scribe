@@ -5,11 +5,3 @@ export enum NotificationPermissionAnswer {
     Granted = 'granted',
     Refused = 'refused',
 }
-
-/** The platform side of the posting-notification permission: eligibility
- * plus one system-dialog request. Metro resolves the implementation
- * through the NotificationPermissionPort.android / .ios files. */
-export interface NotificationPermissionPort {
-    readonly isEligible: boolean;
-    request(): Promise<NotificationPermissionAnswer>;
-}

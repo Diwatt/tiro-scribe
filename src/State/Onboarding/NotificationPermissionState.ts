@@ -1,7 +1,7 @@
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { NotificationPermission, NotificationPermissionAnswer } from '@/Service';
+import { NativeNotificationPermissionRequester, NotificationPermissionAnswer } from '@/Service';
 import { AbstractState } from './AbstractState';
 
 /**
@@ -19,7 +19,7 @@ export class NotificationPermissionState extends AbstractState {
 
     public constructor(
         logger: AppLogger,
-        private readonly permission: NotificationPermission,
+        private readonly permission: NativeNotificationPermissionRequester,
     ) {
         super(logger);
         this.isEligible = permission.isEligible;
@@ -59,5 +59,5 @@ export class NotificationPermissionState extends AbstractState {
 
 Container.register(
     NotificationPermissionState,
-    () => new NotificationPermissionState(Container.get(AppLogger), Container.get(NotificationPermission)),
+    () => new NotificationPermissionState(Container.get(AppLogger), Container.get(NativeNotificationPermissionRequester)),
 );

@@ -11,9 +11,9 @@ import { Therapist } from '@/Entity';
 import { Localization } from '@/Localization';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import { SettingsDisplay } from '@/Screen/Display/SettingsDisplay';
-import type { DatabaseKeyfile } from '@/Security';
+import type { DatabaseKeyfileStore } from '@/Security';
 import { StorageFootprint } from '@/Service/StorageFootprint';
-import type { StorageUsage } from '@/Service/StorageUsage';
+import type { StorageFootprintReader } from '@/Service/StorageFootprintReader';
 import { SettingsState } from '@/State/SettingsState';
 
 const display = new SettingsDisplay(new Localization());
@@ -40,13 +40,13 @@ const makeState = (sources: Sources = {}) => {
         {
             exists: jest.fn().mockResolvedValue(sources.hasKeyfile ?? true),
             read: jest.fn().mockResolvedValue(sources.keyfile ?? KEYFILE_WITHOUT_BIOMETRY),
-        } as unknown as DatabaseKeyfile,
+        } as unknown as DatabaseKeyfileStore,
         {
             measure:
                 storageFootprint instanceof Error
                     ? jest.fn().mockRejectedValue(storageFootprint)
                     : jest.fn().mockResolvedValue(storageFootprint),
-        } as unknown as StorageUsage,
+        } as unknown as StorageFootprintReader,
         display,
         appRouter,
         logger,

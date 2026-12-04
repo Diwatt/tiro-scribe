@@ -7,14 +7,14 @@ import { TherapistRepository } from '@/Repository';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 
 /**
- * TherapistEnrollment - resolves the enrolled therapist into the voice
+ * TherapistVoiceResolver - resolves the enrolled therapist into the voice
  * reference the diarization pass compares every segment against: their stored
  * raw captures at the two distances (close on the biocode column, far next to
  * it - never averaged) and the patient rotation rebuilt from their master key
  * at the speaker embedding dimension. The key never leaves this service; only
  * a log fingerprint does. Null when no therapist row exists.
  */
-export class TherapistEnrollment {
+export class TherapistVoiceResolver {
     public constructor(
         private readonly therapistRepository: TherapistRepository,
         private readonly masterKeyVault: MasterKeyVault,
@@ -26,7 +26,7 @@ export class TherapistEnrollment {
     public async findVoiceReference(): Promise<TherapistVoiceReference | null> {
         const therapist = await this.therapistRepository.findCurrent();
         if (therapist == null) {
-            this.logger.debug('[TherapistEnrollment] diarization unavailable', { reason: 'no therapist on file' });
+            this.logger.debug('[TherapistVoiceResolver] diarization unavailable', { reason: 'no therapist on file' });
 
             return null;
         }
@@ -39,7 +39,7 @@ export class TherapistEnrollment {
             // projections) can never match the current embeddings: the job
             // falls back to unattributed turns and the therapist re-enrolls at
             // the next onboarding instead of crashing speaker-attribution.
-            this.logger.debug('[TherapistEnrollment] diarization unavailable', {
+            this.logger.debug('[TherapistVoiceResolver] diarization unavailable', {
                 reason: 'therapist voice reference carries another embedding dimension, recalibration required',
                 storedDimensions: therapist.getBiocode().length,
                 expectedDimensions: embeddingDimensions,
@@ -59,10 +59,10 @@ export class TherapistEnrollment {
             patientRotation,
         );
 
-        this.logger.debug('[TherapistEnrollment] voice reference resolved', {
+        this.logger.debug('[TherapistVoiceResolver] voice reference resolved', {
             therapistUuid: reference.therapistUuid,
             hasFarVector: reference.hasFarVector(),
-            keyFingerprint: TherapistEnrollment.keyFingerprint(masterKey),
+            keyFingerprint: TherapistVoiceResolver.keyFingerprint(masterKey),
         });
 
         return reference;
@@ -76,7 +76,7 @@ export class TherapistEnrollment {
             return farVector;
         }
         if (farVector.length !== embeddingDimensions) {
-            this.logger.debug('[TherapistEnrollment] far reference dropped', {
+            this.logger.debug('[TherapistVoiceResolver] far reference dropped', {
                 reason: 'another embedding dimension, recalibration required',
                 storedDimensions: farVector.length,
                 expectedDimensions: embeddingDimensions,
@@ -100,9 +100,9 @@ export class TherapistEnrollment {
 }
 
 Container.register(
-    TherapistEnrollment,
+    TherapistVoiceResolver,
     () =>
-        new TherapistEnrollment(
+        new TherapistVoiceResolver(
             Container.get(TherapistRepository),
             Container.get(MasterKeyVault),
             Container.get(InferenceModelRegistry),

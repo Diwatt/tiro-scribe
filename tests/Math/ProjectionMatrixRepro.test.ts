@@ -5,7 +5,7 @@ import { Cryptography } from '@/Security/Cryptography';
 /**
  * Reproduction of the device diarization self-match path: the same master
  * key, the same speaker vector, the rotation re-created exactly like
- * TherapistEnrollment.findVoiceReference recreates it (embeddingDim=512).
+ * TherapistVoiceResolver.findVoiceReference recreates it (embeddingDim=512).
  */
 describe('ProjectionMatrix determinism (diarization self-match repro)', () => {
     const MASTER_KEY = 'a'.repeat(64);

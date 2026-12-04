@@ -2,31 +2,25 @@ import type { NativeBackgroundExecution, NotificationPermissionResponse } from '
 import { requireNativeModule } from 'expo-modules-core';
 import { Platform } from 'react-native';
 import { Container } from '@/Core/Container';
-
-/** The answer to a posting-notification request: granted, or refused -
- * a refusal and a platform without the dialog land in the same bucket:
- * the background service runs anyway, only the notification stays hidden. */
-export enum NotificationPermissionAnswer {
-    Granted = 'granted',
-    Refused = 'refused',
-}
+import { NotificationPermissionAnswer } from './NotificationPermissionAnswer';
+import type { NotificationPermissionRequester } from './NotificationPermissionRequester';
 
 /**
- * NotificationPermission - the Android 13+ runtime permission to post
+ * NativeNotificationPermissionRequester - the Android 13+ runtime permission to post
  * notifications: the onboarding asks it once through the system dialog,
  * served by the background-execution module whose notification it grants.
  * A refusal never blocks anything - the background service runs anyway,
  * only the progress notification stays hidden. Platforms without the
  * runtime dialog (iOS, Android 12) are never asked.
  */
-export class NotificationPermission {
+export class NativeNotificationPermissionRequester implements NotificationPermissionRequester {
     /** Android 13 is the release where posting a notification became a runtime permission. */
     public static readonly ANDROID_RUNTIME_NOTIFICATION_API = 33;
 
     /** The platform never changes at runtime, so the eligibility is read once. */
     public readonly isEligible =
         Platform.OS === 'android' &&
-        Number(Platform.Version) >= NotificationPermission.ANDROID_RUNTIME_NOTIFICATION_API;
+        Number(Platform.Version) >= NativeNotificationPermissionRequester.ANDROID_RUNTIME_NOTIFICATION_API;
 
     public constructor(private readonly native: NativeBackgroundExecution) {}
 
@@ -43,6 +37,9 @@ export class NotificationPermission {
 }
 
 Container.register(
-    NotificationPermission,
-    () => new NotificationPermission(requireNativeModule<NativeBackgroundExecution>('BackgroundExecution')),
+    NativeNotificationPermissionRequester,
+    () =>
+        new NativeNotificationPermissionRequester(
+            requireNativeModule<NativeBackgroundExecution>('BackgroundExecution'),
+        ),
 );

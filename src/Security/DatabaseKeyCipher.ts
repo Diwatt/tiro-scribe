@@ -1,13 +1,13 @@
 /**
- * DatabaseKeyEncryption – Encrypts the SQLCipher database key under the vault
+ * DatabaseKeyCipher – Encrypts the SQLCipher database key under the vault
  * unlock secrets: once under the master password, once under the recovery code
  * (EncryptedDatabaseKey). Builds and rotates the keyfile content; the file
- * itself is owned by DatabaseKeyfile (cf. docs/AUTH_GATED_BOOT.md).
+ * itself is owned by DatabaseKeyfileStore (cf. docs/AUTH_GATED_BOOT.md).
  */
 
 import { Container } from '@/Core/Container';
 import { Cryptography } from './Cryptography';
-import { DatabaseKeyfile, type DatabaseKeyfileContent } from './DatabaseKeyfile';
+import { DatabaseKeyfileStore, type DatabaseKeyfileContent } from './DatabaseKeyfileStore';
 import { EncryptedDatabaseKey } from './EncryptedDatabaseKey';
 import { RecoveryCode } from './RecoveryCode';
 
@@ -19,7 +19,7 @@ export interface DatabaseKeyfileCreateInput {
     therapistUuid: string;
 }
 
-export class DatabaseKeyEncryption {
+export class DatabaseKeyCipher {
     private static readonly PASSWORD_SALT_TAG = 'dbkey_password';
     private static readonly RECOVERY_SALT_TAG = 'dbkey_recovery';
 
@@ -30,11 +30,11 @@ export class DatabaseKeyEncryption {
 
     /** Builds the keyfile content at vault creation: the dbKey encrypted under password + recovery code. */
     public create(input: DatabaseKeyfileCreateInput): DatabaseKeyfileContent {
-        const passwordSalt = this.crypto.salt(input.therapistUuid, DatabaseKeyEncryption.PASSWORD_SALT_TAG);
-        const recoverySalt = this.crypto.salt(input.therapistUuid, DatabaseKeyEncryption.RECOVERY_SALT_TAG);
+        const passwordSalt = this.crypto.salt(input.therapistUuid, DatabaseKeyCipher.PASSWORD_SALT_TAG);
+        const recoverySalt = this.crypto.salt(input.therapistUuid, DatabaseKeyCipher.RECOVERY_SALT_TAG);
 
         return {
-            version: DatabaseKeyfile.VERSION,
+            version: DatabaseKeyfileStore.VERSION,
             slots: {
                 password: this.encryptedPasswordKey(input.dbKey, input.password, passwordSalt),
                 recovery: this.encryptedRecoveryKey(input.dbKey, input.recoveryCode, recoverySalt),
@@ -77,6 +77,6 @@ export class DatabaseKeyEncryption {
 }
 
 Container.register(
-    DatabaseKeyEncryption,
-    () => new DatabaseKeyEncryption(Container.get(Cryptography), Container.get(RecoveryCode)),
+    DatabaseKeyCipher,
+    () => new DatabaseKeyCipher(Container.get(Cryptography), Container.get(RecoveryCode)),
 );

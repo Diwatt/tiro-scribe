@@ -22,7 +22,7 @@ export const ONBOARDING_STEPS = Object.keys(OnboardingStep).length / 2; // enum 
 
 /**
  * OnboardingState – ViewModel for the onboarding wizard. Orchestrates flow via Entity (Therapist),
- * Database (MikroORM), and Service (VoiceCalibrator). Manages observables and RecoveryKit (UI-bound).
+ * Database (MikroORM), and Service (VoiceCalibrator). Manages observables and RecoveryKitExporter (UI-bound).
  */
 export class OnboardingState implements PendingTherapistProvider {
     public readonly step = observable<OnboardingStep>(OnboardingStep.Account);
