@@ -4,9 +4,9 @@
 
 import { z } from 'zod';
 
-const PASSWORD_MIN_LENGTH = 8;
-
 export class OnboardingSchema {
+    public static readonly PASSWORD_MIN_LENGTH = 8;
+
     public static readonly defaults: z.infer<typeof OnboardingSchema.form> = {
         language: 'fr',
         qualifications: [],
@@ -27,7 +27,7 @@ export class OnboardingSchema {
             .refine((v) => v === '' || /^\d+$/.test(v), 'Enter a number.'),
         methods: z.array(z.string()),
         email: z.string().trim().min(1, 'Please enter your email.').email('Invalid email address.'),
-        password: z.string().min(PASSWORD_MIN_LENGTH, 'Password must be at least 8 characters.'),
+        password: z.string().min(OnboardingSchema.PASSWORD_MIN_LENGTH, 'Password must be at least 8 characters.'),
         confirmPassword: z.string(),
         recoveryCodeSaveConfirmed: z.boolean().optional(),
     });

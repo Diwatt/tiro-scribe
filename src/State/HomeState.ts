@@ -39,7 +39,6 @@ export class HomeState {
      * pipeline processing-finished event. */
     public readonly recentEncounters: Observable<EncounterPreview[]> = observable([]);
 
-    private readonly wifiVerifier: WifiVerifier;
     private wifiRetryUnsubscribe: (() => void) | null = null;
 
     public constructor(
@@ -51,8 +50,8 @@ export class HomeState {
         private readonly screenDisplay: EncounterScreenDisplay,
         private readonly pipelineLifecycle: PipelineLifecycle,
         private readonly diskSpace: DiskSpaceReader,
+        private readonly wifiVerifier: WifiVerifier,
     ) {
-        this.wifiVerifier = new WifiVerifier();
         this.pipelineLifecycle.onProcessingFinished(() => {
             this.refreshAvailableDiskBytes();
             void this.refreshRecentEncounters();
@@ -254,5 +253,6 @@ Container.register(
             Container.get(EncounterScreenDisplay),
             Container.get(PipelineLifecycle),
             Container.get(DiskSpaceReader),
+            Container.get(WifiVerifier),
         ),
 );

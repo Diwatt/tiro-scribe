@@ -45,3 +45,5 @@ export class WifiVerifier {
         }
     }
 }
+
+Container.register(WifiVerifier, () => new WifiVerifier());

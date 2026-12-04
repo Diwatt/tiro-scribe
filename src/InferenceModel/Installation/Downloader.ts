@@ -27,7 +27,7 @@ export class Downloader {
         private readonly networkGate: DownloadNetworkGate,
         // SAFETY: default is a live feed with no subscribers - a notify is then a no-op
         private readonly installationFeed: ModelInstallationFeed = new ModelInstallationFeed(),
-        private readonly checksumVerifier: ChecksumVerifier = new ChecksumVerifier(),
+        private readonly checksumVerifier: ChecksumVerifier,
     ) {}
 
     /**
@@ -215,24 +215,26 @@ export class Downloader {
 }
 
 Container.register(Downloader, () => {
-    const appConfig = Container.get(AppConfig);
+    const _appConfig = Container.get(AppConfig);
     const logger = Container.get(AppLogger);
+    const artifactStorage = Container.get(ModelArtifactStorage);
+    const checksumVerifier = Container.get(ChecksumVerifier);
 
     return new Downloader(
         logger,
-        new ModelArtifactStorage(logger, appConfig),
+        artifactStorage,
         new ModelDownloadQueue(
             logger,
             // lazy: the ORM is not ready while the boot graph resolves
             // (same constraint as the TherapistRepository accessor in AppStartup)
             () => Container.get(DownloadQueueRepository),
-            new ChecksumVerifier(),
-            new ModelArtifactStorage(logger, appConfig),
+            checksumVerifier,
+            artifactStorage,
             Container.get(ModelInstallationFeed),
         ),
         new ConfigProvider(logger),
         Container.get(DownloadNetworkGate),
         Container.get(ModelInstallationFeed),
-        new ChecksumVerifier(),
+        checksumVerifier,
     );
 });

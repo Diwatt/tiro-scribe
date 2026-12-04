@@ -1,7 +1,6 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity/Therapist';
-import { Cryptography, RecoveryCode } from '@/Security';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
 import { TherapistAccount } from '@/Security/TherapistAccount';
@@ -21,6 +20,7 @@ export class AccountState extends AbstractState {
     public constructor(
         logger: AppLogger,
         private readonly masterKeyVault: MasterKeyVault,
+        private readonly therapistAccount: TherapistAccount,
     ) {
         super(logger);
     }
@@ -32,10 +32,7 @@ export class AccountState extends AbstractState {
     public async submit(data: OnboardingFormInput, defaultLanguageTag: string): Promise<void> {
         await this.runAsyncAction(async () => {
             const input = this.buildAccountInput(data, defaultLanguageTag);
-            const crypto = new Cryptography();
-            const recovery = new RecoveryCode();
-            const forge = new TherapistAccount(crypto, recovery);
-            const { therapist, artifacts } = forge.create(input);
+            const { therapist, artifacts } = this.therapistAccount.create(input);
 
             await this.masterKeyVault.save(therapist.uuid, artifacts.masterKey);
 
@@ -62,5 +59,6 @@ export class AccountState extends AbstractState {
 Container.register(AccountState, () => {
     const logger = Container.get(AppLogger);
     const vault = Container.get(MasterKeyVault);
-    return new AccountState(logger, vault);
+    const therapistAccount = Container.get(TherapistAccount);
+    return new AccountState(logger, vault, therapistAccount);
 });

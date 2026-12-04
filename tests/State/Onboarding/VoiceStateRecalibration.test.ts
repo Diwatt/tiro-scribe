@@ -8,8 +8,7 @@ import { CalibrationStatus } from '@/State/Onboarding/CalibrationStatus';
 import { VoiceState } from '@/State/Onboarding/VoiceState';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
-import { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
+import type { SpeakerModelPreparer } from '@/State/Onboarding/SpeakerModelPreparer';
 import { AppConfig } from '@/Core/AppConfig';
 import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
@@ -27,8 +26,10 @@ const mockLocalization = {
         },
     })),
 } as unknown as Localization;
-const mockDownloader = {} as unknown as Downloader;
-const mockGlobalActivity = { setStatus: jest.fn() } as unknown as GlobalActivityStatus;
+const mockSpeakerModelPreparer = {
+    prepare: jest.fn().mockResolvedValue(undefined),
+    cancel: jest.fn(),
+} as unknown as SpeakerModelPreparer;
 const mockAppConfig = { voiceCalibrationDurationMs: 5000 } as unknown as AppConfig;
 const mockCalibrator = {
     captureVoiceSample: jest.fn().mockResolvedValue(new Float32Array(16)),
@@ -51,8 +52,7 @@ describe('VoiceState recalibration', () => {
         voiceState = new VoiceState(
             mockLogger,
             mockLocalization,
-            mockDownloader,
-            mockGlobalActivity,
+            mockSpeakerModelPreparer,
             mockAppConfig,
             mockCalibrator,
         );

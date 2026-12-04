@@ -3,9 +3,7 @@ jest.mock('@legendapp/state', () => jest.requireActual('../stubs/LegendAppStateS
 import { VoiceState } from '@/State/Onboarding/VoiceState';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
-import { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
-import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
+import type { SpeakerModelPreparer } from '@/State/Onboarding/SpeakerModelPreparer';
 import { AppConfig } from '@/Core/AppConfig';
 import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
@@ -29,8 +27,10 @@ describe('VoiceState', () => {
             },
         })),
     } as unknown as Localization;
-    const mockDownloader = {} as unknown as Downloader;
-    const mockGlobalActivity = { setStatus: jest.fn() } as unknown as GlobalActivityStatus;
+    const mockSpeakerModelPreparer = {
+        prepare: jest.fn().mockResolvedValue(undefined),
+        cancel: jest.fn(),
+    } as unknown as SpeakerModelPreparer;
     const mockAppConfig = { voiceCalibrationDurationMs: 5000 } as unknown as AppConfig;
     const mockCalibrator = {
         captureVoiceSample: jest.fn<Promise<Float32Array>, []>(),
@@ -47,8 +47,7 @@ describe('VoiceState', () => {
         voiceState = new VoiceState(
             mockLogger,
             mockLocalization,
-            mockDownloader,
-            mockGlobalActivity,
+            mockSpeakerModelPreparer,
             mockAppConfig,
             mockCalibrator,
         );
@@ -217,67 +216,21 @@ describe('VoiceState', () => {
     });
 
     describe('ensureSpeakerModel', () => {
-        type StateHandler = (event: { value: DownloadState }) => void;
-
-        const setDownloader = (getLocalPath: unknown, download: unknown): void => {
-            (mockDownloader as { getLocalPath: unknown }).getLocalPath = getLocalPath;
-            (mockDownloader as { download: unknown }).download = download;
-        };
-
-        const createExecutor = () => {
-            const stateHandlers: StateHandler[] = [];
-            const executor = {
-                progress$: { onChange: jest.fn() },
-                state$: {
-                    onChange: jest.fn((handler: StateHandler) => {
-                        stateHandlers.push(handler);
-                    }),
-                },
-                getState: jest.fn(() => DownloadState.Downloading),
-                getError: jest.fn(),
-            };
-            const complete = (event: { value: DownloadState }) => {
-                stateHandlers.forEach((handler) => handler(event));
-            };
-            return { executor, complete };
-        };
-
-        // Pump microtasks until the orchestrator has subscribed its state handler
-        // (one for the progress listener, one for the awaited download promise).
-        const waitForStateSubscriptions = async (executor: { state$: { onChange: jest.Mock } }): Promise<void> => {
-            for (let rounds = 0; executor.state$.onChange.mock.calls.length < 2 && rounds < 100; rounds += 1) {
-                await Promise.resolve();
-            }
-        };
-
-        beforeEach(() => {
-            setDownloader(jest.fn(), jest.fn());
-        });
-
-        it('downloads the speaker model when it is not stored locally', async () => {
-            const getLocalPath = jest.fn().mockResolvedValue(null);
-            const { executor, complete } = createExecutor();
-            const download = jest.fn().mockResolvedValue(executor);
-            setDownloader(getLocalPath, download);
-
-            const pending = voiceState.ensureSpeakerModel();
-            await waitForStateSubscriptions(executor);
-            complete({ value: DownloadState.Completed });
-
-            await expect(pending).resolves.toBeUndefined();
-            expect(getLocalPath).toHaveBeenCalledWith('speaker_id');
-            expect(download).toHaveBeenCalledWith('speaker_id');
-        });
-
-        it('marks the model as ready without downloading when it is stored locally', async () => {
-            const getLocalPath = jest.fn().mockResolvedValue('/models/speaker_id/model.onnx');
-            const download = jest.fn();
-            setDownloader(getLocalPath, download);
-
+        it('delegates to the preparer and flags the model ready', async () => {
             await voiceState.ensureSpeakerModel();
 
-            expect(download).not.toHaveBeenCalled();
+            expect(mockSpeakerModelPreparer.prepare).toHaveBeenCalled();
             expect(voiceState.isSpeakerModelReady.get()).toBe(true);
+            expect(voiceState.isSpeakerModelDownloading.get()).toBe(false);
+        });
+
+        it('clears the downloading flag when the preparation fails', async () => {
+            (mockSpeakerModelPreparer.prepare as jest.Mock).mockRejectedValueOnce(new Error('download failed'));
+
+            await expect(voiceState.ensureSpeakerModel()).rejects.toThrow('download failed');
+
+            expect(voiceState.isSpeakerModelReady.get()).toBe(false);
+            expect(voiceState.isSpeakerModelDownloading.get()).toBe(false);
         });
     });
 });

@@ -145,7 +145,7 @@ export class RecoveryKitStepState extends AbstractState {
 // DI registration for recovery substate
 Container.register(RecoveryKitStepState, () => {
     const logger = Container.get(AppLogger);
-    const recoveryKit = new RecoveryKitExporter(logger);
+    const recoveryKit = Container.get(RecoveryKitExporter);
     const keyfile = Container.get(DatabaseKeyfileStore);
     const keyEncryption = Container.get(DatabaseKeyCipher);
     const globalActivityStatus = Container.get(GlobalActivityStatus);
