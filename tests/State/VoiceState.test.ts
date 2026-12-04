@@ -9,6 +9,7 @@ import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { AppConfig } from '@/Core/AppConfig';
 import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
+import { ReferenceDistance } from '@/InferenceModel/SpeakerRecognition/ReferenceDistance';
 import { Therapist } from '@/Entity';
 
 jest.mock('@/Core/Container', () => ({
@@ -176,9 +177,34 @@ describe('VoiceState', () => {
 
             await voiceState.calibrateVoice(therapist);
 
+            // the first tap takes only the close capture; the screen then invites the far one
+            expect(mockCalibrator.captureVoiceSample).toHaveBeenCalledTimes(1);
             expect(mockCalibrator.captureVoiceSample).toHaveBeenCalledWith(mockAppConfig.voiceCalibrationDurationMs);
-            expect(mockCalibrator.generateBiocode).toHaveBeenCalledWith(expect.any(Float32Array));
+            expect(mockCalibrator.generateBiocode).toHaveBeenCalledWith(expect.any(Float32Array), ReferenceDistance.Close);
             expect(therapist.biocode).toEqual(fakeBiocode.getVector());
+            expect(voiceState.isAwaitingFarCapture.get()).toBe(true);
+            expect(voiceState.isCalibrated.get()).toBe(false);
+        });
+
+        it('calibrateVoice far capture completes the enrollment on the second tap', async () => {
+            voiceState.hasPermission.set(true);
+
+            const fakeCloseBiocode = new Biocode([1, 2, 3], 0.8);
+            const fakeFarBiocode = new Biocode([3, 2, 1], 0.8);
+            mockCalibrator.captureVoiceSample = jest.fn().mockResolvedValue(new Float32Array([0.1]));
+            mockCalibrator.generateBiocode = jest
+                .fn()
+                .mockResolvedValueOnce(fakeCloseBiocode)
+                .mockResolvedValueOnce(fakeFarBiocode);
+
+            await voiceState.calibrateVoice(therapist);
+            await voiceState.captureFarVoice(therapist);
+
+            expect(mockCalibrator.generateBiocode).toHaveBeenLastCalledWith(expect.any(Float32Array), ReferenceDistance.Far);
+            expect(therapist.biocode).toEqual(fakeCloseBiocode.getVector());
+            expect(therapist.farVector).toEqual(fakeFarBiocode.getVector());
+            expect(voiceState.isAwaitingFarCapture.get()).toBe(false);
+            expect(voiceState.isCalibrated.get()).toBe(true);
         });
 
         it('reset clears hasPermission', () => {

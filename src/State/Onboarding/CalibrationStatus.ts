@@ -4,5 +4,7 @@ export enum CalibrationStatus {
     NeedsPermission = 'needsPermission',
     Processing = 'processing',
     Ready = 'ready',
-    Recording = 'recording',
+    AwaitingFarCapture = 'awaitingFarCapture',
+    RecordingClose = 'recordingClose',
+    RecordingFar = 'recordingFar',
 }

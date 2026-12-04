@@ -1,12 +1,14 @@
 import { AppLogger } from '@/Core/AppLogger';
+import { ReferenceDistance } from '@/InferenceModel/SpeakerRecognition';
 import { ProjectionMatrix } from '../../src/Math/ProjectionMatrix';
 import { TherapistEnrollment } from '../../src/Service/TherapistEnrollment';
 
 const mockLogger = { debug: jest.fn(), error: jest.fn() } as unknown as AppLogger;
 
-const makeTherapist = () => ({
+const makeTherapist = (farVector: number[] = []) => ({
     uuid: 'therapist-uuid-7',
     getBiocode: () => [0.5, 0.5, 0.5, 0.5],
+    getFarVector: () => farVector,
 });
 
 const makeEnrollment = (
@@ -29,7 +31,7 @@ const makeEnrollment = (
 };
 
 describe('TherapistEnrollment', () => {
-    it('should build the therapist voice reference: vault key, patient rotation at embedding dim, biocode', async () => {
+    it('should build the therapist voice reference: vault key, patient rotation at embedding dim, close reference', async () => {
         const { enrollment, vault, projectionFactory } = makeEnrollment();
 
         const reference = await enrollment.findVoiceReference();
@@ -37,8 +39,33 @@ describe('TherapistEnrollment', () => {
         expect(vault.load).toHaveBeenCalledWith('therapist-uuid-7');
         expect(projectionFactory.create).toHaveBeenCalledWith('master-key', 4);
         expect(reference?.therapistUuid).toBe('therapist-uuid-7');
-        expect(reference?.biocode.getVector()).toEqual([0.5, 0.5, 0.5, 0.5]);
+        expect(reference?.closeVector).toEqual([0.5, 0.5, 0.5, 0.5]);
+        expect(reference?.hasFarVector()).toBe(false);
         expect(reference?.patientRotation.dimension).toBe(4);
+    });
+
+    it('should carry the far capture when it matches the embedding dimension', async () => {
+        const farVector = [1, 0, 0, 0];
+        const { enrollment } = makeEnrollment(makeTherapist(farVector));
+
+        const reference = await enrollment.findVoiceReference();
+
+        expect(reference?.farVector).toEqual(farVector);
+        expect(reference?.hasFarVector()).toBe(true);
+        expect(reference?.similarityTo(farVector).distance).toBe(ReferenceDistance.Far);
+    });
+
+    it('should degrade to close-only when the far capture carries another embedding dimension', async () => {
+        const { enrollment } = makeEnrollment(makeTherapist(new Array<number>(128).fill(0.1)));
+
+        const reference = await enrollment.findVoiceReference();
+
+        expect(reference?.hasFarVector()).toBe(false);
+        expect(reference?.closeVector).toEqual([0.5, 0.5, 0.5, 0.5]);
+        expect(mockLogger.debug).toHaveBeenCalledWith(
+            '[TherapistEnrollment] far reference dropped',
+            expect.objectContaining({ storedDimensions: 128, expectedDimensions: 4 }),
+        );
     });
 
     it('should return null when the store holds no therapist at all', async () => {

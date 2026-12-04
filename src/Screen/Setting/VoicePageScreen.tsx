@@ -20,10 +20,29 @@ interface Props {
 /** Settings voice page: re-capture the therapist's voice to replace the stored biocode. */
 export function VoicePageScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const isRecording = props.status === CalibrationStatus.Recording;
-    const isWaiting = props.status === CalibrationStatus.Downloading || props.status === CalibrationStatus.Processing;
     const needsPermission = props.status === CalibrationStatus.NeedsPermission;
     const isDownloading = props.status === CalibrationStatus.Downloading;
+    const isTapEnabled =
+        props.status === CalibrationStatus.Ready || props.status === CalibrationStatus.AwaitingFarCapture;
+
+    let buttonLabel = LL.onboarding.startCalibration();
+    switch (props.status) {
+        case CalibrationStatus.AwaitingFarCapture:
+            buttonLabel = LL.onboarding.voiceMoveAwayNow();
+            break;
+        case CalibrationStatus.RecordingFar:
+            buttonLabel = LL.onboarding.voiceRecordingFar();
+            break;
+        case CalibrationStatus.RecordingClose:
+            buttonLabel = LL.onboarding.voiceRecording();
+            break;
+        case CalibrationStatus.Downloading:
+        case CalibrationStatus.Processing:
+            buttonLabel = LL.onboarding.voiceProcessing();
+            break;
+        default:
+            break;
+    }
 
     return (
         <ScreenFrame>
@@ -55,18 +74,7 @@ export function VoicePageScreen(props: Props): React.JSX.Element {
                     ) : null}
                 </GroupedList>
             ) : null}
-            <PillButton
-                label={
-                    isRecording
-                        ? LL.onboarding.voiceRecording()
-                        : isWaiting
-                          ? LL.onboarding.voiceProcessing()
-                          : LL.onboarding.startCalibration()
-                }
-                icon={Mic}
-                onPress={props.onStart}
-                isDisabled={props.status !== CalibrationStatus.Ready}
-            />
+            <PillButton label={buttonLabel} icon={Mic} onPress={props.onStart} isDisabled={!isTapEnabled} />
         </ScreenFrame>
     );
 }

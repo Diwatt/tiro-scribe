@@ -1,0 +1,194 @@
+import type { AppLogger } from '@/Core/AppLogger';
+import type {
+    SpeakerVectorExtractor,
+    TherapistSimilarity,
+    TherapistVoiceReference,
+} from '@/InferenceModel/SpeakerRecognition';
+import { VectorMath } from '@/Math';
+import type { RecordingCutter } from '../Cut/RecordingCutter';
+import { PipelineTimings } from '../PipelineTimings';
+import type { DiarizationPolicy } from './DiarizationPolicy';
+import { PhraseVoiceprint } from './PhraseVoiceprint';
+import { SpeakerLabeledPhrase } from './SpeakerLabeledPhrase';
+import { SpeakerReplay } from './SpeakerReplay';
+import { SpeakerTimeline } from './SpeakerTimeline';
+import { TherapistNamingDecision } from './TherapistNamingDecision';
+import { VoiceLabel } from './VoiceLabel';
+import { VoiceSplit } from './VoiceSplit';
+
+/**
+ * VoiceRecognizer - recognizes the session's voices from a replay of the
+ * encrypted recording: one raw unit-length CAM++ voiceprint per phrase (the
+ * replay runs through its own RecordingCutter with the diarization policy,
+ * so a voiceprint never mixes voices the way a full ASR segment would), the
+ * session's own voices split out of the voiceprints (VoiceSplit - determined
+ * in-session, robust to the room, the microphone and the voice), the voice
+ * clearing the enrolled therapist floor with a margin over the runner-up
+ * named "therapist" - every other voice groups as "patient", doubt never
+ * names one - and each phrase labeled from its voice. The result is the
+ * SpeakerReplay the EncounterDiarizer attributes text jobs from.
+ */
+export class VoiceRecognizer {
+    public constructor(
+        private readonly inputSource: RecordingCutter,
+        private readonly speakerVectorExtractor: SpeakerVectorExtractor,
+        private readonly logger: AppLogger,
+    ) {}
+
+    /** Replays the recording once and reads the session back: the measured
+     * voiceprints, the voice split, each voice's label and the labeled
+     * phrases. */
+    public async recognize(
+        encryptedPath: string,
+        voiceReference: TherapistVoiceReference,
+        policy: DiarizationPolicy,
+    ): Promise<SpeakerReplay> {
+        const voiceprints = await this.measureVoiceprints(encryptedPath);
+        const split = VoiceSplit.determine(voiceprints, policy);
+        const voiceLabels = this.determineVoiceLabels(split, voiceReference, policy);
+        const phraseSpeakers = this.labelPhrases(voiceprints, split, voiceLabels);
+
+        this.logger.debug('[VoiceRecognizer] timeline built', {
+            nbPhrases: phraseSpeakers.length,
+            nbVoices: split.centroids.length,
+            isSingleVoice: split.isSingleVoice,
+        });
+
+        return new SpeakerReplay(SpeakerTimeline.create(phraseSpeakers, policy), voiceprints, split, voiceLabels);
+    }
+
+    /** One raw CAM++ embedding per phrase of the replay. */
+    private async measureVoiceprints(encryptedPath: string): Promise<PhraseVoiceprint[]> {
+        const voiceprints: PhraseVoiceprint[] = [];
+        let embeddingMs = 0;
+
+        for await (const asrInput of this.inputSource.cutAll(encryptedPath, new PipelineTimings())) {
+            for (const segment of asrInput.getSegments()) {
+                const embeddingStartedAt = Date.now();
+                const speakerVector = await this.speakerVectorExtractor.extract(
+                    asrInput.getSamples().subarray(segment.offsetInInput, segment.getEndInInput()),
+                );
+                embeddingMs += Date.now() - embeddingStartedAt;
+
+                const voiceprintMs = (segment.nbSamples / asrInput.getSampleRateHz()) * 1000;
+                voiceprints.push(
+                    new PhraseVoiceprint(
+                        segment.startMs,
+                        segment.endMs,
+                        voiceprintMs,
+                        asrInput.voicedMs,
+                        speakerVector.vector,
+                    ),
+                );
+            }
+        }
+
+        this.logger.debug('[VoiceRecognizer] voiceprints measured', {
+            nbVoiceprints: voiceprints.length,
+            embeddingMs,
+        });
+
+        return voiceprints;
+    }
+
+    /** The label of each of the session's voices: the one clearing the naming
+     * floor with a margin over the runner-up is the therapist, every other
+     * voice - and all voices when none clears the floor or when the margin
+     * cannot separate them (doubt never names a therapist) - is the patient. */
+    private determineVoiceLabels(
+        split: VoiceSplit,
+        voiceReference: TherapistVoiceReference,
+        policy: DiarizationPolicy,
+    ): string[] {
+        const matches = split.centroids.map((centroid) => voiceReference.similarityTo(centroid));
+        const similarities = matches.map((match) => match.similarity);
+        const namingDecision = VoiceRecognizer.determineTherapistVoice(similarities, policy);
+        this.logNamingDecision(matches, policy, namingDecision);
+
+        return split.centroids.map((_, nbVoice) =>
+            nbVoice === namingDecision.therapistVoiceIndex ? VoiceLabel.THERAPIST : VoiceLabel.PATIENT,
+        );
+    }
+
+    /** Each phrase takes the label of the voice its split assignment points
+     * to - a voice with no label (unresolved naming) falls back to patient. */
+    private labelPhrases(
+        voiceprints: readonly PhraseVoiceprint[],
+        split: VoiceSplit,
+        voiceLabels: readonly string[],
+    ): SpeakerLabeledPhrase[] {
+        return voiceprints.map((voiceprint, index) => {
+            const assignment = split.assignments[index];
+            const speakerLabel = voiceLabels[assignment.voiceIndex] ?? VoiceLabel.PATIENT;
+            this.logPhrase(voiceprint, assignment.similarity, speakerLabel);
+
+            return new SpeakerLabeledPhrase(
+                voiceprint.startMs,
+                voiceprint.endMs,
+                speakerLabel,
+                assignment.similarity,
+                assignment.confidence,
+                voiceprint.voiceprintMs,
+            );
+        });
+    }
+
+    /** The observable of the naming decision: what the two centroids actually
+     * scored against the enrolled therapist (each against its best reference,
+     * close or far), and why the floor or the margin kept the session unnamed
+     * when they did. */
+    private logNamingDecision(
+        matches: readonly TherapistSimilarity[],
+        policy: DiarizationPolicy,
+        namingDecision: TherapistNamingDecision,
+    ): void {
+        const ranked = [...matches].sort((left, right) => right.similarity - left.similarity);
+        const best = ranked[0];
+        if (best === undefined) {
+            return;
+        }
+        const second = ranked[1] ?? best;
+        const margin = best.similarity - second.similarity;
+        this.logger.debug('[VoiceRecognizer] centroid naming', {
+            bestSim: best.similarity,
+            secondSim: second.similarity,
+            margin,
+            floor: policy.therapistNamingFloor,
+            minMargin: policy.therapistNamingMargin,
+            decision: namingDecision.kind,
+            bestReference: best.distance,
+            references: matches.map((match) => match.distance),
+        });
+    }
+
+    private logPhrase(voiceprint: PhraseVoiceprint, similarity: number, speakerLabel: string): void {
+        this.logger.debug('[VoiceRecognizer] phrase', {
+            startMs: voiceprint.startMs,
+            endMs: voiceprint.endMs,
+            similarity,
+            vectorSquaredNorm: VectorMath.squaredSumOf(voiceprint.vector),
+            speakerLabel,
+        });
+    }
+
+    /** The voice determined to be the therapist: the one clearing the naming
+     * floor with a margin over the runner-up (a lone voice answers to the
+     * floor alone); the decision carries the rejection reason when doubt
+     * wins and no voice can be determined. */
+    private static determineTherapistVoice(
+        similarities: readonly number[],
+        policy: DiarizationPolicy,
+    ): TherapistNamingDecision {
+        const ranked = [...similarities].sort((left, right) => right - left);
+        const bestSimilarity = ranked[0];
+        if (bestSimilarity === undefined || bestSimilarity <= policy.therapistNamingFloor) {
+            return TherapistNamingDecision.rejectedByFloor();
+        }
+        const runnerUpSimilarity = ranked[1];
+        if (runnerUpSimilarity !== undefined && bestSimilarity - runnerUpSimilarity < policy.therapistNamingMargin) {
+            return TherapistNamingDecision.rejectedByMargin();
+        }
+
+        return TherapistNamingDecision.named(similarities.indexOf(bestSimilarity));
+    }
+}
