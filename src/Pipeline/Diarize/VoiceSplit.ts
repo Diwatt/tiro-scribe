@@ -8,7 +8,7 @@ import { WardVoiceClusterer } from './WardVoiceClusterer';
  * determined by the in-session voice space alone, never an absolute
  * threshold. Splits the normalized phrase voiceprints into the two voices of
  * the encounter over the Ward minimum-variance cut of the cosine space and
- * settles each phrase on the majority voice of its neighbours, so a phrase's
+ * assigns each phrase to the majority voice of its neighbours, so a phrase's
  * speaker is determined by which side of the encounter's own voice space it
  * lands on - robust to the room, the microphone and the voice. Only the
  * phrases whose voicedMs cleared the policy floor shape the split: a mostly
@@ -147,9 +147,8 @@ export class VoiceSplit {
     }
 
     /** Rebuilds the flipped phrases on the majority voice their neighbourhood
-     * settled on; the margin-derived confidence is kept as measured - it
-     * records how thin the phrase's own call was, whatever the settle
-     * decided. */
+     * voted for; the margin-derived confidence is kept as measured - a measure
+     * of how thin the phrase's own call was, whatever the vote decided. */
     private static smoothedAssignmentsOf(
         assignments: readonly VoiceAssignment[],
         policy: DiarizationPolicy,
