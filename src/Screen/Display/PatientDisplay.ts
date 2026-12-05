@@ -82,7 +82,7 @@ export class PatientDisplay {
         return new PatientSummary(
             patientUuid,
             this.getPseudonymOf(rank),
-            lastEncounter === undefined ? '' : lastEncounter.getCreatedAt().format(patientList.dateFormat()),
+            lastEncounter === undefined ? '' : lastEncounter.getCreatedAt().local().format(patientList.dateFormat()),
             this.getNbEncountersLabelOf(encountersNewestFirst.length),
             isAnalysing ? PatientStatus.Analysing : PatientStatus.None,
             isAnalysing ? patientList.analysing() : '',
@@ -94,8 +94,10 @@ export class PatientDisplay {
         return this.encounterScreenDisplay.getTitleOf(encounter.getCreatedAt());
     }
 
+    /** The stored dayjs reads in UTC (DayjsType): the sheet's dates are the
+     * reader's local clock. */
     private getSheetDateOf(createdAt: Dayjs): string {
-        return createdAt.format(this.translationFunctions().patientSheet.dateFormat());
+        return createdAt.local().format(this.translationFunctions().patientSheet.dateFormat());
     }
 
     private translationFunctions(): TranslationFunctions {
