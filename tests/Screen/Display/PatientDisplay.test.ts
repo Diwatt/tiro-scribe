@@ -39,7 +39,7 @@ describe('PatientDisplay', () => {
             localized((translation) => translation.patientSheet.average()),
         ]);
         expect(facts[0].value).toBe(
-            OLDEST.getCreatedAt().format(localized((translation) => translation.patientSheet.dateFormat())),
+            OLDEST.getCreatedAt().local().format(localized((translation) => translation.patientSheet.dateFormat())),
         );
         expect(facts[1].value).toBe(encounterScreenDisplay.getDurationOf(4_800_000));
         expect(facts[2].value).toBe(encounterScreenDisplay.getDurationOf(2_400_000));
@@ -77,7 +77,7 @@ describe('PatientDisplay', () => {
         expect(summary.id).toBe('patient-a');
         expect(summary.name).toBe(display.getPseudonymOf(2));
         expect(summary.lastSeen).toBe(
-            NEWEST.getCreatedAt().format(localized((translation) => translation.patientList.dateFormat())),
+            NEWEST.getCreatedAt().local().format(localized((translation) => translation.patientList.dateFormat())),
         );
         expect(summary.meta).toBe(display.getNbEncountersLabelOf(2));
         expect(summary.status).toBe(PatientStatus.None);

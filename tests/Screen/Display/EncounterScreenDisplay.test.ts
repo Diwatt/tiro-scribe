@@ -115,6 +115,23 @@ describe('EncounterScreenDisplay', () => {
         expect(preview.when).toContain('10:30');
     });
 
+    it('formats a stored UTC dayjs in the reader local clock, not raw UTC', () => {
+        const originalTimezone = process.env.TZ;
+        process.env.TZ = 'Europe/Paris';
+        try {
+            const createdAt = dayjs.utc('2026-11-04T10:30:00.000Z');
+
+            const title = display.getTitleOf(createdAt);
+            const preview = display.getPreviewOf(ENCOUNTER_UUID, createdAt, 'Local clock check.');
+
+            // 10:30 UTC reads 11:30 in Paris winter time - raw UTC would leak 10:30
+            expect(title).toContain('11:30');
+            expect(preview.when).toContain('11:30');
+        } finally {
+            process.env.TZ = originalTimezone;
+        }
+    });
+
     it('reads a legacy plain turn without missing-field errors and without a doubt mark', () => {
         const legacyTurn = {
             id: 'legacy-turn',
@@ -158,7 +175,9 @@ describe('EncounterScreenDisplay', () => {
 
     it('titles the fiche from the encounter creation date, patient and duration read from the locale', () => {
         expect(display.getPatientName()).toBe('Subject');
-        expect(display.getTitleOf(makeEncounter().getCreatedAt())).toBe('Wednesday 4 Nov · 10:30');
+        expect(display.getTitleOf(makeEncounter().getCreatedAt())).toBe(
+            makeEncounter().getCreatedAt().local().format('dddd D MMM · HH:mm'),
+        );
         expect(display.getDurationOf(3_120_000)).toBe('52 min');
     });
 

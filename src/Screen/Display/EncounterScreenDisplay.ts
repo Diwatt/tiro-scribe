@@ -38,9 +38,10 @@ export class EncounterScreenDisplay {
 
     public constructor(private readonly localization: Localization) {}
 
-    /** The fiche's heading title, in the app's date wording. */
+    /** The fiche's heading title, in the app's date wording. The stored dayjs
+     * reads in UTC (DayjsType), the clock of the reader is the local one. */
     public getTitleOf(createdAt: Dayjs): string {
-        return createdAt.format(this.translationFunctions().encounterScreen.titleFormat());
+        return createdAt.local().format(this.translationFunctions().encounterScreen.titleFormat());
     }
 
     /** The patient label shown while the fiche carries no real patient name. */
@@ -135,7 +136,7 @@ export class EncounterScreenDisplay {
         return new EncounterPreview(
             uuid,
             this.getPatientName(),
-            createdAt.format(this.translationFunctions().homeScreen.recentDateFormat()),
+            createdAt.local().format(this.translationFunctions().homeScreen.recentDateFormat()),
             excerpt,
         );
     }
