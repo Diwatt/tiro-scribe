@@ -14,12 +14,15 @@ import { QueuedEncounterProgress } from '@/State/QueuedEncounterProgress';
 const localization = new Localization();
 const display = new QueueDisplay(localization, new EncounterScreenDisplay(localization));
 
+const createdAt = dayjs.utc('2026-11-04T10:30:00.000Z');
+const createdAtLabel = createdAt.local().format('dddd D MMM · HH:mm');
+
 const makeItem = (step: StepKey, cursorUnit: CursorUnit, processingOffset: number, status = QueueItemStatus.Pending): QueueItem =>
     new QueueItem({ step, cursorUnit, processingOffset, status });
 
 const makeQueued = (items: QueueItem[], runningStep: StepKey | null): QueuedEncounterProgress =>
     new QueuedEncounterProgress(
-        new Encounter({ uuid: 'enc-1', createdAt: dayjs.utc('2026-11-04T10:30:00.000Z'), totalDuration: 3_120_000 }),
+        new Encounter({ uuid: 'enc-1', createdAt, totalDuration: 3_120_000 }),
         EncounterProgress.fromQueueItems(items, 3_120_000, 4),
         runningStep,
     );
@@ -51,7 +54,7 @@ describe('QueueDisplay', () => {
     it('builds the running encounter with done, running and todo stages', () => {
         const running = display.getRunningEncounterOf(makeQueued(fullQueue(), StepKey.Asr));
 
-        expect(running.label).toBe('Wednesday 4 Nov · 10:30');
+        expect(running.label).toBe(createdAtLabel);
         expect(running.duration).toBe('52 min');
         expect(running.stages.map((stage) => stage.state)).toEqual([StageState.Done, StageState.Running, StageState.Todo]);
         expect(running.runningProgress).toBe(0.25);
@@ -74,7 +77,7 @@ describe('QueueDisplay', () => {
 
         expect(waiting).toHaveLength(1);
         expect(waiting[0].id).toBe('enc-1');
-        expect(waiting[0].label).toBe('Wednesday 4 Nov · 10:30');
+        expect(waiting[0].label).toBe(createdAtLabel);
         expect(waiting[0].detail).toBe('52 min · pending');
         expect(waiting[0].isInterrupted()).toBe(false);
     });
