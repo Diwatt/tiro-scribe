@@ -3,10 +3,12 @@ import React from 'react';
 import { Container } from '@/Core/Container';
 import { SpeakerCalibrationState } from '../State/SpeakerCalibrationState';
 import { SpectrogramParityState } from '../State/SpectrogramParityState';
+import { SyntheticMicrophoneState } from '../State/SyntheticMicrophoneState';
 import { TwoVoiceDiarizationState } from '../State/TwoVoiceDiarizationState';
 import { VadPitchSmokeState } from '../State/VadPitchSmokeState';
 import { WhisperFreeDecodeState } from '../State/WhisperFreeDecodeState';
 import { WhisperTeacherForcingState } from '../State/WhisperTeacherForcingState';
+import { SyntheticMicrophoneCard } from './SyntheticMicrophoneCard';
 import { SpeakerCalibrationCard } from './SpeakerCalibrationCard';
 import { SpectrogramParityCard } from './SpectrogramParityCard';
 import { TwoVoiceDiarizationCard } from './TwoVoiceDiarizationCard';
@@ -24,6 +26,7 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
     const whisperTeacherForcing = Container.get(WhisperTeacherForcingState);
     const whisperFreeDecode = Container.get(WhisperFreeDecodeState);
     const twoVoiceDiarization = Container.get(TwoVoiceDiarizationState);
+    const syntheticMicrophone = Container.get(SyntheticMicrophoneState);
     const speakerCalibration = Container.get(SpeakerCalibrationState);
     const spectrogramParity = Container.get(SpectrogramParityState);
 
@@ -47,6 +50,23 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
 
     return (
         <>
+            <SyntheticMicrophoneCard
+                wavFileName={syntheticMicrophone.wavFileName.get()}
+                isAccelerated={syntheticMicrophone.isAccelerated.get()}
+                isArmed={syntheticMicrophone.isArmed.get()}
+                armedSummary={syntheticMicrophone.armedSummary.get()}
+                isLoading={syntheticMicrophone.isLoading.get()}
+                error={syntheticMicrophone.error.get()}
+                onWavFileNameChange={(input) => syntheticMicrophone.setWavFileName(input)}
+                onAccelerationChange={(input) => syntheticMicrophone.setAccelerated(input)}
+                onArm={() => {
+                    syntheticMicrophone.installWithFormValues().catch(() => undefined);
+                }}
+                onDisarm={() => {
+                    syntheticMicrophone.uninstall().catch(() => undefined);
+                }}
+            />
+
             <WhisperTeacherForcingCard
                 isLoading={teacherForcingSnapshot.isLoading}
                 status={teacherForcingSnapshot.status}
