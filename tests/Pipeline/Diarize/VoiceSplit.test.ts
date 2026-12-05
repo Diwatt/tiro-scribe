@@ -187,7 +187,7 @@ describe('VoiceSplit', () => {
         expect(split.assignments[5].voiceIndex).toBe(patientVoice);
     });
 
-    it('keeps a genuine patient phrase opening the encounter despite the majority settle', () => {
+    it('keeps a genuine patient phrase opening the encounter despite the majority vote', () => {
         // an isolated flip in the middle is repaired (see smoothedSidesOf), but
         // a real voice at the stream edge survives: its truncated window ties
         // and keeps the phrase's own side - the patient often opens alone

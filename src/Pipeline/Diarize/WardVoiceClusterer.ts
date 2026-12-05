@@ -28,7 +28,7 @@ export class WardVoiceClusterer {
         return WardVoiceClusterer.sidesOf(clusterIndices, vectors.length);
     }
 
-    /** The side sequence after the majority settle: each phrase takes the
+    /** The side sequence after the majority vote: each phrase takes the
      * majority voice of its neighbourhood, a tie keeping the phrase's own
      * side. The window runs over the phrases in stream order, so isolated
      * flips are repaired while genuine runs of two phrases survive - the
