@@ -50,8 +50,8 @@ export class DiarizationPolicy {
      * clears 0.213-0.296 between the two Ward centroids - 0.10 keeps the two
      * real conditions well above it while still refusing toss-ups. */
     public static readonly CALIBRATED_THERAPIST_NAMING_MARGIN = 0.10;
-    /** The median window over the consecutive phrase labels that settles each
-     * phrase on its neighbourhood's majority voice. Offline bench 01/12/2026
+    /** The median window over the consecutive phrase labels that assigns each
+     * phrase to its neighbourhood's majority voice. Offline bench 01/12/2026
      * (podcast_16k.wav against pyannote 3.1, fixtures-local/gate_check.py):
      * patient recall 80% at w3 versus 77% at w5 - w3 keeps the patient's short
      * turns. */

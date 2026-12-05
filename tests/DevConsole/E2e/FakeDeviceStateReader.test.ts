@@ -30,7 +30,7 @@ class PluggedRealReader implements DeviceStateReader {
     public async whenCooled(): Promise<void> {}
 }
 
-const isSettled = async (promise: Promise<void>): Promise<boolean> => {
+const isResolved = async (promise: Promise<void>): Promise<boolean> => {
     let isDone = false;
     promise.then(() => {
         isDone = true;
@@ -119,7 +119,7 @@ describe(FakeDeviceStateReader, () => {
         const fake = new FakeDeviceStateReader(realReader);
         fake.simulateBatteryLevel(0.01);
 
-        expect(await isSettled(fake.whenCharging())).toBe(false);
+        expect(await isResolved(fake.whenCharging())).toBe(false);
         expect(realReader.nbChargingWaits).toBe(0);
 
         fake.clearSimulation();
@@ -150,7 +150,7 @@ describe(FakeDeviceStateReader, () => {
 
         // a same-level reading is not a drop
         fake.simulateThermalStatus(ThermalStatus.Severe);
-        expect(await isSettled(wait)).toBe(false);
+        expect(await isResolved(wait)).toBe(false);
 
         fake.simulateThermalStatus(ThermalStatus.Light);
         await expect(wait).resolves.toBeUndefined();
@@ -162,7 +162,7 @@ describe(FakeDeviceStateReader, () => {
         const wait = fake.whenCooled(ThermalStatus.Light);
 
         fake.simulateThermalStatus(ThermalStatus.Moderate);
-        expect(await isSettled(wait)).toBe(false);
+        expect(await isResolved(wait)).toBe(false);
 
         fake.clearSimulation();
     });

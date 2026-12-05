@@ -7,13 +7,9 @@
 ### Project Context & Memory
 
 At the start of any task, read in this order:
-1. `docs/CONTEXT.md` (goal, architecture, conventions)
-2. `docs/PROGRESS.md` (milestones, recent decisions)
-3. agentmemory: `memory_recall` with a query starting with `tiro-scribe` plus the task
+1. agentmemory: `memory_recall` with a query starting with `tiro-scribe` plus the task
 
 Where things go:
-- `docs/CONTEXT.md`: only when the architecture or a convention changed.
-- `docs/PROGRESS.md`: milestones only (dated entry: what, why, what remains). Not a work log.
 - agentmemory: working memory shared across threads. At the end of every thread or significant task,
   save a `[tiro-scribe][handoff]` entry (done, remaining, files touched, open questions).
   Save `[tiro-scribe][decision]` and `[tiro-scribe][gotcha]` entries when they arise.
@@ -24,6 +20,22 @@ Never save patient or session data (names, transcripts, audio content, fixtures)
 material: consolidation is processed by an external LLM provider.
 
 Stay concise: no code duplication, only the decisions and their rationale.
+
+### Code exploration (CLI)
+
+Explore from the CLI before opening files — never load a big file or a dump when a query answers it:
+1. Locate symbols and relationships with `cgc` (CodeGraphContext, local graph index; global config in
+   `~/.codegraphcontext`, per-project excludes in `.cgcignore`): `cgc find name <Symbol>` (definition +
+   import sites), `cgc analyze callers|calls <function>`, `cgc analyze deps|tree <target>`,
+   `cgc find pattern|content <text>`. Prefer `find name` / `analyze callers` over a broad grep.
+2. Structure with `ast-grep` (devDependency, run it as `pnpm exec ast-grep`; a bare `scan` runs the
+   naming rules, use `run`): e.g. `pnpm exec ast-grep run -l tsx -k 'class_declaration' src/Pipeline`
+   (other kinds: `method_definition`, `import_statement`…; `-l swift` / `-l kotlin` work the same).
+3. Then read only the useful lines of what matched (line ranges; large files already come back as outlines).
+4. `rg` last, for raw text only: strings, comments, configs, log lines.
+
+If the index looks stale after a large refactor, resync with `cgc update` (full rebuild:
+`cgc index . --force`, ~6 min on this repo).
 
 ### Language
 
@@ -54,19 +66,13 @@ You have access to MCP servers. Use them proactively:
 - **Context7:** ALWAYS use this tool to read the latest official documentation for `expo`, `expo-router`, `react-native`, `react-native-paper`, `@mikro-orm/core`, `@legendapp/state`, and `zod` before using their APIs to prevent hallucinations
 - **Sequential Thinking:** Use this tool to break down complex architectural changes or MVVM refactoring before writing the code
 
-### Device & UI Debugging (agent-device)
+### Device, bench and E2E (agent-device)
 
-`agent-device` (global npm CLI) is the device-pilot tool: session-based automation with `@refs`, selectors (id/role/text/label), and `--settle` waits. Full guides live in the CLI itself: `agent-device help workflow` (refs, selectors, waits, recovery), plus `help react-native`, `help debugging`, `help gestures` — read the matching guide before a new kind of interaction
+`agent-device` is the only way in: every device interaction (app UI, bench runs, E2E) goes through it — usage lives in the CLI itself (`agent-device help workflow`, plus `help react-native`, `help debugging`, `help gestures`; read the matching guide before a new kind of interaction). Android package: `com.tiroscribe.app`.
 
-- **Start with open:** `agent-device open com.tiroscribe.app --foreground` starts the session and returns the initial interactive snapshot with refs. Do not probe first with `devices`/`apps`/`snapshot` — list them only for an unknown app id, never invent one. End every session with `agent-device close`
-- **Act then read the diff:** `press|click|fill|scroll|back <target> --settle` acts, waits for quiet, and prints the UI diff — continue from that diff. Run `snapshot -i` only when the diff lacks the next target. Verify expectations with the diff, `wait text "..."`, `wait <selector>`, or `wait absent <selector>` — a bare screenshot is not verification
-- **Boot through agent-device:** `agent-device boot` (AVD: `Pixel_8` — profile `pixel_8` factory settings plus `hw.ramSize=4096` (MB, no suffix — a `4G` value is silently ignored), `disk.dataPartition.size=12G`, `hw.gpu.enabled=yes`), never manually. Android package: `com.tiroscribe.app`. A 2 GB AVD gets the ASR bundle killed by lmkd right after model load — keep 4 GB
-- **UX/UI debugging loop:** the user names a screen → agent navigates itself (`open`, `click`), captures evidence (`snapshot`, `screenshot`), and audits against Material Design 3, touch targets (48dp), and contrast — cross-referencing `Screen/`, `State/` and `theme/` source code
-- The Android 16 KB compatibility dialog at launch is dev-only; dismiss it ("Don't Show Again")
-- **Device doctor (`pnpm dev <sub>`)**: bench plumbing outside agent-device's scope — `report` (bench readiness: Mac RAM, Metro, adb reverse, keyfile, models/fixtures, VmHWM, battery/thermal), `mem`, `thermal`, `pool`, `card`/`pull` for bench results. Device interaction (taps, typing, screenshots, app restart) stays with agent-device — never duplicated in the doctor
-- **E2E (`e2e/flows/*.ad`):** one versioned `.ad` per scenario — suite `pnpm e2e`, single flow `pnpm e2e:one e2e/flows/<name>.ad`. One named session (`--session tiro-e2e`), device pinned by `agent-device.json`
-- **E2E secret (blocking):** the unlock secret NEVER enters a `.ad` — flows reference `${UNLOCK_SECRET}`, the npm script injects it from `.agents/secrets.env` as `AD_VAR_UNLOCK_SECRET`. Never run `replay -u` on a script carrying the secret (retired anyway: ADR 0012 never edits `.ad`)
-- **E2E pitfalls:** kill/relaunch with `open com.tiroscribe.app --relaunch` (boots straight to the lock gate); `--timeout 400000` is required on replay/test — a flow header `timeout=` does not extend the daemon request deadline; a failed replay that held the device claim leaves session + claim in its own detached daemon (state dir named in the error log): recover with `agent-device --state-dir <dir> close --session tiro-e2e`, or `device status --stale` + `device release --stale` if the owner is dead
+- **E2E (`e2e/flows/*.ad`):** one versioned `.ad` per scenario — suite `pnpm e2e`, single flow `pnpm e2e:one e2e/flows/<name>.ad`; session `--session tiro-e2e`, device pinned by the target's `agent-device.<target>.json`
+- **E2E secret (blocking):** the unlock secret NEVER enters a `.ad` — flows reference `${UNLOCK_SECRET}`, injected from `.agents/secrets.env` as `AD_VAR_UNLOCK_SECRET`. Never run `replay -u` on a script carrying the secret
+- **Device doctor (`pnpm dev <sub>`)**: bench plumbing only (`report`, `mem`, `thermal`, `pool`, `card`/`pull`) — device interaction stays with agent-device
 
 ### Build & Memory Guardrails (critical)
 
@@ -75,7 +81,7 @@ The dev Mac (24 GB) has hard-frozen when a native build, the Android emulator, M
 - **Use the pnpm scripts, never the raw tools:** `pnpm android:dev`, `pnpm ios:dev`, or `pnpm heavy <name> <minFreePercent> <command...>` for anything else heavy. Never run `expo run:*`, `gradlew`, `xcodebuild`, `pod install` or extraction of `fixtures-local/` archives (`tar`, `bsdtar`) directly
 - **Never run two heavy tasks in parallel,** not even from separate agents or background shells. Wait for the previous one to finish
 - **Thresholds:** native build ≥ 40 % free memory, emulator boot ≥ 35 %, Metro/install ≥ 30 %. Check with `memory_pressure` before anything not wrapped by `HeavyTask`
-- **Emulator via agent-device:** `agent-device boot` is not wrapped by the guard. Before calling it, check that free memory is ≥ 35 % and that no `HeavyTask` is running (`$TMPDIR/tiro-heavy.lock` absent). `pnpm android:dev` refuses to start while an emulator is running, so use `pnpm start` for Metro only once agent-device has booted one
+- **Emulator via agent-device:** `agent-device boot` is not wrapped by the guard. Before calling it, check that free memory is ≥ 35 % and that no `HeavyTask` is running (`$TMPDIR/tiro-heavy.lock` absent). Boot only the `Pixel_8` AVD with `hw.ramSize=4096` (MB, no suffix — a `4G` value is silently ignored): a 2 GB AVD gets the ASR bundle killed by lmkd right after model load. `pnpm android:dev` refuses to start while an emulator is running, so use `pnpm start` for Metro only once agent-device has booted one
 - **Android ABI:** only `arm64-v8a` is built (Pixel 8 / Apple Silicon emulator). Do not widen `buildArchs` or `reactNativeArchitectures` without asking
 - **Never run `pnpm prebuild`, `prebuild:clean`, `clean:native` or `android:fresh` / `ios:fresh` without an explicit request:** `android/` and `ios/` are versioned and would be overwritten
 - If a guarded script aborts for lack of memory, report the top consumers it prints and ask the user. Do not retry in a loop or bypass the guard
@@ -86,6 +92,7 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 
 ### Native Coding Style (Swift/Kotlin)
 
+- **Isomorphic:** the iOS (Swift) and Android (Kotlin) implementations MUST be structurally identical — one file per class, same class names on both sides
 - **Visibility:** ALL members must have explicit modifiers (`public`, `private`, `internal`)
 - **Ordering:** Properties (private -> public) -> Initializers -> Methods
 - **Testing:** Every iOS test case must have an exact equivalent in Android
@@ -151,19 +158,6 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 
 ### Architecture
 - **Pattern:** MVVM / Domain-Driven Design
-- **Local-First:** No raw audio ever leaves the device
-- **Dual-Stream Processing:** DSP (measurement) + ASR (transcription) pipelines
-- **Two Operating Modes:** Standard (Clinical) vs Incognito (Bunker)
-- **Processing Pattern:** "Store now, process later" — background AI on charger
-- **NO Real-Time:** Never propose live feedback/transcription — the therapist never looks at the screen during a session; timestamps and streaming features serve post-processing only
-
-### Core Principles
-1. **Privacy by Design:** PII anonymized before any storage or transmission
-2. **Clinical Neutrality:** Provide measurements, not diagnoses or interpretations
-3. **Traceability:** All processing results signed with algorithm/model metadata
-4. **Resilience:** Queue-based processing with checkpoint resumption
-5. **Maintainability:** One class per file, explicit visibility, no utils folders
-6. **Platform Focus:** Latest Expo React Native only, Hermes engine exclusively on iOS and Android — no web, desktop, JSC, V8, or legacy platform support
 
 ### Documentation
 - Architecture-first approach with `docs/app_design_architecture.md`
@@ -171,99 +165,22 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 
 ---
 
-## Languages
-
-### TypeScript
-- **Apply to:** `src/**/*.ts,src/**/*.tsx`
-- **Framework:** React Native (Expo) — Latest version only
-- **Engine:** Hermes only — No support for JSC, V8, or web environments
-- **State Management:** @legendapp/state — Observable-based reactive state
-- **Build System:** Metro bundler with TypeScript support
-- **Package Manager:** pnpm with workspace configuration
-- **Platform Support:** iOS and Android only
-
-### Swift
-- **Apply to:** `ios/**/*.swift`
-- **Companion:** Kotlin for Android (isomorphic implementation)
-
-### Kotlin
-- **Apply to:** `android/**/*.kt`
-- **Companion:** Swift for iOS (isomorphic implementation)
-
----
-
-## Frameworks
-
-### React Native (Expo)
-- Latest version only, targeting iOS and Android exclusively
-- No web, desktop, or legacy React Native versions
-
-### SecureRecorder (Native Module)
-**Zero-Trust Security Rules (CRITICAL)**
-
-#### Encryption Standards (AES-256-GCM)
-- **Algorithm:** AES-256-GCM (NoPadding)
-- **Chunked Encryption:** Audio MUST be encrypted in independent chunks (~16KB, `EncryptionStream` buffers plaintext to 16 KB before sealing)
-- **IV/Nonce:** A unique 12-byte IV MUST be generated for *every* chunk
-- **File Format:** `[4-byte length][12-byte IV][Encrypted Data + 16-byte Tag]`
-- **Hardware Keys:** Keys must be stored in Keychain/AndroidKeyStore and accessible only after first unlock
-
-#### Memory & Privacy Safety
-- **No Unencrypted Disk I/O:** Flow is `Mic -> Encrypt Chunk -> Disk`. Never write raw PCM to a temp file
-- **Inference Pattern:** Decrypt chunks in RAM → Reassemble/Stream → Release memory immediately
-- **Limits:** Max recording duration: 4 hours. Max file size: ~500MB
-
-#### Isomorphic Implementation Strategy
-The iOS (Swift) and Android (Kotlin) implementations MUST be structurally identical.
-
-**Required Isomorphic Classes (One file per class):**
-1. `SecureRecorderModule` (Main Entry)
-2. `Session` (Orchestrator)
-3. `AudioRecorder` (AVAudioEngine / AudioRecord)
-4. `EncryptionStream` (Writes chunked sealed boxes)
-5. `StreamDecryptionManager` (Reads & decrypts to RAM)
-6. `KeyManager` (Keychain / Keystore)
-7. `PermissionManager`
-8. `RecorderState` (Immutable State)
-
-### Audio Models
-- **VAD:** Silero VAD v5 (voice activity detection)
-- **ASR:** Whisper Medium (speech recognition)
-- **Speaker:** CAM++ (speaker recognition)
-- **Pitch:** CREPE (fundamental frequency extraction)
-
-### UI Components
-- **Library:** React Native Paper (Material Design 3)
-- **Icons:** Lucide Icons
-- **Navigation:** expo-router (file-based, `app/`) — `src/Navigation/` is legacy React Navigation and must not be extended
-- **Localization:** typesafe-i18n with compile-time validation
-- **Typography:** Material Design 3 type scale via `Text variant="..."`
-
----
-
 ## Tools
 
 ### Bench artifacts (bench-metrics-v1)
-- Every bench run writes its numbers to a standard `metrics.jsonl` (one JSON line per measurement: `run_id`, `metric`, `value`, `unit`, `labels`) plus a `meta.json` (device, models + MD5, protocol, thermal); tensor dumps go to standard `.npy`
-- Producers: DevConsole bench cards (`BenchMetricsWriter`), `tools/bench/score_free_decode_v3.py`, `tools/bench/compare_tensors.py --out`
-- ALL bench analysis goes through DuckDB SQL (`tools/bench/README.md`): comparisons, aggregations, regression checks, report queries. If a query is missing, add it to the versioned SQL recipes there — NEVER write a one-off Python/JS analysis script, a bespoke binary/JSON format, or manual jq/grep pipelines over `metrics.jsonl`
+- Bench numbers go to the standard `metrics.jsonl` + `meta.json` (format and producers: `tools/bench/README.md`); ALL bench analysis goes through the versioned DuckDB SQL recipes there — never a one-off analysis script, a bespoke format, or manual jq/grep over `metrics.jsonl`. A missing query gets added to the recipes
 
 ### Biome
-- Unified toolchain for linting and formatting
-- Enforces: formatting, naming, imports, visibility
-- **Line width: 120 columns** (`lineWidth: 120`), never format or wrap at 80
-- **Important:** Do not ignore errors flagged by Biome. Fix styling, import, or typing issues before finalizing code
 - **NO Terminal Formatting:** DO NOT run `pnpm run biome` or `pnpm run lint`. The user handles formatting locally via `Shift+Alt+S`. Exception: `pnpm run naming:check` / `naming:test` (naming guards, not formatting) — see the Naming Style section
+- **Important:** Do not ignore errors flagged by Biome. Fix styling, import, or typing issues before finalizing code
 
 ### MikroORM
 - ORM over Expo SQLite (kysely-expo dialect), Doctrine-style: Data Mapper, Unit of Work, Identity Map
-- Entities declared with `defineEntity`; rich domain classes `export class X extends XSchema.class`
-- Bootstrap once at app start: `Database.initialize({ entities: ENTITY_CLASSES })` — access via `Database.getEntityManager().getRepository(X)`
+- Entities declared with `defineEntity`; rich domain classes `export class X extends XSchema.class`; bootstrap once at app start: `Database.initialize({ entities: ENTITY_CLASSES })`, access via `Database.getEntityManager().getRepository(X)`
 - One repository per aggregate root (`src/Repository/`); base `AbstractRepository` provides `persist` (upsert), `exists`, `delete`
-- Schema sync is additive at launch (`orm.schema.update()`) — no destructive migration
+- Versioned migrations (`SchemaMigrator`, `PRAGMA user_version`) run at boot, then additive sync `orm.schema.update()` — no destructive migration
 
 ### Jest
-- Jest (jest-expo) for TypeScript unit tests, Jest for native modules
 - **Every public method has a test.** A public method without a test is a bug in the test suite, not an acceptable gap
 - **1 `if` = 1 test:** each branch of a conditional gets its own test with its own assertion — a happy path plus one assertion does not cover an `if`
 - **Error paths are behavior:** `catch` blocks, fallbacks, and guard clauses each get a test proving the failure is handled as intended
@@ -353,6 +270,7 @@ The iOS (Swift) and Android (Kotlin) implementations MUST be structurally identi
 - **Getters carry the verb:** a value getter reads `getExpiresAt()`, never `expiresAt()`; boolean predicates stay `is*`/`has*`
 - **Enums over literal unions:** for discriminants/tags, prefer a TypeScript enum (PascalCase members, values = wire tags) over a union of string literals (`ExecuTorchDimensionKind.Constant`, not `'constant'`)
 - **Method verbs describe the real contract:** no generic domain verbs — name the destination and the purpose (`fillUntilDelimiter`, not `readNext`). A callee never borrows the caller's vocabulary
+- **No vague verbs:** `settle` is banned — it names no concrete move. Use the verb naming the actual action instead: `consume` (a probe or a duty-cycle debt consumed once), `resolve`/`complete` (an awaiter), `finalize`/`assign` (a domain computation)
 
 ### Naming Style — TypeScript first, Symfony to fill the gaps
 
@@ -446,35 +364,12 @@ All runtime singleton instances live in `src/Core/Container.ts`, registered as c
 
 ## Security
 
-### Audio Encryption
-- AES-256-GCM chunked encryption (native)
-- Chunked format: `[Size 4B][IV 12B][Ciphertext + Tag]` per block
-
-### Key Storage
-- Hardware-backed Keychain (iOS) / AndroidKeyStore (Android)
-
-### Biocode Protocol
-- **Projection vectorielle** (décision 28/10/2026, remplace `Hash(SpeakerVector + Salt)`) : `Biocode = ProjectionMatrix × SpeakerVector`, matrice dérivée du secret thérapeute (`ProjectionMatrixFactory` via master key)
-- Matching multi-séances par similarité cosinus (`Biocode.similarityTo`) ; anonymisation préservée — sans la matrice, le biocode n'est pas ré-identifiable
-
-### Anonymization
-- 3-layer approach: BERT + Heuristics + Temporal Fuzzing
-
----
-
-## Data & Storage
-
-### Primary Database
-- Expo SQLite via MikroORM v7 (kysely-expo dialect)
-
-### File Storage
-- Expo FileSystem for encrypted audio (.dat files, EncryptionStream format)
-
-### Preferences
-- Expo SecureStore for sensitive configuration
-
-### Schema
-- Domain-driven entities: Encounter, Transcription, ProsodyMetrics, etc.
+### Audio Encryption (SecureRecorder, critical)
+- AES-256-GCM (NoPadding): audio MUST be sealed in independent chunks (~16 KB), a unique 12-byte IV for *every* chunk
+- Flow MUST be `Mic -> Encrypt Chunk -> Disk` — never raw PCM on disk; decryption happens in RAM (reassemble/stream, then release memory immediately)
+- Keys: hardware-backed Keychain (iOS) / AndroidKeyStore (Android), accessible only after first unlock
+- Format, chunk size and recording limits live in the code (`SealedAudioBlock`, `Limit`, Swift and Kotlin)
 
 ### Time Unit
+
 - Integer milliseconds for all durations and timestamps

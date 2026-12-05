@@ -37,7 +37,7 @@ describe('SpeakerTimeline', () => {
         expect(attribution.timedText.endMs).toBe(14000);
     });
 
-    it('settles an exact overlap tie on the patient phraseSpeaker (doubt leans patient)', () => {
+    it('breaks an exact overlap tie on the patient phraseSpeaker (doubt leans patient)', () => {
         const attribution = makeTimeline().attribute(job(4000, 16000));
 
         expect(attribution.speakerLabel).toBe(VoiceLabel.PATIENT);
