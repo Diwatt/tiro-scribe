@@ -88,6 +88,12 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
                 onEnrollmentWavFileNameChange={(input) => twoVoiceDiarization.setEnrollmentWavFileName(input)}
                 onEnrollmentFarWavFileNameChange={(input) => twoVoiceDiarization.setEnrollmentFarWavFileName(input)}
                 onTherapistReseedChange={(input) => twoVoiceDiarization.setTherapistReseedEnabled(input)}
+                purgeUuid={twoVoiceDiarization.purgeUuid.get()}
+                purgeReport={twoVoiceDiarization.purgeReport.get()}
+                onPurgeUuidChange={(input) => twoVoiceDiarization.setPurgeUuid(input)}
+                onPurge={() => {
+                    twoVoiceDiarization.purgeBenchEncounters().catch(() => undefined);
+                }}
                 onRun={() => {
                     twoVoiceDiarization.runWithFormValues().catch(() => undefined);
                 }}

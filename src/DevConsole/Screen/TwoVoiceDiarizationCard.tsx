@@ -12,6 +12,8 @@ interface Props {
     readonly enrollmentWavFileName: string;
     readonly enrollmentFarWavFileName: string;
     readonly isTherapistReseedEnabled: boolean;
+    readonly purgeUuid: string;
+    readonly purgeReport: string | null;
     readonly isLoading: boolean;
     readonly checks: readonly SmokeCheck[];
     readonly verdict: SmokeCheckStatus;
@@ -19,6 +21,8 @@ interface Props {
     readonly onEnrollmentWavFileNameChange: (input: string) => void;
     readonly onEnrollmentFarWavFileNameChange: (input: string) => void;
     readonly onTherapistReseedChange: (input: boolean) => void;
+    readonly onPurgeUuidChange: (input: string) => void;
+    readonly onPurge: () => void;
     readonly onRun: () => void;
 }
 
@@ -26,6 +30,8 @@ export const TwoVoiceDiarizationCard = ({
     enrollmentWavFileName,
     enrollmentFarWavFileName,
     isTherapistReseedEnabled,
+    purgeUuid,
+    purgeReport,
     isLoading,
     checks,
     verdict,
@@ -33,6 +39,8 @@ export const TwoVoiceDiarizationCard = ({
     onEnrollmentWavFileNameChange,
     onEnrollmentFarWavFileNameChange,
     onTherapistReseedChange,
+    onPurgeUuidChange,
+    onPurge,
     onRun,
 }: Props): React.JSX.Element => {
     return (
@@ -67,6 +75,18 @@ export const TwoVoiceDiarizationCard = ({
                 isLoading={isLoading}
                 height={Metric.PILL_IN_CARD_HEIGHT}
             />
+            <DevConsoleField
+                label="Encounter uuid to purge (optional)"
+                value={purgeUuid}
+                onChangeText={onPurgeUuidChange}
+            />
+            <PillButton
+                kind={ButtonKind.Outline}
+                label="Purge bench encounters"
+                onPress={onPurge}
+                height={Metric.PILL_IN_CARD_HEIGHT}
+            />
+            {purgeReport != null && <Text style={TypeScale.CAPTION}>{purgeReport}</Text>}
             <SmokeCheckList verdict={verdict} checks={checks} />
             {error != null && <Notice text={error} icon={CircleAlert} tone={Tone.Danger} />}
         </Panel>

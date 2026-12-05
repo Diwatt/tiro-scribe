@@ -1,4 +1,5 @@
 import { TwoVoiceDiarizationState, TwoVoiceAttributionSummary } from '@/DevConsole/State/TwoVoiceDiarizationState';
+import { ScenarioRunDirectory } from '@/DevConsole/E2e/ScenarioRunDirectory';
 import { EnrollmentRecording } from '@/DevConsole/Seed/EnrollmentRecording';
 import { SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Data/SmokeCheck';
 import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
@@ -77,6 +78,7 @@ const makeState = (): TwoVoiceDiarizationState =>
         {} as never,
         {} as never,
         {} as never,
+        {} as never,
     );
 
 /** Stubs the whole capture path so a run reaches the report without fixtures. */
@@ -134,6 +136,7 @@ describe('TwoVoiceDiarizationState.run', () => {
                     ],
                 }),
             } as any,
+            {} as never,
         );
         const installSpy = jest
             .spyOn(SecureRecorder, 'installSyntheticMicrophone')
@@ -208,6 +211,7 @@ describe('TwoVoiceDiarizationState.run', () => {
                     ],
                 }),
             } as any,
+            {} as never,
         );
         const installSpy = jest.spyOn(SecureRecorder, 'installSyntheticMicrophone').mockImplementation(async (path) => {
             replayedFrom.push(path);
@@ -270,6 +274,7 @@ describe('TwoVoiceDiarizationState.run', () => {
                     ],
                 }),
             } as any,
+            {} as never,
         );
         const restoreSpies = spyCaptureFixtures();
 
@@ -297,12 +302,117 @@ describe('TwoVoiceDiarizationState.run', () => {
             { seedFromRecording: jest.fn() } as any,
             { findVoiceReference: jest.fn().mockResolvedValue(null) } as any,
             {} as never,
+            {} as never,
         );
 
         await expect(
             state.run('/captures/session.wav', '/captures/enrollment-close.wav', null, false),
         ).rejects.toMatchObject({ code: 'NO_VOICE_REFERENCE' });
         expect(state.state$.isLoading.get()).toBe(false);
+    });
+    it('records the captured encounter in the purge manifest of its run directory', async () => {
+        const state = new TwoVoiceDiarizationState(
+            { debug: jest.fn(), info: jest.fn(), error: jest.fn() } as any,
+            { start: jest.fn(async () => 'encounter-1'), stop: jest.fn(async () => {}) } as any,
+            { waitUntilIdle: jest.fn(async () => {}) } as any,
+            { subscribe: jest.fn(() => () => {}) } as any,
+            { seedFromRecording: jest.fn().mockResolvedValue({ getUuid: () => 'therapist-1' }) } as any,
+            { findVoiceReference: jest.fn() } as any,
+            {
+                findOne: jest.fn(async () => ({
+                    getUuid: () => 'encounter-1',
+                    getEncryptedAudioPaths: () => ['/captures/encounter-1.dat'],
+                })),
+                findTranscriptionOf: jest.fn().mockResolvedValue({
+                    getSpeechTurns: () => [
+                        new SpeechTurn('turn-1', 0, 1000, 'hello', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9, null, 1, 0),
+                    ],
+                }),
+            } as any,
+            {} as never,
+        );
+        const openSpy = jest
+            .spyOn(ScenarioRunDirectory.prototype, 'open')
+            .mockResolvedValue('/runs/diarization-2voices-1');
+        const recordEncounterSpy = jest
+            .spyOn(ScenarioRunDirectory.prototype, 'recordEncounter')
+            .mockResolvedValue(undefined);
+        const restoreSpies = spyCaptureFixtures();
+
+        try {
+            await state.run('/captures/session.wav', '/captures/enrollment-close.wav', null);
+            expect(openSpy).toHaveBeenCalledWith('diarization-2voices');
+            expect(recordEncounterSpy).toHaveBeenCalledWith('encounter-1');
+        } finally {
+            openSpy.mockRestore();
+            recordEncounterSpy.mockRestore();
+            restoreSpies();
+        }
+    });
+});
+
+describe('TwoVoiceDiarizationState.purgeBenchEncounters', () => {
+    const makePurgeState = (
+        findOne: jest.Mock,
+        encounterPurge: { purgeLeftovers: jest.Mock; purgeEncounter: jest.Mock },
+    ): TwoVoiceDiarizationState =>
+        new TwoVoiceDiarizationState(
+            { debug: jest.fn(), info: jest.fn(), error: jest.fn() } as any,
+            {} as never,
+            {} as never,
+            {} as never,
+            {} as never,
+            {} as never,
+            { findOne } as any,
+            encounterPurge as any,
+        );
+
+    it('purges the manifest leftovers and the encounter the form names', async () => {
+        const encounter = { getUuid: () => 'bench-encounter-1' };
+        const findOne = jest.fn().mockResolvedValue(encounter);
+        const encounterPurge = {
+            purgeLeftovers: jest.fn().mockResolvedValue(2),
+            purgeEncounter: jest.fn().mockResolvedValue(undefined),
+        };
+        const state = makePurgeState(findOne, encounterPurge);
+        state.setPurgeUuid(' bench-encounter-1 ');
+
+        await state.purgeBenchEncounters();
+
+        expect(encounterPurge.purgeLeftovers).toHaveBeenCalledTimes(1);
+        expect(findOne).toHaveBeenCalledWith({ uuid: 'bench-encounter-1' });
+        expect(encounterPurge.purgeEncounter).toHaveBeenCalledWith(encounter);
+        expect(state.purgeReport.get()).toBe('purged 3 bench encounters');
+        expect(state.state$.error.get()).toBeNull();
+    });
+
+    it('purges only the manifest leftovers when the form names no uuid', async () => {
+        const encounterPurge = {
+            purgeLeftovers: jest.fn().mockResolvedValue(2),
+            purgeEncounter: jest.fn(),
+        };
+        const state = makePurgeState(jest.fn(), encounterPurge);
+
+        await state.purgeBenchEncounters();
+
+        expect(encounterPurge.purgeEncounter).not.toHaveBeenCalled();
+        expect(state.purgeReport.get()).toBe('purged 2 bench encounters');
+    });
+
+    it('reports an unknown purge uuid on the error channel', async () => {
+        const findOne = jest.fn().mockResolvedValue(null);
+        const encounterPurge = {
+            purgeLeftovers: jest.fn().mockResolvedValue(2),
+            purgeEncounter: jest.fn(),
+        };
+        const state = makePurgeState(findOne, encounterPurge);
+        state.setPurgeUuid('bench-encounter-1');
+
+        await state.purgeBenchEncounters();
+
+        expect(state.purgeReport.get()).toBeNull();
+        expect(state.state$.error.get()).toContain('No encounter bench-encounter-1 to purge');
+        expect(encounterPurge.purgeEncounter).not.toHaveBeenCalled();
     });
 });
 
