@@ -8,6 +8,8 @@ const GOLDEN_DIR = Checkout.GOLDEN_DIRECTORY;
 const GOLDEN_SOURCE_PATH = path.join(GOLDEN_DIR, 'extract_w03.json');
 const GOLDEN_TEXT_SOURCE_BY_PLATFORM: Record<string, string> = {
     android: path.join(GOLDEN_DIR, 'extract_w03.text.android.json'),
+    // the pixel target shares the android transcript golden (same ASR bundle)
+    pixel: path.join(GOLDEN_DIR, 'extract_w03.text.android.json'),
     ios: path.join(GOLDEN_DIR, 'extract_w03.text.ios-simulator.json'),
 };
 const TRUTH_SOURCE_PATH = path.join(GOLDEN_DIR, 'extract_w03.truth.json');
@@ -28,7 +30,7 @@ const IOS_REFERENCE_RELATIVE_DIR = path.join('Documents', 'e2e-reference');
  */
 export class PushGolden {
     public static run(platform: string): void {
-        if (platform === 'android') {
+        if (platform === 'android' || platform === 'pixel') {
             PushGolden.pushAndroid(platform);
             return;
         }
@@ -36,7 +38,7 @@ export class PushGolden {
             PushGolden.pushIos(platform);
             return;
         }
-        throw new Error(`Unknown platform '${platform}'. Usage: node scripts/E2e/PushGolden.ts android|ios`);
+        throw new Error(`Unknown platform '${platform}'. Usage: node scripts/E2e/PushGolden.ts android|pixel|ios`);
     }
 
     private static sourceByDeviceName(platform: string): Map<string, string> {
@@ -59,7 +61,7 @@ export class PushGolden {
             adb.host(['push', sourcePath, `/data/local/tmp/${deviceName}`]);
             adb.runAsShell(`mkdir -p '${ANDROID_REFERENCE_DIR}' && cp '/data/local/tmp/${deviceName}' '${devicePath}'`);
             const sha256 = adb.runAs(`sha256sum '${devicePath}'`).trim();
-            console.log(`[push-golden] android: ${sha256}`);
+            console.log(`[push-golden] ${platform}: ${sha256}`);
         }
     }
 

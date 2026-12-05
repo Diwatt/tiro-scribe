@@ -17,6 +17,8 @@ import { BenchCheckSnapshot } from '../Data/BenchCheckSnapshot';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Data/SmokeCheck';
 import { TimeRange } from '../Data/TimeRange';
 import { CaptureAssertion } from '../E2e/CaptureAssertion';
+import { E2eEncounterPurge } from '../E2e/E2eEncounterPurge';
+import { ScenarioRunDirectory } from '../E2e/ScenarioRunDirectory';
 import { BenchmarkException } from '../Exception/BenchmarkException';
 import { EnrollmentRecording } from '../Seed/EnrollmentRecording';
 import { TherapistSeeder } from '../Seed/TherapistSeeder';
@@ -39,6 +41,9 @@ export class TwoVoiceDiarizationState {
     public static readonly PLAYBACK_SPEED = 10;
     public static readonly DEFAULT_WAV_FILE_NAME = 'podcast_16k.wav';
     public static readonly DEFAULT_ENROLLMENT_CLOSE_FILE_NAME = 'onboarding-close-16k.wav';
+    /** The scenario name of the bench run directory: each run records its
+     * encounter in the purge manifest of Documents/e2e/<scenario>-<timestamp>/. */
+    public static readonly RUN_SCENARIO_NAME = 'diarization-2voices';
 
     /** The bench run id the metrics land under: date and time, readable and
      * sortable, so recent benchs tell apart from older ones in the jsonl. */
@@ -53,6 +58,11 @@ export class TwoVoiceDiarizationState {
     /** When off, the bench reuses the therapist already enrolled on the device
      * instead of rewriting its voice reference. */
     public readonly isTherapistReseedEnabled = observable(true);
+    /** Optional encounter uuid an explicit purge deletes on top of the manifest
+     * leftovers: a bench run from before the purge manifests. */
+    public readonly purgeUuid = observable('');
+    /** The result line of the last purge action, shown under the purge button. */
+    public readonly purgeReport = observable<string | null>(null);
 
     private latestAttributionWallMs = 0;
 
@@ -64,6 +74,7 @@ export class TwoVoiceDiarizationState {
         private readonly therapistSeeder: TherapistSeeder,
         private readonly therapistVoiceResolver: TherapistVoiceResolver,
         private readonly encounterRepository: EncounterRepository,
+        private readonly encounterPurge: E2eEncounterPurge,
     ) {}
 
     public isLoading(): boolean {
@@ -82,8 +93,27 @@ export class TwoVoiceDiarizationState {
         this.isTherapistReseedEnabled.set(input);
     }
 
+    public setPurgeUuid(input: string): void {
+        this.purgeUuid.set(input);
+    }
+
     public isFormValid(): boolean {
         return this.enrollmentWavFileName.get().trim().length > 0;
+    }
+
+    /** Purges the bench encounters the run manifests list, plus the encounter
+     * whose uuid the form names, and reports the purge count. */
+    public async purgeBenchEncounters(): Promise<void> {
+        try {
+            const nbLeftovers = await this.encounterPurge.purgeLeftovers();
+            const nbNamedTargets = await this.purgeNamedEncounterOf(this.purgeUuid.get().trim());
+            this.state$.error.set(null);
+            this.purgeReport.set(`purged ${nbLeftovers + nbNamedTargets} bench encounters`);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.purgeReport.set(null);
+            this.state$.error.set(message);
+        }
     }
 
     /** @throws {BenchmarkException} When a bench step fails, after reporting it in the state. */
@@ -108,6 +138,8 @@ export class TwoVoiceDiarizationState {
         isTherapistReseedEnabled = true,
     ): Promise<void> {
         this.state$.set(new BenchCheckSnapshot(TwoVoiceDiarizationState.createPendingChecks(), true));
+        const runDirectory = new ScenarioRunDirectory();
+        await runDirectory.open(TwoVoiceDiarizationState.RUN_SCENARIO_NAME);
         // the attribution wall spans the capture AND the whole pipeline: the
         // subscription lives until the report, not until the capture ends
         const attributionUnsubscribe = this.trackAttributionJob();
@@ -117,7 +149,7 @@ export class TwoVoiceDiarizationState {
             } else {
                 await this.requireEnrolledTherapist();
             }
-            const encounter = await this.captureReplay(sessionWavPath);
+            const encounter = await this.captureReplay(sessionWavPath, runDirectory);
             await this.reportAttribution(encounter, sessionWavPath);
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
@@ -204,7 +236,7 @@ export class TwoVoiceDiarizationState {
         return new TimeRange(0, await CaptureAssertion.readFixtureDurationMs(wavPath));
     }
 
-    private async captureReplay(wavPath: string): Promise<Encounter> {
+    private async captureReplay(wavPath: string, runDirectory: ScenarioRunDirectory): Promise<Encounter> {
         this.markRunning(SmokeCheckId.DiarizationCapture);
         // a capture never competes with a backfill: the pipeline drains first,
         // so the capture and the running forwards never share the JS thread
@@ -221,6 +253,9 @@ export class TwoVoiceDiarizationState {
             if (encounter == null) {
                 throw new BenchmarkException(`The recording persisted no encounter (${encounterUuid})`, 'NO_ENCOUNTER');
             }
+            // the run manifest hands the bench encounter to the next purge:
+            // a killed bench never loads the next boot with its leftover
+            await runDirectory.recordEncounter(encounter.getUuid());
             // the final pass destroys the .dat: the byte-identity assertion reads
             // the recording before the pipeline ends (the ScenarioRunner order)
             await this.assertCapture(wavPath, encounter);
@@ -278,6 +313,21 @@ export class TwoVoiceDiarizationState {
             }
             this.latestAttributionWallMs = Date.now() - jobStartedAtMs;
         });
+    }
+
+    /** The named target of an explicit purge: one encounter the manifests do
+     * not know (a bench run from before them). Zero when the form is empty. */
+    private async purgeNamedEncounterOf(encounterUuid: string): Promise<number> {
+        if (encounterUuid.length === 0) {
+            return 0;
+        }
+        const encounter = await this.encounterRepository.findOne({ uuid: encounterUuid });
+        if (encounter == null) {
+            throw new BenchmarkException(`No encounter ${encounterUuid} to purge`, 'ENCOUNTER_NOT_FOUND');
+        }
+        await this.encounterPurge.purgeEncounter(encounter);
+
+        return 1;
     }
 
     private writeMetrics(summary: TwoVoiceAttributionSummary, wavPath: string): void {
@@ -356,5 +406,6 @@ Container.register(
             Container.get(TherapistSeeder),
             Container.get(TherapistVoiceResolver),
             Container.get(EncounterRepository),
+            Container.get(E2eEncounterPurge),
         ),
 );

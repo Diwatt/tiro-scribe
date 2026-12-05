@@ -249,6 +249,16 @@ describe(E2eCommand, () => {
             expect(jest.mocked(CheckBundleStamp.check)).toHaveBeenCalledWith('ios');
         });
 
+        it('hands the pixel platform to the guards', async () => {
+            recordCleanRun();
+
+            await E2eCommand.fromArguments(['pixel', 'flow'], {}).run(projectRoot);
+
+            expect(jest.mocked(PushGolden.run)).toHaveBeenCalledWith('pixel');
+            expect(jest.mocked(DatabaseLogGuard.arm)).toHaveBeenCalledWith('pixel');
+            expect(jest.mocked(CheckBundleStamp.check)).toHaveBeenCalledWith('pixel');
+        });
+
         it('reads the unlock secret under the project root', async () => {
             recordCleanRun();
 
