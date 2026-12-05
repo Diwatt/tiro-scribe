@@ -1,6 +1,6 @@
 # TODO — Tiro Scribe : plan de développement
 
-> **Mis à jour le 23/11/2026.** Réécrit le 11/11 à la suite de `AUDIT.md` ; l'ancien TODO (journal détaillé, chiffres de bench, pièges device, comptes rendus) est conservé dans `docs/archive/TODO-2026-11-11.md`.
+> **Mis à jour le 05/12/2026.** Réécrit le 11/11 à la suite de `docs/archive/AUDIT.md` ; l'ancien TODO (journal détaillé, chiffres de bench, pièges device, comptes rendus) est conservé dans `docs/archive/TODO-2026-11-11.md`.
 >
 > **Ce fichier ne contient que ce qui reste à faire.** Un item terminé est supprimé ; son compte rendu va dans le commit ou dans la doc concernée.
 >
@@ -12,7 +12,19 @@
 
 ---
 
-## 1. État au 23/11/2026
+## 1. État au 05/12/2026
+
+- **Santé :** tsc 0 erreur · Jest 253 suites / 2 050 verts (1 skip) · naming:check 0 · `proof:bundle` vert · suite E2E 6/6 (Android et iOS).
+- **Bouclé depuis le 23/11 :**
+  - **Diarisation branchée et bimodale** : `SpeakerAttributionStep` tourne sur device (iPad Pro 11", Pixel 10a) ; enrôlement thérapeute close + far (CAM++ 512-d bruts), naming des centroïdes `max(cos close, cos far)` — `podcast_16k` : bestSim 0,8227, marge 0,2438 ; `VoiceRecognizer` extrait d'`EncounterDiarizer` ; pureté de tour sur durées parlées + marge de phrase τ = 0,03 calibrées (labo 04/12 : 41 → ~15 incertains prévus) ; autopsie des « 31 vs ~16 incertains » close (marges de mix, aucun bug ; `MIX_PURITY_FLOOR = 0.95` rejeté).
+  - **Throttle v1 (ex-ComputeBudget)** : machine à états `ThrottleState` (échéance `cooldownUntilMs`, job en vol exclusif), `PacePolicy`, `DeviceStrainMonitor`, `DutyCyclePauseCalculator`, `CoolingDelayEstimator`, `JobResourcePreparer` ; deadlocks batterie 20–50 % et double punition thermique corrigés ; headroom iOS signalé non mesuré — `docs/COOLING.md` § 3-§ 9.
+  - **`whenCooled()`** : réveil des attentes cooling sur événement natif de baisse du niveau thermique (12 s → ~4 s mesuré), fallback sonde — COOLING § 3.3.
+  - **Horodatage** : heure sur les encounters récents et run id daté des métriques de bench ; affichages `HH:mm` corrigés en fuseau local.
+  - **Outillage bench** : logs `[Throttle]` d'observabilité ; purge des encounters de bench via le domaine (manifestes de run + action Purge) ; cible E2E `pixel` dans `PushGolden`.
+- **Nouveau chantier (formalisé, avant code)** : pipeline live — `docs/LIVE_PIPELINE.md`, jalons J1-J5 en M7 ci-dessous.
+- **Petits sujets ouverts (à ne pas perdre)** : Cooling § 10.5 batterie 20–50 % (bande à encadrer) · lots de renommage restants `Exception/` et normalisation DI (§ 5) · option UI « deux doutes distincts » (chevauchement bi-voix vs voix ambiguë, repoussée de l'autopsie du 04/12).
+
+### État au 23/11/2026
 
 - **Santé :** tsc 0 erreur · Jest ≈ 1 443 verts (5-6 skipped) · naming:check 0 · E2E agent-device 6/6 (≈ 10 min) · `proof:bundle` vert, vérifié en CI.
 - **Ce qui marche (Android, émulateur) :**
@@ -90,8 +102,8 @@ Ordre : M0 → M1 (mesures) en parallèle de M2 → M3 → M4. Objectif : une s�
 - [ ] **Course sur la connexion SQLite** (constat du 24/11, non reproduit le 25/11) : « Transaction is already committed » (kysely) au lancement d'un scénario, à froid, sur Android. Cause de fond identifiée le 25/11 : une seule connexion kysely-expo, un `EntityManager` global, et plusieurs écrivains lancés sans attente (boot du pipeline pendant que l'UI post-unlock écrit, `markRecordingStopped()` qui relance le worker pendant que `stop()` écrit encore, reprises au premier plan ou après installation). Reproduire l'entrelacement dans un test jest, puis sérialiser les transactions.
 - [ ] **Déverrouillage jamais muet** : toute erreur après la saisie du mot de passe (`UnlockState.unlock()`) s'affiche et propose la voie de récupération, au lieu d'une promesse non attrapée.
 - [ ] **CI** : ajouter `pnpm run type-check` (et naming:check) à `ci.yml`.
-- [ ] **Dépôt** : retirer `repomix-output.xml` et `nohup.out` du suivi (`git rm --cached` puis commit `.gitignore`) · supprimer la branche `spike/executorch` · statuer sur `tiro-scribe.sqlite` · supprimer la branche distante `sauvegarde/pipeline-asr-v3` (entièrement contenue dans `dev`) · supprimer les vestiges ONNX Parakeet du dépôt HF (`asr/{en,low,mid,high,multi}`).
-- [ ] **Aligner `AGENTS.md`** : fichiers référencés inexistants, modèles périmés, `src/Navigation/` disparu, règles contradictoires. Détail : `AUDIT.md` §6.
+- [ ] **Dépôt** : commit la suppression de `repomix-output.xml` et `nohup.out` (déjà supprimés du disque) · supprimer la branche `spike/executorch` · supprimer la branche distante `sauvegarde/pipeline-asr-v3` (entièrement contenue dans `dev`) · supprimer les vestiges ONNX Parakeet du dépôt HF (`asr/{en,low,mid,high,multi}`).
+- [ ] **Aligner `AGENTS.md`** : fichiers référencés inexistants, modèles périmés, `src/Navigation/` disparu, règles contradictoires. Détail : `docs/archive/AUDIT.md` §6.
 - [x] Documenter la raison du patch `react-native-blob-util` (docs/build-and-compilation-guide.md, section « Dependency patches »).
 
 ### M1 — Qualité et performance de l'ASR
@@ -170,7 +182,7 @@ Ordre : M0 → M1 (mesures) en parallèle de M2 → M3 → M4. Objectif : une s�
 
 - [ ] **[ARBITRAGE] Périmètre de la première bêta** : résumé et prosodie en font-ils partie, ou la bêta sort-elle après M4 ?
 - [ ] **Résumé de séance** : **[ARBITRAGE]** modèle (candidat : Gemma 4 E2B via `react-native-executorch`). Prérequis : décharger l'ASR avant le LLM (`ModelCache`). Affirmations citées et vérifiées par le code, aucune interprétation clinique.
-- [ ] **[ARBITRAGE] Hauteur (F0)** : SwiftF0, FCPE ou CREPE tiny, départagés sur nos fixtures (précision en cents, temps par frame).
+- [x] **[ARBITRAGE] Hauteur (F0) — CREPE `tiny` retenu** (acté 04/11) : runner, mesures et stockage suivis en M7 / J5 ; SwiftF0 reste possible par swap de config ; FCPE écarté.
 - [ ] Passe prosodie (un step) sur les segments du patient : `VoiceFrame[]` → `ProsodyMetrics`.
 - [ ] Rythme et échange : débit, pauses, latence de réponse.
 - [ ] Qualité vocale et timbre : jitter, shimmer, HNR, CPP, formants F1/F2, VSA.
@@ -190,6 +202,16 @@ Ordre : M0 → M1 (mesures) en parallèle de M2 → M3 → M4. Objectif : une s�
 - [ ] Tests d'écran : réparer le rendu des composants sous Jest (`react-native/react-private-interface` introuvable).
 - [ ] Exclure la base et le keyfile des sauvegardes iCloud et Android.
 
+### M7 — Pipeline live : banc émulé, VAD live, STT natif, arbitrage Gemma 4, prosodie CREPE
+
+*Chantier transverse (recouvre M1/M3/M4/M5). Formalisation complète : `docs/LIVE_PIPELINE.md` — jalons J1-J5, critères chiffrés, questions ouvertes à trancher avant tout code. Design détaillé : `docs/plan-pipeline-live-differe.md`.*
+
+- [ ] **J1 — Source audio émulée** : `podcast_16k` rejoué en ×1 temps réel dans le pipe micro (faux micro natif existant, gate debug) ; byte-identity et déterminisme de carte conservés.
+- [ ] **J2 — Silero VAD live à l'enregistrement** : carte produite au fil de l'eau (dual stream), écart live / relecture < 5 ms par borne, pass `vad` offline relégué en repli de reprise, zéro retard d'écriture chiffrée, thermique Nominal sur 10 min.
+- [ ] **J3 — STT natif 100 % on-device** : module natif isomorphe (iOS 26 `SpeechAnalyzer`, Android `SpeechRecognizer` on-device API 31+, minSdk 31 ✓) ; strictement offline (run en mode avion, repli gracieux si pack absent) ; WER, hallucination sur silences et frontières mesurés sur `podcast_16k` face à Whisper ; stratégie témoin / remplacement / fusion tranchée.
+- [ ] **J4 — Arbitrage sémantique `speaker-arbitration` (Gemma 4)** : nouveau step sous `Throttle`, après déchargement ASR/diarisation ; trancher les tours gris et scinder les bulles mélangées ; garde-fou déterministe **zéro réécriture de texte** ; ≥ 80 % des incertains tranchés, zéro faux flip.
+- [ ] **J5 — Prosodie CREPE (F0 + voisement)** : runner du step `prosody` (clé existante, jamais queue), avant la destruction de l'audio ; résumés par tour dans `ProsodyMetrics` ; parité device/desktop et coût mesurés ; renfort diarisation/arbitrage sur phrases courtes ambiguës.
+
 ---
 
 ## 5. Hygiène (au fil de l'eau, jamais bloquant)
@@ -201,7 +223,7 @@ Ordre : M0 → M1 (mesures) en parallèle de M2 → M3 → M4. Objectif : une s�
 - [ ] Remplacements : `mathjs` → opérations sur `Float32Array` (dédupliquer `Biocode.similarityTo` / `VectorProjection.cosineSimilarity`) · `uuid` + `react-native-get-random-values` → `crypto.randomUUID` de quick-crypto · `lodash` (1 usage) → natif · `dayjs` → millisecondes + `Intl` · un seul paradigme de formulaire · `typesafe-i18n` → dictionnaire typé. `PermissionManager` de `secure-recorder` → API de permission d'`expo-audio`.
 - [ ] `docs/api-generation.md` décrit encore OpenAPI-Generator ; le script utilise `@hey-api/openapi-ts`.
 - [ ] `src/Util/` (`ErrorMessage`, `EventLoop`, `Timer`) : rattacher à des classes de domaine.
-- [ ] Exceptions : suffixes mélangés (`*Error`, `*Exception`, `EncounterNotFound`) ; regrouper celles référencées une seule fois.
+- [ ] Exceptions : suffixes mélangés (`*Error`, `*Exception`, `EncounterNotFound`) ; regrouper celles référencées une seule fois. Lot DI : normalisation de l'injection de dépendances (`Container`, résidus d'instanciation interne).
 - [ ] Purger les mentions ONNX et Parakeet restantes des commentaires, fixtures et docs actives.
 - [ ] Bumps : `lucide-react-native` 0.575 → 1.x · `uuid` 13 → 14 · agent-device à jour.
 - [ ] Conversion int16 → float32 dans le natif plutôt qu'en JS.
@@ -219,7 +241,7 @@ Ne pas les démarrer avant M6.
 
 - **Recherche sémantique sur les transcripts** : `docs/EMBEDDINGS.md`.
 - **Recherche plein texte** (FTS5).
-- **Témoin de fiabilité par l'ASR de l'OS**, puis fusion arbitrée : archive, section P3.
+- **Témoin de fiabilité par l'ASR de l'OS** : **promu en M7 (J3)** — voir `docs/LIVE_PIPELINE.md` (la fusion arbitrée reste l'étape d'après).
 - **Anonymisation** (NER) : OpenMed-PII-French, GLiNER-PII, `privacyFilter`.
 - **Incognito** : définition à terminer.
 - **Sauvegarde et restauration entre appareils** : `docs/BACKUP_RESTORE.md`. Premier candidat à un coût récurrent.
