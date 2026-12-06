@@ -220,7 +220,7 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 - **No regex for domain formats:** a data format belongs to the class that owns it (public constants: alphabet, lengths, plus `isValidCode`/`canonicalize`-style helpers); schemas and states delegate to it. Never encode domain knowledge in a regex — the duplicated alphabet/pattern silently drifts.
 - **No "Utils" / Standalone Functions:** Logic belongs to a class (Service or Entity)
 - **Service Naming:** Use capability names (e.g. `VoiceCalibration`), NEVER append `*Service`
-- **No pattern-speak in class names:** never suffix a class with `Gateway`, `Resolver`, `Handler`, `Manager`, `Wrapper`, or similar organizational labels — name the capability it performs
+- **No pattern-speak in class names:** never suffix a class with `Gateway`, `Resolver`, `Handler`, `Manager`, `Wrapper`, `Gate`, or similar organizational labels — name the capability it performs (e.g. `AutoStartDecision`, not `AutoStartGate`)
 - **Dependency Injection:** Inject via constructor using Interfaces/Types. Never instantiate inside a class
 - **Parameter Properties:** When a constructor parameter maps 1:1 to a field, use a TypeScript parameter property (`public readonly name: string`) instead of declaring the field and assigning it in the body. Fields computed in the constructor body keep an explicit declaration. Exception: classes inside `jest.mock()` factories — Babel's mock hoisting forbids parameter properties there
 - **No Object Literals in Classes:** Use a `const INITIAL_STATE` or static factory instead
