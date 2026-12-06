@@ -23,6 +23,7 @@ class Pipeline {
   private let recordingTimer: RecordingTimerProtocol
   private let onLimitReached: (StopReason) -> Void
   private let onError: (String) -> Void
+  private let livePcmAbsorber: LivePcmAbsorber?
   
   internal init(
     captureSource: CaptureSource,
@@ -32,7 +33,8 @@ class Pipeline {
     limiter: LimitRegistryProtocol,
     recordingTimer: RecordingTimerProtocol,
     onLimitReached: @escaping (StopReason) -> Void,
-    onError: @escaping (String) -> Void
+    onError: @escaping (String) -> Void,
+    livePcmAbsorber: LivePcmAbsorber? = nil
   ) {
     self.captureSource = captureSource
     self.encryptionStream = encryptionStream
@@ -42,6 +44,7 @@ class Pipeline {
     self.recordingTimer = recordingTimer
     self.onLimitReached = onLimitReached
     self.onError = onError
+    self.livePcmAbsorber = livePcmAbsorber
   }
   
   /**
@@ -82,6 +85,10 @@ class Pipeline {
       if bytesRead > 0 {
         // Convert buffer to Data for encryption
         let dataToWrite = Data(bytes: buffer, count: bytesRead)
+
+        // The absorber sees the plaintext before the sealed write and never
+        // blocks it: a lagging consumer only marks gaps on its own copy.
+        livePcmAbsorber?.absorb(bytes: dataToWrite)
 
         // Encrypt and write
         do {

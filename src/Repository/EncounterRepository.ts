@@ -121,6 +121,18 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         });
     }
 
+    /** Persists how far the live vad pass covered the recording: the seed
+        cursor the vad queue item is created with at the enqueue. */
+    public async updateLiveVadCoveredMsById(encounterId: string, coveredMs: number): Promise<void> {
+        const encounter = await this.findOne({ uuid: encounterId });
+        if (encounter == null) {
+            return;
+        }
+        encounter.setLiveVadCoveredMs(coveredMs);
+        encounter.setUpdatedAt(dayjs.utc());
+        await this.persist(encounter);
+    }
+
     /** Every encounter, creation order: the pipeline backfill iterates them. */
     public async listAll(): Promise<Encounter[]> {
         return this.find({}, { orderBy: { createdAt: 'asc' } });

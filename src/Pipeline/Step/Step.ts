@@ -1,4 +1,5 @@
 import type { CursorUnit } from '@/Entity/CursorUnit';
+import type { Encounter } from '@/Entity/Encounter';
 import type { StepKey } from '@/Entity/StepKey';
 import type { ComputeTarget } from '../Throttle/Data/ComputeTarget';
 import type { StepRequirements } from '../Throttle/Data/StepRequirements';
@@ -31,6 +32,10 @@ export interface Step {
      * nothing, so a chain that produced nothing is rebuilt from the source of
      * truth while a fully produced one keeps its upstream output untouched. */
     hasPersistedOutput(encounterId: string): Promise<boolean>;
+    /** The cursor the step's queue item is created with at the enqueue: what
+     * the live pass already covered and persisted for the encounter (vad),
+     * zero when the step always starts from scratch. */
+    getSeedCursor(encounter: Encounter): Promise<number>;
     /** Whether one job exists beyond the cursor, judged from the upstream
      * persisted state (per-job dependency: asr runs as soon as its segment row
      * exists, even while the upstream step item is still pending). */
