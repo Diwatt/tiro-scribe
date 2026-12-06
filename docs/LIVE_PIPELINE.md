@@ -69,6 +69,10 @@ diarisation + arbitrage) sur une seule source.
 - la carte VAD produite à ×1 est identique à celle produite à ×10 (déterminisme) ;
 - zéro retard d'écriture chiffrée sur toute la séance (critère du plan live-différé § 4).
 
+**[VÉRIFIÉ] 05/12, Pixel 10a** : cadence ×1 mesurée en vol sur deux relevés du `.dat` chiffré
+d'un enregistrement réel armé depuis la carte DevConsole : **~32,3 kB/s contre 32,0 attendus
+(+0,9 %, critère ±2 %)** ; écriture chiffrée continue sans burst, stop net au slide-to-end.
+
 ---
 
 ## 4. Jalon J2 — Silero VAD live à l'enregistrement
