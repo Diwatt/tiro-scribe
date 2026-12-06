@@ -41,6 +41,15 @@ public class SecureRecorderModule: Module {
   // so the key material itself is regenerated, not migrated.
   private let keyAlias = "secure_recorder_kek_v2"
   private var decryptedStreamReaders: [String: StreamDecryptionManager] = [:]
+
+  /// The open live pcm stream, when the consumer opened one: opened before a
+  /// capture it wires the next session's absorber, opened mid-capture it
+  /// activates the running session's absorber directly.
+  private var livePcmStreamId: String?
+
+  /// The absorber of the last ended session, kept readable so the consumer
+  /// pulls its pending lots through after stop() cleared currentSession.
+  private var endedLivePcmAbsorber: LivePcmAbsorber?
   
   public func definition() -> ModuleDefinition {
     Name("SecureRecorder")
@@ -117,6 +126,18 @@ public class SecureRecorderModule: Module {
       return try await self.closeDecryptedStream(readerId: readerId)
     }
 
+    AsyncFunction("startLivePcmStream") { () -> String in
+      return self.startLivePcmStream()
+    }
+
+    AsyncFunction("readLivePcmChunk") { (streamId: String) -> [String: Any] in
+      return try self.readLivePcmChunk(streamId: streamId)
+    }
+
+    AsyncFunction("stopLivePcmStream") { (streamId: String) -> Void in
+      return self.stopLivePcmStream(streamId: streamId)
+    }
+
     AsyncFunction("encryptFile") { (inputPath: String, outputPath: String, offsetBytes: Int) -> String in
       return try await self.encryptFile(inputPath: inputPath, outputPath: outputPath, offsetBytes: offsetBytes)
     }
@@ -143,6 +164,7 @@ public class SecureRecorderModule: Module {
       session.cleanup()
     }
     currentSession = nil
+    endedLivePcmAbsorber = nil
   }
 
   /**
@@ -201,7 +223,13 @@ public class SecureRecorderModule: Module {
       // Start session
       let filePath = try session.start(keyAlias: keyAlias)
       currentSession = session
-      
+
+      // A live pcm stream opened before the capture wires the fresh session's
+      // absorber
+      if livePcmStreamId != nil {
+        session.livePcmAbsorber.activate()
+      }
+
       emitStatusChanged(state: .recording, sessionId: sessionId, filePath: filePath)
       
       return filePath
@@ -223,6 +251,7 @@ public class SecureRecorderModule: Module {
     do {
       let recordedAudio = try session.stop()
       currentSession = nil
+      endedLivePcmAbsorber = session.livePcmAbsorber
 
       emitStatusChanged(state: .stopped, sessionId: sessionInfo.sessionId, filePath: recordedAudio.filePath, reason: .userStopped)
 
@@ -384,6 +413,55 @@ public class SecureRecorderModule: Module {
     if let streamManager = decryptedStreamReaders.removeValue(forKey: readerId) {
       streamManager.close()
     }
+  }
+
+  /**
+   * Opens the live pcm absorber: activated on the running session's absorber
+   * directly, or on the next session's absorber when no capture is running.
+   * Idempotent.
+   */
+  private func startLivePcmStream() -> String {
+    if let existing = livePcmStreamId {
+      return existing
+    }
+    let streamId = UUID().uuidString
+    livePcmStreamId = streamId
+    currentSession?.livePcmAbsorber.activate()
+
+    return streamId
+  }
+
+  /**
+   * Pulls one queued live pcm item: a capture lot, a gap marker, an idle
+   * signal or the ended signal once the session finished and ended.
+   */
+  private func readLivePcmChunk(streamId: String) throws -> [String: Any] {
+    guard streamId == livePcmStreamId else {
+      throw SecureRecorderError.initializationFailed("Unknown live pcm stream: \(streamId)")
+    }
+    let absorber = currentSession?.livePcmAbsorber ?? endedLivePcmAbsorber
+    guard let item = absorber?.take() else {
+      return ["kind": (absorber?.isEnded() == true) ? "ended" : "idle"]
+    }
+    if item.isGap {
+      return ["kind": "gap", "startSample": item.startSample, "nbSamples": item.nbSamples]
+    }
+
+    return ["kind": "samples", "startSample": item.startSample, "data": item.data]
+  }
+
+  /**
+   * Closes the live pcm stream: the absorber stops queueing and its pending
+   * lots go.
+   */
+  private func stopLivePcmStream(streamId: String) {
+    guard streamId == livePcmStreamId else {
+      return
+    }
+    livePcmStreamId = nil
+    endedLivePcmAbsorber?.dispose()
+    endedLivePcmAbsorber = nil
+    currentSession?.livePcmAbsorber.deactivate()
   }
 
   /**

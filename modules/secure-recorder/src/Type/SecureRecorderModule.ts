@@ -1,4 +1,5 @@
 import type { DecryptedChunk } from './DecryptedChunk';
+import type { LivePcmChunk } from './LivePcmChunk';
 import type { RecordingStatus } from './RecordingStatus';
 
 /** What a completed stop hands back: the encrypted file and the audio duration
@@ -38,6 +39,9 @@ export interface NativeSecureRecorderModule {
     openDecryptedStream(encryptedPath: string): Promise<string>;
     readNextChunk(readerId: string): Promise<DecryptedChunk>;
     closeDecryptedStream(readerId: string): Promise<void>;
+    startLivePcmStream(): Promise<string>;
+    readLivePcmChunk(streamId: string): Promise<LivePcmChunk>;
+    stopLivePcmStream(streamId: string): Promise<void>;
     encryptFile(inputPath: string, outputPath: string, offsetBytes: number): Promise<string>;
     encryptBytes(data: Uint8Array, outputPath: string): Promise<string>;
     addListener<TEventPayload = unknown>(

@@ -64,6 +64,10 @@ export class AsrStep implements Step {
         return this.encounterRepository.existsTranscriptionOf(encounterId);
     }
 
+    public async getSeedCursor(_encounter: Encounter): Promise<number> {
+        return 0;
+    }
+
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
         return this.asrSegmentRepository.existsAtIndex(encounterId, cursor);
     }

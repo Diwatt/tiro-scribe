@@ -2,6 +2,7 @@ import type { EventSubscription } from 'expo-modules-core';
 import { DecryptedStreamReader } from './DecryptedStreamReader';
 import { ErrorCode } from './ErrorCode';
 import { ErrorNormalizer } from './ErrorNormalizer';
+import { LivePcmStreamReader } from './LivePcmStreamReader';
 import { PermissionManager } from './PermissionManager';
 import { RecorderState } from './RecorderState';
 import { type RecordedAudio, type RecordingStatus, SecureRecorderModule } from './SecureRecorderModule';
@@ -280,6 +281,16 @@ export class SecureRecorder {
      */
     public static async openDecryptedStream(encryptedPath: string): Promise<DecryptedStreamReader> {
         return DecryptedStreamReader.open(SecureRecorderModule, encryptedPath);
+    }
+
+    /** Opens the live pcm stream of the running (or next) recording and
+     * returns a pull reader over its plaintext lots: a consumer that never
+     * catches up only misses its own copy, the encrypted recording stays
+     * complete.
+     *
+     * DEV NOTE: the pipeline's live vad consumes this stream during captures. */
+    public static async openLivePcmStream(): Promise<LivePcmStreamReader> {
+        return LivePcmStreamReader.open(SecureRecorderModule);
     }
 
     /**

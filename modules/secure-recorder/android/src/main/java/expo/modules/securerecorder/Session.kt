@@ -52,6 +52,12 @@ internal class Session(
   internal var recordingJob: Job? = null
     private set
 
+  /** The live pcm absorber on this session's capture bytes: activated by the
+   * JS live pcm stream, fed by the Pipeline whether activated or not (the
+   * sample counter must stay aligned with the encrypted file from the very
+   * first capture sample). */
+  override val livePcmAbsorber = LivePcmAbsorber()
+
   override val recordingTimer = RecordingTimer()
 
   /**
@@ -78,6 +84,9 @@ internal class Session(
     if (outputFile.exists()) {
       outputFile.delete()
     }
+
+    // A fresh capture restarts the shared sample counter at zero (resume keeps it)
+    livePcmAbsorber.reset()
 
     // Initialize encryption stream
     encryptionStream = encryptionStreamFactory(secretKey, outputFile)
@@ -115,7 +124,8 @@ internal class Session(
       },
       onError = { message ->
         eventHandler.onError(message)
-      }
+      },
+      livePcmAbsorber = livePcmAbsorber
     )
 
     // Start recording coroutine
@@ -198,6 +208,9 @@ internal class Session(
       captureSource.stopRecording()
     }
 
+    // The pending lots stay readable for the consumer's final pull
+    livePcmAbsorber.markEnded()
+
     // The measured audio duration is the plaintext the stream actually wrote,
     // not the wall clock of the caller
     var measuredDurationMs = 0L
@@ -240,6 +253,8 @@ internal class Session(
 
       // Deactivate state
       recordingTimer.deactivate()
+
+      livePcmAbsorber.dispose()
     } catch (e: Exception) {
       // Ignore cleanup errors - best effort cleanup
       // State is still updated to prevent further operations

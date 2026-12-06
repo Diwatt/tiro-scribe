@@ -2,6 +2,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { AsrSegment } from '@/Entity/AsrSegment';
 import { CursorUnit } from '@/Entity/CursorUnit';
+import type { Encounter } from '@/Entity/Encounter';
 import { StepKey } from '@/Entity/StepKey';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
@@ -38,6 +39,10 @@ export class SegmentingStep implements Step {
 
     public async hasPersistedOutput(encounterId: string): Promise<boolean> {
         return this.asrSegmentRepository.existsAtIndex(encounterId, 0);
+    }
+
+    public async getSeedCursor(_encounter: Encounter): Promise<number> {
+        return 0;
     }
 
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
