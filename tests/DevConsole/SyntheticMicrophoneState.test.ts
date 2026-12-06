@@ -58,6 +58,7 @@ describe(SyntheticMicrophoneState, () => {
         expect(state.isArmed.get()).toBe(true);
         expect(state.armedSummary.get()).toBe('podcast_16k.wav · x1');
         expect(state.error.get()).toBeNull();
+        expect(state.isLoading.get()).toBe(false);
     });
 
     it('arms at ten times the real-time speed when acceleration is on', async () => {
@@ -92,5 +93,6 @@ describe(SyntheticMicrophoneState, () => {
         expect(state.isArmed.get()).toBe(false);
         expect(state.armedSummary.get()).toBeNull();
         expect(state.error.get()).toBeNull();
+        expect(state.isLoading.get()).toBe(false);
     });
 });

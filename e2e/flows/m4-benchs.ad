@@ -10,4 +10,4 @@ wait text "Start an encounter" 30000
 open com.tiroscribe.app tiro-scribe://dev-console
 wait text "Dev Console" 10000
 press 'role="radiobutton" label="Benchmark"'
-wait text "Speaker fbank parity" 10000
+wait text "Synthetic microphone" 10000
