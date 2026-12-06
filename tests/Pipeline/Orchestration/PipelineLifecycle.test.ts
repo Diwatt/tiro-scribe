@@ -22,6 +22,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRecorder } from '@/Service/EncounterRecorder';
 import { ActiveRecordingTracker } from '@/Pipeline';
+import type { LiveVadPass } from '@/Pipeline';
 import {
     AsrDecodeJournal,
     AsrStep,
@@ -448,6 +449,11 @@ describe('PipelineLifecycle', () => {
             () => capture,
             recordingStatus,
             lifecycle,
+            {
+                prepare: jest.fn(async (): Promise<void> => {}),
+                startFor: jest.fn(async (): Promise<void> => {}),
+                finish: jest.fn(async (): Promise<void> => {}),
+            } as unknown as LiveVadPass,
             makeLogger(),
         );
 

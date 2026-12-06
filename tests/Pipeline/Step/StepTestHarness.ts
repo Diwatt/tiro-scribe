@@ -4,6 +4,7 @@ import type { AsrEngine, AsrEngineSpec, AsrTranscriptionOptions } from '@/Infere
 import { AsrEngineIdentity, AsrTranscriptionReport, AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
 import type { Vad, VadConfig } from '@/InferenceModel/Vad';
 import { CursorUnit } from '@/Entity/CursorUnit';
+import type { Encounter } from '@/Entity/Encounter';
 import type { StepKey } from '@/Entity/StepKey';
 import type { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
 import type { ComputeTarget } from '@/Pipeline/Throttle/Data/ComputeTarget';
@@ -182,6 +183,10 @@ export class FakeStep implements Step {
 
     public async hasPersistedOutput(encounterId: string): Promise<boolean> {
         return this.hasProducedOutput(encounterId);
+    }
+
+    public async getSeedCursor(_encounter: Encounter): Promise<number> {
+        return 0;
     }
 
     /** One job advances the cursor by one; the worker checkpoints it. */

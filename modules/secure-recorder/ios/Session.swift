@@ -35,6 +35,12 @@ class Session {
   
   internal let recordingTimer = RecordingTimer()
   
+  /// The live pcm absorber on this session's capture bytes: activated by the
+  /// JS live pcm stream, fed by the Pipeline whether activated or not (the
+  /// sample counter must stay aligned with the encrypted file from the very
+  /// first capture sample).
+  internal let livePcmAbsorber = LivePcmAbsorber()
+  
   internal init(
     sessionId: String,
     outputFile: URL,
@@ -88,6 +94,9 @@ class Session {
       try FileManager.default.removeItem(at: outputFile)
     }
     
+    // A fresh capture restarts the shared sample counter at zero (resume keeps it)
+    livePcmAbsorber.reset()
+    
     // Initialize encryption stream
     encryptionStream = try encryptionStreamFactory(key, outputFile)
     try encryptionStream.initialize()
@@ -125,7 +134,8 @@ class Session {
       },
       onError: { [weak self] message in
         self?.eventHandler.onError(message: message)
-      }
+      },
+      livePcmAbsorber: livePcmAbsorber
     )
     
     guard let pipelineRef = pipeline else {
@@ -212,6 +222,9 @@ class Session {
       captureSource.stopRecording()
     }
 
+    // The pending lots stay readable for the consumer's final pull
+    livePcmAbsorber.markEnded()
+
     // The measured audio duration is the plaintext the stream actually wrote,
     // not the wall clock of the caller
     var measuredDurationMs = 0
@@ -249,6 +262,7 @@ class Session {
     recordingTimer.deactivate()
     captureSource = nil
     pipeline = nil
+    livePcmAbsorber.dispose()
   }
   
   /**

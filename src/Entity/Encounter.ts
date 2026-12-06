@@ -43,6 +43,11 @@ const EncounterSchema = defineEntity({
         isIncognito: p.boolean().default(false).index(),
         /** Imposed transcript language (BCP-47-ish tag); prefilled from the therapist default. */
         languageTag: p.string().default('fr'),
+        /** How far the live vad pass covered the recording during the capture (ms);
+            the vad queue item seeds from it and the offline pass replays only the rest.
+            Strictly nullable on purpose: a plain ADD COLUMN never rebuilds the populated
+            table (the M0 trap of 24/11), the applicative zero lives in the getter. */
+        liveVadCoveredMs: p.integer().nullable(),
         /** The patient the diarization attached this encounter to (null while no biocode matched or was extracted). */
         patientId: p.manyToOne(Patient).nullable().deleteRule('set null').mapToPk(),
         /** How the capture ended when the boot recovery took a crash-cut session over (null = clean stop). */
@@ -77,6 +82,7 @@ export class Encounter extends EncounterSchema.class {
         this.encryptedAudioPaths = data.encryptedAudioPaths ?? [];
         this.isIncognito = data.isIncognito ?? false;
         this.languageTag = data.languageTag ?? Encounter.DEFAULT_LANGUAGE_TAG;
+        this.liveVadCoveredMs = data.liveVadCoveredMs ?? 0;
         this.patientId = data.patientId ?? null;
         this.recoveryStatus = data.recoveryStatus ?? null;
         this.status = data.status ?? EncounterStatus.Recording;
@@ -125,6 +131,10 @@ export class Encounter extends EncounterSchema.class {
 
     public getLanguageTag(): string {
         return this.languageTag;
+    }
+
+    public getLiveVadCoveredMs(): number {
+        return this.liveVadCoveredMs ?? 0;
     }
 
     public getPatientId(): string | null {
@@ -177,6 +187,10 @@ export class Encounter extends EncounterSchema.class {
 
     public setLanguageTag(value: string): void {
         this.languageTag = value;
+    }
+
+    public setLiveVadCoveredMs(value: number): void {
+        this.liveVadCoveredMs = value;
     }
 
     public setPatientId(value: string | null): void {

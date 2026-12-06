@@ -79,6 +79,15 @@ class SecureRecorderModule(
   private val keyAlias = "secure_recorder_kek_v2"
   private val decryptedStreamReaders = ConcurrentHashMap<String, StreamDecryptionManager>()
 
+  /** The open live pcm stream, when the consumer opened one: opened before a
+   * capture it wires the next session's absorber, opened mid-capture it
+   * activates the running session's absorber directly. */
+  private var livePcmStreamId: String? = null
+
+  /** The absorber of the last ended session, kept readable so the consumer
+   * pulls its pending lots through after stop() cleared currentSession. */
+  private var endedLivePcmAbsorber: LivePcmAbsorber? = null
+
   override fun definition() = ModuleDefinition {
     Name("SecureRecorder")
 
@@ -148,6 +157,18 @@ class SecureRecorderModule(
       closeDecryptedStream(readerId)
     }
 
+    AsyncFunction("startLivePcmStream") {
+      startLivePcmStream()
+    }
+
+    AsyncFunction("readLivePcmChunk") { streamId: String ->
+      readLivePcmChunk(streamId)
+    }
+
+    AsyncFunction("stopLivePcmStream") { streamId: String ->
+      stopLivePcmStream(streamId)
+    }
+
     AsyncFunction("encryptFile") { inputPath: String, outputPath: String, offsetBytes: Int ->
       encryptFile(inputPath, outputPath, offsetBytes)
     }
@@ -170,6 +191,7 @@ class SecureRecorderModule(
   private fun cleanupSession() {
     currentSession?.cleanup()
     currentSession = null
+    endedLivePcmAbsorber = null
   }
 
   /**
@@ -226,6 +248,12 @@ class SecureRecorderModule(
       val filePath = session.start(keyAlias)
       currentSession = session
 
+      // A live pcm stream opened before the capture wires the fresh session's
+      // absorber
+      if (livePcmStreamId != null) {
+        session.livePcmAbsorber.activate()
+      }
+
       emitStatusChanged(RecorderState.RECORDING, sessionId, filePath)
 
       return filePath
@@ -245,6 +273,7 @@ class SecureRecorderModule(
     try {
       val recordedAudio = session.stop()
       currentSession = null
+      endedLivePcmAbsorber = session.livePcmAbsorber
 
       emitStatusChanged(RecorderState.STOPPED, sessionInfo.sessionId, recordedAudio.filePath, StopReason.USER_STOPPED)
 
@@ -370,6 +399,65 @@ class SecureRecorderModule(
    */
   private fun closeDecryptedStream(readerId: String) {
     decryptedStreamReaders.remove(readerId)?.close()
+  }
+
+  /**
+   * Opens the live pcm absorber: activated on the running session's absorber
+   * directly, or on the next session's absorber when no capture is running.
+   * Idempotent.
+   */
+  private fun startLivePcmStream(): String {
+    val existing = livePcmStreamId
+    if (existing != null) {
+      return existing
+    }
+    val streamId = UUID.randomUUID().toString()
+    livePcmStreamId = streamId
+    currentSession?.livePcmAbsorber?.activate()
+
+    return streamId
+  }
+
+  /**
+   * Pulls one queued live pcm item: a capture lot, a gap marker, an idle
+   * signal or the ended signal once the session finished and ended.
+   */
+  private fun readLivePcmChunk(streamId: String): Map<String, Any?> {
+    if (streamId != livePcmStreamId) {
+      throw IllegalStateException("Unknown live pcm stream: $streamId")
+    }
+    val absorber = currentSession?.livePcmAbsorber ?: endedLivePcmAbsorber
+    val item = absorber?.take()
+    if (item == null) {
+      return mapOf("kind" to if (absorber?.isEnded() == true) "ended" else "idle")
+    }
+    if (item.isGap) {
+      return mapOf(
+        "kind" to "gap",
+        "startSample" to item.startSample,
+        "nbSamples" to item.nbSamples,
+      )
+    }
+
+    return mapOf(
+      "kind" to "samples",
+      "startSample" to item.startSample,
+      "data" to item.data,
+    )
+  }
+
+  /**
+   * Closes the live pcm stream: the absorber stops queueing and its pending
+   * lots go.
+   */
+  private fun stopLivePcmStream(streamId: String) {
+    if (streamId != livePcmStreamId) {
+      return
+    }
+    livePcmStreamId = null
+    endedLivePcmAbsorber?.dispose()
+    endedLivePcmAbsorber = null
+    currentSession?.livePcmAbsorber?.deactivate()
   }
 
   /**

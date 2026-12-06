@@ -6,6 +6,8 @@ package expo.modules.securerecorder
 internal interface SessionInterface {
   val recordingTimer: RecordingTimerInterface
 
+  val livePcmAbsorber: LivePcmAbsorber
+
   fun start(keyAlias: String): String
 
   fun pause(): Session.RecordedAudio

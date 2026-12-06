@@ -1,4 +1,5 @@
 import type { DecryptedChunk } from './DecryptedChunk';
+import type { LivePcmChunk } from './LivePcmChunk';
 import type { RecordingStatus } from './RecordingStatus';
 import type { RecordedAudio } from './SecureRecorderModule';
 
@@ -19,6 +20,9 @@ export interface NativeRecorderModule {
     openDecryptedStream(encryptedPath: string): Promise<string>;
     readNextChunk(readerId: string): Promise<DecryptedChunk>;
     closeDecryptedStream(readerId: string): Promise<void>;
+    startLivePcmStream(): Promise<string>;
+    readLivePcmChunk(streamId: string): Promise<LivePcmChunk>;
+    stopLivePcmStream(streamId: string): Promise<void>;
     addListener<TEventPayload = unknown>(
         event: string,
         listener: (data: TEventPayload) => void,

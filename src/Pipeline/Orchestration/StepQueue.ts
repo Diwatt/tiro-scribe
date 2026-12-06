@@ -44,6 +44,13 @@ export class StepQueue {
                 step.cursorUnit,
                 this.profile.getModeOf(step.key),
             );
+            // What the live pass already covered and persisted: the item is born
+            // on the seed cursor and the step replays only the rest of the stream.
+            const seedCursor = await step.getSeedCursor(encounter);
+            if (seedCursor > 0) {
+                item.setProcessingOffset(seedCursor);
+                item.setModelVersion(step.modelVersion);
+            }
             // An already-transcribed encounter never re-runs its already-covered
             // steps: only an invalidation (which replaces the whole transcript)
             // replays them — pre-pipeline turns never mix with new ones.

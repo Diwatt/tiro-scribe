@@ -68,6 +68,10 @@ export class SpeakerAttributionStep implements Step {
         return transcription?.hasSpeakerAttribution() ?? false;
     }
 
+    public async getSeedCursor(_encounter: Encounter): Promise<number> {
+        return 0;
+    }
+
     /** One job per encounter: ready at cursor zero once the asr output
      * exists, and never again past it. */
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {

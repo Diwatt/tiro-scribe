@@ -26,7 +26,8 @@ internal class Pipeline(
   private val limiter: LimitRegistryInterface,
   private val recordingTimer: RecordingTimerInterface,
   private val onLimitReached: suspend (StopReason) -> Unit,
-  private val onError: (String) -> Unit
+  private val onError: (String) -> Unit,
+  private val livePcmAbsorber: LivePcmAbsorber? = null
 ) {
   internal suspend fun process() {
     val buffer = ByteArray(audioConfig.bufferSize)
@@ -55,6 +56,9 @@ internal class Pipeline(
         val bytesRead = captureSource.read(buffer, 0, buffer.size)
         if (bytesRead > 0) {
           val dataToWrite = buffer.copyOfRange(0, bytesRead)
+          // The absorber sees the plaintext before the sealed write and never
+          // blocks it: a lagging consumer only marks gaps on its own copy.
+          livePcmAbsorber?.absorb(dataToWrite)
           encryptionStream.write(dataToWrite)
         } else if (bytesRead < 0) {
           onError("AudioRecord read error: $bytesRead")

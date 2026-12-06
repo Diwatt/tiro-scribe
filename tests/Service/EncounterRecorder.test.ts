@@ -13,7 +13,7 @@ import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { NoActiveRecordingException, NoActiveTherapistException } from '@/Exception';
 import { ActiveRecordingTracker } from '@/Pipeline';
-import type { PipelineLifecycle } from '@/Pipeline';
+import type { LiveVadPass, PipelineLifecycle } from '@/Pipeline';
 import { EncounterRecorder } from '@/Service/EncounterRecorder';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
@@ -26,6 +26,14 @@ jest.mock('secure-recorder', () => ({
 }));
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+
+const makeLiveVadPass = (): LiveVadPass =>
+    ({
+        prepare: jest.fn(async (): Promise<void> => {}),
+        startFor: jest.fn(async (): Promise<void> => {}),
+        finish: jest.fn(async (): Promise<void> => {}),
+        isLivePassRunning: jest.fn((): boolean => false),
+    }) as unknown as LiveVadPass;
 
 const makeSecureRecorder = (): SecureRecorder =>
     ({
@@ -51,6 +59,7 @@ describe('EncounterRecorder', () => {
     let pipeline: PipelineLifecycle;
     let encounterRepository: EncounterRepository;
     let therapistRepository: TherapistRepository;
+    let liveVadPass: LiveVadPass;
 
     beforeEach(() => {
         secureRecorder = makeSecureRecorder();
@@ -58,12 +67,14 @@ describe('EncounterRecorder', () => {
         encounterRepository = makeEncounterRepository();
         therapistRepository = { findCurrent: jest.fn(async (): Promise<Therapist | null> => new Therapist({})) } as unknown as TherapistRepository;
         pipeline = { enqueueEncounter: jest.fn(async (): Promise<void> => undefined) } as unknown as PipelineLifecycle;
+        liveVadPass = makeLiveVadPass();
         recorder = new EncounterRecorder(
             encounterRepository,
             therapistRepository,
             () => secureRecorder,
             recordingStatus,
             pipeline,
+            liveVadPass,
             makeLogger(),
         );
     });
@@ -118,6 +129,7 @@ describe('EncounterRecorder', () => {
             () => secureRecorder,
             recordingStatus,
             pipeline,
+            liveVadPass,
             makeLogger(),
         );
         recordingStatus.onRecordingStopped(() => {

@@ -72,6 +72,12 @@ export class VadStep implements Step {
         return (await this.spokenPhraseRepository.count({ encounterId })) > 0;
     }
 
+    /** The live pass published its cursor on the encounter during the capture:
+     * the queue item is born there and the offline pass replays only the rest. */
+    public async getSeedCursor(encounter: Encounter): Promise<number> {
+        return encounter.getLiveVadCoveredMs();
+    }
+
     public async runJob(
         encounterId: string,
         cursor: number,

@@ -1,4 +1,5 @@
 import type { DecryptedChunk, NativeSecureRecorderModule, RecordingStatus, RecordedAudio } from './Type';
+import type { LivePcmChunk } from './Type/LivePcmChunk';
 
 export type { DecryptedChunk, RecordingStatus, RecordedAudio } from './Type';
 
@@ -92,6 +93,18 @@ class NativeSecureRecorder implements NativeSecureRecorderModule {
 
     public async closeDecryptedStream(readerId: string): Promise<void> {
         return this.getNativeModule().then((nativeModule) => nativeModule.closeDecryptedStream(readerId));
+    }
+
+    public async startLivePcmStream(): Promise<string> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.startLivePcmStream());
+    }
+
+    public async readLivePcmChunk(streamId: string): Promise<LivePcmChunk> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.readLivePcmChunk(streamId));
+    }
+
+    public async stopLivePcmStream(streamId: string): Promise<void> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.stopLivePcmStream(streamId));
     }
 
     public async encryptFile(inputPath: string, outputPath: string, offsetBytes = 0): Promise<string> {
