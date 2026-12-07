@@ -132,11 +132,11 @@ export class OnDeviceSpeechBenchState {
             this.failWith('run', error);
             throw error;
         } finally {
+            this.isLoading.set(false);
+            this.isRunning.set(false);
             for (const subscription of subscriptions) {
                 subscription.remove();
             }
-            this.isLoading.set(false);
-            this.isRunning.set(false);
         }
     }
 
