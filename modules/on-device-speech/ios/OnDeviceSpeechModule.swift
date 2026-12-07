@@ -1,0 +1,56 @@
+import ExpoModulesCore
+
+/**
+ * Expo module exposing the iOS 26 on-device speech transcriber for the offline
+ * STT bench (docs/LIVE_PIPELINE.md § 5).
+ *
+ * ISOMORPHIC: the module, the session, the event relay, the normalizer and the
+ * models are the line-for-line Android twins; only SpeechTranscriptionEngine
+ * and SpeechAssetInventory adapt the platform API.
+ */
+@available(iOS 26, *)
+public class OnDeviceSpeechModule: Module {
+  private var session: OnDeviceSpeechSession?
+
+  public func definition() -> ModuleDefinition {
+    Name("OnDeviceSpeech")
+    Events(
+      SpeechEventPublisher.PARTIAL_EVENT,
+      SpeechEventPublisher.STATEMENT_EVENT,
+      SpeechEventPublisher.ERROR_EVENT,
+      SpeechEventPublisher.END_EVENT
+    )
+
+    OnDestroy {
+      self.session?.stop()
+      self.session = nil
+    }
+
+    AsyncFunction("getAvailability") { (locale: String) in
+      return await SpeechAssetInventory().getAvailabilityOf(locale: locale).toMap()
+    }
+
+    AsyncFunction("requestLanguageAssets") { (locale: String) in
+      return try await SpeechAssetInventory().install(locale: locale).rawValue
+    }
+
+    AsyncFunction("startTranscription") { (filePath: String, locale: String, options: [String: Any]) in
+      if let running = self.session, running.isRunning {
+        throw SpeechException(message: "A transcription session is already running", code: .sessionBusy)
+      }
+      let created = OnDeviceSpeechSession(engine: SpeechTranscriptionEngine(), eventHandler: self.makePublisher())
+      self.session = created
+      try await created.start(filePath: filePath, locale: locale, options: TranscriptionOptions.of(payload: options))
+    }
+
+    AsyncFunction("stop") {
+      self.session?.stop()
+    }
+  }
+
+  private func makePublisher() -> SpeechEventPublisher {
+    return SpeechEventPublisher { [weak self] name, payload in
+      self?.sendEvent(name, payload)
+    }
+  }
+}
