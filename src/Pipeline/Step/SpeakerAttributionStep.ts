@@ -68,7 +68,7 @@ export class SpeakerAttributionStep implements Step {
         return transcription?.hasSpeakerAttribution() ?? false;
     }
 
-    public async getSeedCursor(_encounter: Encounter): Promise<number> {
+    public async getPersistedCursorOf(_encounter: Encounter): Promise<number> {
         return 0;
     }
 

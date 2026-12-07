@@ -64,7 +64,7 @@ export class AsrStep implements Step {
         return this.encounterRepository.existsTranscriptionOf(encounterId);
     }
 
-    public async getSeedCursor(_encounter: Encounter): Promise<number> {
+    public async getPersistedCursorOf(_encounter: Encounter): Promise<number> {
         return 0;
     }
 

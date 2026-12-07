@@ -135,21 +135,30 @@ export class PipelineWorker {
         return this.runReserved(reserved.step, reserved.encounter, reserved.item);
     }
 
-    /** Reserves the first candidate whose job is ready, and completes the ones
-     * whose upstream output is frozen (see completeItemWithoutJob); null when
-     * no candidate is actionable this pass. */
+    /** Reserves the first candidate whose job is ready, refreshes its seed
+     * cursor from the step contract before judging the readiness (the live
+     * pass publishes its cursor while the item already exists), and completes
+     * the ones whose upstream output is frozen (see completeItemWithoutJob);
+     * null when no candidate is actionable this pass. */
     private async reserveFirstReady(candidates: readonly QueueItem[]): Promise<ReservedJob | null> {
         for (const item of candidates) {
             const step = this.graph.getStep(item.getStep());
             if (step == null) {
                 continue; // queued step whose implementation is not in the graph yet
             }
-            if (!(await step.isJobReady(item.getEncounterId(), item.getProcessingOffset()))) {
-                await this.completeItemWithoutJob(step, item);
-                continue;
-            }
             const encounter = await this.encounterRepository.findOne({ uuid: item.getEncounterId() });
             if (encounter == null) {
+                continue;
+            }
+            // the live pass persists its output while the item already exists:
+            // the admission re-reads how far this step's persisted work goes
+            // and jumps the item there instead of replaying covered audio
+            const persistedCursor = await step.getPersistedCursorOf(encounter);
+            if (persistedCursor > item.getProcessingOffset()) {
+                item.setProcessingOffset(persistedCursor);
+            }
+            if (!(await step.isJobReady(item.getEncounterId(), item.getProcessingOffset()))) {
+                await this.completeItemWithoutJob(step, item);
                 continue;
             }
             item.reserve();

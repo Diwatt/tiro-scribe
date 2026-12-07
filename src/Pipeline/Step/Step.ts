@@ -32,10 +32,13 @@ export interface Step {
      * nothing, so a chain that produced nothing is rebuilt from the source of
      * truth while a fully produced one keeps its upstream output untouched. */
     hasPersistedOutput(encounterId: string): Promise<boolean>;
-    /** The cursor the step's queue item is created with at the enqueue: what
-     * the live pass already covered and persisted for the encounter (vad),
-     * zero when the step always starts from scratch. */
-    getSeedCursor(encounter: Encounter): Promise<number>;
+    /** How far this step's output is already persisted for the encounter, in
+     * the step's cursor unit: the worker starts the item there instead of
+     * replaying covered work (vad: the audio the live pass cut and persisted
+     * during the capture). Zero when nothing is persisted yet. Re-read at
+     * every admission - the live pass advances it while the queue item
+     * already exists. */
+    getPersistedCursorOf(encounter: Encounter): Promise<number>;
     /** Whether one job exists beyond the cursor, judged from the upstream
      * persisted state (per-job dependency: asr runs as soon as its segment row
      * exists, even while the upstream step item is still pending). */
