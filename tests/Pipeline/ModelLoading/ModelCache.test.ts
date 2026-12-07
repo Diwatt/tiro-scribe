@@ -2,9 +2,10 @@
  * ModelCache tests over the step capabilities list: a job loads EVERY
  * capability it declares (the speaker attribution holds vad and speaker_id
  * together), already loaded capabilities are never reloaded, the memory gate
- * judges the OS pressure reading (never the step's RAM estimate), and a
- * reservation protects every listed capability from unloading while an
- * unreserved one is unloaded first.
+ * judges the OS pressure reading (never the step's RAM estimate), and an
+ * owner-scoped reservation protects every listed capability from unloading
+ * while an unreserved one is unloaded first - one owner's release never
+ * lifts another owner's protection.
  */
 
 import { InsufficientMemoryException } from '@/Exception';
@@ -85,12 +86,12 @@ describe('ModelCache', () => {
         const cache = new ModelCache(loader);
 
         await cache.load(requirementsOf(['vad'], 64_000_000), quietMemory());
-        cache.reserve(['vad']);
+        cache.reserve('pipeline-worker', ['vad']);
         await expect(cache.load(requirementsOf(['asr'], 1_600_000_000), pressuredMemory())).rejects.toThrow(
             InsufficientMemoryException,
         );
 
-        const reserved = cache.reserve(['vad']);
+        const reserved = cache.reserve('pipeline-worker', ['vad']);
         expect(reserved.get<{ capability: string }>('vad').capability).toBe('vad');
         expect(loader.nbUnloadsPerCapability.get('vad')).toBeUndefined();
         expect(loader.nbLoadsPerCapability.get('vad')).toBe(1);
@@ -106,7 +107,7 @@ describe('ModelCache', () => {
         );
 
         expect(loader.nbUnloadsPerCapability.get('vad')).toBe(1);
-        expect(() => cache.reserve([]).get('vad')).toThrow('ReservedModels holds no vad model');
+        expect(() => cache.reserve('pipeline-worker', []).get('vad')).toThrow('ReservedModels holds no vad model');
 
         await cache.load(requirementsOf(['vad'], 64_000_000), quietMemory());
         expect(loader.nbLoadsPerCapability.get('vad')).toBe(2);
@@ -130,11 +131,41 @@ describe('ModelCache', () => {
         const cache = new ModelCache(loader);
 
         await cache.load(requirementsOf(['vad', 'asr'], 1_700_000_000), quietMemory());
-        cache.reserve(['vad']);
+        cache.reserve('pipeline-worker', ['vad']);
         await cache.freeExcept(['speaker_id']);
 
         expect(loader.nbUnloadsPerCapability.get('asr')).toBe(1);
         expect(loader.nbUnloadsPerCapability.get('vad')).toBeUndefined();
+    });
+
+    it('a finished worker job never evicts the model another owner keeps reserved', async () => {
+        const loader = new FakeLoader();
+        const cache = new ModelCache(loader);
+
+        await cache.load(requirementsOf(['vad'], 64_000_000), quietMemory());
+        cache.reserve('live-vad', ['vad']);
+        await cache.load(requirementsOf(['asr'], 1_600_000_000), quietMemory());
+        cache.reserve('pipeline-worker', ['asr']);
+        cache.releaseReservations('pipeline-worker');
+        await cache.freeExcept(['speaker_id']);
+
+        expect(loader.nbUnloadsPerCapability.get('vad')).toBeUndefined();
+        expect(cache.reserve('live-vad', ['vad']).get<{ capability: string }>('vad').capability).toBe('vad');
+        expect(loader.nbUnloadsPerCapability.get('asr')).toBe(1);
+    });
+
+    it('releasing one owner lifts only its own protection', async () => {
+        const loader = new FakeLoader();
+        const cache = new ModelCache(loader);
+
+        await cache.load(requirementsOf(['vad', 'asr'], 1_700_000_000), quietMemory());
+        cache.reserve('live-vad', ['vad']);
+        cache.reserve('pipeline-worker', ['asr']);
+        cache.releaseReservations('live-vad');
+        await cache.freeExcept(['asr']);
+
+        expect(loader.nbUnloadsPerCapability.get('vad')).toBe(1);
+        expect(loader.nbUnloadsPerCapability.get('asr')).toBeUndefined();
     });
 
     it('freeUnreserved unloads every unreserved model and keeps reserved instances', async () => {
@@ -142,7 +173,7 @@ describe('ModelCache', () => {
         const cache = new ModelCache(loader);
 
         await cache.load(requirementsOf(['vad', 'asr'], 1_700_000_000), quietMemory());
-        cache.reserve(['vad']);
+        cache.reserve('live-vad', ['vad']);
         await cache.freeUnreserved();
 
         expect(loader.nbUnloadsPerCapability.get('asr')).toBe(1);
