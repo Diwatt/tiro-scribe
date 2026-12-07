@@ -96,6 +96,20 @@ rien.
   déclenchée, zéro trou marqué, zéro retard d'écriture ;
 - coût : < 5 % CPU moyen pendant la capture [À MESURER].
 
+**[VÉRIFIÉ] 07/12, Pixel 10a** — chemin nominal et reprise :
+- capture propre de 106,53 s (fixture ×1, faux micro) : couverture VAD live **106 800 ms ≥ durée**,
+  **0 GAP**, item `vad` complété via `completeItemWithoutJob` (curseur 106 800) et **zéro job
+  `VadStep` offline** ; `segmenting → asr → speaker-attribution` enchaînent seuls ; thermique
+  `Nominal` (headroom 0,63 mesuré), **0 sonde cooling**, 0 retard d'écriture chiffrée.
+- reprise validée : capture interrompue par un overlay système (138,48 s) couverte à 63 % par
+  le live (GAP marqué sous l'overlay) → le curseur persisté à l'admission fait repartir l'offline
+  de 87 120 → 138 480 ms en **un seul job**, zéro doublon.
+- correction racine du seed en deux lots : `getPersistedCursorOf` relu à l'admission
+  (`PipelineWorker`) + écritures de statut **colonne-scopées** (`updateStatus`/`markRecovered`) —
+  l'upsert d'une instance stale clobberait le curseur live à chaque stop.
+- reste ouvert : équivalence **live / relecture < 5 ms par borne** (test d'équivalence),
+  suppression effective du pass `vad` du profil Défaut, verrou thermique sur 10 min, coût CPU.
+
 ---
 
 ## 5. Jalon J3 — STT natif 100 % on-device en live
