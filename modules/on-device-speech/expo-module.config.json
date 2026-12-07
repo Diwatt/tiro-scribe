@@ -1,0 +1,26 @@
+{
+    "platforms": [
+        "ios",
+        "android"
+    ],
+    "ios": {
+        "deploymentTarget": "26.0",
+        "supportsTablet": true,
+        "supportsPhone": true
+    },
+    "android": {
+        "minSdkVersion": 31,
+        "targetSdkVersion": 36,
+        "supportsTablet": true,
+        "supportsPhone": true,
+        "modules": [
+            "expo.modules.ondevicespeech.OnDeviceSpeechModule"
+        ]
+    },
+    "apple": {
+        "modules": [
+            "OnDeviceSpeechModule"
+        ],
+        "podspecPath": "OnDeviceSpeech.podspec"
+    }
+}

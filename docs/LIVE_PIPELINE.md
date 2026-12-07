@@ -120,13 +120,18 @@ compileSdk 37 / targetSdk 36**.
   on-device, modèles de langue téléchargeables depuis Apple, horodatage au mot [SOURCÉ :
   developer.apple.com/documentation/speechanalyzer]. Directement accessible : la cible de
   déploiement est déjà 26.0.
-- **Android API 31+** : `SpeechRecognizer.createOnDeviceSpeechRecognizer()` [SOURCÉ :
-  developer.android.com] — couvre 100 % du parc supporté (minSdk 31) ; requiert le service de
-  reconnaissance Google (GMS) ; **l'injection de source audio n'existe qu'à partir de l'API
-  33** : sur API 31–32 le STT natif ne peut capter que le micro réel — cohabitation avec le
-  micro tenu par `secure-recorder` à vérifier, sinon **repli Whisper seul acté sur API 31–32** ;
-  sur API 33+ la qualité française, la ponctuation et les timings dépendent du pack du device
-  [À TESTER sur Pixel 10a].
+- **Android API 31+** : `SpeechRecognizer.createOnDeviceSpeechRecognizer()` [VÉRIFIÉ sur le
+  SDK local : `android.speech.SpeechRecognizer`] — requiert le service de reconnaissance Google
+  (GMS) et le pack du langage. **L'injection de source audio n'existe qu'à partir de l'API 33**
+  (`EXTRA_AUDIO_SOURCE` + `_SAMPLING_RATE`/`_ENCODING`/`_CHANNEL_COUNT`, la session se termine
+  quand et seulement quand l'audio est fermé) : sur API 31–32 le STT natif ne peut capter que
+  le micro réel, en conflit avec `secure-recorder` → **repli Whisper seul acté**. Sur API 33+ :
+  `EXTRA_SEGMENTED_SESSION` + `EXTRA_ENABLE_FORMATTING` (quality/latency) ; **timings et
+  confidences mot-à-mot = API 34+** (`EXTRA_REQUEST_WORD_TIMING`/`EXTRA_REQUEST_WORD_CONFIDENCE`,
+  livrés par des `RecognitionPart` — la clé exacte du Bundle de résultats est journalisée en
+  debug par `modules/on-device-speech` et confirmée empiriquement sur le pack FR du Pixel 10a).
+  La qualité française, la ponctuation et les timings dépendent du pack du device
+  [À TESTER sur Pixel 10a — carte DevConsole `OnDeviceSpeechBenchCard`].
 - **Aucune référence STT natif dans le code aujourd'hui** [VÉRIFIÉ] : un module natif
   isomorphe (Kotlin + Swift, pattern `device-status` / `background-execution`) est à créer.
 

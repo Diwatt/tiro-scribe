@@ -1,0 +1,35 @@
+{
+    "name": "on-device-speech",
+    "version": "1.0.0",
+    "description": "Expo module exposing the OS on-device speech-to-text (Android on-device SpeechRecognizer, iOS 26 SpeechAnalyzer) for the offline STT bench",
+    "main": "src/index.ts",
+    "types": "src/index.ts",
+    "scripts": {
+        "build": "expo-module build",
+        "clean": "expo-module clean",
+        "typecheck": "tsc --noEmit",
+        "test:ts": "jest --passWithNoTests",
+        "test:android": "cd ../../android && ./gradlew :on-device-speech:testDebugUnitTest",
+        "test:ios": "cd ios && xcodebuild test -scheme OnDeviceSpeech-Package -destination 'platform=iOS Simulator,name=iPhone 17'"
+    },
+    "keywords": [
+        "react-native",
+        "expo",
+        "speech",
+        "on-device",
+        "stt"
+    ],
+    "author": "Tiro Scribe",
+    "license": "MIT",
+    "dependencies": {
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "expo-module-scripts": "^5.0.8",
+        "expo-modules-core": "~58.1.0"
+    },
+    "peerDependencies": {
+        "expo": "~58.0.0",
+        "react-native": "*"
+    }
+}
