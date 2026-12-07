@@ -109,6 +109,7 @@
     "lucide-react-native": "^0.575.0",
     "mathjs": "^15.3.0",
     "mel-spectrogram": "workspace:*",
+    "on-device-speech": "workspace:*",
     "react": "19.3.0",
     "react-hook-form": "^7.92.0",
     "react-native": "0.88.1",
@@ -166,7 +167,7 @@
     "storybook": "^10.6.5",
     "typescript": "^7.0.2"
   },
-  "packageManager": "pnpm@12.16.1",
+  "packageManager": "pnpm@12.26.0",
   "engines": {
     "node": ">=22.13.0"
   }

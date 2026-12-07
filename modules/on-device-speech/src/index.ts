@@ -1,0 +1,16 @@
+export { NativeModuleUnavailableException } from './NativeModuleUnavailableException';
+export type { NativeOnDeviceSpeechModule } from './NativeOnDeviceSpeech';
+export { NativeOnDeviceSpeech } from './NativeOnDeviceSpeech';
+export type { SpeechSubscription } from './OnDeviceSpeech';
+export { OnDeviceSpeech } from './OnDeviceSpeech';
+export { SpeechException } from './SpeechException';
+export { SpeechAssetStatus } from './Value/SpeechAssetStatus';
+export { SpeechAvailability } from './Value/SpeechAvailability';
+export { SpeechEngine } from './Value/SpeechEngine';
+export { SpeechErrorCode } from './Value/SpeechErrorCode';
+export { SpeechFailure } from './Value/SpeechFailure';
+export { SpeechHypothesis } from './Value/SpeechHypothesis';
+export { SpeechStatement } from './Value/SpeechStatement';
+export { SpeechWord } from './Value/SpeechWord';
+export type { TranscriptionOptionsPayload } from './Value/TranscriptionOptions';
+export { TranscriptionOptions } from './Value/TranscriptionOptions';

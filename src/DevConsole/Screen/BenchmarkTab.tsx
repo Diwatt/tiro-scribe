@@ -1,6 +1,7 @@
 import { observer } from '@legendapp/state/react';
 import React from 'react';
 import { Container } from '@/Core/Container';
+import { OnDeviceSpeechBenchState } from '../State/OnDeviceSpeechBenchState';
 import { SpeakerCalibrationState } from '../State/SpeakerCalibrationState';
 import { SpectrogramParityState } from '../State/SpectrogramParityState';
 import { SyntheticMicrophoneState } from '../State/SyntheticMicrophoneState';
@@ -8,6 +9,7 @@ import { TwoVoiceDiarizationState } from '../State/TwoVoiceDiarizationState';
 import { VadPitchSmokeState } from '../State/VadPitchSmokeState';
 import { WhisperFreeDecodeState } from '../State/WhisperFreeDecodeState';
 import { WhisperTeacherForcingState } from '../State/WhisperTeacherForcingState';
+import { OnDeviceSpeechBenchCard } from './OnDeviceSpeechBenchCard';
 import { SyntheticMicrophoneCard } from './SyntheticMicrophoneCard';
 import { SpeakerCalibrationCard } from './SpeakerCalibrationCard';
 import { SpectrogramParityCard } from './SpectrogramParityCard';
@@ -27,6 +29,7 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
     const whisperFreeDecode = Container.get(WhisperFreeDecodeState);
     const twoVoiceDiarization = Container.get(TwoVoiceDiarizationState);
     const syntheticMicrophone = Container.get(SyntheticMicrophoneState);
+    const onDeviceSpeech = Container.get(OnDeviceSpeechBenchState);
     const speakerCalibration = Container.get(SpeakerCalibrationState);
     const spectrogramParity = Container.get(SpectrogramParityState);
 
@@ -64,6 +67,37 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
                 }}
                 onDisarm={() => {
                     syntheticMicrophone.uninstall().catch(() => undefined);
+                }}
+            />
+
+            <OnDeviceSpeechBenchCard
+                wavFileName={onDeviceSpeech.wavFileName.get()}
+                locale={onDeviceSpeech.locale.get()}
+                isDictationEngine={onDeviceSpeech.isDictationEngine.get()}
+                isPacedRealTime={onDeviceSpeech.isPacedRealTime.get()}
+                isSegmentedSession={onDeviceSpeech.isSegmentedSession.get()}
+                isLoading={onDeviceSpeech.isLoading.get()}
+                isRunning={onDeviceSpeech.isRunning.get()}
+                latestHypothesis={onDeviceSpeech.latestHypothesis.get()}
+                availability={onDeviceSpeech.availability.get()}
+                report={onDeviceSpeech.report.get()}
+                error={onDeviceSpeech.error.get()}
+                onWavFileNameChange={(input) => onDeviceSpeech.setWavFileName(input)}
+                onLocaleChange={(input) => onDeviceSpeech.setLocale(input)}
+                onDictationEngineChange={(input) => onDeviceSpeech.setDictationEngine(input)}
+                onPacedRealTimeChange={(input) => onDeviceSpeech.setPacedRealTime(input)}
+                onSegmentedSessionChange={(input) => onDeviceSpeech.setSegmentedSession(input)}
+                onRefreshAvailability={() => {
+                    onDeviceSpeech.refreshAvailability().catch(() => undefined);
+                }}
+                onInstallAssets={() => {
+                    onDeviceSpeech.installAssets().catch(() => undefined);
+                }}
+                onRun={() => {
+                    onDeviceSpeech.run().catch(() => undefined);
+                }}
+                onStop={() => {
+                    onDeviceSpeech.stop().catch(() => undefined);
                 }}
             />
 
