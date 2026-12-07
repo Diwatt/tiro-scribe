@@ -24,6 +24,10 @@ import { WaitPlan } from './Data/WaitPlan';
 export class JobResourcePreparer {
     public static readonly MEMORY_RETRY_DELAY_MS = 5000;
 
+    /** The reservation owner of every job grant: its release never touches
+     * the reservations of the other owners (the live vad pass, notably). */
+    public static readonly RESERVATION_OWNER = 'pipeline-worker';
+
     public constructor(
         private readonly models: ModelCache,
         private readonly isAcceleratorAvailable: () => Promise<boolean>,
@@ -48,15 +52,16 @@ export class JobResourcePreparer {
         }
         // the reservation follows the load at once: nothing frees the models
         // between their load and the grant
-        const models = this.models.reserve(requirements.capabilities);
+        const models = this.models.reserve(JobResourcePreparer.RESERVATION_OWNER, requirements.capabilities);
         const target = await this.getTargetOfReserved(requirements);
 
         return JobAdmission.granted(target, models);
     }
 
-    /** Ends the reservation of a finished job: the cache may free again. */
+    /** Ends the worker reservation of a finished job: the other owners (the
+     * live vad pass) keep theirs. */
     public releaseReservations(): void {
-        this.models.releaseReservations();
+        this.models.releaseReservations(JobResourcePreparer.RESERVATION_OWNER);
     }
 
     /** The pass ended: every unreserved model returns its RAM to the OS. */
