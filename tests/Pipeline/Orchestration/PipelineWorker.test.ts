@@ -260,6 +260,64 @@ describe('PipelineWorker', () => {
         expect(await worker.processPending()).toBe(6);
     });
 
+    it('a vad item whose live seed covers the whole stream completes without a vad job, the chain follows', async () => {
+        const runJobSpy = jest.spyOn(VadStep.prototype, 'runJob');
+        // the live pass covered the whole capture and persisted its phrase card
+        encounter.setLiveVadCoveredMs(STREAM_DURATION_MS);
+        await orm.em.persist(SpokenPhrase.create(encounter.getUuid(), 0, 3200, VadStep.MODEL_VERSION));
+        await orm.em.persist(SpokenPhrase.create(encounter.getUuid(), 3520, STREAM_DURATION_MS, VadStep.MODEL_VERSION));
+        await orm.em.flush();
+        const { worker } = buildWorker();
+
+        await worker.processPending();
+
+        expect(runJobSpy).not.toHaveBeenCalled();
+        const vad = await itemOf(StepKey.Vad);
+        expect(vad.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(vad.getProcessingOffset()).toBe(STREAM_DURATION_MS);
+        expect((await itemOf(StepKey.Segmenting)).getStatus()).toBe(QueueItemStatus.Completed);
+        expect((await itemOf(StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+        expect((await persistedTurns()).length).toBeGreaterThan(0);
+        runJobSpy.mockRestore();
+    });
+
+    it('a vad item resumes exactly from the partial live seed, never from zero', async () => {
+        const seedMs = 3000;
+        const runJobSpy = jest.spyOn(VadStep.prototype, 'runJob');
+        encounter.setLiveVadCoveredMs(seedMs);
+        await orm.em.flush();
+        const { worker } = buildWorker();
+
+        await worker.processPending();
+
+        expect(runJobSpy).toHaveBeenCalledWith(
+            encounter.getUuid(),
+            seedMs,
+            expect.anything(),
+            expect.anything(),
+            expect.anything(),
+        );
+        const vad = await itemOf(StepKey.Vad);
+        expect(vad.getStatus()).toBe(QueueItemStatus.Completed);
+        expect(vad.getProcessingOffset()).toBe(STREAM_DURATION_MS);
+        expect((await itemOf(StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+        runJobSpy.mockRestore();
+    });
+
+    it('invalidating vad discards the live seed with the phrases: the replay starts from scratch', async () => {
+        encounter.setLiveVadCoveredMs(STREAM_DURATION_MS);
+        await orm.em.flush();
+
+        await new StepInvalidator(new StepGraph(buildRealSteps()), queueItemRepository).invalidateStep(
+            encounter.getUuid(),
+            StepKey.Vad,
+        );
+
+        const reloaded = await encounterRepository.findOne({ uuid: encounter.getUuid() });
+        expect(reloaded?.getLiveVadCoveredMs()).toBe(0);
+        expect((await itemOf(StepKey.Vad)).getProcessingOffset()).toBe(0);
+    });
+
     it('a missing model holds the job without consuming a retry, the model arriving later completes it', async () => {
         const loader = new FlakyAsrLoader();
         const clock = new ManualClock();
