@@ -20,7 +20,7 @@ internal class SpeechRecognitionIntent {
       putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
       putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, WavPcmFormat.CHANNEL_COUNT)
       if (options.segmentedSession) {
-        putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, true)
+        putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
       }
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         putExtra(RecognizerIntent.EXTRA_REQUEST_WORD_TIMING, true)

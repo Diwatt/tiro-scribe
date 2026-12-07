@@ -179,6 +179,24 @@ describe(OnDeviceSpeechBenchState, () => {
         await expect(state.run()).rejects.toMatchObject({ code: 'ENGINE_FAILED' });
 
         expect(state.error.get()).toContain('The engine failed');
+        expect(state.isLoading.get()).toBe(false);
+        expect(state.isRunning.get()).toBe(false);
+    });
+
+    it('unlocks the card when a subscription removal throws', async () => {
+        presentFiles.add(FIXTURE_URI);
+        const facade = new FakeOnDeviceSpeech();
+        facade.transcribe.mockRejectedValue(new SpeechException('The engine failed', SpeechErrorCode.EngineFailed));
+        facade.onStatement.mockResolvedValue({
+            remove: () => {
+                throw new Error('already removed');
+            },
+        });
+        const state = makeState(facade);
+
+        await expect(state.run()).rejects.toThrow('already removed');
+
+        expect(state.isLoading.get()).toBe(false);
         expect(state.isRunning.get()).toBe(false);
     });
 });
