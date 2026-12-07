@@ -185,7 +185,7 @@ export class FakeStep implements Step {
         return this.hasProducedOutput(encounterId);
     }
 
-    public async getSeedCursor(_encounter: Encounter): Promise<number> {
+    public async getPersistedCursorOf(_encounter: Encounter): Promise<number> {
         return 0;
     }
 

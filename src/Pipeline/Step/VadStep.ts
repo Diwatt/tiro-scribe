@@ -72,9 +72,9 @@ export class VadStep implements Step {
         return (await this.spokenPhraseRepository.count({ encounterId })) > 0;
     }
 
-    /** The live pass published its cursor on the encounter during the capture:
-     * the queue item is born there and the offline pass replays only the rest. */
-    public async getSeedCursor(encounter: Encounter): Promise<number> {
+    /** The audio the live pass already cut and persisted during the capture:
+     * the offline pass replays only what comes after it. */
+    public async getPersistedCursorOf(encounter: Encounter): Promise<number> {
         return encounter.getLiveVadCoveredMs();
     }
 
@@ -157,10 +157,12 @@ export class VadStep implements Step {
 
     /** The phrase map is rebuilt from the recording, the source of truth: an
      * invalidation replay releases the open cut, deletes the rows and
-     * replays the whole stream. */
+     * replays the whole stream. The live cursor is part of the persisted vad
+     * state: a stale seed must never make the replay skip the stream. */
     public async clearOutput(encounterId: string): Promise<void> {
         await this.releaseResources();
         await this.spokenPhraseRepository.deleteByEncounter(encounterId);
+        await this.encounterRepository.updateLiveVadCoveredMsById(encounterId, 0);
     }
 
     /** The cut belongs to one encounter: another encounter's job or a cut

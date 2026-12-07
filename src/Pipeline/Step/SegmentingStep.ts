@@ -41,7 +41,7 @@ export class SegmentingStep implements Step {
         return this.asrSegmentRepository.existsAtIndex(encounterId, 0);
     }
 
-    public async getSeedCursor(_encounter: Encounter): Promise<number> {
+    public async getPersistedCursorOf(_encounter: Encounter): Promise<number> {
         return 0;
     }
 

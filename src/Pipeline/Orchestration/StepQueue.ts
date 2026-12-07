@@ -44,11 +44,11 @@ export class StepQueue {
                 step.cursorUnit,
                 this.profile.getModeOf(step.key),
             );
-            // What the live pass already covered and persisted: the item is born
-            // on the seed cursor and the step replays only the rest of the stream.
-            const seedCursor = await step.getSeedCursor(encounter);
-            if (seedCursor > 0) {
-                item.setProcessingOffset(seedCursor);
+            // What this step already persisted for the encounter: the item is
+            // born on that cursor and the step replays only the rest of the stream.
+            const persistedCursor = await step.getPersistedCursorOf(encounter);
+            if (persistedCursor > 0) {
+                item.setProcessingOffset(persistedCursor);
                 item.setModelVersion(step.modelVersion);
             }
             // An already-transcribed encounter never re-runs its already-covered
