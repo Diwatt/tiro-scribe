@@ -20,8 +20,8 @@ import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
 const memoryUnknownState = (): DeviceState => ({ memory: null }) as unknown as DeviceState;
 
 describe('JobResourcePreparer', () => {
-    it('reserves every capability of the job demand, not only the first one', async () => {
-        const reserve = jest.fn((capabilities: readonly string[]): ReservedModels =>
+    it('reserves every capability of the job demand under the worker owner, not only the first one', async () => {
+        const reserve = jest.fn((_owner: string, capabilities: readonly string[]): ReservedModels =>
             ReservedModels.create(new Map(capabilities.map((capability) => [capability, { capability }]))),
         );
         const models = {
@@ -39,7 +39,7 @@ describe('JobResourcePreparer', () => {
         const answer = await preparer.prepare(requirements, memoryUnknownState());
 
         expect(answer.isGranted()).toBe(true);
-        expect(reserve).toHaveBeenCalledWith(['vad', 'speaker_id']);
+        expect(reserve).toHaveBeenCalledWith(JobResourcePreparer.RESERVATION_OWNER, ['vad', 'speaker_id']);
         expect(answer.getModels().get<{ capability: string }>('speaker_id').capability).toBe('speaker_id');
     });
 
@@ -159,6 +159,7 @@ describe('JobResourcePreparer', () => {
         await expect(preparer.prepare(requirements, memoryUnknownState())).rejects.toThrow('the accelerator probe crashed');
 
         expect(releaseReservations).toHaveBeenCalledTimes(1);
+        expect(releaseReservations).toHaveBeenCalledWith(JobResourcePreparer.RESERVATION_OWNER);
     });
 
     it('a memory wait carries the retry delay as its single wait plan', async () => {

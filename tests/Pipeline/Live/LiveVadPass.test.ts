@@ -73,7 +73,8 @@ const makePass = (probabilities: number[], vadOverride?: { run: jest.Mock }) => 
     const reader = new FakeReader();
     const modelCache = {
         load: jest.fn().mockResolvedValue(undefined),
-        reserve: jest.fn(() => ReservedModels.create(new Map([[Vad.CAPABILITY, vad]]))),
+        reserve: jest.fn((_owner: string) => ReservedModels.create(new Map([[Vad.CAPABILITY, vad]]))),
+        releaseReservations: jest.fn(),
     };
     const spokenPhraseRepository = { replacePhrasesStartingBetween: jest.fn().mockResolvedValue(undefined) };
     const encounterRepository = { updateLiveVadCoveredMsById: jest.fn().mockResolvedValue(undefined) };
@@ -115,6 +116,7 @@ describe('LiveVadPass', () => {
         expect(openSpy).not.toHaveBeenCalled();
         expect(spokenPhraseRepository.replacePhrasesStartingBetween).not.toHaveBeenCalled();
         expect(encounterRepository.updateLiveVadCoveredMsById).not.toHaveBeenCalled();
+        expect(modelCache.releaseReservations).toHaveBeenCalledWith(LiveVadPass.RESERVATION_OWNER);
     });
 
     it('should persist the phrases it closes and land the cursor on the covered audio of a clean capture', async () => {
@@ -123,7 +125,7 @@ describe('LiveVadPass', () => {
             ...new Array(100).fill(VOICED_PROBABILITY),
             ...new Array(3).fill(SILENT_PROBABILITY),
         ];
-        const { pass, reader, spokenPhraseRepository, encounterRepository } = makePass(probabilities);
+        const { pass, reader, modelCache, spokenPhraseRepository, encounterRepository } = makePass(probabilities);
         reader.enqueue({ kind: 'samples', startSample: 0, data: makeLot(123, 1000) });
         reader.enqueue({ kind: 'ended' });
         const openSpy = jest.spyOn(SecureRecorder, 'openLivePcmStream').mockResolvedValue(reader as unknown as LivePcmStreamReader);
@@ -132,6 +134,7 @@ describe('LiveVadPass', () => {
         await pass.finish();
 
         expect(openSpy).toHaveBeenCalledTimes(1);
+        expect(modelCache.reserve).toHaveBeenCalledWith(LiveVadPass.RESERVATION_OWNER, [Vad.CAPABILITY]);
         expect(spokenPhraseRepository.replacePhrasesStartingBetween).toHaveBeenCalledTimes(1);
         const persisted = spokenPhraseRepository.replacePhrasesStartingBetween.mock.calls[0];
         expect(persisted[0]).toBe(ENCOUNTER_ID);
@@ -139,6 +142,7 @@ describe('LiveVadPass', () => {
         expect(persisted[2]).toBe(123 * 32);
         expect(encounterRepository.updateLiveVadCoveredMsById).toHaveBeenCalledWith(ENCOUNTER_ID, 123 * 32);
         expect(reader.close).toHaveBeenCalledTimes(1);
+        expect(modelCache.releaseReservations).toHaveBeenCalledWith(LiveVadPass.RESERVATION_OWNER);
     });
 
     it('should freeze the cursor at the first gap while still cutting what follows', async () => {

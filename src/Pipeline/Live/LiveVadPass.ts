@@ -31,6 +31,10 @@ import { SystemClock } from '../SystemClock';
  * offline pass covers the whole stream.
  */
 export class LiveVadPass {
+    /** The reservation owner of the live capture: from prepare() to the final
+     * release, no worker job end can evict the vad model mid-recording. */
+    public static readonly RESERVATION_OWNER = 'live-vad';
+
     public static readonly VAD_REQUIREMENTS: StepRequirements = new StepRequirements({
         capabilities: [Vad.CAPABILITY],
         estimatedRamBytes: VadStep.ESTIMATED_RAM_BYTES,
@@ -73,7 +77,7 @@ export class LiveVadPass {
         }
         try {
             await this.modelCache.load(LiveVadPass.VAD_REQUIREMENTS, null);
-            this.reservedModels = this.modelCache.reserve([Vad.CAPABILITY]);
+            this.reservedModels = this.modelCache.reserve(LiveVadPass.RESERVATION_OWNER, [Vad.CAPABILITY]);
             const vad = this.reservedModels.get<Vad>(Vad.CAPABILITY);
             this.cutter = LiveRecordingCutter.open(vad, this.sampleConverter, this.cutterPolicy);
             this.reader = await SecureRecorder.openLivePcmStream();
@@ -198,6 +202,7 @@ export class LiveVadPass {
 
     private async releaseResources(): Promise<void> {
         this.isLive = false;
+        this.modelCache.releaseReservations(LiveVadPass.RESERVATION_OWNER);
         if (this.reader !== null) {
             try {
                 await this.reader.close();

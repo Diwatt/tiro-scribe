@@ -13,11 +13,14 @@ export type { ModelLoader };
  * first demand, hand out frozen reservations, free what the next grant does
  * not demand and everything unreserved once the queue goes idle - an 8 GB
  * phone never keeps a 1.5 GB ASR model resident through a diarization pass or
- * after the last job. The load gate reads the OS memory-pressure signal (the
- * low-memory killer margin on Android, the jetsam margin on iOS): a device
- * under pressure frees first and waits, a tight-but-quiet device loads. A
- * null (unknown) reading never blocks a load - the pressure flag is
- * calibrated on device.
+ * after the last job. Reservations are scoped by owner: a job grant reserves
+ * under the worker owner, the live vad pass under its own, and one owner's
+ * release never lifts another owner's protection (a finished job can never
+ * evict the model a running capture holds). The load gate reads the OS
+ * memory-pressure signal (the low-memory killer margin on Android, the jetsam
+ * margin on iOS): a device under pressure frees first and waits, a
+ * tight-but-quiet device loads. A null (unknown) reading never blocks a load
+ * - the pressure flag is calibrated on device.
  *
  * @throws InsufficientMemoryException when the OS reading reports memory
  * pressure - every unreserved model is freed first, the throttle waits for a
@@ -27,7 +30,7 @@ export type { ModelLoader };
  */
 export class ModelCache {
     private readonly loaded = new Map<string, unknown>();
-    private readonly reserved = new Set<string>();
+    private readonly reservationsByOwner = new Map<string, Set<string>>();
 
     public constructor(private readonly loader: ModelLoader) {}
 
@@ -48,13 +51,13 @@ export class ModelCache {
         }
     }
 
-    /** Unloads every loaded unreserved model the given demand does not list:
-     * the proactive half of the eviction - a step grant frees what the
-     * previous steps left resident instead of stacking (the ASR model leaves
-     * before the diarization pass starts). */
+    /** Unloads every loaded model no owner keeps reserved and the given
+     * demand does not list: the proactive half of the eviction - a step grant
+     * frees what the previous steps left resident instead of stacking (the
+     * ASR model leaves before the diarization pass starts). */
     public async freeExcept(capabilities: readonly string[]): Promise<void> {
         for (const [capability, model] of [...this.loaded.entries()]) {
-            if (this.reserved.has(capability) || capabilities.includes(capability)) {
+            if (this.isReservedOf(capability) || capabilities.includes(capability)) {
                 continue;
             }
             this.loaded.delete(capability);
@@ -68,19 +71,28 @@ export class ModelCache {
         await this.freeExcept([]);
     }
 
-    /** The frozen reservation of one grant: nothing it holds can be freed
-     * until releaseReservations. */
-    public reserve(capabilities: readonly string[]): ReservedModels {
-        for (const capability of capabilities) {
-            this.reserved.add(capability);
-        }
+    /** The frozen reservation of one owner: nothing it lists can be freed
+     * until this owner's releaseReservations. A fresh demand from the same
+     * owner replaces its previous reservation. */
+    public reserve(owner: string, capabilities: readonly string[]): ReservedModels {
+        this.reservationsByOwner.set(owner, new Set(capabilities));
 
         return ReservedModels.create(this.loaded);
     }
 
-    /** Ends the reservation: the store may free models again. */
-    public releaseReservations(): void {
-        this.reserved.clear();
+    /** Ends one owner's reservation: the other owners keep theirs. */
+    public releaseReservations(owner: string): void {
+        this.reservationsByOwner.delete(owner);
+    }
+
+    private isReservedOf(capability: string): boolean {
+        for (const reserved of this.reservationsByOwner.values()) {
+            if (reserved.has(capability)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
 
