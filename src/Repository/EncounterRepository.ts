@@ -24,12 +24,27 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
      */
     public async updateStatus(encounter: Encounter, status: EncounterStatus, durationMs?: number): Promise<void> {
         await this.ensureExists(encounter);
+        const updatedAt = dayjs.utc();
         encounter.setStatus(status);
         if (durationMs !== undefined) {
             encounter.setTotalDuration(durationMs);
         }
-        encounter.setUpdatedAt(dayjs.utc());
-        await this.persist(encounter);
+        encounter.setUpdatedAt(updatedAt);
+        // own columns only: the caller's instance predates the writes of other
+        // producers (the live vad cursor notably), a full-row upsert would
+        // overwrite them with its stale values
+        await this.runWrite((entityManager) =>
+            entityManager
+                .createQueryBuilder(Encounter)
+                .update({
+                    status,
+                    updatedAt,
+                    ...(durationMs === undefined ? {} : { totalDuration: durationMs }),
+                })
+                .where({ uuid: encounter.getUuid() })
+                .execute(),
+        );
+        this.getEntityManager().getUnitOfWork().unsetIdentity(encounter);
 
         this.logger.debug('[EncounterRepository] Encounter status updated', {
             encounterUuid: encounter.getUuid(),
@@ -48,11 +63,25 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         recovery: RecoveryStatus | null,
     ): Promise<void> {
         await this.ensureExists(encounter);
+        const updatedAt = dayjs.utc();
         encounter.setStatus(EncounterStatus.ToProcess);
         encounter.setTotalDuration(recordedDurationMs);
         encounter.setRecoveryStatus(recovery);
-        encounter.setUpdatedAt(dayjs.utc());
-        await this.persist(encounter);
+        encounter.setUpdatedAt(updatedAt);
+        // own columns only: the crashed capture's live vad cursor stays intact
+        await this.runWrite((entityManager) =>
+            entityManager
+                .createQueryBuilder(Encounter)
+                .update({
+                    status: EncounterStatus.ToProcess,
+                    totalDuration: recordedDurationMs,
+                    recoveryStatus: recovery,
+                    updatedAt,
+                })
+                .where({ uuid: encounter.getUuid() })
+                .execute(),
+        );
+        this.getEntityManager().getUnitOfWork().unsetIdentity(encounter);
 
         this.logger.debug('[EncounterRepository] recovered encounter marked', {
             encounterUuid: encounter.getUuid(),

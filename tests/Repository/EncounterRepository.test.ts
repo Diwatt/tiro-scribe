@@ -216,6 +216,41 @@ describe('EncounterRepository markRecovered', () => {
     });
 });
 
+describe('EncounterRepository scoped status writes', () => {
+    test('updateStatus never clobbers the live vad cursor another producer wrote', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+        const encounter = makeEncounter(therapistUuid, { encryptedAudioPaths: ['/audio/live.dat'] });
+        await repository.persist(encounter);
+        // the live pass persists its cursor while the recorder still holds its
+        // creation-time instance
+        await repository.updateLiveVadCoveredMsById(encounter.getUuid(), 139_920);
+
+        await repository.updateStatus(encounter, EncounterStatus.ToProcess, 139_920);
+
+        const reloaded = await repository.findOne({ uuid: encounter.getUuid() });
+        expect(reloaded?.getStatus()).toBe(EncounterStatus.ToProcess);
+        expect(reloaded?.getTotalDuration()).toBe(139_920);
+        expect(reloaded?.getLiveVadCoveredMs()).toBe(139_920);
+        await close();
+    });
+
+    test('markRecovered never clobbers the live vad cursor a crashed capture wrote', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+        const encounter = makeEncounter(therapistUuid, { encryptedAudioPaths: ['/audio/crash-live.dat'] });
+        await repository.persist(encounter);
+        await repository.updateLiveVadCoveredMsById(encounter.getUuid(), 64_680);
+
+        await repository.markRecovered(encounter, 64_680, RecoveryStatus.Interrupted);
+
+        const reloaded = await repository.findOne({ uuid: encounter.getUuid() });
+        expect(reloaded?.getStatus()).toBe(EncounterStatus.ToProcess);
+        expect(reloaded?.getTotalDuration()).toBe(64_680);
+        expect(reloaded?.getRecoveryStatus()).toBe(RecoveryStatus.Interrupted);
+        expect(reloaded?.getLiveVadCoveredMs()).toBe(64_680);
+        await close();
+    });
+});
+
 describe('EncounterRepository findRecent', () => {
     test('returns the newest encounters first, up to the limit', async () => {
         const { repository, therapistUuid, close } = await makeRepository();
