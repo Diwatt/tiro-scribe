@@ -13,6 +13,7 @@ export class SpeechAvailability {
         status: SpeechAvailability.STATUS_SCHEMA,
         installedLanguages: z.array(z.string()),
         pendingLanguages: z.array(z.string()),
+        supportedLanguages: z.array(z.string()),
     });
 
     public constructor(
@@ -20,6 +21,7 @@ export class SpeechAvailability {
         public readonly status: SpeechAssetStatus,
         public readonly installedLanguages: readonly string[],
         public readonly pendingLanguages: readonly string[],
+        public readonly supportedLanguages: readonly string[],
     ) {}
 
     /** @throws {ZodError} When the native payload leaves the contract. */
@@ -31,6 +33,7 @@ export class SpeechAvailability {
             native.status,
             native.installedLanguages,
             native.pendingLanguages,
+            native.supportedLanguages,
         );
     }
 
@@ -38,5 +41,11 @@ export class SpeechAvailability {
         const language = locale.split('-')[0].toLowerCase();
 
         return this.installedLanguages.some((installed) => installed.toLowerCase().startsWith(language));
+    }
+
+    public hasLocaleSupported(locale: string): boolean {
+        const language = locale.split('-')[0].toLowerCase();
+
+        return this.supportedLanguages.some((supported) => supported.toLowerCase().startsWith(language));
     }
 }

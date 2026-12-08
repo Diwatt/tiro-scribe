@@ -80,7 +80,7 @@ const makeLogger = (): { debug: jest.Mock; info: jest.Mock; error: jest.Mock } =
 class FakeOnDeviceSpeech {
     public readonly getAvailability = jest
         .fn()
-        .mockResolvedValue(new SpeechAvailability(true, SpeechAssetStatus.Installed, ['fr-FR'], []));
+        .mockResolvedValue(new SpeechAvailability(true, SpeechAssetStatus.Installed, ['fr-FR'], [], ['fr-FR']));
     public readonly onPartial = jest.fn().mockResolvedValue({ remove: jest.fn() });
     public readonly onStatement = jest.fn().mockResolvedValue({ remove: jest.fn() });
     public readonly requestLanguageAssets = jest.fn().mockResolvedValue(SpeechAssetStatus.Installed);
@@ -125,7 +125,7 @@ describe(OnDeviceSpeechBenchState, () => {
     it('refuses to run when the language pack is not installed', async () => {
         presentFiles.add(FIXTURE_URI);
         const facade = new FakeOnDeviceSpeech();
-        facade.getAvailability.mockResolvedValue(new SpeechAvailability(true, SpeechAssetStatus.Supported, [], []));
+        facade.getAvailability.mockResolvedValue(new SpeechAvailability(true, SpeechAssetStatus.Supported, [], [], ['fr-FR']));
         const state = makeState(facade);
 
         await expect(state.run()).rejects.toMatchObject({ code: 'ASSET_NOT_INSTALLED' });

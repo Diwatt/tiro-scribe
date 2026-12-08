@@ -10,6 +10,22 @@ internal final class SpeechPcmWriter {
 
   private var writeTask: Task<Void, Never>?
 
+  /** Reads at most one chunk, bounded on what the file still holds: asking
+   * for frames past its length raises kAudioFileEndOfFileError. */
+  internal func readChunkOf(file: AVAudioFile, at readFramePosition: AVAudioFramePosition) throws -> AVAudioPCMBuffer? {
+    guard let chunk = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: Self.chunkFrames) else {
+      throw SpeechException(message: "The audio file could not be read", code: .unsupportedFile)
+    }
+    let nbPendingFrames = file.length - readFramePosition
+    let nbFramesToRead = AVAudioFrameCount(min(AVAudioFramePosition(Self.chunkFrames), nbPendingFrames))
+    try file.read(into: chunk, frameCount: nbFramesToRead)
+    if chunk.frameLength == 0 {
+      return nil
+    }
+
+    return chunk
+  }
+
   internal func start(
     file: AVAudioFile,
     format: AVAudioFormat,
@@ -30,47 +46,69 @@ internal final class SpeechPcmWriter {
     writeTask = nil
   }
 
+  private func convertChunkOf(
+    _ chunk: AVAudioPCMBuffer,
+    with converter: AVAudioConverter,
+    into format: AVAudioFormat,
+    conversionRatio: Double
+  ) throws -> AVAudioPCMBuffer? {
+    let capacity = AVAudioFrameCount(Double(chunk.frameLength) * conversionRatio) + 64
+    guard let converted = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else {
+      throw SpeechException(message: "The on-device engine exposes no compatible audio format", code: .unsupportedDevice)
+    }
+    var conversionError: NSError?
+    var isSupplied = false
+    // a partial output (status .inputRanDry) still carries the frames to feed
+    _ = converter.convert(to: converted, error: &conversionError) { _, outStatus in
+      if isSupplied {
+        outStatus.pointee = .noDataNow
+
+        return nil
+      }
+      isSupplied = true
+      outStatus.pointee = .haveData
+
+      return chunk
+    }
+    if let conversionError {
+      throw conversionError
+    }
+    guard converted.frameLength > 0 else {
+      return nil
+    }
+
+    return converted
+  }
+
+  /** @throws {SpeechException} UNSUPPORTED_DEVICE when the file and the
+   * analyzer share no conversion path. */
+  private func createConverterOf(file: AVAudioFile, intoFormat format: AVAudioFormat) throws -> AVAudioConverter {
+    guard let converter = AVAudioConverter(from: file.processingFormat, to: format) else {
+      throw SpeechException(message: "The on-device engine exposes no compatible audio format", code: .unsupportedDevice)
+    }
+
+    return converter
+  }
+
   private func writePcm(
     file: AVAudioFile,
     intoFormat format: AVAudioFormat,
     target: AsyncStream<AnalyzerInput>.Continuation
   ) throws {
-    guard let converter = AVAudioConverter(from: file.processingFormat, to: format) else {
-      throw SpeechException(message: "The on-device engine exposes no compatible audio format", code: .unsupportedDevice)
-    }
-    let ratio = format.sampleRate / file.processingFormat.sampleRate
     defer { target.finish() }
-    while true {
-      guard let chunk = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: Self.chunkFrames) else {
-        throw SpeechException(message: "The audio file could not be read", code: .unsupportedFile)
-      }
-      try file.read(into: chunk)
-      if chunk.frameLength == 0 {
+    let converter = try createConverterOf(file: file, intoFormat: format)
+    let conversionRatio = format.sampleRate / file.processingFormat.sampleRate
+    let nbTotalFrames = file.length
+    var readFramePosition: AVAudioFramePosition = 0
+    while readFramePosition < nbTotalFrames {
+      guard let chunk = try readChunkOf(file: file, at: readFramePosition) else {
         return
       }
-      let capacity = AVAudioFrameCount(Double(chunk.frameLength) * ratio) + 64
-      guard let converted = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else {
-        throw SpeechException(message: "The on-device engine exposes no compatible audio format", code: .unsupportedDevice)
+      readFramePosition += AVAudioFramePosition(chunk.frameLength)
+      guard let converted = try convertChunkOf(chunk, with: converter, into: format, conversionRatio: conversionRatio) else {
+        continue
       }
-      var conversionError: NSError?
-      var supplied = false
-      let status = converter.convert(to: converted, error: &conversionError) { _, outStatus in
-        if supplied {
-          outStatus.pointee = .noDataNow
-
-          return nil
-        }
-        supplied = true
-        outStatus.pointee = .haveData
-
-        return chunk
-      }
-      if let conversionError {
-        throw conversionError
-      }
-      if status == .haveData && converted.frameLength > 0 {
-        target.yield(AnalyzerInput(buffer: converted))
-      }
+      target.yield(AnalyzerInput(buffer: converted))
     }
   }
 }

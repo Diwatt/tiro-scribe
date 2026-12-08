@@ -3,6 +3,7 @@ import { SpeechException } from './SpeechException';
 import type { SpeechAssetStatus } from './Value/SpeechAssetStatus';
 import { SpeechAvailability } from './Value/SpeechAvailability';
 import { SpeechErrorCode } from './Value/SpeechErrorCode';
+import { SpeechEngine } from './Value/SpeechEngine';
 import { SpeechFailure } from './Value/SpeechFailure';
 import { SpeechHypothesis } from './Value/SpeechHypothesis';
 import { SpeechStatement } from './Value/SpeechStatement';
@@ -20,8 +21,11 @@ export class OnDeviceSpeech {
 
     public constructor(private readonly nativeModule: NativeOnDeviceSpeech = new NativeOnDeviceSpeech()) {}
 
-    public async getAvailability(locale: string): Promise<SpeechAvailability> {
-        return SpeechAvailability.fromNative(await this.nativeModule.getAvailability(locale));
+    public async getAvailability(
+        locale: string,
+        engine: SpeechEngine = SpeechEngine.SpeechTranscriber,
+    ): Promise<SpeechAvailability> {
+        return SpeechAvailability.fromNative(await this.nativeModule.getAvailability(locale, engine));
     }
 
     public async onPartial(listener: (text: string) => void): Promise<SpeechSubscription> {
@@ -36,8 +40,11 @@ export class OnDeviceSpeech {
         });
     }
 
-    public async requestLanguageAssets(locale: string): Promise<SpeechAssetStatus> {
-        return SpeechAvailability.STATUS_SCHEMA.parse(await this.nativeModule.requestLanguageAssets(locale));
+    public async requestLanguageAssets(
+        locale: string,
+        engine: SpeechEngine = SpeechEngine.SpeechTranscriber,
+    ): Promise<SpeechAssetStatus> {
+        return SpeechAvailability.STATUS_SCHEMA.parse(await this.nativeModule.requestLanguageAssets(locale, engine));
     }
 
     /** Ends the current run: the pending transcribe resolves on the native end.
