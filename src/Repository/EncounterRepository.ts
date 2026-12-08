@@ -131,7 +131,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         Ask BEFORE changeLanguage — the answer reads the current language tag. */
     public async isRetranscriptionNeeded(encounter: Encounter, languageTag: string): Promise<boolean> {
         await this.ensureExists(encounter);
-        const isTranscribed = (await this.findTranscriptionOf(encounter)) !== null;
+        const isTranscribed = (await this.findTranscription(encounter)) !== null;
 
         return isTranscribed && encounter.getLanguageTag() !== languageTag;
     }
@@ -224,13 +224,13 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     }
 
     /** The transcription of the aggregate, or null when never transcribed. */
-    public async findTranscriptionOf(encounter: Encounter): Promise<Transcription | null> {
+    public async findTranscription(encounter: Encounter): Promise<Transcription | null> {
         return this.transcriptionRepository.findOne({ encounterId: encounter.uuid });
     }
 
     /** Deletes the transcription row of the encounter: an invalidation replay
      * starts from an empty row, so stale turns never survive a model change. */
-    public async deleteTranscriptionOf(encounterId: string): Promise<void> {
+    public async deleteTranscription(encounterId: string): Promise<void> {
         await this.runWrite((entityManager) =>
             entityManager.nativeDelete('Transcription' as unknown as EntityName<Transcription>, { encounterId }),
         );
@@ -271,7 +271,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     }
 
     /** Whether a transcription row exists for the encounter. */
-    public async existsTranscriptionOf(encounterId: string): Promise<boolean> {
+    public async existsTranscription(encounterId: string): Promise<boolean> {
         return (await this.transcriptionRepository.findOne({ encounterId })) !== null;
     }
 
@@ -295,7 +295,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
 
     /** Every turn back to unattributed, text and bounds untouched: the speaker
      * attribution's clearOutput. No transcription row is a silent no-op. */
-    public async resetSpeakerAttributionOf(encounterId: string): Promise<void> {
+    public async resetSpeakerAttribution(encounterId: string): Promise<void> {
         await this.runWrite(async (entityManager) => {
             const row = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
                 encounterId,

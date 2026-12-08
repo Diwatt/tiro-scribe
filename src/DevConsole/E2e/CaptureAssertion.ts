@@ -53,7 +53,7 @@ export class CaptureAssertion {
     }
 
     private assertByteCount(): AssertionResult {
-        const nbCapturedBytes = CaptureAssertion.nbBytesOf(this.capturedChunks);
+        const nbCapturedBytes = CaptureAssertion.getNbBytesOf(this.capturedChunks);
         const isTruncated = nbCapturedBytes !== this.expectedData.length;
 
         return new AssertionResult(
@@ -66,17 +66,17 @@ export class CaptureAssertion {
     }
 
     private assertSha256(): AssertionResult {
-        const expectedSha256 = CaptureAssertion.sha256Of([this.expectedData]);
-        const capturedSha256 = CaptureAssertion.sha256Of(this.capturedChunks);
+        const expectedSha256 = CaptureAssertion.getSha256Of([this.expectedData]);
+        const capturedSha256 = CaptureAssertion.getSha256Of(this.capturedChunks);
 
         return new AssertionResult('captureSha256', expectedSha256 === capturedSha256, `wav ${expectedSha256}, captured ${capturedSha256}`);
     }
 
-    private static nbBytesOf(chunks: readonly Uint8Array[]): number {
+    private static getNbBytesOf(chunks: readonly Uint8Array[]): number {
         return chunks.reduce((nbBytes, chunk) => nbBytes + chunk.length, 0);
     }
 
-    private static sha256Of(chunks: readonly Uint8Array[]): string {
+    private static getSha256Of(chunks: readonly Uint8Array[]): string {
         const hash = QuickCrypto.createHash('sha256');
         for (const chunk of chunks) {
             hash.update(Buffer.from(chunk));

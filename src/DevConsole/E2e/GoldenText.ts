@@ -28,7 +28,7 @@ export class GoldenText {
 
     /** @throws {ZodError} When the JSON does not match the schema. */
     public static parse(json: string): GoldenText {
-        return new GoldenText(GoldenText.SCHEMA.parse(JSON.parse(json)), GoldenText.sha256Of(json));
+        return new GoldenText(GoldenText.SCHEMA.parse(JSON.parse(json)), GoldenText.getSha256Of(json));
     }
 
     /** Identity of the platform text golden the run compared against: the verdict
@@ -50,7 +50,7 @@ export class GoldenText {
         return GoldenText.parse(await file.text());
     }
 
-    private static sha256Of(json: string): string {
+    private static getSha256Of(json: string): string {
         const hash = QuickCrypto.createHash('sha256');
         hash.update(Buffer.from(json, 'utf8'));
 

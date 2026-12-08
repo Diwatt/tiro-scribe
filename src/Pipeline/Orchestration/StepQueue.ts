@@ -5,8 +5,8 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import type { Transcription } from '@/Entity/Transcription';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { ProcessingProfile } from './ProcessingProfile';
 import { StepGraph } from './StepGraph';
+import { ProcessingProfile } from './Value/ProcessingProfile';
 
 /**
  * StepQueue - creates the QueueItem of every registered step for an
@@ -28,7 +28,7 @@ export class StepQueue {
     ) {}
 
     public async ensureQueueForEncounter(encounter: Encounter): Promise<void> {
-        const existingTranscription = await this.encounterRepository.findTranscriptionOf(encounter);
+        const existingTranscription = await this.encounterRepository.findTranscription(encounter);
         const transcriptionStamp =
             existingTranscription == null ? null : StepQueue.getModelStampOf(existingTranscription);
 

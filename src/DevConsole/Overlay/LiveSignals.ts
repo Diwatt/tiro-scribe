@@ -1,4 +1,4 @@
-import type { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
+import type { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 
 /**
  * LiveSignals - what the phone's push sources know right now: the battery

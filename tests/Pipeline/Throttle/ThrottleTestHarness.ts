@@ -1,8 +1,8 @@
-import { DeviceMemory } from '@/Pipeline/DeviceState/DeviceMemory';
-import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
+import { DeviceMemory } from '@/Pipeline/DeviceState/Value/DeviceMemory';
+import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
 import type { DeviceStateReader } from '@/Pipeline/DeviceState/DeviceStateReader';
 import type { Clock } from '@/Pipeline/Clock';
-import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
+import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { ThermalStatusMapper } from '@/Pipeline/DeviceState/ThermalStatusMapper';
 
 /**

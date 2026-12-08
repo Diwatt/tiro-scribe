@@ -6,7 +6,7 @@ jest.mock('@/Core/Container', () => ({
 }));
 
 import { AppLogger } from '@/Core/AppLogger';
-import { TimeRange } from '@/DevConsole/Data/TimeRange';
+import { TimeRange } from '@/DevConsole/Value/TimeRange';
 import { AudioFileDecoder } from '@/DevConsole/Ingest/AudioFileDecoder';
 
 const createLogger = (): AppLogger =>

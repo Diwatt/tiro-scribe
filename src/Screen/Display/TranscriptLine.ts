@@ -7,14 +7,14 @@ import { TurnTiming } from './TurnTiming';
  * keys the rendered list across refreshes. isUncertain marks a turn whose
  * speaker or whose own words read doubtful on the display thresholds. */
 export class TranscriptLine {
-    private constructor(
+    public constructor(
         public readonly id: string,
         public readonly speaker: Speaker,
         public readonly speakerLabel: string,
         public readonly segments: readonly TranscriptSegment[],
         public readonly time: string,
-        public readonly timing: TurnTiming,
-        public readonly isUncertain: boolean,
+        public readonly timing = TurnTiming.NONE,
+        public readonly isUncertain = false,
     ) {}
 
     public get text(): string {
@@ -42,18 +42,6 @@ export class TranscriptLine {
             timing,
             isUncertain,
         );
-    }
-
-    public static createSegmented(
-        id: string,
-        speaker: Speaker,
-        speakerLabel: string,
-        segments: readonly TranscriptSegment[],
-        time: string,
-        timing = TurnTiming.NONE,
-        isUncertain = false,
-    ): TranscriptLine {
-        return new TranscriptLine(id, speaker, speakerLabel, segments, time, timing, isUncertain);
     }
 
     public static isFirstOfGroup(lines: readonly TranscriptLine[], index: number): boolean {

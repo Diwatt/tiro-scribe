@@ -6,7 +6,7 @@ export class SegmentText {
     ) {}
 
     /** The complete transcript, one labeled line per segment, for the run verdict. */
-    public static fullTranscriptOf(segments: readonly SegmentText[]): string {
+    public static getFullTranscriptOf(segments: readonly SegmentText[]): string {
         return segments.map((segment) => `s${segment.segmentNumber}: ${segment.text}`).join('\n');
     }
 }

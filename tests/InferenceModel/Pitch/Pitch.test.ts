@@ -2,7 +2,7 @@ import { ExecuTorchProgram, ExecuTorchRunInput, ExecuTorchRuntime } from '@/Infe
 import { Pitch } from '@/InferenceModel/Pitch/Pitch';
 import { InferenceModelDownloaderException, PitchException } from '@/Exception';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { ModelArtifact } from '@/InferenceModel/Installation/ModelArtifact';
+import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { File } from 'expo-file-system';
 

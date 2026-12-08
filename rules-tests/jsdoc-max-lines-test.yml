@@ -1,0 +1,8 @@
+id: jsdoc-max-lines
+valid:
+  - "/** One line. */\nclass Pace {}"
+  - "/**\n * Pace - the cadence of the duty cycle.\n * Two lines are fine.\n */\nclass Pace {}"
+  - "class Pace {\n    /** One short line. */\n    public getLevel(): number { return 0; }\n}"
+invalid:
+  - "/**\n * 1\n * 2\n * 3\n * 4\n * 5\n * 6\n */\nclass Pace {}"
+  - "class Pace {\n    /**\n     * 1\n     * 2\n     * 3\n     */\n    public getLevel(): number { return 0; }\n}"

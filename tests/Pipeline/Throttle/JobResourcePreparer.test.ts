@@ -10,12 +10,13 @@ import { Container } from '@/Core/Container';
 import { InsufficientMemoryException } from '@/Exception';
 import { SystemClock } from '@/Pipeline/SystemClock';
 import { JobResourcePreparer } from '@/Pipeline/Throttle/JobResourcePreparer';
-import { StepRequirements } from '@/Pipeline/Throttle/Data/StepRequirements';
-import { WaitReason } from '@/Pipeline/Throttle/Data/JobAdmission';
-import type { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
+import { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
+import { WaitReason } from '@/Pipeline/Throttle/Value/JobAdmission';
+import type { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import type { ModelLoader } from '@/Pipeline/ModelLoading/ModelLoader';
-import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
+import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { AdmissionAssertion } from './AdmissionAssertion';
 
 const memoryUnknownState = (): DeviceState => ({ memory: null }) as unknown as DeviceState;
 
@@ -38,9 +39,9 @@ describe('JobResourcePreparer', () => {
 
         const answer = await preparer.prepare(requirements, memoryUnknownState());
 
-        expect(answer.isGranted()).toBe(true);
+        AdmissionAssertion.assertGranted(answer);
         expect(reserve).toHaveBeenCalledWith(JobResourcePreparer.RESERVATION_OWNER, ['vad', 'speaker_id']);
-        expect(answer.getModels().get<{ capability: string }>('speaker_id').capability).toBe('speaker_id');
+        expect(AdmissionAssertion.assertGranted(answer).models.get<{ capability: string }>('speaker_id').capability).toBe('speaker_id');
     });
 
     it('waits on the retry delay when a capability cannot load for lack of memory', async () => {
@@ -57,7 +58,7 @@ describe('JobResourcePreparer', () => {
 
         const answer = await preparer.prepare(requirements, memoryUnknownState());
 
-        expect(answer.isWaiting()).toBe(true);
+        AdmissionAssertion.assertWaiting(answer);
         expect(models.reserve).not.toHaveBeenCalled();
     });
 
@@ -135,7 +136,7 @@ describe('JobResourcePreparer', () => {
 
         const answer = await preparer.prepare(requirements, memoryUnknownState());
 
-        expect(answer.isGranted()).toBe(true);
+        AdmissionAssertion.assertGranted(answer);
         expect(reserve.mock.invocationCallOrder[0]).toBeLessThan(probe.mock.invocationCallOrder[0]);
     });
 
@@ -175,8 +176,8 @@ describe('JobResourcePreparer', () => {
 
         const answer = await preparer.prepare(requirements, memoryUnknownState());
 
-        expect(answer.isWaiting()).toBe(true);
-        expect(answer.getWaitPlan().reason).toBe(WaitReason.MemoryInsufficient);
-        expect(answer.getWaitPlan().plannedMs).toBe(JobResourcePreparer.MEMORY_RETRY_DELAY_MS);
+        AdmissionAssertion.assertWaiting(answer);
+        expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.MemoryInsufficient);
+        expect(AdmissionAssertion.assertWaiting(answer).plan.plannedMs).toBe(JobResourcePreparer.MEMORY_RETRY_DELAY_MS);
     });
 });

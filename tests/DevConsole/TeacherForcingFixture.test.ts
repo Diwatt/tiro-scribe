@@ -1,5 +1,5 @@
 import { FixtureException } from '@/DevConsole/Exception/FixtureException';
-import { TeacherForcingFixture } from '@/DevConsole/Data/TeacherForcingFixture';
+import { TeacherForcingFixture } from '@/DevConsole/Value/TeacherForcingFixture';
 import { TimestampsMode } from '@/InferenceModel/Asr';
 
 const VALID_FIXTURE = {

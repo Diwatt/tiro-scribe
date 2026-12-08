@@ -1,11 +1,3 @@
-/**
- * DeviceCompatibilityVerifier – Compatibility matrix (min RAM, min OS version per platform) and hardware check.
- * Runs hardware compatibility only on native (ios/android); other platforms skip the check.
- *
- * RAM rationale (InferenceManager: Whisper medium int8 + NER + speaker): ~1 + 0.5 + 0.3 + 1.5 GB headroom → 3.5 GB.
- * Defaults: iOS 3.5 GB / 12.0, Android 3.5 GB / 9.0. 64-bit required; no CPU core check.
- */
-
 import { Platform } from 'react-native';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
@@ -32,6 +24,13 @@ export const DEFAULT_MATRIX: CompatibilityMatrix = {
     android: { minRamGigabytes: 1.5, minSemver: '9.0.0' },
 };
 
+/**
+ * DeviceCompatibilityVerifier – Compatibility matrix (min RAM, min OS version per platform) and hardware check.
+ * Runs hardware compatibility only on native (ios/android); other platforms skip the check.
+ *
+ * RAM rationale (InferenceManager: Whisper medium int8 + NER + speaker): ~1 + 0.5 + 0.3 + 1.5 GB headroom → 3.5 GB.
+ * Defaults: iOS 3.5 GB / 12.0, Android 3.5 GB / 9.0. 64-bit required; no CPU core check.
+ */
 export class DeviceCompatibilityVerifier {
     // --- public ---
 
@@ -56,7 +55,11 @@ export class DeviceCompatibilityVerifier {
     private getActiveVerifier(platform: NativeOs): HardwareVerifier {
         if (this.activeVerifier == null) {
             const requirements = this.matrix[platform];
-            this.activeVerifier = new HardwareVerifier(this.logger, requirements.minRamGigabytes, requirements.minSemver);
+            this.activeVerifier = new HardwareVerifier(
+                this.logger,
+                requirements.minRamGigabytes,
+                requirements.minSemver,
+            );
         }
         return this.activeVerifier;
     }

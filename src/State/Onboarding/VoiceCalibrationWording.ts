@@ -8,7 +8,7 @@ import type { Localization } from '@/Localization';
  * falls back to the generic calibration failure.
  */
 export class VoiceCalibrationWording {
-    public static messageOf(localization: Localization, error: unknown): string {
+    public static getMessageOf(localization: Localization, error: unknown): string {
         const ll = localization.getLL();
         if (!(error instanceof VoiceCalibrationException)) {
             return ll.onboarding.errorVoiceCalibration();

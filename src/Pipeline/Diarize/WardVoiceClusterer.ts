@@ -1,4 +1,4 @@
-import type { VoiceprintVector } from './PhraseVoiceprint';
+import type { VoiceprintVector } from './Value/PhraseVoiceprint';
 
 /**
  * WardVoiceClusterer - the pure clustering behind the voice split: Ward's
@@ -13,19 +13,19 @@ export class WardVoiceClusterer {
 
     /** Clusters the vectors at two voices and projects the clusters onto the
      * phrase stream: one side per cluster, in the original order. */
-    public static clusterSidesOf(vectors: readonly VoiceprintVector[]): number[] {
+    public static getClusterSidesOf(vectors: readonly VoiceprintVector[]): number[] {
         const clusterIndices = vectors.map((_, index) => [index]);
         const clusterSizes = vectors.map(() => 1);
-        const distances = vectors.map((left) => vectors.map((right) => WardVoiceClusterer.squaredDistanceOf(left, right)));
+        const distances = vectors.map((left) => vectors.map((right) => WardVoiceClusterer.getSquaredDistanceOf(left, right)));
         while (clusterIndices.length > WardVoiceClusterer.VOICE_COUNT) {
-            const pair = WardVoiceClusterer.closestClusterPairOf(distances);
+            const pair = WardVoiceClusterer.getClosestClusterPairOf(distances);
             if (pair === null) {
                 break;
             }
             WardVoiceClusterer.mergeClusterPair(clusterIndices, clusterSizes, distances, pair);
         }
 
-        return WardVoiceClusterer.sidesOf(clusterIndices, vectors.length);
+        return WardVoiceClusterer.getSidesOf(clusterIndices, vectors.length);
     }
 
     /** The side sequence after the majority vote: each phrase takes the
@@ -33,7 +33,7 @@ export class WardVoiceClusterer {
      * side. The window runs over the phrases in stream order, so isolated
      * flips are repaired while genuine runs of two phrases survive - the
      * patient's short turns stay visible. */
-    public static smoothedSidesOf(sides: readonly number[], medianWindowPhrases: number): number[] {
+    public static getSmoothedSidesOf(sides: readonly number[], medianWindowPhrases: number): number[] {
         const half = Math.floor(medianWindowPhrases / 2);
         return sides.map((side, index) => {
             const window = sides.slice(Math.max(0, index - half), index + half + 1);
@@ -51,7 +51,7 @@ export class WardVoiceClusterer {
 
     /** The two active clusters with the smallest Ward distance, null when the
      * matrix holds no pair. */
-    private static closestClusterPairOf(
+    private static getClosestClusterPairOf(
         distances: readonly (readonly number[])[],
     ): { firstCluster: number; secondCluster: number; distance: number } | null {
         let firstCluster = -1;
@@ -112,7 +112,7 @@ export class WardVoiceClusterer {
     }
 
     /** Projects the final clusters onto the phrase stream: one side per cluster. */
-    private static sidesOf(clusterIndices: readonly number[][], nbPhrases: number): number[] {
+    private static getSidesOf(clusterIndices: readonly number[][], nbPhrases: number): number[] {
         const sides = new Array<number>(nbPhrases).fill(0);
         clusterIndices.forEach((indices, side) => {
             for (const index of indices) {
@@ -123,7 +123,7 @@ export class WardVoiceClusterer {
         return sides;
     }
 
-    private static squaredDistanceOf(left: VoiceprintVector, right: VoiceprintVector): number {
+    private static getSquaredDistanceOf(left: VoiceprintVector, right: VoiceprintVector): number {
         let sum = 0;
         for (let dimension = 0; dimension < left.length; dimension += 1) {
             const gap = left[dimension] - right[dimension];

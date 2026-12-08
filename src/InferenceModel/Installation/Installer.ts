@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
-import { ActiveModelDownloads } from './ActiveModelDownloads';
+import { ModelDownloadProgress } from './ModelDownloadProgress';
 import { Downloader } from './Downloader';
 import type { ModelDownload } from './ModelDownload';
 
@@ -49,11 +49,11 @@ export class Installer {
     }
 
     /**
-     * Get the active download collection for all required models.
+     * Get the download progress of all required models.
      */
-    public async getActiveDownloads(): Promise<ActiveModelDownloads> {
+    public async getDownloadProgress(): Promise<ModelDownloadProgress> {
         const appLanguage = this.localization.getLocale();
-        const activeDownloads = new ActiveModelDownloads();
+        const downloadProgress = new ModelDownloadProgress();
         const downloads: ModelDownload[] = [];
 
         for (const capability of Installer.CAPABILITIES) {
@@ -61,9 +61,9 @@ export class Installer {
             downloads.push(download);
         }
 
-        activeDownloads.setDownloads(downloads);
+        downloadProgress.setDownloads(downloads);
 
-        return activeDownloads;
+        return downloadProgress;
     }
 }
 

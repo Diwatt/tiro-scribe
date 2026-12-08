@@ -1,16 +1,10 @@
-/**
- * DownloadQueue entity: dedicated table for inference model download tasks.
- * No polymorphic fields; only download‑specific properties.
- */
-
 import { defineEntity, p } from '@mikro-orm/core';
-import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { DownloadQueueRepository } from '@/Repository/DownloadQueueRepository';
-import type { DownloadTask } from '../InferenceModel/Installation/DownloadTask';
 import { DownloadQueueStatus } from './DownloadQueueStatus';
 
 dayjs.extend(utc);
@@ -22,9 +16,16 @@ const DownloadQueueSchema = defineEntity({
     tableName: 'download_queue',
     repository: () => DownloadQueueRepository,
     properties: {
-        uuid: p.uuid().length(36).primary().onCreate(() => uuidv4()),
+        uuid: p
+            .uuid()
+            .length(36)
+            .primary()
+            .onCreate(() => uuidv4()),
         capability: p.string().length(64).default('').index(),
-        createdAt: p.type(DayjsType).index().onCreate(() => dayjs.utc()),
+        createdAt: p
+            .type(DayjsType)
+            .index()
+            .onCreate(() => dayjs.utc()),
         errorMessage: p.text().default(''),
         filePath: p.text().default(''),
         language: p.string().length(8).default('').index(),
@@ -32,11 +33,21 @@ const DownloadQueueSchema = defineEntity({
         metadata: p.json<Record<string, unknown>>().onCreate(() => ({})),
         nbRetries: p.integer().default(0),
         progressPercent: p.integer().default(0),
-        status: p.enum(() => DownloadQueueStatus).default(DownloadQueueStatus.Pending).index(),
-        updatedAt: p.type(DayjsType).onCreate(() => dayjs.utc()).onUpdate(() => dayjs.utc()),
+        status: p
+            .enum(() => DownloadQueueStatus)
+            .default(DownloadQueueStatus.Pending)
+            .index(),
+        updatedAt: p
+            .type(DayjsType)
+            .onCreate(() => dayjs.utc())
+            .onUpdate(() => dayjs.utc()),
     },
 });
 
+/**
+ * DownloadQueue entity: dedicated table for inference model download tasks.
+ * No polymorphic fields; only download‑specific properties.
+ */
 export class DownloadQueue extends DownloadQueueSchema.class {
     public constructor(data: Partial<DownloadQueue> = {}) {
         super();
@@ -73,31 +84,6 @@ export class DownloadQueue extends DownloadQueueSchema.class {
         entity.filePath = '';
         entity.createdAt = dayjs.utc();
         entity.updatedAt = dayjs.utc();
-        return entity;
-    }
-
-    /**
-     * Create a DownloadQueue entity from a DownloadTask DataObject.
-     */
-    public static fromTask(task: DownloadTask): DownloadQueue {
-        const entity = new DownloadQueue();
-
-        entity.uuid = task.id;
-        entity.capability = task.capability;
-        entity.language = task.language || '';
-        entity.nbRetries = task.nbRetries;
-        entity.maxRetries = task.maxRetries;
-        // Cast DownloadState to DownloadQueueStatus (they have identical values)
-        entity.status = task.status as unknown as DownloadQueueStatus;
-        entity.errorMessage = task.error?.message || '';
-        entity.createdAt = dayjs(task.createdAt);
-        entity.updatedAt = dayjs(task.updatedAt);
-
-        // Set defaults for fields not present in DownloadTask
-        entity.progressPercent = 0;
-        entity.metadata = {};
-        entity.filePath = '';
-
         return entity;
     }
 

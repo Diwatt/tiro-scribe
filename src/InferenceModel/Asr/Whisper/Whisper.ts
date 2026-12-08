@@ -20,7 +20,7 @@ import { WhisperTokenDecoder } from './WhisperTokenDecoder';
  * build the production WhisperEngine over the app's real ExecuTorch backend.
  * The pipeline never downloads the 1.1 GB bundle: an absent install raises
  * ModelUnavailableException so the throttle waits, and the installer owns the
- * download (the ModelInstallationFeed wakes the pipeline when it lands).
+ * download (the ModelInstallationAnnouncer wakes the pipeline when it lands).
  */
 export class Whisper extends AbstractInferenceModel implements AsrEngine {
     public static readonly CAPABILITY = 'asr';

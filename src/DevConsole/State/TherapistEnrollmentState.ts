@@ -2,11 +2,11 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
-import { ConsoleNotification, NotificationKind } from '../Data/ConsoleNotification';
-import { TherapistEnrollmentSnapshot } from '../Data/TherapistEnrollmentSnapshot';
-import { TimeRange } from '../Data/TimeRange';
 import { FixtureException } from '../Exception/FixtureException';
 import { TherapistSeeder } from '../Seed/TherapistSeeder';
+import { ConsoleNotification, NotificationKind } from '../Value/ConsoleNotification';
+import { TherapistEnrollmentSnapshot } from '../Value/TherapistEnrollmentSnapshot';
+import { TimeRange } from '../Value/TimeRange';
 
 /** ViewModel of the Psy tab: enroll the dev therapist from a time range of a recording. */
 export class TherapistEnrollmentState {
@@ -77,7 +77,10 @@ export class TherapistEnrollmentState {
             });
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
-            this.state$.assign({ error: message, notification: new ConsoleNotification(message, NotificationKind.Error) });
+            this.state$.assign({
+                error: message,
+                notification: new ConsoleNotification(message, NotificationKind.Error),
+            });
             this.logger.error('TherapistEnrollmentState: enrollment failed', {
                 message,
                 stack: error instanceof Error ? error.stack : undefined,

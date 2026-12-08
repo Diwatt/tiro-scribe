@@ -1,9 +1,9 @@
-import { AudioEncryptionResult } from '@/DevConsole/Data/AudioEncryptionResult';
-import { FileStat } from '@/DevConsole/Data/FileStat';
-import { ScannedAudioFile } from '@/DevConsole/Data/ScannedAudioFile';
-import { SeededEncounter } from '@/DevConsole/Data/SeededEncounter';
-import { TimeRange } from '@/DevConsole/Data/TimeRange';
-import { TimingStats } from '@/DevConsole/Data/TimingStats';
+import { AudioEncryptionResult } from '@/DevConsole/Value/AudioEncryptionResult';
+import { FileStat } from '@/DevConsole/Value/FileStat';
+import { ScannedAudioFile } from '@/DevConsole/Value/ScannedAudioFile';
+import { SeededEncounter } from '@/DevConsole/Value/SeededEncounter';
+import { TimeRange } from '@/DevConsole/Value/TimeRange';
+import { TimingStats } from '@/DevConsole/Value/TimingStats';
 import { AudioIngestException } from '@/DevConsole/Exception/AudioIngestException';
 import { WavHeader } from '@/DevConsole/Ingest/WavHeader';
 

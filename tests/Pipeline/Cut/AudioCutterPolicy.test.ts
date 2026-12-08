@@ -1,5 +1,5 @@
 import { PipelineException } from '@/Exception';
-import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
+import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
 
 describe('AudioCutterPolicy', () => {
     describe('forAsr', () => {

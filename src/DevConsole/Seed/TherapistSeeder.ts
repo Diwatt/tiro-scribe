@@ -9,10 +9,10 @@ import { EncounterRepository, TherapistRepository } from '@/Repository';
 import { MasterKeyVault } from '@/Security/MasterKeyVault';
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
 import { TherapistAccount } from '@/Security/TherapistAccount';
-import type { TimeRange } from '../Data/TimeRange';
 import { AudioIngestException } from '../Exception/AudioIngestException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 import { AudioFileReader } from '../Ingest/AudioFileReader';
+import type { TimeRange } from '../Value/TimeRange';
 import { EnrollmentRecording } from './EnrollmentRecording';
 
 /**
@@ -43,10 +43,10 @@ export class TherapistSeeder {
         }
 
         const { therapist, artifacts } = this.therapistAccount.create(account);
-        const biocode = await this.biocodeOf(closeRecording, ReferenceDistance.Close);
+        const biocode = await this.computeBiocode(closeRecording, ReferenceDistance.Close);
         therapist.setBiocode(biocode.getVector());
         if (farRecording != null) {
-            const farBiocode = await this.biocodeOf(farRecording, ReferenceDistance.Far);
+            const farBiocode = await this.computeBiocode(farRecording, ReferenceDistance.Far);
             therapist.setFarVector(farBiocode.getVector());
         }
 
@@ -89,7 +89,7 @@ export class TherapistSeeder {
         }
     }
 
-    private async biocodeOf(recording: EnrollmentRecording, distance: ReferenceDistance): Promise<Biocode> {
+    private async computeBiocode(recording: EnrollmentRecording, distance: ReferenceDistance): Promise<Biocode> {
         const voiceSamples = await this.audioFileDecoder.decodeRange(recording.recordingPath, recording.voiceRange);
 
         return this.voiceCalibrator.generateBiocode(voiceSamples, distance);

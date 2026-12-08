@@ -1,12 +1,3 @@
-/**
- * UnlockState – Auth-gated boot ViewModel: decrypts the database key from the
- * keyfile with the master password, then opens the database and routes. A
- * wrong password leaves the error set and the app locked; a vault that fails
- * to open (corrupt database, schema, unexpected) is never silent either - the
- * error is classified, shown, and the explicit recovery route is offered
- * (cf. docs/AUTH_GATED_BOOT.md).
- */
-
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
@@ -15,11 +6,19 @@ import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { ENTITY_CLASSES } from '@/Entity';
 import { Localization } from '@/Localization';
-import { DatabaseKeyCipher, DatabaseKeyfileStore, type DatabaseKeyfileContent } from '@/Security';
+import { DatabaseKeyCipher, type DatabaseKeyfileContent, DatabaseKeyfileStore } from '@/Security';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { OrphanVaultResetState } from '@/State/Start/OrphanVaultResetState';
 
+/**
+ * UnlockState – Auth-gated boot ViewModel: decrypts the database key from the
+ * keyfile with the master password, then opens the database and routes. A
+ * wrong password leaves the error set and the app locked; a vault that fails
+ * to open (corrupt database, schema, unexpected) is never silent either - the
+ * error is classified, shown, and the explicit recovery route is offered
+ * (cf. docs/AUTH_GATED_BOOT.md).
+ */
 export class UnlockState extends AbstractState {
     public readonly password = observable<string>('');
     /** Whether the explicit vault-reset route is offered: set only when the

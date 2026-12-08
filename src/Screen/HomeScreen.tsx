@@ -17,10 +17,10 @@ export const Home = observer((): React.JSX.Element => {
     const queueSnapshot = Container.get(QueueState).snapshot$.get();
     const queueDisplay = Container.get(QueueDisplay);
     const availableDiskBytes = homeState.availableDiskBytes.get();
-    const activeDownloads = homeState.activeDownloads.get();
-    const isDownloading = activeDownloads.isDownloading$.get();
-    const currentCapability = activeDownloads.currentCapability$.get();
-    const currentCapabilityProgress = activeDownloads.currentCapabilityProgress$.get();
+    const modelDownloadProgress = homeState.downloadProgress.get();
+    const isDownloading = modelDownloadProgress.isDownloading$.get();
+    const currentCapability = modelDownloadProgress.currentCapability$.get();
+    const currentCapabilityProgress = modelDownloadProgress.currentCapabilityProgress$.get();
     const setupModalVisible = homeState.setupModalVisible.get();
     const setupBannerVisible = homeState.setupBannerVisible.get();
     const downloadSizeMB = homeState.downloadSizeMB.get();

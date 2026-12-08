@@ -8,20 +8,20 @@ import type { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/StepKey';
 import { PipelineActivity, PipelineLifecycle } from '@/Pipeline';
-import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
+import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
 import { EncounterRepository } from '@/Repository';
 import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
-import { EncounterRecorder, TherapistVoiceResolver } from '@/Service';
+import { EncounterRecorder, TherapistVoiceReferenceLoader } from '@/Service';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
-import { BenchCheckSnapshot } from '../Data/BenchCheckSnapshot';
-import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Data/SmokeCheck';
-import { TimeRange } from '../Data/TimeRange';
 import { CaptureAssertion } from '../E2e/CaptureAssertion';
 import { E2eEncounterPurge } from '../E2e/E2eEncounterPurge';
 import { ScenarioRunDirectory } from '../E2e/ScenarioRunDirectory';
 import { BenchmarkException } from '../Exception/BenchmarkException';
 import { EnrollmentRecording } from '../Seed/EnrollmentRecording';
 import { TherapistSeeder } from '../Seed/TherapistSeeder';
+import { BenchCheckSnapshot } from '../Value/BenchCheckSnapshot';
+import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Value/SmokeCheck';
+import { TimeRange } from '../Value/TimeRange';
 import { TherapistEnrollmentState } from './TherapistEnrollmentState';
 
 /**
@@ -47,7 +47,7 @@ export class TwoVoiceDiarizationState {
 
     /** The bench run id the metrics land under: date and time, readable and
      * sortable, so recent benchs tell apart from older ones in the jsonl. */
-    public static metricsRunNameOf(now: Dayjs): string {
+    public static getMetricsRunNameOf(now: Dayjs): string {
         return `diarization-2voices-${now.format('YYYY-MM-DD HH:mm')}`;
     }
 
@@ -72,7 +72,7 @@ export class TwoVoiceDiarizationState {
         private readonly pipelineLifecycle: PipelineLifecycle,
         private readonly pipelineActivity: PipelineActivity,
         private readonly therapistSeeder: TherapistSeeder,
-        private readonly therapistVoiceResolver: TherapistVoiceResolver,
+        private readonly therapistVoiceReferenceLoader: TherapistVoiceReferenceLoader,
         private readonly encounterRepository: EncounterRepository,
         private readonly encounterPurge: E2eEncounterPurge,
     ) {}
@@ -106,7 +106,7 @@ export class TwoVoiceDiarizationState {
     public async purgeBenchEncounters(): Promise<void> {
         try {
             const nbLeftovers = await this.encounterPurge.purgeLeftovers();
-            const nbNamedTargets = await this.purgeNamedEncounterOf(this.purgeUuid.get().trim());
+            const nbNamedTargets = await this.purgeNamedEncounter(this.purgeUuid.get().trim());
             this.state$.error.set(null);
             this.purgeReport.set(`purged ${nbLeftovers + nbNamedTargets} bench encounters`);
         } catch (error: unknown) {
@@ -197,10 +197,10 @@ export class TwoVoiceDiarizationState {
 
     private async seedTherapist(wavPath: string, enrollmentFarWavPath: string | null): Promise<void> {
         this.markRunning(SmokeCheckId.DiarizationEnrollment);
-        const closeRecording = new EnrollmentRecording(wavPath, await this.wholeFileRangeOf(wavPath));
+        const closeRecording = new EnrollmentRecording(wavPath, await this.readWholeFileRange(wavPath));
         const farRecording =
             enrollmentFarWavPath !== null
-                ? new EnrollmentRecording(enrollmentFarWavPath, await this.wholeFileRangeOf(enrollmentFarWavPath))
+                ? new EnrollmentRecording(enrollmentFarWavPath, await this.readWholeFileRange(enrollmentFarWavPath))
                 : null;
         const therapist = await this.therapistSeeder.seedFromRecording(
             closeRecording.recordingPath,
@@ -208,7 +208,7 @@ export class TwoVoiceDiarizationState {
             TherapistEnrollmentState.DEV_ACCOUNT,
             farRecording,
         );
-        const reference = await this.therapistVoiceResolver.findVoiceReference();
+        const reference = await this.therapistVoiceReferenceLoader.load();
         if (reference === null) {
             throw new BenchmarkException('The seeded therapist resolved no voice reference', 'NO_VOICE_REFERENCE');
         }
@@ -224,7 +224,7 @@ export class TwoVoiceDiarizationState {
      * seeding. */
     private async requireEnrolledTherapist(): Promise<void> {
         this.markRunning(SmokeCheckId.DiarizationEnrollment);
-        const reference = await this.therapistVoiceResolver.findVoiceReference();
+        const reference = await this.therapistVoiceReferenceLoader.load();
         if (reference === null) {
             throw new BenchmarkException('No enrolled therapist to reuse: run the re-seed first', 'NO_VOICE_REFERENCE');
         }
@@ -232,7 +232,7 @@ export class TwoVoiceDiarizationState {
     }
 
     /** The enrollment reads the capture in full: the range spans the file's measured duration. */
-    private async wholeFileRangeOf(wavPath: string): Promise<TimeRange> {
+    private async readWholeFileRange(wavPath: string): Promise<TimeRange> {
         return new TimeRange(0, await CaptureAssertion.readFixtureDurationMs(wavPath));
     }
 
@@ -285,7 +285,7 @@ export class TwoVoiceDiarizationState {
 
     private async reportAttribution(encounter: Encounter, wavPath: string): Promise<void> {
         this.markRunning(SmokeCheckId.DiarizationAttribution);
-        const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
+        const transcription = await this.encounterRepository.findTranscription(encounter);
         if (transcription == null) {
             throw new BenchmarkException('The pipeline left no transcription on the encounter', 'NO_TRANSCRIPTION');
         }
@@ -317,7 +317,7 @@ export class TwoVoiceDiarizationState {
 
     /** The named target of an explicit purge: one encounter the manifests do
      * not know (a bench run from before them). Zero when the form is empty. */
-    private async purgeNamedEncounterOf(encounterUuid: string): Promise<number> {
+    private async purgeNamedEncounter(encounterUuid: string): Promise<number> {
         if (encounterUuid.length === 0) {
             return 0;
         }
@@ -332,7 +332,7 @@ export class TwoVoiceDiarizationState {
 
     private writeMetrics(summary: TwoVoiceAttributionSummary, wavPath: string): void {
         const writer = new BenchMetricsWriter(
-            TwoVoiceDiarizationState.metricsRunNameOf(dayjs.utc()),
+            TwoVoiceDiarizationState.getMetricsRunNameOf(dayjs.utc()),
             TwoVoiceDiarizationState.getDocumentsPath('bench/diarization-2voices-metrics.jsonl'),
         );
         writer.record('nb_turns', summary.nbTurns, 'count', { wavPath });
@@ -404,7 +404,7 @@ Container.register(
             Container.get(PipelineLifecycle),
             Container.get(PipelineActivity),
             Container.get(TherapistSeeder),
-            Container.get(TherapistVoiceResolver),
+            Container.get(TherapistVoiceReferenceLoader),
             Container.get(EncounterRepository),
             Container.get(E2eEncounterPurge),
         ),

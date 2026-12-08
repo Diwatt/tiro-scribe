@@ -1,9 +1,3 @@
-/**
- * DatabaseKeyfileStore – The on-disk vault keyfile: format (Zod schema, version)
- * and file I/O. Pure persistence: the encryption of the database key under the
- * unlock secrets lives in DatabaseKeyCipher (cf. docs/AUTH_GATED_BOOT.md).
- */
-
 import { File, Paths } from 'expo-file-system';
 import { z } from 'zod';
 import { Container } from '@/Core/Container';
@@ -11,6 +5,11 @@ import { FileEraser } from '@/Core/FileEraser';
 import { InvalidKeyfileException } from '@/Exception';
 import { EncryptedDatabaseKey } from './EncryptedDatabaseKey';
 
+/**
+ * DatabaseKeyfileStore – The on-disk vault keyfile: format (Zod schema, version)
+ * and file I/O. Pure persistence: the encryption of the database key under the
+ * unlock secrets lives in DatabaseKeyCipher (cf. docs/AUTH_GATED_BOOT.md).
+ */
 export class DatabaseKeyfileStore {
     public static readonly VERSION = 1;
     public static readonly FILE_NAME = 'keyfile.json';

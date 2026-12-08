@@ -26,11 +26,12 @@ import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { AsrDecodeJournal, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, JobRunResult, VadStep, SegmentingStep, PaceSettings, PacePolicy, DutyCyclePauseCalculator, DeviceStrainMonitor, ProcessingProfile, CoolingDelayEstimator } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
-import type { JobAdmission } from '@/Pipeline/Throttle/Data/JobAdmission';
-import { JobAdmission as JobAdmissionClass, RefusedReason } from '@/Pipeline/Throttle/Data/JobAdmission';
-import type { StepRequirements } from '@/Pipeline/Throttle/Data/StepRequirements';
-import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
-import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Data/ComputeTarget';
+import type { JobAdmission } from '@/Pipeline/Throttle/Value/JobAdmission';
+import { RefusedReason } from '@/Pipeline/Throttle/Value/JobAdmission';
+import { RefusedAdmission } from '@/Pipeline/Throttle/Value/RefusedAdmission';
+import type { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
+import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { JobResourcePreparer } from '@/Pipeline/Throttle/JobResourcePreparer';
 import { Throttle } from '@/Pipeline/Throttle/Throttle';
@@ -42,13 +43,13 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import type { Clock } from '@/Pipeline/Clock';
-import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
-import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
+import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
+import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { ManualClock, FakeDeviceStateReader, roomyMemory, nominalState } from '../Throttle/ThrottleTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
-import { JobResult } from '@/Pipeline/Throttle/Data/JobResult';
+import { JobResult } from '@/Pipeline/Throttle/Value/JobResult';
 
 jest.mock('secure-recorder', () => ({
     SecureRecorder: {
@@ -196,7 +197,7 @@ describe('PipelineWorker', () => {
     };
 
     const persistedTurns = async (): Promise<Array<{ segmentIndex: number; text: string; startMs: number; endMs: number }>> => {
-        const row = await encounterRepository.findTranscriptionOf(encounter);
+        const row = await encounterRepository.findTranscription(encounter);
 
         return (row?.getSpeechTurns() ?? []).map((turn) => ({
             segmentIndex: turn.segmentIndex,
@@ -661,7 +662,7 @@ describe('PipelineWorker', () => {
         await orm.em.flush();
         const refusingThrottle = {
             async askToRun(): Promise<JobAdmission> {
-                return JobAdmissionClass.refused(RefusedReason.RecordingInProgress);
+                return new RefusedAdmission(RefusedReason.RecordingInProgress);
             },
             async reportFinishedJob(): Promise<void> {},
             async releaseModels(): Promise<void> {},

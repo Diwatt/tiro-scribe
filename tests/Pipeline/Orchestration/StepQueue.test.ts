@@ -16,7 +16,7 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { StepQueue } from '@/Pipeline/Orchestration/StepQueue';
 import { StepGraph } from '@/Pipeline/Orchestration/StepGraph';
-import { ProcessingProfile } from '@/Pipeline/Orchestration/ProcessingProfile';
+import { ProcessingProfile } from '@/Pipeline/Orchestration/Value/ProcessingProfile';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { MikroORM } from '@mikro-orm/sql';

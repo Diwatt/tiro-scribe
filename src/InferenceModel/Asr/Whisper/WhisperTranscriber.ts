@@ -309,7 +309,7 @@ export class WhisperTranscriber {
                 startMs,
                 endMs,
                 this.textDecoder.decode(textTokens),
-                this.confidenceOf(textLogProbs, isLoopBrokenTail),
+                this.getConfidenceOf(textLogProbs, isLoopBrokenTail),
             ),
         );
         textTokens.length = 0;
@@ -318,7 +318,7 @@ export class WhisperTranscriber {
 
     /** Mean log-probability of the segment's tokens, mapped to [0, 1]; a
      * broken loop forces the low confidence instead. */
-    private confidenceOf(textLogProbs: readonly number[], isLoopBrokenTail: boolean): number {
+    private getConfidenceOf(textLogProbs: readonly number[], isLoopBrokenTail: boolean): number {
         if (isLoopBrokenTail) {
             return WhisperTranscriber.LOOP_BREAK_CONFIDENCE;
         }

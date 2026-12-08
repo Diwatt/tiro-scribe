@@ -82,16 +82,16 @@ describe('Transcription', () => {
                 ],
             });
             transcription.applySpeakerAttribution([
-                SpeechTurn.withAttributionOf(transcription.getSpeechTurns()[0], 'therapist', 1),
-                SpeechTurn.withAttributionOf(transcription.getSpeechTurns()[1], 'patient', 0.5),
+                SpeechTurn.withAttribution(transcription.getSpeechTurns()[0], 'therapist', 1),
+                SpeechTurn.withAttribution(transcription.getSpeechTurns()[1], 'patient', 0.5),
             ]);
 
             return transcription;
         };
 
-        it('withAttributionOf moves only the speaker fields', () => {
+        it('withAttribution moves only the speaker fields', () => {
             const source = new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 3);
-            const attributed = SpeechTurn.withAttributionOf(source, 'therapist', 0.7);
+            const attributed = SpeechTurn.withAttribution(source, 'therapist', 0.7);
 
             expect(attributed.id).toBe('turn-1');
             expect(attributed.startTime).toBe(0);
@@ -104,9 +104,9 @@ describe('Transcription', () => {
             expect(attributed.speakerConfidence).toBe(0.7);
         });
 
-        it('resetAttributionOf brings the turn back to its pre-diarization state', () => {
+        it('withoutAttribution brings the turn back to its pre-diarization state', () => {
             const source = new SpeechTurn('turn-1', 0, 800, 'first', 'therapist', 0.9, 'fr', 0.7, 0);
-            const reset = SpeechTurn.resetAttributionOf(source);
+            const reset = SpeechTurn.withoutAttribution(source);
 
             expect(reset.speakerLabel).toBe(SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL);
             expect(reset.speakerConfidence).toBeNull();
@@ -167,8 +167,8 @@ describe('Transcription', () => {
             });
 
             stored.applySpeakerAttribution([
-                SpeechTurn.withAttributionOf(stored.getSpeechTurns()[0], 'therapist', 1),
-                SpeechTurn.withAttributionOf(stored.getSpeechTurns()[1], 'patient', 0.5),
+                SpeechTurn.withAttribution(stored.getSpeechTurns()[0], 'therapist', 1),
+                SpeechTurn.withAttribution(stored.getSpeechTurns()[1], 'patient', 0.5),
             ]);
 
             const turns = stored.getSpeechTurns();

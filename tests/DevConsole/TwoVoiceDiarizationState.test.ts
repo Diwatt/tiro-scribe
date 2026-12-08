@@ -1,11 +1,11 @@
 import { TwoVoiceDiarizationState, TwoVoiceAttributionSummary } from '@/DevConsole/State/TwoVoiceDiarizationState';
 import { ScenarioRunDirectory } from '@/DevConsole/E2e/ScenarioRunDirectory';
 import { EnrollmentRecording } from '@/DevConsole/Seed/EnrollmentRecording';
-import { SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Data/SmokeCheck';
-import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
+import { SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Value/SmokeCheck';
+import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { SecureRecorder } from 'secure-recorder';
-import { TimeRange } from '@/DevConsole/Data/TimeRange';
+import { TimeRange } from '@/DevConsole/Value/TimeRange';
 import { CaptureAssertion } from '@/DevConsole/E2e/CaptureAssertion';
 import dayjs from 'dayjs';
 
@@ -50,7 +50,7 @@ describe('TwoVoiceDiarizationState.summarizeTurns', () => {
     });
 
     it('dates the metrics run id with a readable sortable timestamp', () => {
-        const runName = TwoVoiceDiarizationState.metricsRunNameOf(dayjs.utc('2026-12-04T20:20:47.000Z'));
+        const runName = TwoVoiceDiarizationState.getMetricsRunNameOf(dayjs.utc('2026-12-04T20:20:47.000Z'));
 
         expect(runName).toBe('diarization-2voices-2026-12-04 20:20');
     });
@@ -120,7 +120,7 @@ describe('TwoVoiceDiarizationState.run', () => {
             lifecycle as any,
             { subscribe: jest.fn(() => () => {}) } as any,
             { seedFromRecording: jest.fn().mockResolvedValue({ getUuid: () => 'therapist-1' }) } as any,
-            { findVoiceReference: jest.fn().mockResolvedValue({ vector: [] }) } as any,
+            { load: jest.fn().mockResolvedValue({ vector: [] }) } as any,
             {
                 findOne: jest.fn(async () => {
                     callOrder.push('find');
@@ -130,7 +130,7 @@ describe('TwoVoiceDiarizationState.run', () => {
                         getEncryptedAudioPaths: () => ['/captures/encounter-1.dat'],
                     };
                 }),
-                findTranscriptionOf: jest.fn().mockResolvedValue({
+                findTranscription: jest.fn().mockResolvedValue({
                     getSpeechTurns: () => [
                         new SpeechTurn('turn-1', 0, 1000, 'hello', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9, null, 1, 0),
                     ],
@@ -199,13 +199,13 @@ describe('TwoVoiceDiarizationState.run', () => {
             { waitUntilIdle: jest.fn(async () => {}) } as any,
             { subscribe: jest.fn(() => () => {}) } as any,
             { seedFromRecording } as any,
-            { findVoiceReference: jest.fn().mockResolvedValue({ vector: [] }) } as any,
+            { load: jest.fn().mockResolvedValue({ vector: [] }) } as any,
             {
                 findOne: jest.fn(async () => ({
                     getUuid: () => 'encounter-1',
                     getEncryptedAudioPaths: () => ['/captures/encounter-1.dat'],
                 })),
-                findTranscriptionOf: jest.fn().mockResolvedValue({
+                findTranscription: jest.fn().mockResolvedValue({
                     getSpeechTurns: () => [
                         new SpeechTurn('turn-1', 0, 1000, 'hello', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9, null, 1, 0),
                     ],
@@ -255,20 +255,20 @@ describe('TwoVoiceDiarizationState.run', () => {
 
     it('reuses the enrolled therapist when the re-seed is off', async () => {
         const seedFromRecording = jest.fn();
-        const findVoiceReference = jest.fn().mockResolvedValue({ vector: [] });
+        const load = jest.fn().mockResolvedValue({ vector: [] });
         const state = new TwoVoiceDiarizationState(
             { debug: jest.fn(), info: jest.fn(), error: jest.fn() } as any,
             { start: jest.fn(async () => 'encounter-1'), stop: jest.fn(async () => {}) } as any,
             { waitUntilIdle: jest.fn(async () => {}) } as any,
             { subscribe: jest.fn(() => () => {}) } as any,
             { seedFromRecording } as any,
-            { findVoiceReference } as any,
+            { load } as any,
             {
                 findOne: jest.fn(async () => ({
                     getUuid: () => 'encounter-1',
                     getEncryptedAudioPaths: () => ['/captures/encounter-1.dat'],
                 })),
-                findTranscriptionOf: jest.fn().mockResolvedValue({
+                findTranscription: jest.fn().mockResolvedValue({
                     getSpeechTurns: () => [
                         new SpeechTurn('turn-1', 0, 1000, 'hello', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9, null, 1, 0),
                     ],
@@ -285,7 +285,7 @@ describe('TwoVoiceDiarizationState.run', () => {
         }
 
         expect(seedFromRecording).not.toHaveBeenCalled();
-        expect(findVoiceReference).toHaveBeenCalledTimes(1);
+        expect(load).toHaveBeenCalledTimes(1);
         const enrollmentCheck = state.state$.checks
             .get()
             .find((check) => check.id === SmokeCheckId.DiarizationEnrollment);
@@ -300,7 +300,7 @@ describe('TwoVoiceDiarizationState.run', () => {
             {} as never,
             { subscribe: jest.fn(() => () => {}) } as any,
             { seedFromRecording: jest.fn() } as any,
-            { findVoiceReference: jest.fn().mockResolvedValue(null) } as any,
+            { load: jest.fn().mockResolvedValue(null) } as any,
             {} as never,
             {} as never,
         );
@@ -317,13 +317,13 @@ describe('TwoVoiceDiarizationState.run', () => {
             { waitUntilIdle: jest.fn(async () => {}) } as any,
             { subscribe: jest.fn(() => () => {}) } as any,
             { seedFromRecording: jest.fn().mockResolvedValue({ getUuid: () => 'therapist-1' }) } as any,
-            { findVoiceReference: jest.fn() } as any,
+            { load: jest.fn() } as any,
             {
                 findOne: jest.fn(async () => ({
                     getUuid: () => 'encounter-1',
                     getEncryptedAudioPaths: () => ['/captures/encounter-1.dat'],
                 })),
-                findTranscriptionOf: jest.fn().mockResolvedValue({
+                findTranscription: jest.fn().mockResolvedValue({
                     getSpeechTurns: () => [
                         new SpeechTurn('turn-1', 0, 1000, 'hello', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9, null, 1, 0),
                     ],

@@ -16,15 +16,15 @@ export class ChargerAwaiter {
     private subscription: Battery.Subscription | null = null;
     private resolveResolved: (() => void) | null = null;
 
-    private constructor(private readonly isChargingOf: (batteryState: Battery.BatteryState) => boolean) {
+    private constructor(private readonly isCharging: (batteryState: Battery.BatteryState) => boolean) {
         this.resolved = new Promise<void>((resolve) => {
             this.resolveResolved = resolve;
         });
     }
 
     /** Opens the battery-state subscription and checks the initial reading. */
-    public static start(isChargingOf: (batteryState: Battery.BatteryState) => boolean): ChargerAwaiter {
-        const wait = new ChargerAwaiter(isChargingOf);
+    public static start(isCharging: (batteryState: Battery.BatteryState) => boolean): ChargerAwaiter {
+        const wait = new ChargerAwaiter(isCharging);
         wait.listen();
         wait.readInitial();
 
@@ -41,7 +41,7 @@ export class ChargerAwaiter {
     private listen(): void {
         try {
             this.subscription = Battery.addBatteryStateListener(({ batteryState }) => {
-                if (this.isChargingOf(batteryState)) {
+                if (this.isCharging(batteryState)) {
                     this.markResolved();
                 }
             });
@@ -56,7 +56,7 @@ export class ChargerAwaiter {
     private readInitial(): void {
         Battery.getBatteryStateAsync()
             .then((batteryState) => {
-                if (this.isChargingOf(batteryState)) {
+                if (this.isCharging(batteryState)) {
                     this.markResolved();
                 }
             })

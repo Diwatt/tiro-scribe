@@ -1,5 +1,5 @@
-import type { AudioCutterPolicy } from './AudioCutterPolicy';
-import type { AudioPhraseFrame } from './AudioPhraseFrame';
+import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
+import type { AudioPhraseFrame } from './Value/AudioPhraseFrame';
 
 /**
  * AudioPhraseSplitPointFinder - where to split a spoken phrase that outgrew the frozen

@@ -7,8 +7,8 @@ import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { ToneColor } from '@/theme/ToneColor';
 import { TypeScale } from '@/theme/TypeScale';
-import type { ScenarioReport } from '../Data/ScenarioReport';
 import type { E2eScenario } from '../E2e/E2eScenario';
+import type { ScenarioReport } from '../Value/ScenarioReport';
 import { E2eScenarioButton } from './E2eScenarioButton';
 
 interface Props {
@@ -42,8 +42,8 @@ export const E2eScenarioCard = ({ isRunning, runningScenario, reports, onRun }: 
         <Panel>
             <Text style={TypeScale.HEADLINE}>E2E scenarios (synthetic microphone, extract w03)</Text>
             <Text style={TypeScale.CAPTION}>
-                Requires podcast_extract_w03.wav and e2e-reference/e2e_reference_w03.json pushed to Documents.
-                Each run writes Documents/e2e/&lt;run-id&gt;/.
+                Requires podcast_extract_w03.wav and e2e-reference/e2e_reference_w03.json pushed to Documents. Each run
+                writes Documents/e2e/&lt;run-id&gt;/.
             </Text>
             <View style={STYLES.buttonColumn}>
                 {E2eScenarioButton.ALL.map((button) => (

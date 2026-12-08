@@ -5,8 +5,8 @@ import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components/Kit';
 import { Metric } from '@/theme/Metric';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
-import type { SmokeCheck, SmokeCheckStatus } from '../Data/SmokeCheck';
-import type { SpectrogramParityResult } from '../Data/SpectrogramParityResult';
+import type { SmokeCheck, SmokeCheckStatus } from '../Value/SmokeCheck';
+import type { SpectrogramParityResult } from '../Value/SpectrogramParityResult';
 import { SmokeCheckList } from './SmokeCheckList';
 
 interface Props {

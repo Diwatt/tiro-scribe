@@ -1,11 +1,11 @@
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { E2eScenarioSnapshot } from '../Data/E2eScenarioSnapshot';
-import { ScenarioReport } from '../Data/ScenarioReport';
 import { E2eScenario } from '../E2e/E2eScenario';
 import type { ScenarioResult } from '../E2e/ScenarioResult';
 import { ScenarioRunner } from '../E2e/ScenarioRunner';
+import { E2eScenarioSnapshot } from '../Value/E2eScenarioSnapshot';
+import { ScenarioReport } from '../Value/ScenarioReport';
 
 /** ViewModel of the E2E tab: runs one scenario at a time; an error becomes a failed report, never a throw. */
 export class E2eScenarioState {

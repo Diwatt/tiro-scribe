@@ -1,9 +1,9 @@
 import { Container } from '@/Core/Container';
 import type { Clock } from '../Clock';
 import { SystemClock } from '../SystemClock';
-import { WaitReason } from '../Throttle/Data/JobAdmission';
-import { ActivityWait } from './ActivityWait';
+import { WaitReason } from '../Throttle/Value/JobAdmission';
 import { PipelineActivity } from './PipelineActivity';
+import { ActivityWait } from './Value/ActivityWait';
 
 /**
  * FailedStepRetrier - the delayed retry of a failed pass: one timer per
@@ -42,8 +42,8 @@ export class FailedStepRetrier {
         }
         this.generation += 1;
         const generation = this.generation;
-        const delayMs = this.backoffMsOf();
-        this.activity.setWait(this.waitOf(delayMs));
+        const delayMs = this.getBackoffMs();
+        this.activity.setWait(this.buildWait(delayMs));
         void this.awaitRetry(generation, delayMs);
     }
 
@@ -77,7 +77,7 @@ export class FailedStepRetrier {
         };
     }
 
-    private waitOf(delayMs: number): ActivityWait {
+    private buildWait(delayMs: number): ActivityWait {
         return new ActivityWait(WaitReason.ProcessingFailed, null, this.clock.now(), delayMs);
     }
 
@@ -99,7 +99,7 @@ export class FailedStepRetrier {
         }
     }
 
-    private backoffMsOf(): number {
+    private getBackoffMs(): number {
         if (this.nbConsecutiveFailures > FailedStepRetrier.BACKOFF_STEPS_MS.length) {
             return FailedStepRetrier.BACKOFF_CAP_MS;
         }

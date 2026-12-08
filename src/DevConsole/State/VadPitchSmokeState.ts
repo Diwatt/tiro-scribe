@@ -6,10 +6,10 @@ import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry'
 import { Pitch, type PitchEstimate } from '@/InferenceModel/Pitch';
 import type { PitchConfig } from '@/InferenceModel/Pitch/PitchConfig';
 import { Vad } from '@/InferenceModel/Vad';
-import { BenchCheckSnapshot } from '../Data/BenchCheckSnapshot';
-import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Data/SmokeCheck';
 import { BenchmarkException } from '../Exception/BenchmarkException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
+import { BenchCheckSnapshot } from '../Value/BenchCheckSnapshot';
+import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Value/SmokeCheck';
 
 /**
  * ViewModel of the VAD/Pitch smoke test card: loads the real models through the registry and checks them on known

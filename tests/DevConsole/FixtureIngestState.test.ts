@@ -5,10 +5,10 @@ jest.mock('@/Core/Container', () => ({
     },
 }));
 
-import { AudioEncryptionResult } from '@/DevConsole/Data/AudioEncryptionResult';
-import { NotificationKind } from '@/DevConsole/Data/ConsoleNotification';
-import { FileStat } from '@/DevConsole/Data/FileStat';
-import { ScannedAudioFile } from '@/DevConsole/Data/ScannedAudioFile';
+import { AudioEncryptionResult } from '@/DevConsole/Value/AudioEncryptionResult';
+import { NotificationKind } from '@/DevConsole/Value/ConsoleNotification';
+import { FileStat } from '@/DevConsole/Value/FileStat';
+import { ScannedAudioFile } from '@/DevConsole/Value/ScannedAudioFile';
 import { AudioIngestException } from '@/DevConsole/Exception/AudioIngestException';
 import { FixtureException } from '@/DevConsole/Exception/FixtureException';
 import { FixtureIngestState } from '@/DevConsole/State/FixtureIngestState';

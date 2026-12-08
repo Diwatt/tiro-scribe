@@ -1,4 +1,4 @@
-import type { AudioCutterPolicy } from './AudioCutterPolicy';
+import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
 
 /**
  * PreRoll - the silence padding the v3 policy keeps at the head of every

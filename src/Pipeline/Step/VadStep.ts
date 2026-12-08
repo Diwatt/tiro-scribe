@@ -11,13 +11,13 @@ import { PcmSampleConverter } from '@/Math';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { EventLoop } from '@/Util/EventLoop';
-import type { ComputeTarget } from '../Throttle/Data/ComputeTarget';
-import { StepRequirements } from '../Throttle/Data/StepRequirements';
-import { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
-import type { CutPhrase } from '../Cut/CutPhrase';
 import { ResumableRecordingCutter } from '../Cut/ResumableRecordingCutter';
-import type { ReservedModels } from '../ModelLoading/ReservedModels';
-import { PipelinePhase, PipelineTimings } from '../PipelineTimings';
+import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
+import type { CutPhrase } from '../Cut/Value/CutPhrase';
+import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
+import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
+import { StepRequirements } from '../Throttle/Value/StepRequirements';
+import { PipelinePhase, PipelineTimings } from '../Value/PipelineTimings';
 import type { Step } from './Step';
 
 /**

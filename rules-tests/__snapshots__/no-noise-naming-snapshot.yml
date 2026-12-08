@@ -1,5 +1,15 @@
 id: no-noise-naming
 snapshots:
+  "class AutoStartGate {}":
+    labels:
+    - source: AutoStartGate
+      style: primary
+      start: 6
+      end: 19
+    - source: class AutoStartGate {}
+      style: secondary
+      start: 0
+      end: 22
   "class EncounterHubScreen {}":
     labels:
     - source: EncounterHubScreen

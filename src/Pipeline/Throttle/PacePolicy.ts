@@ -1,33 +1,22 @@
 import { Container } from '@/Core/Container';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
-import type { DeviceState } from '../DeviceState/DeviceState';
-import { ThermalStatus } from '../DeviceState/ThermalStatus';
-import { DutyCyclePauseCalculator } from './DutyCyclePauseCalculator';
-import { RefusedReason, WaitReason } from './Data/JobAdmission';
-import { Pace } from './Data/Pace';
-import { PaceDecision } from './Data/PaceDecision';
-import { ResumeCondition } from './Data/ResumeCondition';
-import { PaceSettings } from './Data/PaceSettings';
+import type { DeviceState } from '../DeviceState/Value/DeviceState';
+import { ThermalStatus } from '../DeviceState/Value/ThermalStatus';
 import { DeviceStrainMonitor } from './DeviceStrainMonitor';
+import { DutyCyclePauseCalculator } from './DutyCyclePauseCalculator';
+import { RefusedReason, WaitReason } from './Value/JobAdmission';
+import { Pace } from './Value/Pace';
+import { GrantedPace } from './Value/GrantedPace';
+import type { PaceDecision } from './Value/PaceDecision';
+import { RefusedPace } from './Value/RefusedPace';
+import { Verdict } from './Value/Verdict';
+import { WaitingPace } from './Value/WaitingPace';
+import { PaceSettings } from './Value/PaceSettings';
+import { ResumeCondition } from './Value/ResumeCondition';
 
 /**
- * PacePolicy - the decision table from the phone state to a pace (docs/
- * plan-pipeline-live-differe.md § 4). Outside a recording the thermal level
- * sets the base pace; during a recording only Gentle (opt-in, measured
- * activation criterion) or a pause is allowed. Charging with a nominal
- * thermal reaches Full - the only Full path of the duty pipeline; on battery
- * under the downgrade level the pace is capped at Gentle, and only under the
- * low level does the pipeline hold for the charger (an unknown level never
- * adjusts).
- * During a recording a battery under the reserved level holds the pipeline on
- * the charger - the recording must hold through the session. Device strain
- * (thermal, battery, power saver) waits, it never refuses: the charger, the
- * cooling probe or the power-saver re-check lifts it - the one-level strain
- * slow-down is DeviceStrainMonitor's. Only a recording in progress refuses -
- * its end wakes the queue. The now mode ignores the throttle but
- * still respects Severe-or-worse and the recording priority. The battery
- * thresholds are tuned by the device proof protocol, not by hand; the
- * duty-cycle pause arithmetic is DutyCyclePauseCalculator.
+ * PacePolicy - the decision table from the phone state to a pace (docs/plan-pipeline-live-differe.md § 4).
+ * Device strain waits, only a recording in progress refuses. The table itself is specified by PacePolicy.test.ts.
  */
 export class PacePolicy {
     // TO CALIBRATE: battery thresholds (level 0-1 via expo-battery) - the
@@ -43,25 +32,20 @@ export class PacePolicy {
         private readonly strainMonitor: DeviceStrainMonitor,
     ) {}
 
-    /** The single pace decision with its reason: the pace policy first, then
-     * the execution mode rules on a runnable pace - a Now item skips the duty
-     * cycle but never bypasses everything, a Live item outside a recording
-     * waits for the next session, an OnCharge item waits for the charger. The
-     * branch that pauses names its own reason - the throttle reads the decision
-     * and never re-derives a refusal. */
+    /** The pace policy first, then the execution mode rules on a granted pace. */
     public determinePace(state: DeviceState, mode: ExecutionMode): PaceDecision {
         if (mode === ExecutionMode.Now) {
             return this.getNowDecisionOf(state);
         }
         const decision = this.getPaceOf(state);
-        if (!decision.isGranted()) {
+        if (decision.verdict !== Verdict.Granted) {
             return decision;
         }
         if (mode === ExecutionMode.Live && !state.isRecordingInProgress) {
-            return PaceDecision.waiting(WaitReason.WaitingForRecording, ResumeCondition.RecordingEnded);
+            return new WaitingPace(WaitReason.WaitingForRecording, ResumeCondition.RecordingEnded);
         }
         if (mode === ExecutionMode.OnCharge && !state.isCharging) {
-            return PaceDecision.waiting(WaitReason.ChargingRequired, ResumeCondition.ChargerConnected);
+            return new WaitingPace(WaitReason.ChargingRequired, ResumeCondition.ChargerConnected);
         }
 
         return decision;
@@ -82,21 +66,21 @@ export class PacePolicy {
      * now job never waits. */
     private getNowDecisionOf(state: DeviceState): PaceDecision {
         if (state.isThermalSevereOrWorse()) {
-            return PaceDecision.waiting(WaitReason.ThermalSevereOrWorse, ResumeCondition.DeviceCooled);
+            return new WaitingPace(WaitReason.ThermalSevereOrWorse, ResumeCondition.DeviceCooled);
         }
         if (state.isRecordingInProgress) {
-            return PaceDecision.refused(RefusedReason.RecordingInProgress);
+            return new RefusedPace(RefusedReason.RecordingInProgress);
         }
         if (state.isOnBatteryBelow(PacePolicy.BATTERY_CRITICAL_LEVEL)) {
-            return PaceDecision.waiting(WaitReason.BatteryLow, ResumeCondition.ChargerConnected);
+            return new WaitingPace(WaitReason.BatteryLow, ResumeCondition.ChargerConnected);
         }
 
-        return PaceDecision.granted(Pace.Full);
+        return new GrantedPace(Pace.Full);
     }
 
     private getPaceOf(state: DeviceState): PaceDecision {
         if (state.isThermalSevereOrWorse()) {
-            return PaceDecision.waiting(WaitReason.ThermalSevereOrWorse, ResumeCondition.DeviceCooled);
+            return new WaitingPace(WaitReason.ThermalSevereOrWorse, ResumeCondition.DeviceCooled);
         }
         if (state.isRecordingInProgress) {
             return this.getPaceWhileRecording(state);
@@ -107,16 +91,16 @@ export class PacePolicy {
 
     private getPaceWhileRecording(state: DeviceState): PaceDecision {
         if (state.isThermalLightOrWorse()) {
-            return PaceDecision.waiting(WaitReason.ThermalLightOrWorse, ResumeCondition.DeviceCooled);
+            return new WaitingPace(WaitReason.ThermalLightOrWorse, ResumeCondition.DeviceCooled);
         }
         // The recording must hold through the session: on a low battery the
         // duty pipeline holds on the charger regardless of the Gentle setting.
         // Charging clears the reserve and the thermal rules apply alone.
         if (state.isOnBatteryBelow(PacePolicy.BATTERY_RESERVED_FOR_RECORDING_LEVEL)) {
-            return PaceDecision.waiting(WaitReason.BatteryReservedForRecording, ResumeCondition.ChargerConnected);
+            return new WaitingPace(WaitReason.BatteryReservedForRecording, ResumeCondition.ChargerConnected);
         }
         if (!this.settings.isGentleDuringRecordingEnabled) {
-            return PaceDecision.refused(RefusedReason.GentleDuringRecordingDisabled);
+            return new RefusedPace(RefusedReason.GentleDuringRecordingDisabled);
         }
 
         return this.strainMonitor.applyTo(state, Pace.Gentle);
@@ -124,20 +108,20 @@ export class PacePolicy {
 
     private getPaceWhileIdle(state: DeviceState): PaceDecision {
         const thermalDecision = this.getThermalPaceWhileIdle(state);
-        if (thermalDecision.isWaiting()) {
+        if (thermalDecision.verdict === Verdict.Waiting) {
             return thermalDecision;
         }
         if (state.isCharging) {
             // Full is the plugged, thermally nominal duty path: the strain
             // downgrade already turned a stressed Normal into Gentle, so it
             // never reaches Full.
-            return thermalDecision.getPace() === Pace.Normal ? PaceDecision.granted(Pace.Full) : thermalDecision;
+            return thermalDecision.pace === Pace.Normal ? new GrantedPace(Pace.Full) : thermalDecision;
         }
 
         return this.getBatteryCappedDecisionOf(state, thermalDecision);
     }
 
-    private getThermalPaceWhileIdle(state: DeviceState): PaceDecision {
+    private getThermalPaceWhileIdle(state: DeviceState): GrantedPace | WaitingPace {
         if (state.thermalStatus === ThermalStatus.Nominal) {
             return this.strainMonitor.applyTo(state, Pace.Normal);
         }
@@ -145,7 +129,7 @@ export class PacePolicy {
             return this.strainMonitor.applyTo(state, Pace.Gentle);
         }
 
-        return PaceDecision.waiting(WaitReason.ThermalModerateOrWorse, ResumeCondition.DeviceCooled);
+        return new WaitingPace(WaitReason.ThermalModerateOrWorse, ResumeCondition.DeviceCooled);
     }
 
     /** On battery: the band between the low and the downgrade level caps the
@@ -155,14 +139,14 @@ export class PacePolicy {
      * pipeline holds for the charger. An unknown level never adjusts. */
     private getBatteryCappedDecisionOf(state: DeviceState, decision: PaceDecision): PaceDecision {
         if (state.isOnBatteryBelow(PacePolicy.BATTERY_LOW_LEVEL)) {
-            return PaceDecision.waiting(WaitReason.BatteryLow, ResumeCondition.ChargerConnected);
+            return new WaitingPace(WaitReason.BatteryLow, ResumeCondition.ChargerConnected);
         }
         if (
             state.isOnBatteryBelow(PacePolicy.BATTERY_DOWNGRADE_LEVEL) &&
-            decision.isGranted() &&
-            decision.getPace() === Pace.Normal
+            decision.verdict === Verdict.Granted &&
+            decision.pace === Pace.Normal
         ) {
-            return PaceDecision.granted(Pace.Gentle);
+            return new GrantedPace(Pace.Gentle);
         }
 
         return decision;
