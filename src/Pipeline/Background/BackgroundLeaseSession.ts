@@ -1,5 +1,5 @@
 import type { Release } from 'background-execution';
-import { BackgroundLeaseReport } from './BackgroundLeaseReport';
+import { BackgroundLeaseReport } from './Value/BackgroundLeaseReport';
 
 /**
  * BackgroundLeaseSession - one granted background-processing period: it counts every

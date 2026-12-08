@@ -5,7 +5,7 @@ import { ButtonKind, GroupedList, IconTile, ListRow, PillButton, Text } from '@/
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
-import type { ScannedAudioFile } from '../Data/ScannedAudioFile';
+import type { ScannedAudioFile } from '../Value/ScannedAudioFile';
 
 interface Props {
     readonly files: readonly ScannedAudioFile[];

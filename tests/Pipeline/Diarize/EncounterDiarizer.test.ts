@@ -20,13 +20,13 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter, ProjectionMatrixFactory } from '@/Math';
 import { Cryptography } from '@/Security';
-import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
+import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
 import { TimedText } from '@/InferenceModel/Asr';
-import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/DiarizationPolicy';
+import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/Value/DiarizationPolicy';
 import { EncounterDiarizer } from '../../../src/Pipeline/Diarize/EncounterDiarizer';
 import { VoiceRecognizer } from '../../../src/Pipeline/Diarize/VoiceRecognizer';
 import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
-import { VoiceLabel } from '../../../src/Pipeline/Diarize/VoiceLabel';
+import { VoiceLabel } from '../../../src/Pipeline/Diarize/Value/VoiceLabel';
 
 const POLICY = DiarizationPolicy.create();
 

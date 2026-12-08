@@ -1,5 +1,5 @@
 import { Tone } from '@/theme/Tone';
-import { SmokeCheckStatus } from '../Data/SmokeCheck';
+import { SmokeCheckStatus } from '../Value/SmokeCheck';
 
 /** Semantic tone of a smoke check status: passed in mint, failed in danger, running in sky. */
 export class SmokeCheckTone {

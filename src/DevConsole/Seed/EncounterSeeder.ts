@@ -8,8 +8,8 @@ import { QueueItem } from '@/Entity/QueueItem';
 import { StepKey } from '@/Entity/StepKey';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { SeededEncounter } from '../Data/SeededEncounter';
 import { FixtureException } from '../Exception/FixtureException';
+import { SeededEncounter } from '../Value/SeededEncounter';
 
 /**
  * Inserts an encounter for an encrypted .dat file: Encounter (ToProcess) and the VAD QueueItem that starts
@@ -67,7 +67,10 @@ export class EncounterSeeder {
         }
 
         if (encryptedPath.length === 0) {
-            throw new FixtureException('Encrypted audio path is required to seed an encounter', 'ENCRYPTED_PATH_REQUIRED');
+            throw new FixtureException(
+                'Encrypted audio path is required to seed an encounter',
+                'ENCRYPTED_PATH_REQUIRED',
+            );
         }
 
         if (!Number.isFinite(durationMs) || durationMs <= 0) {

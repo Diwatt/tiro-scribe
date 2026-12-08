@@ -52,7 +52,7 @@ export class EncounterSample {
             new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 2400)),
         ),
         TranscriptLine.create('sample-2', Speaker.Therapist, 'You', 'What changed, in your view?', '02:41'),
-        TranscriptLine.createSegmented(
+        new TranscriptLine(
             'sample-3',
             Speaker.Patient,
             'Subject',
@@ -89,7 +89,7 @@ export class EncounterSample {
             'And with your sister, could you talk again?',
             '03:18',
         ),
-        TranscriptLine.createSegmented(
+        new TranscriptLine(
             'sample-7',
             Speaker.Patient,
             'Subject',

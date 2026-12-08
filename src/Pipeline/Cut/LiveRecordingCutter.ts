@@ -2,9 +2,9 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import type { Vad, VadConfig } from '@/InferenceModel/Vad';
 import type { PcmSampleConverter } from '@/Math';
 import { AudioCutter } from './AudioCutter';
-import type { AudioCutterPolicy } from './AudioCutterPolicy';
-import type { CutPhrase } from './CutPhrase';
 import { VadFramer } from './VadFramer';
+import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
+import type { CutPhrase } from './Value/CutPhrase';
 
 /**
  * LiveRecordingCutter - the cutting stack of the live capture: the exact

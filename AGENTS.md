@@ -139,7 +139,7 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 - **NO abbreviations** (`pk`, `fk`) — Full words only. Exceptions: `id`, `uid`
 - **NO JSDoc for simple methods** — Self-documenting code preferred
 - **NO hand-written `interface`/`type` for untrusted payloads** — Define a Zod schema and infer (`z.infer<typeof Schema>`): API responses, form input, any external JSON. Trusted internal domain data uses classes with `readonly` fields + static factory, never bare `type`/`interface` aliases. A dataclass earns its file when it crosses a class boundary or carries domain meaning (options, results) — an internal helper object inside one class stays an inferred object, and trivially derivable metadata is recomputed, never shipped
-- **NO data shapes as bare `interface`/`type`** — Every domain data structure is a **dataclass**: a named class with `public readonly` fields, built through the constructor or a static factory **when the factory adds value** (Zod at the boundary, validation, meaningful defaults, computation, shape conversion) — an identity `create()` that only forwards its arguments is banned (`ExecuTorchRunInput.create(...)` is legitimate: it validates dimensions), including options and result payloads passed between classes. `interface`/`type` are reserved for typing third-party shapes and Zod inference (`z.infer<...>`)
+- **NO data shapes as bare `interface`/`type`** — Every domain data structure is a **dataclass**: a named class with `public readonly` fields, built through the constructor or a static factory **when the factory adds value** (Zod at the boundary, validation, meaningful defaults, computation, shape conversion) — a static method that only forwards its arguments is banned whatever its name (`ExecuTorchRunInput.create(...)` is legitimate: it validates dimensions), including options and result payloads passed between classes. `interface`/`type` are reserved for typing third-party shapes, Zod inference (`z.infer<...>`) and discriminated unions of dataclasses (`type PaceDecision = GrantedPace | WaitingPace | RefusedPace`)
 
 ### Tooling & Formatting
 
@@ -212,6 +212,23 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 - Never import from a file directly if a domain barrel exists (`@/Service`, `@/Entity`, etc.)
 - **Generated code under `src/Api/generated/` is exempt.** All wrapper/application code must comply.
 
+### Rôles et noms (toute arborescence de domaine)
+
+Un seul principe : **le nom dit ce que la classe fait ou ce qu'elle contient**, sans ouvrir le fichier. Test : à partir du nom, on devine la méthode publique principale. Sinon, renommer.
+
+Trois catégories, chacune définie par un critère vérifiable :
+
+| Catégorie | Critère | Où | Container |
+|---|---|---|---|
+| **Acteur** | sans état, injecté | racine du dossier | oui |
+| **Objet de travail** | état mutable le temps d'une passe, créé par un acteur | racine du dossier | non |
+| **Valeur** | uniquement des champs `readonly` (ast-grep `value-is-immutable`) | `Value/` (jamais `Data/`) | non |
+
+- **Acteur** : le mot idiomatique du domaine quand il existe (`Throttle`, `PacePolicy`, `StepQueue`, `TranscriptCollator`), sinon un nom construit sur l'action réelle (`WordAligner`, `TherapistVoiceReferenceLoader`). Pas de « -er » obligatoire. `Resolver`, `Loader`, `Reader` sont acceptés quand c'est l'action réelle. Mots creux bannis (fourre-tout) : `Manager`, `Handler`, `Processor`, `Helper`, `Util`, `Service`, `Collection`, `Setup`, `Gateway`, `Gate`.
+- **Objet de travail** : nommé par ce qu'il contient ou construit (`UnclaimedTrackWords`, `TurnAssembler`, `AudioPhraseVoicing`). Un acteur l'instancie lui-même — c'est l'exception à « never instantiate inside a class ».
+- **Valeur** : nommée par la chose. Le préfixe dit le rôle de la donnée, pas l'étape qui l'a produite (`VariantReading`, `WordVariant`) ; un préfixe d'étape seulement quand deux formes du même sujet coexistent (`ComparedWord` → `CollatedWord`). Une décision à plusieurs issues est une union discriminée de dataclasses sur un champ `verdict` (`PaceDecision = GrantedPace | WaitingPace | RefusedPace`), jamais des champs nullables gardés par des `throw`.
+- Un dossier de domaine qui dépasse une poignée de classes livre un `README.md` (anglais) : acteurs dans l'ordre d'appel, objets de travail, puis valeurs groupées. Modèle : `src/Pipeline/Collation/README.md`.
+
 ### Class Structure
 
 - **One Class Per File:** Filename must match class name exactly
@@ -220,8 +237,8 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 - **No regex for domain formats:** a data format belongs to the class that owns it (public constants: alphabet, lengths, plus `isValidCode`/`canonicalize`-style helpers); schemas and states delegate to it. Never encode domain knowledge in a regex — the duplicated alphabet/pattern silently drifts.
 - **No "Utils" / Standalone Functions:** Logic belongs to a class (Service or Entity)
 - **Service Naming:** Use capability names (e.g. `VoiceCalibration`), NEVER append `*Service`
-- **No pattern-speak in class names:** never suffix a class with `Gateway`, `Resolver`, `Handler`, `Manager`, `Wrapper`, `Gate`, or similar organizational labels — name the capability it performs (e.g. `AutoStartDecision`, not `AutoStartGate`)
-- **Dependency Injection:** Inject via constructor using Interfaces/Types. Never instantiate inside a class
+- **No pattern-speak in class names:** never suffix a class with a catch-all label (`Manager`, `Handler`, `Processor`, `Helper`, `Gateway`, `Gate`) — name what it does (e.g. `AutoStartDecision`, not `AutoStartGate`). A real action stays (`Resolver`, `Loader`, `Reader`). See « Rôles et noms »
+- **Dependency Injection:** Inject via constructor using Interfaces/Types. Never instantiate a collaborator inside a class — values and working objects (« Rôles et noms ») are the exception
 - **Parameter Properties:** When a constructor parameter maps 1:1 to a field, use a TypeScript parameter property (`public readonly name: string`) instead of declaring the field and assigning it in the body. Fields computed in the constructor body keep an explicit declaration. Exception: classes inside `jest.mock()` factories — Babel's mock hoisting forbids parameter properties there
 - **No Object Literals in Classes:** Use a `const INITIAL_STATE` or static factory instead
 - **No standalone `const` object literals as module-level exports**
@@ -291,12 +308,13 @@ Precedence: **project rule > TypeScript style guide ([ts.dev/style](https://ts.d
 | **Acronyms** — written as words in declared names (`loadHttpUrl`, `AsrStep`), except platform names (`toISOString`) and CONSTANT_CASE constants. ast-grep `acronym-as-word` (error) | ts.dev |
 | **Enum values** — PascalCase (`Pace.Gentle`). Deviates on purpose from ts.dev CONSTANT_CASE | project (review) |
 | **`*Kind` suffix** — kept on purpose: domain vocabulary, decision of F. | project (review) |
-| **Method verbs** — the `get`/`set`/`has`/`is`/`add`/`remove`/`clear`/`count`/`register` families | Symfony Conventions (review) |
+- **Method verbs** — the `get`/`set`/`has`/`is`/`add`/`remove`/`clear`/`count`/`register` families | Symfony Conventions (review)
+| **`Of` suffix** — only after `get`: `getWordsOf(text)`, `getCosineOf(a, b)`, never a bare noun `cosineOf()` / `transcriptOf()` (Rust style). A verb drops the `Of`: `updateCursor(id)`, `isCold(state)`, never `updateCursorOf` / `isColdOf`. A logic method takes the verb of its action (`collate`, `align`, `measure`, `load`). ast-grep `no-of-without-get` (error) | project (08/12) |
 | **Booleans** — a method answering a boolean is `is*`/`has*`/`can*`/`should*`/`supports*`/`contains*`/`exists*`/`equals*` (`getIsIncognito` → `isIncognito`). ast-grep `boolean-method-prefix` (error) | Symfony Conventions |
 | **Repositories** — Doctrine style: `findByEmail()`, `findOneById()`, `persist()`, `flush()` | Doctrine ORM (review) |
 | **Abstract / exceptions** — `Abstract` prefix for abstract classes (`AbstractMelGeometryOptions`), `Exception` suffix. ast-grep `abstract-prefix` | Symfony Coding Standards |
 | **Member order** — public → protected → private, checked by a textual scanner in `NamingStyle.test.ts` (the TS 7 compiler API is no longer exposed) | Symfony Coding Standards |
-| **Factories** — a static factory must add value beyond the constructor (validation, meaningful defaults, computation, shape conversion, named variant); an identity `create()` that only forwards its arguments to the constructor is banned — call the constructor. Never `Foo.new()`. ast-grep `no-rust-new-factory`, `no-identity-create-factory` | Symfony + project |
+| **Factories** — a static factory must add value beyond the constructor (validation, meaningful defaults, computation, shape conversion). A private constructor plus a static method that only forwards its arguments is banned whatever its name (`create`, `of`, `forWords`…) — make the constructor public and call it. A named variant passing constants is fine (`ExecuTorchDimension.constant(...)`). Never `Foo.new()`. ast-grep `no-rust-new-factory`, `no-identity-static-factory` | Symfony + project |
 | **Failures** — throw a domain exception (`ModelCache.load` raises `InsufficientMemoryException`); no `try*()` answering a boolean, no `unwrap()`. No rule encodes a method name — an inline `ast-grep-ignore` with its reason instead. ast-grep `no-rust-try-conversion`, `no-rust-unwrap` | Symfony |
 | **Conversions** — a verb naming the destination or `getXXX()`, never `into*()` / `as*()`. ast-grep `no-rust-into-conversion`, `no-rust-as-conversion` | Symfony |
 | **Rust vocabulary** — `Outcome` → `Result` (`UnitOutcome` → `UnitRunResult`); `borrow`/`lend`/`takeBack` → `reserve`/`release` (`BorrowedModels` → `ReservedModels`, `ModelCache.reserve()`, `releaseReservations()`). ast-grep `no-rust-vocabulary` (warning) | Symfony (Lock component vocabulary) |
@@ -321,7 +339,7 @@ No loose words alone: `Manager`, `Processor`, `Collection`, `Setup`, `Type`.
 
 Two families that must never blend — audio-cutting classes use the `Audio*` prefix, transcript concepts the `Speech*` prefix:
 
-Layout: `src/Pipeline` is split into `Orchestration/` (lifecycle, worker, queue, graph, profile), `Step/` (vad, windowing, asr), `Recording/` (decrypted reading of the encrypted recording), `Cut/` (VAD framing, audio phrase, `CutPhrase`), `Diarize/` (`EncounterDiarizer*`), `Throttle/` (+ `Data/`), `ModelLoading/` and `DeviceState/`; `Clock`, `SystemClock` and `PipelineTimings` stay at the root — consumers import from `@/Pipeline`.
+Layout: `src/Pipeline` is split into `Orchestration/` (lifecycle, worker, queue, graph, profile), `Step/` (vad, windowing, asr), `Recording/` (decrypted reading of the encrypted recording), `Cut/` (VAD framing, audio phrase, `CutPhrase`), `Diarize/` (`EncounterDiarizer*`), `Collation/` (reference transcript against the native tracks), `Throttle/`, `ModelLoading/`, `DeviceState/`, `Background/` and `Live/`, each with its `Value/`; `Clock` and `SystemClock` stay at the root — consumers import from `@/Pipeline`.
 
 - **VAD window**: the streaming unit (512 samples @ 16 kHz) framed by `VadWindowFramer`; its size comes from the VAD model config (`vad_args.window_samples`)
 - **Audio phrase** (`AudioPhrase`, `AudioPhraseVoiceLog`, `AudioPhraseSplitPoint`, `AudioPhraseWindow`): the spoken phrase the `AudioCutter` assembles between two cut boundaries — bounded by real pauses, or split at its quietest frame when it outgrows `AudioCutterPolicy.maxRunMs` — the ASR's frozen encoder input
@@ -350,7 +368,7 @@ All runtime singleton instances live in `src/Core/Container.ts`, registered as c
 - **No JSDoc** for self-explanatory methods, constructors, or properties
 - Use JSDoc **only** for: class-level purpose, complex business logic, `@throws`, public API boundaries
 - Prefer **self-documenting code** over comments
-- **Concise comments:** a comment is ONE short line, never a paragraph. If it needs more, the code is not decomposed enough — extract a method or a variable with a name that says it. No narrative, no restating what the code does line by line, no multi-line essays
+- **Concise comments:** five lines at most above a class, two above a member (ast-grep `jsdoc-max-lines`, warning until cleaned). The specification lives in the tests and `docs/`, not in a JSDoc; measured figures (fixture counts, benchmark numbers) go to `docs/`. English only (ast-grep `no-french-comment`). A comment is ONE short line, never a paragraph. If it needs more, the code is not decomposed enough — extract a method or a variable with a name that says it. No narrative, no restating what the code does line by line, no multi-line essays
 - **A large block of comments signals poor decomposition:** extract a named method instead of commenting further — a good name replaces the explanation. Legitimate comments: `// SAFETY:`, pedagogical `// TODO`, formal JSDoc, and non-obvious invariants (1-2 lines)
 - Exception messages should be clear and descriptive
 

@@ -11,7 +11,7 @@ export class VectorMath {
      * 0 when either vector is the zero vector.
      * @throws VectorLengthMismatchException when the two vectors differ in dimension
      */
-    public static cosineOf(left: readonly number[], right: readonly number[]): number {
+    public static getCosineOf(left: readonly number[], right: readonly number[]): number {
         if (left.length !== right.length) {
             throw new VectorLengthMismatchException(`Vector length mismatch: ${left.length} vs ${right.length}`);
         }
@@ -32,7 +32,7 @@ export class VectorMath {
     }
 
     /** The squared L2 magnitude of a vector. */
-    public static squaredSumOf(vector: readonly number[]): number {
+    public static getSquaredSumOf(vector: readonly number[]): number {
         let sum = 0;
         for (const value of vector) {
             sum += value * value;

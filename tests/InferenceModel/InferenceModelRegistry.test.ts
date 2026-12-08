@@ -26,7 +26,7 @@ jest.mock('@/InferenceModel/Asr/Whisper/WhisperEngine', () => ({
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
 import { WhisperModelSettings, WhisperTokenDecoder } from '@/InferenceModel/Asr';
 import { ExecuTorchProgram, ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
-import { ModelArtifact } from '@/InferenceModel/Installation/ModelArtifact';
+import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 import { UnsupportedCapabilityException } from '@/Exception';
 import type { File } from 'expo-file-system';
 

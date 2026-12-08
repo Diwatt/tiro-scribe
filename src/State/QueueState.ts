@@ -91,7 +91,7 @@ export class QueueState {
             const running = queued.find((queuedEncounter) => queuedEncounter.isRunning()) ?? null;
             const waiting = queued.filter((queuedEncounter) => queuedEncounter !== running);
             const isCharging = this.activity.getSnapshot().lastDeviceState?.isCharging ?? false;
-            const isWaitingForRetry = QueueState.isWaitingForRetryOf(this.activity.getSnapshot());
+            const isWaitingForRetry = QueueState.isWaitingForRetry(this.activity.getSnapshot());
             this.snapshot$.set(new QueueSnapshot(running, waiting, isCharging, isWaitingForRetry));
         } catch (error: unknown) {
             this.logger.error('[QueueState] queue read failed', { message: ErrorMessage.toString(error) });
@@ -113,7 +113,7 @@ export class QueueState {
 
     /** True while the pass holds inside a failed-pass backoff: the screens
      * then read the retry wording, never an activity that is not running. */
-    private static isWaitingForRetryOf(snapshot: PipelineActivitySnapshot): boolean {
+    private static isWaitingForRetry(snapshot: PipelineActivitySnapshot): boolean {
         return snapshot.phase === ActivityPhase.Waiting && snapshot.wait?.reason === WaitReason.ProcessingFailed;
     }
 }

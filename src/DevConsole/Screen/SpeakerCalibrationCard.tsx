@@ -5,7 +5,7 @@ import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components/Kit';
 import { Metric } from '@/theme/Metric';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
-import type { SmokeCheck, SmokeCheckStatus } from '../Data/SmokeCheck';
+import type { SmokeCheck, SmokeCheckStatus } from '../Value/SmokeCheck';
 import { DevConsoleField } from './DevConsoleField';
 import { SmokeCheckList } from './SmokeCheckList';
 

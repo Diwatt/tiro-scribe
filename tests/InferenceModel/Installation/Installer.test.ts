@@ -6,7 +6,7 @@
 
 import { observable } from '@legendapp/state';
 import { Installer } from '@/InferenceModel/Installation/Installer';
-import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
+import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Localization } from '@/Localization';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
@@ -58,12 +58,12 @@ describe('Installer', () => {
         await expect(installerOf(downloader).getTotalDownloadSizeMB()).resolves.toBe(1054);
     });
 
-    it('getActiveDownloads downloads every capability through the queue', async () => {
+    it('getDownloadProgress downloads every capability through the queue', async () => {
         const downloader = {
             download: jest.fn(async (_capability: string, _appLanguage?: string): Promise<ModelDownload> => makeDownloadingDownload()),
         };
 
-        const collection = await installerOf(downloader).getActiveDownloads();
+        const collection = await installerOf(downloader).getDownloadProgress();
 
         expect(downloader.download).toHaveBeenCalledTimes(4);
         const capabilities = downloader.download.mock.calls.map((call) => call[0]);
@@ -71,7 +71,7 @@ describe('Installer', () => {
         expect(collection.isDownloading$.get()).toBe(true);
     });
 
-    /** The shape ActiveModelDownloads subscribes to: real Legend observables,
+    /** The shape ModelDownloadProgress subscribes to: real Legend observables,
      * a downloading state. */
     const makeDownloadingDownload = (): ModelDownload =>
         ({

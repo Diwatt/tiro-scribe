@@ -1,12 +1,11 @@
-/**
- * RecoveryCode – Vault recovery code format and key derivation.
- * Human-readable canonical form XXXX-XXXX-XXXX. Uses expo-crypto for entropy.
- */
-
 import * as ExpoCrypto from 'expo-crypto';
 import QuickCrypto from 'react-native-quick-crypto';
 import { Container } from '@/Core/Container';
 
+/**
+ * RecoveryCode – Vault recovery code format and key derivation.
+ * Human-readable canonical form XXXX-XXXX-XXXX. Uses expo-crypto for entropy.
+ */
 export class RecoveryCode {
     public static readonly ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     public static readonly CODE_LENGTH = 12;

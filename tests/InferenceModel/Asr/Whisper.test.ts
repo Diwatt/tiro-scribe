@@ -27,7 +27,7 @@ jest.mock('@/InferenceModel/Asr/Whisper/WhisperEngine', () => ({
 
 import { AsrEngineIdentity, AsrTranscriptionOptions, Whisper, WhisperModelSettings, WhisperTokenDecoder } from '@/InferenceModel/Asr';
 import { WhisperEngine } from '@/InferenceModel/Asr/Whisper/WhisperEngine';
-import { ModelArtifact } from '@/InferenceModel/Installation/ModelArtifact';
+import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { AsrException, ModelUnavailableException } from '@/Exception';
 import type { File } from 'expo-file-system';

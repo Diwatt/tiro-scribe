@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import type { BackgroundLeaseReport } from './BackgroundLeaseReport';
+import type { BackgroundLeaseReport } from './Value/BackgroundLeaseReport';
 
 /**
  * BackgroundLeaseJournal - the granted background-processing period reports

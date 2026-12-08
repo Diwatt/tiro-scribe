@@ -3,7 +3,7 @@ import { SecureRecorder } from 'secure-recorder';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import { PcmSampleConverter } from '@/Math';
-import { EncryptionRoundTripTiming } from '../Data/EncryptionRoundTripTiming';
+import { EncryptionRoundTripTiming } from '../Value/EncryptionRoundTripTiming';
 
 /**
  * Times the production encryption path on benchmark audio: encrypts the concatenated waveforms to a throwaway .dat

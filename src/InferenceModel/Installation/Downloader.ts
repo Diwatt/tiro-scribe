@@ -7,13 +7,13 @@ import { DownloadQueueRepository } from '../../Repository';
 import { ChecksumVerifier } from './ChecksumVerifier';
 import { ConfigProvider } from './ConfigProvider';
 import { DownloadNetworkAuthorizer } from './DownloadNetworkAuthorizer';
-import { DownloadState } from './DownloadState';
-import type { ModelArtifact } from './ModelArtifact';
+import { DownloadState } from './Value/DownloadState';
+import type { ModelArtifact } from './Value/ModelArtifact';
 import type { InferenceModelFileRole } from './ModelArtifactStorage';
 import { ModelArtifactStorage } from './ModelArtifactStorage';
 import { ModelDownload } from './ModelDownload';
 import { ModelDownloadQueue } from './ModelDownloadQueue';
-import { ModelInstallationFeed } from './ModelInstallationFeed';
+import { ModelInstallationAnnouncer } from './ModelInstallationAnnouncer';
 
 // Re-export types from Api
 export type { ModelConfig } from '../../Api';
@@ -26,7 +26,7 @@ export class Downloader {
         private readonly configProvider: ConfigProvider,
         private readonly networkAuthorizer: DownloadNetworkAuthorizer,
         // SAFETY: default is a live feed with no subscribers - a notify is then a no-op
-        private readonly installationFeed: ModelInstallationFeed = new ModelInstallationFeed(),
+        private readonly installationAnnouncer: ModelInstallationAnnouncer = new ModelInstallationAnnouncer(),
         private readonly checksumVerifier: ChecksumVerifier,
     ) {}
 
@@ -51,7 +51,7 @@ export class Downloader {
                 this.logger,
                 this.artifactStorage,
                 this.checksumVerifier,
-                this.installationFeed,
+                this.installationAnnouncer,
             );
 
             return completedDownload;
@@ -230,11 +230,11 @@ Container.register(Downloader, () => {
             () => Container.get(DownloadQueueRepository),
             checksumVerifier,
             artifactStorage,
-            Container.get(ModelInstallationFeed),
+            Container.get(ModelInstallationAnnouncer),
         ),
         new ConfigProvider(logger),
         Container.get(DownloadNetworkAuthorizer),
-        Container.get(ModelInstallationFeed),
+        Container.get(ModelInstallationAnnouncer),
         checksumVerifier,
     );
 });

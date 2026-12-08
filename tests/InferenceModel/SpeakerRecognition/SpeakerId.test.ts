@@ -1,7 +1,7 @@
 import { ExecuTorchProgram, ExecuTorchRunInput, ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
 import { SpeakerId } from '@/InferenceModel/SpeakerRecognition/SpeakerId';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { ModelArtifact } from '@/InferenceModel/Installation/ModelArtifact';
+import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 import { ExecuTorchException, InferenceModelDownloaderException, SpeakerIdException } from '@/Exception';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { File } from 'expo-file-system';

@@ -5,12 +5,12 @@ import { SystemClock } from '@/Pipeline/SystemClock';
 import type { Clock } from '../Clock';
 import { ActiveRecordingTracker } from './ActiveRecordingTracker';
 import { ChargerAwaiter } from './ChargerAwaiter';
-import { DeviceMemory } from './DeviceMemory';
-import { DeviceState } from './DeviceState';
 import type { DeviceStateReader } from './DeviceStateReader';
 import { ThermalDropAwaiter } from './ThermalDropAwaiter';
-import type { ThermalStatus } from './ThermalStatus';
 import { ThermalStatusMapper } from './ThermalStatusMapper';
+import { DeviceMemory } from './Value/DeviceMemory';
+import { DeviceState } from './Value/DeviceState';
+import type { ThermalStatus } from './Value/ThermalStatus';
 
 /**
  * SystemDeviceStateReader - the DeviceStateReader implementation: thermal level and
@@ -49,7 +49,7 @@ export class SystemDeviceStateReader implements DeviceStateReader {
             thermalReading.headroom,
             thermalReading.isHeadroomMeasured,
             this.recordingStatus.isRecordingInProgress(),
-            SystemDeviceStateReader.isChargingOf(powerState.batteryState),
+            SystemDeviceStateReader.isCharging(powerState.batteryState),
             powerState.lowPowerMode === true,
             SystemDeviceStateReader.getBatteryLevelOf(batteryLevel),
             memoryReading == null
@@ -70,7 +70,7 @@ export class SystemDeviceStateReader implements DeviceStateReader {
      * case: an event, the initial reading, or a guard delay that wins the
      * race (ChargerAwaiter). */
     public async whenCharging(): Promise<void> {
-        const charging = ChargerAwaiter.start(SystemDeviceStateReader.isChargingOf);
+        const charging = ChargerAwaiter.start(SystemDeviceStateReader.isCharging);
         try {
             await Promise.race([
                 charging.resolved,
@@ -90,20 +90,20 @@ export class SystemDeviceStateReader implements DeviceStateReader {
         const wait = ThermalDropAwaiter.start(
             fromStatus,
             this.deviceStatus,
-            () => this.readThermalStatusOf(),
+            () => this.readThermalStatus(),
             signal ?? null,
         );
 
         return wait.dropped;
     }
 
-    private async readThermalStatusOf(): Promise<ThermalStatus> {
+    private async readThermalStatus(): Promise<ThermalStatus> {
         const reading = await this.deviceStatus.getSnapshot();
 
         return ThermalStatusMapper.toThermalStatus(reading.level);
     }
 
-    private static isChargingOf(batteryState: Battery.BatteryState): boolean {
+    private static isCharging(batteryState: Battery.BatteryState): boolean {
         return batteryState === Battery.BatteryState.CHARGING || batteryState === Battery.BatteryState.FULL;
     }
 

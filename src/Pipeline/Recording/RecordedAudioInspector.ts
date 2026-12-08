@@ -1,4 +1,4 @@
-import type { RecordedAudioInspection } from './RecordedAudioInspection';
+import type { RecordedAudioInspection } from './Value/RecordedAudioInspection';
 
 /**
  * RecordedAudioInspector - what one encrypted recording carries without a

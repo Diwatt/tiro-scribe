@@ -1,4 +1,4 @@
-import { SmokeCheckStatus } from '@/DevConsole/Data/SmokeCheck';
+import { SmokeCheckStatus } from '@/DevConsole/Value/SmokeCheck';
 import { SmokeCheckTone } from '@/DevConsole/Screen/SmokeCheckTone';
 import { Tone } from '@/theme/Tone';
 

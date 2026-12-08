@@ -2,7 +2,7 @@ import type { Release } from 'background-execution';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
-import { ModelInstallationFeed } from '@/InferenceModel';
+import { ModelInstallationAnnouncer } from '@/InferenceModel';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { BackgroundLeaseCoordinator } from '../Background/BackgroundLeaseCoordinator';
 import { BackgroundLeaseJournal } from '../Background/BackgroundLeaseJournal';
@@ -42,7 +42,7 @@ export class PipelineLifecycle {
         private readonly retry: FailedStepRetrier,
         private readonly queue: StepQueue,
         private readonly recordingStatus: ActiveRecordingTracker,
-        private readonly modelInstallationFeed: ModelInstallationFeed,
+        private readonly modelInstallationAnnouncer: ModelInstallationAnnouncer,
         private readonly foregroundFeed: ForegroundObserver,
         private readonly backgroundLeaseObserver: BackgroundLeaseObserver,
         private readonly clock: Clock,
@@ -72,7 +72,7 @@ export class PipelineLifecycle {
         this.unsubscribers.push(
             this.recordingStatus.onRecordingStarted(() => this.loop.pause()),
             this.recordingStatus.onRecordingStopped(() => this.resumeAfterAnnouncement()),
-            this.modelInstallationFeed.onModelInstalled(() => this.resumeAfterAnnouncement()),
+            this.modelInstallationAnnouncer.onModelInstalled(() => this.resumeAfterAnnouncement()),
             this.foregroundFeed.onForeground(() => this.resumeAfterAnnouncement()),
             this.backgroundLeaseObserver.onLeaseOpened((source) => this.openBackgroundLeaseSession(source)),
             this.backgroundLeaseObserver.onLeaseClosing((release) => this.closeBackgroundLeaseSession(release)),
@@ -188,7 +188,7 @@ Container.register(
             Container.get(FailedStepRetrier),
             Container.get(StepQueue),
             Container.get(ActiveRecordingTracker),
-            Container.get(ModelInstallationFeed),
+            Container.get(ModelInstallationAnnouncer),
             Container.get(AppStateForegroundObserver),
             Container.get(BackgroundLeaseCoordinator),
             Container.get(SystemClock),

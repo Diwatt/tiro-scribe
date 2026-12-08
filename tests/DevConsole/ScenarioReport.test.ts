@@ -1,4 +1,4 @@
-import { ScenarioReport } from '@/DevConsole/Data/ScenarioReport';
+import { ScenarioReport } from '@/DevConsole/Value/ScenarioReport';
 import { AssertionResult } from '@/DevConsole/E2e/AssertionResult';
 import { E2eScenario } from '@/DevConsole/E2e/E2eScenario';
 import { ScenarioResult } from '@/DevConsole/E2e/ScenarioResult';

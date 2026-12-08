@@ -1,0 +1,39 @@
+# Installation
+
+Downloads, verifies and installs the inference model bundles, and announces a finished install so
+the pipeline can pick the fresh model up.
+
+## Actors
+
+In call order.
+
+| File | Role |
+|---|---|
+| `Installer` | The orchestration entry point: resolves the language, downloads every required capability through the `Downloader` and hands the caller the live progress. |
+| `Downloader` | Resolves the model config, queues one download per artifact, tracks bytes and surfaces the failure messages. |
+| `DownloadNetworkAuthorizer` | The one decision every download passes: unmetered downloads at once, cellular waits for the explicit in-session consent, offline never downloads. It refuses before the queue is touched, so a refused download leaves no pending entry behind. |
+| `ExpoNetworkStateReader` | Reads the connection from expo-network and signals its changes. Unknown or unreadable reads as cellular, so the download asks for the consent instead of bypassing the policy. |
+| `ConfigProvider` | Fetches and caches the model config, resolving a capability to its file list and sizes. |
+| `ModelDownloadQueue` | Tracks active download sessions: persists queue entries through `DownloadQueueRepository` and caches one download per capability while it runs. |
+| `ModelDownload` | Executes one queued download: state and progress tracking, one file at a time through the transfer, verification and promotion, then the install announcement. |
+| `HttpFileTransfer` | Downloads a file into a `.part`, resuming from the bytes already on disk; the caller verifies the part and promotes it, so a corrupted part never becomes the artifact. Streams in bounded chunks. |
+| `ChecksumVerifier` | Verifies the SHA-256 checksum of a downloaded file. |
+| `ModelArtifactStorage` | Resolves where an artifact lives on disk and promotes, erases or inspects it. |
+| `ModelInstallationAnnouncer` | The one place a finished install announces itself: a download publishes on completion, and whoever waits on a fresh model subscribes. The installation layer never imports the pipeline. |
+| `ModelDownloadProgress` | The live download progress the Home screen displays: subscribes to the active downloads and derives one observable per field. |
+
+## Values (`Value/`)
+
+Data with their own small rules, no I/O, no orchestration.
+
+| Stage | Classes |
+|---|---|
+| Status | `DownloadState` (pending, downloading, paused, completed, failed) |
+| Artifact | `ModelArtifact` (a bundle file resolved by role: stable URI, lazy text read) |
+| Failure | `ModelDownloadFailureMessage` (the localized status line of a failed download) |
+
+## Not here
+
+`DownloadQueue` and `DownloadQueueStatus` (`src/Entity`) are the persisted records;
+`DownloadQueueRepository` (`src/Repository`) owns their queries. The model loaders that consume an
+installed `ModelArtifact` live in `src/InferenceModel/{Asr,Vad,Pitch,SpeakerRecognition}`.

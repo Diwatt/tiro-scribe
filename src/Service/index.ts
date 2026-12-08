@@ -6,4 +6,4 @@ export { EncounterRecorder } from './EncounterRecorder';
 export { NativeNotificationPermissionRequester } from './NativeNotificationPermissionRequester';
 export { NotificationPermissionAnswer } from './NotificationPermissionAnswer';
 export type { NotificationPermissionRequester } from './NotificationPermissionRequester';
-export { TherapistVoiceResolver } from './TherapistVoiceResolver';
+export { TherapistVoiceReferenceLoader } from './TherapistVoiceReferenceLoader';

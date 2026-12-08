@@ -5,9 +5,9 @@ import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import { PcmSampleConverter } from '@/Math';
-import { AudioEncryptionResult } from '../Data/AudioEncryptionResult';
-import { FileStat } from '../Data/FileStat';
 import { AudioIngestException } from '../Exception/AudioIngestException';
+import { AudioEncryptionResult } from '../Value/AudioEncryptionResult';
+import { FileStat } from '../Value/FileStat';
 import { AudioFileReader } from './AudioFileReader';
 import { WavHeader } from './WavHeader';
 

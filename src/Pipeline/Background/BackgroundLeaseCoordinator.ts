@@ -8,11 +8,11 @@ import { Localization } from '@/Localization';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { ActiveRecordingTracker } from '../DeviceState/ActiveRecordingTracker';
-import { BackgroundLeaseReport } from './BackgroundLeaseReport';
-import type { ActivityJob } from '../Orchestration/ActivityJob';
 import { PipelineActivity } from '../Orchestration/PipelineActivity';
-import type { PipelineActivitySnapshot } from '../Orchestration/PipelineActivitySnapshot';
+import type { ActivityJob } from '../Orchestration/Value/ActivityJob';
+import type { PipelineActivitySnapshot } from '../Orchestration/Value/PipelineActivitySnapshot';
 import type { BackgroundLeaseObserver } from './BackgroundLeaseObserver';
+import { BackgroundLeaseReport } from './Value/BackgroundLeaseReport';
 
 /**
  * BackgroundLeaseCoordinator - the session-end side of the grant, and the
@@ -61,7 +61,10 @@ export class BackgroundLeaseCoordinator implements BackgroundLeaseObserver {
         }
         this.execution.assertAvailable();
         this.isStarted = true;
-        AppRegistry.registerHeadlessTask(BackgroundLeaseCoordinator.KEEP_ALIVE_TASK_KEY, () => () => this.runKeepAliveTask());
+        AppRegistry.registerHeadlessTask(
+            BackgroundLeaseCoordinator.KEEP_ALIVE_TASK_KEY,
+            () => () => this.runKeepAliveTask(),
+        );
         this.unsubscribers.push(
             this.recordingStatus.onRecordingStarted(() => this.handGrantOverToRecording()),
             this.recordingStatus.onRecordingStopped(() => {
@@ -155,7 +158,10 @@ export class BackgroundLeaseCoordinator implements BackgroundLeaseObserver {
         this.grant = null;
         this.releaseKeepAliveTask?.();
         this.releaseKeepAliveTask = null;
-        this.logger.info('[BackgroundLeaseCoordinator] grant released', { cause: release.cause, reason: release.reason });
+        this.logger.info('[BackgroundLeaseCoordinator] grant released', {
+            cause: release.cause,
+            reason: release.reason,
+        });
         this.closingEvent.emit(release);
     }
 

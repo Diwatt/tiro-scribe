@@ -36,7 +36,7 @@ const makeState = (encounters: Encounter[] = [NEWEST, OLDEST]) => {
     });
     const encounterRepository = {
         findByPatient: jest.fn().mockResolvedValue(encounters),
-        findTranscriptionOf: jest.fn(async (encounter: Encounter) =>
+        findTranscription: jest.fn(async (encounter: Encounter) =>
             encounter.getUuid() === 'enc-old' ? transcription : null,
         ),
     };

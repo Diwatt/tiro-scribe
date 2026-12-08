@@ -1,6 +1,6 @@
-import type { DeviceMemory } from '@/Pipeline/DeviceState/DeviceMemory';
-import type { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
-import type { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
+import type { DeviceMemory } from '@/Pipeline/DeviceState/Value/DeviceMemory';
+import type { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
+import type { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import type { LiveSignals } from './LiveSignals';
 
 /**

@@ -13,12 +13,12 @@ import { AsrTranscriptionOptions, Whisper } from '@/InferenceModel/Asr';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { AsrDecodeJournal } from '../AsrDecodeJournal';
-import { AsrSegmentDecodeReport } from '../AsrSegmentDecodeReport';
-import type { ComputeTarget } from '../Throttle/Data/ComputeTarget';
-import { StepRequirements } from '../Throttle/Data/StepRequirements';
-import type { ReservedModels } from '../ModelLoading/ReservedModels';
+import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import { RecordingReaderCache } from '../Recording/RecordingReaderCache';
 import type { RecordingSampleReader } from '../Recording/RecordingSampleReader';
+import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
+import { StepRequirements } from '../Throttle/Value/StepRequirements';
+import { AsrSegmentDecodeReport } from '../Value/AsrSegmentDecodeReport';
 import type { Step } from './Step';
 
 /**
@@ -61,7 +61,7 @@ export class AsrStep implements Step {
     ) {}
 
     public async hasPersistedOutput(encounterId: string): Promise<boolean> {
-        return this.encounterRepository.existsTranscriptionOf(encounterId);
+        return this.encounterRepository.existsTranscription(encounterId);
     }
 
     public async getPersistedCursorOf(_encounter: Encounter): Promise<number> {
@@ -109,7 +109,7 @@ export class AsrStep implements Step {
      * segments restart from the beginning of the recording. */
     public async clearOutput(encounterId: string): Promise<void> {
         await this.releaseResources();
-        await this.encounterRepository.deleteTranscriptionOf(encounterId);
+        await this.encounterRepository.deleteTranscription(encounterId);
     }
 
     private buildSegmentTurns(segment: AsrSegment, transcription: AsrTranscription): SpeechTurn[] {

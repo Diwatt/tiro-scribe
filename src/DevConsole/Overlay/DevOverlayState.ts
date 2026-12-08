@@ -59,7 +59,7 @@ export class DevOverlayState {
         return items.length;
     }
 
-    private async nbAsrSegmentsOf(encounterId: string): Promise<number | null> {
+    private async countAsrSegments(encounterId: string): Promise<number | null> {
         try {
             return await this.asrSegmentRepositoryProvider().countForEncounter(encounterId);
         } catch {
@@ -102,7 +102,7 @@ export class DevOverlayState {
         const nbAsrSegments =
             currentJob == null || currentJob.step !== StepKey.Asr
                 ? null
-                : await this.nbAsrSegmentsOf(currentJob.encounterId);
+                : await this.countAsrSegments(currentJob.encounterId);
 
         const snapshot = new DevOverlaySnapshot(
             activitySnapshot,
@@ -131,7 +131,7 @@ export class DevOverlayState {
         ]);
         if (powerState != null) {
             this.liveSignals$.set(
-                this.liveSignals$.get().clone().setIsCharging(DevOverlayState.isChargingOf(powerState.batteryState)),
+                this.liveSignals$.get().clone().setIsCharging(DevOverlayState.isCharging(powerState.batteryState)),
             );
         }
         if (rawBatteryLevel != null) {
@@ -148,7 +148,7 @@ export class DevOverlayState {
     private watchBattery(): void {
         try {
             Battery.addBatteryStateListener(({ batteryState }) => {
-                const next = this.liveSignals$.get().clone().setIsCharging(DevOverlayState.isChargingOf(batteryState));
+                const next = this.liveSignals$.get().clone().setIsCharging(DevOverlayState.isCharging(batteryState));
                 this.liveSignals$.set(next);
                 void this.refresh();
             });
@@ -178,7 +178,7 @@ export class DevOverlayState {
         return rawLevel < 0 ? null : rawLevel;
     }
 
-    private static isChargingOf(batteryState: Battery.BatteryState): boolean {
+    private static isCharging(batteryState: Battery.BatteryState): boolean {
         return batteryState === Battery.BatteryState.CHARGING || batteryState === Battery.BatteryState.FULL;
     }
 }

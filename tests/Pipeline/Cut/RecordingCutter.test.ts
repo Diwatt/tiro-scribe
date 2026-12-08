@@ -12,11 +12,11 @@
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 import type { AppLogger } from '@/Core/AppLogger';
-import type { CutPhrase } from '../../../src/Pipeline/Cut/CutPhrase';
+import type { CutPhrase } from '../../../src/Pipeline/Cut/Value/CutPhrase';
 import type { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
-import { PipelinePhase, PipelineTimings } from '../../../src/Pipeline/PipelineTimings';
+import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
+import { PipelinePhase, PipelineTimings } from '../../../src/Pipeline/Value/PipelineTimings';
 import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
 
 const WINDOW_SAMPLES = 512;

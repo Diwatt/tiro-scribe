@@ -1,3 +1,9 @@
+import * as Device from 'expo-device';
+import { DeviceType } from 'expo-device';
+import semver from 'semver';
+import type { AppLogger } from '@/Core/AppLogger';
+import { HardwareVerifierException } from '../Exception';
+
 /**
  * HardwareVerifier – Verifies the device meets the hardware requirements.
  * Runs on app launch. Rejects incompatible devices so the app shows "Device Incompatible" and blocks navigation.
@@ -9,13 +15,6 @@
  * RAM: Device.totalMemory so the gate is stable across restarts and battery saver.
  * Uses expo-device: osName, osVersion, totalMemory, supportedCpuArchitectures, deviceType.
  */
-
-import * as Device from 'expo-device';
-import { DeviceType } from 'expo-device';
-import semver from 'semver';
-import type { AppLogger } from '@/Core/AppLogger';
-import { HardwareVerifierException } from '../Exception';
-
 export class HardwareVerifier {
     // --- public ---
 

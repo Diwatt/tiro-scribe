@@ -19,10 +19,10 @@ export class PatientRepository extends AbstractRepository<Patient> {
         biocode: Biocode,
         threshold: number,
     ): Promise<{ patient: Patient; similarity: number } | null> {
-        return PatientRepository.closestPatientOf(await this.findAll(), biocode, threshold);
+        return PatientRepository.getClosestPatientOf(await this.findAll(), biocode, threshold);
     }
 
-    private static closestPatientOf(
+    private static getClosestPatientOf(
         patients: readonly Patient[],
         biocode: Biocode,
         threshold: number,
@@ -34,7 +34,7 @@ export class PatientRepository extends AbstractRepository<Patient> {
             if (!Array.isArray(storedBiocode) || !biocode.isCompatibleWith(storedBiocode.length)) {
                 continue;
             }
-            const similarity = VectorMath.cosineOf(biocode.getVector(), storedBiocode);
+            const similarity = VectorMath.getCosineOf(biocode.getVector(), storedBiocode);
             if (similarity >= bestSimilarity) {
                 best = { patient, similarity };
                 bestSimilarity = similarity;

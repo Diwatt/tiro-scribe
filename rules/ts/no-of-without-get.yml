@@ -1,0 +1,18 @@
+id: no-of-without-get
+language: TSX
+severity: error
+message: "A method ending in Of reads get{Item}Of (getCosineOf), never {item}Of (cosineOf). A verb drops the Of (updateCursorOf -> updateCursor, isColdOf -> isCold)."
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+rule:
+  all:
+    - kind: property_identifier
+    - regex: '^[a-z][A-Za-z0-9]*Of$'
+    - not:
+        regex: '^get[A-Z]'
+    - inside:
+        kind: method_definition
+        field: name

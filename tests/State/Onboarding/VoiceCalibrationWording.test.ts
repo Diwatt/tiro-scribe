@@ -14,7 +14,7 @@ const localized = (label: (translation: ReturnType<Localization['getLL']>) => st
 
 describe('VoiceCalibrationWording', () => {
     it('maps a silent sample to its own invitation', () => {
-        const message = VoiceCalibrationWording.messageOf(
+        const message = VoiceCalibrationWording.getMessageOf(
             localization,
             new VoiceCalibrationException(VoiceCalibrationIssue.SilentSample, 'rejected'),
         );
@@ -23,7 +23,7 @@ describe('VoiceCalibrationWording', () => {
     });
 
     it('maps a saturated sample to its own invitation', () => {
-        const message = VoiceCalibrationWording.messageOf(
+        const message = VoiceCalibrationWording.getMessageOf(
             localization,
             new VoiceCalibrationException(VoiceCalibrationIssue.SaturatedSample, 'rejected'),
         );
@@ -32,7 +32,7 @@ describe('VoiceCalibrationWording', () => {
     });
 
     it('maps too little speech to its own invitation', () => {
-        const message = VoiceCalibrationWording.messageOf(
+        const message = VoiceCalibrationWording.getMessageOf(
             localization,
             new VoiceCalibrationException(VoiceCalibrationIssue.SpeechTooShort, 'rejected'),
         );
@@ -41,7 +41,7 @@ describe('VoiceCalibrationWording', () => {
     });
 
     it('maps a degenerate embedding to its own invitation', () => {
-        const message = VoiceCalibrationWording.messageOf(
+        const message = VoiceCalibrationWording.getMessageOf(
             localization,
             new VoiceCalibrationException(VoiceCalibrationIssue.DegenerateVector, 'rejected'),
         );
@@ -50,7 +50,7 @@ describe('VoiceCalibrationWording', () => {
     });
 
     it('falls back to the generic failure for any other error', () => {
-        const message = VoiceCalibrationWording.messageOf(localization, new Error('microphone unavailable'));
+        const message = VoiceCalibrationWording.getMessageOf(localization, new Error('microphone unavailable'));
 
         expect(message).toBe(localized((ll) => ll.onboarding.errorVoiceCalibration()));
     });

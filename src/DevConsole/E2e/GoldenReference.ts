@@ -31,7 +31,7 @@ export class GoldenReference {
 
     /** @throws {ZodError} When the JSON does not match the schema. */
     public static parse(json: string): GoldenReference {
-        return new GoldenReference(GoldenReference.SCHEMA.parse(JSON.parse(json)), GoldenReference.sha256Of(json));
+        return new GoldenReference(GoldenReference.SCHEMA.parse(JSON.parse(json)), GoldenReference.getSha256Of(json));
     }
 
     /** Identity of the reference the run compared against: the verdict carries it so a
@@ -53,7 +53,7 @@ export class GoldenReference {
         return GoldenReference.parse(await file.text());
     }
 
-    private static sha256Of(json: string): string {
+    private static getSha256Of(json: string): string {
         const hash = QuickCrypto.createHash('sha256');
         hash.update(Buffer.from(json, 'utf8'));
 

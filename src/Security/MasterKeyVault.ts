@@ -1,11 +1,3 @@
-/**
- * MasterKeyVault – Manages the lifecycle of the decrypted master key in
- * SecureStore. The keychain is OS-gated (« accessible after first unlock »):
- * right after a reboot, or while the device sleeps during night processing,
- * reads fail. getKeyPresence reports VaultInaccessible and load throws
- * VaultInaccessibleException instead of pretending the key is absent.
- */
-
 import * as SecureStore from 'expo-secure-store';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
@@ -19,6 +11,13 @@ export enum VaultKeyPresence {
     VaultInaccessible = 'vault_inaccessible',
 }
 
+/**
+ * MasterKeyVault – Manages the lifecycle of the decrypted master key in
+ * SecureStore. The keychain is OS-gated (« accessible after first unlock »):
+ * right after a reboot, or while the device sleeps during night processing,
+ * reads fail. getKeyPresence reports VaultInaccessible and load throws
+ * VaultInaccessibleException instead of pretending the key is absent.
+ */
 export class MasterKeyVault {
     private static readonly KEY_PREFIX = 'scribe_master_';
 

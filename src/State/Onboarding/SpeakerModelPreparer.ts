@@ -1,9 +1,9 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
-import { ModelDownloadFailureMessage } from '@/InferenceModel/Installation/ModelDownloadFailureMessage';
+import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
+import { ModelDownloadFailureMessage } from '@/InferenceModel/Installation/Value/ModelDownloadFailureMessage';
 import { Localization } from '@/Localization';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 

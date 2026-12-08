@@ -1,6 +1,6 @@
 import { PipelineException } from '@/Exception';
-import { AudioSegment } from './AudioSegment';
-import { CutPhrase } from './CutPhrase';
+import { AudioSegment } from './Value/AudioSegment';
+import { CutPhrase } from './Value/CutPhrase';
 
 /**
  * CutPhraseBuilder - holds the continuous run of VAD segments handed over by

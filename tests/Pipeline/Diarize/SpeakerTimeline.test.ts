@@ -1,8 +1,8 @@
 import { TimedText } from '@/InferenceModel/Asr';
-import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/DiarizationPolicy';
-import { SpeakerLabeledPhrase } from '../../../src/Pipeline/Diarize/SpeakerLabeledPhrase';
-import { SpeakerTimeline } from '../../../src/Pipeline/Diarize/SpeakerTimeline';
-import { VoiceLabel } from '../../../src/Pipeline/Diarize/VoiceLabel';
+import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/Value/DiarizationPolicy';
+import { SpeakerLabeledPhrase } from '../../../src/Pipeline/Diarize/Value/SpeakerLabeledPhrase';
+import { SpeakerTimeline } from '../../../src/Pipeline/Diarize/Value/SpeakerTimeline';
+import { VoiceLabel } from '../../../src/Pipeline/Diarize/Value/VoiceLabel';
 
 const policy = DiarizationPolicy.create();
 

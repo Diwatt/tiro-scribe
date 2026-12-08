@@ -1,5 +1,5 @@
-import type { DeviceState } from './DeviceState';
-import { ThermalStatus } from './ThermalStatus';
+import type { DeviceState } from './Value/DeviceState';
+import type { ThermalStatus } from './Value/ThermalStatus';
 
 /**
  * DeviceStateReader - the source of the phone signals the throttle policy

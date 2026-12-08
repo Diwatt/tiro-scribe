@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { Container } from '@/Core/Container';
-import { ScannedAudioFile } from '../Data/ScannedAudioFile';
+import { ScannedAudioFile } from '../Value/ScannedAudioFile';
 import { AudioFileReader } from './AudioFileReader';
 
 /** Lists the raw audio files of a directory and finds their encrypted copy (`<name>.dat` in Documents). */

@@ -1,5 +1,5 @@
 /**
- * The throttle guichet (docs/plan-compute-budget.md § 2 and § 5): the
+ * The throttle admission desk (docs/plan-compute-budget.md § 2 and § 5): the
  * duty-cycle pause surfaces as a waiting answer at the next request (its
  * remaining part only), a memory-pressured reading waits without loading the
  * model (a tight but quiet device loads), the accelerator is only taken when
@@ -16,22 +16,23 @@ import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { StepKey } from '@/Entity/StepKey';
 import { Throttle } from '@/Pipeline/Throttle/Throttle';
 import { CoolingDelayEstimator } from '@/Pipeline/Throttle/CoolingDelayEstimator';
-import { JobResult } from '@/Pipeline/Throttle/Data/JobResult';
+import { JobResult } from '@/Pipeline/Throttle/Value/JobResult';
 import { ModelCache, type ModelLoader } from '@/Pipeline/ModelLoading/ModelCache';
 import { JobResourcePreparer } from '@/Pipeline/Throttle/JobResourcePreparer';
-import { WaitReason, RefusedReason } from '@/Pipeline/Throttle/Data/JobAdmission';
-import { ExecutionBackend } from '@/Pipeline/Throttle/Data/ComputeTarget';
-import { StepRequirements } from '@/Pipeline/Throttle/Data/StepRequirements';
+import { WaitReason, RefusedReason } from '@/Pipeline/Throttle/Value/JobAdmission';
+import { ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
+import { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
 import { PacePolicy } from '@/Pipeline/Throttle/PacePolicy';
-import { PaceSettings } from '@/Pipeline/Throttle/Data/PaceSettings';
+import { PaceSettings } from '@/Pipeline/Throttle/Value/PaceSettings';
 import { DutyCyclePauseCalculator } from '@/Pipeline/Throttle/DutyCyclePauseCalculator';
 import { DeviceStrainMonitor } from '@/Pipeline/Throttle/DeviceStrainMonitor';
-import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
-import { DeviceState } from '@/Pipeline/DeviceState/DeviceState';
-import { ResumeCondition } from '@/Pipeline/Throttle/Data/ResumeCondition';
-import { CoolingWakeSource } from '@/Pipeline/Throttle/Data/CoolingWakeSource';
-import { Pace } from '@/Pipeline/Throttle/Data/Pace';
+import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
+import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
+import { ResumeCondition } from '@/Pipeline/Throttle/Value/ResumeCondition';
+import { CoolingWakeSource } from '@/Pipeline/Throttle/Value/CoolingWakeSource';
+import { Pace } from '@/Pipeline/Throttle/Value/Pace';
 import { PipelineActivity } from '@/Pipeline/Orchestration/PipelineActivity';
+import { AdmissionAssertion } from './AdmissionAssertion';
 import {
     ManualClock,
     FakeDeviceStateReader,
@@ -152,13 +153,13 @@ describe('Throttle', () => {
             );
 
             const granted = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(granted.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(granted);
             await throttle.reportFinishedJob(StepKey.Vad, new JobResult(20000, true));
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(answer.isWaiting()).toBe(true);
-            expect(answer.reason).toBe(WaitReason.CooldownPause);
+            AdmissionAssertion.assertWaiting(answer);
+            expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.CooldownPause);
             expect(pendingDurations(clock)).toEqual([20000]);
         });
 
@@ -179,7 +180,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(answer.isWaiting()).toBe(true);
+            AdmissionAssertion.assertWaiting(answer);
             expect(pendingDurations(clock)).toEqual([DutyCyclePauseCalculator.MAX_PAUSE_MS]);
         });
 
@@ -200,7 +201,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(answer.isWaiting()).toBe(true);
+            AdmissionAssertion.assertWaiting(answer);
             expect(pendingDurations(clock)).toEqual([1000]);
         });
 
@@ -221,7 +222,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(answer.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(answer);
             expect(pendingDurations(clock)).toEqual([]);
         });
 
@@ -242,8 +243,8 @@ describe('Throttle', () => {
 
             const next = await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
 
-            expect(granted.isGranted()).toBe(true);
-            expect(next.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(granted);
+            AdmissionAssertion.assertGranted(next);
             expect(pendingDurations(clock)).toEqual([]);
         });
     });
@@ -264,8 +265,8 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(answer.isWaiting()).toBe(true);
-            expect(answer.reason).toBe(WaitReason.BatteryLow);
+            AdmissionAssertion.assertWaiting(answer);
+            expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.BatteryLow);
         });
 
         it('the now throttle waits on the charger below the critical battery level', async () => {
@@ -283,8 +284,8 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
 
-            expect(answer.isWaiting()).toBe(true);
-            expect(answer.reason).toBe(WaitReason.BatteryLow);
+            AdmissionAssertion.assertWaiting(answer);
+            expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.BatteryLow);
         });
 
         it('the now throttle ignores the battery level while charging', async () => {
@@ -302,7 +303,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
 
-            expect(answer.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(answer);
         });
 
         it('the now throttle never adjusts on an unknown battery level', async () => {
@@ -320,7 +321,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
 
-            expect(answer.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(answer);
         });
     });
 
@@ -340,11 +341,11 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(asrRequirements(), ExecutionMode.OnCharge);
 
-            expect(answer.isWaiting()).toBe(true);
-            expect(answer.reason).toBe(WaitReason.ChargingRequired);
+            AdmissionAssertion.assertWaiting(answer);
+            expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.ChargingRequired);
             expect(loader.nbLoadsPerCapability.size).toBe(0);
             signals.plug();
-            await answer.getRetryAfter();
+            await AdmissionAssertion.assertWaiting(answer).plan.until;
             expect(pendingDurations(clock)).toEqual([]);
         });
 
@@ -360,12 +361,12 @@ describe('Throttle', () => {
             );
 
             const answer = await throttle.askToRun(asrRequirements(), ExecutionMode.OnCharge);
-            expect(answer.isWaiting()).toBe(true);
+            AdmissionAssertion.assertWaiting(answer);
             signals.plug();
 
             const granted = await throttle.askToRun(asrRequirements(), ExecutionMode.OnCharge);
 
-            expect(granted.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(granted);
         });
 
         it('the QueueItem mode decides, not the requirements: the same requirements wait on OnCharge and run on Background', async () => {
@@ -380,12 +381,12 @@ describe('Throttle', () => {
             );
 
             const answer = await throttle.askToRun(asrRequirements(), ExecutionMode.OnCharge);
-            expect(answer.isWaiting()).toBe(true);
-            expect(answer.reason).toBe(WaitReason.ChargingRequired);
+            AdmissionAssertion.assertWaiting(answer);
+            expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.ChargingRequired);
 
             const granted = await throttle.askToRun(asrRequirements(), ExecutionMode.Background);
 
-            expect(granted.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(granted);
         });
 
         it('a Background item ignores the charging state', async () => {
@@ -401,7 +402,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(answer.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(answer);
         });
 
         it('a Live item outside a recording waits until the next session', async () => {
@@ -418,8 +419,8 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(asrRequirements(), ExecutionMode.Live);
 
-            expect(answer.isWaiting()).toBe(true);
-            expect(answer.reason).toBe(WaitReason.WaitingForRecording);
+            AdmissionAssertion.assertWaiting(answer);
+            expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.WaitingForRecording);
             expect(pendingDurations(clock)).toEqual([30000]);
         });
 
@@ -438,7 +439,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(asrRequirements(), ExecutionMode.Live);
 
-            expect(answer.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(answer);
         });
     });
 
@@ -458,7 +459,7 @@ describe('Throttle', () => {
             );
 
             const firstWait = await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
-            expect(firstWait.isWaiting()).toBe(true);
+            AdmissionAssertion.assertWaiting(firstWait);
             expect(pendingDurations(clock)).toEqual([8000]);
             clock.advance(8000);
 
@@ -483,7 +484,7 @@ describe('Throttle', () => {
             // the device cooled: the grant lands, the shrink applies once
             signals.setState(nominalState());
             const granted = await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
-            expect(granted.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(granted);
             await throttle.reportFinishedJob(StepKey.Vad, new JobResult(1000, true));
 
             signals.setState(new DeviceState(ThermalStatus.Severe, null, false, false, false, false, 1.0, roomyMemory()));
@@ -518,8 +519,8 @@ describe('Throttle', () => {
                 new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 0.05, roomyMemory()),
             );
             const batteryWait = await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
-            expect(batteryWait.isWaiting()).toBe(true);
-            expect(batteryWait.reason).toBe(WaitReason.BatteryLow);
+            AdmissionAssertion.assertWaiting(batteryWait);
+            expect(AdmissionAssertion.assertWaiting(batteryWait).plan.reason).toBe(WaitReason.BatteryLow);
 
             signals.setState(
                 new DeviceState(ThermalStatus.Severe, null, false, false, false, false, 0.05, roomyMemory()),
@@ -558,11 +559,11 @@ describe('Throttle', () => {
             // further sleep
             clock.advance(12000);
             signals.emitThermalDrop(ThermalStatus.Light);
-            await probeWait.getRetryAfter();
+            await AdmissionAssertion.assertWaiting(probeWait).plan.until;
             expect(signals.getNbCoolingListeners()).toBe(0);
 
             const granted = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(granted.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(granted);
             expect(logger.debug).toHaveBeenCalledWith(
                 '[Throttle] cooling probe',
                 expect.objectContaining({
@@ -580,31 +581,31 @@ describe('Throttle', () => {
             const throttle = throttleWith(clock, signals);
 
             const granted = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(granted.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(granted);
             await throttle.reportFinishedJob(StepKey.Vad, new JobResult(20000, true));
 
             // the device turns severe: the cooling wait arms on the native event
             signals.setState(severeState());
             const cooling = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(cooling.isWaiting()).toBe(true);
+            AdmissionAssertion.assertWaiting(cooling);
 
             // the event lands 5 s in - the 20 s duty deadline is still running
             clock.advance(5000);
             signals.emitThermalDrop(ThermalStatus.Nominal);
-            await cooling.getRetryAfter();
+            await AdmissionAssertion.assertWaiting(cooling).plan.until;
 
             // back to nominal the job is admissible, but the remaining 15 s
             // of the pause survive the early wake
             signals.setState(nominalState());
             const pause = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(pause.isWaiting()).toBe(true);
-            expect(pause.reason).toBe(WaitReason.CooldownPause);
+            AdmissionAssertion.assertWaiting(pause);
+            expect(AdmissionAssertion.assertWaiting(pause).plan.reason).toBe(WaitReason.CooldownPause);
 
             // the deadline runs to its end - the orphaned 8 s probe timer of
             // the early wake is a no-op, like the charger wait's guard delay
             clock.advance(15000);
             const admissible = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(admissible.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(admissible);
         });
 
         it('a probe that wins the race unsubscribes the thermal listener', async () => {
@@ -616,7 +617,7 @@ describe('Throttle', () => {
             expect(signals.getNbCoolingListeners()).toBe(1);
 
             clock.advance(8000);
-            await cooling.getRetryAfter();
+            await AdmissionAssertion.assertWaiting(cooling).plan.until;
             expect(signals.getNbCoolingListeners()).toBe(0);
 
             // a late drop has nothing left to resolve
@@ -636,8 +637,8 @@ describe('Throttle', () => {
             // probe-only
             const waiting = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(waiting.isWaiting()).toBe(true);
-            expect(waiting.reason).toBe(WaitReason.ThermalHeadroomLow);
+            AdmissionAssertion.assertWaiting(waiting);
+            expect(AdmissionAssertion.assertWaiting(waiting).plan.reason).toBe(WaitReason.ThermalHeadroomLow);
             expect(pendingDurations(clock)).toEqual([8000]);
             expect(signals.getNbCoolingListeners()).toBe(0);
         });
@@ -659,8 +660,8 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
 
-            expect(answer.isWaiting()).toBe(true);
-            expect(answer.reason).toBe(WaitReason.ThermalSevereOrWorse);
+            AdmissionAssertion.assertWaiting(answer);
+            expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.ThermalSevereOrWorse);
         });
 
         it('the now throttle refuses while a recording is in progress', async () => {
@@ -678,8 +679,8 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
 
-            expect(answer.isRefused()).toBe(true);
-            expect(answer.reason).toBe(RefusedReason.RecordingInProgress);
+            AdmissionAssertion.assertRefused(answer);
+            expect(AdmissionAssertion.assertRefused(answer).reason).toBe(RefusedReason.RecordingInProgress);
         });
     });
 
@@ -697,14 +698,14 @@ describe('Throttle', () => {
             );
 
             const granted = await throttle.askToRun(asrRequirements(), ExecutionMode.Now);
-            const models = granted.getModels();
+            const models = AdmissionAssertion.assertGranted(granted).models;
             await throttle.reportFinishedJob(StepKey.Asr, new JobResult(1000, true));
             const regranted = await throttle.askToRun(asrRequirements(), ExecutionMode.Now);
 
-            expect(granted.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(granted);
             expect(loader.nbLoadsPerCapability.get('asr-model')).toBe(1);
             expect(models.get<{ capability: string }>('asr-model').capability).toBe('asr-model');
-            expect(regranted.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(regranted);
             expect(loader.nbLoadsPerCapability.get('asr-model')).toBe(1);
         });
 
@@ -724,7 +725,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(asrRequirements(), ExecutionMode.Now);
 
-            expect(answer.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(answer);
             expect(loader.nbLoadsPerCapability.get('asr-model')).toBe(1);
         });
 
@@ -744,8 +745,8 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(asrRequirements(), ExecutionMode.Now);
 
-            expect(answer.isWaiting()).toBe(true);
-            expect(answer.reason).toBe(WaitReason.MemoryInsufficient);
+            AdmissionAssertion.assertWaiting(answer);
+            expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.MemoryInsufficient);
             expect(loader.nbLoadsPerCapability.has('asr-model')).toBe(false);
         });
 
@@ -763,8 +764,8 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(asrRequirements(), ExecutionMode.Now);
 
-            expect(answer.isWaiting()).toBe(true);
-            expect(answer.reason).toBe(WaitReason.ModelUnavailable);
+            AdmissionAssertion.assertWaiting(answer);
+            expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.ModelUnavailable);
             expect(pendingDurations(clock)).toEqual([JobResourcePreparer.MEMORY_RETRY_DELAY_MS]);
         });
 
@@ -784,7 +785,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(asrRequirements(), ExecutionMode.Now);
 
-            expect(answer.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(answer);
             expect(loader.nbLoadsPerCapability.get('asr-model')).toBe(1);
         });
 
@@ -803,7 +804,7 @@ describe('Throttle', () => {
             );
 
             const grantedA = await throttle.askToRun(modelARequirements(), ExecutionMode.Now);
-            expect(grantedA.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(grantedA);
 
             // while model-a holds its reservation no other preparer runs:
             // nothing can unload it to make room, a second request fails fast
@@ -815,15 +816,15 @@ describe('Throttle', () => {
             signals.setState(new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, pressuredMemory()));
             await throttle.reportFinishedJob(StepKey.Vad, new JobResult(1000, true));
             const answerBAgain = await throttle.askToRun(heavyRequirements(), ExecutionMode.Now);
-            expect(answerBAgain.isWaiting()).toBe(true);
-            expect(answerBAgain.reason).toBe(WaitReason.MemoryInsufficient);
+            AdmissionAssertion.assertWaiting(answerBAgain);
+            expect(AdmissionAssertion.assertWaiting(answerBAgain).plan.reason).toBe(WaitReason.MemoryInsufficient);
             expect(loader.nbUnloadsPerCapability.get('model-a')).toBe(1);
             expect(loader.nbLoadsPerCapability.get('model-a')).toBe(1);
 
             // the pressure lifts: model-a loads again (a fresh instance after the pressured eviction)
             signals.setState(new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, roomyMemory()));
             const grantedAAgain = await throttle.askToRun(modelARequirements(), ExecutionMode.Now);
-            expect(grantedAAgain.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(grantedAAgain);
             expect(loader.nbLoadsPerCapability.get('model-a')).toBe(2);
         });
     });
@@ -844,7 +845,7 @@ describe('Throttle', () => {
             signals.setState(severeState());
             for (const probeMs of [8000, 12000, 18000]) {
                 const cooling = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-                expect(cooling.isWaiting()).toBe(true);
+                AdmissionAssertion.assertWaiting(cooling);
                 expect(pendingDurations(clock)).toEqual([probeMs]);
                 clock.advance(probeMs);
             }
@@ -853,7 +854,7 @@ describe('Throttle', () => {
             signals.setState(gentleState());
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(answer.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(answer);
             expect(pendingDurations(clock)).toEqual([]);
         });
 
@@ -869,7 +870,7 @@ describe('Throttle', () => {
             clock.advance(50000);
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(answer.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(answer);
             expect(pendingDurations(clock)).toEqual([]);
         });
 
@@ -879,7 +880,7 @@ describe('Throttle', () => {
             const throttle = throttleWith(clock, signals);
 
             const granted = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(granted.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(granted);
 
             // the job's own effort warmed the phone
             signals.setState(warmState());
@@ -887,7 +888,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(answer.isWaiting()).toBe(true);
+            AdmissionAssertion.assertWaiting(answer);
             expect(pendingDurations(clock)).toEqual([1000]);
         });
 
@@ -904,7 +905,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(answer.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(answer);
             expect(pendingDurations(clock)).toEqual([]);
         });
 
@@ -918,7 +919,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
 
-            expect(answer.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(answer);
             expect(pendingDurations(clock)).toEqual([]);
         });
 
@@ -932,14 +933,14 @@ describe('Throttle', () => {
 
             const waiting = await throttle.askToRun(asrRequirements(), ExecutionMode.Now);
 
-            expect(waiting.isWaiting()).toBe(true);
+            AdmissionAssertion.assertWaiting(waiting);
             expect(activity.getSnapshot().pace).toBeNull();
 
             // the pressure lifts: the request is admitted again without any invariant complaint
             signals.setState(nominalState());
             const granted = await throttle.askToRun(asrRequirements(), ExecutionMode.Now);
 
-            expect(granted.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(granted);
             expect(activity.getSnapshot().pace).toBe(Pace.Full);
         });
 
@@ -952,7 +953,7 @@ describe('Throttle', () => {
 
             const granted = await throttle.askToRun(asrRequirements(), ExecutionMode.Now);
 
-            expect(granted.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(granted);
         });
 
         it('releaseModels frees a reservation left by an interrupted worker and resets the state', async () => {
@@ -969,7 +970,7 @@ describe('Throttle', () => {
             // the reservation is gone: the model returned its RAM and the throttle is idle again
             expect(loader.nbUnloadsPerCapability.get('asr-model')).toBe(1);
             const granted = await throttle.askToRun(asrRequirements(), ExecutionMode.Now);
-            expect(granted.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(granted);
             expect(loader.nbLoadsPerCapability.get('asr-model')).toBe(2);
         });
 
@@ -995,14 +996,14 @@ describe('Throttle', () => {
             // the phone heats up: the cooling probe lasts 8 s only
             signals.setState(severeState());
             const cooling = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(cooling.isWaiting()).toBe(true);
+            AdmissionAssertion.assertWaiting(cooling);
             expect(pendingDurations(clock)).toEqual([8000]);
             clock.advance(8000);
 
             // the thermal gate lifts: the 22 s the probe did not cover are still owed
             signals.setState(gentleState());
             const pause = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(pause.reason).toBe(WaitReason.CooldownPause);
+            expect(AdmissionAssertion.assertWaiting(pause).plan.reason).toBe(WaitReason.CooldownPause);
             expect(pendingDurations(clock)).toEqual([22000]);
         });
 
@@ -1019,7 +1020,7 @@ describe('Throttle', () => {
             clock.advance(2000);
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(answer.reason).toBe(WaitReason.CooldownPause);
+            expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.CooldownPause);
             expect(pendingDurations(clock)).toEqual([18000]);
         });
 
@@ -1044,7 +1045,7 @@ describe('Throttle', () => {
             expect(logger.warn).toHaveBeenCalledTimes(1);
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(answer.reason).toBe(WaitReason.CooldownPause);
+            expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.CooldownPause);
             expect(pendingDurations(clock)).toEqual([1000]);
         });
 
@@ -1055,21 +1056,21 @@ describe('Throttle', () => {
 
             // the thermal gate holds on the cooling probe, not on the charger
             const cooling = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(cooling.getWaitPlan().resumeWhen).toBe(ResumeCondition.DeviceCooled);
+            expect(AdmissionAssertion.assertWaiting(cooling).plan.resumeWhen).toBe(ResumeCondition.DeviceCooled);
             expect(pendingDurations(clock)).toEqual([8000]);
             clock.advance(8000);
 
             // the phone cools to Light: the battery band caps the pace at Gentle, the job runs unplugged
             signals.setState(batteryStateOf(0.45, ThermalStatus.Light));
             const warm = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(warm.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(warm);
             await throttle.reportFinishedJob(StepKey.Vad, new JobResult(1000, true));
             clock.advance(1000);
 
             // back to Nominal, still unplugged: the band grants Gentle instead of holding
             signals.setState(batteryStateOf(0.45, ThermalStatus.Nominal));
             const nominal = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(nominal.isGranted()).toBe(true);
+            AdmissionAssertion.assertGranted(nominal);
             expect(pendingDurations(clock)).toEqual([]);
         });
     });
@@ -1082,9 +1083,9 @@ describe('Throttle', () => {
 
             const waiting = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(waiting.isWaiting()).toBe(true);
-            expect(waiting.reason).toBe(WaitReason.PowerSaverActive);
-            expect(waiting.getWaitPlan().resumeWhen).toBe(ResumeCondition.PowerSaverDisabled);
+            AdmissionAssertion.assertWaiting(waiting);
+            expect(AdmissionAssertion.assertWaiting(waiting).plan.reason).toBe(WaitReason.PowerSaverActive);
+            expect(AdmissionAssertion.assertWaiting(waiting).plan.resumeWhen).toBe(ResumeCondition.PowerSaverDisabled);
             expect(pendingDurations(clock)).toEqual([30000]);
 
             // the power saver lingers: the wait stays a 30 s re-check, the probe never grows
@@ -1106,9 +1107,9 @@ describe('Throttle', () => {
 
             const waiting = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            expect(waiting.isWaiting()).toBe(true);
-            expect(waiting.reason).toBe(WaitReason.PowerSaverActive);
-            expect(waiting.getWaitPlan().resumeWhen).toBe(ResumeCondition.PowerSaverDisabled);
+            AdmissionAssertion.assertWaiting(waiting);
+            expect(AdmissionAssertion.assertWaiting(waiting).plan.reason).toBe(WaitReason.PowerSaverActive);
+            expect(AdmissionAssertion.assertWaiting(waiting).plan.resumeWhen).toBe(ResumeCondition.PowerSaverDisabled);
             expect(pendingDurations(clock)).toEqual([30000]);
         });
     });
@@ -1170,7 +1171,7 @@ describe('Throttle', () => {
 
             const firstWait = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
             clock.advance(8000);
-            await firstWait.getRetryAfter();
+            await AdmissionAssertion.assertWaiting(firstWait).plan.until;
             await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
             expect(logger.debug).toHaveBeenCalledWith(
@@ -1199,8 +1200,8 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(new StepRequirements({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: true }), ExecutionMode.Now);
 
-            expect(answer.isGranted()).toBe(true);
-            expect(answer.getTarget().backend).toBe(ExecutionBackend.Accelerator);
+            AdmissionAssertion.assertGranted(answer);
+            expect(AdmissionAssertion.assertGranted(answer).target.backend).toBe(ExecutionBackend.Accelerator);
         });
 
         it('an accelerator demand with no available accelerator still grants on cpu', async () => {
@@ -1216,8 +1217,8 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(new StepRequirements({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: true }), ExecutionMode.Now);
 
-            expect(answer.isGranted()).toBe(true);
-            expect(answer.getTarget().backend).toBe(ExecutionBackend.Cpu);
+            AdmissionAssertion.assertGranted(answer);
+            expect(AdmissionAssertion.assertGranted(answer).target.backend).toBe(ExecutionBackend.Cpu);
         });
 
         it('a step without the accelerator possibility never reaches the probe', async () => {
@@ -1234,8 +1235,8 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(new StepRequirements({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false }), ExecutionMode.Now);
 
-            expect(answer.isGranted()).toBe(true);
-            expect(answer.getTarget().backend).toBe(ExecutionBackend.Cpu);
+            AdmissionAssertion.assertGranted(answer);
+            expect(AdmissionAssertion.assertGranted(answer).target.backend).toBe(ExecutionBackend.Cpu);
             expect(probe).not.toHaveBeenCalled();
         });
 
@@ -1252,7 +1253,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(new StepRequirements({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: true }), ExecutionMode.Now);
 
-            expect(answer.getTarget().threads).toBe('default');
+            expect(AdmissionAssertion.assertGranted(answer).target.threads).toBe('default');
         });
     });
 });

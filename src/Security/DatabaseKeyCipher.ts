@@ -1,13 +1,6 @@
-/**
- * DatabaseKeyCipher – Encrypts the SQLCipher database key under the vault
- * unlock secrets: once under the master password, once under the recovery code
- * (EncryptedDatabaseKey). Builds and rotates the keyfile content; the file
- * itself is owned by DatabaseKeyfileStore (cf. docs/AUTH_GATED_BOOT.md).
- */
-
 import { Container } from '@/Core/Container';
 import { Cryptography } from './Cryptography';
-import { DatabaseKeyfileStore, type DatabaseKeyfileContent } from './DatabaseKeyfileStore';
+import { type DatabaseKeyfileContent, DatabaseKeyfileStore } from './DatabaseKeyfileStore';
 import { EncryptedDatabaseKey } from './EncryptedDatabaseKey';
 import { RecoveryCode } from './RecoveryCode';
 
@@ -19,6 +12,12 @@ export interface DatabaseKeyfileCreateInput {
     therapistUuid: string;
 }
 
+/**
+ * DatabaseKeyCipher – Encrypts the SQLCipher database key under the vault
+ * unlock secrets: once under the master password, once under the recovery code
+ * (EncryptedDatabaseKey). Builds and rotates the keyfile content; the file
+ * itself is owned by DatabaseKeyfileStore (cf. docs/AUTH_GATED_BOOT.md).
+ */
 export class DatabaseKeyCipher {
     private static readonly PASSWORD_SALT_TAG = 'dbkey_password';
     private static readonly RECOVERY_SALT_TAG = 'dbkey_recovery';

@@ -11,7 +11,7 @@
 import type { InferenceModelFile, ModelConfig } from '@/Api';
 import { InferenceModelDownloaderException } from '@/Exception';
 import { DownloadQueue, DownloadQueueStatus } from '@/Entity';
-import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
+import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import type { AppLogger } from '@/Core/AppLogger';
 
 // ---------------------------------------------------------------------------
@@ -47,7 +47,7 @@ jest.mock('@/InferenceModel/Installation/HttpFileTransfer', () => ({
 // ---------------------------------------------------------------------------
 
 import { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
-import type { ModelInstallationFeed } from '@/InferenceModel/Installation/ModelInstallationFeed';
+import type { ModelInstallationAnnouncer } from '@/InferenceModel/Installation/ModelInstallationAnnouncer';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -93,7 +93,7 @@ const makeQueueEntity = (status: DownloadQueueStatus = DownloadQueueStatus.Pendi
     return entity;
 };
 
-const makeFeed = (): ModelInstallationFeed => ({ notifyModelInstalled: mockWake } as unknown as ModelInstallationFeed);
+const makeAnnouncer = (): ModelInstallationAnnouncer => ({ notifyModelInstalled: mockWake } as unknown as ModelInstallationAnnouncer);
 
 const waitForDownloadState = async (
     download: ModelDownload,
@@ -145,7 +145,7 @@ describe('ModelDownload', () => {
                 makeConfig([makeFile()]),
                 { verify: mockVerify } as any,
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
-                makeFeed(),
+                makeAnnouncer(),
             );
 
             await download.start();
@@ -162,7 +162,7 @@ describe('ModelDownload', () => {
                 makeConfig([makeFile()]),
                 { verify: mockVerify } as any,
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
-                makeFeed(),
+                makeAnnouncer(),
             );
 
             await expect(download.start()).rejects.toThrow('network down');
@@ -416,7 +416,7 @@ describe('ModelDownload', () => {
         });
 
         it('never notifies the installation feed: the files were already there', () => {
-            const feed = makeFeed();
+            const feed = makeAnnouncer();
             const download = ModelDownload.createCompleted(
                 'test_capability',
                 makeConfig(),

@@ -60,7 +60,7 @@ export class PatientSheetState {
     private async getRowsOf(encounters: readonly Encounter[]): Promise<EncounterRow[]> {
         const rows: EncounterRow[] = [];
         for (const encounter of encounters) {
-            const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
+            const transcription = await this.encounterRepository.findTranscription(encounter);
             rows.push(this.patientDisplay.getRowOf(encounter, transcription?.getSpeechTurns()[0]?.text ?? ''));
         }
 

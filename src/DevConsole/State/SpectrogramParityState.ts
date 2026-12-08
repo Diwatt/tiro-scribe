@@ -6,12 +6,12 @@ import { Container } from '@/Core/Container';
 import { MelFilterBankOptions, NativeMelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
 import { PcmSampleConverter } from '@/Math';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
-import { BenchCheckSnapshot } from '../Data/BenchCheckSnapshot';
-import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Data/SmokeCheck';
-import { SpectrogramParityResult, SpectrogramParityVerdict } from '../Data/SpectrogramParityResult';
 import { BenchmarkException } from '../Exception/BenchmarkException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 import { AudioFileReader } from '../Ingest/AudioFileReader';
+import { BenchCheckSnapshot } from '../Value/BenchCheckSnapshot';
+import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Value/SmokeCheck';
+import { SpectrogramParityResult, SpectrogramParityVerdict } from '../Value/SpectrogramParityResult';
 
 const SpeakerFbankReferenceSchema = z.object({
     geometry: z.object({
@@ -68,7 +68,7 @@ export class SpectrogramParityState {
             const computeStartedAtMs = Date.now();
             const native = await this.computeNative(wavPath, reference);
             const computeMs = Date.now() - computeStartedAtMs;
-            const aligned = SpectrogramParityState.alignedValuesOf(native.values, reference.values);
+            const aligned = SpectrogramParityState.getAlignedValuesOf(native.values, reference.values);
             const { maxAbsoluteDifference, cosineSimilarity } = SpectrogramParityState.compareValues(
                 aligned.native,
                 aligned.reference,
@@ -100,7 +100,7 @@ export class SpectrogramParityState {
 
     /** Aligns the two spectrograms on the frames both share, frame-major.
      * Static for the tests. */
-    public static alignedValuesOf(
+    public static getAlignedValuesOf(
         nativeValues: readonly number[] | Float32Array,
         referenceValues: readonly number[] | Float32Array,
     ): { nbFrames: number; native: number[]; reference: number[] } {

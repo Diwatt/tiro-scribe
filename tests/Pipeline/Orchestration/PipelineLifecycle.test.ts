@@ -44,7 +44,7 @@ import {
     AudioDestroyer,
 } from '@/Pipeline';
 import { ModelUnavailableException } from '@/Exception';
-import { ModelInstallationFeed } from '@/InferenceModel';
+import { ModelInstallationAnnouncer } from '@/InferenceModel';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import type { ModelLoader } from '@/Pipeline';
@@ -59,7 +59,7 @@ import { PipelineWorker } from '@/Pipeline/Orchestration/PipelineWorker';
 import { ProcessingLoop } from '@/Pipeline/Orchestration/ProcessingLoop';
 import type { InterruptedRecordingRecoverer } from '@/Pipeline/Orchestration/InterruptedRecordingRecoverer';
 import { BackgroundLeaseJournal } from '@/Pipeline/Background/BackgroundLeaseJournal';
-import { BackgroundLeaseReport } from '@/Pipeline/Background/BackgroundLeaseReport';
+import { BackgroundLeaseReport } from '@/Pipeline/Background/Value/BackgroundLeaseReport';
 import { Throttle } from '@/Pipeline/Throttle/Throttle';
 import { CoolingDelayEstimator } from '@/Pipeline/Throttle/CoolingDelayEstimator';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
@@ -212,7 +212,7 @@ describe('PipelineLifecycle', () => {
     let activity: PipelineActivity;
     let lifecycle: PipelineLifecycle;
     let recordingStatus: ActiveRecordingTracker;
-    let installationFeed: ModelInstallationFeed;
+    let installationAnnouncer: ModelInstallationAnnouncer;
     let foregroundFeed: FakeForegroundObserver;
     let backgroundFeed: FakeBackgroundLeaseObserver;
     let grantPeriodJournal: BackgroundLeaseJournal;
@@ -264,7 +264,7 @@ describe('PipelineLifecycle', () => {
         );
         recordingRecovery = { recoverInterruptedRecordings: jest.fn(async (): Promise<void> => {}) };
         recordingStatus = new ActiveRecordingTracker();
-        installationFeed = new ModelInstallationFeed();
+        installationAnnouncer = new ModelInstallationAnnouncer();
         foregroundFeed = new FakeForegroundObserver();
         backgroundFeed = new FakeBackgroundLeaseObserver();
         grantPeriodJournal = new BackgroundLeaseJournal();
@@ -282,7 +282,7 @@ describe('PipelineLifecycle', () => {
             retry,
             queue,
             recordingStatus,
-            installationFeed,
+            installationAnnouncer,
             foregroundFeed,
             backgroundFeed,
             clock,
@@ -292,7 +292,7 @@ describe('PipelineLifecycle', () => {
     };
 
     const segmentIndexesOf = async (encounter: Encounter): Promise<number[]> => {
-        const row = await encounterRepository.findTranscriptionOf(encounter);
+        const row = await encounterRepository.findTranscription(encounter);
 
         return (row?.getSpeechTurns() ?? []).map((turn) => turn.segmentIndex);
     };
@@ -563,7 +563,7 @@ describe('PipelineLifecycle', () => {
         // the install finishes while the session runs: the feed notifies, the
         // lifecycle's own subscription resumes the pass over the same cursors
         modelLoader.isAsrUnavailable = false;
-        installationFeed.notifyModelInstalled();
+        installationAnnouncer.notifyModelInstalled();
         await lifecycle.waitUntilIdle();
 
         for (const encounter of encounters) {
@@ -656,7 +656,7 @@ describe('PipelineLifecycle', () => {
 
         // a failure afterwards walks from the first step again
         worker.failuresRemaining = 1;
-        installationFeed.notifyModelInstalled();
+        installationAnnouncer.notifyModelInstalled();
         const next = clock.whenSleepRequested();
         await lifecycle.waitUntilIdle();
         expect((await next).durationMs).toBe(120_000);
@@ -850,7 +850,7 @@ describe('PipelineLifecycle', () => {
         await lifecycle.waitUntilIdle();
 
         worker.failuresRemaining = 1;
-        installationFeed.notifyModelInstalled();
+        installationAnnouncer.notifyModelInstalled();
         const scheduled = clock.whenSleepRequested();
         await lifecycle.waitUntilIdle();
         expect((await scheduled).durationMs).toBe(120_000);

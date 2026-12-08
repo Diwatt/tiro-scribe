@@ -1,0 +1,8 @@
+id: value-is-immutable
+valid:
+  - "class Track { public static readonly MAX = 2; public constructor(public readonly sourceId: string, private readonly mode: TrackMode) {} }"
+  - "class Pace { private readonly label: string; public constructor(label: string) { this.label = label; } }"
+invalid:
+  - "class PaceDecision { private constructor(public readonly kind: string, private isWaitReasonRead = false) {} }"
+  - "class Voicing { private nbFrames = 0; }"
+  - "class Cache { private static entries: string[] = []; }"

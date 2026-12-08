@@ -103,12 +103,12 @@ describe('EncounterRepository language', () => {
 });
 
 describe('EncounterRepository transcription + lookups', () => {
-    test('findTranscriptionOf returns null when never transcribed', async () => {
+    test('findTranscription returns null when never transcribed', async () => {
         const { repository, therapistUuid, close } = await makeRepository();
         const encounter = makeEncounter(therapistUuid);
         await repository.persist(encounter);
 
-        expect(await repository.findTranscriptionOf(encounter)).toBeNull();
+        expect(await repository.findTranscription(encounter)).toBeNull();
         await close();
     });
 
@@ -152,7 +152,7 @@ describe('EncounterRepository replaceSegmentTurns', () => {
             makeSpeechTurns('v1'),
         );
 
-        const row = await repository.findTranscriptionOf(encounter);
+        const row = await repository.findTranscription(encounter);
         expect(row?.getModelName()).toBe('asr-whisper-large-v3-turbo-int8');
         expect(row?.getModelVersion()).toBe('3.1');
         expect(row?.getModelFileChecksum()).toBe('checksum-1');
@@ -181,7 +181,7 @@ describe('EncounterRepository replaceSegmentTurns', () => {
             makeSpeechTurns('v2'),
         );
 
-        const row = await repository.findTranscriptionOf(encounter);
+        const row = await repository.findTranscription(encounter);
         expect(row?.getModelFileChecksum()).toBe('checksum-2');
         await close();
     });

@@ -3,7 +3,8 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { EncounterProcessingStatus } from '../Orchestration/EncounterProcessingStatus';
+import { EncounterProcessingStatus } from '../Orchestration/Value/EncounterProcessingStatus';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * AudioDestroyer - shreds the encrypted audio of one encounter once its whole
@@ -37,7 +38,7 @@ export class AudioDestroyer {
             } catch (error: unknown) {
                 this.logger.warn('[AudioDestroyer] encrypted audio shred failed', {
                     encounterUuid,
-                    message: AudioDestroyer.getMessageOf(error),
+                    message: ErrorMessage.describe(error),
                 });
             }
         }
@@ -45,9 +46,6 @@ export class AudioDestroyer {
         this.logger.info('[AudioDestroyer] encrypted audio destroyed after the final pass', { encounterUuid });
     }
 
-    private static getMessageOf(error: unknown): string {
-        return error instanceof Error ? error.message : String(error);
-    }
 }
 
 Container.register(

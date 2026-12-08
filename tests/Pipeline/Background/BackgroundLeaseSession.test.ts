@@ -1,5 +1,5 @@
 import { BackgroundLeaseSession } from '@/Pipeline/Background/BackgroundLeaseSession';
-import { BackgroundLeaseReport } from '@/Pipeline/Background/BackgroundLeaseReport';
+import { BackgroundLeaseReport } from '@/Pipeline/Background/Value/BackgroundLeaseReport';
 import type { Release } from 'background-execution';
 import { ReleaseCause } from 'background-execution';
 

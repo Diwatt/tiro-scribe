@@ -3,15 +3,15 @@ import type { TimedText } from '@/InferenceModel/Asr';
 import type { TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition';
 import type { ProjectionMatrix } from '@/Math';
-import { DiarizationPolicy } from './DiarizationPolicy';
-import { DiarizationResult } from './DiarizationResult';
-import type { VoiceprintVector } from './PhraseVoiceprint';
-import { SpeakerLabeledText } from './SpeakerLabeledText';
-import type { SpeakerReplay } from './SpeakerReplay';
-import type { SpeakerTimeline } from './SpeakerTimeline';
-import { VoiceLabel } from './VoiceLabel';
+import { DiarizationPolicy } from './Value/DiarizationPolicy';
+import { DiarizationResult } from './Value/DiarizationResult';
+import type { VoiceprintVector } from './Value/PhraseVoiceprint';
+import { SpeakerLabeledText } from './Value/SpeakerLabeledText';
+import type { SpeakerReplay } from './Value/SpeakerReplay';
+import type { SpeakerTimeline } from './Value/SpeakerTimeline';
+import { VoiceLabel } from './Value/VoiceLabel';
 import type { VoiceRecognizer } from './VoiceRecognizer';
-import { VoiceSplit } from './VoiceSplit';
+import { VoiceSplitter } from './VoiceSplitter';
 
 /** One phrase voting for the patient fingerprint: its voiceprint and the
  * confidence the split gave it. */
@@ -86,7 +86,7 @@ export class EncounterDiarizer {
         patientRotation: ProjectionMatrix,
     ): Biocode | null {
         const patientPhrases = this.getPatientPhrasesOf(replay, policy);
-        const centroid = VoiceSplit.normalizedMeanOf(patientPhrases.map((phrase) => phrase.vector));
+        const centroid = VoiceSplitter.getNormalizedMeanOf(patientPhrases.map((phrase) => phrase.vector));
         if (centroid === null) {
             return null;
         }

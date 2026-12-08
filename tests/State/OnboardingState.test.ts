@@ -16,7 +16,7 @@ const mockBackgroundExecutionModule = {
 
 import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity/Therapist';
-import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
+import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { Localization } from '@/Localization';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';

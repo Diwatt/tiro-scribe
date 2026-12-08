@@ -1,10 +1,10 @@
 import { Container } from '@/Core/Container';
 import { InsufficientMemoryException } from '@/Exception';
-import type { StepRequirements } from '../Throttle/Data/StepRequirements';
-import type { DeviceMemory } from '../DeviceState/DeviceMemory';
+import type { DeviceMemory } from '../DeviceState/Value/DeviceMemory';
+import type { StepRequirements } from '../Throttle/Value/StepRequirements';
 import type { ModelLoader } from './ModelLoader';
 import { RegistryModelLoader } from './RegistryModelLoader';
-import { ReservedModels } from './ReservedModels';
+import { ReservedModels } from './Value/ReservedModels';
 
 export type { ModelLoader };
 
@@ -57,7 +57,7 @@ export class ModelCache {
      * ASR model leaves before the diarization pass starts). */
     public async freeExcept(capabilities: readonly string[]): Promise<void> {
         for (const [capability, model] of [...this.loaded.entries()]) {
-            if (this.isReservedOf(capability) || capabilities.includes(capability)) {
+            if (this.isReserved(capability) || capabilities.includes(capability)) {
                 continue;
             }
             this.loaded.delete(capability);
@@ -85,7 +85,7 @@ export class ModelCache {
         this.reservationsByOwner.delete(owner);
     }
 
-    private isReservedOf(capability: string): boolean {
+    private isReserved(capability: string): boolean {
         for (const reserved of this.reservationsByOwner.values()) {
             if (reserved.has(capability)) {
                 return true;

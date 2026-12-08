@@ -1,24 +1,14 @@
 import { Container } from '@/Core/Container';
-import type { DeviceState } from '../DeviceState/DeviceState';
-import { WaitReason } from './Data/JobAdmission';
-import type { Pace } from './Data/Pace';
-import { PaceDecision } from './Data/PaceDecision';
-import { ResumeCondition } from './Data/ResumeCondition';
+import type { DeviceState } from '../DeviceState/Value/DeviceState';
+import { WaitReason } from './Value/JobAdmission';
+import { GrantedPace } from './Value/GrantedPace';
+import { Pace } from './Value/Pace';
+import { WaitingPace } from './Value/WaitingPace';
+import { ResumeCondition } from './Value/ResumeCondition';
 
 /**
- * DeviceStrainMonitor - watches the device strain and slows the pace one
- * level down before the next level is crossed: a measured thermal headroom
- * rising past the downgrade threshold (Android API 31+, 0 = cool, 1.0 = the
- * SEVERE threshold - the OS may legitimately answer 0.5-0.9 while still
- * Nominal, so the downgrade only trusts measured values, never the
- * level-derived estimates) or an active power saver. The headroom rule
- * carries a hysteresis: it engages past HEADROOM_DOWNGRADE_THRESHOLD and
- * releases at or under HEADROOM_RELEASE_THRESHOLD, so a value oscillating
- * around the threshold cannot chatter the pace. A state without a measured
- * headroom resets the latch: the rule never stays engaged on stale grounds.
- * A slowed pace stays runnable on Gentle; reaching Paused waits on the
- * strain's own resume condition - the headroom or the power saver, never a
- * thermal or battery level.
+ * DeviceStrainMonitor - slows the pace one level down under device strain: a measured thermal headroom
+ * past the downgrade threshold (with a release hysteresis, never on estimated values) or an active power saver.
  */
 export class DeviceStrainMonitor {
     public static readonly HEADROOM_DOWNGRADE_THRESHOLD = 0.7;
@@ -26,22 +16,27 @@ export class DeviceStrainMonitor {
 
     private isHeadroomEngaged = false;
 
-    public applyTo(state: DeviceState, pace: Pace): PaceDecision {
-        this.updateHeadroomEngagementOf(state);
+    public applyTo(state: DeviceState, pace: Pace): GrantedPace | WaitingPace {
+        this.updateHeadroomEngagement(state);
         if (this.isHeadroomEngaged) {
-            return PaceDecision.slowedDown(pace, WaitReason.ThermalHeadroomLow, ResumeCondition.DeviceCooled);
+            return DeviceStrainMonitor.slowDown(pace, WaitReason.ThermalHeadroomLow, ResumeCondition.DeviceCooled);
         }
         if (state.isPowerSaverActive) {
-            return PaceDecision.slowedDown(pace, WaitReason.PowerSaverActive, ResumeCondition.PowerSaverDisabled);
+            return DeviceStrainMonitor.slowDown(pace, WaitReason.PowerSaverActive, ResumeCondition.PowerSaverDisabled);
         }
 
-        return PaceDecision.granted(pace);
+        return new GrantedPace(pace);
+    }
+
+    /** One pace level down: Normal runs on Gentle, Gentle reaches Paused and waits on the strain's resume condition. */
+    private static slowDown(pace: Pace, reason: WaitReason, resumeWhen: ResumeCondition): GrantedPace | WaitingPace {
+        return pace === Pace.Normal ? new GrantedPace(Pace.Gentle) : new WaitingPace(reason, resumeWhen);
     }
 
     /** Cuts past the downgrade threshold, releases at or under the release
      * one; an unmeasured headroom (iOS estimate, Android NaN) never engages
      * and clears the latch. */
-    private updateHeadroomEngagementOf(state: DeviceState): void {
+    private updateHeadroomEngagement(state: DeviceState): void {
         if (!state.isThermalHeadroomMeasured) {
             this.isHeadroomEngaged = false;
 

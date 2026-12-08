@@ -4,12 +4,18 @@ import utc from 'dayjs/plugin/utc';
 import { DeviceStatus } from 'device-status';
 import { File, Paths } from 'expo-file-system';
 import * as Network from 'expo-network';
-import { OnDeviceSpeech, SpeechEngine, type SpeechStatement, type SpeechSubscription, TranscriptionOptions } from 'on-device-speech';
+import {
+    OnDeviceSpeech,
+    SpeechEngine,
+    type SpeechStatement,
+    type SpeechSubscription,
+    TranscriptionOptions,
+} from 'on-device-speech';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
-import { OnDeviceSpeechRunMeasurement } from '../Data/OnDeviceSpeechRunMeasurement';
 import { BenchmarkException } from '../Exception/BenchmarkException';
+import { OnDeviceSpeechRunMeasurement } from '../Value/OnDeviceSpeechRunMeasurement';
 
 dayjs.extend(utc);
 
@@ -127,8 +133,8 @@ export class OnDeviceSpeechBenchState {
                 wallMs,
                 wavFileName,
             );
-            await this.writeMetricsOf(measurement);
-            await this.writeTranscriptOf(statements);
+            await this.writeMetrics(measurement);
+            await this.writeTranscript(statements);
             this.report.set(OnDeviceSpeechBenchState.getSummaryOf(measurement));
         } catch (error: unknown) {
             this.failWith('run', error);
@@ -189,9 +195,9 @@ export class OnDeviceSpeechBenchState {
         );
     }
 
-    private async writeMetricsOf(measurement: OnDeviceSpeechRunMeasurement): Promise<void> {
+    private async writeMetrics(measurement: OnDeviceSpeechRunMeasurement): Promise<void> {
         const writer = new BenchMetricsWriter(
-            OnDeviceSpeechBenchState.metricsRunNameOf(dayjs.utc()),
+            OnDeviceSpeechBenchState.getMetricsRunNameOf(dayjs.utc()),
             OnDeviceSpeechBenchState.getDocumentsPath(OnDeviceSpeechBenchState.METRICS_FILE_NAME),
         );
         const labels = {
@@ -207,13 +213,18 @@ export class OnDeviceSpeechBenchState {
         writer.record('thermal_after', measurement.thermalAfter.level, 'level', labels);
         writer.record('network_connected_before', measurement.networkBefore.isConnected ? 1 : 0, 'flag', labels);
         writer.record('network_connected_after', measurement.networkAfter.isConnected ? 1 : 0, 'flag', labels);
-        writer.record('network_reachable_before', measurement.networkBefore.isInternetReachable ? 1 : 0, 'flag', labels);
+        writer.record(
+            'network_reachable_before',
+            measurement.networkBefore.isInternetReachable ? 1 : 0,
+            'flag',
+            labels,
+        );
         writer.record('network_reachable_after', measurement.networkAfter.isInternetReachable ? 1 : 0, 'flag', labels);
         const summary = await writer.flush();
         this.logger.info('[OnDeviceSpeechBenchState] metrics written', { summary });
     }
 
-    private async writeTranscriptOf(statements: readonly SpeechStatement[]): Promise<void> {
+    private async writeTranscript(statements: readonly SpeechStatement[]): Promise<void> {
         const lines = statements.map((statement) =>
             JSON.stringify({
                 text: statement.text,
@@ -227,7 +238,9 @@ export class OnDeviceSpeechBenchState {
                 })),
             }),
         );
-        const file = new File(`file://${OnDeviceSpeechBenchState.getDocumentsPath(OnDeviceSpeechBenchState.TRANSCRIPT_FILE_NAME)}`);
+        const file = new File(
+            `file://${OnDeviceSpeechBenchState.getDocumentsPath(OnDeviceSpeechBenchState.TRANSCRIPT_FILE_NAME)}`,
+        );
         file.parentDirectory.create({ intermediates: true, idempotent: true });
         await file.write(lines.length > 0 ? `${lines.join('\n')}\n` : '');
     }
@@ -255,7 +268,7 @@ export class OnDeviceSpeechBenchState {
         );
     }
 
-    private static metricsRunNameOf(moment: dayjs.Dayjs): string {
+    private static getMetricsRunNameOf(moment: dayjs.Dayjs): string {
         return `on-device-speech-${moment.format('YYYYMMDD-HHmmss')}`;
     }
 }

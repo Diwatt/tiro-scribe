@@ -1,0 +1,14 @@
+id: no-french-comment
+snapshots:
+  /** JobAdmission - the guichet's decision on one job request. */:
+    labels:
+    - source: /** JobAdmission - the guichet's decision on one job request. */
+      style: primary
+      start: 0
+      end: 64
+  // on attend quand le device chauffe:
+    labels:
+    - source: // on attend quand le device chauffe
+      style: primary
+      start: 0
+      end: 36

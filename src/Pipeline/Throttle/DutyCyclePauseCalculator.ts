@@ -1,8 +1,8 @@
 import { Container } from '@/Core/Container';
-import type { DeviceState } from '../DeviceState/DeviceState';
-import { ThermalStatus } from '../DeviceState/ThermalStatus';
-import { Pace } from './Data/Pace';
+import type { DeviceState } from '../DeviceState/Value/DeviceState';
+import { ThermalStatus } from '../DeviceState/Value/ThermalStatus';
 import { DeviceStrainMonitor } from './DeviceStrainMonitor';
+import { Pace } from './Value/Pace';
 
 /**
  * DutyCyclePauseCalculator - the duty-cycle arithmetic: the pause after a job is that
@@ -21,7 +21,7 @@ export class DutyCyclePauseCalculator {
     public static readonly MAX_PAUSE_MS = 30000;
 
     public getPauseAfter(pace: Pace, lastJobDurationMs: number, state: DeviceState | null): number {
-        if (pace === Pace.Normal && state !== null && DutyCyclePauseCalculator.isColdOf(state)) {
+        if (pace === Pace.Normal && state !== null && DutyCyclePauseCalculator.isCold(state)) {
             return 0;
         }
 
@@ -42,7 +42,7 @@ export class DutyCyclePauseCalculator {
 
     /** Nominal, no power saver, and - when the headroom is measured - under
      * the strain release threshold: nothing to cool, nothing to bound. */
-    private static isColdOf(state: DeviceState): boolean {
+    private static isCold(state: DeviceState): boolean {
         return (
             state.thermalStatus === ThermalStatus.Nominal &&
             !state.isPowerSaverActive &&
