@@ -9,5 +9,6 @@ export { DownloadQueueRepository } from './DownloadQueueRepository';
 export { EncounterRepository } from './EncounterRepository';
 export { PatientRepository } from './PatientRepository';
 export { QueueItemRepository } from './QueueItemRepository';
+export { SpeechTrackStatementRepository } from './SpeechTrackStatementRepository';
 export { SpokenPhraseRepository } from './SpokenPhraseRepository';
 export { TherapistRepository } from './TherapistRepository';

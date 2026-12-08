@@ -5,6 +5,7 @@ import { Encounter } from './Encounter';
 import { Patient } from './Patient';
 import { ProsodyMetrics } from './ProsodyMetrics';
 import { QueueItem } from './QueueItem';
+import { SpeechTrackStatement } from './SpeechTrackStatement';
 import { SpokenPhrase } from './SpokenPhrase';
 import { Therapist } from './Therapist';
 import { Transcription } from './Transcription';
@@ -21,6 +22,7 @@ export const ENTITY_CLASSES: Options['entities'] = [
     Transcription,
     ProsodyMetrics,
     SpokenPhrase,
+    SpeechTrackStatement,
     AsrSegment,
 ];
 
@@ -43,6 +45,7 @@ export {
     Patient,
     ProsodyMetrics,
     QueueItem,
+    SpeechTrackStatement,
     SpokenPhrase,
     Therapist,
     Transcription,
