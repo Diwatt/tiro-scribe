@@ -7,6 +7,7 @@ export { BackgroundLeaseSession } from './Background/BackgroundLeaseSession';
 export { BackgroundLeaseReport } from './Background/Value/BackgroundLeaseReport';
 export type { Clock } from './Clock';
 export { CollationDeltaFormatter } from './Collation/CollationDeltaFormatter';
+export { TrackStatementReader } from './Collation/TrackStatementReader';
 export { TranscriptCollator } from './Collation/TranscriptCollator';
 export { TurnAssembler } from './Collation/TurnAssembler';
 export { UnclaimedTrackWords } from './Collation/UnclaimedTrackWords';
