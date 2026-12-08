@@ -1,4 +1,4 @@
-import type { AudioCutterPolicy } from './AudioCutterPolicy';
+import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
 
 /**
  * AudioPhraseVoicing - the open spoken phrase's voicing, one flag per frame:

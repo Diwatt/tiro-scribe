@@ -1,4 +1,4 @@
-import type { TimeRange } from '../Data/TimeRange';
+import type { TimeRange } from '../Value/TimeRange';
 
 /** One therapist enrollment capture: its recording and the range to read
  * (the whole file in practice). */

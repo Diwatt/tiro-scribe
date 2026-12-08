@@ -63,7 +63,7 @@ describe('TranscriptLine timing', () => {
     });
 
     it('joins spoken segments and skips pauses in its text', () => {
-        const line = TranscriptLine.createSegmented(
+        const line = new TranscriptLine(
             'line-1',
             Speaker.Patient,
             'Subject',

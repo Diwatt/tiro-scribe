@@ -1,9 +1,9 @@
 import { PipelineException } from '@/Exception';
-import { AudioPhraseFrame } from './AudioPhraseFrame';
 import type { AudioPhraseSplitPointFinder } from './AudioPhraseSplitPointFinder';
-import type { AudioPhraseVoicing } from './AudioPhraseVoicing';
-import type { CutPhrase } from './CutPhrase';
 import type { CutPhraseBuilder } from './CutPhraseBuilder';
+import { AudioPhraseFrame } from './Value/AudioPhraseFrame';
+import type { AudioPhraseVoicing } from './AudioPhraseVoicing';
+import type { CutPhrase } from './Value/CutPhrase';
 
 /**
  * AudioPhrase - the spoken phrase being assembled: the segments stored through

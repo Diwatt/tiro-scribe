@@ -122,19 +122,29 @@ Les valeurs string des enums du budget ne sont jamais persistées : `QueueItem.s
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `ActiveModelDownloads` | `ActiveModelDownloads` (`InferenceModel/Download/`) |  |
 | `ChecksumVerifier` | déplacé de `InferenceModel/Download/` |  |
-| `DownloadState` | extrait de `Type.ts` |  |
-| `DownloadTask` | extrait de `Type.ts` |  |
-| `FileDownloader` | déplacé de `InferenceModel/Download/` |  |
 | `ConfigProvider` | `ConfigProvider` (`InferenceModel/`) |  |
+| `DownloadNetworkAuthorizer` | = |  |
+| `Downloader` | `FileDownloader` (un temps) / `ModelArtifactDownloader` |  |
+| `ExpoNetworkStateReader` | = |  |
 | `Installer` | `InferenceModelInstaller` (`InferenceModel/`) |  |
-| `ModelArtifact` | déplacé de `InferenceModel/Download/` |  |
-| `ModelArtifactDownloader` | `ModelArtifactDownloader` (`InferenceModel/`) |  |
 | `ModelArtifactStorage` | déplacé de `InferenceModel/Download/` |  |
 | `ModelDownload` | `ModelDownload` (`InferenceModel/Download/`) |  |
+| `ModelDownloadProgress` | `ActiveModelDownloads` (`InferenceModel/Download/`) | getActiveDownloads → getDownloadProgress |
 | `ModelDownloadQueue` | `ModelDownloadQueue` (`InferenceModel/Download/`) |  |
-| `ModelDownloadQueueStats` | extrait de `Type.ts` |  |
+| `ModelInstallationAnnouncer` | `ModelInstallationFeed` |  |
+| `NetworkStateReader` | = |  |
+
+#### `InferenceModel/Installation/Value/`
+
+| Classe | Avant | Méthodes renommées |
+|---|---|---|
+| `DownloadState` | extrait de `Type.ts` |  |
+| `ModelArtifact` | déplacé de `InferenceModel/Download/` |  |
+| `ModelDownloadFailureMessage` | = |  |
+
+`DownloadTask` (extrait de `Type.ts`) est supprimé : aucune référence hors de
+`DownloadQueue.fromTask()`, elle-même sans appelant.
 
 #### `InferenceModel/ExecuTorch/`
 
@@ -262,21 +272,44 @@ Les valeurs string des enums du budget ne sont jamais persistées : `QueueItem.s
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
+| `AsrDecodeJournal` | = |  |
 | `Clock` | = |  |
-| `PipelineTimings` | = |  |
 | `SystemClock` | = |  |
+
+#### `Pipeline/Value/`
+
+| Classe | Avant | Méthodes renommées |
+|---|---|---|
+| `AsrSegmentDecodeReport` | = |  |
+| `PipelinePhase`, `PipelineTimings` | = |  |
 
 #### `Pipeline/Orchestration/`
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `EncounterProcessingStatus` | `EncounterProcessingStatus` (`Pipeline/`) | derive → fromQueueItems<br>EncounterProcessingStatusKind → EncounterProcessingStatusKind |
+| `FailedStepRetrier` | = |  |
+| `InterruptedRecordingRecoverer` | = |  |
+| `PipelineActivity` | = |  |
+| `PipelineBootstrapper` | = |  |
 | `PipelineLifecycle` | déplacé de `Pipeline/` | wake → processNewEncounter |
 | `PipelineWorker` | déplacé de `Pipeline/` |  |
-| `ProcessingProfile` | déplacé de `Pipeline/` | now → transcribeNow |
+| `ProcessingLoop` | = |  |
 | `StepGraph` | déplacé de `Pipeline/` |  |
 | `StepInvalidator` | déplacé de `Pipeline/` |  |
 | `StepQueue` | déplacé de `Pipeline/` |  |
+
+#### `Pipeline/Orchestration/Value/`
+
+| Classe | Avant | Méthodes renommées |
+|---|---|---|
+| `ActivityJob` | = |  |
+| `ActivityWait` | = |  |
+| `EncounterProcessingStatus` | déplacé de `Pipeline/` | derive → fromQueueItems |
+| `EncounterProgress` | = |  |
+| `FinishedJob` | = |  |
+| `PipelineActivitySnapshot` | = |  |
+| `ProcessingProfile` | déplacé de `Pipeline/` | now → transcribeNow |
+| `ReservedJob` | = |  |
 
 #### `Pipeline/Step/`
 
@@ -291,37 +324,68 @@ Les valeurs string des enums du budget ne sont jamais persistées : `QueueItem.s
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `RecordingSampleReader` | `RecordingSampleReader` — revenu au nom d'origine (un temps `DecryptedSampleReader`) |  |
+| `AudioDestroyer` | = |  |
+| `RecordedAudioInspector` | = |  |
 | `RecordingReaderCache` | `EncounterRecordingReader` (`Pipeline/`) | readerFor → getReaderFor |
+| `RecordingSampleReader` | `RecordingSampleReader` — revenu au nom d'origine (un temps `DecryptedSampleReader`) |  |
+| `SecureRecordedAudioInspector` | = |  |
+
+#### `Pipeline/Recording/Value/`
+
+| Classe | Avant | Méthodes renommées |
+|---|---|---|
+| `RecordedAudioInspection` | = |  |
 
 #### `Pipeline/Cut/`
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `AudioCutter` | déplacé de `Pipeline/Cut/` |  |
-| `AudioCutterPolicy` | déplacé de `Pipeline/Cut/` | frameScore → getFrameScore |
-| `AudioPhrase` | déplacé de `Pipeline/Cut/` | closeForNextRun → closeForNextPhrase |
-| `AudioPhraseSplitPoint` | déplacé de `Pipeline/Cut/` |  |
-| `AudioPhraseVoiceLog` | déplacé de `Pipeline/Cut/` |  |
-| `AudioPhraseWindow` | déplacé de `Pipeline/Cut/` |  |
-| `AudioSegment` | déplacé de `Pipeline/Cut/` |  |
-| `CutPhrase` | `AsrRunInput` (`Pipeline/Cut/`) |  |
+| `AudioCutter` | = |  |
+| `AudioPhrase` | = | closeForNextRun → closeForNextPhrase |
+| `AudioPhraseSplitPointFinder` | `AudioPhraseSplitPoint` |  |
 | `CutPhraseBuilder` | `AsrRunInputBuilder` (`Pipeline/Cut/`) |  |
-| `PreRoll` | déplacé de `Pipeline/Cut/` |  |
-| `RecordingPhraseDetection` → `ResumableRecordingCut` (`pullChunk` → `cutNextChunk`, `flushTail` → `cutRemainder`) | `AsrInputPull` (`Pipeline/`) |  |
+| `LiveRecordingCutter` | = |  |
 | `RecordingCutter` | `AsrInputSource` (`Pipeline/`) | openPull → open<br>pull → cutAll |
-| `VadWindowFramer` | déplacé de `Pipeline/Cut/` |  |
+| `ResumableRecordingCutter` | `ResumableRecordingCut` (un temps `RecordingPhraseDetection`, `AsrInputPull` dans `Pipeline/`) | pullChunk → cutNextChunk<br>flushTail → cutRemainder |
+| `VadFramer` | `VadWindowFramer` |  |
+
+#### `Pipeline/Cut/Value/`
+
+| Classe | Avant | Méthodes renommées |
+|---|---|---|
+| `AudioCutterPolicy` | = | frameScore → getFrameScore |
+| `AudioPhraseFrame` | `AudioPhraseWindow` |  |
+| `AudioPhraseVoicing` | `AudioPhraseVoiceLog` |  |
+| `AudioSegment` | = |  |
+| `CutPhrase` | `AsrRunInput` (`Pipeline/Cut/`) |  |
+| `PreRoll` | = |  |
 
 #### `Pipeline/Diarize/`
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `SpeakerLabeledPhrase` | `PhraseSpeaker` (`Pipeline/Diarize/`) |  |
-| `SpeakerLabeledText` | déplacé de `Pipeline/Diarize/` |  |
-| `EncounterDiarizer` | déplacé de `Pipeline/Diarize/` |  |
-| `EncounterDiarizerFactory` | déplacé de `Pipeline/Diarize/` |  |
-| `SpeakerOverlap` | déplacé de `Pipeline/Diarize/` |  |
-| `SpeakerTimeline` | déplacé de `Pipeline/Diarize/` |  |
+| `EncounterDiarizer` | = |  |
+| `EncounterDiarizerFactory` | = |  |
+| `VoiceRecognizer` | = |  |
+| `VoiceSplitter` | extrait de `VoiceSplit` (le calcul y vivait) | determine → split |
+| `WardVoiceClusterer` | = | |
+
+#### `Pipeline/Diarize/Value/`
+
+| Classe | Avant | Méthodes renommées |
+|---|---|---|
+| `DiarizationPolicy` | = |  |
+| `DiarizationResult` | = |  |
+| `PhraseVoiceprint` | = |  |
+| `SpeakerLabeledPhrase` | `PhraseSpeaker` |  |
+| `SpeakerLabeledText` | = |  |
+| `SpeakerOverlap` | = |  |
+| `SpeakerReplay` | = |  |
+| `SpeakerTimeline` | = |  |
+| `TherapistNamingDecision` | = |  |
+| `VoiceAssignment` | = |  |
+| `VoiceLabel` | = |  |
+| `VoiceSplit` | = |  |
 
 #### `Pipeline/ComputeBudget/`
 
@@ -333,7 +397,7 @@ Les valeurs string des enums du budget ne sont jamais persistées : `QueueItem.s
 | `PaceRules` | = |  |
 | `UnitProvisioner` | = |  |
 
-#### `Pipeline/ComputeBudget/Data/`
+#### `Pipeline/ComputeBudget/Value/`
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
@@ -350,24 +414,51 @@ Les valeurs string des enums du budget ne sont jamais persistées : `QueueItem.s
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
 | `AsrEngineFactory` | déplacé de `Pipeline/Step/` |  |
-| `DocumentsWhisperEngineFactory` | `WhisperBenchEngineFactory` + `WhisperBenchAsrEngineFactory` |  |
 | `ModelCache` | déplacé de `Pipeline/ComputeBudget/` |  |
 | `ModelLoader` | interface sortie de `ModelCache.ts` |  |
 | `RegistryModelLoader` | `RuntimeModelLoader` (`Pipeline/ModelLoader/`) |  |
+
+#### `Pipeline/ModelLoading/Value/`
+
+| Classe | Avant | Méthodes renommées |
+|---|---|---|
 | `ReservedModels` | déplacé de `Pipeline/ComputeBudget/` |  |
 
 #### `Pipeline/DeviceState/`
 
 | Classe | Avant | Méthodes renommées |
 |---|---|---|
-| `ChargingWait` | = |  |
+| `ActiveRecordingTracker` | = |  |
+| `AppStateForegroundObserver` | = |  |
+| `ChargerAwaiter` | = |  |
+| `DeviceStateReader` | = |  |
+| `ForegroundObserver` | = |  |
+| `SystemDeviceStateReader` | = |  |
+| `ThermalDropAwaiter` | = |  |
+| `ThermalStatusMapper` | = | map → toThermalStatus |
+
+#### `Pipeline/DeviceState/Value/`
+
+| Classe | Avant | Méthodes renommées |
+|---|---|---|
 | `DeviceMemory` | = |  |
 | `DeviceState` | = |  |
-| `DeviceStateReader` | = |  |
-| `RecordingStatus` | = |  |
-| `SystemDeviceStateReader` | = |  |
 | `ThermalStatus` | = |  |
-| `ThermalStatusMapper` | = | map → toThermalStatus |
+
+#### `Pipeline/Background/`
+
+| Classe | Avant | Méthodes renommées |
+|---|---|---|
+| `BackgroundLeaseCoordinator` | = |  |
+| `BackgroundLeaseJournal` | = |  |
+| `BackgroundLeaseObserver` | = |  |
+| `BackgroundLeaseSession` | = |  |
+
+#### `Pipeline/Background/Value/`
+
+| Classe | Avant | Méthodes renommées |
+|---|---|---|
+| `BackgroundLeaseReport` | = |  |
 
 ## 4. Hors périmètre, signalé
 

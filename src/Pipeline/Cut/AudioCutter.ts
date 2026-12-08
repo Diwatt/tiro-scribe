@@ -1,11 +1,11 @@
 import { PipelineException } from '@/Exception';
 import type { VadConfig } from '@/InferenceModel/Vad';
-import type { AudioCutterPolicy } from './AudioCutterPolicy';
 import { AudioPhrase } from './AudioPhrase';
 import { AudioPhraseSplitPointFinder } from './AudioPhraseSplitPointFinder';
-import { AudioPhraseVoicing } from './AudioPhraseVoicing';
-import type { CutPhrase } from './CutPhrase';
 import { CutPhraseBuilder } from './CutPhraseBuilder';
+import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
+import { AudioPhraseVoicing } from './AudioPhraseVoicing';
+import type { CutPhrase } from './Value/CutPhrase';
 import { PreRoll } from './PreRoll';
 
 export enum AudioCutterState {

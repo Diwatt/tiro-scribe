@@ -1,8 +1,8 @@
 import { SpectrogramParityState } from '@/DevConsole/State/SpectrogramParityState';
 
-describe('SpectrogramParityState.alignedValuesOf', () => {
+describe('SpectrogramParityState.getAlignedValuesOf', () => {
     it('aligns the two spectrograms on the values they share', () => {
-        const aligned = SpectrogramParityState.alignedValuesOf([1, 2, 3, 4], [10, 20, 30]);
+        const aligned = SpectrogramParityState.getAlignedValuesOf([1, 2, 3, 4], [10, 20, 30]);
 
         expect(aligned.nbFrames).toBe(3);
         expect(aligned.native).toEqual([1, 2, 3]);
@@ -10,7 +10,7 @@ describe('SpectrogramParityState.alignedValuesOf', () => {
     });
 
     it('rejects spectrograms that share no frame', () => {
-        expect(() => SpectrogramParityState.alignedValuesOf([], [1])).toThrow('share no frame');
+        expect(() => SpectrogramParityState.getAlignedValuesOf([], [1])).toThrow('share no frame');
     });
 });
 

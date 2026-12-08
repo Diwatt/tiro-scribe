@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import type { AsrSegmentDecodeReport } from './AsrSegmentDecodeReport';
+import type { AsrSegmentDecodeReport } from './Value/AsrSegmentDecodeReport';
 
 /**
  * AsrDecodeJournal - the decoding reports of the ASR segments transcribed since

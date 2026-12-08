@@ -8,12 +8,12 @@ import { AsrTranscriptionOptions, type WhisperEngine } from '@/InferenceModel/As
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
 import { DocumentsWhisperEngineFactory } from '../Benchmark/DocumentsWhisperEngineFactory';
 import { EncryptionRoundTripTimer } from '../Benchmark/EncryptionRoundTripTimer';
-import type { EncryptionRoundTripTiming } from '../Data/EncryptionRoundTripTiming';
-import { WhisperFreeDecodeResult } from '../Data/WhisperFreeDecodeResult';
-import { WhisperFreeDecodeSegmentResult } from '../Data/WhisperFreeDecodeSegmentResult';
-import { WhisperFreeDecodeSnapshot } from '../Data/WhisperFreeDecodeSnapshot';
 import { FixtureException } from '../Exception/FixtureException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
+import type { EncryptionRoundTripTiming } from '../Value/EncryptionRoundTripTiming';
+import { WhisperFreeDecodeResult } from '../Value/WhisperFreeDecodeResult';
+import { WhisperFreeDecodeSegmentResult } from '../Value/WhisperFreeDecodeSegmentResult';
+import { WhisperFreeDecodeSnapshot } from '../Value/WhisperFreeDecodeSnapshot';
 
 /**
  * ViewModel of the Whisper free-decode benchmark card: transcribes the 27 v3 podcast segments with the production

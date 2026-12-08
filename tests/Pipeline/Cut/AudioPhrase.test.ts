@@ -11,7 +11,7 @@
  */
 
 import { PipelineException } from '@/Exception';
-import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
+import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
 import { CutPhraseBuilder } from '../../../src/Pipeline/Cut/CutPhraseBuilder';
 import { AudioPhrase } from '../../../src/Pipeline/Cut/AudioPhrase';
 import { AudioPhraseSplitPointFinder } from '../../../src/Pipeline/Cut/AudioPhraseSplitPointFinder';

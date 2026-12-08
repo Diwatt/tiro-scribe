@@ -6,12 +6,12 @@ import { Container } from '@/Core/Container';
 import type { TimestampsMode } from '@/InferenceModel/Asr';
 import { WhisperTeacherForcedDecoder } from '../Benchmark/WhisperTeacherForcedDecoder';
 import { WhisperTeacherForcedDecoderFactory } from '../Benchmark/WhisperTeacherForcedDecoderFactory';
-import { TeacherForcingFixture } from '../Data/TeacherForcingFixture';
-import type { WhisperTeacherForcingModeResult } from '../Data/WhisperTeacherForcingModeResult';
-import { WhisperTeacherForcingResult } from '../Data/WhisperTeacherForcingResult';
-import { WhisperTeacherForcingSnapshot } from '../Data/WhisperTeacherForcingSnapshot';
 import { FixtureException } from '../Exception/FixtureException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
+import { TeacherForcingFixture } from '../Value/TeacherForcingFixture';
+import type { WhisperTeacherForcingModeResult } from '../Value/WhisperTeacherForcingModeResult';
+import { WhisperTeacherForcingResult } from '../Value/WhisperTeacherForcingResult';
+import { WhisperTeacherForcingSnapshot } from '../Value/WhisperTeacherForcingSnapshot';
 
 /**
  * ViewModel of the Whisper teacher-forcing benchmark card: times the turbo .pte pair over the 20 podcast segments,
@@ -50,7 +50,12 @@ export class WhisperTeacherForcingState {
     }
 
     /** Errors land in the state; they are not rethrown. */
-    public async run(encoderPath: string, statePath: string, fixturePath: string, fixtureDirectory: string): Promise<void> {
+    public async run(
+        encoderPath: string,
+        statePath: string,
+        fixturePath: string,
+        fixtureDirectory: string,
+    ): Promise<void> {
         this.state$.set(new WhisperTeacherForcingSnapshot(true, 'loading fixture'));
 
         try {
@@ -75,7 +80,11 @@ export class WhisperTeacherForcingState {
                 const loadMs = await decoder.load(encoderPath, statePath);
                 const encoderBackends = decoder.getEncoderBackends();
                 const stateBackends = decoder.getStateBackends();
-                this.logger.debug('[WhisperTeacherForcingState] programs loaded', { loadMs, encoderBackends, stateBackends });
+                this.logger.debug('[WhisperTeacherForcingState] programs loaded', {
+                    loadMs,
+                    encoderBackends,
+                    stateBackends,
+                });
 
                 const modeResults: WhisperTeacherForcingModeResult[] = [];
                 for (const [modeIndex, mode] of modes.entries()) {

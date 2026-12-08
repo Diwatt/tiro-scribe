@@ -1,0 +1,32 @@
+id: no-of-without-get
+snapshots:
+  "class Calculator { private static isColdOf(state: DeviceState): boolean { return true; } }":
+    labels:
+    - source: isColdOf
+      style: primary
+      start: 34
+      end: 42
+    - source: "private static isColdOf(state: DeviceState): boolean { return true; }"
+      style: secondary
+      start: 19
+      end: 88
+  "class LiveVadPass { private async updateCursorOf(encounterId: string): Promise<void> {} }":
+    labels:
+    - source: updateCursorOf
+      style: primary
+      start: 34
+      end: 48
+    - source: "private async updateCursorOf(encounterId: string): Promise<void> {}"
+      style: secondary
+      start: 20
+      end: 87
+  "class VectorMath { public static cosineOf(left: number[], right: number[]): number { return 0; } }":
+    labels:
+    - source: cosineOf
+      style: primary
+      start: 33
+      end: 41
+    - source: "public static cosineOf(left: number[], right: number[]): number { return 0; }"
+      style: secondary
+      start: 19
+      end: 96

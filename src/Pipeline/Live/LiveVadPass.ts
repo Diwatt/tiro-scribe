@@ -1,6 +1,7 @@
+import { type LivePcmStreamReader, SecureRecorder } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
-import { Container } from '@/Core/Container';
 import { AudioFormat } from '@/Core/AudioFormat';
+import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { WhisperTranscriber } from '@/InferenceModel/Asr';
@@ -8,17 +9,22 @@ import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
-import { LivePcmStreamReader, SecureRecorder } from 'secure-recorder';
 import { EventLoop } from '@/Util/EventLoop';
-import { Clock } from '../Clock';
-import { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
+import type { Clock } from '../Clock';
 import { LiveRecordingCutter } from '../Cut/LiveRecordingCutter';
-import type { CutPhrase } from '../Cut/CutPhrase';
+import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
+import type { CutPhrase } from '../Cut/Value/CutPhrase';
 import { ModelCache } from '../ModelLoading/ModelCache';
-import type { ReservedModels } from '../ModelLoading/ReservedModels';
-import { StepRequirements } from '../Throttle/Data/StepRequirements';
+import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import { VadStep } from '../Step/VadStep';
 import { SystemClock } from '../SystemClock';
+import { StepRequirements } from '../Throttle/Value/StepRequirements';
+
+/** What the pull loop does after one chunk: keep pulling, or leave the loop. */
+enum LivePullResult {
+    Stop = 'stop',
+    Continue = 'continue',
+}
 
 /**
  * LiveVadPass - the vad pass running during the capture: it pulls the plaintext
@@ -120,60 +126,108 @@ export class LiveVadPass {
         if (encounterId === null || cutter === null) {
             return;
         }
-        await Promise.race([this.loopPromise ?? Promise.resolve(), this.clock.sleep(LiveVadPass.FINAL_PULL_TIMEOUT_MS)]);
+        await Promise.race([
+            this.loopPromise ?? Promise.resolve(),
+            this.clock.sleep(LiveVadPass.FINAL_PULL_TIMEOUT_MS),
+        ]);
         this.isLive = false;
         const tail = cutter.flushOpenPhrase();
         if (tail !== null) {
-            await this.persistPhraseOf(encounterId, tail);
+            await this.persistPhrase(encounterId, tail);
         }
-        await this.updateCursorOf(encounterId);
+        await this.updateCursor(encounterId);
         await this.releaseResources();
-        this.logger.debug('[LiveVadPass] live vad finished', { encounterUuid: encounterId, coveredMs: this.lastCursorMs });
+        this.logger.debug('[LiveVadPass] live vad finished', {
+            encounterUuid: encounterId,
+            coveredMs: this.lastCursorMs,
+        });
     }
 
     private async runLoop(): Promise<void> {
         try {
             while (this.isLive) {
-                const reader = this.reader;
-                const cutter = this.cutter;
-                const encounterId = this.encounterId;
-                if (reader === null || cutter === null || encounterId === null) {
+                const pullResult = await this.pullChunk();
+                if (pullResult === LivePullResult.Stop) {
                     return;
                 }
-                const chunk = await reader.readNext();
-                if (chunk.kind === 'ended') {
-                    return;
-                }
-                if (chunk.kind === 'idle') {
-                    await this.clock.sleep(LiveVadPass.IDLE_PULL_DELAY_MS);
-                    continue;
-                }
-                if (chunk.kind === 'gap') {
-                    this.trackGapOf(chunk.startSample ?? 0);
-                    cutter.coverGap(chunk.nbSamples ?? 0);
-                    await this.updateCursorOf(encounterId);
-                    continue;
-                }
-                const phrases = await cutter.cutBytes(chunk.data ?? new Uint8Array(0));
-                for (const phrase of phrases) {
-                    await this.persistPhraseOf(encounterId, phrase);
-                }
-                if (phrases.length > 0) {
-                    await this.updateCursorOf(encounterId);
-                }
-                await EventLoop.yield();
             }
         } catch (error: unknown) {
-            this.logger.error('[LiveVadPass] live vad stopped on error', {
-                encounterUuid: this.encounterId,
-                message: error instanceof Error ? error.message : String(error),
-            });
+            this.logStopOnError(error);
         } finally {
             this.isLive = false;
         }
     }
 
-    private trackGapOf(startSample: number): void {
+    /** Pulls and handles one chunk; answers whether the loop keeps running. */
+    private async pullChunk(): Promise<LivePullResult> {
+        const reader = this.reader;
+        const cutter = this.cutter;
+        const encounterId = this.encounterId;
+
+        if (reader === null || cutter === null || encounterId === null) {
+            return LivePullResult.Stop;
+        }
+
+        const chunk = await reader.readNext();
+
+        if (chunk.kind === 'ended') {
+            return LivePullResult.Stop;
+        }
+
+        if (chunk.kind === 'idle') {
+            await this.clock.sleep(LiveVadPass.IDLE_PULL_DELAY_MS);
+
+            return LivePullResult.Continue;
+        }
+
+        if (chunk.kind === 'gap') {
+            await this.consumeGapChunk(cutter, encounterId, chunk.startSample ?? 0, chunk.nbSamples ?? 0);
+
+            return LivePullResult.Continue;
+        }
+
+        await this.consumeDataChunk(cutter, encounterId, chunk.data ?? new Uint8Array(0));
+
+        return LivePullResult.Continue;
+    }
+
+    private async consumeGapChunk(
+        cutter: LiveRecordingCutter,
+        encounterId: string,
+        startSample: number,
+        nbSamples: number,
+    ): Promise<void> {
+        this.trackGap(startSample);
+        cutter.coverGap(nbSamples);
+        await this.updateCursor(encounterId);
+    }
+
+    private async consumeDataChunk(
+        cutter: LiveRecordingCutter,
+        encounterId: string,
+        data: Uint8Array,
+    ): Promise<void> {
+        const phrases = await cutter.cutBytes(data);
+
+        for (const phrase of phrases) {
+            await this.persistPhrase(encounterId, phrase);
+        }
+
+        if (phrases.length > 0) {
+            await this.updateCursor(encounterId);
+        }
+
+        await EventLoop.yield();
+    }
+
+    private logStopOnError(error: unknown): void {
+        this.logger.error('[LiveVadPass] live vad stopped on error', {
+            encounterUuid: this.encounterId,
+            message: error instanceof Error ? error.message : String(error),
+        });
+    }
+
+    private trackGap(startSample: number): void {
         if (this.firstGapStartMs === null) {
             this.firstGapStartMs = AudioFormat.getDurationMsOf(startSample);
         }
@@ -181,7 +235,7 @@ export class LiveVadPass {
 
     /** The published cursor never passes the first gap: everything beyond it
      * belongs to the offline replay. */
-    private async updateCursorOf(encounterId: string): Promise<void> {
+    private async updateCursor(encounterId: string): Promise<void> {
         const coveredMs = this.cutter?.getCoveredMs() ?? 0;
         const cursorMs = this.firstGapStartMs === null ? coveredMs : Math.min(coveredMs, this.firstGapStartMs);
         if (cursorMs <= this.lastCursorMs) {
@@ -191,13 +245,10 @@ export class LiveVadPass {
         await this.encounterRepository.updateLiveVadCoveredMsById(encounterId, cursorMs);
     }
 
-    private async persistPhraseOf(encounterId: string, phrase: CutPhrase): Promise<void> {
-        await this.spokenPhraseRepository.replacePhrasesStartingBetween(
-            encounterId,
-            phrase.startMs,
-            phrase.endMs,
-            [SpokenPhrase.create(encounterId, phrase.startMs, phrase.endMs, VadStep.MODEL_VERSION)],
-        );
+    private async persistPhrase(encounterId: string, phrase: CutPhrase): Promise<void> {
+        await this.spokenPhraseRepository.replacePhrasesStartingBetween(encounterId, phrase.startMs, phrase.endMs, [
+            SpokenPhrase.create(encounterId, phrase.startMs, phrase.endMs, VadStep.MODEL_VERSION),
+        ]);
     }
 
     private async releaseResources(): Promise<void> {

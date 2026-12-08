@@ -1,0 +1,24 @@
+id: value-is-immutable
+snapshots:
+  "class Cache { private static entries: string[] = []; }":
+    labels:
+    - source: "private static entries: string[] = []"
+      style: primary
+      start: 14
+      end: 51
+  "class PaceDecision { private constructor(public readonly kind: string, private isWaitReasonRead = false) {} }":
+    labels:
+    - source: private isWaitReasonRead = false
+      style: primary
+      start: 71
+      end: 103
+    - source: private
+      style: secondary
+      start: 71
+      end: 78
+  "class Voicing { private nbFrames = 0; }":
+    labels:
+    - source: private nbFrames = 0
+      style: primary
+      start: 16
+      end: 36

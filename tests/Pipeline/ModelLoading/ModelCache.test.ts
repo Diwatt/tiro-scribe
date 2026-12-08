@@ -9,10 +9,10 @@
  */
 
 import { InsufficientMemoryException } from '@/Exception';
-import { DeviceMemory } from '@/Pipeline/DeviceState/DeviceMemory';
+import { DeviceMemory } from '@/Pipeline/DeviceState/Value/DeviceMemory';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import type { ModelLoader } from '@/Pipeline/ModelLoading/ModelLoader';
-import { StepRequirements } from '@/Pipeline/Throttle/Data/StepRequirements';
+import { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
 
 class FakeLoader implements ModelLoader {
     public readonly nbLoadsPerCapability = new Map<string, number>();

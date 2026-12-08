@@ -1,30 +1,37 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { ErrorMessage } from '@/Exception';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import type { StepKey } from '@/Entity/StepKey';
 import type { Clock } from '../Clock';
-import type { DeviceState } from '../DeviceState/DeviceState';
 import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';
 import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
-import { ThermalStatus } from '../DeviceState/ThermalStatus';
-import { ActivityWait } from '../Orchestration/ActivityWait';
-import { FinishedJob } from '../Orchestration/FinishedJob';
+import type { DeviceState } from '../DeviceState/Value/DeviceState';
+import { ThermalStatus } from '../DeviceState/Value/ThermalStatus';
 import { PipelineActivity } from '../Orchestration/PipelineActivity';
+import { ActivityWait } from '../Orchestration/Value/ActivityWait';
+import { FinishedJob } from '../Orchestration/Value/FinishedJob';
 import { SystemClock } from '../SystemClock';
 import { CoolingDelayEstimator } from './CoolingDelayEstimator';
-import { CoolingWakeSource } from './Data/CoolingWakeSource';
-import { JobAdmission, WaitReason } from './Data/JobAdmission';
-import type { JobResult } from './Data/JobResult';
-import type { PaceDecision } from './Data/PaceDecision';
-import { ResumeCondition } from './Data/ResumeCondition';
-import type { StepRequirements } from './Data/StepRequirements';
-import { WaitPlan } from './Data/WaitPlan';
 import { JobResourcePreparer } from './JobResourcePreparer';
 import { PacePolicy } from './PacePolicy';
-import { ThrottleState } from './ThrottleState';
+import { CoolingWakeSource } from './Value/CoolingWakeSource';
+import type { GrantedAdmission } from './Value/GrantedAdmission';
+import type { GrantedPace } from './Value/GrantedPace';
+import { type JobAdmission, type RefusedReason, WaitReason } from './Value/JobAdmission';
+import type { JobResult } from './Value/JobResult';
+import type { PaceDecision } from './Value/PaceDecision';
+import { RefusedAdmission } from './Value/RefusedAdmission';
+import { ResumeCondition } from './Value/ResumeCondition';
+import type { StepRequirements } from './Value/StepRequirements';
+import { ThrottleState } from './Value/ThrottleState';
+import { Verdict } from './Value/Verdict';
+import { WaitingAdmission } from './Value/WaitingAdmission';
+import type { WaitingPace } from './Value/WaitingPace';
+import { WaitPlan } from './Value/WaitPlan';
 
 /**
- * Throttle - the guichet the pipeline worker asks before every job
+ * Throttle - the admission desk the pipeline worker asks before every job
  * (docs/plan-compute-budget.md § 5): can the phone afford this job, and how.
  * The pace policy decides - the duty-cycle pace from the device signals and
  * the execution mode written by the processing profile - and the throttle
@@ -62,7 +69,7 @@ export class Throttle {
         const deviceState = await this.deviceStateReader.read();
         this.activity.setLastDeviceState(deviceState);
         const decision = this.pacePolicy.determinePace(deviceState, mode);
-        this.consumeCoolingProbeOf(decision);
+        this.consumeCoolingProbe(decision);
         // a Now demand skips the duty cycle, the pending cooldown included
         const remainingCooldownMs =
             mode === ExecutionMode.Now ? 0 : this.state.getRemainingCooldownMs(this.clock.now());
@@ -74,9 +81,9 @@ export class Throttle {
             isPowerSaverActive: deviceState.isPowerSaverActive,
             isCharging: deviceState.isCharging,
             batteryLevel: deviceState.batteryLevel,
-            decision: answer.kind,
-            reason: answer.reason,
-            pace: decision.isGranted() ? decision.getPace() : null,
+            decision: answer.verdict,
+            reason: Throttle.getLoggedReasonOf(answer),
+            pace: decision.verdict === Verdict.Granted ? decision.pace : null,
             remainingCooldownMs,
         });
 
@@ -125,7 +132,7 @@ export class Throttle {
      * running. A preparer that waits or fails leaves no phantom job. */
     private async admit(
         requirements: StepRequirements,
-        decision: PaceDecision,
+        decision: GrantedPace,
         deviceState: DeviceState,
     ): Promise<JobAdmission> {
         this.state = this.state.withPreparationStarted();
@@ -137,12 +144,12 @@ export class Throttle {
 
             throw error;
         }
-        if (answer.isWaiting()) {
+        if (answer.verdict === Verdict.Waiting) {
             this.state = this.state.withPreparationAbandoned();
 
-            return this.answerWaiting(answer.getWaitPlan());
+            return this.answerWaiting(answer.plan);
         }
-        const pace = decision.getPace();
+        const pace = decision.pace;
         this.state = this.state.withJobRunning(pace);
         this.activity.setPace(pace);
 
@@ -158,10 +165,10 @@ export class Throttle {
         deviceState: DeviceState,
         remainingCooldownMs: number,
     ): Promise<JobAdmission> {
-        if (decision.isRefused()) {
-            return JobAdmission.refused(decision.getRefusedReason());
+        if (decision.verdict === Verdict.Refused) {
+            return new RefusedAdmission(decision.reason);
         }
-        if (decision.isWaiting()) {
+        if (decision.verdict === Verdict.Waiting) {
             return this.answerWaiting(this.getWaitPlanOf(decision, deviceState));
         }
         if (remainingCooldownMs > 0) {
@@ -178,13 +185,13 @@ export class Throttle {
      * it, any other result - another condition, a refusal, a grant - means
      * the thermal reason lifted and shrinks it. The cooldown deadline is
      * kept. */
-    private consumeCoolingProbeOf(decision: PaceDecision): void {
+    private consumeCoolingProbe(decision: PaceDecision): void {
         if (!this.state.isCoolingProbeArmed()) {
             return;
         }
         this.state = this.state.withCoolingProbeConsumed();
         const sleptDelayMs = this.coolingDelayEstimator.getRetryDelayMs();
-        const isStillStrained = decision.resumeWhen === ResumeCondition.DeviceCooled;
+        const isStillStrained = decision.verdict === Verdict.Waiting && decision.resumeWhen === ResumeCondition.DeviceCooled;
         if (isStillStrained) {
             this.coolingDelayEstimator.registerStillStrained();
         } else {
@@ -206,7 +213,7 @@ export class Throttle {
             return await this.deviceStateReader.read();
         } catch (error) {
             this.logger.warn('[Throttle] post-job device state unreadable, the pause falls back to the full one', {
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
 
             return null;
@@ -217,8 +224,8 @@ export class Throttle {
      * the battery event (no planned delay), a cooling wait races the native
      * thermal event against the learned probe and arms its feedback, the
      * session end and the power saver re-check on the state-change delay. */
-    private getWaitPlanOf(decision: PaceDecision, deviceState: DeviceState): WaitPlan {
-        const reason = decision.getWaitReason();
+    private getWaitPlanOf(decision: WaitingPace, deviceState: DeviceState): WaitPlan {
+        const reason = decision.reason;
         if (decision.resumeWhen === ResumeCondition.ChargerConnected) {
             return WaitPlan.forEvent(reason, ResumeCondition.ChargerConnected, this.deviceStateReader.whenCharging());
         }
@@ -251,15 +258,23 @@ export class Throttle {
             abort.abort();
         });
 
-        return WaitPlan.forEventOrDelay(reason, ResumeCondition.DeviceCooled, probeDelayMs, until);
+        return new WaitPlan(reason, ResumeCondition.DeviceCooled, probeDelayMs, until);
     }
 
     /** One wait, described once: the overlay's metadata and the answer handed
      * to the worker come from the same plan. */
-    private answerWaiting(plan: WaitPlan): JobAdmission {
+    private answerWaiting(plan: WaitPlan): WaitingAdmission {
         this.activity.setWait(ActivityWait.ofPlan(plan, this.clock.now()));
 
-        return JobAdmission.waiting(plan);
+        return new WaitingAdmission(plan);
+    }
+
+    private static getLoggedReasonOf(answer: JobAdmission): WaitReason | RefusedReason | null {
+        if (answer.verdict === Verdict.Waiting) {
+            return answer.plan.reason;
+        }
+
+        return answer.verdict === Verdict.Refused ? answer.reason : null;
     }
 }
 

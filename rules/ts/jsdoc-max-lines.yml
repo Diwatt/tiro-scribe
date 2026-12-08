@@ -1,0 +1,21 @@
+id: jsdoc-max-lines
+language: TSX
+severity: warning
+message: "Comment too long: five lines at most (two above a member). The specification goes in the tests and docs/, the explanation in the names - extract a method or a variable."
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+rule:
+  any:
+    - all:
+        - kind: comment
+        - regex: '^/\*(.*\n){6,}'
+    - all:
+        - kind: comment
+        - regex: '^/\*(.*\n){3,}'
+        - precedes:
+            any:
+              - kind: method_definition
+              - kind: public_field_definition

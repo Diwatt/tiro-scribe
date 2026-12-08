@@ -1,7 +1,7 @@
 import { File } from 'expo-file-system';
 import type { AppLogger } from '@/Core/AppLogger';
 import { FileEraser } from '@/Core/FileEraser';
-import { InferenceModelDownloaderException } from '@/Exception';
+import { ErrorMessage, InferenceModelDownloaderException } from '@/Exception';
 
 /**
  * HttpFileTransfer – Downloads a file over HTTP into a `.part` file, resuming
@@ -34,7 +34,7 @@ export class HttpFileTransfer {
         this.ensureParentDirectory();
 
         for (let attempt = 1; attempt <= HttpFileTransfer.MAX_ATTEMPTS; attempt += 1) {
-            const resumeOffset = this.resumeOffsetOf(totalBytes);
+            const resumeOffset = this.getResumeOffsetOf(totalBytes);
             const chunkFile = this.chunkFile();
             FileEraser.eraseIfPresent(chunkFile);
             try {
@@ -49,13 +49,13 @@ export class HttpFileTransfer {
                 const isLastAttempt = attempt === HttpFileTransfer.MAX_ATTEMPTS;
                 if (isLastAttempt || !this.isRangeReset(error)) {
                     throw new InferenceModelDownloaderException(
-                        `Download failed: ${HttpFileTransfer.getMessageOf(error)}`,
+                        `Download failed: ${ErrorMessage.describe(error)}`,
                     );
                 }
                 this.logger.warn('[HttpFileTransfer] discarding the part and restarting from zero', {
                     url,
                     attempt,
-                    message: HttpFileTransfer.getMessageOf(error),
+                    message: ErrorMessage.describe(error),
                 });
             }
 
@@ -95,7 +95,7 @@ export class HttpFileTransfer {
             headers,
             idempotent: true,
             onProgress: ({ bytesWritten, totalBytes: downloadedTotal }) => {
-                onProgress?.(HttpFileTransfer.progressOf(resumeOffset, bytesWritten, downloadedTotal, totalBytes));
+                onProgress?.(HttpFileTransfer.getProgressOf(resumeOffset, bytesWritten, downloadedTotal, totalBytes));
             },
         });
 
@@ -140,7 +140,7 @@ export class HttpFileTransfer {
 
     /** The byte offset a resume may start from: an empty, oversized or
      * complete-but-unverified part can never be trusted, so it is erased. */
-    private resumeOffsetOf(totalBytes: number): number {
+    private getResumeOffsetOf(totalBytes: number): number {
         if (!this.partFile.exists) {
             return 0;
         }
@@ -160,10 +160,10 @@ export class HttpFileTransfer {
     /** True when the failure means the ranged attempt was refused (416): a
      * clean from-zero download has a chance to succeed where it failed. */
     private isRangeReset(error: unknown): boolean {
-        return HttpFileTransfer.getMessageOf(error).includes(HttpFileTransfer.RANGE_NOT_SATISFIABLE);
+        return ErrorMessage.describe(error).includes(HttpFileTransfer.RANGE_NOT_SATISFIABLE);
     }
 
-    private static progressOf(
+    private static getProgressOf(
         resumeOffset: number,
         bytesWritten: number,
         downloadedTotal: number,
@@ -177,9 +177,6 @@ export class HttpFileTransfer {
         return Math.min(overallBytes / totalBytes, 0.99);
     }
 
-    private static getMessageOf(error: unknown): string {
-        return error instanceof Error ? error.message : String(error);
-    }
 
     private chunkFile(): File {
         return new File(`${this.destinationFile.uri}${HttpFileTransfer.CHUNK_SUFFIX}`);

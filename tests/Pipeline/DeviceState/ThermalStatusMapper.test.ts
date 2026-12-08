@@ -1,6 +1,6 @@
 import { ThermalStatusLevel } from 'device-status';
 import { ThermalStatusMapper } from '@/Pipeline/DeviceState/ThermalStatusMapper';
-import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
+import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 
 describe('ThermalStatusMapper', () => {
     it('maps every module level onto its pipeline status', () => {

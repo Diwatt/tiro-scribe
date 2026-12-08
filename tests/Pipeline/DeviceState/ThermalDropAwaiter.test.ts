@@ -12,7 +12,7 @@ import {
     type ThermalLevelSubscription,
 } from 'device-status';
 import { ThermalDropAwaiter } from '@/Pipeline/DeviceState/ThermalDropAwaiter';
-import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
+import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 
 /** A facade fake capturing the level-change listener: resolveSubscriptions()
  * resolves the arming promise the way the native bridge would. */

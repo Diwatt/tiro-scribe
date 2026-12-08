@@ -1,3 +1,18 @@
+import type { Observable } from '@legendapp/state';
+import { observable } from '@legendapp/state';
+import { AppLogger } from '@/Core/AppLogger';
+import { AppRouter } from '@/Core/AppRouter';
+import { Container } from '@/Core/Container';
+import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
+import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
+import { Installer } from '@/InferenceModel/Installation/Installer';
+import { ModelDownloadProgress } from '@/InferenceModel/Installation/ModelDownloadProgress';
+import { PipelineLifecycle } from '@/Pipeline';
+import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { type EncounterPreview, EncounterScreenDisplay } from '@/Screen/Display';
+import { DiskSpaceReader } from '@/Service/DiskSpaceReader';
+import { WifiVerifier } from '@/Service/WifiVerifier';
+
 /**
  * HomeState
  *
@@ -6,28 +21,12 @@
  *
  * This is intentionally small and focused - keep business logic in services.
  */
-
-import type { Observable } from '@legendapp/state';
-import { observable } from '@legendapp/state';
-import { AppLogger } from '@/Core/AppLogger';
-import { AppRouter } from '@/Core/AppRouter';
-import { Container } from '@/Core/Container';
-import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
-import { ActiveModelDownloads } from '@/InferenceModel/Installation/ActiveModelDownloads';
-import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
-import { Installer } from '@/InferenceModel/Installation/Installer';
-import { PipelineLifecycle } from '@/Pipeline';
-import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { type EncounterPreview, EncounterScreenDisplay } from '@/Screen/Display';
-import { DiskSpaceReader } from '@/Service/DiskSpaceReader';
-import { WifiVerifier } from '@/Service/WifiVerifier';
-
 export class HomeState {
     /** How many encounters the home's recent list carries. */
     public static readonly RECENT_ENCOUNTER_MAX = 5;
     public static readonly QUEUE_PATH = '/main/queue';
 
-    public readonly activeDownloads: Observable<ActiveModelDownloads> = observable(new ActiveModelDownloads());
+    public readonly downloadProgress: Observable<ModelDownloadProgress> = observable(new ModelDownloadProgress());
     public readonly setupModalVisible: Observable<boolean> = observable(false);
     public readonly setupBannerVisible: Observable<boolean> = observable(false);
     public readonly downloadSizeMB: Observable<number> = observable(0);
@@ -109,7 +108,7 @@ export class HomeState {
     public async beginModelDownload(): Promise<void> {
         this.setupModalVisible.set(false);
         this.setupBannerVisible.set(false);
-        this.activeDownloads.set(await this.modelSetup.getActiveDownloads());
+        this.downloadProgress.set(await this.modelSetup.getDownloadProgress());
     }
 
     /**
@@ -192,7 +191,7 @@ export class HomeState {
             const encounters = await this.encounterRepository.findRecent(HomeState.RECENT_ENCOUNTER_MAX);
             const previews: EncounterPreview[] = [];
             for (const encounter of encounters) {
-                const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
+                const transcription = await this.encounterRepository.findTranscription(encounter);
                 const firstTurn = transcription?.getSpeechTurns()[0];
                 previews.push(
                     this.screenDisplay.getPreviewOf(

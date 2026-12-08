@@ -54,7 +54,7 @@ const makePhrase = (startMs: number, endMs: number): CutPhrase => {
     );
 };
 
-const boundsOf = (phrases: readonly CutPhrase[]): string[] => phrases.map((phrase) => `${phrase.startMs}-${phrase.endMs}`);
+const getBoundsOf = (phrases: readonly CutPhrase[]): string[] => phrases.map((phrase) => `${phrase.startMs}-${phrase.endMs}`);
 
 const findAssertion = (assertions: readonly AssertionResult[], name: string): AssertionResult => {
     const assertion = assertions.find((candidate) => candidate.name === name);
@@ -78,7 +78,7 @@ describe(VadChunkingDiagnosis, () => {
         const chunked = await diagnosis.cutWithDecryptedChunks(makeVad() as unknown as Vad, pcm);
 
         expect(continuous.length).toBeGreaterThan(0);
-        expect(boundsOf(continuous)).toEqual(boundsOf(chunked));
+        expect(getBoundsOf(continuous)).toEqual(getBoundsOf(chunked));
 
         const assertions = diagnosis.evaluate(continuous, chunked);
         expect(assertions.map((assertion) => assertion.isPassed)).toEqual([true, true]);
@@ -89,7 +89,7 @@ describe(VadChunkingDiagnosis, () => {
         const continuous = await diagnosis.cutWithOneChunk(makeVad() as unknown as Vad, pcm);
         const chunked = await diagnosis.cutWithDecryptedChunks(makeVad() as unknown as Vad, pcm);
 
-        expect(boundsOf(continuous)).toEqual(boundsOf(chunked));
+        expect(getBoundsOf(continuous)).toEqual(getBoundsOf(chunked));
         expect(diagnosis.evaluate(continuous, chunked).every((assertion) => assertion.isPassed)).toBe(true);
     });
 

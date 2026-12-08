@@ -3,10 +3,10 @@ import type { InferenceModelFile, ModelConfig } from '@/Api';
 import type { AppLogger } from '@/Core/AppLogger';
 import { DownloadQueue } from '@/Entity/DownloadQueue';
 import type { ChecksumVerifier } from './ChecksumVerifier';
-import { DownloadState } from './DownloadState';
+import { DownloadState } from './Value/DownloadState';
 import { HttpFileTransfer } from './HttpFileTransfer';
 import type { ModelArtifactStorage } from './ModelArtifactStorage';
-import { ModelInstallationFeed } from './ModelInstallationFeed';
+import { ModelInstallationAnnouncer } from './ModelInstallationAnnouncer';
 
 /**
  * ModelDownload – Executes a single download task with state and progress tracking.
@@ -28,7 +28,7 @@ export class ModelDownload {
         private readonly checksumVerifier: ChecksumVerifier,
         private readonly artifactStorage: ModelArtifactStorage,
         // SAFETY: default is a live feed with no subscribers - a notify is then a no-op
-        private readonly installationFeed: ModelInstallationFeed = new ModelInstallationFeed(),
+        private readonly installationAnnouncer: ModelInstallationAnnouncer = new ModelInstallationAnnouncer(),
     ) {
         this.error$ = observable<string | undefined>(queueEntity.errorMessage || undefined);
         this.progress$ = observable<number>(queueEntity.progressPercent);
@@ -71,7 +71,7 @@ export class ModelDownload {
         logger: AppLogger,
         artifactStorage: ModelArtifactStorage,
         checksumVerifier: ChecksumVerifier,
-        installationFeed: ModelInstallationFeed = new ModelInstallationFeed(),
+        installationAnnouncer: ModelInstallationAnnouncer = new ModelInstallationAnnouncer(),
     ): ModelDownload {
         // use entity helper to avoid repeating fields inline
         const fakeQueue = DownloadQueue.createCompleted(capability);
@@ -82,7 +82,7 @@ export class ModelDownload {
             config,
             checksumVerifier,
             artifactStorage,
-            installationFeed,
+            installationAnnouncer,
         );
         // make sure observables are in the completed state using setters
         download.setState(DownloadState.Completed);
@@ -135,7 +135,7 @@ export class ModelDownload {
 
             this.logger.debug('[ModelDownload] Download completed successfully');
             // a fresh model unblocks the processing that was waiting for it
-            this.installationFeed.notifyModelInstalled();
+            this.installationAnnouncer.notifyModelInstalled();
         } catch (error) {
             // Mark as failed
             this.setState(DownloadState.Failed);

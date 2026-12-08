@@ -1,5 +1,5 @@
 import { AsrDecodeJournal } from '@/Pipeline/AsrDecodeJournal';
-import { AsrSegmentDecodeReport } from '@/Pipeline/AsrSegmentDecodeReport';
+import { AsrSegmentDecodeReport } from '@/Pipeline/Value/AsrSegmentDecodeReport';
 
 function makeReport(segmentIndex: number, encounterUuid = 'encounter-1'): AsrSegmentDecodeReport {
     return new AsrSegmentDecodeReport(encounterUuid, segmentIndex, 12, 30, 4, false, 0, null, 120, 900, 1020, 4, 'whisper');

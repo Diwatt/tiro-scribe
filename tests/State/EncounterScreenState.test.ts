@@ -23,7 +23,7 @@ const mockLogger = {
 
 const encounterRepositoryMock = {
     findOne: jest.fn(),
-    findTranscriptionOf: jest.fn(),
+    findTranscription: jest.fn(),
     getRankForPatient: jest.fn(async (): Promise<number | null> => null),
 };
 
@@ -74,7 +74,7 @@ describe('EncounterScreenState', () => {
     describe('load', () => {
         it('exposes the loaded encounter and its raw speech turns', async () => {
             encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
-            encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(
+            encounterRepositoryMock.findTranscription.mockResolvedValue(
                 new Transcription({
                     encounterId: ENCOUNTER_UUID,
                     speechTurns: [makeSpeechTurn('therapist', 134_000, 'How has the week been?')],
@@ -99,7 +99,7 @@ describe('EncounterScreenState', () => {
 
         it('exposes the encounter rank its patient reached', async () => {
             encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
-            encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
             encounterRepositoryMock.getRankForPatient.mockResolvedValueOnce(12);
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
             const state = buildState();
@@ -111,7 +111,7 @@ describe('EncounterScreenState', () => {
 
         it('keeps the rank null while no patient is attached', async () => {
             encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
-            encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
             const state = buildState();
 
@@ -122,7 +122,7 @@ describe('EncounterScreenState', () => {
 
         it('keeps empty turns when the encounter has no transcription yet', async () => {
             encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
-            encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
             const state = buildState();
             await state.load(ENCOUNTER_UUID);
@@ -136,7 +136,7 @@ describe('EncounterScreenState', () => {
 
         it('a half-processed queue shows the encounter processing, never transcribed', async () => {
             encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
-            encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(
+            encounterRepositoryMock.findTranscription.mockResolvedValue(
                 new Transcription({ encounterId: ENCOUNTER_UUID, speechTurns: [makeSpeechTurn('patient', 10_000, 'Rather better.')] }),
             );
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([
@@ -152,7 +152,7 @@ describe('EncounterScreenState', () => {
 
         it('a fully completed queue shows the encounter transcribed', async () => {
             encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
-            encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Vad, status: QueueItemStatus.Completed }),
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Segmenting, status: QueueItemStatus.Completed }),
@@ -187,7 +187,7 @@ describe('EncounterScreenState', () => {
 
         it('a finished pass rereads the queue without reopening the fiche', async () => {
             encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
-            encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Vad, status: QueueItemStatus.Completed }),
                 new QueueItem({ encounterId: ENCOUNTER_UUID, step: StepKey.Segmenting, status: QueueItemStatus.Pending }),
@@ -212,7 +212,7 @@ describe('EncounterScreenState', () => {
 
         it('dispose stops listening to the pipeline', async () => {
             encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
-            encounterRepositoryMock.findTranscriptionOf.mockResolvedValue(null);
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
             const state = buildState();
             await state.load(ENCOUNTER_UUID);

@@ -2,14 +2,14 @@ import type { InferenceModelFile, ModelConfig } from '@/Api';
 import type { AppLogger } from '@/Core/AppLogger';
 import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
 import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
-import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
+import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import type { ChecksumVerifier } from '@/InferenceModel/Installation/ChecksumVerifier';
 import type { ConfigProvider } from '@/InferenceModel/Installation/ConfigProvider';
 import type { ModelDownloadQueue } from '@/InferenceModel/Installation/ModelDownloadQueue';
 import type { ModelArtifactStorage } from '@/InferenceModel/Installation/ModelArtifactStorage';
-import type { ModelInstallationFeed } from '@/InferenceModel/Installation/ModelInstallationFeed';
+import type { ModelInstallationAnnouncer } from '@/InferenceModel/Installation/ModelInstallationAnnouncer';
 import { observable } from '@legendapp/state';
 
 const CAPABILITY = 'vad';
@@ -51,7 +51,7 @@ describe('Downloader', () => {
             queueManager as unknown as ModelDownloadQueue,
             { getConfig: jest.fn(async () => config) } as unknown as ConfigProvider,
             networkAuthorizer as unknown as DownloadNetworkAuthorizer,
-            { notifyModelInstalled: jest.fn() } as unknown as ModelInstallationFeed,
+            { notifyModelInstalled: jest.fn() } as unknown as ModelInstallationAnnouncer,
             checksums as unknown as ChecksumVerifier,
         );
     };

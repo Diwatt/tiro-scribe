@@ -29,7 +29,7 @@ export class SpeechTurn {
      * fields move - id, bounds, text, ASR confidence, language and segment
      * stay. Static on purpose: turns read back from the JSON column are plain
      * objects, an instance method would not survive the round trip. */
-    public static withAttributionOf(turn: SpeechTurn, speakerLabel: string, speakerConfidence: number | null): SpeechTurn {
+    public static withAttribution(turn: SpeechTurn, speakerLabel: string, speakerConfidence: number | null): SpeechTurn {
         return new SpeechTurn(
             turn.id,
             turn.startTime,
@@ -45,7 +45,7 @@ export class SpeechTurn {
 
     /** The turn back to its pre-diarization state: the text and bounds stay,
      * the speaker identity goes. */
-    public static resetAttributionOf(turn: SpeechTurn): SpeechTurn {
-        return SpeechTurn.withAttributionOf(turn, SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, null);
+    public static withoutAttribution(turn: SpeechTurn): SpeechTurn {
+        return SpeechTurn.withAttribution(turn, SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, null);
     }
 }

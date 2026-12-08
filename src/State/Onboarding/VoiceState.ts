@@ -78,7 +78,7 @@ export class VoiceState extends AbstractState {
         } catch (error: unknown) {
             this.isAwaitingFarCapture.set(false);
             this.logCalibrationFailure(error, therapist);
-            this.error.set(VoiceCalibrationWording.messageOf(this.localization, error));
+            this.error.set(VoiceCalibrationWording.getMessageOf(this.localization, error));
         } finally {
             this.calibrationPhase.set('idle');
             this.calibrationDistance.set(null);
@@ -111,7 +111,7 @@ export class VoiceState extends AbstractState {
             this.isCalibrated.set(true);
         } catch (error: unknown) {
             this.logCalibrationFailure(error, therapist);
-            this.error.set(VoiceCalibrationWording.messageOf(this.localization, error));
+            this.error.set(VoiceCalibrationWording.getMessageOf(this.localization, error));
         } finally {
             this.calibrationPhase.set('idle');
             this.calibrationDistance.set(null);

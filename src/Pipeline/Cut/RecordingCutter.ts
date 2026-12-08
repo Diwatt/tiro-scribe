@@ -1,9 +1,9 @@
 import type { Vad } from '@/InferenceModel/Vad';
 import type { PcmSampleConverter } from '@/Math';
+import type { PipelineTimings } from '../Value/PipelineTimings';
 import { ResumableRecordingCutter } from './ResumableRecordingCutter';
-import type { CutPhrase } from './CutPhrase';
-import type { AudioCutterPolicy } from './AudioCutterPolicy';
-import type { PipelineTimings } from '../PipelineTimings';
+import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
+import type { CutPhrase } from './Value/CutPhrase';
 
 /**
  * RecordingCutter - the shared cut path of every pass: opens the encrypted

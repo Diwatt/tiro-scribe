@@ -88,7 +88,7 @@ const readRepoSourceFiles = (): FileStat[] => {
 const VIOLATION_SAMPLES: readonly FileStat[] = [
     { path: 'src/Screen/index.ts', content: "export { DevConsoleScreen } from '@/DevConsole';\n" },
     { path: 'src/State/Some.ts', content: "import { Bench } from '@/DevConsole/State/WhisperFreeDecodeState';\n" },
-    { path: 'src/State/Climb.ts', content: "import { Bench } from '../DevConsole/Data/WhisperFreeDecodeResult';\n" },
+    { path: 'src/State/Climb.ts', content: "import { Bench } from '../DevConsole/Value/WhisperFreeDecodeResult';\n" },
     { path: 'src/State/Dynamic.ts', content: "const m = import('@/DevConsole/Benchmark/WhisperTeacherForcedDecoder');\n" },
 ];
 

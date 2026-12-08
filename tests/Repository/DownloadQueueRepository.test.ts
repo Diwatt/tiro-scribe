@@ -73,15 +73,4 @@ describe('DownloadQueueRepository', () => {
         expect(uuids).not.toContain(done.uuid);
         await orm.close(true);
     });
-
-    test('getStats aggregates per status (Paused counts as pending)', async () => {
-        const orm = await createTestOrm([DownloadQueue]);
-        const repo = orm.em.getRepository(DownloadQueue);
-        await repo.persist(new DownloadQueue({ capability: 'a', status: DownloadQueueStatus.Pending }));
-        await repo.persist(new DownloadQueue({ capability: 'a', status: DownloadQueueStatus.Paused }));
-        await repo.persist(new DownloadQueue({ capability: 'a', status: DownloadQueueStatus.Completed }));
-
-        expect(await repo.getStats()).toEqual({ total: 3, pending: 2, active: 0, completed: 1, failed: 0 });
-        await orm.close(true);
-    });
 });

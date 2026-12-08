@@ -7,7 +7,7 @@ import type { DownloadQueueRepository } from '@/Repository/DownloadQueueReposito
 import type { ChecksumVerifier } from './ChecksumVerifier';
 import type { ModelArtifactStorage } from './ModelArtifactStorage';
 import { ModelDownload } from './ModelDownload';
-import type { ModelInstallationFeed } from './ModelInstallationFeed';
+import type { ModelInstallationAnnouncer } from './ModelInstallationAnnouncer';
 
 /**
  * ModelDownloadQueue – Tracks active download sessions.
@@ -24,7 +24,7 @@ export class ModelDownloadQueue {
         private readonly repositoryProvider: () => DownloadQueueRepository,
         private readonly checksumVerifier: ChecksumVerifier,
         private readonly artifactStorage: ModelArtifactStorage,
-        private readonly installationFeed: ModelInstallationFeed,
+        private readonly installationAnnouncer: ModelInstallationAnnouncer,
     ) {}
 
     /**
@@ -87,7 +87,7 @@ export class ModelDownloadQueue {
             config,
             this.checksumVerifier,
             this.artifactStorage,
-            this.installationFeed,
+            this.installationAnnouncer,
         );
         this.activeDownloads.set(queueEntity.capability, download);
         this.logger.debug(`Created download for capability ${queueEntity.capability}`);

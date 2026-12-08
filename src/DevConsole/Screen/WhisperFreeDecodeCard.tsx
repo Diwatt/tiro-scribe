@@ -6,7 +6,7 @@ import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
-import type { WhisperFreeDecodeResult } from '../Data/WhisperFreeDecodeResult';
+import type { WhisperFreeDecodeResult } from '../Value/WhisperFreeDecodeResult';
 
 interface Props {
     readonly isLoading: boolean;

@@ -1,13 +1,13 @@
-import { AsrBenchmarkResult } from '@/DevConsole/Data/AsrBenchmarkResult';
-import { EncryptionRoundTripTiming } from '@/DevConsole/Data/EncryptionRoundTripTiming';
-import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Data/SmokeCheck';
-import { SpectrogramBenchmarkResult } from '@/DevConsole/Data/SpectrogramBenchmarkResult';
-import { TimingStats } from '@/DevConsole/Data/TimingStats';
-import { BenchCheckSnapshot } from '@/DevConsole/Data/BenchCheckSnapshot';
-import { WhisperFreeDecodeResult } from '@/DevConsole/Data/WhisperFreeDecodeResult';
-import { WhisperFreeDecodeSegmentResult } from '@/DevConsole/Data/WhisperFreeDecodeSegmentResult';
-import { WhisperTeacherForcingModeResult } from '@/DevConsole/Data/WhisperTeacherForcingModeResult';
-import { WhisperTeacherForcingSegmentResult } from '@/DevConsole/Data/WhisperTeacherForcingSegmentResult';
+import { AsrBenchmarkResult } from '@/DevConsole/Value/AsrBenchmarkResult';
+import { EncryptionRoundTripTiming } from '@/DevConsole/Value/EncryptionRoundTripTiming';
+import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Value/SmokeCheck';
+import { SpectrogramBenchmarkResult } from '@/DevConsole/Value/SpectrogramBenchmarkResult';
+import { TimingStats } from '@/DevConsole/Value/TimingStats';
+import { BenchCheckSnapshot } from '@/DevConsole/Value/BenchCheckSnapshot';
+import { WhisperFreeDecodeResult } from '@/DevConsole/Value/WhisperFreeDecodeResult';
+import { WhisperFreeDecodeSegmentResult } from '@/DevConsole/Value/WhisperFreeDecodeSegmentResult';
+import { WhisperTeacherForcingModeResult } from '@/DevConsole/Value/WhisperTeacherForcingModeResult';
+import { WhisperTeacherForcingSegmentResult } from '@/DevConsole/Value/WhisperTeacherForcingSegmentResult';
 import { AsrTranscription, AsrTranscriptionReport, SpeechSegment, TimestampsMode } from '@/InferenceModel/Asr';
 
 const makeTranscription = (nbLoopBreaks: number): AsrTranscription =>

@@ -25,7 +25,7 @@ export enum VoiceMeasureGroup {
 
 /** One voice measure of an encounter, placed against the patient's usual range. */
 export class VoiceMeasure {
-    public static readonly GROUP_ORDER: ReadonlyArray<VoiceMeasureGroup> = [
+    public static readonly GROUP_ORDER: readonly VoiceMeasureGroup[] = [
         VoiceMeasureGroup.Pitch,
         VoiceMeasureGroup.Rhythm,
         VoiceMeasureGroup.Exchange,
@@ -38,7 +38,7 @@ export class VoiceMeasure {
         public readonly scaleMin: number,
         public readonly scaleMax: number,
         public readonly habit: HabitRange | null,
-        public readonly recent: ReadonlyArray<RecentMark>,
+        public readonly recent: readonly RecentMark[],
         public readonly trend: MeasureTrend | null = null,
     ) {}
 

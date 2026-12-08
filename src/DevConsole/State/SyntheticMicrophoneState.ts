@@ -3,8 +3,8 @@ import { File, Paths } from 'expo-file-system';
 import { SecureRecorder } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { SyntheticPlaybackSpeed } from '../Data/SyntheticPlaybackSpeed';
 import { BenchmarkException } from '../Exception/BenchmarkException';
+import { SyntheticPlaybackSpeed } from '../Value/SyntheticPlaybackSpeed';
 
 /**
  * SyntheticMicrophoneState - arms the dev-only synthetic microphone so a
@@ -94,7 +94,4 @@ export class SyntheticMicrophoneState {
     }
 }
 
-Container.register(
-    SyntheticMicrophoneState,
-    () => new SyntheticMicrophoneState(Container.get(AppLogger)),
-);
+Container.register(SyntheticMicrophoneState, () => new SyntheticMicrophoneState(Container.get(AppLogger)));

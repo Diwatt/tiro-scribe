@@ -61,7 +61,7 @@ export class EncounterScreenState {
             if (encounter === null) {
                 throw new EncounterNotFoundException(uuid);
             }
-            const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
+            const transcription = await this.encounterRepository.findTranscription(encounter);
             const speechTurns = transcription?.getSpeechTurns() ?? [];
             // The queue decides the state, never the presence of a transcript
             // row: the asr step writes it segment by segment.

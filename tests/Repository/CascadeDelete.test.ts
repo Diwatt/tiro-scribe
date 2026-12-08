@@ -35,7 +35,7 @@ describe('FK delete rules', () => {
         await em.upsert(prosody);
 
         await em.nativeDelete(Encounter, encounter.uuid);
-        // vider l'identity map : findOne par PK sert le cache sinon
+        // clear the identity map: otherwise findOne by primary key serves the cache
         em.clear();
 
         expect(await em.findOne(Patient, patient.uuid)).not.toBeNull();

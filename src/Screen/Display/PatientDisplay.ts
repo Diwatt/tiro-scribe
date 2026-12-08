@@ -1,11 +1,11 @@
+import type { Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
 import { Fact } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import type { Dayjs } from 'dayjs';
-import relativeTime from 'dayjs/plugin/relativeTime';
-import dayjs from 'dayjs';
 import { EncounterRow } from './EncounterRow';
 import { EncounterScreenDisplay } from './EncounterScreenDisplay';
 import { PatientStatus } from './PatientStatus';
@@ -36,7 +36,10 @@ export class PatientDisplay {
             return [];
         }
         const patientSheet = this.translationFunctions().patientSheet;
-        const totalDurationMs = encountersNewestFirst.reduce((total, encounter) => total + encounter.getTotalDuration(), 0);
+        const totalDurationMs = encountersNewestFirst.reduce(
+            (total, encounter) => total + encounter.getTotalDuration(),
+            0,
+        );
 
         return [
             new Fact(patientSheet.firstEncounter(), this.getSheetDateOf(firstEncounter.getCreatedAt())),

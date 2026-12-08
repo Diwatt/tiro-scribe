@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs';
 
 /**
  * Throttle frontier - the pipeline and the steps import from the throttle
- * folders only the guichet classes and their admission types:
+ * folders only the admission desk classes and their admission types:
  * Throttle (with its report), StepRequirements, JobAdmission, ComputeTarget
  * and ReservedModels. Every device decision (signals, pace policy, model
  * cache, clocks) lives behind the throttle and never crosses. The vocabulary
@@ -23,11 +23,15 @@ const PIPELINE_SOURCES = [
 
 const ALLOWED_THROTTLE_IMPORTS = [
     'Throttle/Throttle',
-    'Throttle/Data/JobResult',
-    'Throttle/Data/StepRequirements',
-    'Throttle/Data/JobAdmission',
-    'Throttle/Data/ComputeTarget',
-    'ModelLoading/ReservedModels',
+    'Throttle/Value/JobResult',
+    'Throttle/Value/StepRequirements',
+    'Throttle/Value/JobAdmission',
+    'Throttle/Value/GrantedAdmission',
+    'Throttle/Value/WaitingAdmission',
+    'Throttle/Value/RefusedAdmission',
+    'Throttle/Value/Verdict',
+    'Throttle/Value/ComputeTarget',
+    'ModelLoading/Value/ReservedModels',
 ] as const;
 
 const violationsOf = (content: string): string[] => {
@@ -55,7 +59,7 @@ const throttleSources = (): string[] => {
 };
 
 describe('throttle frontier', () => {
-    it.each(PIPELINE_SOURCES)('keeps %s importing only the guichet contract', (path) => {
+    it.each(PIPELINE_SOURCES)('keeps %s importing only the admission contract', (path) => {
         const content = readFileSync(path, 'utf-8');
 
         expect(violationsOf(content)).toEqual([]);
@@ -79,16 +83,16 @@ describe('throttle frontier', () => {
         const offending = [
             "import { PacePolicy } from '../Throttle/PacePolicy';",
             "import { ModelCache } from './ModelLoading/ModelCache';",
-            "import { PaceDecision } from './Throttle/Data/PaceDecision';",
+            "import { PaceDecision } from './Throttle/Value/PaceDecision';",
             "import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';",
             "import { RecordingStatus } from '../DeviceState/RecordingStatus';",
-            "import { ThermalStatus } from './DeviceState/ThermalStatus';",
+            "import { ThermalStatus } from './DeviceState/Value/ThermalStatus';",
         ];
 
         for (const source of offending) {
             expect(violationsOf(source)).not.toEqual([]);
         }
-        expect(violationsOf("import { StepRequirements } from '../Throttle/Data/StepRequirements';")).toEqual([]);
-        expect(violationsOf("import type { ReservedModels } from '../ModelLoading/ReservedModels';")).toEqual([]);
+        expect(violationsOf("import { StepRequirements } from '../Throttle/Value/StepRequirements';")).toEqual([]);
+        expect(violationsOf("import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';")).toEqual([]);
     });
 });

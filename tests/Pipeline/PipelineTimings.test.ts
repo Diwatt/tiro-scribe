@@ -1,4 +1,4 @@
-import { PipelinePhase, PipelineTimings } from '../../src/Pipeline/PipelineTimings';
+import { PipelinePhase, PipelineTimings } from '../../src/Pipeline/Value/PipelineTimings';
 
 describe('PipelineTimings', () => {
     afterEach(() => {

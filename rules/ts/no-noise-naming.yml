@@ -1,7 +1,7 @@
 id: no-noise-naming
 language: TSX
 severity: error
-message: "Project glossary: noise word (Detail, Info, Data, Manager, Helper, Util, Handler, Processor, Hub, Misc, Common, Base) - name the role it plays (docs/plan-nommage-inference-pipeline.md 1.4)"
+message: "Project glossary: noise word (Detail, Info, Data, Manager, Helper, Util, Handler, Processor, Hub, Misc, Common, Base, Gate, Gateway) - name the role it plays (docs/plan-nommage-inference-pipeline.md 1.4)"
 files:
   - "src/**"
   - "app/**"
@@ -13,7 +13,7 @@ rule:
     - any:
         - kind: type_identifier
         - kind: identifier
-    - regex: '(Details?|Infos?|Data|Managers?|Helpers?|Utils?|Handlers?|Processors?|Hubs?|Misc|Common|Base)([A-Z][A-Za-z0-9]*)?$'
+    - regex: '(Details?|Infos?|Data|Managers?|Helpers?|Utils?|Handlers?|Processors?|Hubs?|Misc|Common|Base|Gates?|Gateways?)([A-Z][A-Za-z0-9]*)?$'
     - any:
         - inside: { kind: class_declaration, field: name }
         - inside: { kind: abstract_class_declaration, field: name }

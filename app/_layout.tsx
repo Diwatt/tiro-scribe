@@ -46,7 +46,7 @@ import { AppToast } from '@/Components/AppToast';
 import ObservedGlobalActivityBar from '@/Components/GlobalActivityBar';
 import { initAppLocale } from '@/Localization';
 import { APP_THEME } from '@/theme/AppTheme';
-import DevOverlayGate from './dev-overlay';
+import DevToolsLoader from './dev-overlay';
 
 const queryClient = new QueryClient();
 const PLEX_FONTS = {
@@ -91,7 +91,7 @@ export default function RootLayout(): React.JSX.Element {
                                 {/* SAFETY: in release bundling metro.config.js resolves
                                  * the gate to an empty module, so the default
                                  * export is undefined and nothing renders. */}
-                                {DevOverlayGate != null && <DevOverlayGate />}
+                                {DevToolsLoader != null && <DevToolsLoader />}
                             </View>
                             <AppToast />
                         </PaperProvider>

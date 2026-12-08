@@ -14,7 +14,7 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { StepInvalidator } from '@/Pipeline/Orchestration/StepInvalidator';
 import { StepGraph } from '@/Pipeline/Orchestration/StepGraph';
-import { ProcessingProfile } from '@/Pipeline/Orchestration/ProcessingProfile';
+import { ProcessingProfile } from '@/Pipeline/Orchestration/Value/ProcessingProfile';
 import { StepQueue } from '@/Pipeline/Orchestration/StepQueue';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';

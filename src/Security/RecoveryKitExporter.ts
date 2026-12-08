@@ -1,7 +1,3 @@
-/**
- * RecoveryKitExporter – Handles exposing the recovery code as a confidential artifact: copy to clipboard, or PDF + share.
- */
-
 import * as Clipboard from 'expo-clipboard';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -9,6 +5,9 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { RECOVERY_KIT_HTML } from './RecoveryKitTemplate';
 
+/**
+ * RecoveryKitExporter – Handles exposing the recovery code as a confidential artifact: copy to clipboard, or PDF + share.
+ */
 export class RecoveryKitExporter {
     public constructor(private readonly logger: AppLogger) {}
 

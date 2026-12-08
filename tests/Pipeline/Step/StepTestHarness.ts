@@ -6,9 +6,9 @@ import type { Vad, VadConfig } from '@/InferenceModel/Vad';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import type { StepKey } from '@/Entity/StepKey';
-import type { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
-import type { ComputeTarget } from '@/Pipeline/Throttle/Data/ComputeTarget';
-import { StepRequirements } from '@/Pipeline/Throttle/Data/StepRequirements';
+import type { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import type { ComputeTarget } from '@/Pipeline/Throttle/Value/ComputeTarget';
+import { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
 import type { Step } from '@/Pipeline/Step';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 

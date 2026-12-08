@@ -8,18 +8,18 @@ import {
     SpeakerVectorExtractor,
     type TherapistVoiceReference,
 } from '@/InferenceModel/SpeakerRecognition';
-import { DiarizationPolicy } from '@/Pipeline/Diarize/DiarizationPolicy';
-import { VoiceLabel } from '@/Pipeline/Diarize/VoiceLabel';
-import { TherapistVoiceResolver } from '@/Service/TherapistVoiceResolver';
+import { DiarizationPolicy } from '@/Pipeline/Diarize/Value/DiarizationPolicy';
+import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
+import { TherapistVoiceReferenceLoader } from '@/Service/TherapistVoiceReferenceLoader';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
-import { BenchCheckSnapshot } from '../Data/BenchCheckSnapshot';
-import { SimilarityCell } from '../Data/SimilarityCell';
-import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Data/SmokeCheck';
-import { SpeakerLineSimilarity } from '../Data/SpeakerLineSimilarity';
-import { TimeRange } from '../Data/TimeRange';
 import { BenchmarkException } from '../Exception/BenchmarkException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 import { TherapistSeeder } from '../Seed/TherapistSeeder';
+import { BenchCheckSnapshot } from '../Value/BenchCheckSnapshot';
+import { SimilarityCell } from '../Value/SimilarityCell';
+import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Value/SmokeCheck';
+import { SpeakerLineSimilarity } from '../Value/SpeakerLineSimilarity';
+import { TimeRange } from '../Value/TimeRange';
 import { TherapistEnrollmentState } from './TherapistEnrollmentState';
 
 /**
@@ -45,7 +45,7 @@ export class SpeakerCalibrationState {
     public constructor(
         private readonly logger: AppLogger,
         private readonly therapistSeeder: TherapistSeeder,
-        private readonly therapistVoiceResolver: TherapistVoiceResolver,
+        private readonly therapistVoiceReferenceLoader: TherapistVoiceReferenceLoader,
         private readonly audioFileDecoder: AudioFileDecoder,
         private readonly speakerVectorExtractor: SpeakerVectorExtractor,
     ) {}
@@ -148,7 +148,7 @@ export class SpeakerCalibrationState {
             therapistRange,
             TherapistEnrollmentState.DEV_ACCOUNT,
         );
-        const reference = await this.therapistVoiceResolver.findVoiceReference();
+        const reference = await this.therapistVoiceReferenceLoader.load();
         if (reference === null) {
             throw new BenchmarkException(
                 `The seeded therapist ${therapist.getUuid()} resolved no voice reference`,
@@ -167,14 +167,14 @@ export class SpeakerCalibrationState {
         therapistRange: TimeRange,
         patientRange: TimeRange,
     ): Promise<readonly SimilarityCell[]> {
-        const therapistChunks = await this.extractChunkVectorsOf(wavPath, therapistRange);
-        const patientChunks = await this.extractChunkVectorsOf(wavPath, patientRange);
+        const therapistChunks = await this.extractChunkVectors(wavPath, therapistRange);
+        const patientChunks = await this.extractChunkVectors(wavPath, patientRange);
         if (therapistChunks.length === 0 || patientChunks.length === 0) {
             throw new BenchmarkException('A solo range is too short for even one chunk of speech', 'RANGE_TOO_SHORT');
         }
         const profiles = new Map<string, Biocode>([
-            [VoiceLabel.THERAPIST, Biocode.of(SpeakerCalibrationState.meanProfileOf(therapistChunks))],
-            [VoiceLabel.PATIENT, Biocode.of(SpeakerCalibrationState.meanProfileOf(patientChunks))],
+            [VoiceLabel.THERAPIST, Biocode.of(SpeakerCalibrationState.getMeanProfileOf(therapistChunks))],
+            [VoiceLabel.PATIENT, Biocode.of(SpeakerCalibrationState.getMeanProfileOf(patientChunks))],
         ]);
 
         const similarities: SpeakerLineSimilarity[] = [];
@@ -195,7 +195,7 @@ export class SpeakerCalibrationState {
         return SpeakerCalibrationState.scoreSimilarityMatrix(similarities);
     }
 
-    private async extractChunkVectorsOf(wavPath: string, range: TimeRange): Promise<SpeakerVector[]> {
+    private async extractChunkVectors(wavPath: string, range: TimeRange): Promise<SpeakerVector[]> {
         const vectors: SpeakerVector[] = [];
         let chunkStartMs = range.startMs;
         while (chunkStartMs < range.endMs) {
@@ -257,7 +257,7 @@ export class SpeakerCalibrationState {
 
     /** The profile of one solo range: the mean of its chunk vectors, re-
      * normalized to unit length, with the chunks' mean confidence. */
-    private static meanProfileOf(chunks: readonly SpeakerVector[]): SpeakerVector {
+    private static getMeanProfileOf(chunks: readonly SpeakerVector[]): SpeakerVector {
         const nbDimensions = chunks[0].vector.length;
         const mean = new Array<number>(nbDimensions).fill(0);
         let confidenceSum = 0;
@@ -325,7 +325,7 @@ Container.register(
         new SpeakerCalibrationState(
             Container.get(AppLogger),
             Container.get(TherapistSeeder),
-            Container.get(TherapistVoiceResolver),
+            Container.get(TherapistVoiceReferenceLoader),
             Container.get(AudioFileDecoder),
             Container.get(SpeakerVectorExtractor),
         ),

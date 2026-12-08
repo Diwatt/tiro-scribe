@@ -13,15 +13,15 @@ import { StepKey } from '@/Entity/StepKey';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import type { TherapistVoiceResolver } from '@/Service/TherapistVoiceResolver';
+import type { TherapistVoiceReferenceLoader } from '@/Service/TherapistVoiceReferenceLoader';
 import { Vad } from '@/InferenceModel/Vad';
 import { Biocode, SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
-import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
-import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Data/ComputeTarget';
+import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import type { EncounterDiarizerFactory } from '@/Pipeline/Diarize/EncounterDiarizerFactory';
 import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
-import { DiarizationResult } from '@/Pipeline/Diarize/DiarizationResult';
-import { SpeakerLabeledText } from '@/Pipeline/Diarize/SpeakerLabeledText';
+import { DiarizationResult } from '@/Pipeline/Diarize/Value/DiarizationResult';
+import { SpeakerLabeledText } from '@/Pipeline/Diarize/Value/SpeakerLabeledText';
 import { SpeakerAttributionStep } from '@/Pipeline/Step/SpeakerAttributionStep';
 import type { PatientMatcher } from '@/Service/PatientMatcher';
 import { VadStep } from '@/Pipeline/Step/VadStep';
@@ -92,7 +92,7 @@ describe('SpeakerAttributionStep', () => {
 
     const makeStep = (
         repository: EncounterRepository,
-        enrollment: TherapistVoiceResolver,
+        enrollment: TherapistVoiceReferenceLoader,
         factory: EncounterDiarizerFactory,
         patientMatcher: PatientMatcher = makePatientMatcher(),
     ): SpeakerAttributionStep => new SpeakerAttributionStep(factory, enrollment, repository, patientMatcher, makeLogger());
@@ -100,16 +100,16 @@ describe('SpeakerAttributionStep', () => {
     const makeRepository = (transcription: Transcription | null): EncounterRepository =>
         ({
             findOne: jest.fn(async (): Promise<Encounter> => makeEncounter()),
-            existsTranscriptionOf: jest.fn(async (): Promise<boolean> => transcription !== null),
-            findTranscriptionOf: jest.fn(async (): Promise<Transcription | null> => transcription),
+            existsTranscription: jest.fn(async (): Promise<boolean> => transcription !== null),
+            findTranscription: jest.fn(async (): Promise<Transcription | null> => transcription),
             applySpeakerAttribution: jest.fn(async (): Promise<void> => {}),
-            resetSpeakerAttributionOf: jest.fn(async (): Promise<void> => {
+            resetSpeakerAttribution: jest.fn(async (): Promise<void> => {
                 transcription?.resetSpeakerAttribution();
             }),
         }) as unknown as EncounterRepository;
 
-    const makeEnrollment = (reference: TherapistVoiceReference | null): TherapistVoiceResolver =>
-        ({ findVoiceReference: jest.fn(async (): Promise<TherapistVoiceReference | null> => reference) }) as unknown as TherapistVoiceResolver;
+    const makeEnrollment = (reference: TherapistVoiceReference | null): TherapistVoiceReferenceLoader =>
+        ({ load: jest.fn(async (): Promise<TherapistVoiceReference | null> => reference) }) as unknown as TherapistVoiceReferenceLoader;
 
     it('declares the speaker-attribution job: asr dependency, clip cursor, vad and speaker_id requirements', () => {
         const step = makeStep(
@@ -269,15 +269,15 @@ describe('SpeakerAttributionStep', () => {
 
         expect(await step.isJobReady('encounter-1', 0)).toBe(true);
         expect(await step.isJobReady('encounter-1', 1)).toBe(false);
-        (repository.existsTranscriptionOf as jest.Mock).mockImplementationOnce(async () => false);
+        (repository.existsTranscription as jest.Mock).mockImplementationOnce(async () => false);
         expect(await step.isJobReady('encounter-1', 0)).toBe(false);
     });
 
     it('hasPersistedOutput answers whether at least one turn carries an attribution', async () => {
         const attributed = makeTranscription();
         attributed.applySpeakerAttribution([
-            SpeechTurn.withAttributionOf(attributed.getSpeechTurns()[0], 'therapist', 1),
-            SpeechTurn.withAttributionOf(attributed.getSpeechTurns()[1], 'patient', 0.5),
+            SpeechTurn.withAttribution(attributed.getSpeechTurns()[0], 'therapist', 1),
+            SpeechTurn.withAttribution(attributed.getSpeechTurns()[1], 'patient', 0.5),
         ]);
         const repository = makeRepository(attributed);
         const step = makeStep(
@@ -289,15 +289,15 @@ describe('SpeakerAttributionStep', () => {
         expect(await step.hasPersistedOutput('encounter-1')).toBe(true);
 
         const unattributed = makeTranscription();
-        (repository.findTranscriptionOf as jest.Mock).mockImplementationOnce(async () => unattributed);
+        (repository.findTranscription as jest.Mock).mockImplementationOnce(async () => unattributed);
         expect(await step.hasPersistedOutput('encounter-1')).toBe(false);
     });
 
     it('clearOutput resets the attribution only: the text and bounds stay for the replay', async () => {
         const transcription = makeTranscription();
         transcription.applySpeakerAttribution([
-            SpeechTurn.withAttributionOf(transcription.getSpeechTurns()[0], 'therapist', 1),
-            SpeechTurn.withAttributionOf(transcription.getSpeechTurns()[1], 'patient', 0.5),
+            SpeechTurn.withAttribution(transcription.getSpeechTurns()[0], 'therapist', 1),
+            SpeechTurn.withAttribution(transcription.getSpeechTurns()[1], 'patient', 0.5),
         ]);
         const repository = makeRepository(transcription);
         const step = makeStep(

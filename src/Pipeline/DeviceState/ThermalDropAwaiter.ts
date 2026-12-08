@@ -1,6 +1,6 @@
 import type { DeviceStatus, ThermalLevelSubscription } from 'device-status';
-import type { ThermalStatus } from './ThermalStatus';
 import { ThermalStatusMapper } from './ThermalStatusMapper';
+import type { ThermalStatus } from './Value/ThermalStatus';
 
 /**
  * ThermalDropAwaiter - one wait for the device to cool, behind the

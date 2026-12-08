@@ -5,6 +5,7 @@ valid:
   - "const formData = collect();"
   - "import type { ErrorInfo } from 'react';"
 invalid:
+  - "class AutoStartGate {}"
   - "class SessionDetail {}"
   - "class EncounterHubScreen {}"
   - "function resultHandler() {}"

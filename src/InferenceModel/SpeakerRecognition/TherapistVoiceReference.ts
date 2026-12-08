@@ -8,7 +8,7 @@ import { TherapistSimilarity } from './TherapistSimilarity';
  * every segment against: the enrolled therapist's raw capture(s) at the two
  * distances (close ~30 cm, far ~2 m across the room - one reference each,
  * never averaged) and the master key rotation that turns a session's patient
- * centroid into its persistable biocode. Built once by TherapistVoiceResolver;
+ * centroid into its persistable biocode. Built once by TherapistVoiceReferenceLoader;
  * the master key never leaves it. The far reference may be absent (legacy
  * single capture): the close one carries the naming alone.
  */
@@ -27,11 +27,11 @@ export class TherapistVoiceReference {
     /** The best raw-space cosine of the vector against the therapist
      * references, with the reference that won it. */
     public similarityTo(vector: readonly number[]): TherapistSimilarity {
-        const closeSimilarity = VectorMath.cosineOf(vector, this.closeVector);
+        const closeSimilarity = VectorMath.getCosineOf(vector, this.closeVector);
         if (!this.hasFarVector()) {
             return new TherapistSimilarity(closeSimilarity, ReferenceDistance.Close);
         }
-        const farSimilarity = VectorMath.cosineOf(vector, this.farVector);
+        const farSimilarity = VectorMath.getCosineOf(vector, this.farVector);
         return farSimilarity > closeSimilarity
             ? new TherapistSimilarity(farSimilarity, ReferenceDistance.Far)
             : new TherapistSimilarity(closeSimilarity, ReferenceDistance.Close);

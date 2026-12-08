@@ -2,14 +2,15 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
-import type { AudioEncryptionResult } from '../Data/AudioEncryptionResult';
-import { ConsoleNotification, NotificationKind } from '../Data/ConsoleNotification';
-import { FixtureIngestSnapshot } from '../Data/FixtureIngestSnapshot';
 import { AudioIngestException } from '../Exception/AudioIngestException';
 import { FixtureException } from '../Exception/FixtureException';
 import { AudioFileEncryptor } from '../Ingest/AudioFileEncryptor';
 import { AudioScanner } from '../Ingest/AudioScanner';
 import { EncounterSeeder } from '../Seed/EncounterSeeder';
+import type { AudioEncryptionResult } from '../Value/AudioEncryptionResult';
+import { ConsoleNotification, NotificationKind } from '../Value/ConsoleNotification';
+import { FixtureIngestSnapshot } from '../Value/FixtureIngestSnapshot';
+import { ErrorMessage } from '@/Exception';
 
 /** ViewModel of the Ingest tab: scan a device directory, encrypt raw audio to .dat, seed an encounter from a .dat. */
 export class FixtureIngestState {
@@ -47,8 +48,11 @@ export class FixtureIngestState {
         try {
             this.state$.files.set(await this.scanner.scan(directory));
         } catch (error: unknown) {
-            const message = `Scan failed: ${FixtureIngestState.getMessageOf(error)}`;
-            this.state$.assign({ error: message, notification: new ConsoleNotification(message, NotificationKind.Error) });
+            const message = `Scan failed: ${ErrorMessage.describe(error)}`;
+            this.state$.assign({
+                error: message,
+                notification: new ConsoleNotification(message, NotificationKind.Error),
+            });
             this.logger.error('FixtureIngestState: scan failed', { message });
         } finally {
             this.state$.isLoading.set(false);
@@ -110,7 +114,7 @@ export class FixtureIngestState {
                 throw error;
             }
             throw new FixtureException(
-                FixtureIngestState.getMessageOf(error),
+                ErrorMessage.describe(error),
                 'FIXTURE_FAILED',
                 error instanceof Error ? error : undefined,
             );
@@ -139,7 +143,7 @@ export class FixtureIngestState {
             if (error instanceof AudioIngestException) {
                 throw error;
             }
-            throw new AudioIngestException(FixtureIngestState.getMessageOf(error), 'UNKNOWN_ERROR');
+            throw new AudioIngestException(ErrorMessage.describe(error), 'UNKNOWN_ERROR');
         } finally {
             this.state$.isLoading.set(false);
         }
@@ -150,7 +154,7 @@ export class FixtureIngestState {
     }
 
     private reportFailure(error: unknown, logMessage: string): void {
-        const message = FixtureIngestState.getMessageOf(error);
+        const message = ErrorMessage.describe(error);
         this.state$.assign({ error: message, notification: new ConsoleNotification(message, NotificationKind.Error) });
         this.logger.error(logMessage, { message, stack: error instanceof Error ? error.stack : undefined });
     }
@@ -167,9 +171,6 @@ export class FixtureIngestState {
         );
     }
 
-    private static getMessageOf(error: unknown): string {
-        return error instanceof Error ? error.message : String(error);
-    }
 }
 
 Container.register(

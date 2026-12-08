@@ -6,7 +6,7 @@ import { Localization } from '@/Localization';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { GlobalActivityStatus, ActivityStatus } from '@/State/GlobalActivityStatus';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
+import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { DeviceCompatibilityVerifier } from '@/Security/DeviceCompatibilityVerifier';
 import { TherapistAccessStatus } from '@/Repository/TherapistRepository';
 import { VaultFileState, VaultLifecycle } from '@/State/Start/VaultLifecycle';

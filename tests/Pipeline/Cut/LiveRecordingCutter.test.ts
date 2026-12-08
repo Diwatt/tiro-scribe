@@ -13,13 +13,13 @@
  */
 
 import type { AppLogger } from '@/Core/AppLogger';
-import type { CutPhrase } from '../../../src/Pipeline/Cut/CutPhrase';
+import type { CutPhrase } from '../../../src/Pipeline/Cut/Value/CutPhrase';
 import type { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
+import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
 import { LiveRecordingCutter } from '../../../src/Pipeline/Cut/LiveRecordingCutter';
 import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
-import { PipelineTimings } from '../../../src/Pipeline/PipelineTimings';
+import { PipelineTimings } from '../../../src/Pipeline/Value/PipelineTimings';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 

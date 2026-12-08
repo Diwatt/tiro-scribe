@@ -11,14 +11,14 @@ import { SpeakerId, type TherapistVoiceReference } from '@/InferenceModel/Speake
 import { Vad } from '@/InferenceModel/Vad';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientMatcher } from '@/Service/PatientMatcher';
-import { TherapistVoiceResolver } from '@/Service/TherapistVoiceResolver';
-import { DiarizationResult } from '../Diarize/DiarizationResult';
+import { TherapistVoiceReferenceLoader } from '@/Service/TherapistVoiceReferenceLoader';
 import type { EncounterDiarizer } from '../Diarize/EncounterDiarizer';
 import { EncounterDiarizerFactory } from '../Diarize/EncounterDiarizerFactory';
-import { VoiceLabel } from '../Diarize/VoiceLabel';
-import type { ReservedModels } from '../ModelLoading/ReservedModels';
-import type { ComputeTarget } from '../Throttle/Data/ComputeTarget';
-import { StepRequirements } from '../Throttle/Data/StepRequirements';
+import { DiarizationResult } from '../Diarize/Value/DiarizationResult';
+import { VoiceLabel } from '../Diarize/Value/VoiceLabel';
+import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
+import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
+import { StepRequirements } from '../Throttle/Value/StepRequirements';
 import type { Step } from './Step';
 import { VadStep } from './VadStep';
 
@@ -56,7 +56,7 @@ export class SpeakerAttributionStep implements Step {
 
     public constructor(
         private readonly diarizerFactory: EncounterDiarizerFactory,
-        private readonly therapistVoiceResolver: TherapistVoiceResolver,
+        private readonly therapistVoiceReferenceLoader: TherapistVoiceReferenceLoader,
         private readonly encounterRepository: EncounterRepository,
         private readonly patientMatcher: PatientMatcher,
         private readonly logger: AppLogger,
@@ -79,7 +79,7 @@ export class SpeakerAttributionStep implements Step {
             return false;
         }
 
-        return this.encounterRepository.existsTranscriptionOf(encounterId);
+        return this.encounterRepository.existsTranscription(encounterId);
     }
 
     public async runJob(
@@ -93,11 +93,11 @@ export class SpeakerAttributionStep implements Step {
             return cursor; // aborted before anything: the job persists nothing
         }
         const encounter = await this.requireEncounter(encounterId);
-        const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
+        const transcription = await this.encounterRepository.findTranscription(encounter);
         if (transcription == null) {
             return cursor; // the asr output vanished under the item: nothing to attribute
         }
-        const voiceReference = await this.therapistVoiceResolver.findVoiceReference();
+        const voiceReference = await this.therapistVoiceReferenceLoader.load();
         if (voiceReference === null) {
             this.logger.debug('[SpeakerAttributionStep] encounter left unattributed', {
                 encounterUuid: encounterId,
@@ -139,7 +139,7 @@ export class SpeakerAttributionStep implements Step {
     /** The attribution only: the turns go back to unattributed, the text and
      * bounds stay - a replayed diarization never re-runs the asr. */
     public async clearOutput(encounterId: string): Promise<void> {
-        await this.encounterRepository.resetSpeakerAttributionOf(encounterId);
+        await this.encounterRepository.resetSpeakerAttribution(encounterId);
     }
 
     private async attributeTurns(
@@ -159,7 +159,7 @@ export class SpeakerAttributionStep implements Step {
         const attributedTurns = turns.map((turn, index) => {
             const attributed = diarization.attributedTurns[index];
 
-            return SpeechTurn.withAttributionOf(turn, attributed.speakerLabel, attributed.speakerConfidence);
+            return SpeechTurn.withAttribution(turn, attributed.speakerLabel, attributed.speakerConfidence);
         });
 
         return new DiarizationResult(attributedTurns, diarization.patientBiocode);
@@ -186,7 +186,7 @@ export class SpeakerAttributionStep implements Step {
     private async findTranscription(encounterId: string): Promise<Transcription | null> {
         const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
 
-        return encounter == null ? null : this.encounterRepository.findTranscriptionOf(encounter);
+        return encounter == null ? null : this.encounterRepository.findTranscription(encounter);
     }
 }
 
@@ -195,7 +195,7 @@ Container.register(
     () =>
         new SpeakerAttributionStep(
             Container.get(EncounterDiarizerFactory),
-            Container.get(TherapistVoiceResolver),
+            Container.get(TherapistVoiceReferenceLoader),
             Container.get(EncounterRepository),
             Container.get(PatientMatcher),
             Container.get(AppLogger),

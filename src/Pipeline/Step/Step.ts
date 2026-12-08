@@ -1,9 +1,9 @@
 import type { CursorUnit } from '@/Entity/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import type { StepKey } from '@/Entity/StepKey';
-import type { ComputeTarget } from '../Throttle/Data/ComputeTarget';
-import type { StepRequirements } from '../Throttle/Data/StepRequirements';
-import type { ReservedModels } from '../ModelLoading/ReservedModels';
+import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
+import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
+import type { StepRequirements } from '../Throttle/Value/StepRequirements';
 
 /**
  * Step - the contract one pipeline step implements (docs/plan-pipeline-

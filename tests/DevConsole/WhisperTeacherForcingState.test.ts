@@ -1,10 +1,10 @@
 import { AudioFileDecoder } from '@/DevConsole/Ingest/AudioFileDecoder';
 import { AppLogger } from '@/Core/AppLogger';
 import { WhisperTeacherForcingState } from '@/DevConsole/State/WhisperTeacherForcingState';
-import { WhisperTeacherForcingSnapshot } from '@/DevConsole/Data/WhisperTeacherForcingSnapshot';
-import { WhisperTeacherForcingModeResult } from '@/DevConsole/Data/WhisperTeacherForcingModeResult';
-import { WhisperTeacherForcingSegmentResult } from '@/DevConsole/Data/WhisperTeacherForcingSegmentResult';
-import { TimingStats } from '@/DevConsole/Data/TimingStats';
+import { WhisperTeacherForcingSnapshot } from '@/DevConsole/Value/WhisperTeacherForcingSnapshot';
+import { WhisperTeacherForcingModeResult } from '@/DevConsole/Value/WhisperTeacherForcingModeResult';
+import { WhisperTeacherForcingSegmentResult } from '@/DevConsole/Value/WhisperTeacherForcingSegmentResult';
+import { TimingStats } from '@/DevConsole/Value/TimingStats';
 import type { WhisperTeacherForcedDecoder } from '@/DevConsole/Benchmark/WhisperTeacherForcedDecoder';
 import type { TimestampsMode } from '@/InferenceModel/Asr';
 

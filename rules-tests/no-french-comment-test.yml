@@ -1,0 +1,7 @@
+id: no-french-comment
+valid:
+  - "// The admission desk decides once per job."
+  - "const label = 'une phrase';"
+invalid:
+  - "/** JobAdmission - the guichet's decision on one job request. */"
+  - "// on attend quand le device chauffe"

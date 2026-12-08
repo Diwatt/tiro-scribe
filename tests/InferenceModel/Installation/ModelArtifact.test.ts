@@ -1,6 +1,6 @@
 import type { File } from 'expo-file-system';
 
-import { ModelArtifact } from '@/InferenceModel/Installation/ModelArtifact';
+import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 
 const makeArtifact = (exists: boolean, text: string): ModelArtifact =>
     new ModelArtifact({ exists, text: async () => text } as unknown as File, 'file:///documents/artifacts/encoder.pte');

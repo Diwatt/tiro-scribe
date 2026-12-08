@@ -102,13 +102,13 @@ export class Transcription extends TranscriptionSchema.class {
                 throw new PipelineException(`The speaker attribution mismatches the stored turn ${turn.id}`);
             }
 
-            return SpeechTurn.withAttributionOf(turn, attributed.speakerLabel, attributed.speakerConfidence);
+            return SpeechTurn.withAttribution(turn, attributed.speakerLabel, attributed.speakerConfidence);
         });
     }
 
     /** Every turn back to unattributed: the text, bounds and segment plan stay. */
     public resetSpeakerAttribution(): void {
-        this.speechTurns = this.speechTurns.map((turn) => SpeechTurn.resetAttributionOf(turn));
+        this.speechTurns = this.speechTurns.map((turn) => SpeechTurn.withoutAttribution(turn));
     }
 
     /** Whether the diarization pass already labelled the turns. */

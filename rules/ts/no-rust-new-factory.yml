@@ -1,7 +1,7 @@
 id: no-rust-new-factory
 language: TSX
 severity: error
-message: "Symfony style: Foo.new() is a Rust idiom - use a static factory Foo.create(...)"
+message: "Foo.new() is a Rust idiom - call the constructor (new Foo(...)), or a factory whose name says the value it adds"
 files:
   - "src/**"
   - "app/**"

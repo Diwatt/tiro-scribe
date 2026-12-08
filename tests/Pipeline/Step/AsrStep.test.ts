@@ -28,8 +28,8 @@ import { PcmSampleConverter } from '@/Math';
 import { AsrDecodeJournal } from '@/Pipeline/AsrDecodeJournal';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { RecordingReaderCache } from '@/Pipeline/Recording/RecordingReaderCache';
-import { ReservedModels } from '@/Pipeline/ModelLoading/ReservedModels';
-import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Data/ComputeTarget';
+import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../../helpers/mikroOrm';
@@ -136,7 +136,7 @@ describe('AsrStep', () => {
         expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(1);
         expect(mockReader.current?.servedBytes).toBe(STREAM_BYTES);
 
-        const row = await encounterRepository.findTranscriptionOf(encounter);
+        const row = await encounterRepository.findTranscription(encounter);
         expect(row).not.toBeNull();
         const turns = row?.getSpeechTurns() ?? [];
         expect(turns.map((turn) => turn.segmentIndex)).toEqual([0, 1, 2]);
@@ -159,7 +159,7 @@ describe('AsrStep', () => {
         await runSlot(step, engine, 2);
 
         expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(2);
-        expect((await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns().map((turn) => turn.text)).toEqual(['one', 'two', 'three']);
+        expect((await encounterRepository.findTranscription(encounter))?.getSpeechTurns().map((turn) => turn.text)).toEqual(['one', 'two', 'three']);
     });
 
     it('never re-transcribes finished segments on resume and ends with the uninterrupted transcript', async () => {
@@ -168,7 +168,7 @@ describe('AsrStep', () => {
         for (const cursor of [0, 1, 2]) {
             await runSlot(referenceStep, referenceEngine, cursor);
         }
-        const expected = (await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? [];
+        const expected = (await encounterRepository.findTranscription(encounter))?.getSpeechTurns() ?? [];
 
         // Fresh transcription + cursor 0: the engine dies on its second segment.
         await orm.em.nativeDelete(Transcription, {});
@@ -179,7 +179,7 @@ describe('AsrStep', () => {
         const killedStep = makeStep();
         await runSlot(killedStep, killedEngine, 0);
         await expect(runSlot(killedStep, killedEngine, 1)).rejects.toThrow('engine killed mid-segment');
-        const afterKill = (await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? [];
+        const afterKill = (await encounterRepository.findTranscription(encounter))?.getSpeechTurns() ?? [];
         expect(afterKill.map((turn) => turn.segmentIndex)).toEqual([0]);
 
         const resumeEngine = new StepTestEngine(['two', 'three']);
@@ -187,7 +187,7 @@ describe('AsrStep', () => {
         await runSlot(resumeStep, resumeEngine, 1);
         await runSlot(resumeStep, resumeEngine, 2);
 
-        const turns = (await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? [];
+        const turns = (await encounterRepository.findTranscription(encounter))?.getSpeechTurns() ?? [];
         expect(turns.map((turn) => [turn.segmentIndex, turn.text])).toEqual(expected.map((turn) => [turn.segmentIndex, turn.text]));
         // Segment 1 was transcribed exactly once across the whole scenario.
         expect(killedEngine.calls).toHaveLength(1);
@@ -210,7 +210,7 @@ describe('AsrStep', () => {
 
         await runSlot(step, engine, 0);
 
-        expect(((await encounterRepository.findTranscriptionOf(encounter))?.getSpeechTurns() ?? []).map((turn) => turn.segmentIndex)).toEqual([0]);
+        expect(((await encounterRepository.findTranscription(encounter))?.getSpeechTurns() ?? []).map((turn) => turn.segmentIndex)).toEqual([0]);
     });
 
     it('fails with a pipeline exception when the stream ends before a planned segment', async () => {
@@ -240,7 +240,7 @@ describe('AsrStep', () => {
         await runJob(encounter, 1); // back to A: closes B's reader, re-opens A's from the beginning
 
         const turnsOf = async (enc: Encounter): Promise<Array<[number, string]>> =>
-            ((await encounterRepository.findTranscriptionOf(enc))?.getSpeechTurns() ?? []).map((turn) => [turn.segmentIndex, turn.text]);
+            ((await encounterRepository.findTranscription(enc))?.getSpeechTurns() ?? []).map((turn) => [turn.segmentIndex, turn.text]);
         await expect(turnsOf(encounter)).resolves.toEqual([[0, 'a-one'], [1, 'a-two']]);
         await expect(turnsOf(encounterB)).resolves.toEqual([[0, 'b-one']]);
         // three opens: A, then B (the binding closed A's reader), then A again
@@ -253,7 +253,7 @@ describe('AsrStep', () => {
         await step.releaseResources();
         expect(closeSpy).toHaveBeenCalled();
         await step.clearOutput(encounterB.getUuid());
-        expect(await encounterRepository.existsTranscriptionOf(encounterB.getUuid())).toBe(false);
+        expect(await encounterRepository.existsTranscription(encounterB.getUuid())).toBe(false);
         expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(3);
     });
 

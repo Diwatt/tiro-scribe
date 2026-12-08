@@ -1,0 +1,20 @@
+id: value-is-immutable
+language: TSX
+severity: warning
+message: "A Value/ class carries readonly fields only. A class holding mutable state for one pass is a working object: it lives at the domain root, named after what it holds."
+files:
+  - "src/**/Value/**"
+rule:
+  any:
+    - all:
+        - kind: public_field_definition
+        - not:
+            regex: '^(@\w+\S*\s+)*((public|private|protected)\s+)?(static\s+)?readonly\s'
+    - all:
+        - any:
+            - kind: required_parameter
+            - kind: optional_parameter
+        - has:
+            kind: accessibility_modifier
+        - not:
+            regex: '^((public|private|protected)\s+)readonly\s'

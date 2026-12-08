@@ -5,16 +5,16 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
-import { ModelDownloadFailureMessage } from '@/InferenceModel/Installation/ModelDownloadFailureMessage';
+import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
+import { ModelDownloadFailureMessage } from '@/InferenceModel/Installation/Value/ModelDownloadFailureMessage';
 import { Localization } from '@/Localization';
-import { PipelineLifecycle, BackgroundLeaseCoordinator } from '@/Pipeline';
+import { BackgroundLeaseCoordinator, PipelineLifecycle } from '@/Pipeline';
 import { TherapistAccessStatus, TherapistRepository } from '@/Repository/TherapistRepository';
 import { DeviceCompatibilityVerifier } from '@/Security/DeviceCompatibilityVerifier';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
-import { VaultFileState, VaultLifecycle } from './VaultLifecycle';
 import { OrphanVaultResetState } from './OrphanVaultResetState';
+import { VaultFileState, VaultLifecycle } from './VaultLifecycle';
 
 export enum StartupState {
     /** Initial state. */

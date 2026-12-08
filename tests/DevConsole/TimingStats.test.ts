@@ -1,4 +1,4 @@
-import { TimingStats } from '@/DevConsole/Data/TimingStats';
+import { TimingStats } from '@/DevConsole/Value/TimingStats';
 
 describe(TimingStats, () => {
     it('computes median, p90, mean and max over the samples', () => {

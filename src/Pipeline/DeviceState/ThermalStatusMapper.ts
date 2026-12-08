@@ -1,5 +1,5 @@
 import type { ThermalStatusLevel } from 'device-status';
-import { ThermalStatus } from './ThermalStatus';
+import { ThermalStatus } from './Value/ThermalStatus';
 
 /**
  * ThermalStatusMapper - maps the device-status module's level codes onto the

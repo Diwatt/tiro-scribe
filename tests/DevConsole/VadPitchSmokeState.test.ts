@@ -6,7 +6,7 @@ jest.mock('@/Core/Container', () => ({
 }));
 
 import { VadPitchSmokeState } from '@/DevConsole/State/VadPitchSmokeState';
-import { SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Data/SmokeCheck';
+import { SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Value/SmokeCheck';
 import { AudioFileDecoder } from '@/DevConsole/Ingest/AudioFileDecoder';
 import { AppLogger } from '@/Core/AppLogger';
 import { PitchEstimate } from '@/InferenceModel/Pitch';

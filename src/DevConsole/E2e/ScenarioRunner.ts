@@ -9,7 +9,7 @@ import type { Encounter } from '@/Entity';
 import type { AsrSegment } from '@/Entity/AsrSegment';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { ModelInstallationFeed } from '@/InferenceModel';
+import { ModelInstallationAnnouncer } from '@/InferenceModel';
 import { Whisper } from '@/InferenceModel/Asr';
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
@@ -189,9 +189,9 @@ export class ScenarioRunner {
                 } finally {
                     // the card hides the file by hand, it never goes through the installer: the
                     // notification after showing it back rides the same signal a finished
-                    // install takes in production (ModelInstallationFeed -> lifecycle)
+                    // install takes in production (ModelInstallationAnnouncer -> lifecycle)
                     await hider.show();
-                    Container.get(ModelInstallationFeed).notifyModelInstalled();
+                    Container.get(ModelInstallationAnnouncer).notifyModelInstalled();
                 }
                 await Container.get(PipelineLifecycle).waitUntilIdle();
             });
@@ -590,7 +590,7 @@ export class ScenarioRunner {
         runDirectory: ScenarioRunDirectory,
     ): Promise<AssertionResult[]> {
         const segments = await this.asrSegmentRepository.findByEncounter(encounter.getUuid());
-        const transcription = await this.encounterRepository.findTranscriptionOf(encounter);
+        const transcription = await this.encounterRepository.findTranscription(encounter);
         const speechTurns = transcription?.getSpeechTurns() ?? [];
         const segmentTexts = ScenarioRunner.getSegmentTexts(speechTurns, segments);
         const queueItems = await this.queueItemRepository.findByEncounter(encounter.getUuid());
@@ -606,11 +606,11 @@ export class ScenarioRunner {
             ...new SegmentBoundsAssertion(golden.reference.expectedBounds, segments).evaluate(),
             ...new TranscriptAssertion(golden.textGolden.expectedTexts, segmentTexts).evaluate(),
             quality.evaluate(),
-            new AssertionResult('transcriptFull', true, SegmentText.fullTranscriptOf(segmentTexts)),
+            new AssertionResult('transcriptFull', true, SegmentText.getFullTranscriptOf(segmentTexts)),
             new AssertionResult(
                 'speakerAttribution',
                 ScenarioRunner.isFullyAttributed(speechTurns),
-                ScenarioRunner.speakerLabelCountsOf(speechTurns),
+                ScenarioRunner.getSpeakerLabelCountsOf(speechTurns),
             ),
             new AssertionResult(
                 'queueTranscribed',
@@ -640,7 +640,7 @@ export class ScenarioRunner {
     }
 
     /** The distinct speaker labels of the transcript with their turn counts, in first-seen order. */
-    private static speakerLabelCountsOf(turns: readonly SpeechTurn[]): string {
+    private static getSpeakerLabelCountsOf(turns: readonly SpeechTurn[]): string {
         const nbTurnsPerLabel = new Map<string, number>();
         for (const turn of turns) {
             nbTurnsPerLabel.set(turn.speakerLabel, (nbTurnsPerLabel.get(turn.speakerLabel) ?? 0) + 1);

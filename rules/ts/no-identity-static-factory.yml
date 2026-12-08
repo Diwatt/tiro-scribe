@@ -1,0 +1,79 @@
+id: no-identity-static-factory
+language: TSX
+severity: error
+message: "Identity static factory: a static method that only forwards its arguments to a constructor adds nothing, whatever its name (create, of, forWords...). Make the constructor public and call it, or make the factory add value (validation, defaults, computation, shape conversion). A named variant keeps an inline ast-grep-ignore with its reason."
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+rule:
+  all:
+    - kind: method_definition
+    - regex: '^((public|private|protected)\s+)?static\s'
+    - has:
+        field: body
+        regex: "(?s)^\\{\\s*return\\s[^;]*;\\s*\\}$"
+    - has:
+        field: body
+        has:
+          kind: return_statement
+          has:
+            kind: new_expression
+            has:
+              field: arguments
+              regex: "^\\(\\s*[\\w$]+\\s*(,\\s*[\\w$]+\\s*)*,?\\s*\\)$"
+    - not:
+        has:
+          field: body
+          has:
+            kind: return_statement
+            has:
+              kind: new_expression
+              has:
+                field: arguments
+                has:
+                  kind: "true"
+    - not:
+        has:
+          field: body
+          has:
+            kind: return_statement
+            has:
+              kind: new_expression
+              has:
+                field: arguments
+                has:
+                  kind: "false"
+    - not:
+        has:
+          field: body
+          has:
+            kind: return_statement
+            has:
+              kind: new_expression
+              has:
+                field: arguments
+                has:
+                  kind: "null"
+    - not:
+        has:
+          field: body
+          has:
+            kind: return_statement
+            has:
+              kind: new_expression
+              has:
+                field: arguments
+                has:
+                  kind: "number"
+    - not:
+        has:
+          field: body
+          has:
+            kind: return_statement
+            has:
+              kind: new_expression
+              has:
+                field: arguments
+                regex: '\bundefined\b'

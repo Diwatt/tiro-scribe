@@ -1,4 +1,4 @@
-import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
+import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
 import { AudioPhraseVoicing } from '../../../src/Pipeline/Cut/AudioPhraseVoicing';
 
 const SAMPLE_RATE_HZ = 16000;

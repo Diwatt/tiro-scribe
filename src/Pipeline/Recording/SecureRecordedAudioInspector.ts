@@ -1,8 +1,8 @@
 import { SecureRecorder } from 'secure-recorder';
 import { Container } from '@/Core/Container';
 import { RecoveryStatus } from '@/Entity';
-import { RecordedAudioInspection } from './RecordedAudioInspection';
 import type { RecordedAudioInspector } from './RecordedAudioInspector';
+import { RecordedAudioInspection } from './Value/RecordedAudioInspection';
 
 /**
  * SecureRecordedAudioInspector - one decrypted pass over the file: the

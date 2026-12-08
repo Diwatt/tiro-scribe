@@ -3,9 +3,9 @@ import { Container } from '@/Core/Container';
 import { SpeakerVectorExtractor } from '@/InferenceModel/SpeakerRecognition';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AudioCutterPolicy } from '../Cut/AudioCutterPolicy';
 import { RecordingCutter } from '../Cut/RecordingCutter';
-import type { ReservedModels } from '../ModelLoading/ReservedModels';
+import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
+import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import { EncounterDiarizer } from './EncounterDiarizer';
 import { VoiceRecognizer } from './VoiceRecognizer';
 

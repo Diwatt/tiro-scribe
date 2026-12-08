@@ -1,0 +1,14 @@
+id: no-french-comment
+language: TSX
+severity: warning
+message: "No French in the code: comments are English only."
+files:
+  - "src/**"
+  - "app/**"
+  - "tests/**"
+ignores:
+  - "src/Api/generated/**"
+  - "src/Localization/**"
+rule:
+  kind: comment
+  regex: "\\b(guichet|une|cette|avec|pour|dans|quand|lorsque|donc|selon|déjà|être|sinon|parce|c'est|n'est|qu'il|aussi|toujours|jamais)\\b"

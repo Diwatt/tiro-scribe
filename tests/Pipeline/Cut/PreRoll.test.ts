@@ -1,4 +1,4 @@
-import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
+import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
 import { PreRoll } from '../../../src/Pipeline/Cut/PreRoll';
 
 const SAMPLE_RATE_HZ = 16000;

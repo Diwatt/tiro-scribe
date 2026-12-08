@@ -6,23 +6,24 @@ import type {
 } from '@/InferenceModel/SpeakerRecognition';
 import { VectorMath } from '@/Math';
 import type { RecordingCutter } from '../Cut/RecordingCutter';
-import { PipelineTimings } from '../PipelineTimings';
-import type { DiarizationPolicy } from './DiarizationPolicy';
-import { PhraseVoiceprint } from './PhraseVoiceprint';
-import { SpeakerLabeledPhrase } from './SpeakerLabeledPhrase';
-import { SpeakerReplay } from './SpeakerReplay';
-import { SpeakerTimeline } from './SpeakerTimeline';
-import { TherapistNamingDecision } from './TherapistNamingDecision';
-import { VoiceLabel } from './VoiceLabel';
-import { VoiceSplit } from './VoiceSplit';
+import { PipelineTimings } from '../Value/PipelineTimings';
+import type { DiarizationPolicy } from './Value/DiarizationPolicy';
+import { PhraseVoiceprint } from './Value/PhraseVoiceprint';
+import { SpeakerLabeledPhrase } from './Value/SpeakerLabeledPhrase';
+import { SpeakerReplay } from './Value/SpeakerReplay';
+import { SpeakerTimeline } from './Value/SpeakerTimeline';
+import { TherapistNamingDecision } from './Value/TherapistNamingDecision';
+import { VoiceLabel } from './Value/VoiceLabel';
+import type { VoiceSplit } from './Value/VoiceSplit';
+import { VoiceSplitter } from './VoiceSplitter';
 
 /**
  * VoiceRecognizer - recognizes the session's voices from a replay of the
  * encrypted recording: one raw unit-length CAM++ voiceprint per phrase (the
  * replay runs through its own RecordingCutter with the diarization policy,
  * so a voiceprint never mixes voices the way a full ASR segment would), the
- * session's own voices split out of the voiceprints (VoiceSplit - determined
- * in-session, robust to the room, the microphone and the voice), the voice
+ * session's own voices split out of the voiceprints (VoiceSplitter -
+ * determined in-session, robust to the room, the microphone and the voice), the voice
  * clearing the enrolled therapist floor with a margin over the runner-up
  * named "therapist" - every other voice groups as "patient", doubt never
  * names one - and each phrase labeled from its voice. The result is the
@@ -44,7 +45,7 @@ export class VoiceRecognizer {
         policy: DiarizationPolicy,
     ): Promise<SpeakerReplay> {
         const voiceprints = await this.measureVoiceprints(encryptedPath);
-        const split = VoiceSplit.determine(voiceprints, policy);
+        const split = VoiceSplitter.split(voiceprints, policy);
         const voiceLabels = this.determineVoiceLabels(split, voiceReference, policy);
         const phraseSpeakers = this.labelPhrases(voiceprints, split, voiceLabels);
 
@@ -166,7 +167,7 @@ export class VoiceRecognizer {
             startMs: voiceprint.startMs,
             endMs: voiceprint.endMs,
             similarity,
-            vectorSquaredNorm: VectorMath.squaredSumOf(voiceprint.vector),
+            vectorSquaredNorm: VectorMath.getSquaredSumOf(voiceprint.vector),
             speakerLabel,
         });
     }

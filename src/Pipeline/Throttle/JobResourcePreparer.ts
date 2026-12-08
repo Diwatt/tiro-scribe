@@ -1,13 +1,15 @@
 import { Container } from '@/Core/Container';
 import { InsufficientMemoryException, ModelUnavailableException } from '@/Exception';
 import type { Clock } from '../Clock';
-import type { DeviceState } from '../DeviceState/DeviceState';
+import type { DeviceState } from '../DeviceState/Value/DeviceState';
 import { ModelCache } from '../ModelLoading/ModelCache';
 import { SystemClock } from '../SystemClock';
-import { WaitReason, JobAdmission } from './Data/JobAdmission';
-import { ComputeTarget, ExecutionBackend } from './Data/ComputeTarget';
-import type { StepRequirements } from './Data/StepRequirements';
-import { WaitPlan } from './Data/WaitPlan';
+import { ComputeTarget, ExecutionBackend } from './Value/ComputeTarget';
+import { GrantedAdmission } from './Value/GrantedAdmission';
+import { type JobAdmission, WaitReason } from './Value/JobAdmission';
+import type { StepRequirements } from './Value/StepRequirements';
+import { WaitingAdmission } from './Value/WaitingAdmission';
+import { WaitPlan } from './Value/WaitPlan';
 
 /**
  * JobResourcePreparer - prepares what an admitted job needs to run: the
@@ -42,10 +44,10 @@ export class JobResourcePreparer {
             await this.models.load(requirements, state.memory);
         } catch (error) {
             if (error instanceof InsufficientMemoryException) {
-                return JobAdmission.waiting(this.getRetryWaitPlan(WaitReason.MemoryInsufficient));
+                return new WaitingAdmission(this.getRetryWaitPlan(WaitReason.MemoryInsufficient));
             }
             if (error instanceof ModelUnavailableException) {
-                return JobAdmission.waiting(this.getRetryWaitPlan(WaitReason.ModelUnavailable));
+                return new WaitingAdmission(this.getRetryWaitPlan(WaitReason.ModelUnavailable));
             }
 
             throw error;
@@ -55,7 +57,7 @@ export class JobResourcePreparer {
         const models = this.models.reserve(JobResourcePreparer.RESERVATION_OWNER, requirements.capabilities);
         const target = await this.getTargetOfReserved(requirements);
 
-        return JobAdmission.granted(target, models);
+        return new GrantedAdmission(target, models);
     }
 
     /** Ends the worker reservation of a finished job: the other owners (the

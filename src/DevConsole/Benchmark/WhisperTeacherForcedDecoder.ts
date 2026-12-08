@@ -9,10 +9,10 @@ import type {
     ExecuTorchProgram,
     ExecuTorchTensor,
 } from '@/InferenceModel/ExecuTorch';
-import type { TeacherForcingSegment } from '../Data/TeacherForcingFixture';
-import { TimingStats } from '../Data/TimingStats';
-import { WhisperTeacherForcingModeResult } from '../Data/WhisperTeacherForcingModeResult';
-import { WhisperTeacherForcingSegmentResult } from '../Data/WhisperTeacherForcingSegmentResult';
+import type { TeacherForcingSegment } from '../Value/TeacherForcingFixture';
+import { TimingStats } from '../Value/TimingStats';
+import { WhisperTeacherForcingModeResult } from '../Value/WhisperTeacherForcingModeResult';
+import { WhisperTeacherForcingSegmentResult } from '../Value/WhisperTeacherForcingSegmentResult';
 
 /**
  * Times the stateful Whisper turbo .pte pair (encode, fill_cross_kv, decode_step) by replaying reference token

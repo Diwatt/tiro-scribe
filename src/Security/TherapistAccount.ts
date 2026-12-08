@@ -1,7 +1,4 @@
-/**
- * TherapistAccount: creates and unlocks Therapist entities (crypto + recovery).
- * Holds heavy cryptographic logic so Therapist stays a pure domain object.
- */
+
 
 import { v4 as uuidv4 } from 'uuid';
 import { Container } from '@/Core/Container';
@@ -24,6 +21,10 @@ export interface CreateTherapistResult {
     artifacts: { recoveryCode: string; masterKey: string };
 }
 
+/**
+ * TherapistAccount: creates and unlocks Therapist entities (crypto + recovery).
+ * Holds heavy cryptographic logic so Therapist stays a pure domain object.
+ */
 export class TherapistAccount {
     public constructor(
         private readonly crypto: Cryptography,

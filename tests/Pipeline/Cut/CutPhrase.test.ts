@@ -6,8 +6,8 @@
  */
 
 import { PipelineException } from '@/Exception';
-import { CutPhrase } from '../../../src/Pipeline/Cut/CutPhrase';
-import { AudioSegment } from '../../../src/Pipeline/Cut/AudioSegment';
+import { CutPhrase } from '../../../src/Pipeline/Cut/Value/CutPhrase';
+import { AudioSegment } from '../../../src/Pipeline/Cut/Value/AudioSegment';
 
 const SAMPLE_RATE_HZ = 16000;
 const SEGMENT_A_SAMPLES = 1600;

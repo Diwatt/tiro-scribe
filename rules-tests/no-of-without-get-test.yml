@@ -1,0 +1,10 @@
+id: no-of-without-get
+valid:
+  - "class VectorMath { public static getCosineOf(left: number[], right: number[]): number { return 0; } }"
+  - "class Attribute { public static of(name: string): Attribute { return new Attribute(name); } }"
+  - "class Repository { public async findTranscription(encounter: Encounter): Promise<Transcription | null> { return null; } }"
+  - "const cosine = VectorMath.cosineOf(left, right);"
+invalid:
+  - "class VectorMath { public static cosineOf(left: number[], right: number[]): number { return 0; } }"
+  - "class LiveVadPass { private async updateCursorOf(encounterId: string): Promise<void> {} }"
+  - "class Calculator { private static isColdOf(state: DeviceState): boolean { return true; } }"

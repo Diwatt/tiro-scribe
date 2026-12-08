@@ -13,8 +13,8 @@
 import { PipelineException } from '@/Exception';
 import type { VadConfig } from '@/InferenceModel/Vad';
 import { AudioCutter } from '../../../src/Pipeline/Cut/AudioCutter';
-import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
-import { CutPhrase } from '../../../src/Pipeline/Cut/CutPhrase';
+import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
+import { CutPhrase } from '../../../src/Pipeline/Cut/Value/CutPhrase';
 import { CutPhraseBuilder } from '../../../src/Pipeline/Cut/CutPhraseBuilder';
 import { PreRoll } from '../../../src/Pipeline/Cut/PreRoll';
 import { AudioPhrase } from '../../../src/Pipeline/Cut/AudioPhrase';

@@ -13,9 +13,9 @@ import type { AppRouter } from '@/Core/AppRouter';
 import { ENTITY_CLASSES, SpeechTurn, Transcription } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
 import { Therapist } from '@/Entity/Therapist';
-import { ActiveModelDownloads } from '@/InferenceModel/Installation/ActiveModelDownloads';
+import { ModelDownloadProgress } from '@/InferenceModel/Installation/ModelDownloadProgress';
 import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
-import { DownloadState } from '@/InferenceModel/Installation/DownloadState';
+import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
@@ -235,6 +235,6 @@ describe('HomeState', () => {
         await homeState.proceedWithCellularDownload();
 
         expect(homeState.setupModalVisible.get()).toBe(false);
-        expect(homeState.activeDownloads.get()).toBeInstanceOf(ActiveModelDownloads);
+        expect(homeState.downloadProgress.get()).toBeInstanceOf(ModelDownloadProgress);
     });
 });

@@ -1,8 +1,8 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
-import type { TimeRange } from '../Data/TimeRange';
 import { AudioIngestException } from '../Exception/AudioIngestException';
+import type { TimeRange } from '../Value/TimeRange';
 import { AudioFileReader } from './AudioFileReader';
 import { PcmDecoder } from './PcmDecoder';
 

@@ -9,6 +9,7 @@ export { DatabaseException, NoActiveTherapistException } from './DatabaseExcepti
 export { DecoratorException, MULTIPLE_DECORATORS_NOT_SUPPORTED } from './DecoratorException';
 export { DependencyResolutionException } from './DependencyResolutionException';
 export { EncounterNotFoundException } from './EncounterNotFoundException';
+export { ErrorMessage } from './ErrorMessage';
 export { ExecuTorchException } from './ExecuTorchException';
 export { FileOperationException } from './FileOperationException';
 export { HardwareVerifierException } from './HardwareVerifierException';

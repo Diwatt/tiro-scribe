@@ -1,10 +1,10 @@
 import { Container } from '@/Core/Container';
-import type { DeviceState } from '../DeviceState/DeviceState';
-import type { Pace } from '../Throttle/Data/Pace';
-import type { ActivityJob } from './ActivityJob';
-import type { ActivityWait } from './ActivityWait';
-import type { FinishedJob } from './FinishedJob';
-import { ActivityPhase, PipelineActivitySnapshot } from './PipelineActivitySnapshot';
+import type { DeviceState } from '../DeviceState/Value/DeviceState';
+import type { Pace } from '../Throttle/Value/Pace';
+import type { ActivityJob } from './Value/ActivityJob';
+import type { ActivityWait } from './Value/ActivityWait';
+import type { FinishedJob } from './Value/FinishedJob';
+import { ActivityPhase, PipelineActivitySnapshot } from './Value/PipelineActivitySnapshot';
 
 /**
  * PipelineActivity - the read-only publication of what the pipeline is doing,

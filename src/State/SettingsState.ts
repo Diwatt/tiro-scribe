@@ -7,6 +7,7 @@ import { TherapistRepository } from '@/Repository';
 import { SettingsDisplay, type StorageShare } from '@/Screen/Display';
 import { DatabaseKeyfileStore } from '@/Security';
 import { StorageFootprintReader } from '@/Service/StorageFootprintReader';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * SettingsState - the settings tab and its pages, read from the device: the
@@ -65,7 +66,7 @@ export class SettingsState {
                 this.settingsDisplay.getProfileDetailOf(therapist.getEmail(), therapist.getDefaultLanguageTag()),
             );
         } catch (error: unknown) {
-            this.logger.warn('[SettingsState] profile load failed', { message: SettingsState.getMessageOf(error) });
+            this.logger.warn('[SettingsState] profile load failed', { message: ErrorMessage.describe(error) });
         }
     }
 
@@ -77,7 +78,7 @@ export class SettingsState {
             this.isBiometricOn.set(hasBiometry);
             this.securityValue.set(this.settingsDisplay.getSecurityLabelOf(hasBiometry));
         } catch (error: unknown) {
-            this.logger.warn('[SettingsState] security load failed', { message: SettingsState.getMessageOf(error) });
+            this.logger.warn('[SettingsState] security load failed', { message: ErrorMessage.describe(error) });
         }
     }
 
@@ -87,13 +88,10 @@ export class SettingsState {
             this.storageValue.set(this.settingsDisplay.getSizeLabelOf(storageFootprint.getTotalBytes()));
             this.storageShares.set(this.settingsDisplay.getSharesOf(storageFootprint));
         } catch (error: unknown) {
-            this.logger.warn('[SettingsState] storage load failed', { message: SettingsState.getMessageOf(error) });
+            this.logger.warn('[SettingsState] storage load failed', { message: ErrorMessage.describe(error) });
         }
     }
 
-    private static getMessageOf(error: unknown): string {
-        return error instanceof Error ? error.message : String(error);
-    }
 }
 
 Container.register(

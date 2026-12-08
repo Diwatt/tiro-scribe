@@ -71,7 +71,7 @@ export class EncounterScreenDisplay {
             return TranscriptLine.create(
                 speechTurn.id,
                 speaker,
-                this.speakerLabelOf(speaker),
+                this.getSpeakerLabelOf(speaker),
                 speechTurn.text,
                 this.formatTurnTime(speechTurn.startTime),
                 TurnTiming.NONE,
@@ -168,7 +168,7 @@ export class EncounterScreenDisplay {
         return Speaker.Patient;
     }
 
-    private speakerLabelOf(speaker: Speaker): string {
+    private getSpeakerLabelOf(speaker: Speaker): string {
         const encounter = this.translationFunctions().encounter;
         if (speaker === Speaker.Therapist) {
             return encounter.you();

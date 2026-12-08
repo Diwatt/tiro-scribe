@@ -50,7 +50,7 @@ export class Biocode {
      * @throws VectorLengthMismatchException when the two vectors differ in dimension
      */
     public getSimilarityTo(other: Biocode): number {
-        return VectorMath.cosineOf(this.vector, other.vector);
+        return VectorMath.getCosineOf(this.vector, other.vector);
     }
 
     public getVector(): number[] {

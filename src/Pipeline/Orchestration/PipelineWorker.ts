@@ -7,18 +7,19 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EventLoop } from '@/Util/EventLoop';
 import type { Clock } from '../Clock';
-import { Throttle } from '../Throttle/Throttle';
-import type { ComputeTarget } from '../Throttle/Data/ComputeTarget';
-import { JobResult } from '../Throttle/Data/JobResult';
-import type { ReservedModels } from '../ModelLoading/ReservedModels';
+import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import { AudioDestroyer } from '../Recording/AudioDestroyer';
 import type { Step } from '../Step';
 import { SystemClock } from '../SystemClock';
-import { ActivityJob } from './ActivityJob';
+import { Throttle } from '../Throttle/Throttle';
+import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
+import { JobResult } from '../Throttle/Value/JobResult';
+import { Verdict } from '../Throttle/Value/Verdict';
 import { PipelineActivity } from './PipelineActivity';
-import { ActivityPhase } from './PipelineActivitySnapshot';
-import { ReservedJob } from './ReservedJob';
 import { StepGraph } from './StepGraph';
+import { ActivityJob } from './Value/ActivityJob';
+import { ActivityPhase } from './Value/PipelineActivitySnapshot';
+import { ReservedJob } from './Value/ReservedJob';
 
 /** How one picked job ended: the loop counts Ran, keeps looping on Waiting
  * and stops on Stopped or Idle. */
@@ -201,26 +202,29 @@ export class PipelineWorker {
         this.running = controller;
         try {
             const answer = await this.throttle.askToRun(step.requirements, item.getExecutionMode());
-            if (answer.isRefused()) {
-                this.logger.info('[PipelineWorker] throttle refused the job', { step: step.key, reason: answer.reason });
+            if (answer.verdict === Verdict.Refused) {
+                this.logger.info('[PipelineWorker] throttle refused the job', {
+                    step: step.key,
+                    reason: answer.reason,
+                });
                 await this.releaseReserved(item);
 
                 return JobRunResult.Stopped;
             }
-            if (answer.isWaiting()) {
+            if (answer.verdict === Verdict.Waiting) {
                 this.logger.info('[PipelineWorker] throttle waits on the job', {
                     step: step.key,
-                    reason: answer.reason,
-                    plannedMs: answer.getWaitPlan().plannedMs,
+                    reason: answer.plan.reason,
+                    plannedMs: answer.plan.plannedMs,
                 });
                 await this.releaseReserved(item);
                 this.activity.setPhase(ActivityPhase.Waiting);
-                await this.waitForRetryAfter(answer.getRetryAfter(), controller.signal);
+                await this.waitForRetryAfter(answer.plan.until, controller.signal);
 
                 return JobRunResult.Waiting;
             }
 
-            await this.runGranted(step, encounter, item, answer.getTarget(), answer.getModels(), controller.signal);
+            await this.runGranted(step, encounter, item, answer.target, answer.models, controller.signal);
 
             return JobRunResult.Ran;
         } catch (error: unknown) {

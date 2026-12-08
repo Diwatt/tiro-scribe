@@ -15,7 +15,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { FileEraser } from '@/Core/FileEraser';
 import { InferenceModelDownloaderException } from '@/Exception';
-import { ModelArtifact } from './ModelArtifact';
+import { ModelArtifact } from './Value/ModelArtifact';
 
 export type InferenceModelFileRole = NonNullable<InferenceModelFile['role']>;
 

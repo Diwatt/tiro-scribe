@@ -37,7 +37,7 @@ import { TherapistSeeder } from '@/DevConsole/Seed/TherapistSeeder';
 import { EnrollmentRecording } from '@/DevConsole/Seed/EnrollmentRecording';
 import { AudioIngestException } from '@/DevConsole/Exception/AudioIngestException';
 import { AudioFileReader } from '@/DevConsole/Ingest/AudioFileReader';
-import { TimeRange } from '@/DevConsole/Data/TimeRange';
+import { TimeRange } from '@/DevConsole/Value/TimeRange';
 import { ReferenceDistance } from '@/InferenceModel/SpeakerRecognition';
 
 const RECORDING_PATH = '/data/user/0/files/scene_01.wav';

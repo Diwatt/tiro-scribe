@@ -175,7 +175,7 @@ stateDiagram-v2
 
 Chaque attente est décrite **une fois** : `WaitPlan { reason, resumeWhen, plannedMs, until }`.
 `forDelay()` endort l'horloge, `forEvent()` résout sur un événement (le chargeur) sans
-délai planifié, `forEventOrDelay()` course l'événement natif (`whenCooled()`) contre le
+délai planifié, le constructeur (événement ou délai) course l'événement natif (`whenCooled()`) contre le
 délai de sonde — le `plannedMs` nourrit toujours l'overlay, quel que soit le réveil.
 `JobAdmission.waiting(plan)` et `ActivityWait.ofPlan(plan, now)` (l'overlay)
 derivent du même objet — l'affichage et le vrai timer ne peuvent plus diverger. Le délai de

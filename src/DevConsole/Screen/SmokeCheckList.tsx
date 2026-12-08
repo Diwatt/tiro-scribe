@@ -5,7 +5,7 @@ import { Tag, Text } from '@/Components/Kit';
 import { PaperInk } from '@/theme/PaperInk';
 import { ToneColor } from '@/theme/ToneColor';
 import { TypeScale } from '@/theme/TypeScale';
-import { type SmokeCheck, SmokeCheckStatus } from '../Data/SmokeCheck';
+import { type SmokeCheck, SmokeCheckStatus } from '../Value/SmokeCheck';
 import { SmokeCheckTone } from './SmokeCheckTone';
 
 interface Props {

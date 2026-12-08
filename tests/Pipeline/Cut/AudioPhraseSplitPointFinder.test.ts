@@ -8,9 +8,9 @@
  * B - Boundaries: never past the policy max segment, never inside the minimum tail
  */
 
-import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/AudioCutterPolicy';
+import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
 import { AudioPhraseSplitPointFinder } from '../../../src/Pipeline/Cut/AudioPhraseSplitPointFinder';
-import { AudioPhraseFrame } from '../../../src/Pipeline/Cut/AudioPhraseFrame';
+import { AudioPhraseFrame } from '../../../src/Pipeline/Cut/Value/AudioPhraseFrame';
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;

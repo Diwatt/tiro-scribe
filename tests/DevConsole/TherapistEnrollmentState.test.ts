@@ -5,7 +5,7 @@ jest.mock('@/Core/Container', () => ({
     },
 }));
 
-import { NotificationKind } from '@/DevConsole/Data/ConsoleNotification';
+import { NotificationKind } from '@/DevConsole/Value/ConsoleNotification';
 import { FixtureException } from '@/DevConsole/Exception/FixtureException';
 import { TherapistEnrollmentState } from '@/DevConsole/State/TherapistEnrollmentState';
 

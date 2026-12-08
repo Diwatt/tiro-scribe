@@ -10,7 +10,7 @@
 import { BatteryState } from 'expo-battery';
 import { DeviceStatus, ThermalStatus as ModuleThermalStatus, ThermalStatusLevel } from 'device-status';
 import { SystemDeviceStateReader } from '@/Pipeline/DeviceState/SystemDeviceStateReader';
-import { ThermalStatus } from '@/Pipeline/DeviceState/ThermalStatus';
+import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { ActiveRecordingTracker } from '@/Pipeline/DeviceState/ActiveRecordingTracker';
 import type { Clock } from '@/Pipeline/Clock';
 

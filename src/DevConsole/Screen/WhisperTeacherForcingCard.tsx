@@ -6,7 +6,7 @@ import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
-import type { WhisperTeacherForcingResult } from '../Data/WhisperTeacherForcingResult';
+import type { WhisperTeacherForcingResult } from '../Value/WhisperTeacherForcingResult';
 
 interface Props {
     readonly isLoading: boolean;

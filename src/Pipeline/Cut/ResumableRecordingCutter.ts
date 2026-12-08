@@ -3,11 +3,11 @@ import { SecureRecorder } from 'secure-recorder';
 import { AudioFormat } from '@/Core/AudioFormat';
 import type { Vad, VadConfig } from '@/InferenceModel/Vad';
 import type { PcmSampleConverter } from '@/Math';
-import type { CutPhrase } from './CutPhrase';
+import { PipelinePhase, type PipelineTimings } from '../Value/PipelineTimings';
 import { AudioCutter } from './AudioCutter';
-import type { AudioCutterPolicy } from './AudioCutterPolicy';
 import { VadFramer } from './VadFramer';
-import { PipelinePhase, type PipelineTimings } from '../PipelineTimings';
+import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
+import type { CutPhrase } from './Value/CutPhrase';
 
 /**
  * ResumableRecordingCutter - the recording cut of one background pass, held open
@@ -161,7 +161,11 @@ export class ResumableRecordingCutter {
         return probability;
     }
 
-    private cutOnVadFrame(vadFrame: Float32Array, speechProbability: number, timings: PipelineTimings): CutPhrase | null {
+    private cutOnVadFrame(
+        vadFrame: Float32Array,
+        speechProbability: number,
+        timings: PipelineTimings,
+    ): CutPhrase | null {
         const startedAt = Date.now();
         const asrInput = this.cutter.cut(vadFrame, speechProbability);
         timings.add(PipelinePhase.Cut, Date.now() - startedAt);

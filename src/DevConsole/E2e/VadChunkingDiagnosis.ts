@@ -29,8 +29,8 @@ export class VadChunkingDiagnosis {
     }
 
     public evaluate(continuous: readonly CutPhrase[], chunked: readonly CutPhrase[]): AssertionResult[] {
-        const continuousBounds = VadChunkingDiagnosis.boundsOf(continuous);
-        const chunkedBounds = VadChunkingDiagnosis.boundsOf(chunked);
+        const continuousBounds = VadChunkingDiagnosis.getBoundsOf(continuous);
+        const chunkedBounds = VadChunkingDiagnosis.getBoundsOf(chunked);
 
         return [
             new AssertionResult(
@@ -80,7 +80,7 @@ export class VadChunkingDiagnosis {
         return chunks;
     }
 
-    private static boundsOf(phrases: readonly CutPhrase[]): string[] {
+    private static getBoundsOf(phrases: readonly CutPhrase[]): string[] {
         return phrases.map((phrase) => `${phrase.startMs}-${phrase.endMs}`);
     }
 
