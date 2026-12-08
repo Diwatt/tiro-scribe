@@ -36,6 +36,7 @@ internal class SpeechAssetInventory(
       status = getStatusOf(locale, support),
       installedLanguages = support.installedOnDeviceLanguages,
       pendingLanguages = support.pendingOnDeviceLanguages,
+      supportedLanguages = support.supportedOnDeviceLanguages,
     )
   }
 
@@ -117,5 +118,5 @@ internal class SpeechAssetInventory(
   }
 
   private fun getUnsupportedAvailability(): SpeechAvailability =
-    SpeechAvailability(false, SpeechAssetStatus.Unsupported, emptyList(), emptyList())
+    SpeechAvailability(false, SpeechAssetStatus.Unsupported, emptyList(), emptyList(), emptyList())
 }

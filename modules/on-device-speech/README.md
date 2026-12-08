@@ -227,14 +227,17 @@ Module name: `OnDeviceSpeech`.
 
 | Method | Arguments | Result |
 | --- | --- | --- |
-| `getAvailability` | `locale: string` | `{ isOnDeviceAvailable, status, installedLanguages, pendingLanguages }` |
-| `requestLanguageAssets` | `locale: string` | asset status string |
+| `getAvailability` | `locale: string, engine: SpeechEngine` | `{ isOnDeviceAvailable, status, installedLanguages, pendingLanguages, supportedLanguages }` |
+| `requestLanguageAssets` | `locale: string, engine: SpeechEngine` | asset status string |
 | `startTranscription` | `filePath: string, locale: string, options: TranscriptionOptions` | resolves when the session started |
 | `stop` | — | stops the session |
 
 `TranscriptionOptions` = `{ engine, pacedRealTime, segmentedSession }`.
 `pacedRealTime` and `segmentedSession` only affect the Android feed; iOS always
-streams through the analyzer.
+streams through the analyzer. The `engine` of the availability and asset calls
+selects the iOS module and preset (`timeIndexedTranscriptionWithAlternatives` for
+`SpeechTranscriber`, `timeIndexedLongDictation` for `DictationTranscriber`);
+Android ignores it and always probes its on-device recognizer.
 
 ### Events
 

@@ -7,11 +7,13 @@ internal data class SpeechAvailability(
   val status: SpeechAssetStatus,
   val installedLanguages: List<String>,
   val pendingLanguages: List<String>,
+  val supportedLanguages: List<String>,
 ) {
   internal fun toMap(): Map<String, Any> = mapOf(
     "isOnDeviceAvailable" to isOnDeviceAvailable,
     "status" to status.value,
     "installedLanguages" to installedLanguages,
     "pendingLanguages" to pendingLanguages,
+    "supportedLanguages" to supportedLanguages,
   )
 }

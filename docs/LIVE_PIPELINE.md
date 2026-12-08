@@ -155,6 +155,56 @@ jamais bloquante.
   première mesure) ; présence et qualité des horodatages au mot ;
 - thermique : delta batterie/température ≈ 0 sur le pass live.
 
+**[VÉRIFIÉ] 08/12** — mesure des trois moteurs sur `podcast_16k.wav` (625 s, dialogue à deux
+voix), référence humaine continue **2 142 mots**, WER via `tools/bench/text_normalization.py`
++ `jiwer` :
+
+| Axe | Pixel 10a — SODA | iPad A12Z — `DictationTranscriber` | Mac M5 Pro — `SpeechTranscriber` |
+|---|---|---|---|
+| Énoncés | 35 | 41 | 46 |
+| Mots produits | 1 595 | 377 | 2 036 |
+| Rappel (÷ 2 142) | 74,5 % | 17,6 % | **95,1 %** |
+| WER | 37,1 % | 85,6 % | **17,9 %** |
+| hits / sub / del / ins | 1 407 / 148 / 587 / 59 | 313 / 42 / 1 787 / 4 | 1 829 / 150 / 163 / 71 |
+| Timings mot-à-mot | 1 520 / 1 595 (95 %) | 319 / 377 (85 %) | **2 036 / 2 036 (100 %)** |
+| Mot le plus long | — | 3,93 s | 2,52 s |
+| Confiance > 0 | 0 / 1 595 | 65 / 377 (17 %) | **2 036 / 2 036 (100 %)**, méd. 0,962 |
+| Écart inter-énoncés (méd. / max) | 240 / 660 ms | 8 610 / 63 930 ms | 120 / 2 160 ms |
+| Ponctuation | 35/35 énoncés | 28 marques / 19 énoncés | 222 marques / 45 énoncés |
+| Wall / RTF | 625,6 s / ≈ 1,0 | 55,6 s / 0,089 | 5,7 s / 0,0089 |
+| Thermique | 0 → 0 | 0 → 0 | — (desktop) |
+| Réseau | 0/0 | 0/0 | non mesuré (spike desktop) |
+
+- Les trois colonnes tournent sur la **même fixture** ; l'iPad et le Mac avec la configuration
+  explicite du module (`farField`, `volatileResults`, `frequentFinalization`,
+  `[.audioTimeRange, .transcriptionConfidence]`). Le preset `DictationTranscriber` seul donnait
+  6 énoncés / 387 mots / WER 85,48 % : la config explicite ne récupère aucun texte, elle corrige
+  seulement la segmentation et les timings.
+- Témoin `analyzeSequence(from:)` (API fichier Apple) : résultat iPad **identique au mot près**
+  au run par notre `SpeechPcmWriter`/`AsyncStream` → plomberie innocente, limite du moteur.
+
+**Matrice matérielle actée** :
+- **`SpeechTranscriber` (iOS A14+ / M1+, macOS 26+)** = signal complet — timings 100 %,
+  confiance 100 % (médiane 0,962), ponctuation native, rappel 95,1 %, WER 17,9 % ; reste
+  derrière Whisper turbo (10,7 % Android) sur la qualité du texte, devant sur le signal.
+- **Android API 34+ (SODA)** = signal partiel — timings 95 %, ponctuation 35/35, thermique nul,
+  **aucune confiance** (0 partout), WER 37,1 %.
+- **iOS A12Z (`DictationTranscriber`) et Android API 31–32** = **repli Whisper seul** — l'A12Z
+  couvre l'audio mais perd 82 % du contenu (trous jusqu'à 64 s) ; l'API 31–32 ne peut pas
+  injecter l'audio (`EXTRA_AUDIO_SOURCE` = API 33).
+
+**Deux notes SDK Apple [VÉRIFIÉ]** :
+- `SpeechTranscriber` doit être construit par l'init explicite
+  `attributeOptions: [.audioTimeRange, .transcriptionConfidence]` — le preset
+  `.timeIndexedTranscriptionWithAlternatives` ne demande que `[.audioTimeRange]`, donc la
+  confiance reste à 0. La ponctuation n'est pas une option (`TranscriptionOption` ne contient
+  que `.etiquetteReplacements`) : elle est native.
+- `AssetInventory.status(forModules:)` et `reserve(locale:)` ne sont **pas des gates durs** : sur
+  macOS 27.2.1, `status` oscille entre `supported` et `installed`, `assetInstallationRequest`
+  renvoie `nil`, et `reserve` a renvoyé `false` — l'analyse tourne et peuple 100 % des
+  confiances. Un statut `supported` ne doit donc jamais être lu comme un échec du moteur ; le
+  banc offline garde sa garde `installed` (preuve que rien ne se télécharge en mode avion).
+
 ---
 
 ## 6. Jalon J4 — Arbitrage sémantique mini-LLM (Gemma 4)

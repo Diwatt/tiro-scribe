@@ -10,9 +10,9 @@ import { VadPitchSmokeState } from '../State/VadPitchSmokeState';
 import { WhisperFreeDecodeState } from '../State/WhisperFreeDecodeState';
 import { WhisperTeacherForcingState } from '../State/WhisperTeacherForcingState';
 import { OnDeviceSpeechBenchCard } from './OnDeviceSpeechBenchCard';
-import { SyntheticMicrophoneCard } from './SyntheticMicrophoneCard';
 import { SpeakerCalibrationCard } from './SpeakerCalibrationCard';
 import { SpectrogramParityCard } from './SpectrogramParityCard';
+import { SyntheticMicrophoneCard } from './SyntheticMicrophoneCard';
 import { TwoVoiceDiarizationCard } from './TwoVoiceDiarizationCard';
 import { VadPitchSmokeCard } from './VadPitchSmokeCard';
 import { WhisperFreeDecodeCard } from './WhisperFreeDecodeCard';
@@ -74,6 +74,7 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
                 wavFileName={onDeviceSpeech.wavFileName.get()}
                 locale={onDeviceSpeech.locale.get()}
                 isDictationEngine={onDeviceSpeech.isDictationEngine.get()}
+                isNativeFileFeed={onDeviceSpeech.isNativeFileFeed.get()}
                 isPacedRealTime={onDeviceSpeech.isPacedRealTime.get()}
                 isSegmentedSession={onDeviceSpeech.isSegmentedSession.get()}
                 isLoading={onDeviceSpeech.isLoading.get()}
@@ -85,6 +86,7 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
                 onWavFileNameChange={(input) => onDeviceSpeech.setWavFileName(input)}
                 onLocaleChange={(input) => onDeviceSpeech.setLocale(input)}
                 onDictationEngineChange={(input) => onDeviceSpeech.setDictationEngine(input)}
+                onNativeFileFeedChange={(input) => onDeviceSpeech.setNativeFileFeed(input)}
                 onPacedRealTimeChange={(input) => onDeviceSpeech.setPacedRealTime(input)}
                 onSegmentedSessionChange={(input) => onDeviceSpeech.setSegmentedSession(input)}
                 onRefreshAvailability={() => {

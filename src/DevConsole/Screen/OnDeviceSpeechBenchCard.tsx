@@ -11,6 +11,7 @@ interface Props {
     readonly error: string | null;
     readonly isDictationEngine: boolean;
     readonly isLoading: boolean;
+    readonly isNativeFileFeed: boolean;
     readonly isPacedRealTime: boolean;
     readonly isRunning: boolean;
     readonly isSegmentedSession: boolean;
@@ -21,6 +22,7 @@ interface Props {
     readonly onDictationEngineChange: (input: boolean) => void;
     readonly onInstallAssets: () => void;
     readonly onLocaleChange: (input: string) => void;
+    readonly onNativeFileFeedChange: (input: boolean) => void;
     readonly onPacedRealTimeChange: (input: boolean) => void;
     readonly onRefreshAvailability: () => void;
     readonly onRun: () => void;
@@ -34,6 +36,7 @@ export const OnDeviceSpeechBenchCard = ({
     error,
     isDictationEngine,
     isLoading,
+    isNativeFileFeed,
     isPacedRealTime,
     isRunning,
     isSegmentedSession,
@@ -44,6 +47,7 @@ export const OnDeviceSpeechBenchCard = ({
     onDictationEngineChange,
     onInstallAssets,
     onLocaleChange,
+    onNativeFileFeedChange,
     onPacedRealTimeChange,
     onRefreshAvailability,
     onRun,
@@ -67,6 +71,12 @@ export const OnDeviceSpeechBenchCard = ({
                 detail="When off, the transcription engine preset runs (voice search preset on Android is not used)"
                 isOn={isDictationEngine}
                 onChange={onDictationEngineChange}
+            />
+            <SwitchRow
+                title="Native file feed (iOS)"
+                detail="Diagnostic: the analyzer reads the file itself instead of our PCM pipe"
+                isOn={isNativeFileFeed}
+                onChange={onNativeFileFeedChange}
             />
             <SwitchRow
                 title="Real-time feed (Android)"

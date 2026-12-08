@@ -48,16 +48,19 @@ describe(OnDeviceSpeech, () => {
             status: 'installed',
             installedLanguages: ['fr-FR'],
             pendingLanguages: [],
+            supportedLanguages: ['fr-FR', 'en-US'],
         });
         requireNativeModuleMock.mockReturnValue(nativeModule);
         const speech = new OnDeviceSpeech();
 
         const availability = await speech.getAvailability('fr-FR');
 
-        expect(nativeModule.getAvailability).toHaveBeenCalledWith('fr-FR');
+        expect(nativeModule.getAvailability).toHaveBeenCalledWith('fr-FR', SpeechEngine.SpeechTranscriber);
         expect(availability.status).toBe(SpeechAssetStatus.Installed);
         expect(availability.hasLocaleInstalled('fr-FR')).toBe(true);
         expect(availability.hasLocaleInstalled('en-US')).toBe(false);
+        expect(availability.hasLocaleSupported('fr-FR')).toBe(true);
+        expect(availability.hasLocaleSupported('de-DE')).toBe(false);
     });
 
     it('runs one transcription to its native end', async () => {
@@ -99,6 +102,7 @@ describe(OnDeviceSpeech, () => {
             engine: 'dictation-transcriber',
             pacedRealTime: true,
             segmentedSession: false,
+            isNativeFileFeed: false,
         });
     });
 
@@ -215,8 +219,10 @@ describe(OnDeviceSpeech, () => {
         requireNativeModuleMock.mockReturnValue(nativeModule);
         const speech = new OnDeviceSpeech();
 
-        await expect(speech.requestLanguageAssets('fr-FR')).resolves.toBe(SpeechAssetStatus.Installed);
-        expect(nativeModule.requestLanguageAssets).toHaveBeenCalledWith('fr-FR');
+        await expect(speech.requestLanguageAssets('fr-FR', SpeechEngine.DictationTranscriber)).resolves.toBe(
+            SpeechAssetStatus.Installed,
+        );
+        expect(nativeModule.requestLanguageAssets).toHaveBeenCalledWith('fr-FR', SpeechEngine.DictationTranscriber);
     });
 
     it('rejects an availability payload that leaves the contract', async () => {
@@ -226,6 +232,7 @@ describe(OnDeviceSpeech, () => {
             status: 'installed',
             installedLanguages: [],
             pendingLanguages: [],
+            supportedLanguages: [],
         });
         requireNativeModuleMock.mockReturnValue(nativeModule);
         const speech = new OnDeviceSpeech();

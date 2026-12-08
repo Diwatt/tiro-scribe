@@ -39,11 +39,11 @@ public class OnDeviceSpeechModule : Module() {
       session = null
     }
 
-    AsyncFunction("getAvailability").Coroutine { locale: String ->
+    AsyncFunction("getAvailability").Coroutine { locale: String, _: String ->
       SpeechAssetInventory(context).getAvailabilityOf(locale).toMap()
     }
 
-    AsyncFunction("requestLanguageAssets").Coroutine { locale: String ->
+    AsyncFunction("requestLanguageAssets").Coroutine { locale: String, _: String ->
       SpeechAssetInventory(context).install(locale).value
     }
 

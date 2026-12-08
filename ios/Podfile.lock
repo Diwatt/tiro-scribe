@@ -271,6 +271,8 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - OnDeviceSpeech (1.0.0):
+    - ExpoModulesCore
   - opencv-rne (4.11.0)
   - QuickCrypto (1.1.9):
     - hermes-engine
@@ -1655,7 +1657,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-executorch (0.11.0):
+  - react-native-executorch (0.11.1):
     - hermes-engine
     - opencv-rne (~> 4.11.0)
     - RCTRequired
@@ -1823,7 +1825,6 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-vector-icons-material-design-icons (14.0.0)
   - React-NativeModulesApple (0.88.1):
     - hermes-engine
     - React-bridging
@@ -2441,7 +2442,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNSVG (15.16.0):
+  - RNSVG (15.16.2):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2463,9 +2464,9 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - RNSVG/common (= 15.16.0)
+    - RNSVG/common (= 15.16.2)
     - Yoga
-  - RNSVG/common (15.16.0):
+  - RNSVG/common (15.16.2):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2616,6 +2617,7 @@ DEPENDENCIES:
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - MelSpectrogram (from `../modules/mel-spectrogram`)
   - NitroModules (from `../node_modules/react-native-nitro-modules`)
+  - OnDeviceSpeech (from `../modules/on-device-speech`)
   - QuickCrypto (from `../node_modules/react-native-quick-crypto`)
   - RCT-Folly (from `build/rndeps-facades/RCT-Folly`)
   - RCTDeprecation (from `build/rncore-facades/RCTDeprecation`)
@@ -2664,7 +2666,6 @@ DEPENDENCIES:
   - react-native-quick-base64 (from `../node_modules/react-native-quick-base64`)
   - react-native-safe-area-context (from `../node_modules/react-native-safe-area-context`)
   - "react-native-slider (from `../node_modules/@react-native-community/slider`)"
-  - "react-native-vector-icons-material-design-icons (from `../node_modules/@react-native-vector-icons/material-design-icons`)"
   - React-NativeModulesApple (from `../node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios`)
   - React-networking (from `../node_modules/react-native/ReactCommon/react/networking`)
   - React-oscompat (from `../node_modules/react-native/ReactCommon/oscompat`)
@@ -2812,6 +2813,8 @@ EXTERNAL SOURCES:
     :path: "../modules/mel-spectrogram"
   NitroModules:
     :path: "../node_modules/react-native-nitro-modules"
+  OnDeviceSpeech:
+    :path: "../modules/on-device-speech"
   QuickCrypto:
     :path: "../node_modules/react-native-quick-crypto"
   RCT-Folly:
@@ -2906,8 +2909,6 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-safe-area-context"
   react-native-slider:
     :path: "../node_modules/@react-native-community/slider"
-  react-native-vector-icons-material-design-icons:
-    :path: "../node_modules/@react-native-vector-icons/material-design-icons"
   React-NativeModulesApple:
     :path: "../node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios"
   React-networking:
@@ -3052,6 +3053,7 @@ SPEC CHECKSUMS:
   hermes-engine: 79484fc4e58f328d01b9339ef899ca633d3702ee
   MelSpectrogram: 1cb36dce6907fd2ab875f4e3f4039498cb4c3041
   NitroModules: 7bf29af7ff79c45abd39262df30a18b23dd5b04a
+  OnDeviceSpeech: 3a2dee8b4e800d809c6820adfd6172792612a2db
   opencv-rne: 2305807573b6e29c8c87e3416ab096d09047a7a0
   QuickCrypto: 0c876d5c8809264946107e01fe08a19a1e9e7351
   RCT-Folly: 82921e585c0400eda46fac1068297aa9dfb035e4
@@ -3095,12 +3097,11 @@ SPEC CHECKSUMS:
   React-microtasksnativemodule: c5df4b7fe2553c25d419b99c586179ab77594b5b
   React-mutationobservernativemodule: b85faf3c54644c0ef2c758cd8c4e6ce16fb1f8ae
   react-native-blob-util: 68468dab3d7a9e5edcefb55476c4aebd002b6cec
-  react-native-executorch: 617b8fc971efbf7686a7085602abc49f330376d1
+  react-native-executorch: 93acebc812ea2510870eceef78c5bd6199d9646d
   react-native-get-random-values: d16467cf726c618e9c7a8c3c39c31faa2244bbba
   react-native-quick-base64: f93ca829b2c94cc5b3a175533af49f934a4697e7
   react-native-safe-area-context: f54c903d3a8c8ddd602e85d4e5bcfe9944de85bc
   react-native-slider: 7b0d47528230540cf07c1c951dbceaf863f2c3d5
-  react-native-vector-icons-material-design-icons: 811f6c4447a60d8a66394644093dcffdc546772f
   React-NativeModulesApple: 8cfb2f308f48c48068c96b932e7f0e4297c23342
   React-networking: 6e2fa1cf6d44aa04a11e9f72900361731ddf74d6
   React-oscompat: f27d5f926c696f407b81a282fa15d68c881d7b3d
@@ -3144,7 +3145,7 @@ SPEC CHECKSUMS:
   RNGestureHandler: ddbdf3f293a498368803f8181ff157271ac05c48
   RNReanimated: 5c641cc430b7255eae87c8039204eb0f816ea1b8
   RNScreens: e4c2c2aa9576604868c0b250096c295a487e1d9e
-  RNSVG: c3f9498aa208ae99a217dd3d698251677b224890
+  RNSVG: 1120cfc2a27e5561fed703e5daaec7484d6021e5
   RNWorklets: 488806637a21eb17812a48dadca7cb8c698c8cfd
   SecureRecorder: ccd15c4502001716cd0e51eff222ab527db08fff
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871

@@ -26,12 +26,12 @@ public class OnDeviceSpeechModule: Module {
       self.session = nil
     }
 
-    AsyncFunction("getAvailability") { (locale: String) in
-      return await SpeechAssetInventory().getAvailabilityOf(locale: locale).toMap()
+    AsyncFunction("getAvailability") { (locale: String, engine: String) in
+      return await SpeechAssetInventory().getAvailabilityOf(locale: locale, engine: SpeechEngine.of(value: engine)).toMap()
     }
 
-    AsyncFunction("requestLanguageAssets") { (locale: String) in
-      return try await SpeechAssetInventory().install(locale: locale).rawValue
+    AsyncFunction("requestLanguageAssets") { (locale: String, engine: String) in
+      return try await SpeechAssetInventory().install(locale: locale, engine: SpeechEngine.of(value: engine)).rawValue
     }
 
     AsyncFunction("startTranscription") { (filePath: String, locale: String, options: [String: Any]) in

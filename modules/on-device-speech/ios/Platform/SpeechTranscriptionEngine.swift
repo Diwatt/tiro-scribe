@@ -11,6 +11,7 @@ import Speech
 internal final class SpeechTranscriptionEngine: @unchecked Sendable {
   private var analyzerInput: SpeechAnalyzerInput?
   private var eventHandler: SpeechEventHandler?
+  private var fileInput: SpeechFileInput?
   private var hasEnded = false
   private var hasStarted = false
   private var listener: SpeechRecognitionListener?
@@ -61,6 +62,8 @@ internal final class SpeechTranscriptionEngine: @unchecked Sendable {
     hasEnded = true
     analyzerInput?.stop()
     analyzerInput = nil
+    fileInput?.stop()
+    fileInput = nil
     pcmWriter?.stop()
     pcmWriter = nil
     listener?.stop()
@@ -77,25 +80,6 @@ internal final class SpeechTranscriptionEngine: @unchecked Sendable {
     return audioFile
   }
 
-  private func makeDictationTranscriberOf(locale: Locale) -> DictationTranscriber {
-    return DictationTranscriber(
-      locale: locale,
-      contentHints: [],
-      transcriptionOptions: [.punctuation],
-      reportingOptions: [.volatileResults],
-      attributeOptions: [.audioTimeRange, .transcriptionConfidence]
-    )
-  }
-
-  private func makeSpeechTranscriberOf(locale: Locale) -> SpeechTranscriber {
-    return SpeechTranscriber(
-      locale: locale,
-      transcriptionOptions: [],
-      reportingOptions: [.volatileResults],
-      attributeOptions: [.audioTimeRange, .transcriptionConfidence]
-    )
-  }
-
   private func startFeedOf(file: AVAudioFile, into input: SpeechAnalyzerInput) {
     let createdWriter = SpeechPcmWriter()
     pcmWriter = createdWriter
@@ -105,22 +89,36 @@ internal final class SpeechTranscriptionEngine: @unchecked Sendable {
     })
   }
 
+  private func startFileFeedOf<Module: SpeechModule>(file: AVAudioFile, module: Module) {
+    let createdInput = SpeechFileInput.of(module: module)
+    fileInput = createdInput
+    createdInput.start(file: file, onFailed: { [weak self] error in
+      self?.eventHandler?.onError(code: .engineFailed, message: error.localizedDescription)
+      self?.finish()
+    })
+  }
+
   private func startOf(file: AVAudioFile, locale: String, options: TranscriptionOptions) async throws {
     let localeObject = Locale(identifier: locale)
     switch options.engine {
     case .dictationTranscriber:
-      try await startSessionOf(makeDictationTranscriberOf(locale: localeObject), file: file)
+      try await startSessionOf(DictationTranscriber(benchLocale: localeObject), file: file, options: options)
     case .speechTranscriber:
-      try await startSessionOf(makeSpeechTranscriberOf(locale: localeObject), file: file)
+      try await startSessionOf(SpeechTranscriber(benchLocale: localeObject), file: file, options: options)
     }
     await reservation.reserve(locale: localeObject)
   }
 
-  private func startSessionOf<Module: SpeechModule>(_ module: Module, file: AVAudioFile) async throws
+  private func startSessionOf<Module: SpeechModule>(_ module: Module, file: AVAudioFile, options: TranscriptionOptions) async throws
   where Module.Result: SpeechTextResult {
     let status = await AssetInventory.status(forModules: [module])
     guard status == .installed else {
       throw SpeechException(message: "The language pack is not installed: run the asset request before the offline run", code: .assetNotInstalled)
+    }
+    listener?.start(module: module)
+    if options.isNativeFileFeed {
+      startFileFeedOf(file: file, module: module)
+      return
     }
     let input = try await SpeechAnalyzerInput.of(module: module)
     analyzerInput = input
@@ -128,7 +126,6 @@ internal final class SpeechTranscriptionEngine: @unchecked Sendable {
       self?.eventHandler?.onError(code: .engineFailed, message: error.localizedDescription)
       self?.finish()
     })
-    listener?.start(module: module)
     startFeedOf(file: file, into: input)
   }
 }

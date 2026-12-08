@@ -7,6 +7,7 @@ internal struct SpeechAvailability: Equatable, Sendable {
   internal let status: SpeechAssetStatus
   internal let installedLanguages: [String]
   internal let pendingLanguages: [String]
+  internal let supportedLanguages: [String]
 
   internal func toMap() -> [String: Any] {
     return [
@@ -14,6 +15,7 @@ internal struct SpeechAvailability: Equatable, Sendable {
       "status": status.rawValue,
       "installedLanguages": installedLanguages,
       "pendingLanguages": pendingLanguages,
+      "supportedLanguages": supportedLanguages,
     ]
   }
 }
