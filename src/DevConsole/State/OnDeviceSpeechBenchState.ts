@@ -31,6 +31,7 @@ export class OnDeviceSpeechBenchState {
     public readonly error = observable<string | null>(null);
     public readonly isDictationEngine = observable(false);
     public readonly isLoading = observable(false);
+    public readonly isNativeFileFeed = observable(false);
     public readonly isPacedRealTime = observable(false);
     public readonly isRunning = observable(false);
     public readonly isSegmentedSession = observable(true);
@@ -50,7 +51,7 @@ export class OnDeviceSpeechBenchState {
         this.isLoading.set(true);
         this.error.set(null);
         try {
-            const status = await this.onDeviceSpeech.requestLanguageAssets(this.locale.get().trim());
+            const status = await this.onDeviceSpeech.requestLanguageAssets(this.locale.get().trim(), this.getEngine());
             this.report.set(`Language pack: ${status}`);
             await this.refreshAvailability();
         } catch (error: unknown) {
@@ -65,10 +66,11 @@ export class OnDeviceSpeechBenchState {
         this.isLoading.set(true);
         this.error.set(null);
         try {
-            const availability = await this.onDeviceSpeech.getAvailability(this.locale.get().trim());
+            const availability = await this.onDeviceSpeech.getAvailability(this.locale.get().trim(), this.getEngine());
             const languages = availability.installedLanguages.join(', ') || 'none';
+            const supported = availability.supportedLanguages.join(', ') || 'none';
             this.availability.set(
-                `${availability.status} · on-device ${availability.isOnDeviceAvailable ? 'yes' : 'no'} · installed: ${languages}`,
+                `${availability.status} · on-device ${availability.isOnDeviceAvailable ? 'yes' : 'no'} · installed: ${languages} · supported: ${supported}`,
             );
         } catch (error: unknown) {
             this.failWith('availability', error);
@@ -92,7 +94,7 @@ export class OnDeviceSpeechBenchState {
             const posixPath = OnDeviceSpeechBenchState.getDocumentsPath(wavFileName);
             OnDeviceSpeechBenchState.assertFixtureExists(posixPath, wavFileName);
             const locale = this.locale.get().trim();
-            const availability = await this.onDeviceSpeech.getAvailability(locale);
+            const availability = await this.onDeviceSpeech.getAvailability(locale, this.getEngine());
             if (!availability.hasLocaleInstalled(locale)) {
                 throw new BenchmarkException(
                     `The ${locale} language pack is not installed: install it online before the offline run`,
@@ -148,6 +150,10 @@ export class OnDeviceSpeechBenchState {
         this.locale.set(input);
     }
 
+    public setNativeFileFeed(input: boolean): void {
+        this.isNativeFileFeed.set(input);
+    }
+
     public setPacedRealTime(input: boolean): void {
         this.isPacedRealTime.set(input);
     }
@@ -170,11 +176,16 @@ export class OnDeviceSpeechBenchState {
         this.logger.error(`[OnDeviceSpeechBenchState] ${context} failed`, { message });
     }
 
+    private getEngine(): SpeechEngine {
+        return this.isDictationEngine.get() ? SpeechEngine.DictationTranscriber : SpeechEngine.SpeechTranscriber;
+    }
+
     private getOptions(): TranscriptionOptions {
         return new TranscriptionOptions(
-            this.isDictationEngine.get() ? SpeechEngine.DictationTranscriber : SpeechEngine.SpeechTranscriber,
+            this.getEngine(),
             this.isPacedRealTime.get(),
             this.isSegmentedSession.get(),
+            this.isNativeFileFeed.get(),
         );
     }
 

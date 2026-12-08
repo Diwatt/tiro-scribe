@@ -1,12 +1,13 @@
 import { NativeModuleUnavailableException } from './NativeModuleUnavailableException';
+import type { SpeechEngine } from './Value/SpeechEngine';
 import type { TranscriptionOptionsPayload } from './Value/TranscriptionOptions';
 
 /** Contract of the native on-device speech module, lazily resolved through
  * requireNativeModule. Payloads arrive unvalidated: each facade method parses
  * them against the schema of its domain class. */
 export type NativeOnDeviceSpeechModule = {
-    getAvailability(locale: string): Promise<unknown>;
-    requestLanguageAssets(locale: string): Promise<string>;
+    getAvailability(locale: string, engine: SpeechEngine): Promise<unknown>;
+    requestLanguageAssets(locale: string, engine: SpeechEngine): Promise<string>;
     startTranscription(filePath: string, locale: string, options: TranscriptionOptionsPayload): Promise<void>;
     stop(): Promise<void>;
     addListener(event: string, listener: (payload: unknown) => void): Promise<{ remove: () => void }>;
@@ -23,12 +24,12 @@ export class NativeOnDeviceSpeech {
 
     private nativeModule: NativeOnDeviceSpeechModule | null = null;
 
-    public async getAvailability(locale: string): Promise<unknown> {
-        return this.getNativeModule().then((nativeModule) => nativeModule.getAvailability(locale));
+    public async getAvailability(locale: string, engine: SpeechEngine): Promise<unknown> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.getAvailability(locale, engine));
     }
 
-    public async requestLanguageAssets(locale: string): Promise<string> {
-        return this.getNativeModule().then((nativeModule) => nativeModule.requestLanguageAssets(locale));
+    public async requestLanguageAssets(locale: string, engine: SpeechEngine): Promise<string> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.requestLanguageAssets(locale, engine));
     }
 
     public async startTranscription(
