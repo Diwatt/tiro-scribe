@@ -16,6 +16,7 @@ import { BenchmarkTab } from './BenchmarkTab';
 import { DevConsoleTab, DevConsoleTabKey } from './DevConsoleTab';
 import { E2eTab } from './E2eTab';
 import { EnrollmentTab } from './EnrollmentTab';
+import { ExportTab } from './ExportTab';
 import { IngestTab } from './IngestTab';
 
 export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.Element {
@@ -69,6 +70,8 @@ export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.
                 {activeTabKey === DevConsoleTabKey.Benchmark && <BenchmarkTab isSmokeAutorun={isSmokeAutorun} />}
 
                 {activeTabKey === DevConsoleTabKey.Ingest && <IngestTab />}
+
+                {activeTabKey === DevConsoleTabKey.Export && <ExportTab />}
             </ScrollView>
 
             <Snackbar

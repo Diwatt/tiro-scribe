@@ -3,6 +3,7 @@ export enum DevConsoleTabKey {
     Benchmark = 'benchmark',
     Ingest = 'ingest',
     E2e = 'e2e',
+    Export = 'export',
 }
 
 /** One tab of the dev console: its key, segmented-button label and header description. */
@@ -27,6 +28,11 @@ export class DevConsoleTab {
             DevConsoleTabKey.E2e,
             'E2E',
             'E2E scenarios on the real pipeline: synthetic microphone, golden segments and transcripts, faked device state',
+        ),
+        new DevConsoleTab(
+            DevConsoleTabKey.Export,
+            'Export',
+            'Encounter export: phrase map and native speech-track statements as JSON, for on-device inspection',
         ),
     ];
 
