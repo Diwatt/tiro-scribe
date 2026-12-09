@@ -235,6 +235,7 @@ Trois catégories, chacune définie par un critère vérifiable :
   - Constants, enums, interfaces, and module-level exports are ALLOWED in the same file
   - DO NOT move constants/exports to separate files unless they are themselves classes
 - **No regex for domain formats:** a data format belongs to the class that owns it (public constants: alphabet, lengths, plus `isValidCode`/`canonicalize`-style helpers); schemas and states delegate to it. Never encode domain knowledge in a regex — the duplicated alphabet/pattern silently drifts.
+- **Persisted file formats live in their store:** version constant, schema and read/write I/O stay in the class that owns the file, like `DatabaseKeyfileStore` — never a separate `Value/` class for the file envelope.
 - **No "Utils" / Standalone Functions:** Logic belongs to a class (Service or Entity)
 - **Service Naming:** Use capability names (e.g. `VoiceCalibration`), NEVER append `*Service`
 - **No pattern-speak in class names:** never suffix a class with a catch-all label (`Manager`, `Handler`, `Processor`, `Helper`, `Gateway`, `Gate`) — name what it does (e.g. `AutoStartDecision`, not `AutoStartGate`). A real action stays (`Resolver`, `Loader`, `Reader`). See « Rôles et noms »
@@ -361,6 +362,7 @@ All runtime singleton instances live in `src/Core/Container.ts`, registered as c
 - **No `export const` singletons:** Never export a singleton as a module-level `const`. Use Container
 - **Constants live on their owning class** as `public static readonly` members (`AudioSegment.SAMPLES_PER_MS`) — not in domain files as free `CONSTANT_CASE`, and never on `Container`
 - **Constructor injection preferred:** For testability, classes should receive dependencies via constructor params
+- **No `Container.get` in a parameter default:** every constructor dependency is required and the class's own `Container.register` supplies it; a default module facade stays allowed when documented with `// SAFETY:`
 - **No lifecycle methods on Container:** It stays a passive holder — only `register`, `get`, `factory`, `renew`; no `init()`/`dispose()`. Registrations live in the classes' own files
 - **Property naming:** camelCase, no prefixes. `logger` not `appLogger`
 
