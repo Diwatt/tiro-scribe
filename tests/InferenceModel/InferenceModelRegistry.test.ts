@@ -44,13 +44,11 @@ describe('InferenceModelRegistry', () => {
     const mockDownloader = {
         ensureDownloaded: jest.fn(),
         getArtifact: jest.fn(),
-        isModelDownloaded: jest.fn(),
-        getConfig: jest.fn(),
-        getTotalSize: jest.fn(),
-        download: jest.fn(),
-        getLocalPath: jest.fn(),
-        isBundleCorrupted: jest.fn(async (): Promise<boolean> => false),
-        reinstall: jest.fn(async (): Promise<void> => {}),
+        repairIfCorrupted: jest.fn(async (): Promise<boolean> => false),
+    };
+    const mockResolver = {
+        isInstalled: jest.fn(async (): Promise<boolean> => true),
+        resolve: jest.fn(),
     };
 
     const mockProgram = (): ExecuTorchProgram =>
@@ -70,7 +68,7 @@ describe('InferenceModelRegistry', () => {
         // here are opaque '{}' payloads, the builders are stubbed to the identity
         jest.spyOn(WhisperTokenDecoder, 'fromAssets').mockReturnValue({} as never);
         jest.spyOn(WhisperModelSettings, 'fromAssets').mockReturnValue({} as never);
-        runtime = new InferenceModelRegistry(mockLogger as never, mockDownloader as never);
+        runtime = new InferenceModelRegistry(mockLogger as never, mockDownloader as never, mockResolver as never);
     });
 
     describe('load', () => {
@@ -201,8 +199,7 @@ describe('InferenceModelRegistry', () => {
         });
 
         it('initializes the whisper engine from the catalogue', async () => {
-            mockDownloader.isModelDownloaded.mockResolvedValue(true);
-            mockDownloader.getConfig.mockResolvedValue({
+            mockResolver.resolve.mockResolvedValue({
                 capability: 'asr',
                 id: 'asr-whisper-large-v3-turbo-int8',
                 version: '8da8w-v2',

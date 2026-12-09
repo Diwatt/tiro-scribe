@@ -66,6 +66,23 @@ describe('DownloadNetworkAuthorizer', () => {
     });
 });
 
+describe('assertOnline', () => {
+    it('accepts a metered connection: the catalogue fetch only needs a link', async () => {
+        await expect(makeAuthorizer(makeReader(ConnectionKind.Cellular)).assertOnline()).resolves.toBeUndefined();
+    });
+
+    it('accepts an unmetered connection', async () => {
+        await expect(makeAuthorizer(makeReader(ConnectionKind.Unmetered)).assertOnline()).resolves.toBeUndefined();
+    });
+
+    it('refuses with the Offline refusal when the device has no connection', async () => {
+        const refusal = makeAuthorizer(makeReader(ConnectionKind.Offline)).assertOnline();
+
+        await expect(refusal).rejects.toBeInstanceOf(ModelDownloadBlockedException);
+        await expect(refusal).rejects.toMatchObject({ refusal: DownloadNetworkRefusal.Offline });
+    });
+});
+
 describe('onDownloadAllowed', () => {
     it('fires at once when the policy already allows downloads', async () => {
         const reader = makeReader(ConnectionKind.Unmetered);
