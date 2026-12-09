@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.speech.RecognizerIntent
+import expo.modules.ondevicespeech.Platform.Value.WavPcmFormat
 import expo.modules.ondevicespeech.Value.TranscriptionOptions
 
 /** Builds the recognizer intents: the base request (locale, free form, offline)

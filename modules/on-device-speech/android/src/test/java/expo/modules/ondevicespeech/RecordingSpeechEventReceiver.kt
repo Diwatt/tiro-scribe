@@ -4,7 +4,7 @@ import expo.modules.ondevicespeech.Value.SpeechErrorCode
 import expo.modules.ondevicespeech.Value.SpeechStatement
 
 /** Records every event the emitter sends, for the unit tests. */
-internal class RecordingSpeechEventHandler : SpeechEventHandler {
+internal class RecordingSpeechEventReceiver : SpeechEventReceiver {
   internal val codes = mutableListOf<SpeechErrorCode>()
   internal val hypotheses = mutableListOf<String>()
   internal val messages = mutableListOf<String>()

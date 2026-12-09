@@ -9,6 +9,9 @@ export type NativeOnDeviceSpeechModule = {
     getAvailability(locale: string, engine: SpeechEngine): Promise<unknown>;
     requestLanguageAssets(locale: string, engine: SpeechEngine): Promise<string>;
     startTranscription(filePath: string, locale: string, options: TranscriptionOptionsPayload): Promise<void>;
+    startStream(locale: string, options: TranscriptionOptionsPayload): Promise<void>;
+    pushPcm(data: Uint8Array): Promise<void>;
+    finishStream(): Promise<void>;
     stop(): Promise<void>;
     addListener(event: string, listener: (payload: unknown) => void): Promise<{ remove: () => void }>;
 };
@@ -38,6 +41,18 @@ export class NativeOnDeviceSpeech {
         options: TranscriptionOptionsPayload,
     ): Promise<void> {
         return this.getNativeModule().then((nativeModule) => nativeModule.startTranscription(filePath, locale, options));
+    }
+
+    public async startStream(locale: string, options: TranscriptionOptionsPayload): Promise<void> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.startStream(locale, options));
+    }
+
+    public async pushPcm(data: Uint8Array): Promise<void> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.pushPcm(data));
+    }
+
+    public async finishStream(): Promise<void> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.finishStream());
     }
 
     public async stop(): Promise<void> {

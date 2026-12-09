@@ -12,7 +12,7 @@ internal final class SpeechPcmWriter {
 
   /** Reads at most one chunk, bounded on what the file still holds: asking
    * for frames past its length raises kAudioFileEndOfFileError. */
-  internal func readChunkOf(file: AVAudioFile, at readFramePosition: AVAudioFramePosition) throws -> AVAudioPCMBuffer? {
+  internal func readChunk(file: AVAudioFile, at readFramePosition: AVAudioFramePosition) throws -> AVAudioPCMBuffer? {
     guard let chunk = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: Self.chunkFrames) else {
       throw SpeechException(message: "The audio file could not be read", code: .unsupportedFile)
     }
@@ -46,7 +46,7 @@ internal final class SpeechPcmWriter {
     writeTask = nil
   }
 
-  private func convertChunkOf(
+  private func convertChunk(
     _ chunk: AVAudioPCMBuffer,
     with converter: AVAudioConverter,
     into format: AVAudioFormat,
@@ -82,7 +82,7 @@ internal final class SpeechPcmWriter {
 
   /** @throws {SpeechException} UNSUPPORTED_DEVICE when the file and the
    * analyzer share no conversion path. */
-  private func createConverterOf(file: AVAudioFile, intoFormat format: AVAudioFormat) throws -> AVAudioConverter {
+  private func getConverterOf(file: AVAudioFile, intoFormat format: AVAudioFormat) throws -> AVAudioConverter {
     guard let converter = AVAudioConverter(from: file.processingFormat, to: format) else {
       throw SpeechException(message: "The on-device engine exposes no compatible audio format", code: .unsupportedDevice)
     }
@@ -96,16 +96,16 @@ internal final class SpeechPcmWriter {
     target: AsyncStream<AnalyzerInput>.Continuation
   ) throws {
     defer { target.finish() }
-    let converter = try createConverterOf(file: file, intoFormat: format)
+    let converter = try getConverterOf(file: file, intoFormat: format)
     let conversionRatio = format.sampleRate / file.processingFormat.sampleRate
     let nbTotalFrames = file.length
     var readFramePosition: AVAudioFramePosition = 0
     while readFramePosition < nbTotalFrames {
-      guard let chunk = try readChunkOf(file: file, at: readFramePosition) else {
+      guard let chunk = try readChunk(file: file, at: readFramePosition) else {
         return
       }
       readFramePosition += AVAudioFramePosition(chunk.frameLength)
-      guard let converted = try convertChunkOf(chunk, with: converter, into: format, conversionRatio: conversionRatio) else {
+      guard let converted = try convertChunk(chunk, with: converter, into: format, conversionRatio: conversionRatio) else {
         continue
       }
       target.yield(AnalyzerInput(buffer: converted))

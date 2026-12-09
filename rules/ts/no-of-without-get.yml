@@ -5,6 +5,7 @@ message: "A method ending in Of reads get{Item}Of (getCosineOf), never {item}Of 
 files:
   - "src/**"
   - "app/**"
+  - "modules/*/src/**"
 ignores:
   - "src/Api/generated/**"
 rule:

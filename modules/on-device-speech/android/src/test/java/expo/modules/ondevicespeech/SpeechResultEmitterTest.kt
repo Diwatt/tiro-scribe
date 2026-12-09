@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 internal class SpeechResultEmitterTest {
-  private val handler = RecordingSpeechEventHandler()
+  private val handler = RecordingSpeechEventReceiver()
   private val emitter = SpeechResultEmitter(handler)
 
   @Test

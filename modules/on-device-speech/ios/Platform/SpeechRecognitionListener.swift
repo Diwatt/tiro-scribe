@@ -7,16 +7,16 @@ import Speech
 @available(iOS 26, *)
 internal final class SpeechRecognitionListener: @unchecked Sendable {
   private let emitter: SpeechResultEmitter
-  private let eventHandler: SpeechEventHandler
-  private let extractor: WordExtractor
+  private let eventHandler: SpeechEventReceiver
+  private let extractor: RecognitionResultReader
   private let onFinished: @Sendable () -> Void
   private var resultsTask: Task<Void, Never>?
 
   internal init(
     emitter: SpeechResultEmitter,
-    eventHandler: SpeechEventHandler,
+    eventHandler: SpeechEventReceiver,
     onFinished: @escaping @Sendable () -> Void,
-    extractor: WordExtractor = WordExtractor()
+    extractor: RecognitionResultReader = RecognitionResultReader()
   ) {
     self.emitter = emitter
     self.eventHandler = eventHandler
@@ -33,8 +33,8 @@ internal final class SpeechRecognitionListener: @unchecked Sendable {
             emitter.emitStatement(
               text: String(attributed.characters),
               words: extractor.getWordsOf(attributed),
-              fallbackStartMs: WordExtractor.getMillisecondsOf(result.range.start),
-              fallbackEndMs: WordExtractor.getMillisecondsOf(result.range.end)
+              fallbackStartMs: RecognitionResultReader.getMillisecondsOf(result.range.start),
+              fallbackEndMs: RecognitionResultReader.getMillisecondsOf(result.range.end)
             )
           } else {
             emitter.emitHypothesis(text: String(attributed.characters))

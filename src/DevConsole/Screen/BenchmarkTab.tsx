@@ -2,6 +2,7 @@ import { observer } from '@legendapp/state/react';
 import React from 'react';
 import { Container } from '@/Core/Container';
 import { OnDeviceSpeechBenchState } from '../State/OnDeviceSpeechBenchState';
+import { OnDeviceSpeechStreamBenchState } from '../State/OnDeviceSpeechStreamBenchState';
 import { SpeakerCalibrationState } from '../State/SpeakerCalibrationState';
 import { SpectrogramParityState } from '../State/SpectrogramParityState';
 import { SyntheticMicrophoneState } from '../State/SyntheticMicrophoneState';
@@ -10,6 +11,7 @@ import { VadPitchSmokeState } from '../State/VadPitchSmokeState';
 import { WhisperFreeDecodeState } from '../State/WhisperFreeDecodeState';
 import { WhisperTeacherForcingState } from '../State/WhisperTeacherForcingState';
 import { OnDeviceSpeechBenchCard } from './OnDeviceSpeechBenchCard';
+import { OnDeviceSpeechStreamCard } from './OnDeviceSpeechStreamCard';
 import { SpeakerCalibrationCard } from './SpeakerCalibrationCard';
 import { SpectrogramParityCard } from './SpectrogramParityCard';
 import { SyntheticMicrophoneCard } from './SyntheticMicrophoneCard';
@@ -30,6 +32,7 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
     const twoVoiceDiarization = Container.get(TwoVoiceDiarizationState);
     const syntheticMicrophone = Container.get(SyntheticMicrophoneState);
     const onDeviceSpeech = Container.get(OnDeviceSpeechBenchState);
+    const onDeviceSpeechStream = Container.get(OnDeviceSpeechStreamBenchState);
     const speakerCalibration = Container.get(SpeakerCalibrationState);
     const spectrogramParity = Container.get(SpectrogramParityState);
 
@@ -100,6 +103,21 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
                 }}
                 onStop={() => {
                     onDeviceSpeech.stop().catch(() => undefined);
+                }}
+            />
+
+            <OnDeviceSpeechStreamCard
+                isRunning={onDeviceSpeechStream.isRunning.get()}
+                report={onDeviceSpeechStream.report.get()}
+                error={onDeviceSpeechStream.error.get()}
+                onRunContinuous={() => {
+                    onDeviceSpeechStream.runContinuous().catch(() => undefined);
+                }}
+                onRunWithGaps={() => {
+                    onDeviceSpeechStream.runWithGaps().catch(() => undefined);
+                }}
+                onStop={() => {
+                    onDeviceSpeechStream.stop().catch(() => undefined);
                 }}
             />
 

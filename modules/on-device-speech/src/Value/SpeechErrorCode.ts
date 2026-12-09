@@ -5,6 +5,7 @@ export enum SpeechErrorCode {
     FeedFailed = 'FEED_FAILED',
     ResultsFailed = 'RESULTS_FAILED',
     SessionBusy = 'SESSION_BUSY',
+    SessionNotRunning = 'SESSION_NOT_RUNNING',
     UnsupportedDevice = 'UNSUPPORTED_DEVICE',
     UnsupportedFile = 'UNSUPPORTED_FILE',
 }

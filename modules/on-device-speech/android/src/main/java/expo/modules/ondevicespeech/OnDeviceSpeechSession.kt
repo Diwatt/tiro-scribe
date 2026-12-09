@@ -8,7 +8,7 @@ import expo.modules.ondevicespeech.Value.TranscriptionOptions
  * all converge to one onEnd - and knows the engine only through its contract. */
 internal class OnDeviceSpeechSession(
   private val engine: SpeechTranscriptionEngine,
-  private val eventHandler: SpeechEventHandler,
+  private val eventHandler: SpeechEventReceiver,
 ) {
   private var hasEnded = false
 
@@ -22,6 +22,19 @@ internal class OnDeviceSpeechSession(
   internal fun stop() {
     engine.stop()
     finish()
+  }
+
+  internal suspend fun startStream(locale: String, options: TranscriptionOptions) {
+    hasEnded = false
+    engine.startStream(locale, options, eventHandler, ::finish)
+  }
+
+  internal fun pushPcm(bytes: ByteArray) {
+    engine.pushPcm(bytes)
+  }
+
+  internal fun finishStream() {
+    engine.finishStream()
   }
 
   private fun finish() {
