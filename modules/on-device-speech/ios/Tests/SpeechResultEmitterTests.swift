@@ -3,7 +3,7 @@ import XCTest
 @testable import OnDeviceSpeech
 
 internal final class SpeechResultEmitterTests: XCTestCase {
-  private let handler = RecordingSpeechEventHandler()
+  private let handler = RecordingSpeechEventReceiver()
   private lazy var emitter = SpeechResultEmitter(eventHandler: handler)
 
   internal func testDoesNotEmitAnEmptyHypothesis() {

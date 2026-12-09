@@ -3,7 +3,7 @@ import Foundation
 @testable import OnDeviceSpeech
 
 /** Records every event the emitter sends, for the unit tests. */
-internal final class RecordingSpeechEventHandler: SpeechEventHandler, @unchecked Sendable {
+internal final class RecordingSpeechEventReceiver: SpeechEventReceiver, @unchecked Sendable {
   internal var codes: [SpeechErrorCode] = []
   internal var hypotheses: [String] = []
   internal var messages: [String] = []

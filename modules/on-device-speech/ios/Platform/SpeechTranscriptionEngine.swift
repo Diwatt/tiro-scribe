@@ -10,13 +10,14 @@ import Speech
 @available(iOS 26, *)
 internal final class SpeechTranscriptionEngine: @unchecked Sendable {
   private var analyzerInput: SpeechAnalyzerInput?
-  private var eventHandler: SpeechEventHandler?
+  private var eventHandler: SpeechEventReceiver?
   private var fileInput: SpeechFileInput?
   private var hasEnded = false
   private var hasStarted = false
   private var listener: SpeechRecognitionListener?
   private var onFinished: (@Sendable () -> Void)?
   private var pcmWriter: SpeechPcmWriter?
+  private var streamWriter: SpeechStreamWriter?
   private let reservation = SpeechLocaleReservation()
 
   internal var isRunning: Bool {
@@ -29,7 +30,7 @@ internal final class SpeechTranscriptionEngine: @unchecked Sendable {
     filePath: String,
     locale: String,
     options: TranscriptionOptions,
-    eventHandler: SpeechEventHandler,
+    eventHandler: SpeechEventReceiver,
     onFinished: @escaping @Sendable () -> Void
   ) async throws {
     self.eventHandler = eventHandler
@@ -42,7 +43,7 @@ internal final class SpeechTranscriptionEngine: @unchecked Sendable {
     self.hasStarted = true
     self.hasEnded = false
     do {
-      try await startOf(file: getAudioFileOf(filePath), locale: locale, options: options)
+      try await startRun(file: getAudioFileOf(filePath), locale: locale, options: options)
     } catch {
       self.hasEnded = true
       throw error
@@ -53,6 +54,45 @@ internal final class SpeechTranscriptionEngine: @unchecked Sendable {
    * reservation is released and onFinished fires once. */
   internal func stop() {
     finish()
+  }
+
+  /** Opens a streaming run: the analyzer input and its event listener are in
+   * place, the caller feeds the PCM through pushPcm. */
+  internal func startStream(
+    locale: String,
+    options: TranscriptionOptions,
+    eventHandler: SpeechEventReceiver,
+    onFinished: @escaping @Sendable () -> Void
+  ) async throws {
+    self.eventHandler = eventHandler
+    self.listener = SpeechRecognitionListener(
+      emitter: SpeechResultEmitter(eventHandler: eventHandler),
+      eventHandler: eventHandler,
+      onFinished: { [weak self] in self?.finish() }
+    )
+    self.onFinished = onFinished
+    self.hasStarted = true
+    self.hasEnded = false
+    do {
+      try await startStreamRun(locale: locale, options: options)
+    } catch {
+      self.hasEnded = true
+      throw error
+    }
+  }
+
+  /** @throws {SpeechException} FEED_FAILED when no stream run is open. */
+  internal func pushPcm(_ bytes: Data) throws {
+    guard let writer = streamWriter else {
+      throw SpeechException(message: "No speech stream is running", code: .feedFailed)
+    }
+    try writer.push(bytes)
+  }
+
+  /** Closes the stream input: the analyzer finalizes and the end event follows. */
+  internal func finishStream() {
+    streamWriter?.finish()
+    streamWriter = nil
   }
 
   private func finish() {
@@ -66,6 +106,8 @@ internal final class SpeechTranscriptionEngine: @unchecked Sendable {
     fileInput = nil
     pcmWriter?.stop()
     pcmWriter = nil
+    streamWriter?.finish()
+    streamWriter = nil
     listener?.stop()
     listener = nil
     reservation.release()
@@ -80,7 +122,7 @@ internal final class SpeechTranscriptionEngine: @unchecked Sendable {
     return audioFile
   }
 
-  private func startFeedOf(file: AVAudioFile, into input: SpeechAnalyzerInput) {
+  private func startFeed(file: AVAudioFile, into input: SpeechAnalyzerInput) {
     let createdWriter = SpeechPcmWriter()
     pcmWriter = createdWriter
     createdWriter.start(file: file, format: input.format, target: input.target, onFailed: { [weak self] error in
@@ -98,7 +140,7 @@ internal final class SpeechTranscriptionEngine: @unchecked Sendable {
     })
   }
 
-  private func startOf(file: AVAudioFile, locale: String, options: TranscriptionOptions) async throws {
+  private func startRun(file: AVAudioFile, locale: String, options: TranscriptionOptions) async throws {
     let localeObject = Locale(identifier: locale)
     switch options.engine {
     case .dictationTranscriber:
@@ -107,6 +149,33 @@ internal final class SpeechTranscriptionEngine: @unchecked Sendable {
       try await startSessionOf(SpeechTranscriber(benchLocale: localeObject), file: file, options: options)
     }
     await reservation.reserve(locale: localeObject)
+  }
+
+  private func startStreamRun(locale: String, options: TranscriptionOptions) async throws {
+    let localeObject = Locale(identifier: locale)
+    switch options.engine {
+    case .dictationTranscriber:
+      try await startStreamSession(DictationTranscriber(benchLocale: localeObject))
+    case .speechTranscriber:
+      try await startStreamSession(SpeechTranscriber(benchLocale: localeObject))
+    }
+    await reservation.reserve(locale: localeObject)
+  }
+
+  private func startStreamSession<Module: SpeechModule>(_ module: Module) async throws
+  where Module.Result: SpeechTextResult {
+    let status = await AssetInventory.status(forModules: [module])
+    guard status == .installed else {
+      throw SpeechException(message: "The language pack is not installed: run the asset request before the offline run", code: .assetNotInstalled)
+    }
+    listener?.start(module: module)
+    let input = try await SpeechAnalyzerInput.of(module: module)
+    analyzerInput = input
+    input.start(onFailed: { [weak self] error in
+      self?.eventHandler?.onError(code: .engineFailed, message: error.localizedDescription)
+      self?.finish()
+    })
+    streamWriter = try SpeechStreamWriter.of(format: input.format, target: input.target)
   }
 
   private func startSessionOf<Module: SpeechModule>(_ module: Module, file: AVAudioFile, options: TranscriptionOptions) async throws
@@ -126,6 +195,6 @@ internal final class SpeechTranscriptionEngine: @unchecked Sendable {
       self?.eventHandler?.onError(code: .engineFailed, message: error.localizedDescription)
       self?.finish()
     })
-    startFeedOf(file: file, into: input)
+    startFeed(file: file, into: input)
   }
 }

@@ -6,7 +6,7 @@ import Speech
  * text: every run carrying an audio time range becomes one word on the
  * recording timeline. */
 @available(iOS 26, *)
-internal struct WordExtractor {
+internal struct RecognitionResultReader {
   internal static func getMillisecondsOf(_ time: CMTime) -> Int {
     guard time.isNumeric else {
       return 0
@@ -24,8 +24,8 @@ internal struct WordExtractor {
       words.append(
         SpeechWord(
           text: String(text[run.range].characters),
-          startMs: WordExtractor.getMillisecondsOf(timeRange.start),
-          endMs: WordExtractor.getMillisecondsOf(timeRange.end),
+          startMs: RecognitionResultReader.getMillisecondsOf(timeRange.start),
+          endMs: RecognitionResultReader.getMillisecondsOf(timeRange.end),
           confidence: run.transcriptionConfidence ?? 0
         )
       )

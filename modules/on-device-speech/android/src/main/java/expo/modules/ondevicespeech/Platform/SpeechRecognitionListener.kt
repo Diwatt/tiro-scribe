@@ -4,7 +4,7 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.SpeechRecognizer
 import android.util.Log
-import expo.modules.ondevicespeech.SpeechEventHandler
+import expo.modules.ondevicespeech.SpeechEventReceiver
 import expo.modules.ondevicespeech.SpeechResultEmitter
 import expo.modules.ondevicespeech.Value.SpeechErrorCode
 
@@ -13,10 +13,10 @@ import expo.modules.ondevicespeech.Value.SpeechErrorCode
  * audio is over or the recognizer fails. */
 internal class SpeechRecognitionListener(
   private val emitter: SpeechResultEmitter,
-  private val eventHandler: SpeechEventHandler,
+  private val eventHandler: SpeechEventReceiver,
   private val hasAudioEnded: () -> Boolean,
   private val onFinished: () -> Unit,
-  private val parser: RecognitionResultsParser = RecognitionResultsParser(),
+  private val parser: RecognitionResultReader = RecognitionResultReader(),
 ) : RecognitionListener {
   override fun onReadyForSpeech(params: Bundle?) {
     Log.d(TAG, "onReadyForSpeech")
@@ -45,7 +45,7 @@ internal class SpeechRecognitionListener(
 
   override fun onResults(results: Bundle?) {
     if (results != null) {
-      emitStatementOf(results)
+      emitStatement(results)
     }
     if (hasAudioEnded()) {
       onFinished()
@@ -57,7 +57,7 @@ internal class SpeechRecognitionListener(
   }
 
   override fun onSegmentResults(segmentResults: Bundle) {
-    emitStatementOf(segmentResults)
+    emitStatement(segmentResults)
   }
 
   override fun onEndOfSegmentedSession() {
@@ -72,7 +72,7 @@ internal class SpeechRecognitionListener(
     // language detection is pinned by EXTRA_LANGUAGE
   }
 
-  private fun emitStatementOf(result: Bundle) {
+  private fun emitStatement(result: Bundle) {
     Log.d(TAG, "results keys=${parser.getKeyTypesOf(result)}")
     emitter.emitStatement(parser.getTextOf(result), parser.getWordsOf(result), 0, 0)
   }

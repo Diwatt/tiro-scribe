@@ -14,7 +14,7 @@ internal struct SpeechAssetInventory {
     let localeObject = Locale(identifier: locale)
     let module = moduleOf(locale: localeObject, engine: engine)
     let status = await AssetInventory.status(forModules: [module])
-    let isAvailable = await isAvailableOf(engine: engine, locale: localeObject)
+    let isAvailable = await isAvailable(engine: engine, locale: localeObject)
     let supportedLocales = await getSupportedLocalesOf(engine: engine)
 
     return getAvailabilityOf(
@@ -79,7 +79,7 @@ internal struct SpeechAssetInventory {
   /** SpeechTranscriber exposes a device-level `isAvailable`; DictationTranscriber
    * only answers through its supported locales, so the locale check is the
    * common floor for both. */
-  private func isAvailableOf(engine: SpeechEngine, locale: Locale) async -> Bool {
+  private func isAvailable(engine: SpeechEngine, locale: Locale) async -> Bool {
     switch engine {
     case .dictationTranscriber:
       return await DictationTranscriber.supportedLocale(equivalentTo: locale) != nil

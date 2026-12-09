@@ -4,11 +4,11 @@ import Foundation
  * hypothesis text and the finalized statement with its normalized words. The
  * platform keeps only the extraction of the text and the words. */
 internal final class SpeechResultEmitter {
-  private let eventHandler: SpeechEventHandler
+  private let eventHandler: SpeechEventReceiver
   private let normalizer: SpeechWordNormalizer
 
   internal init(
-    eventHandler: SpeechEventHandler,
+    eventHandler: SpeechEventReceiver,
     normalizer: SpeechWordNormalizer = SpeechWordNormalizer()
   ) {
     self.eventHandler = eventHandler

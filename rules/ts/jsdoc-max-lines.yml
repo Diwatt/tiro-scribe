@@ -5,6 +5,7 @@ message: "Comment too long: five lines at most (two above a member). The specifi
 files:
   - "src/**"
   - "app/**"
+  - "modules/*/src/**"
 ignores:
   - "src/Api/generated/**"
 rule:

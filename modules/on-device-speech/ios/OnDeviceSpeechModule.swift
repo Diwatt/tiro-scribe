@@ -1,12 +1,10 @@
 import ExpoModulesCore
 
 /**
- * Expo module exposing the iOS 26 on-device speech transcriber for the offline
- * STT bench (docs/LIVE_PIPELINE.md § 5).
- *
- * ISOMORPHIC: the module, the session, the event relay, the normalizer and the
- * models are the line-for-line Android twins; only SpeechTranscriptionEngine
- * and SpeechAssetInventory adapt the platform API.
+ * Expo module exposing the iOS 26 on-device speech transcriber (docs/LIVE_PIPELINE.md
+ * § 5). The module, the session, the event relay, the normalizer and the models are
+ * the Android twins; each platform adds the adapters its API needs (analyzer stream,
+ * module preset).
  */
 @available(iOS 26, *)
 public class OnDeviceSpeechModule: Module {
@@ -45,6 +43,23 @@ public class OnDeviceSpeechModule: Module {
 
     AsyncFunction("stop") {
       self.session?.stop()
+    }
+
+    AsyncFunction("startStream") { (locale: String, options: [String: Any]) in
+      if let running = self.session, running.isRunning {
+        throw SpeechException(message: "A transcription session is already running", code: .sessionBusy)
+      }
+      let created = OnDeviceSpeechSession(engine: SpeechTranscriptionEngine(), eventHandler: self.makePublisher())
+      self.session = created
+      try await created.startStream(locale: locale, options: TranscriptionOptions.of(payload: options))
+    }
+
+    AsyncFunction("pushPcm") { (data: Data) in
+      try self.session?.pushPcm(data)
+    }
+
+    AsyncFunction("finishStream") {
+      self.session?.finishStream()
     }
   }
 

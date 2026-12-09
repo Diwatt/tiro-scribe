@@ -11,11 +11,11 @@ internal class SpeechAudioPipe private constructor(
   internal val writeSide: ParcelFileDescriptor,
 ) {
   internal fun close() {
-    closeOf(readSide)
-    closeOf(writeSide)
+    close(readSide)
+    close(writeSide)
   }
 
-  private fun closeOf(parcel: ParcelFileDescriptor) {
+  private fun close(parcel: ParcelFileDescriptor) {
     try {
       parcel.close()
     } catch (error: Throwable) {

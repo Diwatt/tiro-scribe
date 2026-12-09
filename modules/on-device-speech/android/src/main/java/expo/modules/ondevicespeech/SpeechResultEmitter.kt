@@ -7,7 +7,7 @@ import expo.modules.ondevicespeech.Value.SpeechWord
  * hypothesis text and the finalized statement with its normalized words. The
  * platform keeps only the extraction of the text and the words. */
 internal class SpeechResultEmitter(
-  private val eventHandler: SpeechEventHandler,
+  private val eventHandler: SpeechEventReceiver,
   private val normalizer: SpeechWordNormalizer = SpeechWordNormalizer(),
 ) {
   internal fun emitHypothesis(text: String) {

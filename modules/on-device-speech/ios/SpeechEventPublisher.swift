@@ -2,7 +2,7 @@ import Foundation
 
 /** Publishes the session callbacks on the Expo event stream: the module hands
  * over its emitter, the session only sees the handler contract. */
-internal final class SpeechEventPublisher: SpeechEventHandler, @unchecked Sendable {
+internal final class SpeechEventPublisher: SpeechEventReceiver, @unchecked Sendable {
   internal static let END_EVENT = "onEnd"
   internal static let ERROR_EVENT = "onError"
   internal static let PARTIAL_EVENT = "onPartial"

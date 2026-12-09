@@ -1,6 +1,6 @@
 package expo.modules.ondevicespeech
 
-import expo.modules.ondevicespeech.Platform.WavPcmFormat
+import expo.modules.ondevicespeech.Platform.Value.WavPcmFormat
 import expo.modules.ondevicespeech.Value.SpeechErrorCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows

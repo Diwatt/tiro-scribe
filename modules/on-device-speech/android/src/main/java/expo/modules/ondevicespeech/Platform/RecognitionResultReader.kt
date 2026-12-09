@@ -9,7 +9,7 @@ import expo.modules.ondevicespeech.Value.SpeechWord
  * module statements: the text, and every word part the engine attached,
  * whatever bundle key carries it (the exact key is confirmed empirically on
  * device - see getKeyTypesOf). */
-internal class RecognitionResultsParser {
+internal class RecognitionResultReader {
   /** The key set with each value's runtime type: the empirical probe that
    * tells which key carries the RecognitionPart list on the FR pack. */
   internal fun getKeyTypesOf(result: Bundle): Map<String, String> =
