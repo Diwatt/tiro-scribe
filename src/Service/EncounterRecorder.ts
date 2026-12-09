@@ -5,9 +5,13 @@ import { Container } from '@/Core/Container';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import type { Therapist } from '@/Entity/Therapist';
-import { NoActiveRecordingException, NoActiveTherapistException, RecordingFilePathNotAvailableException } from '@/Exception';
+import {
+    NoActiveRecordingException,
+    NoActiveTherapistException,
+    RecordingFilePathNotAvailableException,
+} from '@/Exception';
 import { RecordingPermissionException } from '@/Exception/RecordingPermissionException';
-import { LiveVadPass, PipelineLifecycle, ActiveRecordingTracker } from '@/Pipeline';
+import { ActiveRecordingTracker, LivePcmPump, PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
 
@@ -35,7 +39,7 @@ export class EncounterRecorder {
         private readonly secureRecorderFactory: SecureRecorderFactory,
         private readonly recordingStatus: ActiveRecordingTracker,
         private readonly pipeline: PipelineLifecycle,
-        private readonly liveVadPass: LiveVadPass,
+        private readonly livePcmPump: LivePcmPump,
         private readonly logger: AppLogger,
     ) {}
 
@@ -61,7 +65,7 @@ export class EncounterRecorder {
             await recorder.initialize();
             // Prepared before the capture opens: the very first capture sample
             // lands in the live absorber. A failure falls back silently.
-            await this.liveVadPass.prepare();
+            await this.livePcmPump.prepare();
             await recorder.start();
 
             const filePath = recorder.filePath;
@@ -74,7 +78,7 @@ export class EncounterRecorder {
             // Persist encounter once with all initial data
             await this.encounterRepository.persist(encounter);
 
-            await this.liveVadPass.startFor(encounter);
+            await this.livePcmPump.startFor(encounter);
 
             this.logger.debug('Recording started and encounter persisted', {
                 sessionId,
@@ -156,7 +160,7 @@ export class EncounterRecorder {
         // lots through, flushes the open phrase and lands the final cursor
         // BEFORE the queue is built, so a clean recording leaves no vad job to
         // run.
-        await this.liveVadPass.finish();
+        await this.livePcmPump.finish();
 
         const encounter = this.getEncounter();
         await this.encounterRepository.updateStatus(encounter, EncounterStatus.ToProcess, measuredDurationMs);
@@ -170,7 +174,7 @@ export class EncounterRecorder {
     public cleanup(): void {
         this.logger.debug('Cleaning up');
         this.disposeRecorder();
-        void this.liveVadPass.finish();
+        void this.livePcmPump.finish();
         this.recordingStatus.markRecordingStopped();
         this.encounter = null;
         this.therapist = null;
@@ -243,7 +247,7 @@ Container.register(
             (sessionId: string) => new SecureRecorderModule(sessionId),
             Container.get(ActiveRecordingTracker),
             Container.get(PipelineLifecycle),
-            Container.get(LiveVadPass),
+            Container.get(LivePcmPump),
             Container.get(AppLogger),
         ),
 );
