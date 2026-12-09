@@ -1,8 +1,10 @@
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
-import { ModelDownloadProgress } from './ModelDownloadProgress';
+import { ConfigProvider } from './ConfigProvider';
 import { Downloader } from './Downloader';
+import { ModelConfigResolver } from './ModelConfigResolver';
 import type { ModelDownload } from './ModelDownload';
+import { ModelDownloadProgress } from './ModelDownloadProgress';
 
 /**
  * Installer - Handles inference model download orchestration.
@@ -13,6 +15,8 @@ export class Installer {
     public constructor(
         private readonly localization: Localization,
         private readonly modelDownloader: Downloader,
+        private readonly configResolver: ModelConfigResolver,
+        private readonly configProvider: ConfigProvider,
     ) {}
 
     /**
@@ -22,8 +26,8 @@ export class Installer {
         try {
             const appLanguage = this.localization.getLocale();
             for (const capability of Installer.CAPABILITIES) {
-                const isModelDownloaded = await this.modelDownloader.isModelDownloaded(capability, appLanguage);
-                if (!isModelDownloaded) {
+                const isModelInstalled = await this.configResolver.isInstalled(capability, appLanguage);
+                if (!isModelInstalled) {
                     return false;
                 }
             }
@@ -40,7 +44,7 @@ export class Installer {
     public async getTotalDownloadSizeMB(): Promise<number> {
         try {
             const appLanguage = this.localization.getLocale();
-            const sizeBytes = await this.modelDownloader.getTotalSize(appLanguage);
+            const sizeBytes = await this.configProvider.getTotalSize(appLanguage);
 
             return sizeBytes / (1024 * 1024);
         } catch {
@@ -68,5 +72,10 @@ export class Installer {
 }
 
 Container.register(Installer, () => {
-    return new Installer(Container.get(Localization), Container.get(Downloader));
+    return new Installer(
+        Container.get(Localization),
+        Container.get(Downloader),
+        Container.get(ModelConfigResolver),
+        Container.get(ConfigProvider),
+    );
 });

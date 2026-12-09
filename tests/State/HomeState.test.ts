@@ -17,7 +17,9 @@ import { ModelDownloadProgress } from '@/InferenceModel/Installation/ModelDownlo
 import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Installer } from '@/InferenceModel/Installation/Installer';
+import type { ConfigProvider } from '@/InferenceModel/Installation/ConfigProvider';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
+import type { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigResolver';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { ConnectionKind, type NetworkStateReader } from '@/InferenceModel/Installation/NetworkStateReader';
 import { PipelineLifecycle } from '@/Pipeline';
@@ -66,20 +68,23 @@ describe('HomeState', () => {
     /** The real authorizer decides; the stubbed installer's downloader delegates to
      * it, so the tests exercise the one decision and the home's reaction. */
     const makeInstaller = (): Installer =>
-        new Installer(new Localization(), {
-            isModelDownloaded: jest.fn(async () => false),
-            getTotalSize: jest.fn(async () => 900 * 1024 * 1024),
-            download: jest.fn(async (): Promise<ModelDownload> => {
-                await authorizer.assertDownloadAllowed();
+        new Installer(
+            new Localization(),
+            {
+                download: jest.fn(async (): Promise<ModelDownload> => {
+                    await authorizer.assertDownloadAllowed();
 
-                return {
-                    state$: observable(DownloadState.Completed),
-                    progress$: observable(0),
-                    getState: () => DownloadState.Completed,
-                    getError: () => undefined,
-                } as unknown as ModelDownload;
-            }),
-        } as unknown as Downloader);
+                    return {
+                        state$: observable(DownloadState.Completed),
+                        progress$: observable(0),
+                        getState: () => DownloadState.Completed,
+                        getError: () => undefined,
+                    } as unknown as ModelDownload;
+                }),
+            } as unknown as Downloader,
+            { isInstalled: jest.fn(async () => false) } as unknown as ModelConfigResolver,
+            { getTotalSize: jest.fn(async () => 900 * 1024 * 1024) } as unknown as ConfigProvider,
+        );
 
     const buildState = (installer: Installer = {} as Installer, appRouter: AppRouter = {} as AppRouter): void => {
         const lifecycle = {

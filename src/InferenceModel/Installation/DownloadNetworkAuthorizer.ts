@@ -34,6 +34,16 @@ export class DownloadNetworkAuthorizer {
         throw new ModelDownloadBlockedException(this.getRefusalOf(connection));
     }
 
+    /** Throws the Offline refusal when the device has no usable connection: the
+     * catalogue fetch cannot reach the backend, so the caller answers with a
+     * structured refusal instead of a bare network error. */
+    public async assertOnline(): Promise<void> {
+        const connection = await this.reader.read();
+        if (connection === ConnectionKind.Offline) {
+            throw new ModelDownloadBlockedException(DownloadNetworkRefusal.Offline);
+        }
+    }
+
     /** Fires when the policy starts allowing downloads again - at once when it
      * already does, otherwise the moment the connection turns allowed. The
      * returned function unsubscribes. */
