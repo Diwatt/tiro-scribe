@@ -32,8 +32,7 @@ export class SystemDeviceStateReader implements DeviceStateReader {
         private readonly recordingStatus: ActiveRecordingTracker,
         // SAFETY: default is the module facade; tests inject a fake
         private readonly deviceStatus: DeviceStatus = DeviceStatusModule,
-        // SAFETY: default is the system clock; tests inject a fake
-        private readonly clock: Clock = Container.get(SystemClock),
+        private readonly clock: Clock,
     ) {}
 
     public async read(): Promise<DeviceState> {

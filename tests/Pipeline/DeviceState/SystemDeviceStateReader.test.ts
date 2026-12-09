@@ -70,6 +70,9 @@ describe('SystemDeviceStateReader', () => {
     const makeReader = (clock: Clock): SystemDeviceStateReader =>
         new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null), clock);
 
+    const makeReaderWith = (level: ThermalStatusLevel, headroom: number | null = null): SystemDeviceStateReader =>
+        new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(level, headroom), new PendingClock());
+
     beforeEach(() => {
         recordingStatus = new ActiveRecordingTracker();
         addBatteryStateListener.mockReset();
@@ -82,7 +85,7 @@ describe('SystemDeviceStateReader', () => {
     });
 
     it('maps the module level onto the pipeline thermal status', async () => {
-        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Moderate, null));
+        const reader = makeReaderWith(ThermalStatusLevel.Moderate);
 
         const state = await reader.read();
 
@@ -91,7 +94,7 @@ describe('SystemDeviceStateReader', () => {
 
     it('keeps the battery level as a 0-1 reading', async () => {
         getBatteryLevelAsync.mockResolvedValue(0.42);
-        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
+        const reader = makeReaderWith(ThermalStatusLevel.Nominal);
 
         const state = await reader.read();
 
@@ -100,7 +103,7 @@ describe('SystemDeviceStateReader', () => {
 
     it('lands the unknown battery level (-1) as null', async () => {
         getBatteryLevelAsync.mockResolvedValue(-1);
-        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
+        const reader = makeReaderWith(ThermalStatusLevel.Nominal);
 
         const state = await reader.read();
 
@@ -108,7 +111,7 @@ describe('SystemDeviceStateReader', () => {
     });
 
     it('keeps a measured headroom as measured (Android)', async () => {
-        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Light, 0.42));
+        const reader = makeReaderWith(ThermalStatusLevel.Light, 0.42);
 
         const state = await reader.read();
 
@@ -117,7 +120,7 @@ describe('SystemDeviceStateReader', () => {
 
     it('charging is true when charging or full', async () => {
         getPowerStateAsync.mockResolvedValue({ batteryState: BatteryState.CHARGING, lowPowerMode: false });
-        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
+        const reader = makeReaderWith(ThermalStatusLevel.Nominal);
 
         const state = await reader.read();
 
@@ -126,7 +129,7 @@ describe('SystemDeviceStateReader', () => {
 
     it('the power saver reaches the state (policy downgrade input)', async () => {
         getPowerStateAsync.mockResolvedValue({ batteryState: BatteryState.FULL, lowPowerMode: true });
-        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
+        const reader = makeReaderWith(ThermalStatusLevel.Nominal);
 
         const state = await reader.read();
 
@@ -134,7 +137,7 @@ describe('SystemDeviceStateReader', () => {
     });
 
     it('recording follows the watch', async () => {
-        const reader = new SystemDeviceStateReader(recordingStatus, new FakeDeviceStatusFacade(ThermalStatusLevel.Nominal, null));
+        const reader = makeReaderWith(ThermalStatusLevel.Nominal);
 
         recordingStatus.markRecordingStarted();
         const whileRecording = await reader.read();
