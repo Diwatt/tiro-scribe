@@ -29,28 +29,32 @@ import { AsrEngineIdentity, AsrTranscriptionOptions, Whisper, WhisperModelSettin
 import { WhisperEngine } from '@/InferenceModel/Asr/Whisper/WhisperEngine';
 import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
+import type { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigResolver';
 import { AsrException, ModelUnavailableException } from '@/Exception';
 import type { File } from 'expo-file-system';
 
 const CATALOGUE_CONFIG = { capability: 'asr', id: 'asr-whisper-large-v3-turbo-int8', version: '8da8w-v2', files: [], minAppVersion: '0.0.0' };
 
 const mockDownloader = {
-    isModelDownloaded: jest.fn(),
-    getConfig: jest.fn(),
     getArtifact: jest.fn(),
     ensureDownloaded: jest.fn(),
-    isBundleCorrupted: jest.fn(async (): Promise<boolean> => false),
-    reinstall: jest.fn(async (): Promise<void> => {}),
+    repairIfCorrupted: jest.fn(async (): Promise<boolean> => false),
+};
+
+const mockResolver = {
+    isInstalled: jest.fn(),
+    resolve: jest.fn(),
 };
 
 const makeArtifact = (options: { text?: string | null; uri?: string }): ModelArtifact =>
     new ModelArtifact({ exists: true, text: async () => options.text ?? '' } as unknown as File, options.uri ?? '/bundle/artifact');
 
-const whisperOf = (): Whisper => new Whisper(mockDownloader as unknown as Downloader, {} as never, { debug: jest.fn() } as never);
+const whisperOf = (): Whisper =>
+    new Whisper(mockDownloader as unknown as Downloader, mockResolver as unknown as ModelConfigResolver, {} as never, { debug: jest.fn() } as never);
 
 const installPresent = (): void => {
-    mockDownloader.isModelDownloaded.mockResolvedValue(true);
-    mockDownloader.getConfig.mockResolvedValue(CATALOGUE_CONFIG);
+    mockResolver.isInstalled.mockResolvedValue(true);
+    mockResolver.resolve.mockResolvedValue(CATALOGUE_CONFIG);
     mockDownloader.getArtifact.mockImplementation(async (_capability: string, role: string) => {
         if (role === 'encoder') {
             return makeArtifact({ uri: 'file:///bundle/encode.pte' });
@@ -77,7 +81,7 @@ describe('Whisper', () => {
     });
 
     it('an absent install stays unavailable and never touches the artifacts', async () => {
-        mockDownloader.isModelDownloaded.mockResolvedValue(false);
+        mockResolver.isInstalled.mockResolvedValue(false);
 
         await expect(whisper.initialize()).rejects.toThrow(ModelUnavailableException);
         expect(mockDownloader.ensureDownloaded).not.toHaveBeenCalled();

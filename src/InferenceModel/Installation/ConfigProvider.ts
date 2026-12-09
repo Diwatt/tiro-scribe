@@ -1,6 +1,6 @@
 /**
  * ConfigProvider – Dedicated service for retrieving and managing inference model configurations.
- * Single Responsibility: Fetch model configurations from API and provide local configuration resolution.
+ * Single Responsibility: Fetch model configurations from the API.
  */
 
 import type { ModelConfig } from '@/Api';

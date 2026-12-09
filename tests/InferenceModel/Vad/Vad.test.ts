@@ -36,7 +36,7 @@ const makeArtifact = (options: { text?: string | null; uri?: string }): ModelArt
 
 interface Harness {
     readonly vad: Vad;
-    readonly downloader: { ensureDownloaded: jest.Mock; getArtifact: jest.Mock; isBundleCorrupted: jest.Mock };
+    readonly downloader: { ensureDownloaded: jest.Mock; getArtifact: jest.Mock; repairIfCorrupted: jest.Mock };
     readonly executorch: { load: jest.Mock; run: jest.Mock };
     readonly disposeProgram: jest.Mock;
 }
@@ -53,7 +53,7 @@ const createHarness = (options: {
 
     const downloader = {
         ensureDownloaded: jest.fn().mockResolvedValue({ config: { capability: 'vad' } }),
-        isBundleCorrupted: jest.fn().mockResolvedValue(false),
+        repairIfCorrupted: jest.fn().mockResolvedValue(false),
         getArtifact: jest.fn(async (_capability: string, role: string) => {
             if (role === 'encoder') {
                 return makeArtifact({ uri: '/bundle/silero-vad.pte' });

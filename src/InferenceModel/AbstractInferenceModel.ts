@@ -36,12 +36,11 @@ export abstract class AbstractInferenceModel {
         } catch (error) {
             this.logger.error(`[${this.bundle.getCapability()}] Failed to initialize`, { error });
             // a load that failed on installed files re-checksums them once: a
-            // corrupted bundle is erased, re-downloaded by the installer and
-            // the case falls back to plain unavailable (the job waits, no
-            // retry consumed); an intact bundle leaves the error untouched (the
+            // corrupted bundle is erased and re-downloaded by the installer, so
+            // the case falls back to plain unavailable (the job waits, no retry
+            // consumed); an intact bundle leaves the error untouched (the
             // processing backoff applies)
-            if (await this.downloader.isBundleCorrupted(this.bundle.getCapability())) {
-                await this.downloader.reinstall(this.bundle.getCapability());
+            if (await this.downloader.repairIfCorrupted(this.bundle.getCapability())) {
                 throw new ModelUnavailableException(
                     `The ${this.bundle.getCapability()} artifacts failed checksum verification: erased, re-downloading`,
                     error instanceof Error ? error : undefined,

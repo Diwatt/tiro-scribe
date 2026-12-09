@@ -4,6 +4,7 @@ import { AbstractInferenceModel } from '../../AbstractInferenceModel';
 import type { ExecuTorchRuntime } from '../../ExecuTorch';
 import type { Downloader } from '../../Installation/Downloader';
 import type { InferenceModelFileRole } from '../../Installation/ModelArtifactStorage';
+import type { ModelConfigResolver } from '../../Installation/ModelConfigResolver';
 import type { AsrEngine } from '../AsrEngine';
 import { AsrEngineIdentity } from '../Contract/AsrEngineIdentity';
 import type { AsrEngineSpec } from '../Contract/AsrEngineSpec';
@@ -32,7 +33,12 @@ export class Whisper extends AbstractInferenceModel implements AsrEngine {
 
     private engine: WhisperEngine | null = null;
 
-    public constructor(downloader: Downloader, executorch: ExecuTorchRuntime, logger: AppLogger) {
+    public constructor(
+        downloader: Downloader,
+        private readonly configResolver: ModelConfigResolver,
+        executorch: ExecuTorchRuntime,
+        logger: AppLogger,
+    ) {
         super(Whisper.CAPABILITY, downloader, executorch, logger);
     }
 
@@ -49,7 +55,7 @@ export class Whisper extends AbstractInferenceModel implements AsrEngine {
     }
 
     public async initialize(): Promise<void> {
-        if (!(await this.downloader.isModelDownloaded(Whisper.CAPABILITY))) {
+        if (!(await this.configResolver.isInstalled(Whisper.CAPABILITY))) {
             throw new ModelUnavailableException('the asr model is not installed yet: the installer owns the download');
         }
         await super.initialize();
@@ -75,7 +81,7 @@ export class Whisper extends AbstractInferenceModel implements AsrEngine {
             await this.bundle.readText(Whisper.GENERATION_CONFIG_ROLE, 'generation config'),
             'generation_config.json',
         );
-        const config = await this.downloader.getConfig(Whisper.CAPABILITY);
+        const config = await this.configResolver.resolve(Whisper.CAPABILITY);
         const identity = AsrEngineIdentity.fromConfig(config);
         const { ReactNativeExecuTorchBackend } = await import('../../ExecuTorch/ReactNativeExecuTorchBackend');
 

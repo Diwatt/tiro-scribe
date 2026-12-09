@@ -8,13 +8,24 @@ import { observable } from '@legendapp/state';
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Localization } from '@/Localization';
+import type { ConfigProvider } from '@/InferenceModel/Installation/ConfigProvider';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
+import type { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigResolver';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 
 const mockLocalization = { getLocale: jest.fn((): string => 'fr') } as unknown as Localization;
 
-const installerOf = (downloader: Partial<Downloader>): Installer =>
-    new Installer(mockLocalization, downloader as Downloader);
+const installerOf = (deps: {
+    downloader?: Partial<Downloader>;
+    configResolver?: Partial<ModelConfigResolver>;
+    configProvider?: Partial<ConfigProvider>;
+}): Installer =>
+    new Installer(
+        mockLocalization,
+        (deps.downloader ?? {}) as Downloader,
+        (deps.configResolver ?? {}) as ModelConfigResolver,
+        (deps.configProvider ?? {}) as ConfigProvider,
+    );
 
 describe('Installer', () => {
     beforeEach(() => {
@@ -22,40 +33,40 @@ describe('Installer', () => {
     });
 
     it('isInstalled requires every capability, asr included', async () => {
-        const downloaded: Record<string, boolean> = { vad: true, pitch: true, speaker_id: true, asr: false };
-        const downloader = {
-            isModelDownloaded: jest.fn(async (capability: string): Promise<boolean> => downloaded[capability] ?? false),
+        const installed: Record<string, boolean> = { vad: true, pitch: true, speaker_id: true, asr: false };
+        const configResolver = {
+            isInstalled: jest.fn(async (capability: string): Promise<boolean> => installed[capability] ?? false),
         };
 
-        await expect(installerOf(downloader).isInstalled()).resolves.toBe(false);
-        expect(downloader.isModelDownloaded).toHaveBeenCalledWith('asr', 'fr');
+        await expect(installerOf({ configResolver }).isInstalled()).resolves.toBe(false);
+        expect(configResolver.isInstalled).toHaveBeenCalledWith('asr', 'fr');
     });
 
     it('isInstalled reports ready when every capability is on the device', async () => {
-        const downloader = {
-            isModelDownloaded: jest.fn(async (): Promise<boolean> => true),
+        const configResolver = {
+            isInstalled: jest.fn(async (): Promise<boolean> => true),
         };
 
-        await expect(installerOf(downloader).isInstalled()).resolves.toBe(true);
-        expect(downloader.isModelDownloaded).toHaveBeenCalledTimes(4);
+        await expect(installerOf({ configResolver }).isInstalled()).resolves.toBe(true);
+        expect(configResolver.isInstalled).toHaveBeenCalledTimes(4);
     });
 
     it('a catalogue resolution failure reports the setup as needed, never throws', async () => {
-        const downloader = {
-            isModelDownloaded: jest.fn(async (): Promise<boolean> => {
+        const configResolver = {
+            isInstalled: jest.fn(async (): Promise<boolean> => {
                 throw new Error('catalogue unreachable');
             }),
         };
 
-        await expect(installerOf(downloader).isInstalled()).resolves.toBe(false);
+        await expect(installerOf({ configResolver }).isInstalled()).resolves.toBe(false);
     });
 
     it('the total download size covers the whole catalogue', async () => {
-        const downloader = {
+        const configProvider = {
             getTotalSize: jest.fn(async (): Promise<number> => 1_105_199_104),
         };
 
-        await expect(installerOf(downloader).getTotalDownloadSizeMB()).resolves.toBe(1054);
+        await expect(installerOf({ configProvider }).getTotalDownloadSizeMB()).resolves.toBe(1054);
     });
 
     it('getDownloadProgress downloads every capability through the queue', async () => {
@@ -63,7 +74,7 @@ describe('Installer', () => {
             download: jest.fn(async (_capability: string, _appLanguage?: string): Promise<ModelDownload> => makeDownloadingDownload()),
         };
 
-        const collection = await installerOf(downloader).getDownloadProgress();
+        const collection = await installerOf({ downloader }).getDownloadProgress();
 
         expect(downloader.download).toHaveBeenCalledTimes(4);
         const capabilities = downloader.download.mock.calls.map((call) => call[0]);

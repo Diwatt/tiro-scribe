@@ -1,8 +1,9 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { UnsupportedCapabilityException } from '@/Exception';
-import { Downloader } from './Installation/Downloader';
 import type { AbstractInferenceModel } from './AbstractInferenceModel';
+import { Downloader } from './Installation/Downloader';
+import { ModelConfigResolver } from './Installation/ModelConfigResolver';
 
 /**
  * InferenceModelRegistry – Single entry point of the inference stack. Every capability is a
@@ -16,8 +17,9 @@ export class InferenceModelRegistry {
     private isInitialized = false;
 
     public constructor(
-        private readonly logger: AppLogger = Container.get(AppLogger),
-        private readonly downloader: Downloader = Container.get(Downloader),
+        private readonly logger: AppLogger,
+        private readonly downloader: Downloader,
+        private readonly configResolver: ModelConfigResolver,
     ) {}
 
     public async initialize(): Promise<void> {
@@ -65,9 +67,7 @@ export class InferenceModelRegistry {
         await this.load(capability);
         const model = this.models.get(capability);
         if (!model) {
-            throw new UnsupportedCapabilityException(
-                `Model ${capability} could not be loaded after initialization`,
-            );
+            throw new UnsupportedCapabilityException(`Model ${capability} could not be loaded after initialization`);
         }
         return model as T;
     }
@@ -88,7 +88,12 @@ export class InferenceModelRegistry {
             }
             case 'asr': {
                 const { Whisper } = await import('./Asr/Whisper/Whisper');
-                return new Whisper(this.downloader, await this.createExecuTorchRuntime(), this.logger);
+                return new Whisper(
+                    this.downloader,
+                    this.configResolver,
+                    await this.createExecuTorchRuntime(),
+                    this.logger,
+                );
             }
             default:
                 throw new UnsupportedCapabilityException(`Unknown model capability: ${capability}`);
@@ -103,4 +108,12 @@ export class InferenceModelRegistry {
     }
 }
 
-Container.register(InferenceModelRegistry, () => new InferenceModelRegistry(Container.get(AppLogger), Container.get(Downloader)));
+Container.register(
+    InferenceModelRegistry,
+    () =>
+        new InferenceModelRegistry(
+            Container.get(AppLogger),
+            Container.get(Downloader),
+            Container.get(ModelConfigResolver),
+        ),
+);
