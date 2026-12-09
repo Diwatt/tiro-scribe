@@ -40,6 +40,7 @@ export class LiveSpeechTrackWriter {
     private encounterId: string | null = null;
     private hasOrigin = false;
     private isRunning = false;
+    private locale = '';
     private localSubscriptions: SpeechSubscription[] = [];
     private mode: TrackMode | null = null;
     private originMs = 0;
@@ -85,7 +86,7 @@ export class LiveSpeechTrackWriter {
         this.resumeEndMs = await this.repository.findLastEndMs(this.encounterId, LiveSpeechTrackWriter.SOURCE_ID);
         this.localSubscriptions = [await this.speech.onStatement((statement) => this.enqueuePersist(statement))];
         await this.speech.startStream(
-            encounter.getLanguageTag(),
+            this.locale,
             new TranscriptionOptions(SpeechEngine.SpeechTranscriber, false, true, false),
         );
     }
@@ -134,6 +135,7 @@ export class LiveSpeechTrackWriter {
             subscription.remove();
         }
         this.localSubscriptions = [];
+        this.locale = '';
         this.mode = null;
         this.encounterId = null;
     }
@@ -161,6 +163,7 @@ export class LiveSpeechTrackWriter {
             if (!availability.hasLocaleInstalled(locale) || !availability.isOnDeviceAvailable) {
                 return null;
             }
+            this.locale = LiveSpeechTrackWriter.resolveLocale(locale, availability.installedLanguages);
             if (this.os === 'ios') {
                 return TrackMode.Complete;
             }
@@ -174,6 +177,18 @@ export class LiveSpeechTrackWriter {
 
             return null;
         }
+    }
+
+    /** The engine needs a region-qualified tag: the encounter carries the short
+     * language (`fr`), the installed pack is `fr-FR`. */
+    private static resolveLocale(locale: string, installed: readonly string[]): string {
+        const language = locale.split('-')[0].toLowerCase();
+
+        return (
+            installed.find((candidate) => candidate.toLowerCase() === locale.toLowerCase()) ??
+            installed.find((candidate) => candidate.toLowerCase().startsWith(language)) ??
+            locale
+        );
     }
 
     private logError(error: unknown): void {

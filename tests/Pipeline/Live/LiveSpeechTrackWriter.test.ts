@@ -30,10 +30,10 @@ const available = (): SpeechAvailability =>
 const unavailable = (): SpeechAvailability =>
     new SpeechAvailability(false, SpeechAssetStatus.Unsupported, [], [], [LOCALE]);
 
-const makeEncounter = (): Encounter =>
+const makeEncounter = (locale: string = LOCALE): Encounter =>
     ({
         getUuid: () => ENCOUNTER_ID,
-        getLanguageTag: () => LOCALE,
+        getLanguageTag: () => locale,
     }) as unknown as Encounter;
 
 const makeStatement = (startMs: number, endMs: number, text = 'bonjour'): SpeechStatement =>
@@ -137,6 +137,20 @@ describe('LiveSpeechTrackWriter', () => {
         const { writer, repository, emit } = makeWriter({ os: 'android', osVersion: 34 });
         await writer.prepare();
         await writer.startFor(makeEncounter());
+
+        emit(makeStatement(0, 500));
+        await writer.finish();
+
+        const persisted = repository.persistMany.mock.calls[0][0] as SpeechTrackStatement[];
+        expect(persisted[0].getMode()).toBe(TrackMode.Partial);
+    });
+
+    it('should pass a region-qualified locale to the engine when the encounter carries the short language', async () => {
+        const { writer, speech, repository, emit } = makeWriter({ os: 'android', osVersion: 34 });
+        await writer.prepare();
+        await writer.startFor(makeEncounter('fr'));
+
+        expect(speech.startStream).toHaveBeenCalledWith('fr-FR', expect.anything());
 
         emit(makeStatement(0, 500));
         await writer.finish();
