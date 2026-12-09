@@ -10,6 +10,7 @@ import { observable } from '@legendapp/state';
 import { Container } from '@/Core/Container';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
+import { ApiClientException } from '@/Exception';
 import { ENTITY_CLASSES, SpeechTurn, Transcription } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
 import { Therapist } from '@/Entity/Therapist';
@@ -226,6 +227,25 @@ describe('HomeState', () => {
         connectionKind = ConnectionKind.Offline;
         buildState(makeInstaller());
         await homeState.ensureSetupComplete();
+
+        expect(homeState.setupBannerVisible.get()).toBe(true);
+        expect(homeState.setupModalVisible.get()).toBe(false);
+    });
+
+    it('an unreachable API surfaces the offline banner instead of rejecting the boot', async () => {
+        const failingInstaller = new Installer(
+            new Localization(),
+            {
+                download: jest.fn(async (): Promise<ModelDownload> => {
+                    throw new ApiClientException('Request failed. Please check your connection and retry.', 'FETCH_FAILED');
+                }),
+            } as unknown as Downloader,
+            { isInstalled: jest.fn(async () => false) } as unknown as ModelConfigResolver,
+            { getTotalSize: jest.fn(async () => 0) } as unknown as ConfigProvider,
+        );
+        buildState(failingInstaller);
+
+        await expect(homeState.ensureSetupComplete()).resolves.toBeUndefined();
 
         expect(homeState.setupBannerVisible.get()).toBe(true);
         expect(homeState.setupModalVisible.get()).toBe(false);

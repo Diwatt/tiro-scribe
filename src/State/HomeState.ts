@@ -71,11 +71,19 @@ export class HomeState {
             return;
         }
 
-        const modelsReady = await this.isAllModelsReady();
-        if (!modelsReady) {
-            await this.beginDownloadOrSurfaceRefusal();
+        try {
+            const modelsReady = await this.isAllModelsReady();
+            if (!modelsReady) {
+                await this.beginDownloadOrSurfaceRefusal();
+            }
+            this.initialized.set(true);
+        } catch (error: unknown) {
+            // the boot never rejects: an unreachable API reads like an offline
+            // device, so the banner shows and the next mount retries
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.warn('[HomeState] setup check failed, surfacing the offline banner', { message });
+            this.setupBannerVisible.set(true);
         }
-        this.initialized.set(true);
     }
 
     /**
