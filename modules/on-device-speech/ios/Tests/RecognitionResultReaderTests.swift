@@ -6,7 +6,7 @@ import XCTest
 @testable import OnDeviceSpeech
 
 @available(iOS 26, *)
-internal final class WordExtractorTests: XCTestCase {
+internal final class RecognitionResultReaderTests: XCTestCase {
   internal func testExtractsTheWordTimingsAndConfidences() {
     var text = AttributedString("bonjour monde")
     if let range = text.range(of: "bonjour") {
@@ -24,7 +24,7 @@ internal final class WordExtractorTests: XCTestCase {
       text[range].transcriptionConfidence = 0.8
     }
 
-    let words = WordExtractor().getWordsOf(text)
+    let words = RecognitionResultReader().getWordsOf(text)
 
     XCTAssertEqual(words.count, 2)
     XCTAssertEqual(words[0].text, "bonjour")
@@ -38,7 +38,7 @@ internal final class WordExtractorTests: XCTestCase {
   internal func testReturnsNoWordsWhenTheTextCarriesNoTiming() {
     let text = AttributedString("bonjour monde")
 
-    let words = WordExtractor().getWordsOf(text)
+    let words = RecognitionResultReader().getWordsOf(text)
 
     XCTAssertEqual(words.count, 0)
   }

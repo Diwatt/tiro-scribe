@@ -8,14 +8,13 @@ import expo.modules.ondevicespeech.Platform.SpeechAssetInventory
 import expo.modules.ondevicespeech.Platform.SpeechTranscriptionEngine
 import expo.modules.ondevicespeech.Value.SpeechErrorCode
 import expo.modules.ondevicespeech.Value.TranscriptionOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * Expo module exposing the Android on-device speech recognizer for the
- * offline STT bench (docs/LIVE_PIPELINE.md § 5).
- *
- * ISOMORPHIC: the module, the session, the event relay, the normalizer and the
- * models are the line-for-line iOS twins; only SpeechTranscriptionEngine and
- * SpeechAssetInventory adapt the platform API.
+ * Expo module exposing the Android on-device speech recognizer (docs/LIVE_PIPELINE.md
+ * § 5). The module, the session, the event relay, the normalizer and the models are the
+ * iOS twins; each platform adds the adapters its API needs (audio pipe, intent).
  */
 public class OnDeviceSpeechModule : Module() {
   private var session: OnDeviceSpeechSession? = null
@@ -60,6 +59,25 @@ public class OnDeviceSpeechModule : Module() {
 
     AsyncFunction("stop") {
       session?.stop()
+    }
+
+    AsyncFunction("startStream").Coroutine { locale: String, options: Map<String, Any?> ->
+      session?.let { running ->
+        if (running.isRunning()) {
+          throw SpeechException("A transcription session is already running", SpeechErrorCode.SessionBusy)
+        }
+      }
+      val created = OnDeviceSpeechSession(SpeechTranscriptionEngine(context), events)
+      session = created
+      created.startStream(locale, TranscriptionOptions.of(options))
+    }
+
+    AsyncFunction("pushPcm").Coroutine { data: ByteArray ->
+      withContext(Dispatchers.IO) { session?.pushPcm(data) }
+    }
+
+    AsyncFunction("finishStream") {
+      session?.finishStream()
     }
   }
 }

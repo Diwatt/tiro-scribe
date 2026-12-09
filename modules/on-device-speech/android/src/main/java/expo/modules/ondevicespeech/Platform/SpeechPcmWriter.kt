@@ -3,6 +3,7 @@ package expo.modules.ondevicespeech.Platform
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import expo.modules.ondevicespeech.Platform.Value.WavPcmFormat
 import java.io.FileOutputStream
 
 /** Writes the captured WAV PCM into the recognizer's pipe at the requested
@@ -30,7 +31,7 @@ internal class SpeechPcmWriter(
   private fun writePcm() {
     try {
       ParcelFileDescriptor.AutoCloseOutputStream(writeParcel).use { output ->
-        writeChunksOf(output)
+        writeChunks(output)
       }
     } catch (error: Throwable) {
       // the recognizer went away: its own onError/end already reported it
@@ -40,7 +41,7 @@ internal class SpeechPcmWriter(
     }
   }
 
-  private fun writeChunksOf(output: FileOutputStream) {
+  private fun writeChunks(output: FileOutputStream) {
     val bytesPerSecond = format.sampleRateHz * (format.bitsPerSample / 8) * format.channelCount
     val chunkBytes = bytesPerSecond / PACE_SLICES_PER_SECOND
     val dataEnd = format.dataOffsetBytes + format.dataSizeBytes

@@ -46,7 +46,7 @@ flowchart TD
   subgraph shared["Native shared layer — identical Kotlin + Swift"]
     module["OnDeviceSpeechModule"]
     session["OnDeviceSpeechSession"]
-    publisher["SpeechEventPublisher : SpeechEventHandler"]
+    publisher["SpeechEventPublisher : SpeechEventReceiver"]
     normalizer["SpeechWordNormalizer"]
     emitter["SpeechResultEmitter"]
     nativeValues["Value/: SpeechWord / SpeechStatement / SpeechAvailability / SpeechEngine / TranscriptionOptions / SpeechErrorCode"]
@@ -103,7 +103,7 @@ never in the shared layer.
 | --- | --- | --- |
 | Expo glue | `OnDeviceSpeechModule` | — |
 | Session lifecycle, single `onEnd` | `OnDeviceSpeechSession` | — |
-| Events | `SpeechEventPublisher`, `SpeechEventHandler` | — |
+| Events | `SpeechEventPublisher`, `SpeechEventReceiver` | — |
 | Word normalization | `SpeechWordNormalizer` | — |
 | Native result to domain events | `SpeechResultEmitter` | — |
 | Failures | `SpeechException` | — |
@@ -119,12 +119,12 @@ one side:
 | --- | --- | --- |
 | Android | `SpeechAudioPipe` | the recognizer reads its PCM from a `ParcelFileDescriptor` pipe |
 | Android | `WavPcmFormat` | `EXTRA_AUDIO_SOURCE` consumes raw PCM: the WAV header must be parsed by hand |
-| Android | `RecognitionResultsParser` | results arrive as a `Bundle` of `RecognitionPart` |
+| Android | `RecognitionResultReader` | results arrive as a `Bundle` of `RecognitionPart` |
 | Android | `SpeechMainThread` | `SpeechRecognizer` must be created and driven on the main thread |
 | iOS | `SpeechAnalyzerInput` | the analyzer consumes an `AsyncStream` and dictates its own audio format |
 | iOS | `SpeechLocaleReservation` | `AssetInventory` reserves the pack for the run |
 | iOS | `SpeechTextResult` | `SpeechModuleResult` exposes range and finality, the text only exists on the concrete results |
-| iOS | `WordExtractor` | word timings live in `AttributedString` runs over `CMTimeRange` |
+| iOS | `RecognitionResultReader` | word timings live in `AttributedString` runs over `CMTimeRange` |
 
 ## Files
 
@@ -153,7 +153,7 @@ one side:
 ### Native shared layer (same names on both platforms)
 
 Root (behavior and contracts): `OnDeviceSpeechModule`,
-`OnDeviceSpeechSession`, `SpeechEventPublisher`, `SpeechEventHandler`,
+`OnDeviceSpeechSession`, `SpeechEventPublisher`, `SpeechEventReceiver`,
 `SpeechWordNormalizer`, `SpeechResultEmitter`, `SpeechException`.
 
 `Value/` (data): `SpeechWord`, `SpeechStatement`, `SpeechAvailability`,
@@ -169,7 +169,7 @@ android/src/main/java/expo/modules/ondevicespeech/
   OnDeviceSpeechModule.kt
   OnDeviceSpeechSession.kt
   SpeechEventPublisher.kt
-  SpeechEventHandler.kt
+  SpeechEventReceiver.kt
   SpeechWordNormalizer.kt
   SpeechResultEmitter.kt
   SpeechException.kt
@@ -189,14 +189,14 @@ android/src/main/java/expo/modules/ondevicespeech/
     SpeechRecognitionIntent.kt
     SpeechAudioPipe.kt
     SpeechMainThread.kt
-    RecognitionResultsParser.kt
+    RecognitionResultReader.kt
     WavPcmFormat.kt
 
 ios/
   OnDeviceSpeechModule.swift
   OnDeviceSpeechSession.swift
   SpeechEventPublisher.swift
-  SpeechEventHandler.swift
+  SpeechEventReceiver.swift
   SpeechWordNormalizer.swift
   SpeechResultEmitter.swift
   SpeechException.swift
@@ -216,7 +216,7 @@ ios/
     SpeechAnalyzerInput.swift
     SpeechLocaleReservation.swift
     SpeechTextResult.swift
-    WordExtractor.swift
+    RecognitionResultReader.swift
 ```
 
 ## Native contract
@@ -322,7 +322,7 @@ session owns that guarantee, the engine only reports `onFinished`.
 - `OnDeviceSpeechModule` creates the `SpeechEventPublisher`, one
   `OnDeviceSpeechSession` and one `SpeechAssetInventory` per availability call.
 - `OnDeviceSpeechSession` owns a `SpeechTranscriptionEngine` and a
-  `SpeechEventHandler`, and guarantees one `onEnd`.
+  `SpeechEventReceiver`, and guarantees one `onEnd`.
 - `SpeechTranscriptionEngine` owns the native engine and orchestrates the
   adapters; it calls `onFinished` once.
 - `SpeechRecognitionListener` receives the native results, extracts the text
@@ -342,12 +342,12 @@ session owns that guarantee, the engine only reports `onFinished`.
   `WavPcmFormatTest`).
 - Swift: `xcodebuild test -scheme OnDeviceSpeech-Package -destination 'platform=iOS Simulator,name=iPhone 17'`
   (`SpeechEngineTests`, `SpeechEventPublisherTests`, `SpeechResultEmitterTests`,
-  `SpeechWordNormalizerTests`, `WordExtractorTests`).
+  `SpeechWordNormalizerTests`, `RecognitionResultReaderTests`).
 - TS: `pnpm --filter on-device-speech test:ts`.
 - Repo gates: `tsc --noEmit`, `jest`, `naming:check`, `proof:bundle`.
 
-Every Swift test case has its Kotlin equivalent, except `WordExtractorTests`: its
-Android counterpart is `RecognitionResultsParser`, which needs a `Bundle` and a
+Every Swift test case has its Kotlin equivalent, except `RecognitionResultReaderTests`: its
+Android counterpart is `RecognitionResultReader`, which needs a `Bundle` and a
 `RecognitionPart` and so would require Robolectric.
 
 The Swift package target excludes `OnDeviceSpeechModule.swift` (it depends on

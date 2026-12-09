@@ -11,8 +11,8 @@ internal final class SpeechPcmWriterTests: XCTestCase {
     let file = try makeReadableFileOf(frameCount: 1_000)
     let writer = SpeechPcmWriter()
 
-    let chunk = try writer.readChunkOf(file: file, at: 0)
-    let beyondLastFrame = try writer.readChunkOf(file: file, at: 1_000)
+    let chunk = try writer.readChunk(file: file, at: 0)
+    let beyondLastFrame = try writer.readChunk(file: file, at: 1_000)
 
     XCTAssertEqual(chunk?.frameLength, 1_000)
     XCTAssertNil(beyondLastFrame)
@@ -23,7 +23,7 @@ internal final class SpeechPcmWriterTests: XCTestCase {
     let writer = SpeechPcmWriter()
     var readFramePosition: AVAudioFramePosition = 0
 
-    while let chunk = try writer.readChunkOf(file: file, at: readFramePosition) {
+    while let chunk = try writer.readChunk(file: file, at: readFramePosition) {
       readFramePosition += AVAudioFramePosition(chunk.frameLength)
     }
 

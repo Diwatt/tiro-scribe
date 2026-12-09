@@ -45,7 +45,7 @@ internal class SpeechAssetInventory(
       return SpeechAssetStatus.Unsupported
     }
 
-    return downloadPackOf(locale)
+    return downloadPack(locale)
   }
 
   private suspend fun getSupportOf(locale: String): RecognitionSupport? {
@@ -70,7 +70,7 @@ internal class SpeechAssetInventory(
     }
   }
 
-  private suspend fun downloadPackOf(locale: String): SpeechAssetStatus {
+  private suspend fun downloadPack(locale: String): SpeechAssetStatus {
     val recognizer = mainThread.await { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }
 
     return suspendCancellableCoroutine { continuation ->

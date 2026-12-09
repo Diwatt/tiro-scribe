@@ -5,7 +5,7 @@ import expo.modules.ondevicespeech.Value.SpeechStatement
 
 /** Publishes the session callbacks on the Expo event stream: the module hands
  * over its emitter, the session only sees the handler contract. */
-internal class SpeechEventPublisher(private val emit: (String, Map<String, Any>) -> Unit) : SpeechEventHandler {
+internal class SpeechEventPublisher(private val emit: (String, Map<String, Any>) -> Unit) : SpeechEventReceiver {
   override fun onEnd() {
     emit(END_EVENT, emptyMap())
   }

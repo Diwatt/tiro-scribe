@@ -6,7 +6,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.speech.SpeechRecognizer
-import expo.modules.ondevicespeech.SpeechEventHandler
+import expo.modules.ondevicespeech.Platform.Value.WavPcmFormat
+import expo.modules.ondevicespeech.SpeechEventReceiver
 import expo.modules.ondevicespeech.SpeechException
 import expo.modules.ondevicespeech.SpeechResultEmitter
 import expo.modules.ondevicespeech.Value.SpeechErrorCode
@@ -29,6 +30,7 @@ internal class SpeechTranscriptionEngine(
   private var pcmWriter: SpeechPcmWriter? = null
   private var pipe: SpeechAudioPipe? = null
   private var recognizer: SpeechRecognizer? = null
+  private var streamWriter: SpeechStreamWriter? = null
 
   internal fun isRunning(): Boolean = recognizer != null && !hasEnded
 
@@ -38,7 +40,7 @@ internal class SpeechTranscriptionEngine(
     filePath: String,
     locale: String,
     options: TranscriptionOptions,
-    eventHandler: SpeechEventHandler,
+    eventHandler: SpeechEventReceiver,
     onFinished: () -> Unit,
   ) {
     assertRecognizerAvailable()
@@ -55,8 +57,44 @@ internal class SpeechTranscriptionEngine(
     audioEnded = false
     val createdPipe = SpeechAudioPipe.create()
     pipe = createdPipe
-    startRecognizerOf(locale, options, createdPipe.readSide, listener)
-    startFeedOf(createdPipe.writeSide, audioBytes, format, options)
+    startRecognizer(locale, options, createdPipe.readSide, listener)
+    startFeed(createdPipe.writeSide, audioBytes, format, options)
+  }
+
+  internal suspend fun startStream(
+    locale: String,
+    options: TranscriptionOptions,
+    eventHandler: SpeechEventReceiver,
+    onFinished: () -> Unit,
+  ) {
+    assertRecognizerAvailable()
+    val listener = SpeechRecognitionListener(
+      SpeechResultEmitter(eventHandler),
+      eventHandler,
+      { audioEnded },
+      ::finish,
+    )
+    this.onFinished = onFinished
+    hasEnded = false
+    audioEnded = false
+    val createdPipe = SpeechAudioPipe.create()
+    pipe = createdPipe
+    startRecognizer(locale, options, createdPipe.readSide, listener)
+    streamWriter = SpeechStreamWriter(
+      ParcelFileDescriptor.AutoCloseOutputStream(createdPipe.writeSide),
+      ::onAudioExhausted,
+    )
+  }
+
+  /** @throws {SpeechException} FEED_FAILED when no stream run is open. */
+  internal fun pushPcm(bytes: ByteArray) {
+    streamWriter?.write(bytes)
+  }
+
+  /** Closes the stream input: the engine sees the end of audio and finalizes. */
+  internal fun finishStream() {
+    streamWriter?.close()
+    streamWriter = null
   }
 
   internal fun stop() {
@@ -79,6 +117,8 @@ internal class SpeechTranscriptionEngine(
     hasEnded = true
     pcmWriter?.stop()
     pcmWriter = null
+    streamWriter?.close()
+    streamWriter = null
     mainHandler.post {
       recognizer?.stopListening()
       recognizer?.destroy()
@@ -107,7 +147,7 @@ internal class SpeechTranscriptionEngine(
     mainHandler.postDelayed({ if (!hasEnded) finish() }, FEED_END_GRACE_MS)
   }
 
-  private fun startFeedOf(
+  private fun startFeed(
     audioSource: ParcelFileDescriptor,
     audioBytes: ByteArray,
     format: WavPcmFormat,
@@ -118,7 +158,7 @@ internal class SpeechTranscriptionEngine(
     createdWriter.start()
   }
 
-  private suspend fun startRecognizerOf(
+  private suspend fun startRecognizer(
     locale: String,
     options: TranscriptionOptions,
     audioSource: ParcelFileDescriptor,
