@@ -126,7 +126,7 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 - **NO `*Service` suffix** — Use capability names (e.g., `VoiceCalibration`)
 - **NO object literals in classes** — Use `const INITIAL_STATE` or static factory
 - **NO `export const` singletons** — Use `Container.camelCase` pattern
-- **NO methods on Container** — Passive holder only; no `init()`, `dispose()`, factories
+- **NO lifecycle methods on Container** — Passive holder: only `register`, `get`, `factory`, `renew`; no `init()`, `dispose()`, and it never owns a working object's end of life
 - **NO `useState`/`useEffect` for business logic** — Use Legend-State observables in State classes
 - **NO module-level constants** — Every domain constant (including primitives) lives on the class that owns it as a `public static readonly` member (e.g. `AudioSegment.SAMPLES_PER_MS`), never as a free-floating module-level `const`. A constant describing a type lives as a static member of that type. Only wiring (clients, config, instantiation) is allowed at module scope in entrypoints
 - **NO tuple returns** — Multiple return values become a named class/interface with one field per value, never a bare `[a, b]`
@@ -221,11 +221,11 @@ Trois catégories, chacune définie par un critère vérifiable :
 | Catégorie | Critère | Où | Container |
 |---|---|---|---|
 | **Acteur** | sans état, injecté | racine du dossier | oui |
-| **Objet de travail** | état mutable le temps d'une passe, créé par un acteur | racine du dossier | non |
+| **Objet de travail** | état mutable le temps d'une passe, créé par un acteur | racine du dossier | `factory` |
 | **Valeur** | uniquement des champs `readonly` (ast-grep `value-is-immutable`) | `Value/` (jamais `Data/`) | non |
 
 - **Acteur** : le mot idiomatique du domaine quand il existe (`Throttle`, `PacePolicy`, `StepQueue`, `TranscriptCollator`), sinon un nom construit sur l'action réelle (`WordAligner`, `TherapistVoiceReferenceLoader`). Pas de « -er » obligatoire. `Resolver`, `Loader`, `Reader` sont acceptés quand c'est l'action réelle. Mots creux bannis (fourre-tout) : `Manager`, `Handler`, `Processor`, `Helper`, `Util`, `Service`, `Collection`, `Setup`, `Gateway`, `Gate`.
-- **Objet de travail** : nommé par ce qu'il contient ou construit (`UnclaimedTrackWords`, `TurnAssembler`, `AudioPhraseVoicing`). Un acteur l'instancie lui-même — c'est l'exception à « never instantiate inside a class ».
+- **Objet de travail** : nommé par ce qu'il contient ou construit (`UnclaimedTrackWords`, `TurnAssembler`, `AudioPhraseVoicing`). L'acteur en obtient une instance fraîche par passe avec `Container.factory(X)` (jamais `Container.get`, qui est le singleton) et porte sa fin de vie.
 - **Valeur** : nommée par la chose. Le préfixe dit le rôle de la donnée, pas l'étape qui l'a produite (`VariantReading`, `WordVariant`) ; un préfixe d'étape seulement quand deux formes du même sujet coexistent (`ComparedWord` → `CollatedWord`). Une décision à plusieurs issues est une union discriminée de dataclasses sur un champ `verdict` (`PaceDecision = GrantedPace | WaitingPace | RefusedPace`), jamais des champs nullables gardés par des `throw`.
 - Un dossier de domaine qui dépasse une poignée de classes livre un `README.md` (anglais) : acteurs dans l'ordre d'appel, objets de travail, puis valeurs groupées. Modèle : `src/Pipeline/Collation/README.md`.
 
@@ -356,11 +356,12 @@ Layout: `src/Pipeline` is split into `Orchestration/` (lifecycle, worker, queue,
 
 All runtime singleton instances live in `src/Core/Container.ts`, registered as class-keyed factories:
 
-- **Access:** `Container.get(AudioFileEncryptor)` — classes register themselves at the bottom of their file (`Container.register(X, () => new X(...))`)
+- **Access:** `Container.get(AudioFileEncryptor)` for the singleton, `Container.factory(X)` for a fresh working object — classes register themselves at the bottom of their file (`Container.register(X, () => new X(...))`)
+- **Working objects:** `Container.factory(X)` returns `() => X`, a fresh instance on every call that never touches the singleton cache; `Container.get(X)` stays the app-wide singleton
 - **No `export const` singletons:** Never export a singleton as a module-level `const`. Use Container
 - **Constants live on their owning class** as `public static readonly` members (`AudioSegment.SAMPLES_PER_MS`) — not in domain files as free `CONSTANT_CASE`, and never on `Container`
 - **Constructor injection preferred:** For testability, classes should receive dependencies via constructor params
-- **No methods on Container:** It is a passive holder. Registration side effects only, in the classes' own files
+- **No lifecycle methods on Container:** It stays a passive holder — only `register`, `get`, `factory`, `renew`; no `init()`/`dispose()`. Registrations live in the classes' own files
 - **Property naming:** camelCase, no prefixes. `logger` not `appLogger`
 
 ### Documentation

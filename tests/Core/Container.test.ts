@@ -36,6 +36,49 @@ describe(Container, () => {
         expect(first.marker).toBe('first');
     });
 
+    it('builds the singleton at registration time when forceCreation is set', () => {
+        Container.register(Dependency, () => new Dependency('forced'), true);
+
+        expect(Dependency.nbBuilt.count).toBe(1);
+        expect(Container.get(Dependency)).toBe(Container.get(Dependency));
+        expect(Dependency.nbBuilt.count).toBe(1);
+    });
+
+    it('leaves the singleton lazy until the first get without forceCreation', () => {
+        Container.register(Dependency, () => new Dependency('lazy'));
+
+        expect(Dependency.nbBuilt.count).toBe(0);
+        Container.get(Dependency);
+        expect(Dependency.nbBuilt.count).toBe(1);
+    });
+
+    it('factory builds a fresh instance on every call without caching it', () => {
+        Container.register(Dependency, () => new Dependency('built'));
+        const build = Container.factory(Dependency);
+
+        const first = build();
+        const second = build();
+
+        expect(second).not.toBe(first);
+        expect(Dependency.nbBuilt.count).toBe(2);
+    });
+
+    it('factory leaves the singleton cache untouched', () => {
+        Container.register(Dependency, () => new Dependency('built'));
+        const cached = Container.get(Dependency);
+
+        const built = Container.factory(Dependency)();
+
+        expect(built).not.toBe(cached);
+        expect(Container.get(Dependency)).toBe(cached);
+    });
+
+    it('factory refuses a key with no factory like get does', () => {
+        class Unknown {}
+
+        expect(() => Container.factory(Unknown)).toThrow(DependencyResolutionException);
+    });
+
     it('replaces the instance on register and rebuilds from the new factory', () => {
         Container.register(Dependency, () => new Dependency('first'));
         Container.get(Dependency);
