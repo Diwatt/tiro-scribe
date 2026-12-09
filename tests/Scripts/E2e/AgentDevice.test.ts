@@ -15,7 +15,7 @@ describe(AgentDevice, () => {
     beforeEach(() => {
         const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tiro-agent-device-'));
         secretsFilePath = path.join(directory, 'secrets.env');
-        fs.writeFileSync(secretsFilePath, 'ARGENT_SECRET_DEV_UNLOCK="master pass"\n');
+        fs.writeFileSync(secretsFilePath, 'AGENT_SECRET_DEV_UNLOCK="master pass"\n');
     });
 
     afterEach(() => {

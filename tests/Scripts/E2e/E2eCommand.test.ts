@@ -37,7 +37,7 @@ describe(E2eCommand, () => {
     beforeEach(() => {
         projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'tiro-e2e-'));
         fs.mkdirSync(path.join(projectRoot, '.agents'));
-        fs.writeFileSync(path.join(projectRoot, UnlockSecret.FILE_PATH), 'ARGENT_SECRET_DEV_UNLOCK="master pass"\n');
+        fs.writeFileSync(path.join(projectRoot, UnlockSecret.FILE_PATH), 'AGENT_SECRET_DEV_UNLOCK="master pass"\n');
         steps = [];
     });
 

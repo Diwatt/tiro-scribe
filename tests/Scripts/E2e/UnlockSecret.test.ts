@@ -22,17 +22,17 @@ describe(UnlockSecret, () => {
     };
 
     it('reads the unlock secret of a quoted value, past the comments and the other keys', () => {
-        const secretsFilePath = writeSecrets('# Example: ARGENT_SECRET_DEV_UNLOCK\nHF_TOKEN=hf-token\nARGENT_SECRET_DEV_UNLOCK="master pass"\n');
+        const secretsFilePath = writeSecrets('# Example: AGENT_SECRET_DEV_UNLOCK\nHF_TOKEN=hf-token\nAGENT_SECRET_DEV_UNLOCK="master pass"\n');
 
         expect(UnlockSecret.read(secretsFilePath)).toBe('master pass');
     });
 
     it('reads an unquoted value', () => {
-        expect(UnlockSecret.read(writeSecrets('ARGENT_SECRET_DEV_UNLOCK=master-pass\n'))).toBe('master-pass');
+        expect(UnlockSecret.read(writeSecrets('AGENT_SECRET_DEV_UNLOCK=master-pass\n'))).toBe('master-pass');
     });
 
     it('reads a file with Windows line endings', () => {
-        expect(UnlockSecret.read(writeSecrets('ARGENT_SECRET_DEV_UNLOCK="master pass"\r\n'))).toBe('master pass');
+        expect(UnlockSecret.read(writeSecrets('AGENT_SECRET_DEV_UNLOCK="master pass"\r\n'))).toBe('master pass');
     });
 
     it('throws when the secrets file is missing', () => {
@@ -44,12 +44,12 @@ describe(UnlockSecret, () => {
     it('throws when the unlock key is missing from the secrets file', () => {
         const secretsFilePath = writeSecrets('HF_TOKEN=hf-token\n');
 
-        expect(() => UnlockSecret.read(secretsFilePath)).toThrow(`ARGENT_SECRET_DEV_UNLOCK is missing from ${secretsFilePath}`);
+        expect(() => UnlockSecret.read(secretsFilePath)).toThrow(`AGENT_SECRET_DEV_UNLOCK is missing from ${secretsFilePath}`);
     });
 
     it('throws when the unlock secret is empty', () => {
-        const secretsFilePath = writeSecrets('ARGENT_SECRET_DEV_UNLOCK=\n');
+        const secretsFilePath = writeSecrets('AGENT_SECRET_DEV_UNLOCK=\n');
 
-        expect(() => UnlockSecret.read(secretsFilePath)).toThrow(`ARGENT_SECRET_DEV_UNLOCK is missing from ${secretsFilePath}`);
+        expect(() => UnlockSecret.read(secretsFilePath)).toThrow(`AGENT_SECRET_DEV_UNLOCK is missing from ${secretsFilePath}`);
     });
 });
