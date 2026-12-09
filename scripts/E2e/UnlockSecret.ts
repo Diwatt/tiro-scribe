@@ -9,7 +9,7 @@ import { parseEnv } from 'node:util';
  */
 export class UnlockSecret {
     public static readonly DEVICE_VARIABLE = 'AD_VAR_UNLOCK_SECRET';
-    public static readonly FILE_KEY = 'ARGENT_SECRET_DEV_UNLOCK';
+    public static readonly FILE_KEY = 'AGENT_SECRET_DEV_UNLOCK';
     public static readonly FILE_PATH = '.agents/secrets.env';
 
     public static read(secretsFilePath: string): string {
