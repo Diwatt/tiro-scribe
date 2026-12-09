@@ -6,6 +6,15 @@ export class Container {
     private static readonly dependencies = new Map<ClassType | symbol, unknown>();
     private static readonly factories = new Map<ClassType | symbol, () => unknown>();
 
+    /** The builder of one registration: a fresh instance on every call, for the
+     * working objects an actor creates once per pass. The singleton cache is
+     * never touched. */
+    public static factory<T>(key: ClassType<T> | symbol): () => T {
+        const build = Container.getFactory<T>(key);
+
+        return () => build();
+    }
+
     public static get<T>(key: ClassType<T> | symbol): T {
         if (Container.dependencies.has(key)) {
             return Container.dependencies.get(key) as T;
@@ -13,6 +22,7 @@ export class Container {
 
         const instance = Container.getFactory<T>(key)();
         Container.dependencies.set(key, instance);
+
         return instance;
     }
 
