@@ -95,6 +95,16 @@ export class InferenceModelRegistry {
                     this.logger,
                 );
             }
+            case 'llm': {
+                const { LlmModel } = await import('./Llm/LlmModel');
+                const { LlmRunner } = await import('./Llm/LlmRunner');
+                return new LlmModel(
+                    this.downloader,
+                    await this.createExecuTorchRuntime(),
+                    Container.get(LlmRunner),
+                    this.logger,
+                );
+            }
             default:
                 throw new UnsupportedCapabilityException(`Unknown model capability: ${capability}`);
         }

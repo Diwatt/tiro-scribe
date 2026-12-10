@@ -14,6 +14,9 @@ import type { TurnTokenBudget } from './Value/TurnTokenBudget';
  */
 export class LlmArbitrationGrouper {
     public static readonly MAX_REQUEST_TOKENS = 1_200;
+    /** A short model loses track of long turn lists: twenty numbered turns keep
+     * every line in its attention. */
+    public static readonly MAX_REQUEST_TURNS = 20;
     /** The turns two consecutive groups share: a two-to-four line exchange is
      * never split across a boundary. */
     public static readonly OVERLAP_TURNS = 3;
@@ -39,7 +42,8 @@ export class LlmArbitrationGrouper {
         return new LlmArbitrationSplit(groups, excludedTurns);
     }
 
-    /** The last turn the budget can still add: whole turns only, never a cut. */
+    /** The last turn the budget can still add: whole turns only, never a cut,
+     * and never more than MAX_REQUEST_TURNS lines. */
     private static getEndIndexOf(
         turns: readonly LlmArbitrationTurn[],
         startIndex: number,
@@ -48,6 +52,7 @@ export class LlmArbitrationGrouper {
         let endIndex = startIndex;
         while (
             endIndex + 1 < turns.length &&
+            endIndex - startIndex + 2 <= LlmArbitrationGrouper.MAX_REQUEST_TURNS &&
             tokenBudget.getTokensOf(startIndex, endIndex + 1) <= LlmArbitrationGrouper.MAX_REQUEST_TOKENS
         ) {
             endIndex += 1;
