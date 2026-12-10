@@ -243,6 +243,7 @@ Trois catégories, chacune définie par un critère vérifiable :
 - **Dependency Injection:** Inject via constructor using Interfaces/Types. Never instantiate a collaborator inside a class — values and working objects (« Rôles et noms ») are the exception
 - **Parameter Properties:** When a constructor parameter maps 1:1 to a field, use a TypeScript parameter property (`public readonly name: string`) instead of declaring the field and assigning it in the body. Fields computed in the constructor body keep an explicit declaration. Exception: classes inside `jest.mock()` factories — Babel's mock hoisting forbids parameter properties there
 - **No Object Literals in Classes:** Use a `const INITIAL_STATE` or static factory instead
+- **Value transitions:** an immutable Value exposes its own withers for the fields it owns (`SpeakerLabeledPhrase.withDeducedSpeaker`, `SpeechTurn.withAttribution`); a caller never replays the constructor to change a field. No generic base-class `with(...)` — it would weaken the typing and silently drop computed fields
 - **No standalone `const` object literals as module-level exports**
   - NEVER: `export const Schema = { ... } as const`
   - ALWAYS: `export class Schema { public static readonly ... }`
