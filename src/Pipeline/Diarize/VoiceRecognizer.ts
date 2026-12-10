@@ -130,6 +130,7 @@ export class VoiceRecognizer {
                 assignment.similarity,
                 assignment.confidence,
                 voiceprint.voiceprintMs,
+                assignment.margin,
             );
         });
     }

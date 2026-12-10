@@ -70,10 +70,10 @@ export class VoiceSplitter {
             if (centroids.length === 0) {
                 // no reliable voiceprint at all: the attribution cannot be
                 // more confident than a coin flip
-                return new VoiceAssignment(0, 0, 0.5);
+                return new VoiceAssignment(0, 0, 0.5, 0);
             }
             if (centroids.length === 1) {
-                return new VoiceAssignment(0, VoiceSplitter.getDotProductOf(vector, centroids[0]), 1);
+                return new VoiceAssignment(0, VoiceSplitter.getDotProductOf(vector, centroids[0]), 1, 0);
             }
             const similarity0 = VoiceSplitter.getDotProductOf(vector, centroids[0]);
             const similarity1 = VoiceSplitter.getDotProductOf(vector, centroids[1]);
@@ -82,6 +82,7 @@ export class VoiceSplitter {
                 VoiceSplitter.getWinningSideOf(similarity0, similarity1),
                 Math.max(similarity0, similarity1),
                 VoiceSplitter.getConfidenceOf(Math.abs(similarity0 - similarity1), policy),
+                Math.abs(similarity0 - similarity1),
             );
         });
     }
@@ -161,7 +162,7 @@ export class VoiceSplitter {
         return assignments.map((assignment, index) =>
             smoothedSides[index] === assignment.voiceIndex
                 ? assignment
-                : new VoiceAssignment(smoothedSides[index], assignment.similarity, assignment.confidence),
+                : new VoiceAssignment(smoothedSides[index], assignment.similarity, assignment.confidence, assignment.margin),
         );
     }
 

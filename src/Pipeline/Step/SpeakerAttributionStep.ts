@@ -159,7 +159,12 @@ export class SpeakerAttributionStep implements Step {
         const attributedTurns = turns.map((turn, index) => {
             const attributed = diarization.attributedTurns[index];
 
-            return SpeechTurn.withAttribution(turn, attributed.speakerLabel, attributed.speakerConfidence);
+            return SpeechTurn.withAttribution(
+                turn,
+                attributed.speakerLabel,
+                attributed.speakerConfidence,
+                attributed.evidence,
+            );
         });
 
         return new DiarizationResult(attributedTurns, diarization.patientBiocode);
