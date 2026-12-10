@@ -1,101 +1,102 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import {
-    LlmArbitrationCandidate,
-    LlmArbitrationCandidateIndex,
     LlmArbitrationGrouper,
-    LlmArbitrationGroup,
     LlmArbitrationMotive,
+    LlmArbitrationTurn,
     TurnTokenBudget,
 } from '@/Pipeline';
 
 const grouper = new LlmArbitrationGrouper();
 
-const turnOf = (id: string, text = 'bonjour'): SpeechTurn => new SpeechTurn(id, 0, 1_000, text, 'patient', 1);
+const turnOf = (id: string, text = 'bonjour', motive: LlmArbitrationMotive | null = null): LlmArbitrationTurn =>
+    new LlmArbitrationTurn(new SpeechTurn(id, 0, 1_000, text, 'patient', 1), motive);
 
-const candidateAt = (turns: readonly SpeechTurn[], index: number): LlmArbitrationCandidateIndex =>
-    new LlmArbitrationCandidateIndex(new LlmArbitrationCandidate(LlmArbitrationMotive.GrayBand, turns[index]), index);
-
-const groupsOf = (turns: readonly SpeechTurn[], candidateIndexes: readonly number[]): readonly LlmArbitrationGroup[] =>
-    grouper.group(
-        turns,
-        candidateIndexes.map((index) => candidateAt(turns, index)),
-        new TurnTokenBudget(turns, 'fr'),
-    ).groups;
-
-const groupTokensOf = (turns: readonly SpeechTurn[]): number =>
-    new TurnTokenBudget(turns, 'fr').getTokensOf(0, turns.length - 1);
+const splitOf = (turns: readonly LlmArbitrationTurn[]) =>
+    grouper.group(turns, new TurnTokenBudget(turns.map((arbitrationTurn) => arbitrationTurn.turn), 'fr'));
 
 describe(LlmArbitrationGrouper, () => {
-    it('surrounds the candidate with one or two context turns each side', () => {
-        const turns = ['t1', 't2', 't3', 't4', 't5'].map((id) => turnOf(id));
+    it('covers every turn of a short transcript in one group', () => {
+        const turns = Array.from({ length: 10 }, (_, index) => turnOf(`t${index}`));
 
-        const groups = groupsOf(turns, [2]);
-
-        expect(groups).toHaveLength(1);
-        expect(groups[0].startIndex).toBe(0);
-        expect(groups[0].endIndex).toBe(4);
-        expect(groups[0].candidates).toHaveLength(1);
-    });
-
-    it('keeps close candidates in one group', () => {
-        const turns = Array.from({ length: 12 }, (_, index) => turnOf(`t${index}`));
-
-        const groups = groupsOf(turns, [5, 7]);
-
-        expect(groups).toHaveLength(1);
-        expect(groups[0].candidates).toHaveLength(2);
-    });
-
-    it('splits distant candidates into chronological groups', () => {
-        const turns = Array.from({ length: 20 }, (_, index) => turnOf(`t${index}`));
-
-        const groups = groupsOf(turns, [1, 16]);
-
-        expect(groups).toHaveLength(2);
-        expect(groups[0].startIndex).toBe(0);
-        expect(groups[1].endIndex).toBe(18);
-    });
-
-    it('bounds every group to the token budget', () => {
-        const long = 'a'.repeat(700);
-        const turns = Array.from({ length: 10 }, (_, index) => turnOf(`t${index}`, long));
-
-        const groups = groupsOf(turns, [5]);
-
-        expect(groups).toHaveLength(1);
-        expect(groupTokensOf(turns.slice(groups[0].startIndex, groups[0].endIndex + 1))).toBeLessThanOrEqual(
-            LlmArbitrationGrouper.MAX_REQUEST_TOKENS,
-        );
-    });
-
-    it('cuts on whole turns, shrinking the context before dropping the candidate', () => {
-        const turns = Array.from({ length: 9 }, (_, index) => turnOf(`t${index}`, 'a'.repeat(700)));
-        turns[4] = turnOf('t4', 'a'.repeat(4_000));
-
-        const groups = groupsOf(turns, [4]);
-
-        expect(groups).toHaveLength(1);
-        expect(groups[0].startIndex).toBe(4);
-        expect(groups[0].endIndex).toBe(4);
-    });
-
-    it('counts a candidate larger than the whole budget as excluded', () => {
-        const turns = [turnOf('t0'), turnOf('t1', 'a'.repeat(5_000))];
-
-        const split = grouper.group(
-            turns,
-            [candidateAt(turns, 0), candidateAt(turns, 1)],
-            new TurnTokenBudget(turns, 'fr'),
-        );
+        const split = splitOf(turns);
 
         expect(split.groups).toHaveLength(1);
-        expect(split.groups[0].candidates).toHaveLength(1);
-        expect(split.excludedTurns).toBe(1);
+        expect(split.groups[0].turns.map((arbitrationTurn) => arbitrationTurn.turn.id)).toEqual(
+            turns.map((arbitrationTurn) => arbitrationTurn.turn.id),
+        );
     });
 
-    it('returns no group without a candidate', () => {
-        const turns = [turnOf('t0')];
+    it('shares exactly three turns between two consecutive groups', () => {
+        const turns = Array.from({ length: 12 }, (_, index) => turnOf(`t${index}`, 'a'.repeat(700)));
 
-        expect(groupsOf(turns, [])).toEqual([]);
+        const split = splitOf(turns);
+
+        expect(split.groups).toHaveLength(3);
+        expect(split.groups[0].endIndex - split.groups[1].startIndex + 1).toBe(LlmArbitrationGrouper.OVERLAP_TURNS);
+        expect(split.groups[1].endIndex - split.groups[2].startIndex + 1).toBe(LlmArbitrationGrouper.OVERLAP_TURNS);
+    });
+
+    it('bounds every group to the token budget, on whole turns', () => {
+        const turns = Array.from({ length: 12 }, (_, index) => turnOf(`t${index}`, 'a'.repeat(700)));
+        const tokenBudget = new TurnTokenBudget(
+            turns.map((arbitrationTurn) => arbitrationTurn.turn),
+            'fr',
+        );
+
+        const split = splitOf(turns);
+
+        for (const group of split.groups) {
+            expect(tokenBudget.getTokensOf(group.startIndex, group.endIndex)).toBeLessThanOrEqual(
+                LlmArbitrationGrouper.MAX_REQUEST_TOKENS,
+            );
+        }
+    });
+
+    it('keeps the motif of every turn', () => {
+        const turns = [
+            turnOf('t0'),
+            turnOf('t1', 'bonjour', LlmArbitrationMotive.GrayBand),
+            turnOf('t2', 'bonjour', LlmArbitrationMotive.MixedVoices),
+        ];
+
+        const split = splitOf(turns);
+
+        expect(split.groups[0].turns.map((arbitrationTurn) => arbitrationTurn.motive)).toEqual([
+            null,
+            LlmArbitrationMotive.GrayBand,
+            LlmArbitrationMotive.MixedVoices,
+        ]);
+        expect(split.groups[0].getCandidates().map((arbitrationTurn) => arbitrationTurn.turn.id)).toEqual([
+            't1',
+            't2',
+        ]);
+    });
+
+    it('counts a turn larger than the whole budget as excluded', () => {
+        const turns = [turnOf('t0'), turnOf('t1', 'a'.repeat(5_000)), turnOf('t2')];
+
+        const split = splitOf(turns);
+
+        expect(split.excludedTurns).toBe(1);
+        expect(split.groups.flatMap((group) => group.turns.map((arbitrationTurn) => arbitrationTurn.turn.id))).toEqual([
+            't0',
+            't2',
+        ]);
+    });
+
+    it('returns no group without a turn', () => {
+        expect(splitOf([])).toEqual({ excludedTurns: 0, groups: [] });
+    });
+
+    it('advances strictly when a group holds three turns that fill the budget', () => {
+        const turns = Array.from({ length: 5 }, (_, index) => turnOf(`t${index}`, 'a'.repeat(1_400)));
+
+        const split = splitOf(turns);
+
+        // 3 × 400 tokens fill the budget: the requested 3-turn overlap no longer
+        // fits, so strict progression wins and the overlap shrinks to 2 turns.
+        expect(split.groups.map((group) => group.startIndex)).toEqual([0, 1, 2]);
+        expect(split.groups[0].endIndex).toBe(2);
+        expect(split.groups[2].endIndex).toBe(4);
     });
 });

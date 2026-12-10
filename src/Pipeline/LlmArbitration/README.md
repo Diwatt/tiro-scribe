@@ -1,18 +1,23 @@
 # LlmArbitration
 
 Builds the pure inputs of the J4 semantic arbitration (`docs/LIVE_PIPELINE.md` § 6): which diarization
-turns the LLM must decide, and what bounded prompt carries them. Nothing here loads a model — the
+turns the LLM must look at, and what bounded prompt carries them. Nothing here loads a model — the
 output is a list of `LlmArbitrationRequest`, fully testable in Jest.
 
 ## Vocabulary
 
-- **Motive** — why a turn is uncertain: `Unattributed` (no therapist or patient label), `MixedVoices`
-  (a measured majority under the purity threshold) or `GrayBand` (a confidence under the diarization's
-  net-margin gate). A confident mono-voice turn has no motive and stays out.
-- **Group** — the turns one request carries: the candidates it covers and the first and last turn it
-  includes, context included.
-- **Split** — the whole session grouped into chronological groups, plus the candidates the token budget
+- **Motive** — why a turn may need a decision: `Unattributed` (no therapist or patient label),
+  `MixedVoices` (a measured majority under the purity threshold) or `GrayBand` (a confidence under the
+  diarization's net-margin gate). A confident mono-voice turn has no motive and is never moved.
+- **Turn** — one transcript turn with its motive, `null` when the diarization is trusted. Every turn
+  is carried, so a purely semantic inconsistency (an acoustic confidence that stays high) still reaches
+  the LLM. `isCandidate()` marks the turns whose motive already backs a relabel; a turn without a
+  motive may still flip, but only on an explicit semantic rule confirmed across overlapping groups.
+- **Group** — the turns one request carries, context and overlap included.
+- **Split** — the whole transcript cut into chronological groups, plus the turns the token budget
   refused.
+- **Overlap** — the last `OVERLAP_TURNS` (3) turns of one group open the next, so a two-to-four line
+  exchange is never cut on a boundary.
 - **Token budget** — the estimated cost of the turns, read by range. The ratio depends on the locale
   (English ~4 characters per token, French ~3.5, unknown language takes the lower one).
 
@@ -23,8 +28,8 @@ Stateless, registered in the Container, in call order.
 | File | Role |
 |---|---|
 | `LlmArbitrationClassifier` | Answers the motive of one turn, or null when the turn needs no arbitration. |
-| `LlmArbitrationGrouper` | Groups the candidates into chronological groups under `MAX_REQUEST_TOKENS`, two context turns each side; a candidate too large on its own is counted as excluded, never truncated. |
-| `LlmArbitrationRequestBuilder` | The pass: classifies, groups, and assembles one `LlmArbitrationRequest` per group with the collation delta of its own turns. |
+| `LlmArbitrationGrouper` | Cuts the whole transcript into chronological groups under `MAX_REQUEST_TOKENS`, on whole turns, sharing their last three turns; a turn too large on its own is counted as excluded, never truncated. |
+| `LlmArbitrationRequestBuilder` | The pass: classifies every turn, groups them, and assembles one `LlmArbitrationRequest` per group with the collation delta of its own turns. |
 
 ## Values (`Value/`)
 
@@ -32,9 +37,9 @@ Immutable data with their own small rules, no I/O, no orchestration.
 
 | Group | Classes |
 |---|---|
-| Classification | `LlmArbitrationMotive`, `LlmArbitrationCandidate` (motive and turn), `LlmArbitrationCandidateIndex` (candidate and its position in the transcript) |
+| Classification | `LlmArbitrationMotive`, `LlmArbitrationTurn` (the turn and its motive, `null` when trusted) |
 | Cutting | `TurnTokenBudget`, `LlmArbitrationGroup`, `LlmArbitrationSplit` |
-| Output | `LlmArbitrationRequest` (turns in reading order, candidates, delta, locale) |
+| Output | `LlmArbitrationRequest` (turns with their motives, delta filtered to them, locale) |
 
 ## Not here
 
