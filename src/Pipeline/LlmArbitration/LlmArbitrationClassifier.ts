@@ -2,7 +2,7 @@ import { Container } from '@/Core/Container';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { DiarizationPolicy } from '../Diarize/Value/DiarizationPolicy';
 import { VoiceLabel } from '../Diarize/Value/VoiceLabel';
-import { LlmArbitrationMotive } from './Value/LlmArbitrationCandidate';
+import { LlmArbitrationMotive } from './Value/LlmArbitrationMotive';
 
 /**
  * LlmArbitrationClassifier - why a turn needs the LLM arbitration: nothing named yet,

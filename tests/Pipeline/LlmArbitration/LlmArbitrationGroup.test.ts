@@ -1,29 +1,23 @@
-import { LlmArbitrationCandidate, LlmArbitrationGroup, LlmArbitrationMotive } from '@/Pipeline';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { LlmArbitrationGroup, LlmArbitrationMotive, LlmArbitrationTurn } from '@/Pipeline';
 
-const candidateOf = (id: string): LlmArbitrationCandidate =>
-    new LlmArbitrationCandidate(
-        LlmArbitrationMotive.GrayBand,
-        new SpeechTurn(id, 0, 1_000, 'bonjour', 'patient', 1),
-    );
+const turnOf = (id: string, motive: LlmArbitrationMotive | null): LlmArbitrationTurn =>
+    new LlmArbitrationTurn(new SpeechTurn(id, 0, 1_000, 'bonjour', 'patient', 1), motive);
 
 describe(LlmArbitrationGroup, () => {
-    it('withCandidate appends the candidate and keeps the opening turn', () => {
-        const group = new LlmArbitrationGroup([candidateOf('t1')], 3, 0);
+    it('answers the turns the LLM may relabel', () => {
+        const group = new LlmArbitrationGroup(
+            [turnOf('t0', null), turnOf('t1', LlmArbitrationMotive.GrayBand), turnOf('t2', null)],
+            2,
+            0,
+        );
 
-        const grown = group.withCandidate(candidateOf('t4'), 6);
-
-        expect(grown.candidates.map((candidate) => candidate.turn.id)).toEqual(['t1', 't4']);
-        expect(grown.startIndex).toBe(0);
-        expect(grown.endIndex).toBe(6);
+        expect(group.getCandidates().map((candidate) => candidate.turn.id)).toEqual(['t1']);
     });
 
-    it('withCandidate leaves the original group untouched', () => {
-        const group = new LlmArbitrationGroup([candidateOf('t1')], 3, 0);
+    it('keeps every turn in reading order', () => {
+        const group = new LlmArbitrationGroup([turnOf('t0', null), turnOf('t1', null)], 1, 0);
 
-        group.withCandidate(candidateOf('t4'), 6);
-
-        expect(group.candidates).toHaveLength(1);
-        expect(group.endIndex).toBe(3);
+        expect(group.turns.map((arbitrationTurn) => arbitrationTurn.turn.id)).toEqual(['t0', 't1']);
     });
 });
