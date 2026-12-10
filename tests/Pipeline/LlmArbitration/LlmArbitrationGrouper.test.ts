@@ -99,4 +99,14 @@ describe(LlmArbitrationGrouper, () => {
         expect(split.groups[0].endIndex).toBe(2);
         expect(split.groups[2].endIndex).toBe(4);
     });
+
+    it('caps a group at MAX_REQUEST_TURNS even under the token budget', () => {
+        const turns = Array.from({ length: 25 }, (_, index) => turnOf(`t${index}`));
+
+        const split = splitOf(turns);
+
+        expect(split.groups).toHaveLength(2);
+        expect(split.groups[0].turns).toHaveLength(LlmArbitrationGrouper.MAX_REQUEST_TURNS);
+        expect(split.groups[1].turns.length).toBeLessThanOrEqual(LlmArbitrationGrouper.MAX_REQUEST_TURNS);
+    });
 });

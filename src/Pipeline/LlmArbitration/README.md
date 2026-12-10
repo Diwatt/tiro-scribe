@@ -28,8 +28,11 @@ Stateless, registered in the Container, in call order.
 | File | Role |
 |---|---|
 | `LlmArbitrationClassifier` | Answers the motive of one turn, or null when the turn needs no arbitration. |
-| `LlmArbitrationGrouper` | Cuts the whole transcript into chronological groups under `MAX_REQUEST_TOKENS`, on whole turns, sharing their last three turns; a turn too large on its own is counted as excluded, never truncated. |
+| `LlmArbitrationGrouper` | Cuts the whole transcript into chronological groups under `MAX_REQUEST_TOKENS` and `MAX_REQUEST_TURNS`, on whole turns, sharing their last three turns; a turn too large on its own is counted as excluded, never truncated. |
 | `LlmArbitrationRequestBuilder` | The pass: classifies every turn, groups them, and assembles one `LlmArbitrationRequest` per group with the collation delta of its own turns. |
+| `SpeakerArbitrationPrompt` | Renders one request into the versioned prompt: turns numbered from 1 with their motive, label and evidence, the delta, and the strict JSON answer contract. The model answers numbers, never turn ids and never text. |
+| `SpeakerArbitrationReply` | The strict parser: fenced JSON unwrapped, the short index mapped back to the real turn id, `reason` optional (acoustic uncertainty by default), free text, unknown field, index outside the request or unknown speaker rejected - the caller keeps the status quo. |
+| `SpeakerArbitrationConsensus` | The cross-group guard: a candidate takes its decision unless two groups contradict; a trusted turn moves only on dialogue coherence, with every proposing group in agreement. |
 
 ## Values (`Value/`)
 
@@ -39,6 +42,7 @@ Immutable data with their own small rules, no I/O, no orchestration.
 |---|---|
 | Classification | `LlmArbitrationMotive`, `LlmArbitrationTurn` (the turn and its motive, `null` when trusted) |
 | Cutting | `TurnTokenBudget`, `LlmArbitrationGroup`, `LlmArbitrationSplit` |
+| Answering | `SpeakerArbitrationDecision` (turn, speaker, reason), `SpeakerArbitrationReason`, `SpeakerArbitrationAnswers` (decisions and rejected-answer count) |
 | Output | `LlmArbitrationRequest` (turns with their motives, delta filtered to them, locale) |
 
 ## Not here
@@ -46,3 +50,5 @@ Immutable data with their own small rules, no I/O, no orchestration.
 The collation delta is rendered by `CollationDeltaFormatter` (`../Collation`), restricted to a group's
 turns by `CollatedTranscript.restrictTo`. `SpeechTurn` (`src/Entity`) is the persisted turn the
 classification reads; `MeasuredSpeechEvidence` carries the purity the `MixedVoices` motive tests.
+`SpeakerArbitrationStep` (`../Step`) drives the whole pass through the throttle: it declares the `llm`
+capability and never owns the model lifecycle.

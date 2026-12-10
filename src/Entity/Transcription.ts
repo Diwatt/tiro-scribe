@@ -91,16 +91,9 @@ export class Transcription extends TranscriptionSchema.class {
     /** Applies the diarization outcome turn by turn (same order, same ids):
      * only the speaker label and confidence move. */
     public applySpeakerAttribution(attributedTurns: readonly SpeechTurn[]): void {
-        if (attributedTurns.length !== this.speechTurns.length) {
-            throw new PipelineException(
-                `The speaker attribution carries ${attributedTurns.length} turns for ${this.speechTurns.length} stored turns`,
-            );
-        }
+        this.assertSameTurns(attributedTurns, 'speaker attribution');
         this.speechTurns = this.speechTurns.map((turn, index) => {
             const attributed = attributedTurns[index] as SpeechTurn;
-            if (attributed.id !== turn.id) {
-                throw new PipelineException(`The speaker attribution mismatches the stored turn ${turn.id}`);
-            }
 
             return SpeechTurn.withAttribution(
                 turn,
@@ -109,6 +102,26 @@ export class Transcription extends TranscriptionSchema.class {
                 attributed.speakerEvidence,
             );
         });
+    }
+
+    /** Applies the LLM arbitration turn by turn (same order, same ids): the
+     * diarized label stays aside so a clear restores it. */
+    public applySpeakerArbitration(arbitratedTurns: readonly SpeechTurn[]): void {
+        this.assertSameTurns(arbitratedTurns, 'speaker arbitration');
+        this.speechTurns = this.speechTurns.map((turn, index) =>
+            SpeechTurn.withArbitratedSpeaker(turn, (arbitratedTurns[index] as SpeechTurn).speakerLabel),
+        );
+    }
+
+    /** Every turn back to its diarized label: the text, bounds, confidence and
+     * evidence stay, only the arbitration overrides go. */
+    public resetSpeakerArbitration(): void {
+        this.speechTurns = this.speechTurns.map((turn) => SpeechTurn.withoutArbitration(turn));
+    }
+
+    /** Whether the LLM arbitration already overrode at least one label. */
+    public hasSpeakerArbitration(): boolean {
+        return this.speechTurns.some((turn) => turn.diarizedSpeakerLabel !== null);
     }
 
     /** Every turn back to unattributed: the text, bounds and segment plan stay. */
@@ -145,6 +158,19 @@ export class Transcription extends TranscriptionSchema.class {
 
     public setUuid(value: string): void {
         this.uuid = value;
+    }
+
+    private assertSameTurns(turns: readonly SpeechTurn[], label: string): void {
+        if (turns.length !== this.speechTurns.length) {
+            throw new PipelineException(
+                `The ${label} carries ${turns.length} turns for ${this.speechTurns.length} stored turns`,
+            );
+        }
+        this.speechTurns.forEach((turn, index) => {
+            if ((turns[index] as SpeechTurn).id !== turn.id) {
+                throw new PipelineException(`The ${label} mismatches the stored turn ${turn.id}`);
+            }
+        });
     }
 
     private static inReadingOrder(turns: SpeechTurn[]): SpeechTurn[] {

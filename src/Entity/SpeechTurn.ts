@@ -24,6 +24,9 @@ export class SpeechTurn {
         /** The measured voice vote; null when no vote ran (single phrase, deduced
          * label, replay with no voice). */
         public speakerEvidence: MeasuredSpeechEvidence | null = null,
+        /** The diarization label the LLM arbitration overrode; null while the
+         * turn still carries the diarized one. Keeps the replay reversible. */
+        public diarizedSpeakerLabel: string | null = null,
     ) {}
 
     /** The same turn with the diarization outcome applied: only the speaker
@@ -48,8 +51,43 @@ export class SpeechTurn {
         );
     }
 
+    /** The same turn with the LLM arbitration's label: the diarized one stays
+     * aside, so a replay or a clear restores it exactly. */
+    public static withArbitratedSpeaker(turn: SpeechTurn, speakerLabel: string): SpeechTurn {
+        return new SpeechTurn(
+            turn.id,
+            turn.startTime,
+            turn.endTime,
+            turn.text,
+            speakerLabel,
+            turn.confidence,
+            turn.languageTag,
+            turn.speakerConfidence,
+            turn.segmentIndex,
+            turn.speakerEvidence,
+            turn.diarizedSpeakerLabel ?? turn.speakerLabel,
+        );
+    }
+
+    /** The arbitration back to the diarized label: text, bounds, confidence and
+     * evidence stay - only the overridden label goes. */
+    public static withoutArbitration(turn: SpeechTurn): SpeechTurn {
+        return new SpeechTurn(
+            turn.id,
+            turn.startTime,
+            turn.endTime,
+            turn.text,
+            turn.diarizedSpeakerLabel ?? turn.speakerLabel,
+            turn.confidence,
+            turn.languageTag,
+            turn.speakerConfidence,
+            turn.segmentIndex,
+            turn.speakerEvidence,
+        );
+    }
+
     /** The turn back to its pre-diarization state: the text and bounds stay,
-     * the speaker identity and its evidence go. */
+     * the speaker identity, its evidence and any arbitration go. */
     public static withoutAttribution(turn: SpeechTurn): SpeechTurn {
         return new SpeechTurn(
             turn.id,

@@ -188,5 +188,40 @@ describe('Transcription', () => {
 
             expect(attributedTranscription().hasSpeakerAttribution()).toBe(true);
         });
+
+        it('applySpeakerArbitration overrides the label and keeps the diarized one', () => {
+            const transcription = attributedTranscription();
+
+            transcription.applySpeakerArbitration([
+                SpeechTurn.withArbitratedSpeaker(transcription.getSpeechTurns()[0], 'patient'),
+                SpeechTurn.withArbitratedSpeaker(transcription.getSpeechTurns()[1], 'therapist'),
+            ]);
+
+            const turns = transcription.getSpeechTurns();
+            expect(turns.map((turn) => turn.speakerLabel)).toEqual(['patient', 'therapist']);
+            expect(turns.map((turn) => turn.diarizedSpeakerLabel)).toEqual(['therapist', 'patient']);
+            expect(transcription.hasSpeakerArbitration()).toBe(true);
+        });
+
+        it('resetSpeakerArbitration restores the diarized labels', () => {
+            const transcription = attributedTranscription();
+            transcription.applySpeakerArbitration([
+                SpeechTurn.withArbitratedSpeaker(transcription.getSpeechTurns()[0], 'patient'),
+                SpeechTurn.withArbitratedSpeaker(transcription.getSpeechTurns()[1], 'therapist'),
+            ]);
+
+            transcription.resetSpeakerArbitration();
+
+            const turns = transcription.getSpeechTurns();
+            expect(turns.map((turn) => turn.speakerLabel)).toEqual(['therapist', 'patient']);
+            expect(turns.map((turn) => turn.diarizedSpeakerLabel)).toEqual([null, null]);
+            expect(transcription.hasSpeakerArbitration()).toBe(false);
+        });
+
+        it('applySpeakerArbitration rejects a count mismatch', () => {
+            expect(() => attributedTranscription().applySpeakerArbitration([])).toThrow(
+                'carries 0 turns for 2 stored turns',
+            );
+        });
     });
 });
