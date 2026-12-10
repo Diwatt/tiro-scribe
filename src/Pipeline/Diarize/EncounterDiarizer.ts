@@ -62,6 +62,7 @@ export class EncounterDiarizer {
         return new DiarizationResult(
             attributed,
             this.getPatientBiocodeOf(replay, policy, voiceReference.patientRotation),
+            replay.voiceprints,
         );
     }
 

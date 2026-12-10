@@ -19,6 +19,7 @@ import { Biocode, SpeakerId, TherapistVoiceReference } from '@/InferenceModel/Sp
 import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import type { EncounterDiarizerFactory } from '@/Pipeline/Diarize/EncounterDiarizerFactory';
+import { HybridSpeakerPass } from '@/Pipeline/Diarize/HybridSpeakerPass';
 import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
 import { DiarizationResult } from '@/Pipeline/Diarize/Value/DiarizationResult';
 import { SpeakerLabeledText } from '@/Pipeline/Diarize/Value/SpeakerLabeledText';
@@ -95,7 +96,15 @@ describe('SpeakerAttributionStep', () => {
         enrollment: TherapistVoiceReferenceLoader,
         factory: EncounterDiarizerFactory,
         patientMatcher: PatientMatcher = makePatientMatcher(),
-    ): SpeakerAttributionStep => new SpeakerAttributionStep(factory, enrollment, repository, patientMatcher, makeLogger());
+    ): SpeakerAttributionStep =>
+        new SpeakerAttributionStep(
+            factory,
+            enrollment,
+            repository,
+            patientMatcher,
+            new HybridSpeakerPass(),
+            makeLogger(),
+        );
 
     const makeRepository = (transcription: Transcription | null): EncounterRepository =>
         ({
