@@ -2,14 +2,15 @@ import { File, Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
+import { CollationDeltaFormatter, EncounterCollator, TurnAgreement } from '@/Pipeline';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
 import { EncounterExportResult } from './Value/EncounterExportResult';
 
 /**
- * EncounterExport - dumps the encounters' vad phrase map and native
- * speech-track statements to one JSON file under Documents/exports, for an adb
- * pull from a debug build. The console owns the file.
+ * EncounterExport - dumps the encounters' vad phrase map, native speech-track
+ * statements and collation (turns + delta) to one JSON file under
+ * Documents/exports, for an adb pull from a debug build. The console owns the file.
  */
 export class EncounterExport {
     public static readonly FORMAT = 'tiro-encounter-export-v1';
@@ -17,6 +18,7 @@ export class EncounterExport {
     public constructor(
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly speechTrackStatementRepository: SpeechTrackStatementRepository,
+        private readonly encounterCollator: EncounterCollator,
         private readonly logger: AppLogger,
     ) {}
 
@@ -62,6 +64,47 @@ export class EncounterExport {
                 text: statement.getText(),
                 nbWords: statement.getWords().length,
             })),
+            collation: await this.buildCollation(encounter),
+        };
+    }
+
+    /** The collation section: the attributed reference turns enriched with every
+     * native track, and the bounded delta the arbitration prompt appends. */
+    private async buildCollation(encounter: Encounter) {
+        const collated = await this.encounterCollator.collate(encounter);
+        if (collated === null) {
+            return null;
+        }
+
+        return {
+            referenceSourceId: collated.referenceSourceId,
+            locale: collated.locale,
+            tracks: collated.tracks.map((track) => ({ sourceId: track.sourceId, mode: track.mode })),
+            counts: {
+                agreed: collated.getCountOf(TurnAgreement.Agreed),
+                divergent: collated.getCountOf(TurnAgreement.Divergent),
+                referenceOnly: collated.getCountOf(TurnAgreement.ReferenceOnly),
+            },
+            turns: collated.turns.map((turn) => ({
+                id: turn.id,
+                startMs: turn.startMs,
+                endMs: turn.endMs,
+                agreement: turn.getAgreement(),
+                speakerLabel: turn.speakerLabel,
+                text: turn.text,
+                nbWords: turn.words.length,
+                signals: turn.signals.map((signal) => ({
+                    sourceId: signal.sourceId,
+                    agreement: signal.agreement,
+                    coverage: signal.coverage,
+                    confidenceMean: signal.confidenceMean,
+                })),
+                variantReadings: turn.variantReadings.map((reading) => ({
+                    referenceText: reading.referenceText,
+                    variants: reading.variants.map((variant) => ({ sourceId: variant.sourceId, text: variant.text })),
+                })),
+            })),
+            deltaText: CollationDeltaFormatter.getTextOf(collated),
         };
     }
 
@@ -84,6 +127,7 @@ Container.register(
         new EncounterExport(
             Container.get(SpokenPhraseRepository),
             Container.get(SpeechTrackStatementRepository),
+            Container.get(EncounterCollator),
             Container.get(AppLogger),
         ),
 );

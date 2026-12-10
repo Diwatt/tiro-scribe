@@ -4,6 +4,17 @@ import { EncounterExport } from '@/DevConsole/Export/EncounterExport';
 import type { Encounter } from '@/Entity/Encounter';
 import type { SpeechTrackStatement } from '@/Entity/SpeechTrackStatement';
 import type { SpokenPhrase } from '@/Entity/SpokenPhrase';
+import {
+    CollatedTranscript,
+    CollatedTurn,
+    Track,
+    TrackMode,
+    TrackSignal,
+    TurnAgreement,
+    VariantReading,
+    WordVariant,
+} from '@/Pipeline';
+import type { EncounterCollator } from '@/Pipeline/Collation/EncounterCollator';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
 
@@ -64,10 +75,33 @@ const makeStatement = (sourceId: string, mode: string, originMs: number, startMs
 
 type Rows = Record<string, readonly unknown[]>;
 
-const makeExporter = (phrases: Rows, statements: Rows): EncounterExport =>
+const REFERENCE = 'asr-whisper-large-v3-turbo-int8';
+
+const collatedOf = (): CollatedTranscript =>
+    new CollatedTranscript(
+        [
+            new CollatedTurn(
+                't1',
+                0,
+                1200,
+                'Bonjour le monde',
+                [],
+                [new VariantReading('monde', [new WordVariant('soda', 'mondes')])],
+                'patient',
+                0.9,
+                [new TrackSignal('soda', TurnAgreement.Divergent, 1, 0.8)],
+            ),
+        ],
+        REFERENCE,
+        [new Track('soda', TrackMode.Partial, [])],
+        'fr-FR',
+    );
+
+const makeExporter = (phrases: Rows, statements: Rows, collated: CollatedTranscript | null = null): EncounterExport =>
     new EncounterExport(
         { findByEncounter: jest.fn(async (id: string) => phrases[id] ?? []) } as unknown as SpokenPhraseRepository,
         { findByEncounter: jest.fn(async (id: string) => statements[id] ?? []) } as unknown as SpeechTrackStatementRepository,
+        { collate: jest.fn(async () => collated) } as unknown as EncounterCollator,
         { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
     );
 
@@ -137,5 +171,28 @@ describe(EncounterExport, () => {
         const entries = payloadOf(writtenFiles()[0]).encounters as Array<Record<string, unknown>>;
         expect(entries[0].spokenPhrases).toEqual([]);
         expect(entries[0].speechTrackStatements).toEqual([]);
+        expect(entries[0].collation).toBeNull();
+    });
+
+    it('writes the collation section with the arbitration delta', async () => {
+        const exporter = makeExporter({}, {}, collatedOf());
+
+        await exporter.exportFor([makeEncounter('encounter-1')]);
+
+        const entries = payloadOf(writtenFiles()[0]).encounters as Array<Record<string, unknown>>;
+        const collation = entries[0].collation as Record<string, unknown>;
+        expect(collation.referenceSourceId).toBe(REFERENCE);
+        expect(collation.locale).toBe('fr-FR');
+        expect(collation.tracks).toEqual([{ sourceId: 'soda', mode: TrackMode.Partial }]);
+        expect(collation.counts).toEqual({ agreed: 0, divergent: 1, referenceOnly: 0 });
+        expect(collation.turns).toEqual([
+            expect.objectContaining({
+                id: 't1',
+                agreement: TurnAgreement.Divergent,
+                speakerLabel: 'patient',
+                nbWords: 0,
+            }),
+        ]);
+        expect(collation.deltaText as string).toContain(`collation reference=${REFERENCE}`);
     });
 });
