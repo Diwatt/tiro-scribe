@@ -19,6 +19,7 @@ export { InvalidAudioFormatException } from './InvalidAudioFormatException';
 export { InvalidDimensionException } from './InvalidDimensionException';
 export { InvalidKeyfileException } from './InvalidKeyfileException';
 export { InvalidMasterKeyException } from './InvalidMasterKeyException';
+export { LlmException } from './LlmException';
 export { DownloadNetworkRefusal, ModelDownloadBlockedException } from './ModelDownloadBlockedException';
 export { ModelUnavailableException } from './ModelUnavailableException';
 export { NoActiveRecordingException } from './NoActiveRecordingException';
