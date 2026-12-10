@@ -4,17 +4,17 @@ import { CollationDeltaFormatter } from '../Collation/CollationDeltaFormatter';
 import type { CollatedTranscript } from '../Collation/Value/CollatedTranscript';
 import { LlmArbitrationClassifier } from './LlmArbitrationClassifier';
 import { LlmArbitrationGrouper } from './LlmArbitrationGrouper';
-import { LlmArbitrationCandidate } from './Value/LlmArbitrationCandidate';
-import { LlmArbitrationCandidateIndex } from './Value/LlmArbitrationCandidateIndex';
 import type { LlmArbitrationGroup } from './Value/LlmArbitrationGroup';
 import { LlmArbitrationRequest } from './Value/LlmArbitrationRequest';
+import { LlmArbitrationTurn } from './Value/LlmArbitrationTurn';
 import { TurnTokenBudget } from './Value/TurnTokenBudget';
 
 /**
- * LlmArbitrationRequestBuilder - the pure J4 inputs: it asks the classifier which
- * turns are uncertain, hands them to the grouper with the locale's token
- * budget, and assembles one request per group with the collation delta of its
- * own turns. The delta supports the prompt, it never classifies a turn.
+ * LlmArbitrationRequestBuilder - the pure J4 inputs: it asks the classifier why
+ * each turn may need a decision, hands the whole transcript to the grouper with
+ * the locale's token budget, and assembles one request per group with the
+ * collation delta of its own turns. The delta supports the prompt, it never
+ * classifies a turn.
  */
 export class LlmArbitrationRequestBuilder {
     public constructor(
@@ -27,26 +27,18 @@ export class LlmArbitrationRequestBuilder {
         collated: CollatedTranscript | null,
         locale: string,
     ): readonly LlmArbitrationRequest[] {
-        const candidates = this.getCandidatesOf(turns);
-        if (candidates.length === 0) {
+        if (turns.length === 0) {
             return [];
         }
         const resolvedLocale = collated === null ? locale : collated.locale;
-        const split = this.grouper.group(turns, candidates, new TurnTokenBudget(turns, resolvedLocale));
+        const arbitrationTurns = this.getArbitrationTurnsOf(turns);
+        const split = this.grouper.group(arbitrationTurns, new TurnTokenBudget(turns, resolvedLocale));
 
-        return split.groups.map((group) => this.getRequestOf(turns, collated, resolvedLocale, group));
+        return split.groups.map((group) => this.getRequestOf(collated, resolvedLocale, group));
     }
 
-    private getCandidatesOf(turns: readonly SpeechTurn[]): readonly LlmArbitrationCandidateIndex[] {
-        const candidates: LlmArbitrationCandidateIndex[] = [];
-        turns.forEach((turn, index) => {
-            const motive = this.classifier.classify(turn);
-            if (motive !== null) {
-                candidates.push(new LlmArbitrationCandidateIndex(new LlmArbitrationCandidate(motive, turn), index));
-            }
-        });
-
-        return candidates;
+    private getArbitrationTurnsOf(turns: readonly SpeechTurn[]): readonly LlmArbitrationTurn[] {
+        return turns.map((turn) => new LlmArbitrationTurn(turn, this.classifier.classify(turn)));
     }
 
     /** The collation delta restricted to the request's turns: the formatter never
@@ -62,19 +54,13 @@ export class LlmArbitrationRequestBuilder {
     }
 
     private getRequestOf(
-        turns: readonly SpeechTurn[],
         collated: CollatedTranscript | null,
         locale: string,
         group: LlmArbitrationGroup,
     ): LlmArbitrationRequest {
-        const requestTurns = turns.slice(group.startIndex, group.endIndex + 1);
+        const requestTurns = group.turns.map((arbitrationTurn) => arbitrationTurn.turn);
 
-        return new LlmArbitrationRequest(
-            group.candidates,
-            this.getDeltaTextOf(collated, requestTurns),
-            locale,
-            requestTurns,
-        );
+        return new LlmArbitrationRequest(group.turns, this.getDeltaTextOf(collated, requestTurns), locale);
     }
 }
 

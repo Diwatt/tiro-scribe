@@ -1,18 +1,19 @@
-import type { LlmArbitrationCandidate } from './LlmArbitrationCandidate';
+import type { LlmArbitrationTurn } from './LlmArbitrationTurn';
 
 /**
- * LlmArbitrationGroup - the turns one arbitration request carries: the candidate
- * turns it covers and the first and last turn it includes (context included).
+ * LlmArbitrationGroup - the turns one request carries, in reading order, each
+ * with its own motive: consecutive groups share their last three turns, so no
+ * short exchange is ever cut on a boundary.
  */
 export class LlmArbitrationGroup {
     public constructor(
-        public readonly candidates: readonly LlmArbitrationCandidate[],
+        public readonly turns: readonly LlmArbitrationTurn[],
         public readonly endIndex: number,
         public readonly startIndex: number,
     ) {}
 
-    /** The same group grown over one more candidate, ending at `endIndex`. */
-    public withCandidate(candidate: LlmArbitrationCandidate, endIndex: number): LlmArbitrationGroup {
-        return new LlmArbitrationGroup([...this.candidates, candidate], endIndex, this.startIndex);
+    /** The turns the LLM may relabel: the zero-false-flip guard. */
+    public getCandidates(): readonly LlmArbitrationTurn[] {
+        return this.turns.filter((turn) => turn.isCandidate());
     }
 }

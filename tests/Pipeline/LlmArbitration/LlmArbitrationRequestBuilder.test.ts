@@ -1,12 +1,13 @@
 import { MeasuredSpeechEvidence } from '@/Entity/MeasuredSpeechEvidence';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import {
-    LlmArbitrationClassifier,
-    LlmArbitrationGrouper,
-    LlmArbitrationRequestBuilder,
     CollatedTranscript,
     CollatedTurn,
     DiarizationPolicy,
+    LlmArbitrationClassifier,
+    LlmArbitrationGrouper,
+    LlmArbitrationMotive,
+    LlmArbitrationRequestBuilder,
     Track,
     TrackMode,
     TrackSignal,
@@ -54,34 +55,48 @@ function collatedOf(ids: readonly string[], divergentId: string): CollatedTransc
 }
 
 describe(LlmArbitrationRequestBuilder, () => {
-    it('returns no request when no turn is uncertain', () => {
-        const turns = [turnOf('t1'), turnOf('t2')];
-
-        expect(builder.build(turns, null, 'fr')).toEqual([]);
+    it('returns no request without a turn', () => {
+        expect(builder.build([], null, 'fr')).toEqual([]);
     });
 
-    it('carries the candidates, their turns and the motive of each request', () => {
+    it('covers the whole transcript even when every turn is confident', () => {
+        const turns = [turnOf('t1'), turnOf('t2')];
+
+        const requests = builder.build(turns, null, 'fr');
+
+        expect(requests).toHaveLength(1);
+        expect(requests[0].turns.map((arbitrationTurn) => arbitrationTurn.turn.id)).toEqual(['t1', 't2']);
+        expect(requests[0].turns.some((arbitrationTurn) => arbitrationTurn.isCandidate())).toBe(false);
+    });
+
+    it('carries the motive of each candidate turn', () => {
         const turns = ['t1', 't2', 't3', 't4', 't5'].map((id) => turnOf(id));
         turns[2] = turnOf('t3', { confidence: 0.2 });
 
         const requests = builder.build(turns, null, 'fr');
 
         expect(requests).toHaveLength(1);
-        expect(requests[0].turns.map((turn) => turn.id)).toEqual(['t1', 't2', 't3', 't4', 't5']);
-        expect(requests[0].candidates.map((candidate) => candidate.turn.id)).toEqual(['t3']);
+        expect(
+            requests[0].turns
+                .filter((arbitrationTurn) => arbitrationTurn.isCandidate())
+                .map((arbitrationTurn) => arbitrationTurn.turn.id),
+        ).toEqual(['t3']);
+        expect(requests[0].turns[2].motive).toBe(LlmArbitrationMotive.GrayBand);
     });
 
     it('filters the collation delta to the request turns', () => {
-        const turns = Array.from({ length: 20 }, (_, index) => turnOf(`t${index}`));
-        turns[1] = turnOf('t1', { confidence: 0.2 });
-        turns[16] = turnOf('t16', { confidence: 0.2 });
-        const collated = collatedOf(turns.map((turn) => turn.id), 't16');
+        const long = 'a'.repeat(700);
+        const turns = Array.from({ length: 12 }, (_, index) => turnOf(`t${index}`, { text: long }));
+        const collated = collatedOf(
+            turns.map((turn) => turn.id),
+            't11',
+        );
 
         const requests = builder.build(turns, collated, 'fr');
 
+        expect(requests.length).toBeGreaterThan(1);
         expect(requests[0].deltaText).toBeNull();
-        expect(requests[1].deltaText).toContain('turn=t16');
-        expect(requests[1].deltaText).not.toContain('turn=t1 ');
+        expect(requests[requests.length - 1].deltaText).toContain('turn=t11');
     });
 
     it('takes the locale from the collated transcript when there is one', () => {
@@ -101,18 +116,14 @@ describe(LlmArbitrationRequestBuilder, () => {
         expect(requests[0].locale).toBe('fr');
     });
 
-    it('keeps the requests and their turns in reading order', () => {
+    it('keeps the request turns in reading order', () => {
         const turns = Array.from({ length: 20 }, (_, index) => turnOf(`t${index}`));
-        turns[1] = turnOf('t1', { confidence: 0.2 });
-        turns[16] = turnOf('t16', { confidence: 0.2 });
 
         const requests = builder.build(turns, null, 'fr');
 
         for (const request of requests) {
-            const starts = request.turns.map((turn) => Number(turn.id.slice(1)));
+            const starts = request.turns.map((arbitrationTurn) => Number(arbitrationTurn.turn.id.slice(1)));
             expect(starts).toEqual([...starts].sort((left, right) => left - right));
         }
-        expect(requests[0].turns[0].id).toBe('t0');
-        expect(requests[1].candidates[0].turn.id).toBe('t16');
     });
 });

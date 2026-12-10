@@ -1,124 +1,59 @@
 import { Container } from '@/Core/Container';
-import type { SpeechTurn } from '@/Entity/SpeechTurn';
-import { LlmArbitrationCandidateIndex } from './Value/LlmArbitrationCandidateIndex';
 import { LlmArbitrationGroup } from './Value/LlmArbitrationGroup';
 import { LlmArbitrationSplit } from './Value/LlmArbitrationSplit';
+import type { LlmArbitrationTurn } from './Value/LlmArbitrationTurn';
 import type { TurnTokenBudget } from './Value/TurnTokenBudget';
 
 /**
- * LlmArbitrationGrouper - groups the uncertain turns for the LLM arbitration:
- * each group sits under the prompt's token budget, opens on a candidate and
- * carries up to CONTEXT_TURNS turns each side. A candidate too large for the
- * budget on its own is counted as excluded, never truncated.
+ * LlmArbitrationGrouper - cuts the whole transcript into chronological groups
+ * under the prompt's token budget, always on whole turns: the LLM sees every
+ * turn, so a purely semantic inconsistency is never left out. Two consecutive
+ * groups share their last OVERLAP_TURNS turns, so no short exchange is cut on a
+ * boundary. A turn too large for the budget on its own is counted as excluded,
+ * never truncated.
  */
 export class LlmArbitrationGrouper {
-    public static readonly CONTEXT_TURNS = 2;
     public static readonly MAX_REQUEST_TOKENS = 1_200;
+    /** The turns two consecutive groups share: a two-to-four line exchange is
+     * never split across a boundary. */
+    public static readonly OVERLAP_TURNS = 3;
 
-    public group(
-        turns: readonly SpeechTurn[],
-        candidates: readonly LlmArbitrationCandidateIndex[],
-        tokenBudget: TurnTokenBudget,
-    ): LlmArbitrationSplit {
-        const eligible = this.getEligibleCandidatesOf(candidates, tokenBudget);
-
-        return new LlmArbitrationSplit(
-            this.getGroupsOf(turns, eligible, tokenBudget),
-            candidates.length - eligible.length,
-        );
-    }
-
-    private getEligibleCandidatesOf(
-        candidates: readonly LlmArbitrationCandidateIndex[],
-        tokenBudget: TurnTokenBudget,
-    ): readonly LlmArbitrationCandidateIndex[] {
-        return candidates.filter(
-            (candidate) =>
-                tokenBudget.getTokensOf(candidate.index, candidate.index) <= LlmArbitrationGrouper.MAX_REQUEST_TOKENS,
-        );
-    }
-
-    /** The group opening on one candidate: two context turns each side, reduced
-     * to the budget by dropping the farthest context first. */
-    private getInitialGroupOf(
-        turns: readonly SpeechTurn[],
-        candidate: LlmArbitrationCandidateIndex,
-        tokenBudget: TurnTokenBudget,
-    ): LlmArbitrationGroup {
-        let start = Math.max(0, candidate.index - LlmArbitrationGrouper.CONTEXT_TURNS);
-        let end = Math.min(turns.length - 1, candidate.index + LlmArbitrationGrouper.CONTEXT_TURNS);
-        while (start < end && tokenBudget.getTokensOf(start, end) > LlmArbitrationGrouper.MAX_REQUEST_TOKENS) {
-            if (end > candidate.index) {
-                end -= 1;
-            } else if (start < candidate.index) {
-                start += 1;
-            } else {
-                break;
-            }
-        }
-
-        return new LlmArbitrationGroup([candidate.candidate], end, start);
-    }
-
-    private getGroupOf(
-        turns: readonly SpeechTurn[],
-        candidates: readonly LlmArbitrationCandidateIndex[],
-        position: number,
-        tokenBudget: TurnTokenBudget,
-    ): LlmArbitrationGroup {
-        let group = this.getInitialGroupOf(turns, candidates[position], tokenBudget);
-        let nextPosition = position + 1;
-        while (nextPosition < candidates.length) {
-            const extended = this.getExtendedGroupOf(turns, candidates, nextPosition, group, tokenBudget);
-            if (extended === null) {
-                break;
-            }
-            group = extended;
-            nextPosition += 1;
-        }
-
-        return group;
-    }
-
-    private getGroupsOf(
-        turns: readonly SpeechTurn[],
-        candidates: readonly LlmArbitrationCandidateIndex[],
-        tokenBudget: TurnTokenBudget,
-    ): readonly LlmArbitrationGroup[] {
+    public group(turns: readonly LlmArbitrationTurn[], tokenBudget: TurnTokenBudget): LlmArbitrationSplit {
         const groups: LlmArbitrationGroup[] = [];
-        let position = 0;
-        while (position < candidates.length) {
-            const group = this.getGroupOf(turns, candidates, position, tokenBudget);
-            groups.push(group);
-            position += group.candidates.length;
+        let excludedTurns = 0;
+        let startIndex = 0;
+        while (startIndex < turns.length) {
+            if (tokenBudget.getTokensOf(startIndex, startIndex) > LlmArbitrationGrouper.MAX_REQUEST_TOKENS) {
+                excludedTurns += 1;
+                startIndex += 1;
+                continue;
+            }
+            const endIndex = LlmArbitrationGrouper.getEndIndexOf(turns, startIndex, tokenBudget);
+            groups.push(new LlmArbitrationGroup(turns.slice(startIndex, endIndex + 1), endIndex, startIndex));
+            if (endIndex >= turns.length - 1) {
+                break;
+            }
+            startIndex = Math.max(startIndex + 1, endIndex - (LlmArbitrationGrouper.OVERLAP_TURNS - 1));
         }
 
-        return groups;
+        return new LlmArbitrationSplit(groups, excludedTurns);
     }
 
-    /** The group grown over the next candidate: null when it already sits far
-     * enough to start another group, or when the budget refuses it. */
-    private getExtendedGroupOf(
-        turns: readonly SpeechTurn[],
-        candidates: readonly LlmArbitrationCandidateIndex[],
-        nextPosition: number,
-        group: LlmArbitrationGroup,
+    /** The last turn the budget can still add: whole turns only, never a cut. */
+    private static getEndIndexOf(
+        turns: readonly LlmArbitrationTurn[],
+        startIndex: number,
         tokenBudget: TurnTokenBudget,
-    ): LlmArbitrationGroup | null {
-        const nextIndex = candidates[nextPosition].index;
-        if (nextIndex <= group.endIndex) {
-            return group.withCandidate(candidates[nextPosition].candidate, group.endIndex);
-        }
-        const maxIndex = group.endIndex + 1 + LlmArbitrationGrouper.CONTEXT_TURNS;
-        if (nextIndex > maxIndex) {
-            return null;
-        }
-        const targetIndex = Math.min(turns.length - 1, nextIndex + LlmArbitrationGrouper.CONTEXT_TURNS);
-        if (tokenBudget.getTokensOf(group.startIndex, targetIndex) > LlmArbitrationGrouper.MAX_REQUEST_TOKENS) {
-            return null;
+    ): number {
+        let endIndex = startIndex;
+        while (
+            endIndex + 1 < turns.length &&
+            tokenBudget.getTokensOf(startIndex, endIndex + 1) <= LlmArbitrationGrouper.MAX_REQUEST_TOKENS
+        ) {
+            endIndex += 1;
         }
 
-        return group.withCandidate(candidates[nextPosition].candidate, targetIndex);
+        return endIndex;
     }
 }
 
