@@ -104,19 +104,34 @@ export class Transcription extends TranscriptionSchema.class {
         });
     }
 
-    /** Applies the LLM arbitration turn by turn (same order, same ids): the
-     * diarized label stays aside so a clear restores it. */
+    /** Applies the LLM arbitration: the turns may be relabelled or split, so
+     * the list is accepted whole - the bounds still cover the stored stream and
+     * every id is either a stored turn or one of its two halves. */
     public applySpeakerArbitration(arbitratedTurns: readonly SpeechTurn[]): void {
-        this.assertSameTurns(arbitratedTurns, 'speaker arbitration');
-        this.speechTurns = this.speechTurns.map((turn, index) =>
-            SpeechTurn.withArbitratedSpeaker(turn, (arbitratedTurns[index] as SpeechTurn).speakerLabel),
-        );
+        this.assertArbitratedTurns(arbitratedTurns);
+        this.speechTurns = Transcription.inReadingOrder([...arbitratedTurns]);
     }
 
-    /** Every turn back to its diarized label: the text, bounds, confidence and
-     * evidence stay, only the arbitration overrides go. */
+    /** Every turn back to what the diarization produced: the split halves
+     * concatenate back to their parent, the overridden labels return, the text,
+     * bounds and confidence stay. */
     public resetSpeakerArbitration(): void {
-        this.speechTurns = this.speechTurns.map((turn) => SpeechTurn.withoutArbitration(turn));
+        const halvesByParentId = new Map<string, SpeechTurn[]>();
+        const restored: SpeechTurn[] = [];
+        for (const turn of this.speechTurns) {
+            if (turn.arbitrationParentId === null) {
+                restored.push(SpeechTurn.withoutArbitration(turn));
+                continue;
+            }
+            halvesByParentId.set(turn.arbitrationParentId, [
+                ...(halvesByParentId.get(turn.arbitrationParentId) ?? []),
+                turn,
+            ]);
+        }
+        for (const halves of halvesByParentId.values()) {
+            restored.push(SpeechTurn.restoreFromSplit(halves));
+        }
+        this.speechTurns = Transcription.inReadingOrder(restored);
     }
 
     /** Whether the LLM arbitration already overrode at least one label. */
@@ -158,6 +173,28 @@ export class Transcription extends TranscriptionSchema.class {
 
     public setUuid(value: string): void {
         this.uuid = value;
+    }
+
+    private assertArbitratedTurns(arbitratedTurns: readonly SpeechTurn[]): void {
+        if (arbitratedTurns.length === 0) {
+            throw new PipelineException('The speaker arbitration returned no turn');
+        }
+        const storedFirst = this.speechTurns[0];
+        const storedLast = this.speechTurns[this.speechTurns.length - 1];
+        if (
+            storedFirst !== undefined &&
+            ((arbitratedTurns[0] as SpeechTurn).startTime !== storedFirst.startTime ||
+                (arbitratedTurns[arbitratedTurns.length - 1] as SpeechTurn).endTime !== (storedLast as SpeechTurn).endTime)
+        ) {
+            throw new PipelineException('The speaker arbitration does not cover the stored stream');
+        }
+        const storedIds = new Set(this.speechTurns.map((turn) => turn.id));
+        for (const turn of arbitratedTurns) {
+            const parentId = turn.arbitrationParentId;
+            if (parentId === null ? !storedIds.has(turn.id) : !storedIds.has(parentId)) {
+                throw new PipelineException(`The speaker arbitration introduces the unknown turn ${turn.id}`);
+            }
+        }
     }
 
     private assertSameTurns(turns: readonly SpeechTurn[], label: string): void {

@@ -45,6 +45,34 @@ describe(SpeechTurn, () => {
         expect(restored.speakerConfidence).toBe(0.8);
     });
 
+    it('splits a turn into two halves that concatenate back to its exact text', () => {
+        const parent = new SpeechTurn('t1', 0, 1_000, 'Bonjour comment ', 'patient', 0.9, 'fr', 0.8, 1);
+
+        const halves = SpeechTurn.split(parent, 400, 'Bonjour comment ', 'allez-vous', 'therapist', 'patient');
+
+        expect(halves.first.startTime).toBe(0);
+        expect(halves.first.endTime).toBe(400);
+        expect(halves.second.startTime).toBe(400);
+        expect(halves.second.endTime).toBe(1_000);
+        expect(halves.first.text + halves.second.text).toBe('Bonjour comment allez-vous');
+        expect(halves.first.speakerLabel).toBe('therapist');
+        expect(halves.second.speakerLabel).toBe('patient');
+    });
+
+    it('restores the parent from its two halves', () => {
+        const parent = new SpeechTurn('t1', 0, 1_000, 'Bonjour comment ', 'patient', 0.9, 'fr', 0.8, 1);
+        const halves = SpeechTurn.split(parent, 400, 'Bonjour comment ', 'allez-vous', 'therapist', 'patient');
+
+        const restored = SpeechTurn.restoreFromSplit([halves.second, halves.first]);
+
+        expect(restored.id).toBe('t1');
+        expect(restored.text).toBe('Bonjour comment allez-vous');
+        expect(restored.speakerLabel).toBe('patient');
+        expect(restored.startTime).toBe(0);
+        expect(restored.endTime).toBe(1_000);
+        expect(restored.arbitrationParentId).toBeNull();
+    });
+
     it('clears the label and the evidence through withoutAttribution', () => {
         const attributed = new SpeechTurn(
             't1',
