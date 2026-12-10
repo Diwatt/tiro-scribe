@@ -62,17 +62,20 @@ export class FakeDeviceStateReader implements DeviceStateReader {
 
     public async read(): Promise<DeviceState> {
         const state = await this.realReader.read();
+        let simulated = state;
+        if (this.thermalStatusOverride !== null) {
+            simulated = simulated.withThermalStatus(this.thermalStatusOverride);
+        }
+        if (this.batteryLevelOverride !== null) {
+            simulated = simulated.withBatteryLevel(this.batteryLevelOverride);
+        }
+        if (this.isChargerUnpluggedOverride) {
+            simulated = simulated.withCharging(false);
+        } else if (this.isChargerPluggedOverride) {
+            simulated = simulated.withCharging(true);
+        }
 
-        return new DeviceState(
-            this.thermalStatusOverride ?? state.thermalStatus,
-            state.thermalHeadroom,
-            state.isThermalHeadroomMeasured,
-            state.isRecordingInProgress,
-            this.isChargerUnpluggedOverride ? false : this.isChargerPluggedOverride || state.isCharging,
-            state.isPowerSaverActive,
-            this.batteryLevelOverride ?? state.batteryLevel,
-            state.memory,
-        );
+        return simulated;
     }
 
     public async whenCharging(): Promise<void> {
