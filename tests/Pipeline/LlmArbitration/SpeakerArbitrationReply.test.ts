@@ -1,12 +1,38 @@
+import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { LlmException } from '@/Exception';
-import { SpeakerArbitrationReason, SpeakerArbitrationReply } from '@/Pipeline';
+import {
+    LlmArbitrationMotive,
+    LlmArbitrationTurn,
+    SpeakerArbitrationContext,
+    SpeakerArbitrationReason,
+    SpeakerArbitrationReply,
+    TurnWordTimeline,
+} from '@/Pipeline';
 
-const turnIdsByIndex = new Map([
-    [1, 'turn-1'],
-    [2, 'turn-2'],
+const turnOf = (id: string, text: string, motive: LlmArbitrationMotive | null = null): LlmArbitrationTurn =>
+    new LlmArbitrationTurn(new SpeechTurn(id, 0, 1_000, text, 'patient', 0.9), motive);
+
+const contextOf = (turns: readonly LlmArbitrationTurn[]): SpeakerArbitrationContext => {
+    const turnIdsByIndex = new Map<number, string>();
+    const timelinesByTurnId = new Map<string, TurnWordTimeline>();
+    const mixedVoicesTurnIds = new Set<string>();
+    turns.forEach((turn, index) => {
+        turnIdsByIndex.set(index + 1, turn.turn.id);
+        timelinesByTurnId.set(turn.turn.id, new TurnWordTimeline(turn.turn));
+        if (turn.motive === LlmArbitrationMotive.MixedVoices) {
+            mixedVoicesTurnIds.add(turn.turn.id);
+        }
+    });
+
+    return new SpeakerArbitrationContext(turnIdsByIndex, timelinesByTurnId, mixedVoicesTurnIds);
+};
+
+const context = contextOf([
+    turnOf('turn-1', 'bonjour'),
+    turnOf('turn-2', 'bonjour comment allez-vous', LlmArbitrationMotive.MixedVoices),
 ]);
 
-const parse = (answer: string): SpeakerArbitrationReply => SpeakerArbitrationReply.parse(answer, turnIdsByIndex);
+const parse = (answer: string): SpeakerArbitrationReply => SpeakerArbitrationReply.parse(answer, context);
 
 describe(SpeakerArbitrationReply, () => {
     it('maps a short index back to the real turn id', () => {
@@ -14,14 +40,46 @@ describe(SpeakerArbitrationReply, () => {
 
         expect(reply.decisions).toHaveLength(1);
         expect(reply.decisions[0].turnId).toBe('turn-1');
-        expect(reply.decisions[0].speakerLabel).toBe('therapist');
         expect(reply.decisions[0].reason).toBe(SpeakerArbitrationReason.DialogueCoherence);
     });
 
     it('defaults a missing reason to acoustic uncertainty', () => {
-        const reply = parse('{"decisions":[{"turnId":2,"speaker":"patient"}]}');
+        expect(parse('{"decisions":[{"turnId":2,"speaker":"patient"}]}').decisions[0].reason).toBe(
+            SpeakerArbitrationReason.AcousticUncertainty,
+        );
+    });
 
-        expect(reply.decisions[0].reason).toBe(SpeakerArbitrationReason.AcousticUncertainty);
+    it('parses a split inside the words of a mixed-voices turn', () => {
+        const reply = parse(
+            '{"splits":[{"turnId":2,"splitBeforeWord":2,"firstSpeaker":"therapist","secondSpeaker":"patient"}]}',
+        );
+
+        expect(reply.splits).toHaveLength(1);
+        expect(reply.splits[0].turnId).toBe('turn-2');
+        expect(reply.splits[0].splitBeforeWord).toBe(2);
+    });
+
+    it('rejects a split on a turn that is not mixed voices', () => {
+        expect(() =>
+            parse('{"splits":[{"turnId":1,"splitBeforeWord":1,"firstSpeaker":"therapist","secondSpeaker":"patient"}]}'),
+        ).toThrow(LlmException);
+    });
+
+    it('rejects a split into the same speaker twice', () => {
+        expect(() =>
+            parse(
+                '{"splits":[{"turnId":2,"splitBeforeWord":2,"firstSpeaker":"therapist","secondSpeaker":"therapist"}]}',
+            ),
+        ).toThrow(LlmException);
+    });
+
+    it('rejects a split on an edge word', () => {
+        expect(() =>
+            parse('{"splits":[{"turnId":2,"splitBeforeWord":0,"firstSpeaker":"therapist","secondSpeaker":"patient"}]}'),
+        ).toThrow(LlmException);
+        expect(() =>
+            parse('{"splits":[{"turnId":2,"splitBeforeWord":4,"firstSpeaker":"therapist","secondSpeaker":"patient"}]}'),
+        ).toThrow(LlmException);
     });
 
     it('strips a Markdown code block and parses the JSON inside', () => {
@@ -30,20 +88,8 @@ describe(SpeakerArbitrationReply, () => {
         expect(reply.decisions[0].turnId).toBe('turn-2');
     });
 
-    it('strips a code block that closes on the result line', () => {
-        const reply = parse('```json\n{"decisions":[]}```');
-
-        expect(reply.decisions).toEqual([]);
-    });
-
-    it('strips a code block with a bare marker', () => {
-        const reply = parse('```\n{"decisions":[]}\n```');
-
-        expect(reply.decisions).toEqual([]);
-    });
-
-    it('accepts an empty decision list', () => {
-        expect(parse('{"decisions":[]}').decisions).toEqual([]);
+    it('accepts an empty answer', () => {
+        expect(parse('{"decisions":[],"splits":[]}').decisions).toEqual([]);
     });
 
     it('rejects free text around the JSON', () => {

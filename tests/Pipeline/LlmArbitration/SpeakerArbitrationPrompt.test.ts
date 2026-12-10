@@ -11,7 +11,13 @@ const prompt = new SpeakerArbitrationPrompt();
 
 const turnOf = (
     id: string,
-    options: { confidence?: number; label?: string; motive?: LlmArbitrationMotive | null; purity?: number; text?: string } = {},
+    options: {
+        confidence?: number;
+        label?: string;
+        motive?: LlmArbitrationMotive | null;
+        purity?: number;
+        text?: string;
+    } = {},
 ): LlmArbitrationTurn =>
     new LlmArbitrationTurn(
         new SpeechTurn(
@@ -31,11 +37,15 @@ const turnOf = (
 
 describe(SpeakerArbitrationPrompt, () => {
     it('is versioned', () => {
-        expect(SpeakerArbitrationPrompt.VERSION).toBe(1);
+        expect(SpeakerArbitrationPrompt.VERSION).toBe(2);
     });
 
     it('numbers every turn from one instead of echoing its id', () => {
-        const request = new LlmArbitrationRequest([turnOf('turn-9f8a7b6c-1234'), turnOf('turn-0a1b2c3d-5678')], null, 'fr');
+        const request = new LlmArbitrationRequest(
+            [turnOf('turn-9f8a7b6c-1234'), turnOf('turn-0a1b2c3d-5678')],
+            null,
+            'fr',
+        );
 
         const rendered = prompt.render(request);
 
@@ -60,8 +70,24 @@ describe(SpeakerArbitrationPrompt, () => {
 
         expect(rendered).toContain('- 1 | gray-band | patient | conf=0.42 purity=0.61 | "bonjour"');
         expect(rendered).toContain('- 2 | unattributed | patient | conf=0.30 purity=- | "bonjour"');
-        expect(rendered).toContain('- 3 | mixed-voices | patient | conf=0.50 purity=0.50 | "bonjour"');
+        expect(rendered).toContain('- 3 | mixed-voices | patient | conf=0.50 purity=0.50 | [0]bonjour');
         expect(rendered).toContain('- 4 | confident | patient | conf=0.50 purity=- | "bonjour"');
+    });
+
+    it('indexes the words of a mixed-voices turn only', () => {
+        const request = new LlmArbitrationRequest(
+            [
+                turnOf('t1', { motive: LlmArbitrationMotive.MixedVoices, text: 'Bonjour comment allez-vous' }),
+                turnOf('t2', { text: 'Bonjour comment allez-vous' }),
+            ],
+            null,
+            'fr',
+        );
+
+        const rendered = prompt.render(request);
+
+        expect(rendered).toContain('[0]Bonjour [1]comment [2]allez [3]vous');
+        expect(rendered).toContain('| "Bonjour comment allez-vous"');
     });
 
     it('appends the collation delta when the request carries one', () => {
@@ -77,7 +103,8 @@ describe(SpeakerArbitrationPrompt, () => {
         const rendered = prompt.render(new LlmArbitrationRequest([turnOf('t1')], null, 'fr'));
 
         expect(rendered).toContain('"decisions":[{"turnId":1,"speaker":"therapist","reason":"dialogue_coherence"}]');
-        expect(rendered).toContain('Return {"decisions":[]} when no speaker is wrong.');
+        expect(rendered).toContain('"splits":[{"turnId":2,"splitBeforeWord":3');
+        expect(rendered).toContain('Return {"decisions":[],"splits":[]} when nothing must change.');
         expect(rendered).toContain('Never rewrite the text.');
     });
 });

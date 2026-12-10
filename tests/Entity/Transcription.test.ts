@@ -218,10 +218,49 @@ describe('Transcription', () => {
             expect(transcription.hasSpeakerArbitration()).toBe(false);
         });
 
-        it('applySpeakerArbitration rejects a count mismatch', () => {
+        it('applySpeakerArbitration rejects an empty or uncovered list', () => {
             expect(() => attributedTranscription().applySpeakerArbitration([])).toThrow(
-                'carries 0 turns for 2 stored turns',
+                'The speaker arbitration returned no turn',
             );
+            expect(() =>
+                attributedTranscription().applySpeakerArbitration([
+                    new SpeechTurn('turn-1', 0, 800, 'first', 'therapist', 0.9, 'fr', 1, 0),
+                ]),
+            ).toThrow('does not cover the stored stream');
+        });
+        it('applySpeakerArbitration applies a split and reset restores the parent', () => {
+            const transcription = attributedTranscription();
+            const parent = transcription.getSpeechTurns()[0] as SpeechTurn;
+            const halves = SpeechTurn.split(parent, 400, 'fir', 'st', 'therapist', 'patient');
+
+            transcription.applySpeakerArbitration([
+                halves.first,
+                halves.second,
+                transcription.getSpeechTurns()[1] as SpeechTurn,
+            ]);
+
+            expect(transcription.getSpeechTurns()).toHaveLength(3);
+            expect(transcription.getSpeechTurns().map((turn) => turn.speakerLabel)).toEqual([
+                'therapist',
+                'patient',
+                'patient',
+            ]);
+
+            transcription.resetSpeakerArbitration();
+
+            const restored = transcription.getSpeechTurns();
+            expect(restored).toHaveLength(2);
+            expect(restored[0].text).toBe(parent.text);
+            expect(restored[0].speakerLabel).toBe('therapist');
+        });
+
+        it('applySpeakerArbitration rejects an unknown turn id', () => {
+            expect(() =>
+                attributedTranscription().applySpeakerArbitration([
+                    new SpeechTurn('ghost', 0, 800, 'first', 'therapist', 0.9, 'fr', 1, 0),
+                    new SpeechTurn('turn-2', 1200, 2500, 'second', 'patient', 0.8, 'fr', 0.5, 1),
+                ]),
+            ).toThrow('introduces the unknown turn ghost');
         });
     });
 });
