@@ -1,6 +1,7 @@
 import { observer } from '@legendapp/state/react';
 import React from 'react';
 import { Container } from '@/Core/Container';
+import { LlmRuntimeBenchState } from '../State/LlmRuntimeBenchState';
 import { OnDeviceSpeechBenchState } from '../State/OnDeviceSpeechBenchState';
 import { OnDeviceSpeechStreamBenchState } from '../State/OnDeviceSpeechStreamBenchState';
 import { SpeakerCalibrationState } from '../State/SpeakerCalibrationState';
@@ -10,6 +11,7 @@ import { TwoVoiceDiarizationState } from '../State/TwoVoiceDiarizationState';
 import { VadPitchSmokeState } from '../State/VadPitchSmokeState';
 import { WhisperFreeDecodeState } from '../State/WhisperFreeDecodeState';
 import { WhisperTeacherForcingState } from '../State/WhisperTeacherForcingState';
+import { LlmRuntimeBenchCard } from './LlmRuntimeBenchCard';
 import { OnDeviceSpeechBenchCard } from './OnDeviceSpeechBenchCard';
 import { OnDeviceSpeechStreamCard } from './OnDeviceSpeechStreamCard';
 import { SpeakerCalibrationCard } from './SpeakerCalibrationCard';
@@ -35,6 +37,7 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
     const onDeviceSpeechStream = Container.get(OnDeviceSpeechStreamBenchState);
     const speakerCalibration = Container.get(SpeakerCalibrationState);
     const spectrogramParity = Container.get(SpectrogramParityState);
+    const llmRuntime = Container.get(LlmRuntimeBenchState);
 
     const smokeSnapshot = vadPitchSmoke.state$.get();
     const teacherForcingSnapshot = whisperTeacherForcing.state$.get();
@@ -56,6 +59,19 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
 
     return (
         <>
+            <LlmRuntimeBenchCard
+                error={llmRuntime.error.get()}
+                isRunning={llmRuntime.isRunning.get()}
+                localBundlePath={llmRuntime.localBundlePath.get()}
+                outputsPath={llmRuntime.outputsPath.get()}
+                report={llmRuntime.report.get()}
+                status={llmRuntime.status.get()}
+                onRefreshLocalBundle={() => llmRuntime.refreshLocalBundle()}
+                onRun={() => {
+                    llmRuntime.run().catch(() => undefined);
+                }}
+            />
+
             <SyntheticMicrophoneCard
                 wavFileName={syntheticMicrophone.wavFileName.get()}
                 isAccelerated={syntheticMicrophone.isAccelerated.get()}
