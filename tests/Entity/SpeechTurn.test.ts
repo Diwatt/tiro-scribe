@@ -23,6 +23,28 @@ describe(SpeechTurn, () => {
         expect(attributed.segmentIndex).toBe(3);
     });
 
+    it('keeps the diarized label aside through withArbitratedSpeaker', () => {
+        const diarized = new SpeechTurn('t1', 0, 1_000, 'bonjour', 'patient', 0.9, 'fr', 0.8, 1);
+
+        const arbitrated = SpeechTurn.withArbitratedSpeaker(diarized, SpeechTurn.THERAPIST_SPEAKER_LABEL);
+
+        expect(arbitrated.speakerLabel).toBe(SpeechTurn.THERAPIST_SPEAKER_LABEL);
+        expect(arbitrated.diarizedSpeakerLabel).toBe('patient');
+        expect(arbitrated.speakerConfidence).toBe(0.8);
+    });
+
+    it('restores the diarized label through withoutArbitration', () => {
+        const diarized = new SpeechTurn('t1', 0, 1_000, 'bonjour', 'patient', 0.9, 'fr', 0.8, 1);
+
+        const restored = SpeechTurn.withoutArbitration(
+            SpeechTurn.withArbitratedSpeaker(diarized, SpeechTurn.THERAPIST_SPEAKER_LABEL),
+        );
+
+        expect(restored.speakerLabel).toBe('patient');
+        expect(restored.diarizedSpeakerLabel).toBeNull();
+        expect(restored.speakerConfidence).toBe(0.8);
+    });
+
     it('clears the label and the evidence through withoutAttribution', () => {
         const attributed = new SpeechTurn(
             't1',

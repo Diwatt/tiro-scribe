@@ -228,18 +228,18 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return this.transcriptionRepository.findOne({ encounterId: encounter.uuid });
     }
 
-    /** Deletes the transcription row of the encounter: an invalidation replay
-     * starts from an empty row, so stale turns never survive a model change. */
+    /** Deletes the encounter's transcription: an invalidation replay starts
+     * from an empty aggregate, so stale turns never survive a model change. */
     public async deleteTranscription(encounterId: string): Promise<void> {
         await this.runWrite((entityManager) =>
             entityManager.nativeDelete('Transcription' as unknown as EntityName<Transcription>, { encounterId }),
         );
     }
 
-    /** Finds or creates the transcription row ON THE UNIT'S FORK and replaces
-     * the turns of one segment: the asr step's segment checkpoint. A replay
-     * replaces the turns of a segment by range, never duplicating. Loading on
-     * the fork keeps consecutive segments from writing over a stale cached row. */
+    /** Finds or creates the transcription ON THE UNIT'S FORK and replaces the
+     * turns of one segment: the asr step's segment checkpoint. A replay replaces
+     * the turns of a segment by range, never duplicating. Loading on the fork
+     * keeps consecutive segments from writing over a stale cached entity. */
     public async replaceSegmentTurns(
         encounter: Encounter,
         modelName: string,
@@ -252,7 +252,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
             const existing = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
                 encounterId: encounter.getUuid(),
             });
-            const row =
+            const transcription =
                 existing ??
                 entityManager.create('Transcription' as unknown as EntityName<Transcription>, {
                     encounterId: encounter.getUuid(),
@@ -261,16 +261,16 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
                     modelFileChecksum,
                     speechTurns: [],
                 });
-            row.setModelName(modelName);
-            row.setModelVersion(modelVersion);
-            row.setModelFileChecksum(modelFileChecksum);
-            row.replaceSegmentTurns(segmentIndex, turns);
-            entityManager.persist(row);
+            transcription.setModelName(modelName);
+            transcription.setModelVersion(modelVersion);
+            transcription.setModelFileChecksum(modelFileChecksum);
+            transcription.replaceSegmentTurns(segmentIndex, turns);
+            entityManager.persist(transcription);
             await entityManager.flush();
         });
     }
 
-    /** Whether a transcription row exists for the encounter. */
+    /** Whether the encounter has a transcription. */
     public async existsTranscription(encounterId: string): Promise<boolean> {
         return (await this.transcriptionRepository.findOne({ encounterId })) !== null;
     }
@@ -279,32 +279,66 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
      * turns replace the stored ones turn by turn, the ASR identity stays. */
     public async applySpeakerAttribution(encounter: Encounter, attributedTurns: readonly SpeechTurn[]): Promise<void> {
         await this.runWrite(async (entityManager) => {
-            const row = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
+            const transcription = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
                 encounterId: encounter.getUuid(),
             });
-            if (row == null) {
+            if (transcription == null) {
                 throw new PipelineException(
                     `The speaker attribution found no transcription for encounter ${encounter.getUuid()}`,
                 );
             }
-            row.applySpeakerAttribution(attributedTurns);
-            entityManager.persist(row);
+            transcription.applySpeakerAttribution(attributedTurns);
+            entityManager.persist(transcription);
             await entityManager.flush();
         });
     }
 
     /** Every turn back to unattributed, text and bounds untouched: the speaker
-     * attribution's clearOutput. No transcription row is a silent no-op. */
+     * attribution's clearOutput. A missing transcription is a silent no-op. */
     public async resetSpeakerAttribution(encounterId: string): Promise<void> {
         await this.runWrite(async (entityManager) => {
-            const row = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
+            const transcription = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
                 encounterId,
             });
-            if (row == null) {
+            if (transcription == null) {
                 return;
             }
-            row.resetSpeakerAttribution();
-            entityManager.persist(row);
+            transcription.resetSpeakerAttribution();
+            entityManager.persist(transcription);
+            await entityManager.flush();
+        });
+    }
+
+    /** Persists the LLM arbitration's labels: each turn keeps its diarized
+     * label aside, so the clear restores it exactly. */
+    public async applySpeakerArbitration(encounter: Encounter, arbitratedTurns: readonly SpeechTurn[]): Promise<void> {
+        await this.runWrite(async (entityManager) => {
+            const transcription = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
+                encounterId: encounter.getUuid(),
+            });
+            if (transcription == null) {
+                throw new PipelineException(
+                    `The speaker arbitration found no transcription for encounter ${encounter.getUuid()}`,
+                );
+            }
+            transcription.applySpeakerArbitration(arbitratedTurns);
+            entityManager.persist(transcription);
+            await entityManager.flush();
+        });
+    }
+
+    /** Every arbitration override back to the diarized label. A missing
+     * transcription is a silent no-op. */
+    public async resetSpeakerArbitration(encounterId: string): Promise<void> {
+        await this.runWrite(async (entityManager) => {
+            const transcription = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
+                encounterId,
+            });
+            if (transcription == null) {
+                return;
+            }
+            transcription.resetSpeakerArbitration();
+            entityManager.persist(transcription);
             await entityManager.flush();
         });
     }
@@ -326,15 +360,15 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
      * link never overwrites a patient the encounter already carries. */
     public async attachPatient(encounter: Encounter, patientUuid: string): Promise<void> {
         await this.runWrite(async (entityManager) => {
-            const row = await entityManager.findOne(Encounter, { uuid: encounter.getUuid() });
-            if (row == null) {
+            const storedEncounter = await entityManager.findOne(Encounter, { uuid: encounter.getUuid() });
+            if (storedEncounter == null) {
                 throw new PipelineException(`The patient attachment found no encounter ${encounter.getUuid()}`);
             }
-            if (row.getPatientId() !== null) {
+            if (storedEncounter.getPatientId() !== null) {
                 return;
             }
-            row.setPatientId(patientUuid);
-            entityManager.persist(row);
+            storedEncounter.setPatientId(patientUuid);
+            entityManager.persist(storedEncounter);
             await entityManager.flush();
         });
     }
