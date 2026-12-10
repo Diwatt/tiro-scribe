@@ -45,4 +45,35 @@ export class DeviceState {
     public isOnBatteryBelow(level: number): boolean {
         return !this.isCharging && this.batteryLevel != null && this.batteryLevel < level;
     }
+
+    /** The same reading with one simulated signal: the bench overrides a value,
+     * everything else stays measured. */
+    public withBatteryLevel(batteryLevel: number | null): DeviceState {
+        return this.copyWith(this.thermalStatus, this.isCharging, batteryLevel);
+    }
+
+    public withCharging(isCharging: boolean): DeviceState {
+        return this.copyWith(this.thermalStatus, isCharging, this.batteryLevel);
+    }
+
+    public withThermalStatus(thermalStatus: ThermalStatus): DeviceState {
+        return this.copyWith(thermalStatus, this.isCharging, this.batteryLevel);
+    }
+
+    private copyWith(
+        thermalStatus: ThermalStatus,
+        isCharging: boolean,
+        batteryLevel: number | null,
+    ): DeviceState {
+        return new DeviceState(
+            thermalStatus,
+            this.thermalHeadroom,
+            this.isThermalHeadroomMeasured,
+            this.isRecordingInProgress,
+            isCharging,
+            this.isPowerSaverActive,
+            batteryLevel,
+            this.memory,
+        );
+    }
 }
