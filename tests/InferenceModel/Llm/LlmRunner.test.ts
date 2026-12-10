@@ -187,6 +187,20 @@ describe(LlmRunner, () => {
         expect(() => runner.generateChat('bonjour')).toThrow(LlmException);
     });
 
+    it('resets the KV cache before every generation, even after a failure', async () => {
+        const nativeRunner = makeNativeRunner();
+        (nativeRunner.generate as jest.Mock).mockImplementationOnce(() => {
+            throw new Error('kv cache full');
+        });
+        const { runner } = makeRunner(nativeRunner, makeChatTemplate());
+        await runner.load(BUNDLE);
+
+        expect(() => runner.generateChat('un')).toThrow(LlmException);
+        runner.generateChat('deux');
+
+        expect(nativeRunner.reset).toHaveBeenCalledTimes(2);
+    });
+
     it('wraps a non-Error load failure in an LlmException', async () => {
         const { runner, runnerLoader } = makeRunner(makeNativeRunner(), makeChatTemplate());
         runnerLoader.load.mockRejectedValue('boom');
