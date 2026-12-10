@@ -309,40 +309,6 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         });
     }
 
-    /** Persists the LLM arbitration's labels: each turn keeps its diarized
-     * label aside, so the clear restores it exactly. */
-    public async applySpeakerArbitration(encounter: Encounter, arbitratedTurns: readonly SpeechTurn[]): Promise<void> {
-        await this.runWrite(async (entityManager) => {
-            const transcription = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
-                encounterId: encounter.getUuid(),
-            });
-            if (transcription == null) {
-                throw new PipelineException(
-                    `The speaker arbitration found no transcription for encounter ${encounter.getUuid()}`,
-                );
-            }
-            transcription.applySpeakerArbitration(arbitratedTurns);
-            entityManager.persist(transcription);
-            await entityManager.flush();
-        });
-    }
-
-    /** Every arbitration override back to the diarized label. A missing
-     * transcription is a silent no-op. */
-    public async resetSpeakerArbitration(encounterId: string): Promise<void> {
-        await this.runWrite(async (entityManager) => {
-            const transcription = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
-                encounterId,
-            });
-            if (transcription == null) {
-                return;
-            }
-            transcription.resetSpeakerArbitration();
-            entityManager.persist(transcription);
-            await entityManager.flush();
-        });
-    }
-
     /** Moves every encounter under the single therapist: the re-seed keeps
      * the REFERENCES constraint valid before the stale therapist rows go. */
     public async reassignAllTo(therapistUuid: string): Promise<void> {

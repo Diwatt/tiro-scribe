@@ -18,9 +18,6 @@ export class EncounterProgress {
     public static readonly SEGMENTING_WEIGHT = 2;
     public static readonly ASR_WEIGHT = 85;
     public static readonly SPEAKER_ATTRIBUTION_WEIGHT = 8;
-    /** [TO BE CALIBRATED ON DEVICE] the LLM arbitration: prefill at ~37 tok/s
-     * on the Pixel 10a, a few compact groups per encounter. */
-    public static readonly SPEAKER_ARBITRATION_WEIGHT = 5;
 
     private constructor(private readonly ratiosByStep: ReadonlyMap<StepKey, number>) {}
 
@@ -94,9 +91,6 @@ export class EncounterProgress {
         }
         if (step === StepKey.SpeakerAttribution) {
             return EncounterProgress.SPEAKER_ATTRIBUTION_WEIGHT;
-        }
-        if (step === StepKey.SpeakerArbitration) {
-            return EncounterProgress.SPEAKER_ARBITRATION_WEIGHT;
         }
         if (step === StepKey.Segmenting) {
             return EncounterProgress.SEGMENTING_WEIGHT;

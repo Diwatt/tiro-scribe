@@ -4,7 +4,6 @@ import { PipelineException } from '@/Exception';
 import type { Step } from '../Step';
 import { AsrStep } from '../Step/AsrStep';
 import { SegmentingStep } from '../Step/SegmentingStep';
-import { SpeakerArbitrationStep } from '../Step/SpeakerArbitrationStep';
 import { SpeakerAttributionStep } from '../Step/SpeakerAttributionStep';
 import { VadStep } from '../Step/VadStep';
 
@@ -117,6 +116,5 @@ Container.register(
             Container.get(SegmentingStep),
             Container.get(AsrStep),
             Container.get(SpeakerAttributionStep),
-            Container.get(SpeakerArbitrationStep),
         ]),
 );
