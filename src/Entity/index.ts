@@ -36,6 +36,7 @@ export { PipelineStage } from './PipelineStage';
 export { VoiceFrame } from './ProsodyMetrics';
 export { QueueItemStatus } from './QueueItemStatus';
 export { RecoveryStatus } from './RecoveryStatus';
+export { MeasuredSpeechEvidence } from './MeasuredSpeechEvidence';
 export { SpeechTurn } from './SpeechTurn';
 export { StepKey } from './StepKey';
 export {

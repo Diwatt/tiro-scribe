@@ -1,4 +1,5 @@
 import { TimedText } from '@/InferenceModel/Asr';
+import { MeasuredSpeechEvidence } from '@/Entity/MeasuredSpeechEvidence';
 import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/Value/DiarizationPolicy';
 import { SpeakerLabeledPhrase } from '../../../src/Pipeline/Diarize/Value/SpeakerLabeledPhrase';
 import { SpeakerTimeline } from '../../../src/Pipeline/Diarize/Value/SpeakerTimeline';
@@ -18,6 +19,15 @@ const phraseSpeaker = (
 
 const makeTimeline = (): SpeakerTimeline =>
     SpeakerTimeline.create([phraseSpeaker(0, 10000, 'therapist'), phraseSpeaker(10000, 20000, 'patient')], policy);
+
+function measuredEvidenceOf(attribution: { evidence: unknown }): MeasuredSpeechEvidence {
+    const evidence = attribution.evidence;
+    if (!(evidence instanceof MeasuredSpeechEvidence)) {
+        throw new Error('expected measured evidence');
+    }
+
+    return evidence;
+}
 
 describe('SpeakerTimeline', () => {
     it('attributes a job inside one measured phraseSpeaker with full confidence', () => {
@@ -189,7 +199,30 @@ describe('SpeakerTimeline', () => {
 
         const attribution = timeline.attribute(job(0, 2000));
 
+        const evidence = measuredEvidenceOf(attribution);
+
         expect(attribution.speakerLabel).toBe(VoiceLabel.PATIENT);
         expect(attribution.speakerConfidence).toBe(0.5);
+        expect(evidence.speakerPurity).toBe(0.5);
+        expect(evidence.speakerReliability).toBe(1);
+    });
+
+    it('carries the purity, reliability and Ward margin of the vote separately', () => {
+        const timeline = SpeakerTimeline.create(
+            [
+                new SpeakerLabeledPhrase(0, 1000, VoiceLabel.PATIENT, 0.9, 1, 10000, 0.2),
+                new SpeakerLabeledPhrase(1000, 2000, VoiceLabel.PATIENT, 0.9, 0.8, 10000, 0.4),
+            ],
+            policy,
+        );
+
+        const attribution = timeline.attribute(job(0, 2000));
+
+        const evidence = measuredEvidenceOf(attribution);
+
+        expect(evidence.speakerPurity).toBe(1);
+        expect(evidence.speakerReliability).toBeCloseTo(0.9, 5);
+        expect(evidence.wardMargin).toBeCloseTo(0.3, 5);
+        expect(attribution.speakerConfidence).toBeCloseTo(0.9, 5);
     });
 });

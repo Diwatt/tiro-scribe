@@ -276,8 +276,8 @@ describe('SpeakerAttributionStep', () => {
     it('hasPersistedOutput answers whether at least one turn carries an attribution', async () => {
         const attributed = makeTranscription();
         attributed.applySpeakerAttribution([
-            SpeechTurn.withAttribution(attributed.getSpeechTurns()[0], 'therapist', 1),
-            SpeechTurn.withAttribution(attributed.getSpeechTurns()[1], 'patient', 0.5),
+            SpeechTurn.withAttribution(attributed.getSpeechTurns()[0], 'therapist', 1, null),
+            SpeechTurn.withAttribution(attributed.getSpeechTurns()[1], 'patient', 0.5, null),
         ]);
         const repository = makeRepository(attributed);
         const step = makeStep(
@@ -296,8 +296,8 @@ describe('SpeakerAttributionStep', () => {
     it('clearOutput resets the attribution only: the text and bounds stay for the replay', async () => {
         const transcription = makeTranscription();
         transcription.applySpeakerAttribution([
-            SpeechTurn.withAttribution(transcription.getSpeechTurns()[0], 'therapist', 1),
-            SpeechTurn.withAttribution(transcription.getSpeechTurns()[1], 'patient', 0.5),
+            SpeechTurn.withAttribution(transcription.getSpeechTurns()[0], 'therapist', 1, null),
+            SpeechTurn.withAttribution(transcription.getSpeechTurns()[1], 'patient', 0.5, null),
         ]);
         const repository = makeRepository(transcription);
         const step = makeStep(

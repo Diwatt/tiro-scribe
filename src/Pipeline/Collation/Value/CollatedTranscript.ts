@@ -26,4 +26,15 @@ export class CollatedTranscript {
 
         return total;
     }
+
+    /** The same transcript restricted to the given turn ids: the tracks, the
+     * reference identity and the locale stay, so it still formats as a delta. */
+    public restrictTo(turnIds: ReadonlySet<string>): CollatedTranscript {
+        return new CollatedTranscript(
+            this.turns.filter((turn) => turnIds.has(turn.id)),
+            this.referenceSourceId,
+            this.tracks,
+            this.locale,
+        );
+    }
 }
