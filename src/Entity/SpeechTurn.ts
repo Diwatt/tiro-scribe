@@ -1,10 +1,8 @@
-/** One speech unit; raw ASR output. startTime/endTime in milliseconds from recording start.
-    speakerLabel stays UNATTRIBUTED_SPEAKER_LABEL until the diarization pass; speakerConfidence
-    is null before diarization (never attributed), then carries the attribution reliability
-    (0-1): 1 = one measured voice span, diluted when the unit straddles speakers or its label
-    was deduced, 0 when attributed from a stream that held no measurable voice.
-    segmentIndex is the planned ASR segment that produced the unit (the per-segment
-    checkpoint key); pre-pipeline whole-stream runs store 0. */
+import type { MeasuredSpeechEvidence } from './MeasuredSpeechEvidence';
+
+/** One speech unit; raw ASR output. startTime/endTime in milliseconds from
+    recording start. speakerLabel stays UNATTRIBUTED_SPEAKER_LABEL until the
+    diarization pass, then carries the attribution and its evidence. */
 export class SpeechTurn {
     public static readonly UNATTRIBUTED_SPEAKER_LABEL = 'unattributed';
     /** The only named voice: the enrolled therapist. Every other label reads
@@ -23,13 +21,19 @@ export class SpeechTurn {
         /** null before the diarization pass; 0-1 attribution reliability afterwards. */
         public speakerConfidence: number | null = null,
         public segmentIndex = 0,
+        /** The measured voice vote; null when no vote ran (single phrase, deduced
+         * label, replay with no voice). */
+        public speakerEvidence: MeasuredSpeechEvidence | null = null,
     ) {}
 
-    /** The same turn carrying the diarization outcome: only the speaker
-     * fields move - id, bounds, text, ASR confidence, language and segment
-     * stay. Static on purpose: turns read back from the JSON column are plain
-     * objects, an instance method would not survive the round trip. */
-    public static withAttribution(turn: SpeechTurn, speakerLabel: string, speakerConfidence: number | null): SpeechTurn {
+    /** The same turn with the diarization outcome applied: only the speaker
+     * fields move. Static because stored turns are plain JSON objects. */
+    public static withAttribution(
+        turn: SpeechTurn,
+        speakerLabel: string,
+        speakerConfidence: number | null,
+        evidence: MeasuredSpeechEvidence | null,
+    ): SpeechTurn {
         return new SpeechTurn(
             turn.id,
             turn.startTime,
@@ -40,12 +44,23 @@ export class SpeechTurn {
             turn.languageTag,
             speakerConfidence,
             turn.segmentIndex,
+            evidence,
         );
     }
 
     /** The turn back to its pre-diarization state: the text and bounds stay,
-     * the speaker identity goes. */
+     * the speaker identity and its evidence go. */
     public static withoutAttribution(turn: SpeechTurn): SpeechTurn {
-        return SpeechTurn.withAttribution(turn, SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, null);
+        return new SpeechTurn(
+            turn.id,
+            turn.startTime,
+            turn.endTime,
+            turn.text,
+            SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL,
+            turn.confidence,
+            turn.languageTag,
+            null,
+            turn.segmentIndex,
+        );
     }
 }

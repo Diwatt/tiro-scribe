@@ -82,8 +82,8 @@ describe('Transcription', () => {
                 ],
             });
             transcription.applySpeakerAttribution([
-                SpeechTurn.withAttribution(transcription.getSpeechTurns()[0], 'therapist', 1),
-                SpeechTurn.withAttribution(transcription.getSpeechTurns()[1], 'patient', 0.5),
+                SpeechTurn.withAttribution(transcription.getSpeechTurns()[0], 'therapist', 1, null),
+                SpeechTurn.withAttribution(transcription.getSpeechTurns()[1], 'patient', 0.5, null),
             ]);
 
             return transcription;
@@ -91,7 +91,7 @@ describe('Transcription', () => {
 
         it('withAttribution moves only the speaker fields', () => {
             const source = new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 3);
-            const attributed = SpeechTurn.withAttribution(source, 'therapist', 0.7);
+            const attributed = SpeechTurn.withAttribution(source, 'therapist', 0.7, null);
 
             expect(attributed.id).toBe('turn-1');
             expect(attributed.startTime).toBe(0);
@@ -167,8 +167,8 @@ describe('Transcription', () => {
             });
 
             stored.applySpeakerAttribution([
-                SpeechTurn.withAttribution(stored.getSpeechTurns()[0], 'therapist', 1),
-                SpeechTurn.withAttribution(stored.getSpeechTurns()[1], 'patient', 0.5),
+                SpeechTurn.withAttribution(stored.getSpeechTurns()[0], 'therapist', 1, null),
+                SpeechTurn.withAttribution(stored.getSpeechTurns()[1], 'patient', 0.5, null),
             ]);
 
             const turns = stored.getSpeechTurns();

@@ -102,7 +102,12 @@ export class Transcription extends TranscriptionSchema.class {
                 throw new PipelineException(`The speaker attribution mismatches the stored turn ${turn.id}`);
             }
 
-            return SpeechTurn.withAttribution(turn, attributed.speakerLabel, attributed.speakerConfidence);
+            return SpeechTurn.withAttribution(
+                turn,
+                attributed.speakerLabel,
+                attributed.speakerConfidence,
+                attributed.speakerEvidence,
+            );
         });
     }
 
