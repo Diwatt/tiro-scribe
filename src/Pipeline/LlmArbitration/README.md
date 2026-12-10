@@ -18,6 +18,7 @@ output is a list of `LlmArbitrationRequest`, fully testable in Jest.
   refused.
 - **Overlap** — the last `OVERLAP_TURNS` (3) turns of one group open the next, so a two-to-four line
   exchange is never cut on a boundary.
+- **Split** — cutting a mixed-voices turn in two at a word index, without generating text or time: the second half starts at that word, the first keeps the space before it, and the two texts concatenate back to the parent's exact value.
 - **Token budget** — the estimated cost of the turns, read by range. The ratio depends on the locale
   (English ~4 characters per token, French ~3.5, unknown language takes the lower one).
 
@@ -32,7 +33,7 @@ Stateless, registered in the Container, in call order.
 | `LlmArbitrationRequestBuilder` | The pass: classifies every turn, groups them, and assembles one `LlmArbitrationRequest` per group with the collation delta of its own turns. |
 | `SpeakerArbitrationPrompt` | Renders one request into the versioned prompt: turns numbered from 1 with their motive, label and evidence, the delta, and the strict JSON answer contract. The model answers numbers, never turn ids and never text. |
 | `SpeakerArbitrationReply` | The strict parser: fenced JSON unwrapped, the short index mapped back to the real turn id, `reason` optional (acoustic uncertainty by default), free text, unknown field, index outside the request or unknown speaker rejected - the caller keeps the status quo. |
-| `SpeakerArbitrationConsensus` | The cross-group guard: a candidate takes its decision unless two groups contradict; a trusted turn moves only on dialogue coherence, with every proposing group in agreement. |
+| `SpeakerArbitrationConsensus` | The cross-group guard: a candidate takes its decision unless two groups contradict; a trusted turn moves only on dialogue coherence, with every proposing group in agreement. A split needs the same word index and speakers everywhere, and no turn is both relabelled and split. |
 
 ## Values (`Value/`)
 
@@ -42,7 +43,8 @@ Immutable data with their own small rules, no I/O, no orchestration.
 |---|---|
 | Classification | `LlmArbitrationMotive`, `LlmArbitrationTurn` (the turn and its motive, `null` when trusted) |
 | Cutting | `TurnTokenBudget`, `LlmArbitrationGroup`, `LlmArbitrationSplit` |
-| Answering | `SpeakerArbitrationDecision` (turn, speaker, reason), `SpeakerArbitrationReason`, `SpeakerArbitrationAnswers` (decisions and rejected-answer count) |
+| Answering | `SpeakerArbitrationDecision` (turn, speaker, reason), `SpeakerArbitrationReason`, `SpeakerArbitrationSplitDecision` (turn, word index, two speakers), `SpeakerArbitrationContext` (printed indexes, word timelines, splittable turns), `SpeakerArbitrationAnswers` (parsed answers and rejected count), `SpeakerArbitrationVerdict` (accepted relabels and splits) |
+| Splitting | `TurnWordTimeline` (word offsets and split instant), `SpeechTurnCut` (instant and both texts) |
 | Output | `LlmArbitrationRequest` (turns with their motives, delta filtered to them, locale) |
 
 ## Not here

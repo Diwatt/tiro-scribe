@@ -16,9 +16,14 @@ import { SpeakerArbitrationConsensus } from '../LlmArbitration/SpeakerArbitratio
 import { LlmArbitrationRequestBuilder } from '../LlmArbitration/LlmArbitrationRequestBuilder';
 import { SpeakerArbitrationPrompt } from '../LlmArbitration/SpeakerArbitrationPrompt';
 import type { LlmArbitrationRequest } from '../LlmArbitration/Value/LlmArbitrationRequest';
+import { LlmArbitrationMotive } from '../LlmArbitration/Value/LlmArbitrationMotive';
 import type { SpeakerArbitrationDecision } from '../LlmArbitration/Value/SpeakerArbitrationDecision';
 import { SpeakerArbitrationAnswers } from '../LlmArbitration/Value/SpeakerArbitrationAnswers';
+import { SpeakerArbitrationContext } from '../LlmArbitration/Value/SpeakerArbitrationContext';
 import { SpeakerArbitrationReply } from '../LlmArbitration/Value/SpeakerArbitrationReply';
+import type { SpeakerArbitrationSplitDecision } from '../LlmArbitration/Value/SpeakerArbitrationSplitDecision';
+import type { SpeakerArbitrationVerdict } from '../LlmArbitration/Value/SpeakerArbitrationVerdict';
+import { TurnWordTimeline } from '../LlmArbitration/Value/TurnWordTimeline';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepRequirements } from '../Throttle/Value/StepRequirements';
@@ -117,15 +122,15 @@ export class SpeakerArbitrationStep implements Step {
         }
 
         const answers = this.ask(models.get<LlmModel>(LlmRunner.CAPABILITY).getRunner(), requests);
-        const accepted = this.consensus.resolve(requests, answers.decisions);
-        await this.encounterRepository.applySpeakerArbitration(encounter, this.applyTo(turns, accepted));
+        const verdict = this.consensus.resolve(requests, answers.decisions, answers.splits);
+        await this.encounterRepository.applySpeakerArbitration(encounter, this.applyTo(turns, verdict));
 
         this.logger.debug('[SpeakerArbitrationStep] encounter arbitrated', {
             encounterUuid: encounterId,
             nbTurns: turns.length,
             nbRequests: requests.length,
-            nbProposals: answers.decisions.length,
-            nbAccepted: accepted.length,
+            nbProposals: answers.decisions.length + answers.splits.length,
+            nbAccepted: verdict.decisions.length + verdict.splits.length,
             nbRejectedRequests: answers.nbRejectedRequests,
             promptVersion: SpeakerArbitrationPrompt.VERSION,
             modelVersion: SpeakerArbitrationStep.MODEL_VERSION,
@@ -150,19 +155,40 @@ export class SpeakerArbitrationStep implements Step {
      * group untouched, never a half-applied decision. */
     private ask(llm: LlmRunner, requests: readonly LlmArbitrationRequest[]): SpeakerArbitrationAnswers {
         const decisions: SpeakerArbitrationDecision[] = [];
+        const splits: SpeakerArbitrationSplitDecision[] = [];
         let nbRejectedRequests = 0;
         for (const request of requests) {
-            const turnIdsByIndex = new Map(
-                request.turns.map((arbitrationTurn, index) => [index + 1, arbitrationTurn.turn.id] as const),
-            );
             try {
-                decisions.push(...SpeakerArbitrationReply.parse(this.generate(llm, request), turnIdsByIndex).decisions);
+                const reply = SpeakerArbitrationReply.parse(
+                    this.generate(llm, request),
+                    SpeakerArbitrationStep.getContextOf(request),
+                );
+                decisions.push(...reply.decisions);
+                splits.push(...reply.splits);
             } catch {
                 nbRejectedRequests += 1;
             }
         }
 
-        return new SpeakerArbitrationAnswers(decisions, nbRejectedRequests);
+        return new SpeakerArbitrationAnswers(decisions, splits, nbRejectedRequests);
+    }
+
+    /** What the reply contract needs: the printed index of every turn, the
+     * words of each turn, and which turns the LLM may cut. Whisper persists no
+     * word timings, so the timelines carry the proportional fallback. */
+    private static getContextOf(request: LlmArbitrationRequest): SpeakerArbitrationContext {
+        const turnIdsByIndex = new Map<number, string>();
+        const timelinesByTurnId = new Map<string, TurnWordTimeline>();
+        const mixedVoicesTurnIds = new Set<string>();
+        request.turns.forEach((arbitrationTurn, index) => {
+            turnIdsByIndex.set(index + 1, arbitrationTurn.turn.id);
+            timelinesByTurnId.set(arbitrationTurn.turn.id, new TurnWordTimeline(arbitrationTurn.turn));
+            if (arbitrationTurn.motive === LlmArbitrationMotive.MixedVoices) {
+                mixedVoicesTurnIds.add(arbitrationTurn.turn.id);
+            }
+        });
+
+        return new SpeakerArbitrationContext(turnIdsByIndex, timelinesByTurnId, mixedVoicesTurnIds);
     }
 
     private generate(llm: LlmRunner, request: LlmArbitrationRequest): string {
@@ -176,15 +202,31 @@ export class SpeakerArbitrationStep implements Step {
 
     private applyTo(
         turns: readonly SpeechTurn[],
-        accepted: readonly SpeakerArbitrationDecision[],
+        verdict: SpeakerArbitrationVerdict,
     ): readonly SpeechTurn[] {
-        const labelsByTurnId = new Map(accepted.map((decision) => [decision.turnId, decision.speakerLabel]));
-
-        return turns.map((turn) => {
+        const labelsByTurnId = new Map(verdict.decisions.map((decision) => [decision.turnId, decision.speakerLabel]));
+        const splitsByTurnId = new Map(verdict.splits.map((split) => [split.turnId, split]));
+        const arbitrated: SpeechTurn[] = [];
+        for (const turn of turns) {
+            const split = splitsByTurnId.get(turn.id);
+            const cut = split === undefined ? null : new TurnWordTimeline(turn).getCutOf(split.splitBeforeWord);
+            if (split !== undefined && cut !== null) {
+                const halves = SpeechTurn.split(
+                    turn,
+                    cut.splitAtMs,
+                    cut.firstText,
+                    cut.secondText,
+                    split.firstSpeaker,
+                    split.secondSpeaker,
+                );
+                arbitrated.push(halves.first, halves.second);
+                continue;
+            }
             const speakerLabel = labelsByTurnId.get(turn.id);
+            arbitrated.push(speakerLabel === undefined ? turn : SpeechTurn.withArbitratedSpeaker(turn, speakerLabel));
+        }
 
-            return speakerLabel === undefined ? turn : SpeechTurn.withArbitratedSpeaker(turn, speakerLabel);
-        });
+        return arbitrated;
     }
 
     private async findTranscription(encounterId: string): Promise<Transcription | null> {

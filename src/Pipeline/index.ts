@@ -10,8 +10,13 @@ export { LlmArbitrationGroup } from './LlmArbitration/Value/LlmArbitrationGroup'
 export { LlmArbitrationRequest } from './LlmArbitration/Value/LlmArbitrationRequest';
 export { LlmArbitrationSplit } from './LlmArbitration/Value/LlmArbitrationSplit';
 export { SpeakerArbitrationAnswers } from './LlmArbitration/Value/SpeakerArbitrationAnswers';
+export { SpeakerArbitrationContext } from './LlmArbitration/Value/SpeakerArbitrationContext';
 export { SpeakerArbitrationDecision, SpeakerArbitrationReason } from './LlmArbitration/Value/SpeakerArbitrationDecision';
 export { SpeakerArbitrationReply } from './LlmArbitration/Value/SpeakerArbitrationReply';
+export { SpeakerArbitrationSplitDecision } from './LlmArbitration/Value/SpeakerArbitrationSplitDecision';
+export { SpeakerArbitrationVerdict } from './LlmArbitration/Value/SpeakerArbitrationVerdict';
+export { SpeechTurnCut } from './LlmArbitration/Value/SpeechTurnCut';
+export { TurnWordTimeline } from './LlmArbitration/Value/TurnWordTimeline';
 export { TurnTokenBudget } from './LlmArbitration/Value/TurnTokenBudget';
 export { AsrDecodeJournal } from './AsrDecodeJournal';
 export { BackgroundLeaseCoordinator } from './Background/BackgroundLeaseCoordinator';
