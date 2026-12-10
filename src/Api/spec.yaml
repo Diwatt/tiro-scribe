@@ -87,6 +87,7 @@ components:
             - model
             - config
             - tokenizer
+            - tokenizer_config
             - added_tokens
             - preprocessor_config
             - generation_config

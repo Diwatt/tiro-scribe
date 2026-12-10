@@ -17,7 +17,7 @@ export class DevConsoleTab {
         new DevConsoleTab(
             DevConsoleTabKey.Benchmark,
             'Benchmark',
-            'On-device model benchmarks: ASR and Whisper timings (RTF), VAD/Pitch smoke test, spectrogram cost and parity',
+            'On-device model benchmarks: ASR and Whisper timings (RTF), VAD/Pitch smoke test, spectrogram cost and parity, LLM runtime',
         ),
         new DevConsoleTab(
             DevConsoleTabKey.Ingest,
