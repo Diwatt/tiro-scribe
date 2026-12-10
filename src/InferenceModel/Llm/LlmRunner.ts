@@ -37,7 +37,12 @@ export class LlmRunner {
     }
 
     /** Generates the assistant answer to one user message, formatted with the
-     * bundle's chat template. onToken sees every decoded token. */
+     * bundle's chat template. onToken sees every decoded token.
+     *
+     * The runner keeps its KV cache position across calls, so a fresh single-turn
+     * prompt must reset it first: without that, the second request prefills on top
+     * of the first and the window overflows with a position that no longer relates
+     * to the prompt size. */
     public generateChat(
         message: string,
         config?: llm.LLMGenerationConfig,
@@ -47,6 +52,8 @@ export class LlmRunner {
         const chatTemplate = this.requireChatTemplate();
         const prompt = chatTemplate.formatUserPrompt(message, config?.enableThinking);
         try {
+            runner.reset();
+
             return runner.generate(prompt, config, onToken);
         } catch (error: unknown) {
             throw new LlmException(`The LLM generation failed: ${ErrorMessage.describe(error)}`, LlmRunner.toError(error));
