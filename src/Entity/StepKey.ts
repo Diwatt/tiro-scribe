@@ -16,5 +16,4 @@ export enum StepKey {
     Diarize = 'diarize',
     Speakers = 'speakers',
     SpeakerAttribution = 'speaker-attribution',
-    SpeakerArbitration = 'speaker-arbitration',
 }
