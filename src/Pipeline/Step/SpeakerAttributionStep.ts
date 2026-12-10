@@ -14,6 +14,7 @@ import { PatientMatcher } from '@/Service/PatientMatcher';
 import { TherapistVoiceReferenceLoader } from '@/Service/TherapistVoiceReferenceLoader';
 import type { EncounterDiarizer } from '../Diarize/EncounterDiarizer';
 import { EncounterDiarizerFactory } from '../Diarize/EncounterDiarizerFactory';
+import { HybridSpeakerPass } from '../Diarize/HybridSpeakerPass';
 import { DiarizationResult } from '../Diarize/Value/DiarizationResult';
 import { VoiceLabel } from '../Diarize/Value/VoiceLabel';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
@@ -59,6 +60,7 @@ export class SpeakerAttributionStep implements Step {
         private readonly therapistVoiceReferenceLoader: TherapistVoiceReferenceLoader,
         private readonly encounterRepository: EncounterRepository,
         private readonly patientMatcher: PatientMatcher,
+        private readonly hybridSpeakerPass: HybridSpeakerPass,
         private readonly logger: AppLogger,
     ) {}
 
@@ -166,8 +168,28 @@ export class SpeakerAttributionStep implements Step {
                 attributed.evidence,
             );
         });
+        const revised = this.hybridSpeakerPass.revise(attributedTurns, diarization.voiceprints);
+        if (revised.size === 0) {
+            return new DiarizationResult(attributedTurns, diarization.patientBiocode);
+        }
+        this.logger.debug('[SpeakerAttributionStep] session-wide correction', {
+            nbRevised: revised.size,
+            nbTurns: attributedTurns.length,
+        });
 
-        return new DiarizationResult(attributedTurns, diarization.patientBiocode);
+        return new DiarizationResult(
+            attributedTurns.map((turn, index) =>
+                revised.has(index)
+                    ? SpeechTurn.withAttribution(
+                          turn,
+                          revised.get(index) as string,
+                          turn.speakerConfidence,
+                          turn.speakerEvidence,
+                      )
+                    : turn,
+            ),
+            diarization.patientBiocode,
+        );
     }
 
     private async requireEncounter(encounterId: string): Promise<Encounter> {
@@ -203,6 +225,9 @@ Container.register(
             Container.get(TherapistVoiceReferenceLoader),
             Container.get(EncounterRepository),
             Container.get(PatientMatcher),
+            Container.get(HybridSpeakerPass),
             Container.get(AppLogger),
         ),
 );
+
+Container.register(HybridSpeakerPass, () => new HybridSpeakerPass());
