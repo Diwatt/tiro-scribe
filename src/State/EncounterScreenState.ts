@@ -63,17 +63,20 @@ export class EncounterScreenState {
             }
             const transcription = await this.encounterRepository.findTranscription(encounter);
             const speechTurns = transcription?.getSpeechTurns() ?? [];
+            const summary = await this.encounterRepository.findEncounterSummary(uuid);
             // The queue decides the state, never the presence of a transcript
             // row: the asr step writes it segment by segment.
             const queueItems = await this.queueItemRepository.findByEncounter(uuid);
             const queueStatus = EncounterProcessingStatus.fromQueueItems(queueItems).kind;
             const rank = await this.encounterRepository.getRankForPatient(encounter);
 
-            this.snapshot$.set(new EncounterScreenSnapshot(encounter, speechTurns, queueStatus, rank));
+            this.snapshot$.set(new EncounterScreenSnapshot(encounter, speechTurns, summary, queueStatus, rank));
             this.logger.debug('[EncounterScreenState] loaded', {
                 uuid,
                 nbSpeechTurns: speechTurns.length,
                 queueStatus,
+                hasSummary: summary !== null,
+                isSummaryComplete: summary?.isComplete ?? false,
             });
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);

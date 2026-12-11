@@ -4,13 +4,16 @@ import type { Duration } from 'dayjs/plugin/duration';
 import duration from 'dayjs/plugin/duration';
 import { Speaker } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
+import type { EncounterSummary } from '@/Entity';
 import { RecoveryStatus, SpeechTurn } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { EncounterPreview } from './EncounterPreview';
+import { EncounterSummaryDisplay } from './EncounterSummaryDisplay';
 import { EncounterVoice } from './EncounterVoice';
 import { HabitStatus } from './HabitStatus';
 import { SpeakerTalkTimeline } from './SpeakerTalkTimeline';
+import { SummaryFactLine } from './SummaryFactLine';
 import { TranscriptLine } from './TranscriptLine';
 import { TurnTiming } from './TurnTiming';
 import { VoiceTrack } from './VoiceTrack';
@@ -111,6 +114,25 @@ export class EncounterScreenDisplay {
         }
 
         return this.translationFunctions().encounter.nth({ rank });
+    }
+
+    /** The clinical summary as the fiche displays it, null before the first
+     * block: the themes, the facts with their turn cue, and the map progress. */
+    public getSummaryOf(summary: EncounterSummary | null): EncounterSummaryDisplay | null {
+        if (summary === null) {
+            return null;
+        }
+        const facts = summary.getFacts().map(
+            (fact) =>
+                new SummaryFactLine(
+                    fact.turnId,
+                    fact.text,
+                    this.formatTurnTime(fact.startTime),
+                    this.getSpeakerLabelOf(this.toSpeaker(fact.speakerLabel)),
+                ),
+        );
+
+        return new EncounterSummaryDisplay(summary.getThemes(), facts, summary.isComplete, summary.getBlocks().length);
     }
 
     /** The neutral interruption notice of the fiche, null when the capture
