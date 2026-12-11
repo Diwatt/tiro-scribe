@@ -3,22 +3,24 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { CollationDeltaFormatter, EncounterCollator, TurnAgreement } from '@/Pipeline';
+import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
 import { EncounterExportResult } from './Value/EncounterExportResult';
 
 /**
  * EncounterExport - dumps the encounters' vad phrase map, native speech-track
- * statements and collation (turns + delta) to one JSON file under
+ * statements, collation and clinical summary to one JSON file under
  * Documents/exports, for an adb pull from a debug build. The console owns the file.
  */
 export class EncounterExport {
-    public static readonly FORMAT = 'tiro-encounter-export-v1';
+    public static readonly FORMAT = 'tiro-encounter-export-v2';
 
     public constructor(
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly speechTrackStatementRepository: SpeechTrackStatementRepository,
         private readonly encounterCollator: EncounterCollator,
+        private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
     ) {}
 
@@ -65,6 +67,32 @@ export class EncounterExport {
                 nbWords: statement.getWords().length,
             })),
             collation: await this.buildCollation(encounter),
+            summary: await this.buildSummary(encounter),
+        };
+    }
+
+    /** The clinical summary the LLM pass persisted, null when the step never
+     * ran or the model is absent: the facts carry the resolved turn identity. */
+    private async buildSummary(encounter: Encounter) {
+        const summary = await this.encounterRepository.findEncounterSummary(encounter.getUuid());
+        if (summary === null) {
+            return null;
+        }
+
+        return {
+            isComplete: summary.isSummarized(),
+            modelName: summary.getModelName(),
+            modelVersion: summary.getModelVersion(),
+            promptVersion: summary.getPromptVersion(),
+            nbBlocks: summary.getBlocks().length,
+            themes: summary.getThemes(),
+            facts: summary.getFacts().map((fact) => ({
+                text: fact.text,
+                turnId: fact.turnId,
+                startTime: fact.startTime,
+                endTime: fact.endTime,
+                speakerLabel: fact.speakerLabel,
+            })),
         };
     }
 
@@ -128,6 +156,7 @@ Container.register(
             Container.get(SpokenPhraseRepository),
             Container.get(SpeechTrackStatementRepository),
             Container.get(EncounterCollator),
+            Container.get(EncounterRepository),
             Container.get(AppLogger),
         ),
 );
