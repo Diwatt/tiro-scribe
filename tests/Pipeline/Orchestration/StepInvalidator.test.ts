@@ -28,10 +28,8 @@ describe('StepInvalidator', () => {
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
 
-    const makeInvalidator = (
-        steps: readonly FakeStep[],
-        managedVersionsByStep: Partial<Record<StepKey, readonly string[]>> = {},
-    ): StepInvalidator => new StepInvalidator(new StepGraph(steps), queueItemRepository, managedVersionsByStep);
+    const makeInvalidator = (steps: readonly FakeStep[]): StepInvalidator =>
+        new StepInvalidator(new StepGraph(steps), queueItemRepository);
 
     const makeQueue = (steps: readonly FakeStep[]): StepQueue =>
         new StepQueue(new StepGraph(steps), queueItemRepository, encounterRepository, ProcessingProfile.default());
@@ -162,7 +160,8 @@ describe('StepInvalidator', () => {
             const steps = fourStepQueue();
             const [vad, plan, asr, prosody] = steps;
             // the pipeline shipped vad@fake@0, the step now carries fake@1
-            const invalidator = makeInvalidator(steps, { [StepKey.Vad]: ['fake@0'] });
+            vad.supersededVersions = ['fake@0'];
+            const invalidator = makeInvalidator(steps);
             await makeQueue(steps).ensureQueueForEncounter(encounter);
             const vadItem = await itemOf(StepKey.Vad);
             const planItem = await itemOf(StepKey.Segmenting);
@@ -189,7 +188,8 @@ describe('StepInvalidator', () => {
             const steps = fourStepQueue();
             const [vad, plan, asr, prosody] = steps;
             // vad@fake@0 was shipped by the pipeline, the items carry a legacy stamp
-            const invalidator = makeInvalidator(steps, { [StepKey.Vad]: ['fake@0'] });
+            vad.supersededVersions = ['fake@0'];
+            const invalidator = makeInvalidator(steps);
             await makeQueue(steps).ensureQueueForEncounter(encounter);
             const vadItem = await itemOf(StepKey.Vad);
             const planItem = await itemOf(StepKey.Segmenting);
@@ -215,7 +215,8 @@ describe('StepInvalidator', () => {
         it('invalidates nothing on a second pass', async () => {
             const steps = fourStepQueue();
             const [vad, plan, asr] = steps;
-            const invalidator = makeInvalidator(steps, { [StepKey.Vad]: ['fake@0'] });
+            vad.supersededVersions = ['fake@0'];
+            const invalidator = makeInvalidator(steps);
             await makeQueue(steps).ensureQueueForEncounter(encounter);
             await rewind([
                 await itemOf(StepKey.Vad),

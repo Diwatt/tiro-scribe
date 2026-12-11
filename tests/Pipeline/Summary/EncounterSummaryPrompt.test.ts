@@ -44,11 +44,24 @@ describe(EncounterSummaryPrompt, () => {
         );
     });
 
-    it('keeps the citation example purely structural', () => {
+    it('shows the citation example without biasing the output language', () => {
         const system = prompt.getSystemSummaryPrompt('fr');
 
-        expect(system).toContain('like "... [12]"');
+        expect(system).toContain('like "The patient sleeps badly. [12]"');
         expect(system).not.toContain('depression');
+    });
+
+    it('warns the block call against copying the example', () => {
+        const system = prompt.getSystemSummaryPrompt('fr');
+
+        expect(system).toContain(
+            '- The example above shows the format only: never copy it, write what the transcript says.',
+        );
+        expect(prompt.getSystemReducePrompt('fr')).not.toContain('never copy it');
+    });
+
+    it('bumps the prompt version when the wording changes', () => {
+        expect(EncounterSummaryPrompt.VERSION).toBe('4');
     });
 
     it('numbers the block turns from one and labels the speakers', () => {

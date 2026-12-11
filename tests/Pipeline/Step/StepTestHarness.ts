@@ -163,6 +163,7 @@ export class FakeStep implements Step {
     public nbClearCalls = 0;
     public nbReleaseCalls = 0;
     public readonly isCoveredByExistingTranscription = false;
+    public supersededVersions: readonly string[] = [];
     public readonly requirements: StepRequirements;
 
     public constructor(

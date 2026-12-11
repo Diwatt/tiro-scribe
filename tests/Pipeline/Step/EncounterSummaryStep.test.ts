@@ -13,6 +13,8 @@ import { EncounterSummaryComposer } from '@/Pipeline/Summary/EncounterSummaryCom
 import { EncounterSummaryPlanner } from '@/Pipeline/Summary/EncounterSummaryPlanner';
 import { EncounterSummaryPrompt } from '@/Pipeline/Summary/EncounterSummaryPrompt';
 import { EncounterSummaryReplyParser } from '@/Pipeline/Summary/EncounterSummaryReplyParser';
+import { SummaryFactResolver } from '@/Pipeline/Summary/SummaryFactResolver';
+import { SummaryReplyPayloadReader } from '@/Pipeline/Summary/SummaryReplyPayloadReader';
 import { EncounterSummaryStep } from '@/Pipeline/Step/EncounterSummaryStep';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 
@@ -96,7 +98,10 @@ const makeStep = (
     new EncounterSummaryStep(
         new EncounterSummaryPlanner(),
         new EncounterSummaryPrompt(),
-        new EncounterSummaryReplyParser(new LlmJsonReplyReader()),
+        new EncounterSummaryReplyParser(
+            new SummaryReplyPayloadReader(new LlmJsonReplyReader()),
+            new SummaryFactResolver(),
+        ),
         new EncounterSummaryComposer(),
         repository as unknown as EncounterRepository,
         resolver,
@@ -238,6 +243,27 @@ describe(EncounterSummaryStep, () => {
 
         expect(runner.calls[0].system).toContain(
             '- Write every theme and fact in the same language as the transcript.',
+        );
+    });
+
+    it('counts the rejected facts in the block log', async () => {
+        const repository = new FakeRepository();
+        const logger = makeLogger();
+        const runner = new FakeLlmRunner(['{"themes":[],"facts":["P [1]","Le patient dort mal. [2]"]}']);
+
+        await makeStep(repository, makeResolver(true), logger).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(runner),
+            new AbortController().signal,
+        );
+
+        const block = repository.persistSummaryBlock.mock.calls[0][1] as SummaryBlock;
+        expect(block.facts).toHaveLength(1);
+        expect(logger.debug).toHaveBeenCalledWith(
+            '[EncounterSummaryStep] block summarized',
+            expect.objectContaining({ nbFacts: 1, nbRejectedFacts: 1 }),
         );
     });
 

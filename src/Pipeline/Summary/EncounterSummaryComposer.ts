@@ -1,19 +1,23 @@
 import { Container } from '@/Core/Container';
 import type { SummaryBlock } from '@/Entity/SummaryBlock';
 import type { SummaryFact } from '@/Entity/SummaryFact';
+import { SummaryTextKey } from './SummaryTextKey';
 
 /**
- * EncounterSummaryComposer - assembles the encounter summary in code: facts
- * concatenated and deduplicated (a 2B copies turn numbers instead of citing a
- * block), themes merged deterministically when the reduce call fails.
+ * EncounterSummaryComposer - assembles the encounter summary: the facts of
+ * every block concatenated and deduplicated, the themes merged and capped. The
+ * comparison rules live in SummaryTextKey, the model contract in the prompt.
  */
 export class EncounterSummaryComposer {
+    /** The prompt asks 5 themes and the model returns more: the code caps. */
+    public static readonly MAX_THEMES = 6;
+
     public mergeFacts(blocks: readonly SummaryBlock[]): SummaryFact[] {
         const facts: SummaryFact[] = [];
         const seen = new Set<string>();
         for (const block of blocks) {
             for (const fact of block.facts) {
-                const key = EncounterSummaryComposer.getKeyOf(fact.text);
+                const key = SummaryTextKey.getSentenceKeyOf(fact.text);
                 if (key === '' || seen.has(key)) {
                     continue;
                 }
@@ -26,27 +30,28 @@ export class EncounterSummaryComposer {
     }
 
     public mergeThemes(blocks: readonly SummaryBlock[]): string[] {
-        const themes: string[] = [];
+        return this.normalizeThemes(blocks.flatMap((block) => block.themes));
+    }
+
+    /** One theme per significant-word set, capped: the shape both the reduce
+     * answer and the deterministic fallback go through. */
+    public normalizeThemes(themes: readonly string[]): string[] {
+        const unique: string[] = [];
         const seen = new Set<string>();
-        for (const block of blocks) {
-            for (const theme of block.themes) {
-                const text = theme.trim();
-                const key = EncounterSummaryComposer.getKeyOf(text);
-                if (key === '' || seen.has(key)) {
-                    continue;
-                }
-                seen.add(key);
-                themes.push(text);
+        for (const theme of themes) {
+            const text = theme.trim();
+            const key = SummaryTextKey.getThemeKeyOf(text);
+            if (key === '' || seen.has(key)) {
+                continue;
+            }
+            seen.add(key);
+            unique.push(text);
+            if (unique.length === EncounterSummaryComposer.MAX_THEMES) {
+                break;
             }
         }
 
-        return themes;
-    }
-
-    /** The comparison key of two themes or two facts: case and spacing never
-     * make two summaries of the same sentence. */
-    private static getKeyOf(text: string): string {
-        return text.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+        return unique;
     }
 }
 
