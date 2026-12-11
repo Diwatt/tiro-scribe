@@ -48,16 +48,27 @@ export class LlmRunner {
         config?: llm.LLMGenerationConfig,
         onToken?: (token: string) => void,
     ): llm.LLMGenerationStats {
-        const runner = this.requireRunner();
-        const chatTemplate = this.requireChatTemplate();
-        const prompt = chatTemplate.formatUserPrompt(message, config?.enableThinking);
-        try {
-            runner.reset();
+        return this.generateText(
+            this.requireChatTemplate().formatUserPrompt(message, config?.enableThinking),
+            config,
+            onToken,
+        );
+    }
 
-            return runner.generate(prompt, config, onToken);
-        } catch (error: unknown) {
-            throw new LlmException(`The LLM generation failed: ${ErrorMessage.describe(error)}`, LlmRunner.toError(error));
-        }
+    /** Generates the assistant answer to one system+user conversation: the
+     * prompt is rendered by the bundle's template, so the caller passes the two
+     * raw texts and the template owns every marker the model expects. */
+    public generatePrompt(
+        system: string | null,
+        user: string,
+        config?: llm.LLMGenerationConfig,
+        onToken?: (token: string) => void,
+    ): llm.LLMGenerationStats {
+        return this.generateText(
+            this.requireChatTemplate().formatPrompt(system, user, config?.enableThinking),
+            config,
+            onToken,
+        );
     }
 
     public getKvCacheState(): llm.LLMKVCacheState {
@@ -90,6 +101,21 @@ export class LlmRunner {
 
     public reset(targetPosition?: number): void {
         this.requireRunner().reset(targetPosition);
+    }
+
+    private generateText(
+        prompt: string,
+        config?: llm.LLMGenerationConfig,
+        onToken?: (token: string) => void,
+    ): llm.LLMGenerationStats {
+        const runner = this.requireRunner();
+        try {
+            runner.reset();
+
+            return runner.generate(prompt, config, onToken);
+        } catch (error: unknown) {
+            throw new LlmException(`The LLM generation failed: ${ErrorMessage.describe(error)}`, LlmRunner.toError(error));
+        }
     }
 
     private requireChatTemplate(): LlmChatTemplate {
