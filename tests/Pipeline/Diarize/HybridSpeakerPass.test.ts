@@ -1,3 +1,4 @@
+import type { AppLogger } from '@/Core/AppLogger';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { HybridSpeakerPass } from '@/Pipeline/Diarize/HybridSpeakerPass';
 import { PhraseVoiceprint } from '@/Pipeline/Diarize/Value/PhraseVoiceprint';
@@ -18,7 +19,7 @@ const makeSession = (): SpeechTurn[] =>
     );
 
 describe(HybridSpeakerPass, () => {
-    const pass = new HybridSpeakerPass();
+    const pass = new HybridSpeakerPass({ debug: () => undefined } as unknown as AppLogger);
 
     it('revises a long turn the per-turn vote landed on the wrong voice', () => {
         const turns = makeSession();

@@ -1,9 +1,9 @@
-import type { DiarizationPolicy } from './Value/DiarizationPolicy';
-import { SpeakerLabeledPhrase } from './Value/SpeakerLabeledPhrase';
+import type { DiarizationCalibration } from './Value/DiarizationCalibration';
+import { PhraseAttribution } from './Value/PhraseAttribution';
 import { VoiceLabel } from './Value/VoiceLabel';
 
 /**
- * ShortPhraseLabeller - a phrase shorter than the policy's voiceprint floor is
+ * ShortPhraseLabeller - a phrase shorter than the calibration's voiceprint floor is
  * too short to be measured reliably: instead of dropping it, it takes the label
  * its neighbours imply, with the deduced confidence.
  */
@@ -13,11 +13,11 @@ export class ShortPhraseLabeller {
      * they disagree - doubt never names a therapist. A phrase with no neighbour
      * keeps what it measured. */
     public static label(
-        measuredPhraseSpeakers: readonly SpeakerLabeledPhrase[],
-        policy: DiarizationPolicy,
-    ): readonly SpeakerLabeledPhrase[] {
+        measuredPhraseSpeakers: readonly PhraseAttribution[],
+        calibration: DiarizationCalibration,
+    ): readonly PhraseAttribution[] {
         return measuredPhraseSpeakers.map((phraseSpeaker, index) => {
-            if (phraseSpeaker.voiceprintMs >= policy.minPhraseMs) {
+            if (phraseSpeaker.voiceprintMs >= calibration.minPhraseMs) {
                 return phraseSpeaker;
             }
 
@@ -29,13 +29,13 @@ export class ShortPhraseLabeller {
                 return phraseSpeaker;
             }
 
-            return phraseSpeaker.withDeducedSpeaker(speakerLabel, policy.deducedConfidence);
+            return phraseSpeaker.withDeducedSpeaker(speakerLabel, calibration.deducedConfidence);
         });
     }
 
     private static getNeighbourLabelOf(
-        previous: SpeakerLabeledPhrase | undefined,
-        next: SpeakerLabeledPhrase | undefined,
+        previous: PhraseAttribution | undefined,
+        next: PhraseAttribution | undefined,
     ): string | null {
         if (previous === undefined) {
             return next?.speakerLabel ?? null;

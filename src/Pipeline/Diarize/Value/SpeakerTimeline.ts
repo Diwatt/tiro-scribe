@@ -2,10 +2,10 @@ import type { TimedText } from '@/InferenceModel/Asr';
 import { MeasuredSpeechEvidence } from '@/Entity/MeasuredSpeechEvidence';
 import { ShortPhraseLabeller } from '../ShortPhraseLabeller';
 import { SpeakerVote } from '../SpeakerVote';
-import type { DiarizationPolicy } from './DiarizationPolicy';
-import { SpeakerLabeledPhrase } from './SpeakerLabeledPhrase';
-import { SpeakerLabeledText } from './SpeakerLabeledText';
-import type { SpeakerMajority } from './SpeakerMajority';
+import type { DiarizationCalibration } from './DiarizationCalibration';
+import { PhraseAttribution } from './PhraseAttribution';
+import { TextAttribution } from './TextAttribution';
+import type { MajorityVoice } from './MajorityVoice';
 import { VoiceLabel } from './VoiceLabel';
 
 /**
@@ -15,17 +15,17 @@ import { VoiceLabel } from './VoiceLabel';
  * Every tie leans patient: doubt never names a therapist.
  */
 export class SpeakerTimeline {
-    public constructor(public readonly phraseSpeakers: readonly SpeakerLabeledPhrase[]) {}
+    public constructor(public readonly phraseSpeakers: readonly PhraseAttribution[]) {}
 
     public static create(
-        measuredPhraseSpeakers: readonly SpeakerLabeledPhrase[],
-        policy: DiarizationPolicy,
+        measuredPhraseSpeakers: readonly PhraseAttribution[],
+        calibration: DiarizationCalibration,
     ): SpeakerTimeline {
-        return new SpeakerTimeline(ShortPhraseLabeller.label(measuredPhraseSpeakers, policy));
+        return new SpeakerTimeline(ShortPhraseLabeller.label(measuredPhraseSpeakers, calibration));
     }
 
     /** Attributes one job: majority speaker over its interval, zero loss. */
-    public attribute(timedText: TimedText): SpeakerLabeledText {
+    public attribute(timedText: TimedText): TextAttribution {
         if (this.phraseSpeakers.length === 0) {
             return this.getUnmeasuredTextOf(timedText);
         }
@@ -37,7 +37,7 @@ export class SpeakerTimeline {
             return this.getAttributedTextOf(timedText, this.getNearestPhrase(timedText.startMs));
         }
 
-        return new SpeakerLabeledText(
+        return new TextAttribution(
             timedText,
             majority.speakerLabel,
             majority.getConfidence(),
@@ -45,8 +45,8 @@ export class SpeakerTimeline {
         );
     }
 
-    private getAttributedTextOf(timedText: TimedText, phraseSpeaker: SpeakerLabeledPhrase): SpeakerLabeledText {
-        return new SpeakerLabeledText(
+    private getAttributedTextOf(timedText: TimedText, phraseSpeaker: PhraseAttribution): TextAttribution {
+        return new TextAttribution(
             timedText,
             phraseSpeaker.speakerLabel,
             phraseSpeaker.confidence,
@@ -57,21 +57,21 @@ export class SpeakerTimeline {
     /** The stored phrase the instant falls in, else the closest stored one:
      * the first phrase when the instant opens before the stream, the last one
      * when it trails behind. */
-    private getCoveringPhrase(timeMs: number): SpeakerLabeledPhrase {
+    private getCoveringPhrase(timeMs: number): PhraseAttribution {
         const covering = this.phraseSpeakers.find(
             (phraseSpeaker) => timeMs >= phraseSpeaker.startMs && timeMs < phraseSpeaker.endMs,
         );
         if (covering !== undefined) {
             return covering;
         }
-        if (timeMs < (this.phraseSpeakers[0] as SpeakerLabeledPhrase).startMs) {
-            return this.phraseSpeakers[0] as SpeakerLabeledPhrase;
+        if (timeMs < (this.phraseSpeakers[0] as PhraseAttribution).startMs) {
+            return this.phraseSpeakers[0] as PhraseAttribution;
         }
 
-        return this.phraseSpeakers[this.phraseSpeakers.length - 1] as SpeakerLabeledPhrase;
+        return this.phraseSpeakers[this.phraseSpeakers.length - 1] as PhraseAttribution;
     }
 
-    private getMajorityOf(timedText: TimedText): SpeakerMajority | null {
+    private getMajorityOf(timedText: TimedText): MajorityVoice | null {
         const vote = new SpeakerVote();
         for (const phraseSpeaker of this.phraseSpeakers) {
             vote.add(phraseSpeaker, timedText);
@@ -80,8 +80,8 @@ export class SpeakerTimeline {
         return vote.getMajority();
     }
 
-    private getNearestPhrase(timeMs: number): SpeakerLabeledPhrase {
-        let nearest = this.phraseSpeakers[0] as SpeakerLabeledPhrase;
+    private getNearestPhrase(timeMs: number): PhraseAttribution {
+        let nearest = this.phraseSpeakers[0] as PhraseAttribution;
         let bestDistance = Number.POSITIVE_INFINITY;
         for (const phraseSpeaker of this.phraseSpeakers) {
             const distance =
@@ -98,8 +98,8 @@ export class SpeakerTimeline {
     }
 
     /** No voice was measured: the job keeps its bounds with a zero confidence. */
-    private getUnmeasuredTextOf(timedText: TimedText): SpeakerLabeledText {
-        return new SpeakerLabeledText(timedText, '', 0);
+    private getUnmeasuredTextOf(timedText: TimedText): TextAttribution {
+        return new TextAttribution(timedText, '', 0);
     }
 
     /** A phrase wins on a strictly smaller distance, and on a tie when it is

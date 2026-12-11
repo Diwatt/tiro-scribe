@@ -3,11 +3,11 @@ import type { SpeakerTimeline } from './SpeakerTimeline';
 import type { VoiceSplit } from './VoiceSplit';
 
 /**
- * SpeakerReplay - the outcome of one diarization replay: the timeline it
- * built, the voiceprints it measured, the encounter's own voice split and
- * the label each voice carries.
+ * ReplayReading - what one diarization replay read: the timeline it built,
+ * the voiceprints it measured, the encounter's own voice split and the label
+ * each voice carries.
  */
-export class SpeakerReplay {
+export class ReplayReading {
     public constructor(
         public readonly timeline: SpeakerTimeline,
         public readonly voiceprints: readonly PhraseVoiceprint[],

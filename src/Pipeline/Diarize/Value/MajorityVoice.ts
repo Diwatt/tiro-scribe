@@ -1,9 +1,9 @@
 /**
- * SpeakerMajority - the voice that won one job's vote, with the components of
+ * MajorityVoice - the voice that won one job's vote, with the components of
  * its confidence: the purity of the majority over the phrases' covered span,
  * the reliability of the confidence they carry and their weighted Ward margin.
  */
-export class SpeakerMajority {
+export class MajorityVoice {
     public constructor(
         public readonly speakerLabel: string,
         public readonly purity: number,

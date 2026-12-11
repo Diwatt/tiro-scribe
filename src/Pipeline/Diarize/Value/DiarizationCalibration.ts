@@ -1,5 +1,5 @@
 /**
- * DiarizationPolicy - the calibrated thresholds of the speaker pass: the
+ * DiarizationCalibration - the calibrated thresholds of the speaker pass: the
  * phrase reliability floor, the margin scale of the phrase confidence, the
  * net-margin gate of the patient fingerprint, the mono-voice guard, the gross
  * therapist naming floor, the naming margin of the two voices and the deduced
@@ -7,7 +7,7 @@
  * it through create(): the values are calibration results, update them only
  * from a new calibration campaign, never per deployment.
  */
-export class DiarizationPolicy {
+export class DiarizationCalibration {
     /** The margin scale of the phrase confidence: sigmoid(74 × 0.03) ≈ 0.9,
      * so a Ward margin of 0.03 already clears the display's doubt mark and a
      * toss-up lands in the gray band at 0.5. Recalibrated on 04/12 from 40
@@ -69,16 +69,16 @@ export class DiarizationPolicy {
     ) {}
 
     /** The calibrated values of the 01/12 iPad Pro campaign. */
-    public static create(): DiarizationPolicy {
-        return new DiarizationPolicy(
-            DiarizationPolicy.CALIBRATED_CONFIDENCE_MARGIN_SCALE,
-            DiarizationPolicy.CALIBRATED_DEDUCED_CONFIDENCE,
-            DiarizationPolicy.CALIBRATED_MIN_PHRASE_MS,
-            DiarizationPolicy.CALIBRATED_MONO_SPEAKER_ABOVE,
-            DiarizationPolicy.CALIBRATED_NET_MARGIN_ABOVE,
-            DiarizationPolicy.CALIBRATED_THERAPIST_NAMING_FLOOR,
-            DiarizationPolicy.CALIBRATED_THERAPIST_NAMING_MARGIN,
-            DiarizationPolicy.CALIBRATED_MEDIAN_WINDOW_PHRASES,
+    public static create(): DiarizationCalibration {
+        return new DiarizationCalibration(
+            DiarizationCalibration.CALIBRATED_CONFIDENCE_MARGIN_SCALE,
+            DiarizationCalibration.CALIBRATED_DEDUCED_CONFIDENCE,
+            DiarizationCalibration.CALIBRATED_MIN_PHRASE_MS,
+            DiarizationCalibration.CALIBRATED_MONO_SPEAKER_ABOVE,
+            DiarizationCalibration.CALIBRATED_NET_MARGIN_ABOVE,
+            DiarizationCalibration.CALIBRATED_THERAPIST_NAMING_FLOOR,
+            DiarizationCalibration.CALIBRATED_THERAPIST_NAMING_MARGIN,
+            DiarizationCalibration.CALIBRATED_MEDIAN_WINDOW_PHRASES,
         );
     }
 }

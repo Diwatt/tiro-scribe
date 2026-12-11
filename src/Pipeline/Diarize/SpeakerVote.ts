@@ -1,7 +1,7 @@
 import type { TimedText } from '@/InferenceModel/Asr';
-import type { SpeakerLabeledPhrase } from './Value/SpeakerLabeledPhrase';
-import { SpeakerMajority } from './Value/SpeakerMajority';
-import { SpeakerOverlap } from './Value/SpeakerOverlap';
+import type { PhraseAttribution } from './Value/PhraseAttribution';
+import { MajorityVoice } from './Value/MajorityVoice';
+import { LabelRunningTotal } from './Value/LabelRunningTotal';
 import { VoiceLabel } from './Value/VoiceLabel';
 
 /**
@@ -10,9 +10,9 @@ import { VoiceLabel } from './Value/VoiceLabel';
  * margin it was measured with. A working object, filled once per job.
  */
 export class SpeakerVote {
-    private readonly overlaps = new Map<string, SpeakerOverlap>();
+    private readonly overlaps = new Map<string, LabelRunningTotal>();
 
-    public add(phraseSpeaker: SpeakerLabeledPhrase, timedText: TimedText): void {
+    public add(phraseSpeaker: PhraseAttribution, timedText: TimedText): void {
         const overlapMs =
             Math.min(phraseSpeaker.endMs, timedText.endMs) - Math.max(phraseSpeaker.startMs, timedText.startMs);
         if (overlapMs <= 0) {
@@ -21,10 +21,9 @@ export class SpeakerVote {
         const existing = this.overlaps.get(phraseSpeaker.speakerLabel);
         this.overlaps.set(
             phraseSpeaker.speakerLabel,
-            new SpeakerOverlap(
+            new LabelRunningTotal(
                 overlapMs + (existing?.overlapMs ?? 0),
                 overlapMs * phraseSpeaker.confidence + (existing?.weightedConfidence ?? 0),
-                overlapMs + (existing?.marginOverlapMs ?? 0),
                 overlapMs * phraseSpeaker.wardMargin + (existing?.weightedMargin ?? 0),
             ),
         );
@@ -34,7 +33,7 @@ export class SpeakerVote {
      * covered span - intra-turn silences never dilute a turn whose phrases
      * agree - and the reliability is the confidence the phrases carry. Null when
      * no phrase overlaps the job. */
-    public getMajority(): SpeakerMajority | null {
+    public getMajority(): MajorityVoice | null {
         let coveredOverlapMs = 0;
         let majorityLabel = '';
         let majorityOverlapMs = 0;
@@ -52,11 +51,11 @@ export class SpeakerVote {
         }
         const majorityOverlap = this.overlaps.get(majorityLabel);
 
-        return new SpeakerMajority(
+        return new MajorityVoice(
             majorityLabel,
             majorityOverlapMs / coveredOverlapMs,
             weightedConfidenceSum / coveredOverlapMs,
-            majorityOverlap === undefined ? 0 : majorityOverlap.weightedMargin / majorityOverlap.marginOverlapMs,
+            majorityOverlap === undefined ? 0 : majorityOverlap.weightedMargin / majorityOverlap.overlapMs,
         );
     }
 

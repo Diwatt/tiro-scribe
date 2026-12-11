@@ -1,13 +1,13 @@
-import { SpeakerLabeledPhrase } from '../../../src/Pipeline/Diarize/Value/SpeakerLabeledPhrase';
+import { PhraseAttribution } from '../../../src/Pipeline/Diarize/Value/PhraseAttribution';
 import { VoiceLabel } from '../../../src/Pipeline/Diarize/Value/VoiceLabel';
 
-describe('SpeakerLabeledPhrase', () => {
+describe('PhraseAttribution', () => {
     it('carries no raw Ward margin until one is measured', () => {
-        expect(new SpeakerLabeledPhrase(0, 1_000, VoiceLabel.PATIENT, 0.8, 1, 10_000).wardMargin).toBe(0);
+        expect(new PhraseAttribution(0, 1_000, VoiceLabel.PATIENT, 0.8, 1, 10_000).wardMargin).toBe(0);
     });
 
     it('withDeducedSpeaker moves the label and the confidence only', () => {
-        const measured = new SpeakerLabeledPhrase(0, 1_000, VoiceLabel.PATIENT, 0.8, 1, 10_000, 0.2);
+        const measured = new PhraseAttribution(0, 1_000, VoiceLabel.PATIENT, 0.8, 1, 10_000, 0.2);
 
         const deduced = measured.withDeducedSpeaker(VoiceLabel.THERAPIST, 0.3);
 
@@ -20,7 +20,7 @@ describe('SpeakerLabeledPhrase', () => {
     });
 
     it('withDeducedSpeaker drops the measured Ward margin with the measured label', () => {
-        const measured = new SpeakerLabeledPhrase(0, 1_000, VoiceLabel.PATIENT, 0.8, 1, 10_000, 0.2);
+        const measured = new PhraseAttribution(0, 1_000, VoiceLabel.PATIENT, 0.8, 1, 10_000, 0.2);
 
         expect(measured.withDeducedSpeaker(VoiceLabel.THERAPIST, 0.3).wardMargin).toBe(0);
     });

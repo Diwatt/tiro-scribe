@@ -22,7 +22,7 @@ import type { EncounterDiarizerFactory } from '@/Pipeline/Diarize/EncounterDiari
 import { HybridSpeakerPass } from '@/Pipeline/Diarize/HybridSpeakerPass';
 import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
 import { DiarizationResult } from '@/Pipeline/Diarize/Value/DiarizationResult';
-import { SpeakerLabeledText } from '@/Pipeline/Diarize/Value/SpeakerLabeledText';
+import { TextAttribution } from '@/Pipeline/Diarize/Value/TextAttribution';
 import { SpeakerAttributionStep } from '@/Pipeline/Step/SpeakerAttributionStep';
 import type { PatientMatcher } from '@/Service/PatientMatcher';
 import { VadStep } from '@/Pipeline/Step/VadStep';
@@ -56,11 +56,11 @@ class FakeDiarizer {
         this.labels = [...labels];
         this.patientBiocode = patientBiocode;
         this.attributeSpeakers = jest.fn(
-            async (timedTexts: readonly TimedText[]): Promise<DiarizationResult<SpeakerLabeledText>> =>
+            async (timedTexts: readonly TimedText[]): Promise<DiarizationResult<TextAttribution>> =>
                 new DiarizationResult(
                     timedTexts.map(
                         (timedText, index) =>
-                            new SpeakerLabeledText(timedText, this.labels[index] ?? 'patient', index === 1 ? 0.4 : 1),
+                            new TextAttribution(timedText, this.labels[index] ?? 'patient', index === 1 ? 0.4 : 1),
                     ),
                     this.patientBiocode,
                 ),
@@ -102,7 +102,7 @@ describe('SpeakerAttributionStep', () => {
             enrollment,
             repository,
             patientMatcher,
-            new HybridSpeakerPass(),
+            new HybridSpeakerPass(makeLogger()),
             makeLogger(),
         );
 
@@ -129,7 +129,7 @@ describe('SpeakerAttributionStep', () => {
 
         expect(step.key).toBe(StepKey.SpeakerAttribution);
         expect(step.dependsOn).toEqual([StepKey.Asr]);
-        expect(step.modelVersion).toBe('speaker-campp@1.0.0');
+        expect(step.modelVersion).toBe('speaker-campp@1.1.0');
         expect(step.cursorUnit).toBe('clipIndex');
         expect(step.isCoveredByExistingTranscription).toBe(false);
         expect(step.requirements.capabilities).toEqual([Vad.CAPABILITY, SpeakerId.CAPABILITY]);

@@ -3,11 +3,11 @@ import type { TimedText } from '@/InferenceModel/Asr';
 import type { TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition';
 import type { ProjectionMatrix } from '@/Math';
-import { DiarizationPolicy } from './Value/DiarizationPolicy';
+import { DiarizationCalibration } from './Value/DiarizationCalibration';
 import { DiarizationResult } from './Value/DiarizationResult';
 import type { VoiceprintVector } from './Value/PhraseVoiceprint';
-import { SpeakerLabeledText } from './Value/SpeakerLabeledText';
-import type { SpeakerReplay } from './Value/SpeakerReplay';
+import { TextAttribution } from './Value/TextAttribution';
+import type { ReplayReading } from './Value/ReplayReading';
 import type { SpeakerTimeline } from './Value/SpeakerTimeline';
 import { VoiceLabel } from './Value/VoiceLabel';
 import type { VoiceRecognizer } from './VoiceRecognizer';
@@ -45,12 +45,12 @@ export class EncounterDiarizer {
         timedTexts: readonly TimedText[],
         encryptedPath: string,
         voiceReference: TherapistVoiceReference,
-    ): Promise<DiarizationResult<SpeakerLabeledText>> {
-        const policy = DiarizationPolicy.create();
-        const replay = await this.voiceRecognizer.recognize(encryptedPath, voiceReference, policy);
+    ): Promise<DiarizationResult<TextAttribution>> {
+        const calibration = DiarizationCalibration.create();
+        const replay = await this.voiceRecognizer.recognize(encryptedPath, voiceReference, calibration);
         const attributed = this.getAttributedJobs(replay.timeline, timedTexts);
         const nbTherapistTexts = attributed.filter((job) => job.speakerLabel === VoiceLabel.THERAPIST).length;
-        const nbGrayBandTexts = attributed.filter((job) => job.speakerConfidence < policy.netMarginAbove).length;
+        const nbGrayBandTexts = attributed.filter((job) => job.speakerConfidence < calibration.netMarginAbove).length;
 
         this.logger.debug('[EncounterDiarizer] jobs attributed', {
             nbJobs: attributed.length,
@@ -61,7 +61,7 @@ export class EncounterDiarizer {
 
         return new DiarizationResult(
             attributed,
-            this.getPatientBiocodeOf(replay, policy, voiceReference.patientRotation),
+            this.getPatientBiocodeOf(replay, calibration, voiceReference.patientRotation),
             replay.voiceprints,
         );
     }
@@ -69,9 +69,9 @@ export class EncounterDiarizer {
     /** The replay either measured phrase speakers and attributes every job
      * through the timeline, or carries no voice at all and every job groups
      * as patient with a zero confidence - nothing is ever dropped. */
-    private getAttributedJobs(timeline: SpeakerTimeline, timedTexts: readonly TimedText[]): SpeakerLabeledText[] {
+    private getAttributedJobs(timeline: SpeakerTimeline, timedTexts: readonly TimedText[]): TextAttribution[] {
         if (timeline.phraseSpeakers.length === 0) {
-            return timedTexts.map((timedText) => new SpeakerLabeledText(timedText, VoiceLabel.PATIENT, 0));
+            return timedTexts.map((timedText) => new TextAttribution(timedText, VoiceLabel.PATIENT, 0));
         }
 
         return timedTexts.map((timedText) => timeline.attribute(timedText));
@@ -82,11 +82,11 @@ export class EncounterDiarizer {
      * confidence. Null when no phrase both measured a patient voice and
      * cleared the gates. */
     private getPatientBiocodeOf(
-        replay: SpeakerReplay,
-        policy: DiarizationPolicy,
+        replay: ReplayReading,
+        calibration: DiarizationCalibration,
         patientRotation: ProjectionMatrix,
     ): Biocode | null {
-        const patientPhrases = this.getPatientPhrasesOf(replay, policy);
+        const patientPhrases = this.getPatientPhrasesOf(replay, calibration);
         const centroid = VoiceSplitter.getNormalizedMeanOf(patientPhrases.map((phrase) => phrase.vector));
         if (centroid === null) {
             return null;
@@ -102,13 +102,13 @@ export class EncounterDiarizer {
 
     /** The phrases that vote for the patient fingerprint: labeled patient,
      * long enough, and a confident split win. */
-    private getPatientPhrasesOf(replay: SpeakerReplay, policy: DiarizationPolicy): PatientPhrase[] {
+    private getPatientPhrasesOf(replay: ReplayReading, calibration: DiarizationCalibration): PatientPhrase[] {
         const { voiceprints, split, voiceLabels } = replay;
         const phrases: PatientPhrase[] = [];
         voiceprints.forEach((voiceprint, index) => {
             const assignment = split.assignments[index];
             const isPatientVoice = voiceLabels[assignment.voiceIndex] === VoiceLabel.PATIENT;
-            const isLongEnough = voiceprint.voiceprintMs >= policy.minPhraseMs;
+            const isLongEnough = voiceprint.voiceprintMs >= calibration.minPhraseMs;
             if (isPatientVoice && isLongEnough && split.isConfident(index)) {
                 phrases.push({ vector: voiceprint.vector, confidence: assignment.confidence });
             }

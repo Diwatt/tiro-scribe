@@ -1,11 +1,11 @@
 import { TimedText } from '@/InferenceModel/Asr';
 import { MeasuredSpeechEvidence } from '@/Entity/MeasuredSpeechEvidence';
-import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/Value/DiarizationPolicy';
-import { SpeakerLabeledPhrase } from '../../../src/Pipeline/Diarize/Value/SpeakerLabeledPhrase';
+import { DiarizationCalibration } from '../../../src/Pipeline/Diarize/Value/DiarizationCalibration';
+import { PhraseAttribution } from '../../../src/Pipeline/Diarize/Value/PhraseAttribution';
 import { SpeakerTimeline } from '../../../src/Pipeline/Diarize/Value/SpeakerTimeline';
 import { VoiceLabel } from '../../../src/Pipeline/Diarize/Value/VoiceLabel';
 
-const policy = DiarizationPolicy.create();
+const calibration = DiarizationCalibration.create();
 
 const job = (startMs: number, endMs: number): TimedText => new TimedText(startMs, endMs, 'texte');
 
@@ -15,10 +15,10 @@ const phraseSpeaker = (
     label: string,
     confidence = 1,
     voiceprintMs = 10000,
-) => new SpeakerLabeledPhrase(startMs, endMs, label, 0.8, confidence, voiceprintMs);
+) => new PhraseAttribution(startMs, endMs, label, 0.8, confidence, voiceprintMs);
 
 const makeTimeline = (): SpeakerTimeline =>
-    SpeakerTimeline.create([phraseSpeaker(0, 10000, 'therapist'), phraseSpeaker(10000, 20000, 'patient')], policy);
+    SpeakerTimeline.create([phraseSpeaker(0, 10000, 'therapist'), phraseSpeaker(10000, 20000, 'patient')], calibration);
 
 function measuredEvidenceOf(attribution: { evidence: unknown }): MeasuredSpeechEvidence {
     const evidence = attribution.evidence;
@@ -61,13 +61,13 @@ describe('SpeakerTimeline', () => {
                 phraseSpeaker(5000, 5400, VoiceLabel.PATIENT, 1, 400),
                 phraseSpeaker(5400, 15000, VoiceLabel.PATIENT),
             ],
-            policy,
+            calibration,
         );
 
         const attribution = timeline.attribute(job(5100, 5300));
 
         expect(attribution.speakerLabel).toBe(VoiceLabel.PATIENT);
-        expect(attribution.speakerConfidence).toBe(policy.deducedConfidence);
+        expect(attribution.speakerConfidence).toBe(calibration.deducedConfidence);
     });
 
     it('deduces a too-short phraseSpeaker as patient whatever the neighbour order', () => {
@@ -77,13 +77,13 @@ describe('SpeakerTimeline', () => {
                 phraseSpeaker(5000, 5400, VoiceLabel.PATIENT, 1, 400),
                 phraseSpeaker(5400, 15000, VoiceLabel.THERAPIST),
             ],
-            policy,
+            calibration,
         );
 
         const attribution = timeline.attribute(job(5100, 5300));
 
         expect(attribution.speakerLabel).toBe(VoiceLabel.PATIENT);
-        expect(attribution.speakerConfidence).toBe(policy.deducedConfidence);
+        expect(attribution.speakerConfidence).toBe(calibration.deducedConfidence);
     });
 
     it('deduces a too-short phraseSpeaker between agreeing neighbours as their shared label', () => {
@@ -93,29 +93,29 @@ describe('SpeakerTimeline', () => {
                 phraseSpeaker(5000, 5400, VoiceLabel.PATIENT, 1, 400),
                 phraseSpeaker(5400, 15000, VoiceLabel.THERAPIST),
             ],
-            policy,
+            calibration,
         );
 
         const attribution = timeline.attribute(job(5100, 5300));
 
         expect(attribution.speakerLabel).toBe(VoiceLabel.THERAPIST);
-        expect(attribution.speakerConfidence).toBe(policy.deducedConfidence);
+        expect(attribution.speakerConfidence).toBe(calibration.deducedConfidence);
     });
 
     it('deduces the label of a short opening phraseSpeaker from the next phraseSpeaker', () => {
         const timeline = SpeakerTimeline.create(
             [phraseSpeaker(0, 600, 'therapist', 1, 500), phraseSpeaker(600, 10000, 'patient')],
-            policy,
+            calibration,
         );
 
         const attribution = timeline.attribute(job(0, 600));
 
         expect(attribution.speakerLabel).toBe('patient');
-        expect(attribution.speakerConfidence).toBe(policy.deducedConfidence);
+        expect(attribution.speakerConfidence).toBe(calibration.deducedConfidence);
     });
 
     it('never loses a job: a job in an uncovered gap falls back to the nearest phraseSpeaker', () => {
-        const timeline = SpeakerTimeline.create([phraseSpeaker(1000, 5000, 'therapist')], policy);
+        const timeline = SpeakerTimeline.create([phraseSpeaker(1000, 5000, 'therapist')], calibration);
 
         const before = timeline.attribute(job(-500, 200));
         const after = timeline.attribute(job(6000, 8000));
@@ -128,7 +128,7 @@ describe('SpeakerTimeline', () => {
     it('falls back to the patient phraseSpeaker on an equidistant job', () => {
         const timeline = SpeakerTimeline.create(
             [phraseSpeaker(0, 5000, VoiceLabel.THERAPIST), phraseSpeaker(15000, 20000, VoiceLabel.PATIENT)],
-            policy,
+            calibration,
         );
 
         const attribution = timeline.attribute(job(10000, 11000));
@@ -143,7 +143,7 @@ describe('SpeakerTimeline', () => {
                 phraseSpeaker(6000, 9000, 'patient'),
                 phraseSpeaker(12000, 20000, 'therapist'),
             ],
-            policy,
+            calibration,
         );
         const jobs = [job(500, 1500), job(6500, 7500), job(13000, 15000), job(19000, 21000)];
 
@@ -162,7 +162,7 @@ describe('SpeakerTimeline', () => {
     });
 
     it('attributes with zero confidence when the timeline holds no phraseSpeaker', () => {
-        const timeline = SpeakerTimeline.create([], policy);
+        const timeline = SpeakerTimeline.create([], calibration);
 
         const attribution = timeline.attribute(job(0, 1000));
 
@@ -182,7 +182,7 @@ describe('SpeakerTimeline', () => {
         // over the phrases' covered span, not over the raw turn bounds
         const timeline = SpeakerTimeline.create(
             [phraseSpeaker(0, 1000, VoiceLabel.THERAPIST), phraseSpeaker(1500, 2500, VoiceLabel.THERAPIST)],
-            policy,
+            calibration,
         );
 
         const attribution = timeline.attribute(job(0, 2500));
@@ -194,7 +194,7 @@ describe('SpeakerTimeline', () => {
     it('keeps a true two-voice overlap in the gray band', () => {
         const timeline = SpeakerTimeline.create(
             [phraseSpeaker(0, 1000, VoiceLabel.THERAPIST), phraseSpeaker(1000, 2000, VoiceLabel.PATIENT)],
-            policy,
+            calibration,
         );
 
         const attribution = timeline.attribute(job(0, 2000));
@@ -210,10 +210,10 @@ describe('SpeakerTimeline', () => {
     it('carries the purity, reliability and Ward margin of the vote separately', () => {
         const timeline = SpeakerTimeline.create(
             [
-                new SpeakerLabeledPhrase(0, 1000, VoiceLabel.PATIENT, 0.9, 1, 10000, 0.2),
-                new SpeakerLabeledPhrase(1000, 2000, VoiceLabel.PATIENT, 0.9, 0.8, 10000, 0.4),
+                new PhraseAttribution(0, 1000, VoiceLabel.PATIENT, 0.9, 1, 10000, 0.2),
+                new PhraseAttribution(1000, 2000, VoiceLabel.PATIENT, 0.9, 0.8, 10000, 0.4),
             ],
-            policy,
+            calibration,
         );
 
         const attribution = timeline.attribute(job(0, 2000));
