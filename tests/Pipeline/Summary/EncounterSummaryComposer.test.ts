@@ -56,6 +56,19 @@ describe(EncounterSummaryComposer, () => {
         expect(themes).toEqual(['Théâtre']);
     });
 
+    it('deduplicates the themes without capping them', () => {
+        const themes = composer.deduplicateThemes(['Famille', 'famille', 'Travail', 'Sommeil']);
+
+        expect(themes).toEqual(['Famille', 'Travail', 'Sommeil']);
+    });
+
+    it('caps only the normalized themes', () => {
+        const themes = Array.from({ length: 9 }, (_, index) => `motif${String.fromCharCode(97 + index)}`);
+
+        expect(composer.deduplicateThemes(themes)).toHaveLength(9);
+        expect(composer.normalizeThemes(themes)).toHaveLength(EncounterSummaryComposer.MAX_THEMES);
+    });
+
     it('caps the merged themes', () => {
         const themes = composer.normalizeThemes(
             Array.from({ length: 9 }, (_, index) => `motif${String.fromCharCode(97 + index)}`),
