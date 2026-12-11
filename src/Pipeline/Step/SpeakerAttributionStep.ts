@@ -49,6 +49,7 @@ export class SpeakerAttributionStep implements Step {
     public readonly cursorUnit = CursorUnit.ClipIndex;
     public readonly modelVersion = SpeakerAttributionStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = false;
+    public readonly supersededVersions: readonly string[] = [];
     public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [Vad.CAPABILITY, SpeakerId.CAPABILITY],
         estimatedRamBytes: SpeakerAttributionStep.ESTIMATED_RAM_BYTES,
