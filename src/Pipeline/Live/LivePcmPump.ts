@@ -5,12 +5,10 @@ import type { Encounter } from '@/Entity/Encounter';
 import type { Clock } from '../Clock';
 import { SystemClock } from '../SystemClock';
 import { LivePhraseCutter } from './LivePhraseCutter';
-import { LiveSpeechTrackWriter } from './LiveSpeechTrackWriter';
 
 /**
- * LivePcmPump - owns the live capture stream: opens it, pulls every lot and
- * pushes it to the cutter first, then to the writer without ever waiting on
- * it, so a slow writer delays neither the cutting nor the capture.
+ * LivePcmPump - owns the live capture stream: opens it and pulls every lot
+ * into the live cutter, so the VAD advances during the capture.
  */
 export class LivePcmPump {
     private static readonly FINAL_PULL_TIMEOUT_MS = 2_000;
@@ -21,22 +19,18 @@ export class LivePcmPump {
     private isRunning = false;
     private loopPromise: Promise<void> | null = null;
     private reader: LivePcmStreamReader | null = null;
-    private writer: LiveSpeechTrackWriter | null = null;
 
     public constructor(
         private readonly createCutter: () => LivePhraseCutter,
-        private readonly createWriter: () => LiveSpeechTrackWriter,
         private readonly clock: Clock,
         private readonly logger: AppLogger,
     ) {}
 
-    /** Creates the two consumers for this capture and opens the stream before the
-     * recorder starts, so the very first sample lands in the queue. */
+    /** Creates the cutter and opens the stream before the recorder starts, so
+     * the very first sample lands in the queue. */
     public async prepare(): Promise<void> {
         this.cutter = this.createCutter();
-        this.writer = this.createWriter();
         await this.cutter.prepare();
-        await this.writer.prepare();
         try {
             this.reader = await SecureRecorder.openLivePcmStream();
         } catch (error: unknown) {
@@ -47,17 +41,16 @@ export class LivePcmPump {
     }
 
     public async startFor(encounter: Encounter): Promise<void> {
-        if (this.isRunning || this.reader === null || this.cutter === null || this.writer === null) {
+        if (this.isRunning || this.reader === null || this.cutter === null) {
             return;
         }
         await this.cutter.startFor(encounter);
-        await this.writer.startFor(encounter);
         this.isRunning = true;
         this.loopPromise = this.pullLoop();
     }
 
-    /** Closes the stream and lets both consumers flush; the bound keeps a stop or
-     * an abandoned session from ever hanging the recorder. */
+    /** Closes the stream and lets the cutter flush; the bound keeps a stop or an
+     * abandoned session from ever hanging the recorder. */
     public async finish(): Promise<void> {
         await Promise.race([
             this.loopPromise ?? Promise.resolve(),
@@ -65,11 +58,9 @@ export class LivePcmPump {
         ]);
         this.isRunning = false;
         await this.cutter?.finish();
-        await this.writer?.finish();
         const reader = this.reader;
         this.reader = null;
         this.cutter = null;
-        this.writer = null;
         if (reader !== null) {
             try {
                 await reader.close();
@@ -84,13 +75,6 @@ export class LivePcmPump {
             await this.cutter?.consume(chunk);
         } catch (error: unknown) {
             this.logger.debug('[LivePcmPump] live vad chunk dropped', {
-                message: error instanceof Error ? error.message : String(error),
-            });
-        }
-        try {
-            this.writer?.accept(chunk);
-        } catch (error: unknown) {
-            this.logger.debug('[LivePcmPump] live speech chunk dropped', {
                 message: error instanceof Error ? error.message : String(error),
             });
         }
@@ -121,11 +105,5 @@ export class LivePcmPump {
 
 Container.register(
     LivePcmPump,
-    () =>
-        new LivePcmPump(
-            Container.factory(LivePhraseCutter),
-            Container.factory(LiveSpeechTrackWriter),
-            Container.get(SystemClock),
-            Container.get(AppLogger),
-        ),
+    () => new LivePcmPump(Container.factory(LivePhraseCutter), Container.get(SystemClock), Container.get(AppLogger)),
 );
