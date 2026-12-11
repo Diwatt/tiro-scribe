@@ -7,7 +7,10 @@ import { Database } from '@/Database/Database';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import type { RecoveryStatus } from '@/Entity/RecoveryStatus';
+import { EncounterSummary } from '@/Entity/EncounterSummary';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
+import type { SummaryBlock } from '@/Entity/SummaryBlock';
+import type { SummaryFact } from '@/Entity/SummaryFact';
 import { Therapist } from '@/Entity/Therapist';
 import type { Transcription } from '@/Entity/Transcription';
 import { PipelineException } from '@/Exception';
@@ -309,6 +312,64 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         });
     }
 
+    /** The summary of the aggregate, or null when never summarized. */
+    public async findEncounterSummary(encounterId: string): Promise<EncounterSummary | null> {
+        return this.encounterSummaryRepository.findOne({ encounterId });
+    }
+
+    /** Persists one map block on the unit's fork: the block of that index is
+     * replaced, the previous ones stay - a replay resumes where it stopped. */
+    public async persistSummaryBlock(
+        encounterId: string,
+        block: SummaryBlock,
+        modelName: string,
+        modelVersion: string,
+        promptVersion: string,
+    ): Promise<void> {
+        await this.runWrite(async (entityManager) => {
+            const existing = await entityManager.findOne('EncounterSummary' as unknown as EntityName<EncounterSummary>, {
+                encounterId,
+            });
+            const summary =
+                existing ??
+                entityManager.create('EncounterSummary' as unknown as EntityName<EncounterSummary>, {
+                    encounterId,
+                });
+            summary.setModelIdentity(modelName, modelVersion, promptVersion);
+            summary.setBlock(block);
+            entityManager.persist(summary);
+            await entityManager.flush();
+        });
+    }
+
+    /** The reduce checkpoint: the merged themes, the assembled facts and the
+     * completion flag land in one write, so a summary is never half-read. */
+    public async completeEncounterSummary(
+        encounterId: string,
+        themes: readonly string[],
+        facts: readonly SummaryFact[],
+    ): Promise<void> {
+        await this.runWrite(async (entityManager) => {
+            const summary = await entityManager.findOne('EncounterSummary' as unknown as EntityName<EncounterSummary>, {
+                encounterId,
+            });
+            if (summary == null) {
+                throw new PipelineException(`The session summary found no summary row for encounter ${encounterId}`);
+            }
+            summary.markComplete(themes, facts);
+            entityManager.persist(summary);
+            await entityManager.flush();
+        });
+    }
+
+    /** Deletes the summary of the encounter: an invalidation replay starts from
+     * an empty summary, so stale blocks never survive a model change. */
+    public async deleteEncounterSummary(encounterId: string): Promise<void> {
+        await this.runWrite((entityManager) =>
+            entityManager.nativeDelete('EncounterSummary' as unknown as EntityName<EncounterSummary>, { encounterId }),
+        );
+    }
+
     /** Moves every encounter under the single therapist: the re-seed keeps
      * the REFERENCES constraint valid before the stale therapist rows go. */
     public async reassignAllTo(therapistUuid: string): Promise<void> {
@@ -358,6 +419,12 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     private get transcriptionRepository(): EntityRepository<Transcription> {
         return this.getEntityManager().getRepository<Transcription>(
             'Transcription' as unknown as EntityName<Transcription>,
+        );
+    }
+
+    private get encounterSummaryRepository(): EntityRepository<EncounterSummary> {
+        return this.getEntityManager().getRepository<EncounterSummary>(
+            'EncounterSummary' as unknown as EntityName<EncounterSummary>,
         );
     }
 
