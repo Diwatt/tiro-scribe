@@ -13,6 +13,10 @@ const mockQueueItemRepo = {
     persist: jest.fn(),
 };
 
+const mockStepQueue = {
+    ensureQueueForEncounter: jest.fn(),
+};
+
 jest.mock('@/Core/Container', () => ({
     Container: {
         register: jest.fn(),
@@ -46,7 +50,7 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 const THERAPIST_UUID = 'therapist-uuid-1';
 const ENCRYPTED_PATH = '/documents/fixture_abc123.dat';
 
-const createSeeder = (): EncounterSeeder => new EncounterSeeder(mockLoggerFns as never);
+const createSeeder = (): EncounterSeeder => new EncounterSeeder(mockStepQueue as never, mockLoggerFns as never);
 
 describe('EncounterSeeder', () => {
     beforeEach(() => {
@@ -86,6 +90,14 @@ describe('EncounterSeeder', () => {
             expect(seededEncounter.getSummary()).toContain(seededEncounter.queueItem.getUuid());
         });
 
+        it('queues every step of the graph for the seeded encounter', async () => {
+            const seeder = createSeeder();
+            const seededEncounter = await seeder.seed(THERAPIST_UUID, ENCRYPTED_PATH, 65_000);
+
+            expect(mockStepQueue.ensureQueueForEncounter).toHaveBeenCalledTimes(1);
+            expect(mockStepQueue.ensureQueueForEncounter).toHaveBeenCalledWith(seededEncounter.encounter);
+        });
+
         it('does not persist anything when the encounter persistence fails', async () => {
             mockEncounterRepo.persist.mockRejectedValueOnce(new Error('db is locked'));
             const seeder = createSeeder();
@@ -93,6 +105,7 @@ describe('EncounterSeeder', () => {
             await expect(seeder.seed(THERAPIST_UUID, ENCRYPTED_PATH, 65_000)).rejects.toThrow('db is locked');
 
             expect(mockQueueItemRepo.persist).not.toHaveBeenCalled();
+            expect(mockStepQueue.ensureQueueForEncounter).not.toHaveBeenCalled();
         });
     });
 
