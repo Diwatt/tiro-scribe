@@ -244,7 +244,10 @@ export class EncounterSummaryStep implements Step {
             if (themes !== null && themes.length > 0 && this.isEveryThemeShort(themes)) {
                 return themes;
             }
-            this.logger.warn('[EncounterSummaryStep] reduce reply did not parse', { attempt });
+            this.logger.warn('[EncounterSummaryStep] reduce reply rejected', {
+                attempt,
+                reason: themes === null ? 'unparsed' : themes.length === 0 ? 'no theme' : 'theme too long',
+            });
         }
 
         return this.composer.mergeThemes(summary.getBlocks());
