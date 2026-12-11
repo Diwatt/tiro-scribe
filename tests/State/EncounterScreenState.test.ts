@@ -12,7 +12,7 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterScreenState } from '@/State/EncounterScreenState';
 import dayjs from 'dayjs';
-import { Encounter, QueueItem, QueueItemStatus, SpeechTurn, StepKey, Transcription } from '@/Entity';
+import { Encounter, EncounterSummary, QueueItem, QueueItemStatus, SpeechTurn, StepKey, Transcription } from '@/Entity';
 
 const mockLogger = {
     debug: jest.fn(),
@@ -24,6 +24,7 @@ const mockLogger = {
 const encounterRepositoryMock = {
     findOne: jest.fn(),
     findTranscription: jest.fn(),
+    findEncounterSummary: jest.fn(async (): Promise<EncounterSummary | null> => null),
     getRankForPatient: jest.fn(async (): Promise<number | null> => null),
 };
 
@@ -95,6 +96,25 @@ describe('EncounterScreenState', () => {
             expect(snapshot.speechTurns[0].text).toBe('How has the week been?');
             expect(snapshot.speechTurns[0].startTime).toBe(134_000);
             expect(snapshot.queueStatus).toBe(EncounterProcessingStatusKind.Waiting);
+        });
+
+        it('exposes the persisted clinical summary', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            const summary = new EncounterSummary({
+                encounterId: ENCOUNTER_UUID,
+                themes: ['sommeil'],
+                facts: [],
+                isComplete: true,
+            });
+            encounterRepositoryMock.findEncounterSummary.mockResolvedValueOnce(summary);
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            expect(encounterRepositoryMock.findEncounterSummary).toHaveBeenCalledWith(ENCOUNTER_UUID);
+            expect(state.snapshot$.get().summary).toBe(summary);
         });
 
         it('exposes the encounter rank its patient reached', async () => {
