@@ -94,19 +94,23 @@ const makeStep = (
     repository: FakeRepository,
     resolver: ModelConfigResolver,
     logger: AppLogger = makeLogger(),
-): EncounterSummaryStep =>
-    new EncounterSummaryStep(
+): EncounterSummaryStep => {
+    const composer = new EncounterSummaryComposer();
+
+    return new EncounterSummaryStep(
         new EncounterSummaryPlanner(),
         new EncounterSummaryPrompt(),
         new EncounterSummaryReplyParser(
             new SummaryReplyPayloadReader(new LlmJsonReplyReader()),
             new SummaryFactResolver(),
+            composer,
         ),
-        new EncounterSummaryComposer(),
+        composer,
         repository as unknown as EncounterRepository,
         resolver,
         logger,
     );
+};
 
 describe(EncounterSummaryStep, () => {
     const VALID_BLOCK = '{"themes":["sommeil"],"facts":["Le patient dort mal [2]"]}';
