@@ -3,12 +3,13 @@ import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { NavigationBar, RoundIconButton, ScreenFrame, SegmentedControl, Tag, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import { EncounterTab, type EncounterVoice, type SpeakerTalkTimeline, type TranscriptLine } from '@/Screen/Display';
+import { EncounterTab, type EncounterSummaryDisplay, type EncounterVoice, type SpeakerTalkTimeline, type TranscriptLine } from '@/Screen/Display';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { SubjectColor } from '@/theme/SubjectColor';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
+import { EncounterSummaryTab } from './EncounterSummaryTab';
 import { EncounterTranscriptTab } from './EncounterTranscriptTab';
 import { EncounterVoiceTab } from './EncounterVoiceTab';
 
@@ -20,12 +21,14 @@ interface Props {
     lines: readonly TranscriptLine[];
     timeline: SpeakerTalkTimeline;
     voice: EncounterVoice;
+    summary: EncounterSummaryDisplay | null;
     recoveryNotice?: string | null;
     selectedTab: EncounterTab;
     onSelectTab?: (tab: EncounterTab) => void;
     onBack?: () => void;
     onSearch?: () => void;
     onExport?: () => void;
+    onOpenTurn?: (turnId: string) => void;
 }
 
 /** One encounter: transcript with timing cues, and the voice compared with the patient's habit. */
@@ -84,8 +87,12 @@ export function EncounterScreen(props: Props): React.JSX.Element {
             ) : null}
             <SegmentedControl
                 label={LL.encounterScreen.tabsLabel()}
-                options={[LL.encounterScreen.tabTranscript(), LL.encounterScreen.tabVoice()]}
-                badges={[null, nbOut > 0 ? String(nbOut) : null]}
+                options={[
+                    LL.encounterScreen.tabTranscript(),
+                    LL.encounterScreen.tabVoice(),
+                    LL.encounterScreen.tabSummary(),
+                ]}
+                badges={[null, nbOut > 0 ? String(nbOut) : null, null]}
                 selectedIndex={props.selectedTab}
                 onChange={(index) => props.onSelectTab?.(index as EncounterTab)}
             />
@@ -93,8 +100,12 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                 <View style={STYLES.sheet}>
                     <EncounterTranscriptTab lines={props.lines} timeline={props.timeline} />
                 </View>
-            ) : (
+            ) : props.selectedTab === EncounterTab.Voice ? (
                 <EncounterVoiceTab voice={props.voice} />
+            ) : (
+                <View style={STYLES.sheet}>
+                    <EncounterSummaryTab summary={props.summary} onOpenTurn={props.onOpenTurn} />
+                </View>
             )}
         </ScreenFrame>
     );

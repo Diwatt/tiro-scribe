@@ -58,11 +58,13 @@ function EncounterRoute(): React.JSX.Element {
             lines={display.getLinesOf(snapshot.speechTurns)}
             timeline={display.getSpeakerTimelineOf(snapshot.speechTurns, snapshot.encounter?.getTotalDuration() ?? 0)}
             voice={display.getNeutralVoiceOf(snapshot.encounter?.getTotalDuration() ?? 0)}
+            summary={display.getSummaryOf(snapshot.summary)}
             recoveryNotice={
                 snapshot.encounter === null ? null : display.getRecoveryNoticeOf(snapshot.encounter.getRecoveryStatus())
             }
             selectedTab={selectedTab}
             onSelectTab={setSelectedTab}
+            onOpenTurn={() => setSelectedTab(EncounterTab.Transcript)}
             onBack={() => Container.get(AppRouter).back()}
         />
     );

@@ -933,6 +933,18 @@ type RootTranslation = {
         tabTranscript: string;
         /** Voice */
         tabVoice: string;
+        /** Summary */
+        tabSummary: string;
+        /** Themes */
+        summaryThemes: string;
+        /** Facts */
+        summaryFacts: string;
+        /** The clinical summary is not available yet. */
+        summaryEmpty: string;
+        /** Summary in progress — {count} blocks processed */
+        summaryInProgress: RequiredParams<'count'>;
+        /** View the turn at {time} */
+        summaryOpenTurn: RequiredParams<'time'>;
         /** 1 measure out of habit */
         outOfHabitOne: string;
         /** {count} measures out of habit */
@@ -1983,6 +1995,18 @@ export type TranslationFunctions = {
         tabTranscript: () => LocalizedString;
         /** Voice */
         tabVoice: () => LocalizedString;
+        /** Summary */
+        tabSummary: () => LocalizedString;
+        /** Themes */
+        summaryThemes: () => LocalizedString;
+        /** Facts */
+        summaryFacts: () => LocalizedString;
+        /** The clinical summary is not available yet. */
+        summaryEmpty: () => LocalizedString;
+        /** Summary in progress — {count} blocks processed */
+        summaryInProgress: (arg: { count: unknown }) => LocalizedString;
+        /** View the turn at {time} */
+        summaryOpenTurn: (arg: { time: unknown }) => LocalizedString;
         /** 1 measure out of habit */
         outOfHabitOne: () => LocalizedString;
         /** {count} measures out of habit */

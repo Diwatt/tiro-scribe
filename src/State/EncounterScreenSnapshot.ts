@@ -1,4 +1,4 @@
-import type { Encounter, SpeechTurn } from '@/Entity';
+import type { Encounter, EncounterSummary, SpeechTurn } from '@/Entity';
 import { EncounterProcessingStatusKind } from '@/Pipeline';
 
 /** Dataclass holding the observable snapshot of {@link EncounterScreenState}:
@@ -8,6 +8,7 @@ export class EncounterScreenSnapshot {
     public constructor(
         public readonly encounter: Encounter | null,
         public readonly speechTurns: readonly SpeechTurn[],
+        public readonly summary: EncounterSummary | null,
         public readonly queueStatus: EncounterProcessingStatusKind,
         /** The encounter's rank among its patient's encounters, null while no patient is attached. */
         public readonly rank: number | null = null,
@@ -16,6 +17,6 @@ export class EncounterScreenSnapshot {
     ) {}
 
     public static createLoading(): EncounterScreenSnapshot {
-        return new EncounterScreenSnapshot(null, [], EncounterProcessingStatusKind.Waiting, null, true, null);
+        return new EncounterScreenSnapshot(null, [], null, EncounterProcessingStatusKind.Waiting, null, true, null);
     }
 }
