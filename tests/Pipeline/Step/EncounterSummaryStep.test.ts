@@ -326,11 +326,12 @@ describe(EncounterSummaryStep, () => {
         const repository = new FakeRepository();
         repository.summary = new EncounterSummary({ encounterId: 'encounter-1' });
         repository.summary.setBlock(new SummaryBlock(0, 0, 3_400, ['sommeil', 'famille'], []));
+        const logger = makeLogger();
         const runner = new FakeLlmRunner([
             '{"themes":["sommeil famille travail enfance adolescence hypersensibilité solitude relations émotions jugement épreuves construction bien-être soi expériences"]}',
         ]);
 
-        await makeStep(repository, makeResolver(true)).runJob(
+        await makeStep(repository, makeResolver(true), logger).runJob(
             'encounter-1',
             1,
             TARGET,
@@ -340,6 +341,10 @@ describe(EncounterSummaryStep, () => {
 
         const [, themes] = repository.completeEncounterSummary.mock.calls[0] as unknown as [string, string[]];
         expect(themes).toEqual(['sommeil', 'famille']);
+        expect(logger.warn).toHaveBeenCalledWith(
+            '[EncounterSummaryStep] reduce reply rejected',
+            expect.objectContaining({ reason: 'theme too long' }),
+        );
     });
 
     it('persists nothing when the job is aborted', async () => {
