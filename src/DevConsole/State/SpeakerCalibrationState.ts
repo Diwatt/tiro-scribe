@@ -8,7 +8,7 @@ import {
     SpeakerVectorExtractor,
     type TherapistVoiceReference,
 } from '@/InferenceModel/SpeakerRecognition';
-import { DiarizationPolicy } from '@/Pipeline/Diarize/Value/DiarizationPolicy';
+import { DiarizationCalibration } from '@/Pipeline/Diarize/Value/DiarizationCalibration';
 import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
 import { TherapistVoiceReferenceLoader } from '@/Service/TherapistVoiceReferenceLoader';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
@@ -240,15 +240,15 @@ export class SpeakerCalibrationState {
             );
             return;
         }
-        const policy = DiarizationPolicy.create();
+        const calibration = DiarizationCalibration.create();
         const isSeparated =
-            genuine.every((cell) => cell.minSimilarity >= policy.therapistNamingFloor) &&
-            impostor.every((cell) => cell.maxSimilarity < policy.therapistNamingFloor);
+            genuine.every((cell) => cell.minSimilarity >= calibration.therapistNamingFloor) &&
+            impostor.every((cell) => cell.maxSimilarity < calibration.therapistNamingFloor);
         if (!isSeparated) {
             this.markFailed(
                 SmokeCheckId.CalibrationSeparation,
                 summary,
-                `genuine and impostor distributions overlap the ${policy.therapistNamingFloor} threshold`,
+                `genuine and impostor distributions overlap the ${calibration.therapistNamingFloor} threshold`,
             );
             return;
         }

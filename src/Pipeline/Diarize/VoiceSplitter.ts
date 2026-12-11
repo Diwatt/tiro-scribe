@@ -1,4 +1,4 @@
-import type { DiarizationPolicy } from './Value/DiarizationPolicy';
+import type { DiarizationCalibration } from './Value/DiarizationCalibration';
 import type { PhraseVoiceprint, VoiceprintVector } from './Value/PhraseVoiceprint';
 import { VoiceAssignment } from './Value/VoiceAssignment';
 import { VoiceSplit } from './Value/VoiceSplit';
@@ -12,11 +12,11 @@ import { WardVoiceClusterer } from './WardVoiceClusterer';
  * phrase to the majority voice of its neighbours, so a phrase's speaker is
  * determined by which side of the encounter's own voice space it lands on -
  * robust to the room, the microphone and the voice. Only the phrases whose
- * voicedMs cleared the policy floor shape the split: a mostly silent phrase (a
+ * voicedMs cleared the calibration floor shape the split: a mostly silent phrase (a
  * cut that landed in a pause) carries a voiceprint too diluted to vote. When
  * the two centroids stay too close the encounter carries a single voice
  * (monologue, single-speaker fixture): the split is not forced, every phrase
- * shares the one group. The thresholds come from the DiarizationPolicy the
+ * shares the one group. The thresholds come from the DiarizationCalibration the
  * caller passes in; the clustering itself lives in WardVoiceClusterer.
  */
 export class VoiceSplitter {
@@ -43,27 +43,27 @@ export class VoiceSplitter {
     /** Splits the phrase voiceprints across the encounter's voices; the
      * voiced speech of each phrase gates which voiceprints are reliable
      * enough to shape the split. */
-    public static split(voiceprints: readonly PhraseVoiceprint[], policy: DiarizationPolicy): VoiceSplit {
-        const eligible = voiceprints.filter((voiceprint) => voiceprint.voicedMs >= policy.minPhraseMs);
+    public static split(voiceprints: readonly PhraseVoiceprint[], calibration: DiarizationCalibration): VoiceSplit {
+        const eligible = voiceprints.filter((voiceprint) => voiceprint.voicedMs >= calibration.minPhraseMs);
         if (eligible.length === 0) {
-            return new VoiceSplit([], VoiceSplitter.determineAssignments(voiceprints, [], policy), policy);
+            return new VoiceSplit([], VoiceSplitter.determineAssignments(voiceprints, [], calibration), calibration);
         }
         const eligibleVectors = eligible.map((voiceprint) => voiceprint.vector);
 
-        const centroids = VoiceSplitter.determineCentroids(eligibleVectors, policy);
-        const assignments = VoiceSplitter.determineAssignments(voiceprints, centroids, policy);
+        const centroids = VoiceSplitter.determineCentroids(eligibleVectors, calibration);
+        const assignments = VoiceSplitter.determineAssignments(voiceprints, centroids, calibration);
 
-        return new VoiceSplit(centroids, VoiceSplitter.getSmoothedAssignmentsOf(assignments, policy), policy);
+        return new VoiceSplit(centroids, VoiceSplitter.getSmoothedAssignmentsOf(assignments, calibration), calibration);
     }
 
-    private static getConfidenceOf(margin: number, policy: DiarizationPolicy): number {
-        return 1 / (1 + Math.exp(-policy.confidenceMarginScale * margin));
+    private static getConfidenceOf(margin: number, calibration: DiarizationCalibration): number {
+        return 1 / (1 + Math.exp(-calibration.confidenceMarginScale * margin));
     }
 
     private static determineAssignments(
         voiceprints: readonly PhraseVoiceprint[],
         centroids: readonly VoiceprintVector[],
-        policy: DiarizationPolicy,
+        calibration: DiarizationCalibration,
     ): VoiceAssignment[] {
         return voiceprints.map((voiceprint) => {
             const vector = voiceprint.vector;
@@ -81,7 +81,7 @@ export class VoiceSplitter {
             return new VoiceAssignment(
                 VoiceSplitter.getWinningSideOf(similarity0, similarity1),
                 Math.max(similarity0, similarity1),
-                VoiceSplitter.getConfidenceOf(Math.abs(similarity0 - similarity1), policy),
+                VoiceSplitter.getConfidenceOf(Math.abs(similarity0 - similarity1), calibration),
                 Math.abs(similarity0 - similarity1),
             );
         });
@@ -89,7 +89,7 @@ export class VoiceSplitter {
 
     private static determineCentroids(
         eligibleVectors: readonly VoiceprintVector[],
-        policy: DiarizationPolicy,
+        calibration: DiarizationCalibration,
     ): readonly VoiceprintVector[] {
         if (eligibleVectors.length === 1) {
             const centroid = VoiceSplitter.getNormalizedMeanOf(eligibleVectors);
@@ -97,7 +97,7 @@ export class VoiceSplitter {
             return centroid === null ? [] : [centroid];
         }
 
-        return VoiceSplitter.determineTwoVoiceCentroids(eligibleVectors, policy);
+        return VoiceSplitter.determineTwoVoiceCentroidPair(eligibleVectors, calibration);
     }
 
     private static determineCentroidsPerSide(
@@ -118,12 +118,12 @@ export class VoiceSplitter {
     }
 
     /** The Ward split guarded by the mono-voice bound: two centroids at
-     * least policy.monoSpeakerAbove alike mean one voice, not two - the guard
+     * least calibration.monoSpeakerAbove alike mean one voice, not two - the guard
      * a split of a single voice always falls into (both halves are the same
      * words). A collapsed split hands back the one all-voice centroid. */
-    private static determineTwoVoiceCentroids(
+    private static determineTwoVoiceCentroidPair(
         eligibleVectors: readonly VoiceprintVector[],
-        policy: DiarizationPolicy,
+        calibration: DiarizationCalibration,
     ): readonly VoiceprintVector[] {
         const allVoiceCentroid = VoiceSplitter.getNormalizedMeanOf(eligibleVectors);
         if (allVoiceCentroid === null) {
@@ -131,7 +131,7 @@ export class VoiceSplitter {
         }
         const sides = WardVoiceClusterer.getClusterSidesOf(eligibleVectors);
         const centroids = VoiceSplitter.determineCentroidsPerSide(eligibleVectors, sides);
-        if (centroids.length < 2 || VoiceSplitter.getDotProductOf(centroids[0], centroids[1]) >= policy.monoSpeakerAbove) {
+        if (centroids.length < 2 || VoiceSplitter.getDotProductOf(centroids[0], centroids[1]) >= calibration.monoSpeakerAbove) {
             return [allVoiceCentroid];
         }
 
@@ -152,11 +152,11 @@ export class VoiceSplitter {
      * of how thin the phrase's own call was, whatever the vote decided. */
     private static getSmoothedAssignmentsOf(
         assignments: readonly VoiceAssignment[],
-        policy: DiarizationPolicy,
+        calibration: DiarizationCalibration,
     ): readonly VoiceAssignment[] {
         const smoothedSides = WardVoiceClusterer.getSmoothedSidesOf(
             assignments.map((assignment) => assignment.voiceIndex),
-            policy.medianWindowPhrases,
+            calibration.medianWindowPhrases,
         );
 
         return assignments.map((assignment, index) =>
