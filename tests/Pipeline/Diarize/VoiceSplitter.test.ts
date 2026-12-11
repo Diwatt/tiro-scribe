@@ -1,4 +1,4 @@
-import { DiarizationPolicy } from '../../../src/Pipeline/Diarize/Value/DiarizationPolicy';
+import { DiarizationCalibration } from '../../../src/Pipeline/Diarize/Value/DiarizationCalibration';
 import { PhraseVoiceprint } from '../../../src/Pipeline/Diarize/Value/PhraseVoiceprint';
 import { VoiceSplitter } from '../../../src/Pipeline/Diarize/VoiceSplitter';
 import { WardVoiceClusterer } from '../../../src/Pipeline/Diarize/WardVoiceClusterer';
@@ -32,7 +32,7 @@ describe('VoiceSplitter', () => {
     it('splits two distinct voices into two voices', () => {
         const split = VoiceSplitter.split(
             [voiceprint(THERAPIST_VOICE), voiceprint(THERAPIST_VOICE), voiceprint(PATIENT_VOICE), voiceprint(PATIENT_VOICE)],
-            DiarizationPolicy.create(),
+            DiarizationCalibration.create(),
         );
 
         expect(split.isSingleVoice).toBe(false);
@@ -50,7 +50,7 @@ describe('VoiceSplitter', () => {
     it('keeps a therapist-only session as one group with full confidence', () => {
         const split = VoiceSplitter.split(
             [voiceprint(THERAPIST_VOICE), voiceprint(THERAPIST_VOICE), voiceprint(THERAPIST_VOICE)],
-            DiarizationPolicy.create(),
+            DiarizationCalibration.create(),
         );
 
         expect(split.isSingleVoice).toBe(true);
@@ -65,7 +65,7 @@ describe('VoiceSplitter', () => {
     it('keeps a patient-only session as one group too', () => {
         const split = VoiceSplitter.split(
             [voiceprint(PATIENT_VOICE), voiceprint(PATIENT_VOICE), voiceprint(PATIENT_VOICE)],
-            DiarizationPolicy.create(),
+            DiarizationCalibration.create(),
         );
 
         expect(split.isSingleVoice).toBe(true);
@@ -88,7 +88,7 @@ describe('VoiceSplitter', () => {
                 voiceprint(PATIENT_VOICE),
                 voiceprint(midVoice, 400),
             ],
-            DiarizationPolicy.create(),
+            DiarizationCalibration.create(),
         );
 
         expect(split.isSingleVoice).toBe(false);
@@ -101,7 +101,7 @@ describe('VoiceSplitter', () => {
         const midVoice = [Math.SQRT1_2, Math.SQRT1_2, 0, 0];
         const split = VoiceSplitter.split(
             [voiceprint(THERAPIST_VOICE), voiceprint(PATIENT_VOICE), voiceprint(midVoice)],
-            DiarizationPolicy.create(),
+            DiarizationCalibration.create(),
         );
 
         expect(split.isConfident(0)).toBe(true);
@@ -113,24 +113,24 @@ describe('VoiceSplitter', () => {
         expect(split.assignments[0].confidence).toBe(1);
     });
 
-    it('carries the policy the split was determined with', () => {
-        const policy = DiarizationPolicy.create();
-        const split = VoiceSplitter.split([voiceprint(THERAPIST_VOICE), voiceprint(PATIENT_VOICE)], policy);
+    it('carries the calibration the split was determined with', () => {
+        const calibration = DiarizationCalibration.create();
+        const split = VoiceSplitter.split([voiceprint(THERAPIST_VOICE), voiceprint(PATIENT_VOICE)], calibration);
 
-        expect(split.policy).toBe(policy);
+        expect(split.calibration).toBe(calibration);
     });
 
-    it('gates the confidence through the policy the caller passed', () => {
-        const strictPolicy = DiarizationPolicy.create();
-        const gate = new DiarizationPolicy(
-            strictPolicy.confidenceMarginScale,
-            strictPolicy.deducedConfidence,
-            strictPolicy.minPhraseMs,
-            strictPolicy.monoSpeakerAbove,
+    it('gates the confidence through the calibration the caller passed', () => {
+        const strictCalibration = DiarizationCalibration.create();
+        const gate = new DiarizationCalibration(
+            strictCalibration.confidenceMarginScale,
+            strictCalibration.deducedConfidence,
+            strictCalibration.minPhraseMs,
+            strictCalibration.monoSpeakerAbove,
             1.1,
-            strictPolicy.therapistNamingFloor,
-            strictPolicy.therapistNamingMargin,
-            strictPolicy.medianWindowPhrases,
+            strictCalibration.therapistNamingFloor,
+            strictCalibration.therapistNamingMargin,
+            strictCalibration.medianWindowPhrases,
         );
         const split = VoiceSplitter.split([voiceprint(THERAPIST_VOICE), voiceprint(PATIENT_VOICE)], gate);
 
@@ -175,7 +175,7 @@ describe('VoiceSplitter', () => {
             OUTLIER_VOICE_HIGH,
             OUTLIER_VOICE_LOW,
         ];
-        const split = VoiceSplitter.split(vectors.map((vector) => voiceprint(vector)), DiarizationPolicy.create());
+        const split = VoiceSplitter.split(vectors.map((vector) => voiceprint(vector)), DiarizationCalibration.create());
 
         expect(split.isSingleVoice).toBe(false);
         const therapistVoice = split.assignments[0].voiceIndex;
@@ -199,7 +199,7 @@ describe('VoiceSplitter', () => {
                 voiceprint(THERAPIST_VOICE),
                 voiceprint(THERAPIST_VOICE),
             ],
-            DiarizationPolicy.create(),
+            DiarizationCalibration.create(),
         );
 
         expect(split.isSingleVoice).toBe(false);
@@ -225,7 +225,7 @@ describe('VoiceSplitter', () => {
                 voiceprint(PATIENT_VOICE),
                 voiceprint(nearTherapistVoice, 400),
             ],
-            DiarizationPolicy.create(),
+            DiarizationCalibration.create(),
         );
 
         expect(split.isSingleVoice).toBe(false);
@@ -248,7 +248,7 @@ describe('VoiceSplitter', () => {
         const voiceprints = vectors.map((vector, index) =>
             index < 6 ? voiceprint(vector) : new PhraseVoiceprint(0, LONG_PHRASE_MS, LONG_PHRASE_MS, 600, normalize(vector)),
         );
-        const split = VoiceSplitter.split(voiceprints, DiarizationPolicy.create());
+        const split = VoiceSplitter.split(voiceprints, DiarizationCalibration.create());
 
         expect(split.isSingleVoice).toBe(false);
         const therapistVoice = split.assignments[0].voiceIndex;

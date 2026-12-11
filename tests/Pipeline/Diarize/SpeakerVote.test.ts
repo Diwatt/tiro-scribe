@@ -1,12 +1,12 @@
 import { TimedText } from '@/InferenceModel/Asr';
 import { SpeakerVote } from '../../../src/Pipeline/Diarize/SpeakerVote';
-import { SpeakerLabeledPhrase } from '../../../src/Pipeline/Diarize/Value/SpeakerLabeledPhrase';
+import { PhraseAttribution } from '../../../src/Pipeline/Diarize/Value/PhraseAttribution';
 import { VoiceLabel } from '../../../src/Pipeline/Diarize/Value/VoiceLabel';
 
 const job = (startMs: number, endMs: number): TimedText => new TimedText(startMs, endMs, 'texte');
 
 const phraseSpeaker = (startMs: number, endMs: number, label: string, confidence = 1, wardMargin = 0) =>
-    new SpeakerLabeledPhrase(startMs, endMs, label, 0.8, confidence, 10_000, wardMargin);
+    new PhraseAttribution(startMs, endMs, label, 0.8, confidence, 10_000, wardMargin);
 
 describe('SpeakerVote', () => {
     it('returns no majority without an overlapping phrase', () => {

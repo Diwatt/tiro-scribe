@@ -12,7 +12,7 @@ import { VoiceRecognizer } from './VoiceRecognizer';
 /**
  * EncounterDiarizerFactory - wires the reserved models of a granted job into
  * an EncounterDiarizer: the vad capability drives a RecordingCutter with the
- * diarization policy (short single-voice phrases,
+ * diarization calibration (short single-voice phrases,
  * AudioCutterPolicy.createForDiarization() - decoupled from the ASR input
  * segment), the VoiceRecognizer embeds every phrase and names the session's
  * voices against the enrolled therapist, and the diarizer attributes the
