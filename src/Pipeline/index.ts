@@ -96,8 +96,14 @@ export { RecordedAudioInspection } from './Recording/Value/RecordedAudioInspecti
 export type { Step } from './Step';
 export { AsrStep } from './Step/AsrStep';
 export { SegmentingStep } from './Step/SegmentingStep';
+export { EncounterSummaryStep } from './Step/EncounterSummaryStep';
 export { SpeakerAttributionStep } from './Step/SpeakerAttributionStep';
 export { VadStep } from './Step/VadStep';
+export { EncounterSummaryComposer } from './Summary/EncounterSummaryComposer';
+export { EncounterSummaryPlanner } from './Summary/EncounterSummaryPlanner';
+export { EncounterSummaryPrompt } from './Summary/EncounterSummaryPrompt';
+export { EncounterSummaryReplyParser } from './Summary/EncounterSummaryReplyParser';
+export { SummaryBlockPlan } from './Summary/Value/SummaryBlockPlan';
 export { SystemClock } from './SystemClock';
 export { CoolingDelayEstimator } from './Throttle/CoolingDelayEstimator';
 export { DeviceStrainMonitor } from './Throttle/DeviceStrainMonitor';
