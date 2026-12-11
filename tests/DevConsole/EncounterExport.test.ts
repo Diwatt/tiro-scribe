@@ -15,6 +15,7 @@ import {
     WordVariant,
 } from '@/Pipeline';
 import type { EncounterCollator } from '@/Pipeline/Collation/EncounterCollator';
+import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
 
@@ -75,6 +76,18 @@ const makeStatement = (sourceId: string, mode: string, originMs: number, startMs
 
 type Rows = Record<string, readonly unknown[]>;
 
+const makeSummary = (): Record<string, unknown> => ({
+    isSummarized: () => true,
+    getModelName: () => 'gemma-4-e2b',
+    getModelVersion: () => '8da4w',
+    getPromptVersion: () => '2',
+    getBlocks: () => [null, null, null],
+    getThemes: () => ['sommeil', 'famille'],
+    getFacts: () => [
+        { text: 'Dort mal depuis un mois', turnId: 'turn-b', startTime: 1_200, endTime: 3_400, speakerLabel: 'patient' },
+    ],
+});
+
 const REFERENCE = 'asr-whisper-large-v3-turbo-int8';
 
 const collatedOf = (): CollatedTranscript =>
@@ -97,11 +110,17 @@ const collatedOf = (): CollatedTranscript =>
         'fr-FR',
     );
 
-const makeExporter = (phrases: Rows, statements: Rows, collated: CollatedTranscript | null = null): EncounterExport =>
+const makeExporter = (
+    phrases: Rows,
+    statements: Rows,
+    collated: CollatedTranscript | null = null,
+    summary: Record<string, unknown> | null = null,
+): EncounterExport =>
     new EncounterExport(
         { findByEncounter: jest.fn(async (id: string) => phrases[id] ?? []) } as unknown as SpokenPhraseRepository,
         { findByEncounter: jest.fn(async (id: string) => statements[id] ?? []) } as unknown as SpeechTrackStatementRepository,
         { collate: jest.fn(async () => collated) } as unknown as EncounterCollator,
+        { findEncounterSummary: jest.fn(async () => summary) } as unknown as EncounterRepository,
         { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
     );
 
@@ -172,6 +191,32 @@ describe(EncounterExport, () => {
         expect(entries[0].spokenPhrases).toEqual([]);
         expect(entries[0].speechTrackStatements).toEqual([]);
         expect(entries[0].collation).toBeNull();
+        expect(entries[0].summary).toBeNull();
+    });
+
+    it('writes the persisted summary with its resolved facts', async () => {
+        const exporter = makeExporter({}, {}, null, makeSummary());
+
+        await exporter.exportFor([makeEncounter('encounter-1')]);
+
+        const entries = payloadOf(writtenFiles()[0]).encounters as Array<Record<string, unknown>>;
+        expect(entries[0].summary).toEqual({
+            isComplete: true,
+            modelName: 'gemma-4-e2b',
+            modelVersion: '8da4w',
+            promptVersion: '2',
+            nbBlocks: 3,
+            themes: ['sommeil', 'famille'],
+            facts: [
+                {
+                    text: 'Dort mal depuis un mois',
+                    turnId: 'turn-b',
+                    startTime: 1_200,
+                    endTime: 3_400,
+                    speakerLabel: 'patient',
+                },
+            ],
+        });
     });
 
     it('writes the collation section with the arbitration delta', async () => {
