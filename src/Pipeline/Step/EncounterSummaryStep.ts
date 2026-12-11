@@ -15,6 +15,7 @@ import { EncounterSummaryPlanner } from '../Summary/EncounterSummaryPlanner';
 import { EncounterSummaryPrompt } from '../Summary/EncounterSummaryPrompt';
 import { EncounterSummaryReplyParser } from '../Summary/EncounterSummaryReplyParser';
 import type { SummaryBlockPlan } from '../Summary/Value/SummaryBlockPlan';
+import { SummaryParseResult } from '../Summary/Value/SummaryParseResult';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepRequirements } from '../Throttle/Value/StepRequirements';
 import type { Step } from './Step';
@@ -25,8 +26,11 @@ import type { Step } from './Step';
  * Citations resolve against the block's turns, never against the model.
  */
 export class EncounterSummaryStep implements Step {
-    public static readonly MODEL_VERSION = 'encounter-summary@1.0.0';
-    public static readonly PROMPT_VERSION = EncounterSummaryPrompt.VERSION;
+    /** The artifact identity of the summary: its prompt contract. The LLM is a
+     * runtime choice (Gemma 4 on 6-8 Go, Qwen 3 1.7B on 4 Go), so its own
+     * identity is persisted per summary, never stamped here. */
+    public static readonly CONTRACT_VERSION = 'encounter-summary@1.1.0';
+
     /** The bench peak of Gemma 4 E2B on the Pixel (2,69 GiB PSS) with headroom
      * for the tokenizer and the prompt buffers. */
     public static readonly LLM_ESTIMATED_RAM_BYTES = 2_900_000_000;
@@ -43,8 +47,10 @@ export class EncounterSummaryStep implements Step {
     public readonly key = StepKey.EncounterSummary;
     public readonly dependsOn: readonly StepKey[] = [StepKey.SpeakerAttribution];
     public readonly cursorUnit = CursorUnit.BlockIndex;
-    public readonly modelVersion = EncounterSummaryStep.MODEL_VERSION;
+    public readonly modelVersion = EncounterSummaryStep.CONTRACT_VERSION;
     public readonly isCoveredByExistingTranscription = false;
+    /** The summary contract this one replaces: its blocks and reduce replay. */
+    public readonly supersededVersions: readonly string[] = ['encounter-summary@1.0.0'];
     public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [LlmRunner.CAPABILITY],
         estimatedRamBytes: EncounterSummaryStep.LLM_ESTIMATED_RAM_BYTES,
@@ -146,19 +152,20 @@ export class EncounterSummaryStep implements Step {
         if (config === null) {
             throw new PipelineException('The encounter summary holds no installed llm model for the reserved job');
         }
-        const block = this.getBlockOf(encounter, models, plan, nbBlocks, signal);
+        const parsed = this.getParsedBlockOf(encounter, models, plan, nbBlocks, signal);
         await this.encounterRepository.persistSummaryBlock(
             encounter.getUuid(),
-            block,
+            parsed.block,
             config.id,
             config.version,
-            EncounterSummaryStep.PROMPT_VERSION,
+            EncounterSummaryPrompt.VERSION,
         );
         this.logger.debug('[EncounterSummaryStep] block summarized', {
             block: plan.index,
             encounterUuid: encounter.getUuid(),
-            nbThemes: block.themes.length,
-            nbFacts: block.facts.length,
+            nbThemes: parsed.block.themes.length,
+            nbFacts: parsed.block.facts.length,
+            nbRejectedFacts: parsed.nbRejectedFacts,
         });
 
         return plan.index + 1;
@@ -191,24 +198,24 @@ export class EncounterSummaryStep implements Step {
     /** One map call, retried once on a malformed reply; a block that still does
      * not parse persists empty with a warning rather than failing the whole
      * encounter summary. */
-    private getBlockOf(
+    private getParsedBlockOf(
         encounter: Encounter,
         models: ReservedModels,
         plan: SummaryBlockPlan,
         nbBlocks: number,
         signal: AbortSignal,
-    ): SummaryBlock {
+    ): SummaryParseResult {
         const runner = models.get<LlmModel>(LlmRunner.CAPABILITY).getRunner();
         const system = this.prompt.getSystemSummaryPrompt(encounter.getLanguageTag());
         const user = this.prompt.formatBlockUser(plan, nbBlocks);
         for (let attempt = 1; attempt <= EncounterSummaryStep.MAX_ATTEMPTS; attempt += 1) {
             if (signal.aborted) {
-                return this.getEmptyBlockOf(plan);
+                return new SummaryParseResult(this.getEmptyBlockOf(plan), 0);
             }
             const reply = this.generate(system, user, runner);
-            const block = this.replyParser.parse(reply, plan);
-            if (block !== null) {
-                return block;
+            const parsed = this.replyParser.parse(reply, plan);
+            if (parsed !== null) {
+                return parsed;
             }
             this.logger.warn('[EncounterSummaryStep] block reply did not parse', {
                 attempt,
@@ -217,7 +224,7 @@ export class EncounterSummaryStep implements Step {
         }
         this.logger.warn('[EncounterSummaryStep] block persisted empty', { block: plan.index });
 
-        return this.getEmptyBlockOf(plan);
+        return new SummaryParseResult(this.getEmptyBlockOf(plan), 0);
     }
 
     private getEmptyBlockOf(plan: SummaryBlockPlan): SummaryBlock {
@@ -242,7 +249,7 @@ export class EncounterSummaryStep implements Step {
             const reply = this.generate(system, user, runner);
             const themes = this.replyParser.parseThemes(reply);
             if (themes !== null && themes.length > 0 && this.isEveryThemeShort(themes)) {
-                return themes;
+                return this.composer.normalizeThemes(themes);
             }
             this.logger.warn('[EncounterSummaryStep] reduce reply rejected', {
                 attempt,

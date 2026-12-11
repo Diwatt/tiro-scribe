@@ -44,6 +44,7 @@ export class VadStep implements Step {
     public readonly cursorUnit = CursorUnit.Ms;
     public readonly modelVersion = VadStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
+    public readonly supersededVersions: readonly string[] = [];
     public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [Vad.CAPABILITY],
         estimatedRamBytes: VadStep.ESTIMATED_RAM_BYTES,

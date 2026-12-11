@@ -9,7 +9,7 @@ import type { SummaryBlockPlan } from './Value/SummaryBlockPlan';
  * is the encounter's, never the app's. Bumping VERSION invalidates summaries.
  */
 export class EncounterSummaryPrompt {
-    public static readonly VERSION = '2';
+    public static readonly VERSION = '4';
     /** Prompt vocabulary, not UI copy: the names stay English whatever the app
      * locale. An unknown tag falls back to the transcript's own language. */
     public static readonly LANGUAGE_NAMES: Readonly<Record<string, string>> = {
@@ -72,7 +72,8 @@ export class EncounterSummaryPrompt {
             '- Answer with one JSON object holding two arrays: "themes" and "facts".',
             '- "themes": at most 3 strings, at most 12 words, no citation.',
             '- "facts": at most 6 strings, at most 20 words, each one ending with the turn',
-            '  number in brackets, like "... [12]".',
+            '  number in brackets, like "The patient sleeps badly. [12]".',
+            '- The example above shows the format only: never copy it, write what the transcript says.',
             '- Never write an id or a timestamp.',
             '- Output the JSON object and nothing else: no markdown, no commentary.',
         ].join('\n');

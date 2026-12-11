@@ -21,6 +21,10 @@ export interface Step {
     readonly dependsOn: readonly StepKey[];
     readonly cursorUnit: CursorUnit;
     readonly modelVersion: string;
+    /** The versions this step replaced: a queue item stamped with one of them
+     * replays at startup, a legacy stamp never does. Empty until a shipped
+     * bump. */
+    readonly supersededVersions: readonly string[];
     /** What one job demands from the device: the throttle decides, the step only states. */
     readonly requirements: StepRequirements;
     /** Whether an existing transcription row already covers this step: on the

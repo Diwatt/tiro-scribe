@@ -38,6 +38,32 @@ describe(EncounterSummaryComposer, () => {
         expect(themes).toEqual(['Sommeil', 'Famille', 'Travail']);
     });
 
+    it('merges two themes made of the same significant words', () => {
+        const themes = composer.mergeThemes([blockOf(0, ['Personne', 'Personne et personne'], [])]);
+
+        expect(themes).toEqual(['Personne']);
+    });
+
+    it('keeps two themes that share one word only', () => {
+        const themes = composer.mergeThemes([blockOf(0, ['Vie', 'Vie scolaire'], [])]);
+
+        expect(themes).toEqual(['Vie', 'Vie scolaire']);
+    });
+
+    it('compares the themes without their accents or case', () => {
+        const themes = composer.mergeThemes([blockOf(0, ['Théâtre', 'theatre'], [])]);
+
+        expect(themes).toEqual(['Théâtre']);
+    });
+
+    it('caps the merged themes', () => {
+        const themes = composer.normalizeThemes(
+            Array.from({ length: 9 }, (_, index) => `motif${String.fromCharCode(97 + index)}`),
+        );
+
+        expect(themes).toHaveLength(EncounterSummaryComposer.MAX_THEMES);
+    });
+
     it('ignores an empty theme', () => {
         expect(composer.mergeThemes([blockOf(0, ['  ', 'Famille'], [])])).toEqual(['Famille']);
     });
