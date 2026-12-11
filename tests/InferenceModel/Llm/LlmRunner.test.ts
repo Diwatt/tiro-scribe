@@ -53,13 +53,21 @@ function makeNativeRunner(): llm.LLMRunner {
     };
 }
 
-function makeChatTemplate(): LlmChatTemplate & { dispose: jest.Mock; formatUserPrompt: jest.Mock } {
+function makeChatTemplate(): LlmChatTemplate & {
+    dispose: jest.Mock;
+    formatPrompt: jest.Mock;
+    formatUserPrompt: jest.Mock;
+} {
     return {
         dispose: jest.fn(),
+        formatPrompt: jest.fn(
+            (system: string | null, user: string, _enableThinking?: boolean) =>
+                `<system>${system ?? ''}</system><user>${user}</user><assistant>`,
+        ),
         formatUserPrompt: jest.fn(
             (message: string, _enableThinking?: boolean) => `<user>${message}</user><assistant>`,
         ),
-    } as unknown as LlmChatTemplate & { dispose: jest.Mock; formatUserPrompt: jest.Mock };
+    } as unknown as LlmChatTemplate & { dispose: jest.Mock; formatPrompt: jest.Mock; formatUserPrompt: jest.Mock };
 }
 
 function makeLogger(): AppLogger {
@@ -112,6 +120,23 @@ describe(LlmRunner, () => {
 
         expect(chatTemplate.formatUserPrompt).toHaveBeenCalledWith('Réponds OK.', undefined);
         expect(nativeRunner.generate).toHaveBeenCalledWith('<user>Réponds OK.</user><assistant>', { maxNewTokens: 4 }, undefined);
+        expect(stats).toBe(GENERATION_STATS);
+    });
+
+    it('formats the system and user turns before generating', async () => {
+        const nativeRunner = makeNativeRunner();
+        const chatTemplate = makeChatTemplate();
+        const { runner } = makeRunner(nativeRunner, chatTemplate);
+        await runner.load(BUNDLE);
+
+        const stats = runner.generatePrompt('tu résumes', 'bonjour', { enableThinking: false, maxNewTokens: 4 });
+
+        expect(chatTemplate.formatPrompt).toHaveBeenCalledWith('tu résumes', 'bonjour', false);
+        expect(nativeRunner.generate).toHaveBeenCalledWith(
+            '<system>tu résumes</system><user>bonjour</user><assistant>',
+            { enableThinking: false, maxNewTokens: 4 },
+            undefined,
+        );
         expect(stats).toBe(GENERATION_STATS);
     });
 
