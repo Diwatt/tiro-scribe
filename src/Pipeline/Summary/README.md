@@ -10,8 +10,8 @@ The clinical summary of one encounter, built from the attributed transcript by
 | `SummaryReplyPayloadReader` | reads the model contract: two optional string arrays, merged from every top-level object the answer split into |
 | `SummaryFactResolver` | resolves the `[n]` citation against the planned turns, drops an invented number, an out-of-range turn, a degenerate sentence, and counts the rejections |
 | `EncounterSummaryReplyParser` | composes the two above into the block of a map call or the themes of a reduce call |
-| `SummaryTextKey` | the comparison keys: one sentence, one theme — the only owner of the accent and stop-word rules |
-| `EncounterSummaryComposer` | assembles the encounter summary: facts concatenated and deduplicated, themes merged and capped |
+| `SummaryTextKey` | the comparison keys: one sentence, one theme — the only owner of the accent and word-length rules |
+| `EncounterSummaryComposer` | assembles the encounter summary: facts concatenated and deduplicated, themes deduplicated once (its callers never rededuplicate) and capped |
 | `EncounterSummaryStep` | the pipeline step: one map job per block, one reduce job past the last block, cursor = block index |
 
 Persisted values live in `src/Entity`: `EncounterSummary` (the row),

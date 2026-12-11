@@ -1,8 +1,8 @@
 import { Container } from '@/Core/Container';
 import { SummaryBlock } from '@/Entity/SummaryBlock';
+import { EncounterSummaryComposer } from './EncounterSummaryComposer';
 import { SummaryFactResolver } from './SummaryFactResolver';
 import { SummaryReplyPayloadReader } from './SummaryReplyPayloadReader';
-import { SummaryTextKey } from './SummaryTextKey';
 import type { SummaryBlockPlan } from './Value/SummaryBlockPlan';
 import { SummaryParseResult } from './Value/SummaryParseResult';
 
@@ -15,6 +15,7 @@ export class EncounterSummaryReplyParser {
     public constructor(
         private readonly payloadReader: SummaryReplyPayloadReader,
         private readonly factResolver: SummaryFactResolver,
+        private readonly composer: EncounterSummaryComposer,
     ) {}
 
     /** The block the answer describes, null when no object at all reads. */
@@ -30,7 +31,7 @@ export class EncounterSummaryReplyParser {
                 plan.index,
                 plan.getStartTime(),
                 plan.getEndTime(),
-                EncounterSummaryReplyParser.getUniqueThemesOf(payload.themes),
+                this.composer.deduplicateThemes(payload.themes),
                 resolved.facts,
             ),
             resolved.nbRejectedFacts,
@@ -42,27 +43,16 @@ export class EncounterSummaryReplyParser {
     public parseThemes(raw: string): string[] | null {
         const payload = this.payloadReader.read(raw);
 
-        return payload === null ? null : EncounterSummaryReplyParser.getUniqueThemesOf(payload.themes);
-    }
-
-    private static getUniqueThemesOf(themes: readonly string[]): string[] {
-        const unique: string[] = [];
-        const seen = new Set<string>();
-        for (const theme of themes) {
-            const text = theme.trim();
-            const key = SummaryTextKey.getThemeKeyOf(text);
-            if (key === '' || seen.has(key)) {
-                continue;
-            }
-            seen.add(key);
-            unique.push(text);
-        }
-
-        return unique;
+        return payload === null ? null : this.composer.deduplicateThemes(payload.themes);
     }
 }
 
 Container.register(
     EncounterSummaryReplyParser,
-    () => new EncounterSummaryReplyParser(Container.get(SummaryReplyPayloadReader), Container.get(SummaryFactResolver)),
+    () =>
+        new EncounterSummaryReplyParser(
+            Container.get(SummaryReplyPayloadReader),
+            Container.get(SummaryFactResolver),
+            Container.get(EncounterSummaryComposer),
+        ),
 );

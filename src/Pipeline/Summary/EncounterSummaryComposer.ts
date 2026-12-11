@@ -12,6 +12,24 @@ export class EncounterSummaryComposer {
     /** The prompt asks 5 themes and the model returns more: the code caps. */
     public static readonly MAX_THEMES = 6;
 
+    /** One theme per significant-word set, in reading order, without a cap:
+     * the one deduplication both the map reply and the reduce merge go through. */
+    public deduplicateThemes(themes: readonly string[]): string[] {
+        const unique: string[] = [];
+        const seen = new Set<string>();
+        for (const theme of themes) {
+            const text = theme.trim();
+            const key = SummaryTextKey.getThemeKeyOf(text);
+            if (key === '' || seen.has(key)) {
+                continue;
+            }
+            seen.add(key);
+            unique.push(text);
+        }
+
+        return unique;
+    }
+
     public mergeFacts(blocks: readonly SummaryBlock[]): SummaryFact[] {
         const facts: SummaryFact[] = [];
         const seen = new Set<string>();
@@ -33,25 +51,10 @@ export class EncounterSummaryComposer {
         return this.normalizeThemes(blocks.flatMap((block) => block.themes));
     }
 
-    /** One theme per significant-word set, capped: the shape both the reduce
-     * answer and the deterministic fallback go through. */
+    /** The shape both the reduce answer and the deterministic fallback go
+     * through: deduplicated, then capped. */
     public normalizeThemes(themes: readonly string[]): string[] {
-        const unique: string[] = [];
-        const seen = new Set<string>();
-        for (const theme of themes) {
-            const text = theme.trim();
-            const key = SummaryTextKey.getThemeKeyOf(text);
-            if (key === '' || seen.has(key)) {
-                continue;
-            }
-            seen.add(key);
-            unique.push(text);
-            if (unique.length === EncounterSummaryComposer.MAX_THEMES) {
-                break;
-            }
-        }
-
-        return unique;
+        return this.deduplicateThemes(themes).slice(0, EncounterSummaryComposer.MAX_THEMES);
     }
 }
 

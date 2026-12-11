@@ -1,5 +1,6 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { LlmJsonReplyReader } from '@/InferenceModel';
+import { EncounterSummaryComposer } from '@/Pipeline/Summary/EncounterSummaryComposer';
 import { EncounterSummaryReplyParser } from '@/Pipeline/Summary/EncounterSummaryReplyParser';
 import { SummaryFactResolver } from '@/Pipeline/Summary/SummaryFactResolver';
 import { SummaryReplyPayloadReader } from '@/Pipeline/Summary/SummaryReplyPayloadReader';
@@ -15,6 +16,7 @@ describe(EncounterSummaryReplyParser, () => {
     const parser = new EncounterSummaryReplyParser(
         new SummaryReplyPayloadReader(new LlmJsonReplyReader()),
         new SummaryFactResolver(),
+        new EncounterSummaryComposer(),
     );
 
     it('resolves a cited fact against the planned turns', () => {
@@ -109,6 +111,12 @@ describe(EncounterSummaryReplyParser, () => {
         )?.block;
 
         expect(block?.themes).toEqual(['Personne']);
+    });
+
+    it('keeps a theme made only of short words', () => {
+        const block = parser.parse('{"themes":["Le ça"],"facts":[]}', planOf())?.block;
+
+        expect(block?.themes).toEqual(['Le ça']);
     });
 
     it('returns null when no object parses', () => {
