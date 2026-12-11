@@ -5,6 +5,7 @@ import { Encounter } from './Encounter';
 import { Patient } from './Patient';
 import { ProsodyMetrics } from './ProsodyMetrics';
 import { QueueItem } from './QueueItem';
+import { EncounterSummary } from './EncounterSummary';
 import { SpeechTrackStatement } from './SpeechTrackStatement';
 import { SpokenPhrase } from './SpokenPhrase';
 import { Therapist } from './Therapist';
@@ -24,6 +25,7 @@ export const ENTITY_CLASSES: Options['entities'] = [
     SpokenPhrase,
     SpeechTrackStatement,
     AsrSegment,
+    EncounterSummary,
 ];
 
 export { CursorUnit } from './CursorUnit';
@@ -39,6 +41,8 @@ export { RecoveryStatus } from './RecoveryStatus';
 export { MeasuredSpeechEvidence } from './MeasuredSpeechEvidence';
 export { SpeechTurn } from './SpeechTurn';
 export { StepKey } from './StepKey';
+export { SummaryBlock } from './SummaryBlock';
+export { SummaryFact } from './SummaryFact';
 export {
     AsrSegment,
     DownloadQueue,
@@ -50,4 +54,5 @@ export {
     SpokenPhrase,
     Therapist,
     Transcription,
+    EncounterSummary,
 };
