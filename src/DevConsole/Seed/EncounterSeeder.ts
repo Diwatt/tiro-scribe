@@ -6,6 +6,7 @@ import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { QueueItem } from '@/Entity/QueueItem';
 import { StepKey } from '@/Entity/StepKey';
+import { StepQueue } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { FixtureException } from '../Exception/FixtureException';
@@ -15,9 +16,14 @@ import { SeededEncounter } from '../Value/SeededEncounter';
  * Inserts an encounter for an encrypted .dat file: Encounter (ToProcess) and the VAD QueueItem that starts
  * the step queue. The pipeline then processes it like a recorded session; the diarization pass
  * creates or attaches the Patient (no placeholder row: a patient is born from a measured biocode).
+ * The whole step graph is queued too: the VAD item alone completes the encounter, which would
+ * destroy the audio before any transcription ran.
  */
 export class EncounterSeeder {
-    public constructor(private readonly logger: AppLogger) {}
+    public constructor(
+        private readonly stepQueue: StepQueue,
+        private readonly logger: AppLogger,
+    ) {}
 
     /** @throws {FixtureException} When an argument is missing or the duration is not positive. */
     public async seed(therapistUuid: string, encryptedPath: string, durationMs: number): Promise<SeededEncounter> {
@@ -37,6 +43,7 @@ export class EncounterSeeder {
 
         await Container.get(EncounterRepository).persist(encounter);
         await Container.get(QueueItemRepository).persist(queueItem);
+        await this.stepQueue.ensureQueueForEncounter(encounter);
 
         this.logger.info('EncounterSeeder: encounter seeded', {
             encounterUuid: encounter.getUuid(),
@@ -82,4 +89,4 @@ export class EncounterSeeder {
     }
 }
 
-Container.register(EncounterSeeder, () => new EncounterSeeder(Container.get(AppLogger)));
+Container.register(EncounterSeeder, () => new EncounterSeeder(Container.get(StepQueue), Container.get(AppLogger)));
