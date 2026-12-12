@@ -220,6 +220,18 @@ describe('HomeState', () => {
 
         expect(homeState.setupModalVisible.get()).toBe(true);
         expect(homeState.setupBannerVisible.get()).toBe(false);
+        expect(homeState.isUnknownConnection.get()).toBe(false);
+        expect(homeState.downloadSizeMB.get()).toBe(900);
+    });
+
+    it('presents the modal with the honest notice when the interface is unreadable', async () => {
+        connectionKind = ConnectionKind.Unknown;
+        buildState(makeInstaller());
+        await homeState.ensureSetupComplete();
+
+        expect(homeState.setupModalVisible.get()).toBe(true);
+        expect(homeState.setupBannerVisible.get()).toBe(false);
+        expect(homeState.isUnknownConnection.get()).toBe(true);
         expect(homeState.downloadSizeMB.get()).toBe(900);
     });
 

@@ -90,6 +90,7 @@ const en: BaseTranslation = {
         modalDownloadDescription: 'The app needs to download approximately {downloadSizeMB} MB of AI models to work offline.',
         modalModelsDescription: 'This includes models for transcription and voice activity detection.',
         wifiRequired: 'Wi-Fi connection required to download models',
+        unknownConnectionWarning: 'Could not confirm that you are on Wi-Fi. Downloading may use mobile data.',
         openWifiSettings: 'Open Wi-Fi Settings',
         downloadAnyway: 'Download on cellular',
         remindMeLater: 'Remind Me Later',
