@@ -72,11 +72,21 @@ export class DownloadNetworkAuthorizer {
     }
 
     private isDownloadAllowed(connection: ConnectionKind): boolean {
-        return connection === ConnectionKind.Unmetered || (connection === ConnectionKind.Cellular && this.isCellularApproved);
+        return (
+            connection === ConnectionKind.Unmetered ||
+            ((connection === ConnectionKind.Cellular || connection === ConnectionKind.Unknown) && this.isCellularApproved)
+        );
     }
 
     private getRefusalOf(connection: ConnectionKind): DownloadNetworkRefusal {
-        return connection === ConnectionKind.Cellular ? DownloadNetworkRefusal.WifiRequired : DownloadNetworkRefusal.Offline;
+        if (connection === ConnectionKind.Cellular) {
+            return DownloadNetworkRefusal.WifiRequired;
+        }
+        if (connection === ConnectionKind.Unknown) {
+            return DownloadNetworkRefusal.UnknownConnection;
+        }
+
+        return DownloadNetworkRefusal.Offline;
     }
 }
 

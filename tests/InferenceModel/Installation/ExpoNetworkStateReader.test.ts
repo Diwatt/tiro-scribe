@@ -6,7 +6,7 @@ type ConnectionState = Record<string, unknown>;
 const mockNetwork = {
     getNetworkStateAsync: jest.fn(),
     addNetworkStateListener: jest.fn(),
-    NetworkStateType: { WIFI: 'WIFI', ETHERNET: 'ETHERNET', CELLULAR: 'CELLULAR' },
+    NetworkStateType: { WIFI: 'WIFI', ETHERNET: 'ETHERNET', CELLULAR: 'CELLULAR', NONE: 'NONE' },
 };
 
 jest.mock('expo-network', () => mockNetwork);
@@ -55,14 +55,20 @@ describe('ExpoNetworkStateReader', () => {
         );
     });
 
-    it('reads an unknown type as cellular so the consent is asked', async () => {
-        await expect(readOf({ isConnected: true, isInternetReachable: true })).resolves.toBe(ConnectionKind.Cellular);
+    it('reads the NONE type as offline: no interface means no route', async () => {
+        await expect(
+            readOf({ isConnected: true, isInternetReachable: true, type: 'NONE' }),
+        ).resolves.toBe(ConnectionKind.Offline);
     });
 
-    it('reads a failing network module as cellular so the consent is asked', async () => {
+    it('reads an unknown type as unknown so the consent is asked without claiming wifi', async () => {
+        await expect(readOf({ isConnected: true, isInternetReachable: true })).resolves.toBe(ConnectionKind.Unknown);
+    });
+
+    it('reads a failing network module as offline so no download is proposed', async () => {
         mockNetwork.getNetworkStateAsync.mockRejectedValueOnce(new Error('native module missing'));
 
-        await expect(new ExpoNetworkStateReader().read()).resolves.toBe(ConnectionKind.Cellular);
+        await expect(new ExpoNetworkStateReader().read()).resolves.toBe(ConnectionKind.Offline);
     });
 
     it('maps the native change events and unsubscribes on dispose', async () => {

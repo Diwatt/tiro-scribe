@@ -4,6 +4,9 @@ export enum ConnectionKind {
     Unmetered = 'unmetered',
     /** Cellular data: downloads wait for the explicit user consent. */
     Cellular = 'cellular',
+    /** Connected with an unreadable interface type: consent-gated like
+     * cellular, never silently treated as Wi-Fi. */
+    Unknown = 'unknown',
     /** No usable internet connection. */
     Offline = 'offline',
 }

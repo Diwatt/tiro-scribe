@@ -4,9 +4,10 @@ import { ConnectionKind, type NetworkStateReader } from './NetworkStateReader';
 
 type ExpoNetworkModule = typeof import('expo-network');
 
-/** Reads the connection from expo-network and signals its changes. Whatever
- * the API leaves unknown or unreadable reads as cellular: a download then
- * asks for the consent instead of silently bypassing the policy. */
+/** Reads the connection from expo-network and signals its changes. An
+ * unreadable interface type reads as unknown: a download then asks for the
+ * consent instead of silently bypassing the policy or wrongly demanding
+ * Wi-Fi. An unreadable module reads as offline: no download is proposed. */
 export class ExpoNetworkStateReader implements NetworkStateReader {
     public async read(): Promise<ConnectionKind> {
         try {
@@ -14,7 +15,7 @@ export class ExpoNetworkStateReader implements NetworkStateReader {
 
             return ExpoNetworkStateReader.getKindOf(await Network.getNetworkStateAsync(), Network);
         } catch {
-            return ConnectionKind.Cellular;
+            return ConnectionKind.Offline;
         }
     }
 
@@ -35,7 +36,8 @@ export class ExpoNetworkStateReader implements NetworkStateReader {
                 nativeUnsubscribe = (): void => subscription.remove();
             })
             .catch(() => {
-                nativeUnsubscribe = (): void => {};
+                // The module never loaded: there is no native subscription to
+                // release, and onChange already resolved nothing to the caller.
             });
 
         return (): void => {
@@ -53,14 +55,20 @@ export class ExpoNetworkStateReader implements NetworkStateReader {
     }
 
     private static getKindOf(state: NetworkState, network: ExpoNetworkModule): ConnectionKind {
+        if (state.type === network.NetworkStateType.NONE) {
+            return ConnectionKind.Offline;
+        }
         if (state.isConnected === false || state.isInternetReachable === false) {
             return ConnectionKind.Offline;
         }
         if (state.type === network.NetworkStateType.WIFI || state.type === network.NetworkStateType.ETHERNET) {
             return ConnectionKind.Unmetered;
         }
+        if (state.type === network.NetworkStateType.CELLULAR) {
+            return ConnectionKind.Cellular;
+        }
 
-        return ConnectionKind.Cellular;
+        return ConnectionKind.Unknown;
     }
 }
 

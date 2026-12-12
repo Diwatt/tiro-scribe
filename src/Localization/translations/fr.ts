@@ -90,6 +90,7 @@ const fr: Translation = {
         modalDownloadDescription: "L'application doit télécharger environ {downloadSizeMB} Mo de modèles d'IA pour fonctionner hors ligne.",
         modalModelsDescription: 'Cela inclut les modèles de transcription et de détection dactivité vocale.',
         wifiRequired: 'Connexion Wi-Fi requise pour télécharger les modèles',
+        unknownConnectionWarning: 'Impossible de confirmer que vous êtes en Wi-Fi. Le téléchargement peut utiliser les données mobiles.',
         openWifiSettings: 'Ouvrir les paramètres Wi-Fi',
         downloadAnyway: 'Télécharger en cellular',
         remindMeLater: 'Me le rappeler plus tard',
