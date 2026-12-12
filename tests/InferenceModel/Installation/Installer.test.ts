@@ -48,7 +48,7 @@ describe('Installer', () => {
         };
 
         await expect(installerOf({ configResolver }).isInstalled()).resolves.toBe(true);
-        expect(configResolver.isInstalled).toHaveBeenCalledTimes(4);
+        expect(configResolver.isInstalled).toHaveBeenCalledTimes(5);
     });
 
     it('a catalogue resolution failure reports the setup as needed, never throws', async () => {
@@ -76,9 +76,9 @@ describe('Installer', () => {
 
         const collection = await installerOf({ downloader }).getDownloadProgress();
 
-        expect(downloader.download).toHaveBeenCalledTimes(4);
+        expect(downloader.download).toHaveBeenCalledTimes(5);
         const capabilities = downloader.download.mock.calls.map((call) => call[0]);
-        expect(capabilities).toEqual(['vad', 'pitch', 'speaker_id', 'asr']);
+        expect(capabilities).toEqual(['vad', 'pitch', 'speaker_id', 'asr', 'llm']);
         expect(collection.isDownloading$.get()).toBe(true);
     });
 
