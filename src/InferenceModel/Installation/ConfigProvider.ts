@@ -15,7 +15,10 @@ enum ErrorCodes {
 }
 
 export class ConfigProvider {
-    public constructor(private readonly logger: AppLogger) {}
+    public constructor(
+        private readonly logger: AppLogger,
+        private readonly inferenceModels: InferenceModelClient,
+    ) {}
 
     /**
      * Get a single model configuration by capability key.
@@ -26,9 +29,7 @@ export class ConfigProvider {
      */
     public async getConfig(key: string, appLanguage?: string): Promise<ModelConfig> {
         try {
-            const resolved = await Container.get(ApiClientRegistry)
-                .get(InferenceModelClient)
-                .getInferenceModels(appLanguage);
+            const resolved = await this.inferenceModels.getInferenceModels(appLanguage);
             if (!resolved || typeof resolved !== 'object') {
                 throw new ApiClientException('Configs unavailable or not an object', ErrorCodes.UnknownCapability);
             }
@@ -58,8 +59,7 @@ export class ConfigProvider {
      */
     public async getConfigs(appLanguage?: string): Promise<Record<string, ModelConfig>> {
         try {
-            const apiClient = Container.get(ApiClientRegistry).get(InferenceModelClient);
-            const configs = await apiClient.getInferenceModels(appLanguage);
+            const configs = await this.inferenceModels.getInferenceModels(appLanguage);
             if (!configs || typeof configs !== 'object') {
                 return {};
             }
@@ -98,4 +98,11 @@ export class ConfigProvider {
     }
 }
 
-Container.register(ConfigProvider, () => new ConfigProvider(Container.get(AppLogger)));
+Container.register(
+    ConfigProvider,
+    () =>
+        new ConfigProvider(
+            Container.get(AppLogger),
+            Container.get(ApiClientRegistry).get(InferenceModelClient),
+        ),
+);

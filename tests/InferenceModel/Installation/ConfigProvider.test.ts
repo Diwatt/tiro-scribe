@@ -5,10 +5,9 @@
  */
 
 import { ConfigProvider } from '@/InferenceModel/Installation/ConfigProvider';
-import { InferenceModelClient } from '@/Api';
+import type { InferenceModelClient } from '@/Api';
 import { ApiClientException, InferenceModelDownloaderException } from '@/Exception';
 import type { ModelConfig } from '@/Api';
-import { Container } from '@/Core/Container';
 import { AppLogger } from '@/Core/AppLogger';
 
 describe('ConfigProvider', () => {
@@ -18,7 +17,6 @@ describe('ConfigProvider', () => {
     let configProvider: ConfigProvider;
     let mockLogger: AppLogger;
     let mockClient: jest.Mocked<InferenceModelClient>;
-    let containerGetSpy: jest.SpyInstance;
 
     beforeEach(() => {
         mockLogger = {
@@ -32,19 +30,7 @@ describe('ConfigProvider', () => {
             getInferenceModels: jest.fn(),
         } as unknown as jest.Mocked<InferenceModelClient>;
 
-        const mockApiRegistry = {
-            get: jest.fn((key: unknown) => {
-                if (key === InferenceModelClient) return mockClient;
-                return undefined;
-            }),
-        };
-
-        containerGetSpy = jest.spyOn(Container, 'get').mockReturnValue(mockApiRegistry as unknown as never);
-        configProvider = new ConfigProvider(mockLogger);
-    });
-
-    afterEach(() => {
-        containerGetSpy.mockRestore();
+        configProvider = new ConfigProvider(mockLogger, mockClient);
     });
 
     // -------------------------------------------------------------------------

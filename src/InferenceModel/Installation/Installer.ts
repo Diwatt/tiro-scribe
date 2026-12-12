@@ -10,7 +10,8 @@ import { ModelDownloadProgress } from './ModelDownloadProgress';
  * Installer - Handles inference model download orchestration.
  */
 export class Installer {
-    private static readonly CAPABILITIES = ['vad', 'pitch', 'speaker_id', 'asr'] as const;
+    /** LlmRunner.CAPABILITY as a literal: the installer stays free of the native LLM graph. */
+    private static readonly CAPABILITIES = ['vad', 'pitch', 'speaker_id', 'asr', 'llm'] as const;
 
     public constructor(
         private readonly localization: Localization,
