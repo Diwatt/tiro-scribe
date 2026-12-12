@@ -72,7 +72,7 @@ export class EncounterExport {
     }
 
     /** The clinical summary the LLM pass persisted, null when the step never
-     * ran or the model is absent: the facts carry the resolved turn identity. */
+     * ran or the model is absent. */
     private async buildSummary(encounter: Encounter) {
         const summary = await this.encounterRepository.findEncounterSummary(encounter.getUuid());
         if (summary === null) {
@@ -85,14 +85,7 @@ export class EncounterExport {
             modelVersion: summary.getModelVersion(),
             promptVersion: summary.getPromptVersion(),
             nbBlocks: summary.getBlocks().length,
-            themes: summary.getThemes(),
-            facts: summary.getFacts().map((fact) => ({
-                text: fact.text,
-                turnId: fact.turnId,
-                startTime: fact.startTime,
-                endTime: fact.endTime,
-                speakerLabel: fact.speakerLabel,
-            })),
+            text: summary.getText(),
         };
     }
 

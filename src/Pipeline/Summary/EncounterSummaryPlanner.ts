@@ -11,7 +11,7 @@ export class EncounterSummaryPlanner {
     /** Measured on `podcast_16k` with the Gemma 4 tokenizer: 67 850 characters
      * of transcript tokenized to ~25 600 tokens. */
     public static readonly CHARS_PER_TOKEN = 2.6;
-    /** The system instruction, the block header and the JSON example. */
+    /** The system instruction and the block header. */
     public static readonly PROMPT_OVERHEAD_TOKENS = 200;
     public static readonly PROMPT_TOKEN_BUDGET = 2_400;
     /** Characters of transcript one block may carry: the budget minus the
@@ -22,8 +22,9 @@ export class EncounterSummaryPlanner {
     );
     /** Ten minutes: the cap the product spec sets, checked after the budget. */
     public static readonly BLOCK_MAX_DURATION_MS = 600_000;
-    /** `[12] T: ` and the newline, approximated: only the ratio matters. */
-    private static readonly LINE_OVERHEAD_CHARS = 10;
+    /** The `T: ` speaker label and the newline, approximated: only the ratio
+     * matters. */
+    private static readonly LINE_OVERHEAD_CHARS = 8;
 
     public plan(turns: readonly SpeechTurn[]): readonly SummaryBlockPlan[] {
         const blocks: SummaryBlockPlan[] = [];

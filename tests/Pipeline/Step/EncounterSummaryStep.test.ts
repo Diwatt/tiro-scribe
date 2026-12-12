@@ -3,18 +3,13 @@ import { Encounter } from '@/Entity/Encounter';
 import { EncounterSummary } from '@/Entity/EncounterSummary';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { SummaryBlock } from '@/Entity/SummaryBlock';
-import { SummaryFact } from '@/Entity/SummaryFact';
 import { Transcription } from '@/Entity/Transcription';
-import { LlmJsonReplyReader, LlmRunner } from '@/InferenceModel';
+import { LlmRunner } from '@/InferenceModel';
 import type { ModelConfigResolver } from '@/InferenceModel';
 import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import { EncounterSummaryComposer } from '@/Pipeline/Summary/EncounterSummaryComposer';
 import { EncounterSummaryPlanner } from '@/Pipeline/Summary/EncounterSummaryPlanner';
 import { EncounterSummaryPrompt } from '@/Pipeline/Summary/EncounterSummaryPrompt';
-import { EncounterSummaryReplyParser } from '@/Pipeline/Summary/EncounterSummaryReplyParser';
-import { SummaryFactResolver } from '@/Pipeline/Summary/SummaryFactResolver';
-import { SummaryReplyPayloadReader } from '@/Pipeline/Summary/SummaryReplyPayloadReader';
 import { EncounterSummaryStep } from '@/Pipeline/Step/EncounterSummaryStep';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 
@@ -75,7 +70,14 @@ class FakeRepository {
             this.summary.setBlock(block);
         },
     );
-    public readonly completeEncounterSummary = jest.fn(async (): Promise<void> => {});
+    public readonly completeEncounterSummary = jest.fn(
+        async (_encounterId: string, text: string): Promise<void> => {
+            if (this.summary === null) {
+                this.summary = new EncounterSummary({ encounterId: 'encounter-1' });
+            }
+            this.summary.markComplete(text);
+        },
+    );
     public readonly deleteEncounterSummary = jest.fn(async (): Promise<void> => {
         this.summary = null;
     });
@@ -94,26 +96,17 @@ const makeStep = (
     repository: FakeRepository,
     resolver: ModelConfigResolver,
     logger: AppLogger = makeLogger(),
-): EncounterSummaryStep => {
-    const composer = new EncounterSummaryComposer();
-
-    return new EncounterSummaryStep(
+): EncounterSummaryStep =>
+    new EncounterSummaryStep(
         new EncounterSummaryPlanner(),
         new EncounterSummaryPrompt(),
-        new EncounterSummaryReplyParser(
-            new SummaryReplyPayloadReader(new LlmJsonReplyReader()),
-            new SummaryFactResolver(),
-            composer,
-        ),
-        composer,
         repository as unknown as EncounterRepository,
         resolver,
         logger,
     );
-};
 
 describe(EncounterSummaryStep, () => {
-    const VALID_BLOCK = '{"themes":["sommeil"],"facts":["Le patient dort mal [2]"]}';
+    const VALID_REPLY = 'Le patient a parlé de son sommeil et de sa peur de l\'abandon.';
 
     it('reads no cursor without a summary', async () => {
         expect(await makeStep(new FakeRepository(), makeResolver(true)).getPersistedCursorOf(makeEncounter())).toBe(0);
@@ -122,26 +115,26 @@ describe(EncounterSummaryStep, () => {
     it('reads the block count as the cursor', async () => {
         const repository = new FakeRepository();
         repository.summary = new EncounterSummary({ encounterId: 'encounter-1' });
-        repository.summary.setBlock(new SummaryBlock(0, 0, 1_000, [], []));
-        repository.summary.setBlock(new SummaryBlock(1, 1_000, 2_000, [], []));
+        repository.summary.setBlock(new SummaryBlock(0, 0, 1_000, 'premier'));
+        repository.summary.setBlock(new SummaryBlock(1, 1_000, 2_000, 'second'));
 
         expect(await makeStep(repository, makeResolver(true)).getPersistedCursorOf(makeEncounter())).toBe(2);
     });
 
-    it('counts the reduce in the cursor once the summary is complete', async () => {
+    it('counts the merge in the cursor once the summary is complete', async () => {
         const repository = new FakeRepository();
         repository.summary = new EncounterSummary({ encounterId: 'encounter-1' });
-        repository.summary.setBlock(new SummaryBlock(0, 0, 1_000, [], []));
-        repository.summary.markComplete([], []);
+        repository.summary.setBlock(new SummaryBlock(0, 0, 1_000, 'premier'));
+        repository.summary.markComplete('résumé');
 
         expect(await makeStep(repository, makeResolver(true)).getPersistedCursorOf(makeEncounter())).toBe(2);
         expect(await makeStep(repository, makeResolver(true)).hasPersistedOutput('encounter-1')).toBe(true);
     });
 
-    it('has no persisted output while the reduce is missing', async () => {
+    it('has no persisted output while the merge is missing', async () => {
         const repository = new FakeRepository();
         repository.summary = new EncounterSummary({ encounterId: 'encounter-1' });
-        repository.summary.setBlock(new SummaryBlock(0, 0, 1_000, [], []));
+        repository.summary.setBlock(new SummaryBlock(0, 0, 1_000, 'premier'));
 
         expect(await makeStep(repository, makeResolver(true)).hasPersistedOutput('encounter-1')).toBe(false);
     });
@@ -161,16 +154,16 @@ describe(EncounterSummaryStep, () => {
         expect(await makeStep(new FakeRepository(), makeResolver(true)).isJobReady('encounter-1', 2)).toBe(false);
     });
 
-    it('is ready for the block and the reduce jobs', async () => {
+    it('is ready for the block and the merge jobs', async () => {
         const step = makeStep(new FakeRepository(), makeResolver(true));
 
         expect(await step.isJobReady('encounter-1', 0)).toBe(true);
         expect(await step.isJobReady('encounter-1', 1)).toBe(true);
     });
 
-    it('summarizes one block and persists it with resolved facts', async () => {
+    it('summarizes one block and persists its free text', async () => {
         const repository = new FakeRepository();
-        const runner = new FakeLlmRunner([VALID_BLOCK]);
+        const runner = new FakeLlmRunner([VALID_REPLY]);
 
         const cursor = await makeStep(repository, makeResolver(true)).runJob(
             'encounter-1',
@@ -190,16 +183,30 @@ describe(EncounterSummaryStep, () => {
             string,
         ];
         expect(encounterId).toBe('encounter-1');
-        expect(block.themes).toEqual(['sommeil']);
-        expect(block.facts[0].turnId).toBe('turn-b');
-        expect(block.facts[0].startTime).toBe(1_200);
+        expect(block.text).toBe(VALID_REPLY);
         expect(modelName).toBe('gemma-4-e2b');
         expect(modelVersion).toBe('8da4w');
         expect(promptVersion).toBe(EncounterSummaryPrompt.VERSION);
     });
 
-    it('sends the system contract and the numbered block to the model', async () => {
-        const runner = new FakeLlmRunner([VALID_BLOCK]);
+    it('completes the summary from the map output on a one-block encounter', async () => {
+        const repository = new FakeRepository();
+        const runner = new FakeLlmRunner([VALID_REPLY]);
+
+        const cursor = await makeStep(repository, makeResolver(true)).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(runner),
+            new AbortController().signal,
+        );
+
+        expect(cursor).toBe(1);
+        expect(repository.completeEncounterSummary).toHaveBeenCalledWith('encounter-1', VALID_REPLY);
+    });
+
+    it('sends the free-text contract and the unlabeled block to the model', async () => {
+        const runner = new FakeLlmRunner([VALID_REPLY]);
 
         await makeStep(new FakeRepository(), makeResolver(true)).runJob(
             'encounter-1',
@@ -210,16 +217,17 @@ describe(EncounterSummaryStep, () => {
         );
 
         expect(runner.calls[0].system).toBe(new EncounterSummaryPrompt().getSystemSummaryPrompt('fr'));
-        expect(runner.calls[0].system).toContain('Write every theme and fact in French.');
-        expect(runner.calls[0].user).toContain('[1] T: comment ça va ?');
-        expect(runner.calls[0].user).toContain('[2] P: je dors mal');
+        expect(runner.calls[0].system).toContain('Summarize this therapy session excerpt in French.');
+        expect(runner.calls[0].user).toContain('T: comment ça va ?');
+        expect(runner.calls[0].user).toContain('P: je dors mal');
         expect(runner.calls[0].user).not.toContain('turn-a');
+        expect(runner.calls[0].user).not.toContain('[');
     });
 
     it('writes the summary in the encounter language', async () => {
         const repository = new FakeRepository();
         repository.encounter = new Encounter({ uuid: 'encounter-1', languageTag: 'en' });
-        const runner = new FakeLlmRunner([VALID_BLOCK]);
+        const runner = new FakeLlmRunner([VALID_REPLY]);
 
         await makeStep(repository, makeResolver(true)).runJob(
             'encounter-1',
@@ -229,13 +237,13 @@ describe(EncounterSummaryStep, () => {
             new AbortController().signal,
         );
 
-        expect(runner.calls[0].system).toContain('- Write every theme and fact in English.');
+        expect(runner.calls[0].system).toContain('in English.');
     });
 
     it('falls back to the transcript language for an unknown tag', async () => {
         const repository = new FakeRepository();
         repository.encounter = new Encounter({ uuid: 'encounter-1', languageTag: 'xx' });
-        const runner = new FakeLlmRunner([VALID_BLOCK]);
+        const runner = new FakeLlmRunner([VALID_REPLY]);
 
         await makeStep(repository, makeResolver(true)).runJob(
             'encounter-1',
@@ -245,35 +253,12 @@ describe(EncounterSummaryStep, () => {
             new AbortController().signal,
         );
 
-        expect(runner.calls[0].system).toContain(
-            '- Write every theme and fact in the same language as the transcript.',
-        );
+        expect(runner.calls[0].system).toContain('in the same language as the transcript.');
     });
 
-    it('counts the rejected facts in the block log', async () => {
+    it('retries once on an empty reply', async () => {
         const repository = new FakeRepository();
-        const logger = makeLogger();
-        const runner = new FakeLlmRunner(['{"themes":[],"facts":["P [1]","Le patient dort mal. [2]"]}']);
-
-        await makeStep(repository, makeResolver(true), logger).runJob(
-            'encounter-1',
-            0,
-            TARGET,
-            makeModels(runner),
-            new AbortController().signal,
-        );
-
-        const block = repository.persistSummaryBlock.mock.calls[0][1] as SummaryBlock;
-        expect(block.facts).toHaveLength(1);
-        expect(logger.debug).toHaveBeenCalledWith(
-            '[EncounterSummaryStep] block summarized',
-            expect.objectContaining({ nbFacts: 1, nbRejectedFacts: 1 }),
-        );
-    });
-
-    it('retries once on a malformed reply', async () => {
-        const repository = new FakeRepository();
-        const runner = new FakeLlmRunner(['pas du json', VALID_BLOCK]);
+        const runner = new FakeLlmRunner(['', VALID_REPLY]);
         const logger = makeLogger();
 
         const cursor = await makeStep(repository, makeResolver(true), logger).runJob(
@@ -286,13 +271,13 @@ describe(EncounterSummaryStep, () => {
 
         expect(cursor).toBe(1);
         expect(runner.calls).toHaveLength(2);
-        expect((repository.persistSummaryBlock.mock.calls[0][1] as SummaryBlock).facts).toHaveLength(1);
+        expect((repository.persistSummaryBlock.mock.calls[0][1] as SummaryBlock).text).toBe(VALID_REPLY);
         expect(logger.warn).toHaveBeenCalled();
     });
 
     it('persists an empty block rather than failing the encounter', async () => {
         const repository = new FakeRepository();
-        const runner = new FakeLlmRunner(['pas du json']);
+        const runner = new FakeLlmRunner(['   ']);
         const logger = makeLogger();
 
         const cursor = await makeStep(repository, makeResolver(true), logger).runJob(
@@ -305,42 +290,19 @@ describe(EncounterSummaryStep, () => {
 
         expect(cursor).toBe(1);
         expect(runner.calls).toHaveLength(2);
-        const block = repository.persistSummaryBlock.mock.calls[0][1] as SummaryBlock;
-        expect(block.themes).toEqual([]);
-        expect(block.facts).toEqual([]);
+        expect((repository.persistSummaryBlock.mock.calls[0][1] as SummaryBlock).text).toBe('');
         // one warning per failed attempt, then the empty-block one
         expect(logger.warn).toHaveBeenCalledTimes(EncounterSummaryStep.MAX_ATTEMPTS + 1);
     });
 
-    it('merges the themes and assembles the facts at the reduce job', async () => {
+    it('merges the block summaries at the merge job', async () => {
         const repository = new FakeRepository();
         repository.summary = new EncounterSummary({ encounterId: 'encounter-1' });
-        repository.summary.setBlock(
-            new SummaryBlock(0, 0, 3_400, ['sommeil'], [new SummaryFact('je dors mal', 'turn-b', 1_200, 3_400, 'patient')]),
-        );
-        const step = makeStep(repository, makeResolver(true));
-        const runner = new FakeLlmRunner(['{"themes":["sommeil","famille"]}']);
+        repository.summary.setBlock(new SummaryBlock(0, 0, 3_400, 'Premier bloc.'));
+        repository.summary.setBlock(new SummaryBlock(1, 3_400, 6_000, 'Second bloc.'));
+        const runner = new FakeLlmRunner([VALID_REPLY]);
 
-        const cursor = await step.runJob('encounter-1', 1, TARGET, makeModels(runner), new AbortController().signal);
-
-        expect(cursor).toBe(2);
-        expect(repository.completeEncounterSummary).toHaveBeenCalledTimes(1);
-        const [, themes, facts] = repository.completeEncounterSummary.mock.calls[0] as unknown as [
-            string,
-            string[],
-            SummaryFact[],
-        ];
-        expect(themes).toEqual(['sommeil', 'famille']);
-        expect(facts.map((fact) => fact.turnId)).toEqual(['turn-b']);
-    });
-
-    it('falls back to the deterministic theme merge when the reduce does not parse', async () => {
-        const repository = new FakeRepository();
-        repository.summary = new EncounterSummary({ encounterId: 'encounter-1' });
-        repository.summary.setBlock(new SummaryBlock(0, 0, 3_400, ['sommeil', 'famille'], []));
-        const runner = new FakeLlmRunner(['pas du json']);
-
-        await makeStep(repository, makeResolver(true)).runJob(
+        const cursor = await makeStep(repository, makeResolver(true)).runJob(
             'encounter-1',
             1,
             TARGET,
@@ -348,18 +310,19 @@ describe(EncounterSummaryStep, () => {
             new AbortController().signal,
         );
 
-        const [, themes] = repository.completeEncounterSummary.mock.calls[0] as unknown as [string, string[]];
-        expect(themes).toEqual(['sommeil', 'famille']);
+        expect(cursor).toBe(2);
+        expect(repository.completeEncounterSummary).toHaveBeenCalledWith('encounter-1', VALID_REPLY);
+        expect(runner.calls[0].user).toContain('[block 1] Premier bloc.');
+        expect(runner.calls[0].user).toContain('[block 2] Second bloc.');
     });
 
-    it('falls back to the deterministic merge when the reduce concatenates the themes', async () => {
+    it('falls back to the block texts when the merge stays empty', async () => {
         const repository = new FakeRepository();
         repository.summary = new EncounterSummary({ encounterId: 'encounter-1' });
-        repository.summary.setBlock(new SummaryBlock(0, 0, 3_400, ['sommeil', 'famille'], []));
+        repository.summary.setBlock(new SummaryBlock(0, 0, 3_400, 'Premier bloc.'));
+        repository.summary.setBlock(new SummaryBlock(1, 3_400, 6_000, ''));
         const logger = makeLogger();
-        const runner = new FakeLlmRunner([
-            '{"themes":["sommeil famille travail enfance adolescence hypersensibilité solitude relations émotions jugement épreuves construction bien-être soi expériences"]}',
-        ]);
+        const runner = new FakeLlmRunner(['', '']);
 
         await makeStep(repository, makeResolver(true), logger).runJob(
             'encounter-1',
@@ -369,12 +332,8 @@ describe(EncounterSummaryStep, () => {
             new AbortController().signal,
         );
 
-        const [, themes] = repository.completeEncounterSummary.mock.calls[0] as unknown as [string, string[]];
-        expect(themes).toEqual(['sommeil', 'famille']);
-        expect(logger.warn).toHaveBeenCalledWith(
-            '[EncounterSummaryStep] reduce reply rejected',
-            expect.objectContaining({ reason: 'theme too long' }),
-        );
+        expect(repository.completeEncounterSummary).toHaveBeenCalledWith('encounter-1', 'Premier bloc.');
+        expect(logger.warn).toHaveBeenCalledWith('[EncounterSummaryStep] reduce fell back to the block texts');
     });
 
     it('persists nothing when the job is aborted', async () => {
@@ -386,7 +345,7 @@ describe(EncounterSummaryStep, () => {
             'encounter-1',
             0,
             TARGET,
-            makeModels(new FakeLlmRunner([VALID_BLOCK])),
+            makeModels(new FakeLlmRunner([VALID_REPLY])),
             controller.signal,
         );
 
@@ -410,7 +369,7 @@ describe(EncounterSummaryStep, () => {
                 'encounter-1',
                 0,
                 TARGET,
-                makeModels(new FakeLlmRunner([VALID_BLOCK])),
+                makeModels(new FakeLlmRunner([VALID_REPLY])),
                 new AbortController().signal,
             ),
         ).toBe(0);
@@ -426,7 +385,7 @@ describe(EncounterSummaryStep, () => {
                 'encounter-1',
                 0,
                 TARGET,
-                makeModels(new FakeLlmRunner([VALID_BLOCK])),
+                makeModels(new FakeLlmRunner([VALID_REPLY])),
                 new AbortController().signal,
             ),
         ).toBe(0);
@@ -440,7 +399,7 @@ describe(EncounterSummaryStep, () => {
                 'encounter-1',
                 9,
                 TARGET,
-                makeModels(new FakeLlmRunner([VALID_BLOCK])),
+                makeModels(new FakeLlmRunner([VALID_REPLY])),
                 new AbortController().signal,
             ),
         ).toBe(9);

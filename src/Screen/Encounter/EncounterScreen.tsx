@@ -28,7 +28,6 @@ interface Props {
     onBack?: () => void;
     onSearch?: () => void;
     onExport?: () => void;
-    onOpenTurn?: (turnId: string) => void;
 }
 
 /** One encounter: transcript with timing cues, and the voice compared with the patient's habit. */
@@ -104,7 +103,7 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                 <EncounterVoiceTab voice={props.voice} />
             ) : (
                 <View style={STYLES.sheet}>
-                    <EncounterSummaryTab summary={props.summary} onOpenTurn={props.onOpenTurn} />
+                    <EncounterSummaryTab summary={props.summary} />
                 </View>
             )}
         </ScreenFrame>

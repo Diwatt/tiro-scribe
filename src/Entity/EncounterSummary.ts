@@ -1,15 +1,14 @@
 /**
- * EncounterSummary entity: per-encounter summary in two passes. `blocks` holds
- * the map output (their count is the resume cursor), `themes` and `facts` the
- * reduce output, `isComplete` marks the reduce persisted. One-to-one with
- * Encounter, cascade delete.
+ * EncounterSummary entity: per-encounter free-text summary in two passes.
+ * `blocks` holds the map output (their count is the resume cursor), `text` the
+ * reduce output (the block text itself on a one-block encounter), `isComplete`
+ * marks the reduce persisted. One-to-one with Encounter, cascade delete.
  */
 
 import { defineEntity, p } from '@mikro-orm/core';
 import { v4 as uuidv4 } from 'uuid';
 import { Encounter } from './Encounter';
 import { SummaryBlock } from './SummaryBlock';
-import type { SummaryFact } from './SummaryFact';
 
 const EncounterSummarySchema = defineEntity({
     name: 'EncounterSummary',
@@ -26,10 +25,8 @@ const EncounterSummarySchema = defineEntity({
         promptVersion: p.string().length(16).default(''),
         /** The map output, one block per summary call, in reading order. */
         blocks: p.json<SummaryBlock[]>().onCreate(() => []),
-        /** The reduce output: one flat list of themes for the encounter. */
-        themes: p.json<string[]>().onCreate(() => []),
-        /** The reduce output: every block fact, deduplicated, in reading order. */
-        facts: p.json<SummaryFact[]>().onCreate(() => []),
+        /** The reduce output: the free-text summary of the whole encounter. */
+        text: p.string().default(''),
         /** True once the reduce is persisted: the summary is then readable. */
         isComplete: p.boolean().default(false),
     },
@@ -44,8 +41,7 @@ export class EncounterSummary extends EncounterSummarySchema.class {
         this.modelVersion = data.modelVersion ?? '';
         this.promptVersion = data.promptVersion ?? '';
         this.blocks = data.blocks ?? [];
-        this.themes = data.themes ?? [];
-        this.facts = data.facts ?? [];
+        this.text = data.text ?? '';
         this.isComplete = data.isComplete ?? false;
     }
 
@@ -63,10 +59,6 @@ export class EncounterSummary extends EncounterSummarySchema.class {
         return this.encounterId;
     }
 
-    public getFacts(): SummaryFact[] {
-        return this.facts;
-    }
-
     public getModelName(): string {
         return this.modelName;
     }
@@ -79,8 +71,8 @@ export class EncounterSummary extends EncounterSummarySchema.class {
         return this.promptVersion;
     }
 
-    public getThemes(): string[] {
-        return this.themes;
+    public getText(): string {
+        return this.text;
     }
 
     public getUuid(): string {
@@ -91,9 +83,8 @@ export class EncounterSummary extends EncounterSummarySchema.class {
         return this.isComplete;
     }
 
-    public markComplete(themes: readonly string[], facts: readonly SummaryFact[]): void {
-        this.themes = [...themes];
-        this.facts = [...facts];
+    public markComplete(text: string): void {
+        this.text = text;
         this.isComplete = true;
     }
 
@@ -110,6 +101,10 @@ export class EncounterSummary extends EncounterSummarySchema.class {
         this.modelName = modelName;
         this.modelVersion = modelVersion;
         this.promptVersion = promptVersion;
+    }
+
+    public setText(value: string): void {
+        this.text = value;
     }
 
     public setUuid(value: string): void {

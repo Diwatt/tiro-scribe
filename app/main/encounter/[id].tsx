@@ -64,7 +64,6 @@ function EncounterRoute(): React.JSX.Element {
             }
             selectedTab={selectedTab}
             onSelectTab={setSelectedTab}
-            onOpenTurn={() => setSelectedTab(EncounterTab.Transcript)}
             onBack={() => Container.get(AppRouter).back()}
         />
     );

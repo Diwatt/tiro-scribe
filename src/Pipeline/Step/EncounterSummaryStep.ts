@@ -10,47 +10,47 @@ import { PipelineException } from '@/Exception';
 import { LlmModel, LlmRunner, ModelConfigResolver } from '@/InferenceModel';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
-import { EncounterSummaryComposer } from '../Summary/EncounterSummaryComposer';
 import { EncounterSummaryPlanner } from '../Summary/EncounterSummaryPlanner';
 import { EncounterSummaryPrompt } from '../Summary/EncounterSummaryPrompt';
-import { EncounterSummaryReplyParser } from '../Summary/EncounterSummaryReplyParser';
 import type { SummaryBlockPlan } from '../Summary/Value/SummaryBlockPlan';
-import { SummaryParseResult } from '../Summary/Value/SummaryParseResult';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepRequirements } from '../Throttle/Value/StepRequirements';
 import type { Step } from './Step';
 
 /**
  * EncounterSummaryStep - the clinical summary, one job per block (cursor = block
- * index); the job past the last block merges the themes and completes it.
- * Citations resolve against the block's turns, never against the model.
+ * index); the job past the last block merges the block summaries, except on a
+ * one-block encounter where the map output is already the whole summary.
  */
 export class EncounterSummaryStep implements Step {
     /** The artifact identity of the summary: its prompt contract. The LLM is a
      * runtime choice (Gemma 4 on 6-8 Go, Qwen 3 1.7B on 4 Go), so its own
      * identity is persisted per summary, never stamped here. */
-    public static readonly CONTRACT_VERSION = 'encounter-summary@1.1.0';
+    public static readonly CONTRACT_VERSION = 'encounter-summary@2.0.0';
 
     /** The bench peak of Gemma 4 E2B on the Pixel (2,69 GiB PSS) with headroom
      * for the tokenizer and the prompt buffers. */
     public static readonly LLM_ESTIMATED_RAM_BYTES = 2_900_000_000;
     public static readonly MAX_NEW_TOKENS = 400;
-    public static readonly TEMPERATURE = 1;
+    /** The measured winner of the free-text bench (`scripts/LlmBench`): a
+     * grounded summary where 1.0 drifted into invention. */
+    public static readonly TEMPERATURE = 0.3;
     public static readonly TOP_P = 0.95;
     public static readonly TOP_K = 64;
-    /** One attempt plus the retry the spec allows on a malformed reply. */
+    /** One attempt plus the retry the spec allows on an empty reply. */
     public static readonly MAX_ATTEMPTS = 2;
-    /** The prompt caps a theme at 12 words: a longer merged string is a
-     * concatenation, not a merge, and the deterministic merge takes over. */
-    public static readonly MAX_THEME_WORDS = 12;
 
     public readonly key = StepKey.EncounterSummary;
     public readonly dependsOn: readonly StepKey[] = [StepKey.SpeakerAttribution];
     public readonly cursorUnit = CursorUnit.BlockIndex;
     public readonly modelVersion = EncounterSummaryStep.CONTRACT_VERSION;
     public readonly isCoveredByExistingTranscription = false;
-    /** The summary contract this one replaces: its blocks and reduce replay. */
-    public readonly supersededVersions: readonly string[] = ['encounter-summary@1.0.0'];
+    /** The summary contracts this one replaces: the cited-facts schema and the
+     * first free-text cut. */
+    public readonly supersededVersions: readonly string[] = [
+        'encounter-summary@1.0.0',
+        'encounter-summary@1.1.0',
+    ];
     public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [LlmRunner.CAPABILITY],
         estimatedRamBytes: EncounterSummaryStep.LLM_ESTIMATED_RAM_BYTES,
@@ -60,8 +60,6 @@ export class EncounterSummaryStep implements Step {
     public constructor(
         private readonly planner: EncounterSummaryPlanner,
         private readonly prompt: EncounterSummaryPrompt,
-        private readonly replyParser: EncounterSummaryReplyParser,
-        private readonly composer: EncounterSummaryComposer,
         private readonly encounterRepository: EncounterRepository,
         private readonly modelConfigResolver: ModelConfigResolver,
         private readonly logger: AppLogger,
@@ -83,7 +81,7 @@ export class EncounterSummaryStep implements Step {
         return summary?.isSummarized() ?? false;
     }
 
-    /** A job exists while a block or the reduce is left, once the transcription
+    /** A job exists while a block or the merge is left, once the transcription
      * holds turns and the LLM model is installed: no work is ever queued for a
      * model the device does not carry. */
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
@@ -141,6 +139,10 @@ export class EncounterSummaryStep implements Step {
         return transcription === null ? null : this.planner.plan(transcription.getSpeechTurns());
     }
 
+    /** One map call, retried once on an empty reply; a block that still comes
+     * back empty persists empty with a warning rather than failing the whole
+     * encounter summary. On a one-block encounter the block text is already the
+     * final summary: the merge job never exists. */
     private async summarizeBlock(
         encounter: Encounter,
         plan: SummaryBlockPlan,
@@ -152,25 +154,58 @@ export class EncounterSummaryStep implements Step {
         if (config === null) {
             throw new PipelineException('The encounter summary holds no installed llm model for the reserved job');
         }
-        const parsed = this.getParsedBlockOf(encounter, models, plan, nbBlocks, signal);
+        const block = await this.getBlockOf(encounter, models, plan, signal);
         await this.encounterRepository.persistSummaryBlock(
             encounter.getUuid(),
-            parsed.block,
+            block,
             config.id,
             config.version,
             EncounterSummaryPrompt.VERSION,
         );
+        if (nbBlocks === 1) {
+            await this.encounterRepository.completeEncounterSummary(encounter.getUuid(), block.text);
+        }
         this.logger.debug('[EncounterSummaryStep] block summarized', {
             block: plan.index,
             encounterUuid: encounter.getUuid(),
-            nbThemes: parsed.block.themes.length,
-            nbFacts: parsed.block.facts.length,
-            nbRejectedFacts: parsed.nbRejectedFacts,
+            nbCharacters: block.text.length,
+            isOnlyBlock: nbBlocks === 1,
         });
 
         return plan.index + 1;
     }
 
+    private async getBlockOf(
+        encounter: Encounter,
+        models: ReservedModels,
+        plan: SummaryBlockPlan,
+        signal: AbortSignal,
+    ): Promise<SummaryBlock> {
+        const runner = models.get<LlmModel>(LlmRunner.CAPABILITY).getRunner();
+        const system = this.prompt.getSystemSummaryPrompt(encounter.getLanguageTag());
+        const user = this.prompt.formatBlockUser(plan);
+        for (let attempt = 1; attempt <= EncounterSummaryStep.MAX_ATTEMPTS; attempt += 1) {
+            if (signal.aborted) {
+                return this.getEmptyBlockOf(plan);
+            }
+            const text = this.generate(system, user, runner);
+            if (text !== '') {
+                return new SummaryBlock(plan.index, plan.getStartTime(), plan.getEndTime(), text);
+            }
+            this.logger.warn('[EncounterSummaryStep] block reply empty', { attempt, block: plan.index });
+        }
+        this.logger.warn('[EncounterSummaryStep] block persisted empty', { block: plan.index });
+
+        return this.getEmptyBlockOf(plan);
+    }
+
+    private getEmptyBlockOf(plan: SummaryBlockPlan): SummaryBlock {
+        return new SummaryBlock(plan.index, plan.getStartTime(), plan.getEndTime(), '');
+    }
+
+    /** The merge call fuses the block summaries; a reply that stays empty after
+     * its retry falls back to the block texts themselves, joined in reading
+     * order. */
     private async reduceSummary(
         encounter: Encounter,
         cursor: number,
@@ -182,88 +217,45 @@ export class EncounterSummaryStep implements Step {
         if (summary === null) {
             throw new PipelineException(`The encounter summary found no block to merge for encounter ${encounterId}`);
         }
-        const themes = this.getMergedThemesOf(encounter, summary, models, signal);
-        const facts = this.composer.mergeFacts(summary.getBlocks());
-        await this.encounterRepository.completeEncounterSummary(encounterId, themes, facts);
+        const text = signal.aborted
+            ? this.getFallbackTextOf(summary)
+            : await this.getMergedTextOf(encounter, summary, models);
+        await this.encounterRepository.completeEncounterSummary(encounterId, text);
         this.logger.debug('[EncounterSummaryStep] summary completed', {
             encounterUuid: encounterId,
             nbBlocks: summary.getBlocks().length,
-            nbThemes: themes.length,
-            nbFacts: facts.length,
+            nbCharacters: text.length,
         });
 
         return cursor + 1;
     }
 
-    /** One map call, retried once on a malformed reply; a block that still does
-     * not parse persists empty with a warning rather than failing the whole
-     * encounter summary. */
-    private getParsedBlockOf(
-        encounter: Encounter,
-        models: ReservedModels,
-        plan: SummaryBlockPlan,
-        nbBlocks: number,
-        signal: AbortSignal,
-    ): SummaryParseResult {
-        const runner = models.get<LlmModel>(LlmRunner.CAPABILITY).getRunner();
-        const system = this.prompt.getSystemSummaryPrompt(encounter.getLanguageTag());
-        const user = this.prompt.formatBlockUser(plan, nbBlocks);
-        for (let attempt = 1; attempt <= EncounterSummaryStep.MAX_ATTEMPTS; attempt += 1) {
-            if (signal.aborted) {
-                return new SummaryParseResult(this.getEmptyBlockOf(plan), 0);
-            }
-            const reply = this.generate(system, user, runner);
-            const parsed = this.replyParser.parse(reply, plan);
-            if (parsed !== null) {
-                return parsed;
-            }
-            this.logger.warn('[EncounterSummaryStep] block reply did not parse', {
-                attempt,
-                block: plan.index,
-            });
-        }
-        this.logger.warn('[EncounterSummaryStep] block persisted empty', { block: plan.index });
-
-        return new SummaryParseResult(this.getEmptyBlockOf(plan), 0);
-    }
-
-    private getEmptyBlockOf(plan: SummaryBlockPlan): SummaryBlock {
-        return new SummaryBlock(plan.index, plan.getStartTime(), plan.getEndTime(), [], []);
-    }
-
-    /** The reduce call merges the themes only: the facts are assembled in code,
-     * and a failed merge falls back to the deterministic deduplication. */
-    private getMergedThemesOf(
+    private async getMergedTextOf(
         encounter: Encounter,
         summary: EncounterSummary,
         models: ReservedModels,
-        signal: AbortSignal,
-    ): string[] {
-        if (signal.aborted) {
-            return this.composer.mergeThemes(summary.getBlocks());
-        }
+    ): Promise<string> {
         const runner = models.get<LlmModel>(LlmRunner.CAPABILITY).getRunner();
         const system = this.prompt.getSystemReducePrompt(encounter.getLanguageTag());
         const user = this.prompt.formatReduceUser(summary.getBlocks());
         for (let attempt = 1; attempt <= EncounterSummaryStep.MAX_ATTEMPTS; attempt += 1) {
-            const reply = this.generate(system, user, runner);
-            const themes = this.replyParser.parseThemes(reply);
-            if (themes !== null && themes.length > 0 && this.isEveryThemeShort(themes)) {
-                return this.composer.normalizeThemes(themes);
+            const text = this.generate(system, user, runner);
+            if (text !== '') {
+                return text;
             }
-            this.logger.warn('[EncounterSummaryStep] reduce reply rejected', {
-                attempt,
-                reason: themes === null ? 'unparsed' : themes.length === 0 ? 'no theme' : 'theme too long',
-            });
+            this.logger.warn('[EncounterSummaryStep] reduce reply empty', { attempt });
         }
+        this.logger.warn('[EncounterSummaryStep] reduce fell back to the block texts');
 
-        return this.composer.mergeThemes(summary.getBlocks());
+        return this.getFallbackTextOf(summary);
     }
 
-    private isEveryThemeShort(themes: readonly string[]): boolean {
-        return themes.every(
-            (theme) => theme.trim().split(/\s+/).length <= EncounterSummaryStep.MAX_THEME_WORDS,
-        );
+    private getFallbackTextOf(summary: EncounterSummary): string {
+        return summary
+            .getBlocks()
+            .map((block) => block.text.trim())
+            .filter((text) => text !== '')
+            .join('\n\n');
     }
 
     private generate(system: string, user: string, runner: LlmRunner): string {
@@ -278,7 +270,7 @@ export class EncounterSummaryStep implements Step {
             decodeMs: stats.durationMs,
         });
 
-        return tokens.join('');
+        return tokens.join('').trim();
     }
 
     private static getGenerationConfig(): llm.LLMGenerationConfig {
@@ -298,8 +290,6 @@ Container.register(
         new EncounterSummaryStep(
             Container.get(EncounterSummaryPlanner),
             Container.get(EncounterSummaryPrompt),
-            Container.get(EncounterSummaryReplyParser),
-            Container.get(EncounterSummaryComposer),
             Container.get(EncounterRepository),
             Container.get(ModelConfigResolver),
             Container.get(AppLogger),

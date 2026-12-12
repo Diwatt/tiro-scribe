@@ -10,7 +10,6 @@ import type { RecoveryStatus } from '@/Entity/RecoveryStatus';
 import { EncounterSummary } from '@/Entity/EncounterSummary';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import type { SummaryBlock } from '@/Entity/SummaryBlock';
-import type { SummaryFact } from '@/Entity/SummaryFact';
 import { Therapist } from '@/Entity/Therapist';
 import type { Transcription } from '@/Entity/Transcription';
 import { PipelineException } from '@/Exception';
@@ -342,13 +341,9 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         });
     }
 
-    /** The reduce checkpoint: the merged themes, the assembled facts and the
-     * completion flag land in one write, so a summary is never half-read. */
-    public async completeEncounterSummary(
-        encounterId: string,
-        themes: readonly string[],
-        facts: readonly SummaryFact[],
-    ): Promise<void> {
+    /** The reduce checkpoint: the merged summary text and the completion flag
+     * land in one write, so a summary is never half-read. */
+    public async completeEncounterSummary(encounterId: string, text: string): Promise<void> {
         await this.runWrite(async (entityManager) => {
             const summary = await entityManager.findOne('EncounterSummary' as unknown as EntityName<EncounterSummary>, {
                 encounterId,
@@ -356,7 +351,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
             if (summary == null) {
                 throw new PipelineException(`The session summary found no summary row for encounter ${encounterId}`);
             }
-            summary.markComplete(themes, facts);
+            summary.markComplete(text);
             entityManager.persist(summary);
             await entityManager.flush();
         });
