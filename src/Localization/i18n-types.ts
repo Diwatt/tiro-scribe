@@ -180,6 +180,8 @@ type RootTranslation = {
         modalModelsDescription: string;
         /** Wi-Fi connection required to download models */
         wifiRequired: string;
+        /** Could not confirm that you are on Wi-Fi. Downloading may use mobile data. */
+        unknownConnectionWarning: string;
         /** Open Wi-Fi Settings */
         openWifiSettings: string;
         /** Download on cellular */
@@ -1266,6 +1268,8 @@ export type TranslationFunctions = {
         modalModelsDescription: () => LocalizedString;
         /** Wi-Fi connection required to download models */
         wifiRequired: () => LocalizedString;
+        /** Could not confirm that you are on Wi-Fi. Downloading may use mobile data. */
+        unknownConnectionWarning: () => LocalizedString;
         /** Open Wi-Fi Settings */
         openWifiSettings: () => LocalizedString;
         /** Download on cellular */

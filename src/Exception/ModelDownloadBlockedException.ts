@@ -4,6 +4,9 @@ import { InferenceModelDownloaderException } from './InferenceModelDownloaderExc
 export enum DownloadNetworkRefusal {
     /** Connected on a metered network without the explicit user consent. */
     WifiRequired = 'wifi_required',
+    /** Connected, but the interface type could not be confirmed: the consent
+     * gate applies, with an honest notice instead of a Wi-Fi demand. */
+    UnknownConnection = 'unknown_connection',
     /** No usable internet connection at all. */
     Offline = 'offline',
 }

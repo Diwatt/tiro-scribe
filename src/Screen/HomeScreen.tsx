@@ -23,6 +23,7 @@ export const Home = observer((): React.JSX.Element => {
     const currentCapabilityProgress = modelDownloadProgress.currentCapabilityProgress$.get();
     const setupModalVisible = homeState.setupModalVisible.get();
     const setupBannerVisible = homeState.setupBannerVisible.get();
+    const isUnknownConnection = homeState.isUnknownConnection.get();
     const downloadSizeMB = homeState.downloadSizeMB.get();
     const dateLabel = useMemo(
         () => new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }),
@@ -62,6 +63,7 @@ export const Home = observer((): React.JSX.Element => {
             <WifiRequiredModal
                 visible={setupModalVisible}
                 downloadSizeMB={downloadSizeMB}
+                isUnknownConnection={isUnknownConnection}
                 onOpenWifiSettings={() => homeState.openWifiSettings()}
                 onDownloadAnyway={() => homeState.proceedWithCellularDownload()}
                 onClose={() => homeState.closeSetupModal()}

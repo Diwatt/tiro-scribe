@@ -29,6 +29,9 @@ export class HomeState {
     public readonly downloadProgress: Observable<ModelDownloadProgress> = observable(new ModelDownloadProgress());
     public readonly setupModalVisible: Observable<boolean> = observable(false);
     public readonly setupBannerVisible: Observable<boolean> = observable(false);
+    /** Which warning the setup modal shows: the Wi-Fi demand, or the honest
+     * fallback when the interface type could not be confirmed. */
+    public readonly isUnknownConnection: Observable<boolean> = observable(false);
     public readonly downloadSizeMB: Observable<number> = observable(0);
     public readonly initialized: Observable<boolean> = observable(false);
     /** The free space left on the device, read at construction and on every
@@ -173,7 +176,8 @@ export class HomeState {
     }
 
     private async surfaceNetworkRefusal(refusal: DownloadNetworkRefusal): Promise<void> {
-        if (refusal === DownloadNetworkRefusal.WifiRequired) {
+        if (refusal === DownloadNetworkRefusal.WifiRequired || refusal === DownloadNetworkRefusal.UnknownConnection) {
+            this.isUnknownConnection.set(refusal === DownloadNetworkRefusal.UnknownConnection);
             this.downloadSizeMB.set(Math.round(await this.modelSetup.getTotalDownloadSizeMB()));
             this.presentSetupModal();
 

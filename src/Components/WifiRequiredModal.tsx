@@ -13,6 +13,9 @@ import { TypeScale } from '@/theme/TypeScale';
 export interface WifiRequiredModalProps {
     readonly visible: boolean;
     readonly downloadSizeMB: number;
+    /** True when the interface type could not be confirmed: the notice says
+     * so instead of wrongly demanding Wi-Fi. */
+    readonly isUnknownConnection: boolean;
     readonly onOpenWifiSettings: () => void;
     readonly onDownloadAnyway: () => void;
     readonly onClose: () => void;
@@ -31,7 +34,13 @@ export const WifiRequiredModal = observer((props: WifiRequiredModalProps): React
                     <Text style={TypeScale.TITLE_SMALL}>{LL.home.modalTitle()}</Text>
                     <Text style={TypeScale.SUBHEAD}>{LL.home.modalDownloadDescription({ downloadSizeMB: props.downloadSizeMB })}</Text>
                     <Text style={TypeScale.SUBHEAD}>{LL.home.modalModelsDescription()}</Text>
-                    <Notice text={LL.home.wifiRequired()} icon={WifiOff} tone={Tone.Ochre} />
+                    <Notice
+                        text={
+                            props.isUnknownConnection ? LL.home.unknownConnectionWarning() : LL.home.wifiRequired()
+                        }
+                        icon={WifiOff}
+                        tone={Tone.Ochre}
+                    />
                     <PillButton label={LL.home.openWifiSettings()} onPress={props.onOpenWifiSettings} />
                     <PillButton label={LL.home.downloadAnyway()} kind={ButtonKind.Outline} onPress={props.onDownloadAnyway} />
                     <Text style={STYLES.link} onPress={props.onClose} accessibilityRole="button">

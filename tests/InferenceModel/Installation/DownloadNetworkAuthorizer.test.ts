@@ -55,6 +55,20 @@ describe('DownloadNetworkAuthorizer', () => {
         await expect(policy.assertDownloadAllowed()).resolves.toBeUndefined();
     });
 
+    it('refuses an unreadable connection with the unknown refusal instead of demanding wifi', async () => {
+        const refusal = makeAuthorizer(makeReader(ConnectionKind.Unknown)).assertDownloadAllowed();
+
+        await expect(refusal).rejects.toBeInstanceOf(ModelDownloadBlockedException);
+        await expect(refusal).rejects.toMatchObject({ refusal: DownloadNetworkRefusal.UnknownConnection });
+    });
+
+    it('allows an unreadable connection once the consent is granted', async () => {
+        const policy = makeAuthorizer(makeReader(ConnectionKind.Unknown));
+        policy.approveCellular();
+
+        await expect(policy.assertDownloadAllowed()).resolves.toBeUndefined();
+    });
+
     it('never allows an offline download, consent or not', async () => {
         const policy = makeAuthorizer(makeReader(ConnectionKind.Offline));
         policy.approveCellular();
@@ -73,6 +87,10 @@ describe('assertOnline', () => {
 
     it('accepts an unmetered connection', async () => {
         await expect(makeAuthorizer(makeReader(ConnectionKind.Unmetered)).assertOnline()).resolves.toBeUndefined();
+    });
+
+    it('accepts an unreadable connection: the catalogue fetch only needs a link', async () => {
+        await expect(makeAuthorizer(makeReader(ConnectionKind.Unknown)).assertOnline()).resolves.toBeUndefined();
     });
 
     it('refuses with the Offline refusal when the device has no connection', async () => {
