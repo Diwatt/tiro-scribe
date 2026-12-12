@@ -123,5 +123,41 @@
                 "minAppVersion": "0.0.0"
             }
         ]
+    },
+    {
+        "capability": "llm",
+        "variants": [
+            {
+                "language": "multilingual",
+                "isDefault": true,
+                "id": "gemma-4-e2b",
+                "version": "8da4w",
+                "requirements": {
+                    "Paths.availableDiskSpace": ">=4000000000",
+                    "Device.totalMemory": ">=5000000000"
+                },
+                "files": [
+                    {
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/llm/gemma-4-e2b/8da4w/model.pte?download=true",
+                        "hash": "d11e8587cd20015e01aed66c0880e3a2cefd464073a2f80b74a666246ab71cc7",
+                        "sizeBytes": 3215277312,
+                        "role": "model"
+                    },
+                    {
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/llm/gemma-4-e2b/8da4w/tokenizer.json?download=true",
+                        "hash": "23f2c12a98a259a87ba6b24df2750aa238f8f688935a9a89e1ce1e86ef7f095a",
+                        "sizeBytes": 32169868,
+                        "role": "tokenizer"
+                    },
+                    {
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/llm/gemma-4-e2b/8da4w/tokenizer_config.json?download=true",
+                        "hash": "728f10e49dc4571c7679124165390d546d8930be3b9042a7a4e2fcefc45650b2",
+                        "sizeBytes": 22312,
+                        "role": "tokenizer_config"
+                    }
+                ],
+                "minAppVersion": "0.0.0"
+            }
+        ]
     }
 ]
