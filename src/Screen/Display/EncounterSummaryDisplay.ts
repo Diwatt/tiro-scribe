@@ -1,11 +1,8 @@
-import type { SummaryFactLine } from './SummaryFactLine';
-
-/** The clinical summary as the fiche displays it: the themes, the cited facts
- * with their turn cue, and how far the map/reduce persisted it. */
+/** The clinical summary as the fiche displays it: its paragraphs, and how far
+ * the map/merge persisted it. */
 export class EncounterSummaryDisplay {
     public constructor(
-        public readonly themes: readonly string[],
-        public readonly facts: readonly SummaryFactLine[],
+        public readonly paragraphs: readonly string[],
         public readonly isComplete: boolean,
         public readonly nbBlocks: number,
     ) {}

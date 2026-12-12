@@ -25,7 +25,6 @@ export { RunningEncounter } from './RunningEncounter';
 export { SettingsDisplay } from './SettingsDisplay';
 export { ShiftDirection, ShiftedMeasure } from './ShiftedMeasure';
 export { SpeakerTalk } from './SpeakerTalk';
-export { SummaryFactLine } from './SummaryFactLine';
 export { SpeakerTalkSpan } from './SpeakerTalkSpan';
 export { SpeakerTalkTimeline } from './SpeakerTalkTimeline';
 export { StageState } from './StageState';

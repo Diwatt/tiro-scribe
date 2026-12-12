@@ -104,8 +104,7 @@ describe('EncounterScreenState', () => {
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
             const summary = new EncounterSummary({
                 encounterId: ENCOUNTER_UUID,
-                themes: ['sommeil'],
-                facts: [],
+                text: 'Le patient dort mal.',
                 isComplete: true,
             });
             encounterRepositoryMock.findEncounterSummary.mockResolvedValueOnce(summary);

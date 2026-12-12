@@ -80,12 +80,9 @@ const makeSummary = (): Record<string, unknown> => ({
     isSummarized: () => true,
     getModelName: () => 'gemma-4-e2b',
     getModelVersion: () => '8da4w',
-    getPromptVersion: () => '2',
+    getPromptVersion: () => '5',
     getBlocks: () => [null, null, null],
-    getThemes: () => ['sommeil', 'famille'],
-    getFacts: () => [
-        { text: 'Dort mal depuis un mois', turnId: 'turn-b', startTime: 1_200, endTime: 3_400, speakerLabel: 'patient' },
-    ],
+    getText: () => 'Dort mal depuis un mois.\n\nCraint l\'abandon.',
 });
 
 const REFERENCE = 'asr-whisper-large-v3-turbo-int8';
@@ -194,7 +191,7 @@ describe(EncounterExport, () => {
         expect(entries[0].summary).toBeNull();
     });
 
-    it('writes the persisted summary with its resolved facts', async () => {
+    it('writes the persisted summary with its text', async () => {
         const exporter = makeExporter({}, {}, null, makeSummary());
 
         await exporter.exportFor([makeEncounter('encounter-1')]);
@@ -204,18 +201,9 @@ describe(EncounterExport, () => {
             isComplete: true,
             modelName: 'gemma-4-e2b',
             modelVersion: '8da4w',
-            promptVersion: '2',
+            promptVersion: '5',
             nbBlocks: 3,
-            themes: ['sommeil', 'famille'],
-            facts: [
-                {
-                    text: 'Dort mal depuis un mois',
-                    turnId: 'turn-b',
-                    startTime: 1_200,
-                    endTime: 3_400,
-                    speakerLabel: 'patient',
-                },
-            ],
+            text: 'Dort mal depuis un mois.\n\nCraint l\'abandon.',
         });
     });
 

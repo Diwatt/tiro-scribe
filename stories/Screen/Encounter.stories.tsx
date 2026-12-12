@@ -6,7 +6,7 @@ import { EncounterSample } from '../../src/Screen/Encounter/EncounterSample';
 import { RecordingStage } from '../../src/Screen/Encounter/RecordingStage';
 import { EncounterSavedScreen } from '../../src/Screen/Encounter/EncounterSavedScreen';
 import { EncountersHomeScreen } from '../../src/Screen/Encounter/EncountersHomeScreen';
-import { EncounterTab, EncounterSummaryDisplay, type EncounterVoice, SummaryFactLine } from '../../src/Screen/Display';
+import { EncounterTab, EncounterSummaryDisplay, type EncounterVoice } from '../../src/Screen/Display';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
 const meta: Meta<typeof EncountersHomeScreen> = {
@@ -46,16 +46,12 @@ interface ScreenStoryProps {
 }
 
 const SUMMARY = new EncounterSummaryDisplay(
-    ['Sleep', 'Work anxiety'],
-    [
-        new SummaryFactLine('turn-1', 'The patient has slept badly for three weeks.', '02:14', 'Patient'),
-        new SummaryFactLine('turn-2', 'The workload has grown heavier.', '05:40', 'Patient'),
-    ],
+    ['The patient has slept badly for three weeks.', 'The workload has grown heavier and sleep followed.'],
     true,
     2,
 );
 
-const IN_PROGRESS_SUMMARY = new EncounterSummaryDisplay(['Sleep'], [], false, 1);
+const IN_PROGRESS_SUMMARY = new EncounterSummaryDisplay(['The patient has slept badly.'], false, 1);
 
 function ScreenStory({ initialTab, voice, summary = null }: ScreenStoryProps): React.JSX.Element {
     const [tab, setTab] = useState(initialTab);

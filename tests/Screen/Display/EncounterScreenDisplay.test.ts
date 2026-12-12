@@ -2,7 +2,7 @@ import { Speaker } from '@/Components/Kit';
 import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { Encounter, EncounterSummary, RecoveryStatus, SpeechTurn, SummaryBlock, SummaryFact } from '@/Entity';
+import { Encounter, EncounterSummary, RecoveryStatus, SpeechTurn, SummaryBlock } from '@/Entity';
 import dayjs from 'dayjs';
 
 const localization = new Localization();
@@ -173,29 +173,21 @@ describe('EncounterScreenDisplay', () => {
         expect(voice.durationMinutes).toBe(52);
     });
 
-    it('maps the clinical summary themes, facts and completion state', () => {
+    it('maps the clinical summary paragraphs and completion state', () => {
         const summary = new EncounterSummary({
-            themes: ['sommeil'],
-            facts: [new SummaryFact('Le patient dort mal.', 'turn-120000', 120_000, 123_000, 'patient')],
+            text: 'Le patient dort mal.\n\nIl craint l\'abandon.',
             blocks: [],
             isComplete: true,
         });
         const displaySummary = display.getSummaryOf(summary);
 
-        expect(displaySummary?.themes).toEqual(['sommeil']);
+        expect(displaySummary?.paragraphs).toEqual(['Le patient dort mal.', 'Il craint l\'abandon.']);
         expect(displaySummary?.isComplete).toBe(true);
-        expect(displaySummary?.facts).toHaveLength(1);
-        expect(displaySummary?.facts[0].turnId).toBe('turn-120000');
-        expect(displaySummary?.facts[0].time).toBe('02:00');
-        expect(displaySummary?.facts[0].speakerLabel).toBe(localized((translation) => translation.encounter.patient()));
     });
 
     it('reports an incomplete summary with its map block count', () => {
         const summary = new EncounterSummary({
-            blocks: [
-                new SummaryBlock(0, 0, 60_000, ['sommeil'], []),
-                new SummaryBlock(1, 60_000, 120_000, ['travail'], []),
-            ],
+            blocks: [new SummaryBlock(0, 0, 60_000, 'premier'), new SummaryBlock(1, 60_000, 120_000, 'second')],
             isComplete: false,
         });
         const displaySummary = display.getSummaryOf(summary);
