@@ -48,12 +48,9 @@ describe(EncounterSummaryPlanner, () => {
         expect(blocks.every((block) => block.turns.length > 0)).toBe(true);
     });
 
-    it('resolves a citation by its 1-based block position', () => {
+    it('covers every turn across the blocks in reading order', () => {
         const blocks = planner.plan([turnOf(0, 0, 1_000), turnOf(1, 1_000, 2_000)]);
 
-        expect(blocks[0].getTurnAt(1)?.id).toBe('turn-0');
-        expect(blocks[0].getTurnAt(2)?.id).toBe('turn-1');
-        expect(blocks[0].getTurnAt(0)).toBeNull();
-        expect(blocks[0].getTurnAt(3)).toBeNull();
+        expect(blocks.flatMap((block) => block.turns.map((turn) => turn.id))).toEqual(['turn-0', 'turn-1']);
     });
 });

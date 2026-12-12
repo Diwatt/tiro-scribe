@@ -42,7 +42,6 @@ export { MeasuredSpeechEvidence } from './MeasuredSpeechEvidence';
 export { SpeechTurn } from './SpeechTurn';
 export { StepKey } from './StepKey';
 export { SummaryBlock } from './SummaryBlock';
-export { SummaryFact } from './SummaryFact';
 export {
     AsrSegment,
     DownloadQueue,

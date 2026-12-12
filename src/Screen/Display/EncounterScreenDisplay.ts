@@ -13,7 +13,7 @@ import { EncounterSummaryDisplay } from './EncounterSummaryDisplay';
 import { EncounterVoice } from './EncounterVoice';
 import { HabitStatus } from './HabitStatus';
 import { SpeakerTalkTimeline } from './SpeakerTalkTimeline';
-import { SummaryFactLine } from './SummaryFactLine';
+
 import { TranscriptLine } from './TranscriptLine';
 import { TurnTiming } from './TurnTiming';
 import { VoiceTrack } from './VoiceTrack';
@@ -117,22 +117,18 @@ export class EncounterScreenDisplay {
     }
 
     /** The clinical summary as the fiche displays it, null before the first
-     * block: the themes, the facts with their turn cue, and the map progress. */
+     * block: its paragraphs and the map progress. */
     public getSummaryOf(summary: EncounterSummary | null): EncounterSummaryDisplay | null {
         if (summary === null) {
             return null;
         }
-        const facts = summary.getFacts().map(
-            (fact) =>
-                new SummaryFactLine(
-                    fact.turnId,
-                    fact.text,
-                    this.formatTurnTime(fact.startTime),
-                    this.getSpeakerLabelOf(this.toSpeaker(fact.speakerLabel)),
-                ),
-        );
+        const paragraphs = summary
+            .getText()
+            .split(/\n\n+/)
+            .map((paragraph) => paragraph.trim())
+            .filter((paragraph) => paragraph !== '');
 
-        return new EncounterSummaryDisplay(summary.getThemes(), facts, summary.isComplete, summary.getBlocks().length);
+        return new EncounterSummaryDisplay(paragraphs, summary.isComplete, summary.getBlocks().length);
     }
 
     /** The neutral interruption notice of the fiche, null when the capture
