@@ -30,6 +30,7 @@ Stateless, registered in the Container, in call order.
 |---|---|
 | `TrackStatementReader` | Rebuilds the persisted native tracks of an encounter (tranche A2): groups the stored statements by engine and shifts the engine clock onto the session timeline. |
 | `TranscriptCollator` | The pass: sorts the turns, collates every track into every turn, returns the `CollatedTranscript`. |
+| `TranscriptWitness` | The surgical J3.2 witness: reads a `CollatedTranscript` and reports native speech the reference missed and turns a confident engine reads very differently — it never rewrites the text. |
 | `WordBreaker` | Splits a text into comparable words (case lowered, diacritics stripped) and remembers the track word behind each one. |
 | `WordAligner` | Aligns one track's words against one reference turn (Needleman-Wunsch); equal words pair, different words never do. |
 | `CollationDeltaFormatter` | Renders the bounded text the arbitration prompt appends: one header, one line per divergent turn, five variant readings max. |
