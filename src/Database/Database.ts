@@ -24,6 +24,11 @@ export class Database {
 
     private static instance: Database | null = null;
     private static databaseKey: string | null = null;
+    /** The in-flight boot, shared by every concurrent caller: two unlocks or a
+     * foreground resume racing the first one must never open a second ORM on
+     * the same database (two migrations on one connection interleave their
+     * transactions, and the loser leaks its connection). */
+    private static initialization: Promise<Database> | null = null;
     /** The root em, set before the migrations run: the write queue forks it
      * while the singleton itself is still being built. */
     private static rootEm: SqlEntityManager | null = null;
@@ -44,31 +49,13 @@ export class Database {
         if (Database.instance != null) {
             return Database.instance;
         }
-
-        const appConfig = Container.get(AppConfig);
-        const dialect =
-            options.dialect ??
-            new ExpoDialect({ database: await SqlCipherConnection.open(appConfig.databaseName, options.dbKey) });
-
-        const orm = await MikroORM.init({
-            driver: SqliteDriver,
-            entities: options.entities,
-            dbName: appConfig.databaseName,
-            driverOptions: dialect,
-            // app-wide singleton EM (no request scoping in a local-first mobile app)
-            allowGlobalContext: true,
+        Database.initialization ??= Database.open(options).catch((error: unknown) => {
+            // a failed boot never poisons the next attempt
+            Database.initialization = null;
+            throw error;
         });
-        Database.rootEm = orm.em;
-        // The versioned migrations (purges, backfills) run before the additive
-        // sync: an update that would collide with the stored rows must never see them.
-        await new SchemaMigrator(Container.get(DatabaseWriteQueue), SchemaMigrationChain.boot, Container.get(AppLogger)).run();
-        // safe: true keeps the schema sync additive — without it MikroORM drops tables
-        // it does not know (probe_survival, future raw tables) on every boot.
-        await orm.schema.update({ safe: true });
 
-        Database.instance = new Database(orm);
-        Database.databaseKey = options.dbKey;
-        return Database.instance;
+        return Database.initialization;
     }
 
     /** The RAM-held SQLCipher key: needed once more at onboarding finalize to write the keyfile. */
@@ -118,6 +105,7 @@ export class Database {
         await deleteDatabaseAsync(appConfig.databaseName);
         await SqlCipherConnection.deleteDatabaseFiles(appConfig.databaseName);
         Database.instance = null;
+        Database.initialization = null;
         Database.databaseKey = null;
     }
 
@@ -126,7 +114,42 @@ export class Database {
             await Database.instance.orm.close(true);
             Database.instance = null;
         }
+        Database.initialization = null;
         Database.databaseKey = null;
         Database.rootEm = null;
+    }
+
+    /** Opens the ORM, runs the versioned migrations then the additive sync —
+     * once per process, behind the single-flight initialize(). */
+    private static async open(options: {
+        dialect?: Dialect;
+        entities: Options['entities'];
+        dbKey: string;
+    }): Promise<Database> {
+        const appConfig = Container.get(AppConfig);
+        const dialect =
+            options.dialect ??
+            new ExpoDialect({ database: await SqlCipherConnection.open(appConfig.databaseName, options.dbKey) });
+
+        const orm = await MikroORM.init({
+            driver: SqliteDriver,
+            entities: options.entities,
+            dbName: appConfig.databaseName,
+            driverOptions: dialect,
+            // app-wide singleton EM (no request scoping in a local-first mobile app)
+            allowGlobalContext: true,
+        });
+        Database.rootEm = orm.em;
+        // The versioned migrations (purges, backfills) run before the additive
+        // sync: an update that would collide with the stored rows must never see them.
+        await new SchemaMigrator(Container.get(DatabaseWriteQueue), SchemaMigrationChain.boot, Container.get(AppLogger)).run();
+        // safe: true keeps the schema sync additive — without it MikroORM drops tables
+        // it does not know (probe_survival, future raw tables) on every boot.
+        await orm.schema.update({ safe: true });
+
+        Database.instance = new Database(orm);
+        Database.databaseKey = options.dbKey;
+
+        return Database.instance;
     }
 }
