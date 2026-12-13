@@ -2,10 +2,18 @@ import { File, Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
-import { CollationDeltaFormatter, EncounterCollator, TurnAgreement } from '@/Pipeline';
+import type { CollatedTranscript } from '@/Pipeline';
+import {
+    CollationDeltaFormatter,
+    EncounterCollator,
+    TranscriptWitness,
+    TurnAgreement,
+    WitnessReport,
+    WitnessSignalKind,
+} from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
+import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { EncounterExportResult } from './Value/EncounterExportResult';
 
 /**
@@ -20,6 +28,7 @@ export class EncounterExport {
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly speechTrackStatementRepository: SpeechTrackStatementRepository,
         private readonly encounterCollator: EncounterCollator,
+        private readonly transcriptWitness: TranscriptWitness,
         private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
     ) {}
@@ -43,6 +52,7 @@ export class EncounterExport {
         const encounterId = encounter.getUuid();
         const phrases = await this.spokenPhraseRepository.findByEncounter(encounterId);
         const statements = await this.speechTrackStatementRepository.findByEncounter(encounterId);
+        const collated = await this.encounterCollator.collate(encounter);
 
         return {
             encounter: {
@@ -66,7 +76,8 @@ export class EncounterExport {
                 text: statement.getText(),
                 nbWords: statement.getWords().length,
             })),
-            collation: await this.buildCollation(encounter),
+            collation: collated === null ? null : this.serializeCollation(collated),
+            witness: this.buildWitness(collated),
             summary: await this.buildSummary(encounter),
         };
     }
@@ -91,12 +102,7 @@ export class EncounterExport {
 
     /** The collation section: the attributed reference turns enriched with every
      * native track, and the bounded delta the arbitration prompt appends. */
-    private async buildCollation(encounter: Encounter) {
-        const collated = await this.encounterCollator.collate(encounter);
-        if (collated === null) {
-            return null;
-        }
-
+    private serializeCollation(collated: CollatedTranscript) {
         return {
             referenceSourceId: collated.referenceSourceId,
             locale: collated.locale,
@@ -129,8 +135,32 @@ export class EncounterExport {
         };
     }
 
+    /** The surgical witness section: the doubts a confident native engine raises
+     * over the reference, counted and dated. No native track reads as the empty
+     * block, never a missing key. */
+    private buildWitness(collated: CollatedTranscript | null) {
+        const report = collated === null ? new WitnessReport([]) : this.transcriptWitness.getWitnessOf(collated);
+
+        return {
+            hasSignals: report.hasSignals(),
+            nbMissedSpeech: report.getMissedSpeech().length,
+            nbUncertainTurns: report.signals.filter((signal) => signal.kind === WitnessSignalKind.UncertainTurn).length,
+            signals: report.signals.map((signal) => ({
+                kind: signal.kind,
+                reason: signal.reason,
+                startTime: signal.startMs,
+                endTime: signal.endMs,
+                turnId: signal.turnId,
+                sourceId: signal.sourceId,
+                divergence: signal.divergence,
+                confidence: signal.confidence,
+            })),
+        };
+    }
+
     private getFilePath(encounters: readonly Encounter[]): string {
-        const suffix = encounters.length === 1 ? encounters[0].getUuid() : `${encounters.length}-encounters-${Date.now()}`;
+        const suffix =
+            encounters.length === 1 ? encounters[0].getUuid() : `${encounters.length}-encounters-${Date.now()}`;
 
         return `${Paths.document.uri.replace('file://', '')}exports/encounter-export-${suffix}.json`;
     }
@@ -149,6 +179,7 @@ Container.register(
             Container.get(SpokenPhraseRepository),
             Container.get(SpeechTrackStatementRepository),
             Container.get(EncounterCollator),
+            Container.get(TranscriptWitness),
             Container.get(EncounterRepository),
             Container.get(AppLogger),
         ),
