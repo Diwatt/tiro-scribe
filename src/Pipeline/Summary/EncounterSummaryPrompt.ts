@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
-import type { SummaryBlock } from '@/Entity/SummaryBlock';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import type { SummaryBlock } from '@/Entity/SummaryBlock';
 import type { SummaryBlockPlan } from './Value/SummaryBlockPlan';
 
 /**
@@ -10,7 +10,7 @@ import type { SummaryBlockPlan } from './Value/SummaryBlockPlan';
  * summaries.
  */
 export class EncounterSummaryPrompt {
-    public static readonly VERSION = '5';
+    public static readonly VERSION = '6';
     /** Prompt vocabulary, not UI copy: the names stay English whatever the app
      * locale. An unknown tag falls back to the transcript's own language. */
     public static readonly LANGUAGE_NAMES: Readonly<Record<string, string>> = {
@@ -21,18 +21,19 @@ export class EncounterSummaryPrompt {
         it: 'Italian',
     };
     public static readonly MAP_INSTRUCTION =
-        'Summarize this therapy session excerpt in {language}. Focus on what the patient discussed, felt, or '
-        + 'experienced. Ignore greetings and small talk. Plain text only, no bullet points, no title, no commentary.';
+        'Summarize this therapy session excerpt in {language}. Focus on what the patient discussed, felt, or ' +
+        'experienced. Stick strictly to the transcript. Ignore greetings and small talk. Plain text only, no ' +
+        'bullet points, no title, no commentary.';
     public static readonly REDUCE_INSTRUCTION =
-        'Merge these sequential summaries of one therapy session into one concise, cohesive summary '
-        + '(1 to 2 short paragraphs) in {language}. Do not add facts, advice, or diagnosis. Plain text only.';
+        'Merge these sequential summaries of one therapy session into one concise, cohesive summary ' +
+        '(1 to 2 short paragraphs) in {language}. Do not add facts, advice, or diagnosis. Plain text only.';
     public static readonly SPEAKER_HEADER = 'Speakers: T = therapist, P = patient.';
 
     public formatBlockUser(plan: SummaryBlockPlan): string {
         const lines = [EncounterSummaryPrompt.SPEAKER_HEADER, '', 'Transcript:'];
-        plan.turns.forEach((turn) => {
+        for (const turn of plan.turns) {
             lines.push(`${EncounterSummaryPrompt.getSpeakerOf(turn)}: ${turn.text}`);
-        });
+        }
 
         return lines.join('\n');
     }
