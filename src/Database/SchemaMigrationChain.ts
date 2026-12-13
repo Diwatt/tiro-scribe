@@ -1,3 +1,4 @@
+import { EncounterSummariesFreeText } from './EncounterSummariesFreeText';
 import { PrePipelineQueueItemsPurge } from './PrePipelineQueueItemsPurge';
 import type { SchemaMigration } from './SchemaMigration';
 
@@ -7,5 +8,8 @@ import type { SchemaMigration } from './SchemaMigration';
  * migration is never applied in one and left out of the other.
  */
 export class SchemaMigrationChain {
-    public static readonly boot: readonly SchemaMigration[] = [new PrePipelineQueueItemsPurge()];
+    public static readonly boot: readonly SchemaMigration[] = [
+        new PrePipelineQueueItemsPurge(),
+        new EncounterSummariesFreeText(),
+    ];
 }

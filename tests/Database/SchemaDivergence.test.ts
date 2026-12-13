@@ -7,11 +7,12 @@
  * fails until a versioned migration closes the gap.
  */
 
-import { PrePipelineQueueItemsPurge } from '@/Database/PrePipelineQueueItemsPurge';
 import { SchemaMigrator } from '@/Database/SchemaMigrator';
 import { SchemaMigrationChain } from '@/Database/SchemaMigrationChain';
 import { ENTITY_CLASSES } from '@/Entity';
 import { createLegacySchemaOrm, createSqlJsOrm, makeLogger, migrationQueueOf } from '../helpers/PrePipelineLegacySchema';
+
+const LATEST_VERSION = SchemaMigrationChain.boot[SchemaMigrationChain.boot.length - 1].version;
 
 describe('schema divergence guard', () => {
     it('converges on the entity schema from an empty database', async () => {
@@ -21,7 +22,7 @@ describe('schema divergence guard', () => {
         await new SchemaMigrator(migrationQueueOf(orm), SchemaMigrationChain.boot, logger).run();
         await orm.schema.update({ safe: true });
 
-        expect((await orm.em.execute('pragma user_version'))[0].user_version).toBe(PrePipelineQueueItemsPurge.VERSION);
+        expect((await orm.em.execute('pragma user_version'))[0].user_version).toBe(LATEST_VERSION);
         expect(await orm.schema.getUpdateSchemaSQL()).toBe('');
         await orm.close(true);
     });
