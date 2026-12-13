@@ -12,10 +12,11 @@ import { CursorUnit } from '@/Entity/CursorUnit';
 import { QueueItem } from '@/Entity/QueueItem';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { StepKey } from '@/Entity/StepKey';
-import { PrePipelineQueueItemsPurge } from '@/Database/PrePipelineQueueItemsPurge';
 import { SchemaMigrator } from '@/Database/SchemaMigrator';
 import { SchemaMigrationChain } from '@/Database/SchemaMigrationChain';
 import { createLegacySchemaOrm, makeLogger, migrationQueueOf } from '../helpers/PrePipelineLegacySchema';
+
+const LATEST_VERSION = SchemaMigrationChain.boot[SchemaMigrationChain.boot.length - 1].version;
 
 describe('PrePipelineQueueItemsMigration', () => {
     it('purges the pre-pipeline queue items, updates additively and keeps the legitimate rows', async () => {
@@ -24,7 +25,7 @@ describe('PrePipelineQueueItemsMigration', () => {
 
         await new SchemaMigrator(migrationQueueOf(orm), SchemaMigrationChain.boot, logger).run();
 
-        expect((await orm.em.execute('pragma user_version'))[0].user_version).toBe(PrePipelineQueueItemsPurge.VERSION);
+        expect((await orm.em.execute('pragma user_version'))[0].user_version).toBe(LATEST_VERSION);
 
         const updateSql = (await orm.schema.getUpdateSchemaSQL()).toLowerCase();
         // Additive only: SQLite cannot rebuild a populated table safely — any
@@ -101,13 +102,14 @@ describe('PrePipelineQueueItemsMigration', () => {
         await migrator.run();
         await orm.schema.update();
         const versionAfterFirstBoot = (await orm.em.execute('pragma user_version'))[0].user_version;
+        const infoCallsAfterFirstBoot = (logger.info as jest.Mock).mock.calls.length;
 
         await migrator.run();
 
-        expect(versionAfterFirstBoot).toBe(PrePipelineQueueItemsPurge.VERSION);
-        expect((await orm.em.execute('pragma user_version'))[0].user_version).toBe(PrePipelineQueueItemsPurge.VERSION);
+        expect(versionAfterFirstBoot).toBe(LATEST_VERSION);
+        expect((await orm.em.execute('pragma user_version'))[0].user_version).toBe(LATEST_VERSION);
         expect(await orm.em.execute(`select * from queue_items`)).toHaveLength(0);
-        expect(logger.info).toHaveBeenCalledTimes(1); // the purge logged once, the replay stayed silent
+        expect((logger.info as jest.Mock).mock.calls.length).toBe(infoCallsAfterFirstBoot); // the replay stayed silent
         await orm.close(true);
     });
 });
