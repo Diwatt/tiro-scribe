@@ -3,6 +3,7 @@ import { Encounter } from '@/Entity/Encounter';
 import { EncounterSummary } from '@/Entity/EncounterSummary';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { SummaryBlock } from '@/Entity/SummaryBlock';
+import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { LlmRunner } from '@/InferenceModel';
 import type { ModelConfigResolver } from '@/InferenceModel';
@@ -107,6 +108,18 @@ const makeStep = (
 
 describe(EncounterSummaryStep, () => {
     const VALID_REPLY = 'Le patient a parlé de son sommeil et de sa peur de l\'abandon.';
+
+    it('is enabled when the therapist prepares the summary', () => {
+        const therapist = new Therapist({ isSummaryPrepared: true });
+
+        expect(makeStep(new FakeRepository(), makeResolver(true)).isEnabledFor(therapist)).toBe(true);
+    });
+
+    it('is disabled when the therapist asks for it on demand', () => {
+        const therapist = new Therapist({ isSummaryPrepared: false });
+
+        expect(makeStep(new FakeRepository(), makeResolver(true)).isEnabledFor(therapist)).toBe(false);
+    });
 
     it('reads no cursor without a summary', async () => {
         expect(await makeStep(new FakeRepository(), makeResolver(true)).getPersistedCursorOf(makeEncounter())).toBe(0);

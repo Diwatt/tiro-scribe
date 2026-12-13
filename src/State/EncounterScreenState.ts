@@ -1,6 +1,11 @@
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { CursorUnit } from '@/Entity/CursorUnit';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { QueueItem } from '@/Entity/QueueItem';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { StepKey } from '@/Entity/StepKey';
 import { EncounterNotFoundException } from '@/Exception';
 import { EncounterProcessingStatus, PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -40,6 +45,42 @@ export class EncounterScreenState {
     public dispose(): void {
         this.stopRefreshing?.();
         this.stopRefreshing = null;
+    }
+
+    /** On-demand summary: the missing item is created with the Now pace, a
+     * stuck one (failed retries, stale mode) goes back to pending with the
+     * Now pace; the loop wakes and the fiche refreshes when the pass
+     * finishes. Completed summaries are never touched. */
+    public async requestSummaryNow(uuid: string): Promise<void> {
+        try {
+            const existing = await this.queueItemRepository.findByEncounterAndStep(uuid, StepKey.EncounterSummary);
+            if (existing == null) {
+                const encounter = await this.encounterRepository.findOne({ uuid });
+                if (encounter == null) {
+                    throw new EncounterNotFoundException(uuid);
+                }
+                const item = QueueItem.createForStep(
+                    uuid,
+                    encounter.getEncryptedAudioPaths()[0] ?? '',
+                    StepKey.EncounterSummary,
+                    CursorUnit.BlockIndex,
+                    ExecutionMode.Now,
+                );
+                await this.queueItemRepository.persist(item);
+            } else if (existing.getStatus() !== QueueItemStatus.Completed) {
+                existing.setExecutionMode(ExecutionMode.Now);
+                existing.setStatus(QueueItemStatus.Pending);
+                existing.setNbRetries(0);
+                existing.setErrorMessage('');
+                await this.queueItemRepository.persist(existing);
+            }
+            this.pipelineLifecycle.requestProcessing();
+            await this.refresh(uuid, false);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.snapshot$.error.set(message);
+            this.logger.error('[EncounterScreenState] summary demand failed', { uuid, message });
+        }
     }
 
     /** While the fiche is open, a finished pass rereads the queue (and the

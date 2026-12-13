@@ -59,6 +59,7 @@ function EncounterRoute(): React.JSX.Element {
             timeline={display.getSpeakerTimelineOf(snapshot.speechTurns, snapshot.encounter?.getTotalDuration() ?? 0)}
             voice={display.getNeutralVoiceOf(snapshot.encounter?.getTotalDuration() ?? 0)}
             summary={display.getSummaryOf(snapshot.summary)}
+            onGenerateSummary={id === undefined ? undefined : () => void state.requestSummaryNow(id)}
             recoveryNotice={
                 snapshot.encounter === null ? null : display.getRecoveryNoticeOf(snapshot.encounter.getRecoveryStatus())
             }

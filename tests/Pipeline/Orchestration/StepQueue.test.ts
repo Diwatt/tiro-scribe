@@ -19,6 +19,7 @@ import { StepGraph } from '@/Pipeline/Orchestration/StepGraph';
 import { ProcessingProfile } from '@/Pipeline/Orchestration/Value/ProcessingProfile';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { FakeStep } from '../Step/StepTestHarness';
@@ -26,11 +27,13 @@ import { FakeStep } from '../Step/StepTestHarness';
 describe('StepQueue', () => {
     let orm: InstanceType<typeof MikroORM>;
     let encounter: Encounter;
+    let therapist: Therapist;
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
+    let therapistRepository: TherapistRepository;
 
     const makeQueue = (steps: readonly FakeStep[], profile: ProcessingProfile = ProcessingProfile.default()): StepQueue =>
-        new StepQueue(new StepGraph(steps), queueItemRepository, encounterRepository, profile);
+        new StepQueue(new StepGraph(steps), queueItemRepository, encounterRepository, therapistRepository, profile);
 
     const scheduledSteps = (): FakeStep[] => [
         new FakeStep(StepKey.Vad, [], CursorUnit.Ms),
@@ -50,7 +53,7 @@ describe('StepQueue', () => {
     beforeEach(async () => {
         orm = await createTestOrm(ENTITY_CLASSES);
         const em = orm.em;
-        const therapist = new Therapist({});
+        therapist = new Therapist({});
         await em.persist(therapist);
         encounter = new Encounter({ encryptedAudioPaths: ['/audio/session.dat'], therapistId: therapist.uuid });
         await em.persist(encounter);
@@ -58,6 +61,7 @@ describe('StepQueue', () => {
 
         queueItemRepository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
+        therapistRepository = em.getRepository(Therapist) as unknown as TherapistRepository;
     });
 
     afterEach(async () => {
@@ -94,6 +98,37 @@ describe('StepQueue', () => {
         expect(vad.getExecutionMode()).toBe(ExecutionMode.OnCharge);
         expect(plan.getExecutionMode()).toBe(ExecutionMode.OnCharge);
         expect(asr.getExecutionMode()).toBe(ExecutionMode.OnCharge);
+    });
+
+    it('writes OnCharge items when the timing prefers charging', async () => {
+        therapist.setProcessingTiming('charging');
+        await orm.em.flush();
+
+        await makeQueue(scheduledSteps()).ensureQueueForEncounter(encounter);
+
+        for (const step of [StepKey.Vad, StepKey.Segmenting, StepKey.Asr]) {
+            expect((await itemOf(step)).getExecutionMode()).toBe(ExecutionMode.OnCharge);
+        }
+    });
+
+    it('skips the summary item when the summary is not prepared, and recreates it once re-enabled', async () => {
+        const summaryStep = new FakeStep(StepKey.EncounterSummary, [StepKey.Asr], CursorUnit.BlockIndex);
+        summaryStep.isEnabledForTherapist = (current) => current.getIsSummaryPrepared();
+        const steps = [...scheduledSteps(), summaryStep];
+        therapist.setSummaryPrepared(false);
+        await orm.em.flush();
+
+        await makeQueue(steps).ensureQueueForEncounter(encounter);
+
+        expect(await queueItemRepository.findByEncounterAndStep(encounter.getUuid(), StepKey.EncounterSummary)).toBeNull();
+        expect(await itemOf(StepKey.Asr)).toBeDefined();
+
+        therapist.setSummaryPrepared(true);
+        await orm.em.flush();
+
+        await makeQueue(steps).ensureQueueForEncounter(encounter);
+
+        expect((await itemOf(StepKey.EncounterSummary)).getStatus()).toBe(QueueItemStatus.Pending);
     });
 
     it('is idempotent: a second pass neither duplicates nor overwrites live state', async () => {

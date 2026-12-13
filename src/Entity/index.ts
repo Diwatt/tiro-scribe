@@ -42,6 +42,7 @@ export { MeasuredSpeechEvidence } from './MeasuredSpeechEvidence';
 export { SpeechTurn } from './SpeechTurn';
 export { StepKey } from './StepKey';
 export { SummaryBlock } from './SummaryBlock';
+export { TranscriptionTiming } from './TranscriptionTiming';
 export {
     AsrSegment,
     DownloadQueue,

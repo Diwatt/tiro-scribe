@@ -939,6 +939,8 @@ type RootTranslation = {
         tabSummary: string;
         /** The clinical summary is not available yet. */
         summaryEmpty: string;
+        /** Generate the summary now */
+        summaryGenerate: string;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: RequiredParams<'count'>;
         /** 1 measure out of habit */
@@ -1997,6 +1999,8 @@ export type TranslationFunctions = {
         tabSummary: () => LocalizedString;
         /** The clinical summary is not available yet. */
         summaryEmpty: () => LocalizedString;
+        /** Generate the summary now */
+        summaryGenerate: () => LocalizedString;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: (arg: { count: unknown }) => LocalizedString;
         /** 1 measure out of habit */

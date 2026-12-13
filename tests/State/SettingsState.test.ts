@@ -8,8 +8,12 @@ jest.mock('@/Core/Container', () => ({
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
 import { Therapist } from '@/Entity';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { StepKey } from '@/Entity/StepKey';
+import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
 import { Localization } from '@/Localization';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
+import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { SettingsDisplay } from '@/Screen/Display/SettingsDisplay';
 import type { DatabaseKeyfileStore } from '@/Security';
 import { StorageFootprint } from '@/Service/StorageFootprint';
@@ -35,8 +39,13 @@ const makeState = (sources: Sources = {}) => {
     const logger = makeLogger();
     const appRouter = { push: jest.fn() } as unknown as AppRouter;
     const storageFootprint = sources.storageFootprint ?? new StorageFootprint(1_000_000, 2_000_000, 3_000_000);
+    const queueItemRepository = {
+        find: jest.fn().mockResolvedValue([]),
+        persistMany: jest.fn(),
+        delete: jest.fn(),
+    } as unknown as QueueItemRepository;
     const state = new SettingsState(
-        { findCurrent: jest.fn().mockResolvedValue(sources.therapist) } as unknown as TherapistRepository,
+        { findCurrent: jest.fn().mockResolvedValue(sources.therapist), persist: jest.fn() } as unknown as TherapistRepository,
         {
             exists: jest.fn().mockResolvedValue(sources.hasKeyfile ?? true),
             read: jest.fn().mockResolvedValue(sources.keyfile ?? KEYFILE_WITHOUT_BIOMETRY),
@@ -49,10 +58,11 @@ const makeState = (sources: Sources = {}) => {
         } as unknown as StorageFootprintReader,
         display,
         appRouter,
+        queueItemRepository,
         logger,
     );
 
-    return { state, appRouter, logger };
+    return { state, appRouter, logger, queueItemRepository };
 };
 
 describe('SettingsState.load', () => {
@@ -168,5 +178,70 @@ describe('SettingsState.registerAboutTap', () => {
 
         expect(appRouter.push).toHaveBeenCalledTimes(2);
         expect(appRouter.push).toHaveBeenCalledWith(SettingsState.DEV_CONSOLE_PATH);
+    });
+});
+
+describe('SettingsState.processing', () => {
+    it('loads the processing preferences from the therapist row', async () => {
+        const therapist = new Therapist({
+            processingTiming: TranscriptionTiming.Charging,
+            isSummaryPrepared: false,
+            isNotifyWhenReady: true,
+        });
+        const { state } = makeState({ therapist });
+
+        await state.load();
+
+        expect(state.processingTiming.get()).toBe(TranscriptionTiming.Charging);
+        expect(state.isSummaryPrepared.get()).toBe(false);
+        expect(state.isNotifyWhenReady.get()).toBe(true);
+    });
+
+    it('falls back to asap on an unknown stored timing', async () => {
+        const therapist = new Therapist({ processingTiming: 'someday' });
+        const { state } = makeState({ therapist });
+
+        await state.load();
+
+        expect(state.processingTiming.get()).toBe(TranscriptionTiming.AsSoonAsPossible);
+    });
+
+    it('saves the timing and re-modes the waiting items', async () => {
+        const therapist = new Therapist({});
+        const pending = { getStep: (): StepKey => StepKey.Vad, setExecutionMode: jest.fn() };
+        const { state, queueItemRepository } = makeState({ therapist });
+        (queueItemRepository.find as jest.Mock).mockResolvedValue([pending]);
+
+        await state.saveTiming(TranscriptionTiming.ChargingAtNight);
+
+        expect(therapist.getProcessingTiming()).toBe(TranscriptionTiming.ChargingAtNight);
+        expect(state.processingTiming.get()).toBe(TranscriptionTiming.ChargingAtNight);
+        expect(pending.setExecutionMode).toHaveBeenCalledWith(ExecutionMode.OnCharge);
+        expect(queueItemRepository.persistMany).toHaveBeenCalled();
+    });
+
+    it('saves the summary preference and drops the pending summary items when turning off', async () => {
+        const therapist = new Therapist({});
+        const summaryItem = { getStep: (): StepKey => StepKey.EncounterSummary, setExecutionMode: jest.fn() };
+        const vadItem = { getStep: (): StepKey => StepKey.Vad, setExecutionMode: jest.fn() };
+        const { state, queueItemRepository } = makeState({ therapist });
+        (queueItemRepository.find as jest.Mock).mockResolvedValue([summaryItem, vadItem]);
+
+        await state.saveSummaryPrepared(false);
+
+        expect(therapist.getIsSummaryPrepared()).toBe(false);
+        expect(state.isSummaryPrepared.get()).toBe(false);
+        expect(queueItemRepository.delete).toHaveBeenCalledWith(summaryItem);
+        expect(queueItemRepository.delete).not.toHaveBeenCalledWith(vadItem);
+    });
+
+    it('saves the notify preference without scheduling anything', async () => {
+        const therapist = new Therapist({});
+        const { state } = makeState({ therapist });
+
+        await state.saveNotifyWhenReady(true);
+
+        expect(therapist.getIsNotifyWhenReady()).toBe(true);
+        expect(state.isNotifyWhenReady.get()).toBe(true);
     });
 });

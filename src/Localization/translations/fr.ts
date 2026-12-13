@@ -500,6 +500,7 @@ const fr: Translation = {
         tabVoice: 'Voix',
         tabSummary: 'Résumé',
         summaryEmpty: 'Le résumé clinique n\'est pas encore disponible.',
+        summaryGenerate: 'Générer le résumé maintenant',
         summaryInProgress: 'Résumé en cours — {count} blocs traités',
         outOfHabitOne: '1 mesure hors habitude',
         outOfHabitMany: '{count} mesures hors habitude',

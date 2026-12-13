@@ -4,16 +4,14 @@ import { StyleSheet, View } from 'react-native';
 import { GroupedList, LargeTitle, ListRow, NavigationBar, ScreenFrame, SectionLabel, SwitchRow, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
-import { TranscriptionTiming } from './TranscriptionTiming';
+import { TranscriptionTiming } from '@/Entity';
 
 interface Props {
     timing: TranscriptionTiming | null;
     isSummaryPrepared: boolean;
-    isNotifying: boolean;
     onBack?: () => void;
     onTimingChange?: (timing: TranscriptionTiming) => void;
     onSummaryChange?: (isOn: boolean) => void;
-    onNotifyChange?: (isOn: boolean) => void;
 }
 
 /** Processing settings: when to transcribe, what to do afterwards. */
@@ -53,12 +51,6 @@ export function ProcessingPageScreen(props: Props): React.JSX.Element {
                         detail={LL.processingPage.prepareDetail()}
                         isOn={props.isSummaryPrepared}
                         onChange={props.onSummaryChange}
-                    />
-                    <SwitchRow
-                        title={LL.processingPage.notify()}
-                        detail={LL.processingPage.notifyDetail()}
-                        isOn={props.isNotifying}
-                        onChange={props.onNotifyChange}
                     />
                 </GroupedList>
                 <Text style={STYLES.footnote}>{LL.processingPage.footnote()}</Text>
