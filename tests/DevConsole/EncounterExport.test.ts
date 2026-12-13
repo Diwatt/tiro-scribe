@@ -1,4 +1,7 @@
+import { SpeechStatement, SpeechWord } from 'on-device-speech';
 import { File } from 'expo-file-system';
+import { Container } from '@/Core/Container';
+import { SpeechTurn } from '@/Entity';
 import type { AppLogger } from '@/Core/AppLogger';
 import { EncounterExport } from '@/DevConsole/Export/EncounterExport';
 import type { Encounter } from '@/Entity/Encounter';
@@ -7,9 +10,12 @@ import type { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import {
     CollatedTranscript,
     CollatedTurn,
+    CollationRequest,
     Track,
     TrackMode,
     TrackSignal,
+    TranscriptCollator,
+    TranscriptWitness,
     TurnAgreement,
     VariantReading,
     WordVariant,
@@ -117,6 +123,7 @@ const makeExporter = (
         { findByEncounter: jest.fn(async (id: string) => phrases[id] ?? []) } as unknown as SpokenPhraseRepository,
         { findByEncounter: jest.fn(async (id: string) => statements[id] ?? []) } as unknown as SpeechTrackStatementRepository,
         { collate: jest.fn(async () => collated) } as unknown as EncounterCollator,
+        new TranscriptWitness(),
         { findEncounterSummary: jest.fn(async () => summary) } as unknown as EncounterRepository,
         { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
     );
@@ -188,6 +195,12 @@ describe(EncounterExport, () => {
         expect(entries[0].spokenPhrases).toEqual([]);
         expect(entries[0].speechTrackStatements).toEqual([]);
         expect(entries[0].collation).toBeNull();
+        expect(entries[0].witness).toEqual({
+            hasSignals: false,
+            nbMissedSpeech: 0,
+            nbUncertainTurns: 0,
+            signals: [],
+        });
         expect(entries[0].summary).toBeNull();
     });
 
@@ -227,5 +240,69 @@ describe(EncounterExport, () => {
             }),
         ]);
         expect(collation.deltaText as string).toContain(`collation reference=${REFERENCE}`);
+    });
+
+    it('writes the witness signals raised over the collated transcript', async () => {
+        const wordsOf = (text: string, startMs: number): SpeechWord[] =>
+            text.split(' ').map((word, index) => new SpeechWord(word, startMs + index * 300, startMs + index * 300 + 300, 1));
+        const collated = Container.get(TranscriptCollator).collate(
+            new CollationRequest(
+                [new SpeechTurn('t1', 0, 2_000, 'je dors tres mal la nuit', SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 0.9)],
+                REFERENCE,
+                [
+                    new Track('speech', TrackMode.Complete, [
+                        new SpeechStatement('le chat mange tout le jour', 0, 2_000, wordsOf('le chat mange tout le jour', 0)),
+                        new SpeechStatement('il parle de son travail', 5_000, 6_600, wordsOf('il parle de son travail', 5_000)),
+                    ]),
+                ],
+                'fr-FR',
+            ),
+        );
+        const exporter = makeExporter({}, {}, collated);
+
+        await exporter.exportFor([makeEncounter('encounter-1')]);
+
+        const entries = payloadOf(writtenFiles()[0]).encounters as Array<Record<string, unknown>>;
+        expect(entries[0].witness).toEqual({
+            hasSignals: true,
+            nbMissedSpeech: 1,
+            nbUncertainTurns: 1,
+            signals: [
+                {
+                    kind: 'missed-speech',
+                    reason: 'track-speech-without-reference',
+                    startTime: 5_000,
+                    endTime: 6_600,
+                    turnId: null,
+                    sourceId: 'speech',
+                    divergence: null,
+                    confidence: 1,
+                },
+                {
+                    kind: 'uncertain-turn',
+                    reason: 'strong-divergence',
+                    startTime: 0,
+                    endTime: 2_000,
+                    turnId: 't1',
+                    sourceId: 'speech',
+                    divergence: 1,
+                    confidence: 1,
+                },
+            ],
+        });
+    });
+
+    it('writes an empty witness block when no native track is present', async () => {
+        const exporter = makeExporter({}, {}, new CollatedTranscript([], REFERENCE, [], 'fr-FR'));
+
+        await exporter.exportFor([makeEncounter('encounter-1')]);
+
+        const entries = payloadOf(writtenFiles()[0]).encounters as Array<Record<string, unknown>>;
+        expect(entries[0].witness).toEqual({
+            hasSignals: false,
+            nbMissedSpeech: 0,
+            nbUncertainTurns: 0,
+            signals: [],
+        });
     });
 });
