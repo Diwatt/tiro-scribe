@@ -3,6 +3,10 @@ jest.mock('@legendapp/state', () => jest.requireActual('../../stubs/LegendAppSta
 jest.mock('@/Core/Container', () => ({
     Container: { get: jest.fn(), register: jest.fn() },
 }));
+jest.mock('react-native-device-info', () => ({
+    isBluetoothHeadphonesConnectedSync: jest.fn(),
+    isWiredHeadphonesConnectedSync: jest.fn(),
+}));
 
 import { CalibrationStatus } from '@/State/Onboarding/CalibrationStatus';
 import { VoiceState } from '@/State/Onboarding/VoiceState';
@@ -11,6 +15,8 @@ import { Localization } from '@/Localization';
 import type { SpeakerModelPreparer } from '@/State/Onboarding/SpeakerModelPreparer';
 import { AppConfig } from '@/Core/AppConfig';
 import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
+import { MicrophoneRouteKind } from '@/Service/MicrophoneRouteReader';
+import type { MicrophoneRouteReader } from '@/Service/MicrophoneRouteReader';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
 import { ReferenceDistance } from '@/InferenceModel/SpeakerRecognition/ReferenceDistance';
 import { Therapist } from '@/Entity';
@@ -39,6 +45,9 @@ const mockCalibrator = {
             : ({ getVector: () => [0.2, 0.8] } as unknown as Biocode),
     ),
 } as unknown as VoiceCalibrator;
+const mockMicrophoneRouteReader = {
+    read: jest.fn(() => MicrophoneRouteKind.BuiltIn),
+} as unknown as MicrophoneRouteReader;
 
 const makeTherapist = (): Therapist => new Therapist({ uuid: 'thera-1' });
 
@@ -55,6 +64,7 @@ describe('VoiceState recalibration', () => {
             mockSpeakerModelPreparer,
             mockAppConfig,
             mockCalibrator,
+            mockMicrophoneRouteReader,
         );
         voiceState.hasPermission.set(true);
     });
@@ -206,6 +216,33 @@ describe('VoiceState recalibration', () => {
             voiceState.isSpeakerModelDownloading.set(false);
             voiceState.isAwaitingFarCapture.set(true);
             expect(voiceState.isMicrophoneFlowActive()).toBe(false);
+        });
+    });
+
+    describe('microphone route hint', () => {
+        it('a Bluetooth route turns the hint on', () => {
+            (mockMicrophoneRouteReader.read as jest.Mock).mockReturnValue(MicrophoneRouteKind.Bluetooth);
+
+            voiceState.refreshMicrophoneRoute();
+
+            expect(voiceState.microphoneRoute.get()).toBe(MicrophoneRouteKind.Bluetooth);
+            expect(voiceState.isMicrophoneOnBluetooth()).toBe(true);
+        });
+
+        it('a built-in route keeps the hint off', () => {
+            (mockMicrophoneRouteReader.read as jest.Mock).mockReturnValue(MicrophoneRouteKind.BuiltIn);
+
+            voiceState.refreshMicrophoneRoute();
+
+            expect(voiceState.isMicrophoneOnBluetooth()).toBe(false);
+        });
+
+        it('reset clears the route hint', () => {
+            voiceState.microphoneRoute.set(MicrophoneRouteKind.Bluetooth);
+
+            voiceState.reset();
+
+            expect(voiceState.microphoneRoute.get()).toBe(MicrophoneRouteKind.Unknown);
         });
     });
 });

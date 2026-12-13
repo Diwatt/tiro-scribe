@@ -49,6 +49,8 @@ const en: BaseTranslation = {
         voiceProcessing: 'Creating voice profile…',
         errorSaveAccount: 'Failed to save account.',
         errorNoRecoveryCode: 'No recovery code available.',
+        microphoneBluetoothWarning:
+            "Bluetooth audio is connected — the microphone may be routed to your headset. Disconnect it before calibrating so Tiro uses the phone's microphone.",
     },
     recoveryKit: {
         generatingPdf: 'Generating PDF…',

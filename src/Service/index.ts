@@ -3,6 +3,7 @@
 
 export { VoiceCalibrator } from '../InferenceModel/SpeakerRecognition/VoiceCalibrator';
 export { EncounterRecorder } from './EncounterRecorder';
+export { MicrophoneRouteKind, MicrophoneRouteReader } from './MicrophoneRouteReader';
 export { NativeNotificationPermissionRequester } from './NativeNotificationPermissionRequester';
 export { NotificationPermissionAnswer } from './NotificationPermissionAnswer';
 export type { NotificationPermissionRequester } from './NotificationPermissionRequester';

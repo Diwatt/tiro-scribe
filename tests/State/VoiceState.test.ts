@@ -8,10 +8,16 @@ import { AppConfig } from '@/Core/AppConfig';
 import { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition/VoiceCalibrator';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
 import { ReferenceDistance } from '@/InferenceModel/SpeakerRecognition/ReferenceDistance';
+import { MicrophoneRouteKind } from '@/Service/MicrophoneRouteReader';
+import type { MicrophoneRouteReader } from '@/Service/MicrophoneRouteReader';
 import { Therapist } from '@/Entity';
 
 jest.mock('@/Core/Container', () => ({
     Container: { get: jest.fn(), register: jest.fn() },
+}));
+jest.mock('react-native-device-info', () => ({
+    isBluetoothHeadphonesConnectedSync: jest.fn(),
+    isWiredHeadphonesConnectedSync: jest.fn(),
 }));
 
 describe('VoiceState', () => {
@@ -36,6 +42,9 @@ describe('VoiceState', () => {
         captureVoiceSample: jest.fn<Promise<Float32Array>, []>(),
         generateBiocode: jest.fn<Promise<Biocode>, [Float32Array]>(),
     } as unknown as VoiceCalibrator;
+    const mockMicrophoneRouteReader = {
+        read: jest.fn(() => MicrophoneRouteKind.BuiltIn),
+    } as unknown as MicrophoneRouteReader;
 
     let therapist: Therapist;
 
@@ -50,6 +59,7 @@ describe('VoiceState', () => {
             mockSpeakerModelPreparer,
             mockAppConfig,
             mockCalibrator,
+            mockMicrophoneRouteReader,
         );
         // make sure download flag is false so calibration will proceed
         if (typeof voiceState.isSpeakerModelDownloading?.set === 'function') {

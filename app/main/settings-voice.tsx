@@ -25,6 +25,7 @@ export const SettingsVoiceRoute = observer(function SettingsVoiceRoute(): React.
             status={status}
             speakerModelProgress={voice.speakerModelProgress.get()}
             isDone={voice.isCalibrated.get()}
+            isMicrophoneOnBluetooth={voice.isMicrophoneOnBluetooth()}
             error={voice.error.get()}
             onStart={() => {
                 if (voice.isAwaitingFarCapture.get()) {

@@ -108,6 +108,8 @@ type RootTranslation = {
         errorSaveAccount: string;
         /** No recovery code available. */
         errorNoRecoveryCode: string;
+        /** Bluetooth audio is connected — the microphone may be routed to your headset. */
+        microphoneBluetoothWarning: string;
     };
     recoveryKit: {
         /** Generating PDF… */
@@ -1202,6 +1204,8 @@ export type TranslationFunctions = {
         errorSaveAccount: () => LocalizedString;
         /** No recovery code available. */
         errorNoRecoveryCode: () => LocalizedString;
+        /** Bluetooth audio is connected — the microphone may be routed to your headset. */
+        microphoneBluetoothWarning: () => LocalizedString;
     };
     recoveryKit: {
         /** Generating PDF… */
