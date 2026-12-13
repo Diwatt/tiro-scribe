@@ -500,6 +500,7 @@ const en: BaseTranslation = {
         tabVoice: 'Voice',
         tabSummary: 'Summary',
         summaryEmpty: 'The clinical summary is not available yet.',
+        summaryGenerate: 'Generate the summary now',
         summaryInProgress: 'Summary in progress — {count} blocks processed',
         outOfHabitOne: '1 measure out of habit',
         outOfHabitMany: '{count} measures out of habit',

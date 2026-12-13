@@ -6,6 +6,7 @@ import type { Vad, VadConfig } from '@/InferenceModel/Vad';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import type { StepKey } from '@/Entity/StepKey';
+import type { Therapist } from '@/Entity/Therapist';
 import type { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
 import type { ComputeTarget } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
@@ -162,6 +163,7 @@ export class FakeStep implements Step {
     public nbRunCalls = 0;
     public nbClearCalls = 0;
     public nbReleaseCalls = 0;
+    public isEnabledForTherapist: (therapist: Therapist) => boolean = () => true;
     public readonly isCoveredByExistingTranscription = false;
     public supersededVersions: readonly string[] = [];
     public readonly requirements: StepRequirements;
@@ -180,6 +182,10 @@ export class FakeStep implements Step {
 
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
         return this.isReady(encounterId, cursor);
+    }
+
+    public isEnabledFor(therapist: Therapist): boolean {
+        return this.isEnabledForTherapist(therapist);
     }
 
     public async hasPersistedOutput(encounterId: string): Promise<boolean> {

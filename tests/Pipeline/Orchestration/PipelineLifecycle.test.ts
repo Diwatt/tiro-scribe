@@ -219,6 +219,7 @@ describe('PipelineLifecycle', () => {
     let recordingRecovery: { recoverInterruptedRecordings: ReturnType<typeof jest.fn> };
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
+    let therapistRepository: TherapistRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
     let asrSegmentRepository: AsrSegmentRepository;
     let modelLoader: TestModelLoader;
@@ -242,7 +243,7 @@ describe('PipelineLifecycle', () => {
             new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
         ];
         const registry = new StepGraph(steps);
-        const queue = new StepQueue(registry, queueItemRepository, encounterRepository, ProcessingProfile.default());
+        const queue = new StepQueue(registry, queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default());
         modelLoader = new TestModelLoader();
         activity = new PipelineActivity();
         worker = new CountingWorker(
@@ -313,6 +314,7 @@ describe('PipelineLifecycle', () => {
 
         queueItemRepository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
+        therapistRepository = em.getRepository(Therapist) as unknown as TherapistRepository;
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
 

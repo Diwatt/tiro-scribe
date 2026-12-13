@@ -1,6 +1,7 @@
 import { Container } from '@/Core/Container';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import type { StepKey } from '@/Entity/StepKey';
+import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
 
 /**
  * ProcessingProfile - which execution mode every step follows (plan § 3): the
@@ -31,6 +32,19 @@ export class ProcessingProfile {
     /** The explicit user demand: everything on-demand for this session. */
     public static transcribeNow(): ProcessingProfile {
         return new ProcessingProfile(() => ExecutionMode.Now);
+    }
+
+    /** The mode a timing selects for new and pending items. Charging timings
+     * wait for the charger; anything else follows the shipped dosed profile.
+     * The night window is not enforced yet: night behaves like charging. */
+    public static modeOfTiming(timing: TranscriptionTiming): ExecutionMode {
+        switch (timing) {
+            case TranscriptionTiming.Charging:
+            case TranscriptionTiming.ChargingAtNight:
+                return ExecutionMode.OnCharge;
+            default:
+                return ExecutionMode.Background;
+        }
     }
 
     public getModeOf(_stepKey: StepKey): ExecutionMode {

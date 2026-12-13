@@ -6,8 +6,9 @@ import type { Encounter } from '@/Entity/Encounter';
 import type { EncounterSummary } from '@/Entity/EncounterSummary';
 import { StepKey } from '@/Entity/StepKey';
 import { SummaryBlock } from '@/Entity/SummaryBlock';
+import type { Therapist } from '@/Entity/Therapist';
 import { PipelineException } from '@/Exception';
-import { LlmModel, LlmRunner, ModelConfigResolver } from '@/InferenceModel';
+import { type LlmModel, LlmRunner, ModelConfigResolver } from '@/InferenceModel';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import { EncounterSummaryPlanner } from '../Summary/EncounterSummaryPlanner';
@@ -47,10 +48,7 @@ export class EncounterSummaryStep implements Step {
     public readonly isCoveredByExistingTranscription = false;
     /** The summary contracts this one replaces: the cited-facts schema and the
      * first free-text cut. */
-    public readonly supersededVersions: readonly string[] = [
-        'encounter-summary@1.0.0',
-        'encounter-summary@1.1.0',
-    ];
+    public readonly supersededVersions: readonly string[] = ['encounter-summary@1.0.0', 'encounter-summary@1.1.0'];
     public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [LlmRunner.CAPABILITY],
         estimatedRamBytes: EncounterSummaryStep.LLM_ESTIMATED_RAM_BYTES,
@@ -64,6 +62,10 @@ export class EncounterSummaryStep implements Step {
         private readonly modelConfigResolver: ModelConfigResolver,
         private readonly logger: AppLogger,
     ) {}
+
+    public isEnabledFor(therapist: Therapist): boolean {
+        return therapist.getIsSummaryPrepared();
+    }
 
     public async clearOutput(encounterId: string): Promise<void> {
         await this.encounterRepository.deleteEncounterSummary(encounterId);

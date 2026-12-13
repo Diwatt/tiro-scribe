@@ -63,6 +63,10 @@ export class VadStep implements Step {
         private readonly jobSliceMs: number = VadStep.JOB_SLICE_MS,
     ) {}
 
+    public isEnabledFor(): boolean {
+        return true;
+    }
+
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
         const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
 

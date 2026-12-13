@@ -39,6 +39,7 @@ import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
+import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
@@ -151,6 +152,7 @@ describe('PipelineWorker', () => {
     let encounter: Encounter;
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
+    let therapistRepository: TherapistRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
     let asrSegmentRepository: AsrSegmentRepository;
 
@@ -233,10 +235,11 @@ describe('PipelineWorker', () => {
 
         queueItemRepository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
+        therapistRepository = em.getRepository(Therapist) as unknown as TherapistRepository;
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
         engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
-        await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
+        await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
         await em.flush();
 
         // Every open gets a fresh reader: each step opens the recording on its own, as in production.
@@ -726,7 +729,7 @@ describe('PipelineWorker', () => {
                 return cursor < 1 && (asr?.getProcessingOffset() ?? 0) > 0;
             },
         );
-        await new StepQueue(new StepGraph([...buildRealSteps(), enrichment]), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(
+        await new StepQueue(new StepGraph([...buildRealSteps(), enrichment]), queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default()).ensureQueueForEncounter(
             encounter,
         );
         expect(await queueItemRepository.find({ encounterId: encounter.getUuid() })).toHaveLength(4);
@@ -844,7 +847,7 @@ describe('PipelineWorker', () => {
             const expectedTurns = await persistedTurns();
             expect(expectedTurns.length).toBe(2);
 
-            await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
+            await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
 
             for (const step of [StepKey.Vad, StepKey.Segmenting, StepKey.Asr]) {
                 const item = await itemOf(step);
@@ -862,7 +865,7 @@ describe('PipelineWorker', () => {
         it('replaces the whole transcript when asr is invalidated on an already-transcribed encounter', async () => {
             await seedExistingTranscript();
             const graph = new StepGraph(buildRealSteps());
-            const queue = new StepQueue(graph, queueItemRepository, encounterRepository, ProcessingProfile.default());
+            const queue = new StepQueue(graph, queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default());
             await queue.ensureQueueForEncounter(encounter);
 
             await new StepInvalidator(graph, queueItemRepository).invalidateStep(encounter.getUuid(), StepKey.Asr);

@@ -23,6 +23,7 @@ interface Props {
     voice: EncounterVoice;
     summary: EncounterSummaryDisplay | null;
     recoveryNotice?: string | null;
+    onGenerateSummary?: () => void;
     selectedTab: EncounterTab;
     onSelectTab?: (tab: EncounterTab) => void;
     onBack?: () => void;
@@ -103,7 +104,7 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                 <EncounterVoiceTab voice={props.voice} />
             ) : (
                 <View style={STYLES.sheet}>
-                    <EncounterSummaryTab summary={props.summary} />
+                    <EncounterSummaryTab summary={props.summary} onGenerate={props.onGenerateSummary} />
                 </View>
             )}
         </ScreenFrame>

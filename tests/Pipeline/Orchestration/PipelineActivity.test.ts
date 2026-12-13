@@ -50,6 +50,7 @@ import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
+import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
@@ -140,6 +141,7 @@ describe('PipelineActivity', () => {
     let encounter: Encounter;
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
+    let therapistRepository: TherapistRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
     let asrSegmentRepository: AsrSegmentRepository;
 
@@ -187,10 +189,11 @@ describe('PipelineActivity', () => {
 
         queueItemRepository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
+        therapistRepository = em.getRepository(Therapist) as unknown as TherapistRepository;
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
         engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
-        await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
+        await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
         await em.flush();
 
         (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {

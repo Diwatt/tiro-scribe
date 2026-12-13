@@ -104,7 +104,13 @@ export class PipelineLifecycle {
         await this.loop.waitUntilIdle();
     }
 
-    /** Resolves when everything issued so far finished: the pending boots and
+    /** An explicit user demand: the loop resumes at once, the throttle still
+     * applies its safety gates (thermal, recording, battery). */
+    public requestProcessing(): void {
+        this.loop.resumeProcessing();
+    }
+
+    /** Resolves when everything issued so far finished: the pending launches
      * enqueues (they never reject, they log their failures) and the pass they
      * started. */
     public async waitUntilIdle(): Promise<void> {

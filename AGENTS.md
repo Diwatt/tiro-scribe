@@ -349,6 +349,11 @@ Layout: `src/Pipeline` is split into `Orchestration/` (lifecycle, worker, queue,
 - **CutPhrase**: the audio handed to ONE ASR inference call — one audio phrase flushed at a cut boundary
 - **SpeechTurn** (`src/Entity`): one transcribed utterance (text + stream bounds + speaker label) persisted with the transcription — transcript-level concept, never an audio object
 
+### Step policies
+
+A policy that concerns one step lives on the `Step` contract (`isEnabledFor(therapist)`), never as a
+`StepKey` branch in `StepQueue` or `PipelineWorker`; `tests/Architecture/StepGraphNeutrality.test.ts` guards it.
+
 ### Logging
 
 - Use `AppLogger` instance via DI

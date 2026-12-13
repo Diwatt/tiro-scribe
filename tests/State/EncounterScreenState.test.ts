@@ -13,6 +13,8 @@ import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterScreenState } from '@/State/EncounterScreenState';
 import dayjs from 'dayjs';
 import { Encounter, EncounterSummary, QueueItem, QueueItemStatus, SpeechTurn, StepKey, Transcription } from '@/Entity';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { CursorUnit } from '@/Entity/CursorUnit';
 
 const mockLogger = {
     debug: jest.fn(),
@@ -30,6 +32,8 @@ const encounterRepositoryMock = {
 
 const queueItemRepositoryMock = {
     findByEncounter: jest.fn(),
+    findByEncounterAndStep: jest.fn(),
+    persist: jest.fn(),
 };
 
 let processingFinishedListener: ((nbJobs: number) => void) | null = null;
@@ -45,6 +49,7 @@ const pipelineLifecycleMock = (): PipelineLifecycle =>
 
             return unsubscribeProcessingFinished;
         }),
+        requestProcessing: jest.fn(),
     }) as unknown as PipelineLifecycle;
 
 const tick = async (): Promise<void> => {
@@ -241,6 +246,67 @@ describe('EncounterScreenState', () => {
 
             expect(unsubscribeProcessingFinished).toHaveBeenCalled();
             expect(processingFinishedListener).toBeNull();
+        });
+    });
+
+    describe('requestSummaryNow', () => {
+        it('creates the missing summary item with the Now pace and wakes the loop', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            queueItemRepositoryMock.findByEncounterAndStep.mockResolvedValue(null);
+            const state = buildState();
+
+            await state.requestSummaryNow(ENCOUNTER_UUID);
+
+            expect(queueItemRepositoryMock.persist).toHaveBeenCalledTimes(1);
+            const item = queueItemRepositoryMock.persist.mock.calls[0][0] as QueueItem;
+            expect(item.getStep()).toBe(StepKey.EncounterSummary);
+            expect(item.getExecutionMode()).toBe(ExecutionMode.Now);
+            expect(state.snapshot$.get().error).toBeNull();
+        });
+
+        it('requeues a stuck summary item with the Now pace instead of duplicating it', async () => {
+            const stuck = QueueItem.createForStep(
+                ENCOUNTER_UUID,
+                '/audio/session.dat',
+                StepKey.EncounterSummary,
+                CursorUnit.BlockIndex,
+                ExecutionMode.Background,
+            );
+            stuck.setStatus(QueueItemStatus.Failed);
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            queueItemRepositoryMock.findByEncounterAndStep.mockResolvedValue(stuck);
+            const state = buildState();
+
+            await state.requestSummaryNow(ENCOUNTER_UUID);
+
+            expect(stuck.getExecutionMode()).toBe(ExecutionMode.Now);
+            expect(stuck.getStatus()).toBe(QueueItemStatus.Pending);
+            expect(queueItemRepositoryMock.persist).toHaveBeenCalledWith(stuck);
+        });
+
+        it('leaves a completed summary alone', async () => {
+            const done = QueueItem.createForStep(
+                ENCOUNTER_UUID,
+                '/audio/session.dat',
+                StepKey.EncounterSummary,
+                CursorUnit.BlockIndex,
+                ExecutionMode.Background,
+            );
+            done.setStatus(QueueItemStatus.Completed);
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            queueItemRepositoryMock.findByEncounterAndStep.mockResolvedValue(done);
+            const state = buildState();
+
+            await state.requestSummaryNow(ENCOUNTER_UUID);
+
+            expect(done.getExecutionMode()).toBe(ExecutionMode.Background);
+            expect(queueItemRepositoryMock.persist).not.toHaveBeenCalled();
         });
     });
 });

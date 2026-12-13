@@ -18,6 +18,7 @@ import { ProcessingProfile } from '@/Pipeline/Orchestration/Value/ProcessingProf
 import { StepQueue } from '@/Pipeline/Orchestration/StepQueue';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { FakeStep } from '../Step/StepTestHarness';
@@ -27,12 +28,13 @@ describe('StepInvalidator', () => {
     let encounter: Encounter;
     let queueItemRepository: QueueItemRepository;
     let encounterRepository: EncounterRepository;
+    let therapistRepository: TherapistRepository;
 
     const makeInvalidator = (steps: readonly FakeStep[]): StepInvalidator =>
         new StepInvalidator(new StepGraph(steps), queueItemRepository);
 
     const makeQueue = (steps: readonly FakeStep[]): StepQueue =>
-        new StepQueue(new StepGraph(steps), queueItemRepository, encounterRepository, ProcessingProfile.default());
+        new StepQueue(new StepGraph(steps), queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default());
 
     const fourStepQueue = (): FakeStep[] => [
         new FakeStep(StepKey.Vad, [], CursorUnit.Ms),
@@ -72,6 +74,7 @@ describe('StepInvalidator', () => {
 
         queueItemRepository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
+        therapistRepository = em.getRepository(Therapist) as unknown as TherapistRepository;
     });
 
     afterEach(async () => {
