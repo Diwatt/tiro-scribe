@@ -19,7 +19,7 @@ import { Transcription } from '@/Entity/Transcription';
 import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
 import { Whisper } from '@/InferenceModel/Asr';
 import type { AsrEngine } from '@/InferenceModel/Asr';
-import { AsrTranscription, AsrTranscriptionReport, SpeechSegment } from '@/InferenceModel/Asr';
+import { AsrEngineIdentity, AsrEngineSpec, AsrTranscription, AsrTranscriptionReport, SpeechSegment } from '@/InferenceModel/Asr';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PipelineException } from '@/Exception';
@@ -53,6 +53,51 @@ const STREAM_BYTES = STREAM_CHUNKS.reduce((total, chunk) => total + chunk.length
 const OTHER_STREAM_CHUNKS = makeStreamChunks(Array.from({ length: 32 }, () => 0.1), 32);
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+
+/** Scripted engine: one full AsrTranscription per call, the handed audio recorded. */
+class ScriptedTranscriptionEngine implements AsrEngine {
+    public readonly audios: Float32Array[] = [];
+    public readonly identity = new AsrEngineIdentity('scripted-asr', '9.9');
+    public readonly profile: AsrEngineSpec = {
+        identity: this.identity,
+        maxAudioMs: 30_000,
+        hasTimestamps: true,
+    } as AsrEngineSpec;
+    private callIndex = 0;
+
+    public constructor(private readonly transcriptions: readonly AsrTranscription[]) {}
+
+    public getProfile(): AsrEngineSpec {
+        return this.profile;
+    }
+
+    public async initialize(): Promise<void> {}
+
+    public async isReady(): Promise<boolean> {
+        return true;
+    }
+
+    public async dispose(): Promise<void> {}
+
+    public async transcribe(audio: Float32Array): Promise<AsrTranscription> {
+        this.audios.push(audio);
+        const transcription = this.transcriptions[Math.min(this.callIndex, this.transcriptions.length - 1)];
+        this.callIndex += 1;
+
+        return transcription;
+    }
+}
+
+const transcriptionOf = (
+    segments: readonly SpeechSegment[],
+    { isTruncated = false, loopBreakMs = null }: { isTruncated?: boolean; loopBreakMs?: number | null } = {},
+): AsrTranscription =>
+    new AsrTranscription(
+        segments,
+        'fr',
+        [1],
+        new AsrTranscriptionReport(1, 1, 1, 0, isTruncated, isTruncated ? 1 : 0, loopBreakMs, 1, 2, 3),
+    );
 
 describe('AsrStep', () => {
     let orm: InstanceType<typeof MikroORM>;
@@ -121,6 +166,12 @@ describe('AsrStep', () => {
             models,
             new AbortController().signal,
         );
+    };
+
+    const useSingleLongSegment = async (): Promise<void> => {
+        await orm.em.nativeDelete(AsrSegment, {});
+        await orm.em.persist(AsrSegment.create(encounter.getUuid(), 0, 0, 3_000));
+        await orm.em.flush();
     };
 
     it('transcribes one segment per job, holds the reader open and never disposes the reserved engine', async () => {
@@ -193,6 +244,73 @@ describe('AsrStep', () => {
         // the segment, never overlapping the next one
         expect(turns[0]?.startTime).toBe(0);
         expect(turns[0]?.endTime).toBe(1_000);
+    });
+
+    it('retries a looped segment once from the cut timestamp and merges the tail turns', async () => {
+        await useSingleLongSegment();
+        const engine = new ScriptedTranscriptionEngine([
+            transcriptionOf([new SpeechSegment(0, 1_200, 'before loop', 0.3)], { isTruncated: true, loopBreakMs: 1_200 }),
+            transcriptionOf([new SpeechSegment(0, 500, 'after loop', 0.9)]),
+        ]);
+
+        await runSlot(makeStep(), engine, 0);
+
+        expect(engine.audios).toHaveLength(2);
+        expect(engine.audios[1]?.length).toBe(Math.round((3_000 - 1_200) * 16));
+        const turns = (await encounterRepository.findTranscription(encounter))?.getSpeechTurns() ?? [];
+        expect(turns.map((turn) => [turn.text, turn.startTime, turn.endTime])).toEqual([
+            ['before loop', 0, 1_200],
+            ['after loop', 1_200, 1_700],
+        ]);
+    });
+
+    it('does not retry when the cut leaves less than a second of audio', async () => {
+        await useSingleLongSegment();
+        const engine = new ScriptedTranscriptionEngine([
+            transcriptionOf([new SpeechSegment(0, 2_500, 'before loop', 0.3)], { isTruncated: true, loopBreakMs: 2_500 }),
+        ]);
+
+        await runSlot(makeStep(), engine, 0);
+
+        expect(engine.audios).toHaveLength(1);
+        const turns = (await encounterRepository.findTranscription(encounter))?.getSpeechTurns() ?? [];
+        expect(turns.map((turn) => turn.text)).toEqual(['before loop']);
+    });
+
+    it('does not retry a truncation without a loop break: no reliable restart point', async () => {
+        await useSingleLongSegment();
+        const engine = new ScriptedTranscriptionEngine([
+            transcriptionOf([new SpeechSegment(0, 1_200, 'before cap', 0.3)], { isTruncated: true }),
+        ]);
+
+        await runSlot(makeStep(), engine, 0);
+
+        expect(engine.audios).toHaveLength(1);
+    });
+
+    it('does not retry a loop break at zero: the slice would not advance', async () => {
+        await useSingleLongSegment();
+        const engine = new ScriptedTranscriptionEngine([
+            transcriptionOf([new SpeechSegment(0, 1_200, 'before zero', 0.3)], { isTruncated: true, loopBreakMs: 0 }),
+        ]);
+
+        await runSlot(makeStep(), engine, 0);
+
+        expect(engine.audios).toHaveLength(1);
+    });
+
+    it('never retries twice and keeps the first pass when the retry loops too', async () => {
+        await useSingleLongSegment();
+        const engine = new ScriptedTranscriptionEngine([
+            transcriptionOf([new SpeechSegment(0, 1_200, 'before loop', 0.3)], { isTruncated: true, loopBreakMs: 1_200 }),
+            transcriptionOf([new SpeechSegment(0, 300, 'looping again', 0.2)], { isTruncated: true, loopBreakMs: 300 }),
+        ]);
+
+        await runSlot(makeStep(), engine, 0);
+
+        expect(engine.audios).toHaveLength(2);
+        const turns = (await encounterRepository.findTranscription(encounter))?.getSpeechTurns() ?? [];
+        expect(turns.map((turn) => turn.text)).toEqual(['before loop']);
     });
 
     it('never re-transcribes finished segments on resume and ends with the uninterrupted transcript', async () => {

@@ -41,6 +41,9 @@ export class AsrStep implements Step {
     public static readonly MODEL_VERSION = 'whisper-large-v3-turbo-int8@8da8w-v2';
     /** [TO BE CALIBRATED ON DEVICE] quantized encoder plus decoder plus mel buffers. */
     public static readonly ESTIMATED_RAM_BYTES = 1_600_000_000;
+    /** A truncated tail shorter than this is not worth a second decode; the
+     * retry also needs a strictly positive loop break so the slice advances. */
+    public static readonly MIN_RETRY_AUDIO_MS = 1_000;
 
     public readonly key = StepKey.Asr;
     public readonly dependsOn: readonly StepKey[] = [StepKey.Segmenting];
@@ -122,7 +125,7 @@ export class AsrStep implements Step {
     /** Whisper dates its segments over the whole 30 s window: a timestamp past
      * the segment's own bounds is a tail the VAD never heard, so the turn is
      * clamped to the segment (never overlapping the next one) or dropped. */
-    private buildSegmentTurns(segment: AsrSegment, transcription: AsrTranscription): SpeechTurn[] {
+    private buildSegmentTurns(segment: AsrSegment, transcription: AsrTranscription, offsetMs = 0): SpeechTurn[] {
         const segmentStartMs = segment.getStartMs();
         const segmentEndMs = segment.getEndMs();
         const turns: SpeechTurn[] = [];
@@ -130,8 +133,8 @@ export class AsrStep implements Step {
             if (speechSegment.text.trim() === '') {
                 continue; // a dated segment without words: nothing to persist
             }
-            const startTime = segmentStartMs + Math.max(0, speechSegment.startMs);
-            const endTime = Math.min(segmentStartMs + speechSegment.endMs, segmentEndMs);
+            const startTime = segmentStartMs + offsetMs + Math.max(0, speechSegment.startMs);
+            const endTime = Math.min(segmentStartMs + offsetMs + speechSegment.endMs, segmentEndMs);
             if (endTime <= startTime) {
                 continue; // dated at or past the last VAD speech: hallucinated tail
             }
@@ -173,6 +176,17 @@ export class AsrStep implements Step {
         const samples = await reader.read(startSample, endSample);
         const transcription = await engine.transcribe(this.inputNormalizer.normalize(samples), new AsrTranscriptionOptions(language));
         const turns = this.buildSegmentTurns(segment, transcription);
+        const retriedTurns = await this.retryAfterLoopBreak(
+            encounter,
+            engine,
+            language,
+            samples,
+            segment,
+            transcription,
+        );
+        const mergedTurns = (retriedTurns.length === 0 ? turns : [...turns, ...retriedTurns]).sort(
+            (first, second) => first.startTime - second.startTime,
+        );
         const profile = engine.getProfile();
         const identity = profile.identity;
         await this.encounterRepository.replaceSegmentTurns(
@@ -181,7 +195,7 @@ export class AsrStep implements Step {
             identity.version,
             identity.bundleChecksum,
             segment.getSegmentIndex(),
-            turns,
+            mergedTurns,
         );
         this.decodeJournal.log(
             new AsrSegmentDecodeReport(
@@ -204,9 +218,54 @@ export class AsrStep implements Step {
         this.logger.debug('[AsrStep] segment transcribed', {
             encounterUuid: encounter.getUuid(),
             segmentIndex: segment.getSegmentIndex(),
-            nbTurns: turns.length,
+            nbTurns: mergedTurns.length,
             transcribeMs: Date.now() - startedAt,
         });
+    }
+
+    /** The one bounded retry of a truncated segment: restart at the cut timestamp,
+     * decode the remaining tail once, and accept it only when it does not loop
+     * itself. Counters go to the debug log, never the journal entry of the
+     * segment: the journal keeps one report per segment. */
+    private async retryAfterLoopBreak(
+        encounter: Encounter,
+        engine: AsrEngine,
+        language: string,
+        samples: Float32Array,
+        segment: AsrSegment,
+        firstPass: AsrTranscription,
+    ): Promise<SpeechTurn[]> {
+        const loopBreakMs = firstPass.report.loopBreakMs;
+        if (!firstPass.report.isTruncated || loopBreakMs == null || loopBreakMs <= 0) {
+            return [];
+        }
+        const remainingMs = segment.getEndMs() - (segment.getStartMs() + loopBreakMs);
+        if (remainingMs < AsrStep.MIN_RETRY_AUDIO_MS) {
+            return []; // nothing useful after the cut
+        }
+        const fromSample = Math.round(AudioFormat.getNbSamplesOf(loopBreakMs));
+        if (fromSample >= samples.length) {
+            return []; // the cut sits past the slice: no progress possible
+        }
+        const retry = await engine.transcribe(
+            this.inputNormalizer.normalize(samples.subarray(fromSample)),
+            new AsrTranscriptionOptions(language),
+        );
+        this.logger.debug('[AsrStep] truncated segment retried once from the last reliable timestamp', {
+            encounterUuid: encounter.getUuid(),
+            segmentIndex: segment.getSegmentIndex(),
+            fromMs: loopBreakMs,
+            remainingMs,
+            nbSegments: retry.segments.length,
+            isTruncated: retry.report.isTruncated,
+            nbLoopBreaks: retry.report.nbLoopBreaks,
+            nbGeneratedTokens: retry.report.nbGeneratedTokens,
+        });
+        if (retry.report.isTruncated) {
+            return []; // a looping retry never replaces the first pass, and never retries again
+        }
+
+        return this.buildSegmentTurns(segment, retry, loopBreakMs);
     }
 
     private async requireEncounter(encounterId: string): Promise<Encounter> {
