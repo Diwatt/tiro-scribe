@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Mic } from 'lucide-react-native';
+import { Bluetooth, Check, CircleAlert, Mic } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet } from 'react-native';
 import { GroupedList, LargeTitle, ListRow, NavigationBar, Notice, PillButton, ProgressBar, ScreenFrame, Text } from '@/Components/Kit';
@@ -11,6 +11,7 @@ interface Props {
     status: CalibrationStatus;
     speakerModelProgress: number;
     isDone: boolean;
+    isMicrophoneOnBluetooth: boolean;
     error?: string;
     onStart?: () => void;
     onGrantPermission?: () => void;
@@ -53,6 +54,9 @@ export function VoicePageScreen(props: Props): React.JSX.Element {
                 <Notice text={LL.voicePage.done()} icon={Check} tone={Tone.Accent} />
             ) : null}
             {props.error ? <Notice text={props.error} icon={CircleAlert} /> : null}
+            {props.isMicrophoneOnBluetooth ? (
+                <Notice text={LL.onboarding.microphoneBluetoothWarning()} icon={Bluetooth} tone={Tone.Ochre} />
+            ) : null}
             {needsPermission || isDownloading ? (
                 <GroupedList>
                     {needsPermission ? (

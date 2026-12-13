@@ -1,4 +1,4 @@
-import { CircleAlert, Lock, Mic, Square } from 'lucide-react-native';
+import { Bluetooth, CircleAlert, Lock, Mic, Square } from 'lucide-react-native';
 import type React from 'react';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -15,6 +15,7 @@ interface Props {
     total: number;
     status: CalibrationStatus;
     error?: string;
+    isMicrophoneOnBluetooth: boolean;
     onStart?: () => void;
     onGrantPermission?: () => void;
     onBack?: () => void;
@@ -76,7 +77,7 @@ function StatusText({ status }: { status: CalibrationStatus }): React.JSX.Elemen
 }
 
 /** Onboarding voice step: read a passage aloud so Tiro learns the therapist's voice print. */
-export function VoiceStepScreen({ step, total, status, error, onStart, onGrantPermission, onBack, children }: Props): React.JSX.Element {
+export function VoiceStepScreen({ step, total, status, error, isMicrophoneOnBluetooth, onStart, onGrantPermission, onBack, children }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
     return (
@@ -105,6 +106,9 @@ export function VoiceStepScreen({ step, total, status, error, onStart, onGrantPe
             <Panel>
                 <Text style={STYLES.passage}>{LL.voiceStep.passage()}</Text>
             </Panel>
+            {isMicrophoneOnBluetooth ? (
+                <Notice text={LL.onboarding.microphoneBluetoothWarning()} icon={Bluetooth} tone={Tone.Ochre} />
+            ) : null}
             {children}
             {error ? <Notice text={error} icon={CircleAlert} tone={Tone.Danger} /> : null}
         </OnboardingStepFrame>

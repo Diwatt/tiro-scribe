@@ -39,12 +39,22 @@ export const RecoveryKitStep: Story = {
     render: () => <RecoveryKitStepScreen step={3} total={3} codeGroups={['XXXX', 'XXXX', 'XXXX', 'XXXX', 'XXXX', 'XXXX']} isStored={false} />,
 };
 
-export const VoiceStep: Story = { render: () => <VoiceStepScreen step={2} total={2} status={CalibrationStatus.Ready} /> };
+export const VoiceStep: Story = {
+    render: () => <VoiceStepScreen step={2} total={2} status={CalibrationStatus.Ready} isMicrophoneOnBluetooth={false} />,
+};
+
+export const VoiceStepBluetooth: Story = {
+    render: () => <VoiceStepScreen step={2} total={2} status={CalibrationStatus.Ready} isMicrophoneOnBluetooth />,
+};
 
 export const VoiceStepRecording: Story = {
-    render: () => <VoiceStepScreen step={2} total={2} status={CalibrationStatus.RecordingClose} />,
+    render: () => (
+        <VoiceStepScreen step={2} total={2} status={CalibrationStatus.RecordingClose} isMicrophoneOnBluetooth={false} />
+    ),
 };
 
 export const VoiceStepPermission: Story = {
-    render: () => <VoiceStepScreen step={2} total={2} status={CalibrationStatus.NeedsPermission} />,
+    render: () => (
+        <VoiceStepScreen step={2} total={2} status={CalibrationStatus.NeedsPermission} isMicrophoneOnBluetooth={false} />
+    ),
 };
