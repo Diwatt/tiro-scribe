@@ -95,6 +95,15 @@ jest.mock('react-native-quick-crypto', () => {
 // in addition to jest-expo's native module mocking at the bridge level.
 
 /**
+ * react-native-device-info - Mock to prevent the native event emitter from
+ * throwing at import time. Code imports the synchronous audio-route helpers.
+ */
+jest.mock('react-native-device-info', () => ({
+  isBluetoothHeadphonesConnectedSync: jest.fn(() => false),
+  isWiredHeadphonesConnectedSync: jest.fn(() => false),
+}));
+
+/**
  * expo-audio - Direct module import for recording functionality.
  * Code imports: import { requestRecordingPermissionsAsync } from 'expo-audio';
  */

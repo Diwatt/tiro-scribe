@@ -6,7 +6,7 @@ import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity/Therapist';
 import { type Biocode, ReferenceDistance } from '@/InferenceModel/SpeakerRecognition';
 import { Localization } from '@/Localization';
-import { VoiceCalibrator } from '@/Service';
+import { MicrophoneRouteKind, MicrophoneRouteReader, VoiceCalibrator } from '@/Service';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { EventLoop } from '@/Util/EventLoop';
 import { AbstractState } from './AbstractState';
@@ -26,6 +26,7 @@ export class VoiceState extends AbstractState {
     public readonly isSpeakerModelReady = observable<boolean>(false);
     public readonly speakerModelProgress = observable<number>(0);
     public readonly isCalibrated = observable<boolean>(false);
+    public readonly microphoneRoute = observable<MicrophoneRouteKind>(MicrophoneRouteKind.Unknown);
 
     private onCalibrationSuccess?: () => void;
 
@@ -35,6 +36,7 @@ export class VoiceState extends AbstractState {
         private readonly speakerModelPreparer: SpeakerModelPreparer,
         private readonly appConfig: AppConfig,
         private readonly voiceCalibrator: VoiceCalibrator,
+        private readonly microphoneRouteReader: MicrophoneRouteReader,
     ) {
         super(logger);
     }
@@ -119,6 +121,7 @@ export class VoiceState extends AbstractState {
     }
 
     public async checkPermission(): Promise<void> {
+        this.refreshMicrophoneRoute();
         try {
             const granted = await SecureRecorder.hasPermission();
             this.hasPermission.set(granted);
@@ -131,6 +134,7 @@ export class VoiceState extends AbstractState {
     }
 
     public async requestPermission(): Promise<void> {
+        this.refreshMicrophoneRoute();
         try {
             const granted = await SecureRecorder.requestPermission();
             this.hasPermission.set(granted);
@@ -195,6 +199,17 @@ export class VoiceState extends AbstractState {
         );
     }
 
+    /** True when the OS reports Bluetooth audio connected: the microphone may
+     * be routed to the headset instead of the phone. */
+    public isMicrophoneOnBluetooth(): boolean {
+        return this.microphoneRoute.get() === MicrophoneRouteKind.Bluetooth;
+    }
+
+    /** Re-reads the audio route; the calibration screens call it on focus. */
+    public refreshMicrophoneRoute(): void {
+        this.microphoneRoute.set(this.microphoneRouteReader.read());
+    }
+
     public reset(): void {
         super.reset();
         this.speakerModelPreparer.cancel();
@@ -205,6 +220,7 @@ export class VoiceState extends AbstractState {
         this.hasPermission.set(false);
         this.isSpeakerModelDownloading.set(false);
         this.isSpeakerModelReady.set(false);
+        this.microphoneRoute.set(MicrophoneRouteKind.Unknown);
         this.speakerModelProgress.set(0);
         this.isCalibrated.set(false);
     }
@@ -244,6 +260,14 @@ Container.register(VoiceState, () => {
     const speakerModelPreparer = Container.get(SpeakerModelPreparer);
     const appConfig = Container.get(AppConfig);
     const voiceCalibrator = Container.get(VoiceCalibrator);
+    const microphoneRouteReader = Container.get(MicrophoneRouteReader);
 
-    return new VoiceState(logger, localization, speakerModelPreparer, appConfig, voiceCalibrator);
+    return new VoiceState(
+        logger,
+        localization,
+        speakerModelPreparer,
+        appConfig,
+        voiceCalibrator,
+        microphoneRouteReader,
+    );
 });

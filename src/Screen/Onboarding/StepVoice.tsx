@@ -29,6 +29,7 @@ export const StepVoice = observer(function StepVoice({ step, total }: Props): Re
             step={step}
             total={total}
             status={status}
+            isMicrophoneOnBluetooth={voice.isMicrophoneOnBluetooth()}
             error={voice.error.get()}
             onStart={() => {
                 const therapist = onboarding.getPendingTherapist();

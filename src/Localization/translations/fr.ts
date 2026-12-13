@@ -49,6 +49,8 @@ const fr: Translation = {
         voiceProcessing: 'Création du profil vocal…',
         errorSaveAccount: "Échec de l'enregistrement du compte.",
         errorNoRecoveryCode: 'Aucun code de récupération disponible.',
+        microphoneBluetoothWarning:
+            "Audio Bluetooth connecté — le micro peut être routé vers ton casque. Déconnecte-le avant la calibration pour que Tiro utilise le micro du téléphone.",
     },
     recoveryKit: {
         generatingPdf: 'Génération du PDF…',
