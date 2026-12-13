@@ -25,16 +25,16 @@ import type { Step } from './Step';
  */
 export class EncounterSummaryStep implements Step {
     /** The artifact identity of the summary: its prompt contract. The LLM is a
-     * runtime choice (Gemma 4 on 6-8 Go, Qwen 3 1.7B on 4 Go), so its own
-     * identity is persisted per summary, never stamped here. */
+     * runtime choice (Gemma 4 E2B on 6-8 Go), so its own identity is persisted
+     * per summary, never stamped here. */
     public static readonly CONTRACT_VERSION = 'encounter-summary@2.0.0';
 
     /** The bench peak of Gemma 4 E2B on the Pixel (2,69 GiB PSS) with headroom
      * for the tokenizer and the prompt buffers. */
     public static readonly LLM_ESTIMATED_RAM_BYTES = 2_900_000_000;
     public static readonly MAX_NEW_TOKENS = 400;
-    /** The measured winner of the free-text bench (`scripts/LlmBench`): a
-     * grounded summary where 1.0 drifted into invention. */
+    /** The measured winner of the free-text bench: a grounded summary where 1.0
+     * drifted into invention. */
     public static readonly TEMPERATURE = 0.3;
     public static readonly TOP_P = 0.95;
     public static readonly TOP_K = 64;

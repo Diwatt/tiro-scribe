@@ -14,6 +14,3 @@ resolution. A one-block encounter short-circuits the merge, and an empty merge
 reply after its retry falls back to the block texts joined by a blank line.
 Persisted values live in `src/Entity`: `EncounterSummary` (the row) and
 `SummaryBlock`; `Value/` holds `SummaryBlockPlan`, the in-memory plan.
-
-The bench behind these choices is `scripts/LlmBench/` (`free_text_bench.py`,
-winner: Gemma 4 E2B, `temperature 0.3`).

@@ -52,8 +52,13 @@ describe(EncounterSummaryPrompt, () => {
         expect(system).not.toContain('{"');
     });
 
+    it('sticks strictly to the transcript', () => {
+        expect(prompt.getSystemSummaryPrompt('fr')).toContain('Stick strictly to the transcript.');
+        expect(prompt.getSystemReducePrompt('fr')).not.toContain('Stick strictly to the transcript.');
+    });
+
     it('bumps the prompt version when the wording changes', () => {
-        expect(EncounterSummaryPrompt.VERSION).toBe('5');
+        expect(EncounterSummaryPrompt.VERSION).toBe('6');
     });
 
     it('labels the speakers without numbering the turns', () => {
