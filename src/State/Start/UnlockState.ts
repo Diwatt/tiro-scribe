@@ -6,7 +6,7 @@ import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { ENTITY_CLASSES } from '@/Entity';
 import { Localization } from '@/Localization';
-import { DatabaseKeyCipher, type DatabaseKeyfileContent, DatabaseKeyfileStore } from '@/Security';
+import { Cryptography, DatabaseKeyCipher, type DatabaseKeyfileContent, DatabaseKeyfileStore } from '@/Security';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { OrphanVaultResetState } from '@/State/Start/OrphanVaultResetState';
@@ -46,7 +46,13 @@ export class UnlockState extends AbstractState {
     }
 
     public async unlock(): Promise<void> {
-        await this.runAsyncAction(() => this.runUnlockSequence());
+        try {
+            await this.runAsyncAction(() => this.runUnlockSequence());
+        } catch (error: unknown) {
+            // last resort: an error escaping the sequence is still shown with the
+            // recovery route - the lock never stays silent on a rejected promise
+            this.reportVaultFailure(error, '[UnlockState] unlock sequence failed');
+        }
     }
 
     /** The explicit recovery route after a technical vault failure: the raw
@@ -78,7 +84,7 @@ export class UnlockState extends AbstractState {
             return;
         }
 
-        const dbKey = this.keyEncryption.decryptWithPassword(content, this.password.get());
+        const dbKey = this.decryptKey(content);
         if (dbKey === null) {
             this.error.set(this.localization.getLL().unlockVault.errorWrongPassword());
 
@@ -113,6 +119,22 @@ export class UnlockState extends AbstractState {
         }
     }
 
+    /** The dbKey under the typed password, or null on a rejected password. A
+     * GCM tag failure thrown by the cipher (instead of the documented null) is
+     * still a wrong password: the raw crypto wording never reaches the screen. */
+    private decryptKey(content: DatabaseKeyfileContent): string | null {
+        try {
+            return this.keyEncryption.decryptWithPassword(content, this.password.get());
+        } catch (error: unknown) {
+            if (Cryptography.isAuthenticationFailure(error)) {
+                this.logger.warn('[UnlockState] keyfile slot rejected the password');
+
+                return null;
+            }
+            throw error;
+        }
+    }
+
     /** Opens the database and runs the startup. On failure the reason is
      * classified and shown, and isRecoveryOffered flags the sequence to stop. */
     private async openVault(dbKey: string): Promise<void> {
@@ -121,15 +143,21 @@ export class UnlockState extends AbstractState {
             await DatabaseSurvivalProbe.run(dbKey, this.logger);
             await this.appStartup.run();
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
-            this.logger.error('[UnlockState] vault failed to open', {
-                message,
-                stack: error instanceof Error ? error.stack : undefined,
-            });
-            this.technicalMessage.set(message);
-            this.error.set(this.localization.getLL().unlockVault.errorVaultUnavailable());
-            this.isRecoveryOffered.set(true);
+            this.reportVaultFailure(error, '[UnlockState] vault failed to open');
         }
+    }
+
+    /** The one failure display: the i18n reason, the technical detail for the
+     * recovery screen, and the explicit recovery offer. */
+    private reportVaultFailure(error: unknown, logMessage: string): void {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.error(logMessage, {
+            message,
+            stack: error instanceof Error ? error.stack : undefined,
+        });
+        this.technicalMessage.set(message);
+        this.error.set(this.localization.getLL().unlockVault.errorVaultUnavailable());
+        this.isRecoveryOffered.set(true);
     }
 
     /** The post-unlock route follows the startup state; Onboarding after an

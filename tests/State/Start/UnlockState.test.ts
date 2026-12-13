@@ -39,7 +39,8 @@ describe('UnlockState', () => {
         run: jest.fn(),
         stateObservable: { get: jest.fn(() => StartupState.Ready) },
     } as unknown as AppStartup;
-    const mockRouter = { replace: jest.fn() } as unknown as AppRouter;
+    const replace = jest.fn();
+    const mockRouter = { replace } as unknown as AppRouter;
     const mockVaultRecovery = {
         markBootAsFailed: jest.fn(),
     } as unknown as OrphanVaultResetState;
@@ -87,6 +88,50 @@ describe('UnlockState', () => {
             expect(unlockState.isRecoveryOffered.get()).toBe(false);
             expect(Database.initialize).not.toHaveBeenCalled();
             expect(mockRouter.replace).not.toHaveBeenCalled();
+        });
+
+        it('reads a cipher authentication failure as a wrong password, never the raw crypto wording', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockImplementation(() => {
+                throw new Error('Cipher final failed');
+            });
+            unlockState.password.set('wrong-password');
+
+            await unlockState.unlock();
+
+            expect(unlockState.error.get()).toBe('wrong password');
+            expect(unlockState.isRecoveryOffered.get()).toBe(false);
+            expect(unlockState.technicalMessage.get()).toBe('');
+            expect(Database.initialize).not.toHaveBeenCalled();
+        });
+
+        it('shows an unexpected error escaping the unlock sequence and offers the recovery', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockImplementation(() => {
+                throw new Error('crypto engine unavailable');
+            });
+            unlockState.password.set('master-password');
+
+            // the promise resolves: nothing is left unhandled on the unlock screen
+            await expect(unlockState.unlock()).resolves.toBeUndefined();
+
+            expect(unlockState.error.get()).toBe('vault unavailable');
+            expect(unlockState.isRecoveryOffered.get()).toBe(true);
+            expect(unlockState.technicalMessage.get()).toBe('crypto engine unavailable');
+            expect(Database.initialize).not.toHaveBeenCalled();
+        });
+
+        it('never rejects when the post-unlock route fails', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
+            replace.mockImplementationOnce(() => {
+                throw new Error('no route');
+            });
+
+            await expect(unlockState.unlock()).resolves.toBeUndefined();
+
+            expect(unlockState.error.get()).toBe('vault unavailable');
+            expect(unlockState.isRecoveryOffered.get()).toBe(true);
         });
 
         it('reports a keyfile failure when the file cannot be read', async () => {
