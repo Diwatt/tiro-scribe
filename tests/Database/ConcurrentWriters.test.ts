@@ -59,4 +59,25 @@ describe('concurrent writers on the single connection', () => {
         expect(await writeQueue.run((entityManager) => entityManager.findOne(Probe, { uuid: escaped.uuid }))).not.toBeNull();
         expect(await writeQueue.run((entityManager) => entityManager.findOne(Probe, { uuid: seeded.uuid }))).not.toBeNull();
     });
+
+    it('serializes the transaction segments of two queued write units', async () => {
+        const engine = await initSqlJs();
+        await Database.initialize({ dialect: new SqlJsDialect(engine), entities: [ProbeSchema], dbKey: 'd'.repeat(64) });
+        const writeQueue = new DatabaseWriteQueue();
+        const order: string[] = [];
+        const unit = (label: string): Promise<void> =>
+            writeQueue.run((entityManager) =>
+                entityManager.transactional(async () => {
+                    order.push(`${label}:begin`);
+                    await new Promise((resolve) => setTimeout(resolve, 10));
+                    order.push(`${label}:end`);
+                }),
+            );
+
+        await Promise.all([unit('first'), unit('second')]);
+
+        // one BEGIN/COMMIT at a time on the single connection: the second
+        // segment opens only once the first one closed
+        expect(order).toEqual(['first:begin', 'first:end', 'second:begin', 'second:end']);
+    });
 });
