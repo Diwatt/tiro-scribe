@@ -65,6 +65,10 @@ export class SpeakerAttributionStep implements Step {
         private readonly logger: AppLogger,
     ) {}
 
+    public isEnabledFor(): boolean {
+        return true;
+    }
+
     public async hasPersistedOutput(encounterId: string): Promise<boolean> {
         const transcription = await this.findTranscription(encounterId);
 

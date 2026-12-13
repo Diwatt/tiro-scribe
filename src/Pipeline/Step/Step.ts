@@ -1,6 +1,7 @@
 import type { CursorUnit } from '@/Entity/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import type { StepKey } from '@/Entity/StepKey';
+import type { Therapist } from '@/Entity/Therapist';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import type { StepRequirements } from '../Throttle/Value/StepRequirements';
@@ -31,6 +32,10 @@ export interface Step {
      * backfill of an already-transcribed encounter the queue item is created
      * Completed and the step never re-runs — only an invalidation replays it. */
     readonly isCoveredByExistingTranscription: boolean;
+    /** Whether the therapist's processing preferences create this step's
+     * queue item: the summary honors the on-demand setting, every other step
+     * always runs. The rule lives here so the queue never branches on a key. */
+    isEnabledFor(therapist: Therapist): boolean;
     /** Whether the step has persisted output for the encounter: the queue's
      * invalidation walks the upstream steps back only while they produced
      * nothing, so a chain that produced nothing is rebuilt from the source of

@@ -42,6 +42,10 @@ export class SegmentingStep implements Step {
         private readonly logger: AppLogger,
     ) {}
 
+    public isEnabledFor(): boolean {
+        return true;
+    }
+
     public async hasPersistedOutput(encounterId: string): Promise<boolean> {
         return this.asrSegmentRepository.existsAtIndex(encounterId, 0);
     }

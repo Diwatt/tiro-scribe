@@ -1,10 +1,14 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import type { Transcription } from '@/Entity/Transcription';
+import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import { TherapistRepository } from '@/Repository/TherapistRepository';
+import type { Step } from '../Step';
 import { StepGraph } from './StepGraph';
 import { ProcessingProfile } from './Value/ProcessingProfile';
 
@@ -24,6 +28,7 @@ export class StepQueue {
         private readonly graph: StepGraph,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly encounterRepository: EncounterRepository,
+        private readonly therapistRepository: TherapistRepository,
         private readonly profile: ProcessingProfile,
     ) {}
 
@@ -37,12 +42,16 @@ export class StepQueue {
             if (existing != null) {
                 continue;
             }
+            const mode = await this.getModeOf(step);
+            if (mode == null) {
+                continue;
+            }
             const item = QueueItem.createForStep(
                 encounter.getUuid(),
                 encounter.getEncryptedAudioPaths()[0] ?? '',
                 step.key,
                 step.cursorUnit,
-                this.profile.getModeOf(step.key),
+                mode,
             );
             // What this step already persisted for the encounter: the item is
             // born on that cursor and the step replays only the rest of the stream.
@@ -62,15 +71,6 @@ export class StepQueue {
         }
     }
 
-    /** The artifact stamp of a pre-pipeline transcript (or a placeholder when
-     * the row carries no identity). */
-    private static getModelStampOf(transcription: Transcription): string {
-        const modelName = transcription.getModelName();
-        const modelVersion = transcription.getModelVersion();
-
-        return modelName !== '' && modelVersion !== '' ? `${modelName}@${modelVersion}` : 'unknown@unknown';
-    }
-
     /** Creates the missing items of every registered step for every encounter:
      * the startup backfill that lets a step added after a session was processed
      * run on it, without touching what other steps already produced. */
@@ -79,6 +79,35 @@ export class StepQueue {
         for (const encounter of encounters) {
             await this.ensureQueueForEncounter(encounter);
         }
+    }
+
+    /** The execution mode of a new item: the therapist timing, except a step
+     * the therapist disabled - no item means no run, and the backfill recreates
+     * it once re-enabled. A missing therapist row (pre-onboarding boot) keeps
+     * the profile default. */
+    private async getModeOf(step: Step): Promise<ExecutionMode | null> {
+        const therapist = await this.therapistRepository.findCurrent();
+        if (therapist == null) {
+            return this.profile.getModeOf(step.key);
+        }
+        if (!step.isEnabledFor(therapist)) {
+            return null;
+        }
+        const timing = therapist.getProcessingTiming() as TranscriptionTiming;
+        if (timing === TranscriptionTiming.Charging || timing === TranscriptionTiming.ChargingAtNight) {
+            return ExecutionMode.OnCharge;
+        }
+
+        return this.profile.getModeOf(step.key);
+    }
+
+    /** The artifact stamp of a completed transcription (or a placeholder when
+     * the row carries no identity). */
+    private static getModelStampOf(transcription: Transcription): string {
+        const modelName = transcription.getModelName();
+        const modelVersion = transcription.getModelVersion();
+
+        return modelName !== '' && modelVersion !== '' ? `${modelName}@${modelVersion}` : 'unknown@unknown';
     }
 }
 
@@ -89,6 +118,7 @@ Container.register(
             Container.get(StepGraph),
             Container.get(QueueItemRepository),
             Container.get(EncounterRepository),
+            Container.get(TherapistRepository),
             Container.get(ProcessingProfile),
         ),
 );

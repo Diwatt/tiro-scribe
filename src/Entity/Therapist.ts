@@ -20,6 +20,12 @@ const TherapistSchema = defineEntity({
         encryptedMasterKeyRecovery: p.text().default(''),
         /** Working language of the sessions; the encounter language is prefilled from it. */
         defaultLanguageTag: p.string().default('fr'),
+        /** When the queue may run: 'asap', 'charging' or 'night'. New phones transcribe dosed, like before. */
+        processingTiming: p.string().default('asap'),
+        /** The pipeline prepares the clinical summary automatically; off means on demand from the encounter. */
+        isSummaryPrepared: p.boolean().default(true),
+        /** A notification fires when the queue finishes an encounter; delivery needs a notifier that does not exist yet. */
+        isNotifyWhenReady: p.boolean().default(false),
         biometricKeyAlias: p.string().length(36).nullable(),
         masterKeyCheckHash: p.text().default(''),
         name: p.string().nullable(),
@@ -34,6 +40,7 @@ const TherapistSchema = defineEntity({
 
 export class Therapist extends TherapistSchema.class {
     public static readonly DEFAULT_LANGUAGE_TAG = 'fr';
+    public static readonly DEFAULT_PROCESSING_TIMING = 'asap';
 
     public constructor(data: Partial<Therapist> = {}) {
         super();
@@ -44,6 +51,9 @@ export class Therapist extends TherapistSchema.class {
         this.encryptedMasterKeyPrimary = data.encryptedMasterKeyPrimary ?? '';
         this.encryptedMasterKeyRecovery = data.encryptedMasterKeyRecovery ?? '';
         this.defaultLanguageTag = data.defaultLanguageTag ?? Therapist.DEFAULT_LANGUAGE_TAG;
+        this.processingTiming = data.processingTiming ?? Therapist.DEFAULT_PROCESSING_TIMING;
+        this.isSummaryPrepared = data.isSummaryPrepared ?? true;
+        this.isNotifyWhenReady = data.isNotifyWhenReady ?? false;
         this.biometricKeyAlias = data.biometricKeyAlias ?? null;
         this.masterKeyCheckHash = data.masterKeyCheckHash ?? '';
         this.name = data.name ?? null;
@@ -78,6 +88,20 @@ export class Therapist extends TherapistSchema.class {
 
     public getDefaultLanguageTag(): string {
         return this.defaultLanguageTag;
+    }
+
+    public getProcessingTiming(): string {
+        return this.processingTiming;
+    }
+
+    // ast-grep-ignore: boolean-method-prefix — MikroORM persists the isSummaryPrepared column; the getter cannot share its name
+    public getIsSummaryPrepared(): boolean {
+        return this.isSummaryPrepared;
+    }
+
+    // ast-grep-ignore: boolean-method-prefix — MikroORM persists the isNotifyWhenReady column; the getter cannot share its name
+    public getIsNotifyWhenReady(): boolean {
+        return this.isNotifyWhenReady;
     }
 
     public getBiometricKeyAlias(): string | null {
@@ -142,6 +166,18 @@ export class Therapist extends TherapistSchema.class {
 
     public setDefaultLanguageTag(value: string): void {
         this.defaultLanguageTag = value;
+    }
+
+    public setProcessingTiming(value: string): void {
+        this.processingTiming = value;
+    }
+
+    public setSummaryPrepared(value: boolean): void {
+        this.isSummaryPrepared = value;
+    }
+
+    public setNotifyWhenReady(value: boolean): void {
+        this.isNotifyWhenReady = value;
     }
 
     public setBiometricKeyAlias(value: string | null): void {

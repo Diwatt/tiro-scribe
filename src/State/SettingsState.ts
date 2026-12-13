@@ -3,7 +3,11 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { TherapistRepository } from '@/Repository';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { StepKey } from '@/Entity/StepKey';
+import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
+import { ProcessingProfile } from '@/Pipeline/Orchestration/Value/ProcessingProfile';
+import { QueueItemRepository, TherapistRepository } from '@/Repository';
 import { SettingsDisplay, type StorageShare } from '@/Screen/Display';
 import { DatabaseKeyfileStore } from '@/Security';
 import { StorageFootprintReader } from '@/Service/StorageFootprintReader';
@@ -27,6 +31,9 @@ export class SettingsState {
     public readonly securityValue: Observable<string> = observable('');
     public readonly storageShares: Observable<StorageShare[]> = observable<StorageShare[]>([]);
     public readonly storageValue: Observable<string> = observable('');
+    public readonly processingTiming: Observable<TranscriptionTiming | null> = observable(null);
+    public readonly isSummaryPrepared: Observable<boolean> = observable(true);
+    public readonly isNotifyWhenReady: Observable<boolean> = observable(false);
 
     private nbAboutTaps = 0;
 
@@ -36,11 +43,65 @@ export class SettingsState {
         private readonly storageFootprintReader: StorageFootprintReader,
         private readonly settingsDisplay: SettingsDisplay,
         private readonly appRouter: AppRouter,
+        private readonly queueItemRepository: QueueItemRepository,
         private readonly logger: AppLogger,
     ) {}
 
     public async load(): Promise<void> {
-        await Promise.all([this.loadProfile(), this.loadSecurity(), this.loadStorage()]);
+        await Promise.all([this.loadProfile(), this.loadSecurity(), this.loadStorage(), this.loadProcessing()]);
+    }
+
+    /** Persists the transcription timing and re-modes the queued items still
+     * waiting, so the new timing applies without re-onboarding. */
+    public async saveTiming(timing: TranscriptionTiming): Promise<void> {
+        try {
+            const therapist = await this.therapistRepository.findCurrent();
+            if (therapist == null) {
+                return;
+            }
+            therapist.setProcessingTiming(timing);
+            await this.therapistRepository.persist(therapist);
+            this.processingTiming.set(timing);
+            await this.applyTimingToPendingItems(timing);
+        } catch (error: unknown) {
+            this.logger.warn('[SettingsState] timing save failed', { message: ErrorMessage.describe(error) });
+        }
+    }
+
+    /** Persists the summary preference; turning it off drops the summary items
+     * still pending (running ones finish, completed ones stay). */
+    public async saveSummaryPrepared(isOn: boolean): Promise<void> {
+        try {
+            const therapist = await this.therapistRepository.findCurrent();
+            if (therapist == null) {
+                return;
+            }
+            therapist.setSummaryPrepared(isOn);
+            await this.therapistRepository.persist(therapist);
+            this.isSummaryPrepared.set(isOn);
+            if (!isOn) {
+                await this.removePendingSummaryItems();
+            }
+        } catch (error: unknown) {
+            this.logger.warn('[SettingsState] summary preference save failed', { message: ErrorMessage.describe(error) });
+        }
+    }
+
+    /** Persists the notify preference. No delivery exists yet: without a
+     * notifier (expo-notifications is not a dependency) the flag is stored
+     * and read, nothing is scheduled. */
+    public async saveNotifyWhenReady(isOn: boolean): Promise<void> {
+        try {
+            const therapist = await this.therapistRepository.findCurrent();
+            if (therapist == null) {
+                return;
+            }
+            therapist.setNotifyWhenReady(isOn);
+            await this.therapistRepository.persist(therapist);
+            this.isNotifyWhenReady.set(isOn);
+        } catch (error: unknown) {
+            this.logger.warn('[SettingsState] notify preference save failed', { message: ErrorMessage.describe(error) });
+        }
     }
 
     /** The fifth consecutive tap on "About" opens the developer console. */
@@ -71,6 +132,45 @@ export class SettingsState {
     }
 
     /** The master password always unlocks the vault; the keyfile's biometry slot adds Face ID. */
+    private async loadProcessing(): Promise<void> {
+        try {
+            const therapist = await this.therapistRepository.findCurrent();
+            if (therapist == null) {
+                return;
+            }
+            this.processingTiming.set(SettingsState.parseTiming(therapist.getProcessingTiming()));
+            this.isSummaryPrepared.set(therapist.getIsSummaryPrepared());
+            this.isNotifyWhenReady.set(therapist.getIsNotifyWhenReady());
+        } catch (error: unknown) {
+            this.logger.warn('[SettingsState] processing load failed', { message: ErrorMessage.describe(error) });
+        }
+    }
+
+    private static parseTiming(value: string): TranscriptionTiming {
+        return Object.values(TranscriptionTiming).includes(value as TranscriptionTiming)
+            ? (value as TranscriptionTiming)
+            : TranscriptionTiming.AsSoonAsPossible;
+    }
+
+    private async applyTimingToPendingItems(timing: TranscriptionTiming): Promise<void> {
+        const pending = await this.queueItemRepository.find({ status: QueueItemStatus.Pending });
+        const failed = await this.queueItemRepository.find({ status: QueueItemStatus.Failed });
+        const mode = ProcessingProfile.modeOfTiming(timing);
+        for (const item of [...pending, ...failed]) {
+            item.setExecutionMode(mode);
+        }
+        await this.queueItemRepository.persistMany([...pending, ...failed]);
+    }
+
+    private async removePendingSummaryItems(): Promise<void> {
+        const pending = await this.queueItemRepository.find({ status: QueueItemStatus.Pending });
+        for (const item of pending) {
+            if (item.getStep() === StepKey.EncounterSummary) {
+                await this.queueItemRepository.delete(item);
+            }
+        }
+    }
+
     private async loadSecurity(): Promise<void> {
         try {
             const hasBiometry =
@@ -103,6 +203,7 @@ Container.register(
             Container.get(StorageFootprintReader),
             Container.get(SettingsDisplay),
             Container.get(AppRouter),
+            Container.get(QueueItemRepository),
             Container.get(AppLogger),
         ),
 );
