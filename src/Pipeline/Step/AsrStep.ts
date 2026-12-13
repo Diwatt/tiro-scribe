@@ -19,6 +19,7 @@ import type { RecordingSampleReader } from '../Recording/RecordingSampleReader';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepRequirements } from '../Throttle/Value/StepRequirements';
 import { AsrSegmentDecodeReport } from '../Value/AsrSegmentDecodeReport';
+import { AsrInputNormalizer } from './AsrInputNormalizer';
 import type { Step } from './Step';
 
 /**
@@ -58,6 +59,7 @@ export class AsrStep implements Step {
         private readonly asrSegmentRepository: AsrSegmentRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly decodeJournal: AsrDecodeJournal,
+        private readonly inputNormalizer: AsrInputNormalizer,
         private readonly logger: AppLogger,
     ) {}
 
@@ -117,13 +119,27 @@ export class AsrStep implements Step {
         await this.encounterRepository.deleteTranscription(encounterId);
     }
 
+    /** Whisper dates its segments over the whole 30 s window: a timestamp past
+     * the segment's own bounds is a tail the VAD never heard, so the turn is
+     * clamped to the segment (never overlapping the next one) or dropped. */
     private buildSegmentTurns(segment: AsrSegment, transcription: AsrTranscription): SpeechTurn[] {
-        return transcription.segments.map(
-            (speechSegment) =>
+        const segmentStartMs = segment.getStartMs();
+        const segmentEndMs = segment.getEndMs();
+        const turns: SpeechTurn[] = [];
+        for (const speechSegment of transcription.segments) {
+            if (speechSegment.text.trim() === '') {
+                continue; // a dated segment without words: nothing to persist
+            }
+            const startTime = segmentStartMs + Math.max(0, speechSegment.startMs);
+            const endTime = Math.min(segmentStartMs + speechSegment.endMs, segmentEndMs);
+            if (endTime <= startTime) {
+                continue; // dated at or past the last VAD speech: hallucinated tail
+            }
+            turns.push(
                 new SpeechTurn(
                     uuidv4(),
-                    segment.getStartMs() + speechSegment.startMs,
-                    segment.getStartMs() + speechSegment.endMs,
+                    startTime,
+                    endTime,
                     speechSegment.text,
                     SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL,
                     speechSegment.confidence,
@@ -131,7 +147,17 @@ export class AsrStep implements Step {
                     null,
                     segment.getSegmentIndex(),
                 ),
-        );
+            );
+        }
+        if (turns.length < transcription.segments.length) {
+            this.logger.debug('[AsrStep] dated segments outside the vad bounds dropped', {
+                encounterUuid: segment.getEncounterId(),
+                segmentIndex: segment.getSegmentIndex(),
+                nbDropped: transcription.segments.length - turns.length,
+            });
+        }
+
+        return turns;
     }
 
     private async transcribeSegment(
@@ -145,7 +171,7 @@ export class AsrStep implements Step {
         const startedAt = Date.now();
         const endSample = Math.round(AudioFormat.getNbSamplesOf(segment.getEndMs()));
         const samples = await reader.read(startSample, endSample);
-        const transcription = await engine.transcribe(samples, new AsrTranscriptionOptions(language));
+        const transcription = await engine.transcribe(this.inputNormalizer.normalize(samples), new AsrTranscriptionOptions(language));
         const turns = this.buildSegmentTurns(segment, transcription);
         const profile = engine.getProfile();
         const identity = profile.identity;
@@ -210,6 +236,7 @@ Container.register(
             Container.get(AsrSegmentRepository),
             Container.get(EncounterRepository),
             Container.get(AsrDecodeJournal),
+            Container.get(AsrInputNormalizer),
             Container.get(AppLogger),
         ),
 );
