@@ -24,6 +24,7 @@ import { PcmSampleConverter } from '@/Math';
 import {
     ActivityPhase,
     AsrDecodeJournal,
+    AsrInputNormalizer,
     AsrStep,
     Throttle,
     PacePolicy,
@@ -148,7 +149,7 @@ describe('PipelineActivity', () => {
     const buildRealSteps = (): Step[] => [
         new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
         new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger()),
-        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
+        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), new AsrInputNormalizer(), makeLogger()),
     ];
 
     const buildWorker = (
