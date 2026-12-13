@@ -372,6 +372,7 @@ All runtime singleton instances live in `src/Core/Container.ts`, registered as c
 - **No `Container.get` in a parameter default:** every constructor dependency is required and the class's own `Container.register` supplies it; a default module facade stays allowed when documented with `// SAFETY:`
 - **No lifecycle methods on Container:** It stays a passive holder — only `register`, `get`, `factory`, `renew`; no `init()`/`dispose()`. Registrations live in the classes' own files
 - **Property naming:** camelCase, no prefixes. `logger` not `appLogger`
+- **Single-flight initialization:** a process-wide singleton with side effects (database, ORM, native connection) shares its in-flight boot promise — concurrent callers resolve the same instance, and a failed boot clears the promise so the next attempt retries (`Database.initialize`)
 
 ### Documentation
 
