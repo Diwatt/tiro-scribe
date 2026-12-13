@@ -25,6 +25,7 @@ import { ActiveRecordingTracker } from '@/Pipeline';
 import type { LivePcmPump } from '@/Pipeline';
 import {
     AsrDecodeJournal,
+    AsrInputNormalizer,
     AsrStep,
     AudioCutterPolicy,
     DutyCyclePauseCalculator,
@@ -240,7 +241,7 @@ describe('PipelineLifecycle', () => {
         const steps = [
             new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
             new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger()),
-            new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
+            new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), new AsrInputNormalizer(), makeLogger()),
         ];
         const registry = new StepGraph(steps);
         const queue = new StepQueue(registry, queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default());

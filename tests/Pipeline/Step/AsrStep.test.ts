@@ -19,6 +19,7 @@ import { Transcription } from '@/Entity/Transcription';
 import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
 import { Whisper } from '@/InferenceModel/Asr';
 import type { AsrEngine } from '@/InferenceModel/Asr';
+import { AsrTranscription, AsrTranscriptionReport, SpeechSegment } from '@/InferenceModel/Asr';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PipelineException } from '@/Exception';
@@ -26,6 +27,7 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
 import { AsrDecodeJournal } from '@/Pipeline/AsrDecodeJournal';
+import { AsrInputNormalizer } from '@/Pipeline/Step/AsrInputNormalizer';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { RecordingReaderCache } from '@/Pipeline/Recording/RecordingReaderCache';
 import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
@@ -105,6 +107,7 @@ describe('AsrStep', () => {
             asrSegmentRepository,
             encounterRepository,
             new AsrDecodeJournal(),
+            new AsrInputNormalizer(),
             makeLogger(),
         );
 
@@ -160,6 +163,36 @@ describe('AsrStep', () => {
 
         expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(2);
         expect((await encounterRepository.findTranscription(encounter))?.getSpeechTurns().map((turn) => turn.text)).toEqual(['one', 'two', 'three']);
+    });
+
+    it('clamps and drops the turns Whisper dates outside the vad segment', async () => {
+        const engine = new (class extends StepTestEngine {
+            public constructor() {
+                super([]);
+            }
+
+            public async transcribe(): Promise<AsrTranscription> {
+                return new AsrTranscription(
+                    [
+                        new SpeechSegment(0, 4_000, 'kept', 0.9),
+                        new SpeechSegment(1_200, 1_400, 'past the vad end', 0.9),
+                        new SpeechSegment(100, 800, '   ', 0.9),
+                    ],
+                    'fr',
+                    [1, 2],
+                    new AsrTranscriptionReport(1, 1, 2, 0, false, 0, null, 1, 2, 3),
+                );
+            }
+        })();
+
+        await runSlot(makeStep(), engine, 0);
+
+        const turns = (await encounterRepository.findTranscription(encounter))?.getSpeechTurns() ?? [];
+        expect(turns.map((turn) => turn.text)).toEqual(['kept']);
+        // Whisper opened a window on the whole 30 s audio: its tail is clamped to
+        // the segment, never overlapping the next one
+        expect(turns[0]?.startTime).toBe(0);
+        expect(turns[0]?.endTime).toBe(1_000);
     });
 
     it('never re-transcribes finished segments on resume and ends with the uninterrupted transcript', async () => {

@@ -94,6 +94,7 @@ export { RecordingSampleReader } from './Recording/RecordingSampleReader';
 export { SecureRecordedAudioInspector } from './Recording/SecureRecordedAudioInspector';
 export { RecordedAudioInspection } from './Recording/Value/RecordedAudioInspection';
 export type { Step } from './Step';
+export { AsrInputNormalizer } from './Step/AsrInputNormalizer';
 export { AsrStep } from './Step/AsrStep';
 export { SegmentingStep } from './Step/SegmentingStep';
 export { EncounterSummaryStep } from './Step/EncounterSummaryStep';
