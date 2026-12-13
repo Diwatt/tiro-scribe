@@ -174,6 +174,8 @@ type RootTranslation = {
         dismissButton: string;
         /** Important: Large Files Download */
         modalTitle: string;
+        /** Unable to verify Wi-Fi */
+        unableToVerifyTitle: string;
         /** The app needs to download approximately {downloadSizeMB} MB of AI models to work offline. */
         modalDownloadDescription: RequiredParams<'downloadSizeMB'>;
         /** This includes models for transcription and voice activity detection. */
@@ -186,6 +188,8 @@ type RootTranslation = {
         openWifiSettings: string;
         /** Download on cellular */
         downloadAnyway: string;
+        /** Continue anyway */
+        continueAnyway: string;
         /** Remind Me Later */
         remindMeLater: string;
     };
@@ -1264,6 +1268,8 @@ export type TranslationFunctions = {
         dismissButton: () => LocalizedString;
         /** Important: Large Files Download */
         modalTitle: () => LocalizedString;
+        /** Unable to verify Wi-Fi */
+        unableToVerifyTitle: () => LocalizedString;
         /** The app needs to download approximately {downloadSizeMB} MB of AI models to work offline. */
         modalDownloadDescription: (arg0: { downloadSizeMB: unknown }) => LocalizedString;
         /** This includes models for transcription and voice activity detection. */
@@ -1276,6 +1282,8 @@ export type TranslationFunctions = {
         openWifiSettings: () => LocalizedString;
         /** Download on cellular */
         downloadAnyway: () => LocalizedString;
+        /** Continue anyway */
+        continueAnyway: () => LocalizedString;
         /** Remind Me Later */
         remindMeLater: () => LocalizedString;
     };
