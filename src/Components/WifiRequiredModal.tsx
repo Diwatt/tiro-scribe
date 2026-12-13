@@ -31,7 +31,9 @@ export const WifiRequiredModal = observer((props: WifiRequiredModalProps): React
             <View style={STYLES.backdrop}>
                 <View style={[STYLES.sheet, { paddingBottom: insets.bottom + 20 }]}>
                     <View style={STYLES.grabber} />
-                    <Text style={TypeScale.TITLE_SMALL}>{LL.home.modalTitle()}</Text>
+                    <Text style={TypeScale.TITLE_SMALL}>
+                        {props.isUnknownConnection ? LL.home.unableToVerifyTitle() : LL.home.modalTitle()}
+                    </Text>
                     <Text style={TypeScale.SUBHEAD}>{LL.home.modalDownloadDescription({ downloadSizeMB: props.downloadSizeMB })}</Text>
                     <Text style={TypeScale.SUBHEAD}>{LL.home.modalModelsDescription()}</Text>
                     <Notice
@@ -42,7 +44,11 @@ export const WifiRequiredModal = observer((props: WifiRequiredModalProps): React
                         tone={Tone.Ochre}
                     />
                     <PillButton label={LL.home.openWifiSettings()} onPress={props.onOpenWifiSettings} />
-                    <PillButton label={LL.home.downloadAnyway()} kind={ButtonKind.Outline} onPress={props.onDownloadAnyway} />
+                    <PillButton
+                        label={props.isUnknownConnection ? LL.home.continueAnyway() : LL.home.downloadAnyway()}
+                        kind={ButtonKind.Outline}
+                        onPress={props.onDownloadAnyway}
+                    />
                     <Text style={STYLES.link} onPress={props.onClose} accessibilityRole="button">
                         {LL.home.remindMeLater()}
                     </Text>
