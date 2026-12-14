@@ -168,6 +168,24 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
         expect(mockSpeakerVectorExtractor.extract).not.toHaveBeenCalled();
     });
 
+    it('Quality – logs the measured metrics when it rejects a sample', async () => {
+        const calibrator = createCalibrator(true);
+
+        await expect(calibrator.generateBiocode(voicedRangePcm(CALIBRATION_MS, 0, 1000))).rejects.toMatchObject({
+            issue: VoiceCalibrationIssue.SpeechTooShort,
+        });
+
+        expect(mockLoggerFns.warn).toHaveBeenCalledWith(
+            '[VoiceCalibrator] calibration sample rejected',
+            expect.objectContaining({
+                issue: VoiceCalibrationIssue.SpeechTooShort,
+                voicedMs: expect.any(Number),
+                nbWindows: expect.any(Number),
+                saturationRatio: expect.any(Number),
+            }),
+        );
+    });
+
     it('Quality – rejects a clipping sample on a real device', async () => {
         const calibrator = createCalibrator(true);
 
