@@ -22,7 +22,9 @@ class AudioRecorder(
   private val factory: (AudioConfig) -> AudioRecord = { config ->
     // Default factory implementation (isomorphic: matches iOS function closure pattern)
     AudioRecord.Builder()
-      .setAudioSource(android.media.MediaRecorder.AudioSource.UNPROCESSED)
+      // MIC, not UNPROCESSED: the unprocessed source disables the system AGC and
+      // the mic reads near the noise floor, so the calibration detects no speech.
+      .setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
       .setAudioFormat(
         android.media.AudioFormat.Builder()
           .setEncoding(config.audioFormat)

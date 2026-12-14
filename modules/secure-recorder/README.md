@@ -176,11 +176,11 @@ This module implements the **sensor** part of the app reference architecture. It
 |-------------|--------|-------------|
 | Sample rate | 16 000 Hz | `AudioConfig` (iOS/Android) |
 | Format | PCM 16-bit mono | `AudioConfig` |
-| Capture | UNPROCESSED (Android) / `.measurement` (iOS) | `AudioRecorder` |
+| Capture | System AGC: `MIC` (Android) / `.default` (iOS) | `AudioRecorder` |
 | Max duration | 4 hours | `LimitRegistry` |
 | Max file size | 500 MB | `LimitRegistry` |
 
-Do not add AGC, noise suppression, or resampling to other rates in this module; the architecture assumes raw, clinical-grade input for all models.
+Avoid unprocessed sources (`UNPROCESSED` / `.measurement`): they disable the system AGC, and several built-in microphones then read near the noise floor, so voice calibration detects no speech. This module adds no AGC, noise suppression, or resampling of its own beyond what the OS already applies.
 
 ## Security
 
