@@ -1,4 +1,6 @@
 import { Container } from '@/Core/Container';
+import type { QueueItem } from '@/Entity/QueueItem';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import type { StepKey } from '@/Entity/StepKey';
 import { PipelineException } from '@/Exception';
 import type { Step } from '../Step';
@@ -44,6 +46,23 @@ export class StepGraph {
     /** The registered step of a key, null for a key no step declares. */
     public getStep(key: StepKey): Step | null {
         return this.stepsByKey.get(key) ?? null;
+    }
+
+    /** Whether every step that reads the encrypted recording completed for this
+     * queue: the audio may then be shredded, whatever the non-audio steps (the
+     * summary) still do. A step without an item yet keeps its audio. */
+    public isAudioConsumed(items: readonly QueueItem[]): boolean {
+        for (const step of this.orderedSteps) {
+            if (!step.isAudioRequired) {
+                continue;
+            }
+            const item = items.find((candidate) => candidate.getStep() === step.key);
+            if (item?.getStatus() !== QueueItemStatus.Completed) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** Every registered step, dependencies before dependents. */

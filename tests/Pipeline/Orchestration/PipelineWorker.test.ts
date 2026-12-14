@@ -12,6 +12,7 @@ import { ModelUnavailableException } from '@/Exception';
 import { AsrSegment } from '@/Entity/AsrSegment';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
+import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { StepKey } from '@/Entity/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
@@ -68,11 +69,19 @@ class AudioDestroyerSpy extends AudioDestroyer {
     public nbCalls = 0;
 
     public constructor(queueItemRepository: QueueItemRepository, encounterRepository: EncounterRepository) {
-        super(queueItemRepository, encounterRepository, makeLogger());
+        super(queueItemRepository, encounterRepository, new StepGraph([]), makeLogger());
     }
 
-    public async destroyIfFullyProcessed(): Promise<void> {
+    public async destroyIfReleased(): Promise<void> {
         this.nbCalls = this.nbCalls + 1;
+    }
+}
+
+/** A queued step whose job always fails: the chain never completes. */
+class FailingStep extends FakeStep {
+    public async runJob(): Promise<number> {
+        this.nbRunCalls += 1;
+        throw new Error('the job keeps failing');
     }
 }
 
@@ -262,6 +271,35 @@ describe('PipelineWorker', () => {
 
         worker.resume();
         expect(await worker.processPending()).toBe(6);
+    });
+
+    it('moves the encounter to Completed once every queued step completed', async () => {
+        const { worker } = buildWorker();
+
+        await worker.processPending();
+
+        const reloaded = await encounterRepository.findOne({ uuid: encounter.getUuid() });
+        expect(reloaded?.getStatus()).toBe(EncounterStatus.Completed);
+    });
+
+    it('never marks the encounter Completed while one queued step stays unfinished', async () => {
+        const failing = new FailingStep(StepKey.Prosody, [StepKey.Asr], CursorUnit.ClipIndex, 'failing@1');
+        await new StepQueue(
+            new StepGraph([...buildRealSteps(), failing]),
+            queueItemRepository,
+            encounterRepository,
+            therapistRepository,
+            ProcessingProfile.default(),
+        ).ensureQueueForEncounter(encounter);
+        await orm.em.flush();
+        const { worker } = buildWorker([failing]);
+
+        await worker.processPending();
+
+        expect((await itemOf(StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
+        expect((await itemOf(StepKey.Prosody)).getStatus()).toBe(QueueItemStatus.Failed);
+        const reloaded = await encounterRepository.findOne({ uuid: encounter.getUuid() });
+        expect(reloaded?.getStatus()).not.toBe(EncounterStatus.Completed);
     });
 
     it('a vad item whose live seed covers the whole stream completes without a vad job, the chain follows', async () => {

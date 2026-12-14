@@ -29,6 +29,7 @@ export class SegmentingStep implements Step {
     public readonly cursorUnit = CursorUnit.SegmentIndex;
     public readonly modelVersion = SegmentingStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
+    public readonly isAudioRequired = false;
     public readonly supersededVersions: readonly string[] = [];
     public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [],

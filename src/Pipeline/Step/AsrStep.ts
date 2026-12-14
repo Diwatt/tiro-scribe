@@ -50,6 +50,7 @@ export class AsrStep implements Step {
     public readonly cursorUnit = CursorUnit.SegmentIndex;
     public readonly modelVersion = AsrStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
+    public readonly isAudioRequired = true;
     public readonly supersededVersions: readonly string[] = [];
     public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [Whisper.CAPABILITY],
