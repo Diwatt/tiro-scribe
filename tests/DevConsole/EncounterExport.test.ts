@@ -2,6 +2,7 @@ import { SpeechStatement, SpeechWord } from 'on-device-speech';
 import { File } from 'expo-file-system';
 import { Container } from '@/Core/Container';
 import { SpeechTurn } from '@/Entity';
+import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
 import type { AppLogger } from '@/Core/AppLogger';
 import { EncounterExport } from '@/DevConsole/Export/EncounterExport';
 import type { Encounter } from '@/Entity/Encounter';
@@ -24,6 +25,7 @@ import type { EncounterCollator } from '@/Pipeline/Collation/EncounterCollator';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
+import type { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
 
 interface WrittenFile {
     readonly uri: string;
@@ -118,6 +120,7 @@ const makeExporter = (
     statements: Rows,
     collated: CollatedTranscript | null = null,
     summary: Record<string, unknown> | null = null,
+    prosody: Rows = {},
 ): EncounterExport =>
     new EncounterExport(
         { findByEncounter: jest.fn(async (id: string) => phrases[id] ?? []) } as unknown as SpokenPhraseRepository,
@@ -125,8 +128,33 @@ const makeExporter = (
         { collate: jest.fn(async () => collated) } as unknown as EncounterCollator,
         new TranscriptWitness(),
         { findEncounterSummary: jest.fn(async () => summary) } as unknown as EncounterRepository,
+        { findByEncounter: jest.fn(async (id: string) => prosody[id] ?? []) } as unknown as TurnProsodyMetricsRepository,
         { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
     );
+
+const makeProsodyRow = (
+    turnId: string,
+    speakerLabel: string,
+    values: { nbFrames: number; voicedRatio: number; medianPitchHz: number; averageIntensityDbfs: number; speakingRateWordsPerMinute: number },
+): TurnProsodyMetrics =>
+    new TurnProsodyMetrics({
+        encounterId: 'encounter-1',
+        turnId,
+        segmentIndex: 0,
+        speakerLabel,
+        startTime: 0,
+        endTime: 2_000,
+        nbFrames: values.nbFrames,
+        voicedRatio: values.voicedRatio,
+        medianPitchHz: values.medianPitchHz,
+        pitchDispersionSemitones: 1.5,
+        averageIntensityDbfs: values.averageIntensityDbfs,
+        intensityDispersionDb: 2.5,
+        speakingRateWordsPerMinute: values.speakingRateWordsPerMinute,
+        modelName: 'crepe-tiny',
+        modelVersion: '1.0.0',
+        dspVersion: 'prosody-dsp@1.0.0',
+    });
 
 const payloadOf = (file: WrittenFile): Record<string, unknown> => JSON.parse(file.content as string) as Record<string, unknown>;
 
@@ -289,6 +317,94 @@ describe(EncounterExport, () => {
                     confidence: 1,
                 },
             ],
+        });
+    });
+
+    it('writes the prosody measures per turn and their aggregates per speaker', async () => {
+        const exporter = makeExporter({}, {}, null, null, {
+            'encounter-1': [
+                makeProsodyRow('t1', 'patient', {
+                    nbFrames: 30,
+                    voicedRatio: 0.8,
+                    medianPitchHz: 180,
+                    averageIntensityDbfs: -26,
+                    speakingRateWordsPerMinute: 120,
+                }),
+                makeProsodyRow('t2', 'patient', {
+                    nbFrames: 30,
+                    voicedRatio: 1,
+                    medianPitchHz: 220,
+                    averageIntensityDbfs: -24,
+                    speakingRateWordsPerMinute: 140,
+                }),
+                makeProsodyRow('t3', 'therapist', {
+                    nbFrames: 0,
+                    voicedRatio: 0,
+                    medianPitchHz: 0,
+                    averageIntensityDbfs: 0,
+                    speakingRateWordsPerMinute: 0,
+                }),
+            ],
+        });
+
+        await exporter.exportFor([makeEncounter('encounter-1')]);
+
+        const entries = payloadOf(writtenFiles()[0]).encounters as Array<Record<string, unknown>>;
+        expect(entries[0].prosody).toEqual({
+            nbMeasuredTurns: 3,
+            modelName: 'crepe-tiny',
+            modelVersion: '1.0.0',
+            dspVersion: 'prosody-dsp@1.0.0',
+            bySpeaker: {
+                patient: {
+                    nbTurns: 2,
+                    medianPitchHz: 200,
+                    averageIntensityDbfs: -25,
+                    speakingRateWordsPerMinute: 130,
+                    averageVoicedRatio: 0.9,
+                },
+                therapist: {
+                    nbTurns: 1,
+                    medianPitchHz: null,
+                    averageIntensityDbfs: null,
+                    speakingRateWordsPerMinute: null,
+                    averageVoicedRatio: 0,
+                },
+            },
+            turns: [
+                {
+                    turnId: 't1',
+                    segmentIndex: 0,
+                    speakerLabel: 'patient',
+                    startTime: 0,
+                    endTime: 2_000,
+                    nbFrames: 30,
+                    voicedRatio: 0.8,
+                    medianPitchHz: 180,
+                    pitchDispersionSemitones: 1.5,
+                    averageIntensityDbfs: -26,
+                    intensityDispersionDb: 2.5,
+                    speakingRateWordsPerMinute: 120,
+                },
+                expect.objectContaining({ turnId: 't2', medianPitchHz: 220 }),
+                expect.objectContaining({ turnId: 't3', nbFrames: 0, medianPitchHz: 0 }),
+            ],
+        });
+    });
+
+    it('writes an empty prosody block when the encounter was never measured', async () => {
+        const exporter = makeExporter({}, {});
+
+        await exporter.exportFor([makeEncounter('encounter-1')]);
+
+        const entries = payloadOf(writtenFiles()[0]).encounters as Array<Record<string, unknown>>;
+        expect(entries[0].prosody).toEqual({
+            nbMeasuredTurns: 0,
+            modelName: null,
+            modelVersion: null,
+            dspVersion: null,
+            bySpeaker: {},
+            turns: [],
         });
     });
 
