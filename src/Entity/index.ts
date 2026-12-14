@@ -10,6 +10,7 @@ import { SpeechTrackStatement } from './SpeechTrackStatement';
 import { SpokenPhrase } from './SpokenPhrase';
 import { Therapist } from './Therapist';
 import { Transcription } from './Transcription';
+import { TurnProsodyMetrics } from './TurnProsodyMetrics';
 
 // Wall-clock dates are Dayjs (UTC), converted to ISO only at boundaries; in-recording times are ms from start.
 
@@ -26,6 +27,7 @@ export const ENTITY_CLASSES: Options['entities'] = [
     SpeechTrackStatement,
     AsrSegment,
     EncounterSummary,
+    TurnProsodyMetrics,
 ];
 
 export { CursorUnit } from './CursorUnit';
@@ -55,4 +57,5 @@ export {
     Therapist,
     Transcription,
     EncounterSummary,
+    TurnProsodyMetrics,
 };

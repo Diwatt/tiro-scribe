@@ -12,3 +12,4 @@ export { QueueItemRepository } from './QueueItemRepository';
 export { SpeechTrackStatementRepository } from './SpeechTrackStatementRepository';
 export { SpokenPhraseRepository } from './SpokenPhraseRepository';
 export { TherapistRepository } from './TherapistRepository';
+export { TurnProsodyMetricsRepository } from './TurnProsodyMetricsRepository';
