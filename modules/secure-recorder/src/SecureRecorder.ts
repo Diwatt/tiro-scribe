@@ -4,6 +4,7 @@ import { ErrorCode } from './ErrorCode';
 import { ErrorNormalizer } from './ErrorNormalizer';
 import { LivePcmStreamReader } from './LivePcmStreamReader';
 import { PermissionManager } from './PermissionManager';
+import { RecordedFile } from './RecordedFile';
 import { RecorderState } from './RecorderState';
 import { type RecordedAudio, type RecordingStatus, SecureRecorderModule } from './SecureRecorderModule';
 import type { EventEmitter, NativeRecorderModule, SecureRecorderError, StatusChangeEvent } from './Type';
@@ -379,6 +380,15 @@ export class SecureRecorder {
      * no-op when the file is already gone. */
     public static async destroy(encryptedPath: string): Promise<void> {
         return await SecureRecorderModule.destroy(encryptedPath);
+    }
+
+    /** Finds the `<prefix>*.dat` recorded files of the recording directory:
+     * the boot sweep reads this list to shred the files no encounter references
+     * anymore. */
+    public static async getRecordedFiles(prefix: string): Promise<RecordedFile[]> {
+        const filesByPath = await SecureRecorderModule.getRecordedFiles(prefix);
+
+        return Object.entries(filesByPath).map(([path, sizeBytes]) => new RecordedFile(path, sizeBytes));
     }
 
     private async syncState(): Promise<void> {

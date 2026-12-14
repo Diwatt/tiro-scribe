@@ -145,6 +145,17 @@ public class SecureRecorderModule: Module {
     AsyncFunction("encryptBytes") { (data: Data, outputPath: String) -> String in
       return try await self.encryptBytes(data: data, outputPath: outputPath)
     }
+
+    AsyncFunction("getRecordedFiles") { (prefix: String) -> [String: Int] in
+      let appSupportDir = try FileManager.default.url(
+        for: .applicationSupportDirectory,
+        in: .userDomainMask,
+        appropriateFor: nil,
+        create: true
+      )
+
+      return try RecordedFileFinder(directory: appSupportDir).find(prefix: prefix)
+    }
   }
   
   private func emitStatusChanged(state: RecorderState, sessionId: String, filePath: String, reason: StopReason? = nil) {
