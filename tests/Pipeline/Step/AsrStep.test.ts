@@ -264,6 +264,22 @@ describe('AsrStep', () => {
         ]);
     });
 
+    it('replaces the first-pass turns a flagged piece still spanning the cut', async () => {
+        await useSingleLongSegment();
+        const engine = new ScriptedTranscriptionEngine([
+            transcriptionOf([new SpeechSegment(0, 2_500, 'suspected piece', 0.2)], { isTruncated: true, loopBreakMs: 1_200 }),
+            transcriptionOf([new SpeechSegment(0, 1_300, 'clean retry', 0.9)]),
+        ]);
+
+        await runSlot(makeStep(), engine, 0);
+
+        expect(engine.audios).toHaveLength(2);
+        const turns = (await encounterRepository.findTranscription(encounter))?.getSpeechTurns() ?? [];
+        expect(turns.map((turn) => [turn.text, turn.startTime, turn.endTime])).toEqual([
+            ['clean retry', 1_200, 2_500],
+        ]);
+    });
+
     it('does not retry when the cut leaves less than a second of audio', async () => {
         await useSingleLongSegment();
         const engine = new ScriptedTranscriptionEngine([
