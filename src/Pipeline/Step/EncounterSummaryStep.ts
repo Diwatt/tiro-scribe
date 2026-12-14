@@ -42,7 +42,7 @@ export class EncounterSummaryStep implements Step {
     public static readonly MAX_ATTEMPTS = 2;
 
     public readonly key = StepKey.EncounterSummary;
-    public readonly dependsOn: readonly StepKey[] = [StepKey.SpeakerAttribution];
+    public readonly dependsOn: readonly StepKey[] = [StepKey.SpeakerAttribution, StepKey.Prosody];
     public readonly cursorUnit = CursorUnit.BlockIndex;
     public readonly modelVersion = EncounterSummaryStep.CONTRACT_VERSION;
     public readonly isCoveredByExistingTranscription = false;
