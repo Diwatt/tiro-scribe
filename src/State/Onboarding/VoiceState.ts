@@ -15,6 +15,8 @@ import { SpeakerModelPreparer } from './SpeakerModelPreparer';
 import { VoiceCalibrationWording } from './VoiceCalibrationWording';
 
 export class VoiceState extends AbstractState {
+    public static readonly ROUTE_WATCH_INTERVAL_MS = 1000;
+
     public readonly calibrationPhase = observable<'idle' | 'recording' | 'processing'>('idle');
     /** The capture distance the calibration sequence is currently taking, null when idle. */
     public readonly calibrationDistance = observable<ReferenceDistance | null>(null);
@@ -29,6 +31,7 @@ export class VoiceState extends AbstractState {
     public readonly microphoneRoute = observable<MicrophoneRouteKind>(MicrophoneRouteKind.Unknown);
 
     private onCalibrationSuccess?: () => void;
+    private routeWatchTimer: ReturnType<typeof setInterval> | null = null;
 
     public constructor(
         logger: AppLogger,
@@ -213,6 +216,7 @@ export class VoiceState extends AbstractState {
     public reset(): void {
         super.reset();
         this.speakerModelPreparer.cancel();
+        this.stopMicrophoneRouteWatch();
 
         this.calibrationPhase.set('idle');
         this.calibrationDistance.set(null);
@@ -223,6 +227,25 @@ export class VoiceState extends AbstractState {
         this.microphoneRoute.set(MicrophoneRouteKind.Unknown);
         this.speakerModelProgress.set(0);
         this.isCalibrated.set(false);
+    }
+
+    /** Watches the audio route while the calibration screen is on screen, so
+     * a Bluetooth headset plugged or unplugged updates the hint live. */
+    public startMicrophoneRouteWatch(): void {
+        this.stopMicrophoneRouteWatch();
+        this.refreshMicrophoneRoute();
+        this.routeWatchTimer = setInterval(
+            () => this.refreshMicrophoneRoute(),
+            VoiceState.ROUTE_WATCH_INTERVAL_MS,
+        );
+    }
+
+    public stopMicrophoneRouteWatch(): void {
+        if (this.routeWatchTimer === null) {
+            return;
+        }
+        clearInterval(this.routeWatchTimer);
+        this.routeWatchTimer = null;
     }
 
     /** The calibration capture for one distance: record, then the raw
