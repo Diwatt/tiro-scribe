@@ -12,6 +12,11 @@ describe('WordBreaker', () => {
         expect(words[0]?.sourceWord).toBeNull();
     });
 
+    it('counts the words by the same word definition', () => {
+        expect(Container.get(WordBreaker).countWords("L'honneur d'être, ta première saison.")).toBe(7);
+        expect(Container.get(WordBreaker).countWords(' ,.!? ')).toBe(0);
+    });
+
     it('returns no word for a text without letters or digits', () => {
         expect(Container.get(WordBreaker).getWordsOf(' ,.!? ', 'whisper', null)).toEqual([]);
     });

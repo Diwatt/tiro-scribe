@@ -1,8 +1,7 @@
 /**
  * StepKey - the persisted processing steps of one encounter recording,
  * in dependency order (docs/plan-pipeline-live-differe.md § 1). The scheduler
- * runs one QueueItem per (encounter, step); prosody has no runner yet and is
- * never queued. The keys are the persisted QueueItem
+ * runs one QueueItem per (encounter, step). The keys are the persisted QueueItem
  * values (plain text, freeze-free): a new step key never needs a migration.
  */
 export enum StepKey {
