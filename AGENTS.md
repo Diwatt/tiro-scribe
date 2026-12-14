@@ -73,6 +73,7 @@ You have access to MCP servers. Use them proactively:
 - **E2E (`e2e/flows/*.ad`):** one versioned `.ad` per scenario — suite `pnpm e2e`, single flow `pnpm e2e:one e2e/flows/<name>.ad`; session `--session tiro-e2e`, device pinned by the target's `agent-device.<target>.json`
 - **E2E secret (blocking):** the unlock secret NEVER enters a `.ad` — flows reference `${UNLOCK_SECRET}`, injected from `.agents/secrets.env` as `AD_VAR_UNLOCK_SECRET`. Never run `replay -u` on a script carrying the secret
 - **Device doctor (`pnpm dev <sub>`)**: bench plumbing only (`report`, `mem`, `thermal`, `pool`, `card`/`pull`) — device interaction stays with agent-device
+- **Vault before DevConsole:** never open `/main` or the `/dev-console` deep link before onboarding finalize — a deep link skips the boot gate, so the console would resolve a keyless database; an interrupted vault is wiped at boot (it is empty by construction), which restarts onboarding and drops the armed synthetic microphone. Finish the wizard first, then drive the console
 
 ### Build & Memory Guardrails (critical)
 
@@ -392,6 +393,9 @@ All runtime singleton instances live in `src/Core/Container.ts`, registered as c
 ---
 
 ## Security
+
+### Capture source (SecureRecorder, critical)
+- System AGC only: `AudioSource.MIC` (Android) / `.default` (iOS) — NEVER `AudioSource.UNPROCESSED` or `.measurement`: without the system AGC the mic reads at the noise floor and voice calibration detects no speech
 
 ### Audio Encryption (SecureRecorder, critical)
 - AES-256-GCM (NoPadding): audio MUST be sealed in independent chunks (~16 KB), a unique 12-byte IV for *every* chunk
