@@ -59,6 +59,7 @@ import { PipelineBootstrapper } from '@/Pipeline/Orchestration/PipelineBootstrap
 import { PipelineWorker } from '@/Pipeline/Orchestration/PipelineWorker';
 import { ProcessingLoop } from '@/Pipeline/Orchestration/ProcessingLoop';
 import type { InterruptedRecordingRecoverer } from '@/Pipeline/Orchestration/InterruptedRecordingRecoverer';
+import type { AbandonedAudioDestroyer } from '@/Pipeline/Recording/AbandonedAudioDestroyer';
 import { BackgroundLeaseJournal } from '@/Pipeline/Background/BackgroundLeaseJournal';
 import { BackgroundLeaseReport } from '@/Pipeline/Background/Value/BackgroundLeaseReport';
 import { Throttle } from '@/Pipeline/Throttle/Throttle';
@@ -274,6 +275,7 @@ describe('PipelineLifecycle', () => {
             recordingRecovery as unknown as InterruptedRecordingRecoverer,
             queue,
             new StepInvalidator(registry, queueItemRepository),
+            { destroy: jest.fn(async (): Promise<void> => {}) } as unknown as AbandonedAudioDestroyer,
             makeLogger(),
         );
         const loop = new ProcessingLoop(worker, makeLogger());
