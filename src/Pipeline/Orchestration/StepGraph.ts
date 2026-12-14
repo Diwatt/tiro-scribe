@@ -3,8 +3,9 @@ import type { StepKey } from '@/Entity/StepKey';
 import { PipelineException } from '@/Exception';
 import type { Step } from '../Step';
 import { AsrStep } from '../Step/AsrStep';
-import { SegmentingStep } from '../Step/SegmentingStep';
 import { EncounterSummaryStep } from '../Step/EncounterSummaryStep';
+import { ProsodyStep } from '../Step/ProsodyStep';
+import { SegmentingStep } from '../Step/SegmentingStep';
 import { SpeakerAttributionStep } from '../Step/SpeakerAttributionStep';
 import { VadStep } from '../Step/VadStep';
 
@@ -117,6 +118,7 @@ Container.register(
             Container.get(SegmentingStep),
             Container.get(AsrStep),
             Container.get(SpeakerAttributionStep),
+            Container.get(ProsodyStep),
             Container.get(EncounterSummaryStep),
         ]),
 );

@@ -21,6 +21,14 @@ export class WordBreaker {
      * and therefore owns the tables. */
     private static readonly WORD_PATTERN = /[\p{L}\p{N}]+/gu;
 
+    /** How many words the text carries, by the same word definition as the
+     * alignment: one per run of letters and digits. */
+    public countWords(text: string): number {
+        const matches = text.match(WordBreaker.WORD_PATTERN);
+
+        return matches === null ? 0 : matches.length;
+    }
+
     public getWordsOf(text: string, sourceId: string, sourceWord: SpeechWord | null): ComparedWord[] {
         const matches = text.match(WordBreaker.WORD_PATTERN);
         if (matches === null) {
