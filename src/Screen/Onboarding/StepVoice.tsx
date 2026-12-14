@@ -1,5 +1,6 @@
 import { observer } from '@legendapp/state/react';
 import type React from 'react';
+import { useEffect } from 'react';
 import { Container } from '@/Core/Container';
 import { VoiceStepScreen } from '@/Screen/Start/VoiceStepScreen';
 import { OnboardingState } from '@/State/Onboarding/OnboardingState';
@@ -16,6 +17,11 @@ export const StepVoice = observer(function StepVoice({ step, total }: Props): Re
     const voice = onboarding.voice;
     const notificationPermission = onboarding.notificationPermission;
     const status = voice.getCalibrationStatus();
+    useEffect(() => {
+        voice.startMicrophoneRouteWatch();
+
+        return () => voice.stopMicrophoneRouteWatch();
+    }, [voice]);
     // the notification card waits for the microphone answer and steps aside
     // while the microphone flow is active - the system dialog would sit over
     // the recording
