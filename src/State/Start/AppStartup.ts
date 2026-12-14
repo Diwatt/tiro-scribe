@@ -101,6 +101,15 @@ export class AppStartup {
             const fileState = await this.vaultLifecycle.getFileState();
             switch (fileState) {
                 case VaultFileState.SetupInterrupted:
+                    // The keyfile is written before any vault data, so a
+                    // database without it is empty by construction: wiping it
+                    // is lossless, and a reload before the finalize restarts
+                    // onboarding instead of stranding the user on a reset screen.
+                    this.logger.warn('[Gate] wiping an interrupted empty vault');
+                    await this.vaultLifecycle.resetVaultFiles();
+                    await this.vaultLifecycle.createVault();
+                    await this.run();
+                    return;
                 case VaultFileState.KeyfileOrphan:
                     // the recovery screen names which orphan the reset stands in
                     this.orphanVaultReset.markOrphanState(fileState);

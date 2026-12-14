@@ -23,6 +23,7 @@ const mockRecoveryState = { markBootAsFailed: jest.fn(), markOrphanState: jest.f
 const mockVaultLifecycle = {
     getFileState: jest.fn(),
     createVault: jest.fn(),
+    resetVaultFiles: jest.fn(),
 };
 
 const makeDownloadStub = () => ({
@@ -81,6 +82,7 @@ describe('AppStartup', () => {
         mockRecoveryState.markOrphanState.mockReset();
         mockVaultLifecycle.getFileState.mockReset().mockResolvedValue(VaultFileState.Present);
         mockVaultLifecycle.createVault.mockReset().mockResolvedValue(undefined);
+        mockVaultLifecycle.resetVaultFiles.mockReset().mockResolvedValue(undefined);
         jest.mocked(Database.reset).mockReset().mockResolvedValue(undefined);
 
         orchestrator = makeOrchestrator();
@@ -261,14 +263,17 @@ describe('AppStartup', () => {
             expect(mockVaultLifecycle.createVault).not.toHaveBeenCalled();
         });
 
-        it('lands on recovery for a setup-interrupted vault and names the orphan', async () => {
+        it('wipes an interrupted setup vault, creates a fresh one and lands on onboarding', async () => {
             mockVaultLifecycle.getFileState.mockResolvedValue(VaultFileState.SetupInterrupted);
 
             await orchestrator.start();
 
-            expect(orchestrator.stateObservable.get()).toBe(StartupState.Recovery);
-            expect(mockRecoveryState.markOrphanState).toHaveBeenCalledWith(VaultFileState.SetupInterrupted);
-            expect(mockVaultLifecycle.createVault).not.toHaveBeenCalled();
+            expect(mockVaultLifecycle.resetVaultFiles).toHaveBeenCalledTimes(1);
+            expect(mockVaultLifecycle.createVault).toHaveBeenCalledTimes(1);
+            expect(mockTherapistRepository.getAccessStatus).toHaveBeenCalledTimes(1);
+            expect(orchestrator.stateObservable.get()).toBe(StartupState.Onboarding);
+            expect(mockRecoveryState.markOrphanState).not.toHaveBeenCalled();
+            expect(mockLogger.warn).toHaveBeenCalledWith('[Gate] wiping an interrupted empty vault');
         });
 
         it('lands on recovery for a keyfile-orphan vault and names the orphan', async () => {
