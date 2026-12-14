@@ -120,8 +120,16 @@ export class VoiceCalibrator {
         if (!this.isRealDevice) {
             return;
         }
-        const issue = CalibrationSampleQuality.of(pcm, distance).getBlockingIssue();
+        const quality = CalibrationSampleQuality.of(pcm, distance);
+        const issue = quality.getBlockingIssue();
         if (issue !== null) {
+            this.logger.warn('[VoiceCalibrator] calibration sample rejected', {
+                issue,
+                distance,
+                nbWindows: quality.nbWindows,
+                voicedMs: quality.voicedMs,
+                saturationRatio: quality.saturationRatio,
+            });
             throw new VoiceCalibrationException(issue, `The calibration sample was rejected: ${issue}`);
         }
     }
