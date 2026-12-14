@@ -1,0 +1,177 @@
+/**
+ * TurnProsodyMetrics - the persisted prosody summary of one attributed speech
+ * turn: the objective acoustic markers of the three J5 families measured on the
+ * raw decrypted PCM before the audio is shredded. Only per-turn summaries are
+ * kept (no full-rate frames), so a speaker correction recomputes the aggregates
+ * without the recording. Keyed by (encounter, turnId): a replay replaces the row.
+ */
+
+import { defineEntity, p } from '@mikro-orm/core';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import { v4 as uuidv4 } from 'uuid';
+import { DayjsType } from '@/Database/DayjsType';
+import { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
+import { Encounter } from './Encounter';
+
+dayjs.extend(utc);
+
+const TurnProsodyMetricsSchema = defineEntity({
+    name: 'TurnProsodyMetrics',
+    tableName: 'turn_prosody_metrics',
+    repository: () => TurnProsodyMetricsRepository,
+    properties: {
+        uuid: p
+            .uuid()
+            .length(36)
+            .primary()
+            .onCreate(() => uuidv4()),
+        createdAt: p.type(DayjsType).onCreate(() => dayjs.utc()),
+        encounterId: p.manyToOne(Encounter).deleteRule('cascade').mapToPk(),
+        /** The SpeechTurn id the metrics belong to: the replay replacement key. */
+        turnId: p.string().length(36).default(''),
+        /** The ASR segment the turn came from, kept for the per-segment aggregates. */
+        segmentIndex: p.integer().default(0),
+        /** The speaker label at compute time; a later correction never rewrites this row. */
+        speakerLabel: p.string().length(32).default(''),
+        startTime: p.integer().default(0),
+        endTime: p.integer().default(0),
+        nbFrames: p.integer().default(0),
+        voicedRatio: p.type('double').$type<number>().default(0),
+        medianPitchHz: p.type('double').$type<number>().default(0),
+        pitchDispersionSemitones: p.type('double').$type<number>().default(0),
+        averageIntensityDbfs: p.type('double').$type<number>().default(0),
+        intensityDispersionDb: p.type('double').$type<number>().default(0),
+        speakingRateWordsPerMinute: p.type('double').$type<number>().default(0),
+        /** The CREPE bundle the pitch was measured with. */
+        modelName: p.string().length(64).default(''),
+        modelVersion: p.string().length(16).default(''),
+        /** The DSP algorithm version of the intensity and rate measures. */
+        dspVersion: p.string().length(32).default(''),
+        updatedAt: p
+            .type(DayjsType)
+            .onCreate(() => dayjs.utc())
+            .onUpdate(() => dayjs.utc()),
+    },
+    uniques: [{ properties: ['encounterId', 'turnId'] }],
+});
+
+export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
+    public constructor(data: Partial<TurnProsodyMetrics> = {}) {
+        super();
+        Object.assign(this, TurnProsodyMetrics.initialValues(), data);
+    }
+
+    public getDspVersion(): string {
+        return this.dspVersion;
+    }
+
+    /** Overwrites the measure of this turn in place, keeping the row identity
+     * (uuid, createdAt): a replay updates the row it already wrote. */
+    public applyMeasurements(source: TurnProsodyMetrics): void {
+        this.segmentIndex = source.segmentIndex;
+        this.speakerLabel = source.speakerLabel;
+        this.startTime = source.startTime;
+        this.endTime = source.endTime;
+        this.nbFrames = source.nbFrames;
+        this.voicedRatio = source.voicedRatio;
+        this.medianPitchHz = source.medianPitchHz;
+        this.pitchDispersionSemitones = source.pitchDispersionSemitones;
+        this.averageIntensityDbfs = source.averageIntensityDbfs;
+        this.intensityDispersionDb = source.intensityDispersionDb;
+        this.speakingRateWordsPerMinute = source.speakingRateWordsPerMinute;
+        this.modelName = source.modelName;
+        this.modelVersion = source.modelVersion;
+        this.dspVersion = source.dspVersion;
+    }
+
+    public getEncounterId(): string {
+        return this.encounterId;
+    }
+
+    public getEndTime(): number {
+        return this.endTime;
+    }
+
+    public getIntensityDispersionDb(): number {
+        return this.intensityDispersionDb;
+    }
+
+    public getAverageIntensityDbfs(): number {
+        return this.averageIntensityDbfs;
+    }
+
+    public getMedianPitchHz(): number {
+        return this.medianPitchHz;
+    }
+
+    public getModelName(): string {
+        return this.modelName;
+    }
+
+    public getModelVersion(): string {
+        return this.modelVersion;
+    }
+
+    public getNbFrames(): number {
+        return this.nbFrames;
+    }
+
+    public getPitchDispersionSemitones(): number {
+        return this.pitchDispersionSemitones;
+    }
+
+    public getSegmentIndex(): number {
+        return this.segmentIndex;
+    }
+
+    public getSpeakerLabel(): string {
+        return this.speakerLabel;
+    }
+
+    public getSpeakingRateWordsPerMinute(): number {
+        return this.speakingRateWordsPerMinute;
+    }
+
+    public getStartTime(): number {
+        return this.startTime;
+    }
+
+    public getTurnId(): string {
+        return this.turnId;
+    }
+
+    public getUuid(): string {
+        return this.uuid;
+    }
+
+    public getVoicedRatio(): number {
+        return this.voicedRatio;
+    }
+
+    private static initialValues(): Partial<TurnProsodyMetrics> {
+        return {
+            uuid: uuidv4(),
+            createdAt: dayjs.utc(),
+            encounterId: '',
+            turnId: '',
+            segmentIndex: 0,
+            speakerLabel: '',
+            startTime: 0,
+            endTime: 0,
+            nbFrames: 0,
+            voicedRatio: 0,
+            medianPitchHz: 0,
+            pitchDispersionSemitones: 0,
+            averageIntensityDbfs: 0,
+            intensityDispersionDb: 0,
+            speakingRateWordsPerMinute: 0,
+            modelName: '',
+            modelVersion: '',
+            dspVersion: '',
+            updatedAt: dayjs.utc(),
+        };
+    }
+}
+
+TurnProsodyMetricsSchema.setClass(TurnProsodyMetrics);
