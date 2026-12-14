@@ -10,6 +10,7 @@ import { SecureRecorder } from 'secure-recorder';
 import type { AppLogger } from '@/Core/AppLogger';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
+import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
@@ -38,7 +39,10 @@ const makeQueueItemRepository = (items: readonly QueueItem[]): QueueItemReposito
     ({ findByEncounter: jest.fn(async (): Promise<QueueItem[]> => [...items]) }) as unknown as QueueItemRepository;
 
 const makeEncounterRepository = (encounter: Encounter | null): EncounterRepository =>
-    ({ findOne: jest.fn(async (): Promise<Encounter | null> => encounter) }) as unknown as EncounterRepository;
+    ({
+        findOne: jest.fn(async (): Promise<Encounter | null> => encounter),
+        updateStatus: jest.fn(async (): Promise<void> => undefined),
+    }) as unknown as EncounterRepository;
 
 const completedChain = (): QueueItem[] => [
     makeQueueItem(StepKey.Vad, QueueItemStatus.Completed),
@@ -57,17 +61,38 @@ describe('AudioDestroyer', () => {
 
     it('shreds every stored audio path once the whole pass chain is completed', async () => {
         const encounter = makeEncounter(['recordings/one.dat', 'recordings/two.dat']);
-        const destroyer = new AudioDestroyer(
-            makeQueueItemRepository(completedChain()),
-            makeEncounterRepository(encounter),
-            makeLogger(),
-        );
+        const encounterRepository = makeEncounterRepository(encounter);
+        const destroyer = new AudioDestroyer(makeQueueItemRepository(completedChain()), encounterRepository, makeLogger());
 
         await destroyer.destroyIfFullyProcessed('encounter-1');
 
         expect(destroyMock()).toHaveBeenCalledTimes(2);
         expect(destroyMock()).toHaveBeenNthCalledWith(1, 'recordings/one.dat');
         expect(destroyMock()).toHaveBeenNthCalledWith(2, 'recordings/two.dat');
+    });
+
+    it('moves the encounter to its terminal status before shredding the audio', async () => {
+        const encounter = makeEncounter(['recordings/one.dat']);
+        const encounterRepository = makeEncounterRepository(encounter);
+        const destroyer = new AudioDestroyer(makeQueueItemRepository(completedChain()), encounterRepository, makeLogger());
+
+        await destroyer.destroyIfFullyProcessed('encounter-1');
+
+        expect(encounterRepository.updateStatus).toHaveBeenCalledWith(encounter, EncounterStatus.Completed);
+        expect(encounterRepository.updateStatus).toHaveBeenCalledTimes(1);
+    });
+
+    it('never moves the status while one pass is still pending', async () => {
+        const items = [
+            ...completedChain().slice(0, 3),
+            makeQueueItem(StepKey.SpeakerAttribution, QueueItemStatus.Pending),
+        ];
+        const encounterRepository = makeEncounterRepository(makeEncounter(['recordings/one.dat']));
+        const destroyer = new AudioDestroyer(makeQueueItemRepository(items), encounterRepository, makeLogger());
+
+        await destroyer.destroyIfFullyProcessed('encounter-1');
+
+        expect(encounterRepository.updateStatus).not.toHaveBeenCalled();
     });
 
     it('keeps the audio while one pass is still pending', async () => {
