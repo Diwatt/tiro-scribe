@@ -245,6 +245,58 @@ describe('VoiceState recalibration', () => {
             expect(voiceState.microphoneRoute.get()).toBe(MicrophoneRouteKind.Unknown);
         });
     });
+
+    describe('microphone route watch', () => {
+        beforeEach(() => {
+            jest.useFakeTimers();
+        });
+
+        afterEach(() => {
+            voiceState.stopMicrophoneRouteWatch();
+            jest.useRealTimers();
+        });
+
+        it('start reads the route immediately then once per interval', () => {
+            (mockMicrophoneRouteReader.read as jest.Mock).mockReturnValue(MicrophoneRouteKind.Bluetooth);
+
+            voiceState.startMicrophoneRouteWatch();
+
+            expect(voiceState.isMicrophoneOnBluetooth()).toBe(true);
+            expect(mockMicrophoneRouteReader.read).toHaveBeenCalledTimes(1);
+
+            jest.advanceTimersByTime(VoiceState.ROUTE_WATCH_INTERVAL_MS);
+
+            expect(mockMicrophoneRouteReader.read).toHaveBeenCalledTimes(2);
+        });
+
+        it('stop ends the polling', () => {
+            voiceState.startMicrophoneRouteWatch();
+
+            voiceState.stopMicrophoneRouteWatch();
+            jest.advanceTimersByTime(3 * VoiceState.ROUTE_WATCH_INTERVAL_MS);
+
+            expect(mockMicrophoneRouteReader.read).toHaveBeenCalledTimes(1);
+        });
+
+        it('a read that flips to built-in clears the hint on the next tick', () => {
+            (mockMicrophoneRouteReader.read as jest.Mock).mockReturnValue(MicrophoneRouteKind.Bluetooth);
+            voiceState.startMicrophoneRouteWatch();
+
+            (mockMicrophoneRouteReader.read as jest.Mock).mockReturnValue(MicrophoneRouteKind.BuiltIn);
+            jest.advanceTimersByTime(VoiceState.ROUTE_WATCH_INTERVAL_MS);
+
+            expect(voiceState.isMicrophoneOnBluetooth()).toBe(false);
+        });
+
+        it('reset stops the polling', () => {
+            voiceState.startMicrophoneRouteWatch();
+
+            voiceState.reset();
+            jest.advanceTimersByTime(3 * VoiceState.ROUTE_WATCH_INTERVAL_MS);
+
+            expect(mockMicrophoneRouteReader.read).toHaveBeenCalledTimes(1);
+        });
+    });
 });
 
 const tick = async (): Promise<void> => {

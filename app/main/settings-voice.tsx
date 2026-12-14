@@ -17,7 +17,10 @@ export const SettingsVoiceRoute = observer(function SettingsVoiceRoute(): React.
     useFocusEffect(
         useCallback(() => {
             void settingsVoice.prepare();
-        }, [settingsVoice]),
+            voice.startMicrophoneRouteWatch();
+
+            return () => voice.stopMicrophoneRouteWatch();
+        }, [settingsVoice, voice]),
     );
 
     return (
