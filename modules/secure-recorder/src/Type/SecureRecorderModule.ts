@@ -33,6 +33,9 @@ export interface NativeSecureRecorderModule {
     /** The audio duration an encrypted recording actually carries, in
      * milliseconds, walked from its sealed frames without decrypting. */
     measureRecordedAudio(encryptedPath: string): Promise<number>;
+    /** The `<prefix>*.dat` recorded files of the recording directory, by their
+     * size on disk. */
+    getRecordedFiles(prefix: string): Promise<Record<string, number>>;
     /** Shreds an encrypted recording off the disk (zeroed before unlink); a
      * no-op when the file is already gone. */
     destroy(encryptedPath: string): Promise<void>;

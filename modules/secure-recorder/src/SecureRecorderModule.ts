@@ -1,7 +1,7 @@
-import type { DecryptedChunk, NativeSecureRecorderModule, RecordingStatus, RecordedAudio } from './Type';
+import type { DecryptedChunk, NativeSecureRecorderModule, RecordedAudio, RecordingStatus } from './Type';
 import type { LivePcmChunk } from './Type/LivePcmChunk';
 
-export type { DecryptedChunk, RecordingStatus, RecordedAudio } from './Type';
+export type { DecryptedChunk, RecordedAudio, RecordingStatus } from './Type';
 
 class NativeSecureRecorder implements NativeSecureRecorderModule {
     private _nativeModule: NativeSecureRecorderModule | null = null;
@@ -58,7 +58,9 @@ class NativeSecureRecorder implements NativeSecureRecorderModule {
 
     /** DEV ONLY: see NativeSecureRecorderModule.installSyntheticMicrophone. */
     public async installSyntheticMicrophone(wavPath: string, playbackSpeed: number): Promise<void> {
-        return this.getNativeModule().then((nativeModule) => nativeModule.installSyntheticMicrophone(wavPath, playbackSpeed));
+        return this.getNativeModule().then((nativeModule) =>
+            nativeModule.installSyntheticMicrophone(wavPath, playbackSpeed),
+        );
     }
 
     /** DEV ONLY: see NativeSecureRecorderModule.uninstallSyntheticMicrophone. */
@@ -81,6 +83,12 @@ class NativeSecureRecorder implements NativeSecureRecorderModule {
      * no-op when the file is already gone. */
     public async destroy(encryptedPath: string): Promise<void> {
         return this.getNativeModule().then((nativeModule) => nativeModule.destroy(encryptedPath));
+    }
+
+    /** The `<prefix>*.dat` recorded files of the recording directory, by their
+     * size on disk. */
+    public async getRecordedFiles(prefix: string): Promise<Record<string, number>> {
+        return this.getNativeModule().then((nativeModule) => nativeModule.getRecordedFiles(prefix));
     }
 
     public async openDecryptedStream(encryptedPath: string): Promise<string> {
@@ -108,7 +116,9 @@ class NativeSecureRecorder implements NativeSecureRecorderModule {
     }
 
     public async encryptFile(inputPath: string, outputPath: string, offsetBytes = 0): Promise<string> {
-        return this.getNativeModule().then((nativeModule) => nativeModule.encryptFile(inputPath, outputPath, offsetBytes));
+        return this.getNativeModule().then((nativeModule) =>
+            nativeModule.encryptFile(inputPath, outputPath, offsetBytes),
+        );
     }
 
     public async encryptBytes(data: Uint8Array, outputPath: string): Promise<string> {

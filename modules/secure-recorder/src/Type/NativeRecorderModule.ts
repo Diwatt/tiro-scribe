@@ -1,3 +1,4 @@
+import type { RecordedFile } from '../RecordedFile';
 import type { DecryptedChunk } from './DecryptedChunk';
 import type { LivePcmChunk } from './LivePcmChunk';
 import type { RecordingStatus } from './RecordingStatus';
@@ -17,6 +18,9 @@ export interface NativeRecorderModule {
     /** The audio duration an encrypted recording actually carries, in
      * milliseconds, walked from its sealed frames without decrypting. */
     measureRecordedAudio(encryptedPath: string): Promise<number>;
+    /** The `<prefix>*.dat` recorded files of the recording directory, by their
+     * size on disk. */
+    getRecordedFiles(prefix: string): Promise<Record<string, number>>;
     openDecryptedStream(encryptedPath: string): Promise<string>;
     readNextChunk(readerId: string): Promise<DecryptedChunk>;
     closeDecryptedStream(readerId: string): Promise<void>;

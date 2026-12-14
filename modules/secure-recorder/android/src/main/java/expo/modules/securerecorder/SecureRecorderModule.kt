@@ -176,6 +176,10 @@ class SecureRecorderModule(
     AsyncFunction("encryptBytes") { data: ByteArray, outputPath: String ->
       encryptBytes(data, outputPath)
     }
+
+    AsyncFunction("getRecordedFiles") { prefix: String ->
+      RecordedFileFinder(context.filesDir).find(prefix)
+    }
   }
 
   private fun emitStatusChanged(state: RecorderState, sessionId: String?, filePath: String?, reason: StopReason? = null) {

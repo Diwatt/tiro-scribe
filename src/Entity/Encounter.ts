@@ -20,8 +20,6 @@ import type { Transcription } from './Transcription';
 
 dayjs.extend(utc);
 
-const SESSION_PREFIX = 'encounter';
-
 const EncounterSchema = defineEntity({
     name: 'Encounter',
     tableName: 'encounters',
@@ -74,6 +72,9 @@ const EncounterSchema = defineEntity({
 export class Encounter extends EncounterSchema.class {
     /** Language of the existing rows when the column was added: every therapist on file was 'fr'. */
     public static readonly DEFAULT_LANGUAGE_TAG = 'fr';
+    /** The session id prefix the recorder names the encrypted files after: the
+     * boot sweep lists the `<prefix>*.dat` recordings with it. */
+    public static readonly SESSION_PREFIX = 'encounter';
 
     public constructor(data: Partial<Encounter> = {}) {
         super();
@@ -101,7 +102,7 @@ export class Encounter extends EncounterSchema.class {
      * Format: encounter-{uuid}
      */
     public getSessionId(): string {
-        return `${SESSION_PREFIX}-${this.uuid}`;
+        return `${Encounter.SESSION_PREFIX}-${this.uuid}`;
     }
 
     /** Add an encrypted audio path and optionally update total duration. */

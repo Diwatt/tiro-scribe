@@ -3,11 +3,12 @@
 export { DecryptedStreamReader } from './DecryptedStreamReader';
 export { ErrorCode } from './ErrorCode';
 export { LivePcmStreamReader } from './LivePcmStreamReader';
+export { RecordedFile } from './RecordedFile';
 export { RecorderState } from './RecorderState';
 // Public API classes
 // Default export (for backward compatibility)
 export { SecureRecorder, SecureRecorder as default } from './SecureRecorder';
 export type { DecryptedChunk, RecordingStatus } from './SecureRecorderModule';
-export type { LivePcmChunk } from './Type/LivePcmChunk';
 export { StopReason } from './StopReason';
-export type { SecureRecorderError, RecordedAudio } from './Type';
+export type { RecordedAudio, SecureRecorderError } from './Type';
+export type { LivePcmChunk } from './Type/LivePcmChunk';
