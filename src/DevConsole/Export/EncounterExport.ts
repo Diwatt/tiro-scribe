@@ -2,6 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
+import type { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
 import type { CollatedTranscript } from '@/Pipeline';
 import {
     CollationDeltaFormatter,
@@ -14,7 +15,9 @@ import {
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
+import { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
 import { EncounterExportResult } from './Value/EncounterExportResult';
+import { SpeakerProsodySummary } from './Value/SpeakerProsodySummary';
 
 /**
  * EncounterExport - dumps the encounters' vad phrase map, native speech-track
@@ -30,6 +33,7 @@ export class EncounterExport {
         private readonly encounterCollator: EncounterCollator,
         private readonly transcriptWitness: TranscriptWitness,
         private readonly encounterRepository: EncounterRepository,
+        private readonly turnProsodyMetricsRepository: TurnProsodyMetricsRepository,
         private readonly logger: AppLogger,
     ) {}
 
@@ -53,6 +57,7 @@ export class EncounterExport {
         const phrases = await this.spokenPhraseRepository.findByEncounter(encounterId);
         const statements = await this.speechTrackStatementRepository.findByEncounter(encounterId);
         const collated = await this.encounterCollator.collate(encounter);
+        const prosodyRows = await this.turnProsodyMetricsRepository.findByEncounter(encounterId);
 
         return {
             encounter: {
@@ -78,6 +83,7 @@ export class EncounterExport {
             })),
             collation: collated === null ? null : this.serializeCollation(collated),
             witness: this.buildWitness(collated),
+            prosody: this.buildProsody(prosodyRows),
             summary: await this.buildSummary(encounter),
         };
     }
@@ -158,6 +164,50 @@ export class EncounterExport {
         };
     }
 
+    /** The prosody section: the per-turn measures and the per-speaker aggregates
+     * the Voice tab reads, without any text. No measure reads as the empty
+     * block, never a missing key. */
+    private buildProsody(rows: readonly TurnProsodyMetrics[]) {
+        const firstRow = rows[0] ?? null;
+
+        return {
+            nbMeasuredTurns: rows.length,
+            modelName: firstRow?.getModelName() ?? null,
+            modelVersion: firstRow?.getModelVersion() ?? null,
+            dspVersion: firstRow?.getDspVersion() ?? null,
+            bySpeaker: this.groupProsodyBySpeaker(rows),
+            turns: rows.map((row) => ({
+                turnId: row.getTurnId(),
+                segmentIndex: row.getSegmentIndex(),
+                speakerLabel: row.getSpeakerLabel(),
+                startTime: row.getStartTime(),
+                endTime: row.getEndTime(),
+                nbFrames: row.getNbFrames(),
+                voicedRatio: row.getVoicedRatio(),
+                medianPitchHz: row.getMedianPitchHz(),
+                pitchDispersionSemitones: row.getPitchDispersionSemitones(),
+                averageIntensityDbfs: row.getAverageIntensityDbfs(),
+                intensityDispersionDb: row.getIntensityDispersionDb(),
+                speakingRateWordsPerMinute: row.getSpeakingRateWordsPerMinute(),
+            })),
+        };
+    }
+
+    private groupProsodyBySpeaker(rows: readonly TurnProsodyMetrics[]): Record<string, SpeakerProsodySummary> {
+        const rowsBySpeaker = new Map<string, TurnProsodyMetrics[]>();
+        for (const row of rows) {
+            const speakerRows = rowsBySpeaker.get(row.getSpeakerLabel()) ?? [];
+            speakerRows.push(row);
+            rowsBySpeaker.set(row.getSpeakerLabel(), speakerRows);
+        }
+        const bySpeaker: Record<string, SpeakerProsodySummary> = {};
+        for (const [speakerLabel, speakerRows] of rowsBySpeaker) {
+            bySpeaker[speakerLabel] = SpeakerProsodySummary.of(speakerRows);
+        }
+
+        return bySpeaker;
+    }
+
     private getFilePath(encounters: readonly Encounter[]): string {
         const suffix =
             encounters.length === 1 ? encounters[0].getUuid() : `${encounters.length}-encounters-${Date.now()}`;
@@ -181,6 +231,7 @@ Container.register(
             Container.get(EncounterCollator),
             Container.get(TranscriptWitness),
             Container.get(EncounterRepository),
+            Container.get(TurnProsodyMetricsRepository),
             Container.get(AppLogger),
         ),
 );
