@@ -5,6 +5,10 @@ import { Transcription } from '@/Entity/Transcription';
 import { SpeechTurn } from '@/Entity';
 import { RecoveryStatus } from '@/Entity/RecoveryStatus';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
+import { CursorUnit } from '@/Entity/CursorUnit';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { QueueItem } from '@/Entity/QueueItem';
+import { StepKey } from '@/Entity/StepKey';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { createTestOrm } from '../helpers/mikroOrm';
@@ -391,5 +395,60 @@ describe('EncounterRepository getRankForPatient', () => {
 
         expect(await repository.getRankForPatient(encounter)).toBeNull();
         await close();
+    });
+});
+
+describe('EncounterRepository completion', () => {
+    const makeCompletionRepository = async (): Promise<{
+        orm: Awaited<ReturnType<typeof createTestOrm>>;
+        repository: EncounterRepository;
+        encounter: Encounter;
+    }> => {
+        const orm = await createTestOrm([Therapist, Encounter, Transcription, QueueItem]);
+        const therapist = new Therapist();
+        await orm.em.upsert(therapist);
+        const encounter = makeEncounter(therapist.uuid);
+        await orm.em.upsert(encounter);
+        const repository = orm.em.getRepository(Encounter) as unknown as EncounterRepository;
+
+        return { orm, repository, encounter };
+    };
+
+    test('moves a transcribed encounter to its terminal status', async () => {
+        const { orm, repository, encounter } = await makeCompletionRepository();
+
+        await repository.markAsCompleted(encounter.getUuid());
+
+        const reloaded = await repository.findOne({ uuid: encounter.getUuid() });
+        expect(reloaded?.getStatus()).toBe(EncounterStatus.Completed);
+        await orm.close(true);
+    });
+
+    test('leaves the FK of the managed queue items intact', async () => {
+        const { orm, repository, encounter } = await makeCompletionRepository();
+        const item = QueueItem.createForStep(
+            encounter.getUuid(),
+            '/audio/session.dat',
+            StepKey.Vad,
+            CursorUnit.Ms,
+            ExecutionMode.Background,
+        );
+        await orm.em.persist(item);
+        await orm.em.flush();
+        const managedItems = await orm.em.find(QueueItem, { encounterId: encounter.getUuid() });
+
+        await repository.markAsCompleted(encounter.getUuid());
+
+        const reloadedItems = await orm.em.find(QueueItem, { encounterId: encounter.getUuid() });
+        expect(reloadedItems[0]?.getEncounterId()).toBe(encounter.getUuid());
+        expect(managedItems[0]?.getEncounterId()).toBe(encounter.getUuid());
+        await orm.close(true);
+    });
+
+    test('is a no-op for an encounter that no longer exists', async () => {
+        const { orm, repository } = await makeCompletionRepository();
+
+        await expect(repository.markAsCompleted('missing-encounter')).resolves.toBeUndefined();
+        await orm.close(true);
     });
 });

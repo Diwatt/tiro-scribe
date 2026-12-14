@@ -46,6 +46,7 @@ export class EncounterSummaryStep implements Step {
     public readonly cursorUnit = CursorUnit.BlockIndex;
     public readonly modelVersion = EncounterSummaryStep.CONTRACT_VERSION;
     public readonly isCoveredByExistingTranscription = false;
+    public readonly isAudioRequired = false;
     /** The summary contracts this one replaces: the cited-facts schema and the
      * first free-text cut. */
     public readonly supersededVersions: readonly string[] = ['encounter-summary@1.0.0', 'encounter-summary@1.1.0'];

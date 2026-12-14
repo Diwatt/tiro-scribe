@@ -18,6 +18,7 @@ import { Verdict } from '../Throttle/Value/Verdict';
 import { PipelineActivity } from './PipelineActivity';
 import { StepGraph } from './StepGraph';
 import { ActivityJob } from './Value/ActivityJob';
+import { EncounterProcessingStatus } from './Value/EncounterProcessingStatus';
 import { ActivityPhase } from './Value/PipelineActivitySnapshot';
 import { ReservedJob } from './Value/ReservedJob';
 
@@ -174,6 +175,16 @@ export class PipelineWorker {
         return null;
     }
 
+    /** The encounter turns Completed only once every queued step completed: the
+     * audio released earlier in the pass never closes it on its own. */
+    private async markCompletedWhenTranscribed(encounterUuid: string): Promise<void> {
+        const queueItems = await this.queueItemRepository.findByEncounter(encounterUuid);
+        if (!EncounterProcessingStatus.fromQueueItems(queueItems).isTranscribed) {
+            return;
+        }
+        await this.encounterRepository.markAsCompleted(encounterUuid);
+    }
+
     /** A step whose every dependency completed and whose job is still not ready
      * will never receive input: its upstream output is frozen (an invalidation
      * rewinds the whole downstream chain), so the item completes without a job.
@@ -189,7 +200,8 @@ export class PipelineWorker {
         }
         item.checkpoint(item.getProcessingOffset(), step.modelVersion, true);
         await this.queueItemRepository.persist(item);
-        await this.audioDestroyer.destroyIfFullyProcessed(item.getEncounterId());
+        await this.audioDestroyer.destroyIfReleased(item.getEncounterId());
+        await this.markCompletedWhenTranscribed(item.getEncounterId());
         this.logger.info('[PipelineWorker] step completed without upstream work', {
             step: step.key,
             encounterUuid: item.getEncounterId(),
@@ -270,7 +282,8 @@ export class PipelineWorker {
             item.checkpoint(newCursor, step.modelVersion, isStepComplete && isEveryDependencyCompleted);
             await this.queueItemRepository.persist(item);
             if (item.getStatus() === QueueItemStatus.Completed) {
-                await this.audioDestroyer.destroyIfFullyProcessed(encounter.getUuid());
+                await this.audioDestroyer.destroyIfReleased(encounter.getUuid());
+                await this.markCompletedWhenTranscribed(encounter.getUuid());
             }
         } catch (error: unknown) {
             succeeded = false;

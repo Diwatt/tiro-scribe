@@ -166,6 +166,7 @@ export class FakeStep implements Step {
     public isEnabledForTherapist: (therapist: Therapist) => boolean = () => true;
     public readonly isCoveredByExistingTranscription = false;
     public supersededVersions: readonly string[] = [];
+    public isAudioRequired = false;
     public readonly requirements: StepRequirements;
 
     public constructor(

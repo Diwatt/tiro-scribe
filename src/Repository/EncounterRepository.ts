@@ -55,6 +55,29 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         });
     }
 
+    /** Moves the encounter to its terminal Completed status once the whole
+     * pipeline finished. The write runs on the unit's fork and the managed
+     * instance is updated in place: unsetting the identity would drop the FK of
+     * the queue items already managed in the same entity manager (mapToPk
+     * reference), so the caller's identity map stays coherent instead. */
+    public async markAsCompleted(encounterUuid: string): Promise<void> {
+        const encounter = await this.getEntityManager().findOne(Encounter, { uuid: encounterUuid });
+        if (encounter == null) {
+            return;
+        }
+        const updatedAt = dayjs.utc();
+        await this.runWrite((entityManager) =>
+            entityManager
+                .createQueryBuilder(Encounter)
+                .update({ status: EncounterStatus.Completed, updatedAt })
+                .where({ uuid: encounterUuid })
+                .execute(),
+        );
+        encounter.setStatus(EncounterStatus.Completed);
+        encounter.setUpdatedAt(updatedAt);
+        this.logger.debug('[EncounterRepository] encounter completed', { encounterUuid });
+    }
+
     /** Completes the boot recovery of a crash-cut session: the real duration,
         the interruption signal and straight to ToProcess for the backfill.
 

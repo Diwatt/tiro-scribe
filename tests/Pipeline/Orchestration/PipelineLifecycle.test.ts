@@ -98,10 +98,10 @@ const vad = new StepTestVad(SPEC_PROBABILITIES);
  * tests observe, the shredding decision itself lives in AudioDestroyer. */
 class AudioDestroyerSpy extends AudioDestroyer {
     public constructor(queueItemRepository: QueueItemRepository, encounterRepository: EncounterRepository) {
-        super(queueItemRepository, encounterRepository, makeLogger());
+        super(queueItemRepository, encounterRepository, new StepGraph([]), makeLogger());
     }
 
-    public async destroyIfFullyProcessed(): Promise<void> {}
+    public async destroyIfReleased(): Promise<void> {}
 }
 
 /** Loads the scripted engines the steps reserve from the throttle; the asr

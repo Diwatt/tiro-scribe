@@ -7,6 +7,9 @@
  */
 
 import { CursorUnit } from '@/Entity/CursorUnit';
+import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { QueueItem } from '@/Entity/QueueItem';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { StepKey } from '@/Entity/StepKey';
 import { PipelineException } from '@/Exception';
 import { StepGraph } from '@/Pipeline/Orchestration/StepGraph';
@@ -14,6 +17,13 @@ import { FakeStep } from '../Step/StepTestHarness';
 
 const graphOf = (spec: readonly [StepKey, readonly StepKey[]][]): FakeStep[] =>
     spec.map(([key, dependsOn]) => new FakeStep(key, dependsOn, CursorUnit.Ms));
+
+const makeQueueItem = (step: StepKey, status: QueueItemStatus): QueueItem => {
+    const item = QueueItem.createForStep('encounter-1', 'recordings/one.dat', step, CursorUnit.Ms, ExecutionMode.Background);
+    item.setStatus(status);
+
+    return item;
+};
 
 describe('StepGraph', () => {
     it('rejects two steps on the same key', () => {
@@ -80,6 +90,42 @@ describe('StepGraph', () => {
 
         expect(graph.getStep(StepKey.Vad)?.modelVersion).toBe('fake@1');
         expect(graph.getStep(StepKey.Asr)).toBeNull();
+    });
+
+    it('releases the audio once every audio step completed, whatever the summary does', () => {
+        const vad = new FakeStep(StepKey.Vad, [], CursorUnit.Ms);
+        vad.isAudioRequired = true;
+        const summary = new FakeStep(StepKey.EncounterSummary, [StepKey.Vad], CursorUnit.BlockIndex);
+        const graph = new StepGraph([vad, summary]);
+        const items = [
+            makeQueueItem(StepKey.Vad, QueueItemStatus.Completed),
+            makeQueueItem(StepKey.EncounterSummary, QueueItemStatus.Pending),
+        ];
+
+        expect(graph.isAudioConsumed(items)).toBe(true);
+    });
+
+    it('keeps the audio while an audio step is not completed', () => {
+        const vad = new FakeStep(StepKey.Vad, [], CursorUnit.Ms);
+        vad.isAudioRequired = true;
+        const graph = new StepGraph([vad]);
+
+        expect(graph.isAudioConsumed([makeQueueItem(StepKey.Vad, QueueItemStatus.Failed)])).toBe(false);
+        expect(graph.isAudioConsumed([makeQueueItem(StepKey.Vad, QueueItemStatus.Pending)])).toBe(false);
+    });
+
+    it('keeps the audio when an audio step has no item yet', () => {
+        const vad = new FakeStep(StepKey.Vad, [], CursorUnit.Ms);
+        vad.isAudioRequired = true;
+        const graph = new StepGraph([vad]);
+
+        expect(graph.isAudioConsumed([makeQueueItem(StepKey.EncounterSummary, QueueItemStatus.Completed)])).toBe(
+            false,
+        );
+    });
+
+    it('releases the audio at once when the graph declares no audio step', () => {
+        expect(new StepGraph(graphOf([[StepKey.Segmenting, []]])).isAudioConsumed([])).toBe(true);
     });
 
     describe('the shipped graph', () => {
