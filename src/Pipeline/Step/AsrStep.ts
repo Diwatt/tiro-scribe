@@ -8,7 +8,7 @@ import { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/StepKey';
 import { PipelineException } from '@/Exception';
-import type { AsrEngine, AsrTranscription } from '@/InferenceModel/Asr';
+import type { AsrEngine, AsrTranscription, AsrTranscriptionReport } from '@/InferenceModel/Asr';
 import { AsrTranscriptionOptions, Whisper } from '@/InferenceModel/Asr';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -184,9 +184,7 @@ export class AsrStep implements Step {
             segment,
             transcription,
         );
-        const mergedTurns = (retriedTurns.length === 0 ? turns : [...turns, ...retriedTurns]).sort(
-            (first, second) => first.startTime - second.startTime,
-        );
+        const mergedTurns = this.mergeRetryTurns(turns, retriedTurns, segment, transcription.report);
         const profile = engine.getProfile();
         const identity = profile.identity;
         await this.encounterRepository.replaceSegmentTurns(
@@ -225,8 +223,11 @@ export class AsrStep implements Step {
 
     /** The one bounded retry of a truncated segment: restart at the cut timestamp,
      * decode the remaining tail once, and accept it only when it does not loop
-     * itself. Counters go to the debug log, never the journal entry of the
-     * segment: the journal keeps one report per segment. */
+     * itself. The retry REPLACES the first-pass turns it covers: a first-pass
+     * turn still spanning the break (a flagged suspected-loop piece keeps its
+     * text until the retry answers) is dropped, never duplicated. Counters go
+     * to the debug log, never the journal entry of the segment: the journal
+     * keeps one report per segment. */
     private async retryAfterLoopBreak(
         encounter: Encounter,
         engine: AsrEngine,
@@ -266,6 +267,26 @@ export class AsrStep implements Step {
         }
 
         return this.buildSegmentTurns(segment, retry, loopBreakMs);
+    }
+
+    /** Keeps the first-pass turns the retry does not cover: a turn ending at or
+     * before the break stays, one still spanning it is replaced by the retry's
+     * own turns over the same audio. Without a retry the first pass wins as is. */
+    private mergeRetryTurns(
+        firstPassTurns: SpeechTurn[],
+        retriedTurns: SpeechTurn[],
+        segment: AsrSegment,
+        report: AsrTranscriptionReport,
+    ): SpeechTurn[] {
+        if (retriedTurns.length === 0) {
+            return firstPassTurns;
+        }
+        const breakMs = segment.getStartMs() + (report.loopBreakMs ?? 0);
+
+        return firstPassTurns
+            .filter((turn) => turn.endTime <= breakMs)
+            .concat(retriedTurns)
+            .sort((first, second) => first.startTime - second.startTime);
     }
 
     private async requireEncounter(encounterId: string): Promise<Encounter> {

@@ -123,6 +123,40 @@ describe(WhisperTranscriber, () => {
         expect(run.segments[0].confidence).toBeLessThan(1);
     });
 
+    it('flags the fast repeated tail of a piece the token ratio missed', async () => {
+        const backend = new WhisperTestBackend();
+        // one word repeated eight times inside a two-timestamp piece: the copies
+        // sit inside a diverse tail, the compression ratio stays silent
+        backend.tokensToEmit = [
+            0, 0, 50365, 300, 50415, 50416, ...new Array<number>(8).fill(301), 50417, EOS_TOKEN,
+        ];
+        const decoder = await makeDecoder(backend);
+
+        const run = decoder.transcribe(silence(), 'fr');
+
+        expect(run.isTruncated).toBe(true);
+        expect(run.nbLoopBreaks).toBe(1);
+        expect(run.loopBreakMs).toBe(1_020);
+        expect(run.segments).toHaveLength(2);
+        expect(run.segments[0]).toMatchObject({ startMs: 0, endMs: 1_000, text: ' premiere' });
+        expect(run.segments[0].confidence).toBeGreaterThan(0.5);
+        expect(run.segments[1].confidence).toBe(WhisperTranscriber.LOOP_BREAK_CONFIDENCE);
+    });
+
+    it('never flags a repeated tail the piece reads at a natural pace', async () => {
+        const backend = new WhisperTestBackend();
+        // four repeats of one word spread over a whole second: real speech
+        backend.tokensToEmit = [0, 0, 50365, 300, 301, 301, 301, 301, 400, EOS_TOKEN];
+        const decoder = await makeDecoder(backend);
+
+        const run = decoder.transcribe(silence(), 'fr');
+
+        expect(run.nbLoopBreaks).toBe(0);
+        expect(run.isTruncated).toBe(false);
+        expect(run.loopBreakMs).toBeNull();
+        expect(run.segments[0].confidence).toBeGreaterThan(0.5);
+    });
+
     it('rejects samples outside [-1, 1]', async () => {
         const decoder = await makeDecoder(new WhisperTestBackend());
         const waveform = silence();

@@ -22,7 +22,10 @@ import type { WhisperTokenDecoder } from './WhisperTokenDecoder';
  * speech repetitions (hesitations, echoes) are never touched: the audit over
  * the 27 v3 podcast segments measured healthy tails at a distinct-token ratio
  * of at most 2.13 and the single real loop at 16 — the threshold sits far
- * from both.
+ * from both. A second guard flags the dated piece whose text ends in a fast
+ * run of one word (a loop the token ratio missed, its copies inside a diverse
+ * tail): the piece is marked low confidence and the pipeline re-decodes its
+ * audio once from its start.
  */
 export class WhisperTranscriber {
     public static readonly SEGMENT_MS = 30_000;
@@ -40,6 +43,14 @@ export class WhisperTranscriber {
     /** Confidence forced on the segment holding a broken loop: the kept text
      * survived a stuck decode, it must never read as reliable. */
     public static readonly LOOP_BREAK_CONFIDENCE = 0.2;
+    /** Piece-level loop guard: a piece whose text ends in this many repeats of
+     * one word while its words-per-second exceed the piece loop density is a
+     * decoder loop the token ratio missed (the copies sit inside a diverse
+     * tail). Calibrated on the 14/12 E2E run: the two loop pieces ran at
+     * 6.4–6.8 words/s, the four natural repeated tails stayed at or under 4.6 —
+     * keep an eye on it when the clinical corpus lands. */
+    public static readonly PIECE_LOOP_MIN_WORD_RUN = 4;
+    public static readonly PIECE_LOOP_MIN_WORDS_PER_SECOND = 5.5;
 
     public constructor(
         private readonly model: WhisperModel,
@@ -53,15 +64,17 @@ export class WhisperTranscriber {
     public transcribe(waveform: Float32Array, languageTag: string): WhisperTranscriptionResult {
         this.validateWaveform(waveform);
         const generated = this.generateTokens(waveform, languageTag);
+        const segments = this.segmentsFromTokens(generated.tokenIds, generated.tokenLogProbs, generated.isLoopBroken);
+        const suspectedBreakMs = generated.isLoopBroken ? null : this.flagSuspectedTailLoop(segments);
 
         return new WhisperTranscriptionResult(
-            this.segmentsFromTokens(generated.tokenIds, generated.tokenLogProbs, generated.isLoopBroken),
+            segments,
             generated.nbGeneratedTokens,
             generated.nbSpecialTokens,
             generated.nbDecodeSteps,
-            generated.isTruncated,
-            generated.nbLoopBreaks,
-            generated.loopBreakMs,
+            generated.isTruncated || suspectedBreakMs !== null,
+            generated.nbLoopBreaks + (suspectedBreakMs !== null ? 1 : 0),
+            generated.loopBreakMs ?? suspectedBreakMs,
             generated.tokenIds,
             generated.encodeMs,
             generated.decodeMs,
@@ -189,6 +202,60 @@ export class WhisperTranscriber {
         const recent = generatedTail.slice(-WhisperTranscriber.LOOP_REVIEW_TOKENS);
 
         return recent.length / new Set(recent).size > WhisperTranscriber.LOOP_COMPRESSION_RATIO;
+    }
+
+    /** Flags the dated piece whose text ends in a fast run of one word: a
+     * decoder loop the token-ratio rule missed, its copies sitting inside a
+     * diverse tail. The text stays as is — the AsrStep retry replaces the turns
+     * from the piece's start, and a retry that loops itself keeps this first
+     * pass, now marked low confidence. */
+    private flagSuspectedTailLoop(segments: SpeechSegment[]): number | null {
+        for (let index = 0; index < segments.length; index++) {
+            if (!this.isSuspectedTailLoop(segments[index])) {
+                continue;
+            }
+            segments[index] = new SpeechSegment(
+                segments[index].startMs,
+                segments[index].endMs,
+                segments[index].text,
+                WhisperTranscriber.LOOP_BREAK_CONFIDENCE,
+            );
+
+            return segments[index].startMs;
+        }
+
+        return null;
+    }
+
+    private isSuspectedTailLoop(segment: SpeechSegment): boolean {
+        const words = this.getWords(segment.text);
+        const seconds = (segment.endMs - segment.startMs) / 1000;
+
+        return (
+            this.tailRun(words) >= WhisperTranscriber.PIECE_LOOP_MIN_WORD_RUN &&
+            seconds > 0 &&
+            words.length / seconds >= WhisperTranscriber.PIECE_LOOP_MIN_WORDS_PER_SECOND
+        );
+    }
+
+    /** The consecutive repeats of the last word at the end of the piece. */
+    private tailRun(words: readonly string[]): number {
+        if (words.length === 0) {
+            return 0;
+        }
+        const lastWord = words[words.length - 1];
+        let run = 0;
+        for (let index = words.length - 1; index >= 0 && words[index] === lastWord; index--) {
+            run += 1;
+        }
+
+        return run;
+    }
+
+    private getWords(text: string): readonly string[] {
+        return text
+            .split(/[^\p{L}\p{N}']+/u)
+            .filter((word) => word.length > 0);
     }
 
     /** Segment time of the last emitted timestamp: where the loop was cut. */
