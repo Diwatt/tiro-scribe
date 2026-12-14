@@ -74,10 +74,10 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
  * observe, the shredding decision itself lives in AudioDestroyer. */
 class AudioDestroyerSpy extends AudioDestroyer {
     public constructor(queueItemRepository: QueueItemRepository, encounterRepository: EncounterRepository) {
-        super(queueItemRepository, encounterRepository, makeLogger());
+        super(queueItemRepository, encounterRepository, new StepGraph([]), makeLogger());
     }
 
-    public async destroyIfFullyProcessed(): Promise<void> {}
+    public async destroyIfReleased(): Promise<void> {}
 }
 
 const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);

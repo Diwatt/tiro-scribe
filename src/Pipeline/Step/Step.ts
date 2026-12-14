@@ -28,6 +28,10 @@ export interface Step {
     readonly supersededVersions: readonly string[];
     /** What one job demands from the device: the throttle decides, the step only states. */
     readonly requirements: StepRequirements;
+    /** Whether the step reads the decrypted recording: the audio is released once
+     * every audio step of the graph completed, and the boot sweep keeps a file
+     * one of them may still re-read. */
+    readonly isAudioRequired: boolean;
     /** Whether an existing transcription row already covers this step: on the
      * backfill of an already-transcribed encounter the queue item is created
      * Completed and the step never re-runs — only an invalidation replays it. */

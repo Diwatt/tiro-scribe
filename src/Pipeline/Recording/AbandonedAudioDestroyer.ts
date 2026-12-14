@@ -5,20 +5,22 @@ import { Encounter } from '@/Entity/Encounter';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { ActiveRecordingTracker } from '../DeviceState/ActiveRecordingTracker';
-import { EncounterProcessingStatus } from '../Orchestration/Value/EncounterProcessingStatus';
+import { StepGraph } from '../Orchestration/StepGraph';
 
 /**
  * AbandonedAudioDestroyer - the boot pass over the encrypted recordings: a
  * crash before the encounter persist leaves a file no row references, and a
- * failed shred leaves the file of a fully transcribed encounter behind. Both
- * are destroyed here; a live capture or an encounter still holding queue work
- * keeps its audio. Counters only in the logs.
+ * failed shred leaves the file of an encounter whose audio was already
+ * released behind. Both are destroyed here; a live capture or an encounter
+ * still holding audio work (StepGraph.isAudioConsumed) keeps its
+ * audio. Counters only in the logs.
  */
 export class AbandonedAudioDestroyer {
     public constructor(
         private readonly encounterRepository: EncounterRepository,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly recordingStatus: ActiveRecordingTracker,
+        private readonly stepGraph: StepGraph,
         private readonly logger: AppLogger,
     ) {}
 
@@ -41,9 +43,9 @@ export class AbandonedAudioDestroyer {
     }
 
     /** Splits the paths the encounter rows carry: `referenced` are the live or
-     * archived recordings, `shredded` the ones of fully transcribed encounters
-     * (their audio should already be gone — a surviving file is a failed
-     * shred). */
+     * archived recordings, `shredded` the ones whose audio was released (every
+     * audio step completed — their file should already be gone, a surviving one
+     * is a failed shred). */
     private async classifyEncounterRecordings(): Promise<{
         referencedPaths: Set<string>;
         shreddedPaths: Set<string>;
@@ -52,10 +54,10 @@ export class AbandonedAudioDestroyer {
         const shreddedPaths = new Set<string>();
         for (const encounter of await this.encounterRepository.findAll()) {
             const queueItems = await this.queueItemRepository.findByEncounter(encounter.getUuid());
-            const isFullyTranscribed = EncounterProcessingStatus.fromQueueItems(queueItems).isTranscribed;
+            const isAudioReleased = this.stepGraph.isAudioConsumed(queueItems);
             for (const path of encounter.getEncryptedAudioPaths()) {
                 referencedPaths.add(path);
-                if (isFullyTranscribed) {
+                if (isAudioReleased) {
                     shreddedPaths.add(path);
                 }
             }
@@ -64,8 +66,8 @@ export class AbandonedAudioDestroyer {
         return { referencedPaths, shreddedPaths };
     }
 
-    /** Abandoned is a file with no encounter row at all, or the leftover of a
-     * fully transcribed encounter. Anything else may still be re-read. */
+    /** Abandoned is a file with no encounter row at all, or the leftover of an
+     * encounter whose audio was released. Anything else may still be re-read. */
     private isAbandoned(
         file: RecordedFile,
         encounterRecordings: {
@@ -114,6 +116,7 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),
             Container.get(ActiveRecordingTracker),
+            Container.get(StepGraph),
             Container.get(AppLogger),
         ),
 );
