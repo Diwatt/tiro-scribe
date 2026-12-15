@@ -1,5 +1,5 @@
 /**
- * PatientProsodyBaselineLoader tests: the baseline of an encounter takes the five
+ * PatientProsodyBaselineLoader tests: the baseline of an encounter takes the ten
  * most recent comparable encounters of the SAME patient strictly BEFORE it —
  * the current encounter and every later one are excluded, a reading with
  * another model version, too little speech or too few voiced turns is skipped,
@@ -136,7 +136,7 @@ describe('PatientProsodyBaselineLoader', () => {
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.Pace))).toEqual([21]);
     });
 
-    it('keeps the five most recent comparable encounters and stops reading once full', async () => {
+    it('keeps a partial window growing between five and ten comparable encounters', async () => {
         const current = encounterOf('current', 20);
         const older = Array.from({ length: 7 }, (_, index) => encounterOf(`before-${index}`, 19 - index));
         const readings = new Map<string, EncounterProsodyReading>([['current', readingOf(0)]]);
@@ -145,8 +145,23 @@ describe('PatientProsodyBaselineLoader', () => {
 
         const loaded = await loader.loadBefore(current, readingOf(0));
 
-        expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.Pace))).toEqual([96, 97, 98, 99, 100]);
-        expect(read).toHaveBeenCalledTimes(5);
+        expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.Pace))).toEqual([94, 95, 96, 97, 98, 99, 100]);
+        expect(read).toHaveBeenCalledTimes(7);
+    });
+
+    it('keeps the ten most recent comparable encounters and stops reading once full', async () => {
+        const current = encounterOf('current', 20);
+        const older = Array.from({ length: 12 }, (_, index) => encounterOf(`before-${index}`, 19 - index));
+        const readings = new Map<string, EncounterProsodyReading>([['current', readingOf(0)]]);
+        older.forEach((encounter, index) => readings.set(encounter.getUuid(), readingOf(100 - index)));
+        const { loader, read } = makeLoader([current, ...older], readings);
+
+        const loaded = await loader.loadBefore(current, readingOf(0));
+
+        expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.Pace))).toEqual([
+            91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
+        ]);
+        expect(read).toHaveBeenCalledTimes(10);
     });
 
     it('returns no baseline when no candidate is comparable', async () => {

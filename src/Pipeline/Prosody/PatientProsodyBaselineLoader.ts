@@ -7,10 +7,8 @@ import { HabitStatus } from './Value/HabitStatus';
 
 /**
  * PatientProsodyBaselineLoader - the patient's comparable encounters strictly
- * before the one analysed: same measured artifacts (pitch model and DSP
- * version), enough subject speech (10 patient turns or 3 spoken minutes) and at
- * least half of the subject turns voiced. The five most recent ones, oldest
- * first, so the current encounter never dilutes its own baseline.
+ * before the current one (same model/DSP, enough speech, at least half voiced).
+ * Keeps up to ten, oldest first: the habit activates from five and refines to ten.
  */
 export class PatientProsodyBaselineLoader {
     public static readonly MIN_PATIENT_TURNS = 10;
@@ -35,7 +33,7 @@ export class PatientProsodyBaselineLoader {
         );
         const comparableReadings: EncounterProsodyReading[] = [];
         for (const candidate of candidates) {
-            if (comparableReadings.length >= HabitStatus.REQUIRED_ENCOUNTERS) {
+            if (comparableReadings.length >= HabitStatus.MAX_ENCOUNTERS) {
                 break;
             }
             const reading = await this.readingLoader.read(candidate);
