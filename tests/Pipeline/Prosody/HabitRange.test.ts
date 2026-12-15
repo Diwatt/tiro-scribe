@@ -1,55 +1,86 @@
 /**
- * HabitRange tests: the usual band of one measure is the 5th-95th percentile
- * of the comparable encounters' values, with linear interpolation between
- * ranks and the median in the middle. An empty sample reads as a zero band;
- * no NaN or Infinity crosses out.
+ * HabitRange tests: the usual band is median +/- k(N) * 1.4826 * MAD, with
+ * the calibrated k(N) table from five to ten encounters, the IQR / 1.349
+ * fallback when MAD is zero and no band when both spreads are zero.
  */
 
+import { Statistics } from '@/Math';
 import { HabitRange } from '@/Pipeline';
 
 describe('HabitRange', () => {
-    it('computes the 5th, 50th and 95th percentiles with linear interpolation', () => {
-        const range = HabitRange.of([10, 20, 30, 40, 50]);
+    it('uses the calibrated k(5) on a five-encounter window', () => {
+        const values = [10, 20, 30, 40, 50];
+        const range = HabitRange.of(values);
 
-        expect(range.low).toBeCloseTo(12, 6);
-        expect(range.median).toBe(30);
-        expect(range.high).toBeCloseTo(48, 6);
+        expect(range).not.toBeNull();
+        expect(range?.median).toBe(30);
+        expect(range?.typicalSpread).toBeCloseTo(1.4826 * 10, 6);
+        expect(range?.low).toBeCloseTo(30 - 6.1 * 1.4826 * 10, 6);
+        expect(range?.high).toBeCloseTo(30 + 6.1 * 1.4826 * 10, 6);
     });
 
-    it('averages the two middle values for an even sample', () => {
-        const range = HabitRange.of([10, 20, 30, 40]);
+    it('uses the calibrated k(N) across the growing window and k(10) at ten or more', () => {
+        for (const N of [5, 6, 7, 8, 9, 10]) {
+            const values = Array.from({ length: N }, (_, index) => 10 + index * 2);
+            const range = HabitRange.of(values);
+            const expectedWidthK =
+                N === 10
+                    ? HabitRange.MARGIN_MULTIPLIER_BY_SAMPLE_COUNT[10]
+                    : HabitRange.MARGIN_MULTIPLIER_BY_SAMPLE_COUNT[N];
 
-        expect(range.median).toBe(25);
-        expect(range.low).toBeCloseTo(11.5, 6);
-        expect(range.high).toBeCloseTo(38.5, 6);
+            expect(range).not.toBeNull();
+            expect(range?.typicalSpread).toBeCloseTo(1.4826 * Statistics.getMadOf(values), 6);
+            expect((range?.high ?? 0) - (range?.median ?? 0)).toBeCloseTo(
+                (expectedWidthK as number) * 1.4826 * Statistics.getMadOf(values),
+                6,
+            );
+        }
+        const wide = Array.from({ length: 12 }, (_, index) => 10 + index * 2);
+        const wideRange = HabitRange.of(wide);
+        expect((wideRange?.high ?? 0) - (wideRange?.median ?? 0)).toBeCloseTo(
+            3.5 * 1.4826 * Statistics.getMadOf(wide),
+            6,
+        );
     });
 
-    it('keeps a single value as the whole band', () => {
-        const range = HabitRange.of([7]);
-
-        expect(range.low).toBe(7);
-        expect(range.median).toBe(7);
-        expect(range.high).toBe(7);
-        expect(range.getWidth()).toBe(0);
+    it('arms no band below five samples', () => {
+        expect(HabitRange.of([10, 20, 30, 40])).toBeNull();
+        expect(HabitRange.of([7])).toBeNull();
+        expect(HabitRange.of([])).toBeNull();
     });
 
-    it('reads an empty sample as the zero band', () => {
-        const range = HabitRange.of([]);
+    it('falls back to IQR / 1.349 when MAD is zero', () => {
+        const range = HabitRange.of([5, 5, 5, 5, 5, 5, 10, 20, 30, 40]);
 
-        expect(range.low).toBe(0);
-        expect(range.median).toBe(0);
-        expect(range.high).toBe(0);
+        expect(range).not.toBeNull();
+        expect(range?.typicalSpread).toBeCloseTo(12.5 / 1.349, 6);
+        expect(range?.median).toBe(5);
+        expect(range?.low).toBeCloseTo(5 - 3.5 * (12.5 / 1.349), 6);
+        expect(range?.high).toBeCloseTo(5 + 3.5 * (12.5 / 1.349), 6);
+    });
+
+    it('arms no band when both MAD and IQR are zero', () => {
+        expect(HabitRange.of([5, 5, 5, 5, 5, 5, 5, 5, 5, 5])).toBeNull();
+    });
+
+    it('exposes the robust z-score against the band scale', () => {
+        const range = new HabitRange(10, 20, 15, 2.5);
+
+        expect(range.getRobustZScoreOf(15)).toBe(0);
+        expect(range.getRobustZScoreOf(20)).toBe(2);
+        expect(range.getRobustZScoreOf(10)).toBe(-2);
+        expect(new HabitRange(10, 20, 15, 0).getRobustZScoreOf(25)).toBe(0);
     });
 
     it('measures the excess above, below and inside the band', () => {
-        const range = HabitRange.of([10, 20, 30, 40, 50]);
+        const range = new HabitRange(10, 20, 15, 2.5);
 
-        expect(range.getExcess(60)).toBeCloseTo(12, 6);
-        expect(range.getExcess(0)).toBeCloseTo(-12, 6);
-        expect(range.getExcess(30)).toBe(0);
-        expect(range.isOutOfRange(30)).toBe(false);
+        expect(range.getExcess(60)).toBe(40);
+        expect(range.getExcess(0)).toBe(-10);
+        expect(range.getExcess(15)).toBe(0);
+        expect(range.isOutOfRange(15)).toBe(false);
         expect(range.isOutOfRange(60)).toBe(true);
         expect(range.isOutOfRange(0)).toBe(true);
-        expect(range.getWidth()).toBeCloseTo(36, 6);
+        expect(range.getWidth()).toBe(10);
     });
 });

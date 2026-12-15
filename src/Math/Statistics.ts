@@ -1,9 +1,7 @@
 /**
- * Statistics - the shared descriptive statistics over plain number arrays: the
- * sum, the average, the median, the linearly interpolated percentile and the
- * population standard deviation. One home every consumer (prosody summaries,
- * habit bands, export aggregates) reads instead of re-implementing the loops.
- * An empty sample answers 0, never a NaN.
+ * Statistics - shared scalar statistics over number arrays (sum, average,
+ * median, percentile, population deviation, MAD and IQR). Empty samples answer
+ * 0, never a NaN, and every prosody consumer reads these helpers.
  */
 export class Statistics {
     public static getAverageOf(values: readonly number[]): number {
@@ -25,6 +23,26 @@ export class Statistics {
         }
 
         return ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;
+    }
+
+    /** Middle-half spread (75th - 25th percentile): robust fallback when MAD is zero. */
+    public static getIqrOf(values: readonly number[]): number {
+        if (values.length === 0) {
+            return 0;
+        }
+
+        return Statistics.getPercentileOf(values, 75) - Statistics.getPercentileOf(values, 25);
+    }
+
+    /** Median of absolute deviations from the median: spread that ignores extreme values. */
+    public static getMadOf(values: readonly number[]): number {
+        if (values.length === 0) {
+            return 0;
+        }
+        const median = Statistics.getMedianOf(values);
+        const deviations = values.map((value) => Math.abs(value - median));
+
+        return Statistics.getMedianOf(deviations);
     }
 
     public static getPercentileOf(values: readonly number[], percentile: number): number {
