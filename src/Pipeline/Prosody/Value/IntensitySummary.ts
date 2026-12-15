@@ -4,6 +4,8 @@
  * the frames. A silent frame reads as the silence floor, never -Infinity, and a
  * buffer shorter than one frame reports zero frames instead of a NaN.
  */
+import { Statistics } from '@/Math';
+
 export class IntensitySummary {
     /** The floor of a silent frame: -120 dBFS, the level of digital silence. */
     public static readonly SILENCE_FLOOR_DBFS = -120;
@@ -23,18 +25,7 @@ export class IntensitySummary {
         for (let frameIndex = 0; frameIndex < nbFrames; frameIndex++) {
             levels.push(IntensitySummary.getRmsDbfsOf(samples, frameIndex * frameSamples, frameSamples));
         }
-        const averageDbfs = IntensitySummary.getAverageOf(levels);
-
-        return new IntensitySummary(nbFrames, averageDbfs, IntensitySummary.getStandardDeviationOf(levels, averageDbfs));
-    }
-
-    private static getAverageOf(values: readonly number[]): number {
-        let sum = 0;
-        for (const value of values) {
-            sum += value;
-        }
-
-        return sum / values.length;
+        return new IntensitySummary(nbFrames, Statistics.getAverageOf(levels), Statistics.getStandardDeviationOf(levels));
     }
 
     private static getNbFramesOf(samples: Float32Array, frameSamples: number): number {
@@ -59,13 +50,4 @@ export class IntensitySummary {
         return Math.max(IntensitySummary.SILENCE_FLOOR_DBFS, 20 * Math.log10(rms));
     }
 
-    private static getStandardDeviationOf(values: readonly number[], average: number): number {
-        let sumOfSquares = 0;
-        for (const value of values) {
-            const deviation = value - average;
-            sumOfSquares += deviation * deviation;
-        }
-
-        return Math.sqrt(sumOfSquares / values.length);
-    }
 }

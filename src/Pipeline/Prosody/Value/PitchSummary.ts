@@ -1,3 +1,4 @@
+import { Statistics } from '@/Math';
 import type { PitchEstimate } from '@/InferenceModel/Pitch';
 
 /**
@@ -26,7 +27,7 @@ export class PitchSummary {
         if (voicedHz.length === 0) {
             return new PitchSummary(nbFrames, 0, 0, 0);
         }
-        const medianHz = PitchSummary.getMedianOf(voicedHz);
+        const medianHz = Statistics.getMedianOf(voicedHz);
 
         return new PitchSummary(
             nbFrames,
@@ -46,19 +47,9 @@ export class PitchSummary {
         return Math.sqrt(sumOfSquares / voicedHz.length);
     }
 
-    private static getMedianOf(sortedValues: readonly number[]): number {
-        const middle = Math.floor(sortedValues.length / 2);
-        if (sortedValues.length % 2 === 1) {
-            return sortedValues[middle] as number;
-        }
-
-        return ((sortedValues[middle - 1] as number) + (sortedValues[middle] as number)) / 2;
-    }
-
     private static getVoicedHzOf(estimates: readonly PitchEstimate[]): number[] {
         return estimates
             .filter((estimate) => estimate.hz > 0)
-            .map((estimate) => estimate.hz)
-            .sort((first, second) => first - second);
+            .map((estimate) => estimate.hz);
     }
 }
