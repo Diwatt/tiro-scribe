@@ -10,6 +10,7 @@ import {
     MeasureTrendKind,
     RecentMark,
     ProsodyMeasure,
+    ProsodyMeasureFamily,
     ProsodyMeasureKind,
 } from '@/Pipeline';
 
@@ -37,20 +38,34 @@ describe('ProsodyMeasure', () => {
     });
 
     it('answers the excess above, below and inside the habit band', () => {
-        const habit = new HabitRange(10, 20, 15);
+        const habit = new HabitRange(10, 20, 15, 2.5);
 
         expect(measureOf(ProsodyMeasureKind.Pace, 25, habit).getExcess()).toBe(5);
         expect(measureOf(ProsodyMeasureKind.Pace, 5, habit).getExcess()).toBe(-5);
         expect(measureOf(ProsodyMeasureKind.Pace, 15, habit).getExcess()).toBe(0);
+        expect(measureOf(ProsodyMeasureKind.Pace, 20, habit).getRobustZScore()).toBe(2);
     });
 
     it('reads out of habit only with a band and a value outside it', () => {
-        const habit = new HabitRange(10, 20, 15);
+        const habit = new HabitRange(10, 20, 15, 2.5);
 
         expect(measureOf(ProsodyMeasureKind.Pace, 25, habit).isOutOfHabit()).toBe(true);
         expect(measureOf(ProsodyMeasureKind.Pace, 15, habit).isOutOfHabit()).toBe(false);
         expect(measureOf(ProsodyMeasureKind.Pace, 25).isOutOfHabit()).toBe(false);
         expect(measureOf(ProsodyMeasureKind.Pace, 25).getExcess()).toBe(0);
+        expect(measureOf(ProsodyMeasureKind.Pace, 25).getRobustZScore()).toBe(0);
+    });
+
+    it('assigns every measure kind to its acoustic family', () => {
+        expect(ProsodyMeasure.getFamilyOf(ProsodyMeasureKind.MedianPitch)).toBe(ProsodyMeasureFamily.Pitch);
+        expect(ProsodyMeasure.getFamilyOf(ProsodyMeasureKind.PitchVariability)).toBe(ProsodyMeasureFamily.Pitch);
+        expect(ProsodyMeasure.getFamilyOf(ProsodyMeasureKind.IntensityVariability)).toBe(ProsodyMeasureFamily.Intensity);
+        expect(ProsodyMeasure.getFamilyOf(ProsodyMeasureKind.RelativeIntensity)).toBe(ProsodyMeasureFamily.Intensity);
+        expect(ProsodyMeasure.getFamilyOf(ProsodyMeasureKind.Pace)).toBe(ProsodyMeasureFamily.Temporal);
+        expect(ProsodyMeasure.getFamilyOf(ProsodyMeasureKind.LongPauses)).toBe(ProsodyMeasureFamily.Temporal);
+        expect(ProsodyMeasure.getFamilyOf(ProsodyMeasureKind.TurnLength)).toBe(ProsodyMeasureFamily.Temporal);
+        expect(ProsodyMeasure.getFamilyOf(ProsodyMeasureKind.TalkTime)).toBe(ProsodyMeasureFamily.Temporal);
+        expect(ProsodyMeasure.getFamilyOf(ProsodyMeasureKind.ResponseDelay)).toBe(ProsodyMeasureFamily.Latency);
     });
 
     it('keeps an optional trend of the measure', () => {

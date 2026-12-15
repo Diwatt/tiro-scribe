@@ -116,6 +116,7 @@ export { PitchSelection } from './Prosody/Value/PitchSelection';
 export { PitchSummary } from './Prosody/Value/PitchSummary';
 export { ProsodyAggregate } from './Prosody/Value/ProsodyAggregate';
 export { ProsodyMeasure } from './Prosody/Value/ProsodyMeasure';
+export { ProsodyMeasureFamily } from './Prosody/Value/ProsodyMeasureFamily';
 export { ProsodyMeasureInput } from './Prosody/Value/ProsodyMeasureInput';
 export { ProsodyMeasureKind } from './Prosody/Value/ProsodyMeasureKind';
 export { ProsodyMeasurePolicy } from './Prosody/Value/ProsodyMeasurePolicy';

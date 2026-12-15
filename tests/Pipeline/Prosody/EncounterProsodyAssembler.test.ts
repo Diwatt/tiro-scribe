@@ -1,10 +1,10 @@
 /**
- * EncounterProsodyAssembler tests: the encounter is placed against the habit
- * built from the five comparable encounters strictly before it. Below five the
- * habit stays in construction (null bands, missing recent slots), at five the
- * bands come from the ANTERIOR encounters only (the current anomaly never
- * dilutes its own baseline), the trends and simultaneous shifts follow the
- * recent out-of-band streaks, and a measure with no sample is absent.
+ * EncounterProsodyAssembler tests: the encounter is placed against the robust
+ * habit built from up to the ten comparable encounters strictly before it. The
+ * habit activates at five (null bands and missing recent slots below five), the
+ * recent marks always keep the last five slots, the persistence requires two
+ * consecutive out-of-band sessions, and a joint shift needs persistent measures
+ * from at least two distinct acoustic families.
  */
 
 import dayjs from 'dayjs';
@@ -15,10 +15,11 @@ import {
     EncounterProsodyReading,
     MeasureTrendKind,
     PatientProsodyBaselineLoader,
-    RecentMark,
-    ShiftDirection,
+    ProsodyMeasureFamily,
     ProsodyMeasureKind,
     ProsodyTrack,
+    RecentMark,
+    ShiftDirection,
 } from '@/Pipeline';
 import type { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/EncounterProsodyReadingLoader';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -78,6 +79,18 @@ const makeAnalysis = (
     return { assembler: new EncounterProsodyAssembler(readingLoader, baselineLoader), read };
 };
 
+const addHistory = (
+    encounters: Encounter[],
+    readings: Map<string, EncounterProsodyReading>,
+    valuesByIndex: readonly Partial<Record<ProsodyMeasureKind, number>>[],
+): void => {
+    valuesByIndex.forEach((values, index) => {
+        const uuid = `before-${index + 1}`;
+        encounters.push(encounterOf(uuid, index + 1));
+        readings.set(uuid, readingOf(values));
+    });
+};
+
 const measureOf = (voice: Awaited<ReturnType<EncounterProsodyAssembler['assemble']>>, kind: ProsodyMeasureKind) => {
     const measure = voice.measures.find((candidate) => candidate.kind === kind);
     if (measure == null) {
@@ -89,8 +102,16 @@ const measureOf = (voice: Awaited<ReturnType<EncounterProsodyAssembler['assemble
 
 describe('EncounterProsodyAssembler', () => {
     it('keeps the habit in construction when no earlier encounter exists', async () => {
-        const current = encounterOf('current', 10);
-        const readings = new Map([['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 180, [ProsodyMeasureKind.Pace]: 120 }, { spokenMs: 185_000 })]]);
+        const current = encounterOf('current', 20);
+        const readings = new Map([
+            [
+                'current',
+                readingOf(
+                    { [ProsodyMeasureKind.MedianPitch]: 180, [ProsodyMeasureKind.Pace]: 120 },
+                    { spokenMs: 185_000 },
+                ),
+            ],
+        ]);
         const { assembler } = makeAnalysis([current], readings);
 
         const voice = await assembler.assemble(current);
@@ -100,16 +121,13 @@ describe('EncounterProsodyAssembler', () => {
         expect(voice.status.hasHabit()).toBe(false);
         expect(voice.status.spokenMinutes).toBe(3);
         expect(voice.status.hasSufficientVoicedCoverage).toBe(true);
-        expect(voice.measures.map((measure) => measure.kind)).toEqual([ProsodyMeasureKind.MedianPitch, ProsodyMeasureKind.Pace]);
+        expect(voice.measures.map((measure) => measure.kind)).toEqual([
+            ProsodyMeasureKind.MedianPitch,
+            ProsodyMeasureKind.Pace,
+        ]);
         for (const measure of voice.measures) {
             expect(measure.habit).toBeNull();
-            expect(measure.recent).toEqual([
-                RecentMark.Missing,
-                RecentMark.Missing,
-                RecentMark.Missing,
-                RecentMark.Missing,
-                RecentMark.Missing,
-            ]);
+            expect(measure.recent).toEqual(new Array(5).fill(RecentMark.Missing));
             expect(measure.trend).toBeNull();
         }
         expect(voice.jointShift).toBeNull();
@@ -120,13 +138,15 @@ describe('EncounterProsodyAssembler', () => {
     });
 
     it('fills the recent slots with missing ones while the habit is building', async () => {
-        const current = encounterOf('current', 10);
-        const encounters = [current, encounterOf('p3', 3), encounterOf('p2', 2), encounterOf('p1', 1)];
+        const current = encounterOf('current', 20);
+        const encounters = [current];
         const readings = new Map<string, EncounterProsodyReading>([
             ['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 999 })],
-            ['p1', readingOf({ [ProsodyMeasureKind.MedianPitch]: 180 })],
-            ['p2', readingOf({ [ProsodyMeasureKind.MedianPitch]: 185 })],
-            ['p3', readingOf({ [ProsodyMeasureKind.MedianPitch]: 190 })],
+        ]);
+        addHistory(encounters, readings, [
+            { [ProsodyMeasureKind.MedianPitch]: 180 },
+            { [ProsodyMeasureKind.MedianPitch]: 185 },
+            { [ProsodyMeasureKind.MedianPitch]: 190 },
         ]);
         const { assembler } = makeAnalysis(encounters, readings);
 
@@ -148,26 +168,65 @@ describe('EncounterProsodyAssembler', () => {
         expect(pitch.isOutOfHabit()).toBe(false);
     });
 
-    it('builds the habit from the five anterior encounters only and raises the simultaneous shift', async () => {
-        const current = encounterOf('current', 10);
-        const pitchValues = [100, 105, 110, 115, 120];
-        const paceValues = [80, 85, 90, 95, 100];
+    it('activates the habit at five encounters with k(5) and five recent marks', async () => {
+        const current = encounterOf('current', 20);
         const encounters = [current];
         const readings = new Map<string, EncounterProsodyReading>([
-            ['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 300, [ProsodyMeasureKind.Pace]: 300, [ProsodyMeasureKind.TalkTime]: 50 }, { spokenMs: 185_000 })],
+            ['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 300 })],
         ]);
-        for (let index = 0; index < 5; index++) {
-            const uuid = `before-${index + 1}`;
-            encounters.push(encounterOf(uuid, index + 1));
-            readings.set(
-                uuid,
-                readingOf({
-                    [ProsodyMeasureKind.MedianPitch]: pitchValues[index] as number,
-                    [ProsodyMeasureKind.Pace]: paceValues[index] as number,
-                    [ProsodyMeasureKind.TalkTime]: 50,
-                }),
-            );
-        }
+        addHistory(
+            encounters,
+            readings,
+            [100, 105, 110, 115, 120].map((value) => ({ [ProsodyMeasureKind.MedianPitch]: value })),
+        );
+        const { assembler } = makeAnalysis(encounters, readings);
+
+        const voice = await assembler.assemble(current);
+        const pitch = measureOf(voice, ProsodyMeasureKind.MedianPitch);
+
+        expect(voice.status.nbComparableEncounters).toBe(5);
+        expect(voice.status.getNbMissing()).toBe(0);
+        expect(voice.status.hasHabit()).toBe(true);
+        expect(pitch.habit?.median).toBe(110);
+        expect(pitch.habit?.typicalSpread).toBeCloseTo(1.4826 * 5, 6);
+        expect(pitch.habit?.low).toBeCloseTo(110 - 6.1 * 1.4826 * 5, 6);
+        expect(pitch.habit?.high).toBeCloseTo(110 + 6.1 * 1.4826 * 5, 6);
+        expect(pitch.recent).toEqual(new Array(5).fill(RecentMark.InRange));
+        expect(pitch.isOutOfHabit()).toBe(true);
+        expect(pitch.trend).toBeNull();
+        expect(voice.getNbOutOfHabit()).toBe(1);
+        expect(voice.getNbPersistent()).toBe(0);
+        expect(voice.jointShift).toBeNull();
+        expect(voice.pitch.hasBand()).toBe(true);
+    });
+
+    it('builds the robust habit from the ten anterior encounters and raises the joint shift', async () => {
+        const current = encounterOf('current', 20);
+        const pitchValues = [100, 110, 120, 130, 140, 150, 160, 170, 180, 280];
+        const paceValues = [80, 85, 90, 95, 100, 105, 110, 115, 120, 260];
+        const encounters = [current];
+        const readings = new Map<string, EncounterProsodyReading>([
+            [
+                'current',
+                readingOf(
+                    {
+                        [ProsodyMeasureKind.MedianPitch]: 300,
+                        [ProsodyMeasureKind.Pace]: 300,
+                        [ProsodyMeasureKind.TalkTime]: 50,
+                    },
+                    { spokenMs: 185_000 },
+                ),
+            ],
+        ]);
+        addHistory(
+            encounters,
+            readings,
+            pitchValues.map((pitch, index) => ({
+                [ProsodyMeasureKind.MedianPitch]: pitch,
+                [ProsodyMeasureKind.Pace]: paceValues[index] as number,
+                [ProsodyMeasureKind.TalkTime]: 50,
+            })),
+        );
         const { assembler } = makeAnalysis(encounters, readings);
 
         const voice = await assembler.assemble(current);
@@ -175,14 +234,15 @@ describe('EncounterProsodyAssembler', () => {
         const pace = measureOf(voice, ProsodyMeasureKind.Pace);
         const talkTime = measureOf(voice, ProsodyMeasureKind.TalkTime);
 
-        expect(voice.status.nbComparableEncounters).toBe(5);
+        expect(voice.status.nbComparableEncounters).toBe(10);
         expect(voice.status.hasHabit()).toBe(true);
         expect(pitch.value).toBe(300);
-        expect(pitch.habit?.low).toBeCloseTo(101, 6);
-        expect(pitch.habit?.median).toBe(110);
-        expect(pitch.habit?.high).toBeCloseTo(119, 6);
+        expect(pitch.habit?.median).toBe(145);
+        expect(pitch.habit?.typicalSpread).toBeCloseTo(1.4826 * 25, 6);
+        expect(pitch.habit?.low).toBeCloseTo(145 - 3.5 * 1.4826 * 25, 6);
+        expect(pitch.habit?.high).toBeCloseTo(145 + 3.5 * 1.4826 * 25, 6);
         expect(pitch.recent).toEqual([
-            RecentMark.OutOfRange,
+            RecentMark.InRange,
             RecentMark.InRange,
             RecentMark.InRange,
             RecentMark.InRange,
@@ -192,39 +252,52 @@ describe('EncounterProsodyAssembler', () => {
         expect(pitch.trend?.nbEncounters).toBe(2);
         expect(pitch.trend?.isPersistent()).toBe(true);
         expect(pitch.isOutOfHabit()).toBe(true);
-        expect(pitch.getExcess()).toBeCloseTo(300 - 119, 6);
-        expect(pace.habit?.high).toBeCloseTo(99, 6);
+        expect(pitch.getExcess()).toBeCloseTo(300 - (145 + 3.5 * 1.4826 * 25), 6);
+        expect(pitch.getRobustZScore()).toBeCloseTo((300 - 145) / (1.4826 * 25), 6);
+        expect(pace.habit?.high).toBeCloseTo(102.5 + 3.5 * 1.4826 * 12.5, 6);
         expect(pace.trend?.kind).toBe(MeasureTrendKind.Above);
         expect(pace.trend?.nbEncounters).toBe(2);
-        expect(talkTime.habit?.low).toBe(50);
-        expect(talkTime.habit?.high).toBe(50);
-        expect(talkTime.recent.every((mark) => mark === RecentMark.InRange)).toBe(true);
+        expect(talkTime.habit).toBeNull();
+        expect(talkTime.recent).toEqual(new Array(5).fill(RecentMark.InRange));
         expect(talkTime.trend).toBeNull();
         expect(talkTime.isOutOfHabit()).toBe(false);
-        expect(voice.jointShift?.nbEncounters).toBe(2);
+        expect(voice.jointShift?.nbFamilies).toBe(2);
         expect(voice.jointShift?.measures.map((shifted) => shifted.kind)).toEqual([
             ProsodyMeasureKind.MedianPitch,
             ProsodyMeasureKind.Pace,
         ]);
+        expect(voice.jointShift?.measures.map((shifted) => shifted.family)).toEqual([
+            ProsodyMeasureFamily.Pitch,
+            ProsodyMeasureFamily.Temporal,
+        ]);
         expect(voice.jointShift?.measures.every((shifted) => shifted.direction === ShiftDirection.Up)).toBe(true);
         expect(voice.pitch.hasBand()).toBe(true);
-        expect(voice.pitch.bandLows).toEqual([101, 101]);
-        expect(voice.pitch.bandHighs).toEqual([119, 119]);
+        expect(voice.pitch.bandLows).toHaveLength(2);
+        expect(voice.pitch.bandLows[0]).toBeCloseTo(145 - 3.5 * 1.4826 * 25, 6);
+        expect(voice.pitch.bandHighs[0]).toBeCloseTo(145 + 3.5 * 1.4826 * 25, 6);
         expect(voice.getNbOutOfHabit()).toBe(2);
         expect(voice.getNbPersistent()).toBe(2);
     });
 
     it('ignores a non-comparable encounter when counting the habit', async () => {
-        const current = encounterOf('current', 10);
+        const current = encounterOf('current', 20);
         const encounters = [current];
-        const readings = new Map<string, EncounterProsodyReading>([['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 300 })]]);
-        for (let index = 0; index < 4; index++) {
-            const uuid = `before-${index + 1}`;
-            encounters.push(encounterOf(uuid, index + 1));
-            readings.set(uuid, readingOf({ [ProsodyMeasureKind.MedianPitch]: 180 }));
-        }
-        encounters.push(encounterOf('too-short', 9));
-        readings.set('too-short', readingOf({ [ProsodyMeasureKind.MedianPitch]: 180 }, { spokenMs: 10_000, nbPatientTurns: 3, nbVoicedPatientTurns: 3 }));
+        const readings = new Map<string, EncounterProsodyReading>([
+            ['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 300 })],
+        ]);
+        addHistory(
+            encounters,
+            readings,
+            new Array(4).fill({ [ProsodyMeasureKind.MedianPitch]: 180 }),
+        );
+        encounters.push(encounterOf('too-short', 10));
+        readings.set(
+            'too-short',
+            readingOf(
+                { [ProsodyMeasureKind.MedianPitch]: 180 },
+                { spokenMs: 10_000, nbPatientTurns: 3, nbVoicedPatientTurns: 3 },
+            ),
+        );
         const { assembler } = makeAnalysis(encounters, readings);
 
         const voice = await assembler.assemble(current);
@@ -236,24 +309,24 @@ describe('EncounterProsodyAssembler', () => {
         expect(pitch.habit).toBeNull();
         expect(pitch.recent).toEqual([
             RecentMark.Missing,
-            RecentMark.InRange,
-            RecentMark.InRange,
-            RecentMark.InRange,
-            RecentMark.InRange,
+            ...new Array(4).fill(RecentMark.InRange),
         ]);
     });
 
     it('leaves a measure without any baseline sample without habit', async () => {
-        const current = encounterOf('current', 10);
+        const current = encounterOf('current', 20);
         const encounters = [current];
         const readings = new Map<string, EncounterProsodyReading>([
-            ['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 180, [ProsodyMeasureKind.Pace]: 120 })],
+            [
+                'current',
+                readingOf({ [ProsodyMeasureKind.MedianPitch]: 180, [ProsodyMeasureKind.Pace]: 120 }),
+            ],
         ]);
-        for (let index = 0; index < 5; index++) {
-            const uuid = `before-${index + 1}`;
-            encounters.push(encounterOf(uuid, index + 1));
-            readings.set(uuid, readingOf({ [ProsodyMeasureKind.MedianPitch]: 180 }));
-        }
+        addHistory(
+            encounters,
+            readings,
+            Array.from({ length: 10 }, (_, index) => ({ [ProsodyMeasureKind.MedianPitch]: 100 + index * 10 })),
+        );
         const { assembler } = makeAnalysis(encounters, readings);
 
         const voice = await assembler.assemble(current);
@@ -263,13 +336,7 @@ describe('EncounterProsodyAssembler', () => {
         expect(voice.status.hasHabit()).toBe(true);
         expect(pitch.habit).not.toBeNull();
         expect(pace.habit).toBeNull();
-        expect(pace.recent).toEqual([
-            RecentMark.Missing,
-            RecentMark.Missing,
-            RecentMark.Missing,
-            RecentMark.Missing,
-            RecentMark.Missing,
-        ]);
+        expect(pace.recent).toEqual(new Array(5).fill(RecentMark.Missing));
         expect(pace.trend).toBeNull();
         expect(voice.measures.map((measure) => measure.kind)).toEqual([
             ProsodyMeasureKind.MedianPitch,
@@ -277,8 +344,105 @@ describe('EncounterProsodyAssembler', () => {
         ]);
     });
 
+    it('does not flag a single out-of-band session as persistent', async () => {
+        const current = encounterOf('current', 20);
+        const encounters = [current];
+        const readings = new Map<string, EncounterProsodyReading>([
+            ['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 300 })],
+        ]);
+        addHistory(
+            encounters,
+            readings,
+            Array.from({ length: 10 }, (_, index) => ({ [ProsodyMeasureKind.MedianPitch]: 100 + index * 10 })),
+        );
+        const { assembler } = makeAnalysis(encounters, readings);
+
+        const voice = await assembler.assemble(current);
+        const pitch = measureOf(voice, ProsodyMeasureKind.MedianPitch);
+
+        expect(pitch.isOutOfHabit()).toBe(true);
+        expect(pitch.trend).toBeNull();
+        expect(voice.getNbPersistent()).toBe(0);
+        expect(voice.jointShift).toBeNull();
+    });
+
+    it('blocks the joint shift when two persistent measures share the same family', async () => {
+        const current = encounterOf('current', 20);
+        const temporalValues = [80, 85, 90, 95, 100, 105, 110, 115, 120, 260];
+        const encounters = [current];
+        const readings = new Map<string, EncounterProsodyReading>([
+            [
+                'current',
+                readingOf({ [ProsodyMeasureKind.Pace]: 300, [ProsodyMeasureKind.LongPauses]: 300 }),
+            ],
+        ]);
+        addHistory(
+            encounters,
+            readings,
+            temporalValues.map((value) => ({
+                [ProsodyMeasureKind.Pace]: value,
+                [ProsodyMeasureKind.LongPauses]: value,
+            })),
+        );
+        const { assembler } = makeAnalysis(encounters, readings);
+
+        const voice = await assembler.assemble(current);
+        const pace = measureOf(voice, ProsodyMeasureKind.Pace);
+        const longPauses = measureOf(voice, ProsodyMeasureKind.LongPauses);
+
+        expect(pace.trend).not.toBeNull();
+        expect(longPauses.trend).not.toBeNull();
+        expect(voice.getNbPersistent()).toBe(2);
+        expect(voice.jointShift).toBeNull();
+    });
+
+    it('triggers the joint shift across distinct families even in opposite directions', async () => {
+        const current = encounterOf('current', 20);
+        const pitchVariabilityValues = [10, 11, 12, 13, 14, 15, 16, 17, 18, 0];
+        const responseDelayValues = [10, 11, 12, 13, 14, 15, 16, 17, 18, 30];
+        const encounters = [current];
+        const readings = new Map<string, EncounterProsodyReading>([
+            [
+                'current',
+                readingOf({
+                    [ProsodyMeasureKind.PitchVariability]: 0,
+                    [ProsodyMeasureKind.ResponseDelay]: 35,
+                }),
+            ],
+        ]);
+        addHistory(
+            encounters,
+            readings,
+            pitchVariabilityValues.map((pitchVariability, index) => ({
+                [ProsodyMeasureKind.PitchVariability]: pitchVariability,
+                [ProsodyMeasureKind.ResponseDelay]: responseDelayValues[index] as number,
+            })),
+        );
+        const { assembler } = makeAnalysis(encounters, readings);
+
+        const voice = await assembler.assemble(current);
+        const pitchVariability = measureOf(voice, ProsodyMeasureKind.PitchVariability);
+        const responseDelay = measureOf(voice, ProsodyMeasureKind.ResponseDelay);
+
+        expect(pitchVariability.trend?.kind).toBe(MeasureTrendKind.Below);
+        expect(responseDelay.trend?.kind).toBe(MeasureTrendKind.Above);
+        expect(voice.jointShift?.nbFamilies).toBe(2);
+        expect(voice.jointShift?.measures.map((shifted) => shifted.kind)).toEqual([
+            ProsodyMeasureKind.PitchVariability,
+            ProsodyMeasureKind.ResponseDelay,
+        ]);
+        expect(voice.jointShift?.measures.map((shifted) => shifted.family)).toEqual([
+            ProsodyMeasureFamily.Pitch,
+            ProsodyMeasureFamily.Latency,
+        ]);
+        expect(voice.jointShift?.measures.map((shifted) => shifted.direction)).toEqual([
+            ShiftDirection.Down,
+            ShiftDirection.Up,
+        ]);
+    });
+
     it('never asks the baseline loader for any reading of the current encounter twice', async () => {
-        const current = encounterOf('current', 10);
+        const current = encounterOf('current', 20);
         const readings = new Map([['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 180 })]]);
         const { assembler, read } = makeAnalysis([current], readings);
 

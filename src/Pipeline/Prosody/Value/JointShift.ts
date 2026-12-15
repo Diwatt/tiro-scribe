@@ -1,9 +1,13 @@
 import type { ShiftedMeasure } from './ShiftedMeasure';
 
-/** Several measures leaving the habit together over the same encounters, without clinical reading. */
+/**
+ * JointShift - persistent measures from at least two distinct acoustic families,
+ * whatever their direction. Independent families stop mechanically coupled
+ * measures (e.g. pace and pauses) from counting twice.
+ */
 export class JointShift {
     public constructor(
         public readonly measures: readonly ShiftedMeasure[],
-        public readonly nbEncounters: number,
+        public readonly nbFamilies: number,
     ) {}
 }

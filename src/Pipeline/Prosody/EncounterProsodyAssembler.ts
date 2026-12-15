@@ -15,12 +15,10 @@ import { RecentMark } from './Value/RecentMark';
 import { ShiftDirection, ShiftedMeasure } from './Value/ShiftedMeasure';
 
 /**
- * EncounterProsodyAssembler - assembles the Voice tab's EncounterProsody of one
- * encounter: its reading, then every measure placed against the patient's
- * habit built from the five comparable encounters strictly before it. A measure
- * with no supporting sample is absent, the habit band stays null until five
- * comparable encounters exist, and the recent marks / trend / joint shift never
- * read a value outside the domain.
+ * EncounterProsodyAssembler - places one encounter's measures against the
+ * patient's habit (5 to 10 comparable anterior encounters): recent marks cover
+ * the last five sessions, persistence needs two consecutive same-side sessions,
+ * and a joint shift spans at least two independent acoustic families.
  */
 export class EncounterProsodyAssembler {
     public constructor(
@@ -78,6 +76,7 @@ export class EncounterProsodyAssembler {
         return measures;
     }
 
+    /** Last five sessions only: compact display, missing slots while history is shorter. */
     private buildRecentMarks(
         kind: ProsodyMeasureKind,
         previous: readonly EncounterProsodyReading[],
@@ -98,6 +97,7 @@ export class EncounterProsodyAssembler {
         return marks;
     }
 
+    /** Persistent only after two consecutive sessions out of band on the same side. */
     private buildTrend(
         kind: ProsodyMeasureKind,
         value: number,
@@ -134,6 +134,7 @@ export class EncounterProsodyAssembler {
         return current.pitch.withBand(habit.low, habit.high);
     }
 
+    /** Null when fewer than five values or an identical history (no usable spread). */
     private getHabitOf(kind: ProsodyMeasureKind, previous: readonly EncounterProsodyReading[]): HabitRange | null {
         const values = previous
             .map((reading) => reading.getValueOf(kind))
@@ -145,28 +146,23 @@ export class EncounterProsodyAssembler {
         return HabitRange.of(values);
     }
 
+    /** Needs persistent measures from at least two distinct families; direction is ignored. */
     private getJointShiftOf(measures: readonly ProsodyMeasure[]): JointShift | null {
-        const shiftedByStreak = new Map<number, ShiftedMeasure[]>();
+        const shiftedMeasures: ShiftedMeasure[] = [];
         for (const measure of measures) {
             const trend = measure.trend;
             if (trend === null) {
                 continue;
             }
             const direction = trend.kind === MeasureTrendKind.Above ? ShiftDirection.Up : ShiftDirection.Down;
-            const shifted = shiftedByStreak.get(trend.nbEncounters) ?? [];
-            shifted.push(new ShiftedMeasure(measure.kind, direction));
-            shiftedByStreak.set(trend.nbEncounters, shifted);
+            shiftedMeasures.push(new ShiftedMeasure(measure.kind, direction));
         }
-        let bestMeasures: ShiftedMeasure[] = [];
-        let bestStreak = 0;
-        for (const [streak, shifted] of shiftedByStreak) {
-            if (shifted.length >= 2 && streak > bestStreak) {
-                bestMeasures = shifted;
-                bestStreak = streak;
-            }
+        const families = new Set(shiftedMeasures.map((shifted) => shifted.family));
+        if (families.size < 2) {
+            return null;
         }
 
-        return bestMeasures.length === 0 ? null : new JointShift(bestMeasures, bestStreak);
+        return new JointShift(shiftedMeasures, families.size);
     }
 
     private static isOutOnSide(value: number, habit: HabitRange, side: ShiftDirection): boolean {

@@ -41,6 +41,18 @@ describe('Statistics', () => {
         expect(Statistics.getStandardDeviationOf([2, 4, 4, 4, 5, 5, 7, 9])).toBeCloseTo(2, 6);
     });
 
+    it('measures the median absolute deviation around the median', () => {
+        expect(Statistics.getMadOf([1, 2, 3, 4, 100])).toBe(1);
+        expect(Statistics.getMadOf([5, 5, 5, 5])).toBe(0);
+        expect(Statistics.getMadOf([])).toBe(0);
+    });
+
+    it('measures the interquartile range', () => {
+        expect(Statistics.getIqrOf([10, 20, 30, 40, 50])).toBe(20);
+        expect(Statistics.getIqrOf([5, 5, 5, 5])).toBe(0);
+        expect(Statistics.getIqrOf([])).toBe(0);
+    });
+
     it('weights the average by the given weights', () => {
         expect(Statistics.getWeightedAverageOf([120, 140], [4_000, 3_500])).toBeCloseTo((120 * 4_000 + 140 * 3_500) / 7_500, 6);
     });
