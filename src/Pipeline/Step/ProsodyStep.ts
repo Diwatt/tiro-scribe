@@ -12,7 +12,7 @@ import { Pitch } from '@/InferenceModel/Pitch';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
-import { TurnProsodyMeasurer } from '../Prosody/TurnProsodyMeasurer';
+import { TurnProsodyAnalyzer } from '../Prosody/TurnProsodyAnalyzer';
 import type { TurnProsody } from '../Prosody/Value/TurnProsody';
 import { RecordingReaderCache } from '../Recording/RecordingReaderCache';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
@@ -54,7 +54,7 @@ export class ProsodyStep implements Step {
         private readonly metricsRepository: TurnProsodyMetricsRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly modelConfigResolver: ModelConfigResolver,
-        private readonly measurer: TurnProsodyMeasurer,
+        private readonly prosodyAnalyzer: TurnProsodyAnalyzer,
         private readonly logger: AppLogger,
     ) {}
 
@@ -112,7 +112,7 @@ export class ProsodyStep implements Step {
         }
         const samples = await this.readTurnSamples(encounter, turn);
         const startedAtMs = Date.now();
-        const prosody = await this.measurer.measure(samples, turn, models.get<Pitch>(Pitch.CAPABILITY));
+        const prosody = await this.prosodyAnalyzer.analyze(samples, turn, models.get<Pitch>(Pitch.CAPABILITY));
         await this.metricsRepository.saveTurn(
             this.buildMetricsRow(encounterId, turn, prosody, modelConfig.id, modelConfig.version),
         );
@@ -202,7 +202,7 @@ Container.register(
             Container.get(TurnProsodyMetricsRepository),
             Container.get(EncounterRepository),
             Container.get(ModelConfigResolver),
-            Container.get(TurnProsodyMeasurer),
+            Container.get(TurnProsodyAnalyzer),
             Container.get(AppLogger),
         ),
 );
