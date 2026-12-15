@@ -1,14 +1,17 @@
 /**
  * ProsodyStep tests: ONE attributed turn per job over the raw decrypted PCM
  * (never normalized), the three J5 families are persisted per turn with the
- * model identity and the DSP version, a replay updates the turn row in place, and
- * the edge cases (no turn, zero-duration turn, missing audio, missing pitch
- * config, aborted job) never persist a NaN nor a partial measure.
+ * model identity and the DSP version, the final job streams the whole
+ * recording for the session acoustic quality, a replay updates both rows in
+ * place, and the edge cases (no turn, zero-duration turn, missing audio,
+ * missing pitch config, aborted job) never persist a NaN nor a partial measure.
  */
 
 import { AudioFormat } from '@/Core/AudioFormat';
 import { ENTITY_CLASSES } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
+import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
+import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/StepKey';
 import { Therapist } from '@/Entity/Therapist';
@@ -19,12 +22,17 @@ import { Pitch, PitchConfig, PitchEstimate } from '@/InferenceModel/Pitch';
 import type { ModelConfigResolver } from '@/InferenceModel';
 import { PcmSampleConverter } from '@/Math';
 import { RecordingReaderCache } from '@/Pipeline/Recording/RecordingReaderCache';
+import { DeviceModelReader } from '@/Pipeline/Prosody/Quality/DeviceModelReader';
+import { SessionSnrAnalyzer } from '@/Pipeline/Prosody/Quality/SessionSnrAnalyzer';
+import { SyllableNucleiDetector } from '@/Pipeline/Prosody/Turn/SyllableNucleiDetector';
 import { ProsodyStep } from '@/Pipeline/Step/ProsodyStep';
-import { TurnProsodyAnalyzer } from '@/Pipeline/Prosody/TurnProsodyAnalyzer';
+import { TurnProsodyAnalyzer } from '@/Pipeline/Prosody/Turn/TurnProsodyAnalyzer';
 import { WordBreaker } from '@/Pipeline/Collation/WordBreaker';
 import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
+import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
 import type { AppLogger } from '@/Core/AppLogger';
 import { SecureRecorder } from 'secure-recorder';
@@ -47,6 +55,26 @@ const SAMPLE_RATE_HZ = AudioFormat.SAMPLE_RATE_HZ;
 const FRAME_SAMPLES = 160;
 const TONE_HZ = 200;
 const TONE_AMPLITUDE = 0.05;
+const QUALITY_DURATION_MS = 8_000;
+const SPEECH_AMPLITUDE = 0.5;
+const NOISE_AMPLITUDE = 0.001;
+const EXPECTED_SPEECH_LEVEL = 20 * Math.log10(SPEECH_AMPLITUDE / Math.SQRT2);
+const EXPECTED_NOISE_FLOOR = 20 * Math.log10(NOISE_AMPLITUDE / Math.SQRT2);
+
+const encodeSignal = (durationMs: number, amplitudeAtMs: (ms: number) => number): Uint8Array => {
+    const nbSamples = Math.round(AudioFormat.getNbSamplesOf(durationMs));
+    const bytes = new Uint8Array(nbSamples * 2);
+    const view = new DataView(bytes.buffer);
+    for (let index = 0; index < nbSamples; index++) {
+        const sample =
+            amplitudeAtMs(AudioFormat.getDurationMsOf(index)) *
+            32767 *
+            Math.sin((2 * Math.PI * TONE_HZ * index) / SAMPLE_RATE_HZ);
+        view.setInt16(index * 2, Math.round(sample), true);
+    }
+
+    return bytes;
+};
 
 const encodeTone = (nbSamples: number): Uint8Array => {
     const bytes = new Uint8Array(nbSamples * 2);
@@ -122,6 +150,8 @@ describe('ProsodyStep', () => {
     let orm: InstanceType<typeof MikroORM>;
     let encounter: Encounter;
     let metricsRepository: TurnProsodyMetricsRepository;
+    let acousticQualityRepository: EncounterAcousticQualityRepository;
+    let spokenPhraseRepository: SpokenPhraseRepository;
     let encounterRepository: EncounterRepository;
     let pitch: TonePitch;
     let logger: AppLogger;
@@ -130,9 +160,13 @@ describe('ProsodyStep', () => {
         new ProsodyStep(
             new RecordingReaderCache(new PcmSampleConverter()),
             metricsRepository,
+            acousticQualityRepository,
             encounterRepository,
+            spokenPhraseRepository,
             resolver,
-            new TurnProsodyAnalyzer(new WordBreaker()),
+            new TurnProsodyAnalyzer(new WordBreaker(), new SyllableNucleiDetector()),
+            new SessionSnrAnalyzer(),
+            new DeviceModelReader(),
             logger,
         );
 
@@ -158,11 +192,14 @@ describe('ProsodyStep', () => {
             encryptedAudioPaths: ['/audio/session.dat'],
             therapistId: therapist.uuid,
             languageTag: 'fr',
+            totalDuration: 2_000,
         });
         await orm.em.persist(encounter);
         await orm.em.flush();
 
         metricsRepository = orm.em.getRepository(TurnProsodyMetrics) as unknown as TurnProsodyMetricsRepository;
+        acousticQualityRepository = orm.em.getRepository(EncounterAcousticQuality) as unknown as EncounterAcousticQualityRepository;
+        spokenPhraseRepository = orm.em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         encounterRepository = orm.em.getRepository(Encounter) as unknown as EncounterRepository;
         pitch = new TonePitch();
         logger = makeLogger();
@@ -194,13 +231,36 @@ describe('ProsodyStep', () => {
         expect(row?.getVoicedRatio()).toBe(1);
         expect(row?.getMedianPitchHz()).toBeCloseTo(TONE_HZ, 1);
         expect(row?.getPitchDispersionSemitones()).toBeCloseTo(0, 1);
+        expect(row?.getPitchHistogram()).toHaveLength(77);
+        expect(row?.getPitchHistogram()?.reduce((total, count) => total + count, 0)).toBe(row?.getNbFrames());
         // raw level: the quiet tone keeps its own -29 dBFS, the ASR normalizer never touched it
         expect(row?.getAverageIntensityDbfs()).toBeCloseTo(20 * Math.log10(TONE_AMPLITUDE / Math.SQRT2), 1);
         expect(row?.getIntensityDispersionDb()).toBeCloseTo(0, 1);
         expect(row?.getSpeakingRateWordsPerMinute()).toBe(180);
+        expect(row?.getNbSyllableNuclei()).toBe(0);
         expect(row?.getModelName()).toBe('crepe-tiny');
         expect(row?.getModelVersion()).toBe('1.0.0');
         expect(row?.getDspVersion()).toBe(ProsodyStep.DSP_VERSION);
+    });
+
+    it('persists the acoustic syllable nuclei counted on the modulated turn audio', async () => {
+        const modulated = encodeSignal(2_000, (ms) => {
+            const frame = Math.floor(ms / 10);
+            return [10, 11, 30, 31, 50, 51, 70, 71].includes(frame) ? 0.5 : 0.01;
+        });
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {
+            const reader = new StepTestReader([modulated]);
+            mockReader.current = reader;
+
+            return Promise.resolve(reader.asReader());
+        });
+        await persistTranscription([makeTurn('turn-1', 0, 1_000, 'un deux', 'patient', 0)]);
+        const step = buildStep();
+
+        expect(await runTurn(step, 0)).toBe(1);
+
+        const row = await metricsRepository.findForTurn(encounter.getUuid(), 'turn-1');
+        expect(row?.getNbSyllableNuclei()).toBe(4);
     });
 
     it('walks the turns in reading order whatever the stored order', async () => {
@@ -243,6 +303,8 @@ describe('ProsodyStep', () => {
         expect(row?.getAverageIntensityDbfs()).toBe(0);
         expect(row?.getIntensityDispersionDb()).toBe(0);
         expect(Number.isFinite(row?.getSpeakingRateWordsPerMinute() ?? Number.NaN)).toBe(true);
+        expect(row?.getPitchHistogram()).toHaveLength(77);
+        expect(row?.getPitchHistogram()?.reduce((total, count) => total + count, 0)).toBe(0);
     });
 
     it('persists zeroed measures for a zero-duration turn without reading the audio', async () => {
@@ -257,13 +319,63 @@ describe('ProsodyStep', () => {
         expect(SecureRecorder.openDecryptedStream).not.toHaveBeenCalled();
     });
 
-    it('reports no job ready without a transcription or past the last turn', async () => {
+    it('streams the session quality in the final job and persists snr, levels and device model', async () => {
+        encounter.setTotalDuration(QUALITY_DURATION_MS);
+        await orm.em.persist(SpokenPhrase.create(encounter.getUuid(), 1_000, 3_000, 'silero-vad@5'));
+        await orm.em.flush();
+        await persistTranscription([]);
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() =>
+            Promise.resolve(
+                new StepTestReader([
+                    encodeSignal(QUALITY_DURATION_MS, (ms) =>
+                        ms >= 1_000 && ms <= 3_000 ? SPEECH_AMPLITUDE : NOISE_AMPLITUDE,
+                    ),
+                ]).asReader(),
+            ),
+        );
+        const step = buildStep();
+
+        expect(await step.isJobReady(encounter.getUuid(), 0)).toBe(true);
+        expect(await runTurn(step, 0)).toBe(1);
+
+        const quality = await acousticQualityRepository.findByEncounter(encounter.getUuid());
+        expect(quality?.getSpeechLevelDbfs()).toBeCloseTo(EXPECTED_SPEECH_LEVEL, 1);
+        expect(quality?.getNoiseFloorDbfs()).toBeCloseTo(EXPECTED_NOISE_FLOOR, 1);
+        expect(quality?.getSnrDb()).toBeCloseTo(EXPECTED_SPEECH_LEVEL - EXPECTED_NOISE_FLOOR, 1);
+        expect(quality?.getDeviceModel()).toBe('iPhone14');
+        expect(quality?.getDspVersion()).toBe(ProsodyStep.DSP_VERSION);
+        expect(await step.isJobReady(encounter.getUuid(), 1)).toBe(false);
+        expect(await step.hasPersistedOutput(encounter.getUuid())).toBe(true);
+
+        expect(await runTurn(step, 0)).toBe(1);
+        const replayed = await acousticQualityRepository.findByEncounter(encounter.getUuid());
+        expect(replayed?.getUuid()).toBe(quality?.getUuid());
+    });
+
+    it('persists an empty acoustic quality for an encounter with zero turn and no phrase', async () => {
+        await persistTranscription([]);
+        const step = buildStep();
+
+        expect(await step.isJobReady(encounter.getUuid(), 0)).toBe(true);
+        expect(await runTurn(step, 0)).toBe(1);
+
+        const quality = await acousticQualityRepository.findByEncounter(encounter.getUuid());
+        expect(quality?.getSnrDb()).toBeNull();
+        expect(quality?.getSpeechLevelDbfs()).toBeNull();
+        expect(quality?.getNoiseFloorDbfs()).toBeNull();
+        expect(quality?.getDeviceModel()).toBe('iPhone14');
+        expect(await step.isJobReady(encounter.getUuid(), 1)).toBe(false);
+        expect(SecureRecorder.openDecryptedStream).not.toHaveBeenCalled();
+    });
+
+    it('reports no job ready without a transcription or past the last job', async () => {
         const step = buildStep();
         expect(await step.isJobReady(encounter.getUuid(), 0)).toBe(false);
 
         await persistTranscription([makeTurn('turn-1', 0, 1_000, 'oui', 'therapist', 0)]);
         expect(await step.isJobReady(encounter.getUuid(), 0)).toBe(true);
-        expect(await step.isJobReady(encounter.getUuid(), 1)).toBe(false);
+        expect(await step.isJobReady(encounter.getUuid(), 1)).toBe(true);
+        expect(await step.isJobReady(encounter.getUuid(), 2)).toBe(false);
         expect(await step.isJobReady('missing-encounter', 0)).toBe(false);
     });
 
@@ -273,6 +385,7 @@ describe('ProsodyStep', () => {
 
         expect(await runTurn(step, 5)).toBe(5);
         expect(await metricsRepository.countForEncounter(encounter.getUuid())).toBe(0);
+        expect(await acousticQualityRepository.findByEncounter(encounter.getUuid())).toBeNull();
     });
 
     it('persists nothing and keeps the cursor when the signal is already aborted', async () => {
@@ -323,7 +436,7 @@ describe('ProsodyStep', () => {
         expect(await metricsRepository.countForEncounter(encounter.getUuid())).toBe(0);
     });
 
-    it('reports its output once a turn is measured and clears every row on invalidation', async () => {
+    it('reports its output once a turn or the quality is measured and clears every row on invalidation', async () => {
         await persistTranscription([makeTurn('turn-1', 0, 1_000, 'oui', 'therapist', 0)]);
         const step = buildStep();
         expect(await step.hasPersistedOutput(encounter.getUuid())).toBe(false);
@@ -333,6 +446,12 @@ describe('ProsodyStep', () => {
 
         await step.clearOutput(encounter.getUuid());
         expect(await step.hasPersistedOutput(encounter.getUuid())).toBe(false);
+
+        await runTurn(step, 1);
+        expect(await step.hasPersistedOutput(encounter.getUuid())).toBe(true);
+        expect(await acousticQualityRepository.findByEncounter(encounter.getUuid())).not.toBeNull();
+        await step.clearOutput(encounter.getUuid());
+        expect(await acousticQualityRepository.findByEncounter(encounter.getUuid())).toBeNull();
     });
 
     it('declares itself enabled, audio-bound, starting from cursor zero and keyed on the turn index', async () => {
@@ -342,6 +461,9 @@ describe('ProsodyStep', () => {
         expect(step.dependsOn).toEqual([StepKey.SpeakerAttribution]);
         expect(step.isAudioRequired).toBe(true);
         expect(step.isEnabledFor()).toBe(true);
+        expect(ProsodyStep.MODEL_VERSION).toBe('prosody@2.0.0');
+        expect(ProsodyStep.DSP_VERSION).toBe('prosody-dsp@2.0.0');
+        expect(step.supersededVersions).toEqual([]);
         expect(await step.getPersistedCursorOf(encounter)).toBe(0);
         await expect(step.releaseResources()).resolves.toBeUndefined();
     });

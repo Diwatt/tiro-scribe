@@ -1,0 +1,123 @@
+import { Container } from '@/Core/Container';
+import { PipelineException } from '@/Exception';
+
+/**
+ * ProsodyMeasurePolicy - thresholds of the encounter prosody measures: real and
+ * long pauses, physiological bounds, confidence and coverage floors, curve
+ * resolution. The defaults are the shipped ones; the analyzer reads this injected
+ * policy instead of constants of its own.
+ */
+export class ProsodyMeasurePolicy {
+    public static readonly DEFAULT_LONG_PAUSE_MS = 2_000;
+    /** A silence longer than this is a measurement gap, not a pause. */
+    public static readonly DEFAULT_MAX_PAUSE_MS = 30_000;
+    /** Below this, a gap is a consonant micro-occlusion, not a real pause. */
+    public static readonly DEFAULT_MIN_PAUSE_MS = 200;
+    public static readonly DEFAULT_MIN_SPEAKER_CONFIDENCE = 0.9;
+    public static readonly DEFAULT_MIN_PITCH_HZ = 50;
+    public static readonly DEFAULT_MAX_PITCH_HZ = 450;
+    public static readonly DEFAULT_MIN_ARTICULATION_RATE = 1.5;
+    public static readonly DEFAULT_MAX_ARTICULATION_RATE = 9;
+    /** Coverage floor: at least this voiced share on the measured turns... */
+    public static readonly DEFAULT_MIN_VOICED_RATIO = 0.6;
+    /** ...and at least this share of the retained subject turns measured. */
+    public static readonly DEFAULT_MIN_MEASURED_TURN_RATIO = 0.8;
+    public static readonly DEFAULT_PITCH_BIN_MS = 60_000;
+    public static readonly DEFAULT_ARTICULATION_BIN_MS = 300_000;
+    public static readonly DEFAULT_MIN_ARTICULATION_SCALE_MAX = 8;
+    public static readonly DEFAULT_ARTICULATION_PADDING = 1;
+    public static readonly DEFAULT_TRACK_PADDING = 10;
+
+    public constructor(
+        public readonly longPauseMs: number,
+        public readonly maxPauseMs: number,
+        public readonly minPauseMs: number,
+        public readonly minSpeakerConfidence: number,
+        public readonly minPitchHz: number,
+        public readonly maxPitchHz: number,
+        public readonly minArticulationRate: number,
+        public readonly maxArticulationRate: number,
+        public readonly minVoicedRatio: number,
+        public readonly minMeasuredTurnRatio: number,
+        public readonly pitchBinMs: number,
+        public readonly articulationBinMs: number,
+        public readonly minArticulationScaleMax: number,
+        public readonly articulationPadding: number,
+        public readonly trackPadding: number,
+    ) {
+        if (longPauseMs <= 0 || longPauseMs >= maxPauseMs) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a positive long pause below its maximum, got ${longPauseMs} / ${maxPauseMs}`,
+            );
+        }
+        if (minPauseMs < 0 || minPauseMs >= longPauseMs) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a non-negative minimum pause below the long pause, got ${minPauseMs}`,
+            );
+        }
+        if (minSpeakerConfidence <= 0 || minSpeakerConfidence > 1) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a speaker confidence floor in (0, 1], got ${minSpeakerConfidence}`,
+            );
+        }
+        if (minPitchHz <= 0 || minPitchHz >= maxPitchHz) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a positive pitch bound below its maximum, got ${minPitchHz} / ${maxPitchHz}`,
+            );
+        }
+        if (minArticulationRate <= 0 || minArticulationRate >= maxArticulationRate) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a positive articulation rate bound below its maximum, got ${minArticulationRate} / ${maxArticulationRate}`,
+            );
+        }
+        if (pitchBinMs <= 0 || articulationBinMs <= 0) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires positive bin sizes, got ${pitchBinMs} / ${articulationBinMs}`,
+            );
+        }
+    }
+
+    public isArticulationInBounds(syllablesPerSecond: number): boolean {
+        return (
+            syllablesPerSecond >= this.minArticulationRate && syllablesPerSecond <= this.maxArticulationRate
+        );
+    }
+
+    public isLongPause(durationMs: number): boolean {
+        return durationMs > this.longPauseMs && durationMs <= this.maxPauseMs;
+    }
+
+    public isPauseOutOfBounds(durationMs: number): boolean {
+        return durationMs > this.maxPauseMs;
+    }
+
+    public isPitchInBounds(hz: number): boolean {
+        return hz >= this.minPitchHz && hz <= this.maxPitchHz;
+    }
+
+    public isRealPause(durationMs: number): boolean {
+        return durationMs > this.minPauseMs && durationMs <= this.maxPauseMs;
+    }
+
+    public static default(): ProsodyMeasurePolicy {
+        return new ProsodyMeasurePolicy(
+            ProsodyMeasurePolicy.DEFAULT_LONG_PAUSE_MS,
+            ProsodyMeasurePolicy.DEFAULT_MAX_PAUSE_MS,
+            ProsodyMeasurePolicy.DEFAULT_MIN_PAUSE_MS,
+            ProsodyMeasurePolicy.DEFAULT_MIN_SPEAKER_CONFIDENCE,
+            ProsodyMeasurePolicy.DEFAULT_MIN_PITCH_HZ,
+            ProsodyMeasurePolicy.DEFAULT_MAX_PITCH_HZ,
+            ProsodyMeasurePolicy.DEFAULT_MIN_ARTICULATION_RATE,
+            ProsodyMeasurePolicy.DEFAULT_MAX_ARTICULATION_RATE,
+            ProsodyMeasurePolicy.DEFAULT_MIN_VOICED_RATIO,
+            ProsodyMeasurePolicy.DEFAULT_MIN_MEASURED_TURN_RATIO,
+            ProsodyMeasurePolicy.DEFAULT_PITCH_BIN_MS,
+            ProsodyMeasurePolicy.DEFAULT_ARTICULATION_BIN_MS,
+            ProsodyMeasurePolicy.DEFAULT_MIN_ARTICULATION_SCALE_MAX,
+            ProsodyMeasurePolicy.DEFAULT_ARTICULATION_PADDING,
+            ProsodyMeasurePolicy.DEFAULT_TRACK_PADDING,
+        );
+    }
+}
+
+Container.register(ProsodyMeasurePolicy, () => ProsodyMeasurePolicy.default());

@@ -2,10 +2,11 @@ import type { Options } from '@mikro-orm/core';
 import { AsrSegment } from './AsrSegment';
 import { DownloadQueue } from './DownloadQueue';
 import { Encounter } from './Encounter';
+import { EncounterAcousticQuality } from './EncounterAcousticQuality';
+import { EncounterSummary } from './EncounterSummary';
 import { Patient } from './Patient';
 import { ProsodyMetrics } from './ProsodyMetrics';
 import { QueueItem } from './QueueItem';
-import { EncounterSummary } from './EncounterSummary';
 import { SpeechTrackStatement } from './SpeechTrackStatement';
 import { SpokenPhrase } from './SpokenPhrase';
 import { Therapist } from './Therapist';
@@ -27,6 +28,7 @@ export const ENTITY_CLASSES: Options['entities'] = [
     SpeechTrackStatement,
     AsrSegment,
     EncounterSummary,
+    EncounterAcousticQuality,
     TurnProsodyMetrics,
 ];
 
@@ -36,11 +38,11 @@ export { DownloadQueueStatus } from './DownloadQueueStatus';
 export { EncounterStatus } from './EncounterStatus';
 export { EntityType } from './EntityType';
 export { ExecutionMode } from './ExecutionMode';
+export { MeasuredSpeechEvidence } from './MeasuredSpeechEvidence';
 export { PipelineStage } from './PipelineStage';
 export { VoiceFrame } from './ProsodyMetrics';
 export { QueueItemStatus } from './QueueItemStatus';
 export { RecoveryStatus } from './RecoveryStatus';
-export { MeasuredSpeechEvidence } from './MeasuredSpeechEvidence';
 export { SpeechTurn } from './SpeechTurn';
 export { StepKey } from './StepKey';
 export { SummaryBlock } from './SummaryBlock';
@@ -49,6 +51,8 @@ export {
     AsrSegment,
     DownloadQueue,
     Encounter,
+    EncounterAcousticQuality,
+    EncounterSummary,
     Patient,
     ProsodyMetrics,
     QueueItem,
@@ -56,6 +60,5 @@ export {
     SpokenPhrase,
     Therapist,
     Transcription,
-    EncounterSummary,
     TurnProsodyMetrics,
 };

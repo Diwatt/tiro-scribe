@@ -1,7 +1,7 @@
 import { SpeechStatement, SpeechWord } from 'on-device-speech';
 import { File } from 'expo-file-system';
 import { Container } from '@/Core/Container';
-import { SpeechTurn } from '@/Entity';
+import { EncounterAcousticQuality, SpeechTurn } from '@/Entity';
 import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
 import type { AppLogger } from '@/Core/AppLogger';
 import { EncounterExport } from '@/DevConsole/Export/EncounterExport';
@@ -22,6 +22,7 @@ import {
     WordVariant,
 } from '@/Pipeline';
 import type { EncounterCollator } from '@/Pipeline/Collation/EncounterCollator';
+import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
@@ -121,6 +122,7 @@ const makeExporter = (
     collated: CollatedTranscript | null = null,
     summary: Record<string, unknown> | null = null,
     prosody: Rows = {},
+    qualities: Record<string, EncounterAcousticQuality> = {},
 ): EncounterExport =>
     new EncounterExport(
         { findByEncounter: jest.fn(async (id: string) => phrases[id] ?? []) } as unknown as SpokenPhraseRepository,
@@ -129,13 +131,21 @@ const makeExporter = (
         new TranscriptWitness(),
         { findEncounterSummary: jest.fn(async () => summary) } as unknown as EncounterRepository,
         { findByEncounter: jest.fn(async (id: string) => prosody[id] ?? []) } as unknown as TurnProsodyMetricsRepository,
+        { findByEncounter: jest.fn(async (id: string) => qualities[id] ?? null) } as unknown as EncounterAcousticQualityRepository,
         { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
     );
 
 const makeProsodyRow = (
     turnId: string,
     speakerLabel: string,
-    values: { nbFrames: number; voicedRatio: number; medianPitchHz: number; averageIntensityDbfs: number; speakingRateWordsPerMinute: number },
+    values: {
+        nbFrames: number;
+        voicedRatio: number;
+        medianPitchHz: number;
+        averageIntensityDbfs: number;
+        speakingRateWordsPerMinute: number;
+        nbSyllableNuclei?: number | null;
+    },
 ): TurnProsodyMetrics =>
     new TurnProsodyMetrics({
         encounterId: 'encounter-1',
@@ -151,6 +161,7 @@ const makeProsodyRow = (
         averageIntensityDbfs: values.averageIntensityDbfs,
         intensityDispersionDb: 2.5,
         speakingRateWordsPerMinute: values.speakingRateWordsPerMinute,
+        nbSyllableNuclei: values.nbSyllableNuclei ?? null,
         modelName: 'crepe-tiny',
         modelVersion: '1.0.0',
         dspVersion: 'prosody-dsp@1.0.0',
@@ -329,6 +340,7 @@ describe(EncounterExport, () => {
                     medianPitchHz: 180,
                     averageIntensityDbfs: -26,
                     speakingRateWordsPerMinute: 120,
+                    nbSyllableNuclei: 18,
                 }),
                 makeProsodyRow('t2', 'patient', {
                     nbFrames: 30,
@@ -336,6 +348,7 @@ describe(EncounterExport, () => {
                     medianPitchHz: 220,
                     averageIntensityDbfs: -24,
                     speakingRateWordsPerMinute: 140,
+                    nbSyllableNuclei: 22,
                 }),
                 makeProsodyRow('t3', 'therapist', {
                     nbFrames: 0,
@@ -345,6 +358,14 @@ describe(EncounterExport, () => {
                     speakingRateWordsPerMinute: 0,
                 }),
             ],
+        }, {
+            'encounter-1': new EncounterAcousticQuality({
+                encounterId: 'encounter-1',
+                snrDb: 18.5,
+                speechLevelDbfs: -24,
+                noiseFloorDbfs: -42.5,
+                deviceModel: 'Pixel 10a',
+            }),
         });
 
         await exporter.exportFor([makeEncounter('encounter-1')]);
@@ -355,6 +376,12 @@ describe(EncounterExport, () => {
             modelName: 'crepe-tiny',
             modelVersion: '1.0.0',
             dspVersion: 'prosody-dsp@1.0.0',
+            quality: {
+                snrDb: 18.5,
+                speechLevelDbfs: -24,
+                noiseFloorDbfs: -42.5,
+                deviceModel: 'Pixel 10a',
+            },
             bySpeaker: {
                 patient: {
                     nbTurns: 2,
@@ -385,6 +412,7 @@ describe(EncounterExport, () => {
                     averageIntensityDbfs: -26,
                     intensityDispersionDb: 2.5,
                     speakingRateWordsPerMinute: 120,
+                    nbSyllableNuclei: 18,
                 },
                 expect.objectContaining({ turnId: 't2', medianPitchHz: 220 }),
                 expect.objectContaining({ turnId: 't3', nbFrames: 0, medianPitchHz: 0 }),
@@ -403,6 +431,12 @@ describe(EncounterExport, () => {
             modelName: null,
             modelVersion: null,
             dspVersion: null,
+            quality: {
+                snrDb: null,
+                speechLevelDbfs: null,
+                noiseFloorDbfs: null,
+                deviceModel: null,
+            },
             bySpeaker: {},
             turns: [],
         });
