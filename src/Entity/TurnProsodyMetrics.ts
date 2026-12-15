@@ -1,9 +1,7 @@
 /**
- * TurnProsodyMetrics - the persisted prosody summary of one attributed speech
- * turn: the objective acoustic markers of the three J5 families measured on the
- * raw decrypted PCM before the audio is shredded. Only per-turn summaries are
- * kept (no full-rate frames), so a speaker correction recomputes the aggregates
- * without the recording. Keyed by (encounter, turnId): a replay replaces the row.
+ * TurnProsodyMetrics - persisted prosody summary of one attributed turn: the
+ * acoustic markers measured before the audio is shredded plus the compact F0
+ * histogram. Keyed by (encounter, turnId): a replay replaces the row.
  */
 
 import { defineEntity, p } from '@mikro-orm/core';
@@ -43,6 +41,10 @@ const TurnProsodyMetricsSchema = defineEntity({
         averageIntensityDbfs: p.type('double').$type<number>().default(0),
         intensityDispersionDb: p.type('double').$type<number>().default(0),
         speakingRateWordsPerMinute: p.type('double').$type<number>().default(0),
+        /** Acoustic syllable nuclei counted on the turn frames; null on legacy rows. */
+        nbSyllableNuclei: p.integer().nullable(),
+        /** Compact voiced F0 histogram (77 counts on 0.5-semitone bins from 50 Hz); null on legacy rows. */
+        pitchHistogram: p.json<number[]>().nullable(),
         /** The CREPE bundle the pitch was measured with. */
         modelName: p.string().length(64).default(''),
         modelVersion: p.string().length(16).default(''),
@@ -80,6 +82,8 @@ export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
         this.averageIntensityDbfs = source.averageIntensityDbfs;
         this.intensityDispersionDb = source.intensityDispersionDb;
         this.speakingRateWordsPerMinute = source.speakingRateWordsPerMinute;
+        this.nbSyllableNuclei = source.nbSyllableNuclei ?? null;
+        this.pitchHistogram = source.pitchHistogram;
         this.modelName = source.modelName;
         this.modelVersion = source.modelVersion;
         this.dspVersion = source.dspVersion;
@@ -117,8 +121,16 @@ export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
         return this.nbFrames;
     }
 
+    public getNbSyllableNuclei(): number | null {
+        return this.nbSyllableNuclei ?? null;
+    }
+
     public getPitchDispersionSemitones(): number {
         return this.pitchDispersionSemitones;
+    }
+
+    public getPitchHistogram(): readonly number[] | null {
+        return this.pitchHistogram ?? null;
     }
 
     public getSegmentIndex(): number {
@@ -166,6 +178,8 @@ export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
             averageIntensityDbfs: 0,
             intensityDispersionDb: 0,
             speakingRateWordsPerMinute: 0,
+            nbSyllableNuclei: null,
+            pitchHistogram: null,
             modelName: '',
             modelVersion: '',
             dspVersion: '',

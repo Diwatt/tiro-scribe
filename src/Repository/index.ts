@@ -6,6 +6,7 @@
 
 export { AsrSegmentRepository } from './AsrSegmentRepository';
 export { DownloadQueueRepository } from './DownloadQueueRepository';
+export { EncounterAcousticQualityRepository } from './EncounterAcousticQualityRepository';
 export { EncounterRepository } from './EncounterRepository';
 export { PatientRepository } from './PatientRepository';
 export { QueueItemRepository } from './QueueItemRepository';

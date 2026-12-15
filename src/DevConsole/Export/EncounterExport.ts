@@ -2,6 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
+import type { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
 import type { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
 import type { CollatedTranscript } from '@/Pipeline';
 import {
@@ -12,6 +13,7 @@ import {
     WitnessReport,
     WitnessSignalKind,
 } from '@/Pipeline';
+import { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
@@ -34,6 +36,7 @@ export class EncounterExport {
         private readonly transcriptWitness: TranscriptWitness,
         private readonly encounterRepository: EncounterRepository,
         private readonly turnProsodyMetricsRepository: TurnProsodyMetricsRepository,
+        private readonly acousticQualityRepository: EncounterAcousticQualityRepository,
         private readonly logger: AppLogger,
     ) {}
 
@@ -58,6 +61,7 @@ export class EncounterExport {
         const statements = await this.speechTrackStatementRepository.findByEncounter(encounterId);
         const collated = await this.encounterCollator.collate(encounter);
         const prosodyRows = await this.turnProsodyMetricsRepository.findByEncounter(encounterId);
+        const acousticQuality = await this.acousticQualityRepository.findByEncounter(encounterId);
 
         return {
             encounter: {
@@ -83,7 +87,7 @@ export class EncounterExport {
             })),
             collation: collated === null ? null : this.serializeCollation(collated),
             witness: this.buildWitness(collated),
-            prosody: this.buildProsody(prosodyRows),
+            prosody: this.buildProsody(prosodyRows, acousticQuality),
             summary: await this.buildSummary(encounter),
         };
     }
@@ -167,7 +171,7 @@ export class EncounterExport {
     /** The prosody section: the per-turn measures and the per-speaker aggregates
      * the Voice tab reads, without any text. No measure reads as the empty
      * block, never a missing key. */
-    private buildProsody(rows: readonly TurnProsodyMetrics[]) {
+    private buildProsody(rows: readonly TurnProsodyMetrics[], acousticQuality: EncounterAcousticQuality | null) {
         const firstRow = rows[0] ?? null;
 
         return {
@@ -175,6 +179,12 @@ export class EncounterExport {
             modelName: firstRow?.getModelName() ?? null,
             modelVersion: firstRow?.getModelVersion() ?? null,
             dspVersion: firstRow?.getDspVersion() ?? null,
+            quality: {
+                snrDb: acousticQuality?.getSnrDb() ?? null,
+                speechLevelDbfs: acousticQuality?.getSpeechLevelDbfs() ?? null,
+                noiseFloorDbfs: acousticQuality?.getNoiseFloorDbfs() ?? null,
+                deviceModel: acousticQuality === null ? null : acousticQuality.getDeviceModel(),
+            },
             bySpeaker: this.groupProsodyBySpeaker(rows),
             turns: rows.map((row) => ({
                 turnId: row.getTurnId(),
@@ -189,6 +199,7 @@ export class EncounterExport {
                 averageIntensityDbfs: row.getAverageIntensityDbfs(),
                 intensityDispersionDb: row.getIntensityDispersionDb(),
                 speakingRateWordsPerMinute: row.getSpeakingRateWordsPerMinute(),
+                nbSyllableNuclei: row.getNbSyllableNuclei(),
             })),
         };
     }
@@ -232,6 +243,7 @@ Container.register(
             Container.get(TranscriptWitness),
             Container.get(EncounterRepository),
             Container.get(TurnProsodyMetricsRepository),
+            Container.get(EncounterAcousticQualityRepository),
             Container.get(AppLogger),
         ),
 );
