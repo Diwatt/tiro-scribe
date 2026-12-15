@@ -1,4 +1,5 @@
 import type { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { Statistics } from '@/Math';
 
 /**
  * SpeakerProsodySummary - the aggregated prosody of one speaker's turns in the
@@ -28,48 +29,23 @@ export class SpeakerProsodySummary {
 
     private static getAverageIntensityOf(rows: readonly TurnProsodyMetrics[]): number | null {
         const values = rows.map((row) => row.getAverageIntensityDbfs()).filter((value) => value !== 0);
-        if (values.length === 0) {
-            return null;
-        }
 
-        return SpeakerProsodySummary.getSumOf(values) / values.length;
+        return values.length === 0 ? null : Statistics.getAverageOf(values);
     }
 
     private static getAverageRateOf(rows: readonly TurnProsodyMetrics[]): number | null {
         const values = rows.map((row) => row.getSpeakingRateWordsPerMinute()).filter((value) => value !== 0);
-        if (values.length === 0) {
-            return null;
-        }
 
-        return SpeakerProsodySummary.getSumOf(values) / values.length;
+        return values.length === 0 ? null : Statistics.getAverageOf(values);
     }
 
     private static getAverageVoicedRatioOf(rows: readonly TurnProsodyMetrics[]): number {
-        return SpeakerProsodySummary.getSumOf(rows.map((row) => row.getVoicedRatio())) / rows.length;
+        return Statistics.getAverageOf(rows.map((row) => row.getVoicedRatio()));
     }
 
     private static getMedianPitchOf(rows: readonly TurnProsodyMetrics[]): number | null {
-        const values = rows
-            .map((row) => row.getMedianPitchHz())
-            .filter((value) => value > 0)
-            .sort((first, second) => first - second);
-        if (values.length === 0) {
-            return null;
-        }
-        const middle = Math.floor(values.length / 2);
-        if (values.length % 2 === 1) {
-            return values[middle] as number;
-        }
+        const values = rows.map((row) => row.getMedianPitchHz()).filter((value) => value > 0);
 
-        return ((values[middle - 1] as number) + (values[middle] as number)) / 2;
-    }
-
-    private static getSumOf(values: readonly number[]): number {
-        let sum = 0;
-        for (const value of values) {
-            sum += value;
-        }
-
-        return sum;
+        return values.length === 0 ? null : Statistics.getMedianOf(values);
     }
 }
