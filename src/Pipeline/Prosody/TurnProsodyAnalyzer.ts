@@ -8,15 +8,15 @@ import { SpeechRateSummary } from './Value/SpeechRateSummary';
 import { TurnProsody } from './Value/TurnProsody';
 
 /**
- * TurnProsodyMeasurer - measures the prosody of one attributed turn on the raw
+ * TurnProsodyAnalyzer - measures the prosody of one attributed turn on the raw
  * PCM the ASR never normalized: CREPE frames for the melody, frame RMS for the
  * dynamics, the text word count over the turn duration for the rate. A turn
  * shorter than one CREPE frame measures zero frames, never a NaN.
  */
-export class TurnProsodyMeasurer {
+export class TurnProsodyAnalyzer {
     public constructor(private readonly wordBreaker: WordBreaker) {}
 
-    public async measure(samples: Float32Array, turn: SpeechTurn, pitch: Pitch): Promise<TurnProsody> {
+    public async analyze(samples: Float32Array, turn: SpeechTurn, pitch: Pitch): Promise<TurnProsody> {
         const frameSamples = pitch.getConfig().frameSamples;
         const estimates = await this.getFrameEstimatesOf(samples, pitch, frameSamples);
 
@@ -46,4 +46,4 @@ export class TurnProsodyMeasurer {
     }
 }
 
-Container.register(TurnProsodyMeasurer, () => new TurnProsodyMeasurer(Container.get(WordBreaker)));
+Container.register(TurnProsodyAnalyzer, () => new TurnProsodyAnalyzer(Container.get(WordBreaker)));

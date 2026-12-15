@@ -20,7 +20,7 @@ import type { ModelConfigResolver } from '@/InferenceModel';
 import { PcmSampleConverter } from '@/Math';
 import { RecordingReaderCache } from '@/Pipeline/Recording/RecordingReaderCache';
 import { ProsodyStep } from '@/Pipeline/Step/ProsodyStep';
-import { TurnProsodyMeasurer } from '@/Pipeline/Prosody/TurnProsodyMeasurer';
+import { TurnProsodyAnalyzer } from '@/Pipeline/Prosody/TurnProsodyAnalyzer';
 import { WordBreaker } from '@/Pipeline/Collation/WordBreaker';
 import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
@@ -132,7 +132,7 @@ describe('ProsodyStep', () => {
             metricsRepository,
             encounterRepository,
             resolver,
-            new TurnProsodyMeasurer(new WordBreaker()),
+            new TurnProsodyAnalyzer(new WordBreaker()),
             logger,
         );
 

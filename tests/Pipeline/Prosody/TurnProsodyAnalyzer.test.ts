@@ -1,5 +1,5 @@
 /**
- * TurnProsodyMeasurer tests: the measurer slices the raw PCM into CREPE frames,
+ * TurnProsodyAnalyzer tests: the analyzer slices the raw PCM into CREPE frames,
  * feeds every frame to the pitch model and reduces the three J5 families. A
  * pure tone yields its own F0, silence and a too-short buffer yield zeroed
  * measures, never a NaN.
@@ -10,7 +10,7 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { PitchConfig, PitchEstimate } from '@/InferenceModel/Pitch';
 import type { Pitch } from '@/InferenceModel/Pitch';
-import { TurnProsodyMeasurer, WordBreaker } from '@/Pipeline';
+import { TurnProsodyAnalyzer, WordBreaker } from '@/Pipeline';
 
 const SAMPLE_RATE_HZ = AudioFormat.SAMPLE_RATE_HZ;
 const FRAME_SAMPLES = 160;
@@ -18,7 +18,7 @@ const TONE_HZ = 200;
 const TONE_AMPLITUDE = 0.5;
 
 /** A pitch model that measures a pure tone by its zero crossings: the frames
- * the measurer slices reach the model untouched, so the tone's own F0 comes
+ * the analyzer slices reach the model untouched, so the tone's own F0 comes
  * back on every voiced frame. */
 class TonePitch {
     public readonly frameLengths: number[] = [];
@@ -72,12 +72,12 @@ const toneOf = (nbSamples: number): Float32Array => {
 const turnOf = (text: string, durationMs: number): SpeechTurn =>
     new SpeechTurn('turn-1', 0, durationMs, text, 'patient', 0.9, 'fr', 0.8, 0);
 
-describe('TurnProsodyMeasurer', () => {
-    const measurer = (): TurnProsodyMeasurer => new TurnProsodyMeasurer(Container.get(WordBreaker));
+describe('TurnProsodyAnalyzer', () => {
+    const analyzer = (): TurnProsodyAnalyzer => new TurnProsodyAnalyzer(Container.get(WordBreaker));
 
     it('measures a pure tone: expected F0, its intensity in dBFS and the turn rate', async () => {
         const pitch = new TonePitch();
-        const prosody = await measurer().measure(
+        const prosody = await analyzer().analyze(
             toneOf(FRAME_SAMPLES * 10),
             turnOf('un deux trois quatre', 1_000),
             pitch.asPitch(),
@@ -98,7 +98,7 @@ describe('TurnProsodyMeasurer', () => {
     it('reports the voiced share of a turn whose second half is silent', async () => {
         const samples = new Float32Array(FRAME_SAMPLES * 10);
         samples.set(toneOf(FRAME_SAMPLES * 5), 0);
-        const prosody = await measurer().measure(samples, turnOf('silence', 1_000), new TonePitch().asPitch());
+        const prosody = await analyzer().analyze(samples, turnOf('silence', 1_000), new TonePitch().asPitch());
 
         expect(prosody.pitch.nbFrames).toBe(10);
         expect(prosody.pitch.voicedRatio).toBe(0.5);
@@ -106,7 +106,7 @@ describe('TurnProsodyMeasurer', () => {
     });
 
     it('keeps every measure finite on digital silence', async () => {
-        const prosody = await measurer().measure(
+        const prosody = await analyzer().analyze(
             new Float32Array(FRAME_SAMPLES * 10),
             turnOf('un deux', 1_000),
             new TonePitch().asPitch(),
@@ -123,7 +123,7 @@ describe('TurnProsodyMeasurer', () => {
 
     it('measures zero frames for a turn shorter than one CREPE frame', async () => {
         const pitch = new TonePitch();
-        const prosody = await measurer().measure(toneOf(FRAME_SAMPLES - 1), turnOf('oui', 0), pitch.asPitch());
+        const prosody = await analyzer().analyze(toneOf(FRAME_SAMPLES - 1), turnOf('oui', 0), pitch.asPitch());
 
         expect(pitch.frameLengths).toEqual([]);
         expect(prosody.pitch.nbFrames).toBe(0);
@@ -135,7 +135,7 @@ describe('TurnProsodyMeasurer', () => {
     });
 
     it('counts no word on punctuation only', async () => {
-        const prosody = await measurer().measure(toneOf(FRAME_SAMPLES), turnOf('... !', 1_000), new TonePitch().asPitch());
+        const prosody = await analyzer().analyze(toneOf(FRAME_SAMPLES), turnOf('... !', 1_000), new TonePitch().asPitch());
 
         expect(prosody.speechRate.nbWords).toBe(0);
         expect(prosody.speechRate.wordsPerMinute).toBe(0);

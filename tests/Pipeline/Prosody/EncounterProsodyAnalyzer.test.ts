@@ -1,0 +1,401 @@
+/**
+ * EncounterProsodyAnalyzer tests: the prosody measures of one encounter are
+ * computed from the persisted per-turn prosody rows joined to the reliably
+ * attributed CURRENT turns, the merged speech acts and the vad phrase map.
+ * Missing samples leave a measure absent (never zero), out-of-bounds and
+ * octave-error values are rejected and never aggregated, and a corrected
+ * speaker label recomputes everything.
+ */
+
+import { Encounter } from '@/Entity/Encounter';
+import { SpokenPhrase } from '@/Entity/SpokenPhrase';
+import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import {
+    EncounterProsodyAnalyzer,
+    PitchTurnSelector,
+    ProsodyMeasureAggregator,
+    ProsodyMeasureKind,
+    ProsodyMeasurePolicy,
+    ProsodyTrackBuilder,
+    ProsodyTurnSelector,
+    RejectedMeasureFinder,
+    RejectedMeasureKind,
+    SpeechActMerger,
+    SpeechActPhraseLinker,
+    TurnPauseFinder,
+} from '@/Pipeline';
+
+const turnOf = (
+    id: string,
+    startTime: number,
+    endTime: number,
+    speakerLabel: string,
+    speakerConfidence = 1,
+): SpeechTurn => new SpeechTurn(id, startTime, endTime, 'texte', speakerLabel, 0.9, 'fr', speakerConfidence, 0);
+
+const rowOf = (turnId: string, overrides: Partial<TurnProsodyMetrics> = {}): TurnProsodyMetrics =>
+    new TurnProsodyMetrics({
+        encounterId: 'encounter-1',
+        turnId,
+        segmentIndex: 0,
+        speakerLabel: 'patient',
+        startTime: 0,
+        endTime: 1_000,
+        nbFrames: 10,
+        voicedRatio: 1,
+        medianPitchHz: 200,
+        pitchDispersionSemitones: 2,
+        averageIntensityDbfs: -25,
+        intensityDispersionDb: 3,
+        speakingRateWordsPerMinute: 120,
+        modelName: 'crepe-tiny',
+        modelVersion: '1.0.0',
+        dspVersion: 'prosody-dsp@1.0.0',
+        ...overrides,
+    });
+
+const phraseOf = (startMs: number, endMs: number): SpokenPhrase =>
+    SpokenPhrase.create('encounter-1', startMs, endMs, 'silero-vad@5');
+
+const encounterOf = (totalDurationMs: number): Encounter =>
+    new Encounter({ uuid: 'encounter-1', totalDuration: totalDurationMs, patientId: 'patient-1' });
+
+const analyzer = (): EncounterProsodyAnalyzer => {
+    const policy = ProsodyMeasurePolicy.default();
+
+    return new EncounterProsodyAnalyzer(
+        new TurnPauseFinder(),
+        new ProsodyTurnSelector(policy),
+        new SpeechActMerger(),
+        new SpeechActPhraseLinker(),
+        new PitchTurnSelector(policy),
+        policy,
+        new ProsodyMeasureAggregator(policy),
+        new RejectedMeasureFinder(policy),
+        new ProsodyTrackBuilder(policy),
+    );
+};
+
+describe('EncounterProsodyAnalyzer', () => {
+    it('measures the encounter from the retained turns, merged acts and vad phrases', () => {
+        const turns = [
+            turnOf('therapist-1', 0, 2_000, 'therapist'),
+            turnOf('patient-1', 2_500, 6_500, 'patient'),
+            turnOf('patient-2', 6_500, 9_500, 'patient'),
+        ];
+        const rows = [
+            rowOf('therapist-1', { nbFrames: 100, voicedRatio: 1, averageIntensityDbfs: -25 }),
+            rowOf('patient-1', {
+                startTime: 2_500,
+                endTime: 6_500,
+                medianPitchHz: 200,
+                pitchDispersionSemitones: 2,
+                intensityDispersionDb: 3,
+                averageIntensityDbfs: -20,
+                speakingRateWordsPerMinute: 120,
+                nbFrames: 100,
+                voicedRatio: 1,
+            }),
+            rowOf('patient-2', {
+                startTime: 6_500,
+                endTime: 9_500,
+                medianPitchHz: 220,
+                pitchDispersionSemitones: 4,
+                intensityDispersionDb: 5,
+                averageIntensityDbfs: -10,
+                speakingRateWordsPerMinute: 140,
+                nbFrames: 100,
+                voicedRatio: 1,
+            }),
+        ];
+        const phrases = [phraseOf(0, 2_000), phraseOf(2_500, 3_500), phraseOf(6_000, 9_500)];
+
+        const reading = analyzer().analyze(encounterOf(10_000), rows, turns, phrases);
+
+        expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(210);
+        expect(reading.getValueOf(ProsodyMeasureKind.PitchVariability)).toBe(3);
+        expect(reading.getValueOf(ProsodyMeasureKind.IntensityVariability)).toBe(4);
+        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
+        expect(reading.getValueOf(ProsodyMeasureKind.Pace)).toBeCloseTo(900_000 / 7_000, 6);
+        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBeCloseTo(60 / 7, 6);
+        expect(reading.getValueOf(ProsodyMeasureKind.ResponseDelay)).toBe(0.5);
+        expect(reading.getValueOf(ProsodyMeasureKind.TalkTime)).toBeCloseTo((7_000 / 9_000) * 100, 6);
+        expect(reading.getValueOf(ProsodyMeasureKind.TurnLength)).toBe(7);
+        expect(reading.rejected).toEqual([]);
+        expect(reading.responseDelay).toEqual(expect.objectContaining({ medianMs: 500, p90Ms: 500, nbSamples: 1 }));
+        expect(reading.spokenMs).toBe(7_000);
+        expect(reading.nbPatientTurns).toBe(2);
+        expect(reading.nbVoicedPatientTurns).toBe(2);
+        expect(reading.nbExcludedTurns).toBe(0);
+        expect(reading.hasSufficientVoicedCoverage).toBe(true);
+        expect(reading.dspVersion).toBe('prosody-dsp@1.0.0');
+        expect(reading.modelVersion).toBe('1.0.0');
+        expect(reading.pitch.values).toEqual([210]);
+        expect(reading.intensity.values).toEqual([-15]);
+        expect(reading.pace.values).toEqual([expect.closeTo(900_000 / 7_000, 6)]);
+        expect(reading.pitch.scaleMin).toBe(200);
+        expect(reading.pitch.scaleMax).toBe(220);
+    });
+
+    it('keeps the pitch, intensity and intensity-gap measures absent on a turn without voiced frame', () => {
+        const turns = [turnOf('patient-1', 0, 5_000, 'patient')];
+        const rows = [
+            rowOf('patient-1', {
+                nbFrames: 0,
+                voicedRatio: 0,
+                medianPitchHz: 0,
+                pitchDispersionSemitones: 0,
+                averageIntensityDbfs: 0,
+                intensityDispersionDb: 0,
+            }),
+        ];
+
+        const reading = analyzer().analyze(encounterOf(5_000), rows, turns, []);
+
+        expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBeNull();
+        expect(reading.getValueOf(ProsodyMeasureKind.PitchVariability)).toBeNull();
+        expect(reading.getValueOf(ProsodyMeasureKind.IntensityVariability)).toBeNull();
+        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
+        expect(reading.getValueOf(ProsodyMeasureKind.Pace)).toBe(120);
+        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBeNull();
+        expect(reading.getValueOf(ProsodyMeasureKind.TurnLength)).toBe(5);
+        expect(reading.getValueOf(ProsodyMeasureKind.ResponseDelay)).toBeNull();
+        expect(reading.hasSufficientVoicedCoverage).toBe(false);
+        expect(reading.pitch.values).toEqual([]);
+        expect(reading.intensity.values).toEqual([]);
+        expect(reading.pace.values).toEqual([120]);
+    });
+
+    it('measures no exchange measure without a patient turn', () => {
+        const turns = [turnOf('therapist-1', 0, 2_000, 'therapist')];
+
+        const reading = analyzer().analyze(encounterOf(2_000), [], turns, []);
+
+        expect(reading.getValueOf(ProsodyMeasureKind.TalkTime)).toBe(0);
+        expect(reading.getValueOf(ProsodyMeasureKind.TurnLength)).toBeNull();
+        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBeNull();
+        expect(reading.getValueOf(ProsodyMeasureKind.ResponseDelay)).toBeNull();
+        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
+        expect(reading.spokenMs).toBe(0);
+        expect(reading.nbPatientTurns).toBe(0);
+        expect(reading.hasSufficientVoicedCoverage).toBe(false);
+        expect(reading.pitch.values).toEqual([]);
+    });
+
+    it('rejects the values outside the physiological limits instead of aggregating them', () => {
+        const turns = [
+            turnOf('patient-1', 0, 1_000, 'patient'),
+            turnOf('patient-2', 1_000, 2_000, 'patient'),
+            turnOf('patient-3', 2_000, 35_000, 'patient'),
+        ];
+        const rows = [
+            rowOf('patient-1', {
+                medianPitchHz: 500,
+                pitchDispersionSemitones: 2,
+                intensityDispersionDb: 2,
+                speakingRateWordsPerMinute: 400,
+            }),
+            rowOf('patient-2', {
+                medianPitchHz: 50,
+                pitchDispersionSemitones: 1,
+                intensityDispersionDb: 1,
+                speakingRateWordsPerMinute: 30,
+            }),
+        ];
+        const phrases = [phraseOf(2_000, 2_500), phraseOf(34_500, 35_000)];
+
+        const reading = analyzer().analyze(encounterOf(35_000), rows, turns, phrases);
+
+        expect(reading.rejected).toEqual([
+            expect.objectContaining({ kind: RejectedMeasureKind.Pitch, value: 500, durationMs: 1_000, time: '0:00' }),
+            expect.objectContaining({ kind: RejectedMeasureKind.Pace, value: 400, durationMs: 1_000, time: '0:00' }),
+            expect.objectContaining({ kind: RejectedMeasureKind.Pause, value: 32, durationMs: 32_000, time: '0:02' }),
+        ]);
+        expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(50);
+        expect(reading.getValueOf(ProsodyMeasureKind.PitchVariability)).toBe(1);
+        expect(reading.getValueOf(ProsodyMeasureKind.Pace)).toBe(30);
+        expect(reading.getValueOf(ProsodyMeasureKind.IntensityVariability)).toBe(1.5);
+        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBe(0);
+    });
+
+    it('rejects an octave error around the session median and weights the variability by voiced frames', () => {
+        const turns = [
+            turnOf('patient-1', 0, 1_000, 'patient'),
+            turnOf('patient-2', 1_000, 2_000, 'patient'),
+            turnOf('patient-3', 2_000, 3_000, 'patient'),
+            turnOf('patient-4', 60_000, 61_000, 'patient'),
+        ];
+        const rows = [
+            rowOf('patient-1', { medianPitchHz: 180, pitchDispersionSemitones: 1, nbFrames: 10, voicedRatio: 1 }),
+            rowOf('patient-2', { medianPitchHz: 200, pitchDispersionSemitones: 2, nbFrames: 20, voicedRatio: 1 }),
+            rowOf('patient-3', { medianPitchHz: 210, pitchDispersionSemitones: 3, nbFrames: 70, voicedRatio: 1 }),
+            rowOf('patient-4', { medianPitchHz: 440, pitchDispersionSemitones: 4, nbFrames: 100, voicedRatio: 1 }),
+        ];
+
+        const reading = analyzer().analyze(encounterOf(61_000), rows, turns, []);
+
+        expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(200);
+        expect(reading.getValueOf(ProsodyMeasureKind.PitchVariability)).toBeCloseTo(
+            (10 * 1 + 20 * 2 + 70 * 3) / 100,
+            6,
+        );
+        expect(reading.rejected).toEqual([
+            expect.objectContaining({ kind: RejectedMeasureKind.Pitch, value: 440 }),
+        ]);
+        expect(reading.pitch.values).toEqual([200, 200]);
+    });
+
+    it('applies the pause rate boundaries: 2 s is normal, 2 001 ms is long, over 30 s is rejected', () => {
+        const turns = [turnOf('patient-1', 0, 40_000, 'patient')];
+        const rows = [rowOf('patient-1')];
+        const phrases = [phraseOf(0, 1_000), phraseOf(3_000, 4_000), phraseOf(34_000, 35_000)];
+
+        const reading = analyzer().analyze(encounterOf(40_000), rows, turns, phrases);
+
+        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBeCloseTo(1 / (40 / 60), 6);
+        expect(reading.rejected).toEqual([]);
+    });
+
+    it('counts a pause of exactly 30 s as a long pause, never as a rejected gap', () => {
+        const turns = [turnOf('patient-1', 0, 31_000, 'patient')];
+        const rows = [rowOf('patient-1')];
+        const phrases = [phraseOf(0, 500), phraseOf(30_500, 31_000)];
+
+        const reading = analyzer().analyze(encounterOf(31_000), rows, turns, phrases);
+
+        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBeCloseTo(60 / 31, 6);
+        expect(reading.rejected).toEqual([]);
+    });
+
+    it('recomputes the aggregate after a corrected speaker label', () => {
+        const rows = [
+            rowOf('turn-1', { medianPitchHz: 150, averageIntensityDbfs: -30 }),
+            rowOf('turn-2', { medianPitchHz: 250, averageIntensityDbfs: -20 }),
+        ];
+        const turns = [turnOf('turn-1', 0, 1_000, 'patient'), turnOf('turn-2', 1_000, 3_000, 'therapist')];
+
+        const before = analyzer().analyze(encounterOf(3_000), rows, turns, []);
+        const swapped = [turnOf('turn-1', 0, 1_000, 'therapist'), turnOf('turn-2', 1_000, 3_000, 'patient')];
+        const after = analyzer().analyze(encounterOf(3_000), rows, swapped, []);
+
+        expect(before.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(150);
+        expect(after.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(250);
+        expect(before.getValueOf(ProsodyMeasureKind.TurnLength)).toBe(1);
+        expect(after.getValueOf(ProsodyMeasureKind.TurnLength)).toBe(2);
+        expect(before.getValueOf(ProsodyMeasureKind.IntensityVariability)).toBe(3);
+        expect(before.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBe(-10);
+        expect(after.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
+        expect(after.getValueOf(ProsodyMeasureKind.TalkTime)).toBeCloseTo((2_000 / 3_000) * 100, 6);
+    });
+
+    it('anchors the response delay on the vad phrases, median and p90 kept', () => {
+        const turns = [
+            turnOf('therapist-1', 0, 1_000, 'therapist'),
+            turnOf('patient-1', 1_100, 2_000, 'patient'),
+            turnOf('therapist-2', 3_000, 4_000, 'therapist'),
+            turnOf('patient-2', 4_400, 5_000, 'patient'),
+            turnOf('therapist-3', 6_000, 7_000, 'therapist'),
+            turnOf('patient-3', 7_300, 8_000, 'patient'),
+        ];
+        const phrases = [
+            phraseOf(0, 1_000),
+            phraseOf(1_100, 2_000),
+            phraseOf(3_000, 4_000),
+            phraseOf(4_400, 5_000),
+            phraseOf(6_000, 7_000),
+            phraseOf(7_300, 8_000),
+        ];
+
+        const reading = analyzer().analyze(encounterOf(8_000), [], turns, phrases);
+
+        expect(reading.responseDelay).toEqual(
+            expect.objectContaining({ medianMs: 300, p90Ms: 380, nbSamples: 3 }),
+        );
+        expect(reading.getValueOf(ProsodyMeasureKind.ResponseDelay)).toBe(0.3);
+    });
+
+    it('resists a 50 ms whisper jitter biting on the therapist phrase', () => {
+        const turns = [turnOf('therapist-1', 0, 3_950, 'therapist'), turnOf('patient-1', 3_950, 5_000, 'patient')];
+        const phrases = [phraseOf(0, 4_000), phraseOf(4_050, 5_000)];
+
+        const reading = analyzer().analyze(encounterOf(5_000), [], turns, phrases);
+
+        expect(reading.responseDelay).toEqual(expect.objectContaining({ medianMs: 50, nbSamples: 1 }));
+        expect(reading.getValueOf(ProsodyMeasureKind.ResponseDelay)).toBe(0.05);
+        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBe(0);
+    });
+
+    it('keeps the relative intensity absent without a valid therapist turn', () => {
+        const turns = [turnOf('patient-1', 0, 1_000, 'patient')];
+        const rows = [rowOf('patient-1')];
+
+        const reading = analyzer().analyze(encounterOf(1_000), rows, turns, []);
+
+        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
+    });
+
+    it('weights the relative intensity by voiced frames so a silent turn does not drag it down', () => {
+        const turns = [
+            turnOf('patient-1', 0, 1_000, 'patient'),
+            turnOf('patient-2', 1_000, 2_000, 'patient'),
+            turnOf('therapist-1', 2_000, 3_000, 'therapist'),
+        ];
+        const rows = [
+            rowOf('patient-1', { averageIntensityDbfs: -20, nbFrames: 10, voicedRatio: 1 }),
+            rowOf('patient-2', { averageIntensityDbfs: -120, nbFrames: 100, voicedRatio: 0 }),
+            rowOf('therapist-1', { averageIntensityDbfs: -30, nbFrames: 10, voicedRatio: 1 }),
+        ];
+
+        const reading = analyzer().analyze(encounterOf(3_000), rows, turns, []);
+
+        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
+    });
+
+    it('excludes doubtful, unattributed and unconfident turns and counts them', () => {
+        const turns = [
+            turnOf('patient-1', 0, 1_000, 'patient', 0.8),
+            turnOf('patient-2', 1_000, 2_000, 'patient', 1),
+            turnOf('raw', 2_000, 3_000, SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 1),
+            turnOf('therapist-1', 3_000, 4_000, 'therapist', 0.9),
+        ];
+        const rows = [
+            rowOf('patient-1', { medianPitchHz: 500, speakingRateWordsPerMinute: 400 }),
+            rowOf('patient-2', { medianPitchHz: 200 }),
+        ];
+
+        const reading = analyzer().analyze(encounterOf(4_000), rows, turns, []);
+
+        expect(reading.nbExcludedTurns).toBe(2);
+        expect(reading.nbPatientTurns).toBe(1);
+        expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(200);
+        expect(reading.rejected).toEqual([]);
+    });
+
+    it('buckets the pitch and intensity curves by minute and the pace curve by five minutes', () => {
+        const turns = [
+            turnOf('patient-1', 0, 5_000, 'patient'),
+            turnOf('patient-2', 360_000, 365_000, 'patient'),
+            turnOf('patient-3', 600_000, 605_000, 'patient'),
+        ];
+        const rows = [
+            rowOf('patient-1', { medianPitchHz: 200, speakingRateWordsPerMinute: 120 }),
+            rowOf('patient-2', { medianPitchHz: 300, speakingRateWordsPerMinute: 180 }),
+            rowOf('patient-3', { medianPitchHz: 150, speakingRateWordsPerMinute: 150 }),
+        ];
+
+        const reading = analyzer().analyze(encounterOf(660_000), rows, turns, []);
+
+        expect(reading.pitch.values).toEqual([200, 200, 200, 200, 200, 200, 300, 300, 300, 300, 150]);
+        expect(reading.pace.values).toEqual([120, 180, 150]);
+        expect(reading.pace.scaleMin).toBe(0);
+        expect(reading.pace.scaleMax).toBe(190);
+    });
+
+    it('flags an encounter below the voiced coverage floor', () => {
+        const turns = [turnOf('patient-1', 0, 1_000, 'patient')];
+        const rows = [rowOf('patient-1', { nbFrames: 10, voicedRatio: 0.2 })];
+
+        expect(analyzer().analyze(encounterOf(1_000), rows, turns, []).hasSufficientVoicedCoverage).toBe(false);
+    });
+});
