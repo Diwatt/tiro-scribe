@@ -1,4 +1,4 @@
-/** One retained patient speech act's articulation sample: syllables over its vad phonation. */
+/** One retained patient merged turn's articulation sample: syllables over its voice activity phonation. */
 export class ArticulationSample {
     public constructor(
         public readonly startTime: number,

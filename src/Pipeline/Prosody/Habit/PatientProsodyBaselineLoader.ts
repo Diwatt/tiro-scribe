@@ -10,15 +10,15 @@ import { HabitStatus } from './Value/HabitStatus';
 /**
  * PatientProsodyBaselineLoader - comparable encounters strictly before the
  * current one: same model/DSP, enough speech, half voiced, comparable quality
- * (snrDb >= 12, non-empty device model) on the SAME device model. Up to ten,
+ * (signalToNoiseDb >= 12, non-empty device model) on the SAME device model. Up to ten,
  * oldest first: the habit arms at five and refines to ten.
  */
 export class PatientProsodyBaselineLoader {
     public static readonly MIN_PATIENT_TURNS = 10;
     public static readonly MIN_SPOKEN_MS = 180_000;
     public static readonly MIN_VOICED_TURN_RATIO = 0.5;
-    /** Below this speech-over-noise ratio a session is not comparable. */
-    public static readonly MIN_COMPARABLE_SNR_DB = 12;
+    /** Below this speech-over-noise ratio an encounter is not comparable. */
+    public static readonly MIN_COMPARABLE_SIGNAL_TO_NOISE_DB = 12;
 
     public constructor(
         private readonly encounterRepository: EncounterRepository,
@@ -65,8 +65,8 @@ export class PatientProsodyBaselineLoader {
     }
 
     private static isComparableQuality(quality: EncounterAcousticQuality): boolean {
-        const snrDb = quality.getSnrDb();
-        if (snrDb === null || snrDb < PatientProsodyBaselineLoader.MIN_COMPARABLE_SNR_DB) {
+        const signalToNoiseDb = quality.getSignalToNoiseDb();
+        if (signalToNoiseDb === null || signalToNoiseDb < PatientProsodyBaselineLoader.MIN_COMPARABLE_SIGNAL_TO_NOISE_DB) {
             return false;
         }
 

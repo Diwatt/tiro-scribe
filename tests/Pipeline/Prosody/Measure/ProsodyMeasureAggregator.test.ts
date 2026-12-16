@@ -1,31 +1,32 @@
 /**
  * ProsodyMeasureAggregator tests: the articulation rate, the pause ratio and
  * the median pause read the qualified gaps (> 200 ms and <= 30 s) over the
- * retained patient acts, the pitch range merges the surviving turns'
+ * voice activity trace, the pitch range merges the surviving turns'
  * histograms, and an unmeasurable encounter leaves its measures absent.
  */
 
-import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
 import {
     ArticulationSample,
     ArticulationSelection,
-    PauseSpan,
+    PauseInterval,
     PitchSelection,
     ProsodyMeasureAggregator,
     ProsodyMeasureInput,
     ProsodyMeasureKind,
     ProsodyMeasurePolicy,
     ProsodyTurn,
-    SpeechAct,
+    ResponseDelaySummary,
+    MergedTurn,
+    VoiceActivityTrace,
+    VoicedInterval,
 } from '@/Pipeline';
 
-const phraseOf = (startMs: number, endMs: number): SpokenPhrase =>
-    SpokenPhrase.create('encounter-1', startMs, endMs, 'silero-vad@5');
+const traceOf = (...intervals: readonly [number, number][]): VoiceActivityTrace =>
+    new VoiceActivityTrace(intervals.map(([startMs, endMs]) => new VoicedInterval(startMs, endMs)));
 
-const speakingActOf = (phrases: readonly SpokenPhrase[]): SpeechAct =>
-    new SpeechAct('patient', 0, 40_000, [], true, phrases);
+const speakingTurnOf = (): MergedTurn => new MergedTurn('patient', 0, 40_000, [], true);
 
 const turnOf = (id: string, startTime: number, endTime: number): SpeechTurn =>
     new SpeechTurn(id, startTime, endTime, 'texte', 'patient', 0.9, 'fr', 1, 0);
@@ -47,10 +48,12 @@ const inputOf = (
     overrides: {
         patientTurns?: readonly ProsodyTurn[];
         pitchTurns?: readonly ProsodyTurn[];
-        acts?: readonly SpeechAct[];
-        pauses?: readonly PauseSpan[];
+        mergedTurns?: readonly MergedTurn[];
+        pauses?: readonly PauseInterval[];
         spokenMs?: number;
         samples?: readonly ArticulationSample[];
+        trace?: VoiceActivityTrace;
+        responseDelay?: ResponseDelaySummary | null;
     } = {},
 ): ProsodyMeasureInput =>
     new ProsodyMeasureInput(
@@ -58,10 +61,12 @@ const inputOf = (
         [],
         new PitchSelection(overrides.pitchTurns ?? [], []),
         [],
-        overrides.acts ?? [],
+        overrides.mergedTurns ?? [],
         overrides.pauses ?? [],
         overrides.spokenMs ?? 0,
         new ArticulationSelection(overrides.samples ?? [], []),
+        overrides.trace ?? traceOf(),
+        overrides.responseDelay ?? null,
     );
 
 describe('ProsodyMeasureAggregator', () => {
@@ -70,9 +75,10 @@ describe('ProsodyMeasureAggregator', () => {
 
     it('keeps the long-pause rate absent when the encounter has no spoken time', () => {
         const input = inputOf({
-            acts: [speakingActOf([phraseOf(0, 1_000), phraseOf(4_000, 5_000)])],
-            pauses: [new PauseSpan(1_000, 4_000)],
+            mergedTurns: [speakingTurnOf()],
+            pauses: [new PauseInterval(1_000, 4_000)],
             spokenMs: 0,
+            trace: traceOf([0, 1_000], [4_000, 5_000]),
         });
 
         const aggregate = aggregator().aggregate(input);
@@ -80,8 +86,8 @@ describe('ProsodyMeasureAggregator', () => {
         expect(aggregate.values.get(ProsodyMeasureKind.LongPauses)).toBeUndefined();
     });
 
-    it('keeps the long-pause rate absent without any attached vad phrase', () => {
-        const input = inputOf({ acts: [speakingActOf([])], spokenMs: 5_000 });
+    it('keeps the trace dependent measures absent on an empty voice activity trace', () => {
+        const input = inputOf({ mergedTurns: [speakingTurnOf()], spokenMs: 5_000, trace: traceOf() });
 
         const aggregate = aggregator().aggregate(input);
 
@@ -102,20 +108,15 @@ describe('ProsodyMeasureAggregator', () => {
     });
 
     it('qualifies pauses above 200 ms and up to 30 s for the ratio and median', () => {
-        const act = speakingActOf([
-            phraseOf(0, 1_000),
-            phraseOf(1_200, 2_000),
-            phraseOf(2_201, 3_000),
-            phraseOf(5_500, 6_000),
-            phraseOf(36_000, 37_000),
-        ]);
+        const mergedTurn = speakingTurnOf();
         const pauses = [
-            new PauseSpan(1_000, 1_200),
-            new PauseSpan(2_000, 2_201),
-            new PauseSpan(3_000, 5_500),
-            new PauseSpan(6_000, 36_000),
+            new PauseInterval(1_000, 1_200),
+            new PauseInterval(2_000, 2_201),
+            new PauseInterval(3_000, 5_500),
+            new PauseInterval(6_000, 36_000),
         ];
-        const input = inputOf({ acts: [act], pauses, spokenMs: 37_000 });
+        const trace = traceOf([0, 1_000], [1_200, 2_000], [2_201, 3_000], [5_500, 6_000], [36_000, 37_000]);
+        const input = inputOf({ mergedTurns: [mergedTurn], pauses, spokenMs: 37_000, trace });
 
         const aggregate = aggregator().aggregate(input);
 
@@ -146,5 +147,14 @@ describe('ProsodyMeasureAggregator', () => {
 
         expect(aggregator().aggregate(legacy).values.get(ProsodyMeasureKind.PitchRangeSemitones)).toBeUndefined();
         expect(aggregator().aggregate(empty).values.get(ProsodyMeasureKind.PitchRangeSemitones)).toBeUndefined();
+    });
+
+    it('exposes the prepared response delay summary in seconds', () => {
+        const responseDelay = new ResponseDelaySummary(300, 420, 3);
+
+        const aggregate = aggregator().aggregate(inputOf({ responseDelay }));
+
+        expect(aggregate.values.get(ProsodyMeasureKind.ResponseDelay)).toBeCloseTo(0.3, 6);
+        expect(aggregate.responseDelay).toBe(responseDelay);
     });
 });

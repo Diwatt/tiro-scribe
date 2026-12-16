@@ -32,8 +32,8 @@ const encounterOf = (uuid: string, dayOffset: number, patientId: string | null =
         totalDuration: 600_000,
     });
 
-const qualityOf = (encounterId: string, snrDb: number | null = 20, deviceModel = 'Pixel 10a'): EncounterAcousticQuality =>
-    new EncounterAcousticQuality({ encounterId, snrDb, deviceModel });
+const qualityOf = (encounterId: string, signalToNoiseDb: number | null = 20, deviceModel = 'Pixel 10a'): EncounterAcousticQuality =>
+    new EncounterAcousticQuality({ encounterId, signalToNoiseDb, deviceModel });
 
 const readingOf = (
     marker: number,
@@ -197,7 +197,7 @@ describe('PatientProsodyBaselineLoader', () => {
         expect(await loader.loadBefore(current, readingOf(0))).toEqual([]);
     });
 
-    it('returns no baseline when the current session has no comparable acoustic quality', async () => {
+    it('returns no baseline when the current encounter has no comparable acoustic quality', async () => {
         const current = encounterOf('current', 10);
         const before = encounterOf('before', 1);
         const readings = new Map<string, EncounterProsodyFacts>([
@@ -219,7 +219,7 @@ describe('PatientProsodyBaselineLoader', () => {
         expect(await makeLoader([current, before], readings, qualities).loader.loadBefore(current, readingOf(0))).toEqual([]);
     });
 
-    it('skips a candidate without quality, below the snr floor or on another device', async () => {
+    it('skips a candidate without quality, below the signal-to-noise floor or on another device', async () => {
         const current = encounterOf('current', 10);
         const keep = encounterOf('keep', 1);
         const legacy = encounterOf('legacy', 2);
@@ -245,7 +245,7 @@ describe('PatientProsodyBaselineLoader', () => {
         expect(read).toHaveBeenCalledTimes(1);
     });
 
-    it('accepts a candidate at the snr floor on the same device', async () => {
+    it('accepts a candidate at the signal-to-noise floor on the same device', async () => {
         const current = encounterOf('current', 10);
         const before = encounterOf('before', 1);
         const readings = new Map<string, EncounterProsodyFacts>([

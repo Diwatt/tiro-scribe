@@ -136,6 +136,48 @@ describe('Pitch', () => {
             expect(executorch.run).not.toHaveBeenCalled();
         });
 
+        it('normalizes a copy of the frame identically at -40 dBFS and 0 dBFS without mutating the input', async () => {
+            const { pitch, executorch } = createHarness();
+            await pitch.initialize();
+            const makeFrame = (amplitude: number): Float32Array => {
+                const frame = new Float32Array(FRAME_SAMPLES);
+                for (let index = 0; index < FRAME_SAMPLES; index++) {
+                    frame[index] = amplitude * Math.sin((2 * Math.PI * 440 * index) / 16000);
+                }
+
+                return frame;
+            };
+            const quiet = makeFrame(0.01);
+            const loud = makeFrame(1);
+            const quietBefore = Array.from(quiet);
+            const loudBefore = Array.from(loud);
+
+            await pitch.run(quiet);
+            await pitch.run(loud);
+
+            const [, firstInputs] = executorch.run.mock.calls[0] as unknown as [ExecuTorchProgram, ExecuTorchRunInput[]];
+            const [, secondInputs] = executorch.run.mock.calls[1] as unknown as [ExecuTorchProgram, ExecuTorchRunInput[]];
+            const quietNormalized = firstInputs[0].data as Float32Array;
+            const loudNormalized = secondInputs[0].data as Float32Array;
+            expect(quietNormalized).toHaveLength(FRAME_SAMPLES);
+            for (let index = 0; index < FRAME_SAMPLES; index++) {
+                expect(loudNormalized[index]).toBeCloseTo(quietNormalized[index] as number, 5);
+            }
+            expect(Array.from(quiet)).toEqual(quietBefore);
+            expect(Array.from(loud)).toEqual(loudBefore);
+        });
+
+        it('keeps a silent frame normalized to zeros without any NaN', async () => {
+            const { pitch, executorch } = createHarness();
+            await pitch.initialize();
+
+            await pitch.run(new Float32Array(FRAME_SAMPLES));
+
+            const [, inputs] = executorch.run.mock.calls[0] as unknown as [ExecuTorchProgram, ExecuTorchRunInput[]];
+            const normalized = inputs[0].data as Float32Array;
+            expect(Array.from(normalized).every((value) => value === 0)).toBe(true);
+        });
+
         it('throws PitchException when the model is not initialized', async () => {
             const { pitch } = createHarness();
 

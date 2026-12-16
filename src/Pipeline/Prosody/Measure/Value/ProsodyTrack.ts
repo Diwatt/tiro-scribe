@@ -10,6 +10,28 @@ export class ProsodyTrack {
         public readonly bandHighs: readonly number[] = [],
     ) {}
 
+    public static fillGaps(values: readonly (number | null)[]): number[] {
+        let carried: number | null = null;
+        for (const value of values) {
+            if (value !== null) {
+                carried = value;
+                break;
+            }
+        }
+        if (carried === null) {
+            return [];
+        }
+        const filled: number[] = [];
+        for (const value of values) {
+            if (value !== null) {
+                carried = value;
+            }
+            filled.push(carried);
+        }
+
+        return filled;
+    }
+
     public getMedian(): number {
         return Statistics.getMedianOf(this.values);
     }

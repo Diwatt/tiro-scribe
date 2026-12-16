@@ -1,8 +1,8 @@
 /**
  * ProsodyStep tests: ONE attributed turn per job over the raw decrypted PCM
- * (never normalized), the three J5 families are persisted per turn with the
+ * (never normalized), the three J5 measure groups are persisted per turn with the
  * model identity and the DSP version, the final job streams the whole
- * recording for the session acoustic quality, a replay updates both rows in
+ * recording for the encounter acoustic quality, a replay updates both rows in
  * place, and the edge cases (no turn, zero-duration turn, missing audio,
  * missing pitch config, aborted job) never persist a NaN nor a partial measure.
  */
@@ -11,7 +11,6 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import { ENTITY_CLASSES } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
-import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/StepKey';
 import { Therapist } from '@/Entity/Therapist';
@@ -19,27 +18,31 @@ import { Transcription } from '@/Entity/Transcription';
 import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
 import { PipelineException } from '@/Exception';
 import { Pitch, PitchConfig, PitchEstimate } from '@/InferenceModel/Pitch';
+import { Vad } from '@/InferenceModel/Vad';
 import type { ModelConfigResolver } from '@/InferenceModel';
 import { PcmSampleConverter } from '@/Math';
 import { RecordingReaderCache } from '@/Pipeline/Recording/RecordingReaderCache';
-import { DeviceModelReader } from '@/Pipeline/Prosody/Quality/DeviceModelReader';
-import { SessionSnrAnalyzer } from '@/Pipeline/Prosody/Quality/SessionSnrAnalyzer';
-import { SyllableNucleiDetector } from '@/Pipeline/Prosody/Turn/SyllableNucleiDetector';
+import { DeviceModelReader } from '@/Service';
+import { EncounterSignalToNoiseAnalyzer } from '@/Pipeline/Prosody/Quality/EncounterSignalToNoiseAnalyzer';
+import { VoiceActivityTraceBuilder } from '@/Pipeline/Prosody/Quality/VoiceActivityTraceBuilder';
+
+import { SignalLevelMeasurer } from '@/Pipeline/Prosody/SpeechTurn/SignalLevelMeasurer';
+import { SyllableCounter } from '@/Pipeline/Prosody/SpeechTurn/SyllableCounter';
+import { SyllableFramesBuilder } from '@/Pipeline/Prosody/SpeechTurn/SyllableFramesBuilder';
 import { ProsodyStep } from '@/Pipeline/Step/ProsodyStep';
-import { TurnProsodyAnalyzer } from '@/Pipeline/Prosody/Turn/TurnProsodyAnalyzer';
+import { SpeechTurnProsodyAnalyzer } from '@/Pipeline/Prosody/SpeechTurn/SpeechTurnProsodyAnalyzer';
 import { WordBreaker } from '@/Pipeline/Collation/WordBreaker';
 import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
 import type { AppLogger } from '@/Core/AppLogger';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../../helpers/mikroOrm';
-import { StepTestReader } from './StepTestHarness';
+import { StepTestReader, StepTestVad } from './StepTestHarness';
 
 const mockReader = { current: null as StepTestReader | null };
 
@@ -108,8 +111,13 @@ class TonePitch {
         return new PitchEstimate(hz, hz > 0 ? 0.9 : 0);
     }
 
-    public getReservedModels(): ReservedModels {
-        return ReservedModels.create(new Map([[Pitch.CAPABILITY, this as unknown as Pitch]]));
+    public getReservedModels(vad: Vad): ReservedModels {
+        return ReservedModels.create(
+            new Map<string, unknown>([
+                [Pitch.CAPABILITY, this as unknown as Pitch],
+                [Vad.CAPABILITY, vad],
+            ]),
+        );
     }
 
     private getHzOf(frame: Float32Array): number {
@@ -151,9 +159,9 @@ describe('ProsodyStep', () => {
     let encounter: Encounter;
     let metricsRepository: TurnProsodyMetricsRepository;
     let acousticQualityRepository: EncounterAcousticQualityRepository;
-    let spokenPhraseRepository: SpokenPhraseRepository;
     let encounterRepository: EncounterRepository;
     let pitch: TonePitch;
+    let vad: StepTestVad;
     let logger: AppLogger;
 
     const buildStep = (resolver: ModelConfigResolver = makeModelConfigResolver()): ProsodyStep =>
@@ -162,10 +170,15 @@ describe('ProsodyStep', () => {
             metricsRepository,
             acousticQualityRepository,
             encounterRepository,
-            spokenPhraseRepository,
             resolver,
-            new TurnProsodyAnalyzer(new WordBreaker(), new SyllableNucleiDetector()),
-            new SessionSnrAnalyzer(),
+            new SpeechTurnProsodyAnalyzer(
+                new WordBreaker(),
+                new SyllableFramesBuilder(new SignalLevelMeasurer()),
+                new SyllableCounter(),
+                new SignalLevelMeasurer(),
+            ),
+            new EncounterSignalToNoiseAnalyzer(new SignalLevelMeasurer()),
+            new VoiceActivityTraceBuilder(),
             new DeviceModelReader(),
             logger,
         );
@@ -175,7 +188,7 @@ describe('ProsodyStep', () => {
             encounter.getUuid(),
             cursor,
             new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
-            pitch.getReservedModels(),
+            pitch.getReservedModels(vad.asVad()),
             signal,
         );
 
@@ -189,7 +202,7 @@ describe('ProsodyStep', () => {
         const therapist = new Therapist({});
         await orm.em.persist(therapist);
         encounter = new Encounter({
-            encryptedAudioPaths: ['/audio/session.dat'],
+            encryptedAudioPaths: ['/audio/encounter.dat'],
             therapistId: therapist.uuid,
             languageTag: 'fr',
             totalDuration: 2_000,
@@ -199,9 +212,9 @@ describe('ProsodyStep', () => {
 
         metricsRepository = orm.em.getRepository(TurnProsodyMetrics) as unknown as TurnProsodyMetricsRepository;
         acousticQualityRepository = orm.em.getRepository(EncounterAcousticQuality) as unknown as EncounterAcousticQualityRepository;
-        spokenPhraseRepository = orm.em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         encounterRepository = orm.em.getRepository(Encounter) as unknown as EncounterRepository;
         pitch = new TonePitch();
+        vad = new StepTestVad([]);
         logger = makeLogger();
         (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {
             const reader = new StepTestReader(STREAM_CHUNKS);
@@ -215,7 +228,7 @@ describe('ProsodyStep', () => {
         await orm.close(true);
     });
 
-    it('measures the raw PCM of the turn and persists the three families with the model identity', async () => {
+    it('measures the raw PCM of the turn and persists the three measure groups with the model identity', async () => {
         const turn = makeTurn('turn-1', 0, 1_000, 'un deux trois', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0);
         await persistTranscription([turn]);
         const step = buildStep();
@@ -237,13 +250,13 @@ describe('ProsodyStep', () => {
         expect(row?.getAverageIntensityDbfs()).toBeCloseTo(20 * Math.log10(TONE_AMPLITUDE / Math.SQRT2), 1);
         expect(row?.getIntensityDispersionDb()).toBeCloseTo(0, 1);
         expect(row?.getSpeakingRateWordsPerMinute()).toBe(180);
-        expect(row?.getNbSyllableNuclei()).toBe(0);
+        expect(row?.getNbSyllables()).toBe(0);
         expect(row?.getModelName()).toBe('crepe-tiny');
         expect(row?.getModelVersion()).toBe('1.0.0');
         expect(row?.getDspVersion()).toBe(ProsodyStep.DSP_VERSION);
     });
 
-    it('persists the acoustic syllable nuclei counted on the modulated turn audio', async () => {
+    it('persists the acoustic syllable count of the modulated turn audio', async () => {
         const modulated = encodeSignal(2_000, (ms) => {
             const frame = Math.floor(ms / 10);
             return [10, 11, 30, 31, 50, 51, 70, 71].includes(frame) ? 0.5 : 0.01;
@@ -260,7 +273,7 @@ describe('ProsodyStep', () => {
         expect(await runTurn(step, 0)).toBe(1);
 
         const row = await metricsRepository.findForTurn(encounter.getUuid(), 'turn-1');
-        expect(row?.getNbSyllableNuclei()).toBe(4);
+        expect(row?.getNbSyllables()).toBe(4);
     });
 
     it('walks the turns in reading order whatever the stored order', async () => {
@@ -319,10 +332,16 @@ describe('ProsodyStep', () => {
         expect(SecureRecorder.openDecryptedStream).not.toHaveBeenCalled();
     });
 
-    it('streams the session quality in the final job and persists snr, levels and device model', async () => {
+    it('streams the encounter quality in the final job, builds the trace and persists signal-to-noise, levels and device model', async () => {
         encounter.setTotalDuration(QUALITY_DURATION_MS);
-        await orm.em.persist(SpokenPhrase.create(encounter.getUuid(), 1_000, 3_000, 'silero-vad@5'));
-        await orm.em.flush();
+        const nbFrames = Math.floor(QUALITY_DURATION_MS / 32);
+        vad = new StepTestVad(
+            Array.from({ length: nbFrames }, (_, index) => {
+                const frameStartMs = index * 32;
+
+                return frameStartMs >= 1_000 && frameStartMs < 3_000 ? 0.9 : 0.1;
+            }),
+        );
         await persistTranscription([]);
         (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() =>
             Promise.resolve(
@@ -341,7 +360,8 @@ describe('ProsodyStep', () => {
         const quality = await acousticQualityRepository.findByEncounter(encounter.getUuid());
         expect(quality?.getSpeechLevelDbfs()).toBeCloseTo(EXPECTED_SPEECH_LEVEL, 1);
         expect(quality?.getNoiseFloorDbfs()).toBeCloseTo(EXPECTED_NOISE_FLOOR, 1);
-        expect(quality?.getSnrDb()).toBeCloseTo(EXPECTED_SPEECH_LEVEL - EXPECTED_NOISE_FLOOR, 1);
+        expect(quality?.getSignalToNoiseDb()).toBeCloseTo(EXPECTED_SPEECH_LEVEL - EXPECTED_NOISE_FLOOR, 1);
+        expect(quality?.getVoiceActivityIntervals()).toEqual([[1_024, 3_008]]);
         expect(quality?.getDeviceModel()).toBe('iPhone14');
         expect(quality?.getDspVersion()).toBe(ProsodyStep.DSP_VERSION);
         expect(await step.isJobReady(encounter.getUuid(), 1)).toBe(false);
@@ -352,7 +372,7 @@ describe('ProsodyStep', () => {
         expect(replayed?.getUuid()).toBe(quality?.getUuid());
     });
 
-    it('persists an empty acoustic quality for an encounter with zero turn and no phrase', async () => {
+    it('persists an empty acoustic quality for an encounter with zero turn and silent vad', async () => {
         await persistTranscription([]);
         const step = buildStep();
 
@@ -360,12 +380,13 @@ describe('ProsodyStep', () => {
         expect(await runTurn(step, 0)).toBe(1);
 
         const quality = await acousticQualityRepository.findByEncounter(encounter.getUuid());
-        expect(quality?.getSnrDb()).toBeNull();
+        expect(quality?.getSignalToNoiseDb()).toBeNull();
         expect(quality?.getSpeechLevelDbfs()).toBeNull();
         expect(quality?.getNoiseFloorDbfs()).toBeNull();
+        expect(quality?.getVoiceActivityIntervals()).toEqual([]);
         expect(quality?.getDeviceModel()).toBe('iPhone14');
+        expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(1);
         expect(await step.isJobReady(encounter.getUuid(), 1)).toBe(false);
-        expect(SecureRecorder.openDecryptedStream).not.toHaveBeenCalled();
     });
 
     it('reports no job ready without a transcription or past the last job', async () => {
@@ -419,7 +440,7 @@ describe('ProsodyStep', () => {
                 encounterWithoutAudio.getUuid(),
                 0,
                 new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
-                pitch.getReservedModels(),
+                pitch.getReservedModels(vad.asVad()),
                 new AbortController().signal,
             ),
         ).rejects.toThrow(PipelineException);

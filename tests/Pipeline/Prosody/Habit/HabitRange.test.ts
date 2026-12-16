@@ -5,7 +5,7 @@
  */
 
 import { Statistics } from '@/Math';
-import { HabitRange } from '@/Pipeline';
+import { HabitRange, ShiftDirection } from '@/Pipeline';
 
 describe('HabitRange', () => {
     it('uses the calibrated k(5) on a five-encounter window', () => {
@@ -82,5 +82,16 @@ describe('HabitRange', () => {
         expect(range.isOutOfRange(60)).toBe(true);
         expect(range.isOutOfRange(0)).toBe(true);
         expect(range.getWidth()).toBe(10);
+    });
+
+    it('tells the shift direction and whether a value is out on one side', () => {
+        const range = new HabitRange(10, 20, 15, 2.5);
+
+        expect(range.getShiftDirectionOf(60)).toBe(ShiftDirection.Up);
+        expect(range.getShiftDirectionOf(0)).toBe(ShiftDirection.Down);
+        expect(range.getShiftDirectionOf(15)).toBeNull();
+        expect(range.isOutOnSide(60, ShiftDirection.Up)).toBe(true);
+        expect(range.isOutOnSide(0, ShiftDirection.Up)).toBe(false);
+        expect(range.isOutOnSide(0, ShiftDirection.Down)).toBe(true);
     });
 });

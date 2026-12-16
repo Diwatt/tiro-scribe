@@ -3,8 +3,8 @@
  * habit built from up to the ten comparable encounters strictly before it. The
  * habit activates at five (null bands and missing recent slots below five), the
  * recent marks always keep the last five slots, the persistence requires two
- * consecutive out-of-band sessions, and a joint shift needs persistent measures
- * from at least two distinct acoustic families.
+ * consecutive out-of-band encounters, and a joint shift needs persistent measures
+ * from at least two distinct acoustic groups.
  */
 
 import dayjs from 'dayjs';
@@ -14,9 +14,10 @@ import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
 import {
     EncounterProsodyComparator,
     EncounterProsodyFacts,
+    MeasureHabitComparator,
     MeasureTrendKind,
     PatientProsodyBaselineLoader,
-    ProsodyMeasureFamily,
+    ProsodyMeasureGroup,
     ProsodyMeasureKind,
     ProsodyTrack,
     RecentMark,
@@ -74,7 +75,7 @@ const makeAnalysis = (
     );
     const readingLoader = { read } as unknown as EncounterProsodyReadingLoader;
     const qualityOf = (encounterId: string): EncounterAcousticQuality =>
-        new EncounterAcousticQuality({ encounterId, snrDb: 20, deviceModel: 'Pixel 10a' });
+        new EncounterAcousticQuality({ encounterId, signalToNoiseDb: 20, deviceModel: 'Pixel 10a' });
     const acousticQualityRepository = {
         findByEncounter: jest.fn(async (encounterId: string) => qualityOf(encounterId)),
     } as unknown as EncounterAcousticQualityRepository;
@@ -84,7 +85,10 @@ const makeAnalysis = (
         acousticQualityRepository,
     );
 
-    return { comparator: new EncounterProsodyComparator(readingLoader, baselineLoader), read };
+    return {
+        comparator: new EncounterProsodyComparator(readingLoader, baselineLoader, new MeasureHabitComparator()),
+        read,
+    };
 };
 
 const addHistory = (
@@ -269,14 +273,14 @@ describe('EncounterProsodyComparator', () => {
         expect(talkTime.recent).toEqual(new Array(5).fill(RecentMark.InRange));
         expect(talkTime.trend).toBeNull();
         expect(talkTime.isOutOfHabit()).toBe(false);
-        expect(voice.jointShift?.nbFamilies).toBe(2);
+        expect(voice.jointShift?.nbGroups).toBe(2);
         expect(voice.jointShift?.measures.map((shifted) => shifted.kind)).toEqual([
             ProsodyMeasureKind.ArticulationRate,
             ProsodyMeasureKind.MedianPitch,
         ]);
-        expect(voice.jointShift?.measures.map((shifted) => shifted.family)).toEqual([
-            ProsodyMeasureFamily.Temporal,
-            ProsodyMeasureFamily.Pitch,
+        expect(voice.jointShift?.measures.map((shifted) => shifted.group)).toEqual([
+            ProsodyMeasureGroup.Temporal,
+            ProsodyMeasureGroup.Pitch,
         ]);
         expect(voice.jointShift?.measures.every((shifted) => shifted.direction === ShiftDirection.Up)).toBe(true);
         expect(voice.pitch.hasBand()).toBe(true);
@@ -352,7 +356,7 @@ describe('EncounterProsodyComparator', () => {
         ]);
     });
 
-    it('does not flag a single out-of-band session as persistent', async () => {
+    it('does not flag a single out-of-band encounter as persistent', async () => {
         const current = encounterOf('current', 20);
         const encounters = [current];
         const readings = new Map<string, EncounterProsodyFacts>([
@@ -374,7 +378,7 @@ describe('EncounterProsodyComparator', () => {
         expect(voice.jointShift).toBeNull();
     });
 
-    it('blocks the joint shift when two persistent measures share the same family', async () => {
+    it('blocks the joint shift when two persistent measures share the same group', async () => {
         const current = encounterOf('current', 20);
         const temporalValues = [80, 85, 90, 95, 100, 105, 110, 115, 120, 260];
         const encounters = [current];
@@ -404,7 +408,7 @@ describe('EncounterProsodyComparator', () => {
         expect(voice.jointShift).toBeNull();
     });
 
-    it('triggers the joint shift across distinct families even in opposite directions', async () => {
+    it('triggers the joint shift across distinct groups even in opposite directions', async () => {
         const current = encounterOf('current', 20);
         const pitchVariabilityValues = [10, 11, 12, 13, 14, 15, 16, 17, 18, 0];
         const responseDelayValues = [10, 11, 12, 13, 14, 15, 16, 17, 18, 30];
@@ -434,14 +438,14 @@ describe('EncounterProsodyComparator', () => {
 
         expect(pitchVariability.trend?.kind).toBe(MeasureTrendKind.Below);
         expect(responseDelay.trend?.kind).toBe(MeasureTrendKind.Above);
-        expect(voice.jointShift?.nbFamilies).toBe(2);
+        expect(voice.jointShift?.nbGroups).toBe(2);
         expect(voice.jointShift?.measures.map((shifted) => shifted.kind)).toEqual([
             ProsodyMeasureKind.PitchVariability,
             ProsodyMeasureKind.ResponseDelay,
         ]);
-        expect(voice.jointShift?.measures.map((shifted) => shifted.family)).toEqual([
-            ProsodyMeasureFamily.Pitch,
-            ProsodyMeasureFamily.Latency,
+        expect(voice.jointShift?.measures.map((shifted) => shifted.group)).toEqual([
+            ProsodyMeasureGroup.Pitch,
+            ProsodyMeasureGroup.Latency,
         ]);
         expect(voice.jointShift?.measures.map((shifted) => shifted.direction)).toEqual([
             ShiftDirection.Down,

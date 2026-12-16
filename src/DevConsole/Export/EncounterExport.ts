@@ -180,7 +180,7 @@ export class EncounterExport {
             modelVersion: firstRow?.getModelVersion() ?? null,
             dspVersion: firstRow?.getDspVersion() ?? null,
             quality: {
-                snrDb: acousticQuality?.getSnrDb() ?? null,
+                signalToNoiseDb: acousticQuality?.getSignalToNoiseDb() ?? null,
                 speechLevelDbfs: acousticQuality?.getSpeechLevelDbfs() ?? null,
                 noiseFloorDbfs: acousticQuality?.getNoiseFloorDbfs() ?? null,
                 deviceModel: acousticQuality === null ? null : acousticQuality.getDeviceModel(),
@@ -199,7 +199,7 @@ export class EncounterExport {
                 averageIntensityDbfs: row.getAverageIntensityDbfs(),
                 intensityDispersionDb: row.getIntensityDispersionDb(),
                 speakingRateWordsPerMinute: row.getSpeakingRateWordsPerMinute(),
-                nbSyllableNuclei: row.getNbSyllableNuclei(),
+                nbSyllables: row.getNbSyllables(),
             })),
         };
     }

@@ -1,12 +1,12 @@
 /**
  * RejectedMeasureFinder tests: the quality control combines the adaptive pitch
  * rejects with the articulation rejects and throws away the silences too long
- * to be pauses, each with its duration and session time; an in-bounds sample
+ * to be pauses, each with its duration and encounter time; an in-bounds sample
  * raises nothing.
  */
 
 import {
-    PauseSpan,
+    PauseInterval,
     RejectedMeasure,
     RejectedMeasureFinder,
     RejectedMeasureKind,
@@ -34,7 +34,7 @@ describe('RejectedMeasureFinder', () => {
     });
 
     it('rejects a silence too long to be a pause, in seconds', () => {
-        const rejects = finder().find([new PauseSpan(2_000, 34_500)], [], []);
+        const rejects = finder().find([new PauseInterval(2_000, 34_500)], [], []);
 
         expect(rejects).toEqual([
             expect.objectContaining({ kind: RejectedMeasureKind.Pause, value: 33, durationMs: 32_500, time: '0:02' }),
@@ -42,6 +42,6 @@ describe('RejectedMeasureFinder', () => {
     });
 
     it('raises nothing for in-bounds samples', () => {
-        expect(finder().find([new PauseSpan(0, 2_000)], [], [])).toEqual([]);
+        expect(finder().find([new PauseInterval(0, 2_000)], [], [])).toEqual([]);
     });
 });

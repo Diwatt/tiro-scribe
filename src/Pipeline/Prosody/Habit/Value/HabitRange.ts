@@ -1,5 +1,6 @@
 import { Statistics } from '@/Math';
 import { HabitStatus } from './HabitStatus';
+import { ShiftDirection } from './ShiftedMeasure';
 
 /**
  * HabitRange - the patient's usual band: median +/- margin multiplier times a
@@ -68,12 +69,27 @@ export class HabitRange {
         return (value - this.median) / this.typicalSpread;
     }
 
+    public getShiftDirectionOf(value: number): ShiftDirection | null {
+        if (value > this.high) {
+            return ShiftDirection.Up;
+        }
+        if (value < this.low) {
+            return ShiftDirection.Down;
+        }
+
+        return null;
+    }
+
     public getWidth(): number {
         return this.high - this.low;
     }
 
     public isOutOfRange(value: number): boolean {
         return this.getExcess(value) !== 0;
+    }
+
+    public isOutOnSide(value: number, side: ShiftDirection): boolean {
+        return side === ShiftDirection.Up ? value > this.high : value < this.low;
     }
 
     /** MAD zero falls back to the IQR; an identical history arms no band, avoiding

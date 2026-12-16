@@ -2,29 +2,29 @@ import type { HabitRange } from '../../Habit/Value/HabitRange';
 import type { MeasureTrend } from '../../Habit/Value/MeasureTrend';
 import type { RecentMark } from '../../Habit/Value/RecentMark';
 import { MeasureScale } from './MeasureScale';
-import { ProsodyMeasureFamily } from './ProsodyMeasureFamily';
+import { ProsodyMeasureGroup } from './ProsodyMeasureGroup';
 import { ProsodyMeasureKind } from './ProsodyMeasureKind';
 
 /**
  * ProsodyMeasure - one voice measure of an encounter, placed against the
  * patient's usual band. The measure owns its fixed display scale and its
- * acoustic family: every kind carries its range in the table below, checked
+ * acoustic group: every kind carries its range in the table below, checked
  * exhaustively by the record type, so no caller hard-codes one.
  */
 export class ProsodyMeasure {
-    private static readonly FAMILIES: Readonly<Record<ProsodyMeasureKind, ProsodyMeasureFamily>> = {
-        [ProsodyMeasureKind.ArticulationRate]: ProsodyMeasureFamily.Temporal,
-        [ProsodyMeasureKind.IntensityVariability]: ProsodyMeasureFamily.Intensity,
-        [ProsodyMeasureKind.LongPauses]: ProsodyMeasureFamily.Temporal,
-        [ProsodyMeasureKind.MedianPauseDuration]: ProsodyMeasureFamily.Temporal,
-        [ProsodyMeasureKind.MedianPitch]: ProsodyMeasureFamily.Pitch,
-        [ProsodyMeasureKind.PauseRatio]: ProsodyMeasureFamily.Temporal,
-        [ProsodyMeasureKind.PitchRangeSemitones]: ProsodyMeasureFamily.Pitch,
-        [ProsodyMeasureKind.PitchVariability]: ProsodyMeasureFamily.Pitch,
-        [ProsodyMeasureKind.RelativeIntensity]: ProsodyMeasureFamily.Intensity,
-        [ProsodyMeasureKind.ResponseDelay]: ProsodyMeasureFamily.Latency,
-        [ProsodyMeasureKind.TalkTime]: ProsodyMeasureFamily.Temporal,
-        [ProsodyMeasureKind.TurnLength]: ProsodyMeasureFamily.Temporal,
+    private static readonly GROUPS: Readonly<Record<ProsodyMeasureKind, ProsodyMeasureGroup>> = {
+        [ProsodyMeasureKind.ArticulationRate]: ProsodyMeasureGroup.Temporal,
+        [ProsodyMeasureKind.IntensityVariability]: ProsodyMeasureGroup.Intensity,
+        [ProsodyMeasureKind.LongPauses]: ProsodyMeasureGroup.Temporal,
+        [ProsodyMeasureKind.MedianPauseDuration]: ProsodyMeasureGroup.Temporal,
+        [ProsodyMeasureKind.MedianPitch]: ProsodyMeasureGroup.Pitch,
+        [ProsodyMeasureKind.PauseRatio]: ProsodyMeasureGroup.Temporal,
+        [ProsodyMeasureKind.PitchRangeSemitones]: ProsodyMeasureGroup.Pitch,
+        [ProsodyMeasureKind.PitchVariability]: ProsodyMeasureGroup.Pitch,
+        [ProsodyMeasureKind.RelativeIntensity]: ProsodyMeasureGroup.Intensity,
+        [ProsodyMeasureKind.ResponseDelay]: ProsodyMeasureGroup.Latency,
+        [ProsodyMeasureKind.TalkTime]: ProsodyMeasureGroup.Temporal,
+        [ProsodyMeasureKind.TurnLength]: ProsodyMeasureGroup.Temporal,
     };
 
     private static readonly SCALES: Readonly<Record<ProsodyMeasureKind, MeasureScale>> = {
@@ -57,8 +57,8 @@ export class ProsodyMeasure {
         this.scaleMax = scale.max;
     }
 
-    public static getFamilyOf(kind: ProsodyMeasureKind): ProsodyMeasureFamily {
-        return ProsodyMeasure.FAMILIES[kind];
+    public static getGroupOf(kind: ProsodyMeasureKind): ProsodyMeasureGroup {
+        return ProsodyMeasure.GROUPS[kind];
     }
 
     public getExcess(): number {

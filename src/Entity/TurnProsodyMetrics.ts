@@ -1,9 +1,3 @@
-/**
- * TurnProsodyMetrics - persisted prosody summary of one attributed turn: the
- * acoustic markers measured before the audio is shredded plus the compact F0
- * histogram. Keyed by (encounter, turnId): a replay replaces the row.
- */
-
 import { defineEntity, p } from '@mikro-orm/core';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -14,6 +8,11 @@ import { Encounter } from './Encounter';
 
 dayjs.extend(utc);
 
+/**
+ * TurnProsodyMetrics - persisted prosody summary of one attributed turn: the
+ * acoustic markers measured before the audio is shredded plus the compact F0
+ * histogram. Keyed by (encounter, turnId): a replay replaces the row.
+ */
 const TurnProsodyMetricsSchema = defineEntity({
     name: 'TurnProsodyMetrics',
     tableName: 'turn_prosody_metrics',
@@ -41,8 +40,8 @@ const TurnProsodyMetricsSchema = defineEntity({
         averageIntensityDbfs: p.type('double').$type<number>().default(0),
         intensityDispersionDb: p.type('double').$type<number>().default(0),
         speakingRateWordsPerMinute: p.type('double').$type<number>().default(0),
-        /** Acoustic syllable nuclei counted on the turn frames; null on legacy rows. */
-        nbSyllableNuclei: p.integer().nullable(),
+        /** Acoustic syllable count on the turn frames; null on legacy rows. */
+        nbSyllables: p.integer().nullable(),
         /** Compact voiced F0 histogram (77 counts on 0.5-semitone bins from 50 Hz); null on legacy rows. */
         pitchHistogram: p.json<number[]>().nullable(),
         /** The CREPE bundle the pitch was measured with. */
@@ -82,7 +81,7 @@ export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
         this.averageIntensityDbfs = source.averageIntensityDbfs;
         this.intensityDispersionDb = source.intensityDispersionDb;
         this.speakingRateWordsPerMinute = source.speakingRateWordsPerMinute;
-        this.nbSyllableNuclei = source.nbSyllableNuclei ?? null;
+        this.nbSyllables = source.nbSyllables ?? null;
         this.pitchHistogram = source.pitchHistogram;
         this.modelName = source.modelName;
         this.modelVersion = source.modelVersion;
@@ -121,8 +120,8 @@ export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
         return this.nbFrames;
     }
 
-    public getNbSyllableNuclei(): number | null {
-        return this.nbSyllableNuclei ?? null;
+    public getNbSyllables(): number | null {
+        return this.nbSyllables ?? null;
     }
 
     public getPitchDispersionSemitones(): number {
@@ -178,7 +177,7 @@ export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
             averageIntensityDbfs: 0,
             intensityDispersionDb: 0,
             speakingRateWordsPerMinute: 0,
-            nbSyllableNuclei: null,
+            nbSyllables: null,
             pitchHistogram: null,
             modelName: '',
             modelVersion: '',
