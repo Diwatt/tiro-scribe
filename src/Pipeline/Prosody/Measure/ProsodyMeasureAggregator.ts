@@ -2,22 +2,22 @@ import { Container } from '@/Core/Container';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import { Statistics } from '@/Math';
 import { VoiceLabel } from '../../Diarize/Value/VoiceLabel';
-import type { SpeechAct } from '../Acts/Value/SpeechAct';
+import type { MergedTurn } from '../MergedTurn/Value/MergedTurn';
 import type { ArticulationSample } from '../Reading/Value/ArticulationSample';
 import type { ProsodyTurn } from '../Reading/Value/ProsodyTurn';
-import { PitchHistogram } from '../Turn/Value/PitchHistogram';
-import { SpeechRateSummary } from '../Turn/Value/SpeechRateSummary';
+import { PitchHistogram } from '../SpeechTurn/Value/PitchHistogram';
+import { SpeechRateSummary } from '../SpeechTurn/Value/SpeechRateSummary';
 import { ProsodyAggregate } from './Value/ProsodyAggregate';
 import type { ProsodyMeasureInput } from './Value/ProsodyMeasureInput';
 import { ProsodyMeasureKind } from './Value/ProsodyMeasureKind';
 import { ProsodyMeasurePolicy } from './Value/ProsodyMeasurePolicy';
-import { ResponseDelaySummary } from './Value/ResponseDelaySummary';
+import type { ResponseDelaySummary } from './Value/ResponseDelaySummary';
 
 /**
  * ProsodyMeasureAggregator - every measurable prosody measure of one encounter:
- * melody/dynamics over reliable turns, articulation/pauses over linked phrases,
- * exchange measures over merged acts and the voice gap against the therapist.
- * A measure with no valid sample is absent, never a zero.
+ * melody and dynamics over reliable turns, articulation and pauses over the
+ * voice activity trace, exchange measures over merged turns and the level gap
+ * against the therapist. A measure with no valid sample is absent, never a zero.
  */
 export class ProsodyMeasureAggregator {
     public constructor(private readonly policy: ProsodyMeasurePolicy) {}
@@ -30,12 +30,11 @@ export class ProsodyMeasureAggregator {
         this.fillRelativeIntensityValue(values, input.patientTurns, input.therapistTurns);
         this.fillArticulationRateValue(values, input.articulationSelection.samples);
         this.fillPauseMetricsValues(values, input);
-        const responseDelay = this.getResponseDelaySummaryOf(input.acts);
-        this.fillResponseDelayValue(values, responseDelay);
+        this.fillResponseDelayValue(values, input.responseDelay);
         this.fillTalkTimeValue(values, input.attributedTurns);
-        this.fillTurnLengthValue(values, input.acts);
+        this.fillTurnLengthValue(values, input.mergedTurns);
 
-        return new ProsodyAggregate(values, responseDelay);
+        return new ProsodyAggregate(values, input.responseDelay);
     }
 
     private fillArticulationRateValue(
@@ -54,7 +53,7 @@ export class ProsodyMeasureAggregator {
     }
 
     private fillIntensityValue(values: Map<ProsodyMeasureKind, number>, prosodyTurns: readonly ProsodyTurn[]): void {
-        const measuredTurns = prosodyTurns.filter((turn) => turn.row.getNbFrames() > 0);
+        const measuredTurns = prosodyTurns.filter((turn) => turn.isMeasured());
         if (measuredTurns.length === 0) {
             return;
         }
@@ -64,12 +63,12 @@ export class ProsodyMeasureAggregator {
         );
     }
 
-    private fillLongPausesValue(values: Map<ProsodyMeasureKind, number>, input: ProsodyMeasureInput): void {
-        const patientActs = this.getRetainedPatientActsOf(input.acts);
-        if (patientActs.length === 0 || !patientActs.some((act) => act.phrases.length > 0)) {
-            return;
-        }
-        if (input.spokenMs <= 0) {
+    private fillLongPausesValue(
+        values: Map<ProsodyMeasureKind, number>,
+        input: ProsodyMeasureInput,
+        phonationMs: number,
+    ): void {
+        if (input.spokenMs <= 0 || phonationMs <= 0) {
             return;
         }
         const nbLongPauses = input.pauses.filter((pause) => this.policy.isLongPause(pause.getDurationMs())).length;
@@ -78,8 +77,14 @@ export class ProsodyMeasureAggregator {
     }
 
     private fillPauseMetricsValues(values: Map<ProsodyMeasureKind, number>, input: ProsodyMeasureInput): void {
-        const patientActs = this.getRetainedPatientActsOf(input.acts);
-        const phonationMs = Statistics.getSumOf(patientActs.map((act) => act.getPhonationMs()));
+        const trace = input.voiceActivityTrace;
+        if (trace.intervals.length === 0) {
+            return;
+        }
+        const patientMergedTurns = input.mergedTurns.filter((mergedTurn) => mergedTurn.isRetainedPatient());
+        const phonationMs = Statistics.getSumOf(
+            patientMergedTurns.map((mergedTurn) => trace.getVoicedMsIn(mergedTurn.startTime, mergedTurn.endTime)),
+        );
         const realPauses = input.pauses.filter((pause) => this.policy.isRealPause(pause.getDurationMs()));
         const pauseTotalMs = Statistics.getSumOf(realPauses.map((pause) => pause.getDurationMs()));
         if (realPauses.length > 0) {
@@ -92,7 +97,7 @@ export class ProsodyMeasureAggregator {
         if (totalMs > 0) {
             values.set(ProsodyMeasureKind.PauseRatio, (pauseTotalMs / totalMs) * 100);
         }
-        this.fillLongPausesValue(values, input);
+        this.fillLongPausesValue(values, input, phonationMs);
     }
 
     private fillPitchRangeValue(
@@ -117,7 +122,7 @@ export class ProsodyMeasureAggregator {
             ProsodyMeasureKind.MedianPitch,
             Statistics.getMedianOf(pitchTurns.map((turn) => turn.row.getMedianPitchHz())),
         );
-        const weights = pitchTurns.map((turn) => turn.row.getNbFrames() * turn.row.getVoicedRatio());
+        const weights = pitchTurns.map((turn) => turn.getVoicedFrameWeight());
         if (Statistics.getSumOf(weights) <= 0) {
             return;
         }
@@ -169,57 +174,22 @@ export class ProsodyMeasureAggregator {
         values.set(ProsodyMeasureKind.TalkTime, (patientMs / totalMs) * 100);
     }
 
-    private fillTurnLengthValue(values: Map<ProsodyMeasureKind, number>, acts: readonly SpeechAct[]): void {
-        const patientActs = this.getRetainedPatientActsOf(acts);
-        if (patientActs.length === 0) {
+    private fillTurnLengthValue(values: Map<ProsodyMeasureKind, number>, mergedTurns: readonly MergedTurn[]): void {
+        const patientMergedTurns = mergedTurns.filter((mergedTurn) => mergedTurn.isRetainedPatient());
+        if (patientMergedTurns.length === 0) {
             return;
         }
-        const spokenMs = Statistics.getSumOf(patientActs.map((act) => act.getDurationMs()));
-        values.set(ProsodyMeasureKind.TurnLength, spokenMs / patientActs.length / 1000);
+        const spokenMs = Statistics.getSumOf(patientMergedTurns.map((mergedTurn) => mergedTurn.getDurationMs()));
+        values.set(ProsodyMeasureKind.TurnLength, spokenMs / patientMergedTurns.length / 1000);
     }
 
-    private getRetainedPatientActsOf(acts: readonly SpeechAct[]): SpeechAct[] {
-        return acts.filter((act) => act.isRetained && act.speakerLabel === VoiceLabel.PATIENT);
-    }
-
-    private getResponseDelaySummaryOf(acts: readonly SpeechAct[]): ResponseDelaySummary | null {
-        const delays: number[] = [];
-        for (let index = 1; index < acts.length; index++) {
-            const previous = acts[index - 1] as SpeechAct;
-            const current = acts[index] as SpeechAct;
-            const isAnswer =
-                previous.isRetained &&
-                current.isRetained &&
-                previous.speakerLabel === VoiceLabel.THERAPIST &&
-                current.speakerLabel === VoiceLabel.PATIENT &&
-                previous.phrases.length > 0 &&
-                current.phrases.length > 0;
-            if (!isAnswer) {
-                continue;
-            }
-            const therapistEndMs = Math.max(...previous.phrases.map((phrase) => phrase.getEndMs()));
-            const patientStartMs = Math.min(...current.phrases.map((phrase) => phrase.getStartMs()));
-            if (patientStartMs >= therapistEndMs) {
-                delays.push(patientStartMs - therapistEndMs);
-            }
-        }
-        if (delays.length === 0) {
-            return null;
-        }
-
-        return new ResponseDelaySummary(
-            Statistics.getMedianOf(delays),
-            Statistics.getPercentileOf(delays, 90),
-            delays.length,
-        );
-    }
 
     private getVoicedIntensityLevelOf(prosodyTurns: readonly ProsodyTurn[]): number | null {
-        const voicedTurns = prosodyTurns.filter((turn) => turn.row.getNbFrames() > 0 && turn.row.getVoicedRatio() > 0);
+        const voicedTurns = prosodyTurns.filter((turn) => turn.isVoiced());
         if (voicedTurns.length === 0) {
             return null;
         }
-        const weights = voicedTurns.map((turn) => turn.row.getNbFrames() * turn.row.getVoicedRatio());
+        const weights = voicedTurns.map((turn) => turn.getVoicedFrameWeight());
         if (Statistics.getSumOf(weights) <= 0) {
             return null;
         }

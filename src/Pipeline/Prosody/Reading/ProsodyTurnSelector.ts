@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import { VoiceLabel } from '../../Diarize/Value/VoiceLabel';
-import { ProsodyTurnSelection } from '../Acts/Value/ProsodyTurnSelection';
+import { ProsodyTurnSelection } from '../MergedTurn/Value/ProsodyTurnSelection';
 import { ProsodyMeasurePolicy } from '../Measure/Value/ProsodyMeasurePolicy';
 
 /**

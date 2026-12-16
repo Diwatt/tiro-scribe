@@ -5,32 +5,32 @@ import { CursorUnit } from '@/Entity/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
-import type { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { StepKey } from '@/Entity/StepKey';
 import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
 import { PipelineException } from '@/Exception';
 import { ModelConfigResolver } from '@/InferenceModel';
 import { Pitch } from '@/InferenceModel/Pitch';
+import { Vad } from '@/InferenceModel/Vad';
 import { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
+import { DeviceModelReader } from '@/Service';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
-import { DeviceModelReader } from '../Prosody/Quality/DeviceModelReader';
-import { SessionSnrAnalyzer } from '../Prosody/Quality/SessionSnrAnalyzer';
-import { SessionSnrReading } from '../Prosody/Quality/Value/SessionSnrReading';
-import { TurnProsodyAnalyzer } from '../Prosody/Turn/TurnProsodyAnalyzer';
-import type { TurnProsody } from '../Prosody/Turn/Value/TurnProsody';
+import { EncounterSignalToNoiseAnalyzer } from '../Prosody/Quality/EncounterSignalToNoiseAnalyzer';
+import type { EncounterSignalToNoiseReading } from '../Prosody/Quality/Value/EncounterSignalToNoiseReading';
+import { VoiceActivityTrace } from '../Prosody/Quality/Value/VoiceActivityTrace';
+import { VoiceActivityTraceBuilder } from '../Prosody/Quality/VoiceActivityTraceBuilder';
+import { SpeechTurnProsodyAnalyzer } from '../Prosody/SpeechTurn/SpeechTurnProsodyAnalyzer';
+import type { SpeechTurnProsody } from '../Prosody/SpeechTurn/Value/SpeechTurnProsody';
 import { RecordingReaderCache } from '../Recording/RecordingReaderCache';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepRequirements } from '../Throttle/Value/StepRequirements';
 import type { Step } from './Step';
 
 /**
- * ProsodyStep - ONE attributed turn per job (cursor = turn index) over the raw
- * decrypted PCM, then the final job (cursor = turn count) streams the whole
- * recording for the session acoustic quality. Rows update in place on replay;
- * the worker releases the held recording reader when the pass stops.
+ * ProsodyStep - ONE attributed turn per job over the raw decrypted PCM, then
+ * the final encounter job builds the Silero voice activity trace and measures
+ * the encounter acoustic quality. Rows update in place on replay.
  */
 export class ProsodyStep implements Step {
     /** The artifact identity of the pass: a model or DSP change invalidates it. */
@@ -48,7 +48,7 @@ export class ProsodyStep implements Step {
     public readonly supersededVersions: readonly string[] = [];
     public readonly isAudioRequired = true;
     public readonly requirements: StepRequirements = new StepRequirements({
-        capabilities: [Pitch.CAPABILITY],
+        capabilities: [Pitch.CAPABILITY, Vad.CAPABILITY],
         estimatedRamBytes: ProsodyStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,
     });
@@ -58,10 +58,10 @@ export class ProsodyStep implements Step {
         private readonly metricsRepository: TurnProsodyMetricsRepository,
         private readonly acousticQualityRepository: EncounterAcousticQualityRepository,
         private readonly encounterRepository: EncounterRepository,
-        private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly modelConfigResolver: ModelConfigResolver,
-        private readonly prosodyAnalyzer: TurnProsodyAnalyzer,
-        private readonly sessionSnrAnalyzer: SessionSnrAnalyzer,
+        private readonly prosodyAnalyzer: SpeechTurnProsodyAnalyzer,
+        private readonly signalToNoiseAnalyzer: EncounterSignalToNoiseAnalyzer,
+        private readonly voiceActivityTraceBuilder: VoiceActivityTraceBuilder,
         private readonly deviceModelReader: DeviceModelReader,
         private readonly logger: AppLogger,
     ) {}
@@ -88,7 +88,7 @@ export class ProsodyStep implements Step {
         return true;
     }
 
-    /** One turn job per turn, then the final session-quality job once every turn ran. */
+    /** One turn job per turn, then the final encounter-quality job once every turn ran. */
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
         const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
         if (encounter == null) {
@@ -131,7 +131,7 @@ export class ProsodyStep implements Step {
             return this.measureTurn(encounter, turns[cursor] as SpeechTurn, cursor, models);
         }
         if (cursor === turns.length) {
-            return this.measureAcousticQuality(encounter, cursor);
+            return this.measureAcousticQuality(encounter, cursor, models);
         }
 
         return cursor; // nothing left beyond the cursor: the job is done
@@ -140,7 +140,7 @@ export class ProsodyStep implements Step {
     private buildMetricsRow(
         encounterId: string,
         turn: SpeechTurn,
-        prosody: TurnProsody,
+        prosody: SpeechTurnProsody,
         modelName: string,
         modelVersion: string,
     ): TurnProsodyMetrics {
@@ -158,7 +158,7 @@ export class ProsodyStep implements Step {
             averageIntensityDbfs: prosody.intensity.averageDbfs,
             intensityDispersionDb: prosody.intensity.dispersionDb,
             speakingRateWordsPerMinute: prosody.speechRate.wordsPerMinute,
-            nbSyllableNuclei: prosody.nbSyllableNuclei,
+            nbSyllables: prosody.nbSyllables,
             pitchHistogram: [...prosody.pitchHistogram.counts],
             modelName,
             modelVersion,
@@ -182,25 +182,31 @@ export class ProsodyStep implements Step {
         return [...turns].sort((first, second) => first.startTime - second.startTime || first.endTime - second.endTime);
     }
 
-    private async measureAcousticQuality(encounter: Encounter, cursor: number): Promise<number> {
+    private async measureAcousticQuality(
+        encounter: Encounter,
+        cursor: number,
+        models: ReservedModels,
+    ): Promise<number> {
         const encounterId = encounter.getUuid();
-        const phrases = await this.spokenPhraseRepository.findByEncounter(encounterId);
-        const reading = await this.readSessionSnr(encounter, phrases);
+        const trace = await this.readVoiceActivityTrace(encounter, models);
+        const reading = await this.readEncounterSignalToNoise(encounter, trace);
         await this.acousticQualityRepository.save(
             new EncounterAcousticQuality({
                 encounterId,
-                snrDb: reading.snrDb,
-                speechLevelDbfs: reading.speechLevelDbfs,
-                noiseFloorDbfs: reading.noiseFloorDbfs,
+                signalToNoiseDb: reading?.signalToNoiseDb ?? null,
+                speechLevelDbfs: reading?.speechLevelDbfs ?? null,
+                noiseFloorDbfs: reading?.noiseFloorDbfs ?? null,
+                voiceActivityIntervals: trace.toJson(),
                 deviceModel: this.deviceModelReader.read(),
                 dspVersion: ProsodyStep.DSP_VERSION,
             }),
         );
-        this.logger.debug('[ProsodyStep] session quality measured', {
+        this.logger.debug('[ProsodyStep] encounter quality measured', {
             encounterUuid: encounterId,
-            snrDb: reading.snrDb,
-            speechLevelDbfs: reading.speechLevelDbfs,
-            noiseFloorDbfs: reading.noiseFloorDbfs,
+            signalToNoiseDb: reading?.signalToNoiseDb ?? null,
+            speechLevelDbfs: reading?.speechLevelDbfs ?? null,
+            noiseFloorDbfs: reading?.noiseFloorDbfs ?? null,
+            nbVoiceActivityIntervals: trace.intervals.length,
         });
 
         return cursor + 1;
@@ -232,12 +238,12 @@ export class ProsodyStep implements Step {
         return cursor + 1;
     }
 
-    private async readSessionSnr(
+    private async readEncounterSignalToNoise(
         encounter: Encounter,
-        phrases: readonly SpokenPhrase[],
-    ): Promise<SessionSnrReading> {
-        if (phrases.length === 0 || encounter.getTotalDuration() <= 0) {
-            return SessionSnrReading.none();
+        trace: VoiceActivityTrace,
+    ): Promise<EncounterSignalToNoiseReading | null> {
+        if (trace.intervals.length === 0 || encounter.getTotalDuration() <= 0) {
+            return null;
         }
         const reader = await this.heldReader.getReaderFor(
             encounter.getUuid(),
@@ -245,7 +251,23 @@ export class ProsodyStep implements Step {
             0,
         );
 
-        return this.sessionSnrAnalyzer.analyze(encounter, phrases, reader);
+        return this.signalToNoiseAnalyzer.analyze(encounter, trace, reader);
+    }
+
+    private async readVoiceActivityTrace(
+        encounter: Encounter,
+        models: ReservedModels,
+    ): Promise<VoiceActivityTrace> {
+        if (encounter.getTotalDuration() <= 0) {
+            return new VoiceActivityTrace([]);
+        }
+        const reader = await this.heldReader.getReaderFor(
+            encounter.getUuid(),
+            this.getEncryptedPathOf(encounter),
+            0,
+        );
+
+        return this.voiceActivityTraceBuilder.build(encounter, reader, models.get<Vad>(Vad.CAPABILITY));
     }
 
     private async readTurnSamples(encounter: Encounter, turn: SpeechTurn): Promise<Float32Array> {
@@ -281,10 +303,10 @@ Container.register(
             Container.get(TurnProsodyMetricsRepository),
             Container.get(EncounterAcousticQualityRepository),
             Container.get(EncounterRepository),
-            Container.get(SpokenPhraseRepository),
             Container.get(ModelConfigResolver),
-            Container.get(TurnProsodyAnalyzer),
-            Container.get(SessionSnrAnalyzer),
+            Container.get(SpeechTurnProsodyAnalyzer),
+            Container.get(EncounterSignalToNoiseAnalyzer),
+            Container.get(VoiceActivityTraceBuilder),
             Container.get(DeviceModelReader),
             Container.get(AppLogger),
         ),

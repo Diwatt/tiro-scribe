@@ -1,51 +1,41 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { PitchException } from '@/Exception';
-import type { InferenceModelFileRole } from '../Installation/ModelArtifactStorage';
-import type { Downloader } from '../Installation/Downloader';
+import { AbstractInferenceModel } from '../AbstractInferenceModel';
 import type { ExecuTorchRuntime } from '../ExecuTorch';
 import { ExecuTorchRunInput } from '../ExecuTorch';
-import { AbstractInferenceModel } from '../AbstractInferenceModel';
+import type { Downloader } from '../Installation/Downloader';
+import type { InferenceModelFileRole } from '../Installation/ModelArtifactStorage';
 import { PitchConfig } from './PitchConfig';
 import { PitchEstimate } from './PitchEstimate';
 
 /**
  * Pitch – CREPE fundamental frequency estimation over a frozen ExecuTorch program.
- *
- * Stateless per frame: each call turns one PCM analysis segment into a pitch
- * estimate. Frames below the voiced threshold return hz = 0 so callers can
- * distinguish unvoiced frames from actual low pitches.
+ * Each call normalizes a copy of the PCM frame (mean-centered, unit std) as
+ * torchcrepe.preprocess does; unvoiced frames return hz = 0.
  */
 export class Pitch extends AbstractInferenceModel {
     public static readonly CAPABILITY = 'pitch';
+    /** Floor of the per-frame standard deviation used by torchcrepe.preprocess. */
+    public static readonly MIN_STANDARD_DEVIATION = 1e-10;
     private static readonly ENCODER_FILE_ROLE: InferenceModelFileRole = 'encoder';
     private static readonly CONFIG_FILE_ROLE: InferenceModelFileRole = 'config';
 
     private config: PitchConfig | null = null;
 
-    public constructor(
-        downloader: Downloader,
-        executorch: ExecuTorchRuntime,
-        logger: AppLogger,
-    ) {
+    public constructor(downloader: Downloader, executorch: ExecuTorchRuntime, logger: AppLogger) {
         super(Pitch.CAPABILITY, downloader, executorch, logger);
     }
 
-    /**
-     * Pitch estimate for one frame of PCM samples.
-     * @param frame - Mono PCM float samples, exactly frameSamples long
-     * @returns Pitch estimate: hz is 0 when the frame is unvoiced
-     */
+    /** Estimate for one frame of frameSamples PCM samples; hz is 0 when unvoiced. */
     public async run(frame: Float32Array): Promise<PitchEstimate> {
         try {
             const config = this.getConfig();
             if (frame.length !== config.frameSamples) {
-                throw new PitchException(
-                    `Pitch expects ${config.frameSamples} samples per frame, got ${frame.length}`,
-                );
+                throw new PitchException(`Pitch expects ${config.frameSamples} samples per frame, got ${frame.length}`);
             }
 
             const outputs = this.bundle.runProgram(Pitch.ENCODER_FILE_ROLE, [
-                ExecuTorchRunInput.create(frame, [1, config.frameSamples]),
+                ExecuTorchRunInput.create(Pitch.getNormalizedFrameOf(frame), [1, config.frameSamples]),
             ]);
 
             const { binIndex, confidence } = Pitch.findPeak(outputs[0]);
@@ -53,7 +43,7 @@ export class Pitch extends AbstractInferenceModel {
                 return new PitchEstimate(0, confidence);
             }
 
-            const hz = config.minFrequencyHz * Math.pow(2, (binIndex * config.centsPerBin) / 1200);
+            const hz = config.minFrequencyHz * 2 ** ((binIndex * config.centsPerBin) / 1200);
             return new PitchEstimate(hz, confidence);
         } catch (error) {
             this.logger.error('[Pitch] Inference failed', { error });
@@ -61,10 +51,7 @@ export class Pitch extends AbstractInferenceModel {
         }
     }
 
-    /**
-     * Validated model parameters, available after initialize().
-     * @throws {PitchException} If the model is not initialized yet
-     */
+    /** Validated model parameters; requires initialize(). */
     public getConfig(): PitchConfig {
         if (this.config == null) {
             throw new PitchException('Pitch model not initialized. Call initialize() first.');
@@ -93,6 +80,27 @@ export class Pitch extends AbstractInferenceModel {
         }
 
         return { binIndex, confidence };
+    }
+
+    private static getNormalizedFrameOf(frame: Float32Array): Float32Array {
+        let sum = 0;
+        for (const sample of frame) {
+            sum += sample;
+        }
+        const mean = sum / frame.length;
+        let sumOfSquares = 0;
+        for (const sample of frame) {
+            const centered = sample - mean;
+            sumOfSquares += centered * centered;
+        }
+        const standardDeviation = Math.sqrt(sumOfSquares / frame.length);
+        const divisor = Math.max(standardDeviation, Pitch.MIN_STANDARD_DEVIATION);
+        const normalized = new Float32Array(frame.length);
+        for (let index = 0; index < frame.length; index += 1) {
+            normalized[index] = ((frame[index] as number) - mean) / divisor;
+        }
+
+        return normalized;
     }
 
     private async loadConfig(): Promise<PitchConfig> {

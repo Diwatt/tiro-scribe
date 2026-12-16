@@ -15,9 +15,10 @@ import { createTestOrm } from '../helpers/mikroOrm';
 const qualityOf = (encounterId: string, overrides: Partial<EncounterAcousticQuality> = {}): EncounterAcousticQuality =>
     new EncounterAcousticQuality({
         encounterId,
-        snrDb: 21,
+        signalToNoiseDb: 21,
         speechLevelDbfs: -19,
         noiseFloorDbfs: -40,
+        voiceActivityIntervals: [[0, 1_000], [2_000, 3_000]],
         deviceModel: 'Pixel 10a',
         dspVersion: 'prosody-dsp@2.0.0',
         ...overrides,
@@ -47,9 +48,10 @@ describe('EncounterAcousticQualityRepository', () => {
         await repository.save(qualityOf(encounterId));
 
         const stored = await repository.findByEncounter(encounterId);
-        expect(stored?.getSnrDb()).toBeCloseTo(21, 6);
+        expect(stored?.getSignalToNoiseDb()).toBeCloseTo(21, 6);
         expect(stored?.getSpeechLevelDbfs()).toBeCloseTo(-19, 6);
         expect(stored?.getNoiseFloorDbfs()).toBeCloseTo(-40, 6);
+        expect(stored?.getVoiceActivityIntervals()).toEqual([[0, 1_000], [2_000, 3_000]]);
         expect(stored?.getDeviceModel()).toBe('Pixel 10a');
         expect(stored?.getDspVersion()).toBe('prosody-dsp@2.0.0');
     });
@@ -57,11 +59,12 @@ describe('EncounterAcousticQualityRepository', () => {
     it('updates the row in place on a replay instead of stacking a second one', async () => {
         await repository.save(qualityOf(encounterId));
         const first = await repository.findByEncounter(encounterId);
-        await repository.save(qualityOf(encounterId, { snrDb: 28, deviceModel: 'iPad14,5' }));
+        await repository.save(qualityOf(encounterId, { signalToNoiseDb: 28, voiceActivityIntervals: [[0, 2_000]], deviceModel: 'iPad14,5' }));
 
         const stored = await repository.findByEncounter(encounterId);
         expect(stored?.getUuid()).toBe(first?.getUuid());
-        expect(stored?.getSnrDb()).toBeCloseTo(28, 6);
+        expect(stored?.getSignalToNoiseDb()).toBeCloseTo(28, 6);
+        expect(stored?.getVoiceActivityIntervals()).toEqual([[0, 2_000]]);
         expect(stored?.getDeviceModel()).toBe('iPad14,5');
     });
 

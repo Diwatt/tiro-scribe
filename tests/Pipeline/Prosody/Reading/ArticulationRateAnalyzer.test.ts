@@ -1,48 +1,49 @@
 /**
- * ArticulationRateAnalyzer tests: the rate of a retained patient act sums the
- * persisted acoustic nuclei of its turns over the vad phonation, ignores acts
- * with a legacy row carrying no nucleus count, keeps short acts out of the
- * rejection and rejects longer out-of-bounds acts.
+ * ArticulationRateAnalyzer tests: the rate of a retained patient merged turn
+ * sums the persisted syllable counts of its turns over the trace voiced time
+ * inside the merged turn, ignores merged turns with a legacy row carrying no
+ * syllable count or without a trace, keeps short merged turns out of the
+ * rejection and rejects longer out-of-bounds merged turns.
  */
 
-import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
 import {
     ArticulationRateAnalyzer,
     ProsodyMeasurePolicy,
     RejectedMeasureKind,
-    SpeechAct,
+    MergedTurn,
+    VoiceActivityTrace,
+    VoicedInterval,
 } from '@/Pipeline';
 
 const turnOf = (id: string, startTime = 0, endTime = 1_000): SpeechTurn =>
     new SpeechTurn(id, startTime, endTime, 'texte', 'patient', 0.9, 'fr', 1, 0);
 
-const rowOf = (turnId: string, nbSyllableNuclei: number | null): TurnProsodyMetrics =>
-    new TurnProsodyMetrics({ encounterId: 'encounter-1', turnId, nbSyllableNuclei });
+const rowOf = (turnId: string, nbSyllables: number | null): TurnProsodyMetrics =>
+    new TurnProsodyMetrics({ encounterId: 'encounter-1', turnId, nbSyllables });
 
-const phraseOf = (startMs: number, endMs: number): SpokenPhrase =>
-    SpokenPhrase.create('encounter-1', startMs, endMs, 'silero-vad@5');
+const traceOf = (...intervals: readonly [number, number][]): VoiceActivityTrace =>
+    new VoiceActivityTrace(intervals.map(([startMs, endMs]) => new VoicedInterval(startMs, endMs)));
 
-const actOf = (
+const mergedTurnOf = (
     turns: readonly SpeechTurn[],
-    phrases: readonly SpokenPhrase[],
     speakerLabel = 'patient',
     isRetained = true,
     startTime = 0,
     endTime = 2_000,
-): SpeechAct => new SpeechAct(speakerLabel, startTime, endTime, turns, isRetained, phrases);
+): MergedTurn => new MergedTurn(speakerLabel, startTime, endTime, turns, isRetained);
 
 describe('ArticulationRateAnalyzer', () => {
     const analyzer = (): ArticulationRateAnalyzer =>
         new ArticulationRateAnalyzer(ProsodyMeasurePolicy.default());
 
-    it('sums the turn nuclei over the vad phonation of the act', () => {
+    it('sums the turn syllables over the trace voiced time of the merged turn', () => {
         const turns = [turnOf('turn-1'), turnOf('turn-2')];
-        const act = actOf(turns, [phraseOf(0, 1_000), phraseOf(2_000, 2_500)]);
+        const mergedTurn = mergedTurnOf(turns, 'patient', true, 0, 2_500);
         const rows = [rowOf('turn-1', 3), rowOf('turn-2', 5)];
 
-        const selection = analyzer().analyze([act], rows);
+        const selection = analyzer().analyze([mergedTurn], rows, traceOf([0, 1_000], [2_000, 2_500]));
 
         expect(selection.rejected).toEqual([]);
         expect(selection.samples).toHaveLength(1);
@@ -51,30 +52,30 @@ describe('ArticulationRateAnalyzer', () => {
         expect(selection.samples[0]?.getSyllablesPerSecond()).toBeCloseTo(8 / 1.5, 6);
     });
 
-    it('ignores an act carrying a legacy turn without any nucleus count', () => {
+    it('ignores a merged turn carrying a legacy turn without any syllable count', () => {
         const turns = [turnOf('turn-1'), turnOf('turn-2')];
-        const act = actOf(turns, [phraseOf(0, 1_500)]);
+        const mergedTurn = mergedTurnOf(turns);
         const rows = [rowOf('turn-1', 4), rowOf('turn-2', null)];
 
-        const selection = analyzer().analyze([act], rows);
+        const selection = analyzer().analyze([mergedTurn], rows, traceOf([0, 1_500]));
 
         expect(selection.samples).toEqual([]);
         expect(selection.rejected).toEqual([]);
     });
 
-    it('ignores an act whose turn carries no persisted row', () => {
-        const act = actOf([turnOf('turn-1'), turnOf('turn-missing')], [phraseOf(0, 1_500)]);
-        const selection = analyzer().analyze([act], [rowOf('turn-1', 4)]);
+    it('ignores a merged turn whose turn carries no persisted row', () => {
+        const mergedTurn = mergedTurnOf([turnOf('turn-1'), turnOf('turn-missing')]);
+        const selection = analyzer().analyze([mergedTurn], [rowOf('turn-1', 4)], traceOf([0, 1_500]));
 
         expect(selection.samples).toEqual([]);
         expect(selection.rejected).toEqual([]);
     });
 
-    it('rejects an out-of-bounds act measured over at least 500 ms of phonation', () => {
-        const act = actOf([turnOf('turn-1', 60_000, 61_000)], [phraseOf(60_000, 61_000)], 'patient', true, 60_000, 61_000);
+    it('rejects an out-of-bounds merged turn measured over at least 500 ms of phonation', () => {
+        const mergedTurn = mergedTurnOf([turnOf('turn-1', 60_000, 61_000)], 'patient', true, 60_000, 61_000);
         const rows = [rowOf('turn-1', 10)];
 
-        const selection = analyzer().analyze([act], rows);
+        const selection = analyzer().analyze([mergedTurn], rows, traceOf([60_000, 61_000]));
 
         expect(selection.samples).toEqual([]);
         expect(selection.rejected).toEqual([
@@ -87,29 +88,37 @@ describe('ArticulationRateAnalyzer', () => {
         ]);
     });
 
-    it('never rejects a short act below the 500 ms phonation floor', () => {
-        const act = actOf([turnOf('turn-short')], [phraseOf(0, 400)]);
+    it('never rejects a short merged turn below the 500 ms phonation floor', () => {
+        const mergedTurn = mergedTurnOf([turnOf('turn-short')]);
         const rows = [rowOf('turn-short', 8)];
 
-        const selection = analyzer().analyze([act], rows);
+        const selection = analyzer().analyze([mergedTurn], rows, traceOf([0, 400]));
 
         expect(selection.rejected).toEqual([]);
         expect(selection.samples).toHaveLength(1);
         expect(selection.samples[0]?.getSyllablesPerSecond()).toBeCloseTo(20, 6);
     });
 
-    it('skips non-patient, non-retained, unphonated and zero-nucleus acts', () => {
+    it('skips non-patient, non-retained, unphonated and zero-syllable merged turns', () => {
         const turns = [turnOf('turn-1')];
         const rows = [rowOf('turn-1', 4)];
-        const acts = [
-            actOf(turns, [phraseOf(0, 1_000)], 'therapist'),
-            actOf(turns, [phraseOf(0, 1_000)], 'patient', false),
-            actOf(turns, []),
-            actOf([turnOf('turn-zero')], [phraseOf(0, 1_000)]),
+        const mergedTurns = [
+            mergedTurnOf(turns, 'therapist'),
+            mergedTurnOf(turns, 'patient', false),
+            mergedTurnOf(turns, 'patient', true, 2_000, 3_000),
+            mergedTurnOf([turnOf('turn-zero')]),
         ];
         rows.push(rowOf('turn-zero', 0));
 
-        const selection = analyzer().analyze(acts, rows);
+        const selection = analyzer().analyze(mergedTurns, rows, traceOf([0, 1_000]));
+
+        expect(selection.samples).toEqual([]);
+        expect(selection.rejected).toEqual([]);
+    });
+
+    it('keeps every merged turn absent on an empty voice activity trace', () => {
+        const mergedTurn = mergedTurnOf([turnOf('turn-1')]);
+        const selection = analyzer().analyze([mergedTurn], [rowOf('turn-1', 4)], traceOf());
 
         expect(selection.samples).toEqual([]);
         expect(selection.rejected).toEqual([]);

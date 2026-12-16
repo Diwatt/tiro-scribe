@@ -1,6 +1,6 @@
 /**
  * PitchTurnSelector tests: the physiological bounds reject first, then the
- * session median rejects the octave-error turns outside [median / 2, median * 2]
+ * encounter median rejects the octave-error turns outside [median / 2, median * 2]
  * and the retained turns are the ones the aggregates and the pitch curve read.
  */
 

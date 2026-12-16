@@ -11,7 +11,7 @@ import { ProsodyTrack } from './Value/ProsodyTrack';
 /**
  * ProsodyTrackBuilder - the three curves: pitch and intensity per minute,
  * articulation per five minutes. Pitch reads surviving pitch turns and
- * articulation surviving acts; a gap repeats the last value, the scales frame
+ * articulation surviving merged turns; a gap repeats the last value, the scales frame
  * the values with the policy padding.
  */
 export class ProsodyTrackBuilder {
@@ -30,32 +30,10 @@ export class ProsodyTrackBuilder {
         );
     }
 
-    private fillGaps(values: readonly (number | null)[]): number[] {
-        let carried: number | null = null;
-        for (const value of values) {
-            if (value !== null) {
-                carried = value;
-                break;
-            }
-        }
-        if (carried == null) {
-            return [];
-        }
-        const filled: number[] = [];
-        for (const value of values) {
-            if (value !== null) {
-                carried = value;
-            }
-            filled.push(carried);
-        }
-
-        return filled;
-    }
-
     private getArticulationTrackOf(durationMs: number, samples: readonly ArticulationSample[]): ProsodyTrack {
         const nbBins = this.getNbBinsOf(durationMs, this.policy.articulationBinMs);
         const buckets = this.getSampleBucketsOf(samples, this.policy.articulationBinMs, nbBins);
-        const values = this.fillGaps(
+        const values = ProsodyTrack.fillGaps(
             Array.from({ length: nbBins }, (_, index) => {
                 const bucket = buckets.get(index) ?? [];
                 if (bucket.length === 0) {
@@ -70,16 +48,13 @@ export class ProsodyTrackBuilder {
                 return totalSyllables / (totalPhonationMs / 1000);
             }),
         );
-
-        return new ProsodyTrack(
+        const scale = MeasureScale.fromArticulationValues(
             values,
-            0,
-            ProsodyTrackBuilder.getArticulationScaleMaxOf(
-                values,
-                this.policy.articulationPadding,
-                this.policy.minArticulationScaleMax,
-            ),
+            this.policy.articulationPadding,
+            this.policy.minArticulationScaleMax,
         );
+
+        return new ProsodyTrack(values, scale.min, scale.max);
     }
 
     private getBucketsOf(turns: readonly ProsodyTurn[], binMs: number, nbBins: number): Map<number, ProsodyTurn[]> {
@@ -95,10 +70,10 @@ export class ProsodyTrackBuilder {
     }
 
     private getIntensityTrackOf(durationMs: number, prosodyTurns: readonly ProsodyTurn[]): ProsodyTrack {
-        const measuredTurns = prosodyTurns.filter((turn) => turn.row.getNbFrames() > 0);
+        const measuredTurns = prosodyTurns.filter((turn) => turn.isMeasured());
         const nbBins = this.getNbBinsOf(durationMs, this.policy.pitchBinMs);
         const buckets = this.getBucketsOf(measuredTurns, this.policy.pitchBinMs, nbBins);
-        const values = this.fillGaps(
+        const values = ProsodyTrack.fillGaps(
             Array.from({ length: nbBins }, (_, index) => {
                 const bucket = buckets.get(index) ?? [];
                 if (bucket.length === 0) {
@@ -108,7 +83,7 @@ export class ProsodyTrackBuilder {
                 return Statistics.getAverageOf(bucket.map((turn) => turn.row.getAverageIntensityDbfs()));
             }),
         );
-        const scale = ProsodyTrackBuilder.getIntensityScaleOf(values, this.policy.trackPadding);
+        const scale = MeasureScale.fromIntensityValues(values, this.policy.trackPadding);
 
         return new ProsodyTrack(values, scale.min, scale.max);
     }
@@ -120,7 +95,7 @@ export class ProsodyTrackBuilder {
     private getPitchTrackOf(durationMs: number, pitchTurns: readonly ProsodyTurn[]): ProsodyTrack {
         const nbBins = this.getNbBinsOf(durationMs, this.policy.pitchBinMs);
         const buckets = this.getBucketsOf(pitchTurns, this.policy.pitchBinMs, nbBins);
-        const values = this.fillGaps(
+        const values = ProsodyTrack.fillGaps(
             Array.from({ length: nbBins }, (_, index) => {
                 const bucket = buckets.get(index) ?? [];
                 if (bucket.length === 0) {
@@ -130,7 +105,7 @@ export class ProsodyTrackBuilder {
                 return Statistics.getMedianOf(bucket.map((turn) => turn.row.getMedianPitchHz()));
             }),
         );
-        const scale = ProsodyTrackBuilder.getPitchScaleOf(values, this.policy.trackPadding);
+        const scale = MeasureScale.fromPitchValues(values, this.policy.trackPadding);
 
         return new ProsodyTrack(values, scale.min, scale.max);
     }
@@ -151,40 +126,7 @@ export class ProsodyTrackBuilder {
         return buckets;
     }
 
-    private static getArticulationScaleMaxOf(
-        values: readonly number[],
-        articulationPadding: number,
-        minArticulationScaleMax: number,
-    ): number {
-        if (values.length === 0) {
-            return minArticulationScaleMax;
-        }
-        const padded = Math.ceil(Math.max(...values) + articulationPadding);
 
-        return Math.max(minArticulationScaleMax, padded);
-    }
-
-    private static getIntensityScaleOf(values: readonly number[], trackPadding: number): MeasureScale {
-        if (values.length === 0) {
-            return new MeasureScale(0, 1);
-        }
-
-        return new MeasureScale(
-            Math.floor(Math.min(...values) - trackPadding),
-            Math.ceil(Math.max(...values) + trackPadding),
-        );
-    }
-
-    private static getPitchScaleOf(values: readonly number[], trackPadding: number): MeasureScale {
-        if (values.length === 0) {
-            return new MeasureScale(0, 1);
-        }
-
-        return new MeasureScale(
-            Math.max(0, Math.floor(Math.min(...values) - trackPadding)),
-            Math.ceil(Math.max(...values) + trackPadding),
-        );
-    }
 }
 
 Container.register(ProsodyTrackBuilder, () => new ProsodyTrackBuilder(Container.get(ProsodyMeasurePolicy)));
