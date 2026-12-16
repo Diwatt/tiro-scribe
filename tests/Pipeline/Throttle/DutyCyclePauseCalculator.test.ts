@@ -11,8 +11,8 @@ describe('DutyCyclePauseCalculator', () => {
     ): DeviceState =>
         new DeviceState(thermalStatus, headroom, isThermalHeadroomMeasured, false, false, isPowerSaverActive, 1.0, null);
 
-    it('pauses gentle for the full duration of the last job', () => {
-        expect(dutyCyclePause.getPauseAfter(Pace.Gentle, 20000, stateOf(ThermalStatus.Nominal, null, false))).toBe(20000);
+    it('pauses gentle for half the duration of the last job', () => {
+        expect(dutyCyclePause.getPauseAfter(Pace.Gentle, 20000, stateOf(ThermalStatus.Nominal, null, false))).toBe(10000);
     });
 
     it('pauses normal for a tenth of the last job on a warm measured headroom', () => {
@@ -25,7 +25,7 @@ describe('DutyCyclePauseCalculator', () => {
 
     it('an unknown device state owes the full pause, never the cold zero', () => {
         expect(dutyCyclePause.getPauseAfter(Pace.Normal, 20000, null)).toBe(2000);
-        expect(dutyCyclePause.getPauseAfter(Pace.Gentle, 20000, null)).toBe(20000);
+        expect(dutyCyclePause.getPauseAfter(Pace.Gentle, 20000, null)).toBe(10000);
         expect(dutyCyclePause.getFullPauseAfter(Pace.Normal, 20000)).toBe(2000);
         expect(dutyCyclePause.getFullPauseAfter(Pace.Gentle, 60000)).toBe(DutyCyclePauseCalculator.MAX_PAUSE_MS);
         expect(dutyCyclePause.getFullPauseAfter(Pace.Full, 20000)).toBe(0);

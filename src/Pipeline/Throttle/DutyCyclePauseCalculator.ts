@@ -6,8 +6,7 @@ import { Pace } from './Value/Pace';
 
 /**
  * DutyCyclePauseCalculator - the duty-cycle arithmetic: the pause after a job is that
- * job's duration times the pace factor (Gentle 1.0 means half of the time
- * active), capped at MAX_PAUSE_MS. Full and Paused never pause. A Normal pace
+ * job's duration times the pace factor (Gentle 0.5), capped at MAX_PAUSE_MS. Full and Paused never pause. A Normal pace
  * on a cold device pauses for nothing - the duty cycle exists to bound the
  * self-heating, and a Nominal device without strain has nothing to bound.
  * The cold test follows the strain monitor's release threshold, and the
@@ -16,9 +15,9 @@ import { Pace } from './Value/Pace';
  * the pause falls back to the full one of the pace.
  */
 export class DutyCyclePauseCalculator {
-    public static readonly GENTLE_FACTOR = 1.0;
+    public static readonly GENTLE_FACTOR = 0.5;
     public static readonly NORMAL_FACTOR = 0.1;
-    public static readonly MAX_PAUSE_MS = 30000;
+    public static readonly MAX_PAUSE_MS = 15000;
 
     public getPauseAfter(pace: Pace, lastJobDurationMs: number, state: DeviceState | null): number {
         if (pace === Pace.Normal && state !== null && DutyCyclePauseCalculator.isCold(state)) {

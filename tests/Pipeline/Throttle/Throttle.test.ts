@@ -140,7 +140,7 @@ const throttleWith = (
 
 describe('Throttle', () => {
     describe('the duty-cycle pause', () => {
-        it('a Gentle 20 s job waits 20 s before the next request (the required manual-clock test)', async () => {
+        it('a Gentle 20 s job waits 10 s before the next request (the required manual-clock test)', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(gentleState());
             const throttle = new Throttle(
@@ -160,10 +160,10 @@ describe('Throttle', () => {
 
             AdmissionAssertion.assertWaiting(answer);
             expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.CooldownPause);
-            expect(pendingDurations(clock)).toEqual([20000]);
+            expect(pendingDurations(clock)).toEqual([10000]);
         });
 
-        it('the pause is capped at 30 s', async () => {
+        it('the pause is capped at 15 s', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(gentleState());
             const throttle = new Throttle(
@@ -467,19 +467,16 @@ describe('Throttle', () => {
             expect(pendingDurations(clock)).toEqual([12000]);
             clock.advance(12000);
 
-            // still strained: 18 s, 27 s, 41 s, then the 60 s cap
+            // still strained: 18 s, then the 20 s cap
             await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
             expect(pendingDurations(clock)).toEqual([18000]);
             clock.advance(18000);
             await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
-            expect(pendingDurations(clock)).toEqual([27000]);
-            clock.advance(27000);
+            expect(pendingDurations(clock)).toEqual([20000]);
+            clock.advance(20000);
             await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
-            expect(pendingDurations(clock)).toEqual([40500]);
-            clock.advance(40500);
-            await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
-            expect(pendingDurations(clock)).toEqual([60000]);
-            clock.advance(60000);
+            expect(pendingDurations(clock)).toEqual([20000]);
+            clock.advance(20000);
 
             // the device cooled: the grant lands, the shrink applies once
             signals.setState(nominalState());
@@ -490,9 +487,9 @@ describe('Throttle', () => {
             signals.setState(new DeviceState(ThermalStatus.Severe, null, false, false, false, false, 1.0, roomyMemory()));
             await throttle.askToRun(noModelRequirements(), ExecutionMode.Now);
 
-            // round(60000 × 0.75): the cooled answer shrank the probe, and the
+            // round(20000 × 0.5): the cooled answer shrank the probe, and the
             // grant consumed the flag (no double shrink)
-            expect(pendingDurations(clock)).toEqual([45000]);
+            expect(pendingDurations(clock)).toEqual([10000]);
         });
 
         it('counts a wait that is not thermal as a cooled one', async () => {
@@ -514,7 +511,7 @@ describe('Throttle', () => {
             clock.advance(8000);
 
             // the thermal reason lifted but a battery hold waits instead: the
-            // tension is gone, the shrink applies (8 s × 0.75 floors at 8 s)
+            // tension is gone, the shrink applies (8 s × 0.5 floors at 8 s)
             signals.setState(
                 new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 0.05, roomyMemory()),
             );
@@ -529,7 +526,7 @@ describe('Throttle', () => {
             expect(pendingDurations(clock)).toEqual([8000]);
         });
 
-        it('the native thermal event wakes a 40.5 s probe early and the job leaves at once', async () => {
+        it('the native thermal event wakes a 20 s probe early and the job leaves at once', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(severeState());
             const logger = makeLogger();
@@ -542,17 +539,15 @@ describe('Throttle', () => {
                 new CoolingDelayEstimator(),
             );
 
-            // climb the probe: 8 -> 12 -> 18 -> 27 -> 40.5 s on a still-strained device
+            // climb the probe: 8 -> 12 -> 18 -> 20 s (cap) on a still-strained device
             await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
             clock.advance(8000);
             await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
             clock.advance(12000);
             await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
             clock.advance(18000);
-            await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            clock.advance(27000);
             const probeWait = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
-            expect(pendingDurations(clock)).toEqual([40500]);
+            expect(pendingDurations(clock)).toEqual([20000]);
 
             // the native level event lands 12 s in: the wait resolves at once,
             // the listener unsubscribes, and the next request leaves with no
@@ -568,9 +563,9 @@ describe('Throttle', () => {
                 '[Throttle] cooling probe',
                 expect.objectContaining({
                     wokenBy: CoolingWakeSource.ThermalEvent,
-                    sleptDelayMs: 40500,
+                    sleptDelayMs: 20000,
                     isStillStrained: false,
-                    nextDelayMs: 30375,
+                    nextDelayMs: 10000,
                 }),
             );
         });
@@ -589,12 +584,12 @@ describe('Throttle', () => {
             const cooling = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
             AdmissionAssertion.assertWaiting(cooling);
 
-            // the event lands 5 s in - the 20 s duty deadline is still running
+            // the event lands 5 s in - the 10 s duty deadline is still running
             clock.advance(5000);
             signals.emitThermalDrop(ThermalStatus.Nominal);
             await AdmissionAssertion.assertWaiting(cooling).plan.until;
 
-            // back to nominal the job is admissible, but the remaining 15 s
+            // back to nominal the job is admissible, but the remaining 5 s
             // of the pause survive the early wake
             signals.setState(nominalState());
             const pause = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
@@ -603,7 +598,7 @@ describe('Throttle', () => {
 
             // the deadline runs to its end - the orphaned 8 s probe timer of
             // the early wake is a no-op, like the charger wait's guard delay
-            clock.advance(15000);
+            clock.advance(5000);
             const admissible = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
             AdmissionAssertion.assertGranted(admissible);
         });
@@ -830,12 +825,12 @@ describe('Throttle', () => {
     });
 
     describe('the state machine', () => {
-        it('charges no second cooldown when a cooling wait already covered the deadline (45 s of cooling over a 30 s pause)', async () => {
+        it('charges no second cooldown when a cooling wait already covered the deadline (38 s of cooling over a 15 s pause)', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(gentleState());
             const throttle = throttleWith(clock, signals);
 
-            // a 30 s Gentle job owed a 30 s pause: the deadline sits 30 s ahead
+            // a 30 s Gentle job owes the capped 15 s pause: the deadline sits 15 s ahead
             await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
             clock.advance(30000);
             await throttle.reportFinishedJob(StepKey.Vad, new JobResult(30000, true));
@@ -989,7 +984,7 @@ describe('Throttle', () => {
             const signals = new FakeDeviceStateReader(gentleState());
             const throttle = throttleWith(clock, signals);
 
-            // a 30 s Gentle job owes a 30 s pause
+            // a 30 s Gentle job owes the capped 15 s pause
             await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
             await throttle.reportFinishedJob(StepKey.Vad, new JobResult(30000, true));
 
@@ -1000,11 +995,11 @@ describe('Throttle', () => {
             expect(pendingDurations(clock)).toEqual([8000]);
             clock.advance(8000);
 
-            // the thermal gate lifts: the 22 s the probe did not cover are still owed
+            // the thermal gate lifts: the 7 s the probe did not cover are still owed
             signals.setState(gentleState());
             const pause = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
             expect(AdmissionAssertion.assertWaiting(pause).plan.reason).toBe(WaitReason.CooldownPause);
-            expect(pendingDurations(clock)).toEqual([22000]);
+            expect(pendingDurations(clock)).toEqual([7000]);
         });
 
         it('the pass end keeps the pause deadline: a job arriving right after still pays it', async () => {
@@ -1021,7 +1016,7 @@ describe('Throttle', () => {
 
             const answer = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
             expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.CooldownPause);
-            expect(pendingDurations(clock)).toEqual([18000]);
+            expect(pendingDurations(clock)).toEqual([8000]);
         });
 
         it('an unreadable post-job device state falls back to the full pause and never leaves the job in flight', async () => {

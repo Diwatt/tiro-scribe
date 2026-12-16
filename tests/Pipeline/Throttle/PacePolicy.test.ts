@@ -74,12 +74,8 @@ describe('PacePolicy', () => {
             expect(choice).toMatchObject({ resumeWhen: ResumeCondition.DeviceCooled });
         });
 
-        it('waits on moderate thermal (cooling)', () => {
-            const choice = policyWith(false).determinePace(stateOf(ThermalStatus.Moderate, null, false, false, false, null), ExecutionMode.Background);
-
-            expect(choice.verdict).toBe(Verdict.Waiting);
-            expect(choice).toMatchObject({ verdict: Verdict.Waiting, reason: WaitReason.ThermalModerateOrWorse });
-            expect(choice).toMatchObject({ resumeWhen: ResumeCondition.DeviceCooled });
+        it('runs gentle on moderate thermal when idle', () => {
+            expect(policyWith(false).determinePace(stateOf(ThermalStatus.Moderate, null, false, false, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
         });
 
         it('runs gentle on light thermal', () => {
@@ -100,12 +96,8 @@ describe('PacePolicy', () => {
             expect(policyWith(false).determinePace(stateOf(ThermalStatus.Light, null, false, true, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
         });
 
-        it('waits on moderate thermal even when charging (cooling)', () => {
-            const choice = policyWith(false).determinePace(stateOf(ThermalStatus.Moderate, null, false, true, false, null), ExecutionMode.Background);
-
-            expect(choice.verdict).toBe(Verdict.Waiting);
-            expect(choice).toMatchObject({ verdict: Verdict.Waiting, reason: WaitReason.ThermalModerateOrWorse });
-            expect(choice).toMatchObject({ resumeWhen: ResumeCondition.DeviceCooled });
+        it('never reaches Full on a moderate thermal even when charging: runs gentle', () => {
+            expect(policyWith(false).determinePace(stateOf(ThermalStatus.Moderate, null, false, true, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
         });
 
         it('does not reach Full when charging on a nominal thermal past the headroom threshold', () => {
@@ -146,12 +138,11 @@ describe('PacePolicy', () => {
             expect(choice).toEqual(new GrantedPace(Pace.Gentle));
         });
 
-        it('keeps a thermal wait and its own resume condition on a 45 % battery', () => {
+        it('grants gentle on a moderate thermal at 45 % battery, never a charger hold', () => {
             const choice = policyWith(false).determinePace(stateOf(ThermalStatus.Moderate, null, false, false, false, 0.45), ExecutionMode.Background);
 
-            expect(choice.verdict).toBe(Verdict.Waiting);
-            expect(choice).toMatchObject({ verdict: Verdict.Waiting, reason: WaitReason.ThermalModerateOrWorse });
-            expect(choice).toMatchObject({ resumeWhen: ResumeCondition.DeviceCooled });
+            expect(choice.verdict).toBe(Verdict.Granted);
+            expect(choice).toEqual(new GrantedPace(Pace.Gentle));
         });
 
         it('keeps a power-saver wait and its own resume condition on a 45 % battery', () => {
@@ -230,6 +221,14 @@ describe('PacePolicy', () => {
             expect(policyWith(true).determinePace(stateOf(ThermalStatus.Nominal, null, true, false, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
         });
 
+        it('waits on moderate thermal during a recording even when the setting is enabled (cooling)', () => {
+            const choice = policyWith(true).determinePace(stateOf(ThermalStatus.Moderate, null, true, false, false, null), ExecutionMode.Background);
+
+            expect(choice.verdict).toBe(Verdict.Waiting);
+            expect(choice).toMatchObject({ verdict: Verdict.Waiting, reason: WaitReason.ThermalLightOrWorse });
+            expect(choice).toMatchObject({ resumeWhen: ResumeCondition.DeviceCooled });
+        });
+
         it('waits on light thermal even when the setting is enabled (cooling)', () => {
             const choice = policyWith(true).determinePace(stateOf(ThermalStatus.Light, null, true, false, false, null), ExecutionMode.Background);
 
@@ -305,12 +304,8 @@ describe('PacePolicy', () => {
             expect(choice).toMatchObject({ resumeWhen: ResumeCondition.ChargerConnected });
         });
 
-        it('a Moderate duty snapshot waits with its thermal reason (cooling)', () => {
-            const choice = policyWith(true).determinePace(stateOf(ThermalStatus.Moderate, null, false, false, false, null), ExecutionMode.Background);
-
-            expect(choice.verdict).toBe(Verdict.Waiting);
-            expect(choice).toMatchObject({ verdict: Verdict.Waiting, reason: WaitReason.ThermalModerateOrWorse });
-            expect(choice).toMatchObject({ resumeWhen: ResumeCondition.DeviceCooled });
+        it('a Moderate duty snapshot runs gentle instead of waiting', () => {
+            expect(policyWith(true).determinePace(stateOf(ThermalStatus.Moderate, null, false, false, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
         });
 
         it('a power-saver strain on a 30 % battery grants Gentle, never a charger hold', () => {
@@ -336,7 +331,7 @@ describe('PacePolicy', () => {
 
     describe('pause delegation', () => {
         it('delegates the duty-cycle pause to DutyCyclePauseCalculator', () => {
-            expect(policyWith(false).getPauseAfter(Pace.Gentle, 20000, nominalState())).toBe(20000);
+            expect(policyWith(false).getPauseAfter(Pace.Gentle, 20000, nominalState())).toBe(10000);
         });
     });
 });

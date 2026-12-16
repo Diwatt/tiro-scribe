@@ -18,9 +18,9 @@ export class CoolingDelayEstimator {
      * is the probe. */
     public static readonly INITIAL_DELAY_MS = 8000;
     public static readonly MIN_DELAY_MS = 8000;
-    public static readonly MAX_DELAY_MS = 60000;
+    public static readonly MAX_DELAY_MS = 20000;
     public static readonly GROWTH_FACTOR = 1.5;
-    public static readonly SHRINK_FACTOR = 0.75;
+    public static readonly SHRINK_FACTOR = 0.5;
 
     private delayMs = CoolingDelayEstimator.INITIAL_DELAY_MS;
 

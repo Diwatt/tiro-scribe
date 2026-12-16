@@ -4,15 +4,15 @@ import type { DeviceState } from '../DeviceState/Value/DeviceState';
 import { ThermalStatus } from '../DeviceState/Value/ThermalStatus';
 import { DeviceStrainMonitor } from './DeviceStrainMonitor';
 import { DutyCyclePauseCalculator } from './DutyCyclePauseCalculator';
+import { GrantedPace } from './Value/GrantedPace';
 import { RefusedReason, WaitReason } from './Value/JobAdmission';
 import { Pace } from './Value/Pace';
-import { GrantedPace } from './Value/GrantedPace';
 import type { PaceDecision } from './Value/PaceDecision';
+import { PaceSettings } from './Value/PaceSettings';
 import { RefusedPace } from './Value/RefusedPace';
+import { ResumeCondition } from './Value/ResumeCondition';
 import { Verdict } from './Value/Verdict';
 import { WaitingPace } from './Value/WaitingPace';
-import { PaceSettings } from './Value/PaceSettings';
-import { ResumeCondition } from './Value/ResumeCondition';
 
 /**
  * PacePolicy - the decision table from the phone state to a pace (docs/plan-pipeline-live-differe.md § 4).
@@ -125,11 +125,11 @@ export class PacePolicy {
         if (state.thermalStatus === ThermalStatus.Nominal) {
             return this.strainMonitor.applyTo(state, Pace.Normal);
         }
-        if (state.thermalStatus === ThermalStatus.Light) {
+        if (state.thermalStatus === ThermalStatus.Light || state.thermalStatus === ThermalStatus.Moderate) {
             return this.strainMonitor.applyTo(state, Pace.Gentle);
         }
 
-        return new WaitingPace(WaitReason.ThermalModerateOrWorse, ResumeCondition.DeviceCooled);
+        return new WaitingPace(WaitReason.ThermalSevereOrWorse, ResumeCondition.DeviceCooled);
     }
 
     /** On battery: the band between the low and the downgrade level caps the
