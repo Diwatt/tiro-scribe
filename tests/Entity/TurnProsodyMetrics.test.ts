@@ -18,7 +18,7 @@ describe('TurnProsodyMetrics (entity)', () => {
         expect(metrics.getAverageIntensityDbfs()).toBe(0);
         expect(metrics.getIntensityDispersionDb()).toBe(0);
         expect(metrics.getSpeakingRateWordsPerMinute()).toBe(0);
-        expect(metrics.getNbSyllableNuclei()).toBeNull();
+        expect(metrics.getNbSyllables()).toBeNull();
         expect(metrics.getPitchHistogram()).toBeNull();
         expect(metrics.getModelName()).toBe('');
         expect(metrics.getModelVersion()).toBe('');
@@ -40,7 +40,7 @@ describe('TurnProsodyMetrics (entity)', () => {
             averageIntensityDbfs: -26.3,
             intensityDispersionDb: 2.2,
             speakingRateWordsPerMinute: 144,
-            nbSyllableNuclei: 17,
+            nbSyllables: 17,
             modelName: 'crepe-tiny',
             modelVersion: '1.0.0',
             dspVersion: 'prosody-dsp@1.0.0',
@@ -60,7 +60,7 @@ describe('TurnProsodyMetrics (entity)', () => {
         expect(metrics.getAverageIntensityDbfs()).toBe(-26.3);
         expect(metrics.getIntensityDispersionDb()).toBe(2.2);
         expect(metrics.getSpeakingRateWordsPerMinute()).toBe(144);
-        expect(metrics.getNbSyllableNuclei()).toBe(17);
+        expect(metrics.getNbSyllables()).toBe(17);
         expect(metrics.getModelName()).toBe('crepe-tiny');
         expect(metrics.getModelVersion()).toBe('1.0.0');
         expect(metrics.getDspVersion()).toBe('prosody-dsp@1.0.0');
@@ -82,7 +82,7 @@ describe('TurnProsodyMetrics (entity)', () => {
             averageIntensityDbfs: -26.3,
             intensityDispersionDb: 2.2,
             speakingRateWordsPerMinute: 144,
-            nbSyllableNuclei: 21,
+            nbSyllables: 21,
             modelName: 'crepe-tiny',
             modelVersion: '1.0.0',
             dspVersion: 'prosody-dsp@1.0.0',
@@ -96,6 +96,6 @@ describe('TurnProsodyMetrics (entity)', () => {
         expect(metrics.getMedianPitchHz()).toBe(185);
         expect(metrics.getAverageIntensityDbfs()).toBe(-26.3);
         expect(metrics.getSpeakingRateWordsPerMinute()).toBe(144);
-        expect(metrics.getNbSyllableNuclei()).toBe(21);
+        expect(metrics.getNbSyllables()).toBe(21);
     });
 });

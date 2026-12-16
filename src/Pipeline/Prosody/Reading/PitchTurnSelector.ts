@@ -8,7 +8,7 @@ import type { ProsodyTurn } from './Value/ProsodyTurn';
 /**
  * PitchTurnSelector - the two pitch filters of the encounter: first the
  * physiological [50, 450] Hz bounds, then the octave-error rejection around the
- * session median. A turn leaving either bound is a RejectedMeasure; the other
+ * encounter median. A turn leaving either bound is a RejectedMeasure; the other
  * turns form the median and the voiced-frame weighted variability.
  */
 export class PitchTurnSelector {

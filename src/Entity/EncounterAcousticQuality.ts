@@ -1,9 +1,3 @@
-/**
- * EncounterAcousticQuality - the session acoustic guard measured by the
- * prosody step before the audio is shredded: speech-over-noise ratio, levels
- * and device model. One row per encounter; a replay updates it in place.
- */
-
 import { defineEntity, p } from '@mikro-orm/core';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -14,6 +8,11 @@ import { Encounter } from './Encounter';
 
 dayjs.extend(utc);
 
+/**
+ * EncounterAcousticQuality - the session acoustic guard measured by the
+ * prosody step before the audio is shredded: speech-over-noise ratio, levels
+ * and device model. One row per encounter; a replay updates it in place.
+ */
 const EncounterAcousticQualitySchema = defineEntity({
     name: 'EncounterAcousticQuality',
     tableName: 'encounter_acoustic_qualities',
@@ -27,9 +26,11 @@ const EncounterAcousticQualitySchema = defineEntity({
         createdAt: p.type(DayjsType).onCreate(() => dayjs.utc()),
         encounterId: p.oneToOne(Encounter).mapToPk().deleteRule('cascade'),
         /** Median speech frame level minus the p20 silence floor, in dB. */
-        snrDb: p.type('double').$type<number>().nullable(),
+        signalToNoiseDb: p.type('double').$type<number>().nullable(),
         speechLevelDbfs: p.type('double').$type<number>().nullable(),
         noiseFloorDbfs: p.type('double').$type<number>().nullable(),
+        /** The compact voiced activity runs [startMs, endMs] on the Silero 32 ms grid; null on legacy rows. */
+        voiceActivityIntervals: p.json<number[][]>().nullable(),
         /** Stable device model id (modelId or modelName): comparability key, never a user name. */
         deviceModel: p.string().length(64).default(''),
         /** The DSP version that measured the session quality. */
@@ -49,9 +50,10 @@ export class EncounterAcousticQuality extends EncounterAcousticQualitySchema.cla
 
     /** Overwrites the session quality in place, keeping the row identity. */
     public applyQuality(source: EncounterAcousticQuality): void {
-        this.snrDb = source.snrDb;
+        this.signalToNoiseDb = source.signalToNoiseDb;
         this.speechLevelDbfs = source.speechLevelDbfs;
         this.noiseFloorDbfs = source.noiseFloorDbfs;
+        this.voiceActivityIntervals = source.voiceActivityIntervals;
         this.deviceModel = source.deviceModel;
         this.dspVersion = source.dspVersion;
     }
@@ -72,12 +74,16 @@ export class EncounterAcousticQuality extends EncounterAcousticQualitySchema.cla
         return this.noiseFloorDbfs ?? null;
     }
 
-    public getSnrDb(): number | null {
-        return this.snrDb ?? null;
+    public getSignalToNoiseDb(): number | null {
+        return this.signalToNoiseDb ?? null;
     }
 
     public getSpeechLevelDbfs(): number | null {
         return this.speechLevelDbfs ?? null;
+    }
+
+    public getVoiceActivityIntervals(): number[][] | null {
+        return this.voiceActivityIntervals ?? null;
     }
 
     public getUuid(): string {
@@ -89,9 +95,10 @@ export class EncounterAcousticQuality extends EncounterAcousticQualitySchema.cla
             uuid: uuidv4(),
             createdAt: dayjs.utc(),
             encounterId: '',
-            snrDb: null,
+            signalToNoiseDb: null,
             speechLevelDbfs: null,
             noiseFloorDbfs: null,
+            voiceActivityIntervals: null,
             deviceModel: '',
             dspVersion: '',
             updatedAt: dayjs.utc(),

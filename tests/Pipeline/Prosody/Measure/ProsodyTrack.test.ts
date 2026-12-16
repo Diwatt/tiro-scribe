@@ -1,6 +1,6 @@
 /**
  * ProsodyTrack tests: the curve median stays a real number on an empty track,
- * and a band spans the whole curve only when both of its edges follow the
+ * and a band covers the whole curve only when both of its edges follow the
  * values.
  */
 
@@ -30,5 +30,11 @@ describe('ProsodyTrack', () => {
         expect(banded.bandLows).toEqual([5, 5]);
         expect(banded.bandHighs).toEqual([25, 25]);
         expect(banded.hasBand()).toBe(true);
+    });
+
+    it('fills gaps with the last measured value and drops a leading gap before any value', () => {
+        expect(ProsodyTrack.fillGaps([null, 10, null, 20])).toEqual([10, 10, 10, 20]);
+        expect(ProsodyTrack.fillGaps([null, null])).toEqual([]);
+        expect(ProsodyTrack.fillGaps([])).toEqual([]);
     });
 });

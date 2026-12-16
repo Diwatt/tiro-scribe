@@ -144,7 +144,7 @@ const makeProsodyRow = (
         medianPitchHz: number;
         averageIntensityDbfs: number;
         speakingRateWordsPerMinute: number;
-        nbSyllableNuclei?: number | null;
+        nbSyllables?: number | null;
     },
 ): TurnProsodyMetrics =>
     new TurnProsodyMetrics({
@@ -161,7 +161,7 @@ const makeProsodyRow = (
         averageIntensityDbfs: values.averageIntensityDbfs,
         intensityDispersionDb: 2.5,
         speakingRateWordsPerMinute: values.speakingRateWordsPerMinute,
-        nbSyllableNuclei: values.nbSyllableNuclei ?? null,
+        nbSyllables: values.nbSyllables ?? null,
         modelName: 'crepe-tiny',
         modelVersion: '1.0.0',
         dspVersion: 'prosody-dsp@1.0.0',
@@ -340,7 +340,7 @@ describe(EncounterExport, () => {
                     medianPitchHz: 180,
                     averageIntensityDbfs: -26,
                     speakingRateWordsPerMinute: 120,
-                    nbSyllableNuclei: 18,
+                    nbSyllables: 18,
                 }),
                 makeProsodyRow('t2', 'patient', {
                     nbFrames: 30,
@@ -348,7 +348,7 @@ describe(EncounterExport, () => {
                     medianPitchHz: 220,
                     averageIntensityDbfs: -24,
                     speakingRateWordsPerMinute: 140,
-                    nbSyllableNuclei: 22,
+                    nbSyllables: 22,
                 }),
                 makeProsodyRow('t3', 'therapist', {
                     nbFrames: 0,
@@ -361,7 +361,7 @@ describe(EncounterExport, () => {
         }, {
             'encounter-1': new EncounterAcousticQuality({
                 encounterId: 'encounter-1',
-                snrDb: 18.5,
+                signalToNoiseDb: 18.5,
                 speechLevelDbfs: -24,
                 noiseFloorDbfs: -42.5,
                 deviceModel: 'Pixel 10a',
@@ -377,7 +377,7 @@ describe(EncounterExport, () => {
             modelVersion: '1.0.0',
             dspVersion: 'prosody-dsp@1.0.0',
             quality: {
-                snrDb: 18.5,
+                signalToNoiseDb: 18.5,
                 speechLevelDbfs: -24,
                 noiseFloorDbfs: -42.5,
                 deviceModel: 'Pixel 10a',
@@ -412,7 +412,7 @@ describe(EncounterExport, () => {
                     averageIntensityDbfs: -26,
                     intensityDispersionDb: 2.5,
                     speakingRateWordsPerMinute: 120,
-                    nbSyllableNuclei: 18,
+                    nbSyllables: 18,
                 },
                 expect.objectContaining({ turnId: 't2', medianPitchHz: 220 }),
                 expect.objectContaining({ turnId: 't3', nbFrames: 0, medianPitchHz: 0 }),
@@ -432,7 +432,7 @@ describe(EncounterExport, () => {
             modelVersion: null,
             dspVersion: null,
             quality: {
-                snrDb: null,
+                signalToNoiseDb: null,
                 speechLevelDbfs: null,
                 noiseFloorDbfs: null,
                 deviceModel: null,
