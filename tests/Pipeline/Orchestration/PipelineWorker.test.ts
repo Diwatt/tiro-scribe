@@ -586,7 +586,7 @@ describe('PipelineWorker', () => {
         const jobMs = 20000;
         const clock = new ManualClock();
         // each segment transcription lasts exactly what the test advances: a
-        // 20 s job in Gentle owes its full duration back as a pause
+        // 20 s job in Gentle owes half its duration back as a pause
         engineRef.current.onSegmentTranscribed = () => {
             clock.advance(jobMs);
         };
@@ -615,9 +615,9 @@ describe('PipelineWorker', () => {
         expect(nbJobs).toBe(3);
         expect(throttle.nbFinishedReportsPerStep.get(StepKey.Asr)).toBe(3);
         expect(await persistedTurns()).toHaveLength(3);
-        // every segment in Gentle owes its full duration back: two pauses were
+        // every segment in Gentle owes half its duration back: two pauses were
         // served between the segments, the third stays pending for the next pass
-        expect([first, second].map((sleep) => sleep.durationMs)).toEqual([jobMs, jobMs]);
+        expect([first, second].map((sleep) => sleep.durationMs)).toEqual([jobMs / 2, jobMs / 2]);
         expect(clock.getPendingSleeps()).toEqual([]);
     });
 
