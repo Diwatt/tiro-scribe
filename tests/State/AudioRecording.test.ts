@@ -25,9 +25,22 @@ const recorderMock = {
     cleanup: jest.fn(),
 };
 
-const buildState = (): AudioRecording => new AudioRecording(recorderMock as unknown as EncounterRecorder, mockLogger);
+const builtStates: AudioRecording[] = [];
+
+const buildState = (): AudioRecording => {
+    const state = new AudioRecording(recorderMock as unknown as EncounterRecorder, mockLogger);
+    builtStates.push(state);
+
+    return state;
+};
 
 describe('AudioRecording', () => {
+    afterEach(() => {
+        for (const state of builtStates) {
+            state.cleanup();
+        }
+        builtStates.length = 0;
+    });
     describe('isSessionOpen$', () => {
         it('is closed on a fresh state', () => {
             const state = buildState();
