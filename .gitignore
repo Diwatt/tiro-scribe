@@ -159,3 +159,7 @@ modules/secure-recorder/build/
 expo-main/
 .agents/
 .githooks/
+.rnstorybook/
+nohup.out
+repomix-output.xml
+/LICENCE
