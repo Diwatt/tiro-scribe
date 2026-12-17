@@ -7,19 +7,10 @@
  * flag is the runtime gate the compute budget waits on.
  */
 export class DeviceMemoryStatus {
-    private constructor(
+    public constructor(
         public readonly availableBytes: number,
         public readonly totalBytes: number,
         public readonly isLowRamDevice: boolean,
         public readonly isUnderMemoryPressure: boolean,
     ) {}
-
-    public static create(
-        availableBytes: number,
-        totalBytes: number,
-        isLowRamDevice: boolean,
-        isUnderMemoryPressure: boolean,
-    ): DeviceMemoryStatus {
-        return new DeviceMemoryStatus(availableBytes, totalBytes, isLowRamDevice, isUnderMemoryPressure);
-    }
 }
