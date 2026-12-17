@@ -24,7 +24,7 @@ describe('SqlCipherConnection', () => {
 
         const database = await SqlCipherConnection.open('tiro-scribe.sqlite', RAM_KEY);
 
-        expect(openDatabaseAsync).toHaveBeenCalledWith('tiro-scribe.sqlite');
+        expect(openDatabaseAsync).toHaveBeenCalledWith('tiro-scribe.sqlite', { useNewConnection: true });
         expect(execAsync).toHaveBeenNthCalledWith(1, `PRAGMA key = "x'${RAM_KEY}'"`);
         expect(getFirstAsync).toHaveBeenNthCalledWith(1, 'PRAGMA schema_version');
         expect(getFirstAsync).toHaveBeenNthCalledWith(2, 'PRAGMA cipher_version');
