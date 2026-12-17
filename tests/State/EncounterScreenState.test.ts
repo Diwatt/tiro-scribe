@@ -7,7 +7,7 @@ jest.mock('@/Core/Container', () => ({
 
 import { AppLogger } from '@/Core/AppLogger';
 import { EncounterProcessingStatusKind } from '@/Pipeline';
-import type { PipelineLifecycle } from '@/Pipeline';
+import type { EncounterProsodyComparator, EncounterProsodyReport, PipelineLifecycle } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterScreenState } from '@/State/EncounterScreenState';
@@ -34,6 +34,10 @@ const queueItemRepositoryMock = {
     findByEncounter: jest.fn(),
     findByEncounterAndStep: jest.fn(),
     persist: jest.fn(),
+};
+
+const prosodyComparatorMock = {
+    compare: jest.fn(async (): Promise<EncounterProsodyReport | null> => null),
 };
 
 let processingFinishedListener: ((nbJobs: number) => void) | null = null;
@@ -74,6 +78,7 @@ const buildState = (): EncounterScreenState =>
         encounterRepositoryMock as unknown as EncounterRepository,
         queueItemRepositoryMock as unknown as QueueItemRepository,
         pipelineLifecycleMock(),
+        prosodyComparatorMock as unknown as EncounterProsodyComparator,
     );
 
 describe('EncounterScreenState', () => {
@@ -119,6 +124,39 @@ describe('EncounterScreenState', () => {
 
             expect(encounterRepositoryMock.findEncounterSummary).toHaveBeenCalledWith(ENCOUNTER_UUID);
             expect(state.snapshot$.get().summary).toBe(summary);
+        });
+
+        it('exposes the prosody report of the encounter', async () => {
+            const encounter = makeEncounter();
+            encounterRepositoryMock.findOne.mockResolvedValue(encounter);
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            const report = { measures: [] } as unknown as EncounterProsodyReport;
+            prosodyComparatorMock.compare.mockResolvedValueOnce(report);
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            expect(prosodyComparatorMock.compare).toHaveBeenCalledWith(encounter);
+            expect(state.snapshot$.get().prosody).toBe(report);
+        });
+
+        it('keeps the fiche readable when the prosody cannot be read', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            prosodyComparatorMock.compare.mockRejectedValueOnce(new Error('no prosody rows'));
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            const snapshot = state.snapshot$.get();
+            expect(snapshot.prosody).toBeNull();
+            expect(snapshot.error).toBeNull();
+            expect(mockLogger.warn).toHaveBeenCalledWith('[EncounterScreenState] prosody unreadable', {
+                uuid: ENCOUNTER_UUID,
+                message: 'no prosody rows',
+            });
         });
 
         it('exposes the encounter rank its patient reached', async () => {

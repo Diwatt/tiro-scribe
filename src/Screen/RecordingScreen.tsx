@@ -7,8 +7,8 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { useAudioRecording } from '@/State';
-import { AutoStartDecision } from './Encounter/AutoStartDecision';
-import { RecordingStage } from './Encounter/RecordingStage';
+import { AutoStartDecision } from './Encounter/Recording/AutoStartDecision';
+import { RecordingStage } from './Encounter/Recording/RecordingStage';
 
 export const RecordingScreen = observer((): React.JSX.Element => {
     const { locale } = useLocalization();

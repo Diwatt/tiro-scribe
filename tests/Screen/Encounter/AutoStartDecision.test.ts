@@ -1,4 +1,4 @@
-import { AutoStartDecision } from '@/Screen/Encounter/AutoStartDecision';
+import { AutoStartDecision } from '@/Screen/Encounter/Recording/AutoStartDecision';
 
 describe(AutoStartDecision, () => {
     it('starts on the first idle pass and never again once the session stopped', () => {

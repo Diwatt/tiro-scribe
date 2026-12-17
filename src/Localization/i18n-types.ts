@@ -963,12 +963,6 @@ type RootTranslation = {
         summaryGenerate: string;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: RequiredParams<'count'>;
-        /** 1 measure out of habit */
-        outOfHabitOne: string;
-        /** {count} measures out of habit */
-        outOfHabitMany: RequiredParams<'count'>;
-        /** including {count} over several encounters */
-        persistent: RequiredParams<'count'>;
         /** Timing cues: response delay, silences over 2 s, overlaps, and pace when it leaves the encounter range. */
         timingNote: string;
         /** transcribed on device · audio destroyed */
@@ -989,140 +983,242 @@ type RootTranslation = {
         paceFast: RequiredParams<'rate'>;
         /** slow pace · {rate} words/min */
         paceSlow: RequiredParams<'rate'>;
-        /** Compared with their habit */
-        habitSection: string;
-        /** Comparable encounter */
-        comparable: string;
-        /** Habit being built · {current}/{total} */
-        building: RequiredParams<'current' | 'total'>;
-        /** {minutes} min of subject speech */
-        spoken: RequiredParams<'minutes'>;
-        /** low background noise */
-        lowNoise: string;
-        /** range over {count} encounters */
-        rangeOver: RequiredParams<'count'>;
-        /** Simultaneous shifts */
-        jointTitle: string;
-        /** {count} measures shift together over {encounters} encounters. */
-        jointSummary: RequiredParams<'count' | 'encounters'>;
-        /** No measures shift together. */
-        jointNone: string;
-        /** Available from {required} comparable encounters, {missing} to go. */
-        jointUnavailable: RequiredParams<'required' | 'missing'>;
-        /** Grouped by timing only, without clinical reading. */
-        jointFootnote: string;
-        /** rising */
-        rising: string;
-        /** falling */
-        falling: string;
-        /** Pitch */
-        groupPitch: string;
-        /** Rhythm */
-        groupRhythm: string;
-        /** Exchange */
-        groupExchange: string;
-        /** Intensity */
-        groupIntensity: string;
-        /** Median pitch */
-        medianPitch: string;
-        /** Pitch variability */
-        pitchVariability: string;
-        /** Pace */
-        pace: string;
-        /** Pauses > 2 s */
-        longPauses: string;
-        /** Response delay */
-        responseDelayName: string;
-        /** Talk time */
-        talkTime: string;
-        /** Turn length */
-        turnLength: string;
-        /** Overlaps */
-        overlaps: string;
-        /** Intensity variability */
-        intensityVariability: string;
+    };
+    voiceTab: {
+        /** 1 voice change */
+        bannerOne: string;
+        /** {count} voice changes */
+        bannerMany: RequiredParams<'count'>;
+        /** Compared with their usual encounters */
+        headlineContext: string;
+        /** and 1 other change */
+        headlineMoreOne: string;
+        /** and {count} other changes */
+        headlineMoreMany: RequiredParams<'count'>;
+        /** Everything else looks as usual. */
+        restUsual: string;
+        /** What changes */
+        changesSection: string;
+        /** As usual */
+        usualSection: string;
+        /** this encounter */
+        sinceOne: string;
+        /** {count} encounters */
+        sinceMany: RequiredParams<'count'>;
+        /** Usually {usual} {unit}, today {value} {unit} */
+        figureLabel: RequiredParams<'unit' | 'usual' | 'value'>;
+        /** {level} gap, on a slight, clear, strong scale */
+        levelLabel: RequiredParams<'level'>;
+        /** slight */
+        levelSlight: string;
+        /** clear */
+        levelClear: string;
+        /** strong */
+        levelStrong: string;
+        /** Figures: their usual value → today. The gap is judged against their own variation over their last {count} well-recorded encounters. Voice landmarks, not an interpretation. */
+        footnote: RequiredParams<'count'>;
+        /** Pitch of the voice */
+        aspectPitch: string;
+        /** Speech rate */
+        aspectPace: string;
+        /** Pauses */
+        aspectPauses: string;
+        /** Voice volume */
+        aspectVolume: string;
+        /** Rhythm of the exchanges */
+        aspectExchange: string;
+        /** The voice analysis is not available yet. */
+        unavailableTitle: string;
+        /** It shows once the encounter is processed on the device. */
+        unavailableBody: string;
+        /** Their voice matches their usual encounters. */
+        stableTitle: string;
+        /** Their usual voice is still being learned. */
+        buildingTitle: string;
+        /** {missing} more encounters before telling what changes. */
+        buildingBody: RequiredParams<'missing'>;
+        /** {current} of {total} encounters */
+        buildingProgress: RequiredParams<'current' | 'total'>;
+        /** This encounter is not compared. */
+        notComparableTitle: string;
+        /** Comparing it could suggest a change that is not one. It does not join their habit. */
+        notComparableBody: string;
+        /** Not enough speech from the subject */
+        issueNotEnoughSpeech: string;
+        /** Too much background noise */
+        issueNoisyRoom: string;
+        /** A different device than usual */
+        issueOtherDevice: string;
+        /** Voice */
+        detailBack: string;
+        /** Today {value} {unit}, usually around {usual} {unit}. */
+        detailToday: RequiredParams<'unit' | 'usual' | 'value'>;
+        /** Their last encounters */
+        recentTitle: string;
+        /** {count} of the last {total} encounters out of their habit */
+        recentLabel: RequiredParams<'count' | 'total'>;
+        /** Out of their habit in this encounter. */
+        recentSinceOne: string;
+        /** Out of their habit for {count} encounters. */
+        recentSinceMany: RequiredParams<'count'>;
+        /** What is counted */
+        definitionTitle: string;
+        /** Technical details */
+        technicalTitle: string;
+        /** Today’s measure */
+        technicalValue: string;
+        /** Their habit */
+        technicalHabit: string;
+        /** Gap to the median */
+        technicalGap: string;
+        /** {amount} × their typical variation */
+        technicalGapValue: RequiredParams<'amount'>;
+        /** Reference encounters */
+        technicalReference: string;
+        /** Subject speech */
+        technicalSpoken: string;
+        /** Excluded turns */
+        technicalExcluded: string;
+        /** {minutes} min */
+        minutes: RequiredParams<'minutes'>;
+        /** {low} – {high} {unit} */
+        range: RequiredParams<'high' | 'low' | 'unit'>;
+        /** A voice landmark, not a diagnosis. */
+        disclaimer: string;
         /** Hz */
         unitHertz: string;
         /** semitones */
         unitSemitones: string;
-        /** words/min */
-        unitWordsPerMinute: string;
-        /** pauses */
-        unitPauses: string;
-        /** s */
-        unitSeconds: string;
+        /** syll./s */
+        unitSyllablesPerSecond: string;
+        /** /min */
+        unitPerMinute: string;
         /** % */
         unitPercent: string;
-        /** s avg. */
-        unitAverageSeconds: string;
-        /** times */
-        unitTimes: string;
+        /** s */
+        unitSeconds: string;
         /** dB */
         unitDecibels: string;
-        /** usual {low}–{high} */
-        usual: RequiredParams<'low' | 'high'>;
-        /** habit from {required} encounters */
-        habitFrom: RequiredParams<'required'>;
-        /** +{amount} {unit} above */
-        excessAbove: RequiredParams<'amount' | 'unit'>;
-        /** −{amount} {unit} below */
-        excessBelow: RequiredParams<'amount' | 'unit'>;
-        /** above for {count} encounters */
-        trendAbove: RequiredParams<'count'>;
-        /** below for {count} encounters */
-        trendBelow: RequiredParams<'count'>;
-        /** steadily rising for {count} encounters */
-        trendRising: RequiredParams<'count'>;
-        /** steadily falling for {count} encounters */
-        trendFalling: RequiredParams<'count'>;
-        /** {count} of the last {total} encounters out of range */
-        recentLabel: RequiredParams<'count' | 'total'>;
-        /** Discarded measures */
-        rejectedTitle: string;
-        /** Outside the limits of human speech: likely measurement errors, removed from the calculation. */
-        rejectedBody: string;
-        /** Pitch at {hertz} Hz for {seconds} s */
-        rejectedPitch: RequiredParams<'hertz' | 'seconds'>;
-        /** Beyond the adult speaking voice: likely octave error. */
-        rejectedPitchWhy: string;
-        /** Pause of {seconds} s at {time} */
-        rejectedPause: RequiredParams<'seconds' | 'time'>;
-        /** Mid-sentence: likely segmentation error. */
-        rejectedPauseWhy: string;
-        /** Pace of {rate} words/min on one slice */
-        rejectedPace: RequiredParams<'rate'>;
-        /** Speech likely attributed to the wrong speaker. */
-        rejectedPaceWhy: string;
-        /** During the encounter */
-        encounterSection: string;
-        /** Voice pitch */
-        pitchTitle: string;
-        /** median {median} Hz */
-        pitchSummary: RequiredParams<'median'>;
-        /** Pace per 5 min */
-        paceTitle: string;
-        /** Dark slices: under {threshold} words/min. */
-        paceFootnote: RequiredParams<'threshold'>;
-        /** Intensity */
-        intensityTitle: string;
+        /** Higher voice */
+        titleMedianPitchUp: string;
+        /** Lower voice */
+        titleMedianPitchDown: string;
+        /** More varied intonation */
+        titlePitchVariabilityUp: string;
+        /** Less varied intonation */
+        titlePitchVariabilityDown: string;
+        /** Wider pitch range */
+        titlePitchRangeUp: string;
+        /** Narrower pitch range */
+        titlePitchRangeDown: string;
+        /** Faster speech */
+        titleArticulationRateUp: string;
+        /** Slower speech */
+        titleArticulationRateDown: string;
+        /** More long pauses */
+        titleLongPausesUp: string;
+        /** Fewer long pauses */
+        titleLongPausesDown: string;
+        /** More silence in their speech */
+        titlePauseRatioUp: string;
+        /** Less silence in their speech */
+        titlePauseRatioDown: string;
+        /** Longer pauses */
+        titleMedianPauseDurationUp: string;
+        /** Shorter pauses */
+        titleMedianPauseDurationDown: string;
+        /** Louder voice */
+        titleRelativeIntensityUp: string;
+        /** Softer voice */
+        titleRelativeIntensityDown: string;
+        /** More variable volume */
+        titleIntensityVariabilityUp: string;
+        /** Steadier volume */
+        titleIntensityVariabilityDown: string;
+        /** Longer response delay */
+        titleResponseDelayUp: string;
+        /** Shorter response delay */
+        titleResponseDelayDown: string;
+        /** Talks more */
+        titleTalkTimeUp: string;
+        /** Talks less */
+        titleTalkTimeDown: string;
+        /** Longer turns */
+        titleTurnLengthUp: string;
+        /** Shorter turns */
+        titleTurnLengthDown: string;
+        /** The usual pitch of their voice while speaking. */
+        definitionMedianPitch: string;
+        /** How much the pitch of their voice varies across their sentences. */
+        definitionPitchVariability: string;
+        /** The span between their lowest and highest notes, extremes left out. */
+        definitionPitchRange: string;
+        /** Their speaking speed, pauses left out. */
+        definitionArticulationRate: string;
+        /** A silence of more than 2 seconds in the middle of their speech, counted per minute of speech. Silences between two speakers do not count. */
+        definitionLongPauses: string;
+        /** The share of silence within their turns. */
+        definitionPauseRatio: string;
+        /** The typical length of their pauses in the middle of their speech. */
+        definitionMedianPauseDuration: string;
+        /** The volume of their voice compared with yours, in the same encounter. */
+        definitionRelativeIntensity: string;
+        /** How much the volume of their voice varies. */
+        definitionIntensityVariability: string;
+        /** The time before answering, once you stop speaking. */
+        definitionResponseDelay: string;
+        /** The share of the encounter the subject is speaking. */
+        definitionTalkTime: string;
+        /** The typical length of one of their turns. */
+        definitionTurnLength: string;
+        /** See this encounter’s figures */
+        measuresShow: string;
+        /** Hide the figures */
+        measuresHide: string;
+        /** Values measured today, not compared with their other encounters. */
+        measuresNote: string;
+        /** Median pitch */
+        nameMedianPitch: string;
+        /** Pitch variation */
+        namePitchVariability: string;
+        /** Pitch range */
+        namePitchRange: string;
+        /** Articulation rate */
+        nameArticulationRate: string;
+        /** Long pauses */
+        nameLongPauses: string;
+        /** Share of silence */
+        namePauseRatio: string;
+        /** Pause length */
+        nameMedianPauseDuration: string;
+        /** Volume compared with yours */
+        nameRelativeIntensity: string;
+        /** Volume variation */
+        nameIntensityVariability: string;
+        /** Response delay */
+        nameResponseDelay: string;
+        /** Talk time */
+        nameTalkTime: string;
+        /** Turn length */
+        nameTurnLength: string;
+        /** Over the encounter */
+        curvesSection: string;
+        /** Pitch, minute by minute */
+        curvePitch: string;
+        /** Articulation rate, per 5 min */
+        curvePace: string;
+        /** Voice volume, minute by minute */
+        curveVolume: string;
+        /** med. {value} {unit} */
+        curveMedian: RequiredParams<'unit' | 'value'>;
         /** relative */
-        intensityUnit: string;
+        curveRelative: string;
+        /** Grey band: their habit. */
+        curveBand: string;
         /** 0 min */
         axisStart: string;
-        /** {minutes} */
+        /** {minutes} min */
         axisMinutes: RequiredParams<'minutes'>;
-        /** Voice quality */
-        voiceQuality: string;
-        /** Jitter, shimmer, harmonics-to-noise · more fragile measures */
-        voiceQualityDetail: string;
-        /** Grey zone: 90 % of their encounters (5th–95th percentile). Soft edges: range still uncertain. */
-        legendBand: string;
-        /** Last 6 encounters, ochre when out of range, dashed when they do not exist yet. */
-        legendRecent: string;
-        /** Size: distance to the range, in range widths. */
-        legendLevel: string;
-        /** Fixed measures, highlighted on statistical criteria only: duration, size, concordance. Measurements, not interpretation. */
-        legendNeutral: string;
     };
 };
 
@@ -2043,12 +2139,6 @@ export type TranslationFunctions = {
         summaryGenerate: () => LocalizedString;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: (arg: { count: unknown }) => LocalizedString;
-        /** 1 measure out of habit */
-        outOfHabitOne: () => LocalizedString;
-        /** {count} measures out of habit */
-        outOfHabitMany: (arg: { count: unknown }) => LocalizedString;
-        /** including {count} over several encounters */
-        persistent: (arg: { count: unknown }) => LocalizedString;
         /** Timing cues: response delay, silences over 2 s, overlaps, and pace when it leaves the encounter range. */
         timingNote: () => LocalizedString;
         /** transcribed on device · audio destroyed */
@@ -2069,140 +2159,242 @@ export type TranslationFunctions = {
         paceFast: (arg: { rate: unknown }) => LocalizedString;
         /** slow pace · {rate} words/min */
         paceSlow: (arg: { rate: unknown }) => LocalizedString;
-        /** Compared with their habit */
-        habitSection: () => LocalizedString;
-        /** Comparable encounter */
-        comparable: () => LocalizedString;
-        /** Habit being built · {current}/{total} */
-        building: (arg: { current: unknown; total: unknown }) => LocalizedString;
-        /** {minutes} min of subject speech */
-        spoken: (arg: { minutes: unknown }) => LocalizedString;
-        /** low background noise */
-        lowNoise: () => LocalizedString;
-        /** range over {count} encounters */
-        rangeOver: (arg: { count: unknown }) => LocalizedString;
-        /** Simultaneous shifts */
-        jointTitle: () => LocalizedString;
-        /** {count} measures shift together over {encounters} encounters. */
-        jointSummary: (arg: { count: unknown; encounters: unknown }) => LocalizedString;
-        /** No measures shift together. */
-        jointNone: () => LocalizedString;
-        /** Available from {required} comparable encounters, {missing} to go. */
-        jointUnavailable: (arg: { required: unknown; missing: unknown }) => LocalizedString;
-        /** Grouped by timing only, without clinical reading. */
-        jointFootnote: () => LocalizedString;
-        /** rising */
-        rising: () => LocalizedString;
-        /** falling */
-        falling: () => LocalizedString;
-        /** Pitch */
-        groupPitch: () => LocalizedString;
-        /** Rhythm */
-        groupRhythm: () => LocalizedString;
-        /** Exchange */
-        groupExchange: () => LocalizedString;
-        /** Intensity */
-        groupIntensity: () => LocalizedString;
-        /** Median pitch */
-        medianPitch: () => LocalizedString;
-        /** Pitch variability */
-        pitchVariability: () => LocalizedString;
-        /** Pace */
-        pace: () => LocalizedString;
-        /** Pauses > 2 s */
-        longPauses: () => LocalizedString;
-        /** Response delay */
-        responseDelayName: () => LocalizedString;
-        /** Talk time */
-        talkTime: () => LocalizedString;
-        /** Turn length */
-        turnLength: () => LocalizedString;
-        /** Overlaps */
-        overlaps: () => LocalizedString;
-        /** Intensity variability */
-        intensityVariability: () => LocalizedString;
+    };
+    voiceTab: {
+        /** 1 voice change */
+        bannerOne: () => LocalizedString;
+        /** {count} voice changes */
+        bannerMany: (arg: { count: unknown }) => LocalizedString;
+        /** Compared with their usual encounters */
+        headlineContext: () => LocalizedString;
+        /** and 1 other change */
+        headlineMoreOne: () => LocalizedString;
+        /** and {count} other changes */
+        headlineMoreMany: (arg: { count: unknown }) => LocalizedString;
+        /** Everything else looks as usual. */
+        restUsual: () => LocalizedString;
+        /** What changes */
+        changesSection: () => LocalizedString;
+        /** As usual */
+        usualSection: () => LocalizedString;
+        /** this encounter */
+        sinceOne: () => LocalizedString;
+        /** {count} encounters */
+        sinceMany: (arg: { count: unknown }) => LocalizedString;
+        /** Usually {usual} {unit}, today {value} {unit} */
+        figureLabel: (arg: { unit: unknown; usual: unknown; value: unknown }) => LocalizedString;
+        /** {level} gap, on a slight, clear, strong scale */
+        levelLabel: (arg: { level: unknown }) => LocalizedString;
+        /** slight */
+        levelSlight: () => LocalizedString;
+        /** clear */
+        levelClear: () => LocalizedString;
+        /** strong */
+        levelStrong: () => LocalizedString;
+        /** Figures: their usual value → today. The gap is judged against their own variation over their last {count} well-recorded encounters. Voice landmarks, not an interpretation. */
+        footnote: (arg: { count: unknown }) => LocalizedString;
+        /** Pitch of the voice */
+        aspectPitch: () => LocalizedString;
+        /** Speech rate */
+        aspectPace: () => LocalizedString;
+        /** Pauses */
+        aspectPauses: () => LocalizedString;
+        /** Voice volume */
+        aspectVolume: () => LocalizedString;
+        /** Rhythm of the exchanges */
+        aspectExchange: () => LocalizedString;
+        /** The voice analysis is not available yet. */
+        unavailableTitle: () => LocalizedString;
+        /** It shows once the encounter is processed on the device. */
+        unavailableBody: () => LocalizedString;
+        /** Their voice matches their usual encounters. */
+        stableTitle: () => LocalizedString;
+        /** Their usual voice is still being learned. */
+        buildingTitle: () => LocalizedString;
+        /** {missing} more encounters before telling what changes. */
+        buildingBody: (arg: { missing: unknown }) => LocalizedString;
+        /** {current} of {total} encounters */
+        buildingProgress: (arg: { current: unknown; total: unknown }) => LocalizedString;
+        /** This encounter is not compared. */
+        notComparableTitle: () => LocalizedString;
+        /** Comparing it could suggest a change that is not one. It does not join their habit. */
+        notComparableBody: () => LocalizedString;
+        /** Not enough speech from the subject */
+        issueNotEnoughSpeech: () => LocalizedString;
+        /** Too much background noise */
+        issueNoisyRoom: () => LocalizedString;
+        /** A different device than usual */
+        issueOtherDevice: () => LocalizedString;
+        /** Voice */
+        detailBack: () => LocalizedString;
+        /** Today {value} {unit}, usually around {usual} {unit}. */
+        detailToday: (arg: { unit: unknown; usual: unknown; value: unknown }) => LocalizedString;
+        /** Their last encounters */
+        recentTitle: () => LocalizedString;
+        /** {count} of the last {total} encounters out of their habit */
+        recentLabel: (arg: { count: unknown; total: unknown }) => LocalizedString;
+        /** Out of their habit in this encounter. */
+        recentSinceOne: () => LocalizedString;
+        /** Out of their habit for {count} encounters. */
+        recentSinceMany: (arg: { count: unknown }) => LocalizedString;
+        /** What is counted */
+        definitionTitle: () => LocalizedString;
+        /** Technical details */
+        technicalTitle: () => LocalizedString;
+        /** Today’s measure */
+        technicalValue: () => LocalizedString;
+        /** Their habit */
+        technicalHabit: () => LocalizedString;
+        /** Gap to the median */
+        technicalGap: () => LocalizedString;
+        /** {amount} × their typical variation */
+        technicalGapValue: (arg: { amount: unknown }) => LocalizedString;
+        /** Reference encounters */
+        technicalReference: () => LocalizedString;
+        /** Subject speech */
+        technicalSpoken: () => LocalizedString;
+        /** Excluded turns */
+        technicalExcluded: () => LocalizedString;
+        /** {minutes} min */
+        minutes: (arg: { minutes: unknown }) => LocalizedString;
+        /** {low} – {high} {unit} */
+        range: (arg: { high: unknown; low: unknown; unit: unknown }) => LocalizedString;
+        /** A voice landmark, not a diagnosis. */
+        disclaimer: () => LocalizedString;
         /** Hz */
         unitHertz: () => LocalizedString;
         /** semitones */
         unitSemitones: () => LocalizedString;
-        /** words/min */
-        unitWordsPerMinute: () => LocalizedString;
-        /** pauses */
-        unitPauses: () => LocalizedString;
-        /** s */
-        unitSeconds: () => LocalizedString;
+        /** syll./s */
+        unitSyllablesPerSecond: () => LocalizedString;
+        /** /min */
+        unitPerMinute: () => LocalizedString;
         /** % */
         unitPercent: () => LocalizedString;
-        /** s avg. */
-        unitAverageSeconds: () => LocalizedString;
-        /** times */
-        unitTimes: () => LocalizedString;
+        /** s */
+        unitSeconds: () => LocalizedString;
         /** dB */
         unitDecibels: () => LocalizedString;
-        /** usual {low}–{high} */
-        usual: (arg: { low: unknown; high: unknown }) => LocalizedString;
-        /** habit from {required} encounters */
-        habitFrom: (arg: { required: unknown }) => LocalizedString;
-        /** +{amount} {unit} above */
-        excessAbove: (arg: { amount: unknown; unit: unknown }) => LocalizedString;
-        /** −{amount} {unit} below */
-        excessBelow: (arg: { amount: unknown; unit: unknown }) => LocalizedString;
-        /** above for {count} encounters */
-        trendAbove: (arg: { count: unknown }) => LocalizedString;
-        /** below for {count} encounters */
-        trendBelow: (arg: { count: unknown }) => LocalizedString;
-        /** steadily rising for {count} encounters */
-        trendRising: (arg: { count: unknown }) => LocalizedString;
-        /** steadily falling for {count} encounters */
-        trendFalling: (arg: { count: unknown }) => LocalizedString;
-        /** {count} of the last {total} encounters out of range */
-        recentLabel: (arg: { count: unknown; total: unknown }) => LocalizedString;
-        /** Discarded measures */
-        rejectedTitle: () => LocalizedString;
-        /** Outside the limits of human speech: likely measurement errors, removed from the calculation. */
-        rejectedBody: () => LocalizedString;
-        /** Pitch at {hertz} Hz for {seconds} s */
-        rejectedPitch: (arg: { hertz: unknown; seconds: unknown }) => LocalizedString;
-        /** Beyond the adult speaking voice: likely octave error. */
-        rejectedPitchWhy: () => LocalizedString;
-        /** Pause of {seconds} s at {time} */
-        rejectedPause: (arg: { seconds: unknown; time: unknown }) => LocalizedString;
-        /** Mid-sentence: likely segmentation error. */
-        rejectedPauseWhy: () => LocalizedString;
-        /** Pace of {rate} words/min on one slice */
-        rejectedPace: (arg: { rate: unknown }) => LocalizedString;
-        /** Speech likely attributed to the wrong speaker. */
-        rejectedPaceWhy: () => LocalizedString;
-        /** During the encounter */
-        encounterSection: () => LocalizedString;
-        /** Voice pitch */
-        pitchTitle: () => LocalizedString;
-        /** median {median} Hz */
-        pitchSummary: (arg: { median: unknown }) => LocalizedString;
-        /** Pace per 5 min */
-        paceTitle: () => LocalizedString;
-        /** Dark slices: under {threshold} words/min. */
-        paceFootnote: (arg: { threshold: unknown }) => LocalizedString;
-        /** Intensity */
-        intensityTitle: () => LocalizedString;
+        /** Higher voice */
+        titleMedianPitchUp: () => LocalizedString;
+        /** Lower voice */
+        titleMedianPitchDown: () => LocalizedString;
+        /** More varied intonation */
+        titlePitchVariabilityUp: () => LocalizedString;
+        /** Less varied intonation */
+        titlePitchVariabilityDown: () => LocalizedString;
+        /** Wider pitch range */
+        titlePitchRangeUp: () => LocalizedString;
+        /** Narrower pitch range */
+        titlePitchRangeDown: () => LocalizedString;
+        /** Faster speech */
+        titleArticulationRateUp: () => LocalizedString;
+        /** Slower speech */
+        titleArticulationRateDown: () => LocalizedString;
+        /** More long pauses */
+        titleLongPausesUp: () => LocalizedString;
+        /** Fewer long pauses */
+        titleLongPausesDown: () => LocalizedString;
+        /** More silence in their speech */
+        titlePauseRatioUp: () => LocalizedString;
+        /** Less silence in their speech */
+        titlePauseRatioDown: () => LocalizedString;
+        /** Longer pauses */
+        titleMedianPauseDurationUp: () => LocalizedString;
+        /** Shorter pauses */
+        titleMedianPauseDurationDown: () => LocalizedString;
+        /** Louder voice */
+        titleRelativeIntensityUp: () => LocalizedString;
+        /** Softer voice */
+        titleRelativeIntensityDown: () => LocalizedString;
+        /** More variable volume */
+        titleIntensityVariabilityUp: () => LocalizedString;
+        /** Steadier volume */
+        titleIntensityVariabilityDown: () => LocalizedString;
+        /** Longer response delay */
+        titleResponseDelayUp: () => LocalizedString;
+        /** Shorter response delay */
+        titleResponseDelayDown: () => LocalizedString;
+        /** Talks more */
+        titleTalkTimeUp: () => LocalizedString;
+        /** Talks less */
+        titleTalkTimeDown: () => LocalizedString;
+        /** Longer turns */
+        titleTurnLengthUp: () => LocalizedString;
+        /** Shorter turns */
+        titleTurnLengthDown: () => LocalizedString;
+        /** The usual pitch of their voice while speaking. */
+        definitionMedianPitch: () => LocalizedString;
+        /** How much the pitch of their voice varies across their sentences. */
+        definitionPitchVariability: () => LocalizedString;
+        /** The span between their lowest and highest notes, extremes left out. */
+        definitionPitchRange: () => LocalizedString;
+        /** Their speaking speed, pauses left out. */
+        definitionArticulationRate: () => LocalizedString;
+        /** A silence of more than 2 seconds in the middle of their speech, counted per minute of speech. Silences between two speakers do not count. */
+        definitionLongPauses: () => LocalizedString;
+        /** The share of silence within their turns. */
+        definitionPauseRatio: () => LocalizedString;
+        /** The typical length of their pauses in the middle of their speech. */
+        definitionMedianPauseDuration: () => LocalizedString;
+        /** The volume of their voice compared with yours, in the same encounter. */
+        definitionRelativeIntensity: () => LocalizedString;
+        /** How much the volume of their voice varies. */
+        definitionIntensityVariability: () => LocalizedString;
+        /** The time before answering, once you stop speaking. */
+        definitionResponseDelay: () => LocalizedString;
+        /** The share of the encounter the subject is speaking. */
+        definitionTalkTime: () => LocalizedString;
+        /** The typical length of one of their turns. */
+        definitionTurnLength: () => LocalizedString;
+        /** See this encounter’s figures */
+        measuresShow: () => LocalizedString;
+        /** Hide the figures */
+        measuresHide: () => LocalizedString;
+        /** Values measured today, not compared with their other encounters. */
+        measuresNote: () => LocalizedString;
+        /** Median pitch */
+        nameMedianPitch: () => LocalizedString;
+        /** Pitch variation */
+        namePitchVariability: () => LocalizedString;
+        /** Pitch range */
+        namePitchRange: () => LocalizedString;
+        /** Articulation rate */
+        nameArticulationRate: () => LocalizedString;
+        /** Long pauses */
+        nameLongPauses: () => LocalizedString;
+        /** Share of silence */
+        namePauseRatio: () => LocalizedString;
+        /** Pause length */
+        nameMedianPauseDuration: () => LocalizedString;
+        /** Volume compared with yours */
+        nameRelativeIntensity: () => LocalizedString;
+        /** Volume variation */
+        nameIntensityVariability: () => LocalizedString;
+        /** Response delay */
+        nameResponseDelay: () => LocalizedString;
+        /** Talk time */
+        nameTalkTime: () => LocalizedString;
+        /** Turn length */
+        nameTurnLength: () => LocalizedString;
+        /** Over the encounter */
+        curvesSection: () => LocalizedString;
+        /** Pitch, minute by minute */
+        curvePitch: () => LocalizedString;
+        /** Articulation rate, per 5 min */
+        curvePace: () => LocalizedString;
+        /** Voice volume, minute by minute */
+        curveVolume: () => LocalizedString;
+        /** med. {value} {unit} */
+        curveMedian: (arg: { unit: unknown; value: unknown }) => LocalizedString;
         /** relative */
-        intensityUnit: () => LocalizedString;
+        curveRelative: () => LocalizedString;
+        /** Grey band: their habit. */
+        curveBand: () => LocalizedString;
         /** 0 min */
         axisStart: () => LocalizedString;
-        /** {minutes} */
+        /** {minutes} min */
         axisMinutes: (arg: { minutes: unknown }) => LocalizedString;
-        /** Voice quality */
-        voiceQuality: () => LocalizedString;
-        /** Jitter, shimmer, harmonics-to-noise · more fragile measures */
-        voiceQualityDetail: () => LocalizedString;
-        /** Grey zone: 90 % of their encounters (5th–95th percentile). Soft edges: range still uncertain. */
-        legendBand: () => LocalizedString;
-        /** Last 6 encounters, ochre when out of range, dashed when they do not exist yet. */
-        legendRecent: () => LocalizedString;
-        /** Size: distance to the range, in range widths. */
-        legendLevel: () => LocalizedString;
-        /** Fixed measures, highlighted on statistical criteria only: duration, size, concordance. Measurements, not interpretation. */
-        legendNeutral: () => LocalizedString;
     };
 };
 

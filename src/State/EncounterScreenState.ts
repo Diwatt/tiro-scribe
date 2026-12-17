@@ -7,14 +7,20 @@ import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { StepKey } from '@/Entity/StepKey';
 import { EncounterNotFoundException } from '@/Exception';
-import { EncounterProcessingStatus, PipelineLifecycle } from '@/Pipeline';
+import type { Encounter } from '@/Entity';
+import {
+    EncounterProcessingStatus,
+    EncounterProsodyComparator,
+    type EncounterProsodyReport,
+    PipelineLifecycle,
+} from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterScreenSnapshot } from './EncounterScreenSnapshot';
 
 /**
  * EncounterScreenState – ViewModel for the encounter fiche: loads the
- * Encounter, its Transcription and the queue state from the local database
+ * Encounter, its Transcription, its prosody report and the queue state from the local database
  * and exposes the domain data to the screen. The wording and the domain-to-
  * screen mapping live in EncounterScreenDisplay, not here.
  */
@@ -29,6 +35,7 @@ export class EncounterScreenState {
         private readonly encounterRepository: EncounterRepository,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly pipelineLifecycle: PipelineLifecycle,
+        private readonly prosodyComparator: EncounterProsodyComparator,
     ) {}
 
     public get isLoading(): boolean {
@@ -93,6 +100,18 @@ export class EncounterScreenState {
         });
     }
 
+    /** A prosody that cannot be read leaves the Voice tab unavailable, never the whole fiche in error. */
+    private async loadProsody(encounter: Encounter): Promise<EncounterProsodyReport | null> {
+        try {
+            return await this.prosodyComparator.compare(encounter);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.warn('[EncounterScreenState] prosody unreadable', { uuid: encounter.getUuid(), message });
+
+            return null;
+        }
+    }
+
     private async refresh(uuid: string, isLoading: boolean): Promise<void> {
         this.snapshot$.isLoading.set(isLoading);
         this.snapshot$.error.set(null);
@@ -110,14 +129,18 @@ export class EncounterScreenState {
             const queueItems = await this.queueItemRepository.findByEncounter(uuid);
             const queueStatus = EncounterProcessingStatus.fromQueueItems(queueItems).kind;
             const rank = await this.encounterRepository.getRankForPatient(encounter);
+            const prosody = await this.loadProsody(encounter);
 
-            this.snapshot$.set(new EncounterScreenSnapshot(encounter, speechTurns, summary, queueStatus, rank));
+            this.snapshot$.set(
+                new EncounterScreenSnapshot(encounter, speechTurns, summary, queueStatus, rank, false, null, prosody),
+            );
             this.logger.debug('[EncounterScreenState] loaded', {
                 uuid,
                 nbSpeechTurns: speechTurns.length,
                 queueStatus,
                 hasSummary: summary !== null,
                 isSummaryComplete: summary?.isComplete ?? false,
+                nbProsodyMeasures: prosody?.measures.length ?? 0,
             });
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
@@ -137,5 +160,6 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),
             Container.get(PipelineLifecycle),
+            Container.get(EncounterProsodyComparator),
         ),
 );

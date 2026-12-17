@@ -1,0 +1,29 @@
+import type { ProsodyMeasureKind } from '@/Pipeline';
+import type { VoiceAspect } from './VoiceAspect';
+import type { VoiceChange } from './VoiceChange';
+import type { VoiceMeasureValue } from './VoiceMeasureValue';
+import type { VoiceSessionCurves } from './VoiceSessionCurves';
+import { VoiceReadingVerdict } from './VoiceReadingVerdict';
+
+/** The encounter against the patient's habit: what changes (strongest first) and what stays usual. */
+export class ComparedVoiceReading {
+    public readonly verdict = VoiceReadingVerdict.Compared;
+
+    public constructor(
+        public readonly changes: readonly VoiceChange[],
+        public readonly usualAspects: readonly VoiceAspect[],
+        public readonly nbHabitEncounters: number,
+        public readonly spokenMinutes: number,
+        public readonly nbExcludedTurns: number,
+        public readonly measures: readonly VoiceMeasureValue[],
+        public readonly curves: VoiceSessionCurves,
+    ) {}
+
+    public findChange(kind: ProsodyMeasureKind): VoiceChange | null {
+        return this.changes.find((change) => change.kind === kind) ?? null;
+    }
+
+    public hasChanges(): boolean {
+        return this.changes.length > 0;
+    }
+}

@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import type React from 'react';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { EncounterSavedScreen } from '@/Screen/Encounter/EncounterSavedScreen';
+import { EncounterSavedScreen } from '@/Screen/Encounter/Recording/EncounterSavedScreen';
 
 export default function EncounterSavedRoute(): React.JSX.Element {
     const { duration, range } = useLocalSearchParams<{ duration?: string; range?: string }>();

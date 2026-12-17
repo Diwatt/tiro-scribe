@@ -3,9 +3,9 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
-import { PatientDisplay } from '@/Screen/Display/PatientDisplay';
-import { PatientStatus } from '@/Screen/Display/PatientStatus';
+import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
+import { PatientDisplay } from '@/Screen/Display/Patient/PatientDisplay';
+import { PatientStatus } from '@/Screen/Display/Patient/PatientStatus';
 
 dayjs.extend(utc);
 

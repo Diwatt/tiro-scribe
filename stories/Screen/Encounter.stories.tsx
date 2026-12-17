@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
 import type React from 'react';
 import { useState } from 'react';
-import { EncounterScreen } from '../../src/Screen/Encounter/EncounterScreen';
-import { EncounterSample } from '../../src/Screen/Encounter/EncounterSample';
-import { RecordingStage } from '../../src/Screen/Encounter/RecordingStage';
-import { EncounterSavedScreen } from '../../src/Screen/Encounter/EncounterSavedScreen';
-import { EncountersHomeScreen } from '../../src/Screen/Encounter/EncountersHomeScreen';
-import { EncounterTab, EncounterSummaryDisplay, type EncounterVoice } from '../../src/Screen/Display';
+import { EncounterScreen } from '../../src/Screen/Encounter/Detail/EncounterScreen';
+import { EncounterSample } from '../../src/Screen/Encounter/Detail/EncounterSample';
+import { RecordingStage } from '../../src/Screen/Encounter/Recording/RecordingStage';
+import { EncounterSavedScreen } from '../../src/Screen/Encounter/Recording/EncounterSavedScreen';
+import { EncountersHomeScreen } from '../../src/Screen/Encounter/Home/EncountersHomeScreen';
+import { ProsodyMeasureKind } from '../../src/Pipeline';
+import { EncounterTab, EncounterSummaryDisplay, type VoiceReading } from '../../src/Screen/Display';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
 const meta: Meta<typeof EncountersHomeScreen> = {
@@ -41,8 +42,9 @@ export const Saved: Story = {
 
 interface ScreenStoryProps {
     initialTab: EncounterTab;
-    voice: EncounterVoice;
+    voice: VoiceReading;
     summary?: EncounterSummaryDisplay | null;
+    initialVoiceKind?: ProsodyMeasureKind | null;
 }
 
 const SUMMARY = new EncounterSummaryDisplay(
@@ -53,8 +55,9 @@ const SUMMARY = new EncounterSummaryDisplay(
 
 const IN_PROGRESS_SUMMARY = new EncounterSummaryDisplay(['The patient has slept badly.'], false, 1);
 
-function ScreenStory({ initialTab, voice, summary = null }: ScreenStoryProps): React.JSX.Element {
+function ScreenStory({ initialTab, voice, summary = null, initialVoiceKind = null }: ScreenStoryProps): React.JSX.Element {
     const [tab, setTab] = useState(initialTab);
+    const [voiceKind, setVoiceKind] = useState<ProsodyMeasureKind | null>(initialVoiceKind);
 
     return (
         <EncounterScreen
@@ -65,6 +68,9 @@ function ScreenStory({ initialTab, voice, summary = null }: ScreenStoryProps): R
             lines={EncounterSample.LINES}
             timeline={EncounterSample.TIMELINE}
             voice={voice}
+            selectedVoiceKind={voiceKind}
+            onSelectVoiceChange={setVoiceKind}
+            onCloseVoiceChange={() => setVoiceKind(null)}
             summary={summary}
             selectedTab={tab}
             onSelectTab={setTab}
@@ -80,8 +86,30 @@ export const ScreenVoice: Story = {
     render: () => <ScreenStory initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE} />,
 };
 
+export const ScreenVoiceDetail: Story = {
+    render: () => (
+        <ScreenStory
+            initialTab={EncounterTab.Voice}
+            voice={EncounterSample.VOICE}
+            initialVoiceKind={ProsodyMeasureKind.MedianPitch}
+        />
+    ),
+};
+
+export const ScreenVoiceStable: Story = {
+    render: () => <ScreenStory initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE_STABLE} />,
+};
+
 export const ScreenVoiceBeforeHabit: Story = {
-    render: () => <ScreenStory initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE_EARLY} />,
+    render: () => <ScreenStory initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE_BUILDING} />,
+};
+
+export const ScreenVoiceNotComparable: Story = {
+    render: () => <ScreenStory initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE_NOT_COMPARABLE} />,
+};
+
+export const ScreenVoiceUnavailable: Story = {
+    render: () => <ScreenStory initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE_UNAVAILABLE} />,
 };
 
 export const ScreenSummary: Story = {

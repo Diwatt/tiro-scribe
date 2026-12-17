@@ -6,9 +6,9 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { StepKey } from '@/Entity/StepKey';
 import { Localization } from '@/Localization';
 import { EncounterProgress } from '@/Pipeline';
-import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
-import { QueueDisplay } from '@/Screen/Display/QueueDisplay';
-import { StageState } from '@/Screen/Display/StageState';
+import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
+import { QueueDisplay } from '@/Screen/Display/Queue/QueueDisplay';
+import { StageState } from '@/Screen/Display/Queue/StageState';
 import { QueuedEncounterProgress } from '@/State/QueuedEncounterProgress';
 
 const localization = new Localization();

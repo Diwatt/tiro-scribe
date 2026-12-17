@@ -1,0 +1,44 @@
+import { Localization } from '@/Localization';
+import { ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
+import { VoiceAspect, VoiceComparabilityIssue, VoiceGapLevel } from '@/Screen/Display';
+import { VoiceWording } from '@/Screen/Encounter/Voice/VoiceWording';
+
+const LL = new Localization().getTranslationFunctions('fr');
+
+describe('VoiceWording', () => {
+    it('words a change after its direction', () => {
+        expect(VoiceWording.getTitle(LL, ProsodyMeasureKind.MedianPitch, ShiftDirection.Up)).toBe('Voix plus aiguë');
+        expect(VoiceWording.getTitle(LL, ProsodyMeasureKind.MedianPitch, ShiftDirection.Down)).toBe('Voix plus grave');
+    });
+
+    it('gives each measure its unit', () => {
+        expect(VoiceWording.getUnit(LL, ProsodyMeasureKind.LongPauses)).toBe('/min');
+        expect(VoiceWording.getUnit(LL, ProsodyMeasureKind.MedianPitch)).toBe('Hz');
+    });
+
+    it('formats a value with the digits of its measure', () => {
+        expect(VoiceWording.formatValue(ProsodyMeasureKind.MedianPitch, 186.4, 'fr')).toBe('186');
+        expect(VoiceWording.formatValue(ProsodyMeasureKind.LongPauses, 1.84, 'fr')).toBe('1,8');
+    });
+
+    it('defines what each measure counts', () => {
+        expect(VoiceWording.getDefinition(LL, ProsodyMeasureKind.ArticulationRate)).toBe(
+            'Sa vitesse de parole, pauses exclues.',
+        );
+    });
+
+    it('names each measure without direction', () => {
+        expect(VoiceWording.getMeasureName(LL, ProsodyMeasureKind.ArticulationRate)).toBe('Débit d’articulation');
+    });
+
+    it('names aspects, levels and comparability issues', () => {
+        expect(VoiceWording.getAspectName(LL, VoiceAspect.Volume)).toBe('Volume de la voix');
+        expect(VoiceWording.getLevelName(LL, VoiceGapLevel.Clear)).toBe('net');
+        expect(VoiceWording.getIssue(LL, VoiceComparabilityIssue.NoisyRoom)).toBe('Trop de bruit de fond');
+    });
+
+    it('says since when a change lasts, one encounter or several', () => {
+        expect(VoiceWording.getSince(LL, 1)).toBe('cette séance');
+        expect(VoiceWording.getSince(LL, 3)).toBe('3 séances');
+    });
+});

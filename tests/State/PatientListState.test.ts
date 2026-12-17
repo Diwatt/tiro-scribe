@@ -11,9 +11,9 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter, Patient } from '@/Entity';
 import { Localization } from '@/Localization';
 import type { EncounterRepository, PatientRepository, QueueItemRepository } from '@/Repository';
-import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
-import { PatientDisplay } from '@/Screen/Display/PatientDisplay';
-import { PatientStatus } from '@/Screen/Display/PatientStatus';
+import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
+import { PatientDisplay } from '@/Screen/Display/Patient/PatientDisplay';
+import { PatientStatus } from '@/Screen/Display/Patient/PatientStatus';
 import { PatientListState } from '@/State/PatientListState';
 
 dayjs.extend(utc);
