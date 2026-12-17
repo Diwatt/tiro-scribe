@@ -158,3 +158,4 @@ modules/secure-recorder/build/
 # @generated expo skills end
 expo-main/
 .agents/
+.githooks/
