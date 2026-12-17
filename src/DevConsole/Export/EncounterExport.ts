@@ -18,7 +18,7 @@ import {
     WitnessReport,
     WitnessSignalKind,
 } from '@/Pipeline';
-import type { EncounterProsodyFacts } from '@/Pipeline';
+import type { EncounterProsodyMeasurement } from '@/Pipeline';
 import { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
@@ -71,7 +71,7 @@ export class EncounterExport {
         const acousticQuality = await this.acousticQualityRepository.findByEncounter(encounterId);
         const transcription = await this.encounterRepository.findTranscription(encounter);
         const speechTurns = transcription?.getSpeechTurns() ?? [];
-        const prosodyFacts = this.readProsodyFacts(encounter, prosodyRows, speechTurns, acousticQuality);
+        const prosodyMeasurement = this.readProsodyMeasurement(encounter, prosodyRows, speechTurns, acousticQuality);
 
         return {
             encounter: {
@@ -97,7 +97,7 @@ export class EncounterExport {
             })),
             collation: collated === null ? null : this.serializeCollation(collated),
             witness: this.buildWitness(collated),
-            prosody: this.buildProsody(prosodyRows, acousticQuality, prosodyFacts),
+            prosody: this.buildProsody(prosodyRows, acousticQuality, prosodyMeasurement),
             summary: await this.buildSummary(encounter),
         };
     }
@@ -180,13 +180,13 @@ export class EncounterExport {
 
     /** The aggregated reading of the encounter, computed on the fly from the
      * persisted rows, turns and trace. A reading failure never breaks the
-     * export: it reads as no facts (empty measures) instead. */
-    private readProsodyFacts(
+     * export: it reads as no measurement (empty measures) instead. */
+    private readProsodyMeasurement(
         encounter: Encounter,
         rows: readonly TurnProsodyMetrics[],
         speechTurns: readonly SpeechTurn[],
         acousticQuality: EncounterAcousticQuality | null,
-    ): EncounterProsodyFacts | null {
+    ): EncounterProsodyMeasurement | null {
         try {
             const trace = VoiceActivityTrace.fromJson(acousticQuality?.getVoiceActivityIntervals() ?? null);
 
@@ -206,7 +206,7 @@ export class EncounterExport {
     private buildProsody(
         rows: readonly TurnProsodyMetrics[],
         acousticQuality: EncounterAcousticQuality | null,
-        facts: EncounterProsodyFacts | null,
+        measurement: EncounterProsodyMeasurement | null,
     ) {
         const firstRow = rows[0] ?? null;
 
@@ -222,13 +222,13 @@ export class EncounterExport {
                 deviceModel: acousticQuality === null ? null : acousticQuality.getDeviceModel(),
                 nbVoiceActivityIntervals: acousticQuality?.getVoiceActivityIntervals()?.length ?? 0,
             },
-            measures: this.buildMeasures(facts),
-            rejectedMeasures: (facts?.rejected ?? []).map((rejected) => ({
+            measures: this.buildMeasures(measurement),
+            rejectedMeasures: (measurement?.rejected ?? []).map((rejected) => ({
                 kind: rejected.kind,
                 value: EncounterExport.finiteOrNull(rejected.value),
                 durationMs: rejected.durationMs,
             })),
-            nbExcludedTurns: facts?.nbExcludedTurns ?? 0,
+            nbExcludedTurns: measurement?.nbExcludedTurns ?? 0,
             bySpeaker: this.groupProsodyBySpeaker(rows),
             turns: rows.map((row) => ({
                 turnId: row.getTurnId(),
@@ -251,10 +251,10 @@ export class EncounterExport {
 
     /** The aggregated encounter measures as the reading computes them (never
      * persisted): absent or non-finite values read as null, never NaN. */
-    private buildMeasures(facts: EncounterProsodyFacts | null) {
+    private buildMeasures(measurement: EncounterProsodyMeasurement | null) {
         const valueOf = (kind: ProsodyMeasureKind): number | null =>
-            EncounterExport.finiteOrNull(facts?.getValueOf(kind) ?? null);
-        const responseDelay = facts?.responseDelay ?? null;
+            EncounterExport.finiteOrNull(measurement?.getValueOf(kind) ?? null);
+        const responseDelay = measurement?.responseDelay ?? null;
 
         return {
             medianPitch: valueOf(ProsodyMeasureKind.MedianPitch),

@@ -5,7 +5,7 @@ import { WordBreaker } from '../../Collation/WordBreaker';
 import { AudioFrameGrid } from '../Value/AudioFrameGrid';
 import { SignalLevelMeasurer } from './SignalLevelMeasurer';
 import { SyllableCounter } from './SyllableCounter';
-import { SyllableFramesBuilder } from './SyllableFramesBuilder';
+import { SyllableFrameSequenceBuilder } from './SyllableFrameSequenceBuilder';
 import { IntensitySummary } from './Value/IntensitySummary';
 import { PitchHistogram } from './Value/PitchHistogram';
 import { PitchSummary } from './Value/PitchSummary';
@@ -21,7 +21,7 @@ import { SpeechTurnProsody } from './Value/SpeechTurnProsody';
 export class SpeechTurnProsodyAnalyzer {
     public constructor(
         private readonly wordBreaker: WordBreaker,
-        private readonly syllableFramesBuilder: SyllableFramesBuilder,
+        private readonly syllableFrameSequenceBuilder: SyllableFrameSequenceBuilder,
         private readonly syllableCounter: SyllableCounter,
         private readonly signalLevelMeasurer: SignalLevelMeasurer,
     ) {}
@@ -31,7 +31,7 @@ export class SpeechTurnProsodyAnalyzer {
         const frameGrid = new AudioFrameGrid(frameSamples, frameSamples);
         const estimates = await this.runPitchOnFrames(samples, pitch, frameGrid);
         const voicedFrames = estimates.map((estimate) => estimate.hz > 0);
-        const syllableFrames = this.syllableFramesBuilder.build(samples, voicedFrames, frameSamples);
+        const syllableFrames = this.syllableFrameSequenceBuilder.build(samples, voicedFrames, frameSamples);
 
         return new SpeechTurnProsody(
             PitchSummary.of(estimates),
@@ -66,7 +66,7 @@ Container.register(
     () =>
         new SpeechTurnProsodyAnalyzer(
             Container.get(WordBreaker),
-            Container.get(SyllableFramesBuilder),
+            Container.get(SyllableFrameSequenceBuilder),
             Container.get(SyllableCounter),
             Container.get(SignalLevelMeasurer),
         ),

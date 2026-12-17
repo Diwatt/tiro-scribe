@@ -14,7 +14,7 @@ import {
     SignalLevelMeasurer,
     SpeechTurnProsodyAnalyzer,
     SyllableCounter,
-    SyllableFramesBuilder,
+    SyllableFrameSequenceBuilder,
     WordBreaker,
 } from '@/Pipeline';
 
@@ -82,7 +82,7 @@ describe('SpeechTurnProsodyAnalyzer', () => {
     const analyzer = (): SpeechTurnProsodyAnalyzer =>
         new SpeechTurnProsodyAnalyzer(
             Container.get(WordBreaker),
-            new SyllableFramesBuilder(new SignalLevelMeasurer()),
+            new SyllableFrameSequenceBuilder(new SignalLevelMeasurer()),
             new SyllableCounter(),
             new SignalLevelMeasurer(),
         );

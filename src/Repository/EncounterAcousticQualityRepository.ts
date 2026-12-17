@@ -19,6 +19,17 @@ export class EncounterAcousticQualityRepository extends AbstractRepository<Encou
         return this.findOne({ encounterId });
     }
 
+    /** The comparable quality rows as encounter uuid -> device model: speech-over-noise
+     * at or above the floor, on a named device. */
+    public async findComparableDeviceModels(minSignalToNoiseDb: number): Promise<Map<string, string>> {
+        const qualities = await this.find({
+            signalToNoiseDb: { $gte: minSignalToNoiseDb },
+            deviceModel: { $ne: '' },
+        });
+
+        return new Map(qualities.map((quality) => [quality.getEncounterId(), quality.getDeviceModel()]));
+    }
+
     /** Persists the encounter's quality row, updating the stored one in place. */
     public async save(quality: EncounterAcousticQuality): Promise<void> {
         const saved = await this.runWrite(async (entityManager) => {

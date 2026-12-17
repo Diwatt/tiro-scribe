@@ -1,9 +1,10 @@
 /**
- * PatientProsodyBaselineLoader tests: the baseline of an encounter takes the ten
+ * PatientHabitHistoryLoader tests: the history of an encounter takes the ten
  * most recent comparable encounters of the SAME patient strictly BEFORE it —
  * the current encounter and every later one are excluded, a reading with
  * another model version, too little speech, too few voiced turns or a different
- * device model is skipped, and the result comes back oldest first.
+ * device model is skipped, and the result comes back oldest first. The
+ * repository mock simulates the SQL filters (patient, date, device, SNR floor).
  */
 
 import dayjs from 'dayjs';
@@ -11,13 +12,12 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
 import {
-    EncounterProsodyFacts,
-    PatientProsodyBaselineLoader,
+    EncounterProsodyMeasurement,
+    PatientHabitHistoryLoader,
     ProsodyMeasureKind,
     ProsodyTrack,
 } from '@/Pipeline';
 import type { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
-import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 
 dayjs.extend(utc);
@@ -43,9 +43,11 @@ const readingOf = (
         nbVoicedPatientTurns?: number;
         dspVersion?: string;
         modelVersion?: string;
+        signalToNoiseDb?: number | null;
+        deviceModel?: string;
     } = {},
-): EncounterProsodyFacts =>
-    new EncounterProsodyFacts(
+): EncounterProsodyMeasurement =>
+    new EncounterProsodyMeasurement(
         new Map([[ProsodyMeasureKind.ArticulationRate, marker]]),
         [],
         overrides.spokenMs ?? 300_000,
@@ -60,11 +62,13 @@ const readingOf = (
         new ProsodyTrack([], 0, 1),
         new ProsodyTrack([], 0, 1),
         600_000,
+        overrides.signalToNoiseDb === undefined ? 20 : overrides.signalToNoiseDb,
+        overrides.deviceModel ?? 'Pixel 10a',
     );
 
 const defaultQualitiesOf = (
     encounters: readonly Encounter[],
-    readings: ReadonlyMap<string, EncounterProsodyFacts>,
+    readings: ReadonlyMap<string, EncounterProsodyMeasurement>,
 ): Map<string, EncounterAcousticQuality> => {
     const uuids = new Set([...encounters.map((encounter) => encounter.getUuid()), ...readings.keys()]);
     const qualities = new Map<string, EncounterAcousticQuality>();
@@ -77,39 +81,71 @@ const defaultQualitiesOf = (
 
 const makeLoader = (
     encounters: readonly Encounter[],
-    readings: ReadonlyMap<string, EncounterProsodyFacts>,
+    readings: ReadonlyMap<string, EncounterProsodyMeasurement>,
     qualities: ReadonlyMap<string, EncounterAcousticQuality> = defaultQualitiesOf(encounters, readings),
 ): {
-    loader: PatientProsodyBaselineLoader;
+    loader: PatientHabitHistoryLoader;
     read: jest.Mock;
-    findByPatient: jest.Mock;
+    findComparableHistory: jest.Mock;
 } => {
-    const read = jest.fn(async (encounter: Encounter) => readings.get(encounter.getUuid()) as EncounterProsodyFacts);
-    const findByPatient = jest.fn(async (): Promise<Encounter[]> =>
-        [...encounters].sort((first, second) => second.getCreatedAt().valueOf() - first.getCreatedAt().valueOf()),
+    const read = jest.fn(async (encounter: Encounter) => readings.get(encounter.getUuid()) as EncounterProsodyMeasurement);
+    const byNewestFirst = [...encounters].sort(
+        (first, second) => second.getCreatedAt().valueOf() - first.getCreatedAt().valueOf(),
     );
-    const findByEncounter = jest.fn(async (encounterId: string) => qualities.get(encounterId) ?? null);
+    const findComparableHistory = jest.fn(
+        async (patientUuid: string, before: { valueOf(): number }, deviceModel: string, minSignalToNoiseDb: number) =>
+            byNewestFirst.filter((encounter) => {
+                const quality = qualities.get(encounter.getUuid());
+                const signalToNoiseDb = quality?.getSignalToNoiseDb() ?? null;
+
+                return (
+                    encounter.getPatientId() === patientUuid &&
+                    encounter.getCreatedAt().valueOf() < before.valueOf() &&
+                    quality?.getDeviceModel() === deviceModel &&
+                    signalToNoiseDb !== null &&
+                    signalToNoiseDb >= minSignalToNoiseDb
+                );
+            }),
+    );
+    const findMostRecentComparableDeviceModel = jest.fn(
+        async (patientUuid: string, before: { valueOf(): number }, minSignalToNoiseDb: number) => {
+            for (const encounter of byNewestFirst) {
+                const quality = qualities.get(encounter.getUuid());
+                const signalToNoiseDb = quality?.getSignalToNoiseDb() ?? null;
+                if (
+                    encounter.getPatientId() === patientUuid &&
+                    encounter.getCreatedAt().valueOf() < before.valueOf() &&
+                    signalToNoiseDb !== null &&
+                    signalToNoiseDb >= minSignalToNoiseDb &&
+                    quality?.getDeviceModel()
+                ) {
+                    return quality.getDeviceModel();
+                }
+            }
+
+            return '';
+        },
+    );
 
     return {
-        loader: new PatientProsodyBaselineLoader(
-            { findByPatient } as unknown as EncounterRepository,
+        loader: new PatientHabitHistoryLoader(
+            { findComparableHistory, findMostRecentComparableDeviceModel } as unknown as EncounterRepository,
             { read } as unknown as EncounterProsodyReadingLoader,
-            { findByEncounter } as unknown as EncounterAcousticQualityRepository,
         ),
         read,
-        findByPatient,
+        findComparableHistory,
     };
 };
 
-describe('PatientProsodyBaselineLoader', () => {
-    it('returns no baseline when the encounter has no patient', async () => {
+describe('PatientHabitHistoryLoader', () => {
+    it('returns no history when the encounter has no patient', async () => {
         const current = encounterOf('current', 10, null);
-        const { loader, findByPatient } = makeLoader([current], new Map());
+        const { loader, findComparableHistory } = makeLoader([current], new Map());
 
-        const readings = await loader.loadBefore(current, readingOf(0));
+        const readings = await loader.loadHistory(current, readingOf(0));
 
         expect(readings).toEqual([]);
-        expect(findByPatient).not.toHaveBeenCalled();
+        expect(findComparableHistory).not.toHaveBeenCalled();
     });
 
     it('keeps only the comparable encounters strictly before the current one, oldest first', async () => {
@@ -125,7 +161,7 @@ describe('PatientProsodyBaselineLoader', () => {
             encounterOf('low-voiced', 6),
             encounterOf('no-turns', 7),
         ];
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             ['current', readingOf(0)],
             ['later', readingOf(1)],
             ['before-1', readingOf(11)],
@@ -138,7 +174,7 @@ describe('PatientProsodyBaselineLoader', () => {
         ]);
         const { loader } = makeLoader(encounters, readings);
 
-        const loaded = await loader.loadBefore(current, readingOf(0));
+        const loaded = await loader.loadHistory(current, readingOf(0));
 
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([11, 12]);
     });
@@ -146,13 +182,13 @@ describe('PatientProsodyBaselineLoader', () => {
     it('accepts a short encounter with enough spoken minutes', async () => {
         const current = encounterOf('current', 10);
         const encounters = [current, encounterOf('long-speech', 1)];
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             ['current', readingOf(0)],
             ['long-speech', readingOf(21, { spokenMs: 180_000, nbPatientTurns: 4, nbVoicedPatientTurns: 2 })],
         ]);
         const { loader } = makeLoader(encounters, readings);
 
-        const loaded = await loader.loadBefore(current, readingOf(0));
+        const loaded = await loader.loadHistory(current, readingOf(0));
 
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([21]);
     });
@@ -160,11 +196,11 @@ describe('PatientProsodyBaselineLoader', () => {
     it('keeps a partial window growing between five and ten comparable encounters', async () => {
         const current = encounterOf('current', 20);
         const older = Array.from({ length: 7 }, (_, index) => encounterOf(`before-${index}`, 19 - index));
-        const readings = new Map<string, EncounterProsodyFacts>([['current', readingOf(0)]]);
+        const readings = new Map<string, EncounterProsodyMeasurement>([['current', readingOf(0)]]);
         older.forEach((encounter, index) => readings.set(encounter.getUuid(), readingOf(100 - index)));
         const { loader, read } = makeLoader([current, ...older], readings);
 
-        const loaded = await loader.loadBefore(current, readingOf(0));
+        const loaded = await loader.loadHistory(current, readingOf(0));
 
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([94, 95, 96, 97, 98, 99, 100]);
         expect(read).toHaveBeenCalledTimes(7);
@@ -173,11 +209,11 @@ describe('PatientProsodyBaselineLoader', () => {
     it('keeps the ten most recent comparable encounters and stops reading once full', async () => {
         const current = encounterOf('current', 20);
         const older = Array.from({ length: 12 }, (_, index) => encounterOf(`before-${index}`, 19 - index));
-        const readings = new Map<string, EncounterProsodyFacts>([['current', readingOf(0)]]);
+        const readings = new Map<string, EncounterProsodyMeasurement>([['current', readingOf(0)]]);
         older.forEach((encounter, index) => readings.set(encounter.getUuid(), readingOf(100 - index)));
         const { loader, read } = makeLoader([current, ...older], readings);
 
-        const loaded = await loader.loadBefore(current, readingOf(0));
+        const loaded = await loader.loadHistory(current, readingOf(0));
 
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([
             91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
@@ -185,38 +221,30 @@ describe('PatientProsodyBaselineLoader', () => {
         expect(read).toHaveBeenCalledTimes(10);
     });
 
-    it('returns no baseline when no candidate is comparable', async () => {
+    it('returns no history when no candidate is comparable', async () => {
         const current = encounterOf('current', 10);
         const encounters = [current, encounterOf('other-model', 1)];
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             ['current', readingOf(0)],
             ['other-model', readingOf(31, { modelVersion: '2.0.0' })],
         ]);
         const { loader } = makeLoader(encounters, readings);
 
-        expect(await loader.loadBefore(current, readingOf(0))).toEqual([]);
+        expect(await loader.loadHistory(current, readingOf(0))).toEqual([]);
     });
 
-    it('returns no baseline when the current encounter has no comparable acoustic quality', async () => {
+    it('returns no history when the current encounter has no comparable acoustic quality', async () => {
         const current = encounterOf('current', 10);
         const before = encounterOf('before', 1);
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             ['current', readingOf(0)],
             ['before', readingOf(11)],
         ]);
-        const qualities = defaultQualitiesOf([current, before], readings);
-        qualities.delete('current');
+        const { loader } = makeLoader([current, before], readings);
 
-        expect(await makeLoader([current, before], readings, qualities).loader.loadBefore(current, readingOf(0))).toEqual([]);
-
-        qualities.set('current', qualityOf('current', 11.9));
-        expect(await makeLoader([current, before], readings, qualities).loader.loadBefore(current, readingOf(0))).toEqual([]);
-
-        qualities.set('current', qualityOf('current', null));
-        expect(await makeLoader([current, before], readings, qualities).loader.loadBefore(current, readingOf(0))).toEqual([]);
-
-        qualities.set('current', qualityOf('current', 20, ''));
-        expect(await makeLoader([current, before], readings, qualities).loader.loadBefore(current, readingOf(0))).toEqual([]);
+        expect(await loader.loadHistory(current, readingOf(0, { signalToNoiseDb: 11.9 }))).toEqual([]);
+        expect(await loader.loadHistory(current, readingOf(0, { signalToNoiseDb: null }))).toEqual([]);
+        expect(await loader.loadHistory(current, readingOf(0, { deviceModel: '' }))).toEqual([]);
     });
 
     it('skips a candidate without quality, below the signal-to-noise floor or on another device', async () => {
@@ -226,7 +254,7 @@ describe('PatientProsodyBaselineLoader', () => {
         const noisy = encounterOf('noisy', 3);
         const otherDevice = encounterOf('other-device', 4);
         const encounters = [current, keep, legacy, noisy, otherDevice];
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             ['current', readingOf(0)],
             ['keep', readingOf(11)],
             ['legacy', readingOf(12)],
@@ -239,7 +267,7 @@ describe('PatientProsodyBaselineLoader', () => {
         qualities.set('other-device', qualityOf('other-device', 20, 'iPad14,5'));
         const { loader, read } = makeLoader(encounters, readings, qualities);
 
-        const loaded = await loader.loadBefore(current, readingOf(0));
+        const loaded = await loader.loadHistory(current, readingOf(0));
 
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([11]);
         expect(read).toHaveBeenCalledTimes(1);
@@ -248,7 +276,7 @@ describe('PatientProsodyBaselineLoader', () => {
     it('accepts a candidate at the signal-to-noise floor on the same device', async () => {
         const current = encounterOf('current', 10);
         const before = encounterOf('before', 1);
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             ['current', readingOf(0)],
             ['before', readingOf(11)],
         ]);
@@ -256,8 +284,29 @@ describe('PatientProsodyBaselineLoader', () => {
         qualities.set('before', qualityOf('before', 12, 'Pixel 10a'));
         const { loader } = makeLoader([current, before], readings, qualities);
 
-        const loaded = await loader.loadBefore(current, readingOf(0));
+        const loaded = await loader.loadHistory(current, readingOf(0));
 
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([11]);
+    });
+
+    describe('loadHabitDeviceModel', () => {
+        it('returns the device of the most recent comparable encounter before the current one', async () => {
+            const current = encounterOf('current', 10);
+            const noisy = encounterOf('noisy', 9);
+            const before = encounterOf('before', 1);
+            const qualities = defaultQualitiesOf([current, noisy, before], new Map());
+            qualities.set('noisy', qualityOf('noisy', 5, 'iPad14,5'));
+            const { loader } = makeLoader([current, noisy, before], new Map(), qualities);
+
+            expect(await loader.loadHabitDeviceModel(current)).toBe('Pixel 10a');
+        });
+
+        it('returns an empty model without a patient or comparable history', async () => {
+            const noPatient = encounterOf('current', 10, null);
+            const { loader } = makeLoader([noPatient], new Map());
+
+            expect(await loader.loadHabitDeviceModel(noPatient)).toBe('');
+            expect(await loader.loadHabitDeviceModel(encounterOf('lonely', 10))).toBe('');
+        });
     });
 });

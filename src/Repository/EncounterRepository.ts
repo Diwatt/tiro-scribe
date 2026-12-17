@@ -5,6 +5,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Encounter } from '@/Entity/Encounter';
+import type { EncounterAcousticQualityRepository } from './EncounterAcousticQualityRepository';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import type { EncounterSummary } from '@/Entity/EncounterSummary';
 import type { RecoveryStatus } from '@/Entity/RecoveryStatus';
@@ -210,6 +211,59 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     /** The encounters of one patient, newest first: the patient sheet. */
     public async findByPatient(patientUuid: string): Promise<Encounter[]> {
         return this.find({ patientId: patientUuid }, { orderBy: { createdAt: 'desc' } });
+    }
+
+    /** The patient's encounters strictly before a date whose acoustic quality
+     * clears the floor on the given device, newest first: the habit history. */
+    public async findComparableHistory(
+        patientUuid: string,
+        before: dayjs.Dayjs,
+        deviceModel: string,
+        minSignalToNoiseDb: number,
+    ): Promise<Encounter[]> {
+        const deviceByEncounterId = await this.findComparableDeviceModels(minSignalToNoiseDb);
+        const encounters = await this.findByPatient(patientUuid);
+
+        return encounters.filter(
+            (encounter) =>
+                encounter.getCreatedAt().valueOf() < before.valueOf() &&
+                deviceByEncounterId.get(encounter.getUuid()) === deviceModel,
+        );
+    }
+
+    /** The device model of the patient's most recent comparable-quality encounter
+     * strictly before a date, or '' when there is none. */
+    public async findMostRecentComparableDeviceModel(
+        patientUuid: string,
+        before: dayjs.Dayjs,
+        minSignalToNoiseDb: number,
+    ): Promise<string> {
+        const encounters = (await this.findByPatient(patientUuid)).filter(
+            (encounter) => encounter.getCreatedAt().valueOf() < before.valueOf(),
+        );
+        if (encounters.length === 0) {
+            return '';
+        }
+        const deviceByEncounterId = await this.findComparableDeviceModels(minSignalToNoiseDb);
+        for (const encounter of encounters) {
+            const deviceModel = deviceByEncounterId.get(encounter.getUuid());
+            if (deviceModel) {
+                return deviceModel;
+            }
+        }
+
+        return '';
+    }
+
+    /** Comparable quality rows as encounter uuid -> device model, read from the
+     * quality repository resolved on the same unit of work. Resolved by entity
+     * name: importing the entity class here would cycle with its own repository. */
+    private async findComparableDeviceModels(minSignalToNoiseDb: number): Promise<Map<string, string>> {
+        const entityManager = this.getEntityManager() as unknown as {
+            getRepository(name: string): EncounterAcousticQualityRepository;
+        };
+
+        return entityManager.getRepository('EncounterAcousticQuality').findComparableDeviceModels(minSignalToNoiseDb);
     }
 
     /** The encounter's rank among its patient's encounters (1 for the first),

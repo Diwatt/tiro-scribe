@@ -1,6 +1,6 @@
 import { Statistics } from '@/Math';
 import { HabitStatus } from './HabitStatus';
-import { ShiftDirection } from './ShiftedMeasure';
+import { ShiftDirection } from './ShiftDirection';
 
 /**
  * HabitRange - the patient's usual band: median +/- margin multiplier times a

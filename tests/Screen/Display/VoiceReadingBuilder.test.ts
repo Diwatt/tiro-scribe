@@ -1,6 +1,6 @@
 import { RecentMark } from '@/Components/Kit';
 import {
-    EncounterProsodyReport,
+    EncounterProsodyComparison,
     HabitRange,
     HabitStatus,
     MeasureTrend,
@@ -28,8 +28,25 @@ const EMPTY_TRACK = new ProsodyTrack([], 0, 0);
 const COMPARABLE = new HabitStatus(8, 24, true);
 const NO_CURVES = new VoiceSessionCurves(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 0);
 
-const makeReport = (measures: readonly ProsodyMeasure[], status: HabitStatus = COMPARABLE): EncounterProsodyReport =>
-    new EncounterProsodyReport(status, measures, null, [], EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 52, 3, null);
+const makeReport = (
+    measures: readonly ProsodyMeasure[],
+    status: HabitStatus = COMPARABLE,
+    signalToNoiseDb: number | null = 30,
+    deviceModel = '',
+    habitDeviceModel = '',
+): EncounterProsodyComparison =>
+    new EncounterProsodyComparison(
+        status,
+        measures,
+        EMPTY_TRACK,
+        EMPTY_TRACK,
+        EMPTY_TRACK,
+        52,
+        3,
+        signalToNoiseDb,
+        deviceModel,
+        habitDeviceModel,
+    );
 
 // Habit band 150–190 around a median of 170: half-width 20.
 const PITCH_HABIT = new HabitRange(150, 190, 170, 5);
@@ -56,6 +73,41 @@ describe('VoiceReadingBuilder', () => {
             expect(builder.build(makeReport([])).verdict).toBe(VoiceReadingVerdict.Unavailable);
         });
 
+        it('reads as processing while the encounter is in the pipeline without a usable report', () => {
+            expect(builder.build(null, true).verdict).toBe(VoiceReadingVerdict.Processing);
+            expect(builder.build(makeReport([]), true).verdict).toBe(VoiceReadingVerdict.Processing);
+        });
+
+        it('reads the verdict from the report once it holds measures, even while processing', () => {
+            expect(builder.build(makeReport([makePitch(170)]), true).verdict).toBe(VoiceReadingVerdict.Compared);
+        });
+
+        it('sets aside a noisy encounter below the comparable signal-to-noise floor', () => {
+            const reading = builder.build(makeReport([makePitch(170)], COMPARABLE, 5)) as NotComparableVoiceReading;
+
+            expect(reading.issues).toEqual([VoiceComparabilityIssue.NoisyRoom]);
+        });
+
+        it('sets aside an encounter recorded on a different device than the history', () => {
+            const reading = builder.build(
+                makeReport([makePitch(170)], COMPARABLE, 30, 'iPhone 16', 'Pixel 10a'),
+            ) as NotComparableVoiceReading;
+
+            expect(reading.issues).toEqual([VoiceComparabilityIssue.OtherDevice]);
+        });
+
+        it('cumulates the comparability issues', () => {
+            const reading = builder.build(
+                makeReport([makePitch(170)], new HabitStatus(8, 24, false), 5, 'iPhone 16', 'Pixel 10a'),
+            ) as NotComparableVoiceReading;
+
+            expect(reading.issues).toEqual([
+                VoiceComparabilityIssue.NotEnoughSpeech,
+                VoiceComparabilityIssue.NoisyRoom,
+                VoiceComparabilityIssue.OtherDevice,
+            ]);
+        });
+
         it('sets aside an encounter without enough voiced coverage', () => {
             const reading = builder.build(makeReport([makePitch(170)], new HabitStatus(8, 24, false)));
 
@@ -64,7 +116,7 @@ describe('VoiceReadingBuilder', () => {
             expect((reading as NotComparableVoiceReading).measures.map((measure) => measure.value)).toEqual([170]);
         });
 
-        it('sets aside an encounter with less patient speech than the baseline floor', () => {
+        it('sets aside an encounter with less patient speech than the history floor', () => {
             const reading = builder.build(makeReport([makePitch(170)], new HabitStatus(8, 2, true)));
 
             expect(reading.verdict).toBe(VoiceReadingVerdict.NotComparable);
@@ -171,17 +223,17 @@ describe('VoiceReadingBuilder', () => {
 
     it('hands the encounter curves over, even to an encounter not compared', () => {
         const pitch = new ProsodyTrack([160, 172, 168], 100, 250);
-        const report = new EncounterProsodyReport(
+        const report = new EncounterProsodyComparison(
             new HabitStatus(0, 24, false),
             [makePitch(170)],
-            null,
-            [],
             pitch,
             EMPTY_TRACK,
             EMPTY_TRACK,
             52,
             0,
-            null,
+            30,
+            '',
+            '',
         );
         const reading = builder.build(report) as NotComparableVoiceReading;
 

@@ -5,7 +5,7 @@
  */
 
 import {
-    EncounterProsodyFacts,
+    EncounterProsodyMeasurement,
     HabitStatus,
     MeasureHabitComparator,
     MeasureTrendKind,
@@ -14,10 +14,10 @@ import {
     RecentMark,
 } from '@/Pipeline';
 
-const factsOf = (...values: readonly (readonly [ProsodyMeasureKind, number])[]): EncounterProsodyFacts => {
+const factsOf = (...values: readonly (readonly [ProsodyMeasureKind, number])[]): EncounterProsodyMeasurement => {
     const track = new ProsodyTrack([], 0, 1);
 
-    return new EncounterProsodyFacts(
+    return new EncounterProsodyMeasurement(
         new Map(values),
         [],
         0,

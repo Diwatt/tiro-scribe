@@ -25,7 +25,7 @@ import {
     VariantReading,
     WordVariant,
 } from '@/Pipeline';
-import type { EncounterProsodyFacts, EncounterProsodyReader } from '@/Pipeline';
+import type { EncounterProsodyMeasurement, EncounterProsodyReader } from '@/Pipeline';
 import type { EncounterCollator } from '@/Pipeline/Collation/EncounterCollator';
 import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -129,7 +129,7 @@ const makeExporter = (
     prosody: Rows = {},
     qualities: Record<string, EncounterAcousticQuality> = {},
     speechTurns: readonly SpeechTurn[] = [],
-    prosodyFacts: EncounterProsodyFacts | null = null,
+    prosodyFacts: EncounterProsodyMeasurement | null = null,
     isProsodyReadingFailing = false,
 ): EncounterExport =>
     new EncounterExport(
@@ -377,7 +377,7 @@ describe(EncounterExport, () => {
             nbExcludedTurns: 2,
             responseDelay: new ResponseDelaySummary(480, 1900, 7),
             getValueOf: (kind: ProsodyMeasureKind) => measureValues.get(kind) ?? null,
-        } as unknown as EncounterProsodyFacts;
+        } as unknown as EncounterProsodyMeasurement;
         const exporter = makeExporter({}, {}, null, null, {
             'encounter-1': [
                 makeProsodyRow('t1', 'patient', {

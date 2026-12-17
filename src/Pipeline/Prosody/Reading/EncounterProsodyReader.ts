@@ -4,7 +4,7 @@ import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import type { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
 import { VoiceLabel } from '../../Diarize/Value/VoiceLabel';
 import { ProsodyMeasureAggregator } from '../Measure/ProsodyMeasureAggregator';
-import { ProsodyTrackBuilder } from '../Measure/ProsodyTrackBuilder';
+import { ProsodyTrackSetBuilder } from '../Measure/ProsodyTrackSetBuilder';
 import { RejectedMeasureFinder } from '../Measure/RejectedMeasureFinder';
 import { ProsodyMeasureInput } from '../Measure/Value/ProsodyMeasureInput';
 import { SpeechTurnMerger } from '../MergedTurn/SpeechTurnMerger';
@@ -17,7 +17,7 @@ import { PitchTurnSelector } from './PitchTurnSelector';
 import { ProsodyTurnMatcher } from './ProsodyTurnMatcher';
 import { ProsodyTurnSelector } from './ProsodyTurnSelector';
 import { ResponseDelayAnalyzer } from './ResponseDelayAnalyzer';
-import { EncounterProsodyFacts } from './Value/EncounterProsodyFacts';
+import { EncounterProsodyMeasurement } from './Value/EncounterProsodyMeasurement';
 import { VoicedCoverageMeasurer } from './VoicedCoverageMeasurer';
 
 /**
@@ -38,7 +38,7 @@ export class EncounterProsodyReader {
         private readonly coverageMeasurer: VoicedCoverageMeasurer,
         private readonly aggregator: ProsodyMeasureAggregator,
         private readonly rejectedFinder: RejectedMeasureFinder,
-        private readonly trackBuilder: ProsodyTrackBuilder,
+        private readonly trackBuilder: ProsodyTrackSetBuilder,
     ) {}
 
     public read(
@@ -46,7 +46,7 @@ export class EncounterProsodyReader {
         rows: readonly TurnProsodyMetrics[],
         turns: readonly SpeechTurn[],
         trace: VoiceActivityTrace,
-    ): EncounterProsodyFacts {
+    ): EncounterProsodyMeasurement {
         const selection = this.turnSelector.select(turns);
         const mergedTurns = this.turnMerger.merge(turns, selection);
         const patientTurns = selection.retainedTurns.filter((turn) => turn.speakerLabel === VoiceLabel.PATIENT);
@@ -80,7 +80,7 @@ export class EncounterProsodyReader {
             ),
         );
 
-        return new EncounterProsodyFacts(
+        return new EncounterProsodyMeasurement(
             aggregate.values,
             this.rejectedFinder.find(pauses, pitchSelection.rejected, articulationSelection.rejected),
             timeline.spokenMs,
@@ -125,6 +125,6 @@ Container.register(
             Container.get(VoicedCoverageMeasurer),
             Container.get(ProsodyMeasureAggregator),
             Container.get(RejectedMeasureFinder),
-            Container.get(ProsodyTrackBuilder),
+            Container.get(ProsodyTrackSetBuilder),
         ),
 );

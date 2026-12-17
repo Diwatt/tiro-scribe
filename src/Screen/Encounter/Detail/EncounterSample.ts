@@ -2,7 +2,7 @@ import { Speaker } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { SpeechTurn } from '@/Entity';
 import {
-    EncounterProsodyReport,
+    EncounterProsodyComparison,
     HabitRange,
     HabitStatus,
     MeasureTrend,
@@ -130,6 +130,7 @@ export class EncounterSample {
         false,
     );
     public static readonly VOICE_UNAVAILABLE: VoiceReading = Container.get(VoiceReadingBuilder).build(null);
+    public static readonly VOICE_PROCESSING: VoiceReading = Container.get(VoiceReadingBuilder).build(null, true);
 
     private static readVoice(status: HabitStatus, hasChanges: boolean): VoiceReading {
         const pitch = new ProsodyTrack(
@@ -164,7 +165,7 @@ export class EncounterSample {
             new ProsodyMeasure(ProsodyMeasureKind.RelativeIntensity, -2.1, new HabitRange(-6, 2, -2, 1.1), recent(0)),
             new ProsodyMeasure(ProsodyMeasureKind.TalkTime, 58, new HabitRange(44, 72, 58, 4), recent(0)),
         ];
-        const report = new EncounterProsodyReport(status, measures, null, [], pitch, articulation, intensity, 52, 4, null);
+        const report = new EncounterProsodyComparison(status, measures, pitch, articulation, intensity, 52, 4, 30, '', '');
 
         return Container.get(VoiceReadingBuilder).build(report);
     }

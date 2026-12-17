@@ -189,20 +189,20 @@ export class StepByStepRunner {
     }
 
     private async summarizeProsody(encounter: Encounter): Promise<string> {
-        const facts = await this.prosodyReadingLoader.read(encounter);
+        const measurement = await this.prosodyReadingLoader.read(encounter);
         const quality = await this.acousticQualityRepository.findByEncounter(encounter.getUuid());
         const format = (value: number | null): string =>
             value === null || !Number.isFinite(value) ? 'n/a' : String(Math.round(value * 100) / 100);
         const lines = [
-            `articulationRate: ${format(facts.getValueOf(ProsodyMeasureKind.ArticulationRate))} syll/s`,
-            `pauseRatio: ${format(facts.getValueOf(ProsodyMeasureKind.PauseRatio))} %`,
-            `medianPauseDuration: ${format(facts.getValueOf(ProsodyMeasureKind.MedianPauseDuration))} s`,
-            `pitchRangeSemitones: ${format(facts.getValueOf(ProsodyMeasureKind.PitchRangeSemitones))} st`,
-            `medianPitch: ${format(facts.getValueOf(ProsodyMeasureKind.MedianPitch))} Hz`,
-            `responseDelay: ${format(facts.getValueOf(ProsodyMeasureKind.ResponseDelay))} s`,
+            `articulationRate: ${format(measurement.getValueOf(ProsodyMeasureKind.ArticulationRate))} syll/s`,
+            `pauseRatio: ${format(measurement.getValueOf(ProsodyMeasureKind.PauseRatio))} %`,
+            `medianPauseDuration: ${format(measurement.getValueOf(ProsodyMeasureKind.MedianPauseDuration))} s`,
+            `pitchRangeSemitones: ${format(measurement.getValueOf(ProsodyMeasureKind.PitchRangeSemitones))} st`,
+            `medianPitch: ${format(measurement.getValueOf(ProsodyMeasureKind.MedianPitch))} Hz`,
+            `responseDelay: ${format(measurement.getValueOf(ProsodyMeasureKind.ResponseDelay))} s`,
             `snrDb: ${format(quality?.getSignalToNoiseDb() ?? null)} dB · deviceModel: ${quality?.getDeviceModel() ?? 'n/a'}`,
             `voiceActivityIntervals: ${quality?.getVoiceActivityIntervals()?.length ?? 0}`,
-            `rejectedMeasures: ${facts.rejected.length} · nbExcludedTurns: ${facts.nbExcludedTurns}`,
+            `rejectedMeasures: ${measurement.rejected.length} · nbExcludedTurns: ${measurement.nbExcludedTurns}`,
         ];
 
         return lines.join('\n');

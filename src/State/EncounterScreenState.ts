@@ -11,7 +11,7 @@ import type { Encounter } from '@/Entity';
 import {
     EncounterProcessingStatus,
     EncounterProsodyComparator,
-    type EncounterProsodyReport,
+    type EncounterProsodyComparison,
     PipelineLifecycle,
 } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -101,7 +101,7 @@ export class EncounterScreenState {
     }
 
     /** A prosody that cannot be read leaves the Voice tab unavailable, never the whole fiche in error. */
-    private async loadProsody(encounter: Encounter): Promise<EncounterProsodyReport | null> {
+    private async loadProsody(encounter: Encounter): Promise<EncounterProsodyComparison | null> {
         try {
             return await this.prosodyComparator.compare(encounter);
         } catch (error: unknown) {
