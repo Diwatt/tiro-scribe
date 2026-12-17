@@ -102,11 +102,21 @@ export class Database {
     /** Dev helper: deletes the SQLite file (and WAL/SHM sidecars) and clears the singleton. */
     public static async reset(): Promise<void> {
         const appConfig = Container.get(AppConfig);
-        await deleteDatabaseAsync(appConfig.databaseName);
+        try {
+            // Refused natively while a cached connection for this path still exists;
+            // the file erasure below stays authoritative and the next open always
+            // creates a fresh connection (see SqlCipherConnection).
+            await deleteDatabaseAsync(appConfig.databaseName);
+        } catch (error: unknown) {
+            Container.get(AppLogger).warn('[Database] native delete refused, erasing the files directly', {
+                error: error instanceof Error ? error.message : String(error),
+            });
+        }
         await SqlCipherConnection.deleteDatabaseFiles(appConfig.databaseName);
         Database.instance = null;
         Database.initialization = null;
         Database.databaseKey = null;
+        Database.rootEm = null;
     }
 
     public static async close(): Promise<void> {

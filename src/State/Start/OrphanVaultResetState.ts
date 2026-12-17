@@ -74,7 +74,7 @@ export class OrphanVaultResetState extends AbstractState {
                 await this.vaultLifecycle.createVault();
             } catch (error: unknown) {
                 const message = error instanceof Error ? error.message : String(error);
-                this.logger.error('[OrphanVaultResetState] reset failed', { message });
+                this.logger.error('[OrphanVaultResetState] reset failed', { message, errorDetails: error instanceof Error ? error.stack : undefined });
                 this.error.set(ll.vaultRecovery.errorReset());
 
                 return;

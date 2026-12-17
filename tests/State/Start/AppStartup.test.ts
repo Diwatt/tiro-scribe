@@ -295,7 +295,10 @@ describe('AppStartup', () => {
 
             expect(orchestrator.stateObservable.get()).toBe(StartupState.Recovery);
             expect(mockRecoveryState.markBootAsFailed).toHaveBeenCalledWith('Database key does not match');
-            expect(mockLogger.error).toHaveBeenCalledWith('[Gate] boot failed', { message: 'Database key does not match' });
+            expect(mockLogger.error).toHaveBeenCalledWith('[Gate] boot failed', {
+                message: 'Database key does not match',
+                errorDetails: expect.stringContaining('Database key does not match'),
+            });
         });
 
 

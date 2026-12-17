@@ -19,7 +19,11 @@ export class SqlCipherConnection {
     private static readonly errorCodeKeyInvalid = 'DATABASE_KEY_INVALID';
 
     public static async open(databaseName: string, dbKeyHex: string): Promise<SQLiteDatabase> {
-        const database = await openDatabaseAsync(databaseName);
+        // useNewConnection: expo-sqlite caches connections by path in-process and happily
+        // hands back a closed one after close+delete (hot Reset / recovery wipe), which
+        // then fails every statement with "Access to closed resource". A fresh native
+        // connection per open keeps reopen-after-wipe working in the same process.
+        const database = await openDatabaseAsync(databaseName, { useNewConnection: true });
 
         // SQLCipher: the key must be the very first statement on the connection.
         await database.execAsync(`PRAGMA key = "x'${dbKeyHex}'"`);

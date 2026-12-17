@@ -52,6 +52,17 @@ describe('Database (v2)', () => {
         expect(Database.getDatabaseKey()).toBe('a'.repeat(64));
     });
 
+    it('reset clears the instance, the RAM key and the root entity manager', async () => {
+        const engine = await initSqlJs();
+        await Database.initialize({ dialect: new SqlJsDialect(engine), entities: [ProbeSchema], dbKey: 'c'.repeat(64) });
+
+        await Database.reset();
+
+        expect((Database as unknown as { rootEm: unknown }).rootEm).toBeNull();
+        expect(() => Database.getEntityManager()).toThrow(DatabaseException);
+        expect(() => Database.getDatabaseKey()).toThrow(DatabaseException);
+    });
+
     it('getEntityManager returns a working repository after initialize', async () => {
         const engine = await initSqlJs();
         await Database.initialize({ dialect: new SqlJsDialect(engine), entities: [ProbeSchema], dbKey: 'b'.repeat(64) });

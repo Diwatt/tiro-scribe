@@ -119,7 +119,7 @@ export class AppStartup {
             }
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
-            this.logger.error('[Gate] boot failed', { message });
+            this.logger.error('[Gate] boot failed', { message, errorDetails: error instanceof Error ? error.stack : undefined });
             this.orphanVaultReset.markBootAsFailed(message);
 
             this.state.set(StartupState.Recovery);
