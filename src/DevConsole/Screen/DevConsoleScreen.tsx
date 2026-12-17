@@ -12,12 +12,10 @@ import { PaperInk } from '@/theme/PaperInk';
 import { DevOverlaySwitch } from '../Overlay/DevOverlaySwitch';
 import { FixtureIngestState } from '../State/FixtureIngestState';
 import { TherapistEnrollmentState } from '../State/TherapistEnrollmentState';
-import { BenchmarkTab } from './BenchmarkTab';
+import { BenchTab } from './BenchTab';
 import { DevConsoleTab, DevConsoleTabKey } from './DevConsoleTab';
 import { E2eTab } from './E2eTab';
-import { EnrollmentTab } from './EnrollmentTab';
-import { ExportTab } from './ExportTab';
-import { IngestTab } from './IngestTab';
+import { SetupTab } from './SetupTab';
 import { StepRunTab } from './StepRunTab';
 
 export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.Element {
@@ -29,10 +27,13 @@ export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.
     const searchParams = useLocalSearchParams<{ autorun?: string }>();
     const isSmokeAutorun = searchParams.autorun === '1' || searchParams.autorun === 'smoke';
     const [activeTabKey, setActiveTabKey] = React.useState<DevConsoleTabKey>(() =>
-        isSmokeAutorun ? DevConsoleTabKey.Benchmark : DevConsoleTabKey.Psy,
+        isSmokeAutorun ? DevConsoleTabKey.Bench : DevConsoleTabKey.Setup,
     );
     const enrollment = therapistEnrollment.state$.get();
-    const notification = activeTabKey === DevConsoleTabKey.Psy ? enrollment.notification : fixtureIngest.state$.get().notification;
+    const notification =
+        activeTabKey === DevConsoleTabKey.Setup
+            ? (enrollment.notification ?? fixtureIngest.state$.get().notification)
+            : fixtureIngest.state$.get().notification;
     const activeTabIndex = DevConsoleTab.ALL.findIndex((tab) => tab.key === activeTabKey);
 
     // SAFETY: deep links open the console with an empty history (router.back()
@@ -64,17 +65,13 @@ export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.
             </View>
 
             <ScrollView style={STYLES.content} contentContainerStyle={STYLES.contentContainer} keyboardShouldPersistTaps="handled">
-                {activeTabKey === DevConsoleTabKey.E2e && <E2eTab />}
-
-                {activeTabKey === DevConsoleTabKey.Psy && <EnrollmentTab />}
-
-                {activeTabKey === DevConsoleTabKey.Benchmark && <BenchmarkTab isSmokeAutorun={isSmokeAutorun} />}
-
-                {activeTabKey === DevConsoleTabKey.Ingest && <IngestTab />}
+                {activeTabKey === DevConsoleTabKey.Setup && <SetupTab onResetDone={() => router.replace('/')} />}
 
                 {activeTabKey === DevConsoleTabKey.Pipeline && <StepRunTab />}
 
-                {activeTabKey === DevConsoleTabKey.Export && <ExportTab onResetDone={() => router.replace('/')} />}
+                {activeTabKey === DevConsoleTabKey.Bench && <BenchTab isSmokeAutorun={isSmokeAutorun} />}
+
+                {activeTabKey === DevConsoleTabKey.E2e && <E2eTab />}
             </ScrollView>
 
             <Snackbar
