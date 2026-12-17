@@ -37,6 +37,8 @@ interface ParkedItem {
  * the manual mode holds until resumePipeline() is called.
  */
 export class StepByStepRunner {
+    private isStepRunning = false;
+
     public constructor(
         private readonly lifecycle: PipelineLifecycle,
         private readonly worker: PipelineWorker,
@@ -55,22 +57,37 @@ export class StepByStepRunner {
         return graph.getSteps().map((step) => step.key);
     }
 
-    /** @throws {StepRunException} When a scenario runs or the step item is absent, running or completed. */
+    /** @throws {StepRunException} When a scenario runs, another manual step is already in flight, or the step item is absent, running or completed. */
     public async runStep(encounter: Encounter, stepKey: StepKey): Promise<StepRunResult> {
+        // Synchronous mutex, before any await: queued taps during a saturated
+        // ASR decode must never start a second concurrent worker pass (the
+        // shared throttle phase machine corrupts under parallel passes).
+        if (this.isStepRunning) {
+            throw new StepRunException('A step is already running: wait for it to finish', 'STEP_RUN_IN_PROGRESS');
+        }
         if (this.e2eScenarioState.isRunning()) {
             throw new StepRunException('A scenario is running: stop it before stepping the pipeline', 'E2E_ALREADY_RUNNING');
         }
-        await this.lifecycle.stop();
-        const parked = await this.parkOtherItems(encounter.getUuid(), stepKey);
+        this.isStepRunning = true;
         try {
-            const startedAtMs = Date.now();
-            await this.worker.processPending();
-            const durationMs = Date.now() - startedAtMs;
-            const summary = await this.summarizeStep(encounter, stepKey);
+            await this.lifecycle.stop();
+            const parked = await this.parkOtherItems(encounter.getUuid(), stepKey);
+            try {
+                const startedAtMs = Date.now();
+                // stop() asked the worker to stop (one-way flag): lift it or
+                // processPending returns Stopped without running any job. The
+                // loop stays paused, so nothing chains past this single pass.
+                this.worker.resume();
+                await this.worker.processPending();
+                const durationMs = Date.now() - startedAtMs;
+                const summary = await this.summarizeStep(encounter, stepKey);
 
-            return new StepRunResult(stepKey, durationMs, summary);
+                return new StepRunResult(stepKey, durationMs, summary);
+            } finally {
+                await this.restoreParkedItems(parked);
+            }
         } finally {
-            await this.restoreParkedItems(parked);
+            this.isStepRunning = false;
         }
     }
 

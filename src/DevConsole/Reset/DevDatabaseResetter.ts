@@ -6,7 +6,9 @@ import { AppStartup } from '@/State/Start/AppStartup';
 import { VaultLifecycle } from '@/State/Start/VaultLifecycle';
 import { DevResetException } from '../Exception/DevResetException';
 import { E2eScenarioState } from '../State/E2eScenarioState';
+import { StepRunState } from '../State/StepRunState';
 import { SyntheticMicrophoneState } from '../State/SyntheticMicrophoneState';
+import { StepByStepRunner } from '../StepRun/StepByStepRunner';
 import { DevResetFilePurger } from './DevResetFilePurger';
 
 /**
@@ -51,6 +53,8 @@ export class DevDatabaseResetter {
     private renewSingletons(): void {
         Container.renew(Throttle);
         Container.renew(PipelineWorker);
+        Container.renew(StepByStepRunner);
+        Container.renew(StepRunState);
         Container.renew(ModelCache);
         Container.renew(PipelineActivity);
         Container.renew(AppStartup);
