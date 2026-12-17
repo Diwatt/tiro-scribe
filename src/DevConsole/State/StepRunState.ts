@@ -16,6 +16,7 @@ export class StepRunState {
     public readonly state$ = observable(new StepRunSnapshot());
 
     private encountersByUuid = new Map<string, Encounter>();
+    private runningStepKey: StepKey | null = null;
 
     public constructor(
         private readonly runner: StepByStepRunner,
@@ -48,16 +49,30 @@ export class StepRunState {
     }
 
     public async runStep(stepKey: StepKey): Promise<void> {
-        const selectedUuid = this.state$.selectedEncounterUuid.get();
-        const encounter = selectedUuid === null ? undefined : this.encountersByUuid.get(selectedUuid);
-        if (encounter === undefined || this.state$.isRunning.get()) {
+        if (this.state$.isRunning.get()) {
             return;
         }
+        // Claim the run synchronously, before any await: taps queued while an
+        // ASR decode saturates the JS thread must not slip past the guard.
+        this.state$.isRunning.set(true);
+        this.runningStepKey = stepKey;
         this.replaceRow(
             stepKey,
             (row) => new StepRunRow(row.stepKey, row.status, row.summary, null, true),
         );
-        this.state$.isRunning.set(true);
+        const encounter = await this.resolveSelectedEncounter();
+        if (encounter === undefined) {
+            const message = 'No encounter selected: seed or record one first';
+            this.logger.error('[StepRunState] step run without an encounter', { stepKey });
+            this.runningStepKey = null;
+            this.state$.isRunning.set(false);
+            this.replaceRow(
+                stepKey,
+                (row) => new StepRunRow(row.stepKey, row.status, row.summary, message, false),
+            );
+
+            return;
+        }
         try {
             const result = await this.runner.runStep(encounter, stepKey);
             this.replaceRow(
@@ -76,12 +91,16 @@ export class StepRunState {
                 this.state$.isPipelineHalted.set(true);
             }
         } finally {
+            this.runningStepKey = null;
             this.state$.isRunning.set(false);
             await this.refreshRows();
         }
     }
 
     public resumePipeline(): void {
+        if (this.state$.isRunning.get()) {
+            return;
+        }
         this.runner.resumePipeline();
         this.state$.isPipelineHalted.set(false);
     }
@@ -99,10 +118,25 @@ export class StepRunState {
                 statusByStep.get(stepKey) ?? null,
                 previous?.summary ?? null,
                 previous?.error ?? null,
-                previous?.isRunning ?? false,
+                // Synchronous source of truth: the observable row can still read stale here.
+                this.runningStepKey === stepKey,
             );
         });
         this.state$.rows.set(rows);
+    }
+
+    /** The selected encounter from the load cache, refreshed once when the
+     * cache misses (an encounter seeded after the tab mounted). */
+    private async resolveSelectedEncounter(): Promise<Encounter | undefined> {
+        const selectedUuid = this.state$.selectedEncounterUuid.get();
+        const cached = selectedUuid === null ? undefined : this.encountersByUuid.get(selectedUuid);
+        if (cached !== undefined) {
+            return cached;
+        }
+        await this.load();
+        const refreshedUuid = this.state$.selectedEncounterUuid.get();
+
+        return refreshedUuid === null ? undefined : this.encountersByUuid.get(refreshedUuid);
     }
 
     private replaceRow(stepKey: StepKey, update: (row: StepRunRow) => StepRunRow): void {

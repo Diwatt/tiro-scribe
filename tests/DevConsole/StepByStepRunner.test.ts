@@ -35,7 +35,7 @@ const makeItem = (encounterId: string, step: StepKey, status: QueueItemStatus = 
 interface Harness {
     runner: StepByStepRunner;
     lifecycle: { stop: jest.Mock; start: jest.Mock };
-    worker: { processPending: jest.Mock };
+    worker: { resume: jest.Mock; processPending: jest.Mock };
     queueItemRepository: {
         listAll: jest.Mock;
         findByEncounterAndStep: jest.Mock;
@@ -56,6 +56,7 @@ const makeHarness = (items: QueueItem[], options: { isScenarioRunning?: boolean;
         persist: jest.fn(async (item: QueueItem) => item),
     };
     const worker = {
+        resume: jest.fn(),
         processPending: jest.fn(async () => {
             if (options.isWorkerFailing === true) {
                 throw new Error('worker boom');
@@ -152,6 +153,34 @@ describe('StepByStepRunner', () => {
         expect(asrItem.getStatus()).toBe(QueueItemStatus.Pending);
         expect(otherItem.getStatus()).toBe(QueueItemStatus.Pending);
         expect(harness.lifecycle.stop).toHaveBeenCalledTimes(1);
+        // stop() sets the worker's one-way stop flag: the runner must lift it
+        // before the pass, or processPending runs zero jobs.
+        expect(harness.worker.resume).toHaveBeenCalledTimes(1);
+        expect(harness.worker.resume.mock.invocationCallOrder[0]).toBeLessThan(
+            harness.worker.processPending.mock.invocationCallOrder[0] ?? -1,
+        );
+    });
+
+    it('refuses a second concurrent manual run instead of driving a parallel worker pass', async () => {
+        const vadItem = makeItem('enc-1', StepKey.Vad);
+        const harness = makeHarness([vadItem]);
+        let releasePass: () => void = () => undefined;
+        const passGate = new Promise<void>((resolve) => {
+            releasePass = resolve;
+        });
+        harness.worker.processPending.mockImplementationOnce(async () => {
+            await passGate;
+
+            return 1;
+        });
+
+        const firstRun = harness.runner.runStep(encounterOf('enc-1'), StepKey.Vad);
+        await expect(harness.runner.runStep(encounterOf('enc-1'), StepKey.Vad)).rejects.toThrow('already running');
+
+        expect(harness.lifecycle.stop).toHaveBeenCalledTimes(1);
+        releasePass();
+        const result = await firstRun;
+        expect(result.summary).toContain('2 phrase(s)');
     });
 
     it('restores the parked statuses in finally even when the step fails', async () => {
@@ -182,6 +211,7 @@ describe('StepByStepRunner', () => {
 
         await expect(harness.runner.runStep(encounterOf('enc-1'), StepKey.Vad)).rejects.toThrow('already completed');
         expect(harness.worker.processPending).not.toHaveBeenCalled();
+        expect(harness.worker.resume).not.toHaveBeenCalled();
     });
 
     it('summarizes the prosody measures, SNR and trace count after the prosody step', async () => {
