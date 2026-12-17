@@ -1,5 +1,5 @@
 import type { Encounter, EncounterSummary, SpeechTurn } from '@/Entity';
-import { EncounterProcessingStatusKind } from '@/Pipeline';
+import { type EncounterProsodyReport, EncounterProcessingStatusKind } from '@/Pipeline';
 
 /** Dataclass holding the observable snapshot of {@link EncounterScreenState}:
  * the domain data the fiche displays, never a screen model (the wording and
@@ -14,6 +14,8 @@ export class EncounterScreenSnapshot {
         public readonly rank: number | null = null,
         public readonly isLoading = false,
         public readonly error: string | null = null,
+        /** The voice against the patient's habit, null until the prosody of the encounter can be read. */
+        public readonly prosody: EncounterProsodyReport | null = null,
     ) {}
 
     public static createLoading(): EncounterScreenSnapshot {

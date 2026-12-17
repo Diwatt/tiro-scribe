@@ -9,7 +9,7 @@ import { useLocalization } from '@/Localization';
 import { EncounterScreenDisplay, QueueDisplay } from '@/Screen/Display';
 import { HomeState } from '@/State/HomeState';
 import { QueueState } from '@/State/QueueState';
-import { EncountersHomeScreen } from './Encounter/EncountersHomeScreen';
+import { EncountersHomeScreen } from './Encounter/Home/EncountersHomeScreen';
 
 export const Home = observer((): React.JSX.Element => {
     const { LL, locale } = useLocalization();

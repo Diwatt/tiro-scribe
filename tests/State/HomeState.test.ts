@@ -25,7 +25,7 @@ import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload'
 import { ConnectionKind, type NetworkStateReader } from '@/InferenceModel/Installation/NetworkStateReader';
 import { PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
+import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
 import { Localization } from '@/Localization';
 import type { DiskSpaceReader } from '@/Service/DiskSpaceReader';
 import type { WifiVerifier } from '@/Service/WifiVerifier';

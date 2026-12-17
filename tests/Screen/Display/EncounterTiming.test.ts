@@ -1,10 +1,10 @@
 import { Speaker } from '@/Components/Kit/Speaker';
-import { DecimalLabel } from '@/Screen/Display/DecimalLabel';
-import { PaceKind, PaceNote } from '@/Screen/Display/PaceNote';
-import { TranscriptLine } from '@/Screen/Display/TranscriptLine';
-import { TranscriptSegment, TranscriptSegmentKind } from '@/Screen/Display/TranscriptSegment';
-import { TurnCue, TurnCueKind } from '@/Screen/Display/TurnCue';
-import { TurnTiming } from '@/Screen/Display/TurnTiming';
+import { DecimalLabel } from '@/Screen/Display/Settings/DecimalLabel';
+import { PaceKind, PaceNote } from '@/Screen/Display/Encounter/PaceNote';
+import { TranscriptLine } from '@/Screen/Display/Encounter/TranscriptLine';
+import { TranscriptSegment, TranscriptSegmentKind } from '@/Screen/Display/Encounter/TranscriptSegment';
+import { TurnCue, TurnCueKind } from '@/Screen/Display/Encounter/TurnCue';
+import { TurnTiming } from '@/Screen/Display/Encounter/TurnTiming';
 
 describe('TurnCue', () => {
     it('always shows an overlap as notable', () => {

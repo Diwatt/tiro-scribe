@@ -14,11 +14,11 @@ import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
 import { Localization } from '@/Localization';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { SettingsDisplay } from '@/Screen/Display/SettingsDisplay';
 jest.mock('@/Database/Database', () => ({
     Database: { getDatabaseKey: jest.fn(() => 'db-key') },
 }));
 
+import { SettingsDisplay } from '@/Screen/Display/Settings/SettingsDisplay';
 import type { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
 import { StorageFootprint } from '@/Service/StorageFootprint';
 import type { StorageFootprintReader } from '@/Service/StorageFootprintReader';

@@ -1,6 +1,6 @@
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { SettingsDisplay } from '@/Screen/Display/SettingsDisplay';
+import { SettingsDisplay } from '@/Screen/Display/Settings/SettingsDisplay';
 import { StorageFootprint } from '@/Service/StorageFootprint';
 import { PaperInk } from '@/theme/PaperInk';
 
