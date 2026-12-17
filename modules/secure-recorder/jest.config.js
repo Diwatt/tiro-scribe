@@ -2,7 +2,7 @@ export default {
     preset: 'jest-expo',
     // Let jest-expo manage the test environment
     rootDir: '.',
-    testMatch: ['**/__tests__/**/*.test.{ts,tsx}', '**/*.test.{ts,tsx}'],
+    testMatch: ['**/tests/**/*.test.{ts,tsx}', '**/*.test.{ts,tsx}'],
     transformIgnorePatterns: [
         'node_modules/(?!(.*react-native.*|@react-native|@react-native/.*|@react-native/js-polyfills|@react-native/js-polyfills/.*|@react-native-community|expo|expo-modules-core|@expo|@expo/.*|expo-audio)/)',
     ],

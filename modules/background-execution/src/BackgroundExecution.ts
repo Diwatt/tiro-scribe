@@ -16,12 +16,12 @@ export class BackgroundExecution {
     /** Maps the native rejection codes to the typed reason: the request
      * timeout, the keep-alive that failed to enter the foreground, or the
      * rest - the system refusal. */
-    private static readonly REASON_BY_CODE: Record<string, ExecutionRequestReason> = {
-        REQUEST_TIMEOUT: 'timeout',
-        SERVICE_FAILED: 'serviceFailed',
-        START_FAILED: 'refused',
-        REQUEST_IN_FLIGHT: 'refused',
-    };
+    private static readonly REASON_BY_CODE: ReadonlyMap<string, ExecutionRequestReason> = new Map([
+        ['REQUEST_TIMEOUT', 'timeout'],
+        ['SERVICE_FAILED', 'serviceFailed'],
+        ['START_FAILED', 'refused'],
+        ['REQUEST_IN_FLIGHT', 'refused'],
+    ]);
 
     private native: NativeBackgroundExecution | null = null;
     private activeGrant: ExecutionGrant | null = null;
@@ -76,7 +76,7 @@ export class BackgroundExecution {
     private requestException(error: unknown): ExecutionRequestException {
         const code = typeof error === 'object' && error !== null && 'code' in error ? String((error as { code: unknown }).code) : '';
         const message = error instanceof Error ? error.message : String(error);
-        const reason = BackgroundExecution.REASON_BY_CODE[code] ?? 'refused';
+        const reason = BackgroundExecution.REASON_BY_CODE.get(code) ?? 'refused';
 
         return new ExecutionRequestException(message, reason);
     }
