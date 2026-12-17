@@ -1,4 +1,5 @@
 import { AsrException } from '@/Exception';
+import { EventLoop } from '@/Util/EventLoop';
 import { WhisperTranscriber, NextTokenRules, WhisperModelSettings, WhisperTokenDecoder, WhisperModel } from '@/InferenceModel/Asr';
 import { WhisperTestBackend } from '../../../helpers/WhisperTestBackend';
 
@@ -42,7 +43,7 @@ describe(WhisperTranscriber, () => {
         backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, 50417, 400, EOS_TOKEN];
         const decoder = await makeDecoder(backend);
 
-        const run = decoder.transcribe(silence(), 'fr');
+        const run = await decoder.transcribe(silence(), 'fr');
 
         expect(run.segments).toHaveLength(2);
         expect(run.segments[0]).toMatchObject({ startMs: 0, endMs: 1000, text: ' premiere phrase' });
@@ -74,7 +75,7 @@ describe(WhisperTranscriber, () => {
         backend.tokensToEmit = [0, 0, 50365, ...fillerTail];
         const decoder = await makeDecoder(backend);
 
-        const run = decoder.transcribe(silence(), 'fr');
+        const run = await decoder.transcribe(silence(), 'fr');
 
         expect(run.nbDecodeSteps).toBe(3 + (256 - 3) - 1);
         expect(run.isTruncated).toBe(true);
@@ -91,7 +92,7 @@ describe(WhisperTranscriber, () => {
         backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, ...new Array<number>(40).fill(300)];
         const decoder = await makeDecoder(backend);
 
-        const run = decoder.transcribe(silence(), 'fr');
+        const run = await decoder.transcribe(silence(), 'fr');
 
         // the ratio check starts once 32 tokens exist; 28 identical tokens over
         // the last 32 give a ratio of 8, far above the threshold of 5
@@ -112,7 +113,7 @@ describe(WhisperTranscriber, () => {
         backend.tokensToEmit = [0, 0, 50365, 300, 301, 300, 301, 300, 301, 400, EOS_TOKEN];
         const decoder = await makeDecoder(backend);
 
-        const run = decoder.transcribe(silence(), 'fr');
+        const run = await decoder.transcribe(silence(), 'fr');
 
         expect(run.nbLoopBreaks).toBe(0);
         expect(run.isTruncated).toBe(false);
@@ -132,7 +133,7 @@ describe(WhisperTranscriber, () => {
         ];
         const decoder = await makeDecoder(backend);
 
-        const run = decoder.transcribe(silence(), 'fr');
+        const run = await decoder.transcribe(silence(), 'fr');
 
         expect(run.isTruncated).toBe(true);
         expect(run.nbLoopBreaks).toBe(1);
@@ -149,7 +150,7 @@ describe(WhisperTranscriber, () => {
         backend.tokensToEmit = [0, 0, 50365, 300, 301, 301, 301, 301, 400, EOS_TOKEN];
         const decoder = await makeDecoder(backend);
 
-        const run = decoder.transcribe(silence(), 'fr');
+        const run = await decoder.transcribe(silence(), 'fr');
 
         expect(run.nbLoopBreaks).toBe(0);
         expect(run.isTruncated).toBe(false);
@@ -162,12 +163,38 @@ describe(WhisperTranscriber, () => {
         const waveform = silence();
         waveform[0] = 1.5;
 
-        expect(() => decoder.transcribe(waveform, 'fr')).toThrow(AsrException);
+        await expect(decoder.transcribe(waveform, 'fr')).rejects.toThrow(AsrException);
     });
 
     it('rejects a waveform shorter than the frozen 30 s segment', async () => {
         const decoder = await makeDecoder(new WhisperTestBackend());
 
-        expect(() => decoder.transcribe(new Float32Array(100), 'fr')).toThrow(AsrException);
+        await expect(decoder.transcribe(new Float32Array(100), 'fr')).rejects.toThrow(AsrException);
+    });
+
+    it('yields to the event loop during decoding without changing the result', async () => {
+        const backend = new WhisperTestBackend();
+        backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, 50417, 400, EOS_TOKEN];
+        const decoder = await makeDecoder(backend);
+        const yieldSpy = jest.spyOn(EventLoop, 'yield').mockResolvedValue(undefined);
+        let now = 0;
+        jest.spyOn(Date, 'now').mockImplementation(() => (now += 20));
+
+        try {
+            const run = await decoder.transcribe(silence(), 'fr');
+
+            expect(yieldSpy).toHaveBeenCalled();
+            expect(run.segments).toHaveLength(2);
+            expect(run.segments[0]).toMatchObject({ startMs: 0, endMs: 1000, text: ' premiere phrase' });
+            expect(run.segments[1]).toMatchObject({
+                startMs: 1040,
+                endMs: WhisperTranscriber.SEGMENT_MS,
+                text: ' fin',
+            });
+            expect(run.nbGeneratedTokens).toBe(7);
+            expect(run.nbDecodeSteps).toBe(9);
+        } finally {
+            jest.restoreAllMocks();
+        }
     });
 });
