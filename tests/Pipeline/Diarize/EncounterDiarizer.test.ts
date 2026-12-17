@@ -28,7 +28,7 @@ import { VoiceRecognizer } from '../../../src/Pipeline/Diarize/VoiceRecognizer';
 import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
 import { VoiceLabel } from '../../../src/Pipeline/Diarize/Value/VoiceLabel';
 
-const POLICY = DiarizationCalibration.create();
+const POLICY = DiarizationCalibration.calibrated();
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;

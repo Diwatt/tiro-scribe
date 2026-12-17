@@ -3,8 +3,8 @@ import type { Encounter } from '@/Entity';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TrackStatementReader } from './TrackStatementReader';
 import { TranscriptCollator } from './TranscriptCollator';
-import { CollationRequest } from './Value/CollationRequest';
 import type { CollatedTranscript } from './Value/CollatedTranscript';
+import { CollationRequest } from './Value/CollationRequest';
 
 /**
  * EncounterCollator - one encounter's collation read from what the pipeline

@@ -1,20 +1,23 @@
+import { defineEntity, p } from '@mikro-orm/core';
+import { v4 as uuidv4 } from 'uuid';
+import { Encounter } from './Encounter';
+import type { SummaryBlock } from './SummaryBlock';
+
 /**
  * EncounterSummary entity: per-encounter free-text summary in two passes.
  * `blocks` holds the map output (their count is the resume cursor), `text` the
  * reduce output (the block text itself on a one-block encounter), `isComplete`
  * marks the reduce persisted. One-to-one with Encounter, cascade delete.
  */
-
-import { defineEntity, p } from '@mikro-orm/core';
-import { v4 as uuidv4 } from 'uuid';
-import { Encounter } from './Encounter';
-import { SummaryBlock } from './SummaryBlock';
-
 const EncounterSummarySchema = defineEntity({
     name: 'EncounterSummary',
     tableName: 'encounter_summaries',
     properties: {
-        uuid: p.uuid().length(36).primary().onCreate(() => uuidv4()),
+        uuid: p
+            .uuid()
+            .length(36)
+            .primary()
+            .onCreate(() => uuidv4()),
         /** Owning 1:1 FK to the encounter, kept scalar like the other children. */
         encounterId: p.oneToOne(Encounter).mapToPk().deleteRule('cascade'),
         /** LLM model the summary was generated with (e.g. gemma-4-e2b). */

@@ -1,12 +1,11 @@
-/**
- * Therapist entity: pure domain object (schema + data).
- * Creation, unlock and recovery are in TherapistAccount.
- */
-
 import { defineEntity, p } from '@mikro-orm/core';
 import { v4 as uuidv4 } from 'uuid';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
 
+/**
+ * Therapist entity: pure domain object (schema + data).
+ * Creation, unlock and recovery are in TherapistAccount.
+ */
 const TherapistSchema = defineEntity({
     name: 'Therapist',
     tableName: 'therapists',
@@ -44,24 +43,7 @@ export class Therapist extends TherapistSchema.class {
 
     public constructor(data: Partial<Therapist> = {}) {
         super();
-        this.uuid = data.uuid ?? uuidv4();
-        this.biocode = data.biocode ?? [];
-        this.farVector = data.farVector ?? [];
-        this.email = data.email ?? '';
-        this.encryptedMasterKeyPrimary = data.encryptedMasterKeyPrimary ?? '';
-        this.encryptedMasterKeyRecovery = data.encryptedMasterKeyRecovery ?? '';
-        this.defaultLanguageTag = data.defaultLanguageTag ?? Therapist.DEFAULT_LANGUAGE_TAG;
-        this.processingTiming = data.processingTiming ?? Therapist.DEFAULT_PROCESSING_TIMING;
-        this.isSummaryPrepared = data.isSummaryPrepared ?? true;
-        this.isNotifyWhenReady = data.isNotifyWhenReady ?? false;
-        this.biometricKeyAlias = data.biometricKeyAlias ?? null;
-        this.masterKeyCheckHash = data.masterKeyCheckHash ?? '';
-        this.name = data.name ?? null;
-        this.passwordHash = data.passwordHash ?? '';
-        this.qualification = data.qualification ?? null;
-        this.recoveryCodeHash = data.recoveryCodeHash ?? '';
-        this.therapyMethod = data.therapyMethod ?? null;
-        this.yearsOfExperience = data.yearsOfExperience ?? null;
+        Object.assign(this, Therapist.initialValues(), data);
     }
 
     public getBiocode(): number[] {
@@ -214,6 +196,29 @@ export class Therapist extends TherapistSchema.class {
 
     public setYearsOfExperience(value: number | null): void {
         this.yearsOfExperience = value;
+    }
+
+    private static initialValues(): Partial<Therapist> {
+        return {
+            uuid: uuidv4(),
+            biocode: [],
+            farVector: [],
+            email: '',
+            encryptedMasterKeyPrimary: '',
+            encryptedMasterKeyRecovery: '',
+            defaultLanguageTag: Therapist.DEFAULT_LANGUAGE_TAG,
+            processingTiming: Therapist.DEFAULT_PROCESSING_TIMING,
+            isSummaryPrepared: true,
+            isNotifyWhenReady: false,
+            biometricKeyAlias: null,
+            masterKeyCheckHash: '',
+            name: null,
+            passwordHash: '',
+            qualification: null,
+            recoveryCodeHash: '',
+            therapyMethod: null,
+            yearsOfExperience: null,
+        };
     }
 }
 
