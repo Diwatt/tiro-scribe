@@ -1,5 +1,5 @@
 diff --git a/dialects/sqlite/BaseSqliteConnection.js b/dialects/sqlite/BaseSqliteConnection.js
-index 3cf6e32172dbadfcf8b9f37c9a3d92222d856c43..ead8ea22eac8724a518b260b4a9a0d455cefb00d 100644
+index a03ba19..c807c9e 100644
 --- a/dialects/sqlite/BaseSqliteConnection.js
 +++ b/dialects/sqlite/BaseSqliteConnection.js
 @@ -25,7 +25,8 @@ export class BaseSqliteConnection extends AbstractSqlConnection {
