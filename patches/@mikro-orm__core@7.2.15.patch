@@ -1,5 +1,5 @@
 diff --git a/MikroORM.js b/MikroORM.js
-index b9f01b49ecc13a47e2a2423af39f4e85e691f8da..f049d20617208d29c48c254e8bf19075af7ac291 100644
+index b9f01b4..f049d20 100644
 --- a/MikroORM.js
 +++ b/MikroORM.js
 @@ -6,20 +6,13 @@ import { clearRlsFilterDefsCache } from './utils/rls-utils.js';
@@ -37,7 +37,7 @@ index b9f01b49ecc13a47e2a2423af39f4e85e691f8da..f049d20617208d29c48c254e8bf19075
  }
  /**
 diff --git a/metadata/MetadataDiscovery.js b/metadata/MetadataDiscovery.js
-index 81adbc83ca48ccff98971b91f84f53fed755cb8f..f2f11d43625df49699ace158d6e01703458ddca1 100644
+index a0fbfa7..b621454 100644
 --- a/metadata/MetadataDiscovery.js
 +++ b/metadata/MetadataDiscovery.js
 @@ -208,7 +208,8 @@ export class MetadataDiscovery {
@@ -51,10 +51,10 @@ index 81adbc83ca48ccff98971b91f84f53fed755cb8f..f2f11d43625df49699ace158d6e01703
          }
          return this.discoverReferences(processed);
 diff --git a/utils/Configuration.js b/utils/Configuration.js
-index 5238c7f9aff10241bbb22c0c1f3b3b6020f9d7b1..48ee34d1676e9bf58cda1f0ed0ba2055dff095cc 100644
+index a0e1f3a..331312a 100644
 --- a/utils/Configuration.js
 +++ b/utils/Configuration.js
-@@ -135,7 +135,7 @@ const DEFAULTS = {
+@@ -134,7 +134,7 @@ const DEFAULTS = {
          fileName: (className) => className,
      },
      preferReadReplicas: true,
@@ -64,10 +64,10 @@ index 5238c7f9aff10241bbb22c0c1f3b3b6020f9d7b1..48ee34d1676e9bf58cda1f0ed0ba2055
  /** Holds and validates all ORM configuration options, providing access to drivers, loggers, cache adapters, and other services. */
  export class Configuration {
 diff --git a/utils/DataloaderUtils.js b/utils/DataloaderUtils.js
-index 1725f2d187db30787a41bdfb99beefc179e24dd1..8bb0dafe82f1247d8afe2601b29dbfca60183293 100644
+index cec7e7f..81613cd 100644
 --- a/utils/DataloaderUtils.js
 +++ b/utils/DataloaderUtils.js
-@@ -300,7 +300,8 @@ export class DataloaderUtils {
+@@ -323,7 +323,8 @@ export class DataloaderUtils {
              return this.DataLoader;
          }
          try {
@@ -78,10 +78,10 @@ index 1725f2d187db30787a41bdfb99beefc179e24dd1..8bb0dafe82f1247d8afe2601b29dbfca
              return (this.DataLoader ??= DataLoader);
          }
 diff --git a/utils/Utils.js b/utils/Utils.js
-index 233d147679cc2fcdaa21a7673f6e6b9e76140660..807890f9f42481e80135e88c16b93496b4f9933b 100644
+index 7036f8d..9349e81 100644
 --- a/utils/Utils.js
 +++ b/utils/Utils.js
-@@ -872,7 +872,8 @@ export class Utils {
+@@ -920,7 +920,8 @@ export class Utils {
      }
      static async tryImport({ module, warning, }) {
          try {

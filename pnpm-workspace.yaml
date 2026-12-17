@@ -31,8 +31,8 @@ overrides:
   react-dom: "19.3.0"
 
 patchedDependencies:
-  '@mikro-orm/core@7.2.7': patches/@mikro-orm__core@7.2.7.patch
-  '@mikro-orm/sql@7.2.7': patches/@mikro-orm__sql@7.2.7.patch
+  '@mikro-orm/core@7.2.15': patches/@mikro-orm__core@7.2.15.patch
+  '@mikro-orm/sql@7.2.15': patches/@mikro-orm__sql@7.2.15.patch
   'react-native-blob-util@0.25.1': patches/react-native-blob-util@0.25.1.patch
   react-native-executorch: patches/react-native-executorch.patch
 
