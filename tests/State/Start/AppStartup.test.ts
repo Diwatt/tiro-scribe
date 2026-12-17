@@ -1,6 +1,6 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Database } from '@/Database/Database';
+
 import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
 import { Localization } from '@/Localization';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
@@ -11,14 +11,11 @@ import { DeviceCompatibilityVerifier } from '@/Security/DeviceCompatibilityVerif
 import { TherapistAccessStatus } from '@/Repository/TherapistRepository';
 import { VaultFileState, VaultLifecycle } from '@/State/Start/VaultLifecycle';
 
-jest.mock('@/Database/Database', () => ({
-    Database: { reset: jest.fn(), initialize: jest.fn() },
-}));
 
 const mockTherapistRepository = { getAccessStatus: jest.fn() };
 const mockDownloader = { download: jest.fn() };
 const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-const mockAppConfig = { isDev: false, shouldClearDbOnLaunch: false };
+
 const mockRecoveryState = { markBootAsFailed: jest.fn(), markOrphanState: jest.fn() };
 const mockVaultLifecycle = {
     getFileState: jest.fn(),
@@ -47,7 +44,6 @@ describe('AppStartup', () => {
         new AppStartup(
             StartupState.Booting,
             activityStatus,
-            mockAppConfig as never,
             { isCompatible: jest.fn(() => isCompatible) } as unknown as DeviceCompatibilityVerifier,
             mockDownloader as unknown as Downloader,
             mockTherapistRepository.getAccessStatus,
@@ -76,15 +72,11 @@ describe('AppStartup', () => {
         mockLogger.warn.mockReset();
         mockLogger.error.mockReset();
         pipelineStart.mockReset();
-        mockAppConfig.isDev = false;
-        mockAppConfig.shouldClearDbOnLaunch = false;
         mockRecoveryState.markBootAsFailed.mockReset();
         mockRecoveryState.markOrphanState.mockReset();
         mockVaultLifecycle.getFileState.mockReset().mockResolvedValue(VaultFileState.Present);
         mockVaultLifecycle.createVault.mockReset().mockResolvedValue(undefined);
         mockVaultLifecycle.resetVaultFiles.mockReset().mockResolvedValue(undefined);
-        jest.mocked(Database.reset).mockReset().mockResolvedValue(undefined);
-
         orchestrator = makeOrchestrator();
     });
 
@@ -306,37 +298,7 @@ describe('AppStartup', () => {
             expect(mockLogger.error).toHaveBeenCalledWith('[Gate] boot failed', { message: 'Database key does not match' });
         });
 
-        it('resets the database only for a dev run that asks for it', async () => {
-            mockAppConfig.isDev = true;
-            mockAppConfig.shouldClearDbOnLaunch = true;
 
-            await orchestrator.start();
-
-            expect(Database.reset).toHaveBeenCalledTimes(1);
-        });
-
-        it('never resets the database outside a dev run or without the flag', async () => {
-            mockAppConfig.isDev = true;
-            mockAppConfig.shouldClearDbOnLaunch = false;
-            await orchestrator.start();
-
-            mockAppConfig.isDev = false;
-            mockAppConfig.shouldClearDbOnLaunch = true;
-            await makeOrchestrator().start();
-
-            expect(Database.reset).not.toHaveBeenCalled();
-        });
-
-        it('continues the boot when the dev reset fails', async () => {
-            jest.mocked(Database.reset).mockRejectedValue(new Error('locked'));
-            mockAppConfig.isDev = true;
-            mockAppConfig.shouldClearDbOnLaunch = true;
-
-            await orchestrator.start();
-
-            expect(orchestrator.stateObservable.get()).toBe(StartupState.Unlock);
-            expect(mockRecoveryState.markBootAsFailed).not.toHaveBeenCalled();
-        });
     });
 
     describe('routeFor', () => {

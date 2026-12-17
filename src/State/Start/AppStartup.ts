@@ -1,9 +1,7 @@
 import type { Observable } from '@legendapp/state';
 import { observable } from '@legendapp/state';
-import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { Database } from '@/Database/Database';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
@@ -37,7 +35,7 @@ export enum StartupState {
 
 /**
  * AppStartup – The app startup, end to end: a one-shot cold-boot sequence
- * (dev-requested reset, device gate, vault classification) then the
+ * (device gate, vault classification) then the
  * re-evaluable session state that decides where the app lands after each
  * vault opening. State is observable; routeFor maps it to its screen.
  */
@@ -51,7 +49,6 @@ export class AppStartup {
     public constructor(
         initialState: StartupState,
         private readonly activityStatus: GlobalActivityStatus,
-        private readonly appConfig: AppConfig,
         private readonly deviceGate: DeviceCompatibilityVerifier,
         private readonly downloader: Downloader,
         private readonly getAccessStatus: () => Promise<TherapistAccessStatus>,
@@ -86,12 +83,10 @@ export class AppStartup {
         }
     }
 
-    /** One-shot cold boot: dev-requested reset, device gate, then the vault
+    /** One-shot cold boot: device gate, then the vault
         files' classification decides between unlock, recovery and first-install
         creation. */
     public async start(): Promise<void> {
-        await AppStartup.resetDatabaseIfDevRequested(this.appConfig);
-
         if (!this.deviceGate.isCompatible()) {
             this.state.set(StartupState.HardwareRejected);
             return;
@@ -235,17 +230,6 @@ export class AppStartup {
         show();
     }
 
-    private static async resetDatabaseIfDevRequested(appConfig: AppConfig): Promise<void> {
-        if (!appConfig.isDev || !appConfig.shouldClearDbOnLaunch) {
-            return;
-        }
-
-        try {
-            await Database.reset();
-        } catch {
-            // dev-only convenience: a failed reset must not block the boot
-        }
-    }
 }
 
 Container.register(
@@ -254,7 +238,6 @@ Container.register(
         new AppStartup(
             StartupState.Booting,
             Container.get(GlobalActivityStatus),
-            Container.get(AppConfig),
             Container.get(DeviceCompatibilityVerifier),
             Container.get(Downloader),
             // lazy: the ORM instantiates TherapistRepository itself and is not
