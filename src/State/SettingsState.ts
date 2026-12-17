@@ -9,7 +9,9 @@ import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
 import { ProcessingProfile } from '@/Pipeline/Orchestration/Value/ProcessingProfile';
 import { QueueItemRepository, TherapistRepository } from '@/Repository';
 import { SettingsDisplay, type StorageShare } from '@/Screen/Display';
-import { DatabaseKeyfileStore } from '@/Security';
+import { Database } from '@/Database/Database';
+import { Localization } from '@/Localization';
+import { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
 import { StorageFootprintReader } from '@/Service/StorageFootprintReader';
 import { ErrorMessage } from '@/Exception';
 
@@ -34,6 +36,7 @@ export class SettingsState {
     public readonly processingTiming: Observable<TranscriptionTiming | null> = observable(null);
     public readonly isSummaryPrepared: Observable<boolean> = observable(true);
     public readonly isNotifyWhenReady: Observable<boolean> = observable(false);
+    public readonly securityError: Observable<string> = observable('');
 
     private nbAboutTaps = 0;
 
@@ -45,6 +48,9 @@ export class SettingsState {
         private readonly appRouter: AppRouter,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly logger: AppLogger,
+        private readonly keyEncryption: DatabaseKeyCipher,
+        private readonly biometricKeyVault: BiometricKeyVault,
+        private readonly localization: Localization,
     ) {}
 
     public async load(): Promise<void> {
@@ -104,6 +110,22 @@ export class SettingsState {
         }
     }
 
+    /** Enrolls or revokes the biometry slot; the toggle re-syncs from the keyfile. */
+    public async setBiometricEnabled(isOn: boolean): Promise<void> {
+        this.securityError.set('');
+        try {
+            if (isOn) {
+                await this.enableBiometry();
+            } else {
+                await this.disableBiometry();
+            }
+        } catch (error: unknown) {
+            this.logger.warn('[SettingsState] biometry toggle failed', { message: ErrorMessage.describe(error) });
+            this.securityError.set(this.localization.getLL().securityPage.errorBiometry());
+        }
+        await this.loadSecurity();
+    }
+
     /** The fifth consecutive tap on "About" opens the developer console. */
     public registerAboutTap(): void {
         this.nbAboutTaps += 1;
@@ -131,7 +153,7 @@ export class SettingsState {
         }
     }
 
-    /** The master password always unlocks the vault; the keyfile's biometry slot adds Face ID. */
+    /** The master password always unlocks the vault; the keyfile's biometry slot adds the device biometrics. */
     private async loadProcessing(): Promise<void> {
         try {
             const therapist = await this.therapistRepository.findCurrent();
@@ -171,6 +193,35 @@ export class SettingsState {
         }
     }
 
+    private async enableBiometry(): Promise<void> {
+        const dbKey = Database.getDatabaseKey();
+        const content = await this.databaseKeyfile.read();
+        const alias = this.keyEncryption.createBiometryAlias();
+        const ll = this.localization.getLL();
+        await this.biometricKeyVault.createWrappingKey(alias);
+        try {
+            const encrypted = await this.biometricKeyVault.wrap(
+                alias,
+                dbKey,
+                ll.unlockVault.biometryPrompt(),
+                ll.unlockVault.biometryCancel(),
+            );
+            await this.databaseKeyfile.write(this.keyEncryption.withBiometrySlot(content, alias, encrypted));
+        } catch (error: unknown) {
+            await this.biometricKeyVault.delete(alias);
+            throw error;
+        }
+    }
+
+    private async disableBiometry(): Promise<void> {
+        const content = await this.databaseKeyfile.read();
+        const alias = content.slots.biometry?.alias ?? null;
+        await this.databaseKeyfile.write(this.keyEncryption.revokeBiometrySlot(content));
+        if (alias !== null) {
+            await this.biometricKeyVault.delete(alias);
+        }
+    }
+
     private async loadSecurity(): Promise<void> {
         try {
             const hasBiometry =
@@ -205,5 +256,8 @@ Container.register(
             Container.get(AppRouter),
             Container.get(QueueItemRepository),
             Container.get(AppLogger),
+            Container.get(DatabaseKeyCipher),
+            Container.get(BiometricKeyVault),
+            Container.get(Localization),
         ),
 );

@@ -69,4 +69,19 @@ describe('MasterKeyVault', () => {
 
         expect(SecureStore.setItemAsync as jest.Mock).toHaveBeenCalledWith('scribe_master_therapist-uuid-1', 'master-key');
     });
+
+    it('delete removes the uuid-scoped entry', async () => {
+        (SecureStore.deleteItemAsync as jest.Mock).mockResolvedValue(undefined);
+
+        await vault.delete(uuid);
+
+        expect(SecureStore.deleteItemAsync as jest.Mock).toHaveBeenCalledWith('scribe_master_therapist-uuid-1');
+    });
+
+    it('delete tolerates a keychain failure instead of throwing', async () => {
+        (SecureStore.deleteItemAsync as jest.Mock).mockRejectedValue(new Error('keychain locked'));
+
+        await expect(vault.delete(uuid)).resolves.toBeUndefined();
+        expect(mockLogger.warn).toHaveBeenCalled();
+    });
 });

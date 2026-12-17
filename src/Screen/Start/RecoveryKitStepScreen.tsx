@@ -11,11 +11,13 @@ import { OnboardingStepFrame } from './OnboardingStepFrame';
 interface Props {
     step: number;
     total: number;
-    codeGroups: ReadonlyArray<string>;
+    codeGroups: readonly string[];
     isStored: boolean;
     isCopied?: boolean;
+    isBiometryOn?: boolean;
     error?: string;
     onToggleStored?: () => void;
+    onToggleBiometry?: () => void;
     onPrint?: () => void;
     onCopy?: () => void;
     onContinue?: () => void;
@@ -24,6 +26,13 @@ interface Props {
 /** Onboarding recovery step: shows the recovery code; continuing requires confirming it is stored. */
 export function RecoveryKitStepScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
+    const nbOccurrencesByGroup = new Map<string, number>();
+    const codeGroups = props.codeGroups.map((group) => {
+        const nbOccurrences = nbOccurrencesByGroup.get(group) ?? 0;
+        nbOccurrencesByGroup.set(group, nbOccurrences + 1);
+
+        return { group, key: `${group}-${nbOccurrences}` };
+    });
 
     return (
         <OnboardingStepFrame
@@ -33,13 +42,15 @@ export function RecoveryKitStepScreen(props: Props): React.JSX.Element {
             overline={LL.kitStep.step({ current: props.step })}
             title={LL.kitStep.title()}
             subtitle={LL.kitStep.subtitle()}
-            footer={<PillButton label={LL.kitStep.continue()} onPress={props.onContinue} isDisabled={!props.isStored} />}
+            footer={
+                <PillButton label={LL.kitStep.continue()} onPress={props.onContinue} isDisabled={!props.isStored} />
+            }
         >
             <Panel isTonal style={STYLES.panel}>
                 <Text style={[TypeScale.OVERLINE, STYLES.codeLabel]}>{LL.kitStep.codeLabel()}</Text>
                 <View style={STYLES.code}>
-                    {props.codeGroups.map((group, index) => (
-                        <Text key={`${group}-${index}`} style={STYLES.group}>
+                    {codeGroups.map(({ group, key }) => (
+                        <Text key={key} style={STYLES.group}>
                             {group}
                         </Text>
                     ))}
@@ -75,6 +86,17 @@ export function RecoveryKitStepScreen(props: Props): React.JSX.Element {
                     {props.isStored ? <Check size={16} color={PaperInk.WHITE} strokeWidth={3} /> : null}
                 </View>
                 <Text style={STYLES.checkText}>{LL.kitStep.stored()}</Text>
+            </Pressable>
+            <Pressable
+                onPress={props.onToggleBiometry}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: props.isBiometryOn ?? false }}
+                style={STYLES.check}
+            >
+                <View style={[STYLES.box, props.isBiometryOn && STYLES.boxOn]}>
+                    {props.isBiometryOn ? <Check size={16} color={PaperInk.WHITE} strokeWidth={3} /> : null}
+                </View>
+                <Text style={STYLES.checkText}>{LL.kitStep.enableBiometry()}</Text>
             </Pressable>
             {props.error ? <Notice text={props.error} icon={CircleAlert} tone={Tone.Danger} /> : null}
         </OnboardingStepFrame>

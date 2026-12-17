@@ -2,7 +2,7 @@ import { Database } from '@/Database/Database';
 import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
-import { DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
+import { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { UnlockState } from '@/State/Start/UnlockState';
 import { OrphanVaultResetState } from '@/State/Start/OrphanVaultResetState';
@@ -26,15 +26,22 @@ describe('UnlockState', () => {
                 errorWrongPassword: () => 'wrong password',
                 errorKeyfile: () => 'keyfile unreadable',
                 errorVaultUnavailable: () => 'vault unavailable',
+                biometryPrompt: () => 'biometric prompt',
+                biometryCancel: () => 'biometric cancel',
+                errorBiometryUnavailable: () => 'biometric unavailable',
             },
         })),
     } as unknown as Localization;
     const mockKeyfile = {
+        exists: jest.fn(),
         read: jest.fn(),
     } as unknown as DatabaseKeyfileStore;
     const mockKeyWrap = {
         decryptWithPassword: jest.fn(),
     } as unknown as DatabaseKeyCipher;
+    const mockBiometricVault = {
+        decrypt: jest.fn(),
+    } as unknown as BiometricKeyVault;
     const mockOrchestrator = {
         run: jest.fn(),
         stateObservable: { get: jest.fn(() => StartupState.Ready) },
@@ -46,6 +53,10 @@ describe('UnlockState', () => {
     } as unknown as OrphanVaultResetState;
 
     const content = { version: 1, slots: { password: {}, recovery: {} } };
+    const contentWithBiometry = {
+        version: 1,
+        slots: { password: {}, recovery: {}, biometry: { alias: 'scribe_biometry_1', encrypted: 'encrypted-db-key' } },
+    };
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -57,6 +68,7 @@ describe('UnlockState', () => {
             mockRouter,
             mockLocalization,
             mockVaultRecovery,
+            mockBiometricVault,
         );
     });
 
@@ -312,6 +324,122 @@ describe('UnlockState', () => {
             unlockState.reset();
 
             expect(unlockState.postUnlockRoute.get()).toBeNull();
+        });
+    });
+
+    describe('unlockWithBiometry', () => {
+        it('opens the vault with the dbKey unwrapped through the biometry slot', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(contentWithBiometry);
+            mockBiometricVault.decrypt = jest.fn().mockResolvedValue('db-key');
+
+            await unlockState.unlockWithBiometry();
+
+            expect(mockBiometricVault.decrypt).toHaveBeenCalledWith(
+                'scribe_biometry_1',
+                'encrypted-db-key',
+                'biometric prompt',
+                'biometric cancel',
+            );
+            expect(Database.initialize).toHaveBeenCalledWith(
+                expect.objectContaining({ entities: expect.anything(), dbKey: 'db-key' }),
+            );
+            expect(mockRouter.replace).toHaveBeenCalledWith('/main');
+            expect(unlockState.error.get()).toBeUndefined();
+        });
+
+        it('falls back silently to the password field when the user cancels the prompt', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(contentWithBiometry);
+            mockBiometricVault.decrypt = jest.fn().mockRejectedValue(new Error('User canceled the biometric prompt'));
+
+            await unlockState.unlockWithBiometry();
+
+            expect(unlockState.error.get()).toBeUndefined();
+            expect(unlockState.isRecoveryOffered.get()).toBe(false);
+            expect(Database.initialize).not.toHaveBeenCalled();
+            expect(mockRouter.replace).not.toHaveBeenCalled();
+        });
+
+        it('reports an unavailable biometry when the hardware key was invalidated', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(contentWithBiometry);
+            mockBiometricVault.decrypt = jest.fn().mockRejectedValue(new Error('Key permanently invalidated'));
+
+            await unlockState.unlockWithBiometry();
+
+            expect(unlockState.error.get()).toBe('biometric unavailable');
+            expect(Database.initialize).not.toHaveBeenCalled();
+        });
+
+        it('reports an unavailable biometry when the slot unwrap rejects', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(contentWithBiometry);
+            mockBiometricVault.decrypt = jest.fn().mockRejectedValue(new Error('AEADBadTagException'));
+
+            await unlockState.unlockWithBiometry();
+
+            expect(unlockState.error.get()).toBe('biometric unavailable');
+            expect(Database.initialize).not.toHaveBeenCalled();
+        });
+
+        it('does nothing without a biometry slot in the keyfile', async () => {
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockBiometricVault.decrypt = jest.fn();
+
+            await unlockState.unlockWithBiometry();
+
+            expect(mockBiometricVault.decrypt).not.toHaveBeenCalled();
+            expect(unlockState.hasBiometricSlot.get()).toBe(false);
+            expect(unlockState.error.get()).toBeUndefined();
+            expect(Database.initialize).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('refreshBiometricSlot', () => {
+        it('exposes a present biometry slot', async () => {
+            mockKeyfile.exists = jest.fn().mockResolvedValue(true);
+            mockKeyfile.read = jest.fn().mockResolvedValue(contentWithBiometry);
+
+            await unlockState.refreshBiometricSlot();
+            expect(unlockState.hasBiometricSlot.get()).toBe(true);
+        });
+
+        it('reports no slot when the keyfile carries none', async () => {
+            mockKeyfile.exists = jest.fn().mockResolvedValue(true);
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+
+            await unlockState.refreshBiometricSlot();
+            expect(unlockState.hasBiometricSlot.get()).toBe(false);
+        });
+
+        it('reports no slot instead of throwing when the keyfile is unreadable', async () => {
+            mockKeyfile.exists = jest.fn().mockRejectedValue(new Error('io error'));
+
+            await unlockState.refreshBiometricSlot();
+            expect(unlockState.hasBiometricSlot.get()).toBe(false);
+        });
+    });
+
+    describe('unlockWithBiometryIfAvailable', () => {
+        it('attempts the biometric unlock when a slot is present', async () => {
+            mockKeyfile.exists = jest.fn().mockResolvedValue(true);
+            mockKeyfile.read = jest.fn().mockResolvedValue(contentWithBiometry);
+            mockBiometricVault.decrypt = jest.fn().mockResolvedValue('db-key');
+
+            await unlockState.unlockWithBiometryIfAvailable();
+
+            expect(mockBiometricVault.decrypt).toHaveBeenCalledTimes(1);
+            expect(Database.initialize).toHaveBeenCalledWith(
+                expect.objectContaining({ entities: expect.anything(), dbKey: 'db-key' }),
+            );
+        });
+
+        it('never prompts when no slot is present', async () => {
+            mockKeyfile.exists = jest.fn().mockResolvedValue(true);
+            mockKeyfile.read = jest.fn().mockResolvedValue(content);
+            mockBiometricVault.decrypt = jest.fn();
+
+            await unlockState.unlockWithBiometryIfAvailable();
+
+            expect(mockBiometricVault.decrypt).not.toHaveBeenCalled();
+            expect(Database.initialize).not.toHaveBeenCalled();
         });
     });
 });

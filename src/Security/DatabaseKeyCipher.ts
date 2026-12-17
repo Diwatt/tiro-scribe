@@ -1,3 +1,4 @@
+import { v4 as uuidv4 } from 'uuid';
 import { Container } from '@/Core/Container';
 import { Cryptography } from './Cryptography';
 import { type DatabaseKeyfileContent, DatabaseKeyfileStore } from './DatabaseKeyfileStore';
@@ -37,6 +38,34 @@ export class DatabaseKeyCipher {
             slots: {
                 password: this.encryptedPasswordKey(input.dbKey, input.password, passwordSalt),
                 recovery: this.encryptedRecoveryKey(input.dbKey, input.recoveryCode, recoverySalt),
+            },
+        };
+    }
+
+    /** A fresh biometric slot alias (the hardware keystore entry name). */
+    public createBiometryAlias(): string {
+        return `scribe_biometry_${uuidv4()}`;
+    }
+
+    /** Adds the biometry slot the native side produced: [encrypted] is the dbKey
+     * wrapped under the hardware-gated key stored vault-side. */
+    public withBiometrySlot(content: DatabaseKeyfileContent, alias: string, encrypted: string): DatabaseKeyfileContent {
+        return {
+            ...content,
+            slots: {
+                ...content.slots,
+                biometry: { alias, encrypted },
+            },
+        };
+    }
+
+    /** Drops the biometry slot; the password and recovery slots are untouched. */
+    public revokeBiometrySlot(content: DatabaseKeyfileContent): DatabaseKeyfileContent {
+        return {
+            ...content,
+            slots: {
+                password: content.slots.password,
+                recovery: content.slots.recovery,
             },
         };
     }

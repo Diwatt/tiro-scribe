@@ -2,6 +2,7 @@
  * Security barrel: crypto, recovery, device/hardware verification.
  */
 
+export { BiometricKeyVault } from './BiometricKeyVault';
 export { Cryptography } from './Cryptography';
 export { DatabaseKeyCipher, type DatabaseKeyfileCreateInput } from './DatabaseKeyCipher';
 export { type DatabaseKeyfileContent, DatabaseKeyfileStore } from './DatabaseKeyfileStore';

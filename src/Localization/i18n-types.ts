@@ -286,7 +286,7 @@ type RootTranslation = {
         title: string;
         /** Your encounters stay encrypted until you unlock. */
         subtitle: string;
-        /** Unlock with Face ID */
+        /** Unlock with biometrics */
         faceId: string;
         /** Use the master password */
         password: string;
@@ -302,6 +302,14 @@ type RootTranslation = {
         errorKeyfile: string;
         /** The vault could not be opened. Your encounters stay encrypted and nothing was changed. */
         errorVaultUnavailable: string;
+        /** Unlock with biometrics */
+        unlockWithBiometry: string;
+        /** Authenticate to unlock Tiro Scribe */
+        biometryPrompt: string;
+        /** Cancel */
+        biometryCancel: string;
+        /** Biometric unlock is unavailable. Enter your master password. */
+        errorBiometryUnavailable: string;
         /** Still failing? Reset the vault… */
         openVaultRecovery: string;
     };
@@ -436,6 +444,10 @@ type RootTranslation = {
         copy: string;
         /** I stored it somewhere safe */
         stored: string;
+        /** Enable biometric unlock */
+        enableBiometry: string;
+        /** Biometric unlock could not be enabled. Continue without it or try again. */
+        errorEnableBiometry: string;
         /** Continue */
         continue: string;
         /** Copied */
@@ -785,7 +797,7 @@ type RootTranslation = {
         about: string;
         /** Master password */
         securityPassword: string;
-        /** Master password and Face ID */
+        /** Master password and biometrics */
         securityPasswordAndBiometry: string;
         /**
          * {size} MB
@@ -823,7 +835,7 @@ type RootTranslation = {
     securityPage: {
         /** App access */
         access: string;
-        /** Face ID on open */
+        /** Biometric unlock on open */
         faceId: string;
         /** Auto-lock */
         autoLock: string;
@@ -831,6 +843,8 @@ type RootTranslation = {
         vault: string;
         /** Change master password */
         changePassword: string;
+        /** Biometric unlock could not be changed. Your master password still works. */
+        errorBiometry: string;
         /** Recovery kit */
         kit: string;
         /** Saved */
@@ -1382,7 +1396,7 @@ export type TranslationFunctions = {
         title: () => LocalizedString;
         /** Your encounters stay encrypted until you unlock. */
         subtitle: () => LocalizedString;
-        /** Unlock with Face ID */
+        /** Unlock with biometrics */
         faceId: () => LocalizedString;
         /** Use the master password */
         password: () => LocalizedString;
@@ -1398,6 +1412,14 @@ export type TranslationFunctions = {
         errorKeyfile: () => LocalizedString;
         /** The vault could not be opened. Your encounters stay encrypted and nothing was changed. */
         errorVaultUnavailable: () => LocalizedString;
+        /** Unlock with biometrics */
+        unlockWithBiometry: () => LocalizedString;
+        /** Authenticate to unlock Tiro Scribe */
+        biometryPrompt: () => LocalizedString;
+        /** Cancel */
+        biometryCancel: () => LocalizedString;
+        /** Biometric unlock is unavailable. Enter your master password. */
+        errorBiometryUnavailable: () => LocalizedString;
         /** Still failing? Reset the vault… */
         openVaultRecovery: () => LocalizedString;
     };
@@ -1532,6 +1554,10 @@ export type TranslationFunctions = {
         copy: () => LocalizedString;
         /** I stored it somewhere safe */
         stored: () => LocalizedString;
+        /** Enable biometric unlock */
+        enableBiometry: () => LocalizedString;
+        /** Biometric unlock could not be enabled. Continue without it or try again. */
+        errorEnableBiometry: () => LocalizedString;
         /** Continue */
         continue: () => LocalizedString;
         /** Copied */
@@ -1875,7 +1901,7 @@ export type TranslationFunctions = {
         about: () => LocalizedString;
         /** Master password */
         securityPassword: () => LocalizedString;
-        /** Master password and Face ID */
+        /** Master password and biometrics */
         securityPasswordAndBiometry: () => LocalizedString;
         /** {size} MB */
         sizeMegabytes: (arg: { size: unknown }) => LocalizedString;
@@ -1907,7 +1933,7 @@ export type TranslationFunctions = {
     securityPage: {
         /** App access */
         access: () => LocalizedString;
-        /** Face ID on open */
+        /** Biometric unlock on open */
         faceId: () => LocalizedString;
         /** Auto-lock */
         autoLock: () => LocalizedString;
@@ -1915,6 +1941,8 @@ export type TranslationFunctions = {
         vault: () => LocalizedString;
         /** Change master password */
         changePassword: () => LocalizedString;
+        /** Biometric unlock could not be changed. Your master password still works. */
+        errorBiometry: () => LocalizedString;
         /** Recovery kit */
         kit: () => LocalizedString;
         /** Saved */

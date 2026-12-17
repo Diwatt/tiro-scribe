@@ -1,24 +1,30 @@
 import { observer } from '@legendapp/state/react';
 import { CircleAlert } from 'lucide-react-native';
 import type React from 'react';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components/Kit';
+import { ButtonKind, Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { UnlockState } from '@/State/Start/UnlockState';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
-import { TypeScale } from '@/theme/TypeScale';
 import { Typeface } from '@/theme/Typeface';
+import { TypeScale } from '@/theme/TypeScale';
 
 /**
- * Auth-gated boot screen: the database stays locked until the master password
- * decrypts the keyfile. Biometry (Face ID / fingerprint) joins in v2.
+ * Auth-gated boot screen: the database stays locked until a keyfile slot
+ * (master password, or biometry when enrolled) yields the database key.
+ * The password field always stays available as the fallback.
  */
 export const UnlockGateScreen = observer(function UnlockGateScreen(): React.JSX.Element {
     const { LL } = useLocalization();
     const unlock = Container.get(UnlockState);
+
+    useEffect(() => {
+        void unlock.unlockWithBiometryIfAvailable();
+    }, [unlock]);
 
     const submit = async (): Promise<void> => {
         await unlock.unlock();
@@ -54,6 +60,14 @@ export const UnlockGateScreen = observer(function UnlockGateScreen(): React.JSX.
                     onSubmitEditing={() => void submit()}
                 />
             </View>
+            {unlock.hasBiometricSlot.get() ? (
+                <PillButton
+                    label={LL.unlockVault.unlockWithBiometry()}
+                    kind={ButtonKind.Outline}
+                    onPress={() => void unlock.unlockWithBiometry()}
+                    isDisabled={unlock.isBusy.get()}
+                />
+            ) : null}
             {unlock.error.get() != null ? (
                 <Notice text={unlock.error.get() ?? ''} icon={CircleAlert} tone={Tone.Danger} />
             ) : null}

@@ -15,7 +15,11 @@ import { Localization } from '@/Localization';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { SettingsDisplay } from '@/Screen/Display/SettingsDisplay';
-import type { DatabaseKeyfileStore } from '@/Security';
+jest.mock('@/Database/Database', () => ({
+    Database: { getDatabaseKey: jest.fn(() => 'db-key') },
+}));
+
+import type { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
 import { StorageFootprint } from '@/Service/StorageFootprint';
 import type { StorageFootprintReader } from '@/Service/StorageFootprintReader';
 import { SettingsState } from '@/State/SettingsState';
@@ -44,12 +48,30 @@ const makeState = (sources: Sources = {}) => {
         persistMany: jest.fn(),
         delete: jest.fn(),
     } as unknown as QueueItemRepository;
+    const keyfile = {
+        exists: jest.fn().mockResolvedValue(sources.hasKeyfile ?? true),
+        read: jest.fn().mockResolvedValue(sources.keyfile ?? KEYFILE_WITHOUT_BIOMETRY),
+        write: jest.fn(async () => undefined),
+    };
+    const keyEncryption = {
+        createBiometryAlias: jest.fn(() => 'scribe_biometry_1'),
+        withBiometrySlot: jest.fn(() => KEYFILE_WITH_BIOMETRY),
+        revokeBiometrySlot: jest.fn(() => KEYFILE_WITHOUT_BIOMETRY),
+    };
+    const biometricKeyVault = {
+        createWrappingKey: jest.fn(async () => undefined),
+        wrap: jest.fn(async () => 'native-ciphertext'),
+        delete: jest.fn(async () => undefined),
+    };
+    const localization = {
+        getLL: () => ({
+            securityPage: { errorBiometry: () => 'biometry toggle failed' },
+            unlockVault: { biometryPrompt: () => 'biometric prompt', biometryCancel: () => 'biometric cancel' },
+        }),
+    } as unknown as Localization;
     const state = new SettingsState(
         { findCurrent: jest.fn().mockResolvedValue(sources.therapist), persist: jest.fn() } as unknown as TherapistRepository,
-        {
-            exists: jest.fn().mockResolvedValue(sources.hasKeyfile ?? true),
-            read: jest.fn().mockResolvedValue(sources.keyfile ?? KEYFILE_WITHOUT_BIOMETRY),
-        } as unknown as DatabaseKeyfileStore,
+        keyfile as unknown as DatabaseKeyfileStore,
         {
             measure:
                 storageFootprint instanceof Error
@@ -60,9 +82,12 @@ const makeState = (sources: Sources = {}) => {
         appRouter,
         queueItemRepository,
         logger,
+        keyEncryption as unknown as DatabaseKeyCipher,
+        biometricKeyVault as unknown as BiometricKeyVault,
+        localization,
     );
 
-    return { state, appRouter, logger, queueItemRepository };
+    return { state, appRouter, logger, queueItemRepository, keyfile, keyEncryption, biometricKeyVault };
 };
 
 describe('SettingsState.load', () => {
@@ -243,5 +268,45 @@ describe('SettingsState.processing', () => {
 
         expect(therapist.getIsNotifyWhenReady()).toBe(true);
         expect(state.isNotifyWhenReady.get()).toBe(true);
+    });
+
+    it('enrolls the biometry slot from the RAM dbKey and switches the toggle on', async () => {
+        const { state, keyfile, keyEncryption, biometricKeyVault } = makeState();
+        keyfile.read
+            .mockResolvedValueOnce(KEYFILE_WITHOUT_BIOMETRY)
+            .mockResolvedValue(KEYFILE_WITH_BIOMETRY);
+
+        await state.setBiometricEnabled(true);
+
+        expect(biometricKeyVault.createWrappingKey).toHaveBeenCalledWith('scribe_biometry_1');
+        expect(biometricKeyVault.wrap).toHaveBeenCalledWith('scribe_biometry_1', 'db-key', 'biometric prompt', 'biometric cancel');
+        expect(keyEncryption.withBiometrySlot).toHaveBeenCalledWith(KEYFILE_WITHOUT_BIOMETRY, 'scribe_biometry_1', 'native-ciphertext');
+        expect(keyfile.write).toHaveBeenCalledWith(KEYFILE_WITH_BIOMETRY);
+        expect(state.isBiometricOn.get()).toBe(true);
+        expect(state.securityError.get()).toBe('');
+    });
+
+    it('revokes the biometry slot and deletes the hardware key when switching off', async () => {
+        const { state, keyfile, keyEncryption, biometricKeyVault } = makeState({ keyfile: KEYFILE_WITH_BIOMETRY });
+        keyfile.read = jest.fn().mockResolvedValueOnce(KEYFILE_WITH_BIOMETRY).mockResolvedValue(KEYFILE_WITHOUT_BIOMETRY);
+
+        await state.setBiometricEnabled(false);
+
+        expect(keyEncryption.revokeBiometrySlot).toHaveBeenCalledWith(KEYFILE_WITH_BIOMETRY);
+        expect(keyfile.write).toHaveBeenCalledWith(KEYFILE_WITHOUT_BIOMETRY);
+        expect(biometricKeyVault.delete).toHaveBeenCalledWith('a');
+        expect(state.isBiometricOn.get()).toBe(false);
+    });
+
+    it('reports the failure and keeps the toggle off when enrollment fails', async () => {
+        const { state, keyfile, biometricKeyVault } = makeState();
+        biometricKeyVault.wrap = jest.fn().mockRejectedValue(new Error('no biometric hardware'));
+
+        await state.setBiometricEnabled(true);
+
+        expect(keyfile.write).not.toHaveBeenCalled();
+        expect(biometricKeyVault.delete).toHaveBeenCalledWith('scribe_biometry_1');
+        expect(state.securityError.get()).toBe('biometry toggle failed');
+        expect(state.isBiometricOn.get()).toBe(false);
     });
 });
