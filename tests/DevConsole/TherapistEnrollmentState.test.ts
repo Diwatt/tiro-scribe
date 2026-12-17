@@ -6,7 +6,9 @@ jest.mock('@/Core/Container', () => ({
 }));
 
 import { NotificationKind } from '@/DevConsole/Value/ConsoleNotification';
+import { CaptureAssertion } from '@/DevConsole/E2e/CaptureAssertion';
 import { FixtureException } from '@/DevConsole/Exception/FixtureException';
+import { EnrollmentRecording } from '@/DevConsole/Seed/EnrollmentRecording';
 import { TherapistEnrollmentState } from '@/DevConsole/State/TherapistEnrollmentState';
 
 const RECORDING_PATH = '/documents/scene_01.wav';
@@ -83,6 +85,52 @@ describe('TherapistEnrollmentState', () => {
         });
     });
 
+    describe('onboarding presets', () => {
+        it('enrolls close only from the whole close fixture', async () => {
+            const state = createState(dependencies);
+            jest.spyOn(CaptureAssertion, 'readFixtureDurationMs').mockResolvedValue(7082);
+            dependencies.therapistSeeder.seedFromRecording.mockResolvedValueOnce({ getUuid: () => 'therapist-uuid-9' });
+
+            await state.enrollOnboardingClose();
+
+            expect(state.state$.recordingPath.get().endsWith(TherapistEnrollmentState.CLOSE_FILE_NAME)).toBe(true);
+            expect(state.state$.segmentStartInput.get()).toBe('0');
+            expect(state.state$.segmentEndInput.get()).toBe('7082');
+            expect(state.state$.farRecordingPath.get()).toBe('');
+            expect(dependencies.therapistSeeder.seedFromRecording).toHaveBeenCalledTimes(1);
+            expect(dependencies.therapistSeeder.seedFromRecording).toHaveBeenCalledWith(
+                expect.stringContaining(TherapistEnrollmentState.CLOSE_FILE_NAME),
+                expect.objectContaining({ startMs: 0, endMs: 7082 }),
+                expect.objectContaining({ email: 'dev@tiro-scribe.local' }),
+                null,
+            );
+        });
+
+        it('enrolls close + far from the whole fixture files', async () => {
+            const state = createState(dependencies);
+            jest.spyOn(CaptureAssertion, 'readFixtureDurationMs').mockResolvedValue(7082);
+            dependencies.therapistSeeder.seedFromRecording.mockResolvedValueOnce({ getUuid: () => 'therapist-uuid-9' });
+
+            await state.enrollOnboardingFar();
+
+            const farArgument = dependencies.therapistSeeder.seedFromRecording.mock.calls[0][3];
+            expect(farArgument).toBeInstanceOf(EnrollmentRecording);
+            expect((farArgument as EnrollmentRecording).recordingPath.endsWith(TherapistEnrollmentState.FAR_FILE_NAME)).toBe(true);
+            expect(state.state$.notification.get()?.message).toContain('close + far biocodes');
+        });
+
+        it('reports an error and seeds nothing when the fixture is missing', async () => {
+            const state = createState(dependencies);
+            jest.spyOn(CaptureAssertion, 'readFixtureDurationMs').mockRejectedValue(new Error('missing fixture'));
+
+            await state.enrollOnboardingClose();
+
+            expect(dependencies.therapistSeeder.seedFromRecording).not.toHaveBeenCalled();
+            expect(state.state$.error.get()).toBe('missing fixture');
+            expect(state.state$.notification.get()?.kind).toBe(NotificationKind.Error);
+        });
+    });
+
     describe('enroll', () => {
         it('seeds the therapist from the form and reports the uuid', async () => {
             const state = createState(dependencies);
@@ -95,9 +143,10 @@ describe('TherapistEnrollmentState', () => {
                 RECORDING_PATH,
                 expect.objectContaining({ startMs: 0, endMs: 2_000 }),
                 expect.objectContaining({ email: 'dev@tiro-scribe.local' }),
+                null,
             );
             expect(state.state$.enrolledTherapistUuid.get()).toBe('therapist-uuid-9');
-            expect(state.state$.notification.get()?.message).toBe('Therapist enrolled: therapist-uuid-9');
+            expect(state.state$.notification.get()?.message).toBe('Therapist enrolled: therapist-uuid-9 (close biocode)');
             expect(state.state$.notification.get()?.kind).toBe(NotificationKind.Success);
             expect(state.state$.isLoading.get()).toBe(false);
         });

@@ -4,6 +4,7 @@ import type { ConsoleNotification } from './ConsoleNotification';
 export class TherapistEnrollmentSnapshot {
     public constructor(
         public readonly recordingPath: string = '',
+        public readonly farRecordingPath: string = '',
         public readonly segmentStartInput: string = '',
         public readonly segmentEndInput: string = '',
         public readonly isLoading: boolean = false,

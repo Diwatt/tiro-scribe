@@ -1,0 +1,210 @@
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
+import type { Encounter } from '@/Entity/Encounter';
+import type { QueueItem } from '@/Entity/QueueItem';
+import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { StepKey } from '@/Entity/StepKey';
+import { PipelineLifecycle, PipelineWorker, ProsodyMeasureKind, StepGraph } from '@/Pipeline';
+import { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
+import { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
+import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
+import { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
+import { StepRunException } from '../Exception/StepRunException';
+import { E2eScenarioState } from '../State/E2eScenarioState';
+
+/** The result of one isolated step run: what ran and what it produced. */
+export class StepRunResult {
+    public constructor(
+        public readonly stepKey: StepKey,
+        public readonly durationMs: number,
+        public readonly summary: string,
+    ) {}
+}
+
+interface ParkedItem {
+    item: QueueItem;
+    status: QueueItemStatus;
+}
+
+/**
+ * StepByStepRunner - runs ONE pipeline step of ONE encounter, nothing else:
+ * the lifecycle is stopped and drained, every other processable queue item
+ * is parked (Paused is not processable, so the worker cannot chain into the
+ * next step when this one completes), and the parked statuses are restored
+ * in a finally whatever happens. The lifecycle stays stopped afterwards:
+ * the manual mode holds until resumePipeline() is called.
+ */
+export class StepByStepRunner {
+    public constructor(
+        private readonly lifecycle: PipelineLifecycle,
+        private readonly worker: PipelineWorker,
+        private readonly queueItemRepository: QueueItemRepository,
+        private readonly e2eScenarioState: E2eScenarioState,
+        private readonly encounterRepository: EncounterRepository,
+        private readonly spokenPhraseRepository: SpokenPhraseRepository,
+        private readonly asrSegmentRepository: AsrSegmentRepository,
+        private readonly acousticQualityRepository: EncounterAcousticQualityRepository,
+        private readonly prosodyReadingLoader: EncounterProsodyReadingLoader,
+        private readonly logger: AppLogger,
+    ) {}
+
+    /** The real pipeline steps, in graph order. */
+    public static getStepKeysOf(graph: StepGraph): readonly StepKey[] {
+        return graph.getSteps().map((step) => step.key);
+    }
+
+    /** @throws {StepRunException} When a scenario runs or the step item is absent, running or completed. */
+    public async runStep(encounter: Encounter, stepKey: StepKey): Promise<StepRunResult> {
+        if (this.e2eScenarioState.isRunning()) {
+            throw new StepRunException('A scenario is running: stop it before stepping the pipeline', 'E2E_ALREADY_RUNNING');
+        }
+        await this.lifecycle.stop();
+        const parked = await this.parkOtherItems(encounter.getUuid(), stepKey);
+        try {
+            const startedAtMs = Date.now();
+            await this.worker.processPending();
+            const durationMs = Date.now() - startedAtMs;
+            const summary = await this.summarizeStep(encounter, stepKey);
+
+            return new StepRunResult(stepKey, durationMs, summary);
+        } finally {
+            await this.restoreParkedItems(parked);
+        }
+    }
+
+    /** Hands the pipeline back to its normal event-driven life. */
+    public resumePipeline(): void {
+        this.lifecycle.start();
+    }
+
+    private async parkOtherItems(encounterId: string, stepKey: StepKey): Promise<ParkedItem[]> {
+        const target = await this.queueItemRepository.findByEncounterAndStep(encounterId, stepKey);
+        if (target === null) {
+            throw new StepRunException(`No queue item for step ${stepKey}`, 'STEP_NOT_QUEUED');
+        }
+        if (target.getStatus() === QueueItemStatus.Completed) {
+            throw new StepRunException(`Step ${stepKey} is already completed`, 'STEP_ALREADY_COMPLETED');
+        }
+        if (target.getStatus() === QueueItemStatus.Running) {
+            throw new StepRunException(`Step ${stepKey} is already running`, 'STEP_ALREADY_RUNNING');
+        }
+        const parked: ParkedItem[] = [];
+        for (const item of await this.queueItemRepository.listAll()) {
+            if (item.getUuid() === target.getUuid() || !item.isProcessable) {
+                continue;
+            }
+            parked.push({ item, status: item.getStatus() });
+            item.setStatus(QueueItemStatus.Paused);
+            await this.queueItemRepository.persist(item);
+        }
+        if (target.getStatus() === QueueItemStatus.Paused) {
+            target.setStatus(QueueItemStatus.Pending);
+            await this.queueItemRepository.persist(target);
+        }
+
+        return parked;
+    }
+
+    private async restoreParkedItems(parked: readonly ParkedItem[]): Promise<void> {
+        for (const entry of parked) {
+            try {
+                entry.item.setStatus(entry.status);
+                await this.queueItemRepository.persist(entry.item);
+            } catch (error) {
+                this.logger.warn('[StepByStepRunner] failed to restore a parked queue item', {
+                    queueItemUuid: entry.item.getUuid(),
+                    message: error instanceof Error ? error.message : String(error),
+                });
+            }
+        }
+    }
+
+    private async summarizeStep(encounter: Encounter, stepKey: StepKey): Promise<string> {
+        const encounterId = encounter.getUuid();
+        switch (stepKey) {
+            case StepKey.Vad: {
+                const phrases = await this.spokenPhraseRepository.findByEncounter(encounterId);
+                const totalDurationMs = phrases.reduce(
+                    (total, phrase) => total + (phrase.getEndMs() - phrase.getStartMs()),
+                    0,
+                );
+
+                return `${phrases.length} phrase(s) · ${Math.round(totalDurationMs)} ms`;
+            }
+            case StepKey.Segmenting: {
+                const segments = await this.asrSegmentRepository.findByEncounter(encounterId);
+
+                return `${segments.length} segment(s)`;
+            }
+            case StepKey.Asr: {
+                const transcription = await this.encounterRepository.findTranscription(encounter);
+                const turns = transcription?.getSpeechTurns() ?? [];
+                const firstText = turns[0]?.text.trim().slice(0, 80) ?? '';
+
+                return firstText.length > 0 ? `${turns.length} turn(s) · "${firstText}…"` : `${turns.length} turn(s)`;
+            }
+            case StepKey.SpeakerAttribution: {
+                const transcription = await this.encounterRepository.findTranscription(encounter);
+                const turns = transcription?.getSpeechTurns() ?? [];
+                const nbPatient = turns.filter((turn) => turn.speakerLabel === 'patient').length;
+                const nbTherapist = turns.filter((turn) => turn.speakerLabel === 'therapist').length;
+
+                return `patient ${nbPatient} · therapist ${nbTherapist} · unknown ${turns.length - nbPatient - nbTherapist}`;
+            }
+            case StepKey.Prosody: {
+                return this.summarizeProsody(encounter);
+            }
+            case StepKey.EncounterSummary: {
+                const summary = await this.encounterRepository.findEncounterSummary(encounterId);
+                if (summary === null) {
+                    return 'no summary yet';
+                }
+                const excerpt = summary.getText().trim().slice(0, 80);
+
+                return `${summary.isSummarized() ? 'complete' : 'incomplete'} · ${summary.getBlocks().length} block(s) · "${excerpt}…"`;
+            }
+            default: {
+                return 'no summary available';
+            }
+        }
+    }
+
+    private async summarizeProsody(encounter: Encounter): Promise<string> {
+        const facts = await this.prosodyReadingLoader.read(encounter);
+        const quality = await this.acousticQualityRepository.findByEncounter(encounter.getUuid());
+        const format = (value: number | null): string =>
+            value === null || !Number.isFinite(value) ? 'n/a' : String(Math.round(value * 100) / 100);
+        const lines = [
+            `articulationRate: ${format(facts.getValueOf(ProsodyMeasureKind.ArticulationRate))} syll/s`,
+            `pauseRatio: ${format(facts.getValueOf(ProsodyMeasureKind.PauseRatio))} %`,
+            `medianPauseDuration: ${format(facts.getValueOf(ProsodyMeasureKind.MedianPauseDuration))} s`,
+            `pitchRangeSemitones: ${format(facts.getValueOf(ProsodyMeasureKind.PitchRangeSemitones))} st`,
+            `medianPitch: ${format(facts.getValueOf(ProsodyMeasureKind.MedianPitch))} Hz`,
+            `responseDelay: ${format(facts.getValueOf(ProsodyMeasureKind.ResponseDelay))} s`,
+            `snrDb: ${format(quality?.getSignalToNoiseDb() ?? null)} dB · deviceModel: ${quality?.getDeviceModel() ?? 'n/a'}`,
+            `voiceActivityIntervals: ${quality?.getVoiceActivityIntervals()?.length ?? 0}`,
+            `rejectedMeasures: ${facts.rejected.length} · nbExcludedTurns: ${facts.nbExcludedTurns}`,
+        ];
+
+        return lines.join('\n');
+    }
+}
+
+Container.register(
+    StepByStepRunner,
+    () =>
+        new StepByStepRunner(
+            Container.get(PipelineLifecycle),
+            Container.get(PipelineWorker),
+            Container.get(QueueItemRepository),
+            Container.get(E2eScenarioState),
+            Container.get(EncounterRepository),
+            Container.get(SpokenPhraseRepository),
+            Container.get(AsrSegmentRepository),
+            Container.get(EncounterAcousticQualityRepository),
+            Container.get(EncounterProsodyReadingLoader),
+            Container.get(AppLogger),
+        ),
+);

@@ -18,6 +18,7 @@ import { E2eTab } from './E2eTab';
 import { EnrollmentTab } from './EnrollmentTab';
 import { ExportTab } from './ExportTab';
 import { IngestTab } from './IngestTab';
+import { StepRunTab } from './StepRunTab';
 
 export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.Element {
     const insets = useSafeAreaInsets();
@@ -70,6 +71,8 @@ export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.
                 {activeTabKey === DevConsoleTabKey.Benchmark && <BenchmarkTab isSmokeAutorun={isSmokeAutorun} />}
 
                 {activeTabKey === DevConsoleTabKey.Ingest && <IngestTab />}
+
+                {activeTabKey === DevConsoleTabKey.Pipeline && <StepRunTab />}
 
                 {activeTabKey === DevConsoleTabKey.Export && <ExportTab onResetDone={() => router.replace('/')} />}
             </ScrollView>
