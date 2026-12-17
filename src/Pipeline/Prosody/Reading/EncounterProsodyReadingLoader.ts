@@ -5,7 +5,7 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
 import { VoiceActivityTrace } from '../Quality/Value/VoiceActivityTrace';
 import { EncounterProsodyReader } from './EncounterProsodyReader';
-import type { EncounterProsodyFacts } from './Value/EncounterProsodyFacts';
+import type { EncounterProsodyMeasurement } from './Value/EncounterProsodyMeasurement';
 
 /**
  * EncounterProsodyReadingLoader - loads what one encounter's prosody reading
@@ -21,7 +21,7 @@ export class EncounterProsodyReadingLoader {
         private readonly reader: EncounterProsodyReader,
     ) {}
 
-    public async read(encounter: Encounter): Promise<EncounterProsodyFacts> {
+    public async read(encounter: Encounter): Promise<EncounterProsodyMeasurement> {
         const encounterId = encounter.getUuid();
         const rows = await this.turnProsodyMetricsRepository.findByEncounter(encounterId);
         const quality = await this.acousticQualityRepository.findByEncounter(encounterId);
@@ -29,7 +29,9 @@ export class EncounterProsodyReadingLoader {
         const transcription = await this.encounterRepository.findTranscription(encounter);
         const turns = transcription?.getSpeechTurns() ?? [];
 
-        return this.reader.read(encounter, rows, turns, trace);
+        return this.reader
+            .read(encounter, rows, turns, trace)
+            .withAcousticQuality(quality?.getSignalToNoiseDb() ?? null, quality?.getDeviceModel() ?? '');
     }
 }
 

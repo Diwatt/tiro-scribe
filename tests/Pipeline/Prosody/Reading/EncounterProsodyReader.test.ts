@@ -18,7 +18,7 @@ import {
     ProsodyMeasureAggregator,
     ProsodyMeasureKind,
     ProsodyMeasurePolicy,
-    ProsodyTrackBuilder,
+    ProsodyTrackSetBuilder,
     ProsodyTurnMatcher,
     ProsodyTurnSelector,
     RejectedMeasureFinder,
@@ -90,7 +90,7 @@ const analyzer = (): EncounterProsodyReader => {
         new VoicedCoverageMeasurer(policy),
         new ProsodyMeasureAggregator(policy),
         new RejectedMeasureFinder(policy),
-        new ProsodyTrackBuilder(policy),
+        new ProsodyTrackSetBuilder(policy),
     );
 };
 

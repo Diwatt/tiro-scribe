@@ -11,6 +11,7 @@ export { EncounterTab } from './Encounter/EncounterTab';
 export { LanguageOption } from './Settings/LanguageOption';
 export { ModelDownload } from './Settings/ModelDownload';
 export { NotComparableVoiceReading } from './Voice/NotComparableVoiceReading';
+export { ProcessingVoiceReading } from './Voice/ProcessingVoiceReading';
 export { PaceKind, PaceNote } from './Encounter/PaceNote';
 export { PatientDisplay } from './Patient/PatientDisplay';
 export { PatientStatus } from './Patient/PatientStatus';

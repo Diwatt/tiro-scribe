@@ -1,0 +1,20 @@
+import type { ProsodyMeasure } from '../../Measure/Value/ProsodyMeasure';
+import type { ProsodyTrack } from '../../Measure/Value/ProsodyTrack';
+import type { HabitStatus } from './HabitStatus';
+
+/** Everything the Voice tab shows for one encounter: the measures placed against
+ * the patient's habit, the encounter's curves, and its acoustic comparability. */
+export class EncounterProsodyComparison {
+    public constructor(
+        public readonly status: HabitStatus,
+        public readonly measures: readonly ProsodyMeasure[],
+        public readonly pitch: ProsodyTrack,
+        public readonly articulation: ProsodyTrack,
+        public readonly intensity: ProsodyTrack,
+        public readonly durationMinutes: number,
+        public readonly nbExcludedTurns: number,
+        public readonly signalToNoiseDb: number | null = null,
+        public readonly deviceModel = '',
+        public readonly habitDeviceModel = '',
+    ) {}
+}

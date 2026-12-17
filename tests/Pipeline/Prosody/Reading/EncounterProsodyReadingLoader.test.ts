@@ -19,7 +19,7 @@ import {
     ProsodyMeasureAggregator,
     ProsodyMeasureKind,
     ProsodyMeasurePolicy,
-    ProsodyTrackBuilder,
+    ProsodyTrackSetBuilder,
     ProsodyTurnMatcher,
     ProsodyTurnSelector,
     RejectedMeasureFinder,
@@ -91,7 +91,7 @@ const makeLoader = (
                     new VoicedCoverageMeasurer(policy),
                     new ProsodyMeasureAggregator(policy),
                     new RejectedMeasureFinder(policy),
-                    new ProsodyTrackBuilder(policy),
+                    new ProsodyTrackSetBuilder(policy),
                 );
             })(),
         ),
@@ -115,6 +115,8 @@ describe('EncounterProsodyReadingLoader', () => {
         expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBe(12);
         expect(reading.getValueOf(ProsodyMeasureKind.TurnLength)).toBe(5);
         expect(reading.hasSufficientVoicedCoverage).toBe(true);
+        expect(reading.deviceModel).toBe('Pixel 10a');
+        expect(reading.signalToNoiseDb).toBeNull();
     });
 
     it('reads a legacy quality row without trace as no trace', async () => {

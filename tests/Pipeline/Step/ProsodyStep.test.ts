@@ -28,7 +28,7 @@ import { VoiceActivityTraceBuilder } from '@/Pipeline/Prosody/Quality/VoiceActiv
 
 import { SignalLevelMeasurer } from '@/Pipeline/Prosody/SpeechTurn/SignalLevelMeasurer';
 import { SyllableCounter } from '@/Pipeline/Prosody/SpeechTurn/SyllableCounter';
-import { SyllableFramesBuilder } from '@/Pipeline/Prosody/SpeechTurn/SyllableFramesBuilder';
+import { SyllableFrameSequenceBuilder } from '@/Pipeline/Prosody/SpeechTurn/SyllableFrameSequenceBuilder';
 import { ProsodyStep } from '@/Pipeline/Step/ProsodyStep';
 import { SpeechTurnProsodyAnalyzer } from '@/Pipeline/Prosody/SpeechTurn/SpeechTurnProsodyAnalyzer';
 import { WordBreaker } from '@/Pipeline/Collation/WordBreaker';
@@ -173,7 +173,7 @@ describe('ProsodyStep', () => {
             resolver,
             new SpeechTurnProsodyAnalyzer(
                 new WordBreaker(),
-                new SyllableFramesBuilder(new SignalLevelMeasurer()),
+                new SyllableFrameSequenceBuilder(new SignalLevelMeasurer()),
                 new SyllableCounter(),
                 new SignalLevelMeasurer(),
             ),
