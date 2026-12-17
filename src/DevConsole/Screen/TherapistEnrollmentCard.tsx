@@ -18,6 +18,8 @@ interface Props {
     readonly onSegmentStartChange: (input: string) => void;
     readonly onSegmentEndChange: (input: string) => void;
     readonly onEnroll: () => void;
+    readonly onOnboardingClose: () => void;
+    readonly onOnboardingFar: () => void;
 }
 
 export const TherapistEnrollmentCard = ({
@@ -32,6 +34,8 @@ export const TherapistEnrollmentCard = ({
     onSegmentStartChange,
     onSegmentEndChange,
     onEnroll,
+    onOnboardingClose,
+    onOnboardingFar,
 }: Props): React.JSX.Element => {
     return (
         <Panel>
@@ -70,6 +74,22 @@ export const TherapistEnrollmentCard = ({
                     style={STYLES.segmentInput}
                 />
             </View>
+            <View style={STYLES.presetRow}>
+                <PillButton
+                    label="Onboarding (close)"
+                    kind={ButtonKind.Outline}
+                    onPress={onOnboardingClose}
+                    isDisabled={isLoading}
+                    isCompact
+                />
+                <PillButton
+                    label="Onboarding (far)"
+                    kind={ButtonKind.Outline}
+                    onPress={onOnboardingFar}
+                    isDisabled={isLoading}
+                    isCompact
+                />
+            </View>
             <PillButton
                 kind={ButtonKind.Primary}
                 label="Enroll therapist"
@@ -84,6 +104,10 @@ export const TherapistEnrollmentCard = ({
 };
 
 const STYLES = StyleSheet.create({
+    presetRow: {
+        flexDirection: 'row',
+        gap: 8,
+    },
     segmentInput: {
         flex: 1,
     },
