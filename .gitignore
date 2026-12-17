@@ -157,3 +157,4 @@ modules/secure-recorder/build/
 .claude/skills/expo-sqlite
 # @generated expo skills end
 expo-main/
+.agents/
