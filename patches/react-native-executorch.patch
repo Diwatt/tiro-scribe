@@ -1,59 +1,27 @@
 diff --git a/cpp/core/model.cpp b/cpp/core/model.cpp
-index 49c8786831d29b7cc3e0d77ba30f8b1c641a26ed..a71099abdd0761870ff1794e77458a29a8180738 100644
 --- a/cpp/core/model.cpp
 +++ b/cpp/core/model.cpp
-@@ -20,6 +20,10 @@
+@@ -25,6 +25,8 @@
  #include <executorch/runtime/backend/interface.h>
  #include <executorch/runtime/core/error.h>
  #include <executorch/runtime/core/tag.h>
 +// tiro-scribe patch: expose the threadpool state used by inference (bench 3.4)
-+#include <executorch/extension/threadpool/cpuinfo_utils.h>
 +#include <executorch/extension/threadpool/threadpool.h>
-+#include <executorch/runtime/platform/log.h>
  
  namespace {
- 
-@@ -53,7 +57,15 @@ using rnexecutorch::core::tensor::TensorHostObject;
- 
- ModelHostObject::ModelHostObject(const std::string &modelPath, const bool eagerLoadMethods)
-     : modelPath_(modelPath),
--      etModule_(std::make_unique<executorch::extension::Module>(modelPath, Module::LoadMode::Mmap)) {
-+      // tiro-scribe patch: our .pte programs keep stateful multi-method
-+      // contracts (fill_cross_kv + decode_step sharing mutable buffers, the
-+      // ExecuTorch LLM pattern). Without share_memory_arenas every method gets
-+      // fresh planned memory and cross-method state is silently lost.
-+      etModule_(std::make_unique<executorch::extension::Module>(
-+          modelPath, Module::LoadMode::Mmap,
-+          /*event_tracer=*/nullptr, /*memory_allocator=*/nullptr,
-+          /*temp_allocator=*/nullptr,
-+          /*share_memory_arenas=*/true)) {
- 
-     auto loadError = etModule_->load();
-     if (!etModule_->is_loaded()) {
-@@ -62,6 +74,10 @@ ModelHostObject::ModelHostObject(const std::string &modelPath, const bool eagerL
-                                 loadError);
-     }
- 
-+    ET_LOG(Info, "rnexecutorch: threadpool threads=%zu, performant cores=%u",
-+           executorch::extension::threadpool::get_threadpool()->get_thread_count(),
-+           executorch::extension::cpuinfo::get_num_performant_cores());
-+
-     const auto methodNames = unwrap(RnExecuTorchErrorCode::LoadFailed, "method names", etModule_->method_names());
-     schema::ModelSpec overrideSpec;
- 
-@@ -125,6 +141,11 @@ jsi::Value ModelHostObject::get(jsi::Runtime &rt, const jsi::PropNameID &name) {
+ namespace error = rnexecutorch::core::error;
+@@ -151,6 +153,10 @@
+     if (nameStr == "backends") {
          return schema::backendsToJs(rt, backends_);
      }
- 
 +    // tiro-scribe patch: expose the threadpool size used by inference (bench 3.4)
 +    if (nameStr == "threadCount") {
 +        return jsi::Value(static_cast<double>(executorch::extension::threadpool::get_threadpool()->get_thread_count()));
 +    }
-+
+ 
      if (nameStr == "execute") {
          auto self = shared_from_this();
-         auto fnBody = [self](jsi::Runtime &rt, const jsi::Value & /*thisVal*/, const jsi::Value *args, size_t count) -> jsi::Value {
-@@ -329,6 +350,7 @@ std::vector<facebook::jsi::PropNameID> ModelHostObject::getPropertyNames(jsi::Ru
+@@ -361,6 +367,7 @@
      properties.push_back(jsi::PropNameID::forAscii(rt, "path"));
      properties.push_back(jsi::PropNameID::forAscii(rt, "schema"));
      properties.push_back(jsi::PropNameID::forAscii(rt, "backends"));
@@ -61,3 +29,19 @@ index 49c8786831d29b7cc3e0d77ba30f8b1c641a26ed..a71099abdd0761870ff1794e77458a29
      properties.push_back(jsi::PropNameID::forAscii(rt, "execute"));
      properties.push_back(jsi::PropNameID::forAscii(rt, "dispose"));
      return properties;
+@@ -382,6 +389,14 @@
+         if (args[0].isString()) {
+             auto path = conversions::asType<std::string>(rt, "loadModel: source", args[0]);
+-            auto etModule = std::make_unique<Module>(path, Module::LoadMode::Mmap);
++            // tiro-scribe patch: our .pte programs keep stateful multi-method
++            // contracts (fill_cross_kv + decode_step sharing mutable buffers, the
++            // ExecuTorch LLM pattern). Without share_memory_arenas every method gets
++            // fresh planned memory and cross-method state is silently lost.
++            auto etModule = std::make_unique<Module>(
++                path, Module::LoadMode::Mmap,
++                /*event_tracer=*/nullptr, /*memory_allocator=*/nullptr,
++                /*temp_allocator=*/nullptr,
++                /*share_memory_arenas=*/true);
+             auto model = std::make_shared<ModelHostObject>(std::move(path), std::move(etModule), eagerLoadMethods, std::vector<std::string>{});
+             return jsi::Object::createFromHostObject(rt, std::move(model));
+         }
