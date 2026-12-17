@@ -3,18 +3,18 @@ import { Statistics } from '@/Math';
 import type { ArticulationSample } from '../Reading/Value/ArticulationSample';
 import type { ArticulationSelection } from '../Reading/Value/ArticulationSelection';
 import type { ProsodyTurn } from '../Reading/Value/ProsodyTurn';
-import { EncounterProsodyTracks } from './Value/EncounterProsodyTracks';
+import { ProsodyTrackSet } from './Value/ProsodyTrackSet';
 import { MeasureScale } from './Value/MeasureScale';
 import { ProsodyMeasurePolicy } from './Value/ProsodyMeasurePolicy';
 import { ProsodyTrack } from './Value/ProsodyTrack';
 
 /**
- * ProsodyTrackBuilder - the three curves: pitch and intensity per minute,
+ * ProsodyTrackSetBuilder - the three curves: pitch and intensity per minute,
  * articulation per five minutes. Pitch reads surviving pitch turns and
  * articulation surviving merged turns; a gap repeats the last value, the scales frame
  * the values with the policy padding.
  */
-export class ProsodyTrackBuilder {
+export class ProsodyTrackSetBuilder {
     public constructor(private readonly policy: ProsodyMeasurePolicy) {}
 
     public build(
@@ -22,8 +22,8 @@ export class ProsodyTrackBuilder {
         prosodyTurns: readonly ProsodyTurn[],
         pitchTurns: readonly ProsodyTurn[],
         articulationSelection: ArticulationSelection,
-    ): EncounterProsodyTracks {
-        return new EncounterProsodyTracks(
+    ): ProsodyTrackSet {
+        return new ProsodyTrackSet(
             this.getPitchTrackOf(durationMs, pitchTurns),
             this.getArticulationTrackOf(durationMs, articulationSelection.samples),
             this.getIntensityTrackOf(durationMs, prosodyTurns),
@@ -129,4 +129,4 @@ export class ProsodyTrackBuilder {
 
 }
 
-Container.register(ProsodyTrackBuilder, () => new ProsodyTrackBuilder(Container.get(ProsodyMeasurePolicy)));
+Container.register(ProsodyTrackSetBuilder, () => new ProsodyTrackSetBuilder(Container.get(ProsodyMeasurePolicy)));

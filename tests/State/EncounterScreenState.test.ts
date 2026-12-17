@@ -7,7 +7,7 @@ jest.mock('@/Core/Container', () => ({
 
 import { AppLogger } from '@/Core/AppLogger';
 import { EncounterProcessingStatusKind } from '@/Pipeline';
-import type { EncounterProsodyComparator, EncounterProsodyReport, PipelineLifecycle } from '@/Pipeline';
+import type { EncounterProsodyComparator, EncounterProsodyComparison, PipelineLifecycle } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterScreenState } from '@/State/EncounterScreenState';
@@ -37,7 +37,7 @@ const queueItemRepositoryMock = {
 };
 
 const prosodyComparatorMock = {
-    compare: jest.fn(async (): Promise<EncounterProsodyReport | null> => null),
+    compare: jest.fn(async (): Promise<EncounterProsodyComparison | null> => null),
 };
 
 let processingFinishedListener: ((nbJobs: number) => void) | null = null;
@@ -131,7 +131,7 @@ describe('EncounterScreenState', () => {
             encounterRepositoryMock.findOne.mockResolvedValue(encounter);
             encounterRepositoryMock.findTranscription.mockResolvedValue(null);
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
-            const report = { measures: [] } as unknown as EncounterProsodyReport;
+            const report = { measures: [] } as unknown as EncounterProsodyComparison;
             prosodyComparatorMock.compare.mockResolvedValueOnce(report);
             const state = buildState();
 

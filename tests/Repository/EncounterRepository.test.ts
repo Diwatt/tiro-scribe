@@ -1,4 +1,6 @@
 import { Encounter } from '@/Entity/Encounter';
+import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
+import { ENTITY_CLASSES } from '@/Entity';
 import { Patient } from '@/Entity/Patient';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
@@ -449,6 +451,90 @@ describe('EncounterRepository completion', () => {
         const { orm, repository } = await makeCompletionRepository();
 
         await expect(repository.markAsCompleted('missing-encounter')).resolves.toBeUndefined();
+        await orm.close(true);
+    });
+});
+
+describe('EncounterRepository comparable history', () => {
+    const makeHistoryRepository = async (): Promise<{
+        orm: Awaited<ReturnType<typeof createTestOrm>>;
+        repository: EncounterRepository;
+        therapistUuid: string;
+    }> => {
+        const orm = await createTestOrm(ENTITY_CLASSES);
+        const therapist = new Therapist();
+        await orm.em.upsert(therapist);
+        await orm.em.upsert(new Patient({ uuid: 'patient-1' }));
+
+        return { orm, repository: new EncounterRepository(orm.em, Encounter), therapistUuid: therapist.uuid };
+    };
+
+    const persistHistoryEncounter = async (
+        orm: Awaited<ReturnType<typeof createTestOrm>>,
+        therapistUuid: string,
+        uuid: string,
+        dayOffset: number,
+        signalToNoiseDb: number | null,
+        deviceModel: string,
+    ): Promise<Encounter> => {
+        const encounter = new Encounter({
+            uuid,
+            therapistId: therapistUuid,
+            patientId: 'patient-1',
+            createdAt: dayjs.utc('2026-01-01T10:00:00Z').add(dayOffset, 'day'),
+            totalDuration: 600_000,
+        });
+        orm.em.persist(encounter);
+        orm.em.persist(new EncounterAcousticQuality({ encounterId: uuid, signalToNoiseDb, deviceModel }));
+        await orm.em.flush();
+
+        return encounter;
+    };
+
+    test('findComparableHistory keeps only the same-device encounters above the floor, strictly before the date', async () => {
+        const { orm, repository, therapistUuid } = await makeHistoryRepository();
+        await persistHistoryEncounter(orm, therapistUuid, 'before-1', 1, 20, 'Pixel 10a');
+        await persistHistoryEncounter(orm, therapistUuid, 'noisy', 2, 5, 'Pixel 10a');
+        await persistHistoryEncounter(orm, therapistUuid, 'other-device', 3, 20, 'iPhone 16');
+        await persistHistoryEncounter(orm, therapistUuid, 'after', 11, 20, 'Pixel 10a');
+
+        const history = await repository.findComparableHistory(
+            'patient-1',
+            dayjs.utc('2026-01-01T10:00:00Z').add(10, 'day'),
+            'Pixel 10a',
+            12,
+        );
+
+        expect(history.map((encounter) => encounter.getUuid())).toEqual(['before-1']);
+        await orm.close(true);
+    });
+
+    test('findMostRecentComparableDeviceModel returns the device of the most recent comparable encounter', async () => {
+        const { orm, repository, therapistUuid } = await makeHistoryRepository();
+        await persistHistoryEncounter(orm, therapistUuid, 'before-1', 1, 20, 'Pixel 10a');
+        await persistHistoryEncounter(orm, therapistUuid, 'noisy-recent', 9, 3, 'iPhone 16');
+
+        const deviceModel = await repository.findMostRecentComparableDeviceModel(
+            'patient-1',
+            dayjs.utc('2026-01-01T10:00:00Z').add(10, 'day'),
+            12,
+        );
+
+        expect(deviceModel).toBe('Pixel 10a');
+        await orm.close(true);
+    });
+
+    test('findMostRecentComparableDeviceModel returns an empty model without comparable history', async () => {
+        const { orm, repository, therapistUuid } = await makeHistoryRepository();
+        await persistHistoryEncounter(orm, therapistUuid, 'noisy', 1, 3, 'iPhone 16');
+
+        const deviceModel = await repository.findMostRecentComparableDeviceModel(
+            'patient-1',
+            dayjs.utc('2026-01-01T10:00:00Z').add(10, 'day'),
+            12,
+        );
+
+        expect(deviceModel).toBe('');
         await orm.close(true);
     });
 });

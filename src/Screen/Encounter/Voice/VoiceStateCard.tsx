@@ -5,6 +5,7 @@ import { useLocalization } from '@/Localization';
 import {
     type BuildingVoiceReading,
     type NotComparableVoiceReading,
+    type ProcessingVoiceReading,
     type UnavailableVoiceReading,
     VoiceReadingVerdict,
 } from '@/Screen/Display';
@@ -12,7 +13,7 @@ import { PaperInk } from '@/theme/PaperInk';
 import { VoiceWording } from './VoiceWording';
 
 interface Props {
-    reading: BuildingVoiceReading | NotComparableVoiceReading | UnavailableVoiceReading;
+    reading: BuildingVoiceReading | NotComparableVoiceReading | ProcessingVoiceReading | UnavailableVoiceReading;
 }
 
 /** When nothing is compared, one sentence says why: not analysed yet, habit still learned, or encounter set aside. */
@@ -20,6 +21,13 @@ export function VoiceStateCard({ reading }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
     switch (reading.verdict) {
+        case VoiceReadingVerdict.Processing:
+            return (
+                <View style={STYLES.card}>
+                    <Text style={STYLES.title}>{LL.voiceTab.processingTitle()}</Text>
+                    <Text style={STYLES.body}>{LL.voiceTab.processingBody()}</Text>
+                </View>
+            );
         case VoiceReadingVerdict.Unavailable:
             return (
                 <View style={STYLES.card}>

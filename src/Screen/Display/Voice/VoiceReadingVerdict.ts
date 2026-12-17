@@ -3,5 +3,6 @@ export enum VoiceReadingVerdict {
     Building = 'building',
     Compared = 'compared',
     NotComparable = 'notComparable',
+    Processing = 'processing',
     Unavailable = 'unavailable',
 }

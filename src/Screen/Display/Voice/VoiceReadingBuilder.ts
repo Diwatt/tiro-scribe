@@ -1,9 +1,9 @@
 import { RecentMark } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import {
-    type EncounterProsodyReport,
+    type EncounterProsodyComparison,
     HabitStatus,
-    PatientProsodyBaselineLoader,
+    PatientHabitHistoryLoader,
     type ProsodyMeasure,
     ProsodyMeasureKind,
     RecentMark as ProsodyRecentMark,
@@ -12,6 +12,7 @@ import {
 import { BuildingVoiceReading } from './BuildingVoiceReading';
 import { ComparedVoiceReading } from './ComparedVoiceReading';
 import { NotComparableVoiceReading } from './NotComparableVoiceReading';
+import { ProcessingVoiceReading } from './ProcessingVoiceReading';
 import { UnavailableVoiceReading } from './UnavailableVoiceReading';
 import { VoiceAspect } from './VoiceAspect';
 import { VoiceChange } from './VoiceChange';
@@ -60,13 +61,13 @@ export class VoiceReadingBuilder {
         return VoiceReadingBuilder.ASPECTS[kind];
     }
 
-    public build(report: EncounterProsodyReport | null): VoiceReading {
+    public build(report: EncounterProsodyComparison | null, isProcessing = false): VoiceReading {
         if (report === null || report.measures.length === 0) {
-            return new UnavailableVoiceReading();
+            return isProcessing ? new ProcessingVoiceReading() : new UnavailableVoiceReading();
         }
         const values = this.getValuesOf(report.measures);
         const curves = new VoiceSessionCurves(report.pitch, report.articulation, report.intensity, report.durationMinutes);
-        const issues = this.getIssuesOf(report.status);
+        const issues = this.getIssuesOf(report);
         if (issues.length > 0) {
             return new NotComparableVoiceReading(issues, values, curves);
         }
@@ -132,13 +133,27 @@ export class VoiceReadingBuilder {
         );
     }
 
-    /** Same floors as the baseline, so an encounter that could not join the habit is never compared with it. */
-    private getIssuesOf(status: HabitStatus): VoiceComparabilityIssue[] {
+    /** Same floors as the history, so an encounter that could not join the habit is never compared with it. */
+    private getIssuesOf(report: EncounterProsodyComparison): VoiceComparabilityIssue[] {
+        const issues: VoiceComparabilityIssue[] = [];
         const hasEnoughSpeech =
-            status.hasSufficientVoicedCoverage && status.spokenMinutes * VoiceReadingBuilder.MILLISECONDS_PER_MINUTE >=
-                PatientProsodyBaselineLoader.MIN_SPOKEN_MS;
+            report.status.hasSufficientVoicedCoverage &&
+            report.status.spokenMinutes * VoiceReadingBuilder.MILLISECONDS_PER_MINUTE >=
+                PatientHabitHistoryLoader.MIN_SPOKEN_MS;
+        if (!hasEnoughSpeech) {
+            issues.push(VoiceComparabilityIssue.NotEnoughSpeech);
+        }
+        if (
+            report.signalToNoiseDb === null ||
+            report.signalToNoiseDb < PatientHabitHistoryLoader.MIN_COMPARABLE_SIGNAL_TO_NOISE_DB
+        ) {
+            issues.push(VoiceComparabilityIssue.NoisyRoom);
+        }
+        if (report.habitDeviceModel !== '' && report.deviceModel !== report.habitDeviceModel) {
+            issues.push(VoiceComparabilityIssue.OtherDevice);
+        }
 
-        return hasEnoughSpeech ? [] : [VoiceComparabilityIssue.NotEnoughSpeech];
+        return issues;
     }
 
     /** Every measure as measured today, grouped by aspect in reading order. */

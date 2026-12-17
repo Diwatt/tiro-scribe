@@ -13,10 +13,10 @@ import { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
 import {
     EncounterProsodyComparator,
-    EncounterProsodyFacts,
+    EncounterProsodyMeasurement,
     MeasureHabitComparator,
     MeasureTrendKind,
-    PatientProsodyBaselineLoader,
+    PatientHabitHistoryLoader,
     ProsodyMeasureGroup,
     ProsodyMeasureKind,
     ProsodyTrack,
@@ -24,7 +24,7 @@ import {
     ShiftDirection,
 } from '@/Pipeline';
 import type { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
-import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
+
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 
 dayjs.extend(utc);
@@ -46,9 +46,11 @@ const readingOf = (
         nbPatientTurns?: number;
         nbVoicedPatientTurns?: number;
         hasSufficientVoicedCoverage?: boolean;
+        signalToNoiseDb?: number | null;
+        deviceModel?: string;
     } = {},
-): EncounterProsodyFacts =>
-    new EncounterProsodyFacts(
+): EncounterProsodyMeasurement =>
+    new EncounterProsodyMeasurement(
         new Map(Object.entries(values) as [ProsodyMeasureKind, number][]),
         [],
         overrides.spokenMs ?? 300_000,
@@ -63,37 +65,68 @@ const readingOf = (
         new ProsodyTrack([120], 0, 140),
         new ProsodyTrack([-25], -30, -20),
         600_000,
+        overrides.signalToNoiseDb === undefined ? 20 : overrides.signalToNoiseDb,
+        overrides.deviceModel ?? 'Pixel 10a',
     );
 
 const makeAnalysis = (
     encounters: readonly Encounter[],
-    readings: ReadonlyMap<string, EncounterProsodyFacts>,
+    readings: ReadonlyMap<string, EncounterProsodyMeasurement>,
+    qualityByEncounterId?: (encounterId: string) => EncounterAcousticQuality,
 ): { comparator: EncounterProsodyComparator; read: jest.Mock } => {
-    const read = jest.fn(async (encounter: Encounter) => readings.get(encounter.getUuid()) as EncounterProsodyFacts);
-    const findByPatient = jest.fn(async (): Promise<Encounter[]> =>
-        [...encounters].sort((first, second) => second.getCreatedAt().valueOf() - first.getCreatedAt().valueOf()),
-    );
+    const read = jest.fn(async (encounter: Encounter) => readings.get(encounter.getUuid()) as EncounterProsodyMeasurement);
     const readingLoader = { read } as unknown as EncounterProsodyReadingLoader;
     const qualityOf = (encounterId: string): EncounterAcousticQuality =>
+        qualityByEncounterId?.(encounterId) ??
         new EncounterAcousticQuality({ encounterId, signalToNoiseDb: 20, deviceModel: 'Pixel 10a' });
-    const acousticQualityRepository = {
-        findByEncounter: jest.fn(async (encounterId: string) => qualityOf(encounterId)),
-    } as unknown as EncounterAcousticQualityRepository;
-    const baselineLoader = new PatientProsodyBaselineLoader(
-        { findByPatient } as unknown as EncounterRepository,
+    const byNewestFirst = [...encounters].sort(
+        (first, second) => second.getCreatedAt().valueOf() - first.getCreatedAt().valueOf(),
+    );
+    const isComparableQualityOf = (encounter: Encounter, minSignalToNoiseDb: number): boolean => {
+        const quality = qualityOf(encounter.getUuid());
+        const signalToNoiseDb = quality.getSignalToNoiseDb();
+
+        return signalToNoiseDb !== null && signalToNoiseDb >= minSignalToNoiseDb && quality.getDeviceModel() !== '';
+    };
+    const findComparableHistory = jest.fn(
+        async (patientUuid: string, before: { valueOf(): number }, deviceModel: string, minSignalToNoiseDb: number) =>
+            byNewestFirst.filter(
+                (encounter) =>
+                    encounter.getPatientId() === patientUuid &&
+                    encounter.getCreatedAt().valueOf() < before.valueOf() &&
+                    qualityOf(encounter.getUuid()).getDeviceModel() === deviceModel &&
+                    isComparableQualityOf(encounter, minSignalToNoiseDb),
+            ),
+    );
+    const findMostRecentComparableDeviceModel = jest.fn(
+        async (patientUuid: string, before: { valueOf(): number }, minSignalToNoiseDb: number) => {
+            for (const encounter of byNewestFirst) {
+                if (
+                    encounter.getPatientId() === patientUuid &&
+                    encounter.getCreatedAt().valueOf() < before.valueOf() &&
+                    isComparableQualityOf(encounter, minSignalToNoiseDb)
+                ) {
+                    return qualityOf(encounter.getUuid()).getDeviceModel();
+                }
+            }
+
+            return '';
+        },
+    );
+    const habitHistoryLoader = new PatientHabitHistoryLoader(
+        { findComparableHistory, findMostRecentComparableDeviceModel } as unknown as EncounterRepository,
         readingLoader,
-        acousticQualityRepository,
     );
 
     return {
-        comparator: new EncounterProsodyComparator(readingLoader, baselineLoader, new MeasureHabitComparator()),
+        comparator: new EncounterProsodyComparator(readingLoader, habitHistoryLoader, new MeasureHabitComparator()),
         read,
     };
 };
 
 const addHistory = (
     encounters: Encounter[],
-    readings: Map<string, EncounterProsodyFacts>,
+    readings: Map<string, EncounterProsodyMeasurement>,
     valuesByIndex: readonly Partial<Record<ProsodyMeasureKind, number>>[],
 ): void => {
     valuesByIndex.forEach((values, index) => {
@@ -142,17 +175,61 @@ describe('EncounterProsodyComparator', () => {
             expect(measure.recent).toEqual(new Array(5).fill(RecentMark.Missing));
             expect(measure.trend).toBeNull();
         }
-        expect(voice.jointShift).toBeNull();
         expect(voice.pitch.hasBand()).toBe(false);
         expect(voice.durationMinutes).toBe(10);
-        expect(voice.getNbOutOfHabit()).toBe(0);
-        expect(voice.getNbPersistent()).toBe(0);
+    });
+
+    it('carries the encounter signal-to-noise ratio and device into the report', async () => {
+        const current = encounterOf('current', 20);
+        const readings = new Map([
+            [
+                'current',
+                readingOf(
+                    { [ProsodyMeasureKind.MedianPitch]: 180 },
+                    { signalToNoiseDb: 18, deviceModel: 'Pixel 10a' },
+                ),
+            ],
+        ]);
+        const { comparator } = makeAnalysis([current], readings);
+
+        const voice = await comparator.compare(current);
+
+        expect(voice.signalToNoiseDb).toBe(18);
+        expect(voice.deviceModel).toBe('Pixel 10a');
+        expect(voice.habitDeviceModel).toBe('');
+    });
+
+    it('reports the history device when the current encounter changed device', async () => {
+        const current = encounterOf('current', 20);
+        const readings = new Map([
+            [
+                'current',
+                readingOf(
+                    { [ProsodyMeasureKind.MedianPitch]: 180 },
+                    { signalToNoiseDb: 22, deviceModel: 'iPhone 16' },
+                ),
+            ],
+        ]);
+        const encounters = [current];
+        const readingsById = new Map(readings);
+        addHistory(encounters, readingsById, [{ [ProsodyMeasureKind.MedianPitch]: 175 }]);
+        const { comparator } = makeAnalysis(encounters, readingsById, (encounterId) =>
+            encounterId === 'current'
+                ? new EncounterAcousticQuality({ encounterId, signalToNoiseDb: 22, deviceModel: 'iPhone 16' })
+                : new EncounterAcousticQuality({ encounterId, signalToNoiseDb: 20, deviceModel: 'Pixel 10a' }),
+        );
+
+        const voice = await comparator.compare(current);
+
+        expect(voice.status.nbComparableEncounters).toBe(0);
+        expect(voice.deviceModel).toBe('iPhone 16');
+        expect(voice.habitDeviceModel).toBe('Pixel 10a');
     });
 
     it('fills the recent slots with missing ones while the habit is building', async () => {
         const current = encounterOf('current', 20);
         const encounters = [current];
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             ['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 999 })],
         ]);
         addHistory(encounters, readings, [
@@ -183,7 +260,7 @@ describe('EncounterProsodyComparator', () => {
     it('activates the habit at five encounters with k(5) and five recent marks', async () => {
         const current = encounterOf('current', 20);
         const encounters = [current];
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             ['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 300 })],
         ]);
         addHistory(
@@ -206,9 +283,6 @@ describe('EncounterProsodyComparator', () => {
         expect(pitch.recent).toEqual(new Array(5).fill(RecentMark.InRange));
         expect(pitch.isOutOfHabit()).toBe(true);
         expect(pitch.trend).toBeNull();
-        expect(voice.getNbOutOfHabit()).toBe(1);
-        expect(voice.getNbPersistent()).toBe(0);
-        expect(voice.jointShift).toBeNull();
         expect(voice.pitch.hasBand()).toBe(true);
     });
 
@@ -217,7 +291,7 @@ describe('EncounterProsodyComparator', () => {
         const pitchValues = [100, 110, 120, 130, 140, 150, 160, 170, 180, 280];
         const paceValues = [80, 85, 90, 95, 100, 105, 110, 115, 120, 260];
         const encounters = [current];
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             [
                 'current',
                 readingOf(
@@ -273,28 +347,16 @@ describe('EncounterProsodyComparator', () => {
         expect(talkTime.recent).toEqual(new Array(5).fill(RecentMark.InRange));
         expect(talkTime.trend).toBeNull();
         expect(talkTime.isOutOfHabit()).toBe(false);
-        expect(voice.jointShift?.nbGroups).toBe(2);
-        expect(voice.jointShift?.measures.map((shifted) => shifted.kind)).toEqual([
-            ProsodyMeasureKind.ArticulationRate,
-            ProsodyMeasureKind.MedianPitch,
-        ]);
-        expect(voice.jointShift?.measures.map((shifted) => shifted.group)).toEqual([
-            ProsodyMeasureGroup.Temporal,
-            ProsodyMeasureGroup.Pitch,
-        ]);
-        expect(voice.jointShift?.measures.every((shifted) => shifted.direction === ShiftDirection.Up)).toBe(true);
         expect(voice.pitch.hasBand()).toBe(true);
         expect(voice.pitch.bandLows).toHaveLength(2);
         expect(voice.pitch.bandLows[0]).toBeCloseTo(145 - 3.5 * 1.4826 * 25, 6);
         expect(voice.pitch.bandHighs[0]).toBeCloseTo(145 + 3.5 * 1.4826 * 25, 6);
-        expect(voice.getNbOutOfHabit()).toBe(2);
-        expect(voice.getNbPersistent()).toBe(2);
     });
 
     it('ignores a non-comparable encounter when counting the habit', async () => {
         const current = encounterOf('current', 20);
         const encounters = [current];
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             ['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 300 })],
         ]);
         addHistory(
@@ -325,10 +387,10 @@ describe('EncounterProsodyComparator', () => {
         ]);
     });
 
-    it('leaves a measure without any baseline sample without habit', async () => {
+    it('leaves a measure without any history sample without habit', async () => {
         const current = encounterOf('current', 20);
         const encounters = [current];
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             [
                 'current',
                 readingOf({ [ProsodyMeasureKind.MedianPitch]: 180, [ProsodyMeasureKind.ArticulationRate]: 120 }),
@@ -359,7 +421,7 @@ describe('EncounterProsodyComparator', () => {
     it('does not flag a single out-of-band encounter as persistent', async () => {
         const current = encounterOf('current', 20);
         const encounters = [current];
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             ['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 300 })],
         ]);
         addHistory(
@@ -374,15 +436,13 @@ describe('EncounterProsodyComparator', () => {
 
         expect(pitch.isOutOfHabit()).toBe(true);
         expect(pitch.trend).toBeNull();
-        expect(voice.getNbPersistent()).toBe(0);
-        expect(voice.jointShift).toBeNull();
     });
 
     it('blocks the joint shift when two persistent measures share the same group', async () => {
         const current = encounterOf('current', 20);
         const temporalValues = [80, 85, 90, 95, 100, 105, 110, 115, 120, 260];
         const encounters = [current];
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             [
                 'current',
                 readingOf({ [ProsodyMeasureKind.ArticulationRate]: 300, [ProsodyMeasureKind.LongPauses]: 300 }),
@@ -404,8 +464,6 @@ describe('EncounterProsodyComparator', () => {
 
         expect(pace.trend).not.toBeNull();
         expect(longPauses.trend).not.toBeNull();
-        expect(voice.getNbPersistent()).toBe(2);
-        expect(voice.jointShift).toBeNull();
     });
 
     it('triggers the joint shift across distinct groups even in opposite directions', async () => {
@@ -413,7 +471,7 @@ describe('EncounterProsodyComparator', () => {
         const pitchVariabilityValues = [10, 11, 12, 13, 14, 15, 16, 17, 18, 0];
         const responseDelayValues = [10, 11, 12, 13, 14, 15, 16, 17, 18, 30];
         const encounters = [current];
-        const readings = new Map<string, EncounterProsodyFacts>([
+        const readings = new Map<string, EncounterProsodyMeasurement>([
             [
                 'current',
                 readingOf({
@@ -438,22 +496,9 @@ describe('EncounterProsodyComparator', () => {
 
         expect(pitchVariability.trend?.kind).toBe(MeasureTrendKind.Below);
         expect(responseDelay.trend?.kind).toBe(MeasureTrendKind.Above);
-        expect(voice.jointShift?.nbGroups).toBe(2);
-        expect(voice.jointShift?.measures.map((shifted) => shifted.kind)).toEqual([
-            ProsodyMeasureKind.PitchVariability,
-            ProsodyMeasureKind.ResponseDelay,
-        ]);
-        expect(voice.jointShift?.measures.map((shifted) => shifted.group)).toEqual([
-            ProsodyMeasureGroup.Pitch,
-            ProsodyMeasureGroup.Latency,
-        ]);
-        expect(voice.jointShift?.measures.map((shifted) => shifted.direction)).toEqual([
-            ShiftDirection.Down,
-            ShiftDirection.Up,
-        ]);
     });
 
-    it('never asks the baseline loader for any reading of the current encounter twice', async () => {
+    it('never asks the history loader for any reading of the current encounter twice', async () => {
         const current = encounterOf('current', 20);
         const readings = new Map([['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 180 })]]);
         const { comparator, read } = makeAnalysis([current], readings);

@@ -10,7 +10,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components/Kit';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import type { ProsodyMeasureKind } from '@/Pipeline';
+import { EncounterProcessingStatusKind, type ProsodyMeasureKind } from '@/Pipeline';
 import { EncounterScreenDisplay, EncounterTab, VoiceReadingBuilder } from '@/Screen/Display';
 import { EncounterScreen } from '@/Screen/Encounter/Detail/EncounterScreen';
 import { EncounterScreenState } from '@/State/EncounterScreenState';
@@ -60,7 +60,10 @@ function EncounterRoute(): React.JSX.Element {
             rank={display.getRankOf(snapshot.rank)}
             lines={display.getLinesOf(snapshot.speechTurns)}
             timeline={display.getSpeakerTimelineOf(snapshot.speechTurns, snapshot.encounter?.getTotalDuration() ?? 0)}
-            voice={voiceReadingBuilder.build(snapshot.prosody)}
+            voice={voiceReadingBuilder.build(
+                snapshot.prosody,
+                snapshot.queueStatus !== EncounterProcessingStatusKind.Transcribed,
+            )}
             selectedVoiceKind={selectedVoiceKind}
             onSelectVoiceChange={setSelectedVoiceKind}
             onCloseVoiceChange={() => setSelectedVoiceKind(null)}

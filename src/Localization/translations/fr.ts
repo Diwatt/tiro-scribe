@@ -549,6 +549,8 @@ const fr: Translation = {
         aspectExchange: 'Rythme des échanges',
         unavailableTitle: 'L’analyse de la voix n’est pas encore disponible.',
         unavailableBody: 'Elle apparaît une fois la séance traitée sur l’appareil.',
+        processingTitle: 'Analyse en cours',
+        processingBody: 'Tiro mesure encore la voix de cette séance. Elle apparaîtra ici dès que l’analyse sera terminée.',
         stableTitle: 'Sa voix ressemble à ses séances habituelles.',
         buildingTitle: 'On apprend encore sa voix habituelle.',
         buildingBody: 'Encore {missing} séances avant de pouvoir dire ce qui change.',

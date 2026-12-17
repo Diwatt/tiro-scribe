@@ -1,5 +1,5 @@
 /**
- * ProsodyTrackBuilder tests: the pitch and intensity curves bucket the subject
+ * ProsodyTrackSetBuilder tests: the pitch and intensity curves bucket the subject
  * turns by minute and the articulation curve by five minutes, a gap repeats the
  * last measured value, the pitch curve reads only the turns surviving the
  * adaptive pitch selection, and the scales frame the values with the policy
@@ -12,7 +12,7 @@ import {
     ArticulationSample,
     ArticulationSelection,
     ProsodyMeasurePolicy,
-    ProsodyTrackBuilder,
+    ProsodyTrackSetBuilder,
     ProsodyTurn,
 } from '@/Pipeline';
 
@@ -39,8 +39,8 @@ const prosodyTurnOf = (
 
 const noArticulation = (): ArticulationSelection => new ArticulationSelection([], []);
 
-describe('ProsodyTrackBuilder', () => {
-    const builder = (): ProsodyTrackBuilder => new ProsodyTrackBuilder(ProsodyMeasurePolicy.default());
+describe('ProsodyTrackSetBuilder', () => {
+    const builder = (): ProsodyTrackSetBuilder => new ProsodyTrackSetBuilder(ProsodyMeasurePolicy.default());
 
     it('buckets the pitch and intensity curves by minute and repeats the last value on a gap', () => {
         const turns = [

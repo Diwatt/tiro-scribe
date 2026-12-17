@@ -1031,6 +1031,10 @@ type RootTranslation = {
         unavailableTitle: string;
         /** It shows once the encounter is processed on the device. */
         unavailableBody: string;
+        /** Analysis in progress */
+        processingTitle: string;
+        /** Tiro is still measuring this encounter’s voice. It will appear here as soon as the analysis finishes. */
+        processingBody: string;
         /** Their voice matches their usual encounters. */
         stableTitle: string;
         /** Their usual voice is still being learned. */
@@ -2207,6 +2211,10 @@ export type TranslationFunctions = {
         unavailableTitle: () => LocalizedString;
         /** It shows once the encounter is processed on the device. */
         unavailableBody: () => LocalizedString;
+        /** Analysis in progress */
+        processingTitle: () => LocalizedString;
+        /** Tiro is still measuring this encounter’s voice. It will appear here as soon as the analysis finishes. */
+        processingBody: () => LocalizedString;
         /** Their voice matches their usual encounters. */
         stableTitle: () => LocalizedString;
         /** Their usual voice is still being learned. */

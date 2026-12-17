@@ -549,6 +549,8 @@ const en: BaseTranslation = {
         aspectExchange: 'Rhythm of the exchanges',
         unavailableTitle: 'The voice analysis is not available yet.',
         unavailableBody: 'It shows once the encounter is processed on the device.',
+        processingTitle: 'Analysis in progress',
+        processingBody: 'Tiro is still measuring this encounter’s voice. It will appear here as soon as the analysis finishes.',
         stableTitle: 'Their voice matches their usual encounters.',
         buildingTitle: 'Their usual voice is still being learned.',
         buildingBody: '{missing} more encounters before telling what changes.',

@@ -23,7 +23,7 @@ interface Props {
 /** Voice tab: one sentence first, then what changes with a small figure, then what stays usual, the encounter's curves and the raw figures on demand; a change opens its explanation. */
 export function EncounterVoiceTab({ reading, selectedKind, onSelectChange, onCloseChange }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    if (reading.verdict === VoiceReadingVerdict.Unavailable) {
+    if (reading.verdict === VoiceReadingVerdict.Unavailable || reading.verdict === VoiceReadingVerdict.Processing) {
         return <VoiceStateCard reading={reading} />;
     }
     if (reading.verdict !== VoiceReadingVerdict.Compared) {

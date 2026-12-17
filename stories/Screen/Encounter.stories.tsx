@@ -112,6 +112,10 @@ export const ScreenVoiceUnavailable: Story = {
     render: () => <ScreenStory initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE_UNAVAILABLE} />,
 };
 
+export const ScreenVoiceProcessing: Story = {
+    render: () => <ScreenStory initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE_PROCESSING} />,
+};
+
 export const ScreenSummary: Story = {
     render: () => <ScreenStory initialTab={EncounterTab.Summary} voice={EncounterSample.VOICE} summary={SUMMARY} />,
 };
