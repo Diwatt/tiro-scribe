@@ -4,17 +4,17 @@ import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry'
 import { SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { ProjectionMatrixFactory } from '@/Math/ProjectionMatrixFactory';
 import { TherapistRepository } from '@/Repository';
-import { MasterKeyVault } from '@/Security/MasterKeyVault';
+import { BiocodeProjectionKey } from '@/Security/BiocodeProjectionKey';
 
 /**
  * TherapistVoiceReferenceLoader - loads the enrolled therapist's voice reference for diarization:
- * close and far captures (never averaged) plus the patient rotation rebuilt from the master key.
- * The key never leaves this class; null when no therapist row exists.
+ * close and far captures (never averaged) plus the patient rotation rebuilt from the projection
+ * key derived from the unlocked database key. Null when no therapist row exists or the vault is locked.
  */
 export class TherapistVoiceReferenceLoader {
     public constructor(
         private readonly therapistRepository: TherapistRepository,
-        private readonly masterKeyVault: MasterKeyVault,
+        private readonly biocodeProjectionKey: BiocodeProjectionKey,
         private readonly runtime: InferenceModelRegistry,
         private readonly projectionMatrixFactory: ProjectionMatrixFactory,
         private readonly logger: AppLogger,
@@ -28,7 +28,6 @@ export class TherapistVoiceReferenceLoader {
             return null;
         }
 
-        const masterKey = await this.masterKeyVault.load(therapist.uuid);
         const speakerId = await this.runtime.getModel<SpeakerId>(SpeakerId.CAPABILITY);
         const embeddingDimensions = speakerId.getConfig().embeddingDim;
         if (therapist.getBiocode().length !== embeddingDimensions) {
@@ -45,7 +44,15 @@ export class TherapistVoiceReferenceLoader {
             return null;
         }
 
-        const patientRotation = this.projectionMatrixFactory.create(masterKey, embeddingDimensions);
+        const projectionKey = this.biocodeProjectionKey.getDerivedKey();
+        if (projectionKey === null) {
+            this.logger.debug('[TherapistVoiceReferenceLoader] diarization unavailable', {
+                reason: 'database locked, no projection key',
+            });
+
+            return null;
+        }
+        const patientRotation = this.projectionMatrixFactory.create(projectionKey, embeddingDimensions);
         // A far capture carried over from another embedding dimension (or an
         // empty one) degrades the reference to close-only: naming stays alive.
         const farVector = this.getCompatibleFarVectorOf(therapist.getFarVector(), embeddingDimensions);
@@ -59,7 +66,7 @@ export class TherapistVoiceReferenceLoader {
         this.logger.debug('[TherapistVoiceReferenceLoader] voice reference resolved', {
             therapistUuid: reference.therapistUuid,
             hasFarVector: reference.hasFarVector(),
-            keyFingerprint: TherapistVoiceReferenceLoader.keyFingerprint(masterKey),
+            keyFingerprint: TherapistVoiceReferenceLoader.keyFingerprint(projectionKey),
         });
 
         return reference;
@@ -101,7 +108,7 @@ Container.register(
     () =>
         new TherapistVoiceReferenceLoader(
             Container.get(TherapistRepository),
-            Container.get(MasterKeyVault),
+            Container.get(BiocodeProjectionKey),
             Container.get(InferenceModelRegistry),
             Container.get(ProjectionMatrixFactory),
             Container.get(AppLogger),

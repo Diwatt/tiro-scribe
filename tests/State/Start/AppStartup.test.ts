@@ -194,20 +194,6 @@ describe('AppStartup', () => {
         expect(pipelineStart).not.toHaveBeenCalled();
     });
 
-    it('routes to Restore when the key is gone from an accessible keychain, never onboarding', async () => {
-        mockTherapistRepository.getAccessStatus.mockResolvedValue(TherapistAccessStatus.KeyMissing);
-
-        await orchestrator.run();
-        expect(orchestrator.stateObservable.get()).toBe(StartupState.Restore);
-    });
-
-    it('routes to VaultInaccessible when the keychain is unreadable and never onboards or downloads', async () => {
-        mockTherapistRepository.getAccessStatus.mockResolvedValue(TherapistAccessStatus.VaultInaccessible);
-
-        await orchestrator.run();
-        expect(orchestrator.stateObservable.get()).toBe(StartupState.VaultInaccessible);
-        expect(mockDownloader.download).not.toHaveBeenCalled();
-    });
 
     it('surfaces the wifi-required refusal in the speaker download status', async () => {
         mockDownloader.download.mockRejectedValueOnce(new ModelDownloadBlockedException(DownloadNetworkRefusal.WifiRequired));
@@ -312,8 +298,6 @@ describe('AppStartup', () => {
             [StartupState.Recovery, '/recovery'],
             [StartupState.Onboarding, '/onboarding'],
             [StartupState.Ready, '/main'],
-            [StartupState.Restore, '/restore'],
-            [StartupState.VaultInaccessible, '/vault-inaccessible'],
         ])('maps %s to %s', (state, route) => {
             expect(AppStartup.routeFor(state)).toBe(route);
         });

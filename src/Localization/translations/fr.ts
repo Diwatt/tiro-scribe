@@ -179,12 +179,7 @@ const fr: Translation = {
         confirmErase: 'Effacer définitivement',
         confirmCancel: 'Annuler',
     },
-    vaultInaccessible: {
-        title: 'Coffre momentanément inaccessible',
-        message:
-            'Le trousseau sécurisé du téléphone n\'est pas encore disponible — cela arrive juste après un redémarrage, avant le premier déverrouillage. Vos séances restent en sécurité ; Tiro va réessayer.',
-        retry: 'Réessayer',
-    },
+
     incompatible: {
         title: 'Ce téléphone ne peut pas faire tourner Tiro',
         subtitle: 'Toute la transcription se fait sur l\'appareil. Il lui faut un minimum de mémoire et de puissance pour rester fiable.',
@@ -203,20 +198,8 @@ const fr: Translation = {
         promiseAudioTitle: 'Aucun audio n\'est gardé',
         promiseAudioBody: 'L\'audio chiffré est détruit dès qu\'il est transcrit.',
         start: 'Commencer',
-        restore: 'J\'ai un kit de récupération',
     },
-    restoreVault: {
-        title: 'Restaurer votre coffre',
-        subtitle: 'Entrez le code de récupération de votre kit et choisissez un nouveau mot de passe maître.',
-        codeLabel: 'Code de récupération',
-        passwordLabel: 'Nouveau mot de passe maître',
-        confirmLabel: 'Confirmez le nouveau mot de passe',
-        submit: 'Restaurer mon coffre',
-        back: 'Retour',
-        errorNoVault: 'Aucun coffre trouvé sur cet appareil.',
-        errorInvalidCode: 'Ce code de récupération ne correspond pas au coffre de cet appareil.',
-        errorGeneric: 'Échec de la restauration du coffre.',
-    },
+
     vault: {
         step: 'Étape {current} · Votre coffre',
         progress: 'Étape {current} sur {total}',

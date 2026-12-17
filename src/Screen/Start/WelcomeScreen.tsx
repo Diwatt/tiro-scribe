@@ -7,11 +7,10 @@ import { TypeScale } from '@/theme/TypeScale';
 
 interface Props {
     onStart?: () => void;
-    onRestore?: () => void;
 }
 
-/** First screen: three promises, start or restore from a recovery kit. */
-export function WelcomeScreen({ onStart, onRestore }: Props): React.JSX.Element {
+/** First screen: three promises, then start the onboarding wizard. */
+export function WelcomeScreen({ onStart }: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const promises = [
         [LL.welcome.promiseLocalTitle(), LL.welcome.promiseLocalBody()],
@@ -22,12 +21,7 @@ export function WelcomeScreen({ onStart, onRestore }: Props): React.JSX.Element 
     return (
         <ScreenFrame
             footer={
-                <>
-                    <PillButton label={LL.welcome.start()} onPress={onStart} />
-                    <Text style={STYLES.link} onPress={onRestore} accessibilityRole="button">
-                        {LL.welcome.restore()}
-                    </Text>
-                </>
+                <PillButton label={LL.welcome.start()} onPress={onStart} />
             }
         >
             <View style={STYLES.body}>
@@ -57,7 +51,7 @@ export function WelcomeScreen({ onStart, onRestore }: Props): React.JSX.Element 
 
 const STYLES = StyleSheet.create({
     body: { gap: 28, paddingHorizontal: 8 },
-    link: { textAlign: 'center', fontSize: 16, fontWeight: '500', color: PaperInk.ACCENT, paddingVertical: 12 },
+
     number: {
         width: 40,
         height: 40,
