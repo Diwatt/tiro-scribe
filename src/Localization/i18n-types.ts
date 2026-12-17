@@ -329,14 +329,7 @@ type RootTranslation = {
         /** Cancel */
         confirmCancel: string;
     };
-    vaultInaccessible: {
-        /** Vault temporarily inaccessible */
-        title: string;
-        /** The phone's secure keychain is not available yet — this happens right after a restart, before the first unlock. Your sessions stay safe; Tiro will retry. */
-        message: string;
-        /** Try again */
-        retry: string;
-    };
+
     incompatible: {
         /** This phone cannot run Tiro */
         title: string;
@@ -370,31 +363,8 @@ type RootTranslation = {
         promiseAudioBody: string;
         /** Get started */
         start: string;
-        /** I have a recovery kit */
-        restore: string;
     };
-    restoreVault: {
-        /** Restore your vault */
-        title: string;
-        /** Enter the recovery code from your kit and choose a new master password. */
-        subtitle: string;
-        /** Recovery code */
-        codeLabel: string;
-        /** New master password */
-        passwordLabel: string;
-        /** Confirm the new password */
-        confirmLabel: string;
-        /** Restore my vault */
-        submit: string;
-        /** Back */
-        back: string;
-        /** No vault found on this device. */
-        errorNoVault: string;
-        /** This recovery code does not match the vault on this device. */
-        errorInvalidCode: string;
-        /** Failed to restore the vault. */
-        errorGeneric: string;
-    };
+
     vault: {
         /** Step {current} · Your vault */
         step: RequiredParams<'current'>;
@@ -1539,14 +1509,7 @@ export type TranslationFunctions = {
         /** Cancel */
         confirmCancel: () => LocalizedString;
     };
-    vaultInaccessible: {
-        /** Vault temporarily inaccessible */
-        title: () => LocalizedString;
-        /** The phone's secure keychain is not available yet — this happens right after a restart, before the first unlock. Your sessions stay safe; Tiro will retry. */
-        message: () => LocalizedString;
-        /** Try again */
-        retry: () => LocalizedString;
-    };
+
     incompatible: {
         /** This phone cannot run Tiro */
         title: () => LocalizedString;
@@ -1580,31 +1543,8 @@ export type TranslationFunctions = {
         promiseAudioBody: () => LocalizedString;
         /** Get started */
         start: () => LocalizedString;
-        /** I have a recovery kit */
-        restore: () => LocalizedString;
     };
-    restoreVault: {
-        /** Restore your vault */
-        title: () => LocalizedString;
-        /** Enter the recovery code from your kit and choose a new master password. */
-        subtitle: () => LocalizedString;
-        /** Recovery code */
-        codeLabel: () => LocalizedString;
-        /** New master password */
-        passwordLabel: () => LocalizedString;
-        /** Confirm the new password */
-        confirmLabel: () => LocalizedString;
-        /** Restore my vault */
-        submit: () => LocalizedString;
-        /** Back */
-        back: () => LocalizedString;
-        /** No vault found on this device. */
-        errorNoVault: () => LocalizedString;
-        /** This recovery code does not match the vault on this device. */
-        errorInvalidCode: () => LocalizedString;
-        /** Failed to restore the vault. */
-        errorGeneric: () => LocalizedString;
-    };
+
     vault: {
         /** Step {current} · Your vault */
         step: (arg: { current: unknown }) => LocalizedString;

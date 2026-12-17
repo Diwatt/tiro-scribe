@@ -2,6 +2,7 @@
  * Security barrel: crypto, recovery, device/hardware verification.
  */
 
+export { BiocodeProjectionKey } from './BiocodeProjectionKey';
 export { BiometricKeyVault } from './BiometricKeyVault';
 export { Cryptography } from './Cryptography';
 export { DatabaseKeyCipher, type DatabaseKeyfileCreateInput } from './DatabaseKeyCipher';
@@ -12,7 +13,6 @@ export {
     type PlatformRequirements,
 } from './DeviceCompatibilityVerifier';
 export { HardwareVerifier } from './HardwareVerifier';
-export { MasterKeyVault } from './MasterKeyVault';
 export { RecoveryCode } from './RecoveryCode';
 export { RecoveryKitExporter } from './RecoveryKitExporter';
 export type { CreateTherapistInput, CreateTherapistResult } from './TherapistAccount';
