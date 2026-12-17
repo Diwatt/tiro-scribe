@@ -1,4 +1,5 @@
 import { AsrException } from '@/Exception';
+import { EventLoop } from '@/Util/EventLoop';
 import { SpeechSegment } from '../Transcript/SpeechSegment';
 import { TimestampsMode } from './Decoding/TimestampRules';
 import type { NextTokenRules } from './Decoding/NextTokenRules';
@@ -51,6 +52,10 @@ export class WhisperTranscriber {
      * keep an eye on it when the clinical corpus lands. */
     public static readonly PIECE_LOOP_MIN_WORD_RUN = 4;
     public static readonly PIECE_LOOP_MIN_WORDS_PER_SECOND = 5.5;
+    /** Longest stretch of synchronous decoding before the JS thread breathes. */
+    public static readonly YIELD_BUDGET_MS = 16;
+
+    private lastYieldAtMs = 0;
 
     public constructor(
         private readonly model: WhisperModel,
@@ -60,10 +65,11 @@ export class WhisperTranscriber {
     ) {}
 
     /** Transcribes one 30 s segment into a dated transcript; the transcript
-     * language is imposed, never guessed. */
-    public transcribe(waveform: Float32Array, languageTag: string): WhisperTranscriptionResult {
+     * language is imposed, never guessed. Yields to the event loop during the
+     * token loop so taps and renders are not starved for the whole segment. */
+    public async transcribe(waveform: Float32Array, languageTag: string): Promise<WhisperTranscriptionResult> {
         this.validateWaveform(waveform);
-        const generated = this.generateTokens(waveform, languageTag);
+        const generated = await this.generateTokens(waveform, languageTag);
         const segments = this.segmentsFromTokens(generated.tokenIds, generated.tokenLogProbs, generated.isLoopBroken);
         const suspectedBreakMs = generated.isLoopBroken ? null : this.flagSuspectedTailLoop(segments);
 
@@ -81,10 +87,10 @@ export class WhisperTranscriber {
         );
     }
 
-    private generateTokens(
+    private async generateTokens(
         waveform: Float32Array,
         languageTag: string,
-    ): {
+    ): Promise<{
         tokenIds: readonly number[];
         tokenLogProbs: readonly number[];
         nbGeneratedTokens: number;
@@ -96,7 +102,7 @@ export class WhisperTranscriber {
         isLoopBroken: boolean;
         encodeMs: number;
         decodeMs: number;
-    } {
+    }> {
         const prompt = this.modelSettings.buildTranscribePrompt(languageTag);
         // the model memory holds the prompt and the generated tail: its real
         // capacity, read from the loaded bundle, is the hard ceiling on tokens
@@ -105,8 +111,10 @@ export class WhisperTranscriber {
         const tailLogProbs: number[] = [];
         let nbSpecialTokens = 0;
         const encodeStartedAtMs = Date.now();
+        this.lastYieldAtMs = encodeStartedAtMs;
         const encodings = this.model.encode(waveform);
         const encodeMs = Date.now() - encodeStartedAtMs;
+        await this.yieldIfDue();
         const decodeStartedAtMs = Date.now();
         this.model.prepareDecoding(encodings);
 
@@ -114,6 +122,7 @@ export class WhisperTranscriber {
         let nbDecodeSteps = 0;
         let lastGenerated: number | null = null;
         for (let position = 0; position < prompt.length; position++) {
+            await this.yieldIfDue();
             const picked = this.tokenRules.decideNextToken(
                 this.model.computeNextTokenScores(prompt[position], position),
                 generatedTail,
@@ -132,6 +141,7 @@ export class WhisperTranscriber {
 
         let position = prompt.length;
         while (generatedTail.length < nbMaxGeneratedTokens) {
+            await this.yieldIfDue();
             if (lastGenerated === this.modelSettings.eosId) {
                 break;
             }
@@ -184,6 +194,14 @@ export class WhisperTranscriber {
             encodeMs,
             decodeMs,
         };
+    }
+
+    /** Breathes when the synchronous stretch since the last yield exceeds the budget. */
+    private async yieldIfDue(): Promise<void> {
+        if (Date.now() - this.lastYieldAtMs >= WhisperTranscriber.YIELD_BUDGET_MS) {
+            await EventLoop.yield();
+            this.lastYieldAtMs = Date.now();
+        }
     }
 
     /** One when the emitted token is a Whisper special (prompt-family id:
