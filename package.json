@@ -77,6 +77,7 @@
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@tanstack/react-query": "^5.108.4",
     "background-execution": "workspace:*",
+    "biometric-key-vault": "workspace:*",
     "check-password-strength": "^3.0.0",
     "colord": "^2.14.1",
     "dayjs": "^1.11.23",

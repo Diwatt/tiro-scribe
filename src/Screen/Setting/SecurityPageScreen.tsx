@@ -1,11 +1,23 @@
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight, CircleAlert } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { GroupedList, LargeTitle, ListRow, NavigationBar, ScreenFrame, SectionLabel, SwitchRow, Text } from '@/Components/Kit';
+import {
+    GroupedList,
+    LargeTitle,
+    ListRow,
+    NavigationBar,
+    Notice,
+    ScreenFrame,
+    SectionLabel,
+    SwitchRow,
+    Text,
+} from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
+import { Tone } from '@/theme/Tone';
 
 interface Props {
+    error?: string | null;
     isBiometricOn: boolean;
     autoLockLabel: string;
     isKitSaved: boolean;
@@ -27,8 +39,16 @@ export function SecurityPageScreen(props: Props): React.JSX.Element {
             <View style={STYLES.section}>
                 <SectionLabel label={LL.securityPage.access()} />
                 <GroupedList>
-                    <SwitchRow title={LL.securityPage.faceId()} isOn={props.isBiometricOn} onChange={props.onBiometricChange} />
-                    <ListRow title={LL.securityPage.autoLock()} value={props.autoLockLabel} onPress={props.onAutoLock} />
+                    <SwitchRow
+                        title={LL.securityPage.faceId()}
+                        isOn={props.isBiometricOn}
+                        onChange={props.onBiometricChange}
+                    />
+                    <ListRow
+                        title={LL.securityPage.autoLock()}
+                        value={props.autoLockLabel}
+                        onPress={props.onAutoLock}
+                    />
                 </GroupedList>
             </View>
             <View style={STYLES.section}>
@@ -39,13 +59,18 @@ export function SecurityPageScreen(props: Props): React.JSX.Element {
                         title={LL.securityPage.kit()}
                         trailing={
                             <View style={STYLES.kitTrailing}>
-                                {props.isKitSaved ? <Text style={STYLES.kitSaved}>{LL.securityPage.kitSaved()}</Text> : null}
+                                {props.isKitSaved ? (
+                                    <Text style={STYLES.kitSaved}>{LL.securityPage.kitSaved()}</Text>
+                                ) : null}
                                 <ChevronRight size={16} color={PaperInk.LINE_STRONG} strokeWidth={2.6} />
                             </View>
                         }
                         onPress={props.onKit}
                     />
                 </GroupedList>
+                {props.error != null && props.error !== '' ? (
+                    <Notice text={props.error} icon={CircleAlert} tone={Tone.Danger} />
+                ) : null}
                 <Text style={STYLES.footnote}>{LL.securityPage.footnote()}</Text>
             </View>
         </ScreenFrame>

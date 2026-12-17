@@ -1,6 +1,8 @@
 PODS:
   - BackgroundExecution (1.0.0):
     - ExpoModulesCore
+  - BiometricKeyVault (1.0.0):
+    - ExpoModulesCore
   - boost (1.84.0):
     - ReactNativeDependencies
   - DeviceStatus (1.0.0):
@@ -2572,6 +2574,7 @@ PODS:
 
 DEPENDENCIES:
   - BackgroundExecution (from `../modules/background-execution`)
+  - BiometricKeyVault (from `../modules/biometric-key-vault`)
   - boost (from `build/rndeps-facades/boost`)
   - DeviceStatus (from `../modules/device-status`)
   - DoubleConversion (from `build/rndeps-facades/DoubleConversion`)
@@ -2722,6 +2725,8 @@ SPEC REPOS:
 EXTERNAL SOURCES:
   BackgroundExecution:
     :path: "../modules/background-execution"
+  BiometricKeyVault:
+    :path: "../modules/biometric-key-vault"
   boost:
     :path: build/rndeps-facades/boost
   DeviceStatus:
@@ -3008,6 +3013,7 @@ EXTERNAL SOURCES:
 
 SPEC CHECKSUMS:
   BackgroundExecution: 2d98c12ead30e9dc5dd79fd5e002446a9284bf96
+  BiometricKeyVault: 75c7ecd9673336950779a3b2804afd9a74d209f4
   boost: 8502bfdc46e2804408af2e163049ece181009af4
   DeviceStatus: e4554180c0fcb04766ab1e49e85a0f5f68ff5100
   DoubleConversion: 501a575c40c0b50c89685762dd3e415e6bb26fb0
