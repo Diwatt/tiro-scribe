@@ -33,6 +33,7 @@ const makeResetter = (options: { isScenarioRunning?: boolean; isSyntheticArmed?:
     const e2eScenarioState = { isRunning: () => options.isScenarioRunning ?? false };
     const vaultLifecycle = { resetVaultFiles: jest.fn(async () => undefined) };
     const filePurger = { purge: jest.fn(async () => 3) };
+    const reloadApp = jest.fn();
     const resetter = new DevDatabaseResetter(
         lifecycle as unknown as PipelineLifecycle,
         syntheticMicrophone as unknown as SyntheticMicrophoneState,
@@ -40,9 +41,10 @@ const makeResetter = (options: { isScenarioRunning?: boolean; isSyntheticArmed?:
         vaultLifecycle as unknown as VaultLifecycle,
         filePurger as unknown as DevResetFilePurger,
         logger,
+        reloadApp,
     );
 
-    return { resetter, lifecycle, syntheticMicrophone, vaultLifecycle, filePurger };
+    return { resetter, lifecycle, syntheticMicrophone, vaultLifecycle, filePurger, reloadApp };
 };
 
 describe('DevDatabaseResetter', () => {
@@ -50,7 +52,7 @@ describe('DevDatabaseResetter', () => {
         const closeSpy = jest.spyOn(Database, 'close').mockResolvedValue(undefined);
         const resetSpy = jest.spyOn(Database, 'reset').mockResolvedValue(undefined);
         const renewSpy = jest.spyOn(Container, 'renew').mockImplementation((() => undefined) as never);
-        const { resetter, lifecycle, syntheticMicrophone, vaultLifecycle, filePurger } = makeResetter({
+        const { resetter, lifecycle, syntheticMicrophone, vaultLifecycle, filePurger, reloadApp } = makeResetter({
             isSyntheticArmed: true,
         });
 
@@ -78,6 +80,8 @@ describe('DevDatabaseResetter', () => {
         expect(renewSpy).toHaveBeenCalledWith(ModelCache);
         expect(renewSpy).toHaveBeenCalledWith(PipelineActivity);
         expect(renewSpy).toHaveBeenCalledWith(AppStartup);
+        expect(reloadApp).toHaveBeenCalledTimes(1);
+        expect(orderOf(reloadApp)).toBeGreaterThan(renewOrder);
     });
 
     it('skips the synthetic microphone uninstall when it is not armed', async () => {
@@ -92,11 +96,12 @@ describe('DevDatabaseResetter', () => {
     });
 
     it('refuses while a scenario is running, without touching the pipeline', async () => {
-        const { resetter, lifecycle } = makeResetter({ isScenarioRunning: true });
+        const { resetter, lifecycle, reloadApp } = makeResetter({ isScenarioRunning: true });
 
         await expect(resetter.reset()).rejects.toBeInstanceOf(DevResetException);
         await expect(resetter.reset()).rejects.toThrow('A scenario is running');
         expect(lifecycle.stop).not.toHaveBeenCalled();
+        expect(reloadApp).not.toHaveBeenCalled();
     });
 
     it('Database.close purges the root entity manager', async () => {

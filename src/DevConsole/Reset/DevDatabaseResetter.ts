@@ -1,3 +1,4 @@
+import { DevSettings } from 'react-native';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
@@ -12,11 +13,9 @@ import { StepByStepRunner } from '../StepRun/StepByStepRunner';
 import { DevResetFilePurger } from './DevResetFilePurger';
 
 /**
- * DevDatabaseResetter - the hot full wipe behind the DevConsole Reset button:
- * refuse while a scenario runs, drain the pipeline, disarm the synthetic
- * microphone, close then delete the database and its keyfile, purge the
- * generated audio files, and renew the singletons that hold pre-wipe state.
- * The caller then routes back to the gate, which reboots on the empty vault.
+ * DevDatabaseResetter - the hot full wipe behind the DevConsole Reset button.
+ * The JS context reloads at the end: the native expo-sqlite cache cannot hand
+ * back a live connection to the just-deleted database in the same process.
  */
 export class DevDatabaseResetter {
     public constructor(
@@ -26,6 +25,7 @@ export class DevDatabaseResetter {
         private readonly vaultLifecycle: VaultLifecycle,
         private readonly filePurger: DevResetFilePurger,
         private readonly logger: AppLogger,
+        private readonly reloadApp: () => void,
     ) {}
 
     /** @throws {DevResetException} When a scenario is running. */
@@ -43,6 +43,7 @@ export class DevDatabaseResetter {
         const nbDeletedFiles = await this.filePurger.purge();
         this.renewSingletons();
         this.logger.warn('[DevDatabaseResetter] database reset', { nbDeletedFiles });
+        this.reloadApp();
 
         return nbDeletedFiles;
     }
@@ -71,5 +72,8 @@ Container.register(
             Container.get(VaultLifecycle),
             Container.get(DevResetFilePurger),
             Container.get(AppLogger),
+            // SAFETY: DevSettings.reload is a no-op outside __DEV__ and this
+            // console never ships in a release bundle (Metro blockList).
+            () => DevSettings.reload('DevConsole Reset'),
         ),
 );
