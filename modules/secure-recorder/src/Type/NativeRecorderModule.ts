@@ -1,4 +1,3 @@
-import type { RecordedFile } from '../RecordedFile';
 import type { DecryptedChunk } from './DecryptedChunk';
 import type { LivePcmChunk } from './LivePcmChunk';
 import type { RecordingStatus } from './RecordingStatus';

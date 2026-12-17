@@ -3,7 +3,7 @@ import { SmokeCheckStatus } from '../Value/SmokeCheck';
 
 /** Semantic tone of a smoke check status: passed in mint, failed in danger, running in sky. */
 export class SmokeCheckTone {
-    public static of(status: SmokeCheckStatus): Tone {
+    public static getToneOf(status: SmokeCheckStatus): Tone {
         switch (status) {
             case SmokeCheckStatus.Passed:
                 return Tone.Progress;
