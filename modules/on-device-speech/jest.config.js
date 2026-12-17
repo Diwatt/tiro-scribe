@@ -1,7 +1,7 @@
 export default {
     preset: 'jest-expo',
     rootDir: '.',
-    testMatch: ['**/__tests__/**/*.test.{ts,tsx}', '**/*.test.{ts,tsx}'],
+    testMatch: ['**/tests/**/*.test.{ts,tsx}', '**/*.test.{ts,tsx}'],
     transform: {
         '^.+\\.[jt]sx?$': ['babel-jest', { configFile: '../../babel.config.js' }],
     },

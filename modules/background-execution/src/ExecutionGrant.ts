@@ -1,4 +1,4 @@
-import { ReleaseCause } from './ReleaseCause';
+import type { ReleaseCause } from './ReleaseCause';
 
 /** The single ending of one grant: the cause plus the platform reason behind
  * it (queue empty, timeout, stopped, expired). */

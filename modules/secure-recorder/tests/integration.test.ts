@@ -1,7 +1,7 @@
 /**
  * Integration test for SecureRecorder module
  *
- * Run with: jest __tests__/integration.test.ts
+ * Run with: jest tests/integration.test.ts
  *
  * NOTE: This is a smoke test that verifies the module loads correctly.
  * Full integration tests require running on a real device/simulator.
