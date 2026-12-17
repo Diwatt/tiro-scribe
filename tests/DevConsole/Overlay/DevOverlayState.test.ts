@@ -101,6 +101,23 @@ describe('DevOverlayState', () => {
         expect(snapshot.getCooldownRemainingMs(11_000)).toBe(10_000);
     });
 
+    it('clamps the launcher position inside the window', () => {
+        expect(DevOverlayState.clampLauncherPosition(10, 20, 44, 400, 800)).toEqual({ x: 10, y: 20 });
+        expect(DevOverlayState.clampLauncherPosition(-30, -5, 44, 400, 800)).toEqual({ x: 0, y: 0 });
+        expect(DevOverlayState.clampLauncherPosition(9999, 9999, 44, 400, 800)).toEqual({ x: 356, y: 756 });
+        expect(DevOverlayState.clampLauncherPosition(10, 10, 44, 30, 20)).toEqual({ x: 0, y: 0 });
+    });
+
+    it('moves the launcher clamped and persists the dropped position', async () => {
+        const state = new DevOverlayState(new PipelineActivity(), () => makeQueueRepository(), () => makeAsrSegmentRepository(0), makeLogger());
+
+        state.moveLauncherTo(500, -10, 44, 400, 800);
+        expect(state.launcherPosition$.get()).toEqual({ x: 356, y: 0 });
+
+        state.persistLauncherPosition();
+        expect(AsyncStorage.setItem).toHaveBeenCalledWith('dev-overlay-launcher-position', JSON.stringify({ x: 356, y: 0 }));
+    });
+
     it('the enabled switch persists its value', async () => {
         const state = new DevOverlayState(new PipelineActivity(), () => makeQueueRepository(), () => makeAsrSegmentRepository(0), makeLogger());
 

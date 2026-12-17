@@ -13,6 +13,12 @@ import { LiveSignals } from './LiveSignals';
 import { PhoneReading } from './PhoneReading';
 import { QueueCounts } from './QueueCounts';
 
+/** Where the floating dev-console button sits, in window points. */
+export interface LauncherPosition {
+    readonly x: number;
+    readonly y: number;
+}
+
 /**
  * DevOverlayState - adapts the pipeline activity's subscribe/getSnapshot to a
  * Legend-State observable for the overlay, and completes it with the phone's
@@ -24,9 +30,11 @@ import { QueueCounts } from './QueueCounts';
 export class DevOverlayState {
     private static readonly QUEUE_READ_MIN_INTERVAL_MS = 1000;
     private static readonly STORAGE_KEY = 'dev-overlay-enabled';
+    private static readonly LAUNCHER_POSITION_STORAGE_KEY = 'dev-overlay-launcher-position';
 
     public readonly snapshot$: Observable<DevOverlaySnapshot> = observable(DevOverlaySnapshot.idle());
     public readonly isEnabled$: Observable<boolean> = observable(false);
+    public readonly launcherPosition$: Observable<LauncherPosition | null> = observable(null);
 
     private lastQueueReadAtMs = 0;
     private liveSignals$ = observable(LiveSignals.unread());
@@ -42,6 +50,7 @@ export class DevOverlayState {
     ) {
         this.activity.subscribe(() => void this.refresh());
         this.restoreEnabled();
+        this.restoreLauncherPosition();
         this.watchBattery();
         this.watchThermalLevel();
         void this.seedLiveSignals();
@@ -51,6 +60,33 @@ export class DevOverlayState {
     public setEnabled(isEnabled: boolean): void {
         this.isEnabled$.set(isEnabled);
         void AsyncStorage.setItem(DevOverlayState.STORAGE_KEY, isEnabled ? '1' : '0').catch(() => undefined);
+    }
+
+    /** Drags the floating launcher button, clamped inside the window. */
+    public moveLauncherTo(x: number, y: number, size: number, windowWidth: number, windowHeight: number): void {
+        this.launcherPosition$.set(DevOverlayState.clampLauncherPosition(x, y, size, windowWidth, windowHeight));
+    }
+
+    /** Persists the dragged launcher position across launches. */
+    public persistLauncherPosition(): void {
+        const position = this.launcherPosition$.get();
+        if (position !== null) {
+            void AsyncStorage.setItem(DevOverlayState.LAUNCHER_POSITION_STORAGE_KEY, JSON.stringify(position)).catch(() => undefined);
+        }
+    }
+
+    /** Keeps a square launcher of the given size fully inside the window. */
+    public static clampLauncherPosition(
+        x: number,
+        y: number,
+        size: number,
+        windowWidth: number,
+        windowHeight: number,
+    ): LauncherPosition {
+        const maxX = Math.max(0, windowWidth - size);
+        const maxY = Math.max(0, windowHeight - size);
+
+        return { x: Math.min(Math.max(0, x), maxX), y: Math.min(Math.max(0, y), maxY) };
     }
 
     private async count(status: QueueItemStatus): Promise<number> {
@@ -111,6 +147,25 @@ export class DevOverlayState {
             queue,
         );
         this.snapshot$.set(snapshot);
+    }
+
+    private restoreLauncherPosition(): void {
+        void AsyncStorage.getItem(DevOverlayState.LAUNCHER_POSITION_STORAGE_KEY)
+            .then((stored) => {
+                if (stored === null) {
+                    return;
+                }
+                const parsed = JSON.parse(stored) as { x?: unknown; y?: unknown };
+                if (
+                    typeof parsed.x === 'number' &&
+                    Number.isFinite(parsed.x) &&
+                    typeof parsed.y === 'number' &&
+                    Number.isFinite(parsed.y)
+                ) {
+                    this.launcherPosition$.set({ x: parsed.x, y: parsed.y });
+                }
+            })
+            .catch(() => undefined);
     }
 
     private restoreEnabled(): void {
