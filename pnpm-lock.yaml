@@ -288,9 +288,6 @@ importers:
       expo-router:
         specifier: ~58.0.33
         version: 58.0.33(2e0ce980103ec0686663471471a76308)
-      expo-secure-store:
-        specifier: ~58.0.3
-        version: 58.0.3(expo@58.1.0)
       expo-sharing:
         specifier: ~58.0.24
         version: 58.0.24(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@7.0.2))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2)
@@ -5176,11 +5173,6 @@ packages:
         optional: true
       react-server-dom-webpack:
         optional: true
-
-  expo-secure-store@58.0.3:
-    resolution: {integrity: sha512-RpubZfqJREEcwKbx3HFoWbtDd31t+yESMj7Ei5/mGQp5vViwUBzL4nUCZRLFyt+O690mT8We7dDtIUZeIk6LbQ==}
-    peerDependencies:
-      expo: '*'
 
   expo-server@58.1.0:
     resolution: {integrity: sha512-jo7I6uHnP5OQYKx3+7lbpdVVnOEwFj2ryDkQdauUQSwgh2HuMUkiFXWUIVe01ts6DLRoff5U0Tv+uNb3CMq/kw==}
@@ -14628,10 +14620,6 @@ snapshots:
       - '@types/react-dom'
       - typescript
     optional: true
-
-  expo-secure-store@58.0.3(expo@58.1.0):
-    dependencies:
-      expo: 58.1.0(2aafec7ce1053b17d14bfcdb81554081)
 
   expo-server@58.1.0: {}
 

@@ -77,7 +77,6 @@
       "expo-asset",
       "expo-localization",
       "expo-router",
-      "expo-secure-store",
       [
         "expo-sqlite",
         {
