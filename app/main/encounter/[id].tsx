@@ -10,8 +10,9 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components/Kit';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { EncounterScreenDisplay, EncounterTab } from '@/Screen/Display';
-import { EncounterScreen } from '@/Screen/Encounter/EncounterScreen';
+import type { ProsodyMeasureKind } from '@/Pipeline';
+import { EncounterScreenDisplay, EncounterTab, VoiceReadingBuilder } from '@/Screen/Display';
+import { EncounterScreen } from '@/Screen/Encounter/Detail/EncounterScreen';
 import { EncounterScreenState } from '@/State/EncounterScreenState';
 import { PaperInk } from '@/theme/PaperInk';
 
@@ -19,8 +20,10 @@ function EncounterRoute(): React.JSX.Element {
     const { id } = useLocalSearchParams<{ id?: string }>();
     const state = Container.get(EncounterScreenState);
     const display = Container.get(EncounterScreenDisplay);
+    const voiceReadingBuilder = Container.get(VoiceReadingBuilder);
     const snapshot = state.snapshot$.get();
     const [selectedTab, setSelectedTab] = useState<EncounterTab>(EncounterTab.Transcript);
+    const [selectedVoiceKind, setSelectedVoiceKind] = useState<ProsodyMeasureKind | null>(null);
     // Route-level navigation IO (not business logic): trigger the load once per id.
     const loadedIdRef = useRef<string | null>(null);
     useEffect(() => {
@@ -57,14 +60,20 @@ function EncounterRoute(): React.JSX.Element {
             rank={display.getRankOf(snapshot.rank)}
             lines={display.getLinesOf(snapshot.speechTurns)}
             timeline={display.getSpeakerTimelineOf(snapshot.speechTurns, snapshot.encounter?.getTotalDuration() ?? 0)}
-            voice={display.getNeutralVoiceOf(snapshot.encounter?.getTotalDuration() ?? 0)}
+            voice={voiceReadingBuilder.build(snapshot.prosody)}
+            selectedVoiceKind={selectedVoiceKind}
+            onSelectVoiceChange={setSelectedVoiceKind}
+            onCloseVoiceChange={() => setSelectedVoiceKind(null)}
             summary={display.getSummaryOf(snapshot.summary)}
             onGenerateSummary={id === undefined ? undefined : () => void state.requestSummaryNow(id)}
             recoveryNotice={
                 snapshot.encounter === null ? null : display.getRecoveryNoticeOf(snapshot.encounter.getRecoveryStatus())
             }
             selectedTab={selectedTab}
-            onSelectTab={setSelectedTab}
+            onSelectTab={(tab) => {
+                setSelectedVoiceKind(null);
+                setSelectedTab(tab);
+            }}
             onBack={() => Container.get(AppRouter).back()}
         />
     );

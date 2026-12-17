@@ -1,5 +1,5 @@
 import { Speaker } from '@/Components/Kit';
-import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
+import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { Encounter, EncounterSummary, RecoveryStatus, SpeechTurn, SummaryBlock } from '@/Entity';
@@ -157,20 +157,6 @@ describe('EncounterScreenDisplay', () => {
         expect(timeline.patient.nbTurns).toBe(1);
         expect(timeline.patientShare).toBe(0.5);
         expect(timeline.isEmpty()).toBe(false);
-    });
-
-    it('builds a neutral voice without measures, shift or habit', () => {
-        const voice = display.getNeutralVoiceOf(3_120_000);
-
-        expect(voice.measures).toHaveLength(0);
-        expect(voice.getNbOutOfHabit()).toBe(0);
-        expect(voice.jointShift).toBeNull();
-        expect(voice.rejected).toHaveLength(0);
-        expect(voice.pitch.values).toHaveLength(0);
-        expect(voice.pitch.scaleMin).toBe(0);
-        expect(voice.pitch.scaleMax).toBe(0);
-        expect(voice.status.hasHabit()).toBe(false);
-        expect(voice.durationMinutes).toBe(52);
     });
 
     it('maps the clinical summary paragraphs and completion state', () => {

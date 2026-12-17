@@ -1,0 +1,241 @@
+import { RecentMark } from '@/Components/Kit';
+import {
+    EncounterProsodyReport,
+    HabitRange,
+    HabitStatus,
+    MeasureTrend,
+    MeasureTrendKind,
+    ProsodyMeasure,
+    ProsodyMeasureKind,
+    ProsodyTrack,
+    RecentMark as ProsodyRecentMark,
+    ShiftDirection,
+} from '@/Pipeline';
+import {
+    BuildingVoiceReading,
+    ComparedVoiceReading,
+    NotComparableVoiceReading,
+    VoiceAspect,
+    VoiceComparabilityIssue,
+    VoiceGapLevel,
+    VoiceReadingBuilder,
+    VoiceReadingVerdict,
+    VoiceSessionCurves,
+} from '@/Screen/Display';
+
+const builder = new VoiceReadingBuilder();
+const EMPTY_TRACK = new ProsodyTrack([], 0, 0);
+const COMPARABLE = new HabitStatus(8, 24, true);
+const NO_CURVES = new VoiceSessionCurves(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 0);
+
+const makeReport = (measures: readonly ProsodyMeasure[], status: HabitStatus = COMPARABLE): EncounterProsodyReport =>
+    new EncounterProsodyReport(status, measures, null, [], EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 52, 3, null);
+
+// Habit band 150–190 around a median of 170: half-width 20.
+const PITCH_HABIT = new HabitRange(150, 190, 170, 5);
+
+const makePitch = (value: number, trend: MeasureTrend | null = null): ProsodyMeasure =>
+    new ProsodyMeasure(
+        ProsodyMeasureKind.MedianPitch,
+        value,
+        PITCH_HABIT,
+        [ProsodyRecentMark.InRange, ProsodyRecentMark.OutOfRange, ProsodyRecentMark.Missing],
+        trend,
+    );
+
+const makeInRange = (kind: ProsodyMeasureKind): ProsodyMeasure =>
+    new ProsodyMeasure(kind, 10, new HabitRange(5, 15, 10, 1), []);
+
+describe('VoiceReadingBuilder', () => {
+    describe('build', () => {
+        it('reads as unavailable without a report', () => {
+            expect(builder.build(null).verdict).toBe(VoiceReadingVerdict.Unavailable);
+        });
+
+        it('reads as unavailable when the report holds no measure', () => {
+            expect(builder.build(makeReport([])).verdict).toBe(VoiceReadingVerdict.Unavailable);
+        });
+
+        it('sets aside an encounter without enough voiced coverage', () => {
+            const reading = builder.build(makeReport([makePitch(170)], new HabitStatus(8, 24, false)));
+
+            expect(reading).toBeInstanceOf(NotComparableVoiceReading);
+            expect((reading as NotComparableVoiceReading).issues).toEqual([VoiceComparabilityIssue.NotEnoughSpeech]);
+            expect((reading as NotComparableVoiceReading).measures.map((measure) => measure.value)).toEqual([170]);
+        });
+
+        it('sets aside an encounter with less patient speech than the baseline floor', () => {
+            const reading = builder.build(makeReport([makePitch(170)], new HabitStatus(8, 2, true)));
+
+            expect(reading.verdict).toBe(VoiceReadingVerdict.NotComparable);
+        });
+
+        it('reads as building while the habit has too few encounters', () => {
+            const reading = builder.build(makeReport([makePitch(170)], new HabitStatus(3, 24, true)));
+
+            expect(reading).toBeInstanceOf(BuildingVoiceReading);
+            expect((reading as BuildingVoiceReading).nbComparableEncounters).toBe(3);
+            expect((reading as BuildingVoiceReading).nbRequiredEncounters).toBe(HabitStatus.REQUIRED_ENCOUNTERS);
+            expect((reading as BuildingVoiceReading).measures).toHaveLength(1);
+        });
+
+        it('lists every measured aspect as usual when nothing leaves the habit', () => {
+            const reading = builder.build(
+                makeReport([makePitch(170), makeInRange(ProsodyMeasureKind.TalkTime)]),
+            ) as ComparedVoiceReading;
+
+            expect(reading.changes).toHaveLength(0);
+            expect(reading.usualAspects).toEqual([VoiceAspect.Pitch, VoiceAspect.Exchange]);
+            expect(reading.nbHabitEncounters).toBe(8);
+            expect(reading.spokenMinutes).toBe(24);
+            expect(reading.nbExcludedTurns).toBe(3);
+        });
+
+        it('turns an out-of-habit measure into a change with its usual value and figures', () => {
+            const reading = builder.build(
+                makeReport([makePitch(196, new MeasureTrend(MeasureTrendKind.Above, 3))]),
+            ) as ComparedVoiceReading;
+            const change = reading.changes[0];
+
+            expect(change.kind).toBe(ProsodyMeasureKind.MedianPitch);
+            expect(change.aspect).toBe(VoiceAspect.Pitch);
+            expect(change.direction).toBe(ShiftDirection.Up);
+            expect(change.value).toBe(196);
+            expect(change.usualValue).toBe(170);
+            expect(change.habitLow).toBe(150);
+            expect(change.habitHigh).toBe(190);
+            expect(change.robustZScore).toBeCloseTo(5.2);
+            expect(change.gapRatio).toBeCloseTo(1.3);
+            expect(change.nbEncounters).toBe(3);
+            expect(change.recent).toEqual([RecentMark.InRange, RecentMark.OutOfRange, RecentMark.Missing]);
+            expect(reading.usualAspects).toEqual([]);
+        });
+
+        it('measures the gap of a downward change against the lower half of the band', () => {
+            const reading = builder.build(makeReport([makePitch(120)])) as ComparedVoiceReading;
+
+            expect(reading.changes[0].direction).toBe(ShiftDirection.Down);
+            expect(reading.changes[0].gapRatio).toBeCloseTo(2.5);
+        });
+
+        it('counts a change without trend as this encounter only', () => {
+            const reading = builder.build(makeReport([makePitch(196)])) as ComparedVoiceReading;
+
+            expect(reading.changes[0].nbEncounters).toBe(1);
+        });
+
+        it('ranks the changes from the strongest gap', () => {
+            const pauses = new ProsodyMeasure(
+                ProsodyMeasureKind.LongPauses,
+                4,
+                new HabitRange(0, 2, 1, 0.3),
+                [],
+            );
+            const reading = builder.build(makeReport([makePitch(196), pauses])) as ComparedVoiceReading;
+
+            expect(reading.changes.map((change) => change.kind)).toEqual([
+                ProsodyMeasureKind.LongPauses,
+                ProsodyMeasureKind.MedianPitch,
+            ]);
+        });
+
+        it('keeps a measure without habit out of the changes', () => {
+            const withoutHabit = new ProsodyMeasure(ProsodyMeasureKind.MedianPitch, 400, null, []);
+            const reading = builder.build(makeReport([withoutHabit])) as ComparedVoiceReading;
+
+            expect(reading.changes).toHaveLength(0);
+            expect(reading.usualAspects).toEqual([VoiceAspect.Pitch]);
+        });
+
+        it('reads a gap as zero when the band has no width on its side', () => {
+            const flat = new ProsodyMeasure(ProsodyMeasureKind.MedianPitch, 180, new HabitRange(160, 170, 170, 1), []);
+            const reading = builder.build(makeReport([flat])) as ComparedVoiceReading;
+
+            expect(reading.changes[0].gapRatio).toBe(0);
+            expect(reading.changes[0].level).toBe(VoiceGapLevel.Slight);
+        });
+    });
+
+    it('keeps every measured value, grouped by aspect in reading order', () => {
+        const reading = builder.build(
+            makeReport([makeInRange(ProsodyMeasureKind.TalkTime), makePitch(196)]),
+        ) as ComparedVoiceReading;
+
+        expect(reading.measures.map((measure) => measure.kind)).toEqual([
+            ProsodyMeasureKind.MedianPitch,
+            ProsodyMeasureKind.TalkTime,
+        ]);
+        expect(reading.measures[0].aspect).toBe(VoiceAspect.Pitch);
+        expect(reading.measures[0].value).toBe(196);
+    });
+
+    it('hands the encounter curves over, even to an encounter not compared', () => {
+        const pitch = new ProsodyTrack([160, 172, 168], 100, 250);
+        const report = new EncounterProsodyReport(
+            new HabitStatus(0, 24, false),
+            [makePitch(170)],
+            null,
+            [],
+            pitch,
+            EMPTY_TRACK,
+            EMPTY_TRACK,
+            52,
+            0,
+            null,
+        );
+        const reading = builder.build(report) as NotComparableVoiceReading;
+
+        expect(reading.curves.pitch).toBe(pitch);
+        expect(reading.curves.durationMinutes).toBe(52);
+    });
+
+    describe('getLevelOf', () => {
+        it('reads a gap under the clear step as slight', () => {
+            expect(builder.getLevelOf(1.2)).toBe(VoiceGapLevel.Slight);
+        });
+
+        it('reads a gap from the clear step as clear', () => {
+            expect(builder.getLevelOf(VoiceReadingBuilder.CLEAR_GAP_FROM)).toBe(VoiceGapLevel.Clear);
+        });
+
+        it('reads a gap from the strong step as strong', () => {
+            expect(builder.getLevelOf(VoiceReadingBuilder.STRONG_GAP_FROM)).toBe(VoiceGapLevel.Strong);
+        });
+    });
+
+    describe('getAspectOf', () => {
+        it('files each measure under the aspect the therapist reads', () => {
+            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.ArticulationRate)).toBe(VoiceAspect.Pace);
+            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.PauseRatio)).toBe(VoiceAspect.Pauses);
+            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.RelativeIntensity)).toBe(VoiceAspect.Volume);
+            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.ResponseDelay)).toBe(VoiceAspect.Exchange);
+        });
+    });
+});
+
+describe('voice reading values', () => {
+    it('counts the encounters still missing before the habit', () => {
+        expect(new BuildingVoiceReading(3, 5, [], NO_CURVES).getNbMissing()).toBe(2);
+        expect(new BuildingVoiceReading(7, 5, [], NO_CURVES).getNbMissing()).toBe(0);
+    });
+
+    it('finds a change by its measure and tells whether any change exists', () => {
+        const reading = builder.build(makeReport([makePitch(196)])) as ComparedVoiceReading;
+
+        expect(reading.hasChanges()).toBe(true);
+        expect(reading.findChange(ProsodyMeasureKind.MedianPitch)?.value).toBe(196);
+        expect(reading.findChange(ProsodyMeasureKind.TalkTime)).toBeNull();
+        expect(new ComparedVoiceReading([], [], 8, 24, 0, [], NO_CURVES).hasChanges()).toBe(false);
+    });
+
+    it('tells whether the encounter has any curve', () => {
+        expect(NO_CURVES.isEmpty()).toBe(true);
+        expect(new VoiceSessionCurves(new ProsodyTrack([1], 0, 2), EMPTY_TRACK, EMPTY_TRACK, 1).isEmpty()).toBe(false);
+    });
+
+    it('counts the recent encounters out of the habit', () => {
+        const reading = builder.build(makeReport([makePitch(196)])) as ComparedVoiceReading;
+
+        expect(reading.changes[0].getNbRecentOut()).toBe(1);
+    });
+});

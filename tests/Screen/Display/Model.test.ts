@@ -1,17 +1,17 @@
 import { Speaker } from '@/Components/Kit/Speaker';
-import { AnalysisStage } from '@/Screen/Display/AnalysisStage';
-import { DeviceRequirement } from '@/Screen/Display/DeviceRequirement';
-import { LanguageOption } from '@/Screen/Display/LanguageOption';
-import { ModelDownload } from '@/Screen/Display/ModelDownload';
-import { QueuedEncounter } from '@/Screen/Display/QueuedEncounter';
-import { RunningEncounter } from '@/Screen/Display/RunningEncounter';
-import { EncounterPreview } from '@/Screen/Display/EncounterPreview';
-import { EncounterRow } from '@/Screen/Display/EncounterRow';
-import { StageState } from '@/Screen/Display/StageState';
-import { StorageShare } from '@/Screen/Display/StorageShare';
-import { PatientStatus } from '@/Screen/Display/PatientStatus';
-import { PatientSummary } from '@/Screen/Display/PatientSummary';
-import { TranscriptLine } from '@/Screen/Display/TranscriptLine';
+import { AnalysisStage } from '@/Screen/Display/Queue/AnalysisStage';
+import { DeviceRequirement } from '@/Screen/Display/Settings/DeviceRequirement';
+import { LanguageOption } from '@/Screen/Display/Settings/LanguageOption';
+import { ModelDownload } from '@/Screen/Display/Settings/ModelDownload';
+import { QueuedEncounter } from '@/Screen/Display/Queue/QueuedEncounter';
+import { RunningEncounter } from '@/Screen/Display/Queue/RunningEncounter';
+import { EncounterPreview } from '@/Screen/Display/Encounter/EncounterPreview';
+import { EncounterRow } from '@/Screen/Display/Patient/EncounterRow';
+import { StageState } from '@/Screen/Display/Queue/StageState';
+import { StorageShare } from '@/Screen/Display/Settings/StorageShare';
+import { PatientStatus } from '@/Screen/Display/Patient/PatientStatus';
+import { PatientSummary } from '@/Screen/Display/Patient/PatientSummary';
+import { TranscriptLine } from '@/Screen/Display/Encounter/TranscriptLine';
 
 describe('EncounterPreview', () => {
     it('takes the initial of the pseudonym', () => {

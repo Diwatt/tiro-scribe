@@ -12,8 +12,8 @@ import { Encounter, Patient, SpeechTurn, Transcription } from '@/Entity';
 import { Localization } from '@/Localization';
 import type { Clock } from '@/Pipeline';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
-import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
-import { PatientDisplay } from '@/Screen/Display/PatientDisplay';
+import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
+import { PatientDisplay } from '@/Screen/Display/Patient/PatientDisplay';
 import { PatientSheetState } from '@/State/PatientSheetState';
 
 dayjs.extend(utc);
