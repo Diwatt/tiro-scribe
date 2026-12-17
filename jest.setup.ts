@@ -209,15 +209,6 @@ jest.mock('expo-crypto', () => {
   };
 });
 
-/**
- * expo-secure-store - Direct module import for secure storage.
- * Code imports: import * as SecureStore from 'expo-secure-store';
- */
-jest.mock('expo-secure-store', () => ({
-  getItemAsync: jest.fn(),
-  setItemAsync: jest.fn(),
-  deleteItemAsync: jest.fn(),
-}));
 
 /**
  * expo-localization - Direct module import for localization.

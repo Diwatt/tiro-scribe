@@ -4,7 +4,7 @@ import { TherapistRepository } from '@/Repository/TherapistRepository';
 
 /**
  * Therapist entity: pure domain object (schema + data).
- * Creation, unlock and recovery are in TherapistAccount.
+ * Creation is in TherapistAccount; the vault opening lives in the keyfile.
  */
 const TherapistSchema = defineEntity({
     name: 'Therapist',
@@ -15,8 +15,6 @@ const TherapistSchema = defineEntity({
         /** SQL default required: the additive ALTER TABLE must survive the rows already stored. */
         farVector: p.json<number[]>().default('[]').onCreate(() => []),
         email: p.string().default(''),
-        encryptedMasterKeyPrimary: p.text().default(''),
-        encryptedMasterKeyRecovery: p.text().default(''),
         /** Working language of the sessions; the encounter language is prefilled from it. */
         defaultLanguageTag: p.string().default('fr'),
         /** When the queue may run: 'asap', 'charging' or 'night'. New phones transcribe dosed, like before. */
@@ -25,12 +23,8 @@ const TherapistSchema = defineEntity({
         isSummaryPrepared: p.boolean().default(true),
         /** A notification fires when the queue finishes an encounter; delivery needs a notifier that does not exist yet. */
         isNotifyWhenReady: p.boolean().default(false),
-        biometricKeyAlias: p.string().length(36).nullable(),
-        masterKeyCheckHash: p.text().default(''),
         name: p.string().nullable(),
-        passwordHash: p.text().default(''),
         qualification: p.string().nullable(),
-        recoveryCodeHash: p.text().default(''),
         therapyMethod: p.string().nullable(),
         uuid: p.uuid().length(36).primary().onCreate(() => uuidv4()),
         yearsOfExperience: p.integer().nullable(),
@@ -60,14 +54,6 @@ export class Therapist extends TherapistSchema.class {
         return this.email;
     }
 
-    public getEncryptedMasterKeyPrimary(): string {
-        return this.encryptedMasterKeyPrimary;
-    }
-
-    public getEncryptedMasterKeyRecovery(): string {
-        return this.encryptedMasterKeyRecovery;
-    }
-
     public getDefaultLanguageTag(): string {
         return this.defaultLanguageTag;
     }
@@ -86,28 +72,12 @@ export class Therapist extends TherapistSchema.class {
         return this.isNotifyWhenReady;
     }
 
-    public getBiometricKeyAlias(): string | null {
-        return this.biometricKeyAlias ?? null;
-    }
-
-    public getMasterKeyCheckHash(): string {
-        return this.masterKeyCheckHash;
-    }
-
     public getName(): string | null {
         return this.name ?? null;
     }
 
-    public getPasswordHash(): string {
-        return this.passwordHash;
-    }
-
     public getQualification(): string | null {
         return this.qualification ?? null;
-    }
-
-    public getRecoveryCodeHash(): string {
-        return this.recoveryCodeHash;
     }
 
     public getTherapyMethod(): string | null {
@@ -122,10 +92,6 @@ export class Therapist extends TherapistSchema.class {
         return this.yearsOfExperience ?? null;
     }
 
-    public isValidPassword(hash: string): boolean {
-        return this.passwordHash === hash;
-    }
-
     public setBiocode(value: number[]): void {
         this.biocode = value;
     }
@@ -136,14 +102,6 @@ export class Therapist extends TherapistSchema.class {
 
     public setEmail(value: string): void {
         this.email = value;
-    }
-
-    public setEncryptedMasterKeyPrimary(value: string): void {
-        this.encryptedMasterKeyPrimary = value;
-    }
-
-    public setEncryptedMasterKeyRecovery(value: string): void {
-        this.encryptedMasterKeyRecovery = value;
     }
 
     public setDefaultLanguageTag(value: string): void {
@@ -162,28 +120,12 @@ export class Therapist extends TherapistSchema.class {
         this.isNotifyWhenReady = value;
     }
 
-    public setBiometricKeyAlias(value: string | null): void {
-        this.biometricKeyAlias = value;
-    }
-
-    public setMasterKeyCheckHash(value: string): void {
-        this.masterKeyCheckHash = value;
-    }
-
     public setName(value: string | null): void {
         this.name = value;
     }
 
-    public setPasswordHash(value: string): void {
-        this.passwordHash = value;
-    }
-
     public setQualification(value: string | null): void {
         this.qualification = value;
-    }
-
-    public setRecoveryCodeHash(value: string): void {
-        this.recoveryCodeHash = value;
     }
 
     public setTherapyMethod(value: string | null): void {
@@ -204,18 +146,12 @@ export class Therapist extends TherapistSchema.class {
             biocode: [],
             farVector: [],
             email: '',
-            encryptedMasterKeyPrimary: '',
-            encryptedMasterKeyRecovery: '',
             defaultLanguageTag: Therapist.DEFAULT_LANGUAGE_TAG,
             processingTiming: Therapist.DEFAULT_PROCESSING_TIMING,
             isSummaryPrepared: true,
             isNotifyWhenReady: false,
-            biometricKeyAlias: null,
-            masterKeyCheckHash: '',
             name: null,
-            passwordHash: '',
             qualification: null,
-            recoveryCodeHash: '',
             therapyMethod: null,
             yearsOfExperience: null,
         };

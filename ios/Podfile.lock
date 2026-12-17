@@ -202,8 +202,6 @@ PODS:
   - ExpoRouter (58.0.33):
     - ExpoModulesCore
     - RNScreens
-  - ExpoSecureStore (58.0.3):
-    - ExpoModulesCore
   - ExpoSharing (58.0.24):
     - ExpoModulesCore
   - ExpoSplashScreen (58.0.15):
@@ -2607,7 +2605,6 @@ DEPENDENCIES:
   - ExpoNetwork (from `../node_modules/expo-network/ios`)
   - ExpoPrint (from `../node_modules/expo-print/ios/ExpoPrint.podspec`)
   - ExpoRouter (from `../node_modules/expo-router/ios`)
-  - ExpoSecureStore (from `../node_modules/expo-secure-store/ios`)
   - ExpoSharing (from `../node_modules/expo-sharing/ios`)
   - ExpoSplashScreen (from `../node_modules/expo-splash-screen/ios`)
   - ExpoSQLite (from `../node_modules/expo-sqlite/ios`)
@@ -2791,8 +2788,6 @@ EXTERNAL SOURCES:
     :podspec: "../node_modules/expo-print/ios/ExpoPrint.podspec"
   ExpoRouter:
     :path: "../node_modules/expo-router/ios"
-  ExpoSecureStore:
-    :path: "../node_modules/expo-secure-store/ios"
   ExpoSharing:
     :path: "../node_modules/expo-sharing/ios"
   ExpoSplashScreen:
@@ -3046,7 +3041,6 @@ SPEC CHECKSUMS:
   ExpoNetwork: cfb7231304e44a4962719a17cc1fbc1f6bf31b56
   ExpoPrint: def5f756878c6c7d4a9e05b733250145a8353748
   ExpoRouter: 5c647d3dcd79d921709d8e3334de3a01a40ca6a3
-  ExpoSecureStore: 76bccb307911bd866852e6161dda9b1e8e281b99
   ExpoSharing: 6a075312411fc3beaeb9a829b29f2656fd764411
   ExpoSplashScreen: 8faa4bb34aa5deee97b024ac1060167cf2b25305
   ExpoSQLite: 7e5d706917adab11dde5681e4b08ee370a981807
