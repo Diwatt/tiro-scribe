@@ -7,7 +7,11 @@ import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 import { EncounterExportState } from '../State/EncounterExportState';
 
-export const EncounterExportCard = observer(function EncounterExportCard(): React.JSX.Element {
+interface Props {
+    selectedEncounterUuid?: string | null;
+}
+
+export const EncounterExportCard = observer(function EncounterExportCard(props: Props): React.JSX.Element {
     const encounterExport = Container.get(EncounterExportState);
     const state = encounterExport.state$.get();
 
@@ -18,6 +22,17 @@ export const EncounterExportCard = observer(function EncounterExportCard(): Reac
                 Phrase map and native speech-track statements, written as JSON under Documents/exports for a debug pull.
             </Text>
             <View style={STYLES.actions}>
+                {props.selectedEncounterUuid != null && (
+                    <PillButton
+                        label="Export selected"
+                        kind={ButtonKind.Primary}
+                        onPress={() => {
+                            encounterExport.exportEncounter(props.selectedEncounterUuid as string).catch(() => undefined);
+                        }}
+                        isDisabled={state.isLoading}
+                        isCompact
+                    />
+                )}
                 <PillButton
                     label="Latest"
                     kind={ButtonKind.Outline}

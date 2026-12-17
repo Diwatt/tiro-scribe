@@ -1,5 +1,5 @@
 context platform=android timeout=420000 retries=1
-# M4 benchs: unlock, open the dev console and land on the Benchmark tab. The
+# M4 benchs: unlock, open the dev console and land on the Setup tab. The
 # session stays open on purpose - the benchs are then driven interactively
 # (refs), one card at a time.
 open com.tiroscribe.app --relaunch
@@ -9,5 +9,5 @@ keyboard enter
 wait text "Start an encounter" 30000
 open com.tiroscribe.app tiro-scribe://dev-console
 wait text "Dev Console" 10000
-press 'role="radiobutton" label="Benchmark"'
+press 'role="radiobutton" label="Setup"'
 wait text "Synthetic microphone" 10000

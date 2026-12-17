@@ -2,12 +2,12 @@ import { observer } from '@legendapp/state/react';
 import React from 'react';
 import { Container } from '@/Core/Container';
 import { LlmRuntimeBenchState } from '../State/LlmRuntimeBenchState';
-import { SyntheticMicrophoneState } from '../State/SyntheticMicrophoneState';
+
 import { TwoVoiceDiarizationState } from '../State/TwoVoiceDiarizationState';
 import { VadPitchSmokeState } from '../State/VadPitchSmokeState';
 import { WhisperFreeDecodeState } from '../State/WhisperFreeDecodeState';
 import { LlmRuntimeBenchCard } from './LlmRuntimeBenchCard';
-import { SyntheticMicrophoneCard } from './SyntheticMicrophoneCard';
+
 import { TwoVoiceDiarizationCard } from './TwoVoiceDiarizationCard';
 import { VadPitchSmokeCard } from './VadPitchSmokeCard';
 import { WhisperFreeDecodeCard } from './WhisperFreeDecodeCard';
@@ -16,12 +16,12 @@ interface Props {
     readonly isSmokeAutorun: boolean;
 }
 
-export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.JSX.Element {
+export const BenchTab = observer(function BenchTab(props: Props): React.JSX.Element {
     const { isSmokeAutorun } = props;
     const vadPitchSmoke = Container.get(VadPitchSmokeState);
     const whisperFreeDecode = Container.get(WhisperFreeDecodeState);
     const twoVoiceDiarization = Container.get(TwoVoiceDiarizationState);
-    const syntheticMicrophone = Container.get(SyntheticMicrophoneState);
+
     const llmRuntime = Container.get(LlmRuntimeBenchState);
 
     const smokeSnapshot = vadPitchSmoke.state$.get();
@@ -55,22 +55,6 @@ export const BenchmarkTab = observer(function BenchmarkTab(props: Props): React.
                 }}
             />
 
-            <SyntheticMicrophoneCard
-                wavFileName={syntheticMicrophone.wavFileName.get()}
-                isAccelerated={syntheticMicrophone.isAccelerated.get()}
-                isArmed={syntheticMicrophone.isArmed.get()}
-                armedSummary={syntheticMicrophone.armedSummary.get()}
-                isLoading={syntheticMicrophone.isLoading.get()}
-                error={syntheticMicrophone.error.get()}
-                onWavFileNameChange={(input) => syntheticMicrophone.setWavFileName(input)}
-                onAccelerationChange={(input) => syntheticMicrophone.setAccelerated(input)}
-                onArm={() => {
-                    syntheticMicrophone.installWithFormValues().catch(() => undefined);
-                }}
-                onDisarm={() => {
-                    syntheticMicrophone.uninstall().catch(() => undefined);
-                }}
-            />
 
             <WhisperFreeDecodeCard
                 isLoading={freeDecodeSnapshot.isLoading}

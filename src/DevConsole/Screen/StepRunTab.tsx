@@ -8,6 +8,7 @@ import { Container } from '@/Core/Container';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 import { StepRunState } from '../State/StepRunState';
+import { EncounterExportCard } from './EncounterExportCard';
 
 /** Pipeline tab: pick an encounter, run its steps one at a time, read each outcome in place. */
 export const StepRunTab = observer(function StepRunTab(): React.JSX.Element {
@@ -75,6 +76,7 @@ export const StepRunTab = observer(function StepRunTab(): React.JSX.Element {
                     </View>
                 ))}
             </Panel>
+            <EncounterExportCard selectedEncounterUuid={state.selectedEncounterUuid} />
         </View>
     );
 });

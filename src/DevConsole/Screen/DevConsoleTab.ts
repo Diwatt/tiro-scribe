@@ -1,44 +1,32 @@
 export enum DevConsoleTabKey {
-    Psy = 'psy',
-    Benchmark = 'benchmark',
-    Ingest = 'ingest',
-    E2e = 'e2e',
+    Setup = 'setup',
     Pipeline = 'pipeline',
-    Export = 'export',
+    Bench = 'bench',
+    E2e = 'e2e',
 }
 
 /** One tab of the dev console: its key, segmented-button label and header description. */
 export class DevConsoleTab {
     public static readonly ALL: readonly DevConsoleTab[] = [
         new DevConsoleTab(
-            DevConsoleTabKey.Psy,
-            'Psy',
-            'Voice ID: enroll the dev therapist from a recording segment, so encounters can be attributed to that voice',
+            DevConsoleTabKey.Setup,
+            'Setup',
+            'Prepare a run: enroll the therapist, arm the synthetic microphone, ingest fixtures, or wipe the database',
         ),
         new DevConsoleTab(
-            DevConsoleTabKey.Benchmark,
-            'Benchmark',
-            'On-device model benchmarks: ASR and Whisper timings (RTF), VAD/Pitch smoke test, spectrogram cost and parity, LLM runtime',
+            DevConsoleTabKey.Pipeline,
+            'Pipeline',
+            'Step-by-step pipeline on one encounter, with its outcome per step and its JSON export',
         ),
         new DevConsoleTab(
-            DevConsoleTabKey.Ingest,
-            'Ingest',
-            'Fixtures: scan a device directory, encrypt raw audio to .dat files, seed encounters from them',
+            DevConsoleTabKey.Bench,
+            'Bench',
+            'On-device model benchmarks: ASR and Whisper timings (RTF), VAD/Pitch smoke test, two-voice diarization and calibration, LLM runtime',
         ),
         new DevConsoleTab(
             DevConsoleTabKey.E2e,
             'E2E',
             'E2E scenarios on the real pipeline: synthetic microphone, golden segments and transcripts, faked device state',
-        ),
-        new DevConsoleTab(
-            DevConsoleTabKey.Pipeline,
-            'Pipeline',
-            'Step-by-step pipeline: run one step of one encounter at a time and read its outcome in place',
-        ),
-        new DevConsoleTab(
-            DevConsoleTabKey.Export,
-            'Export',
-            'Encounter export: phrase map and native speech-track statements as JSON, for on-device inspection',
         ),
     ];
 

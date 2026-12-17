@@ -81,6 +81,8 @@ const makeState = (): TwoVoiceDiarizationState =>
         {} as never,
         {} as never,
         {} as never,
+        {} as never,
+        {} as never,
     );
 
 /** Stubs the whole capture path so a run reaches the report without fixtures. */
@@ -367,6 +369,8 @@ describe('TwoVoiceDiarizationState.purgeBenchEncounters', () => {
             {} as never,
             { findOne } as any,
             encounterPurge as any,
+            {} as never,
+            {} as never,
         );
 
     it('purges the manifest leftovers and the encounter the form names', async () => {
