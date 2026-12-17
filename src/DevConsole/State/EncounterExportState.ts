@@ -8,8 +8,8 @@ import type { EncounterExportResult } from '../Export/Value/EncounterExportResul
 import { EncounterExportSnapshot } from '../Export/Value/EncounterExportSnapshot';
 import { ConsoleNotification, NotificationKind } from '../Value/ConsoleNotification';
 
-/** ViewModel of the Export tab: dump the latest encounter's live rows, or every
- * encounter's, to a JSON file under Documents/exports. */
+/** ViewModel of the encounter export actions: dump the latest, a chosen, or every
+ * encounter's live rows to a JSON file under Documents/exports. */
 export class EncounterExportState {
     public readonly state$ = observable(new EncounterExportSnapshot());
 
@@ -21,6 +21,16 @@ export class EncounterExportState {
 
     public async exportLatest(): Promise<void> {
         const encounter = await this.encounterRepository.findLatest();
+        if (encounter === null) {
+            this.reportError('No encounter to export.');
+
+            return;
+        }
+        await this.runExport(async () => this.exporter.exportFor([encounter]));
+    }
+
+    public async exportEncounter(uuid: string): Promise<void> {
+        const encounter = await this.encounterRepository.findOne({ uuid });
         if (encounter === null) {
             this.reportError('No encounter to export.');
 

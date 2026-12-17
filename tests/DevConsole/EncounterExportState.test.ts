@@ -55,6 +55,29 @@ describe(EncounterExportState, () => {
         expect(state.state$.get().lastResult?.nbEncounters).toBe(2);
     });
 
+    it('exports the chosen encounter by uuid', async () => {
+        const encounter = makeEncounter('encounter-7');
+        const exporter = { exportFor: jest.fn(async () => new EncounterExportResult('/chosen.json', 1, 0, 0)) };
+        const findOne = jest.fn(async () => encounter);
+        const state = makeState({ findOne }, exporter);
+
+        await state.exportEncounter('encounter-7');
+
+        expect(findOne).toHaveBeenCalledWith({ uuid: 'encounter-7' });
+        expect(exporter.exportFor).toHaveBeenCalledWith([encounter]);
+        expect(state.state$.get().lastResult?.filePath).toBe('/chosen.json');
+    });
+
+    it('reports an error and never calls the exporter for an unknown uuid', async () => {
+        const exporter = { exportFor: jest.fn() };
+        const state = makeState({ findOne: jest.fn(async () => null) }, exporter);
+
+        await state.exportEncounter('missing');
+
+        expect(exporter.exportFor).not.toHaveBeenCalled();
+        expect(state.state$.get().error).toBe('No encounter to export.');
+    });
+
     it('reports a failed export without rethrowing', async () => {
         const exporter = {
             exportFor: jest.fn(async () => {
