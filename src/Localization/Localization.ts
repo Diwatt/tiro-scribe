@@ -3,6 +3,7 @@
  * Singleton managed by the Container; constructor sets locale from device on first resolution. No React providers; screens call useLocalization().
  */
 
+import { getLocales as getOsLocales } from 'expo-localization';
 import { Container } from '@/Core/Container';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
@@ -123,12 +124,20 @@ export class Localization {
         return Localization.SUPPORTED_LOCALES.includes(s as Locales);
     }
 
-    /**
-     * Retrieves the list of locales from the device or OS.
-     * This is a placeholder implementation and should be replaced with actual device/OS locale retrieval logic.
-     */
-    private static getLocales(): Array<{ languageCode: string; languageTag?: string }> {
-        // Example implementation: Replace with actual logic to fetch locales from the device/OS
+    /** The device/OS locales in preference order; the supported pair as fallback. */
+    private static getLocales(): Array<{ languageCode?: string; languageTag?: string }> {
+        try {
+            const locales = getOsLocales();
+            if (locales.length > 0) {
+                return locales.map((locale) => ({
+                    languageCode: locale.languageCode ?? undefined,
+                    languageTag: locale.languageTag ?? undefined,
+                }));
+            }
+        } catch {
+            // fall through to the supported pair
+        }
+
         return [
             { languageCode: 'en', languageTag: 'en-US' },
             { languageCode: 'fr', languageTag: 'fr-FR' },
