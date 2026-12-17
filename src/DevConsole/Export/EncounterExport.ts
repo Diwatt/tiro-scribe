@@ -3,16 +3,22 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import type { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
+import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import type { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { ErrorMessage } from '@/Exception';
 import type { CollatedTranscript } from '@/Pipeline';
 import {
     CollationDeltaFormatter,
     EncounterCollator,
+    EncounterProsodyReader,
+    ProsodyMeasureKind,
     TranscriptWitness,
     TurnAgreement,
+    VoiceActivityTrace,
     WitnessReport,
     WitnessSignalKind,
 } from '@/Pipeline';
+import type { EncounterProsodyFacts } from '@/Pipeline';
 import { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
@@ -37,6 +43,7 @@ export class EncounterExport {
         private readonly encounterRepository: EncounterRepository,
         private readonly turnProsodyMetricsRepository: TurnProsodyMetricsRepository,
         private readonly acousticQualityRepository: EncounterAcousticQualityRepository,
+        private readonly prosodyReader: EncounterProsodyReader,
         private readonly logger: AppLogger,
     ) {}
 
@@ -62,6 +69,9 @@ export class EncounterExport {
         const collated = await this.encounterCollator.collate(encounter);
         const prosodyRows = await this.turnProsodyMetricsRepository.findByEncounter(encounterId);
         const acousticQuality = await this.acousticQualityRepository.findByEncounter(encounterId);
+        const transcription = await this.encounterRepository.findTranscription(encounter);
+        const speechTurns = transcription?.getSpeechTurns() ?? [];
+        const prosodyFacts = this.readProsodyFacts(encounter, prosodyRows, speechTurns, acousticQuality);
 
         return {
             encounter: {
@@ -87,7 +97,7 @@ export class EncounterExport {
             })),
             collation: collated === null ? null : this.serializeCollation(collated),
             witness: this.buildWitness(collated),
-            prosody: this.buildProsody(prosodyRows, acousticQuality),
+            prosody: this.buildProsody(prosodyRows, acousticQuality, prosodyFacts),
             summary: await this.buildSummary(encounter),
         };
     }
@@ -168,10 +178,36 @@ export class EncounterExport {
         };
     }
 
+    /** The aggregated reading of the encounter, computed on the fly from the
+     * persisted rows, turns and trace. A reading failure never breaks the
+     * export: it reads as no facts (empty measures) instead. */
+    private readProsodyFacts(
+        encounter: Encounter,
+        rows: readonly TurnProsodyMetrics[],
+        speechTurns: readonly SpeechTurn[],
+        acousticQuality: EncounterAcousticQuality | null,
+    ): EncounterProsodyFacts | null {
+        try {
+            const trace = VoiceActivityTrace.fromJson(acousticQuality?.getVoiceActivityIntervals() ?? null);
+
+            return this.prosodyReader.read(encounter, rows, speechTurns, trace);
+        } catch (error) {
+            this.logger.warn('[EncounterExport] prosody reading failed, measures left empty', {
+                message: ErrorMessage.describe(error),
+            });
+
+            return null;
+        }
+    }
+
     /** The prosody section: the per-turn measures and the per-speaker aggregates
      * the Voice tab reads, without any text. No measure reads as the empty
      * block, never a missing key. */
-    private buildProsody(rows: readonly TurnProsodyMetrics[], acousticQuality: EncounterAcousticQuality | null) {
+    private buildProsody(
+        rows: readonly TurnProsodyMetrics[],
+        acousticQuality: EncounterAcousticQuality | null,
+        facts: EncounterProsodyFacts | null,
+    ) {
         const firstRow = rows[0] ?? null;
 
         return {
@@ -184,7 +220,15 @@ export class EncounterExport {
                 speechLevelDbfs: acousticQuality?.getSpeechLevelDbfs() ?? null,
                 noiseFloorDbfs: acousticQuality?.getNoiseFloorDbfs() ?? null,
                 deviceModel: acousticQuality === null ? null : acousticQuality.getDeviceModel(),
+                nbVoiceActivityIntervals: acousticQuality?.getVoiceActivityIntervals()?.length ?? 0,
             },
+            measures: this.buildMeasures(facts),
+            rejectedMeasures: (facts?.rejected ?? []).map((rejected) => ({
+                kind: rejected.kind,
+                value: EncounterExport.finiteOrNull(rejected.value),
+                durationMs: rejected.durationMs,
+            })),
+            nbExcludedTurns: facts?.nbExcludedTurns ?? 0,
             bySpeaker: this.groupProsodyBySpeaker(rows),
             turns: rows.map((row) => ({
                 turnId: row.getTurnId(),
@@ -200,8 +244,38 @@ export class EncounterExport {
                 intensityDispersionDb: row.getIntensityDispersionDb(),
                 speakingRateWordsPerMinute: row.getSpeakingRateWordsPerMinute(),
                 nbSyllables: row.getNbSyllables(),
+                hasPitchHistogram: (row.getPitchHistogram()?.length ?? 0) > 0,
             })),
         };
+    }
+
+    /** The aggregated encounter measures as the reading computes them (never
+     * persisted): absent or non-finite values read as null, never NaN. */
+    private buildMeasures(facts: EncounterProsodyFacts | null) {
+        const valueOf = (kind: ProsodyMeasureKind): number | null =>
+            EncounterExport.finiteOrNull(facts?.getValueOf(kind) ?? null);
+        const responseDelay = facts?.responseDelay ?? null;
+
+        return {
+            medianPitch: valueOf(ProsodyMeasureKind.MedianPitch),
+            pitchVariability: valueOf(ProsodyMeasureKind.PitchVariability),
+            pitchRangeSemitones: valueOf(ProsodyMeasureKind.PitchRangeSemitones),
+            intensityVariability: valueOf(ProsodyMeasureKind.IntensityVariability),
+            relativeIntensity: valueOf(ProsodyMeasureKind.RelativeIntensity),
+            articulationRate: valueOf(ProsodyMeasureKind.ArticulationRate),
+            pauseRatio: valueOf(ProsodyMeasureKind.PauseRatio),
+            medianPauseDuration: valueOf(ProsodyMeasureKind.MedianPauseDuration),
+            longPauses: valueOf(ProsodyMeasureKind.LongPauses),
+            turnLength: valueOf(ProsodyMeasureKind.TurnLength),
+            talkTime: valueOf(ProsodyMeasureKind.TalkTime),
+            responseDelay: valueOf(ProsodyMeasureKind.ResponseDelay),
+            responseDelayP90: responseDelay === null ? null : EncounterExport.finiteOrNull(responseDelay.p90Ms / 1000),
+            responseDelayNbSamples: responseDelay?.nbSamples ?? null,
+        };
+    }
+
+    private static finiteOrNull(value: number | null): number | null {
+        return value !== null && Number.isFinite(value) ? value : null;
     }
 
     private groupProsodyBySpeaker(rows: readonly TurnProsodyMetrics[]): Record<string, SpeakerProsodySummary> {
@@ -244,6 +318,7 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(TurnProsodyMetricsRepository),
             Container.get(EncounterAcousticQualityRepository),
+            Container.get(EncounterProsodyReader),
             Container.get(AppLogger),
         ),
 );

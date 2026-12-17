@@ -16,11 +16,16 @@ import {
     TrackMode,
     TrackSignal,
     TranscriptCollator,
+    ProsodyMeasureKind,
+    RejectedMeasure,
+    RejectedMeasureKind,
+    ResponseDelaySummary,
     TranscriptWitness,
     TurnAgreement,
     VariantReading,
     WordVariant,
 } from '@/Pipeline';
+import type { EncounterProsodyFacts, EncounterProsodyReader } from '@/Pipeline';
 import type { EncounterCollator } from '@/Pipeline/Collation/EncounterCollator';
 import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -123,15 +128,30 @@ const makeExporter = (
     summary: Record<string, unknown> | null = null,
     prosody: Rows = {},
     qualities: Record<string, EncounterAcousticQuality> = {},
+    speechTurns: readonly SpeechTurn[] = [],
+    prosodyFacts: EncounterProsodyFacts | null = null,
+    isProsodyReadingFailing = false,
 ): EncounterExport =>
     new EncounterExport(
         { findByEncounter: jest.fn(async (id: string) => phrases[id] ?? []) } as unknown as SpokenPhraseRepository,
         { findByEncounter: jest.fn(async (id: string) => statements[id] ?? []) } as unknown as SpeechTrackStatementRepository,
         { collate: jest.fn(async () => collated) } as unknown as EncounterCollator,
         new TranscriptWitness(),
-        { findEncounterSummary: jest.fn(async () => summary) } as unknown as EncounterRepository,
+        {
+            findEncounterSummary: jest.fn(async () => summary),
+            findTranscription: jest.fn(async () => ({ getSpeechTurns: () => speechTurns })),
+        } as unknown as EncounterRepository,
         { findByEncounter: jest.fn(async (id: string) => prosody[id] ?? []) } as unknown as TurnProsodyMetricsRepository,
         { findByEncounter: jest.fn(async (id: string) => qualities[id] ?? null) } as unknown as EncounterAcousticQualityRepository,
+        {
+            read: jest.fn(() => {
+                if (isProsodyReadingFailing) {
+                    throw new Error('reading failed');
+                }
+
+                return prosodyFacts;
+            }),
+        } as unknown as EncounterProsodyReader,
         { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
     );
 
@@ -145,6 +165,7 @@ const makeProsodyRow = (
         averageIntensityDbfs: number;
         speakingRateWordsPerMinute: number;
         nbSyllables?: number | null;
+        pitchHistogram?: number[] | null;
     },
 ): TurnProsodyMetrics =>
     new TurnProsodyMetrics({
@@ -162,6 +183,7 @@ const makeProsodyRow = (
         intensityDispersionDb: 2.5,
         speakingRateWordsPerMinute: values.speakingRateWordsPerMinute,
         nbSyllables: values.nbSyllables ?? null,
+        pitchHistogram: values.pitchHistogram ?? null,
         modelName: 'crepe-tiny',
         modelVersion: '1.0.0',
         dspVersion: 'prosody-dsp@1.0.0',
@@ -332,6 +354,30 @@ describe(EncounterExport, () => {
     });
 
     it('writes the prosody measures per turn and their aggregates per speaker', async () => {
+        const measureValues = new Map<ProsodyMeasureKind, number>([
+            [ProsodyMeasureKind.MedianPitch, 200],
+            [ProsodyMeasureKind.PitchVariability, 3.1],
+            [ProsodyMeasureKind.PitchRangeSemitones, 12.4],
+            [ProsodyMeasureKind.IntensityVariability, 5.5],
+            [ProsodyMeasureKind.RelativeIntensity, Number.NaN],
+            [ProsodyMeasureKind.ArticulationRate, 3.4],
+            [ProsodyMeasureKind.PauseRatio, 12.5],
+            [ProsodyMeasureKind.MedianPauseDuration, 0.42],
+            [ProsodyMeasureKind.LongPauses, 0.8],
+            [ProsodyMeasureKind.TurnLength, 9.5],
+            [ProsodyMeasureKind.TalkTime, 81],
+            [ProsodyMeasureKind.ResponseDelay, 0.48],
+        ]);
+        const prosodyFacts = {
+            values: measureValues,
+            rejected: [
+                new RejectedMeasure(RejectedMeasureKind.Pitch, 999, 1200),
+                new RejectedMeasure(RejectedMeasureKind.Pause, 45000),
+            ],
+            nbExcludedTurns: 2,
+            responseDelay: new ResponseDelaySummary(480, 1900, 7),
+            getValueOf: (kind: ProsodyMeasureKind) => measureValues.get(kind) ?? null,
+        } as unknown as EncounterProsodyFacts;
         const exporter = makeExporter({}, {}, null, null, {
             'encounter-1': [
                 makeProsodyRow('t1', 'patient', {
@@ -341,6 +387,7 @@ describe(EncounterExport, () => {
                     averageIntensityDbfs: -26,
                     speakingRateWordsPerMinute: 120,
                     nbSyllables: 18,
+                    pitchHistogram: [1, 2, 4],
                 }),
                 makeProsodyRow('t2', 'patient', {
                     nbFrames: 30,
@@ -364,9 +411,10 @@ describe(EncounterExport, () => {
                 signalToNoiseDb: 18.5,
                 speechLevelDbfs: -24,
                 noiseFloorDbfs: -42.5,
+                voiceActivityIntervals: [[0, 1000], [2000, 3500]],
                 deviceModel: 'Pixel 10a',
             }),
-        });
+        }, [], prosodyFacts);
 
         await exporter.exportFor([makeEncounter('encounter-1')]);
 
@@ -381,7 +429,29 @@ describe(EncounterExport, () => {
                 speechLevelDbfs: -24,
                 noiseFloorDbfs: -42.5,
                 deviceModel: 'Pixel 10a',
+                nbVoiceActivityIntervals: 2,
             },
+            measures: {
+                medianPitch: 200,
+                pitchVariability: 3.1,
+                pitchRangeSemitones: 12.4,
+                intensityVariability: 5.5,
+                relativeIntensity: null,
+                articulationRate: 3.4,
+                pauseRatio: 12.5,
+                medianPauseDuration: 0.42,
+                longPauses: 0.8,
+                turnLength: 9.5,
+                talkTime: 81,
+                responseDelay: 0.48,
+                responseDelayP90: 1.9,
+                responseDelayNbSamples: 7,
+            },
+            rejectedMeasures: [
+                { kind: 'pitch', value: 999, durationMs: 1200 },
+                { kind: 'pause', value: 45000, durationMs: 0 },
+            ],
+            nbExcludedTurns: 2,
             bySpeaker: {
                 patient: {
                     nbTurns: 2,
@@ -413,8 +483,9 @@ describe(EncounterExport, () => {
                     intensityDispersionDb: 2.5,
                     speakingRateWordsPerMinute: 120,
                     nbSyllables: 18,
+                    hasPitchHistogram: true,
                 },
-                expect.objectContaining({ turnId: 't2', medianPitchHz: 220 }),
+                expect.objectContaining({ turnId: 't2', medianPitchHz: 220, hasPitchHistogram: false }),
                 expect.objectContaining({ turnId: 't3', nbFrames: 0, medianPitchHz: 0 }),
             ],
         });
@@ -436,10 +507,55 @@ describe(EncounterExport, () => {
                 speechLevelDbfs: null,
                 noiseFloorDbfs: null,
                 deviceModel: null,
+                nbVoiceActivityIntervals: 0,
             },
+            measures: {
+                medianPitch: null,
+                pitchVariability: null,
+                pitchRangeSemitones: null,
+                intensityVariability: null,
+                relativeIntensity: null,
+                articulationRate: null,
+                pauseRatio: null,
+                medianPauseDuration: null,
+                longPauses: null,
+                turnLength: null,
+                talkTime: null,
+                responseDelay: null,
+                responseDelayP90: null,
+                responseDelayNbSamples: null,
+            },
+            rejectedMeasures: [],
+            nbExcludedTurns: 0,
             bySpeaker: {},
             turns: [],
         });
+    });
+
+    it('writes empty measures when the prosody reading fails', async () => {
+        const exporter = makeExporter({}, {}, null, null, {
+            'encounter-1': [
+                makeProsodyRow('t1', 'patient', {
+                    nbFrames: 30,
+                    voicedRatio: 0.8,
+                    medianPitchHz: 180,
+                    averageIntensityDbfs: -26,
+                    speakingRateWordsPerMinute: 120,
+                }),
+            ],
+        }, {}, [], null, true);
+
+        await exporter.exportFor([makeEncounter('encounter-1')]);
+
+        const entries = payloadOf(writtenFiles()[0]).encounters as Array<Record<string, unknown>>;
+        const prosody = entries[0].prosody as Record<string, unknown>;
+        const measures = prosody.measures as Record<string, unknown>;
+
+        expect(measures.articulationRate).toBeNull();
+        expect(measures.responseDelayNbSamples).toBeNull();
+        expect(prosody.rejectedMeasures).toEqual([]);
+        expect(prosody.nbExcludedTurns).toBe(0);
+        expect(prosody.nbMeasuredTurns).toBe(1);
     });
 
     it('writes an empty witness block when no native track is present', async () => {
