@@ -3,19 +3,19 @@ import { SmokeCheckTone } from '@/DevConsole/Screen/SmokeCheckTone';
 import { Tone } from '@/theme/Tone';
 
 describe(SmokeCheckTone, () => {
-    it('of maps a passed check to the progress tone', () => {
-        expect(SmokeCheckTone.of(SmokeCheckStatus.Passed)).toBe(Tone.Progress);
+    it('getToneOf maps a passed check to the progress tone', () => {
+        expect(SmokeCheckTone.getToneOf(SmokeCheckStatus.Passed)).toBe(Tone.Progress);
     });
 
-    it('of maps a failed check to the danger tone', () => {
-        expect(SmokeCheckTone.of(SmokeCheckStatus.Failed)).toBe(Tone.Danger);
+    it('getToneOf maps a failed check to the danger tone', () => {
+        expect(SmokeCheckTone.getToneOf(SmokeCheckStatus.Failed)).toBe(Tone.Danger);
     });
 
-    it('of maps a running check to the pending tone', () => {
-        expect(SmokeCheckTone.of(SmokeCheckStatus.Running)).toBe(Tone.Pending);
+    it('getToneOf maps a running check to the pending tone', () => {
+        expect(SmokeCheckTone.getToneOf(SmokeCheckStatus.Running)).toBe(Tone.Pending);
     });
 
-    it('of maps a pending check to the neutral tone', () => {
-        expect(SmokeCheckTone.of(SmokeCheckStatus.Pending)).toBe(Tone.Neutral);
+    it('getToneOf maps a pending check to the neutral tone', () => {
+        expect(SmokeCheckTone.getToneOf(SmokeCheckStatus.Pending)).toBe(Tone.Neutral);
     });
 });

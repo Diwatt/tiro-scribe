@@ -141,7 +141,8 @@ describe('TwoVoiceDiarizationState.run', () => {
                 }),
             } as any,
             {} as never,
-        );
+            {} as never,
+            {} as never,);
         const installSpy = jest
             .spyOn(SecureRecorder, 'installSyntheticMicrophone')
             .mockImplementation(async () => {
@@ -216,7 +217,8 @@ describe('TwoVoiceDiarizationState.run', () => {
                 }),
             } as any,
             {} as never,
-        );
+            {} as never,
+            {} as never,);
         const installSpy = jest.spyOn(SecureRecorder, 'installSyntheticMicrophone').mockImplementation(async (path) => {
             replayedFrom.push(path);
         });
@@ -279,7 +281,8 @@ describe('TwoVoiceDiarizationState.run', () => {
                 }),
             } as any,
             {} as never,
-        );
+            {} as never,
+            {} as never,);
         const restoreSpies = spyCaptureFixtures();
 
         try {
@@ -307,7 +310,8 @@ describe('TwoVoiceDiarizationState.run', () => {
             { load: jest.fn().mockResolvedValue(null) } as any,
             {} as never,
             {} as never,
-        );
+            {} as never,
+            {} as never,);
 
         await expect(
             state.run('/captures/session.wav', '/captures/enrollment-close.wav', null, false),
@@ -334,7 +338,8 @@ describe('TwoVoiceDiarizationState.run', () => {
                 }),
             } as any,
             {} as never,
-        );
+            {} as never,
+            {} as never,);
         const openSpy = jest
             .spyOn(ScenarioRunDirectory.prototype, 'open')
             .mockResolvedValue('/runs/diarization-2voices-1');
