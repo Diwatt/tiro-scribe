@@ -255,7 +255,7 @@ Trois catégories, chacune définie par un critère vérifiable :
 - **Constructor / Initializers**
 - **Methods:** `public → protected → private`, then alphabetically. Getters/Setters are methods
 - **One property per statement**
-- **Blank line before the final return:** when a function body ends with a `return` preceded by other statements, insert a blank line before it (where possible)
+- **Blank lines for readability:** insert a blank line before the final `return`, and between groups of statements that are not directly related.
 
 ### MVVM / Logic Separation
 
