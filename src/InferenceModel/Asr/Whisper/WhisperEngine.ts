@@ -67,7 +67,7 @@ export class WhisperEngine implements AsrEngine {
         WhisperEngine.validateAudioLength(audio);
         // the engine pads the handed audio up to the frozen segment itself; the
         // segments already carry the token confidence the model measured
-        const run = transcriber.transcribe(
+        const run = await transcriber.transcribe(
             FixedLengthBuffer.fit(audio, WhisperModel.WAVEFORM_SAMPLES),
             options.language,
         );
