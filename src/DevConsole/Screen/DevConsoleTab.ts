@@ -3,6 +3,7 @@ export enum DevConsoleTabKey {
     Benchmark = 'benchmark',
     Ingest = 'ingest',
     E2e = 'e2e',
+    Pipeline = 'pipeline',
     Export = 'export',
 }
 
@@ -28,6 +29,11 @@ export class DevConsoleTab {
             DevConsoleTabKey.E2e,
             'E2E',
             'E2E scenarios on the real pipeline: synthetic microphone, golden segments and transcripts, faked device state',
+        ),
+        new DevConsoleTab(
+            DevConsoleTabKey.Pipeline,
+            'Pipeline',
+            'Step-by-step pipeline: run one step of one encounter at a time and read its outcome in place',
         ),
         new DevConsoleTab(
             DevConsoleTabKey.Export,

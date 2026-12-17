@@ -25,6 +25,12 @@ export const EnrollmentTab = observer(function EnrollmentTab(): React.JSX.Elemen
             onEnroll={() => {
                 therapistEnrollment.enroll().catch(() => undefined);
             }}
+            onOnboardingClose={() => {
+                therapistEnrollment.enrollOnboardingClose().catch(() => undefined);
+            }}
+            onOnboardingFar={() => {
+                therapistEnrollment.enrollOnboardingFar().catch(() => undefined);
+            }}
         />
     );
 });

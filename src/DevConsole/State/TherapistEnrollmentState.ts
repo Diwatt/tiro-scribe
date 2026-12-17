@@ -1,8 +1,11 @@
 import { observable } from '@legendapp/state';
+import { Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
+import { CaptureAssertion } from '../E2e/CaptureAssertion';
 import { FixtureException } from '../Exception/FixtureException';
+import { EnrollmentRecording } from '../Seed/EnrollmentRecording';
 import { TherapistSeeder } from '../Seed/TherapistSeeder';
 import { ConsoleNotification, NotificationKind } from '../Value/ConsoleNotification';
 import { TherapistEnrollmentSnapshot } from '../Value/TherapistEnrollmentSnapshot';
@@ -20,6 +23,11 @@ export class TherapistEnrollmentState {
         methods: ['CBT'],
     };
 
+    /** The onboarding fixture captures pushed under Documents, enrollable in one tap. */
+    public static readonly CLOSE_FILE_NAME = 'onboarding-close-16k.wav';
+
+    public static readonly FAR_FILE_NAME = 'onboarding-far-16k.wav';
+
     public readonly state$ = observable(new TherapistEnrollmentSnapshot());
 
     public constructor(
@@ -33,6 +41,10 @@ export class TherapistEnrollmentState {
 
     public setRecordingPath(path: string): void {
         this.state$.recordingPath.set(path);
+    }
+
+    public setFarRecordingPath(path: string): void {
+        this.state$.farRecordingPath.set(path);
     }
 
     public setSegmentStartInput(input: string): void {
@@ -63,15 +75,24 @@ export class TherapistEnrollmentState {
                 );
             }
 
+            const farRecordingPath = this.state$.farRecordingPath.get().trim();
+            const farRecording =
+                farRecordingPath.length > 0
+                    ? new EnrollmentRecording(
+                          farRecordingPath,
+                          new TimeRange(0, await CaptureAssertion.readFixtureDurationMs(farRecordingPath)),
+                      )
+                    : null;
             const therapist = await this.therapistSeeder.seedFromRecording(
                 recordingPath,
                 voiceRange,
                 TherapistEnrollmentState.DEV_ACCOUNT,
+                farRecording,
             );
             this.state$.assign({
                 enrolledTherapistUuid: therapist.getUuid(),
                 notification: new ConsoleNotification(
-                    `Therapist enrolled: ${therapist.getUuid()}`,
+                    `Therapist enrolled: ${therapist.getUuid()} (${farRecording === null ? 'close biocode' : 'close + far biocodes'})`,
                     NotificationKind.Success,
                 ),
             });
@@ -98,8 +119,87 @@ export class TherapistEnrollmentState {
         }
     }
 
+    /** Preset: the onboarding close fixture, whole file as the voice segment.
+     * @throws {FixtureException} When the fixture is missing or unreadable, after reporting it in the state. */
+    public async applyOnboardingClosePreset(): Promise<void> {
+        const closePath = TherapistEnrollmentState.getDocumentsPath(TherapistEnrollmentState.CLOSE_FILE_NAME);
+        try {
+            const durationMs = await CaptureAssertion.readFixtureDurationMs(closePath);
+            this.state$.assign({
+                recordingPath: closePath,
+                farRecordingPath: '',
+                segmentStartInput: '0',
+                segmentEndInput: String(durationMs),
+                error: null,
+            });
+        } catch (error) {
+            this.reportPresetError(error);
+            throw new FixtureException(
+                error instanceof Error ? error.message : String(error),
+                'FIXTURE_NOT_FOUND',
+                error instanceof Error ? error : undefined,
+            );
+        }
+    }
+
+    /** Preset: close enrollment plus the far fixture as the far reference.
+     * @throws {FixtureException} When a fixture is missing or unreadable, after reporting it in the state. */
+    public async applyOnboardingFarPreset(): Promise<void> {
+        const farPath = TherapistEnrollmentState.getDocumentsPath(TherapistEnrollmentState.FAR_FILE_NAME);
+        try {
+            const closePath = TherapistEnrollmentState.getDocumentsPath(TherapistEnrollmentState.CLOSE_FILE_NAME);
+            const closeDurationMs = await CaptureAssertion.readFixtureDurationMs(closePath);
+            await CaptureAssertion.readFixtureDurationMs(farPath);
+            this.state$.assign({
+                recordingPath: closePath,
+                farRecordingPath: farPath,
+                segmentStartInput: '0',
+                segmentEndInput: String(closeDurationMs),
+                error: null,
+            });
+        } catch (error) {
+            this.reportPresetError(error);
+            throw new FixtureException(
+                error instanceof Error ? error.message : String(error),
+                'FIXTURE_NOT_FOUND',
+                error instanceof Error ? error : undefined,
+            );
+        }
+    }
+
+    public async enrollOnboardingClose(): Promise<void> {
+        try {
+            await this.applyOnboardingClosePreset();
+            await this.enroll();
+        } catch {
+            // already reported in the state by the preset or the enrollment
+        }
+    }
+
+    public async enrollOnboardingFar(): Promise<void> {
+        try {
+            await this.applyOnboardingFarPreset();
+            await this.enroll();
+        } catch {
+            // already reported in the state by the preset or the enrollment
+        }
+    }
+
     public dismissNotification(): void {
         this.state$.notification.set(null);
+    }
+
+    private reportPresetError(error: unknown): void {
+        const message = error instanceof Error ? error.message : String(error);
+        this.state$.assign({
+            error: message,
+            notification: new ConsoleNotification(message, NotificationKind.Error),
+        });
+        this.logger.error('TherapistEnrollmentState: onboarding preset failed', { message });
+    }
+
+    private static getDocumentsPath(fileName: string): string {
+        return `${Paths.document.uri.replace('file://', '')}${fileName}`;
     }
 
     /** Parses the raw inputs; an unparsable bound yields NaN, which makes the range invalid. */
