@@ -1,16 +1,15 @@
-/**
- * Transcription entity: list of speechTurns (raw ASR output) and model metadata per encounter.
- * Only speechTurns (SpeechTurn[]) and modelName, modelVersion, modelFileChecksum; no server-side analysis.
- * Time coherence: SpeechTurn.startTime and endTime are in milliseconds from recording start (same time base as ProsodyMetrics VoiceFrame and Encounter.totalDuration).
- * One-to-one with Encounter; cascade delete when encounter is removed.
- */
-
 import { defineEntity, p } from '@mikro-orm/core';
 import { v4 as uuidv4 } from 'uuid';
 import { PipelineException } from '@/Exception';
 import { Encounter } from './Encounter';
 import { SpeechTurn } from './SpeechTurn';
 
+/**
+ * Transcription entity: list of speechTurns (raw ASR output) and model metadata per encounter.
+ * Only speechTurns (SpeechTurn[]) and modelName, modelVersion, modelFileChecksum; no server-side analysis.
+ * Time coherence: SpeechTurn.startTime and endTime are in milliseconds from recording start (same time base as ProsodyMetrics VoiceFrame and Encounter.totalDuration).
+ * One-to-one with Encounter; cascade delete when encounter is removed.
+ */
 const TranscriptionSchema = defineEntity({
     name: 'Transcription',
     tableName: 'transcriptions',

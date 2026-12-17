@@ -46,7 +46,7 @@ export class EncounterDiarizer {
         encryptedPath: string,
         voiceReference: TherapistVoiceReference,
     ): Promise<DiarizationResult<TextAttribution>> {
-        const calibration = DiarizationCalibration.create();
+        const calibration = DiarizationCalibration.calibrated();
         const replay = await this.voiceRecognizer.recognize(encryptedPath, voiceReference, calibration);
         const attributed = this.getAttributedJobs(replay.timeline, timedTexts);
         const nbTherapistTexts = attributed.filter((job) => job.speakerLabel === VoiceLabel.THERAPIST).length;

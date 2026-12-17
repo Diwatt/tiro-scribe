@@ -1,10 +1,3 @@
-/**
- * Encounter entity: metadata only. Transcript and prosody live in Transcription / ProsodyMetrics.
- * The attached patient lives in Patient entity (patientId, set by the diarization matching):
- * biocode identity shared across sessions. No names.
- * isIncognito (Bunker): when true, transcript is stored encrypted on the server.
- */
-
 import { defineEntity, p } from '@mikro-orm/core';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
@@ -20,6 +13,12 @@ import type { Transcription } from './Transcription';
 
 dayjs.extend(utc);
 
+/**
+ * Encounter entity: metadata only. Transcript and prosody live in Transcription / ProsodyMetrics.
+ * The attached patient lives in Patient entity (patientId, set by the diarization matching):
+ * biocode identity shared across sessions. No names.
+ * isIncognito (Bunker): when true, transcript is stored encrypted on the server.
+ */
 const EncounterSchema = defineEntity({
     name: 'Encounter',
     tableName: 'encounters',

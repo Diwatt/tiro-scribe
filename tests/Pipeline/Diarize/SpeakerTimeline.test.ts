@@ -5,7 +5,7 @@ import { PhraseAttribution } from '../../../src/Pipeline/Diarize/Value/PhraseAtt
 import { SpeakerTimeline } from '../../../src/Pipeline/Diarize/Value/SpeakerTimeline';
 import { VoiceLabel } from '../../../src/Pipeline/Diarize/Value/VoiceLabel';
 
-const calibration = DiarizationCalibration.create();
+const calibration = DiarizationCalibration.calibrated();
 
 const job = (startMs: number, endMs: number): TimedText => new TimedText(startMs, endMs, 'texte');
 

@@ -1,5 +1,5 @@
 import type { DiarizationCalibration } from './Value/DiarizationCalibration';
-import { PhraseAttribution } from './Value/PhraseAttribution';
+import type { PhraseAttribution } from './Value/PhraseAttribution';
 import { VoiceLabel } from './Value/VoiceLabel';
 
 /**

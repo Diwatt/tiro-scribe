@@ -6,8 +6,8 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
+import type { EncounterSummary } from '@/Entity/EncounterSummary';
 import type { RecoveryStatus } from '@/Entity/RecoveryStatus';
-import { EncounterSummary } from '@/Entity/EncounterSummary';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import type { SummaryBlock } from '@/Entity/SummaryBlock';
 import { Therapist } from '@/Entity/Therapist';
@@ -349,9 +349,12 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         promptVersion: string,
     ): Promise<void> {
         await this.runWrite(async (entityManager) => {
-            const existing = await entityManager.findOne('EncounterSummary' as unknown as EntityName<EncounterSummary>, {
-                encounterId,
-            });
+            const existing = await entityManager.findOne(
+                'EncounterSummary' as unknown as EntityName<EncounterSummary>,
+                {
+                    encounterId,
+                },
+            );
             const summary =
                 existing ??
                 entityManager.create('EncounterSummary' as unknown as EntityName<EncounterSummary>, {

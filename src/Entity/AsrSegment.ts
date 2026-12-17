@@ -1,11 +1,3 @@
-/**
- * AsrSegment - one planned ASR segment of the plan step: the [startMs, endMs)
- * stream slice one inference call consumes. Segments are emitted incrementally
- * while the vad card grows and are never rewritten afterwards (the prerequisite
- * of the live lot (e)); the unique (encounter, segmentIndex) index is the
- * replan idempotence key. Only in SQLCipher, keyed by encounter.
- */
-
 import { defineEntity, p } from '@mikro-orm/core';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
@@ -17,6 +9,13 @@ import { Encounter } from './Encounter';
 
 dayjs.extend(utc);
 
+/**
+ * AsrSegment - one planned ASR segment of the plan step: the [startMs, endMs)
+ * stream slice one inference call consumes. Segments are emitted incrementally
+ * while the vad card grows and are never rewritten afterwards (the prerequisite
+ * of the live lot (e)); the unique (encounter, segmentIndex) index is the
+ * replan idempotence key. Only in SQLCipher, keyed by encounter.
+ */
 const AsrSegmentSchema = defineEntity({
     name: 'AsrSegment',
     tableName: 'asr_segments',

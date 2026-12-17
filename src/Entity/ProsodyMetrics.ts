@@ -1,12 +1,3 @@
-/**
- * ProsodyMetrics entity: raw physical signal time-series per encounter.
- * Only voiceFrames (VoiceFrame[]) and model metadata (modelName, modelVersion).
- * No global stats (pitchMean, jitterPercent, speakingRate, etc.); analysis is server-side.
- * Time coherence: VoiceFrame.startTime and duration are in milliseconds from recording start;
- * segmentId links to SpeechTurn.id; frame interval [startTime, startTime+duration] should lie inside speechTurn [startTime, endTime].
- * One-to-one with Encounter; cascade delete when encounter is removed.
- */
-
 import { defineEntity, p } from '@mikro-orm/core';
 import { v4 as uuidv4 } from 'uuid';
 import { Encounter } from './Encounter';
@@ -25,6 +16,14 @@ export class VoiceFrame {
     ) {}
 }
 
+/**
+ * ProsodyMetrics entity: raw physical signal time-series per encounter.
+ * Only voiceFrames (VoiceFrame[]) and model metadata (modelName, modelVersion).
+ * No global stats (pitchMean, jitterPercent, speakingRate, etc.); analysis is server-side.
+ * Time coherence: VoiceFrame.startTime and duration are in milliseconds from recording start;
+ * segmentId links to SpeechTurn.id; frame interval [startTime, startTime+duration] should lie inside speechTurn [startTime, endTime].
+ * One-to-one with Encounter; cascade delete when encounter is removed.
+ */
 const ProsodyMetricsSchema = defineEntity({
     name: 'ProsodyMetrics',
     tableName: 'prosody_metrics',

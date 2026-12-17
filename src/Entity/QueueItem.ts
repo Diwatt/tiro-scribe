@@ -1,11 +1,3 @@
-/**
- * QueueItem entity: the processing state of one pipeline step for an Encounter
- * (one item per encounter+step, unique index). Tracks the step, the execution
- * mode and the resume cursor (processingOffset in cursorUnit) so a killed run
- * resumes where it stopped. Created by StepQueue, reserved and checkpointed
- * by PipelineWorker.
- */
-
 import { defineEntity, p } from '@mikro-orm/core';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
@@ -22,6 +14,13 @@ import { StepKey } from './StepKey';
 
 dayjs.extend(utc);
 
+/**
+ * QueueItem entity: the processing state of one pipeline step for an Encounter
+ * (one item per encounter+step, unique index). Tracks the step, the execution
+ * mode and the resume cursor (processingOffset in cursorUnit) so a killed run
+ * resumes where it stopped. Created by StepQueue, reserved and checkpointed
+ * by PipelineWorker.
+ */
 const QueueItemSchema = defineEntity({
     name: 'QueueItem',
     tableName: 'queue_items',

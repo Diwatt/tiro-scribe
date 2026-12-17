@@ -1,9 +1,3 @@
-/**
- * Patient entity: one row per patient (client), shared across sessions - the multi-session identity
- * is the biocode. Encounters point at their patient (Encounter.patientId); a patient never points
- * at one encounter. No names stored. Therapist is on Encounter.therapistId, not in this table.
- */
-
 import { defineEntity, p } from '@mikro-orm/core';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
@@ -14,6 +8,11 @@ import { PatientRepository } from '@/Repository/PatientRepository';
 
 dayjs.extend(utc);
 
+/**
+ * Patient entity: one row per patient (client), shared across sessions - the multi-session identity
+ * is the biocode. Encounters point at their patient (Encounter.patientId); a patient never points
+ * at one encounter. No names stored. Therapist is on Encounter.therapistId, not in this table.
+ */
 const PatientSchema = defineEntity({
     name: 'Patient',
     tableName: 'patients',

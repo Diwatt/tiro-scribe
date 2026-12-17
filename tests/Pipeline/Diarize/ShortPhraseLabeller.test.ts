@@ -3,7 +3,7 @@ import { ShortPhraseLabeller } from '../../../src/Pipeline/Diarize/ShortPhraseLa
 import { PhraseAttribution } from '../../../src/Pipeline/Diarize/Value/PhraseAttribution';
 import { VoiceLabel } from '../../../src/Pipeline/Diarize/Value/VoiceLabel';
 
-const calibration = DiarizationCalibration.create();
+const calibration = DiarizationCalibration.calibrated();
 
 const phraseSpeaker = (
     startMs: number,
