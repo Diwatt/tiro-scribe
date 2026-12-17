@@ -1,14 +1,10 @@
 import { AsrBenchmarkResult } from '@/DevConsole/Value/AsrBenchmarkResult';
 import { EncryptionRoundTripTiming } from '@/DevConsole/Value/EncryptionRoundTripTiming';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Value/SmokeCheck';
-import { SpectrogramBenchmarkResult } from '@/DevConsole/Value/SpectrogramBenchmarkResult';
-import { TimingStats } from '@/DevConsole/Value/TimingStats';
 import { BenchCheckSnapshot } from '@/DevConsole/Value/BenchCheckSnapshot';
 import { WhisperFreeDecodeResult } from '@/DevConsole/Value/WhisperFreeDecodeResult';
 import { WhisperFreeDecodeSegmentResult } from '@/DevConsole/Value/WhisperFreeDecodeSegmentResult';
-import { WhisperTeacherForcingModeResult } from '@/DevConsole/Value/WhisperTeacherForcingModeResult';
-import { WhisperTeacherForcingSegmentResult } from '@/DevConsole/Value/WhisperTeacherForcingSegmentResult';
-import { AsrTranscription, AsrTranscriptionReport, SpeechSegment, TimestampsMode } from '@/InferenceModel/Asr';
+import { AsrTranscription, AsrTranscriptionReport, SpeechSegment } from '@/InferenceModel/Asr';
 
 const makeTranscription = (nbLoopBreaks: number): AsrTranscription =>
     new AsrTranscription(
@@ -18,8 +14,6 @@ const makeTranscription = (nbLoopBreaks: number): AsrTranscription =>
         new AsrTranscriptionReport(1, 4, 3, 0, false, nbLoopBreaks, nbLoopBreaks > 0 ? 800 : null, 10, 20, 30),
     );
 
-const makeTeacherForcingSegment = (nbTokensMatched: number, nbTokensChecked: number): WhisperTeacherForcingSegmentResult =>
-    new WhisperTeacherForcingSegmentResult('window_01', 1, 1, 1, nbTokensChecked, nbTokensMatched, nbTokensChecked, TimingStats.fromDurations([1]));
 
 describe('BenchCheckSnapshot.getVerdict', () => {
     const check = (id: SmokeCheckId, status: SmokeCheckStatus): SmokeCheck =>
@@ -71,15 +65,6 @@ describe('AsrBenchmarkResult.create', () => {
     });
 });
 
-describe('SpectrogramBenchmarkResult.create', () => {
-    it('derives the real-time factor from the compute time', () => {
-        const result = SpectrogramBenchmarkResult.create('Log-mel', 28_000, 280);
-
-        expect(result.realTimeFactor).toBeCloseTo(0.01, 10);
-        expect(result.audioDurationMs).toBe(28_000);
-        expect(result.computeMs).toBe(280);
-    });
-});
 
 describe('WhisperFreeDecodeSegmentResult.fromTranscription', () => {
     it('joins the non-blank segment texts and copies the report counters', () => {
@@ -128,28 +113,3 @@ describe('WhisperFreeDecodeResult.create', () => {
     });
 });
 
-describe('WhisperTeacherForcingModeResult.create', () => {
-    const stats = TimingStats.fromDurations([1]);
-
-    it('derives the real-time factor and sums the token agreement over the segments', () => {
-        const result = WhisperTeacherForcingModeResult.create(
-            TimestampsMode.WithTimestamps,
-            60_000,
-            30_000,
-            stats,
-            stats,
-            stats,
-            [makeTeacherForcingSegment(3, 4), makeTeacherForcingSegment(2, 5)],
-        );
-
-        expect(result.realTimeFactor).toBe(0.5);
-        expect(result.nbTokensMatched).toBe(5);
-        expect(result.nbTokensChecked).toBe(9);
-    });
-
-    it('reports a zero real-time factor for zero-length audio', () => {
-        const result = WhisperTeacherForcingModeResult.create(TimestampsMode.WithTimestamps, 0, 30_000, stats, stats, stats, []);
-
-        expect(result.realTimeFactor).toBe(0);
-    });
-});
