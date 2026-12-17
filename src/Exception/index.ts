@@ -42,7 +42,7 @@ export { TranscriptionNotImplementedException } from './TranscriptionNotImplemen
 export { UnsupportedCapabilityException } from './UnsupportedCapabilityException';
 export { VadException } from './VadException';
 export { VaultAlreadyPresentException } from './VaultAlreadyPresentException';
-export { VaultInaccessibleException } from './VaultInaccessibleException';
+
 export { VaultRestoreException, VaultRestoreFailure } from './VaultRestoreException';
 export { VectorLengthMismatchException } from './VectorLengthMismatchException';
 export { VoiceCalibrationException } from './VoiceCalibrationException';

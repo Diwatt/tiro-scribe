@@ -6,7 +6,7 @@ import { ProjectionMatrix } from './ProjectionMatrix';
 
 /**
  * ProjectionMatrixFactory - derives the therapist's orthogonal rotation from
- * their master key: one deterministic sign per transform input, drawn from the
+ * the projection key: one deterministic sign per transform input, drawn from the
  * cryptography PRF. The matrix itself never persists - it is rebuilt from the
  * key whenever a patient centroid must be rotated into its biocode.
  */
@@ -22,16 +22,16 @@ export class ProjectionMatrixFactory {
     ) {}
 
     /**
-     * Creates the rotation of the given dimension from a master key: strict
+     * Creates the rotation of the given dimension from a projection key: strict
      * orthogonality by construction (sign-flipped Walsh-Hadamard transform),
      * deterministic in the key and the salt.
      */
     public create(
-        masterKey: string | null | undefined,
+        projectionKey: string | null | undefined,
         dimension: number = ProjectionMatrixFactory.DEFAULT_DIMENSION,
     ): ProjectionMatrix {
-        if (!masterKey) {
-            throw new InvalidMasterKeyException('Master key must be a non-empty string');
+        if (!projectionKey) {
+            throw new InvalidMasterKeyException('Projection key must be a non-empty string');
         }
         if (!ProjectionMatrix.isPowerOfTwo(dimension)) {
             throw new InvalidDimensionException(`Projection dimension must be a power of two, got ${dimension}`);
@@ -42,13 +42,13 @@ export class ProjectionMatrixFactory {
             );
         }
 
-        return new ProjectionMatrix(this.generateSigns(masterKey, dimension));
+        return new ProjectionMatrix(this.generateSigns(projectionKey, dimension));
     }
 
     /** One deterministic sign (+1 / -1) per transform input, from the PRF stream. */
-    private generateSigns(masterKey: string, dimension: number): Float32Array {
+    private generateSigns(projectionKey: string, dimension: number): Float32Array {
         const byteLength = dimension * ProjectionMatrixFactory.BYTES_PER_SIGN;
-        const randomBytes = this.crypto.generateDeterministicBytes(masterKey, this.projectionSalt, byteLength);
+        const randomBytes = this.crypto.generateDeterministicBytes(projectionKey, this.projectionSalt, byteLength);
 
         const signs = new Float32Array(dimension);
         for (let index = 0; index < dimension; index += 1) {

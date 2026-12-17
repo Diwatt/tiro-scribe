@@ -14,30 +14,35 @@ const makeTherapist = (farVector: number[] = []) => ({
 const makeEnrollment = (
     therapist: object | null = makeTherapist(),
     embeddingDimensions = 4,
-): { enrollment: TherapistVoiceReferenceLoader; vault: { load: jest.Mock }; projectionFactory: { create: jest.Mock } } => {
-    const vault = { load: jest.fn(async () => 'master-key') };
+    projectionKey: string | null = 'derived-key',
+): {
+    enrollment: TherapistVoiceReferenceLoader;
+    biocodeProjectionKey: { getDerivedKey: jest.Mock };
+    projectionFactory: { create: jest.Mock };
+} => {
+    const biocodeProjectionKey = { getDerivedKey: jest.fn(() => projectionKey) };
     const patientRotation = new ProjectionMatrix(new Float32Array([1, 1, 1, 1]));
     const projectionFactory = { create: jest.fn(() => patientRotation) };
     const runtime = { getModel: jest.fn(async () => ({ getConfig: () => ({ embeddingDim: embeddingDimensions }) })) };
     const enrollment = new TherapistVoiceReferenceLoader(
         { findCurrent: jest.fn().mockResolvedValue(therapist) } as never,
-        vault as never,
+        biocodeProjectionKey as never,
         runtime as never,
         projectionFactory as never,
         mockLogger,
     );
 
-    return { enrollment, vault, projectionFactory };
+    return { enrollment, biocodeProjectionKey, projectionFactory };
 };
 
 describe('TherapistVoiceReferenceLoader', () => {
-    it('should build the therapist voice reference: vault key, patient rotation at embedding dim, close reference', async () => {
-        const { enrollment, vault, projectionFactory } = makeEnrollment();
+    it('should build the therapist voice reference: derived projection key, patient rotation at embedding dim, close reference', async () => {
+        const { enrollment, biocodeProjectionKey, projectionFactory } = makeEnrollment();
 
         const reference = await enrollment.load();
 
-        expect(vault.load).toHaveBeenCalledWith('therapist-uuid-7');
-        expect(projectionFactory.create).toHaveBeenCalledWith('master-key', 4);
+        expect(biocodeProjectionKey.getDerivedKey).toHaveBeenCalledTimes(1);
+        expect(projectionFactory.create).toHaveBeenCalledWith('derived-key', 4);
         expect(reference?.therapistUuid).toBe('therapist-uuid-7');
         expect(reference?.closeVector).toEqual([0.5, 0.5, 0.5, 0.5]);
         expect(reference?.hasFarVector()).toBe(false);
@@ -65,6 +70,17 @@ describe('TherapistVoiceReferenceLoader', () => {
         expect(mockLogger.debug).toHaveBeenCalledWith(
             '[TherapistVoiceReferenceLoader] far reference dropped',
             expect.objectContaining({ storedDimensions: 128, expectedDimensions: 4 }),
+        );
+    });
+
+    it('should return null without touching the projection when the database is locked', async () => {
+        const { enrollment, projectionFactory } = makeEnrollment(makeTherapist(), 4, null);
+
+        expect(await enrollment.load()).toBeNull();
+        expect(projectionFactory.create).not.toHaveBeenCalled();
+        expect(mockLogger.debug).toHaveBeenCalledWith(
+            '[TherapistVoiceReferenceLoader] diarization unavailable',
+            expect.objectContaining({ reason: 'database locked, no projection key' }),
         );
     });
 

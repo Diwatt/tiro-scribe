@@ -6,7 +6,7 @@ import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import type { Therapist } from '@/Entity/Therapist';
 import { type Biocode, ReferenceDistance, VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition';
 import { EncounterRepository, TherapistRepository } from '@/Repository';
-import { MasterKeyVault } from '@/Security/MasterKeyVault';
+
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
 import { TherapistAccount } from '@/Security/TherapistAccount';
 import { AudioIngestException } from '../Exception/AudioIngestException';
@@ -23,7 +23,6 @@ import { EnrollmentRecording } from './EnrollmentRecording';
 export class TherapistSeeder {
     public constructor(
         private readonly therapistAccount: TherapistAccount,
-        private readonly masterKeyVault: MasterKeyVault,
         private readonly voiceCalibrator: VoiceCalibrator,
         private readonly audioFileDecoder: AudioFileDecoder,
         private readonly logger: AppLogger,
@@ -42,7 +41,7 @@ export class TherapistSeeder {
             this.assertReadable(farRecording);
         }
 
-        const { therapist, artifacts } = this.therapistAccount.create(account);
+        const { therapist } = this.therapistAccount.create(account);
         const biocode = await this.computeBiocode(closeRecording, ReferenceDistance.Close);
         therapist.setBiocode(biocode.getVector());
         if (farRecording != null) {
@@ -54,7 +53,7 @@ export class TherapistSeeder {
         await repository.persist(therapist);
         await Container.get(EncounterRepository).reassignAllTo(therapist.uuid);
         await this.deleteOtherTherapists(therapist.uuid);
-        await this.masterKeyVault.save(therapist.uuid, artifacts.masterKey);
+
         await DatabaseSurvivalProbe.run(Database.getDatabaseKey(), this.logger);
 
         this.logger.info('TherapistSeeder: therapist seeded', {
@@ -101,7 +100,6 @@ Container.register(
     () =>
         new TherapistSeeder(
             Container.get(TherapistAccount),
-            Container.get(MasterKeyVault),
             Container.get(VoiceCalibrator),
             Container.get(AudioFileDecoder),
             Container.get(AppLogger),

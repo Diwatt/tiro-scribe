@@ -2,7 +2,7 @@ import { InvalidDimensionException } from '../Exception';
 
 /**
  * ProjectionMatrix - the therapist's secret-derived orthogonal rotation of the
- * CAM++ space, built from a Walsh-Hadamard transform with master-key signs.
+ * CAM++ space, built from a Walsh-Hadamard transform with projection-key signs.
  * The rotation is exact by construction (sign flips folded into the transform
  * scaled by 1/sqrt(dimension)): dot products and cosines are preserved up to
  * float32 rounding, so a patient biocode keeps the raw embedding's matching

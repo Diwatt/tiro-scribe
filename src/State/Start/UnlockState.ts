@@ -251,7 +251,7 @@ export class UnlockState extends AbstractState {
 
     /** The post-unlock route follows the startup state; Onboarding after an
      * unlock means an existing vault opened without its therapist - an
-     * inconsistent vault goes to /restore, never to a second onboarding.
+     * inconsistent vault goes to /recovery, never to a second onboarding.
      * A requested route (dev console deep link) wins and is consumed once:
      * the dev console owns its handling of every startup state. */
     private routeAfterUnlock(): void {
@@ -263,7 +263,7 @@ export class UnlockState extends AbstractState {
         }
 
         const state = this.appStartup.stateObservable.get();
-        const route = state === StartupState.Onboarding ? '/restore' : AppStartup.routeFor(state);
+        const route = state === StartupState.Onboarding ? '/recovery' : AppStartup.routeFor(state);
         if (route != null) {
             this.router.replace(route);
         }

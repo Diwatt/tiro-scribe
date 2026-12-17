@@ -4,7 +4,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { VaultAlreadyPresentException } from '@/Exception';
-import { BiometricKeyVault, DatabaseKeyfileStore, MasterKeyVault } from '@/Security';
+import { BiometricKeyVault, DatabaseKeyfileStore } from '@/Security';
 import { VaultFileState, VaultLifecycle } from '@/State/Start/VaultLifecycle';
 
 jest.mock('@/Core/Container', () => ({
@@ -30,10 +30,9 @@ describe(VaultLifecycle, () => {
     const mockKeyfile = { exists: jest.fn(), read: jest.fn(), delete: jest.fn() } as unknown as DatabaseKeyfileStore;
     const mockAppConfig = { databaseName: 'tiro-scribe.sqlite' } as AppConfig;
     const mockBiometricVault = { delete: jest.fn(async () => undefined) } as unknown as BiometricKeyVault;
-    const mockMasterKeyVault = { delete: jest.fn(async () => undefined) } as unknown as MasterKeyVault;
 
     const createLifecycle = (): VaultLifecycle =>
-        new VaultLifecycle(mockKeyfile, mockAppConfig, mockLogger, mockBiometricVault, mockMasterKeyVault);
+        new VaultLifecycle(mockKeyfile, mockAppConfig, mockLogger, mockBiometricVault);
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -122,7 +121,7 @@ describe(VaultLifecycle, () => {
             expect(mockKeyfile.delete).toHaveBeenCalledTimes(1);
         });
 
-        it('purges the SecureStore entries the keyfile points at before deleting it', async () => {
+        it('deletes the biometric key the keyfile points at before deleting it', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(true);
             mockKeyfile.read = jest.fn().mockResolvedValue({
                 version: 1,
@@ -136,7 +135,6 @@ describe(VaultLifecycle, () => {
             await createLifecycle().resetVaultFiles();
 
             expect(mockBiometricVault.delete).toHaveBeenCalledWith('scribe_biometry_alias-1');
-            expect(mockMasterKeyVault.delete).toHaveBeenCalledWith('thera-uuid-1');
             const purgeOrder = (mockBiometricVault.delete as jest.Mock).mock.invocationCallOrder[0] ?? -1;
             const deleteOrder = (mockKeyfile.delete as jest.Mock).mock.invocationCallOrder[0] ?? -1;
             expect(purgeOrder).toBeLessThan(deleteOrder);

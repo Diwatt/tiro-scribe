@@ -27,10 +27,6 @@ export enum StartupState {
     Onboarding = 'onboarding',
     /** Device OK, user has session. */
     Ready = 'ready',
-    /** Therapist on file but the keychain key is gone: restore by password or recovery code, never onboard a new vault. */
-    Restore = 'restore',
-    /** The keychain is unreadable (reboot before first unlock, device asleep): wait and retry. */
-    VaultInaccessible = 'vault_inaccessible',
 }
 
 /**
@@ -76,10 +72,6 @@ export class AppStartup {
                 return '/onboarding';
             case StartupState.Ready:
                 return '/main';
-            case StartupState.Restore:
-                return '/restore';
-            case StartupState.VaultInaccessible:
-                return '/vault-inaccessible';
         }
     }
 
@@ -144,12 +136,6 @@ export class AppStartup {
             case TherapistAccessStatus.Active:
                 this.state.set(StartupState.Ready);
                 this.pipelineStart();
-                return;
-            case TherapistAccessStatus.KeyMissing:
-                this.state.set(StartupState.Restore);
-                return;
-            case TherapistAccessStatus.VaultInaccessible:
-                this.state.set(StartupState.VaultInaccessible);
                 return;
             case TherapistAccessStatus.NoTherapist:
                 break;

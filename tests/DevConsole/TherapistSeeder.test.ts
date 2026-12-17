@@ -60,8 +60,7 @@ const createDeps = () => {
         setFarVector: jest.fn(),
         getFarVector: () => [0.1, 0.2, 0.3],
     };
-    const therapistAccount = { create: jest.fn().mockReturnValue({ therapist, artifacts: { masterKey: 'master-key' } }) };
-    const vault = { save: jest.fn().mockResolvedValue(undefined) };
+    const therapistAccount = { create: jest.fn().mockReturnValue({ therapist, artifacts: { recoveryCode: 'code' } }) };
     const calibrator = {
         generateBiocode: jest.fn().mockResolvedValue({
             getVector: () => [0.1, 0.2, 0.3],
@@ -74,14 +73,12 @@ const createDeps = () => {
     return {
         therapist,
         therapistAccount,
-        vault,
         calibrator,
         audioFileDecoder,
         repository: mockRepository,
         logger,
         seeder: new TherapistSeeder(
             therapistAccount as never,
-            vault as never,
             calibrator as never,
             audioFileDecoder as never,
             logger as never,
@@ -127,7 +124,7 @@ describe('TherapistSeeder', () => {
         expect(mockEncounterRepository.reassignAllTo.mock.invocationCallOrder[0]).toBeLessThan(
             deps.repository.delete.mock.invocationCallOrder[0],
         );
-        expect(deps.vault.save).toHaveBeenCalledWith('therapist-uuid-7', 'master-key');
+
     });
 
     it('keeps the far capture as its own reference when given, never merged into the close one', async () => {

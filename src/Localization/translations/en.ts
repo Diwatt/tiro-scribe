@@ -179,12 +179,7 @@ const en: BaseTranslation = {
         confirmErase: 'Erase permanently',
         confirmCancel: 'Cancel',
     },
-    vaultInaccessible: {
-        title: 'Vault temporarily inaccessible',
-        message:
-            'The phone\'s secure keychain is not available yet — this happens right after a restart, before the first unlock. Your sessions stay safe; Tiro will retry.',
-        retry: 'Try again',
-    },
+
     incompatible: {
         title: 'This phone cannot run Tiro',
         subtitle: 'Transcription runs entirely on the device. It needs a recent phone.',
@@ -203,20 +198,8 @@ const en: BaseTranslation = {
         promiseAudioTitle: 'No audio is kept',
         promiseAudioBody: 'Encrypted audio is destroyed as soon as it is transcribed.',
         start: 'Get started',
-        restore: 'I have a recovery kit',
     },
-    restoreVault: {
-        title: 'Restore your vault',
-        subtitle: 'Enter the recovery code from your kit and choose a new master password.',
-        codeLabel: 'Recovery code',
-        passwordLabel: 'New master password',
-        confirmLabel: 'Confirm the new password',
-        submit: 'Restore my vault',
-        back: 'Back',
-        errorNoVault: 'No vault found on this device.',
-        errorInvalidCode: 'This recovery code does not match the vault on this device.',
-        errorGeneric: 'Failed to restore the vault.',
-    },
+
     vault: {
         step: 'Step {current} · Your vault',
         progress: 'Step {current} of {total}',

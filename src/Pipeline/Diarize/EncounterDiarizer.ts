@@ -27,8 +27,8 @@ interface PatientPhrase {
  * speaker of its interval and keeps its bounds; a job straddling two
  * speakers keeps a diluted confidence; a replay that measured no voice
  * groups every job as patient - zero loss. The patient centroid leaves the
- * session only once transformed: rotated by the therapist's master-key
- * projection into the persistable biocode the encounter carries forward.
+ * session only once transformed: rotated by the therapist's projection key
+ * into the persistable biocode the encounter carries forward.
  */
 export class EncounterDiarizer {
     public constructor(
@@ -78,7 +78,7 @@ export class EncounterDiarizer {
     }
 
     /** The persistable patient biocode: the centroid of the phrases that
-     * voted patient, rotated by the master-key projection, with their mean
+     * voted patient, rotated by the projection key, with their mean
      * confidence. Null when no phrase both measured a patient voice and
      * cleared the gates. */
     private getPatientBiocodeOf(
