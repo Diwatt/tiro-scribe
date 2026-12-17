@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import { StepKey } from '@/Entity/StepKey';
+import type { StepKey } from '@/Entity/StepKey';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { StepGraph } from './StepGraph';
 
@@ -25,7 +25,8 @@ export class StepInvalidator {
                 continue;
             }
             const isShippedVersion =
-                step.supersededVersions.includes(item.getModelVersion()) && item.getModelVersion() !== step.modelVersion;
+                step.supersededVersions.includes(item.getModelVersion()) &&
+                item.getModelVersion() !== step.modelVersion;
             if (!isShippedVersion) {
                 continue;
             }

@@ -1,13 +1,3 @@
-/**
- * SpokenPhrase - one closed spoken run of the vad step's phrase map, in
- * milliseconds of the absolute stream clock (docs/plan-pipeline-live-differe.md
- * § 1). The bounds are the exact [startMs, endMs) slice the cutting stack
- * closes, so the asr step can re-cut the same audio by sequential read.
- * Written by range replacement ([from, to) deleted then inserted in one
- * transaction) — never upserted per row, so a shifted range never leaves stale
- * lines behind. Only in SQLCipher, keyed by encounter.
- */
-
 import { defineEntity, p } from '@mikro-orm/core';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
@@ -19,6 +9,15 @@ import { Encounter } from './Encounter';
 
 dayjs.extend(utc);
 
+/**
+ * SpokenPhrase - one closed spoken run of the vad step's phrase map, in
+ * milliseconds of the absolute stream clock (docs/plan-pipeline-live-differe.md
+ * § 1). The bounds are the exact [startMs, endMs) slice the cutting stack
+ * closes, so the asr step can re-cut the same audio by sequential read.
+ * Written by range replacement ([from, to) deleted then inserted in one
+ * transaction) — never upserted per row, so a shifted range never leaves stale
+ * lines behind. Only in SQLCipher, keyed by encounter.
+ */
 const SpokenPhraseSchema = defineEntity({
     name: 'SpokenPhrase',
     tableName: 'spoken_phrases',

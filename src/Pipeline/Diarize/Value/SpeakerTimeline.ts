@@ -1,11 +1,11 @@
-import type { TimedText } from '@/InferenceModel/Asr';
 import { MeasuredSpeechEvidence } from '@/Entity/MeasuredSpeechEvidence';
+import type { TimedText } from '@/InferenceModel/Asr';
 import { ShortPhraseLabeller } from '../ShortPhraseLabeller';
 import { SpeakerVote } from '../SpeakerVote';
 import type { DiarizationCalibration } from './DiarizationCalibration';
-import { PhraseAttribution } from './PhraseAttribution';
-import { TextAttribution } from './TextAttribution';
 import type { MajorityVoice } from './MajorityVoice';
+import type { PhraseAttribution } from './PhraseAttribution';
+import { TextAttribution } from './TextAttribution';
 import { VoiceLabel } from './VoiceLabel';
 
 /**

@@ -4,7 +4,7 @@
  * net-margin gate of the patient fingerprint, the mono-voice guard, the gross
  * therapist naming floor, the naming margin of the two voices and the deduced
  * confidence of short phrases. Build
- * it through create(): the values are calibration results, update them only
+ * it through calibrated(): the values are calibration results, update them only
  * from a new calibration campaign, never per deployment.
  */
 export class DiarizationCalibration {
@@ -69,7 +69,7 @@ export class DiarizationCalibration {
     ) {}
 
     /** The calibrated values of the 01/12 iPad Pro campaign. */
-    public static create(): DiarizationCalibration {
+    public static calibrated(): DiarizationCalibration {
         return new DiarizationCalibration(
             DiarizationCalibration.CALIBRATED_CONFIDENCE_MARGIN_SCALE,
             DiarizationCalibration.CALIBRATED_DEDUCED_CONFIDENCE,

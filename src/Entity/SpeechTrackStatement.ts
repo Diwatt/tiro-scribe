@@ -1,10 +1,3 @@
-/**
- * SpeechTrackStatement - one finalized statement of one native speech track,
- * persisted while the capture runs (docs/LIVE_PIPELINE.md § 5). One row per
- * statement: the track survives a crash and a Whisper re-transcription. Bounds
- * are the engine's clock; `originMs` anchors it and the reader adds it back.
- */
-
 import { defineEntity, p } from '@mikro-orm/core';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
@@ -17,6 +10,12 @@ import { Encounter } from './Encounter';
 
 dayjs.extend(utc);
 
+/**
+ * SpeechTrackStatement - one finalized statement of one native speech track,
+ * persisted while the capture runs (docs/LIVE_PIPELINE.md § 5). One row per
+ * statement: the track survives a crash and a Whisper re-transcription. Bounds
+ * are the engine's clock; `originMs` anchors it and the reader adds it back.
+ */
 const SpeechTrackStatementSchema = defineEntity({
     name: 'SpeechTrackStatement',
     tableName: 'speech_track_statements',
