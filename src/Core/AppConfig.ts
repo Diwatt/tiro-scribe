@@ -41,12 +41,6 @@ const ENV_SCHEMA = z.object({
     // biome-ignore lint/style/useNamingConvention: environment variable name
     EXPO_PUBLIC_ARTIFACT_STORAGE_SUBDIR: z.string().trim().optional().default('artifacts'),
     // biome-ignore lint/style/useNamingConvention: environment variable name
-    EXPO_PUBLIC_CLEAR_DB_ON_LAUNCH: z
-        .string()
-        .optional()
-        .default('false')
-        .transform((s) => s === 'true'),
-    // biome-ignore lint/style/useNamingConvention: environment variable name
     EXPO_PUBLIC_PROJECTION_SALT: z.string().trim().optional().default('biocode_projection'),
     // biome-ignore lint/style/useNamingConvention: environment variable name
     EXPO_PUBLIC_VOICE_CALIBRATION_DURATION_MS: z
@@ -91,15 +85,6 @@ export class AppConfig {
         return this.config.EXPO_PUBLIC_PROJECTION_SALT;
     }
 
-    /**
-     * When true, the app will delete and re‑create its local database on every
-     * cold start. Intended for development and controlled via the
-     * EXPO_PUBLIC_CLEAR_DB_ON_LAUNCH env var (string "true"/"false").
-     */
-    public get shouldClearDbOnLaunch(): boolean {
-        return this.config.EXPO_PUBLIC_CLEAR_DB_ON_LAUNCH;
-    }
-
     public get voiceCalibrationDurationMs(): number {
         return this.config.EXPO_PUBLIC_VOICE_CALIBRATION_DURATION_MS;
     }
@@ -118,8 +103,6 @@ export class AppConfig {
             STORYBOOK_ENABLED: process.env.STORYBOOK_ENABLED === 'true',
             // biome-ignore lint/style/useNamingConvention: environment variable name
             EXPO_PUBLIC_ARTIFACT_STORAGE_SUBDIR: process.env.EXPO_PUBLIC_ARTIFACT_STORAGE_SUBDIR ?? 'artifacts',
-            // biome-ignore lint/style/useNamingConvention: environment variable name
-            EXPO_PUBLIC_CLEAR_DB_ON_LAUNCH: process.env.EXPO_PUBLIC_CLEAR_DB_ON_LAUNCH === 'true',
             // biome-ignore lint/style/useNamingConvention: environment variable name
             EXPO_PUBLIC_PROJECTION_SALT: process.env.EXPO_PUBLIC_PROJECTION_SALT ?? 'biocode_projection',
             // biome-ignore lint/style/useNamingConvention: environment variable name

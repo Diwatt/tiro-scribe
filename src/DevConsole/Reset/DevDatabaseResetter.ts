@@ -1,0 +1,71 @@
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
+import { Database } from '@/Database/Database';
+import { ModelCache, PipelineActivity, PipelineLifecycle, PipelineWorker, Throttle } from '@/Pipeline';
+import { AppStartup } from '@/State/Start/AppStartup';
+import { VaultLifecycle } from '@/State/Start/VaultLifecycle';
+import { DevResetException } from '../Exception/DevResetException';
+import { E2eScenarioState } from '../State/E2eScenarioState';
+import { SyntheticMicrophoneState } from '../State/SyntheticMicrophoneState';
+import { DevResetFilePurger } from './DevResetFilePurger';
+
+/**
+ * DevDatabaseResetter - the hot full wipe behind the DevConsole Reset button:
+ * refuse while a scenario runs, drain the pipeline, disarm the synthetic
+ * microphone, close then delete the database and its keyfile, purge the
+ * generated audio files, and renew the singletons that hold pre-wipe state.
+ * The caller then routes back to the gate, which reboots on the empty vault.
+ */
+export class DevDatabaseResetter {
+    public constructor(
+        private readonly pipelineLifecycle: PipelineLifecycle,
+        private readonly syntheticMicrophone: SyntheticMicrophoneState,
+        private readonly e2eScenarioState: E2eScenarioState,
+        private readonly vaultLifecycle: VaultLifecycle,
+        private readonly filePurger: DevResetFilePurger,
+        private readonly logger: AppLogger,
+    ) {}
+
+    /** @throws {DevResetException} When a scenario is running. */
+    public async reset(): Promise<number> {
+        if (this.e2eScenarioState.isRunning()) {
+            throw new DevResetException('A scenario is running: stop it before resetting the database', 'E2E_ALREADY_RUNNING');
+        }
+        await this.pipelineLifecycle.stop();
+        if (this.syntheticMicrophone.isArmed.get()) {
+            await this.syntheticMicrophone.uninstall();
+        }
+        await Database.close();
+        await Database.reset();
+        await this.vaultLifecycle.resetVaultFiles();
+        const nbDeletedFiles = await this.filePurger.purge();
+        this.renewSingletons();
+        this.logger.warn('[DevDatabaseResetter] database reset', { nbDeletedFiles });
+
+        return nbDeletedFiles;
+    }
+
+    /** Dropping the pre-wipe instances: the throttle's cooldown state, the
+     * worker's wiring, the model cache, the published activity and the boot
+     * state all restart fresh on the gate. */
+    private renewSingletons(): void {
+        Container.renew(Throttle);
+        Container.renew(PipelineWorker);
+        Container.renew(ModelCache);
+        Container.renew(PipelineActivity);
+        Container.renew(AppStartup);
+    }
+}
+
+Container.register(
+    DevDatabaseResetter,
+    () =>
+        new DevDatabaseResetter(
+            Container.get(PipelineLifecycle),
+            Container.get(SyntheticMicrophoneState),
+            Container.get(E2eScenarioState),
+            Container.get(VaultLifecycle),
+            Container.get(DevResetFilePurger),
+            Container.get(AppLogger),
+        ),
+);

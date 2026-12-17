@@ -71,7 +71,7 @@ export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.
 
                 {activeTabKey === DevConsoleTabKey.Ingest && <IngestTab />}
 
-                {activeTabKey === DevConsoleTabKey.Export && <ExportTab />}
+                {activeTabKey === DevConsoleTabKey.Export && <ExportTab onResetDone={() => router.replace('/')} />}
             </ScrollView>
 
             <Snackbar
