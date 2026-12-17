@@ -9,10 +9,13 @@ import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/StepKey';
 import { PipelineActivity, PipelineLifecycle } from '@/Pipeline';
 import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
+import { Biocode, SpeakerVector, SpeakerVectorExtractor } from '@/InferenceModel/SpeakerRecognition';
+import { DiarizationCalibration } from '@/Pipeline/Diarize/Value/DiarizationCalibration';
 import { EncounterRepository } from '@/Repository';
-import { EncounterScreenDisplay } from '@/Screen/Display/EncounterScreenDisplay';
+import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
 import { EncounterRecorder, TherapistVoiceReferenceLoader } from '@/Service';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
+import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 import { CaptureAssertion } from '../E2e/CaptureAssertion';
 import { E2eEncounterPurge } from '../E2e/E2eEncounterPurge';
 import { ScenarioRunDirectory } from '../E2e/ScenarioRunDirectory';
@@ -20,7 +23,9 @@ import { BenchmarkException } from '../Exception/BenchmarkException';
 import { EnrollmentRecording } from '../Seed/EnrollmentRecording';
 import { TherapistSeeder } from '../Seed/TherapistSeeder';
 import { BenchCheckSnapshot } from '../Value/BenchCheckSnapshot';
+import { SimilarityCell } from '../Value/SimilarityCell';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Value/SmokeCheck';
+import { SpeakerLineSimilarity } from '../Value/SpeakerLineSimilarity';
 import { TimeRange } from '../Value/TimeRange';
 import { TherapistEnrollmentState } from './TherapistEnrollmentState';
 
@@ -35,7 +40,7 @@ import { TherapistEnrollmentState } from './TherapistEnrollmentState';
  * pipeline and reports the attribution facts (speaker split, uncertain
  * turns, attribution wall time). No per-turn ground truth exists for the
  * fixture: the accuracy verdict is a physical iPad session (M4 L167), the
- * distributions themselves come from SpeakerCalibrationState.
+ * distributions themselves come from the calibration section below.
  */
 export class TwoVoiceDiarizationState {
     public static readonly PLAYBACK_SPEED = 10;
@@ -44,6 +49,9 @@ export class TwoVoiceDiarizationState {
     /** The scenario name of the bench run directory: each run records its
      * encounter in the purge manifest of Documents/e2e/<scenario>-<timestamp>/. */
     public static readonly RUN_SCENARIO_NAME = 'diarization-2voices';
+
+    /** Solo-range chunking for the calibration section: one embedding per chunk, the profile is the mean. */
+    public static readonly CALIBRATION_CHUNK_MS = 10_000;
 
     /** The bench run id the metrics land under: date and time, readable and
      * sortable, so recent benchs tell apart from older ones in the jsonl. */
@@ -64,6 +72,17 @@ export class TwoVoiceDiarizationState {
     /** The result line of the last purge action, shown under the purge button. */
     public readonly purgeReport = observable<string | null>(null);
 
+    /** The calibration section's own check list, independent of the diarization run above. */
+    public readonly calibrationState$ = observable(new BenchCheckSnapshot(TwoVoiceDiarizationState.createCalibrationPendingChecks()));
+
+    public readonly therapistStartMs = observable('0');
+
+    public readonly therapistEndMs = observable('0');
+
+    public readonly patientStartMs = observable('0');
+
+    public readonly patientEndMs = observable('0');
+
     private latestAttributionWallMs = 0;
 
     public constructor(
@@ -75,6 +94,8 @@ export class TwoVoiceDiarizationState {
         private readonly therapistVoiceReferenceLoader: TherapistVoiceReferenceLoader,
         private readonly encounterRepository: EncounterRepository,
         private readonly encounterPurge: E2eEncounterPurge,
+        private readonly audioFileDecoder: AudioFileDecoder,
+        private readonly speakerVectorExtractor: SpeakerVectorExtractor,
     ) {}
 
     public isLoading(): boolean {
@@ -95,6 +116,35 @@ export class TwoVoiceDiarizationState {
 
     public setPurgeUuid(input: string): void {
         this.purgeUuid.set(input);
+    }
+
+    public setTherapistStartMs(input: string): void {
+        this.therapistStartMs.set(input);
+    }
+
+    public setTherapistEndMs(input: string): void {
+        this.therapistEndMs.set(input);
+    }
+
+    public setPatientStartMs(input: string): void {
+        this.patientStartMs.set(input);
+    }
+
+    public setPatientEndMs(input: string): void {
+        this.patientEndMs.set(input);
+    }
+
+    public isCalibrationFormValid(): boolean {
+        return (
+            TwoVoiceDiarizationState.isOrderedRange(
+                Number.parseInt(this.therapistStartMs.get(), 10),
+                Number.parseInt(this.therapistEndMs.get(), 10),
+            ) &&
+            TwoVoiceDiarizationState.isOrderedRange(
+                Number.parseInt(this.patientStartMs.get(), 10),
+                Number.parseInt(this.patientEndMs.get(), 10),
+            )
+        );
     }
 
     public isFormValid(): boolean {
@@ -165,6 +215,62 @@ export class TwoVoiceDiarizationState {
     /** The attribution facts of a transcript: the speaker split, the turns
      * below the display threshold and the ones left unattributed. Static for
      * the tests. */
+    /** @throws {BenchmarkException} When a calibration range is invalid or a bench step fails, after reporting it in the state. */
+    public async runCalibrationWithFormValues(): Promise<void> {
+        if (!this.isCalibrationFormValid()) {
+            throw new BenchmarkException('Both solo ranges must have start before end', 'INVALID_RANGE');
+        }
+        const wavPath = TwoVoiceDiarizationState.getDocumentsPath(TwoVoiceDiarizationState.DEFAULT_WAV_FILE_NAME);
+        await this.runCalibration(
+            wavPath,
+            new TimeRange(
+                Number.parseInt(this.therapistStartMs.get(), 10),
+                Number.parseInt(this.therapistEndMs.get(), 10),
+            ),
+            new TimeRange(Number.parseInt(this.patientStartMs.get(), 10), Number.parseInt(this.patientEndMs.get(), 10)),
+        );
+    }
+
+    public async runCalibration(wavPath: string, therapistRange: TimeRange, patientRange: TimeRange): Promise<void> {
+        this.calibrationState$.set(new BenchCheckSnapshot(TwoVoiceDiarizationState.createCalibrationPendingChecks(), true));
+
+        try {
+            await this.seedCalibrationReference(wavPath, therapistRange);
+            const cells = await this.scoreCalibrationProfiles(wavPath, therapistRange, patientRange);
+            this.writeCalibrationMetrics(cells, wavPath);
+            this.reportCalibrationSeparation(cells);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.calibrationState$.error.set(message);
+            this.logger.error('[TwoVoiceDiarizationState] calibration failed', { message });
+            throw error;
+        } finally {
+            this.calibrationState$.isLoading.set(false);
+        }
+    }
+
+    /** One cell per (actual voice, enrolled profile): the similarity distribution of one voice's chunks against a profile. Static for the tests. */
+    public static scoreSimilarityMatrix(similarities: readonly SpeakerLineSimilarity[]): readonly SimilarityCell[] {
+        const grouped = new Map<string, number[]>();
+        for (const entry of similarities) {
+            const key = `${entry.actualVoice}->${entry.profile}`;
+            grouped.set(key, [...(grouped.get(key) ?? []), entry.similarity]);
+        }
+
+        return [...grouped.entries()].map(([key, values]) => {
+            const [actualVoice, profile] = key.split('->');
+
+            return new SimilarityCell(
+                actualVoice,
+                profile,
+                Math.min(...values),
+                Math.max(...values),
+                values.length,
+                SimilarityCell.getMean(values),
+            );
+        });
+    }
+
     public static summarizeTurns(turns: readonly SpeechTurn[]): TwoVoiceAttributionSummary {
         let nbTherapistTurns = 0;
         let nbPatientTurns = 0;
@@ -193,6 +299,174 @@ export class TwoVoiceDiarizationState {
             nbUnattributedTurns,
             nbUncertainTurns,
         );
+    }
+
+    private async seedCalibrationReference(wavPath: string, therapistRange: TimeRange): Promise<void> {
+        this.markCalibrationRunning(SmokeCheckId.CalibrationSeparation);
+        const therapist = await this.therapistSeeder.seedFromRecording(
+            wavPath,
+            therapistRange,
+            TherapistEnrollmentState.DEV_ACCOUNT,
+        );
+        const reference = await this.therapistVoiceReferenceLoader.load();
+        if (reference === null) {
+            throw new BenchmarkException(
+                `The seeded therapist ${therapist.getUuid()} resolved no voice reference`,
+                'NO_VOICE_REFERENCE',
+            );
+        }
+    }
+
+    /** Profiles one biocode per solo range from its chunk vectors, then scores every chunk against every profile. */
+    private async scoreCalibrationProfiles(
+        wavPath: string,
+        therapistRange: TimeRange,
+        patientRange: TimeRange,
+    ): Promise<readonly SimilarityCell[]> {
+        const therapistChunks = await this.extractCalibrationChunkVectors(wavPath, therapistRange);
+        const patientChunks = await this.extractCalibrationChunkVectors(wavPath, patientRange);
+        if (therapistChunks.length === 0 || patientChunks.length === 0) {
+            throw new BenchmarkException('A solo range is too short for even one chunk of speech', 'RANGE_TOO_SHORT');
+        }
+        const profiles = new Map<string, Biocode>([
+            [VoiceLabel.THERAPIST, Biocode.of(TwoVoiceDiarizationState.getMeanProfileOf(therapistChunks))],
+            [VoiceLabel.PATIENT, Biocode.of(TwoVoiceDiarizationState.getMeanProfileOf(patientChunks))],
+        ]);
+
+        const similarities: SpeakerLineSimilarity[] = [];
+        for (const [actualVoice, chunks] of [
+            [VoiceLabel.THERAPIST, therapistChunks],
+            [VoiceLabel.PATIENT, patientChunks],
+        ] as const) {
+            for (const chunkVector of chunks) {
+                const chunkBiocode = Biocode.of(chunkVector);
+                for (const [profile, profileBiocode] of profiles) {
+                    similarities.push(
+                        new SpeakerLineSimilarity(actualVoice, profile, chunkBiocode.getSimilarityTo(profileBiocode)),
+                    );
+                }
+            }
+        }
+
+        return TwoVoiceDiarizationState.scoreSimilarityMatrix(similarities);
+    }
+
+    private async extractCalibrationChunkVectors(wavPath: string, range: TimeRange): Promise<SpeakerVector[]> {
+        const vectors: SpeakerVector[] = [];
+        let chunkStartMs = range.startMs;
+        while (chunkStartMs < range.endMs) {
+            const chunkEndMs = Math.min(chunkStartMs + TwoVoiceDiarizationState.CALIBRATION_CHUNK_MS, range.endMs);
+            const pcm = await this.audioFileDecoder.decodeRange(wavPath, new TimeRange(chunkStartMs, chunkEndMs));
+            vectors.push(await this.speakerVectorExtractor.extract(pcm));
+            chunkStartMs = chunkEndMs;
+        }
+
+        return vectors;
+    }
+
+    private writeCalibrationMetrics(cells: readonly SimilarityCell[], wavPath: string): void {
+        const writer = new BenchMetricsWriter(
+            `speaker-calibration-${Date.now()}`,
+            TwoVoiceDiarizationState.getDocumentsPath('bench/speaker-calibration-metrics.jsonl'),
+        );
+        for (const cell of cells) {
+            const labels = { wavPath, actual: cell.actualVoice, profile: cell.profile };
+            writer.record('similarity_mean', cell.getMeanSimilarity(), 'similarity', labels);
+            writer.record('similarity_min', cell.minSimilarity, 'similarity', labels);
+            writer.record('similarity_max', cell.maxSimilarity, 'similarity', labels);
+            writer.record('similarity_nb_chunks', cell.nbChunks, 'count', labels);
+        }
+        void writer.flush();
+    }
+
+    private reportCalibrationSeparation(cells: readonly SimilarityCell[]): void {
+        const genuine = cells.filter((cell) => cell.actualVoice === cell.profile);
+        const impostor = cells.filter((cell) => cell.actualVoice !== cell.profile);
+        const summary = cells
+            .map(
+                (cell) =>
+                    `${cell.actualVoice}->${cell.profile}: mean ${cell.getMeanSimilarity().toFixed(3)} over ${cell.nbChunks} chunks`,
+            )
+            .join(', ');
+        if (genuine.length === 0 || impostor.length === 0) {
+            this.markCalibrationFailed(
+                SmokeCheckId.CalibrationSeparation,
+                summary,
+                'both solo ranges are required to cross-match',
+            );
+            return;
+        }
+        const calibration = DiarizationCalibration.calibrated();
+        const isSeparated =
+            genuine.every((cell) => cell.minSimilarity >= calibration.therapistNamingFloor) &&
+            impostor.every((cell) => cell.maxSimilarity < calibration.therapistNamingFloor);
+        if (!isSeparated) {
+            this.markCalibrationFailed(
+                SmokeCheckId.CalibrationSeparation,
+                summary,
+                `genuine and impostor distributions overlap the ${calibration.therapistNamingFloor} threshold`,
+            );
+            return;
+        }
+        this.markCalibrationPassed(SmokeCheckId.CalibrationSeparation, summary);
+    }
+
+    /** The profile of one solo range: the mean of its chunk vectors, re-normalized to unit length. */
+    private static getMeanProfileOf(chunks: readonly SpeakerVector[]): SpeakerVector {
+        const nbDimensions = chunks[0].vector.length;
+        const mean = new Array<number>(nbDimensions).fill(0);
+        let confidenceSum = 0;
+        for (const chunk of chunks) {
+            for (let dimension = 0; dimension < nbDimensions; dimension += 1) {
+                mean[dimension] += chunk.vector[dimension];
+            }
+            confidenceSum += chunk.confidence;
+        }
+        const magnitude = Math.sqrt(mean.reduce((sum, value) => sum + value * value, 0));
+        const normalized = magnitude === 0 ? mean : mean.map((value) => value / magnitude);
+
+        return new SpeakerVector(normalized, confidenceSum / chunks.length);
+    }
+
+    private static isOrderedRange(startMs: number, endMs: number): boolean {
+        return Number.isFinite(startMs) && Number.isFinite(endMs) && startMs >= 0 && endMs > startMs;
+    }
+
+    private markCalibrationRunning(checkId: SmokeCheckId): void {
+        this.updateCalibrationCheck(checkId, SmokeCheckStatus.Running, '', null);
+    }
+
+    private markCalibrationPassed(checkId: SmokeCheckId, summary: string): void {
+        this.updateCalibrationCheck(checkId, SmokeCheckStatus.Passed, summary, null);
+    }
+
+    private markCalibrationFailed(checkId: SmokeCheckId, summary: string, failureReason: string): void {
+        this.updateCalibrationCheck(checkId, SmokeCheckStatus.Failed, summary, failureReason);
+    }
+
+    /** @throws {BenchmarkException} When the calibration check is not in the state. */
+    private updateCalibrationCheck(
+        checkId: SmokeCheckId,
+        status: SmokeCheckStatus,
+        summary: string,
+        failureReason: string | null,
+    ): void {
+        const checks = this.calibrationState$.checks.get();
+        if (!checks.some((check) => check.id === checkId)) {
+            throw new BenchmarkException(`Smoke check ${checkId} is missing from the state`, 'CHECK_MISSING');
+        }
+        this.calibrationState$.checks.set(
+            checks.map((check) => (check.id === checkId ? check.withStatus(status, summary, failureReason) : check)),
+        );
+    }
+
+    private static createCalibrationPendingChecks(): SmokeCheck[] {
+        return [
+            SmokeCheck.create(
+                SmokeCheckId.CalibrationSeparation,
+                'genuine vs impostor similarity across voice profiles',
+            ),
+        ];
     }
 
     private async seedTherapist(wavPath: string, enrollmentFarWavPath: string | null): Promise<void> {
@@ -407,5 +681,7 @@ Container.register(
             Container.get(TherapistVoiceReferenceLoader),
             Container.get(EncounterRepository),
             Container.get(E2eEncounterPurge),
+            Container.get(AudioFileDecoder),
+            Container.get(SpeakerVectorExtractor),
         ),
 );

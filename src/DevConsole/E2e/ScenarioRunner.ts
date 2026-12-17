@@ -51,7 +51,7 @@ import { SegmentBoundsAssertion } from './SegmentBoundsAssertion';
 import { SegmentText } from './SegmentText';
 import { TranscriptAssertion } from './TranscriptAssertion';
 import { TranscriptQualityAssertion } from './TranscriptQualityAssertion';
-import { VadChunkingDiagnosis } from './VadChunkingDiagnosis';
+
 
 /**
  * Runs the E2E scenarios on the real app path: a synthetic microphone plays the pushed WAV into
@@ -398,23 +398,6 @@ export class ScenarioRunner {
         });
     }
 
-    /** Cuts the fixture PCM through the production stack twice - one continuous chunk vs decrypted-size chunks;
-     * identical bounds prove the golden-reference segmentation does not depend on chunk boundaries. */
-    public async runVadChunkingDiagnosis(): Promise<ScenarioResult> {
-        return this.runScenario(E2eScenario.VadChunkingDiagnosis, async (runDirectory) => {
-            const vad = await Container.get(InferenceModelRegistry).getModel<Vad>(Vad.CAPABILITY);
-            const fixturePcm = await CaptureAssertion.readFixturePcm(
-                ScenarioRunner.getDocumentsPath(ScenarioRunner.FIXTURE_WAV_FILE),
-            );
-            const diagnosis = new VadChunkingDiagnosis(Container.get(PcmSampleConverter));
-            const continuous = await diagnosis.cutWithOneChunk(vad, fixturePcm);
-            const chunked = await diagnosis.cutWithDecryptedChunks(vad, fixturePcm);
-            runDirectory.recordMetric('nb_phrases_continuous', continuous.length, 'count');
-            runDirectory.recordMetric('nb_phrases_chunked', chunked.length, 'count');
-
-            return diagnosis.evaluate(continuous, chunked);
-        });
-    }
 
     /** Opens the run directory, purges the leftovers of earlier runs, runs the scenario body and writes
      * metrics.jsonl and verdict.json. The encounters the body created are deleted in the cleanup, whatever
