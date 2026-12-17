@@ -1,37 +1,85 @@
+import { observer } from '@legendapp/state/react';
 import { usePathname, useRouter } from 'expo-router';
 import { Terminal } from 'lucide-react-native';
 import type React from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { useRef } from 'react';
+import { Dimensions, PanResponder, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Container } from '@/Core/Container';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
+import { DevOverlayState } from './DevOverlayState';
 
 /**
  * DevConsoleLauncher - the floating button that opens the dev console from
  * any screen. It ships only in dev builds (the DevConsole graph is
  * Metro-blocked from release bundles) and hides while the console is the
- * current route. It sits below the overlay pill, out of the dev client FAB's
- * corner.
+ * current route. Drag it anywhere: the position persists across launches;
+ * a tap without drag still opens the console.
  */
-export function DevConsoleLauncher(): React.JSX.Element | null {
+export const DevConsoleLauncher = observer(function DevConsoleLauncher(): React.JSX.Element | null {
     const router = useRouter();
     const pathname = usePathname();
+    const overlayState = Container.get(DevOverlayState);
+    const position = overlayState.launcherPosition$.get();
+    const { width: windowWidth } = useWindowDimensions();
+    const dragRef = useRef({ startX: 0, startY: 0, hasMoved: false });
+    const positionRef = useRef(position);
+    positionRef.current = position;
+
+    const panResponder = useRef(
+        PanResponder.create({
+            onStartShouldSetPanResponder: () => true,
+            onMoveShouldSetPanResponder: () => true,
+            onPanResponderGrant: () => {
+                const current = positionRef.current;
+                const { width, height } = Dimensions.get('window');
+                dragRef.current = {
+                    startX: current?.x ?? width - Metric.TOUCH - 12,
+                    startY: current?.y ?? 104,
+                    hasMoved: false,
+                };
+            },
+            onPanResponderMove: (_event, gesture) => {
+                if (Math.abs(gesture.dx) > 4 || Math.abs(gesture.dy) > 4) {
+                    dragRef.current.hasMoved = true;
+                }
+                const { width, height } = Dimensions.get('window');
+                overlayState.moveLauncherTo(
+                    dragRef.current.startX + gesture.dx,
+                    dragRef.current.startY + gesture.dy,
+                    Metric.TOUCH,
+                    width,
+                    height,
+                );
+            },
+            onPanResponderRelease: (_event, gesture) => {
+                overlayState.persistLauncherPosition();
+                if (!dragRef.current.hasMoved && Math.abs(gesture.dx) < 8 && Math.abs(gesture.dy) < 8) {
+                    router.push('/dev-console');
+                }
+            },
+        }),
+    ).current;
 
     if (pathname === '/dev-console') {
         return null;
     }
 
     return (
-        <Pressable
+        <View
             testID="dev-console-launcher"
             accessibilityRole="button"
             accessibilityLabel="Dev console"
-            onPress={() => router.push('/dev-console')}
-            style={STYLES.launcher}
+            {...panResponder.panHandlers}
+            style={[
+                STYLES.launcher,
+                { left: position?.x ?? windowWidth - Metric.TOUCH - 12, top: position?.y ?? 104 },
+            ]}
         >
             <Terminal size={20} color={PaperInk.INK} />
-        </Pressable>
+        </View>
     );
-}
+});
 
 const STYLES = StyleSheet.create({
     launcher: {
@@ -44,12 +92,10 @@ const STYLES = StyleSheet.create({
         height: Metric.TOUCH,
         justifyContent: 'center',
         position: 'absolute',
-        right: 12,
         shadowColor: PaperInk.NIGHT,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.12,
         shadowRadius: 6,
-        top: 104,
         width: Metric.TOUCH,
         zIndex: 999,
     },
