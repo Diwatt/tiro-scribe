@@ -60,6 +60,29 @@ describe('DatabaseKeyCipher', () => {
         });
     });
 
+    describe('biometry slot', () => {
+        it('carries the native-wrapped dbKey through a disk round-trip', () => {
+            const alias = keyEncryption.createBiometryAlias();
+            const content = keyfile.parse(JSON.stringify(keyEncryption.withBiometrySlot(createContent(), alias, 'native-ciphertext')));
+
+            expect(content.slots.biometry).toEqual({ alias, encrypted: 'native-ciphertext' });
+            expect(keyEncryption.decryptWithPassword(content, password)).toBe(dbKey);
+        });
+
+        it('generates distinct aliases per enrollment', () => {
+            expect(keyEncryption.createBiometryAlias()).not.toBe(keyEncryption.createBiometryAlias());
+        });
+
+        it('revokes the slot while the password and recovery slots keep working', () => {
+            const withBiometry = keyEncryption.withBiometrySlot(createContent(), 'scribe_biometry_1', 'native-ciphertext');
+            const revoked = keyEncryption.revokeBiometrySlot(withBiometry);
+
+            expect(revoked.slots.biometry).toBeUndefined();
+            expect(keyEncryption.decryptWithPassword(revoked, password)).toBe(dbKey);
+            expect(keyEncryption.decryptWithRecoveryCode(revoked, recoveryCode)).toBe(dbKey);
+        });
+    });
+
     describe('changePassword', () => {
         it('decrypts the dbKey with the new password and no longer with the old one', () => {
             const content = createContent();

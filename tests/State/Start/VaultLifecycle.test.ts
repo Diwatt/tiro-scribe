@@ -4,7 +4,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { VaultAlreadyPresentException } from '@/Exception';
-import { DatabaseKeyfileStore } from '@/Security';
+import { BiometricKeyVault, DatabaseKeyfileStore, MasterKeyVault } from '@/Security';
 import { VaultFileState, VaultLifecycle } from '@/State/Start/VaultLifecycle';
 
 jest.mock('@/Core/Container', () => ({
@@ -27,10 +27,13 @@ jest.mock('@/Database/SqlCipherConnection', () => ({
 
 describe(VaultLifecycle, () => {
     const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() } as unknown as AppLogger;
-    const mockKeyfile = { exists: jest.fn(), delete: jest.fn() } as unknown as DatabaseKeyfileStore;
+    const mockKeyfile = { exists: jest.fn(), read: jest.fn(), delete: jest.fn() } as unknown as DatabaseKeyfileStore;
     const mockAppConfig = { databaseName: 'tiro-scribe.sqlite' } as AppConfig;
+    const mockBiometricVault = { delete: jest.fn(async () => undefined) } as unknown as BiometricKeyVault;
+    const mockMasterKeyVault = { delete: jest.fn(async () => undefined) } as unknown as MasterKeyVault;
 
-    const createLifecycle = (): VaultLifecycle => new VaultLifecycle(mockKeyfile, mockAppConfig, mockLogger);
+    const createLifecycle = (): VaultLifecycle =>
+        new VaultLifecycle(mockKeyfile, mockAppConfig, mockLogger, mockBiometricVault, mockMasterKeyVault);
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -115,6 +118,37 @@ describe(VaultLifecycle, () => {
         it('deletes the database files and the keyfile leftovers', async () => {
             await createLifecycle().resetVaultFiles();
 
+            expect(SqlCipherConnection.deleteDatabaseFiles).toHaveBeenCalledWith('tiro-scribe.sqlite');
+            expect(mockKeyfile.delete).toHaveBeenCalledTimes(1);
+        });
+
+        it('purges the SecureStore entries the keyfile points at before deleting it', async () => {
+            mockKeyfile.exists = jest.fn().mockResolvedValue(true);
+            mockKeyfile.read = jest.fn().mockResolvedValue({
+                version: 1,
+                slots: {
+                    password: { salt: 'scribe_dbkey_password_thera-uuid-1', encrypted: 'x' },
+                    recovery: { salt: 'scribe_dbkey_recovery_thera-uuid-1', encrypted: 'x' },
+                    biometry: { alias: 'scribe_biometry_alias-1', encrypted: 'x' },
+                },
+            });
+
+            await createLifecycle().resetVaultFiles();
+
+            expect(mockBiometricVault.delete).toHaveBeenCalledWith('scribe_biometry_alias-1');
+            expect(mockMasterKeyVault.delete).toHaveBeenCalledWith('thera-uuid-1');
+            const purgeOrder = (mockBiometricVault.delete as jest.Mock).mock.invocationCallOrder[0] ?? -1;
+            const deleteOrder = (mockKeyfile.delete as jest.Mock).mock.invocationCallOrder[0] ?? -1;
+            expect(purgeOrder).toBeLessThan(deleteOrder);
+        });
+
+        it('still wipes everything when the keyfile is unreadable', async () => {
+            mockKeyfile.exists = jest.fn().mockResolvedValue(true);
+            mockKeyfile.read = jest.fn().mockRejectedValue(new Error('corrupt keyfile'));
+
+            await expect(createLifecycle().resetVaultFiles()).resolves.toBeUndefined();
+
+            expect(mockBiometricVault.delete).not.toHaveBeenCalled();
             expect(SqlCipherConnection.deleteDatabaseFiles).toHaveBeenCalledWith('tiro-scribe.sqlite');
             expect(mockKeyfile.delete).toHaveBeenCalledTimes(1);
         });

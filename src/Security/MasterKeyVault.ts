@@ -60,6 +60,17 @@ export class MasterKeyVault {
         await SecureStore.setItemAsync(MasterKeyVault.KEY_PREFIX + uuid, key);
     }
 
+    /** Removes the entry if present; an absent entry is not an error. */
+    public async delete(uuid: string): Promise<void> {
+        try {
+            await SecureStore.deleteItemAsync(MasterKeyVault.KEY_PREFIX + uuid);
+        } catch (error: unknown) {
+            this.logger.warn('[MasterKeyVault] delete failed', {
+                message: error instanceof Error ? error.message : String(error),
+            });
+        }
+    }
+
     private get logger(): AppLogger {
         return Container.get(AppLogger);
     }
