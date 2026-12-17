@@ -14,6 +14,7 @@ import { EncounterExportCard } from './EncounterExportCard';
 export const StepRunTab = observer(function StepRunTab(): React.JSX.Element {
     const stepRun = Container.get(StepRunState);
     const state = stepRun.state$.get();
+    const isPipelineHalted: boolean = state.isPipelineHalted;
 
     useEffect(() => {
         stepRun.load().catch(() => undefined);
@@ -43,14 +44,26 @@ export const StepRunTab = observer(function StepRunTab(): React.JSX.Element {
                     ))}
                 </GroupedList>
                 {state.encounters.length === 0 && <Text style={STYLES.detail}>No encounter on this device.</Text>}
-                {state.isPipelineHalted && (
+                <View style={STYLES.actionsRow}>
                     <PillButton
-                        label="Resume pipeline"
+                        label="Refresh"
                         kind={ButtonKind.Outline}
-                        onPress={() => stepRun.resumePipeline()}
+                        onPress={() => {
+                            stepRun.load().catch(() => undefined);
+                        }}
+                        isDisabled={state.isRunning}
                         isCompact
                     />
-                )}
+                    {isPipelineHalted ? (
+                        <PillButton
+                            label="Resume pipeline"
+                            kind={ButtonKind.Outline}
+                            onPress={() => stepRun.resumePipeline()}
+                            isDisabled={state.isRunning}
+                            isCompact
+                        />
+                    ) : null}
+                </View>
             </Panel>
             <Panel>
                 <Text style={TypeScale.HEADLINE}>Steps</Text>
@@ -66,7 +79,12 @@ export const StepRunTab = observer(function StepRunTab(): React.JSX.Element {
                                 onPress={() => {
                                     stepRun.runStep(row.stepKey).catch(() => undefined);
                                 }}
-                                isDisabled={state.isRunning || row.status === 'completed' || row.isRunning}
+                                isDisabled={
+                                    state.isRunning ||
+                                    state.selectedEncounterUuid === null ||
+                                    row.status === 'completed' ||
+                                    row.isRunning
+                                }
                                 isLoading={row.isRunning}
                                 isCompact
                             />
@@ -82,6 +100,11 @@ export const StepRunTab = observer(function StepRunTab(): React.JSX.Element {
 });
 
 const STYLES = StyleSheet.create({
+    actionsRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
     detail: {
         ...TypeScale.FOOTNOTE,
         color: PaperInk.TEXT_SOFT,
