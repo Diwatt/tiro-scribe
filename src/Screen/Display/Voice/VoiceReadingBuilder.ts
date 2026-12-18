@@ -36,38 +36,30 @@ export class VoiceReadingBuilder {
         VoiceAspect.Pitch,
         VoiceAspect.Pace,
         VoiceAspect.Pauses,
-        VoiceAspect.Volume,
-        VoiceAspect.Exchange,
+        VoiceAspect.VoiceQuality,
     ];
 
-    private static readonly ASPECTS: Readonly<Record<ProsodyMeasureKind, VoiceAspect>> = {
-        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: VoiceAspect.Volume,
+    /** Only the habit-monitored measures read through an aspect; context measures carry none. */
+    private static readonly ASPECTS: Readonly<Partial<Record<ProsodyMeasureKind, VoiceAspect>>> = {
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: VoiceAspect.VoiceQuality,
         [ProsodyMeasureKind.ArticulationRate]: VoiceAspect.Pace,
-        [ProsodyMeasureKind.VoicePeriodicity]: VoiceAspect.Volume,
-        [ProsodyMeasureKind.IntensityVariability]: VoiceAspect.Volume,
+        [ProsodyMeasureKind.VoicePeriodicity]: VoiceAspect.VoiceQuality,
         [ProsodyMeasureKind.LongPauses]: VoiceAspect.Pauses,
-        [ProsodyMeasureKind.MedianPauseDuration]: VoiceAspect.Pauses,
         [ProsodyMeasureKind.MedianPitch]: VoiceAspect.Pitch,
-        [ProsodyMeasureKind.PauseRatio]: VoiceAspect.Pauses,
-        [ProsodyMeasureKind.PitchRangeSemitones]: VoiceAspect.Pitch,
         [ProsodyMeasureKind.PitchVariability]: VoiceAspect.Pitch,
-        [ProsodyMeasureKind.RelativeIntensity]: VoiceAspect.Volume,
-        [ProsodyMeasureKind.ResponseDelay]: VoiceAspect.Exchange,
-        [ProsodyMeasureKind.TalkTime]: VoiceAspect.Exchange,
-        [ProsodyMeasureKind.TurnLength]: VoiceAspect.Exchange,
     };
 
     private static readonly MILLISECONDS_PER_MINUTE = 60_000;
 
-    public static getAspectOf(kind: ProsodyMeasureKind): VoiceAspect {
-        return VoiceReadingBuilder.ASPECTS[kind];
+    public static getAspectOf(kind: ProsodyMeasureKind): VoiceAspect | null {
+        return VoiceReadingBuilder.ASPECTS[kind] ?? null;
     }
 
     public build(report: EncounterProsodyComparison | null, isProcessing = false): VoiceReading {
         if (report === null || report.measures.length === 0) {
             return isProcessing ? new ProcessingVoiceReading() : new UnavailableVoiceReading();
         }
-        const values = this.getValuesOf(report.measures);
+        const values = this.getValuesOf(report.measures, report.talkTimePercent);
         const curves = new VoiceSessionCurves(report.pitch, report.articulation, report.intensity, report.durationMinutes);
         const issues = this.getIssuesOf(report);
         if (issues.length > 0) {
@@ -85,7 +77,11 @@ export class VoiceReadingBuilder {
             .map((measure) => this.buildChange(measure))
             .filter((change): change is VoiceChange => change !== null)
             .sort((left, right) => right.gapRatio - left.gapRatio);
-        const measuredAspects = new Set(report.measures.map((measure) => VoiceReadingBuilder.getAspectOf(measure.kind)));
+        const measuredAspects = new Set(
+            report.measures
+                .map((measure) => VoiceReadingBuilder.getAspectOf(measure.kind))
+                .filter((aspect): aspect is VoiceAspect => aspect !== null),
+        );
         const changedAspects = new Set(changes.map((change) => change.aspect));
         const usualAspects = VoiceReadingBuilder.ASPECT_ORDER.filter(
             (aspect) => measuredAspects.has(aspect) && !changedAspects.has(aspect),
@@ -112,7 +108,8 @@ export class VoiceReadingBuilder {
 
     private buildChange(measure: ProsodyMeasure): VoiceChange | null {
         const habit = measure.habit;
-        if (habit === null || !measure.isOutOfHabit()) {
+        const aspect = VoiceReadingBuilder.getAspectOf(measure.kind);
+        if (habit === null || aspect === null || !measure.isOutOfHabit()) {
             return null;
         }
         const direction = habit.getShiftDirectionOf(measure.value) ?? ShiftDirection.Up;
@@ -121,7 +118,7 @@ export class VoiceReadingBuilder {
 
         return new VoiceChange(
             measure.kind,
-            VoiceReadingBuilder.getAspectOf(measure.kind),
+            aspect,
             direction,
             measure.value,
             habit.median,
@@ -158,12 +155,22 @@ export class VoiceReadingBuilder {
         return issues;
     }
 
-    /** Every measure as measured today, grouped by aspect in reading order. */
-    private getValuesOf(measures: readonly ProsodyMeasure[]): VoiceMeasureValue[] {
-        const values = measures.map(
-            (measure) => new VoiceMeasureValue(measure.kind, VoiceReadingBuilder.getAspectOf(measure.kind), measure.value),
-        );
-        const rank = (value: VoiceMeasureValue): number => VoiceReadingBuilder.ASPECT_ORDER.indexOf(value.aspect);
+    /** The monitored measures grouped by aspect in reading order, then the talk-time context last. */
+    private getValuesOf(measures: readonly ProsodyMeasure[], talkTimePercent: number | null): VoiceMeasureValue[] {
+        const values: VoiceMeasureValue[] = [];
+        for (const measure of measures) {
+            const aspect = VoiceReadingBuilder.getAspectOf(measure.kind);
+            if (aspect !== null) {
+                values.push(new VoiceMeasureValue(measure.kind, aspect, measure.value));
+            } else if (measure.kind === ProsodyMeasureKind.TalkTime) {
+                values.push(new VoiceMeasureValue(measure.kind, null, measure.value));
+            }
+        }
+        if (talkTimePercent !== null && !values.some((value) => value.kind === ProsodyMeasureKind.TalkTime)) {
+            values.push(new VoiceMeasureValue(ProsodyMeasureKind.TalkTime, null, talkTimePercent));
+        }
+        const rank = (value: VoiceMeasureValue): number =>
+            value.aspect === null ? VoiceReadingBuilder.ASPECT_ORDER.length : VoiceReadingBuilder.ASPECT_ORDER.indexOf(value.aspect);
 
         return values.sort((left, right) => rank(left) - rank(right));
     }
