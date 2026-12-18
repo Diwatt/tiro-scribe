@@ -5,21 +5,22 @@ import { ShiftDirection } from './ShiftDirection';
 /**
  * HabitRange - the patient's usual band: median +/- margin multiplier times a
  * robust spread (1.4826 * MAD, or IQR / 1.349). The multiplier is wide on short
- * histories and tightens to 3.5 at 8-10 encounters; identical histories arm no band.
+ * histories and tightens to 3.7 at 9-10 encounters (heavy-tail calibration, Lot 2);
+ * identical histories arm no band unless a minimum spread floor is given.
  */
 export class HabitRange {
     /** 1.4826 turns the median absolute deviation into a standard-deviation unit. */
     public static readonly MAD_TO_SIGMA_FACTOR = 1.4826;
     /** 1.349 is the same standard-deviation conversion for the interquartile range. */
     public static readonly IQR_TO_SIGMA_FACTOR = 1.349;
-    /** Never loosens with history: 6.1 at five encounters, plateauing at 3.5 from eight. */
+    /** Never loosens with history: 6.7 at five encounters, plateauing at 3.7 from nine. */
     public static readonly MARGIN_MULTIPLIER_BY_SAMPLE_COUNT: Readonly<Record<number, number>> = {
-        5: 6.1,
-        6: 4.2,
-        7: 4.1,
-        8: 3.5,
-        9: 3.5,
-        10: 3.5,
+        5: 6.7,
+        6: 5.0,
+        7: 4.7,
+        8: 4.0,
+        9: 3.9,
+        10: 3.7,
     };
 
     public constructor(
@@ -29,13 +30,14 @@ export class HabitRange {
         public readonly typicalSpread: number,
     ) {}
 
-    public static of(values: readonly number[]): HabitRange | null {
+    /** Band of the values, or null below five samples or without any spread and no floor. */
+    public static of(values: readonly number[], minimumSpread = 0): HabitRange | null {
         if (values.length < HabitStatus.REQUIRED_ENCOUNTERS) {
             return null;
         }
         const median = Statistics.getMedianOf(values);
-        const typicalSpread = HabitRange.getTypicalSpreadOf(values);
-        if (typicalSpread === null) {
+        const typicalSpread = Math.max(HabitRange.getTypicalSpreadOf(values) ?? 0, minimumSpread);
+        if (typicalSpread <= 0) {
             return null;
         }
         const marginMultiplier = HabitRange.getMarginMultiplierOf(values.length);

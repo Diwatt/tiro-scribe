@@ -278,8 +278,8 @@ describe('EncounterProsodyComparator', () => {
         expect(voice.status.hasHabit()).toBe(true);
         expect(pitch.habit?.median).toBe(110);
         expect(pitch.habit?.typicalSpread).toBeCloseTo(1.4826 * 5, 6);
-        expect(pitch.habit?.low).toBeCloseTo(110 - 6.1 * 1.4826 * 5, 6);
-        expect(pitch.habit?.high).toBeCloseTo(110 + 6.1 * 1.4826 * 5, 6);
+        expect(pitch.habit?.low).toBeCloseTo(110 - 6.7 * 1.4826 * 5, 6);
+        expect(pitch.habit?.high).toBeCloseTo(110 + 6.7 * 1.4826 * 5, 6);
         expect(pitch.recent).toEqual(new Array(5).fill(RecentMark.InRange));
         expect(pitch.isOutOfHabit()).toBe(true);
         expect(pitch.trend).toBeNull();
@@ -288,7 +288,7 @@ describe('EncounterProsodyComparator', () => {
 
     it('builds the robust habit from the ten anterior encounters and raises the joint shift', async () => {
         const current = encounterOf('current', 20);
-        const pitchValues = [100, 110, 120, 130, 140, 150, 160, 170, 180, 280];
+        const pitchValues = [100, 110, 120, 130, 140, 150, 160, 170, 180, 290];
         const paceValues = [80, 85, 90, 95, 100, 105, 110, 115, 120, 260];
         const encounters = [current];
         const readings = new Map<string, EncounterProsodyMeasurement>([
@@ -324,8 +324,8 @@ describe('EncounterProsodyComparator', () => {
         expect(pitch.value).toBe(300);
         expect(pitch.habit?.median).toBe(145);
         expect(pitch.habit?.typicalSpread).toBeCloseTo(1.4826 * 25, 6);
-        expect(pitch.habit?.low).toBeCloseTo(145 - 3.5 * 1.4826 * 25, 6);
-        expect(pitch.habit?.high).toBeCloseTo(145 + 3.5 * 1.4826 * 25, 6);
+        expect(pitch.habit?.low).toBeCloseTo(145 - 3.7 * 1.4826 * 25, 6);
+        expect(pitch.habit?.high).toBeCloseTo(145 + 3.7 * 1.4826 * 25, 6);
         expect(pitch.recent).toEqual([
             RecentMark.InRange,
             RecentMark.InRange,
@@ -337,16 +337,16 @@ describe('EncounterProsodyComparator', () => {
         expect(pitch.trend?.nbEncounters).toBe(2);
         expect(pitch.trend?.isPersistent()).toBe(true);
         expect(pitch.isOutOfHabit()).toBe(true);
-        expect(pitch.getExcess()).toBeCloseTo(300 - (145 + 3.5 * 1.4826 * 25), 6);
+        expect(pitch.getExcess()).toBeCloseTo(300 - (145 + 3.7 * 1.4826 * 25), 6);
         expect(pitch.getRobustZScore()).toBeCloseTo((300 - 145) / (1.4826 * 25), 6);
-        expect(pace.habit?.high).toBeCloseTo(102.5 + 3.5 * 1.4826 * 12.5, 6);
+        expect(pace.habit?.high).toBeCloseTo(102.5 + 3.7 * 1.4826 * 12.5, 6);
         expect(pace.trend?.kind).toBe(MeasureTrendKind.Above);
         expect(pace.trend?.nbEncounters).toBe(2);
         expect(voice.talkTimePercent).toBe(50);
         expect(voice.pitch.hasBand()).toBe(true);
         expect(voice.pitch.bandLows).toHaveLength(2);
-        expect(voice.pitch.bandLows[0]).toBeCloseTo(145 - 3.5 * 1.4826 * 25, 6);
-        expect(voice.pitch.bandHighs[0]).toBeCloseTo(145 + 3.5 * 1.4826 * 25, 6);
+        expect(voice.pitch.bandLows[0]).toBeCloseTo(145 - 3.7 * 1.4826 * 25, 6);
+        expect(voice.pitch.bandHighs[0]).toBeCloseTo(145 + 3.7 * 1.4826 * 25, 6);
     });
 
     it('ignores a non-comparable encounter when counting the habit', async () => {
@@ -504,14 +504,14 @@ describe('EncounterProsodyComparator', () => {
 
     it('triggers the joint shift across distinct groups even in opposite directions', async () => {
         const current = encounterOf('current', 20);
-        const pitchVariabilityValues = [10, 11, 12, 13, 14, 15, 16, 17, 18, 0];
+        const pitchVariabilityValues = [20, 21, 22, 23, 24, 25, 26, 27, 28, 5];
         const longPauseValues = [10, 11, 12, 13, 14, 15, 16, 17, 18, 30];
         const encounters = [current];
         const readings = new Map<string, EncounterProsodyMeasurement>([
             [
                 'current',
                 readingOf({
-                    [ProsodyMeasureKind.PitchVariability]: 0,
+                    [ProsodyMeasureKind.PitchVariability]: 5,
                     [ProsodyMeasureKind.LongPauses]: 35,
                 }),
             ],
@@ -532,6 +532,47 @@ describe('EncounterProsodyComparator', () => {
 
         expect(pitchVariability.trend?.kind).toBe(MeasureTrendKind.Below);
         expect(longPauses.trend?.kind).toBe(MeasureTrendKind.Above);
+    });
+
+    it('arms a long-pauses band on an identical zero history through the minimum spread floor', async () => {
+        const current = encounterOf('current', 20);
+        const encounters = [current];
+        const readings = new Map<string, EncounterProsodyMeasurement>([
+            ['current', readingOf({ [ProsodyMeasureKind.LongPauses]: 0.3 })],
+        ]);
+        addHistory(
+            encounters,
+            readings,
+            Array.from({ length: 6 }, () => ({ [ProsodyMeasureKind.LongPauses]: 0 })),
+        );
+        const { comparator } = makeAnalysis(encounters, readings);
+
+        const voice = await comparator.compare(current);
+        const longPauses = measureOf(voice, ProsodyMeasureKind.LongPauses);
+
+        expect(longPauses.habit).not.toBeNull();
+        expect(longPauses.habit?.typicalSpread).toBe(0.1);
+        expect(longPauses.isOutOfHabit()).toBe(false);
+    });
+
+    it('flags a long-pauses value beyond the floored band', async () => {
+        const current = encounterOf('current', 20);
+        const encounters = [current];
+        const readings = new Map<string, EncounterProsodyMeasurement>([
+            ['current', readingOf({ [ProsodyMeasureKind.LongPauses]: 1 })],
+        ]);
+        addHistory(
+            encounters,
+            readings,
+            Array.from({ length: 6 }, () => ({ [ProsodyMeasureKind.LongPauses]: 0 })),
+        );
+        const { comparator } = makeAnalysis(encounters, readings);
+
+        const voice = await comparator.compare(current);
+        const longPauses = measureOf(voice, ProsodyMeasureKind.LongPauses);
+
+        expect(longPauses.habit).not.toBeNull();
+        expect(longPauses.isOutOfHabit()).toBe(true);
     });
 
     it('never asks the history loader for any reading of the current encounter twice', async () => {

@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
 import { ProsodyMeasure } from '../Measure/Value/ProsodyMeasure';
-import type { ProsodyMeasureKind } from '../Measure/Value/ProsodyMeasureKind';
+import { ProsodyMeasureKind } from '../Measure/Value/ProsodyMeasureKind';
 import type { EncounterProsodyMeasurement } from '../Reading/Value/EncounterProsodyMeasurement';
 import { HabitRange } from './Value/HabitRange';
 import { HabitStatus } from './Value/HabitStatus';
@@ -14,6 +14,9 @@ import { ShiftDirection } from './Value/ShiftDirection';
  * recent marks and the same-side persistence trend.
  */
 export class MeasureHabitComparator {
+    /** Smallest nonzero long-pause rate step: one long pause per ten spoken minutes. */
+    public static readonly LONG_PAUSES_MINIMUM_SPREAD_PER_MINUTE = 0.1;
+
     public compare(
         kind: ProsodyMeasureKind,
         value: number,
@@ -82,7 +85,7 @@ export class MeasureHabitComparator {
         return new MeasureTrend(trendKind, streak);
     }
 
-    /** Null when fewer than five values or an identical history (no usable spread). */
+    /** Null when fewer than five values or an identical history (no usable spread, no floor for the kind). */
     private getHabitOf(kind: ProsodyMeasureKind, previous: readonly EncounterProsodyMeasurement[]): HabitRange | null {
         const values = previous
             .map((reading) => reading.getValueOf(kind))
@@ -90,8 +93,10 @@ export class MeasureHabitComparator {
         if (values.length === 0) {
             return null;
         }
+        const minimumSpread =
+            kind === ProsodyMeasureKind.LongPauses ? MeasureHabitComparator.LONG_PAUSES_MINIMUM_SPREAD_PER_MINUTE : 0;
 
-        return HabitRange.of(values);
+        return HabitRange.of(values, minimumSpread);
     }
 }
 
