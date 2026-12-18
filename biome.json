@@ -1,253 +1,247 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.6.5/schema.json",
-	"vcs": {
-		"enabled": true,
-		"clientKind": "git",
-		"useIgnoreFile": true
-	},
-	"files": {
-		"ignoreUnknown": true,
-		"includes": [
-			"**/src/**",
-			"**/app/**",
-			"**/modules/**",
-			"**/tests/**",
-			"!!src/Api/generated",
+    "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+    "vcs": {
+        "enabled": true,
+        "clientKind": "git",
+        "useIgnoreFile": true
+    },
+    "files": {
+        "ignoreUnknown": true,
+        "includes": [
+            "**/src/**",
+            "**/app/**",
+            "**/modules/**",
+            "**/tests/**",
+            "!!src/Api/generated",
 
-			"!!tests",
-			"!**/__tests__",
-			"!**/*.test.ts",
-			"!**/*.test.tsx",
-			"!**/*.spec.ts",
-			"!**/*.spec.tsx"
-		]
-	},
-	"assist": {
-		"enabled": true,
-		"actions": {
-			"source": {
-				"organizeImports": "on"
-			}
-		}
-	},
-	"formatter": {
-		"enabled": true,
-		"formatWithErrors": false,
-		"indentStyle": "space",
-		"indentWidth": 4,
-		"lineWidth": 120,
-		"lineEnding": "lf"
-	},
-	"javascript": {
-		"formatter": {
-			"quoteStyle": "single",
-			"jsxQuoteStyle": "double",
-			"semicolons": "always",
-			"arrowParentheses": "always",
-			"bracketSpacing": true,
-			"trailingCommas": "all"
-		}
-	},
-	"linter": {
-		"enabled": true,
-		"domains": {
-			"react": "all",
-			"project": "recommended"
-		},
-		"rules": {
-			"preset": "recommended",
-			"style": {
-				"noDefaultExport": "error",
-				"useBlockStatements": "error",
-				"noUselessElse": "error",
-				"useConsistentArrayType": {
-					"level": "warn",
-					"options": { "syntax": "shorthand" }
-				},
-				"useNamingConvention": {
-					"level": "error",
-					"options": {
-						"strictCase": false,
-						"requireAscii": true,
-						"conventions": [
-							{
-								"selector": {
-									"kind": "const",
-									"scope": "global"
-								},
-								"formats": ["CONSTANT_CASE", "PascalCase"]
-							},
-							{
-								"selector": { "kind": "typeLike" },
-								"formats": ["PascalCase"]
-							},
-							{
-								"selector": { "kind": "enumMember" },
-								"formats": ["PascalCase"]
-							},
-							{
-								"selector": { "kind": "typeParameter" },
-								"formats": ["PascalCase"],
-								"match": "T[A-Z][a-zA-Z0-9]*"
-							},
-							{
-								"selector": { "kind": "function" },
-								"formats": ["camelCase", "PascalCase"]
-							},
-							{
-								"selector": { "kind": "classMember" },
-								"formats": ["camelCase", "CONSTANT_CASE"],
-								"match": "_?(.+?)\\$?"
-							},
-							{
-								"selector": { "kind": "variable" },
-								"formats": ["camelCase", "PascalCase"]
-							},
-							{
-								"selector": { "kind": "objectLiteralProperty" },
-								"match": "(.*)",
-								"formats": ["camelCase", "snake_case"]
-							}
-						]
-					}
-				},
-				"noNonNullAssertion": "warn",
-				"useSelfClosingElements": "error",
-				"useFilenamingConvention": {
-					"level": "error",
-					"options": { "filenameCases": ["PascalCase", "camelCase"] }
-				},
-				"useImportType": "error",
-				"useExportType": "error",
-				"useForOf": "error",
-				"useShorthandFunctionType": "error",
-				"useTemplate": "error",
-				"noInferrableTypes": "error",
-				"noNamespace": "error",
-				"useConsistentMemberAccessibility": {
-					"level": "error",
-					"options": {
-						"accessibility": "explicit"
-					}
-				},
-				"noCommonJs": "error"
-			},
-			"complexity": {
-				"noExcessiveCognitiveComplexity": {
-					"level": "warn",
-					"options": { "maxAllowedComplexity": 15 }
-				},
-				"noStaticOnlyClass": "off",
-				"useArrowFunction": "off",
-				"noBannedTypes": "warn",
-				"noForEach": "warn",
-				"noUselessStringConcat": "error",
-				"noUselessUndefinedInitialization": "error",
-				"noVoid": "off",
-				"useLiteralKeys": "error",
-				"useOptionalChain": "error"
-			},
-			"suspicious": {
-				"noExplicitAny": "error",
-				"noConsole": "error",
-				"noArrayIndexKey": "warn",
-				"noEmptyBlockStatements": "warn",
-				"noShadowRestrictedNames": "warn",
-				"useIterableCallbackReturn": "warn",
-				"noDoubleEquals": "error",
-				"noConfusingVoidType": "error",
-				"noLeakedRender": "error",
-				"noUnknownAttribute": "warn"
-			},
-			"correctness": {
-				"noUnusedVariables": "error",
-				"noUnusedImports": "error",
-				"noUnusedPrivateClassMembers": "error",
-				"noEmptyPattern": "warn",
-				"useExhaustiveDependencies": "error",
-				"useHookAtTopLevel": "error",
-				"noInvalidUseBeforeDeclaration": "error",
-				"noReactPropAssignments": "error"
-			},
-			"performance": {
-				"noAccumulatingSpread": "warn",
-				"noJsxPropsBind": "off"
-			},
-			"nursery": {
-				"noFloatingPromises": "warn",
-				"noMeaninglessVoidOperator": "error"
-			}
-		}
-	},
-	"overrides": [
-		{
-			"includes": [
-				"**/*.config.js",
-				"**/*.config.ts",
-				"app/**",
-				"stories/**",
-				"src/Localization/**"
-			],
-			"linter": {
-				"rules": {
-					"style": {
-						"noDefaultExport": "off",
-						"useComponentExportOnlyModules": "off",
-						"useFilenamingConvention": "off",
-						"useNamingConvention": "off"
-					}
-				}
-			}
-		},
-		{
-			"includes": [".rnstorybook/**"],
-			"linter": {
-				"rules": {
-					"style": { "noDefaultExport": "off" },
-					"suspicious": { "noRedeclare": "off" }
-				}
-			}
-		},
-		{
-			"includes": ["src/DevConsole/**"],
-			"linter": {
-				"rules": {
-					"style": { "useComponentExportOnlyModules": "off" }
-				}
-			}
-		},
-		{
-			"includes": ["modules/secure-recorder/**"],
-			"linter": {
-				"rules": {
-					"complexity": { "noExcessiveCognitiveComplexity": "error" },
-					"correctness": { "noVoidTypeReturn": "error" },
-					"style": {
-						"noDefaultExport": "off",
-						"noNonNullAssertion": "error",
-						"useNamingConvention": "error"
-					},
-					"suspicious": {
-						"noExplicitAny": "error",
-						"noEmptyBlockStatements": "error",
-						"useIterableCallbackReturn": "error"
-					}
-				}
-			}
-		},
-		{
-			"includes": ["metro.config.js"],
-			"linter": {
-				"rules": {
-					"style": { "noCommonJs": "off" }
-				}
-			}
-		},
-		{
-			"includes": ["modules/secure-recorder/jest.setup.js"],
-			"linter": {
-				"enabled": false
-			}
-		}
-	]
+            "!!tests",
+            "!**/__tests__",
+            "!**/*.test.ts",
+            "!**/*.test.tsx",
+            "!**/*.spec.ts",
+            "!**/*.spec.tsx"
+        ]
+    },
+    "assist": {
+        "enabled": true,
+        "actions": {
+            "source": {
+                "organizeImports": "on"
+            }
+        }
+    },
+    "formatter": {
+        "enabled": true,
+        "formatWithErrors": false,
+        "indentStyle": "space",
+        "indentWidth": 4,
+        "lineWidth": 120,
+        "lineEnding": "lf"
+    },
+    "javascript": {
+        "formatter": {
+            "quoteStyle": "single",
+            "jsxQuoteStyle": "double",
+            "semicolons": "always",
+            "arrowParentheses": "always",
+            "bracketSpacing": true,
+            "trailingCommas": "all"
+        }
+    },
+    "linter": {
+        "enabled": true,
+        "domains": {
+            "react": "all",
+            "project": "recommended"
+        },
+        "rules": {
+            "preset": "recommended",
+            "style": {
+                "noDefaultExport": "error",
+                "useBlockStatements": "error",
+                "noUselessElse": "error",
+                "useConsistentArrayType": {
+                    "level": "warn",
+                    "options": { "syntax": "shorthand" }
+                },
+                "useNamingConvention": {
+                    "level": "error",
+                    "options": {
+                        "strictCase": false,
+                        "requireAscii": true,
+                        "conventions": [
+                            {
+                                "selector": {
+                                    "kind": "const",
+                                    "scope": "global"
+                                },
+                                "formats": ["CONSTANT_CASE", "PascalCase"]
+                            },
+                            {
+                                "selector": { "kind": "typeLike" },
+                                "formats": ["PascalCase"]
+                            },
+                            {
+                                "selector": { "kind": "enumMember" },
+                                "formats": ["PascalCase"]
+                            },
+                            {
+                                "selector": { "kind": "typeParameter" },
+                                "formats": ["PascalCase"],
+                                "match": "T[A-Z][a-zA-Z0-9]*"
+                            },
+                            {
+                                "selector": { "kind": "function" },
+                                "formats": ["camelCase", "PascalCase"]
+                            },
+                            {
+                                "selector": { "kind": "classMember" },
+                                "formats": ["camelCase", "CONSTANT_CASE"],
+                                "match": "_?(.+?)\\$?"
+                            },
+                            {
+                                "selector": { "kind": "variable" },
+                                "formats": ["camelCase", "PascalCase"]
+                            },
+                            {
+                                "selector": { "kind": "objectLiteralProperty" },
+                                "match": "(.*)",
+                                "formats": ["camelCase", "snake_case"]
+                            }
+                        ]
+                    }
+                },
+                "noNonNullAssertion": "warn",
+                "useSelfClosingElements": "error",
+                "useFilenamingConvention": {
+                    "level": "error",
+                    "options": { "filenameCases": ["PascalCase", "camelCase"] }
+                },
+                "useImportType": "error",
+                "useExportType": "error",
+                "useForOf": "error",
+                "useShorthandFunctionType": "error",
+                "useTemplate": "error",
+                "noInferrableTypes": "error",
+                "noNamespace": "error",
+                "useConsistentMemberAccessibility": {
+                    "level": "error",
+                    "options": {
+                        "accessibility": "explicit"
+                    }
+                },
+                "noCommonJs": "error"
+            },
+            "complexity": {
+                "noExcessiveCognitiveComplexity": {
+                    "level": "warn",
+                    "options": { "maxAllowedComplexity": 15 }
+                },
+                "noStaticOnlyClass": "off",
+                "useArrowFunction": "off",
+                "noBannedTypes": "warn",
+                "noForEach": "warn",
+                "noUselessStringConcat": "error",
+                "noUselessUndefinedInitialization": "error",
+                "noVoid": "off",
+                "useLiteralKeys": "error",
+                "useOptionalChain": "error"
+            },
+            "suspicious": {
+                "noExplicitAny": "error",
+                "noConsole": "error",
+                "noArrayIndexKey": "warn",
+                "noEmptyBlockStatements": "warn",
+                "noShadowRestrictedNames": "warn",
+                "useIterableCallbackReturn": "warn",
+                "noDoubleEquals": "error",
+                "noConfusingVoidType": "error",
+                "noLeakedRender": "error",
+                "noUnknownAttribute": "warn"
+            },
+            "correctness": {
+                "noUnusedVariables": "error",
+                "noUnusedImports": "error",
+                "noUnusedPrivateClassMembers": "error",
+                "noEmptyPattern": "warn",
+                "useExhaustiveDependencies": "error",
+                "useHookAtTopLevel": "error",
+                "noInvalidUseBeforeDeclaration": "error",
+                "noReactPropAssignments": "error"
+            },
+            "performance": {
+                "noAccumulatingSpread": "warn",
+                "noJsxPropsBind": "off"
+            },
+            "nursery": {
+                "noFloatingPromises": "warn",
+                "noMeaninglessVoidOperator": "error"
+            }
+        }
+    },
+    "overrides": [
+        {
+            "includes": ["**/*.config.js", "**/*.config.ts", "app/**", "stories/**", "src/Localization/**"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noDefaultExport": "off",
+                        "useComponentExportOnlyModules": "off",
+                        "useFilenamingConvention": "off",
+                        "useNamingConvention": "off"
+                    }
+                }
+            }
+        },
+        {
+            "includes": [".rnstorybook/**"],
+            "linter": {
+                "rules": {
+                    "style": { "noDefaultExport": "off" },
+                    "suspicious": { "noRedeclare": "off" }
+                }
+            }
+        },
+        {
+            "includes": ["src/DevConsole/**"],
+            "linter": {
+                "rules": {
+                    "style": { "useComponentExportOnlyModules": "off" }
+                }
+            }
+        },
+        {
+            "includes": ["modules/secure-recorder/**"],
+            "linter": {
+                "rules": {
+                    "complexity": { "noExcessiveCognitiveComplexity": "error" },
+                    "correctness": { "noVoidTypeReturn": "error" },
+                    "style": {
+                        "noDefaultExport": "off",
+                        "noNonNullAssertion": "error",
+                        "useNamingConvention": "error"
+                    },
+                    "suspicious": {
+                        "noExplicitAny": "error",
+                        "noEmptyBlockStatements": "error",
+                        "useIterableCallbackReturn": "error"
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["metro.config.js"],
+            "linter": {
+                "rules": {
+                    "style": { "noCommonJs": "off" }
+                }
+            }
+        },
+        {
+            "includes": ["modules/secure-recorder/jest.setup.js"],
+            "linter": {
+                "enabled": false
+            }
+        }
+    ]
 }
