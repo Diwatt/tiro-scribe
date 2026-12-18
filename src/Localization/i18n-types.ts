@@ -1033,6 +1033,8 @@ type RootTranslation = {
         issueNotEnoughSpeech: string;
         /** Too much background noise */
         issueNoisyRoom: string;
+        /** Background noise could not be measured: not enough silence in the encounter */
+        issueUnmeasurableNoiseFloor: string;
         /** A different device than usual */
         issueOtherDevice: string;
         /** Voice */
@@ -2141,6 +2143,8 @@ export type TranslationFunctions = {
         issueNotEnoughSpeech: () => LocalizedString;
         /** Too much background noise */
         issueNoisyRoom: () => LocalizedString;
+        /** Background noise could not be measured: not enough silence in the encounter */
+        issueUnmeasurableNoiseFloor: () => LocalizedString;
         /** A different device than usual */
         issueOtherDevice: () => LocalizedString;
         /** Voice */

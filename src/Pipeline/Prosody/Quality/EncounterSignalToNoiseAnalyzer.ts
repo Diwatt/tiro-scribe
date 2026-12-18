@@ -19,9 +19,9 @@ enum EncounterFrameRole {
 
 /**
  * EncounterSignalToNoiseAnalyzer - streams the recording in 20 s chunks,
- * classifies every 25 ms RMS frame against the encounter voice activity trace
- * and reads median speech level minus p20 silence floor. Digital silence stays
- * out; without voiced speech or 50 valid silence frames it reads null.
+ * classifies every 25 ms RMS frame against the voice activity trace and reads
+ * median speech minus the p10 silence floor, breaths kept out by the low
+ * percentile. No voiced speech or under 50 valid silence frames reads null.
  */
 export class EncounterSignalToNoiseAnalyzer {
     public static readonly CHUNK_MS = 20_000;
@@ -30,6 +30,7 @@ export class EncounterSignalToNoiseAnalyzer {
     public static readonly SPEECH_MARGIN_MS = 200;
     public static readonly DIGITAL_SILENCE_DBFS = -119;
     public static readonly MIN_SILENCE_FRAMES = 50;
+    public static readonly SILENCE_FLOOR_PERCENTILE = 10;
 
     public constructor(private readonly signalLevelMeasurer: SignalLevelMeasurer) {}
 
@@ -57,7 +58,10 @@ export class EncounterSignalToNoiseAnalyzer {
 
         return new EncounterSignalToNoiseReading(
             Statistics.getMedianOf(measurement.speechLevelsDbfs),
-            Statistics.getPercentileOf(measurement.noiseLevelsDbfs, 20),
+            Statistics.getPercentileOf(
+                measurement.noiseLevelsDbfs,
+                EncounterSignalToNoiseAnalyzer.SILENCE_FLOOR_PERCENTILE,
+            ),
         );
     }
 

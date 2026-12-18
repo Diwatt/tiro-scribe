@@ -25,7 +25,7 @@ const EncounterAcousticQualitySchema = defineEntity({
             .onCreate(() => uuidv4()),
         createdAt: p.type(DayjsType).onCreate(() => dayjs.utc()),
         encounterId: p.oneToOne(Encounter).mapToPk().deleteRule('cascade'),
-        /** Median speech frame level minus the p20 silence floor, in dB. */
+        /** Median speech frame level minus the p10 silence floor, in dB. */
         signalToNoiseDb: p.type('double').$type<number>().nullable(),
         speechLevelDbfs: p.type('double').$type<number>().nullable(),
         noiseFloorDbfs: p.type('double').$type<number>().nullable(),
