@@ -1,4 +1,5 @@
 import type { VoiceComparabilityIssue } from './VoiceComparabilityIssue';
+import type { VoiceRegistryDistribution } from '@/Pipeline';
 import type { VoiceMeasureValue } from './VoiceMeasureValue';
 import type { VoiceSessionCurves } from './VoiceSessionCurves';
 import { VoiceReadingVerdict } from './VoiceReadingVerdict';
@@ -11,5 +12,6 @@ export class NotComparableVoiceReading {
         public readonly issues: readonly VoiceComparabilityIssue[],
         public readonly measures: readonly VoiceMeasureValue[],
         public readonly curves: VoiceSessionCurves,
+        public readonly voiceRegistries: VoiceRegistryDistribution | null = null,
     ) {}
 }

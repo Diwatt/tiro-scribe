@@ -65,6 +65,12 @@ describe('Statistics', () => {
         expect(Statistics.getWeightedAverageOf([], [])).toBe(0);
     });
 
+    it('reads the middle value counted by weight in the weighted median', () => {
+        expect(Statistics.getWeightedMedianOf([20, 5], [10, 1_000])).toBe(5);
+        expect(Statistics.getWeightedMedianOf([10, 20, 30], [1, 1, 1])).toBe(20);
+        expect(Statistics.getWeightedMedianOf([10, 20], [0, 0])).toBe(15);
+    });
+
     it('answers zero for an empty sample instead of a NaN', () => {
         expect(Statistics.getSumOf([])).toBe(0);
         expect(Statistics.getAverageOf([])).toBe(0);

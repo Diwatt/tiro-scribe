@@ -27,6 +27,17 @@ export class ProsodyMeasurePolicy {
     public static readonly DEFAULT_MIN_ARTICULATION_SCALE_MAX = 8;
     public static readonly DEFAULT_ARTICULATION_PADDING = 1;
     public static readonly DEFAULT_TRACK_PADDING = 10;
+    /** A turn under this phonation time carries no readable register. */
+    public static readonly DEFAULT_MIN_REGISTRY_PHONATION_MS = 500;
+    /** Pause share at or above which a turn reads fragmented. */
+    public static readonly DEFAULT_FRAGMENTED_PAUSE_RATIO = 0.35;
+    public static readonly DEFAULT_ACTIVATED_MIN_ARTICULATION_RATE = 5.5;
+    public static readonly DEFAULT_ACTIVATED_MIN_PITCH_VARIABILITY_ST = 3.0;
+    public static readonly DEFAULT_SLOW_MAX_ARTICULATION_RATE = 3.0;
+    public static readonly DEFAULT_SLOW_MAX_PITCH_VARIABILITY_ST = 1.5;
+    public static readonly DEFAULT_SLOW_MIN_PAUSE_RATIO = 0.2;
+    /** Provisional badge threshold: below this weighted-median periodicity the voice reads breathy or tired. */
+    public static readonly DEFAULT_LOW_VOICE_REGULARITY_DB = 8.0;
 
     public constructor(
         public readonly longPauseMs: number,
@@ -44,6 +55,14 @@ export class ProsodyMeasurePolicy {
         public readonly minArticulationScaleMax: number,
         public readonly articulationPadding: number,
         public readonly trackPadding: number,
+        public readonly minRegistryPhonationMs: number,
+        public readonly fragmentedPauseRatio: number,
+        public readonly activatedMinArticulationRate: number,
+        public readonly activatedMinPitchVariabilitySt: number,
+        public readonly slowMaxArticulationRate: number,
+        public readonly slowMaxPitchVariabilitySt: number,
+        public readonly slowMinPauseRatio: number,
+        public readonly lowVoiceRegularityDb: number,
     ) {
         if (longPauseMs <= 0 || longPauseMs >= maxPauseMs) {
             throw new PipelineException(
@@ -73,6 +92,21 @@ export class ProsodyMeasurePolicy {
         if (pitchBinMs <= 0 || articulationBinMs <= 0) {
             throw new PipelineException(
                 `ProsodyMeasurePolicy requires positive bin sizes, got ${pitchBinMs} / ${articulationBinMs}`,
+            );
+        }
+        if (minRegistryPhonationMs <= 0) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a positive registry phonation floor, got ${minRegistryPhonationMs}`,
+            );
+        }
+        if (
+            fragmentedPauseRatio < 0 ||
+            fragmentedPauseRatio > 1 ||
+            slowMinPauseRatio < 0 ||
+            slowMinPauseRatio > 1
+        ) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires pause ratios within [0, 1], got ${fragmentedPauseRatio} / ${slowMinPauseRatio}`,
             );
         }
     }
@@ -116,6 +150,14 @@ export class ProsodyMeasurePolicy {
             ProsodyMeasurePolicy.DEFAULT_MIN_ARTICULATION_SCALE_MAX,
             ProsodyMeasurePolicy.DEFAULT_ARTICULATION_PADDING,
             ProsodyMeasurePolicy.DEFAULT_TRACK_PADDING,
+            ProsodyMeasurePolicy.DEFAULT_MIN_REGISTRY_PHONATION_MS,
+            ProsodyMeasurePolicy.DEFAULT_FRAGMENTED_PAUSE_RATIO,
+            ProsodyMeasurePolicy.DEFAULT_ACTIVATED_MIN_ARTICULATION_RATE,
+            ProsodyMeasurePolicy.DEFAULT_ACTIVATED_MIN_PITCH_VARIABILITY_ST,
+            ProsodyMeasurePolicy.DEFAULT_SLOW_MAX_ARTICULATION_RATE,
+            ProsodyMeasurePolicy.DEFAULT_SLOW_MAX_PITCH_VARIABILITY_ST,
+            ProsodyMeasurePolicy.DEFAULT_SLOW_MIN_PAUSE_RATIO,
+            ProsodyMeasurePolicy.DEFAULT_LOW_VOICE_REGULARITY_DB,
         );
     }
 }

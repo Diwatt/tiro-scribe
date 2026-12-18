@@ -2,6 +2,7 @@ import type { ProsodyMeasureKind } from '../../Measure/Value/ProsodyMeasureKind'
 import type { ProsodyTrack } from '../../Measure/Value/ProsodyTrack';
 import type { RejectedMeasure } from '../../Measure/Value/RejectedMeasure';
 import type { ResponseDelaySummary } from '../../Measure/Value/ResponseDelaySummary';
+import type { VoiceRegistryDistribution } from './VoiceRegistryDistribution';
 
 /**
  * EncounterProsodyMeasurement - the acoustic measurement of one encounter,
@@ -28,6 +29,8 @@ export class EncounterProsodyMeasurement {
         public readonly durationMs: number,
         public readonly signalToNoiseDb: number | null = null,
         public readonly deviceModel = '',
+        /** Observable registers of the encounter, computed at reading time from the persisted rows. */
+        public readonly voiceRegistries: VoiceRegistryDistribution | null = null,
     ) {}
 
     public getSpokenMinutes(): number {
@@ -57,6 +60,7 @@ export class EncounterProsodyMeasurement {
             this.durationMs,
             signalToNoiseDb,
             deviceModel,
+            this.voiceRegistries,
         );
     }
 }
