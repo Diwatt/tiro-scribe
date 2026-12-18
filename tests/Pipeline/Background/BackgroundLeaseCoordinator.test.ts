@@ -5,8 +5,8 @@ import { BackgroundLeaseCoordinator } from '@/Pipeline/Background/BackgroundLeas
 import { ActivityJob } from '@/Pipeline/Orchestration/Value/ActivityJob';
 import { ActivityPhase, PipelineActivitySnapshot } from '@/Pipeline/Orchestration/Value/PipelineActivitySnapshot';
 import type { ExecutionGrant, Release } from 'background-execution';
-import { ReleaseCause } from 'background-execution';
-import { AppRegistry } from 'react-native';
+import { ExecutionRequestException, ReleaseCause } from 'background-execution';
+import { AppRegistry, AppState } from 'react-native';
 
 describe('BackgroundLeaseCoordinator', () => {
     const REMAINING_TEXT = (count: number) => `${count} séances en attente`;
@@ -89,14 +89,16 @@ describe('BackgroundLeaseCoordinator', () => {
         };
     };
 
-    const makeKeepAlive = (deps: ReturnType<typeof makeDeps>) =>
+    const makeLogger = () => ({ info: jest.fn(), debug: jest.fn(), error: jest.fn() });
+
+    const makeKeepAlive = (deps: ReturnType<typeof makeDeps>, logger: ReturnType<typeof makeLogger> = makeLogger()) =>
         new BackgroundLeaseCoordinator(
             deps.execution as never,
             deps.recordingStatus as never,
             deps.activity as never,
             deps.queueItemRepository as never,
             makeLocalization(),
-            { info: jest.fn(), debug: jest.fn(), error: jest.fn() } as never,
+            logger as never,
         );
 
     const flush = async (): Promise<void> => {
@@ -234,6 +236,72 @@ describe('BackgroundLeaseCoordinator', () => {
         await flush();
 
         expect(opened).not.toHaveBeenCalled();
+    });
+
+    it('a confirmation timeout while the app is foreground is logged as info, not an error', async () => {
+        const deps = makeDeps(4, 2);
+        (deps.execution.request as jest.Mock).mockImplementation(async () => {
+            throw new ExecutionRequestException('The system did not confirm the processing grant within 10000 ms', 'timeout');
+        });
+        const logger = makeLogger();
+        const leaseCoordinator = makeKeepAlive(deps, logger);
+        leaseCoordinator.start();
+        (AppState as { currentState: unknown }).currentState = 'active';
+
+        deps.pressRecordingStopped();
+        await flush();
+
+        expect(logger.info).toHaveBeenCalledWith('[BackgroundLeaseCoordinator] background execution request timed out in foreground', {
+            message: 'The system did not confirm the processing grant within 10000 ms',
+        });
+        expect(logger.error).not.toHaveBeenCalled();
+        (AppState as { currentState: unknown }).currentState = null;
+    });
+
+    it('a confirmation timeout while the app is in background is still logged as error', async () => {
+        const deps = makeDeps(4, 2);
+        (deps.execution.request as jest.Mock).mockImplementation(async () => {
+            throw new ExecutionRequestException('The system did not confirm the processing grant within 10000 ms', 'timeout');
+        });
+        const logger = makeLogger();
+        const leaseCoordinator = makeKeepAlive(deps, logger);
+        leaseCoordinator.start();
+        (AppState as { currentState: unknown }).currentState = 'background';
+
+        deps.pressRecordingStopped();
+        await flush();
+
+        expect(logger.error).toHaveBeenCalledWith('[BackgroundLeaseCoordinator] background execution request failed', {
+            message: 'The system did not confirm the processing grant within 10000 ms',
+        });
+        expect(logger.info).not.toHaveBeenCalledWith(
+            '[BackgroundLeaseCoordinator] background execution request timed out in foreground',
+            expect.anything(),
+        );
+        (AppState as { currentState: unknown }).currentState = null;
+    });
+
+    it('a refused request stays an error even while the app is foreground', async () => {
+        const deps = makeDeps(4, 2);
+        (deps.execution.request as jest.Mock).mockImplementation(async () => {
+            throw new ExecutionRequestException('The system refused the continued-processing submission', 'refused');
+        });
+        const logger = makeLogger();
+        const leaseCoordinator = makeKeepAlive(deps, logger);
+        leaseCoordinator.start();
+        (AppState as { currentState: unknown }).currentState = 'active';
+
+        deps.pressRecordingStopped();
+        await flush();
+
+        expect(logger.error).toHaveBeenCalledWith('[BackgroundLeaseCoordinator] background execution request failed', {
+            message: 'The system refused the continued-processing submission',
+        });
+        expect(logger.info).not.toHaveBeenCalledWith(
+            '[BackgroundLeaseCoordinator] background execution request timed out in foreground',
+            expect.anything(),
+        );
+        (AppState as { currentState: unknown }).currentState = null;
     });
 
     it('a released grant stops the progress updates until the next session end', async () => {
