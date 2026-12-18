@@ -1,10 +1,11 @@
-# Pipeline live — banc émulé, VAD live, STT natif, arbitrage Gemma 4, prosodie CREPE
+# Pipeline live — banc émulé, VAD live, STT natif, arbitrage J4, prosodie J5, mémoire J6
 
-Chantier formalisé le 05/12/2026, avant tout code. Document de pilotage : jalons, critères de
-validation chiffrés, arbitrages à trancher. Le design détaillé reste
-`docs/plan-pipeline-live-differe.md` (graphe, dual stream, modes d'exécution) ; la régulation
-de charge est `docs/COOLING.md` (Throttle v1) ; l'architecture générale,
-`docs/app_design_architecture.md`.
+> **Mis à jour le 10/12/2026.** Chantier formalisé le 05/12/2026, avant tout code. Document de
+> pilotage : jalons, critères de validation chiffrés, arbitrages. La roadmap V1 complète
+> (J4/J5/J6, invariants matériels, transverse) est `docs/V1_ROADMAP.md`. Le design détaillé
+> reste `docs/plan-pipeline-live-differe.md` (graphe, dual stream, modes d'exécution) ; la
+> régulation de charge est `docs/COOLING.md` (Throttle v1) ; l'architecture générale,
+> `docs/app_design_architecture.md`.
 
 Conventions : **[VÉRIFIÉ]** = mesuré chez nous ou présent dans le code · **[SOURCÉ]** = doc
 officielle de la plateforme · **[À TESTER]** = hypothèse à confirmer par mesure sur
@@ -20,36 +21,48 @@ complémentaires, tous strictement on-device :
 1. **ASR local** (Whisper turbo, ExecuTorch) — la qualité de transcription, déjà branché ;
 2. **STT natif de l'OS** — frontières d'énoncés franches, ponctuation prosodique, coût NPU
    quasi nul, témoin de fiabilité face à Whisper ;
-3. **Mini-LLM local** (Gemma 4) — arbitrage sémantique des tours gris, sans jamais réécrire
-   le texte.
+3. **Mini-LLM local** (Gemma 4 E2B sur ≥ 6–8 Go ; Qwen 3 1.7B / LFM 2.5 1.2B sur
+   4 Go) — arbitrage sémantique des tours gris, sans jamais réécrire le texte.
 
-La capture devient active : Silero VAD segmente au fil de l'eau pendant l'enregistrement et
-CREPE enrichit chaque phrase d'une courbe F0 avant la destruction de l'audio. Tout le banc est
-piloté par `podcast_16k.wav` (10 min de dialogue français [VÉRIFIÉ]) rejoué **dans le même
-pipe que le micro**.
+La capture devient active : Silero VAD segmente au fil de l'eau pendant l'enregistrement ;
+après la séance, CREPE enrichit chaque tour attribué d'une courbe F0 **avant** la destruction
+de l'audio. Tout le banc est piloté par `podcast_16k.wav` (10 min de dialogue français
+[VÉRIFIÉ]) rejoué **dans le même pipe que le micro**.
 
 ## 2. Architecture cible
 
-Graphe cible (les clés `StepKey` existent sauf `speaker-arbitration`, jamais de migration
-nécessaire [VÉRIFIÉ]) :
+Graphe cible — **ordre canonique post-séance** (source : `docs/V1_ROADMAP.md` § 3) :
 
 ```
-record ──► vad ──► prosody ──► segmenting ──► asr ──► speaker-attribution ──► speaker-arbitration ──► destruction de l'audio
- (live)   (live)   (CREPE)      (curseurs)    (curseurs)     (diarisation)        (NOUVEAU, LLM)          (toujours en dernier)
+record ─► vad ─► segmenting ─► asr ─► diarisation + speaker-attribution ─► prosody
+ (live)   (live+)  (curseurs)   (seul)        (CAM++, labels + confiance)      (CREPE+DSP)
+                                                                                  │
+   embedding-index ◄─ encounter-summary ◄──────────────────────── AudioDestroyer ◄─┘
+      (J6)              (J6, llm seul)                              (après prosody)
 ```
 
-| Étape | Mode cible | Production | Repli |
+| Étape | Mode cible | Production | Repli / note |
 |---|---|---|---|
-| `record` (VAD + STT natif live) | live, pendant la capture | carte des phrases + transcription OS | pass `vad` offline (reprise après crash) |
-| `prosody` (CREPE) | offline sous Throttle (J5) puis live | `ProsodyMetrics` par tour | — |
-| `segmenting` / `asr` | background dosé (curseurs actuels) | fenêtres + SpeechTurns | inchangé |
-| `speaker-attribution` | background (branché, bench Two-voice [VÉRIFIÉ]) | tours T/P + incertains | inchangé |
-| `speaker-arbitration` | après déchargement ASR/diarisation | arbitrages bornés (labels, scissions) | statu quo (tour reste incertain) |
-| destruction audio | dernière étape du graphe | — | — |
+| `record` (VAD + STT natif live) | live, pendant la capture | audio chiffré + `spoken_phrases` + `speech_track_statements` | pass `vad` offline (reprise après crash) |
+| `vad` / `segmenting` | live puis background dosé | carte complétée + fenêtres ASR | les curseurs existants |
+| `asr` | `asr` **seul** | `Transcription.speechTurns`, puis libération | inchangé |
+| `speaker-attribution` | background (branché [VÉRIFIÉ]) | tours T/P + confiance + marges | inchangé |
+| `prosody` (J5) | `pitch` + DSP, offline | `ProsodyMetrics` **par tour/segment** | `docs/plan-prosodie-j5.md` |
+| `AudioDestroyer` | après `prosody` | audio chiffré détruit | jamais avant la prosodie |
+| `encounter-summary` (J6) | `llm` seul (`freeExcept([])`) | résumé Map-Reduce persisté (blocs + reduce) | LLM absent : step complété sans job |
+| `embedding-index` (J6) | `embedding` | chunks + vecteurs SQLCipher | `docs/EMBEDDINGS.md` |
 
-La destruction de l'audio n'est pas encore implémentée (item M2) : l'ordre du graphe ci-dessus
-est la garantie que `prosody` et `speaker-arbitration` s'exécutent **avant** elle, conformément
-au cycle de vie acté (l'audio est détruit à la fin de l'analyse complète, dans tous les cas).
+Deux corrections par rapport au graphe antérieur :
+
+1. **La destruction de l'audio n'est plus la dernière étape** : elle est la dernière étape
+   **qui a besoin de l'audio**, juste après `prosody`. Aucun step suivant ne relit le PCM.
+2. **`prosody` passe après `speaker-attribution`** : les métriques sont calculées par tour
+   attribué (patient / clinicien), et le recalcul après correction manuelle se fait depuis
+   les métriques persistées, sans audio.
+
+Les clés `encounter-summary` et `embedding-index` sont à ajouter à `StepKey` (valeurs texte,
+aucune migration). `StepKey.Prosody` existe déjà mais n'a pas encore de runner. `AudioDestroyer` existe déjà, mais son déclencheur actuel attend que tous
+les items soient terminés : il doit être déplacé pour partir **dès la fin de `prosody`**.
 
 ---
 
@@ -183,6 +196,34 @@ voix), référence humaine continue **2 142 mots**, WER via `tools/bench/text_no
 - Témoin `analyzeSequence(from:)` (API fichier Apple) : résultat iPad **identique au mot près**
   au run par notre `SpeechPcmWriter`/`AsyncStream` → plomberie innocente, limite du moteur.
 
+**J3.2 — tranche A (collation) : faite [VÉRIFIÉ]**
+
+- `speech_track_statements` persiste chaque énoncé finalisé de chaque piste native
+  (`sourceId`, `mode`, `originMs`, bornes, texte, timings de mots) ; `TrackStatementReader`
+  replace l'horloge moteur sur la timeline de séance.
+- `TranscriptCollator` + `WordAligner` + `WordBreaker` comparent chaque piste au texte de
+  référence (Whisper) sans jamais le réécrire ; `CollationDeltaFormatter` produit le delta
+  borné que le prompt J4 ajoutera.
+- `EncounterCollator` expose la collation **à la demande** (tours attribués +
+  `speech_track_statements`) : **pas de `StepKey.Collation`**, pas de table redondante.
+  Delta visible dans l'export DevConsole (`EncounterExport`).
+
+**J3.2 — tranche B (live) : faite [VÉRIFIÉ, Pixel 10a]**
+
+- `modules/on-device-speech` (Swift/Kotlin isomorphe) : `SpeechTranscriber` iOS 26,
+  `SpeechRecognizer` on-device Android 34+ (SODA), locale région-qualifiée, timings et
+  confiances selon la matrice ci-dessus.
+- `LivePcmPump` → `LivePhraseCutter` (Silero VAD live) + `LiveSpeechTrackWriter`
+  (lots de 250 ms, silence injecté sur trou de capture, persistance des énoncés).
+- Le moteur OS tourne **hors `ModelCache`** : jamais compté dans `freeExcept`, jamais
+  empilé avec Whisper ou Gemma.
+- Instanciation par `Container.factory`, export DevConsole ; aucune dérive d'horloge
+  observée sur le run Pixel 10a.
+
+**Reste ouvert (J3.2)** : trancher la stratégie **témoin / remplacement sélectif / fusion
+mot-à-mot**. Aujourd'hui la collation est un **témoin** : Whisper reste le texte de
+référence, les pistes n'apportent que bornes, couverture, confiance et variantes.
+
 **Matrice matérielle actée** :
 - **`SpeechTranscriber` (iOS A14+ / M1+, macOS 26+)** = signal complet — timings 100 %,
   confiance 100 % (médiane 0,962), ponctuation native, rappel 95,1 %, WER 17,9 % ; reste
@@ -207,105 +248,109 @@ voix), référence humaine continue **2 142 mots**, WER via `tools/bench/text_no
 
 ---
 
-## 6. Jalon J4 — Arbitrage sémantique mini-LLM (Gemma 4)
+## 6. Jalon J4 — Socle LLM ExecuTorch et arbitrage des locuteurs
 
-**Nouveau step `speaker-arbitration`** (`StepKey` à ajouter, dépend de
-`speaker-attribution`), exécuté sous `Throttle` **après déchargement des modèles ASR et
-diarisation** (`JobResourcePreparer` / `ModelCache` — prérequis déjà posé en M5). Un job =
-une réservation Throttle complète (mémoire vérifiée avant chargement, journal `[Throttle]`,
-attentes thermiques/batterie existantes).
+Spécification détaillée et sous-jalons : `docs/V1_ROADMAP.md` § 4.
 
-**Entrées** : fenêtre bornée de contexte dialogue (pas la séance entière), ponctuation,
-`purity`/`reliability` des tours (`SpeakerTimeline`), marges Ward par phrase, courbes F0 de
-CREPE (J5). Le LLM ne voit **jamais** d'audio et ne reçoit aucune donnée hors device.
+**Runtime** : API **impérative** de `react-native-executorch` 1.0.0, hors hook React :
+`createLLMRunner(modelPath, tokenizerPath)` → `prefill()`, `generate()`, `dispose()`.
+Intégration à `ModelCache` / `freeExcept` ; capability générique `llm`, **hors
+onboarding**. Aucun autre runtime LLM (ni LiteRT-LM, ni llama.cpp, ni Vulkan en 0.11.x).
 
-**Sortie bornée** : des **décisions** — trancher les tours gris (classés T ou P) et scinder
-les bulles mélangées (ex. « On se tutoie ? / Oh on se tutoie » en deux tours bornés). Le
-texte des segments est **invariant** : le garde-fou déterministe rejette toute sortie qui
-modifie, fusionne ou reformule du texte (diff exact), et retombe sur le statu quo (tour
-reste incertain) en cas de sortie invalide. Chaque arbitrage est journalisé (entrées, score,
-décision) pour audit — l'app mesure et attribue, elle n'interprète pas.
+**J4.0 — bench** : temps de chargement, RAM/PSS avant / pic / après `dispose()`, tok/s
+prefill et decode sur prompt court **et** prompt réaliste de 2 000–3 000 tokens. Ce dernier
+point tranche le besoin d'un export `.pte` maison (les exports communautaires Gemma 4 E2B
+limitent souvent le prefill à 512 tokens).
 
-**Modèle** : Gemma 4 via le module LLM de `react-native-executorch` (variantes gemma-4 au
-catalogue pré-packagé [VÉRIFIÉ, doctrine catalogue 28/10]) ; correction LLM déjà mesurée sur
-Mac via llama.cpp (Gemma 4 E2B GGUF, 13/11) — **à revalider sur device** avant intégration
-(décision actée). Taille/quantization et budget RAM : [À MESURER] (ordre de grandeur cible :
-≤ 1,5 Go int4, après déchargement du 2,7 Go Whisper, sur appareil 6 Go).
+**J4.1 — entrées pures** : `speakerPurity`, `speakerReliability`, `wardMargin` en champs
+optionnels du JSON `SpeechTurn` (rétrocompatible) ; `ArbitrationRequest` + fenêtre de
+dialogue bornée, testables sans modèle.
 
-**Critères de validation** ([À TESTER], tours incertains annotés manuellement sur
-`podcast_16k`) :
-- base réelle : **31–32 tours incertains** (autopsie du 04/12 : **22 mélanges bi-voix + 9 gris
-  mono-voix**) ; ≥ 80 % tranchés correctement, **zéro faux flip** contre la répartition
-  manuelle ;
-- scissions de bulles mélangées : bornes produites cohérentes avec la carte des phrases ;
-- garde-fou : test structurel « le texte est invariable » (diff exact) ;
-- temps d'arbitrage < 60 s sur `podcast_16k`, RAM conforme, zéro invariant Throttle violé.
+**J4.2 — `speaker-arbitration` : ABANDONNÉ (11/12/2026)**. L'arbitrage LLM ne passe pas la
+barre : Qwen 3 1.7B et Gemma 4 E2B échouent pareil sur les tours mono-faux, et
+`pyannote/segmentation-3.0` n'apporte rien sur ses quatre usages. La re-labellisation des
+tours longs est assurée par la passe hybride CAM++ de `SpeakerAttributionStep` (≥ 1 200 ms,
+**90,1 %** sur `podcast_16k`, +22 / −0). Détail et mesure : `docs/V1_ROADMAP.md` § 4.
+
+Ce qui reste du socle J4 et sert J6 : `LlmRunner` (API impérative), `LlmChatTemplate`,
+`scripts/LlmBench/`. `src/Pipeline/LlmArbitration/*` et `SpeakerArbitrationStep` sont
+supprimés (`601bdcfe`).
 
 ---
 
-## 7. Jalon J5 — Prosodie CREPE (F0 + voisement)
+## 7. Jalon J5 — Prosodie et psychiatrie computationnelle
 
-**Rôle** : courbe de pitch (F0) et confiance de voisement sur les segments de parole, pour
-1. **l'analyse prosodique** (intonation, contours question/affirmation, rythme, indicateurs
-   exploitables cliniquement — l'app mesure, elle n'interprète pas) ;
-2. **le renfort diarisation & Gemma 4** : sauts de registre vocal / coupures dans une bulle
-   mélangée, phrases courtes ambiguës (marge < 0,03).
+Spécification complète : `docs/plan-prosodie-j5.md`. Résumé :
 
-**État [VÉRIFIÉ]** : CREPE **tiny** est déjà exporté et validé (04-05/11) —
+- **Positionnement strict** : aide à l'observation, marqueurs acoustiques et temporels
+  objectifs ; **aucun diagnostic ni étiquette psychiatrique**. L'interprétation reste au
+  clinicien.
+- **Longitudinal** : chaque séance comparée à la **ligne de base propre du patient**
+  (`PatientMatcher`, historique multi-séances).
+- **Trois familles** : mélodie/hauteur (CREPE : F0 médiane, dispersion en demi-tons,
+  étendue, stabilité intra-tour) ; rythme et latence (VAD + timings de mots : latence de
+  réponse, débit articulatoire, pauses, ratio de parole, chevauchements) ; dynamique et
+  qualité vocale (DSP léger : RMS dB, ratio voisé/non-voisé).
+- **Emplacement** : après `speaker-attribution`, avant `AudioDestroyer`. Métriques
+  **par tour/segment**, pour recalculer les agrégats après correction manuelle de locuteur
+  sans audio.
+
+**État CREPE [VÉRIFIÉ]** : CREPE **tiny** exporté et validé (04-05/11) —
 `export_crepe_pte.py` (torchcrepe → XNNPACK), entrée figée `[1,1024]`, 360 bins,
 `min_frequency_hz: 31,7`, bit-exact desktop vs ExecuTorch (cos ≈ 1,0), tones 220/440/880 Hz
 à 0,35 % d'erreur ; `PitchModel` + capability `pitch` + `PitchConfig` YAML existent, et la
 carte DevConsole « VAD + Pitch smoke » exécute déjà CREPE on-device. La clé
-`StepKey.Prosody` existe mais **aucun runner ne la queue encore**. L'arbitrage CREPE >
-SwiftF0 a été acté le 04/11 (SwiftF0 reste possible par swap de config). ONNX Runtime est
-écarté — ExecuTorch reste le seul moteur.
+`StepKey.Prosody` existe mais **aucun runner ne la queue encore**. CREPE > SwiftF0 acté le
+04/11 (SwiftF0 reste possible par swap de config). ExecuTorch reste le seul moteur.
 
-**Emplacement dans la chaîne (arbitrage à poser)** :
-- **Option A (recommandée pour la V1)** : step `prosody` offline dédié sous `Throttle` +
-  `JobResourcePreparer` (curseur ms, idempotent), après `vad`, en parallèle de
-  `segmenting` — graphe du plan live-différé § 1 ; s'exécute nécessairement avant la
-  destruction de l'audio (dernière étape du graphe).
-- **Option B (cible du pipeline live complet)** : exécution légère au fil de l'eau sur les
-  fenêtres Silero pendant la capture (live) — économise une relecture mais ajoute du travail
-  pendant l'enregistrement (budget thermique, critère du régime doux).
+**Écart de schéma** : l'entité `ProsodyMetrics` actuelle est une par encounter et porte
+`voiceFrames` ; la cible J5 est une ligne par tour/segment (clé de recalcul après
+correction de locuteur). Le choix exact se tranche à l'ouverture de J5, avec une migration
+versionnée si une table existante change.
 
-**Runtime & budget** : variante **tiny** (export existant) ; `small` à exporter seulement si
-tiny se révèle insuffisant sur nos fixtures (décision du 10/11 : toute variante est mesurée
-sur les fixtures et le runtime cible avant intégration). Empreinte RAM, temps par fenêtre
-1024 samples et coût thermique : [À MESURER] sur `podcast_16k`.
-
-**Stockage** : métriques prosodiques **résumées** par tour/phrase persistées dans
-`ProsodyMetrics` (entité existante, `voiceFrames` [VÉRIFIÉ]) : F0 médiane/plage, voisement,
-indicateurs de contour — pas de série brute full-rate : une fois l'audio détruit, rien de
-lourd ne doit survivre sans usage défini.
-
-**Critères de validation** ([À TESTER], `podcast_16k`) :
-- parité device vs desktop torchcrepe (écart médian en cents ; référence du 05/11 : 0,35 %
-  sur tones) ;
-- coût et RAM mesurés par fenêtre, journalisés dans `metrics.jsonl` (bench-metrics-v1) ;
-- `ProsodyMetrics` peuplée par tour, taille de ligne bornée ;
-- usage diarisation : les phrases courtes ambiguës gagnent des arbitrages corrects via J4
-  [À TESTER après J4].
+**Critères de validation** ([À TESTER], `podcast_16k`) : parité device/desktop en cents ;
+coût et RAM par fenêtre dans `metrics.jsonl` ; `ProsodyMetrics` peuplée par tour, taille de
+ligne bornée ; recalcul après correction de locuteur identique au calcul initial ; renfort
+J4 sur les phrases ambiguës [À TESTER après J4].
 
 ---
 
-## 8. Questions ouvertes / arbitrages à trancher
+## 8. Jalon J6 — Mémoire clinique, RAG local et synthèse
 
-1. **STT natif vs ASR local (J3)** : trois options — (a) **témoin de fiabilité** (l'OS ne
+Spécification complète : `docs/EMBEDDINGS.md`. Quatre usages : recherche sémantique
+multi-séances, synthèse longitudinale, résumé structuré de séance, **résumé comparé**
+transcrit vs notes du praticien.
+
+- **RAG 100 % SQLCipher** : embedding multilingue léger via RNE, vecteurs chiffrés,
+  **pas de `sqlite-vec`** (cosinus en Hermes sur les vecteurs filtrés par `patient_id`,
+  < 5 ms pour des centaines de séances) + **SQLite FTS5** pour l'hybride mots-clés.
+- **Contexte ≤ 4 096 tokens** : `EncounterSummaryStep` calcule en fin de séance une pyramide
+  **Map-Reduce** par blocs ~10 min, persistée. Les synthèses multi-séances et le comparatif
+  de notes consomment les résumés persistés + le top RAG, jamais cinq verbatims bruts.
+- **Pipeline** : `EncounterSummaryStep` charge le LLM seul (`freeExcept([])`) et le
+  libère à la fin du passage ; `EmbeddingIndexStep` charge `embedding` seul
+  (~100–200 Mo) et indexe les tours/blocs.
+
+---
+
+## 9. Questions ouvertes / arbitrages à trancher
+
+1. **STT natif vs ASR local (J3.2)** : trois options — (a) **témoin de fiabilité** (l'OS ne
    s'affiche pas, il score/doute Whisper), (b) **remplacement sélectif par fenêtre**, (c)
-   **fusion de texte** mot à mot. Le germe acté est (a) puis fusion arbitrée (TODO § 6,
-   « Après la V1 »). À trancher après les premières mesures WER J3.
+   **fusion de texte** mot à mot. Aujourd'hui la collation est un témoin ; à trancher après
+   les mesures WER de la matrice J3.1.
 2. **Mode du banc (J1)** : temps réel ×1 vs accéléré ×10 — proposition : bench des jalons en
    ×1, suite E2E conservée en ×10.
 3. **Qui tient les frontières d'énoncés (J3)** : le STT natif produit ses propres énoncés —
    Silero reste-t-il le maître des bornes (STT natif contraint à ses fenêtres) ou l'inverse ?
-4. **Gemma 4 (J4)** : variante (E2B/E4B), quantization int4, pré-packagé
-   `react-native-executorch` vs export maison (doctrine catalogue), taille du contexte
-   dialogue, format de prompt (template dans une classe Service, versionné).
-5. **CREPE (J5)** : option A (step offline dédié) vs option B (live au fil de l'eau) ; tiny
-   vs small ; périmètre exact des résumés persistés par tour.
-6. **`speaker-arbitration` (J4)** : fréquence de déclenchement (à la demande, en fin de
-   séance, après chaque pass speaker-attribution) et politique de re-arbitrage quand une
-   nouvelle référence thérapeute (bimodale) change les labels.
+4. **LLM (J4)** : export communautaire Gemma 4 E2B (prefill 512) vs export maison `.pte`
+   (`8da4w` + `emb4`, MLX `int4`) ; palier 4 Go Qwen 3 1.7B vs LFM 2.5 1.2B ; taille du
+   contexte dialogue, format de prompt versionné.
+5. **Prosodie (J5)** : granularité (tour, fenêtre de dialogue, segment VAD), baseline
+   minimale, périmètre exact des résumés persistés par tour.
+6. ~~**`speaker-arbitration` (J4)**~~ : tranché — pas de LLM, passe CAM++ dans
+   `SpeakerAttributionStep` (11/12).
 7. **Ponctuation du STT natif (J3)** : alimente-t-elle l'onglet Transcription (fusion de
-   texte) ou uniquement le prompt de J4 ?
+   texte) ou uniquement le résumé J6 ?
+8. **Embedding (J6)** : `multilingual-e5-small` absent du catalogue RNE 1.0.0 — arbitrer
+   entre MiniLM multilingue, distiluse et LFM 2.5 350M sur recall@k.

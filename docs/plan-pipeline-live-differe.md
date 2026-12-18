@@ -1,5 +1,10 @@
 # Plan du pipeline live/différé (livrable 1)
 
+> **Mis à jour le 10/12/2026.** L'ordre canonique post-séance (J4/J5/J6) est
+> `docs/V1_ROADMAP.md` § 3. Les mesures de ce document datent des runs du 16-18/11 et
+> restent valables pour les faits de conception ; les statuts de jalons sont dans
+> `docs/LIVE_PIPELINE.md`.
+
 Document de conception. Aucun code dans ce livrable. Conventions : **[SOURCÉ]** = doc
 officielle citée ; **[VÉRIFIÉ]** = mesuré chez nous ou vérifié dans le code ; **[À TESTER]**
 = hypothèse à confirmer par mesure. Dates de référence : runs du 16-18/11.
@@ -28,19 +33,30 @@ pire cas, pas le plan A.
 
 ## 1. Graphe d'étapes par séance — chaque étape persistée
 
-Ordre des dépendances : `record → vad → (prosody ∥ windowing) → asr → diarize → speakers`.
+Ordre des dépendances (mis à jour le 10/12/2026, ordre canonique :
+`docs/V1_ROADMAP.md` § 3) :
+
+```
+record → vad → segmenting → asr → speaker-attribution → prosody → destroy
+       → speaker-arbitration → session-summary → embedding-index
+```
+
 Tout est persisté au fur et à mesure ; l'audio `.dat` chiffré est la seule chose sur disque
-non SQL ; tout le reste va en SQLCipher, jamais en clair sur disque.
+non SQL ; tout le reste va en SQLCipher, jamais en clair sur disque. `diarize` et `speakers`
+sont des clés héritées, jamais queueées.
 
 | Étape | Entrées | Sortie persistée | Curseur de reprise | Version de modèle | Idempotence |
 |---|---|---|---|---|---|
-| `record` | micro | audio `.dat` chiffré + manifeste de chunks ; fichier marqué `interrupted` si crash (recovery v2 **[VÉRIFIÉ]** `DecryptedChunk.recovery`) | compteur d'échantillons écrit (chunk le plus haut) | — (natif) | chunks append-only numérotés |
-| `vad` | tampon PCM **ou** `openDecryptedStream` | carte des phrases (`SpokenPhrase`, bornes ms de flux) en SQLCipher | ms de flux traités | Silero v5 (`modelName/modelVersion`) | upsert par plage de flux — rejouer ne duplique pas |
-| `prosody` | même source que `vad` | VoiceFrames en SQLCipher | ms de flux traités | modèle de hauteur à choisir (CREPE remis en cause, SwiftF0 évalué) | idem, par fenêtre de mesure |
-| `windowing` | carte des phrases | fenêtres ASR planifiées (bornes ms de flux, remplissage) en SQLCipher | **progressif** : une fenêtre émise dès que ses bornes sont fixées (pause > seuil franchie ou 30 s de parole atteinte), sans attendre la fin de l'enregistrement ; replanification complète à la carte fermée | — (règles) | clé (séance, n° de fenêtre) |
-| `asr` | fenêtre déchiffrée → découpe → pad | SpeechTurn(s) en SQLCipher, par fenêtre | index de fenêtre (nbWindowsDone) | Whisper turbo + MD5 des `.pte` | une fenêtre = un lot de SpeechTurns clé (séance, fenêtre) ; rejouer remplace |
-| `diarize` | carte des phrases → sous-découpe ≤ 5 s **dérivée de la carte**, sans refaire le VAD (**[VÉRIFIÉ]** `AudioCutterPolicy.forDiarization` : max 5 s / min 1,5 s, calibrage CAM++ 0,4) | label haut-parleur par sous-clip | index de sous-clip | CAM++ | idem, par sous-clip |
-| `speakers` | SpeechTurns + labels + VoiceFrames | transcript final (Entité Transcription) | complète à la fin de `asr` | — (règles) | recalculable, clé (séance) |
+| `record` | micro | audio `.dat` chiffré + manifeste de chunks + `spoken_phrases` + `speech_track_statements` ; fichier marqué `interrupted` si crash | compteur d'échantillons écrit | Silero live + STT OS (hors `ModelCache`) | chunks append-only numérotés |
+| `vad` | tampon PCM **ou** `openDecryptedStream` | carte complétée (`SpokenPhrase`, bornes ms) | ms de flux traités | Silero v5 | upsert par plage de flux |
+| `segmenting` | carte des phrases | fenêtres ASR planifiées | **progressif** : une fenêtre émise dès que ses bornes sont fixées | — (règles) | clé (séance, n° de fenêtre) |
+| `asr` | fenêtre déchiffrée → découpe → pad | SpeechTurn(s) | index de fenêtre | Whisper turbo + hash des `.pte` | une fenêtre = un lot, rejouer remplace |
+| `speaker-attribution` | SpeechTurns + carte + PCM | labels T/P, confiance, marges | complète à la fin de `asr` | CAM++ | recalculable, clé (séance) |
+| `prosody` | PCM + tours attribués | `ProsodyMetrics` **par tour/segment** | ms de flux traités / index de tour | CREPE + DSP | upsert par tour |
+| `AudioDestroyer` | audio chiffré | audio détruit définitivement | irréversible | natif | idempotent ; **acteur, pas un `StepKey`** — déclencheur à déplacer après `prosody` |
+| `speaker-arbitration` | `EncounterCollator` + confiance/marges + prosodie | décisions bornées (labels, scissions) | par encounter | LLM + prompt versionné | rejouable, texte invariant |
+| `session-summary` | transcript + blocs | résumé structuré Map-Reduce | par bloc | LLM (même réservation que J4) | idempotent, clé (séance, bloc) |
+| `embedding-index` | tours/blocs | chunks + vecteurs SQLCipher + FTS5 | par encounter | embedding | idempotent, clé (séance, index de tour) |
 
 ## 2. Même code en direct et en différé
 
@@ -66,11 +82,11 @@ Modes : `live` (pendant l'enregistrement) / `background` (dosé par pauses, sous
 
 Profils exemples :
 
-| Profil | vad | prosody | windowing | asr | diarize | speakers |
-|---|---|---|---|---|---|---|
-| **Défaut** | live | live | live | background | background | à la fin de asr |
-| **Vieux téléphone** (RAM faible ou réglage) | onCharge | onCharge | onCharge | onCharge | onCharge | onCharge (ou `now` à la demande) |
-| **« Transcrire maintenant »** | — (utilise ce qui existe) | — | now | now | now | now |
+| Profil | record/vad | segmenting | asr | speaker-attribution | prosody | arbitration | summary | embedding |
+|---|---|---|---|---|---|---|---|---|
+| **Défaut** | live | live | background | background | background | background | background | background |
+| **Vieux téléphone** (RAM faible ou réglage) | onCharge | onCharge | onCharge | onCharge | onCharge | onCharge | onCharge | onCharge |
+| **« Transcrire maintenant »** | — (utilise ce qui existe) | now | now | now | now | now | now | now |
 
 Ce qui choisit le profil : le **réglage utilisateur** (préférence explicite), les
 **capacités de l'appareil** (RAM disponible — VmHWM 2,6-2,7 Go **[VÉRIFIÉ]** fixe le
@@ -81,12 +97,11 @@ l'item `onCharge`, et le budget difère (`Deferred - ChargingRequired`, réessai
 de 30 s) une étape `onChargeOnly` tant que le téléphone n'est pas branché — le worker ne
 lit jamais le mode, seul le budget décide.
 Le profil par défaut fait démarrer l'ASR **pendant la séance** : les fenêtres émises
-progressivement par `windowing` (§ 1) sont traitées en `background` dosé, pas seulement
+progressivement par `segmenting` (§ 1) sont traitées en `background` dosé, pas seulement
 après l'enregistrement.
 
-**Le profil par défaut est la cible.** Jusqu'au lot (e), le `vad` tourne en **différé**
-(pull actuel) : le profil par défaut s'applique avec cette seule différence, le reste
-du graphe inchangé.
+**Le profil par défaut est la cible.** Le VAD live est acquis (J2, Pixel 10a) ; le pass
+`vad` offline ne sert plus que de repli de reprise. Le reste du graphe s'applique tel quel.
 
 ## 4. Ordonnanceur et dosage par pauses
 
@@ -124,27 +139,26 @@ vers w13 sans pause.)
 - Les SpeechTurns d'une fenêtre sont persistés dès la fin de la fenêtre, **puis** le curseur
   (index de fenêtre) avance. C'est le checkpoint.
 
-## 5. Cycle de vie du modèle (chargement/déchargement de Whisper)
+## 5. Cycle de vie des modèles (ASR, LLM, embedding)
 
 Whisper turbo ≈ **2,7 Go en RAM** (VmHWM mesuré 2,6-2,7 Go **[VÉRIFIÉ]**) pour
-**~3 s de chargement** [VÉRIFIÉ]. Ces deux chiffres décident de tout le reste :
+**~3 s de chargement** [VÉRIFIÉ]. Le LLM (Gemma 4 E2B ou Qwen 3 1.7B) et l'embedding
+suivent la même règle : **un seul modèle lourd à la fois**.
 
-- **Charger/décharger par fenêtre est exclu** : 3 s × N fenêtres et un churn mémoire
-  pour rien. Une charge = un créneau de traitement (à la réservation de la première unité
-  `asr`), un déchargement = fin du créneau ou inactivité (aucune fenêtre depuis X min,
-  valeur initiale 5 min [À TESTER]).
-- **Pendant une séance** (profil par défaut) : Whisper reste chargé tant que l'ASR
-  avance en régime doux pendant l'enregistrement — possible seulement si la RAM le
-  permet, sinon le profil bascule le différé après la séance.
+- **Charger/décharger par fenêtre est exclu** : une charge = un créneau de traitement (à
+  la réservation de la première unité), un déchargement = fin du créneau ou inactivité
+  (valeur initiale 5 min [À TESTER]).
+- **Séquentialité stricte** : `ModelCache.freeExcept` libère tout ce qui n'est pas demandé
+  avant chaque job. ASR et LLM ne cohabitent **jamais** ; J4 puis J6-résumé partagent la
+  même réservation LLM, `embedding-index` décharge le LLM avant de charger l'embedding.
+- **Pendant une séance** (profil par défaut) : le profil cible démarre l'ASR pendant
+  l'enregistrement en régime doux, mais **tant que le critère du § 4 n'est pas mesuré sur
+  une vraie séance** (zéro trou, zéro retard d'écriture, thermique nominal), l'ASR reste
+  **refusé pendant la capture** et démarre après la séance.
 - **Téléphone à RAM limitée** (profil « vieux téléphone ») : charger Whisper pendant
-  l'enregistrement peut tuer l'app → interdit ; ASR seulement en `onCharge`/`now`, le
-  modèle est chargé à l'ouverture du créneau et déchargé à la fin.
-- **Le budget porte le cycle de vie** (`LoadedModelStore` : charge au premier besoin,
-  ne décharge jamais un modèle emprunté, évicte les non-empruntés sur pression mémoire)
-  — jamais les étapes elles-mêmes ; contrat détaillé dans `plan-compute-budget.md` (§ 6).
-- **[À TESTER]** : coût résiduel après déchargement (fuites natives), temps de
-  re-charge à chaud, VmHWM réel sur un téléphone < 4 Go de RAM libre. Suivi VmRSS
-  pendant tout le lot d (le chiffre d'entrée de gamme).
+  l'enregistrement peut tuer l'app → interdit ; ASR seulement en `onCharge` / `now`.
+- **[À TESTER]** : coût résiduel après déchargement (fuites natives), temps de re-charge à
+  chaud, VmHWM réel sur un téléphone < 4 Go de RAM libre. Suivi VmRSS pendant tout le lot.
 
 ## 6. QueueItem = une par (séance, étape)
 
@@ -162,7 +176,8 @@ Changements de schéma (réalisés au lot (a)) :
 - **`step` en texte libre** — jamais une colonne enum : `p.enum` génère sous SQLite un CHECK qui
   figerait la liste (ajouter une clé imposerait une reconstruction de table que
   `schema.update()` ne fait pas). L'énumération TS `StepKey` reste la liste des clés connues
-  côté code (record/vad/prosody/windowing/asr/diarize/speakers). Même règle pour `cursorUnit`
+  côté code (`record`, `vad`, `prosody`, `segmenting`, `asr`, `speaker-attribution`, plus les
+  clés héritées `diarize` / `speakers`, jamais queueées). Même règle pour `cursorUnit`
   (`ms`/`windowIndex`) et `executionMode` (live/background/onCharge/now).
 - **Ajoutés** : `step` (texte), `modelVersion` (texte, ex. `whisper-large-v3-turbo-int8@8da8w-v2`),
   `executionMode` (texte), et un **index unique (encounterId, step)**.
@@ -192,10 +207,12 @@ flush. Cas types (le calcul couvre ces cas, la table est une illustration) :
 
 | Modèle changé | Refaire | Conserver |
 |---|---|---|
-| Whisper (asr) | asr, speakers | record, vad, prosody, windowing, diarize |
-| Silero (vad) | vad, windowing, asr, diarize, speakers | record, prosody |
-| Modèle de hauteur (prosody) | prosody, speakers (speakers consomme les VoiceFrames) | tout le reste |
-| CAM++ (diarize) | diarize, speakers | record, vad, prosody, windowing, asr |
+| Whisper (`asr`) | `asr`, `speaker-attribution`, `prosody`, `speaker-arbitration`, `session-summary`, `embedding-index` | `record`, `vad`, `segmenting` |
+| Silero (`vad`) | `vad`, `segmenting`, `asr`, `speaker-attribution`, `prosody`, `speaker-arbitration`, `session-summary`, `embedding-index` | `record` |
+| Modèle de hauteur (`prosody`) | `prosody`, `speaker-arbitration` | le reste |
+| CAM++ (`speaker-attribution`) | `speaker-attribution`, `prosody`, `speaker-arbitration`, `session-summary` | `record`, `vad`, `segmenting`, `asr` |
+| LLM / prompt (`speaker-arbitration`, `session-summary`) | le step concerné et ses descendants | le reste |
+| Embedding (`embedding-index`) | `embedding-index` | le reste |
 
 ### 7.1 Migrations versionnées (mécanisme maison)
 
@@ -279,7 +296,7 @@ son nom — un test d'architecture (`StepGraphNeutrality`) l'interdit — et
 ## 10. Remplissage des fenêtres
 
 Derrière un réglage, **désactivé** tant que le WER n'est pas validé sur la référence
-continue (144 phrases, attendue de F.). Implémentation au moment du `windowing` (étape 4) :
+continue (144 phrases, attendue de F.). Implémentation au moment du `segmenting` (étape 4) :
 traversée des pauses ≤ 2 s (L2 : −18,7 % de temps total), coupe énergie pour les phrases
 > 30 s, invariant zéro-perte vérifié. Réactivé après validation WER — il compte comme une
 accélération du lot (h).
@@ -316,9 +333,11 @@ manquante. *Fini quand* : la carte est complète et exacte dans tous les cas de 
 **(f) Remplissage des fenêtres** — derrière réglage (§ 10). Tests : WER sur référence
 continue. *Fini quand* : WER validé + gain mesuré sur un run propre.
 
-**(g) Prosodie** — VoiceFrames en direct. Après le choix du modèle de hauteur. Tests :
-créneau live sans retard d'écriture. *Fini quand* : VoiceFrames d'une séance réelle
-persistés, jamais de trou bloquant.
+**(g) Prosodie** — `ProsodyStep` offline après `speaker-attribution`, avant la destruction
+de l'audio (J5, `docs/plan-prosodie-j5.md`). Tests : métriques par tour, recalcul après
+correction de locuteur sans audio, aucun retard d'écriture. *Fini quand* : `ProsodyMetrics`
+d'une séance réelle persistée par tour, jamais de trou bloquant. La prosodie live reste une
+option ultérieure, hors V1.
 
 **(h) Accélérations** — branchées une par une dans le pipeline, **sans en changer la
 structure**, chacune avec **0 diff de tokens sur les 27 fenêtres** (protocole thermique) :

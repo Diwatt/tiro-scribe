@@ -22,19 +22,22 @@ The bottleneck it addresses is **Data Privacy**: GDPR and medical ethics make re
 
 The app follows a strict **clinical neutrality** principle: it measures and tracks; it never diagnoses or interprets.
 
-## 📍 Status (November 2026)
+## 📍 Status (December 2026)
 
-Working end-to-end on Android (emulator):
+Working end-to-end on Android (Pixel 10a):
 
 - Onboarding, including download of every model from the catalogue (Whisper large-v3-turbo included, checksums verified)
 - Encrypted recording (KEK/DEK envelope, TSV2 format), crash recovery of interrupted sessions
-- Step pipeline `vad → windowing → asr` (Whisper large-v3-turbo int8) triggered at the end of each session, resumable via database cursors
-- Compute budget: paces with thermal state, power saver, battery and charger
+- Live capture: Silero VAD during the recording, native OS speech track (iOS 26 `SpeechTranscriber`, Android 34+ SODA) kept outside `ModelCache`
+- Step pipeline `vad → segmenting → asr → speaker-attribution` (Whisper large-v3-turbo int8, CAM++ diarization), resumable via database cursors
+- Multi-track collation (`TranscriptCollator`, `EncounterCollator`) against the reference transcript, without ever rewriting it
+- Offline-first catalogue and full pipeline validated in **airplane mode** on Pixel 10a
+- Throttle v1: paces with thermal state, power saver, battery and charger
 - Tooling: native fake microphone (debug builds), 6 E2E scenarios against a versioned golden reference, release-bundle proof that no dev tooling ships
 
-Not there yet: speaker diarization (turned off, turns stay `unattributed`), prosody metrics, anonymization, iOS untested end-to-end, no physical-device measurements.
+Not there yet: on-device LLM arbitration (J4), clinical memory / RAG / summaries (J6), anonymization. iOS is validated on a physical iPad (full transcription pipeline); endurance measurements are still pending.
 
-Full milestone plan: [`TODO.md`](TODO.md) (M0 → M6).
+Full roadmap: [`docs/V1_ROADMAP.md`](docs/V1_ROADMAP.md). Task tracking: [`TODO.md`](TODO.md).
 
 ## 🛡️ Privacy by Design
 
@@ -50,10 +53,12 @@ All inference runs locally through **ExecuTorch** (`.pte` graphs with frozen inp
 
 | Task | Model | Status |
 |------|-------|--------|
-| ASR (speech-to-text) | Whisper large-v3-turbo int8 (8da8w-v2) | ✅ Working |
+| ASR (speech-to-text) | Whisper large-v3-turbo (int8 on ≥ 6 GB, int4 `8da4w` on 4 GB) | ✅ Working |
 | VAD (voice activity) | Silero v5 | ✅ Working |
-| Speaker recognition | CAM++ (512-d) | 🔜 Next (M4) |
-| Prosody (pitch) | CREPE tiny | 🔜 Planned (M5) |
+| Speaker recognition | CAM++ (512-d) | ✅ Working |
+| Prosody (pitch, articulation, pauses) | CREPE tiny + DSP | ✅ Working |
+| LLM (arbitration, summaries) | Gemma 4 E2B / Qwen 3 1.7B / LFM 2.5 1.2B by RAM tier | 🔜 Planned (J4/J6) |
+| Embeddings (RAG) | multilingual, catalogue model TBD | 🔜 Planned (J6) |
 | PII anonymization | BERT-NER + heuristics + temporal fuzzing | 🔭 After V1 |
 
 **Patient biocode:** instead of storing a hashable speaker fingerprint, the voice vector is projected through a therapist-derived matrix (`Biocode = ProjectionMatrix × SpeakerVector`). Sessions are matched across time by cosine similarity, without ever being re-identifiable without the therapist's secret.
@@ -66,12 +71,17 @@ All inference runs locally through **ExecuTorch** (`.pte` graphs with frozen inp
 graph TD
     A[Microphone] -->|Raw audio, in RAM only| B[SecureRecorder: AES-256-GCM chunks]
     B -->|TSV2 sealed blocks| C[Encrypted .dat on disk]
+    A -->|Live PCM| L1[Silero VAD to spoken_phrases]
+    A -->|Live PCM| L2[Native OS speech track to speech_track_statements]
     C -->|End of session| D[Analysis run: decrypt block by block in RAM]
-    D --> E[VAD Silero v5]
-    E --> F[Windowing: audio phrases]
-    F --> G[Whisper large-v3-turbo, ExecuTorch]
-    G --> H[SpeechTurns in SQLCipher database]
-    D --> I[Audio destroyed at end of analysis]
+    D --> E[VAD catch-up + segmenting]
+    E --> F[Whisper large-v3-turbo, ExecuTorch]
+    F --> G[SpeechTurns in SQLCipher database]
+    G --> H[Diarization + speaker attribution]
+    H --> P[Prosody: CREPE + DSP, per turn]
+    P --> X[Audio destroyed]
+    X --> J[LLM arbitration + summary]
+    J --> K[Embedding index + FTS5]
 ```
 
 ## 🏗️ Architecture
@@ -90,7 +100,7 @@ graph TD
 
 ### Pipeline Design
 
-The analysis is **a single run** composed of steps (`vad → windowing → asr`, one step per pass to come: diarization, prosody, summary). One `QueueItem` per (encounter, step), with resumable cursors in the database. `PipelineLifecycle` is the single entry point: it reacts to announcements (recording finished, model installed, app foregrounded, retry) and performs no processing itself. Adding a pass means adding one step to the graph.
+The analysis is **a single run** composed of steps, in canonical order: `record → vad → segmenting → asr → speaker-attribution → prosody → destroy → speaker-arbitration → session-summary → embedding-index`. One `QueueItem` per (encounter, step), with resumable cursors in the database. `PipelineLifecycle` is the single entry point: it reacts to announcements (recording finished, model installed, app foregrounded, retry) and performs no processing itself. Adding a pass means adding one step to the graph. Heavy models never stack: `ModelCache.freeExcept` keeps one of `asr` / `llm` / `embedding` alive at a time.
 
 ### Domain Layout
 
