@@ -1,4 +1,4 @@
-import type { SpeechSegment } from '../Transcript/SpeechSegment';
+import type { SpeechSegment } from '../../Transcript/SpeechSegment';
 
 /**
  * WhisperTranscriptionResult – outcome of one WhisperTranscriber pass: the dated segments it

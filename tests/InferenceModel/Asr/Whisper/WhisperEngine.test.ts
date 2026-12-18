@@ -4,8 +4,9 @@ import {
     AsrTranscriptionOptions,
     WhisperEngine,
     WhisperModel,
-    WhisperModelSettings,
+    WhisperModelSetting,
     WhisperTokenDecoder,
+    TailLoopGuard,
     WhisperTranscriber,
 } from '@/InferenceModel/Asr';
 import { WhisperTestBackend } from '../../../helpers/WhisperTestBackend';
@@ -27,8 +28,8 @@ const VOCAB: Record<string, number> = {
 };
 const ADDED_TOKENS: Record<string, number> = { '<|0.00|>': 50365 };
 
-const makeModelSettings = (): WhisperModelSettings =>
-    new WhisperModelSettings(EOS_TOKEN, 50258, 50364, 50365, [], [220, EOS_TOKEN], 50, { fr: 50265 }, 50360);
+const makeModelSettings = (): WhisperModelSetting =>
+    new WhisperModelSetting(EOS_TOKEN, 50258, 50364, 50365, [], [220, EOS_TOKEN], 50, { fr: 50265 }, 50360);
 
 const IDENTITY = new AsrEngineIdentity('whisper-large-v3-turbo-int8', '3.4');
 
@@ -119,7 +120,7 @@ describe(WhisperEngine, () => {
             startMs: 1000,
             text: ' premiere',
         });
-        expect(transcription.segments[1].confidence).toBe(WhisperTranscriber.LOOP_BREAK_CONFIDENCE);
+        expect(transcription.segments[1].confidence).toBe(TailLoopGuard.LOOP_BREAK_CONFIDENCE);
     });
 
     it('rejects audio longer than the 30 s segment', async () => {
@@ -162,6 +163,47 @@ describe(WhisperEngine, () => {
         await expect(engine.transcribe(new Float32Array(0), new AsrTranscriptionOptions('fr'))).rejects.toThrow(
             AsrException,
         );
+    });
+
+    it('rejects samples outside [-1, 1]', async () => {
+        const engine = await makeEngine(new WhisperTestBackend());
+        const audio = new Float32Array(16_000);
+        audio[0] = 1.5;
+
+        await expect(engine.transcribe(audio, new AsrTranscriptionOptions('fr'))).rejects.toThrow(AsrException);
+    });
+
+    it('survives a mid-segment failure and transcribes the next segment', async () => {
+        const backend = new WhisperTestBackend();
+        backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, 50417, 400, EOS_TOKEN];
+        const engine = await makeEngine(backend);
+        backend.failNextStepWith = new Error('native step exploded');
+
+        await expect(engine.transcribe(new Float32Array(0), new AsrTranscriptionOptions('fr'))).rejects.toThrow(
+            'native step exploded',
+        );
+
+        backend.restartEmissions();
+        const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscriptionOptions('fr'));
+
+        expect(transcription.segments).toHaveLength(2);
+        expect(transcription.segments[0]).toMatchObject({ startMs: 0, endMs: 1000, text: ' premiere phrase' });
+        expect(transcription.tokenIds).toEqual([50365, 300, 301, 50415, 50417, 400, EOS_TOKEN]);
+    });
+
+    it('transcribes again after dispose and re-initialize', async () => {
+        const backend = new WhisperTestBackend();
+        backend.tokensToEmit = [0, 0, 50365, 300, 301, 50415, 50417, 400, EOS_TOKEN];
+        const engine = await makeEngine(backend);
+
+        await engine.dispose();
+        await engine.dispose();
+        backend.restartEmissions();
+        await engine.initialize();
+        const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscriptionOptions('fr'));
+
+        expect(transcription.segments).toHaveLength(2);
+        expect(await engine.isReady()).toBe(true);
     });
 
     it('rejects a second initialize', async () => {

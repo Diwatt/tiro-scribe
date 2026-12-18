@@ -7,22 +7,14 @@ import type {
 import { ExecuTorchDimension } from '@/InferenceModel/ExecuTorch/ExecuTorchDimension';
 import { ExecuTorchParameter } from '@/InferenceModel/ExecuTorch/ExecuTorchParameter';
 import { ExecuTorchProgram } from '@/InferenceModel/ExecuTorch/ExecuTorchProgram';
-import { WhisperModel } from '@/InferenceModel/Asr';
+import { WhisperContractReader, WhisperModel, WhisperModelContract } from '@/InferenceModel/Asr';
 import { WhisperTestBackend } from '../../../helpers/WhisperTestBackend';
 
-const NB_MEMORY_SLOTS = 256;
 const ENCODER_PATH = '/tmp/whisper-turbo-encode.pte';
 const STATE_PATH = '/tmp/whisper-turbo-state.pte';
 
-const makeModel = async (backend: WhisperTestBackend): Promise<WhisperModel> => {
-    const model = new WhisperModel(backend);
-    await model.load(ENCODER_PATH, STATE_PATH);
-
-    return model;
-};
-
 /** Minimal backend declaring a configurable v2 contract, for the rejection
- * tests of describePrograms. */
+ * tests of WhisperContractReader.readContract. */
 class ContractBackend implements ExecuTorchBackend {
     public scoresDtype: ExecuTorchDType = 'float32';
     public fillReturnsTensor = false;
@@ -78,60 +70,58 @@ class ContractBackend implements ExecuTorchBackend {
     }
 }
 
-const loadContract = async (backend: ContractBackend): Promise<void> => {
-    await new WhisperModel(backend).load(ENCODER_PATH, STATE_PATH);
-};
+const contractOf = async (backend: ContractBackend): Promise<WhisperModelContract> =>
+    new WhisperContractReader().readContract(
+        await backend.loadProgram(ENCODER_PATH),
+        await backend.loadProgram(STATE_PATH),
+    );
 
 describe(WhisperModel, () => {
-    it('hands the fed token and position to the program and returns the raw scores', async () => {
-        const backend = new WhisperTestBackend();
-        backend.tokensToEmit = [50395];
-        const model = await makeModel(backend);
+    it('refuses encoder, decoder and memory slots before any load', () => {
+        const model = new WhisperModel(new WhisperTestBackend());
 
-        const scores = model.computeNextTokenScores(50365, 12);
-
-        expect(scores.getNbTokens()).toBe(51_000);
-        expect(scores.values[50395]).toBe(12);
-        // the noise floor stays at 0: the pick belongs to the rules, not the model
-        expect(scores.values[400]).toBe(0);
+        expect(() => model.getEncoder()).toThrow(ExecuTorchException);
+        expect(() => model.getDecoder()).toThrow(ExecuTorchException);
+        expect(() => model.getNbMemorySlots()).toThrow(ExecuTorchException);
     });
 
-    it('reuses one scores buffer between steps: consume the scores before the next call', async () => {
-        const backend = new WhisperTestBackend();
-        backend.tokensToEmit = [50395, 400];
-        const model = await makeModel(backend);
+    it('refuses a second load while programs are held', async () => {
+        const model = new WhisperModel(new WhisperTestBackend());
+        await model.load(ENCODER_PATH, STATE_PATH);
 
-        const first = model.computeNextTokenScores(50365, 0);
-        const second = model.computeNextTokenScores(50395, 1);
-
-        expect(second.values).toBe(first.values);
-        expect(second.values[400]).toBe(12);
+        await expect(model.load(ENCODER_PATH, STATE_PATH)).rejects.toThrow(ExecuTorchException);
     });
 
-    it('refuses a position beyond the program memory', async () => {
-        const model = await makeModel(new WhisperTestBackend());
+    it('loads again after dispose', async () => {
+        const model = new WhisperModel(new WhisperTestBackend());
+        await model.load(ENCODER_PATH, STATE_PATH);
+        model.dispose();
 
-        expect(() => model.computeNextTokenScores(100, NB_MEMORY_SLOTS)).toThrow(ExecuTorchException);
+        await model.load(ENCODER_PATH, STATE_PATH);
+
+        expect(model.getNbMemorySlots()).toBe(256);
+        expect(model.getEncoder()).toBeDefined();
+        expect(model.getDecoder()).toBeDefined();
     });
 
     it('rejects a bundle whose token scores are not float32', async () => {
         const backend = new ContractBackend();
         backend.scoresDtype = 'int32';
 
-        await expect(loadContract(backend)).rejects.toThrow(/token scores must be float32/);
+        await expect(contractOf(backend)).rejects.toThrow(/token scores must be float32/);
     });
 
     it('rejects a bundle whose fill_cross_kv returns a tensor (no-copy contract)', async () => {
         const backend = new ContractBackend();
         backend.fillReturnsTensor = true;
 
-        await expect(loadContract(backend)).rejects.toThrow(/fill_cross_kv must return no tensor/);
+        await expect(contractOf(backend)).rejects.toThrow(/fill_cross_kv must return no tensor/);
     });
 
     it('rejects a bundle still carrying the in-graph token policy', async () => {
         const backend = new ContractBackend();
         backend.declaresPolicy = true;
 
-        await expect(loadContract(backend)).rejects.toThrow(/re-export the bundle without the in-graph policy/);
+        await expect(contractOf(backend)).rejects.toThrow(/re-export the bundle without the in-graph policy/);
     });
 });

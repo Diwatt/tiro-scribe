@@ -5,7 +5,7 @@ import {
     AsrEngineIdentity,
     WhisperEngine,
     WhisperModel,
-    WhisperModelSettings,
+    WhisperModelSetting,
     WhisperTokenDecoder,
 } from '@/InferenceModel/Asr';
 import type { AsrEngineFactory } from '@/Pipeline';
@@ -45,9 +45,7 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
     }
 
     private async createEngine(encoderPath: string, statePath: string): Promise<WhisperEngine> {
-        const { ReactNativeExecuTorchBackend } = await import(
-            '@/InferenceModel/ExecuTorch/ReactNativeExecuTorchBackend'
-        );
+        const { ReactNativeExecuTorchBackend } = await import('@/InferenceModel/ExecuTorch/ReactNativeExecuTorchBackend');
         const documents = Paths.document.uri.replace('file://', '');
         try {
             const generationConfig = JSON.parse(await new File(`file://${documents}/generation_config.json`).text());
@@ -57,7 +55,7 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
             return new WhisperEngine(
                 new WhisperModel(new ReactNativeExecuTorchBackend()),
                 WhisperTokenDecoder.fromAssets(vocab, addedTokens),
-                WhisperModelSettings.fromAssets(generationConfig, addedTokens),
+                WhisperModelSetting.fromAssets(generationConfig, addedTokens),
                 new AsrEngineIdentity(
                     DocumentsWhisperEngineFactory.IDENTITY_NAME,
                     DocumentsWhisperEngineFactory.IDENTITY_VERSION,

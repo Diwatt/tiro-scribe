@@ -12,7 +12,7 @@ import type { AsrTranscription } from '../Contract/AsrTranscription';
 import type { AsrTranscriptionOptions } from '../Contract/AsrTranscriptionOptions';
 import { WhisperEngine } from './WhisperEngine';
 import { WhisperModel } from './WhisperModel';
-import { WhisperModelSettings } from './WhisperModelSettings';
+import { WhisperModelSetting } from './Value/WhisperModelSetting';
 import { WhisperTokenDecoder } from './WhisperTokenDecoder';
 
 /**
@@ -88,7 +88,7 @@ export class Whisper extends AbstractInferenceModel implements AsrEngine {
         this.engine = new WhisperEngine(
             new WhisperModel(new ReactNativeExecuTorchBackend()),
             WhisperTokenDecoder.fromAssets(vocab, addedTokens),
-            WhisperModelSettings.fromAssets(generationConfig, addedTokens),
+            WhisperModelSetting.fromAssets(generationConfig, addedTokens),
             identity,
             encoderPath,
             statePath,
