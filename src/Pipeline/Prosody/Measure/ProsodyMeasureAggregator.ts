@@ -26,6 +26,8 @@ export class ProsodyMeasureAggregator {
         const values = new Map<ProsodyMeasureKind, number>();
         this.fillPitchValues(values, input.pitchSelection.retainedTurns);
         this.fillPitchRangeValue(values, input.pitchSelection.retainedTurns);
+        this.fillHighFrequencyEnergyRatioValue(values, input.patientTurns);
+        this.fillVoicePeriodicityValue(values, input.patientTurns);
         this.fillIntensityValue(values, input.patientTurns);
         this.fillRelativeIntensityValue(values, input.patientTurns, input.therapistTurns);
         this.fillArticulationRateValue(values, input.articulationSelection.samples);
@@ -59,8 +61,59 @@ export class ProsodyMeasureAggregator {
         }
         values.set(
             ProsodyMeasureKind.IntensityVariability,
-            Statistics.getAverageOf(measuredTurns.map((turn) => turn.row.getIntensityDispersionDb())),
+            Statistics.getWeightedAverageOf(
+                measuredTurns.map((turn) => turn.row.getIntensityDispersionDb()),
+                measuredTurns.map((turn) => turn.getVoicedFrameWeight()),
+            ),
         );
+    }
+
+    // Session high-frequency energy ratio: voiced-frame-weighted average of the per-turn values.
+    private fillHighFrequencyEnergyRatioValue(values: Map<ProsodyMeasureKind, number>, prosodyTurns: readonly ProsodyTurn[]): void {
+        const measuredTurns = prosodyTurns.filter((turn) => turn.isVoiced() && turn.row.getHighFrequencyEnergyRatioDb() !== null);
+        if (measuredTurns.length === 0) {
+            return;
+        }
+        values.set(
+            ProsodyMeasureKind.HighFrequencyEnergyRatio,
+            Statistics.getWeightedAverageOf(
+                measuredTurns.map((turn) => turn.row.getHighFrequencyEnergyRatioDb() as number),
+                measuredTurns.map((turn) => turn.getVoicedFrameWeight()),
+            ),
+        );
+    }
+
+    // Session voice periodicity: voiced-frame-weighted median of the per-turn values.
+    private fillVoicePeriodicityValue(values: Map<ProsodyMeasureKind, number>, prosodyTurns: readonly ProsodyTurn[]): void {
+        const measuredTurns = prosodyTurns.filter((turn) => turn.isVoiced() && turn.row.getVoicePeriodicityDb() !== null);
+        if (measuredTurns.length === 0) {
+            return;
+        }
+        values.set(
+            ProsodyMeasureKind.VoicePeriodicity,
+            ProsodyMeasureAggregator.getMedianWeightedByVoicedFramesOf(
+                measuredTurns.map((turn) => turn.row.getVoicePeriodicityDb() as number),
+                measuredTurns.map((turn) => turn.getVoicedFrameWeight()),
+            ),
+        );
+    }
+
+    // Middle value once ranked, each turn counting for its voiced frames: a long turn outweighs a short one.
+    private static getMedianWeightedByVoicedFramesOf(values: readonly number[], weights: readonly number[]): number {
+        const pairs = values.map((value, index) => ({ value, weight: weights[index] ?? 0 })).sort((a, b) => a.value - b.value);
+        const totalWeight = pairs.reduce((sum, pair) => sum + pair.weight, 0);
+        if (totalWeight <= 0) {
+            return Statistics.getMedianOf(values);
+        }
+        let cumulative = 0;
+        for (const pair of pairs) {
+            cumulative += pair.weight;
+            if (cumulative >= totalWeight / 2) {
+                return pair.value;
+            }
+        }
+
+        return pairs[pairs.length - 1]?.value ?? 0;
     }
 
     private fillLongPausesValue(
@@ -118,10 +171,12 @@ export class ProsodyMeasureAggregator {
         if (pitchTurns.length === 0) {
             return;
         }
-        values.set(
-            ProsodyMeasureKind.MedianPitch,
-            Statistics.getMedianOf(pitchTurns.map((turn) => turn.row.getMedianPitchHz())),
-        );
+        // Median pitch reads the merged voiced histogram, so a long monologue outweighs a two-frame turn;
+        // legacy rows without a histogram fall back to the median of the per-turn medians.
+        const medianPitchHz =
+            PitchHistogram.mergeHistograms(pitchTurns.map((turn) => turn.row.getPitchHistogram()))?.getMedianHz() ??
+            Statistics.getMedianOf(pitchTurns.map((turn) => turn.row.getMedianPitchHz()));
+        values.set(ProsodyMeasureKind.MedianPitch, medianPitchHz);
         const weights = pitchTurns.map((turn) => turn.getVoicedFrameWeight());
         if (Statistics.getSumOf(weights) <= 0) {
             return;

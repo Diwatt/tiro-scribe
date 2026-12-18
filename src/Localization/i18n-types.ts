@@ -1121,6 +1121,14 @@ type RootTranslation = {
         titleTurnLengthUp: string;
         /** Shorter turns */
         titleTurnLengthDown: string;
+        /** Brighter voice */
+        titleHighFrequencyEnergyRatioUp: string;
+        /** Duller voice */
+        titleHighFrequencyEnergyRatioDown: string;
+        /** Steadier voice */
+        titleVoicePeriodicityUp: string;
+        /** Breathier voice */
+        titleVoicePeriodicityDown: string;
         /** The usual pitch of their voice while speaking. */
         definitionMedianPitch: string;
         /** How much the pitch of their voice varies across their sentences. */
@@ -1145,6 +1153,10 @@ type RootTranslation = {
         definitionTalkTime: string;
         /** The typical length of one of their turns. */
         definitionTurnLength: string;
+        /** The share of high sounds in their voice, independent of microphone volume. */
+        definitionHighFrequencyEnergyRatio: string;
+        /** How clear and steady their voice is: a breathy or tired voice scores lower. */
+        definitionVoicePeriodicity: string;
         /** See this encounter’s figures */
         measuresShow: string;
         /** Hide the figures */
@@ -1175,6 +1187,10 @@ type RootTranslation = {
         nameTalkTime: string;
         /** Turn length */
         nameTurnLength: string;
+        /** Voice brightness */
+        nameHighFrequencyEnergyRatio: string;
+        /** Voice steadiness */
+        nameVoicePeriodicity: string;
         /** Over the encounter */
         curvesSection: string;
         /** Pitch, minute by minute */
@@ -2271,6 +2287,10 @@ export type TranslationFunctions = {
         titleTurnLengthUp: () => LocalizedString;
         /** Shorter turns */
         titleTurnLengthDown: () => LocalizedString;
+        titleHighFrequencyEnergyRatioUp: () => LocalizedString;
+        titleHighFrequencyEnergyRatioDown: () => LocalizedString;
+        titleVoicePeriodicityUp: () => LocalizedString;
+        titleVoicePeriodicityDown: () => LocalizedString;
         /** The usual pitch of their voice while speaking. */
         definitionMedianPitch: () => LocalizedString;
         /** How much the pitch of their voice varies across their sentences. */
@@ -2295,6 +2315,8 @@ export type TranslationFunctions = {
         definitionTalkTime: () => LocalizedString;
         /** The typical length of one of their turns. */
         definitionTurnLength: () => LocalizedString;
+        definitionHighFrequencyEnergyRatio: () => LocalizedString;
+        definitionVoicePeriodicity: () => LocalizedString;
         /** See this encounter’s figures */
         measuresShow: () => LocalizedString;
         /** Hide the figures */
@@ -2325,6 +2347,8 @@ export type TranslationFunctions = {
         nameTalkTime: () => LocalizedString;
         /** Turn length */
         nameTurnLength: () => LocalizedString;
+        nameHighFrequencyEnergyRatio: () => LocalizedString;
+        nameVoicePeriodicity: () => LocalizedString;
         /** Over the encounter */
         curvesSection: () => LocalizedString;
         /** Pitch, minute by minute */

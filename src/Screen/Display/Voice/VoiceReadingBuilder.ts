@@ -41,7 +41,9 @@ export class VoiceReadingBuilder {
     ];
 
     private static readonly ASPECTS: Readonly<Record<ProsodyMeasureKind, VoiceAspect>> = {
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: VoiceAspect.Volume,
         [ProsodyMeasureKind.ArticulationRate]: VoiceAspect.Pace,
+        [ProsodyMeasureKind.VoicePeriodicity]: VoiceAspect.Volume,
         [ProsodyMeasureKind.IntensityVariability]: VoiceAspect.Volume,
         [ProsodyMeasureKind.LongPauses]: VoiceAspect.Pauses,
         [ProsodyMeasureKind.MedianPauseDuration]: VoiceAspect.Pauses,

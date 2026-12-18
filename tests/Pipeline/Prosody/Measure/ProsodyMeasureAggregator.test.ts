@@ -149,6 +149,29 @@ describe('ProsodyMeasureAggregator', () => {
         expect(aggregator().aggregate(empty).values.get(ProsodyMeasureKind.PitchRangeSemitones)).toBeUndefined();
     });
 
+const measuredTurnOf = (
+    turnId: string,
+    overrides: {
+        nbFrames?: number;
+        intensityDispersionDb?: number;
+        highFrequencyEnergyRatioDb?: number | null;
+        voicePeriodicityDb?: number | null;
+    } = {},
+): ProsodyTurn =>
+    new ProsodyTurn(
+        turnOf(turnId, 0, 10_000),
+        new TurnProsodyMetrics({
+            encounterId: 'encounter-1',
+            turnId,
+            medianPitchHz: 200,
+            nbFrames: overrides.nbFrames ?? 10,
+            voicedRatio: 1,
+            intensityDispersionDb: overrides.intensityDispersionDb ?? 0,
+            highFrequencyEnergyRatioDb: overrides.highFrequencyEnergyRatioDb ?? null,
+            voicePeriodicityDb: overrides.voicePeriodicityDb ?? null,
+        }),
+    );
+
     it('exposes the prepared response delay summary in seconds', () => {
         const responseDelay = new ResponseDelaySummary(300, 420, 3);
 
@@ -156,5 +179,52 @@ describe('ProsodyMeasureAggregator', () => {
 
         expect(aggregate.values.get(ProsodyMeasureKind.ResponseDelay)).toBeCloseTo(0.3, 6);
         expect(aggregate.responseDelay).toBe(responseDelay);
+    });
+
+    it('reads the median pitch from the merged histogram, not the median of turn medians', () => {
+        const high = new Array<number>(77).fill(0);
+        high[72] = 2;
+        const low = new Array<number>(77).fill(0);
+        low[38] = 100;
+        const input = inputOf({ pitchTurns: [pitchTurnOf('turn-1', high), pitchTurnOf('turn-2', low)] });
+
+        const medianPitchHz = aggregator().aggregate(input).values.get(ProsodyMeasureKind.MedianPitch);
+
+        expect(medianPitchHz).toBeGreaterThan(145);
+        expect(medianPitchHz).toBeLessThan(160);
+    });
+
+    it('weights the intensity variability by the voiced frames of each turn', () => {
+        const input = inputOf({
+            patientTurns: [
+                measuredTurnOf('turn-1', { nbFrames: 1_000, intensityDispersionDb: 0 }),
+                measuredTurnOf('turn-2', { nbFrames: 10, intensityDispersionDb: 10 }),
+            ],
+        });
+
+        expect(aggregator().aggregate(input).values.get(ProsodyMeasureKind.IntensityVariability)).toBeLessThan(0.5);
+    });
+
+    it('aggregates the alpha ratio weighted by the voiced frames', () => {
+        const input = inputOf({
+            patientTurns: [
+                measuredTurnOf('turn-1', { nbFrames: 1_000, highFrequencyEnergyRatioDb: -20 }),
+                measuredTurnOf('turn-2', { nbFrames: 10, highFrequencyEnergyRatioDb: 0 }),
+            ],
+        });
+
+        expect(aggregator().aggregate(input).values.get(ProsodyMeasureKind.HighFrequencyEnergyRatio)).toBeLessThan(-19);
+    });
+
+    it('aggregates the voice periodicity as a median weighted by voiced frames', () => {
+        const input = inputOf({
+            patientTurns: [
+                measuredTurnOf('turn-1', { nbFrames: 1_000, voicePeriodicityDb: 5 }),
+                measuredTurnOf('turn-2', { nbFrames: 10, voicePeriodicityDb: 20 }),
+            ],
+        });
+
+        expect(aggregator().aggregate(input).values.get(ProsodyMeasureKind.VoicePeriodicity)).toBe(5);
+        expect(aggregator().aggregate(inputOf({})).values.get(ProsodyMeasureKind.VoicePeriodicity)).toBeUndefined();
     });
 });

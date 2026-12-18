@@ -3,6 +3,7 @@ import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import type { Pitch, PitchEstimate } from '@/InferenceModel/Pitch';
 import { WordBreaker } from '../../Collation/WordBreaker';
 import { AudioFrameGrid } from '../Value/AudioFrameGrid';
+import { HighFrequencyEnergyMeasurer } from './HighFrequencyEnergyMeasurer';
 import { SignalLevelMeasurer } from './SignalLevelMeasurer';
 import { SyllableCounter } from './SyllableCounter';
 import { SyllableFrameSequenceBuilder } from './SyllableFrameSequenceBuilder';
@@ -11,6 +12,7 @@ import { PitchHistogram } from './Value/PitchHistogram';
 import { PitchSummary } from './Value/PitchSummary';
 import { SpeechRateSummary } from './Value/SpeechRateSummary';
 import { SpeechTurnProsody } from './Value/SpeechTurnProsody';
+import { VoicePeriodicityMeasurer } from './VoicePeriodicityMeasurer';
 
 /**
  * SpeechTurnProsodyAnalyzer - measures the prosody of one attributed
@@ -24,6 +26,8 @@ export class SpeechTurnProsodyAnalyzer {
         private readonly syllableFrameSequenceBuilder: SyllableFrameSequenceBuilder,
         private readonly syllableCounter: SyllableCounter,
         private readonly signalLevelMeasurer: SignalLevelMeasurer,
+        private readonly highFrequencyEnergyMeasurer: HighFrequencyEnergyMeasurer,
+        private readonly voicePeriodicityMeasurer: VoicePeriodicityMeasurer,
     ) {}
 
     public async analyze(samples: Float32Array, turn: SpeechTurn, pitch: Pitch): Promise<SpeechTurnProsody> {
@@ -38,11 +42,9 @@ export class SpeechTurnProsodyAnalyzer {
             IntensitySummary.ofLevels(this.signalLevelMeasurer.getLevelsDbfs(samples, frameGrid)),
             SpeechRateSummary.of(this.wordBreaker.countWords(turn.text), turn.endTime - turn.startTime),
             PitchHistogram.ofEstimates(estimates),
-            this.syllableCounter.count(
-                syllableFrames.levelsDbfs,
-                syllableFrames.voicedFrames,
-                syllableFrames.hopMs,
-            ),
+            this.syllableCounter.count(syllableFrames.levelsDbfs, syllableFrames.voicedFrames, syllableFrames.hopMs),
+            this.highFrequencyEnergyMeasurer.getHighFrequencyEnergyRatioDbOf(samples, syllableFrames.voicedFrames),
+            await this.voicePeriodicityMeasurer.getVoicePeriodicityDbOf(samples, syllableFrames.voicedFrames),
         );
     }
 
@@ -69,5 +71,7 @@ Container.register(
             Container.get(SyllableFrameSequenceBuilder),
             Container.get(SyllableCounter),
             Container.get(SignalLevelMeasurer),
+            Container.get(HighFrequencyEnergyMeasurer),
+            Container.get(VoicePeriodicityMeasurer),
         ),
 );

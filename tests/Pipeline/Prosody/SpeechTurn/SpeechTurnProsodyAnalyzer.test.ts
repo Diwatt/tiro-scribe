@@ -11,6 +11,8 @@ import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { PitchConfig, PitchEstimate } from '@/InferenceModel/Pitch';
 import type { Pitch } from '@/InferenceModel/Pitch';
 import {
+    HighFrequencyEnergyMeasurer,
+    VoicePeriodicityMeasurer,
     SignalLevelMeasurer,
     SpeechTurnProsodyAnalyzer,
     SyllableCounter,
@@ -85,6 +87,8 @@ describe('SpeechTurnProsodyAnalyzer', () => {
             new SyllableFrameSequenceBuilder(new SignalLevelMeasurer()),
             new SyllableCounter(),
             new SignalLevelMeasurer(),
+            new HighFrequencyEnergyMeasurer(),
+            new VoicePeriodicityMeasurer(),
         );
 
     it('measures a pure tone: expected F0, its intensity in dBFS and the turn rate', async () => {
@@ -107,6 +111,8 @@ describe('SpeechTurnProsodyAnalyzer', () => {
         expect(prosody.speechRate.wordsPerMinute).toBe(240);
         expect(prosody.pitchHistogram.counts[48]).toBe(10);
         expect(prosody.pitchHistogram.getTotalFrames()).toBe(10);
+        expect(prosody.highFrequencyEnergyRatioDb).toBeLessThan(-15);
+        expect(prosody.voicePeriodicityDb).not.toBeNull();
     });
 
     it('reports the voiced share of a turn whose second half is silent', async () => {
