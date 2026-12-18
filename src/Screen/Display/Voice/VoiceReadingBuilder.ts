@@ -63,7 +63,7 @@ export class VoiceReadingBuilder {
         const curves = new VoiceSessionCurves(report.pitch, report.articulation, report.intensity, report.durationMinutes);
         const issues = this.getIssuesOf(report);
         if (issues.length > 0) {
-            return new NotComparableVoiceReading(issues, values, curves);
+            return new NotComparableVoiceReading(issues, values, curves, report.voiceRegistries);
         }
         if (!report.status.hasHabit()) {
             return new BuildingVoiceReading(
@@ -71,6 +71,7 @@ export class VoiceReadingBuilder {
                 HabitStatus.REQUIRED_ENCOUNTERS,
                 values,
                 curves,
+                report.voiceRegistries,
             );
         }
         const changes = report.measures
@@ -95,6 +96,7 @@ export class VoiceReadingBuilder {
             report.nbExcludedTurns,
             values,
             curves,
+            report.voiceRegistries,
         );
     }
 

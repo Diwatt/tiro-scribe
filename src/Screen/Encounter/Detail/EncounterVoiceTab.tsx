@@ -9,6 +9,7 @@ import { VoiceChangeExplanation } from '../Voice/VoiceChangeExplanation';
 import { VoiceChangeRow } from '../Voice/VoiceChangeRow';
 import { VoiceHeadlineCard } from '../Voice/VoiceHeadlineCard';
 import { VoiceMeasureList } from '../Voice/VoiceMeasureList';
+import { VoiceRegistryList } from '../Voice/VoiceRegistryList';
 import { VoiceSessionCurveList } from '../Voice/VoiceSessionCurveList';
 import { VoiceStateCard } from '../Voice/VoiceStateCard';
 import { VoiceUsualList } from '../Voice/VoiceUsualList';
@@ -31,6 +32,7 @@ export function EncounterVoiceTab({ reading, selectedKind, onSelectChange, onClo
             <View style={STYLES.tab}>
                 <VoiceStateCard reading={reading} />
                 <VoiceSessionCurveList curves={reading.curves} />
+                <VoiceRegistryList distribution={reading.voiceRegistries} />
                 <VoiceMeasureList measures={reading.measures} />
             </View>
         );
@@ -62,6 +64,7 @@ export function EncounterVoiceTab({ reading, selectedKind, onSelectChange, onClo
                 </>
             ) : null}
             <VoiceSessionCurveList curves={reading.curves} />
+            <VoiceRegistryList distribution={reading.voiceRegistries} />
             <VoiceMeasureList measures={reading.measures} />
             <Text style={STYLES.footnote}>{LL.voiceTab.footnote({ count: reading.nbHabitEncounters })}</Text>
         </View>

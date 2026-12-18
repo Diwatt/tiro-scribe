@@ -991,6 +991,20 @@ type RootTranslation = {
         aspectPitch: string;
         /** Voice quality */
         aspectVoiceQuality: string;
+        /** Speaking registers */
+        registriesTitle: string;
+        /** Fluent */
+        registryFluent: string;
+        /** Fast / activated */
+        registryActivated: string;
+        /** Slow / flat */
+        registrySlow: string;
+        /** Fragmented / hesitant */
+        registryFragmented: string;
+        /** Mixed */
+        registryMixed: string;
+        /** Low voice regularity */
+        lowVoiceRegularity: string;
         /** Speech rate */
         aspectPace: string;
         /** Pauses */
@@ -1105,7 +1119,7 @@ type RootTranslation = {
         definitionLongPauses: string;
         /** The share of high sounds in their voice, independent of microphone volume. */
         definitionHighFrequencyEnergyRatio: string;
-        /** How clear and steady their voice is: a breathy or tired voice scores lower. */
+        /** How clear and fluent their voice is: a breathy or tired voice scores lower. */
         definitionVoicePeriodicity: string;
         /** See this encounter’s figures */
         measuresShow: string;
@@ -2092,6 +2106,13 @@ export type TranslationFunctions = {
         /** Pitch of the voice */
         aspectPitch: () => LocalizedString;
         aspectVoiceQuality: () => LocalizedString;
+        registriesTitle: () => LocalizedString;
+        registryFluent: () => LocalizedString;
+        registryActivated: () => LocalizedString;
+        registrySlow: () => LocalizedString;
+        registryFragmented: () => LocalizedString;
+        registryMixed: () => LocalizedString;
+        lowVoiceRegularity: () => LocalizedString;
         /** Speech rate */
         aspectPace: () => LocalizedString;
         /** Pauses */

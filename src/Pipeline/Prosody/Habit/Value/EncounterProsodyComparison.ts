@@ -1,5 +1,6 @@
 import type { ProsodyMeasure } from '../../Measure/Value/ProsodyMeasure';
 import type { ProsodyTrack } from '../../Measure/Value/ProsodyTrack';
+import type { VoiceRegistryDistribution } from '../../Reading/Value/VoiceRegistryDistribution';
 import type { HabitStatus } from './HabitStatus';
 
 /** Everything the Voice tab shows for one encounter: the measures placed against
@@ -18,5 +19,7 @@ export class EncounterProsodyComparison {
         public readonly habitDeviceModel = '',
         /** Today's speaking share in percent: session context, never compared with the habit. */
         public readonly talkTimePercent: number | null = null,
+        /** Observable registers of the encounter: factual reading context, not a habit measure. */
+        public readonly voiceRegistries: VoiceRegistryDistribution | null = null,
     ) {}
 }

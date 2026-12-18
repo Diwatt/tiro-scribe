@@ -76,7 +76,25 @@ export class Statistics {
         return Math.sqrt(sumOfSquares / values.length);
     }
 
-    /** The weighted average: total weight 0 falls back to the plain average. */
+    /** Middle value once ranked, each value counting for its weight. */
+    public static getWeightedMedianOf(values: readonly number[], weights: readonly number[]): number {
+        const pairs = values.map((value, index) => ({ value, weight: weights[index] ?? 0 })).sort((a, b) => a.value - b.value);
+        const totalWeight = pairs.reduce((sum, pair) => sum + pair.weight, 0);
+        if (totalWeight <= 0) {
+            return Statistics.getMedianOf(values);
+        }
+        let cumulative = 0;
+        for (const pair of pairs) {
+            cumulative += pair.weight;
+            if (cumulative >= totalWeight / 2) {
+                return pair.value;
+            }
+        }
+
+        return pairs[pairs.length - 1]?.value ?? 0;
+    }
+
+    /** The weighted average: total weight falls back to the plain average. */
     public static getWeightedAverageOf(values: readonly number[], weights: readonly number[]): number {
         if (values.length === 0) {
             return 0;

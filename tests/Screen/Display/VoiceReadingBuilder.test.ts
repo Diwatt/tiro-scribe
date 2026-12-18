@@ -8,6 +8,7 @@ import {
     ProsodyMeasure,
     ProsodyMeasureKind,
     ProsodyTrack,
+    VoiceRegistryDistribution,
     RecentMark as ProsodyRecentMark,
     ShiftDirection,
 } from '@/Pipeline';
@@ -35,6 +36,7 @@ const makeReport = (
     deviceModel = '',
     habitDeviceModel = '',
     talkTimePercent: number | null = null,
+    voiceRegistries: VoiceRegistryDistribution | null = null,
 ): EncounterProsodyComparison =>
     new EncounterProsodyComparison(
         status,
@@ -48,6 +50,7 @@ const makeReport = (
         deviceModel,
         habitDeviceModel,
         talkTimePercent,
+        voiceRegistries,
     );
 
 // Habit band 150–190 around a median of 170: half-width 20.
@@ -244,6 +247,20 @@ describe('VoiceReadingBuilder', () => {
             expect(reading.changes[0].gapRatio).toBe(0);
             expect(reading.changes[0].level).toBe(VoiceGapLevel.Slight);
         });
+    });
+
+    it('hands the voice registries over in compared and building readings', () => {
+        const distribution = new VoiceRegistryDistribution(60, 10, 10, 5, 15, 8, 1, 2, true);
+
+        const compared = builder.build(
+            makeReport([makePitch(170)], COMPARABLE, 30, '', '', null, distribution),
+        ) as ComparedVoiceReading;
+        const building = builder.build(
+            makeReport([makePitch(170)], new HabitStatus(3, 24, true), 30, '', '', null, distribution),
+        ) as BuildingVoiceReading;
+
+        expect(compared.voiceRegistries).toBe(distribution);
+        expect(building.voiceRegistries).toBe(distribution);
     });
 
     it('keeps every measured value, grouped by aspect in reading order', () => {

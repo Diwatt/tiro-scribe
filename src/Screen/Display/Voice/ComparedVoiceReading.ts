@@ -2,6 +2,7 @@ import type { ProsodyMeasureKind } from '@/Pipeline';
 import type { VoiceAspect } from './VoiceAspect';
 import type { VoiceChange } from './VoiceChange';
 import type { VoiceMeasureValue } from './VoiceMeasureValue';
+import type { VoiceRegistryDistribution } from '@/Pipeline';
 import type { VoiceSessionCurves } from './VoiceSessionCurves';
 import { VoiceReadingVerdict } from './VoiceReadingVerdict';
 
@@ -17,6 +18,7 @@ export class ComparedVoiceReading {
         public readonly nbExcludedTurns: number,
         public readonly measures: readonly VoiceMeasureValue[],
         public readonly curves: VoiceSessionCurves,
+        public readonly voiceRegistries: VoiceRegistryDistribution | null = null,
     ) {}
 
     public findChange(kind: ProsodyMeasureKind): VoiceChange | null {

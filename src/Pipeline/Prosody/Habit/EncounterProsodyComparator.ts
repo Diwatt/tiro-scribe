@@ -48,6 +48,7 @@ export class EncounterProsodyComparator {
             current.deviceModel,
             habitDeviceModel,
             this.getTalkTimePercentOf(current),
+            current.voiceRegistries,
         );
     }
 

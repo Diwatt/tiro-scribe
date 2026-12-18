@@ -27,6 +27,14 @@ const policyWith = (overrides: Partial<Record<string, number>> = {}): ProsodyMea
         overrides.minArticulationScaleMax ?? defaults.minArticulationScaleMax,
         overrides.articulationPadding ?? defaults.articulationPadding,
         defaults.trackPadding,
+        overrides.minRegistryPhonationMs ?? defaults.minRegistryPhonationMs,
+        overrides.fragmentedPauseRatio ?? defaults.fragmentedPauseRatio,
+        overrides.activatedMinArticulationRate ?? defaults.activatedMinArticulationRate,
+        overrides.activatedMinPitchVariabilitySt ?? defaults.activatedMinPitchVariabilitySt,
+        overrides.slowMaxArticulationRate ?? defaults.slowMaxArticulationRate,
+        overrides.slowMaxPitchVariabilitySt ?? defaults.slowMaxPitchVariabilitySt,
+        overrides.slowMinPauseRatio ?? defaults.slowMinPauseRatio,
+        overrides.lowVoiceRegularityDb ?? defaults.lowVoiceRegularityDb,
     );
 };
 
@@ -49,6 +57,25 @@ describe('ProsodyMeasurePolicy', () => {
         expect(policy.minArticulationScaleMax).toBe(8);
         expect(policy.articulationPadding).toBe(1);
         expect(policy.trackPadding).toBe(10);
+        expect(policy.minRegistryPhonationMs).toBe(500);
+        expect(policy.fragmentedPauseRatio).toBe(0.35);
+        expect(policy.activatedMinArticulationRate).toBe(5.5);
+        expect(policy.activatedMinPitchVariabilitySt).toBe(3.0);
+        expect(policy.slowMaxArticulationRate).toBe(3.0);
+        expect(policy.slowMaxPitchVariabilitySt).toBe(1.5);
+        expect(policy.slowMinPauseRatio).toBe(0.2);
+        expect(policy.lowVoiceRegularityDb).toBe(8.0);
+    });
+
+    it('rejects a non-positive registry phonation floor', () => {
+        expect(() => policyWith({ minRegistryPhonationMs: 0 })).toThrow(PipelineException);
+        expect(() => policyWith({ minRegistryPhonationMs: 0 })).toThrow('registry phonation floor');
+    });
+
+    it('rejects registry pause ratios outside [0, 1]', () => {
+        expect(() => policyWith({ fragmentedPauseRatio: -0.1 })).toThrow(PipelineException);
+        expect(() => policyWith({ fragmentedPauseRatio: -0.1 })).toThrow('pause ratios');
+        expect(() => policyWith({ slowMinPauseRatio: 1.1 })).toThrow(PipelineException);
     });
 
     it('rejects a long pause at or above the maximum pause', () => {

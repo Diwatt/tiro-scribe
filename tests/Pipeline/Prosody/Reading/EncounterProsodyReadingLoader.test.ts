@@ -25,6 +25,7 @@ import {
     RejectedMeasureFinder,
     ResponseDelayAnalyzer,
     SpeechTurnMerger,
+    VoiceRegistryClassifier,
     VoicedCoverageMeasurer,
 } from '@/Pipeline';
 import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
@@ -92,6 +93,7 @@ const makeLoader = (
                     new ProsodyMeasureAggregator(policy),
                     new RejectedMeasureFinder(policy),
                     new ProsodyTrackSetBuilder(policy),
+                    new VoiceRegistryClassifier(policy),
                 );
             })(),
         ),

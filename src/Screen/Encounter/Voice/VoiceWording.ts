@@ -1,6 +1,6 @@
 import { TiroScribeException } from '@/Exception';
 import type { TranslationFunctions } from '@/Localization';
-import { ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
+import { ProsodyMeasureKind, ShiftDirection, VoiceRegistry } from '@/Pipeline';
 import { DecimalLabel, VoiceAspect, VoiceComparabilityIssue, VoiceGapLevel } from '@/Screen/Display';
 
 type Wording = (LL: TranslationFunctions) => string;
@@ -64,6 +64,14 @@ export class VoiceWording {
         [ProsodyMeasureKind.TalkTime]: (LL) => LL.voiceTab.nameTalkTime(),
     };
 
+    private static readonly REGISTRIES: Readonly<Record<VoiceRegistry, Wording>> = {
+        [VoiceRegistry.Activated]: (LL) => LL.voiceTab.registryActivated(),
+        [VoiceRegistry.Fragmented]: (LL) => LL.voiceTab.registryFragmented(),
+        [VoiceRegistry.Mixed]: (LL) => LL.voiceTab.registryMixed(),
+        [VoiceRegistry.Fluent]: (LL) => LL.voiceTab.registryFluent(),
+        [VoiceRegistry.Slow]: (LL) => LL.voiceTab.registrySlow(),
+    };
+
     private static readonly ASPECTS: Readonly<Record<VoiceAspect, Wording>> = {
         [VoiceAspect.Pace]: (LL) => LL.voiceTab.aspectPace(),
         [VoiceAspect.Pauses]: (LL) => LL.voiceTab.aspectPauses(),
@@ -103,8 +111,20 @@ export class VoiceWording {
         return VoiceWording.LEVELS[level](LL);
     }
 
+    public static getLowVoiceRegularity(LL: TranslationFunctions): string {
+        return LL.voiceTab.lowVoiceRegularity();
+    }
+
     public static getMeasureName(LL: TranslationFunctions, kind: ProsodyMeasureKind): string {
         return VoiceWording.getRequiredOf(VoiceWording.NAMES, kind)(LL);
+    }
+
+    public static getRegistriesTitle(LL: TranslationFunctions): string {
+        return LL.voiceTab.registriesTitle();
+    }
+
+    public static getRegistryName(LL: TranslationFunctions, registry: VoiceRegistry): string {
+        return VoiceWording.REGISTRIES[registry](LL);
     }
 
     public static getSince(LL: TranslationFunctions, nbEncounters: number): string {

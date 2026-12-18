@@ -17,7 +17,12 @@ import { PitchTurnSelector } from './PitchTurnSelector';
 import { ProsodyTurnMatcher } from './ProsodyTurnMatcher';
 import { ProsodyTurnSelector } from './ProsodyTurnSelector';
 import { ResponseDelayAnalyzer } from './ResponseDelayAnalyzer';
+import { VoiceRegistryClassifier } from './VoiceRegistryClassifier';
+import { VoiceRegistryUnitInput } from './Value/VoiceRegistryUnitInput';
+import type { VoiceRegistryDistribution } from './Value/VoiceRegistryDistribution';
+import type { ArticulationSample } from './Value/ArticulationSample';
 import { EncounterProsodyMeasurement } from './Value/EncounterProsodyMeasurement';
+import type { ProsodyTurn } from './Value/ProsodyTurn';
 import { VoicedCoverageMeasurer } from './VoicedCoverageMeasurer';
 
 /**
@@ -39,6 +44,7 @@ export class EncounterProsodyReader {
         private readonly aggregator: ProsodyMeasureAggregator,
         private readonly rejectedFinder: RejectedMeasureFinder,
         private readonly trackBuilder: ProsodyTrackSetBuilder,
+        private readonly voiceRegistryClassifier: VoiceRegistryClassifier,
     ) {}
 
     public read(
@@ -80,6 +86,13 @@ export class EncounterProsodyReader {
             ),
         );
 
+        const voiceRegistries = this.getVoiceRegistriesOf(
+            mergedTurns,
+            articulationSelection.samples,
+            prosodyTurns,
+            trace,
+        );
+
         return new EncounterProsodyMeasurement(
             aggregate.values,
             this.rejectedFinder.find(pauses, pitchSelection.rejected, articulationSelection.rejected),
@@ -95,7 +108,64 @@ export class EncounterProsodyReader {
             tracks.articulation,
             tracks.intensity,
             timeline.durationMs,
+            null,
+            '',
+            voiceRegistries,
         );
+    }
+
+    /** One registry unit per retained patient merged turn, from its articulation sample, trace pauses and rows. */
+    private getVoiceRegistriesOf(
+        mergedTurns: readonly MergedTurn[],
+        samples: readonly ArticulationSample[],
+        prosodyTurns: readonly ProsodyTurn[],
+        trace: VoiceActivityTrace,
+    ): VoiceRegistryDistribution | null {
+        const sampleByStartTime = new Map(samples.map((sample) => [sample.startTime, sample]));
+        const prosodyByTurnId = new Map(prosodyTurns.map((prosodyTurn) => [prosodyTurn.turn.id, prosodyTurn]));
+        const inputs: VoiceRegistryUnitInput[] = [];
+        for (const mergedTurn of mergedTurns) {
+            if (!mergedTurn.isRetainedPatient()) {
+                continue;
+            }
+            const sample = sampleByStartTime.get(mergedTurn.startTime);
+            const constituents = mergedTurn.turns
+                .map((turn) => prosodyByTurnId.get(turn.id))
+                .filter((prosodyTurn) => prosodyTurn !== undefined);
+            inputs.push(
+                new VoiceRegistryUnitInput(
+                    sample?.phonationMs ?? trace.getVoicedMsIn(mergedTurn.startTime, mergedTurn.endTime),
+                    sample?.nbSyllables ?? null,
+                    trace.getPausesIn(mergedTurn.startTime, mergedTurn.endTime).map((pause) => pause.getDurationMs()),
+                    EncounterProsodyReader.getWeightedAverageOf(
+                        constituents.map((prosodyTurn) => prosodyTurn.row.getPitchDispersionSemitones()),
+                        constituents.map((prosodyTurn) => prosodyTurn.getVoicedFrameWeight()),
+                    ),
+                    EncounterProsodyReader.getWeightedAverageOf(
+                        constituents.map((prosodyTurn) => prosodyTurn.row.getVoicePeriodicityDb() ?? Number.NaN),
+                        constituents.map((prosodyTurn) => prosodyTurn.getVoicedFrameWeight()),
+                    ),
+                ),
+            );
+        }
+
+        return this.voiceRegistryClassifier.classify(inputs);
+    }
+
+    private static getWeightedAverageOf(values: readonly number[], weights: readonly number[]): number | null {
+        let weightedSum = 0;
+        let totalWeight = 0;
+        for (let index = 0; index < values.length; index++) {
+            const value = values[index] as number;
+            const weight = weights[index] ?? 0;
+            if (Number.isNaN(value) || weight <= 0) {
+                continue;
+            }
+            weightedSum += value * weight;
+            totalWeight += weight;
+        }
+
+        return totalWeight > 0 ? weightedSum / totalWeight : null;
     }
 
     private getPatientPausesOf(mergedTurns: readonly MergedTurn[], trace: VoiceActivityTrace): PauseInterval[] {
@@ -126,5 +196,6 @@ Container.register(
             Container.get(ProsodyMeasureAggregator),
             Container.get(RejectedMeasureFinder),
             Container.get(ProsodyTrackSetBuilder),
+            Container.get(VoiceRegistryClassifier),
         ),
 );

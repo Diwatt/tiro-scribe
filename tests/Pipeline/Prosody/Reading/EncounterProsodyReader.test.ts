@@ -20,6 +20,7 @@ import {
     ProsodyMeasurePolicy,
     ProsodyTrackSetBuilder,
     ProsodyTurnMatcher,
+    VoiceRegistryClassifier,
     ProsodyTurnSelector,
     RejectedMeasureFinder,
     RejectedMeasureKind,
@@ -91,6 +92,7 @@ const analyzer = (): EncounterProsodyReader => {
         new ProsodyMeasureAggregator(policy),
         new RejectedMeasureFinder(policy),
         new ProsodyTrackSetBuilder(policy),
+        new VoiceRegistryClassifier(policy),
     );
 };
 
@@ -136,6 +138,7 @@ describe('EncounterProsodyReader', () => {
 
         // Median pitch reads the merged histograms (20 frames in bin 0, 20 in bin 40): the middle lands in bin 0.
         expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBeCloseTo(51.5, 1);
+        expect(reading.voiceRegistries).not.toBeNull();
         expect(reading.getValueOf(ProsodyMeasureKind.PitchVariability)).toBe(3);
         expect(reading.getValueOf(ProsodyMeasureKind.PitchRangeSemitones)).toBeCloseTo(20.3, 6);
         expect(reading.getValueOf(ProsodyMeasureKind.IntensityVariability)).toBe(4);
