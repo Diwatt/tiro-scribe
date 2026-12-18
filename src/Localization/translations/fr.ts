@@ -548,6 +548,7 @@ const fr: Translation = {
         notComparableBody: 'La comparer pourrait faire croire à un changement qui n’en est pas un. Elle n’entre pas dans son habitude.',
         issueNotEnoughSpeech: 'Pas assez de parole du sujet',
         issueNoisyRoom: 'Trop de bruit de fond',
+        issueUnmeasurableNoiseFloor: 'Bruit de fond non mesurable : pas assez de silences dans la séance',
         issueOtherDevice: 'Un autre appareil que d’habitude',
         detailBack: 'Voix',
         detailToday: 'Aujourd’hui {value} {unit}, d’habitude autour de {usual} {unit}.',

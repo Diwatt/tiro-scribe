@@ -1,4 +1,3 @@
-import { RecentMark } from '@/Components/Kit';
 import {
     EncounterProsodyComparison,
     HabitRange,
@@ -9,7 +8,7 @@ import {
     ProsodyMeasureKind,
     ProsodyTrack,
     VoiceRegistryDistribution,
-    RecentMark as ProsodyRecentMark,
+    RecentMark,
     ShiftDirection,
 } from '@/Pipeline';
 import {
@@ -61,7 +60,7 @@ const makePitch = (value: number, trend: MeasureTrend | null = null): ProsodyMea
         ProsodyMeasureKind.MedianPitch,
         value,
         PITCH_HABIT,
-        [ProsodyRecentMark.InRange, ProsodyRecentMark.OutOfRange, ProsodyRecentMark.Missing],
+        [RecentMark.InRange, RecentMark.OutOfRange, RecentMark.Missing],
         trend,
     );
 
@@ -88,9 +87,25 @@ describe('VoiceReadingBuilder', () => {
         });
 
         it('sets aside a noisy encounter below the comparable signal-to-noise floor', () => {
-            const reading = builder.build(makeReport([makePitch(170)], COMPARABLE, 5)) as NotComparableVoiceReading;
+            const reading = builder.build(makeReport([makePitch(170)], COMPARABLE, 6.5)) as NotComparableVoiceReading;
 
             expect(reading.issues).toEqual([VoiceComparabilityIssue.NoisyRoom]);
+        });
+
+        it('sets aside an encounter whose noise floor could not be measured, without calling it noisy', () => {
+            const reading = builder.build(
+                makeReport([makePitch(170)], COMPARABLE, null),
+            ) as NotComparableVoiceReading;
+
+            expect(reading).toBeInstanceOf(NotComparableVoiceReading);
+            expect(reading.issues).toEqual([VoiceComparabilityIssue.UnmeasurableNoiseFloor]);
+            expect(reading.issues).not.toContain(VoiceComparabilityIssue.NoisyRoom);
+        });
+
+        it('compares an encounter measured exactly at the signal-to-noise floor', () => {
+            const reading = builder.build(makeReport([makePitch(170)], COMPARABLE, 12));
+
+            expect(reading.verdict).toBe(VoiceReadingVerdict.Compared);
         });
 
         it('sets aside an encounter recorded on a different device than the history', () => {

@@ -35,6 +35,9 @@ describe('VoiceWording', () => {
         expect(VoiceWording.getAspectName(LL, VoiceAspect.VoiceQuality)).toBe('Qualité de la voix');
         expect(VoiceWording.getLevelName(LL, VoiceGapLevel.Clear)).toBe('net');
         expect(VoiceWording.getIssue(LL, VoiceComparabilityIssue.NoisyRoom)).toBe('Trop de bruit de fond');
+        expect(VoiceWording.getIssue(LL, VoiceComparabilityIssue.UnmeasurableNoiseFloor)).toBe(
+            'Bruit de fond non mesurable : pas assez de silences dans la séance',
+        );
     });
 
     it('refuses wording for a measure that is no longer exposed in the Voice tab', () => {

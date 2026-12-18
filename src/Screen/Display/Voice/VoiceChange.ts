@@ -1,5 +1,4 @@
-import type { ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
-import { RecentMark } from '@/Components/Kit';
+import { type ProsodyMeasureKind, RecentMark, type ShiftDirection } from '@/Pipeline';
 import type { VoiceAspect } from './VoiceAspect';
 import type { VoiceGapLevel } from './VoiceGapLevel';
 

@@ -87,6 +87,7 @@ export class VoiceWording {
 
     private static readonly ISSUES: Readonly<Record<VoiceComparabilityIssue, Wording>> = {
         [VoiceComparabilityIssue.NoisyRoom]: (LL) => LL.voiceTab.issueNoisyRoom(),
+        [VoiceComparabilityIssue.UnmeasurableNoiseFloor]: (LL) => LL.voiceTab.issueUnmeasurableNoiseFloor(),
         [VoiceComparabilityIssue.NotEnoughSpeech]: (LL) => LL.voiceTab.issueNotEnoughSpeech(),
         [VoiceComparabilityIssue.OtherDevice]: (LL) => LL.voiceTab.issueOtherDevice(),
     };

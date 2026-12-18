@@ -548,6 +548,7 @@ const en: BaseTranslation = {
         notComparableBody: 'Comparing it could suggest a change that is not one. It does not join their habit.',
         issueNotEnoughSpeech: 'Not enough speech from the subject',
         issueNoisyRoom: 'Too much background noise',
+        issueUnmeasurableNoiseFloor: 'Background noise could not be measured: not enough silence in the encounter',
         issueOtherDevice: 'A different device than usual',
         detailBack: 'Voice',
         detailToday: 'Today {value} {unit}, usually around {usual} {unit}.',

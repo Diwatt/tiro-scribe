@@ -244,6 +244,11 @@ describe('PatientHabitHistoryLoader', () => {
 
         expect(await loader.loadHistory(current, readingOf(0, { signalToNoiseDb: 11.9 }))).toEqual([]);
         expect(await loader.loadHistory(current, readingOf(0, { signalToNoiseDb: null }))).toEqual([]);
+        expect(
+            (await loader.loadHistory(current, readingOf(0, { signalToNoiseDb: 12 }))).map((reading) =>
+                reading.getValueOf(ProsodyMeasureKind.ArticulationRate),
+            ),
+        ).toEqual([11]);
         expect(await loader.loadHistory(current, readingOf(0, { deviceModel: '' }))).toEqual([]);
     });
 

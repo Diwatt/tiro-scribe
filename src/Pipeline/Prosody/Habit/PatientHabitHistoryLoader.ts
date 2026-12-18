@@ -14,7 +14,7 @@ export class PatientHabitHistoryLoader {
     public static readonly MIN_PATIENT_TURNS = 10;
     public static readonly MIN_SPOKEN_MS = 180_000;
     public static readonly MIN_VOICED_TURN_RATIO = 0.5;
-    /** Below this speech-over-noise ratio an encounter is not comparable. */
+    /** Below this speech-over-noise ratio an encounter is not comparable; an unmeasurable floor (null) never is either. */
     public static readonly MIN_COMPARABLE_SIGNAL_TO_NOISE_DB = 12;
 
     public constructor(
