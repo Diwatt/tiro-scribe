@@ -15,8 +15,8 @@ describe('HabitRange', () => {
         expect(range).not.toBeNull();
         expect(range?.median).toBe(30);
         expect(range?.typicalSpread).toBeCloseTo(1.4826 * 10, 6);
-        expect(range?.low).toBeCloseTo(30 - 6.1 * 1.4826 * 10, 6);
-        expect(range?.high).toBeCloseTo(30 + 6.1 * 1.4826 * 10, 6);
+        expect(range?.low).toBeCloseTo(30 - 6.7 * 1.4826 * 10, 6);
+        expect(range?.high).toBeCloseTo(30 + 6.7 * 1.4826 * 10, 6);
     });
 
     it('uses the calibrated k(N) across the growing window and k(10) at ten or more', () => {
@@ -38,7 +38,7 @@ describe('HabitRange', () => {
         const wide = Array.from({ length: 12 }, (_, index) => 10 + index * 2);
         const wideRange = HabitRange.of(wide);
         expect((wideRange?.high ?? 0) - (wideRange?.median ?? 0)).toBeCloseTo(
-            3.5 * 1.4826 * Statistics.getMadOf(wide),
+            3.7 * 1.4826 * Statistics.getMadOf(wide),
             6,
         );
     });
@@ -55,12 +55,40 @@ describe('HabitRange', () => {
         expect(range).not.toBeNull();
         expect(range?.typicalSpread).toBeCloseTo(12.5 / 1.349, 6);
         expect(range?.median).toBe(5);
-        expect(range?.low).toBeCloseTo(5 - 3.5 * (12.5 / 1.349), 6);
-        expect(range?.high).toBeCloseTo(5 + 3.5 * (12.5 / 1.349), 6);
+        expect(range?.low).toBeCloseTo(5 - 3.7 * (12.5 / 1.349), 6);
+        expect(range?.high).toBeCloseTo(5 + 3.7 * (12.5 / 1.349), 6);
     });
 
     it('arms no band when both MAD and IQR are zero', () => {
         expect(HabitRange.of([5, 5, 5, 5, 5, 5, 5, 5, 5, 5])).toBeNull();
+    });
+
+    it('carries the heavy-tail calibrated multipliers from five to ten samples', () => {
+        expect(HabitRange.MARGIN_MULTIPLIER_BY_SAMPLE_COUNT).toEqual({
+            5: 6.7,
+            6: 5.0,
+            7: 4.7,
+            8: 4.0,
+            9: 3.9,
+            10: 3.7,
+        });
+    });
+
+    it('arms a band on an identical history when a minimum spread floor is given', () => {
+        const range = HabitRange.of([0, 0, 0, 0, 0], 0.1);
+
+        expect(range).not.toBeNull();
+        expect(range?.typicalSpread).toBe(0.1);
+        expect(range?.low).toBeCloseTo(-6.7 * 0.1, 6);
+        expect(range?.high).toBeCloseTo(6.7 * 0.1, 6);
+        expect(range?.isOutOfRange(0.6)).toBe(false);
+        expect(range?.isOutOfRange(0.7)).toBe(true);
+    });
+
+    it('keeps the computed spread when it exceeds the floor', () => {
+        const range = HabitRange.of([10, 20, 30, 40, 50], 0.1);
+
+        expect(range?.typicalSpread).toBeCloseTo(1.4826 * 10, 6);
     });
 
     it('exposes the robust z-score against the band scale', () => {
