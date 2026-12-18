@@ -153,7 +153,7 @@ cd android
 
 Dependencies are patched with `pnpm patch`; every patch is registered under
 `patchedDependencies` in `pnpm-workspace.yaml`. Four ship today: the two
-MikroORM ones (`@mikro-orm/core@7.2.7`, `@mikro-orm/sql@7.2.7`),
+MikroORM ones (`@mikro-orm/core@7.2.15`, `@mikro-orm/sql@7.2.15`),
 `react-native-executorch` and `react-native-blob-util@0.25.1`. When a patch
 target moves (dependency bump), re-derive it before building: the bundle
 builds from the patched copy, so a stale patch fails loudly at install time.
