@@ -24,7 +24,7 @@ jest.mock('@/InferenceModel/Asr/Whisper/WhisperEngine', () => ({
 }));
 
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
-import { WhisperModelSettings, WhisperTokenDecoder } from '@/InferenceModel/Asr';
+import { WhisperModelSetting, WhisperTokenDecoder } from '@/InferenceModel/Asr';
 import { ExecuTorchProgram, ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
 import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 import { UnsupportedCapabilityException } from '@/Exception';
@@ -67,7 +67,7 @@ describe('InferenceModelRegistry', () => {
         // the whisper asset builders have their own Zod suites: the fixtures
         // here are opaque '{}' payloads, the builders are stubbed to the identity
         jest.spyOn(WhisperTokenDecoder, 'fromAssets').mockReturnValue({} as never);
-        jest.spyOn(WhisperModelSettings, 'fromAssets').mockReturnValue({} as never);
+        jest.spyOn(WhisperModelSetting, 'fromAssets').mockReturnValue({} as never);
         runtime = new InferenceModelRegistry(mockLogger as never, mockDownloader as never, mockResolver as never);
     });
 

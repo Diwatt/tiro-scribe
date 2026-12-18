@@ -1,23 +1,28 @@
 /**
- * DecoderStepTensors – The reusable buffers of one model step: the token fed to the
+ * DecoderStepBuffer – The reusable buffers of one model step: the token fed to the
  * model, where it sits in the model's memory, which memory slot is written,
  * which slots are still read, and where the raw scores of the next token land.
  * Allocated once, rewritten between calls: nothing is allocated per step.
- * WhisperModel rebuilds the native wrappers around them for every call.
+ * WhisperDecoder rebuilds the native wrappers around them for every call.
  */
-export class DecoderStepTensors {
-    private readonly activeMask: Float32Array;
-    private readonly position: BigInt64Array;
-    private readonly scoresDestination: Float32Array;
-    private readonly token: BigInt64Array;
-    private readonly writeMask: Float32Array;
+export class DecoderStepBuffer {
+    public constructor(
+        public readonly activeMask: Float32Array,
+        public readonly position: BigInt64Array,
+        public readonly scoresDestination: Float32Array,
+        public readonly token: BigInt64Array,
+        public readonly writeMask: Float32Array,
+    ) {}
 
-    public constructor(nbMemorySlots: number, nbScores: number) {
-        this.activeMask = new Float32Array(nbMemorySlots);
-        this.position = new BigInt64Array(1);
-        this.scoresDestination = new Float32Array(nbScores);
-        this.token = new BigInt64Array(1);
-        this.writeMask = new Float32Array(nbMemorySlots);
+    /** Fresh zeroed buffers for one segment's steps. */
+    public static create(nbMemorySlots: number, nbScores: number): DecoderStepBuffer {
+        return new DecoderStepBuffer(
+            new Float32Array(nbMemorySlots),
+            new BigInt64Array(1),
+            new Float32Array(nbScores),
+            new BigInt64Array(1),
+            new Float32Array(nbMemorySlots),
+        );
     }
 
     public getActiveMask(): Float32Array {

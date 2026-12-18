@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { NextTokenRuleInput, TimestampRules, TimestampsMode, WhisperModelSettings } from '@/InferenceModel/Asr';
+import { NextTokenRuleInput, TimestampGrammar, TimestampsMode, WhisperModelSetting } from '@/InferenceModel/Asr';
 
 const FIXTURE_PATH = path.join(__dirname, '..', '..', '..', '..', 'tools', 'fixtures', 'grammar_states_v3.json');
 const MODEL_DIR = path.join(__dirname, '..', '..', '..', '..', 'fixtures-local', 'models', 'whisper-large-v3-turbo');
@@ -16,15 +16,15 @@ const readState = (grammar: NextTokenRuleInput): number[] => Array.from(grammar.
 
 describeWithModelAssets(NextTokenRuleInput, () => {
     let fixture!: { tsBegin: number; segments: ExportedSegment[] };
-    let rules!: TimestampRules;
+    let rules!: TimestampGrammar;
 
     beforeAll(() => {
         fixture = JSON.parse(readFileSync(FIXTURE_PATH, 'utf-8')) as { tsBegin: number; segments: ExportedSegment[] };
-        const settings = WhisperModelSettings.fromAssets(
+        const settings = WhisperModelSetting.fromAssets(
             JSON.parse(readFileSync(path.join(MODEL_DIR, 'generation_config.json'), 'utf-8')),
             JSON.parse(readFileSync(path.join(MODEL_DIR, 'added_tokens.json'), 'utf-8')),
         );
-        rules = new TimestampRules(settings);
+        rules = new TimestampGrammar(settings);
     });
     it('matches the export on the two opening steps: first choice forces the initial timestamps, text follows', () => {
         const segment = fixture.segments[0];
