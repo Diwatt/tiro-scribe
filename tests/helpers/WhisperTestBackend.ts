@@ -37,6 +37,9 @@ export class WhisperTestBackend implements ExecuTorchBackend {
     public nbDecodeSteps = 0;
     public nbMemorizeCalls = 0;
     public tokensToEmit: readonly number[] = [];
+    /** When set, the next decode step throws it once (then clears): a
+     * mid-segment native failure the runner must survive. */
+    public failNextStepWith: Error | null = null;
 
     private emissionIndex = 0;
 
@@ -86,6 +89,7 @@ export class WhisperTestBackend implements ExecuTorchBackend {
             null,
             () => undefined,
             () => undefined,
+            async () => undefined,
         );
     }
 
@@ -106,6 +110,9 @@ export class WhisperTestBackend implements ExecuTorchBackend {
             null,
             (methodName, inputs, outputs) => this.execute(methodName, inputs, outputs),
             () => undefined,
+            async (methodName, inputs, outputs) => {
+                this.execute(methodName, inputs, outputs);
+            },
         );
     }
 
@@ -117,7 +124,17 @@ export class WhisperTestBackend implements ExecuTorchBackend {
         }
     }
 
+    /** Restarts the emitted token sequence from its first entry. */
+    public restartEmissions(): void {
+        this.emissionIndex = 0;
+    }
+
     private emitScores(outputs: readonly ExecuTorchTensor[]): void {
+        if (this.failNextStepWith != null) {
+            const failure = this.failNextStepWith;
+            this.failNextStepWith = null;
+            throw failure;
+        }
         this.nbDecodeSteps += 1;
         const values = new Array<number>(WhisperTestBackend.NB_SCORES).fill(0);
         values[this.nextEmittedToken()] = WhisperTestBackend.EMITTED_BEST_SCORE;

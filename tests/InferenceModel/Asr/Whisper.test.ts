@@ -25,7 +25,7 @@ jest.mock('@/InferenceModel/Asr/Whisper/WhisperEngine', () => ({
     WhisperEngine: jest.fn(() => mockEngine),
 }));
 
-import { AsrEngineIdentity, AsrTranscriptionOptions, Whisper, WhisperModelSettings, WhisperTokenDecoder } from '@/InferenceModel/Asr';
+import { AsrEngineIdentity, AsrTranscriptionOptions, Whisper, WhisperModelSetting, WhisperTokenDecoder } from '@/InferenceModel/Asr';
 import { WhisperEngine } from '@/InferenceModel/Asr/Whisper/WhisperEngine';
 import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
@@ -76,7 +76,7 @@ describe('Whisper', () => {
         // the asset builders have their own Zod suites: the fixtures here are
         // opaque '{}' payloads, the builders are stubbed to the identity
         jest.spyOn(WhisperTokenDecoder, 'fromAssets').mockReturnValue({} as never);
-        jest.spyOn(WhisperModelSettings, 'fromAssets').mockReturnValue({} as never);
+        jest.spyOn(WhisperModelSetting, 'fromAssets').mockReturnValue({} as never);
         whisper = whisperOf();
     });
 
