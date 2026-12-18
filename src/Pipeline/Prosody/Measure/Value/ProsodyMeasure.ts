@@ -12,6 +12,18 @@ import { ProsodyMeasureKind } from './ProsodyMeasureKind';
  * exhaustively by the record type, so no caller hard-codes one.
  */
 export class ProsodyMeasure {
+    /** The six measures placed against the patient's habit and alerted on in the Voice tab. */
+    public static readonly HABIT_MONITORED_MEASURES: readonly ProsodyMeasureKind[] = [
+        ProsodyMeasureKind.HighFrequencyEnergyRatio,
+        ProsodyMeasureKind.ArticulationRate,
+        ProsodyMeasureKind.VoicePeriodicity,
+        ProsodyMeasureKind.LongPauses,
+        ProsodyMeasureKind.MedianPitch,
+        ProsodyMeasureKind.PitchVariability,
+    ];
+    /** Session context shown without any habit alert: today's speaking share. */
+    public static readonly CONTEXT_MEASURES: readonly ProsodyMeasureKind[] = [ProsodyMeasureKind.TalkTime];
+
     private static readonly GROUPS: Readonly<Record<ProsodyMeasureKind, ProsodyMeasureGroup>> = {
         [ProsodyMeasureKind.HighFrequencyEnergyRatio]: ProsodyMeasureGroup.Intensity,
         [ProsodyMeasureKind.ArticulationRate]: ProsodyMeasureGroup.Temporal,
