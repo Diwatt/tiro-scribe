@@ -72,7 +72,8 @@ class BiometricCipher(
       ?: throw BiometricKeyException("No foreground activity for biometric prompt")
 
     return suspendCancellableCoroutine { continuation ->
-      val prompt = BiometricPrompt.Builder(activity)
+      try {
+        val prompt = BiometricPrompt.Builder(activity)
         .setTitle(promptTitle)
         .setNegativeButton(cancelTitle, activity.mainExecutor) { _, _ ->
           if (continuation.isActive) {
@@ -81,7 +82,7 @@ class BiometricCipher(
         }
         .build()
 
-      prompt.authenticate(
+        prompt.authenticate(
         BiometricPrompt.CryptoObject(cipher),
         CancellationSignal(),
         activity.mainExecutor,
@@ -107,7 +108,14 @@ class BiometricCipher(
             }
           }
         }
-      )
+        )
+      } catch (error: Exception) {
+        // authenticate() can throw synchronously (missing USE_BIOMETRIC permission, no hardware):
+        // surface it as a prompt failure instead of crashing the coroutine builder.
+        if (continuation.isActive) {
+          continuation.resumeWithException(error)
+        }
+      }
     }
   }
 }

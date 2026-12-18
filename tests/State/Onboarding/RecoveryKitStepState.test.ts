@@ -110,7 +110,7 @@ describe('RecoveryKitStepState.finalize', () => {
         expect(biometricKeyVault.delete).not.toHaveBeenCalled();
     });
 
-    it('deletes the hardware key and writes nothing when the enrollment prompt fails', async () => {
+    it('deletes the hardware key and still creates the vault without biometry when the enrollment prompt fails', async () => {
         const { state, keyfile, biometricKeyVault, therapistRepository } = makeState();
         biometricKeyVault.wrap.mockRejectedValue(new Error('Biometric prompt canceled'));
         state.isBiometryRequested.set(true);
@@ -118,9 +118,9 @@ describe('RecoveryKitStepState.finalize', () => {
         await state.finalize(true);
 
         expect(biometricKeyVault.delete).toHaveBeenCalledWith('scribe_biometry_1');
-        expect(keyfile.write).not.toHaveBeenCalled();
-        expect(therapistRepository.persist).not.toHaveBeenCalled();
-        expect(state.error.get()).toBe('biometry failed');
+        expect(keyfile.write).toHaveBeenCalledWith(KEYFILE_WITHOUT_BIOMETRY);
+        expect(therapistRepository.persist).toHaveBeenCalled();
+        expect(state.error.get()).toBeUndefined();
     });
 
     it('refuses to finalize without the recovery code save confirmation', async () => {
