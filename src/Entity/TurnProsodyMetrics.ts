@@ -47,6 +47,10 @@ const TurnProsodyMetricsSchema = defineEntity({
         /** The CREPE bundle the pitch was measured with. */
         modelName: p.string().length(64).default(''),
         modelVersion: p.string().length(16).default(''),
+        /** Energy above 1 kHz over the energy below 1 kHz, in decibels; null on legacy rows. */
+        highFrequencyEnergyRatioDb: p.type('double').$type<number>().nullable(),
+        /** How periodic the turn's voice is, in decibels; null on legacy rows. */
+        voicePeriodicityDb: p.type('double').$type<number>().nullable(),
         /** The DSP algorithm version of the intensity and rate measures. */
         dspVersion: p.string().length(32).default(''),
         updatedAt: p
@@ -61,6 +65,14 @@ export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
     public constructor(data: Partial<TurnProsodyMetrics> = {}) {
         super();
         Object.assign(this, TurnProsodyMetrics.initialValues(), data);
+    }
+
+    public getHighFrequencyEnergyRatioDb(): number | null {
+        return this.highFrequencyEnergyRatioDb ?? null;
+    }
+
+    public getVoicePeriodicityDb(): number | null {
+        return this.voicePeriodicityDb ?? null;
     }
 
     public getDspVersion(): string {
@@ -83,6 +95,8 @@ export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
         this.speakingRateWordsPerMinute = source.speakingRateWordsPerMinute;
         this.nbSyllables = source.nbSyllables ?? null;
         this.pitchHistogram = source.pitchHistogram;
+        this.highFrequencyEnergyRatioDb = source.highFrequencyEnergyRatioDb ?? null;
+        this.voicePeriodicityDb = source.voicePeriodicityDb ?? null;
         this.modelName = source.modelName;
         this.modelVersion = source.modelVersion;
         this.dspVersion = source.dspVersion;
@@ -179,6 +193,8 @@ export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
             speakingRateWordsPerMinute: 0,
             nbSyllables: null,
             pitchHistogram: null,
+            highFrequencyEnergyRatioDb: null,
+            voicePeriodicityDb: null,
             modelName: '',
             modelVersion: '',
             dspVersion: '',

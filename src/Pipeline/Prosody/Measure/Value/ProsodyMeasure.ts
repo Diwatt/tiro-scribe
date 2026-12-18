@@ -13,7 +13,9 @@ import { ProsodyMeasureKind } from './ProsodyMeasureKind';
  */
 export class ProsodyMeasure {
     private static readonly GROUPS: Readonly<Record<ProsodyMeasureKind, ProsodyMeasureGroup>> = {
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: ProsodyMeasureGroup.Intensity,
         [ProsodyMeasureKind.ArticulationRate]: ProsodyMeasureGroup.Temporal,
+        [ProsodyMeasureKind.VoicePeriodicity]: ProsodyMeasureGroup.Intensity,
         [ProsodyMeasureKind.IntensityVariability]: ProsodyMeasureGroup.Intensity,
         [ProsodyMeasureKind.LongPauses]: ProsodyMeasureGroup.Temporal,
         [ProsodyMeasureKind.MedianPauseDuration]: ProsodyMeasureGroup.Temporal,
@@ -28,7 +30,9 @@ export class ProsodyMeasure {
     };
 
     private static readonly SCALES: Readonly<Record<ProsodyMeasureKind, MeasureScale>> = {
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: new MeasureScale(-30, 10),
         [ProsodyMeasureKind.ArticulationRate]: new MeasureScale(0, 9),
+        [ProsodyMeasureKind.VoicePeriodicity]: new MeasureScale(0, 30),
         [ProsodyMeasureKind.IntensityVariability]: new MeasureScale(0, 15),
         [ProsodyMeasureKind.LongPauses]: new MeasureScale(0, 10),
         [ProsodyMeasureKind.MedianPauseDuration]: new MeasureScale(0, 5),

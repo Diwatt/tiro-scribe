@@ -64,4 +64,15 @@ describe('PitchHistogram', () => {
         expect(countsOf().getRangeSemitones()).toBeNull();
         expect(countsOf().getTotalFrames()).toBe(0);
     });
+
+    it('reads the median hertz from the interpolated middle bin', () => {
+        const histogram = countsOf([38, 100]);
+
+        const medianHz = histogram.getMedianHz();
+
+        expect(medianHz).not.toBeNull();
+        expect(medianHz as number).toBeGreaterThan(145);
+        expect(medianHz as number).toBeLessThan(160);
+        expect(countsOf().getMedianHz()).toBeNull();
+    });
 });

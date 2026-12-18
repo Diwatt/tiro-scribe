@@ -7,7 +7,9 @@ type Wording = (LL: TranslationFunctions) => string;
 /** Everyday words, units and number formats of the Voice tab, per measure, aspect and level. */
 export class VoiceWording {
     private static readonly FRACTION_DIGITS: Readonly<Record<ProsodyMeasureKind, number>> = {
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: 1,
         [ProsodyMeasureKind.ArticulationRate]: 1,
+        [ProsodyMeasureKind.VoicePeriodicity]: 1,
         [ProsodyMeasureKind.IntensityVariability]: 1,
         [ProsodyMeasureKind.LongPauses]: 1,
         [ProsodyMeasureKind.MedianPauseDuration]: 1,
@@ -22,7 +24,9 @@ export class VoiceWording {
     };
 
     private static readonly UNITS: Readonly<Record<ProsodyMeasureKind, Wording>> = {
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.unitDecibels(),
         [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.unitSyllablesPerSecond(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.unitDecibels(),
         [ProsodyMeasureKind.IntensityVariability]: (LL) => LL.voiceTab.unitDecibels(),
         [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.unitPerMinute(),
         [ProsodyMeasureKind.MedianPauseDuration]: (LL) => LL.voiceTab.unitSeconds(),
@@ -37,7 +41,9 @@ export class VoiceWording {
     };
 
     private static readonly TITLES_UP: Readonly<Record<ProsodyMeasureKind, Wording>> = {
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.titleHighFrequencyEnergyRatioUp(),
         [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.titleArticulationRateUp(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.titleVoicePeriodicityUp(),
         [ProsodyMeasureKind.IntensityVariability]: (LL) => LL.voiceTab.titleIntensityVariabilityUp(),
         [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.titleLongPausesUp(),
         [ProsodyMeasureKind.MedianPauseDuration]: (LL) => LL.voiceTab.titleMedianPauseDurationUp(),
@@ -52,7 +58,9 @@ export class VoiceWording {
     };
 
     private static readonly TITLES_DOWN: Readonly<Record<ProsodyMeasureKind, Wording>> = {
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.titleHighFrequencyEnergyRatioDown(),
         [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.titleArticulationRateDown(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.titleVoicePeriodicityDown(),
         [ProsodyMeasureKind.IntensityVariability]: (LL) => LL.voiceTab.titleIntensityVariabilityDown(),
         [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.titleLongPausesDown(),
         [ProsodyMeasureKind.MedianPauseDuration]: (LL) => LL.voiceTab.titleMedianPauseDurationDown(),
@@ -67,7 +75,9 @@ export class VoiceWording {
     };
 
     private static readonly DEFINITIONS: Readonly<Record<ProsodyMeasureKind, Wording>> = {
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.definitionHighFrequencyEnergyRatio(),
         [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.definitionArticulationRate(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.definitionVoicePeriodicity(),
         [ProsodyMeasureKind.IntensityVariability]: (LL) => LL.voiceTab.definitionIntensityVariability(),
         [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.definitionLongPauses(),
         [ProsodyMeasureKind.MedianPauseDuration]: (LL) => LL.voiceTab.definitionMedianPauseDuration(),
@@ -82,7 +92,9 @@ export class VoiceWording {
     };
 
     private static readonly NAMES: Readonly<Record<ProsodyMeasureKind, Wording>> = {
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.nameHighFrequencyEnergyRatio(),
         [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.nameArticulationRate(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.nameVoicePeriodicity(),
         [ProsodyMeasureKind.IntensityVariability]: (LL) => LL.voiceTab.nameIntensityVariability(),
         [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.nameLongPauses(),
         [ProsodyMeasureKind.MedianPauseDuration]: (LL) => LL.voiceTab.nameMedianPauseDuration(),
