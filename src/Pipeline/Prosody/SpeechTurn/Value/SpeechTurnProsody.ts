@@ -15,5 +15,7 @@ export class SpeechTurnProsody {
         public readonly speechRate: SpeechRateSummary,
         public readonly pitchHistogram: PitchHistogram,
         public readonly nbSyllables: number,
+        public readonly highFrequencyEnergyRatioDb: number | null,
+        public readonly voicePeriodicityDb: number | null,
     ) {}
 }

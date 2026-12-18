@@ -82,6 +82,15 @@ export class PitchHistogram {
         return this.counts.length * PitchHistogram.BIN_WIDTH_SEMITONES;
     }
 
+    /** Median voiced F0 in hertz from the interpolated 50th percentile, or null without frames. */
+    public getMedianHz(): number | null {
+        if (this.getTotalFrames() <= 0) {
+            return null;
+        }
+
+        return PitchHistogram.MIN_FREQUENCY_HZ * 2 ** (this.getPercentileSemitonesOf(50) / PitchHistogram.SEMITONES_PER_OCTAVE);
+    }
+
     public getRangeSemitones(): number | null {
         if (this.getTotalFrames() <= 0) {
             return null;

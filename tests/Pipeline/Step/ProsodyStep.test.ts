@@ -26,6 +26,8 @@ import { DeviceModelReader } from '@/Service';
 import { EncounterSignalToNoiseAnalyzer } from '@/Pipeline/Prosody/Quality/EncounterSignalToNoiseAnalyzer';
 import { VoiceActivityTraceBuilder } from '@/Pipeline/Prosody/Quality/VoiceActivityTraceBuilder';
 
+import { HighFrequencyEnergyMeasurer } from '@/Pipeline/Prosody/SpeechTurn/HighFrequencyEnergyMeasurer';
+import { VoicePeriodicityMeasurer } from '@/Pipeline/Prosody/SpeechTurn/VoicePeriodicityMeasurer';
 import { SignalLevelMeasurer } from '@/Pipeline/Prosody/SpeechTurn/SignalLevelMeasurer';
 import { SyllableCounter } from '@/Pipeline/Prosody/SpeechTurn/SyllableCounter';
 import { SyllableFrameSequenceBuilder } from '@/Pipeline/Prosody/SpeechTurn/SyllableFrameSequenceBuilder';
@@ -176,6 +178,8 @@ describe('ProsodyStep', () => {
                 new SyllableFrameSequenceBuilder(new SignalLevelMeasurer()),
                 new SyllableCounter(),
                 new SignalLevelMeasurer(),
+                new HighFrequencyEnergyMeasurer(),
+                new VoicePeriodicityMeasurer(),
             ),
             new EncounterSignalToNoiseAnalyzer(new SignalLevelMeasurer()),
             new VoiceActivityTraceBuilder(),
@@ -251,6 +255,8 @@ describe('ProsodyStep', () => {
         expect(row?.getIntensityDispersionDb()).toBeCloseTo(0, 1);
         expect(row?.getSpeakingRateWordsPerMinute()).toBe(180);
         expect(row?.getNbSyllables()).toBe(0);
+        expect(row?.getHighFrequencyEnergyRatioDb()).toBeLessThan(-10);
+        expect(row?.getVoicePeriodicityDb()).not.toBeNull();
         expect(row?.getModelName()).toBe('crepe-tiny');
         expect(row?.getModelVersion()).toBe('1.0.0');
         expect(row?.getDspVersion()).toBe(ProsodyStep.DSP_VERSION);
@@ -483,7 +489,7 @@ describe('ProsodyStep', () => {
         expect(step.isAudioRequired).toBe(true);
         expect(step.isEnabledFor()).toBe(true);
         expect(ProsodyStep.MODEL_VERSION).toBe('prosody@2.0.0');
-        expect(ProsodyStep.DSP_VERSION).toBe('prosody-dsp@2.0.0');
+        expect(ProsodyStep.DSP_VERSION).toBe('prosody-dsp@2.1.0');
         expect(step.supersededVersions).toEqual([]);
         expect(await step.getPersistedCursorOf(encounter)).toBe(0);
         await expect(step.releaseResources()).resolves.toBeUndefined();
