@@ -18,6 +18,18 @@ export class FftTransformer {
         }
     }
 
+    /** Inverse FFT by conjugation through the forward transform, scaled by 1/size. */
+    public inverse(real: Float64Array, imaginary: Float64Array): void {
+        for (let index = 0; index < this.size; index += 1) {
+            imaginary[index] = -(imaginary[index] ?? 0);
+        }
+        this.transform(real, imaginary);
+        for (let index = 0; index < this.size; index += 1) {
+            real[index] = (real[index] ?? 0) / this.size;
+            imaginary[index] = -(imaginary[index] ?? 0) / this.size;
+        }
+    }
+
     public transform(real: Float64Array, imaginary: Float64Array): void {
         this.reorder(real, imaginary);
         for (let length = 2; length <= this.size; length <<= 1) {
