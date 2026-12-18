@@ -96,8 +96,18 @@ describe('PacePolicy', () => {
             expect(policyWith(false).determinePace(stateOf(ThermalStatus.Light, null, false, true, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
         });
 
-        it('never reaches Full on a moderate thermal even when charging: runs gentle', () => {
-            expect(policyWith(false).determinePace(stateOf(ThermalStatus.Moderate, null, false, true, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
+        it('runs normal on a moderate thermal when charging, never Full', () => {
+            expect(policyWith(false).determinePace(stateOf(ThermalStatus.Moderate, null, false, true, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Normal));
+        });
+
+        it('downgrades the moderate charging normal to gentle under power saver', () => {
+            expect(policyWith(false).determinePace(stateOf(ThermalStatus.Moderate, null, false, true, true, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
+        });
+
+        it('downgrades the moderate charging normal to gentle past the measured headroom threshold', () => {
+            expect(
+                policyWith(false).determinePace(stateOf(ThermalStatus.Moderate, 0.9, false, true, false, null, true), ExecutionMode.Background),
+            ).toEqual(new GrantedPace(Pace.Gentle));
         });
 
         it('does not reach Full when charging on a nominal thermal past the headroom threshold', () => {

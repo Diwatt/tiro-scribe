@@ -114,8 +114,14 @@ export class PacePolicy {
         if (state.isCharging) {
             // Full is the plugged, thermally nominal duty path: the strain
             // downgrade already turned a stressed Normal into Gentle, so it
-            // never reaches Full.
-            return thermalDecision.pace === Pace.Normal ? new GrantedPace(Pace.Full) : thermalDecision;
+            // never reaches Full. A moderate charge plateau keeps its Normal
+            // pace (10 % duty pause) instead of jumping to Full.
+            const isFullDutyPath = state.thermalStatus === ThermalStatus.Nominal && thermalDecision.pace === Pace.Normal;
+            if (isFullDutyPath) {
+                return new GrantedPace(Pace.Full);
+            }
+
+            return thermalDecision;
         }
 
         return this.getBatteryCappedDecisionOf(state, thermalDecision);
@@ -125,8 +131,14 @@ export class PacePolicy {
         if (state.thermalStatus === ThermalStatus.Nominal) {
             return this.strainMonitor.applyTo(state, Pace.Normal);
         }
-        if (state.thermalStatus === ThermalStatus.Light || state.thermalStatus === ThermalStatus.Moderate) {
+        if (state.thermalStatus === ThermalStatus.Light) {
             return this.strainMonitor.applyTo(state, Pace.Gentle);
+        }
+        if (state.thermalStatus === ThermalStatus.Moderate) {
+            // On charge the moderate level is the sustained plateau: Normal
+            // duty (10 %) instead of Gentle (50 %), still downgraded by the
+            // strain monitor on a measured headroom or power saver.
+            return state.isCharging ? this.strainMonitor.applyTo(state, Pace.Normal) : this.strainMonitor.applyTo(state, Pace.Gentle);
         }
 
         return new WaitingPace(WaitReason.ThermalSevereOrWorse, ResumeCondition.DeviceCooled);
