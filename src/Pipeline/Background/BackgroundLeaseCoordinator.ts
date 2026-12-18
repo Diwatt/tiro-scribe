@@ -1,6 +1,6 @@
 import type { ExecutionGrant, Release } from 'background-execution';
-import { BackgroundExecution } from 'background-execution';
-import { AppRegistry } from 'react-native';
+import { BackgroundExecution, ExecutionRequestException } from 'background-execution';
+import { AppRegistry, AppState } from 'react-native';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Event } from '@/Core/Event';
@@ -124,34 +124,59 @@ export class BackgroundLeaseCoordinator implements BackgroundLeaseObserver {
         }
         this.isRequesting = true;
         try {
-            const pendingItems = await this.queueItemRepository.findProcessable();
-            if (pendingItems.length === 0) {
-                this.logger.debug('[BackgroundLeaseCoordinator] no pending work at the session stop');
-
-                return;
-            }
-            const nbRemainingEncounters = await this.queueItemRepository.countEncountersWithUnfinishedWork();
-            this.totalJobs = pendingItems.length;
-            this.nbJobsFinished = 0;
-            this.lastJob = null;
-            const grant = await this.execution.request({
-                title: this.remainingText(nbRemainingEncounters),
-                totalUnits: this.totalJobs,
-            });
-            grant.onReleased((release) => this.handleReleased(release));
-            this.grant = grant;
-            this.openedEvent.emit(BackgroundLeaseReport.SESSION_ENDED);
-            this.logger.info('[BackgroundLeaseCoordinator] background execution granted', {
-                totalJobs: this.totalJobs,
-                nbEncounters: nbRemainingEncounters,
-            });
+            await this.acquireGrantForPendingWork();
         } catch (error: unknown) {
-            this.logger.error('[BackgroundLeaseCoordinator] background execution request failed', {
-                message: ErrorMessage.toString(error),
-            });
+            this.logRequestFailure(error);
         } finally {
             this.isRequesting = false;
         }
+    }
+
+    private async acquireGrantForPendingWork(): Promise<void> {
+        const pendingItems = await this.queueItemRepository.findProcessable();
+        if (pendingItems.length === 0) {
+            this.logger.debug('[BackgroundLeaseCoordinator] no pending work at the session stop');
+
+            return;
+        }
+        const nbRemainingEncounters = await this.queueItemRepository.countEncountersWithUnfinishedWork();
+
+        this.resetProgressCounters(pendingItems.length);
+
+        const grant = await this.execution.request({
+            title: this.remainingText(nbRemainingEncounters),
+            totalUnits: this.totalJobs,
+        });
+        grant.onReleased((release) => this.handleReleased(release));
+        this.grant = grant;
+        this.openedEvent.emit(BackgroundLeaseReport.SESSION_ENDED);
+        this.logger.info('[BackgroundLeaseCoordinator] background execution granted', {
+            totalJobs: this.totalJobs,
+            nbEncounters: nbRemainingEncounters,
+        });
+    }
+
+    private resetProgressCounters(totalJobs: number): void {
+        this.totalJobs = totalJobs;
+        this.nbJobsFinished = 0;
+        this.lastJob = null;
+    }
+
+    private logRequestFailure(error: unknown): void {
+        const fields = { message: ErrorMessage.toString(error) };
+
+        // The system confirms the grant on backgrounding: a timeout while the
+        // app stays foreground is expected, not a failure.
+        if (BackgroundLeaseCoordinator.isTimeoutWhileForeground(error)) {
+            this.logger.info('[BackgroundLeaseCoordinator] background execution request timed out in foreground', fields);
+
+            return;
+        }
+        this.logger.error('[BackgroundLeaseCoordinator] background execution request failed', fields);
+    }
+
+    private static isTimeoutWhileForeground(error: unknown): boolean {
+        return error instanceof ExecutionRequestException && error.reason === 'timeout' && AppState.currentState === 'active';
     }
 
     private handleReleased(release: Release): void {
