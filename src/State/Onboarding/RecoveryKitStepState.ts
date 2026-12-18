@@ -116,11 +116,11 @@ export class RecoveryKitStepState extends AbstractState {
             try {
                 content = await this.enrollBiometry(content, dbKey);
             } catch (error: unknown) {
-                this.logger.warn('[RecoveryKitStepState] biometry enrollment failed', {
+                // Biometry is optional: a failed enrollment (prompt refused, no hardware)
+                // must never block the vault creation; it can be enabled later in Settings.
+                this.logger.warn('[RecoveryKitStepState] biometry enrollment failed, continuing without it', {
                     message: error instanceof Error ? error.message : String(error),
                 });
-                this.error.set(ll.kitStep.errorEnableBiometry());
-                return;
             }
         }
 
