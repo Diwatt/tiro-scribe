@@ -14,7 +14,6 @@ import type { ExecuTorchBackend, ExecuTorchTensor } from './ExecuTorchRuntime';
  * comes from the JS side, the single source of truth for what was loaded.
  */
 export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
-    // TODO(P6): dispatch through wrapAsync on a worklet runtime once RTF is measured on device
     public async loadProgram(path: string): Promise<ExecuTorchProgram> {
         // the native failure for a missing file is untyped: every .pte load crosses
         // this gate so the throttle can wait on an explicit ModelUnavailableException
@@ -26,6 +25,7 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
             schema?: unknown;
             backends?: unknown;
             execute?: unknown;
+            executeAsync?: unknown;
             dispose?: unknown;
             threadCount?: unknown;
         };
@@ -38,6 +38,10 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
             execute: ExecuTorchProgram['execute'];
             dispose: ExecuTorchProgram['dispose'];
         };
+        const executeAsync =
+            typeof native.executeAsync === 'function'
+                ? (native as { executeAsync: ExecuTorchProgram['executeAsync'] }).executeAsync
+                : undefined;
         const schemas = this.parseSchema(native.schema, path);
 
         return new ExecuTorchProgram(
@@ -48,6 +52,7 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
             typeof native.threadCount === 'number' ? native.threadCount : null,
             execute,
             dispose,
+            executeAsync,
         );
     }
 

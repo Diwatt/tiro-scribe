@@ -1,3 +1,4 @@
+import { ExecuTorchException } from '@/Exception';
 import type { ExecuTorchParameter } from './ExecuTorchParameter';
 import type { ExecuTorchTensor } from './ExecuTorchRuntime';
 
@@ -6,6 +7,12 @@ export type ExecuTorchProgramExecutor = (
     inputs: ExecuTorchTensor[],
     outputTensors: ExecuTorchTensor[],
 ) => unknown;
+
+export type ExecuTorchProgramAsyncExecutor = (
+    methodName: string,
+    inputs: ExecuTorchTensor[],
+    outputTensors: ExecuTorchTensor[],
+) => Promise<unknown>;
 
 export type ExecuTorchProgramDisposer = () => void;
 
@@ -26,10 +33,29 @@ export class ExecuTorchProgram {
         public readonly runtimeThreadCount: number | null,
         private readonly executeProgram: ExecuTorchProgramExecutor,
         private readonly disposeProgram: ExecuTorchProgramDisposer,
+        private readonly executeAsyncProgram?: ExecuTorchProgramAsyncExecutor,
     ) {}
 
     public execute(methodName: string, inputs: ExecuTorchTensor[], outputTensors: ExecuTorchTensor[]): unknown {
         return this.executeProgram(methodName, inputs, outputTensors);
+    }
+
+    /** Runs the method on the native worker thread instead of blocking the JS
+     * thread: the returned promise resolves once the outputs are copied into
+     * the handed output tensors. A backend built without the async entry
+     * point (older native payload) fails loud instead of silently blocking. */
+    public async executeAsync(
+        methodName: string,
+        inputs: ExecuTorchTensor[],
+        outputTensors: ExecuTorchTensor[],
+    ): Promise<unknown> {
+        if (this.executeAsyncProgram == null) {
+            throw new ExecuTorchException(
+                `ExecuTorch program at '${this.path}' does not expose executeAsync (native payload predates the async patch)`,
+            );
+        }
+
+        return this.executeAsyncProgram(methodName, inputs, outputTensors);
     }
 
     public dispose(): void {
