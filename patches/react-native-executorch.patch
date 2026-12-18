@@ -1,7 +1,197 @@
+diff --git a/android/CMakeLists.txt b/android/CMakeLists.txt
+index d3814128a28d1a33d6ff5bd826a3f4eb1f76858a..5f3399033bdc69ae3721aac586537c842525e00b 100644
+--- a/android/CMakeLists.txt
++++ b/android/CMakeLists.txt
+@@ -19,6 +19,7 @@ option(RNE_ENABLE_VULKAN "Link the Vulkan backend shared library" ON)
+ option(RNE_ENABLE_QNN "Link the Qualcomm QNN backend shared library (arm64 only)" OFF)
+ 
+ find_package(ReactAndroid REQUIRED CONFIG)
++find_package(fbjni REQUIRED CONFIG)
+ 
+ # --- Source groups ---
+ # core/math/nlp are backend-agnostic and always compiled. OPENCV_SOURCES is the
+@@ -76,6 +77,14 @@ if(RNE_ENABLE_PHONEMIS)
+   target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE "${PHONEMIS_DIR}/src")
+ endif()
+ 
++# tiro-scribe patch: executeAsync needs the CallInvoker and its holder
++# headers, which the ReactAndroid prefab does not publish.
++target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
++    "${CMAKE_CURRENT_SOURCE_DIR}/../../react-native/ReactCommon"
++    "${CMAKE_CURRENT_SOURCE_DIR}/../../react-native/ReactCommon/callinvoker"
++    "${CMAKE_CURRENT_SOURCE_DIR}/../../react-native/ReactAndroid/src/main/jni/react/turbomodule"
++)
++
+ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+     ${CPP_DIR}
+     ${INCLUDE_DIR}
+@@ -144,6 +153,7 @@ target_link_options(${CMAKE_PROJECT_NAME} PRIVATE -fopenmp -static-openmp)
+ 
+ target_link_libraries(${CMAKE_PROJECT_NAME}
+     ReactAndroid::jsi
++    fbjni::fbjni
+     log
+     ${OPENCV_LINK_LIBS}
+     executorch
+diff --git a/android/cpp-adapter.cpp b/android/cpp-adapter.cpp
+index dbd6b7e4b62c195a7c781d46f13606111b205954..3ec6525fda28a3c86fe6f8318653d190c3e3ef23 100644
+--- a/android/cpp-adapter.cpp
++++ b/android/cpp-adapter.cpp
+@@ -1,8 +1,40 @@
+ #include "RnExecutorch.h"
++#include <ReactCommon/CallInvokerHolder.h>
++#include <fbjni/fbjni.h>
+ #include <jni.h>
+ #include <jsi/jsi.h>
+ 
+-extern "C" JNIEXPORT void JNICALL Java_com_swmansion_rnexecutorch_RnExecutorchModule_nativeInstall(JNIEnv *env, jclass clazz, jlong jsi) {
++// tiro-scribe patch: instance method (the module object is `this`). The
++// CallInvokerHolder is read from the module's Java field via GetObjectField
++// so this call frame owns a proper local reference: handing the RN getter's
++// fresh return value straight to cthis() aborts in ART CheckJNI (invalid JNI
++// transition frame reference).
++extern "C" JNIEXPORT void JNICALL Java_com_swmansion_rnexecutorch_RnExecutorchModule_nativeInstall(
++    JNIEnv *env,
++    jobject thiz,
++    jlong jsi) {
+     facebook::jsi::Runtime *runtime = reinterpret_cast<facebook::jsi::Runtime *>(jsi);
+-    rnexecutorch::install(*runtime);
++
++    jclass moduleClass = env->GetObjectClass(thiz);
++    jfieldID holderField = env->GetFieldID(
++        moduleClass,
++        "jsCallInvokerHolderField",
++        "Lcom/facebook/react/turbomodule/core/interfaces/CallInvokerHolder;");
++    if (holderField == nullptr) {
++        // GetFieldID leaves a pending NoSuchFieldError: clear it before any
++        // further JNI call on the fallback path.
++        env->ExceptionClear();
++        rnexecutorch::install(*runtime);
++        return;
++    }
++    jobject holderObject = env->GetObjectField(thiz, holderField);
++    if (holderObject == nullptr) {
++        rnexecutorch::install(*runtime);
++        return;
++    }
++
++    facebook::jni::alias_ref<facebook::react::CallInvokerHolder::javaobject> holder(
++        reinterpret_cast<facebook::react::CallInvokerHolder::javaobject>(holderObject));
++    auto callInvoker = holder->cthis()->getCallInvoker();
++    rnexecutorch::install(*runtime, callInvoker);
+ }
+diff --git a/android/src/main/java/com/swmansion/rnexecutorch/RnExecutorchModule.kt b/android/src/main/java/com/swmansion/rnexecutorch/RnExecutorchModule.kt
+index 08d9469d300201a2fb573aec2bf24c80d733b077..3fc39a66fe618e0d54407f9f89fc9ee9da9d0546 100644
+--- a/android/src/main/java/com/swmansion/rnexecutorch/RnExecutorchModule.kt
++++ b/android/src/main/java/com/swmansion/rnexecutorch/RnExecutorchModule.kt
+@@ -4,10 +4,19 @@ import android.system.Os
+ import android.util.Log
+ import com.facebook.react.bridge.JavaScriptContextHolder
+ import com.facebook.react.bridge.ReactApplicationContext
++import com.facebook.react.turbomodule.core.interfaces.CallInvokerHolder
+ 
+ class RnExecutorchModule(
+   reactContext: ReactApplicationContext,
+ ) : RnExecutorchSpec(reactContext) {
++  // tiro-scribe patch: the holder is read back from this field by the native
++  // side (GetObjectField). Handing the RN getter's fresh return value straight
++  // to a native call aborts in ART CheckJNI (invalid JNI transition frame
++  // reference on cthis()): the field read makes C++ create a proper local
++  // reference in its own frame.
++  private var jsCallInvokerHolderField: CallInvokerHolder? = null
++
++  private external fun nativeInstall(jsi: Long)
+   override fun getName(): String = NAME
+ 
+   override fun install(): Boolean {
+@@ -15,6 +24,7 @@ class RnExecutorchModule(
+       reactApplicationContext.javaScriptContextHolder ?: return false
+     if (!nativeLibrariesLoaded) return false
+     exposeQnnSkels()
++    jsCallInvokerHolderField = reactApplicationContext.jsCallInvokerHolder
+     nativeInstall(contextHolder.get())
+     return true
+   }
+@@ -53,7 +63,5 @@ class RnExecutorchModule(
+       }
+     }
+ 
+-    @JvmStatic
+-    external fun nativeInstall(jsi: Long)
+   }
+ }
+diff --git a/cpp/RnExecutorch.cpp b/cpp/RnExecutorch.cpp
+index 98fb8c97ff0747df08bea760b086db5c11c73a29..3f5933de1962cbf41e5d0fad5d6d87a46ccd8427 100644
+--- a/cpp/RnExecutorch.cpp
++++ b/cpp/RnExecutorch.cpp
+@@ -1,6 +1,7 @@
+ #include "RnExecutorch.h"
+ 
+ #include "core/install.h"
++#include "core/model.h"
+ #include "extensions/llm/install.h"
+ #include "extensions/math/install.h"
+ #include "extensions/nlp/install.h"
+@@ -27,4 +28,12 @@ void install(jsi::Runtime &jsiRuntime) {
+ 
+     jsiRuntime.global().setProperty(jsiRuntime, "__rnexecutorch_jsi__", std::move(module));
+ }
++
++void install(jsi::Runtime &jsiRuntime, std::shared_ptr<facebook::react::CallInvoker> callInvoker) {
++    // tiro-scribe patch: bind the async session before the core install so
++    // every model loaded afterwards can run executeAsync off the JS thread.
++    core::model::detail::setCurrentAsyncSession(
++        std::make_shared<core::model::detail::AsyncSession>(core::model::detail::AsyncSession{std::move(callInvoker)}));
++    install(jsiRuntime);
++}
+ } // namespace rnexecutorch
+diff --git a/cpp/RnExecutorch.h b/cpp/RnExecutorch.h
+index 1d5e32e8d11f567718a16d141f35356118341ca9..15f2b3b89ddbc984775c4b7a1f27e0f48d5c136b 100644
+--- a/cpp/RnExecutorch.h
++++ b/cpp/RnExecutorch.h
+@@ -1,7 +1,11 @@
+ #pragma once
+ 
++#include <memory>
++
+ #include <jsi/jsi.h>
+ 
++#include <ReactCommon/CallInvoker.h>
++
+ namespace rnexecutorch {
+ /**
+  * Main entrypoint to install the `rnexecutorch` native JSI bindings into the
+@@ -13,4 +17,5 @@ namespace rnexecutorch {
+  * @param jsiRuntime The active JavaScript runtime.
+  */
+ void install(facebook::jsi::Runtime &jsiRuntime);
++void install(facebook::jsi::Runtime &jsiRuntime, std::shared_ptr<facebook::react::CallInvoker> callInvoker);
+ } // namespace rnexecutorch
 diff --git a/cpp/core/model.cpp b/cpp/core/model.cpp
+index c7f8471096decfc5478177f07267046d811e506c..b753c84d80ff6ec7ea0cb285d138e4c386b261e3 100644
 --- a/cpp/core/model.cpp
 +++ b/cpp/core/model.cpp
-@@ -25,6 +25,8 @@
+@@ -1,13 +1,19 @@
+ #include "model.h"
+ 
+ #include <algorithm>
++#include <atomic>
+ #include <cctype>
+ #include <chrono>
++#include <condition_variable>
+ #include <cstdint>
++#include <cstring>
+ #include <exception>
+ #include <format>
++#include <functional>
+ #include <memory>
+ #include <optional>
++#include <queue>
++#include <thread>
+ #include <unordered_set>
+ #include <utility>
+ #include <vector>
+@@ -25,6 +31,8 @@
  #include <executorch/runtime/backend/interface.h>
  #include <executorch/runtime/core/error.h>
  #include <executorch/runtime/core/tag.h>
@@ -10,7 +200,182 @@ diff --git a/cpp/core/model.cpp b/cpp/core/model.cpp
  
  namespace {
  namespace error = rnexecutorch::core::error;
-@@ -151,6 +153,10 @@
+@@ -64,9 +72,87 @@ void requireRegisteredBackends(const std::string &modelPath, const std::string &
+     }
+ }
+ 
++// tiro-scribe patch: single persistent worker thread executing async model
++// jobs off the JS thread. Started lazily on first enqueue; the thread lives
++// for the process (joined only at static destruction, never from ~Model).
++class AsyncWorker {
++public:
++    static AsyncWorker &instance() {
++        // Intentionally leaked, never destroyed: joining at static destruction
++        // could block process exit behind a running job (an encode takes
++        // seconds) and touch statics that are already gone. The OS reclaims
++        // the thread at exit.
++        static AsyncWorker *worker = new AsyncWorker();
++        return *worker;
++    }
++
++    void enqueue(std::function<void()> job) {
++        {
++            std::lock_guard<std::mutex> lock(mutex_);
++            queue_.push(std::move(job));
++        }
++        condition_.notify_one();
++    }
++
++private:
++    AsyncWorker() : thread_([this] { loop(); }) {}
++
++    void loop() {
++        for (;;) {
++            std::function<void()> job;
++            {
++                std::unique_lock<std::mutex> lock(mutex_);
++                condition_.wait(lock, [this] { return stopping_ || !queue_.empty(); });
++                if (stopping_ && queue_.empty()) {
++                    return;
++                }
++                job = std::move(queue_.front());
++                queue_.pop();
++            }
++            job();
++        }
++    }
++
++    std::thread thread_;
++    std::mutex mutex_;
++    std::condition_variable condition_;
++    std::queue<std::function<void()>> queue_;
++    bool stopping_ = false;
++};
++
++// Jobs whose runtime session went stale (Metro reload) are parked here for
++// the process lifetime, deliberately never destroyed: their locks were taken
++// on the JS thread (unlocking them here would be UB) and their JS values
++// belong to the dead runtime (destroying them would touch freed memory).
++// The pen itself is leaked too, so its elements are never destructed. It
++// holds at most the jobs in flight at reload time.
++std::vector<std::shared_ptr<void>> &staleJobPen() {
++    static auto *pen = new std::vector<std::shared_ptr<void>>();
++    return *pen;
++}
++
+ } // namespace
+ 
+ namespace rnexecutorch::core::model {
++// tiro-scribe patch: the async session of the currently installed runtime.
++// Replaced on every install (Metro reload); in-flight jobs compare identity
++// before resolving so a stale job never touches the new runtime.
++namespace {
++std::mutex currentAsyncSessionMutex;
++std::shared_ptr<detail::AsyncSession> currentAsyncSession;
++} // namespace
++
++namespace detail {
++std::shared_ptr<AsyncSession> getCurrentAsyncSession() {
++    std::lock_guard<std::mutex> lock(currentAsyncSessionMutex);
++    return currentAsyncSession;
++}
++
++void setCurrentAsyncSession(std::shared_ptr<AsyncSession> session) {
++    std::lock_guard<std::mutex> lock(currentAsyncSessionMutex);
++    currentAsyncSession = std::move(session);
++}
++} // namespace detail
+ namespace jsi = facebook::jsi;
+ namespace conversions = rnexecutorch::core::conversions;
+ 
+@@ -76,8 +162,10 @@ using rnexecutorch::core::tensor::TensorHostObject;
+ ModelHostObject::ModelHostObject(std::optional<std::string> modelPath,
+                                  std::unique_ptr<Module> module,
+                                  const bool eagerLoadMethods,
+-                                 const std::vector<std::string> &dataPaths)
++                                 const std::vector<std::string> &dataPaths,
++                                 std::weak_ptr<detail::AsyncSession> asyncSession)
+     : modelPath_(std::move(modelPath)),
++      asyncSession_(std::move(asyncSession)),
+       etModule_(std::move(module)) {
+ 
+     auto loadError = etModule_->load();
+@@ -137,6 +225,74 @@ ModelHostObject::ModelHostObject(std::optional<std::string> modelPath,
+     }
+ }
+ 
++ModelHostObject::CapturedExecuteCall ModelHostObject::captureExecuteCall(
++    jsi::Runtime &rt, const jsi::Value *args, size_t /*count*/, const char *label) {
++    auto lbl = std::string(label);
++    CapturedExecuteCall captured;
++    captured.methodName = conversions::asType<std::string>(rt, lbl + ": methodName", args[0]);
++    if (!spec_.contains(captured.methodName)) {
++        throw error::InvalidArgument(std::format("{}: Unknown method '{}'", lbl, captured.methodName));
++    }
++    captured.methodSpec = &spec_.at(captured.methodName);
++    const auto &methodSpec = *captured.methodSpec;
++
++    auto inputsArray = conversions::asType<jsi::Array>(rt, lbl + ": inputs", args[1]);
++
++    if (inputsArray.size(rt) != methodSpec.inputs.size()) {
++        throw error::InvalidArgument(std::format("{}: Incorrect size for inputs of method '{}': got {}, expected {}",
++                                                 lbl, captured.methodName, inputsArray.size(rt), methodSpec.inputs.size()));
++    }
++
++    captured.inputs.resize(methodSpec.inputs.size());
++    std::vector<std::vector<int32_t>> inputShapes;
++
++    for (size_t i = 0; i < methodSpec.inputs.size(); ++i) {
++        auto ctx = std::format("{}: inputs[{}]", lbl, i);
++        auto tag = methodSpec.inputs[i].tag;
++        auto val = inputsArray.getValueAtIndex(rt, i);
++
++        switch (tag) {
++        case executorch::runtime::Tag::Tensor: {
++            const auto &tSpec = methodSpec.inputs[i];
++            auto tensorHostObject = tensor::fromJs(rt, ctx, val, tSpec.dtype, tSpec.shape);
++
++            if (!captured.lockedTensors.insert(tensorHostObject.get()).second) {
++                throw error::InvalidArgument(lbl + ": Tensor aliasing detected. "
++                                                     "The same tensor was passed multiple times.");
++            }
++            captured.tensorLocks.emplace_back(tensor::tryLockUnique(rt, ctx, tensorHostObject));
++            inputShapes.push_back(tensorHostObject->shape_);
++            captured.inputs[i] = tensorHostObject->tensor_;
++            captured.inputTensors.push_back(std::move(tensorHostObject));
++            break;
++        }
++        case executorch::runtime::Tag::Double:
++            captured.inputs[i] = conversions::asType<double>(rt, ctx, val);
++            break;
++        case executorch::runtime::Tag::Int:
++            captured.inputs[i] = conversions::asType<int64_t>(rt, ctx, val);
++            break;
++        case executorch::runtime::Tag::Bool:
++            captured.inputs[i] = conversions::asType<bool>(rt, ctx, val);
++            break;
++        case executorch::runtime::Tag::None:
++            captured.inputs[i] = executorch::runtime::EValue();
++            break;
++        default:
++            throw error::InvalidArgument(std::format("{}: Unsupported input type: {}",
++                                                     ctx, executorch::runtime::tag_to_string(tag)));
++        }
++    }
++
++    schema::validateRuntimeConstraints(rt, methodSpec.runtimeConstraints, inputShapes,
++                                       std::format("{}: method '{}'", lbl, captured.methodName));
++    if (!etModule_->is_method_loaded(captured.methodName)) {
++        requireRegisteredBackends(modelPath_.value_or("callback source"), captured.methodName, backends_.at(captured.methodName));
++    }
++
++    return captured;
++}
++
+ jsi::Value ModelHostObject::get(jsi::Runtime &rt, const jsi::PropNameID &name) {
+     auto nameStr = name.utf8(rt);
+ 
+@@ -151,6 +307,10 @@ jsi::Value ModelHostObject::get(jsi::Runtime &rt, const jsi::PropNameID &name) {
      if (nameStr == "backends") {
          return schema::backendsToJs(rt, backends_);
      }
@@ -21,18 +386,265 @@ diff --git a/cpp/core/model.cpp b/cpp/core/model.cpp
  
      if (nameStr == "execute") {
          auto self = shared_from_this();
-@@ -361,6 +367,7 @@
+@@ -168,68 +328,14 @@ jsi::Value ModelHostObject::get(jsi::Runtime &rt, const jsi::PropNameID &name) {
+                 throw error::ResourceDisposed("execute: Model has been disposed");
+             }
+ 
+-            auto methodName = conversions::asType<std::string>(rt, "execute: methodName", args[0]);
+-            if (!self->spec_.contains(methodName)) {
+-                throw error::InvalidArgument(std::format("execute: Unknown method '{}'", methodName));
+-            }
+-            const auto &methodSpec = self->spec_.at(methodName);
+-
+-            auto inputsArray = conversions::asType<jsi::Array>(rt, "execute: inputs", args[1]);
++            auto captured = self->captureExecuteCall(rt, args, count, "execute");
++            const auto &methodName = captured.methodName;
++            const auto &methodSpec = *captured.methodSpec;
++            auto &inputs = captured.inputs;
++            auto &tensorLocks = captured.tensorLocks;
++            auto &lockedTensors = captured.lockedTensors;
+             auto outputTensorsArray = conversions::asType<jsi::Array>(rt, "execute: outputTensors", args[2]);
+ 
+-            if (inputsArray.size(rt) != methodSpec.inputs.size()) {
+-                throw error::InvalidArgument(std::format("execute: Incorrect size for inputs of method '{}': got {}, expected {}",
+-                                                         methodName, inputsArray.size(rt), methodSpec.inputs.size()));
+-            }
+-
+-            std::vector<executorch::runtime::EValue> inputs(methodSpec.inputs.size());
+-            std::vector<std::unique_lock<std::shared_mutex>> tensorLocks;
+-            std::unordered_set<TensorHostObject *> lockedTensors;
+-            std::vector<std::vector<int32_t>> inputShapes;
+-
+-            for (size_t i = 0; i < methodSpec.inputs.size(); ++i) {
+-                auto ctx = std::format("execute: inputs[{}]", i);
+-                auto tag = methodSpec.inputs[i].tag;
+-                auto val = inputsArray.getValueAtIndex(rt, i);
+-
+-                switch (tag) {
+-                case executorch::runtime::Tag::Tensor: {
+-                    const auto &tSpec = methodSpec.inputs[i];
+-                    auto tensorHostObject = tensor::fromJs(rt, ctx, val, tSpec.dtype, tSpec.shape);
+-
+-                    if (!lockedTensors.insert(tensorHostObject.get()).second) {
+-                        throw error::InvalidArgument("execute: Tensor aliasing detected. "
+-                                                     "The same tensor was passed multiple times.");
+-                    }
+-                    tensorLocks.emplace_back(tensor::tryLockUnique(rt, ctx, tensorHostObject));
+-                    inputShapes.push_back(tensorHostObject->shape_);
+-                    inputs[i] = tensorHostObject->tensor_;
+-                    break;
+-                }
+-                case executorch::runtime::Tag::Double:
+-                    inputs[i] = conversions::asType<double>(rt, ctx, val);
+-                    break;
+-                case executorch::runtime::Tag::Int:
+-                    inputs[i] = conversions::asType<int64_t>(rt, ctx, val);
+-                    break;
+-                case executorch::runtime::Tag::Bool:
+-                    inputs[i] = conversions::asType<bool>(rt, ctx, val);
+-                    break;
+-                case executorch::runtime::Tag::None:
+-                    inputs[i] = executorch::runtime::EValue();
+-                    break;
+-                default:
+-                    throw error::InvalidArgument(std::format("{}: Unsupported input type: {}",
+-                                                             ctx, executorch::runtime::tag_to_string(tag)));
+-                }
+-            }
+-
+-            schema::validateRuntimeConstraints(rt, methodSpec.runtimeConstraints, inputShapes,
+-                                               std::format("execute: method '{}'", methodName));
+-            if (!self->etModule_->is_method_loaded(methodName)) {
+-                requireRegisteredBackends(self->modelPath_.value_or("callback source"), methodName, self->backends_.at(methodName));
+-            }
+-
+             auto startTime = std::chrono::high_resolution_clock::now();
+             auto executeResult = self->etModule_->execute(methodName, inputs);
+             auto finishTime = std::chrono::high_resolution_clock::now();
+@@ -333,6 +439,167 @@ jsi::Value ModelHostObject::get(jsi::Runtime &rt, const jsi::PropNameID &name) {
+         return jsi::Function::createFromHostFunction(rt, jsi::PropNameID::forAscii(rt, "execute"), 3, error::guarded(fnBody));
+     }
+ 
++
++    // tiro-scribe patch: asynchronous execute on a single persistent worker
++    // thread. Validation and capture happen here on the JS thread (method
++    // spec, tensor locks, output placeholders); the job moves into the worker
++    // holding the model mutex, so concurrent executeAsync calls reject with
++    // ResourceBusy exactly like the synchronous path. The Promise settles via
++    // the install-time CallInvoker, but only while this runtime session is
++    // still current: after a Metro reload a stale job drops its settlement
++    // instead of touching the new runtime.
++    if (nameStr == "executeAsync") {
++        auto self = shared_from_this();
++        auto fnBody = [self](jsi::Runtime &rt, const jsi::Value & /*thisVal*/, const jsi::Value *args, size_t count) -> jsi::Value {
++            if (count != 3) {
++                throw error::InvalidArgument("executeAsync: Usage: executeAsync(methodName, inputs, outputTensors)");
++            }
++
++            auto session = self->asyncSession_.lock();
++            if (session == nullptr || session->callInvoker == nullptr) {
++                throw error::InvalidArgument("executeAsync: no JS CallInvoker bound to this model (install did not provide one)");
++            }
++
++            std::unique_lock<std::mutex> lock(self->mutex_, std::try_to_lock);
++            if (!lock.owns_lock()) {
++                throw error::ResourceBusy("executeAsync: Model is currently in use");
++            }
++
++            if (!self->etModule_) {
++                throw error::ResourceDisposed("executeAsync: Model has been disposed");
++            }
++
++            auto captured = self->captureExecuteCall(rt, args, count, "executeAsync");
++
++            auto outputTensorsArray = conversions::asType<jsi::Array>(rt, "executeAsync: outputTensors", args[2]);
++            std::vector<std::shared_ptr<TensorHostObject>> outputTensors;
++            std::vector<std::unique_lock<std::shared_mutex>> outputLocks;
++            size_t tensorOutputIdx = 0;
++            for (const auto &outSpec : captured.methodSpec->outputs) {
++                if (outSpec.tag != executorch::runtime::Tag::Tensor) {
++                    // Non-tensor outputs carry no placeholder: the JS caller
++                    // only reads the tensors it handed in, so they are skipped
++                    // here and in the worker copy loop below.
++                    continue;
++                }
++                if (tensorOutputIdx >= outputTensorsArray.size(rt)) {
++                    throw error::InvalidArgument(std::format("executeAsync: Not enough tensor output placeholders in outputTensors"
++                                                             " (provided {}, expected at least {})",
++                                                             outputTensorsArray.size(rt), tensorOutputIdx + 1));
++                }
++                auto ctx = std::format("executeAsync: outputTensors[{}]", tensorOutputIdx);
++                auto val = outputTensorsArray.getValueAtIndex(rt, tensorOutputIdx);
++                auto tensorHostObject = tensor::fromJs(rt, ctx, val, outSpec.dtype, outSpec.shape);
++                if (!captured.lockedTensors.insert(tensorHostObject.get()).second) {
++                    throw error::InvalidArgument("executeAsync: Tensor aliasing detected. "
++                                                 "The same tensor was passed multiple times.");
++                }
++                outputLocks.emplace_back(tensor::tryLockUnique(rt, ctx, tensorHostObject));
++                outputTensors.push_back(std::move(tensorHostObject));
++                ++tensorOutputIdx;
++            }
++
++            auto resolveSlot = std::make_shared<std::optional<jsi::Function>>();
++            auto rejectSlot = std::make_shared<std::optional<jsi::Function>>();
++            auto executor = jsi::Function::createFromHostFunction(
++                rt, jsi::PropNameID::forAscii(rt, "executor"), 2,
++                [resolveSlot, rejectSlot](jsi::Runtime &ert, const jsi::Value &, const jsi::Value *eargs, size_t) -> jsi::Value {
++                    *resolveSlot = eargs[0].asObject(ert).asFunction(ert);
++                    *rejectSlot = eargs[1].asObject(ert).asFunction(ert);
++                    return jsi::Value::undefined();
++                });
++            auto promiseCtor = rt.global().getProperty(rt, "Promise").asObject(rt).asFunction(rt);
++            auto promise = promiseCtor.callAsConstructor(rt, executor);
++
++            // The job payloads (tensor storages, locks, model mutex) are
++            // move-only, so they travel in a heap box: the std::function the
++            // worker queue holds only copies the shared_ptr.
++            struct AsyncExecuteJob {
++                std::shared_ptr<ModelHostObject> self;
++                std::shared_ptr<detail::AsyncSession> session;
++                std::shared_ptr<std::optional<jsi::Function>> resolveSlot;
++                std::shared_ptr<std::optional<jsi::Function>> rejectSlot;
++                std::unique_lock<std::mutex> modelLock;
++                CapturedExecuteCall captured;
++                std::vector<std::shared_ptr<TensorHostObject>> outputTensors;
++                std::vector<std::unique_lock<std::shared_mutex>> outputLocks;
++            };
++            auto job = std::make_shared<AsyncExecuteJob>();
++            job->self = self;
++            job->session = session;
++            job->resolveSlot = resolveSlot;
++            job->rejectSlot = rejectSlot;
++            job->modelLock = std::move(lock);
++            job->captured = std::move(captured);
++            job->outputTensors = std::move(outputTensors);
++            job->outputLocks = std::move(outputLocks);
++            AsyncWorker::instance().enqueue([job]() mutable {
++                std::string failure;
++                try {
++                    auto executeResult = job->self->etModule_->execute(job->captured.methodName, job->captured.inputs);
++                    auto result = unwrap(RnExecuTorchErrorCode::ExecutionFailed,
++                                         std::format("executeAsync: Method '{}' failed", job->captured.methodName),
++                                         std::move(executeResult));
++                    size_t tensorIdx = 0;
++                    for (const auto &output : result) {
++                        if (output.tag != executorch::runtime::Tag::Tensor) {
++                            continue;
++                        }
++                        if (tensorIdx >= job->outputTensors.size()) {
++                            throw error::InvalidArgument("executeAsync: Not enough tensor output placeholders in outputTensors");
++                        }
++                        const auto &host = job->outputTensors[tensorIdx];
++                        if (output.toTensor().nbytes() != host->size_) {
++                            throw error::InvalidArgument(std::format(
++                                "executeAsync: output tensor size mismatch for method '{}'", job->captured.methodName));
++                        }
++                        std::memcpy(host->data_.get(), output.toTensor().const_data_ptr(), output.toTensor().nbytes());
++                        ++tensorIdx;
++                    }
++                    if (tensorIdx != job->outputTensors.size()) {
++                        throw error::InvalidArgument("executeAsync: tensor output count mismatch");
++                    }
++                } catch (const std::exception &e) {
++                    failure = e.what();
++                } catch (...) {
++                    failure = "Unknown native exception occurred";
++                }
++
++                if (detail::getCurrentAsyncSession() != job->session) {
++                    // The runtime is gone (Metro reload): park the job instead
++                    // of destroying, on this worker thread, locks taken on the
++                    // JS thread and JS values of the dead runtime.
++                    staleJobPen().push_back(std::static_pointer_cast<void>(job));
++
++                    return;
++                }
++                auto isFailure = !failure.empty();
++                auto session = job->session;
++                // Ownership of the job moves into the callback: this worker
++                // keeps no reference after the call, so the job (locks taken
++                // on the JS thread, JS function slots) is destroyed on the JS
++                // thread when the callback runs it — strictly before the
++                // Promise settles, so the next step never sees a stale lock.
++                session->callInvoker->invokeAsync(
++                    [job = std::move(job), failure = std::move(failure), isFailure](jsi::Runtime &jsrt) mutable {
++                        auto resolve = std::move(**job->resolveSlot);
++                        auto reject = std::move(**job->rejectSlot);
++                        job.reset();
++                        if (isFailure) {
++                            auto errorCtor = jsrt.global().getProperty(jsrt, "Error").asObject(jsrt).asFunction(jsrt);
++                            auto err = errorCtor.callAsConstructor(jsrt, jsi::String::createFromUtf8(jsrt, failure));
++                            reject.call(jsrt, err);
++                        } else {
++                            resolve.call(jsrt, jsi::Value::undefined());
++                        }
++                    });
++            });
++
++            return promise;
++        };
++        return jsi::Function::createFromHostFunction(rt, jsi::PropNameID::forAscii(rt, "executeAsync"), 3, error::guarded(fnBody));
++    }
++
+     if (nameStr == "dispose") {
+         auto self = shared_from_this();
+         auto fnBody = [self](jsi::Runtime & /*rt*/, const jsi::Value & /*thisVal*/, const jsi::Value * /*args*/, size_t count) -> jsi::Value {
+@@ -361,7 +628,9 @@ std::vector<facebook::jsi::PropNameID> ModelHostObject::getPropertyNames(jsi::Ru
      properties.push_back(jsi::PropNameID::forAscii(rt, "path"));
      properties.push_back(jsi::PropNameID::forAscii(rt, "schema"));
      properties.push_back(jsi::PropNameID::forAscii(rt, "backends"));
 +    properties.push_back(jsi::PropNameID::forAscii(rt, "threadCount"));
      properties.push_back(jsi::PropNameID::forAscii(rt, "execute"));
++    properties.push_back(jsi::PropNameID::forAscii(rt, "executeAsync"));
      properties.push_back(jsi::PropNameID::forAscii(rt, "dispose"));
      return properties;
-@@ -382,6 +389,14 @@
+ }
+@@ -381,8 +650,16 @@ void install_loadModel(jsi::Runtime &rt, jsi::Object &module) {
+ 
          if (args[0].isString()) {
              auto path = conversions::asType<std::string>(rt, "loadModel: source", args[0]);
 -            auto etModule = std::make_unique<Module>(path, Module::LoadMode::Mmap);
+-            auto model = std::make_shared<ModelHostObject>(std::move(path), std::move(etModule), eagerLoadMethods, std::vector<std::string>{});
 +            // tiro-scribe patch: our .pte programs keep stateful multi-method
 +            // contracts (fill_cross_kv + decode_step sharing mutable buffers, the
 +            // ExecuTorch LLM pattern). Without share_memory_arenas every method gets
@@ -42,6 +654,138 @@ diff --git a/cpp/core/model.cpp b/cpp/core/model.cpp
 +                /*event_tracer=*/nullptr, /*memory_allocator=*/nullptr,
 +                /*temp_allocator=*/nullptr,
 +                /*share_memory_arenas=*/true);
-             auto model = std::make_shared<ModelHostObject>(std::move(path), std::move(etModule), eagerLoadMethods, std::vector<std::string>{});
++            auto model = std::make_shared<ModelHostObject>(std::move(path), std::move(etModule), eagerLoadMethods, std::vector<std::string>{}, detail::getCurrentAsyncSession());
              return jsi::Object::createFromHostObject(rt, std::move(model));
          }
+ 
+@@ -407,7 +684,7 @@ void install_loadModel(jsi::Runtime &rt, jsi::Object &module) {
+             }
+ 
+             auto etModule = std::make_unique<Module>(*programPath, dataPaths, Module::LoadMode::Mmap);
+-            auto model = std::make_shared<ModelHostObject>(std::move(programPath), std::move(etModule), eagerLoadMethods, dataPaths);
++            auto model = std::make_shared<ModelHostObject>(std::move(programPath), std::move(etModule), eagerLoadMethods, dataPaths, detail::getCurrentAsyncSession());
+ 
+             return jsi::Object::createFromHostObject(rt, std::move(model));
+         }
+@@ -428,7 +705,7 @@ void install_loadModel(jsi::Runtime &rt, jsi::Object &module) {
+             auto etModule = std::make_unique<Module>(std::move(program), nullptr, nullptr, nullptr, std::move(data));
+ 
+             try {
+-                auto model = std::make_shared<ModelHostObject>(std::nullopt, std::move(etModule), eagerLoadMethods, std::vector<std::string>{});
++                auto model = std::make_shared<ModelHostObject>(std::nullopt, std::move(etModule), eagerLoadMethods, std::vector<std::string>{}, detail::getCurrentAsyncSession());
+                 loaders.rethrowIfFailed();
+ 
+                 return jsi::Object::createFromHostObject(rt, std::move(model));
+diff --git a/cpp/core/model.h b/cpp/core/model.h
+index 7993dd082cac25a96f2971f8f503a4c517a80c40..d53f0902fc02eb043fe35b04e4c4ea343b178491 100644
+--- a/cpp/core/model.h
++++ b/cpp/core/model.h
+@@ -12,11 +12,28 @@
+ 
+ #include <jsi/jsi.h>
+ 
++#include <ReactCommon/CallInvoker.h>
++
+ #include <executorch/extension/module/module.h>
+ 
+ namespace rnexecutorch::core::model {
+ namespace jsi = facebook::jsi;
+ 
++/**
++ * Per-install async session (tiro-scribe patch): the JS CallInvoker of the
++ * runtime that installed the bindings, replaced on every reinstall (Metro
++ * reload). Async jobs capture it weakly-by-identity: a job whose session is
++ * no longer current must not resolve into the new runtime.
++ */
++namespace detail {
++struct AsyncSession {
++    std::shared_ptr<facebook::react::CallInvoker> callInvoker;
++};
++
++std::shared_ptr<AsyncSession> getCurrentAsyncSession();
++void setCurrentAsyncSession(std::shared_ptr<AsyncSession> session);
++} // namespace detail
++
+ /**
+  * Optional companion method name inside a `.pte` ExecuTorch module that exports
+  * a JSON model spec (containing dynamic dimension domains or runtime constraints).
+@@ -46,15 +63,41 @@ public:
+     explicit ModelHostObject(std::optional<std::string> modelPath,
+                              std::unique_ptr<executorch::extension::Module> module,
+                              bool eagerLoadMethods,
+-                             const std::vector<std::string> &dataPaths);
++                             const std::vector<std::string> &dataPaths,
++                             std::weak_ptr<detail::AsyncSession> asyncSession = {});
+ 
+     jsi::Value get(jsi::Runtime &rt, const jsi::PropNameID &name) override;
+     std::vector<jsi::PropNameID> getPropertyNames(jsi::Runtime &rt) override;
+ 
+ private:
++    /**
++     * The validated inputs of one execute call, captured on the JS thread:
++     * EValues referencing tensor storages kept alive by the shared pointers,
++     * plus the locks serializing them. The synchronous execute consumes it
++     * inline; executeAsync moves it into the worker job.
++     */
++    struct CapturedExecuteCall {
++        std::string methodName;
++        const schema::MethodSpec *methodSpec = nullptr;
++        std::vector<executorch::runtime::EValue> inputs;
++        std::vector<std::shared_ptr<tensor::TensorHostObject>> inputTensors;
++        std::vector<std::unique_lock<std::shared_mutex>> tensorLocks;
++        std::unordered_set<tensor::TensorHostObject *> lockedTensors;
++    };
++
++    /**
++     * Validates one execute call's arguments and captures its tensors under
++     * lock. The caller must already hold `mutex_`; `label` prefixes every
++     * diagnostic ("execute" or "executeAsync").
++     */
++    CapturedExecuteCall captureExecuteCall(jsi::Runtime &rt, const jsi::Value *args, size_t count, const char *label);
++
+     /// Program path, absent for a callback source.
+     std::optional<std::string> modelPath_;
+ 
++    /// The async session this model was loaded under (tiro-scribe patch).
++    std::weak_ptr<detail::AsyncSession> asyncSession_;
++
+     /**
+      * Parsed model schema mapping method names to their input/output parameter
+      * specs and runtime constraints.
+diff --git a/ios/RnExecutorch.mm b/ios/RnExecutorch.mm
+index 9329f2368cb0ef73eefe63653d8c1ad5f095b750..e9fc2cd2ef84955073b44360363a8b83c19fddab 100644
+--- a/ios/RnExecutorch.mm
++++ b/ios/RnExecutorch.mm
+@@ -22,7 +22,7 @@ @implementation RnExecutorch {
+ // the previous route to the runtime, was removed in RN 0.87.
+ - (void)installJSIBindingsWithRuntime:(facebook::jsi::Runtime &)runtime
+                           callInvoker:(const std::shared_ptr<facebook::react::CallInvoker> &)callInvoker {
+-    rnexecutorch::install(runtime);
++    rnexecutorch::install(runtime, callInvoker);
+     _installed = YES;
+ }
+ 
+diff --git a/lib/typescript/src/core/model.d.ts b/lib/typescript/src/core/model.d.ts
+index e723f0e82b0293f10a4b6299f8ecab1e4cb067f1..4c8154428f348dab60e85c827bc62a89057d27df 100644
+--- a/lib/typescript/src/core/model.d.ts
++++ b/lib/typescript/src/core/model.d.ts
+@@ -53,6 +53,7 @@ export type Model = {
+      * invalid.
+      */
+     execute(methodName: string, inputs: ModelInput[], outputTensors: Tensor[]): ModelOutput[];
++  executeAsync(methodName: string, inputs: ModelInput[], outputTensors: Tensor[]): Promise<void>;
+     /**
+      * Releases the native ExecuTorch model and frees all associated resources.
+      *
+diff --git a/src/core/model.ts b/src/core/model.ts
+index f626d6bddee140ba65abb7def2e590de6000645c..dfeda4150cddddfd676a20c894649db4cc56af56 100644
+--- a/src/core/model.ts
++++ b/src/core/model.ts
+@@ -61,6 +61,7 @@ export type Model = {
+    * invalid.
+    */
+   execute(methodName: string, inputs: ModelInput[], outputTensors: Tensor[]): ModelOutput[];
++  executeAsync(methodName: string, inputs: ModelInput[], outputTensors: Tensor[]): Promise<void>;
+ 
+   /**
+    * Releases the native ExecuTorch model and frees all associated resources.

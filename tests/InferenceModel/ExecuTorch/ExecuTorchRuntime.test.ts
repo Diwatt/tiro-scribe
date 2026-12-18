@@ -101,6 +101,38 @@ describe('ExecuTorchRuntime', () => {
         runtime = new ExecuTorchRuntime(backend);
     });
 
+    it('runs a loaded model through executeAsync and writes the outputs', async () => {
+        const model = new ExecuTorchProgram(
+            '/m.pte',
+            new Map(),
+            SIMPLE_SCHEMA,
+            new Map(),
+            null,
+            () => undefined,
+            () => undefined,
+            async (_methodName: string, inputs: ExecuTorchTensor[], outputTensors: ExecuTorchTensor[]) => {
+                const source = (inputs[0] as FakeTensor).data;
+                const doubled =
+                    source instanceof Float32Array
+                        ? Float32Array.from(source, (value) => value * 2)
+                        : new Float32Array(0);
+                (outputTensors[0] as FakeTensor).writeFloat(doubled);
+            },
+        );
+        const input = backend.createTensor('float32', [1, 2], new Float32Array([1, 2]));
+        const output = backend.createTensor('float32', [1, 2]);
+
+        await model.executeAsync('forward', [input], [output]);
+
+        expect(Array.from(output.getData(new Float32Array(2)) as Float32Array)).toEqual([2, 4]);
+    });
+
+    it('refuses executeAsync when the program carries no async executor', async () => {
+        const model = makeDoublingModel(SIMPLE_SCHEMA);
+
+        await expect(model.executeAsync('forward', [], [])).rejects.toThrow(ExecuTorchException);
+    });
+
     it('runs a loaded model and returns the output data', async () => {
         backend.models.set('/m.pte', makeDoublingModel(SIMPLE_SCHEMA));
 
