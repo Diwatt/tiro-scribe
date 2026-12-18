@@ -1,15 +1,24 @@
-# Tiro Scribe – Reference Architecture (v1.0)
+# Tiro Scribe – Reference Architecture (v1.1)
 
-Single source of truth for data capture, processing, and storage. Refer to `@archi_doc.md` before suggesting architectural changes.
+> **Updated 10/12/2026.** Single source of truth for data capture, processing, and storage.
+> French pilot documents: `docs/V1_ROADMAP.md` (J4/J5/J6), `docs/LIVE_PIPELINE.md`
+> (J1-J3 measurements), `docs/plan-prosodie-j5.md`, `docs/EMBEDDINGS.md` (J6),
+> `docs/COOLING.md` and `docs/plan-compute-budget.md` (Throttle).
 
 ---
 
 ## 1. Project philosophy
 
-- **Never substitute for the therapist:** The app supports the clinician; it does not replace human judgment. We do **psychiatric computation** (measurable, algorithmic outputs from transcript and prosody), not “human” interpretation (e.g. sentiment as a product goal is out of scope—that’s marketing, not clinical support).
-- **Local-first / Privacy-by-design:** No raw audio stream ever leaves the user's device.
-- **Passive sensing (atomic metrics):** The app is a measurement tool; all statistical or clinical interpretations (averages, scores, trends) are computed server-side.
-- **Traceability:** Every processing result is signed with algorithm/model metadata (`modelName`, `modelVersion`).
+- **Never substitute for the therapist:** the app supports the clinician; it does not
+  replace human judgment. We do **psychiatric computation** — measurable, algorithmic
+  outputs from transcript and prosody — not “human” interpretation. Sentiment as a
+  product goal is out of scope.
+- **Local-first / privacy-by-design:** no audio, transcript, metric, summary, or vector
+  ever leaves the device. There is **no server** in the V1 data path.
+- **Measurement, not diagnosis:** the app produces objective markers and deviations from
+  the patient’s own baseline. Clinical interpretation stays with the therapist.
+- **Traceability:** every processing result is signed with algorithm/model metadata
+  (`modelName`, `modelVersion`, prompt/algorithm version).
 
 ---
 
@@ -20,295 +29,365 @@ Clinical high-fidelity (medical grade), not telecommunication comfort.
 **Hardware (AudioConfig)**
 
 | Platform | Setting |
-|----------|--------|
-| Sample rate | 16 000 Hz (voice / Whisper ASR standard) |
+|---|---|
+| Sample rate | 16 000 Hz (voice / Whisper ASR standard) |
 | Format | PCM 16-bit mono |
 | Android | `AudioSource.UNPROCESSED` (no AGC, noise suppression, echo cancellation) |
 | iOS | `.measurement` (no automatic signal processing / gain) |
 
-**Processing pipeline (dual stream)**  
+**Capture (live dual stream)**
+
 On each PCM buffer, two virtual paths:
 
-- **DSP stream (measurement):** Instantaneous physical metrics (pitch, energy, voicing confidence).
-- **ASR stream (transcription):** Buffer accumulation for local Whisper inference → text + timestamps.
+- **Measurement stream:** plaintext buffer handed to `LivePcmPump`, then to
+  `LivePhraseCutter` (Silero VAD → `spoken_phrases`) and `LiveSpeechTrackWriter`
+  (OS speech engine → `speech_track_statements`). The OS engine runs **outside
+  `ModelCache`** and never stacks with ASR or the LLM.
+- **Encrypted stream:** the same buffer is sealed in ~16 KB AES-256-GCM blocks and
+  written to disk. The live consumers never delay or block the encrypted write; a
+  missed range is marked as a gap and replayed offline.
 
-**Status:** ✅ **Done** – `AudioConfig` (iOS/Android) 16 kHz mono; pipeline split is design. 🚧 **WIP** – DSP/ASR orchestration in TS.
+**Deferred processing**
+
+After the session, the pipeline reads the encrypted file through
+`openDecryptedStream` → `readNext()`; plaintext exists only in RAM. The canonical
+post-session order is in § 6.4.
+
+**Status:** ✅ **Done** – 16 kHz mono, encrypted capture, live PCM pump, Silero VAD live,
+OS speech track live (iOS 26 / Android 34+ matrix). 🚧 **WIP** – offline replay of a
+partial live card, long-session endurance.
 
 ---
 
 ## 3. Security & encryption (the vault)
 
 - **Format:** `.dat` files, sequential streaming, wire format **TSV2** (v2).
-- **Key envelope (DekEnvelope):** the hardware-held **KEK** (iOS Keychain with `kSecAttrAccessibleAfterFirstUnlock` ; AndroidKeyStore with `setUserAuthenticationRequired(false)` — no biometric gate on the key) wraps only the per-file **DEK** (32 random bytes, generated outside any hardware boundary); the audio payload itself is sealed in software with the DEK, so no audio-sized transfer ever crosses the secure hardware.
-- **File layout (SealedAudioBlock):** header `[4B magic "TSV2"][1B format version][16B file uuid][4B size][12B IV][wrapped DEK + 16B GCM tag]` (wrapped-key AAD = magic ‖ version ‖ uuid), then a sequence of sealed audio blocks `[4B size BE][12B IV][ciphertext + 16B GCM tag]` (size covers IV + data + tag).
-- **AAD per block:** `uuid ‖ block index u32 BE ‖ isLast u8`, recomputed by the reader from the geometry and never stored — reordering, truncation and tampering fail the tag.
-- **Terminator & recovery:** the audio ends with an empty sealed block carrying `isLast=true`; a file that ends unflagged (crash before close) is reported by the reader as `recovery: "interrupted"`.
-- **Write:** `EncryptionStream` buffers plaintext in RAM up to **16 KB** — one sealed block per 16 KB of audio (this is also the on-disk block size).
-- **Decryption:** `StreamDecryptionManager` (Android/iOS), block-by-block in RAM behind the `DecryptedStreamReader` pull handle; no full-file accumulation.
+- **Key envelope (DekEnvelope):** the hardware-held **KEK** (iOS Keychain with
+  `kSecAttrAccessibleAfterFirstUnlock`; AndroidKeyStore with
+  `setUserAuthenticationRequired(false)` — no biometric gate on the key) wraps only the
+  per-file **DEK** (32 random bytes, generated outside any hardware boundary); the audio
+  payload itself is sealed in software with the DEK, so no audio-sized transfer ever
+  crosses the secure hardware.
+- **File layout (SealedAudioBlock):** header
+  `[4B magic "TSV2"][1B format version][16B file uuid][4B size][12B IV][wrapped DEK + 16B GCM tag]`
+  (wrapped-key AAD = magic ‖ version ‖ uuid), then a sequence of sealed audio blocks
+  `[4B size BE][12B IV][ciphertext + 16B GCM tag]` (size covers IV + data + tag).
+- **AAD per block:** `uuid ‖ block index u32 BE ‖ isLast u8`, recomputed by the reader
+  from the geometry and never stored — reordering, truncation and tampering fail the tag.
+- **Terminator & recovery:** the audio ends with an empty sealed block carrying
+  `isLast=true`; a file that ends unflagged (crash before close) is reported by the
+  reader as `recovery: "interrupted"`.
+- **Write:** `EncryptionStream` buffers plaintext in RAM up to **16 KB** — one sealed
+  block per 16 KB of audio (this is also the on-disk block size).
+- **Decryption:** `StreamDecryptionManager` (Android/iOS), block-by-block in RAM behind
+  the `DecryptedStreamReader` pull handle; no full-file accumulation.
+- **Audio destruction:** `AudioDestroyer` deletes the encrypted recording definitively
+  **after `ProsodyStep`**, before the LLM steps. It is the last step that needs the audio.
+- **Database:** SQLCipher encrypts the whole SQLite file — transcripts, metrics, summaries,
+  vectors and FTS5 indexes included. The RAM-held key is applied as the first statement of
+  the connection (`PRAGMA key`), then probed with `PRAGMA schema_version`.
+- **Logs:** no PII, no timestamps added by callers, no keys/IVs/tokens. Only state and
+  identifiers.
 
-**Status:** ✅ **Done** – EncryptionStream, DekEnvelope, SealedAudioBlock (TSV2), StreamDecryptionManager + `DecryptedStreamReader` pull handle (iOS/Kotlin, isomorphic); JS `DecryptedStreamReader` reader.
+**Status:** ✅ **Done** – EncryptionStream, DekEnvelope, SealedAudioBlock (TSV2),
+StreamDecryptionManager + `DecryptedStreamReader` pull handle (iOS/Kotlin, isomorphic);
+SQLCipher on SQLite; native `destroy(path)` + `AudioDestroyer`. 🚧 **WIP** – the
+`AudioDestroyer` trigger must move to fire right after `ProsodyStep` instead of waiting for
+every queue item to complete.
 
 ---
 
 ## 4. Data schema (entities)
 
-**Time (golden rule)**  
-- **Unit:** Integer **milliseconds** for durations and timestamps (SpeechTurn.startTime/endTime, VoiceFrame.startTime/duration, Encounter.totalDuration).  
-- **Reference:** Relative to session start (`startTime = 0`).
+**Time (golden rule)**
+
+- **Unit:** integer **milliseconds** for durations and timestamps (`SpeechTurn.startTime` /
+  `endTime`, `VoiceFrame.startTime` / `duration`, `Encounter.totalDuration`).
+- **Reference:** relative to session start (`startTime = 0`).
 
 **Core entities**
 
 | Entity | Role |
-|--------|------|
-| **Encounter** | Session metadata, encrypted audio paths, `isIncognito`, therapist, duration (ms). |
+|---|---|
+| **Encounter** | Session metadata, encrypted audio paths, `isIncognito`, therapist, duration (ms), language tag. |
 | **Transcription** | One per encounter; holds `speechTurns: SpeechTurn[]`, `modelName`, `modelVersion`. |
-| **ProsodyMetrics** | One per encounter; holds `voiceFrames: VoiceFrame[]`, `modelName`, `modelVersion`. Used everywhere for analysis. |
-| **Patient** | Per-encounter participant; `biocode`, `serverPatientUuid`; no names. |
-| **QueueItem** | Per-file job; `filePath`, `processingOffset` (bytes) for resumable processing. |
+| **ProsodyMetrics** | Physical metrics. Current shape is one per encounter with `voiceFrames`; **J5 target is one row per turn/segment** (keyed by speech turn) so aggregates can be recomputed after a manual speaker correction without audio. |
+| **SpeechTrackStatement** | One finalized statement of one native speech track, persisted while the capture runs: `sourceId`, `mode`, `originMs`, bounds, text, word timings. Read back by `TrackStatementReader`. |
+| **Patient** | Per-encounter participant; `biocode`; legacy `serverPatientUuid` field (no server in V1); no names. |
+| **QueueItem** | Per (encounter, step) job; cursors and status for resumable processing. |
+| **TranscriptChunk** (J6, planned) | Speaker-homogeneous text chunk + float32 embedding + model metadata, cascade-deleted with the encounter. |
+| **EncounterSummary** (J6, planned) | Structured Map-Reduce summary per block/session, with citations. |
 
 **Atomic types**
 
 | Class | Properties | Description |
-|-------|------------|-------------|
-| **SpeechTurn** | `id`, `startTime`, `endTime`, `text`, `speakerLabel`, `confidence`, `speakerConfidence` | One speech unit (raw ASR). `speakerLabel` stays `unattributed` until diarization; `speakerConfidence` (0–1) = attribution reliability (1 = one measured voice span; diluted when the unit straddles speakers or its label was deduced). |
-| **VoiceFrame** | `startTime`, `duration`, `pitch`, `energy`, `spectralTilt`, `periodicity`, `segmentId?` | One physical measurement frame. |
+|---|---|---|
+| **SpeechTurn** | `id`, `startTime`, `endTime`, `text`, `speakerLabel`, `confidence`, `languageTag`, `speakerConfidence`, `segmentIndex`; J4 adds optional `speakerPurity`, `speakerReliability`, `wardMargin` | One speech unit (raw ASR). `speakerLabel` stays `unattributed` until diarization; `speakerConfidence` (0–1) is the attribution reliability. |
+| **VoiceFrame** | `startTime`, `duration`, `pitch`, `energy`, `spectralTilt`, `periodicity`, `segmentId?` | One physical measurement frame (legacy aggregate shape; J5 moves to per-turn metrics). |
 
-**Naming:** Use **SpeechTurn** (not Utterance/Segment/Sentence), **VoiceFrame** (not DataPoint/ProsodyPoint), **Redaction** (not AnonymizedEntity). Property names match contained types (`speechTurns`, `voiceFrames`).
+**Collation**
 
-**Note:** `jitter` and `shimmer` are **not** stored, and are **not derivable server-side** from VoiceFrame time-series — they measure cycle-to-cycle variation at a glottal-cycle scale (a few ms) while a VoiceFrame holds one value per ~10 ms (full table in §7.3). `speakingRate`/articulation rate IS derivable server-side from SpeechTurn timings + transcript. Prosody metrics (VoiceFrame time-series) are the canonical input for server-side analysis everywhere.
-
-**Status:** ✅ **Done** – Encounter, Transcription, ProsodyMetrics, Patient, QueueItem, SpeechTurn, VoiceFrame, DetectedSpeakerProfile in Type.ts; `processingOffset` on QueueItem.
+Every native track is compared against the reference transcript (Whisper) by
+`TranscriptCollator`; tracks never rewrite the text. `EncounterCollator` computes the
+collation and the J4 delta **on demand** from the attributed turns +
+`speech_track_statements`. There is **no `StepKey.Collation` and no redundant table**.
 
 **Persistence layer (MikroORM)**
 
-- **ORM:** MikroORM v7 (Doctrine-style: Data Mapper, Unit of Work, Identity Map) on top of Expo SQLite via the kysely-expo dialect.
-- **Entities:** declared with `defineEntity` (schema-first); the rich domain classes `export class X extends XSchema.class` keep getters/setters and apply all defaults in their constructor. `Dayjs` fields map to ISO strings through `DayjsType`.
-- **Bootstrap:** `Database.initialize({ entities: ENTITY_CLASSES })` at app start (`app/index.tsx`), followed by additive schema sync (`orm.schema.update()` — no destructive migration).
-- **Versioned schema migrations:** data-dependent changes the additive sync cannot express on a
-  populated database (purges, backfills) run **before** it, through `SchemaMigrator`
-  (`src/Database/`): the applied schema version lives in `PRAGMA user_version`; one idempotent
-  class per migration implements `SchemaMigration` (`version`, `description`, `run`); the runner
-  applies every migration above the stored version, each inside one transaction that also bumps
-  `user_version` (a killed boot keeps either both or neither), and replays nothing on an up-to-date
-  database. The MikroORM Migrator is deliberately not used (`@mikro-orm/migrations` not installed;
-  it expects migration files shipped in the bundle). Migration 1 = `PrePipelineQueueItemsPurge`
-  (pre-step-pipeline `queue_items` rows purged, never converted — the per-step unique index would
-  collide otherwise; see docs/plan-pipeline-live-differe.md § 7.1).
-- **Encryption:** the SQLite file is SQLCipher-encrypted (expo-sqlite SQLCipher build). The RAM-held key is applied as the **very first statement** of the connection (`PRAGMA key`, `SqlCipherConnection`), then probed with `PRAGMA schema_version` so a wrong key fails with SQLITE_NOTADB instead of surfacing later inside the ORM bootstrap. The key is random and never persisted in clear: the keyfile carries it encrypted under a password-derived key and under a recovery-code-derived key (PBKDF2-SHA256, `DatabaseKeyfile`, cf. docs/AUTH_GATED_BOOT.md). Build invariants (cipher active, FTS5 present) are verified on dev startups only.
-- **Durability diagnostics:** `DatabaseSurvivalProbe` writes a marker row through a raw SQLCipher connection at onboarding and logs marker + therapist counts at every unlock; the kysely-expo write path (persist / transactional / rollback / write-error) is covered by durability tests against a real SQLite. **Device force-stop validation: PASSED (10/11/2026)** — fresh vault on the Pixel 8 emulator (SQLCipher build): nbMarkers 1 → 2 → 3 across two force-stops, nbTherapists = 1 constant.
-- **Access:** `Database.getEntityManager().getRepository(X)` — custom repositories are inferred automatically when the entity declares one.
-- **Repositories (`src/Repository/`):** one per aggregate root (Therapist, Encounter, QueueItem, DownloadQueue); base `AbstractRepository` provides `persist` (upsert semantics), `exists` and `delete`. Entities without a custom repository use `em.upsert()` directly.
-- **Removed:** the legacy homegrown micro-ORM (`src/Decorator/`, Registry/Criteria/QueryBuilder/Collection) and the legacy FTS5 entity layer. **FTS5 itself stays a build requirement:** the planned hybrid lexical+dense search (docs/EMBEDDINGS.md) needs it, and `SqlCipherConnection.verifyBuild` probes it on dev startups — do not confuse the removed legacy layer with dropping FTS5.
+- **ORM:** MikroORM v7 (Doctrine-style: Data Mapper, Unit of Work, Identity Map) on top of
+  Expo SQLite via the kysely-expo dialect.
+- **Entities:** declared with `defineEntity` (schema-first); the rich domain classes
+  `export class X extends XSchema.class` keep getters/setters and apply defaults in their
+  constructor. `Dayjs` fields map to ISO strings through `DayjsType`.
+- **Bootstrap:** `Database.initialize({ entities: ENTITY_CLASSES })` at app start, followed
+  by additive schema sync (`orm.schema.update()`) for new tables.
+- **Versioned migrations:** any change to an **existing** table goes through
+  `SchemaMigrator` (`src/Database/`): the applied version lives in `PRAGMA user_version`;
+  one idempotent class per migration implements `SchemaMigration`; each migration runs in
+  one transaction that also bumps `user_version`. Migration 1 =
+  `PrePipelineQueueItemsPurge` (see `docs/plan-pipeline-live-differe.md` § 7.1).
+- **Encryption:** SQLCipher via the expo-sqlite config plugin. The key is random, never
+  persisted in clear: the keyfile carries it encrypted under a password-derived key and a
+  recovery-code-derived key (PBKDF2-SHA256, `DatabaseKeyfile`, cf.
+  `docs/AUTH_GATED_BOOT.md`). Build invariants (cipher active, FTS5 present) are verified
+  on dev startups only.
+- **Access:** `Database.getEntityManager().getRepository(X)`; one repository per aggregate
+  root in `src/Repository/`; `AbstractRepository` provides `persist` (upsert), `exists`,
+  `delete`.
+- **FTS5 stays a build requirement:** the J6 hybrid lexical + dense search needs it, and
+  `SqlCipherConnection.verifyBuild` probes it on dev startups.
 
 ---
 
-## 5. Operating modes: Standard vs Incognito
+## 5. Operating modes
 
-| Feature | Standard (Clinical) | Incognito (Bunker) |
-|--------|----------------------|---------------------|
-| **Philosophy** | Security & science | Zero trace |
-| **Audio** | 100% local (VAD, prosody, ASR). Only server option: advanced anonymization on transcript (non-incognito). | 100% local (edge AI); nothing leaves device |
-| **Anonymization** | Smart (NER); mask identities, keep context | Aggressive (NER + POS); mask all proper nouns |
-| **Cloud storage** | Anonymized readable JSON | Encrypted blob; only user key can decrypt |
-| **Local DB** | Smart cache for search/offline | Single source of truth; only place data is readable |
-| **Search (FTS)** | On anonymized text | On redacted “gapped” text |
-| **Prosody** | Prosody metrics used everywhere for analysis (pitch, timing, spectral tilt; anonymous — jitter/shimmer are NOT derivable from them, see §7.3) | Same; voice signature projected (hash) |
-| **Discourse** | Psychiatric computation (themes, syntax, structure); no sentiment/substitution for therapist | Same scope; limited payload in Incognito |
-| **Backup** | Full restore from cloud | Hard; lose key/device → data lost (unless blob backup) |
+**V1 ships the Standard mode only.** Incognito is out of V1.
 
-**Incognito UX:** Toggle on recording screen: default “Research” (🧬), alternate “Incognito” (🔒). Visual feedback (e.g. dark theme) when Incognito is on.  
-**Incognito flow:** On device: transcribe → encrypt (AES-256, key from therapist password) → destroy raw audio. Cloud receives only opaque blob; server is blind.  
-**Status:** ✅ **Done** – `Encounter.isIncognito`; UX and full flow 🚧 **WIP**.
+| Guarantee | V1 (Standard) |
+|---|---|
+| **Audio** | 100% local, encrypted, destroyed after prosody. |
+| **Transcription / metrics / summaries** | 100% local, SQLCipher. |
+| **Search** | Dense (local embeddings) + FTS5, both on encrypted data. |
+| **Network** | Model downloads and catalogue only. No session data. |
+| **Backup** | Local only; DB and key excluded from iCloud/Android backups. |
+
+**Incognito (out of V1):** zero-trace mode, aggressive redaction, no persistence of
+session artefacts. The `Encounter.isIncognito` flag exists; the full flow is not designed
+for V1.
 
 ---
 
-## 6. Native module & processing pattern
+## 6. Inference & processing
 
-**Global:** “Store now, process later” – light live recording → deferred AI on charger.  
-**Stack:** Expo modules (Kotlin/Swift), React Native. On-device inference: **one engine at a time — ExecuTorch** (P2 verdict 28/10/2026 — active maintenance, XNNPACK/CoreML/MLX backends; `react-native-executorch` 0.10.7). **ONNX InferenceModelRegistry has been removed from the app** (no import, no dependency in `package.json`); ExecuTorch is the single engine. The P2 benchmark (ORT vs ExecuTorch: cosine 1.000000 on device, same weights/inputs) remains the interchangeability proof that preceded the removal — it was never a runtime fallback, and no automatic switchover exists.
+### 6.1 Single runtime
 
-**Sensor implementation:** The `secure-recorder` native module implements this section (capture format, encryption, decryption, limits). The contract is declared here and in the module README (`Reference architecture (mandatory for AI)`); changes to format or limits must keep both aligned.
+**100% `react-native-executorch` (RNE) 1.0.0.** No LiteRT-LM, llama.cpp, ONNX Runtime;
+no Vulkan in 0.11.x. ExecuTorch is the only engine we load.
 
-**Double buffering (I/O & bridge)**  
-- **Record (EncryptionStream):** Accumulate raw audio in RAM up to 16 KB → encrypt (AES-GCM) and write when buffer full.  
-- **Read (pull itératif, révisé 06/11/2026):** `SecureRecorder.openDecryptedStream(path)` returns a `DecryptedStreamReader` handle that encapsulates the native reader id; `readNext()` pulls **one decrypted block per call** (block = the on-disk sealed block, ≤ 16 KB of audio; the cursor lives on the native side), the last data block carries `isLast=true`, the call after it returns an empty block with the final `recovery` status, and `close()` releases the handle early on abandonment. Pull failures are normalized into `SecureRecorderError`. The legacy push path (`stream(path)` + `onAudioChunkDecrypted` events) was removed on 06/11/2026 from JS and both native modules — it forced async consumers to hand-roll buffering and was never exploitable; the shred-after-consumption it performed moves to an explicit native `destroy(path)` at milestone 3.
+Exception: the OS speech engine (`SpeechTranscriber` on iOS 26, `SpeechRecognizer`
+on-device / SODA on Android 34+) is a **system service**, not a runtime we ship. It runs
+outside `ModelCache`, is never counted in `freeExcept`, and never stacks with ASR or LLM.
 
-**AI engine**
-- **Pattern (acté 28/10/2026, révisé 06/11/2026) : « Pull itératif »** – the app pulls decrypted chunks sequentially through a `DecryptedStreamReader` handle; order and pace are guaranteed by construction, so async consumers (VAD/ASR per segment) never overlap. No `readChunkAt(offset)` random access exists (sequential cursor only), and no consumption events — the push pattern forced every async consumer to hand-roll buffering and sequencing.
-- **Why streaming (founding constraints) :** une séance de 4 h ≈ 460 Mo de PCM (16 kHz, 16 bits, mono) → jamais tout en RAM d'un coup ; le déchiffré n'existe qu'en RAM (jamais sur disque en clair) ; les modèles consomment des fenêtres fixes (VAD par trames, Whisper ~30 s) que l'orchestrateur assemble au fil des chunks puis libère.
-- **Models:** Speaker CAM++ (biocode, 512-d, `.pte` XNNPACK), VAD (Silero v5 conservé ; FSMN pré-packagé react-native-executorch en alternative swap-friendly), ASR (cible = **Whisper large-v3-turbo** exporté en `.pte` ExecuTorch custom — qualité de la variante quantifiée **en cours de validation** sur le runtime ExecuTorch ; **Parakeet-TDT disqualifié** bench 10/11/2026 : bascule FR→EN même sur audio propre — 57,6 % WER en fp32 officiel sur les fenêtres corrigées, 89,6 % une fois déployé en int8 ; d'où la règle : toute variante quantifiée est revalidée sur le runtime cible avant adoption. Plan B v1 : whisper-small pré-packagé catalogue react-native-executorch, WER ×2), PitchModel (CREPE — déjà porté sur un programme ExecuTorch figé, remis en cause, SwiftF0 évalué). Doctrine (acté 28/10) : privilégier le **catalogue pré-packagé** react-native-executorch ; export/hébergement custom seulement si aucun modèle ne couvre le besoin — ici le catalogue ne propose que tiny/base/small, d'où l'export custom turbo. Les programmes ExecuTorch sont **figés en taille d'entrée** — requis pour la correction ORT mobile historique (le graphe dynamique original était exécuté faux, silencieusement, par onnxruntime mobile).  
-- **Language-aware model selection:** For language-dependent use cases (notably ASR), the config API exposes one entry per role with a `variants` array (each variant has `language`, `id`, `url`, etc.). The app selects one variant by **app/device language** to reduce download size (e.g. English-only ASR when the phone is in English). No duplicate role keys; client resolves to a single asset per use_case.  
-- **Langue ASR (décision 14/11/2026, remplace le bench 10/11) :** la langue est **toujours imposée** — plus de détection libre (c'est ce qui a disqualifié Parakeet : bascule FR→EN, 13/20 fenêtres du podcast en anglais) et plus de liste de langues candidates à l'onboarding. Le contrat moteur (`AsrEngine.transcribe(audio, { language })`) prend une **langue obligatoire** ; un moteur qui ne la supporte pas refuse (`AsrException` — Parakeet ne transcrit que `fr`). **Modèle de données :** langue par défaut sur le **Therapist** (posée à l'onboarding, un seul choix de langue de travail), langue sur chaque **Encounter** (préremplie avec la langue par défaut, modifiable par séance), transmise par le pipeline au moteur à chaque appel. Le dev console transcrit en `fr` en attendant la persistance.  
-- **Segmentation (règles v3, 13/11/2026 — remplacent la politique héritée) :** coupes **uniquement dans les silences VAD** (gap > 500 ms), jamais au milieu d’un run de parole · **marge de 200 ms** autour de chaque run voiced · **silences courts (≤ 500 ms) conservés** dans l’audio du run (audio continu, aucun joint) · **aucune parole jetée quelle que soit sa durée** — la politique héritée « segment < 2 s → jeté » (`AudioCutter.MIN_SEGMENT_DURATION_MS` + `dropSegment`) est retirée : sur la fixture podcast elle a fait perdre **11 % de la parole** (63 s / 10 min : trous inter-fenêtres + tout run voiced < 2 s ; mesures `fixtures-local/missing_segments.py`) · run ≤ **30 s** bord à bord (l’ancien budget de 28 s hérité de Parakeet est aligné sur l’entrée Whisper) · run de parole > 30 s sans pause → coupe au **point d’énergie minimale** des 5 dernières secondes, sans déduplication · run < 5 s jamais isolé (rattaché au suivant, ou au précédent en fin de flux). Invariant **« zéro perte »** testé en Jest : chaque échantillon voiced appartient à exactement un run. **Implémentée le 13/11** (`AudioCutter` + `AsrRunInputBuilder` ; suite zéro perte verte : `tests/Pipeline/AudioCutterZeroLoss.test.ts`). Les seuils vivent dans **`AudioCutterPolicy`** (durées en ms, injectée au pipeline via `forAsr(maxRunMs)`) : `maxRunMs` = durée maximale d’un run de parole — l’entrée figée du modèle ASR actif (`Asr.MAX_AUDIO_MS` — 30 s pour turbo, 28 s pour Parakeet-TDT), jamais une constante du cutter — changer d'ASR ne touche que le wiring (`StreamTranscriberFactory` / `EncounterDiarizerFactory`). Le chemin pull est mutualisé dans **`AsrInputSource`** (AsyncGenerator : decrypt → convert → VAD → cut) : transcription et diarization consomment le même flux et traitent chaque input au fil de l'eau, sans accumulation mémoire. **Diarization découplée (14/11/2026)** : la fenêtre ASR (≤ 30 s) sert uniquement à la transcription ; le diarizer rejoue le flux avec sa propre policy (`AudioCutterPolicy.forDiarization()` — phrases courtes ≤ 5 s pour des empreintes CAM++ mono-voix), construit une **`SpeakerTimeline`** (spans consécutifs, zéro perte — span trop court pour une empreinte fiable = label déduit du voisin, confiance basse) et attribue chaque **`TimedText`** (unité « texte horodaté » { startMs, endMs, text } — contrat Whisper timestamps ; l'adaptateur Parakeet temporaire regroupe ses tokens en une unité par phrase VAD) au **locuteur majoritaire** de son intervalle : unité à cheval sur deux locuteurs = jamais coupée, `speakerConfidence` diluée. Limite assumée : attribution thérapeute vs « autre » — toute voix non-thérapeute est groupée en « patient » (hypothèse deux locuteurs). Instrumentation : nb d'appels CAM++ + durée d'embedding loggés par replay. Plan : `docs/plan-audiocutter-v3.md`.
+### 6.2 Capabilities and RAM tiers
 
-**Status:** ✅ **Done** – EncryptionStream, DekEnvelope, SealedAudioBlock, StreamDecryptionManager, pull itératif `openDecryptedStream`/`readNext`/`close` (chemin push supprimé 06/11/2026). 🚧 **WIP** – Pull orchestrator (`StreamTranscriber` moteur jalon 2 ✅ 06/11 ; persistance/checkpoint `QueueItem.processingOffset` restants, jalon 3). ✅ **P2 verdict** – ExecuTorch primary (Porte 1 build iOS+Android ; Porte 2 interchangeabilité device, cosinus 1.0) ; reste à compléter : mesure RAM + devices physiques.
+Capabilities are **generic**: `vad`, `pitch`, `speaker_id`, `asr`, `llm`, `embedding`.
+Never a model name (`whisper`, `gemma`) in application code: the catalogue serves the
+model that fits the phone’s hardware tier.
 
----
+| Tier | `asr` | `llm` | `pitch` / `embedding` |
+|---|---|---|---|
+| **≥ 6–8 GB RAM** (Pixel 10a, iPhone 13 Pro / 15+) | `whisper-large-v3-turbo`, `int8` or `int4` `8da4w` | **Gemma 4 E2B** — XNNPACK `8da4w` (Android), MLX `int4` (iOS); avoid Vulkan. | Same precision on both tiers. |
+| **4 GB RAM** (floor: iPhone SE 3 / Android 4 GB) | `whisper-large-v3-turbo` **`int4` `8da4w`** (~500–700 MB), not `whisper-small` int8 (WER drop in spontaneous French). | **No Gemma 4 E2B.** PLE-free model in RNE: **Qwen 3 1.7B `int4`**, fallback **LFM 2.5 1.2B**. Gemma 3 1B is not in the RNE 1.0.0 catalogue (custom export required). Only if the quality / zero-false-flip gate passes; otherwise graceful degradation (J4 disabled, strict factual summaries). | Same precision on both tiers. |
 
-## 7. Computational psychiatry & acoustic biomarkers (planned)
+**4 GB tier:** ~2.0–2.3 GB actually usable before `jetsam` (iOS) / `lmkd` (Android);
+that ceiling, not the advertised RAM, decides the tier.
 
-**Scope:** This section describes the intended analysis framework for presenting objective physical measurements to therapists. Implementation is **planned for later**; **most of the computation and aggregation will run server-side**. The app’s role is to capture and upload canonical inputs (e.g. VoiceFrame time-series, transcript); the server derives higher-order indices and longitudinal baselines.
+**Gemma 4 E2B constraint:** ~2.8 B PLE tables (~2.4–3.0 GB) and a **512-token prefill
+limit** on most community exports. For 2 000–3 000-token prompts inside a 4 096 context,
+plan our own `.pte` if needed: TorchAO `8da4w` + `emb4` (Android), MLX `int4` (iOS).
 
-### 7.1 Objective neutrality principle
+**Android acceleration:** no universal Core ML / ANE equivalent. QNN is Snapdragon-only;
+Vulkan is fragile on an autoregressive decoder. The realistic target is **CPU XNNPACK +
+Arm KleidiAI + `int4` (`8da4w`)**, compensated by Silero VAD segmentation and deferred
+background execution. Do not promise a generic NPU.
 
-The system does **not** provide diagnoses. It provides **objective physical measurements (Acoustic Biomarkers)** to augment the therapist’s clinical intuition. The primary value lies in **longitudinal tracking**: comparing a patient’s current-session metrics against their own historical baseline (Δ_t = Value_t − Value_baseline).
+### 6.3 No RAM stacking
 
-### 7.2 Core acoustic biomarkers
+`ModelCache.freeExcept` and `JobResourcePreparer` decide which model lives. Heavy models
+(`asr`, `llm`) **never coexist**. One job holds one complete Throttle reservation; J4
+and J6-summary share the same LLM reservation to avoid a reload.
 
-**A. Prosodic variability (F₀ / pitch)**
+### 6.4 Canonical post-session pipeline
 
-- **Reduced F₀ variance (monotony):** “Flat” vocal melody; often correlated with MDD, blunted affect, or emotional withdrawal.
-- **Increased mean F₀:** Higher-than-baseline average pitch; frequently associated with anxiety, acute stress, or emerging manic phases.
-- **Baseline instability:** Erratic pitch shifts; may indicate emotional dysregulation or high acute distress.
+| # | Step | Mode | Output |
+|---|---|---|---|
+| 1 | **Capture live** (`record`) | live | encrypted audio + `spoken_phrases` + `speech_track_statements` (OS STT outside `ModelCache`) |
+| 2 | `vad` (catch-up) → `segmenting` | deferred / paced | completed card + ASR windows |
+| 3 | `asr` | `asr` alone | `Transcription.speechTurns`, then release |
+| 4 | Diarization + `speaker-attribution` | `speaker_id` | therapist/patient labels, confidence, patient fingerprint (`PatientMatcher`) |
+| 5 | `prosody` (J5) | `pitch` + DSP | `ProsodyMetrics` **per turn/segment** |
+| 6 | **`AudioDestroyer`** (actor, not a `StepKey`) | — | encrypted audio destroyed |
+| 7 | ~~`speaker-arbitration` (J4)~~ **supprimé** | — | — | arbitrage LLM retiré : passe hybride CAM++ dans `speaker-attribution` (90,1 % sur `podcast_16k`) |
+| 8 | `encounter-summary` (J6) | `llm` reused | structured Map-Reduce summary, persisted |
+| 9 | `embedding-index` (J6) | `embedding` | chunks + vectors in SQLCipher |
 
-**B. Micro-perturbations (stability metrics)**
+Audio destruction is the **last step that needs the audio**, not the last step of the
+graph. No step after it may read the PCM.
 
-These require **cycle-to-cycle analysis of the raw audio**: jitter compares consecutive glottal cycles (a few ms each), shimmer compares consecutive cycle amplitudes. They are therefore **not derivable from VoiceFrame time-series** (one value per ~10 ms) — and CREPE does not extract them either: CREPE estimates F0 once per ~10 ms frame, which is the pitch *input*, not a jitter/shimmer estimator. If kept in scope, they must be computed **on-device** from the raw audio (open decision, §7.3). Often imperceptible to the human ear but indicate physiological tension.
+### 6.5 Models
 
-- **Jitter (frequency instability):** Micro-tremors in pitch; linked to anxiety, neurological fatigue, or high cognitive load.
-- **Shimmer (amplitude instability):** Micro-fluctuations in volume/energy; correlated with vocal fatigue, breathiness, or burnout-related exhaustion.
+| Capability | Model | Notes |
+|---|---|---|
+| `vad` | Silero v5 | 16 kHz, live + offline replay |
+| `speaker_id` | CAM++ (512-d) | fbank 80 native front-end, mean-norm per band |
+| `asr` | Whisper large-v3-turbo | int8 8da8w-v2 (≥ 6 GB), int4 8da4w (4 GB); fixed shapes |
+| `pitch` | CREPE tiny | frozen `[1,1024]`, 360 bins |
+| `llm` | Gemma 4 E2B / Qwen 3 1.7B / LFM 2.5 1.2B | tier-dependent; imperative `createLLMRunner` |
+| `embedding` | TBD (J6) | multilingual, 100–200 MB target, recall@k gate |
 
-**C. Temporal & rhythmic dynamics**
+**Language-aware ASR:** the language is **always imposed** — therapist default, per-
+encounter override. No free detection (it disqualified Parakeet). `AsrEngine.transcribe`
+takes a mandatory language; unsupported language → `AsrException`.
 
-- **Articulation rate (syllables/sec):** Decrease → bradypsychia, depressive inhibition, or medication sedation; increase → pressured speech, flight of ideas, or hypomanic agitation.
-- **Response latency:** Silent gap between therapist prompt and patient response; increase → higher cognitive load, psychomotor retardation, or early neurodegenerative signs.
-- **Pause-to-speech ratio:** Increased intra-phrase pausing suggests word-finding difficulties or fragmented thought processes.
+**Segmentation (rules v3):** cuts only in VAD silences (gap > 500 ms); 200 ms margin
+around each voiced run; short silences (≤ 500 ms) kept; **no speech is dropped**;
+run ≤ 30 s (the active ASR’s fixed input, `Asr.MAX_AUDIO_MS`); a run > 30 s is cut at the
+minimum-energy point of its last 5 s; a run < 5 s is attached to the next (or previous)
+run. Thresholds live in `AudioCutterPolicy`; the zero-loss invariant is tested in
+`tests/Pipeline/AudioCutterZeroLoss.test.ts`.
 
-**D. Spectral quality (timbre)**
+**Streaming:** pull-iterative decryption (`openDecryptedStream` → `readNext()` /
+`close()`); live capture goes through `LivePcmPump` → `LivePhraseCutter` +
+`LiveSpeechTrackWriter`. The live consumers never block the encrypted write.
 
-- **Spectral tilt:** Steeper tilt → “dull” or “muffled” voice, often linked to low vitality or apathy.
-- **Vowel space area (VSA):** Shrinkage → mumbled or “crushed” speech, often a marker of cognitive fatigue or neurological impairment.
-
-### 7.3 Analysis framework for therapists
-
-To maintain clinical neutrality, indicators are presented as **indices of change** (not labels or diagnoses):
-
-| Index           | Primary metric        | Clinical interpretation (neutral)                          |
-|----------------|------------------------|------------------------------------------------------------|
-| **Fluency**    | Timing / VAD / rate    | Assessment of psychomotor speed and cognitive flow.        |
-| **Stability**  | Jitter / shimmer       | Assessment of physiological and emotional tension.         |
-| **Melodic**    | F₀ range / variance    | Assessment of affective range and expressivity.             |
-| **Timbral**    | Spectral tilt / VSA    | Assessment of vocal energy and articulatory precision.     |
-
-**Implementation note:** the app captures canonical inputs (SpeechTurn transcript + timings, VoiceFrame time-series); what the **server** can derive depends on what those inputs actually contain. Feasibility with the current schema:
-
-| Biomarker | Required data | Derivable server-side with current schema? | Else: on-device computation possible? |
-|-----------|--------------|---------------------------------------------|----------------------------------------|
-| Articulation rate | SpeechTurn timings + transcript | ✅ Yes | — |
-| Response latency | SpeechTurn timings (gaps between turns) | ✅ Yes | — |
-| Pause-to-speech ratio | VAD / SpeechTurn timings | ✅ Yes | — |
-| F0 variance / mean F0 | VoiceFrame.pitch series | ✅ Yes | — |
-| Spectral tilt | VoiceFrame.spectralTilt series | ✅ Yes (field defined per frame) | — |
-| Jitter | Raw audio, glottal cycle-to-cycle (few ms) | ❌ No (VoiceFrame = 1 value / ~10 ms) | ✅ Yes (DSP on device) |
-| Shimmer | Raw audio, amplitude cycle-to-cycle | ❌ No | ✅ Yes (DSP on device) |
-| Formants (F1, F2) | Raw audio (spectral analysis) | ❌ No — raw audio never leaves the device | ✅ Yes (DSP on device) |
-| VSA (vowel space area) | Formants F1/F2 | ❌ No | ✅ Yes (from on-device formants) |
-| HNR | Raw audio (periodic vs non-periodic energy) | ⚠️ Proxy only, via VoiceFrame.periodicity | ✅ Yes |
-
-**Open decision (not settled):** for the ❌ rows, two options remain on the table — (1) compute on-device and upload the result as **atomic metrics** (per segment / per speech turn, with the schema impact that implies), or (2) drop them from scope. Note also that **no code currently produces VoiceFrames** — the DSP pipeline is Phase 2, not started — so the ✅ rows above describe what the schema will permit, not what exists today. The app does not compute or display any clinical index; that is reserved for a future server and therapist-facing UI.
-
-### 7.4 Evidence base and limitations
-
-**What academia supports:** Meta-analyses and systematic reviews show that **speech acoustics correlate with psychiatric conditions at the group level** (e.g. depression vs healthy controls): prosodic features (F₀, intensity, speech rate, jitter/shimmer) are the most replicated; effect sizes are moderate to large for pitch and loudness in MDD; automated detection reaches AUC ~0.89–0.91 in research settings. **Longitudinal and within-person change** is supported: e.g. speech rate and response latency track symptom severity over time; response latencies have been used in clinical trials (e.g. bipolar depression) to enrich samples and measure treatment effect. So we can reasonably offer **aggregate indices of change** (Fluency, Stability, Melodic, Timbral) and **comparison to the patient’s own baseline** (Δ_t), not one-off “scores.”
-
-**What we cannot deduce:** There is **no precise, one-to-one mapping** from a single metric to a diagnosis or condition. Studies differ by task, language, recording setup, and population; many have methodological bias; generalizability to real-world therapy sessions is limited. Some metrics (e.g. jitter/shimmer) show inconsistent results across disorders (e.g. no significant difference across mood states in some bipolar studies). So the system will **not** infer “this pattern ⇒ MDD” or “this value ⇒ anxiety”; it will provide **global, neutral indices** and **deviations from the patient’s baseline**, leaving interpretation to the clinician. The table in §7.3 and the biomarker descriptions in §7.2 are **interpretative aids** (in line with published correlates), not deterministic deductions.
+**Status:** ✅ ExecuTorch single runtime; Whisper turbo; CAM++; Silero; CREPE; live
+capture and collation. 🚧 WIP – LLM steps (J4/J6), prosody runner (J5), Android/iOS
+endurance.
 
 ---
 
-## 8. AI / Cursor rules (summary)
+## 7. Acoustic markers and computational psychiatry (J5)
 
-- **Time:** Use integer milliseconds for duration/timestamp (once codebase is aligned).
-- **Audio:** Assume UNPROCESSED/RAW; do not add AGC, filters, or noise reduction.
-- **Boilerplate:** Prefer compact classes (e.g. in Type.ts) to limit sprawl.
-- **Context:** Refer to `@archi_doc.md` for data flow and schema.
+**Scope:** objective physical measurements presented to therapists. The app computes and
+aggregates **on-device**; there is no server. Implementation is J5
+(`docs/plan-prosodie-j5.md`).
+
+### 7.1 Neutrality
+
+The system does **not** diagnose. It provides **acoustic and temporal markers** and
+**deviations from the patient’s own baseline** (Δ). It does not infer “this pattern ⇒
+MDD” or “this value ⇒ anxiety”.
+
+### 7.2 Three marker families
+
+**A. Melody / pitch (CREPE)**
+
+- Median F0, dispersion in **semitones** (IQR / standard deviation, sex-independent),
+  melodic range (p5–p95), intra-turn stability.
+
+**B. Rhythm & latency (Silero VAD + word timings)**
+
+- Response latency (end of therapist turn → start of patient turn), articulation rate
+  (words/s excluding pauses), intra-turn pause frequency and median duration,
+  patient/therapist speech ratio, overlaps.
+
+**C. Dynamics & voice quality (light DSP, no ML model)**
+
+- RMS intensity variability in dB, voiced/unvoiced ratio. Jitter/shimmer/HNR are a later
+  extension: they need cycle-to-cycle raw audio and must be computed **before audio
+  destruction**.
+
+### 7.3 Data invariant
+
+`ProsodyMetrics` is computed **before `AudioDestroyer`** and persisted **per
+turn/segment**. A manual speaker correction in the UI recalculates the prosody tab from
+the persisted per-turn metrics — no audio needed.
+
+### 7.4 Feasibility with the current schema
+
+| Marker | Required data | Current status |
+|---|---|---|
+| Articulation rate | SpeechTurn timings + transcript | ✅ derivable |
+| Response latency | SpeechTurn timings | ✅ derivable |
+| Pause-to-speech ratio | VAD / SpeechTurn timings | ✅ derivable |
+| F0 median / dispersion / range | CREPE per-frame pitch | ✅ on-device (J5) |
+| Spectral tilt | DSP per frame | ✅ on-device (J5) |
+| Jitter / shimmer | Raw audio, cycle-to-cycle | ❌ not from frame series — on-device DSP only, before destruction |
+| Formants / VSA | Raw audio spectral analysis | ❌ never leaves device — on-device DSP only |
+| HNR | Raw audio / `periodicity` proxy | ⚠️ proxy from frame periodicity |
+
+### 7.5 Evidence and limits
+
+Meta-analyses show speech acoustics correlate with psychiatric conditions **at group
+level**; pitch and loudness effects are moderate to large in MDD. Longitudinal change is
+supported (speech rate, response latency). There is **no one-to-one mapping** from a
+single metric to a diagnosis. The app therefore offers neutral markers and deviations
+from baseline, never labels.
+
+**Status:** 🚧 J5 not started in code; CREPE runner exists, no `prosody` step runner yet.
+
+---
+
+## 8. AI / agent rules (summary)
+
+- **Time:** integer milliseconds for durations/timestamps.
+- **Audio:** assume UNPROCESSED/RAW; no AGC, filters, or noise reduction.
+- **Runtime:** ExecuTorch only; no second ML runtime.
+- **Capabilities:** generic names in code and catalogue; model names only in config.
+- **Data:** no PII in logs; no session data outside SQLCipher; no server.
+- **Documentation:** this file is the reference; French pilots hold roadmap and measurements.
 
 ---
 
 ## 9. Roadmap & implementation status
 
-### Phase 1 – Model assets
+V1 order: **J4** (LLM runtime + speaker arbitration) → **J5** (prosody) → **J6**
+(clinical memory, RAG, summaries) → transverse (iOS, UI, endurance). Details:
+`docs/V1_ROADMAP.md`.
 
-| Task | Status |
-|------|--------|
-| Silero VAD v5 (`silero_vad.onnx`) | ✅ Chosen + config-driven download pipeline (P1) ; FSMN VAD pré-packagé react-native-executorch = alternative swap-friendly (décision interchangeabilité) |
-| Whisper Medium (e.g. int8, ~500–800 MB) | ❌ Remplacé (bench 10/11/2026) : **Whisper large-v3-turbo** (809M) export custom `.pte` ExecuTorch — qualité de la variante quantifiée **en cours de validation** sur le runtime ExecuTorch. Les WER mesurés en ggml q5_0 (15,8 % vs 17,7 % fp32) servent d'objectif, pas de preuve — précédent Parakeet : 57,6 % WER en fp32 → 89,6 % une fois déployé en int8. **Parakeet-TDT disqualifié** (bascule FR→EN même sur audio propre) ; plan B v1 : whisper-small pré-packagé (WER5 30,4 %, ×2) ; alternatives fr distillées dec8/dec16 (MIT) mesurées en ggml q5_0 (WER5 19,1 % / 15,1 %) — à revalider en ExecuTorch si retenues |
-| Speaker: CAM++ (e.g. 512-d) | ✅ Validé P1 (config.yaml 3D-Speaker, embed_dim réel 512) + P2 (`.pte` XNNPACK exporté, interchangeable ORT↔ExecuTorch, cosinus 1.0 device) |
-| PitchModel f0: CREPE | 🚧 Conservé mais remis en cause — SwiftF0 (~42× plus rapide CPU) à évaluer (P3) |
-| Language-specific ASR (e.g. en-only vs multilingual) | ✅ Sélection par langue implémentée (`InferenceModelInstaller` + `ModelArtifactDownloader.isModelDownloaded`) |
+| Area | Status | Notes |
+|---|---|---|
+| AudioConfig 16 kHz raw | ✅ Done | iOS/Android |
+| AES-256-GCM chunked encryption | ✅ Done | EncryptionStream, StreamDecryptionManager |
+| Live capture (PCM pump, VAD, OS STT) | ✅ Done | Pixel 10a; iOS matrix J3.1 |
+| Collation multi-track | ✅ Done | `TranscriptCollator`, `EncounterCollator`, `speech_track_statements` |
+| Diarization + speaker attribution | ✅ Done | `SpeakerAttributionStep`, CAM++, bimodal enrollment |
+| Entities (Encounter, Transcription, ProsodyMetrics, Patient, QueueItem, SpeechTrackStatement) | ✅ Done | SpeechTurn, VoiceFrame, DetectedSpeakerProfile |
+| SQLCipher database + versioned migrations | ✅ Done | MikroORM 7 / kysely-expo |
+| Throttle v1 (thermal, battery, duty cycle) | ✅ Done | `docs/COOLING.md` |
+| AudioDestroyer pipeline trigger | 🚧 WIP | native `destroy` + actor exist; trigger must move after prosody |
+| Prosody J5 (per-turn metrics) | ❌ Not started | CREPE exported; no runner |
+| LLM J4 (runtime, arbitration) | ❌ Not started | RNE 1.0.0 imperative API |
+| J6 summaries + embeddings + FTS5 | ❌ Not started | design in `docs/EMBEDDINGS.md` |
+| Background processing (Android/iOS) | 🚧 WIP | M3 |
+| iOS end-to-end on physical device | 🚧 WIP | M1/M3 |
+| HighResTranscription / segment checkpointing | ❌ Not started | open decision |
 
-### Phase 2 – DSP utilities (e.g. AudioUtils)
+### Known risks
 
-| Task | Status |
-|------|--------|
-| `pcm16ToFloat32` (lossless) | ❌ Not started |
-| EBU R128 normalization (transcript only) | ❌ Not started |
-
-**Note:** Micro-prosody (jitter, shimmer, HNR) is **not derivable server-side** from VoiceFrame time-series (see the feasibility table in §7.3): jitter and shimmer need glottal-cycle raw audio, HNR only has a per-frame proxy (`periodicity`). On-device DSP or scope drop is an open decision; not implemented in the app either way.
-
-### Phase 3 – Inference engine (e.g. OfflineTranscriber)
-
-| Task | Status |
-|------|--------|
-| ONNX graph optimizations / NPU | ✅ Remplacé par le verdict P2 : **ExecuTorch moteur principal et unique** (XNNPACK/CoreML/MLX) — ONNX InferenceModelRegistry a été retiré de l'app (plus d'import ni de dépendance), il n'a jamais été un fallback runtime ; graphes figés obligatoires (bug ORT mobile historique sur graphe dynamique, silencieux) |
-| Biocode projection (speaker vector → practitioner key) | 🚧 WIP – Biocode service exists |
-| Multi-pass: diarization/VAD → word-level Whisper → acoustic sync | 🚧 WIP – AudioProcessing pipeline; full multi-pass not done |
-| Formants (F1, F2) / vowel space | ❌ Not started |
-
-**Comments (Phase 3):**
-- **Multi-pass:** (1) Run VAD and/or diarization to get segments (who speaks when). (2) Run Whisper per segment for word-level timestamps. (3) Acoustic sync: align transcript words with prosody frames (VoiceFrame) on the same time base so server can compute the server-derivable metrics per word or per speechTurn (timing, F0 statistics, spectral tilt — see §7.3 table).
-- **Formants (F1, F2) / vowel space:** Spectral peaks of the vocal tract (vowel quality). Vowel space (e.g. F1–F2 plot) requires raw-audio spectral analysis: **not derivable server-side** (raw audio never leaves the device). If kept in scope it must be computed on-device (open decision, §7.3).
-
-### Phase 4 – Deep data output & checkpointing
-
-| Task | Status |
-|------|--------|
-| High-density result type (e.g. HighResTranscription with `clinical_metrics`, `words`) | ❌ Not started |
-| Checkpoint per segment in SQLite for resume | 🚧 WIP – `QueueItem.processingOffset` supports resume; segment-level checkpoint TBD |
-
-### Vigilance
-
-- Whisper hallucinations (VAD should trim long silences).
-- Raw speaker embedding must be overwritten after biocode projection; no biometrics on disk.
-- Acoustic analysis windows aligned with Whisper timestamps.
-
-### Bugs ouverts / risques connus
-
-- **Gels sur émulateur Android** pendant les sessions longues, avec suspicion de consommation/fuite mémoire native des programmes d'inférence — à instrumenter (RSS par programme) avant le bench turbo.
-- **`Asr model not initialized`** (`src/InferenceModel/Model/Asr.ts`) : observé sur device lors de runs de transcription — la garantie d'initialisation de l'ASR avant le premier appel n'est pas démontrée ; investigation en cours.
-- **Durabilité base de données** : écritures ORM visibles en session mais suspectées perdues après kill du process sur device. Non reproductible sur Mac avec un SQLite réel (tests `KyselyExpoDurability` verts : persist en autocommit, transactional, rollback, erreurs non avalées) ; l'hypothèse d'un commit no-op dans kysely-expo est contredite statiquement (natif expo-sqlite : `run()` → `sqlite3_step()` → SQLITE_DONE pour COMMIT) et dynamiquement. **Validation device PASSÉE (10/11/2026)** : vault neuf sur émulateur Pixel 8 (build SQLCipher), `DatabaseSurvivalProbe` logge nbMarkers 1 → 2 → 3 sur deux force-stops, nbTherapists = 1 constant ; la cause historique (`EXPO_PUBLIC_CLEAR_DB_ON_LAUNCH=true` puis purge `schema.update()` des tables hors schéma) est corrigée (flag `false` + `safe: true`).
+- **iOS / Android ASR divergence:** same `.pte`, same windows, different text (13.2% vs
+  10.7% WER on the extract). Likely different ExecuTorch/XNNPACK builds; measure on a
+  physical iPhone before concluding.
+- **Memory instrumentation:** native RSS per program still to be instrumented for long
+  sessions.
+- **4 GB tier:** Whisper int4, LLM tier and `jetsam`/`lmkd` limits must be measured on
+  iPhone SE 3 and a 4 GB Android device.
+- **No universal Android NPU:** do not build product promises on QNN or Vulkan.
 
 ---
 
 ## 10. Company & product context (Tiro)
 
-- **Vision:** “Verify, don’t trust” – digital institution, not classic SaaS.  
-- **Mission:** Best clinical tool for therapists + largest anonymized dataset for mental health research.  
-- **Legal:** SCIC (cooperative); anti-acquisition lock; multi-stakeholder governance (employees, scientists, users).  
-- **Tech:** Audio and identity never leave the device; NER + encryption; cloud gets only anonymized/metadata.  
-- **Business:** Productivity tool (≈49–69 €/month); subscriptions fund infra and research dataset; break-even ~200–300 subscribers.
+- **Vision:** “Verify, don’t trust” — a digital institution, not a classic SaaS.
+- **Mission:** the best clinical observation tool for therapists, with a privacy-by-design
+  local architecture.
+- **Legal:** SCIC (cooperative); anti-acquisition lock; multi-stakeholder governance.
+- **Business:** the app is **free**. Only a recurring cost may justify a paid feature.
+  No server, no subscription in the V1 path.
+- **Data:** nothing leaves the device; no cloud dataset, no anonymized upload.
 
-**Launch roadmap:** Alpha science (committee, NER validation) → SCIC creation → Commercial (month 6).
-
----
-
-## 11. Implementation status summary
-
-| Area | Status | Notes |
-|------|--------|-------|
-| Philosophy & principles | ✅ Done | Documented and reflected in design |
-| AudioConfig 16 kHz raw | ✅ Done | iOS/Android |
-| AES-256-GCM chunked encryption | ✅ Done | EncryptionStream, StreamDecryptionManager |
-| Entities (Encounter, Transcription, ProsodyMetrics, Patient, QueueItem) | ✅ Done | SpeechTurn, VoiceFrame, DetectedSpeakerProfile |
-| QueueItem resumable (processingOffset) | ✅ Done | |
-| Incognito flag (Encounter.isIncognito) | ✅ Done | |
-| Decryption API (pull itératif) | ✅ Done | Pull acté 06/11/2026 : handle objet `DecryptedStreamReader` (`readNext`/`close`, id natif encapsulé) ; chemin push legacy supprimé JS + natif ; le déchiffré n'existe qu'en RAM, fenêtres moteur assemblées au fil des blocs |
-| Time units (ms) | ✅ Done | SpeechTurn, VoiceFrame, Encounter.totalDuration all in milliseconds |
-| VoiceFrame naming (startTime, periodicity) | ✅ Done | Doc and code aligned |
-| Pull orchestrator (DecryptedStreamReader → VAD/ASR) | 🚧 WIP | Moteur jalon 2 ✅ 06/11 (`StreamTranscriber` TDD) ; persistance/checkpoint restants (jalon 3) |
-| Inference pipeline (ExecuTorch) | 🚧 WIP | Backend unique `ReactNativeExecuTorchBackend` (react-native-executorch 0.10.7) ; SpeakerEmbeddingModel (`.pte` XNNPACK, cosinus 1.0 P2), VAD, PitchModel (CREPE porté ExecuTorch), ASR = Parakeet TDT déployé (disqualifié, à remplacer par turbo) ; ONNX InferenceModelRegistry retiré de l'app |
-| High-fidelity models (Whisper large-v3-turbo, CREPE pitch, CAM++ speaker) | 🚧 WIP | CREPE (ExecuTorch) et CAM++ (`.pte`) en place ; ASR turbo en export/validation ; config-driven rollout |
-| DSP (client: pcm16ToFloat32, EBU R128 transcript only) | ❌ Not started | Micro-prosody (jitter/shimmer/HNR) is NOT server-side derivable from prosody metrics — see §7.3 table and open decision |
-| HighResTranscription & segment checkpointing | ❌ Not started | |
+**Launch roadmap:** alpha science (committee, regulatory review) → SCIC creation →
+commercial launch, after V1 validation.
 
 ---
 

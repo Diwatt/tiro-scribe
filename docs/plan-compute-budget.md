@@ -1,5 +1,10 @@
 # ComputeBudget — arbre de décision et frontière d'isolation
 
+> **Note (10/12/2026)** : ce document garde l'historique de la conception et de ses
+> renommages. L'implémentation actuelle s'appelle **`Throttle`** (`src/Pipeline/Throttle/` :
+> `Throttle`, `PacePolicy`, `StepRequirements`, `JobResourcePreparer`, `ModelCache.freeExcept`).
+> Pour l'état courant, lire `docs/COOLING.md` et `docs/V1_ROADMAP.md` § 2.4.
+
 Statut : document de conception. Codé et testé : les sections 2 à 7 (règles de pace, signaux,
 scheduler dosé — commits `2ac0569`, `573a3b8` ; module `device-status` avec les signaux
 mémoire — `6488692` ; le guichet — `9090427` ; le worker et les étapes derrière le
