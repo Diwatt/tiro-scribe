@@ -386,7 +386,7 @@ index c7f8471096decfc5478177f07267046d811e506c..b753c84d80ff6ec7ea0cb285d138e4c3
  
      if (nameStr == "execute") {
          auto self = shared_from_this();
-@@ -168,68 +328,14 @@ jsi::Value ModelHostObject::get(jsi::Runtime &rt, const jsi::PropNameID &name) {
+@@ -168,81 +328,20 @@ jsi::Value ModelHostObject::get(jsi::Runtime &rt, const jsi::PropNameID &name) {
                  throw error::ResourceDisposed("execute: Model has been disposed");
              }
  
@@ -461,7 +461,25 @@ index c7f8471096decfc5478177f07267046d811e506c..b753c84d80ff6ec7ea0cb285d138e4c3
              auto startTime = std::chrono::high_resolution_clock::now();
              auto executeResult = self->etModule_->execute(methodName, inputs);
              auto finishTime = std::chrono::high_resolution_clock::now();
-@@ -333,6 +439,167 @@ jsi::Value ModelHostObject::get(jsi::Runtime &rt, const jsi::PropNameID &name) {
+-
+-#ifdef EXECUTORCH_ENABLE_EXECUTION_PROFILING
+-            // Recorded in nanoseconds: the millisecond log rounds a sub-millisecond inference to 0.
+-            auto durationNs = std::chrono::duration_cast<std::chrono::nanoseconds>(finishTime - startTime).count();
+-            auto durationMs = durationNs / 1'000'000;
+-
+-            profiler::record(self->modelPath_.value_or("callback source"), methodName, durationNs);
+-
+-            auto consoleObj = conversions::asType<jsi::Object>(rt, "console", rt.global().getProperty(rt, "console"));
+-            auto logFn = conversions::asType<jsi::Function>(rt, "console.log", consoleObj.getProperty(rt, "log"));
+-            auto info = std::format("Execution of method '{}' took {} ms", methodName, durationMs);
+-            logFn.callWithThis(rt, consoleObj, {jsi::String::createFromUtf8(rt, info)});
++
++#ifdef EXECUTORCH_ENABLE_EXECUTION_PROFILING
++            // tiro-scribe patch: recorded in nanoseconds for profiler.get(); no per-call console log.
++            auto durationNs = std::chrono::duration_cast<std::chrono::nanoseconds>(finishTime - startTime).count();
++            profiler::record(self->modelPath_.value_or("callback source"), methodName, durationNs);
+ #endif
+@@ -333,6 +432,167 @@ jsi::Value ModelHostObject::get(jsi::Runtime &rt, const jsi::PropNameID &name) {
          return jsi::Function::createFromHostFunction(rt, jsi::PropNameID::forAscii(rt, "execute"), 3, error::guarded(fnBody));
      }
  
@@ -629,7 +647,7 @@ index c7f8471096decfc5478177f07267046d811e506c..b753c84d80ff6ec7ea0cb285d138e4c3
      if (nameStr == "dispose") {
          auto self = shared_from_this();
          auto fnBody = [self](jsi::Runtime & /*rt*/, const jsi::Value & /*thisVal*/, const jsi::Value * /*args*/, size_t count) -> jsi::Value {
-@@ -361,7 +628,9 @@ std::vector<facebook::jsi::PropNameID> ModelHostObject::getPropertyNames(jsi::Ru
+@@ -361,7 +621,9 @@ std::vector<facebook::jsi::PropNameID> ModelHostObject::getPropertyNames(jsi::Ru
      properties.push_back(jsi::PropNameID::forAscii(rt, "path"));
      properties.push_back(jsi::PropNameID::forAscii(rt, "schema"));
      properties.push_back(jsi::PropNameID::forAscii(rt, "backends"));
@@ -639,7 +657,7 @@ index c7f8471096decfc5478177f07267046d811e506c..b753c84d80ff6ec7ea0cb285d138e4c3
      properties.push_back(jsi::PropNameID::forAscii(rt, "dispose"));
      return properties;
  }
-@@ -381,8 +650,16 @@ void install_loadModel(jsi::Runtime &rt, jsi::Object &module) {
+@@ -381,8 +643,16 @@ void install_loadModel(jsi::Runtime &rt, jsi::Object &module) {
  
          if (args[0].isString()) {
              auto path = conversions::asType<std::string>(rt, "loadModel: source", args[0]);
@@ -658,7 +676,7 @@ index c7f8471096decfc5478177f07267046d811e506c..b753c84d80ff6ec7ea0cb285d138e4c3
              return jsi::Object::createFromHostObject(rt, std::move(model));
          }
  
-@@ -407,7 +684,7 @@ void install_loadModel(jsi::Runtime &rt, jsi::Object &module) {
+@@ -407,7 +677,7 @@ void install_loadModel(jsi::Runtime &rt, jsi::Object &module) {
              }
  
              auto etModule = std::make_unique<Module>(*programPath, dataPaths, Module::LoadMode::Mmap);
@@ -667,7 +685,7 @@ index c7f8471096decfc5478177f07267046d811e506c..b753c84d80ff6ec7ea0cb285d138e4c3
  
              return jsi::Object::createFromHostObject(rt, std::move(model));
          }
-@@ -428,7 +705,7 @@ void install_loadModel(jsi::Runtime &rt, jsi::Object &module) {
+@@ -428,7 +698,7 @@ void install_loadModel(jsi::Runtime &rt, jsi::Object &module) {
              auto etModule = std::make_unique<Module>(std::move(program), nullptr, nullptr, nullptr, std::move(data));
  
              try {
