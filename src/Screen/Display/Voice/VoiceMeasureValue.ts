@@ -5,7 +5,8 @@ import type { VoiceAspect } from './VoiceAspect';
 export class VoiceMeasureValue {
     public constructor(
         public readonly kind: ProsodyMeasureKind,
-        public readonly aspect: VoiceAspect,
+        /** The reading aspect of the measure, or null for session context (talk time). */
+        public readonly aspect: VoiceAspect | null,
         public readonly value: number,
     ) {}
 }

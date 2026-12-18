@@ -34,6 +34,7 @@ const makeReport = (
     signalToNoiseDb: number | null = 30,
     deviceModel = '',
     habitDeviceModel = '',
+    talkTimePercent: number | null = null,
 ): EncounterProsodyComparison =>
     new EncounterProsodyComparison(
         status,
@@ -46,6 +47,7 @@ const makeReport = (
         signalToNoiseDb,
         deviceModel,
         habitDeviceModel,
+        talkTimePercent,
     );
 
 // Habit band 150–190 around a median of 170: half-width 20.
@@ -137,7 +139,7 @@ describe('VoiceReadingBuilder', () => {
             ) as ComparedVoiceReading;
 
             expect(reading.changes).toHaveLength(0);
-            expect(reading.usualAspects).toEqual([VoiceAspect.Pitch, VoiceAspect.Exchange]);
+            expect(reading.usualAspects).toEqual([VoiceAspect.Pitch]);
             expect(reading.nbHabitEncounters).toBe(8);
             expect(reading.spokenMinutes).toBe(24);
             expect(reading.nbExcludedTurns).toBe(3);
@@ -199,6 +201,42 @@ describe('VoiceReadingBuilder', () => {
             expect(reading.usualAspects).toEqual([VoiceAspect.Pitch]);
         });
 
+        it('never turns a removed measure into a change, even far out of band', () => {
+            const removed = new ProsodyMeasure(ProsodyMeasureKind.RelativeIntensity, 99, new HabitRange(-2, 2, 0, 1), []);
+            const reading = builder.build(makeReport([makePitch(170), removed])) as ComparedVoiceReading;
+
+            expect(reading.changes).toHaveLength(0);
+            expect(reading.measures.map((measure) => measure.kind)).toEqual([ProsodyMeasureKind.MedianPitch]);
+            expect(reading.usualAspects).toEqual([VoiceAspect.Pitch]);
+        });
+
+        it('keeps talk time as context only: never a change, never a usual aspect', () => {
+            const outOfBandTalkTime = new ProsodyMeasure(ProsodyMeasureKind.TalkTime, 99, new HabitRange(40, 60, 50, 2), []);
+            const reading = builder.build(
+                makeReport([makePitch(170), outOfBandTalkTime], COMPARABLE, 30, '', '', 63),
+            ) as ComparedVoiceReading;
+
+            expect(reading.changes).toHaveLength(0);
+            expect(reading.usualAspects).toEqual([VoiceAspect.Pitch]);
+            expect(reading.measures.map((measure) => measure.kind)).toEqual([
+                ProsodyMeasureKind.MedianPitch,
+                ProsodyMeasureKind.TalkTime,
+            ]);
+            expect(reading.measures[1].value).toBe(99);
+            expect(reading.measures[1].aspect).toBeNull();
+        });
+
+        it('appends the talk-time context from the report when no measure carries it', () => {
+            const reading = builder.build(makeReport([makePitch(170)], COMPARABLE, 30, '', '', 42)) as ComparedVoiceReading;
+
+            expect(reading.measures.map((measure) => measure.kind)).toEqual([
+                ProsodyMeasureKind.MedianPitch,
+                ProsodyMeasureKind.TalkTime,
+            ]);
+            expect(reading.measures[1].value).toBe(42);
+            expect(reading.measures[1].aspect).toBeNull();
+        });
+
         it('reads a gap as zero when the band has no width on its side', () => {
             const flat = new ProsodyMeasure(ProsodyMeasureKind.MedianPitch, 180, new HabitRange(160, 170, 170, 1), []);
             const reading = builder.build(makeReport([flat])) as ComparedVoiceReading;
@@ -219,6 +257,7 @@ describe('VoiceReadingBuilder', () => {
         ]);
         expect(reading.measures[0].aspect).toBe(VoiceAspect.Pitch);
         expect(reading.measures[0].value).toBe(196);
+        expect(reading.measures[1].aspect).toBeNull();
     });
 
     it('hands the encounter curves over, even to an encounter not compared', () => {
@@ -256,11 +295,19 @@ describe('VoiceReadingBuilder', () => {
     });
 
     describe('getAspectOf', () => {
-        it('files each measure under the aspect the therapist reads', () => {
+        it('files each monitored measure under the aspect the therapist reads', () => {
             expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.ArticulationRate)).toBe(VoiceAspect.Pace);
-            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.PauseRatio)).toBe(VoiceAspect.Pauses);
-            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.RelativeIntensity)).toBe(VoiceAspect.Volume);
-            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.ResponseDelay)).toBe(VoiceAspect.Exchange);
+            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.LongPauses)).toBe(VoiceAspect.Pauses);
+            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.MedianPitch)).toBe(VoiceAspect.Pitch);
+            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.PitchVariability)).toBe(VoiceAspect.Pitch);
+            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.VoicePeriodicity)).toBe(VoiceAspect.VoiceQuality);
+            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.HighFrequencyEnergyRatio)).toBe(VoiceAspect.VoiceQuality);
+        });
+
+        it('gives no aspect to the context measure or to a removed measure', () => {
+            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.TalkTime)).toBeNull();
+            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
+            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.ResponseDelay)).toBeNull();
         });
     });
 });

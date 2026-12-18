@@ -989,14 +989,12 @@ type RootTranslation = {
         footnote: RequiredParams<'count'>;
         /** Pitch of the voice */
         aspectPitch: string;
+        /** Voice quality */
+        aspectVoiceQuality: string;
         /** Speech rate */
         aspectPace: string;
         /** Pauses */
         aspectPauses: string;
-        /** Voice volume */
-        aspectVolume: string;
-        /** Rhythm of the exchanges */
-        aspectExchange: string;
         /** The voice analysis is not available yet. */
         unavailableTitle: string;
         /** It shows once the encounter is processed on the device. */
@@ -1081,10 +1079,6 @@ type RootTranslation = {
         titlePitchVariabilityUp: string;
         /** Less varied intonation */
         titlePitchVariabilityDown: string;
-        /** Wider pitch range */
-        titlePitchRangeUp: string;
-        /** Narrower pitch range */
-        titlePitchRangeDown: string;
         /** Faster speech */
         titleArticulationRateUp: string;
         /** Slower speech */
@@ -1093,34 +1087,6 @@ type RootTranslation = {
         titleLongPausesUp: string;
         /** Fewer long pauses */
         titleLongPausesDown: string;
-        /** More silence in their speech */
-        titlePauseRatioUp: string;
-        /** Less silence in their speech */
-        titlePauseRatioDown: string;
-        /** Longer pauses */
-        titleMedianPauseDurationUp: string;
-        /** Shorter pauses */
-        titleMedianPauseDurationDown: string;
-        /** Louder voice */
-        titleRelativeIntensityUp: string;
-        /** Softer voice */
-        titleRelativeIntensityDown: string;
-        /** More variable volume */
-        titleIntensityVariabilityUp: string;
-        /** Steadier volume */
-        titleIntensityVariabilityDown: string;
-        /** Longer response delay */
-        titleResponseDelayUp: string;
-        /** Shorter response delay */
-        titleResponseDelayDown: string;
-        /** Talks more */
-        titleTalkTimeUp: string;
-        /** Talks less */
-        titleTalkTimeDown: string;
-        /** Longer turns */
-        titleTurnLengthUp: string;
-        /** Shorter turns */
-        titleTurnLengthDown: string;
         /** Brighter voice */
         titleHighFrequencyEnergyRatioUp: string;
         /** Duller voice */
@@ -1133,26 +1099,10 @@ type RootTranslation = {
         definitionMedianPitch: string;
         /** How much the pitch of their voice varies across their sentences. */
         definitionPitchVariability: string;
-        /** The span between their lowest and highest notes, extremes left out. */
-        definitionPitchRange: string;
         /** Their speaking speed, pauses left out. */
         definitionArticulationRate: string;
         /** A silence of more than 2 seconds in the middle of their speech, counted per minute of speech. Silences between two speakers do not count. */
         definitionLongPauses: string;
-        /** The share of silence within their turns. */
-        definitionPauseRatio: string;
-        /** The typical length of their pauses in the middle of their speech. */
-        definitionMedianPauseDuration: string;
-        /** The volume of their voice compared with yours, in the same encounter. */
-        definitionRelativeIntensity: string;
-        /** How much the volume of their voice varies. */
-        definitionIntensityVariability: string;
-        /** The time before answering, once you stop speaking. */
-        definitionResponseDelay: string;
-        /** The share of the encounter the subject is speaking. */
-        definitionTalkTime: string;
-        /** The typical length of one of their turns. */
-        definitionTurnLength: string;
         /** The share of high sounds in their voice, independent of microphone volume. */
         definitionHighFrequencyEnergyRatio: string;
         /** How clear and steady their voice is: a breathy or tired voice scores lower. */
@@ -1167,26 +1117,12 @@ type RootTranslation = {
         nameMedianPitch: string;
         /** Pitch variation */
         namePitchVariability: string;
-        /** Pitch range */
-        namePitchRange: string;
         /** Articulation rate */
         nameArticulationRate: string;
         /** Long pauses */
         nameLongPauses: string;
-        /** Share of silence */
-        namePauseRatio: string;
-        /** Pause length */
-        nameMedianPauseDuration: string;
-        /** Volume compared with yours */
-        nameRelativeIntensity: string;
-        /** Volume variation */
-        nameIntensityVariability: string;
-        /** Response delay */
-        nameResponseDelay: string;
         /** Talk time */
         nameTalkTime: string;
-        /** Turn length */
-        nameTurnLength: string;
         /** Voice brightness */
         nameHighFrequencyEnergyRatio: string;
         /** Voice steadiness */
@@ -2155,14 +2091,11 @@ export type TranslationFunctions = {
         footnote: (arg: { count: unknown }) => LocalizedString;
         /** Pitch of the voice */
         aspectPitch: () => LocalizedString;
+        aspectVoiceQuality: () => LocalizedString;
         /** Speech rate */
         aspectPace: () => LocalizedString;
         /** Pauses */
         aspectPauses: () => LocalizedString;
-        /** Voice volume */
-        aspectVolume: () => LocalizedString;
-        /** Rhythm of the exchanges */
-        aspectExchange: () => LocalizedString;
         /** The voice analysis is not available yet. */
         unavailableTitle: () => LocalizedString;
         /** It shows once the encounter is processed on the device. */
@@ -2247,10 +2180,6 @@ export type TranslationFunctions = {
         titlePitchVariabilityUp: () => LocalizedString;
         /** Less varied intonation */
         titlePitchVariabilityDown: () => LocalizedString;
-        /** Wider pitch range */
-        titlePitchRangeUp: () => LocalizedString;
-        /** Narrower pitch range */
-        titlePitchRangeDown: () => LocalizedString;
         /** Faster speech */
         titleArticulationRateUp: () => LocalizedString;
         /** Slower speech */
@@ -2259,34 +2188,6 @@ export type TranslationFunctions = {
         titleLongPausesUp: () => LocalizedString;
         /** Fewer long pauses */
         titleLongPausesDown: () => LocalizedString;
-        /** More silence in their speech */
-        titlePauseRatioUp: () => LocalizedString;
-        /** Less silence in their speech */
-        titlePauseRatioDown: () => LocalizedString;
-        /** Longer pauses */
-        titleMedianPauseDurationUp: () => LocalizedString;
-        /** Shorter pauses */
-        titleMedianPauseDurationDown: () => LocalizedString;
-        /** Louder voice */
-        titleRelativeIntensityUp: () => LocalizedString;
-        /** Softer voice */
-        titleRelativeIntensityDown: () => LocalizedString;
-        /** More variable volume */
-        titleIntensityVariabilityUp: () => LocalizedString;
-        /** Steadier volume */
-        titleIntensityVariabilityDown: () => LocalizedString;
-        /** Longer response delay */
-        titleResponseDelayUp: () => LocalizedString;
-        /** Shorter response delay */
-        titleResponseDelayDown: () => LocalizedString;
-        /** Talks more */
-        titleTalkTimeUp: () => LocalizedString;
-        /** Talks less */
-        titleTalkTimeDown: () => LocalizedString;
-        /** Longer turns */
-        titleTurnLengthUp: () => LocalizedString;
-        /** Shorter turns */
-        titleTurnLengthDown: () => LocalizedString;
         titleHighFrequencyEnergyRatioUp: () => LocalizedString;
         titleHighFrequencyEnergyRatioDown: () => LocalizedString;
         titleVoicePeriodicityUp: () => LocalizedString;
@@ -2295,26 +2196,10 @@ export type TranslationFunctions = {
         definitionMedianPitch: () => LocalizedString;
         /** How much the pitch of their voice varies across their sentences. */
         definitionPitchVariability: () => LocalizedString;
-        /** The span between their lowest and highest notes, extremes left out. */
-        definitionPitchRange: () => LocalizedString;
         /** Their speaking speed, pauses left out. */
         definitionArticulationRate: () => LocalizedString;
         /** A silence of more than 2 seconds in the middle of their speech, counted per minute of speech. Silences between two speakers do not count. */
         definitionLongPauses: () => LocalizedString;
-        /** The share of silence within their turns. */
-        definitionPauseRatio: () => LocalizedString;
-        /** The typical length of their pauses in the middle of their speech. */
-        definitionMedianPauseDuration: () => LocalizedString;
-        /** The volume of their voice compared with yours, in the same encounter. */
-        definitionRelativeIntensity: () => LocalizedString;
-        /** How much the volume of their voice varies. */
-        definitionIntensityVariability: () => LocalizedString;
-        /** The time before answering, once you stop speaking. */
-        definitionResponseDelay: () => LocalizedString;
-        /** The share of the encounter the subject is speaking. */
-        definitionTalkTime: () => LocalizedString;
-        /** The typical length of one of their turns. */
-        definitionTurnLength: () => LocalizedString;
         definitionHighFrequencyEnergyRatio: () => LocalizedString;
         definitionVoicePeriodicity: () => LocalizedString;
         /** See this encounter’s figures */
@@ -2327,26 +2212,12 @@ export type TranslationFunctions = {
         nameMedianPitch: () => LocalizedString;
         /** Pitch variation */
         namePitchVariability: () => LocalizedString;
-        /** Pitch range */
-        namePitchRange: () => LocalizedString;
         /** Articulation rate */
         nameArticulationRate: () => LocalizedString;
         /** Long pauses */
         nameLongPauses: () => LocalizedString;
-        /** Share of silence */
-        namePauseRatio: () => LocalizedString;
-        /** Pause length */
-        nameMedianPauseDuration: () => LocalizedString;
-        /** Volume compared with yours */
-        nameRelativeIntensity: () => LocalizedString;
-        /** Volume variation */
-        nameIntensityVariability: () => LocalizedString;
-        /** Response delay */
-        nameResponseDelay: () => LocalizedString;
         /** Talk time */
         nameTalkTime: () => LocalizedString;
-        /** Turn length */
-        nameTurnLength: () => LocalizedString;
         nameHighFrequencyEnergyRatio: () => LocalizedString;
         nameVoicePeriodicity: () => LocalizedString;
         /** Over the encounter */

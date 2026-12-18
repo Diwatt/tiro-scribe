@@ -16,5 +16,7 @@ export class EncounterProsodyComparison {
         public readonly signalToNoiseDb: number | null = null,
         public readonly deviceModel = '',
         public readonly habitDeviceModel = '',
+        /** Today's speaking share in percent: session context, never compared with the habit. */
+        public readonly talkTimePercent: number | null = null,
     ) {}
 }

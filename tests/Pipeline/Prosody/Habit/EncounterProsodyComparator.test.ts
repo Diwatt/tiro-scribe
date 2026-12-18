@@ -318,7 +318,6 @@ describe('EncounterProsodyComparator', () => {
         const voice = await comparator.compare(current);
         const pitch = measureOf(voice, ProsodyMeasureKind.MedianPitch);
         const pace = measureOf(voice, ProsodyMeasureKind.ArticulationRate);
-        const talkTime = measureOf(voice, ProsodyMeasureKind.TalkTime);
 
         expect(voice.status.nbComparableEncounters).toBe(10);
         expect(voice.status.hasHabit()).toBe(true);
@@ -343,10 +342,7 @@ describe('EncounterProsodyComparator', () => {
         expect(pace.habit?.high).toBeCloseTo(102.5 + 3.5 * 1.4826 * 12.5, 6);
         expect(pace.trend?.kind).toBe(MeasureTrendKind.Above);
         expect(pace.trend?.nbEncounters).toBe(2);
-        expect(talkTime.habit).toBeNull();
-        expect(talkTime.recent).toEqual(new Array(5).fill(RecentMark.InRange));
-        expect(talkTime.trend).toBeNull();
-        expect(talkTime.isOutOfHabit()).toBe(false);
+        expect(voice.talkTimePercent).toBe(50);
         expect(voice.pitch.hasBand()).toBe(true);
         expect(voice.pitch.bandLows).toHaveLength(2);
         expect(voice.pitch.bandLows[0]).toBeCloseTo(145 - 3.5 * 1.4826 * 25, 6);
@@ -418,6 +414,46 @@ describe('EncounterProsodyComparator', () => {
         ]);
     });
 
+    it('exposes only the habit-monitored measures and carries talk time as context', async () => {
+        const current = encounterOf('current', 20);
+        const encounters = [current];
+        const readings = new Map<string, EncounterProsodyMeasurement>([
+            [
+                'current',
+                readingOf({
+                    [ProsodyMeasureKind.HighFrequencyEnergyRatio]: -12,
+                    [ProsodyMeasureKind.ArticulationRate]: 5,
+                    [ProsodyMeasureKind.VoicePeriodicity]: 9,
+                    [ProsodyMeasureKind.LongPauses]: 1,
+                    [ProsodyMeasureKind.MedianPitch]: 180,
+                    [ProsodyMeasureKind.PitchVariability]: 3,
+                    [ProsodyMeasureKind.RelativeIntensity]: 99,
+                    [ProsodyMeasureKind.TurnLength]: 99,
+                    [ProsodyMeasureKind.ResponseDelay]: 99,
+                    [ProsodyMeasureKind.TalkTime]: 63,
+                }),
+            ],
+        ]);
+        addHistory(
+            encounters,
+            readings,
+            Array.from({ length: 6 }, () => ({ [ProsodyMeasureKind.MedianPitch]: 180 })),
+        );
+        const { comparator } = makeAnalysis(encounters, readings);
+
+        const voice = await comparator.compare(current);
+
+        expect(voice.measures.map((measure) => measure.kind)).toEqual([
+            ProsodyMeasureKind.HighFrequencyEnergyRatio,
+            ProsodyMeasureKind.ArticulationRate,
+            ProsodyMeasureKind.VoicePeriodicity,
+            ProsodyMeasureKind.LongPauses,
+            ProsodyMeasureKind.MedianPitch,
+            ProsodyMeasureKind.PitchVariability,
+        ]);
+        expect(voice.talkTimePercent).toBe(63);
+    });
+
     it('does not flag a single out-of-band encounter as persistent', async () => {
         const current = encounterOf('current', 20);
         const encounters = [current];
@@ -469,14 +505,14 @@ describe('EncounterProsodyComparator', () => {
     it('triggers the joint shift across distinct groups even in opposite directions', async () => {
         const current = encounterOf('current', 20);
         const pitchVariabilityValues = [10, 11, 12, 13, 14, 15, 16, 17, 18, 0];
-        const responseDelayValues = [10, 11, 12, 13, 14, 15, 16, 17, 18, 30];
+        const longPauseValues = [10, 11, 12, 13, 14, 15, 16, 17, 18, 30];
         const encounters = [current];
         const readings = new Map<string, EncounterProsodyMeasurement>([
             [
                 'current',
                 readingOf({
                     [ProsodyMeasureKind.PitchVariability]: 0,
-                    [ProsodyMeasureKind.ResponseDelay]: 35,
+                    [ProsodyMeasureKind.LongPauses]: 35,
                 }),
             ],
         ]);
@@ -485,17 +521,17 @@ describe('EncounterProsodyComparator', () => {
             readings,
             pitchVariabilityValues.map((pitchVariability, index) => ({
                 [ProsodyMeasureKind.PitchVariability]: pitchVariability,
-                [ProsodyMeasureKind.ResponseDelay]: responseDelayValues[index] as number,
+                [ProsodyMeasureKind.LongPauses]: longPauseValues[index] as number,
             })),
         );
         const { comparator } = makeAnalysis(encounters, readings);
 
         const voice = await comparator.compare(current);
         const pitchVariability = measureOf(voice, ProsodyMeasureKind.PitchVariability);
-        const responseDelay = measureOf(voice, ProsodyMeasureKind.ResponseDelay);
+        const longPauses = measureOf(voice, ProsodyMeasureKind.LongPauses);
 
         expect(pitchVariability.trend?.kind).toBe(MeasureTrendKind.Below);
-        expect(responseDelay.trend?.kind).toBe(MeasureTrendKind.Above);
+        expect(longPauses.trend?.kind).toBe(MeasureTrendKind.Above);
     });
 
     it('never asks the history loader for any reading of the current encounter twice', async () => {

@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
-import type { ProsodyMeasure } from '../Measure/Value/ProsodyMeasure';
+import { ProsodyMeasure } from '../Measure/Value/ProsodyMeasure';
 import { ProsodyMeasureKind } from '../Measure/Value/ProsodyMeasureKind';
 import type { ProsodyTrack } from '../Measure/Value/ProsodyTrack';
 import { EncounterProsodyReadingLoader } from '../Reading/EncounterProsodyReadingLoader';
@@ -47,7 +47,20 @@ export class EncounterProsodyComparator {
             current.signalToNoiseDb,
             current.deviceModel,
             habitDeviceModel,
+            this.getTalkTimePercentOf(current),
         );
+    }
+
+    /** The talk-time share read as session context (never habit-compared), via the context measures list. */
+    private getTalkTimePercentOf(current: EncounterProsodyMeasurement): number | null {
+        for (const kind of ProsodyMeasure.CONTEXT_MEASURES) {
+            const value = current.getValueOf(kind);
+            if (value !== null) {
+                return value;
+            }
+        }
+
+        return null;
     }
 
     private buildMeasures(
@@ -56,7 +69,7 @@ export class EncounterProsodyComparator {
         status: HabitStatus,
     ): ProsodyMeasure[] {
         const measures: ProsodyMeasure[] = [];
-        for (const kind of Object.values(ProsodyMeasureKind) as ProsodyMeasureKind[]) {
+        for (const kind of ProsodyMeasure.HABIT_MONITORED_MEASURES) {
             const value = current.getValueOf(kind);
             if (value === null) {
                 continue;

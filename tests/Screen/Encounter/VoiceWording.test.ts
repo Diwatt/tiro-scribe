@@ -32,9 +32,14 @@ describe('VoiceWording', () => {
     });
 
     it('names aspects, levels and comparability issues', () => {
-        expect(VoiceWording.getAspectName(LL, VoiceAspect.Volume)).toBe('Volume de la voix');
+        expect(VoiceWording.getAspectName(LL, VoiceAspect.VoiceQuality)).toBe('Qualité de la voix');
         expect(VoiceWording.getLevelName(LL, VoiceGapLevel.Clear)).toBe('net');
         expect(VoiceWording.getIssue(LL, VoiceComparabilityIssue.NoisyRoom)).toBe('Trop de bruit de fond');
+    });
+
+    it('refuses wording for a measure that is no longer exposed in the Voice tab', () => {
+        expect(() => VoiceWording.getUnit(LL, ProsodyMeasureKind.RelativeIntensity)).toThrow();
+        expect(() => VoiceWording.getTitle(LL, ProsodyMeasureKind.TalkTime, ShiftDirection.Up)).toThrow();
     });
 
     it('says since when a change lasts, one encounter or several', () => {
