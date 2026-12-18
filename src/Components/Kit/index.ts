@@ -18,7 +18,7 @@ export { Panel } from './Panel';
 export { PauseMark } from './PauseMark';
 export { PillButton } from './PillButton';
 export { ProgressBar } from './ProgressBar';
-export { RecentMark } from './RecentMark';
+
 export { RecentStrip } from './RecentStrip';
 export { RoundIconButton } from './RoundIconButton';
 export { ScreenFrame } from './ScreenFrame';

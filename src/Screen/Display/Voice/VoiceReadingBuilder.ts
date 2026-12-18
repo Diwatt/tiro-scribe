@@ -1,4 +1,3 @@
-import { RecentMark } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import {
     type EncounterProsodyComparison,
@@ -6,7 +5,6 @@ import {
     PatientHabitHistoryLoader,
     type ProsodyMeasure,
     ProsodyMeasureKind,
-    RecentMark as ProsodyRecentMark,
     ShiftDirection,
 } from '@/Pipeline';
 import { BuildingVoiceReading } from './BuildingVoiceReading';
@@ -19,8 +17,8 @@ import { VoiceChange } from './VoiceChange';
 import { VoiceComparabilityIssue } from './VoiceComparabilityIssue';
 import { VoiceGapLevel } from './VoiceGapLevel';
 import { VoiceMeasureValue } from './VoiceMeasureValue';
-import { VoiceSessionCurves } from './VoiceSessionCurves';
 import type { VoiceReading } from './VoiceReading';
+import { VoiceSessionCurves } from './VoiceSessionCurves';
 
 /**
  * VoiceReadingBuilder - turns the encounter's prosody report into what the
@@ -60,11 +58,17 @@ export class VoiceReadingBuilder {
             return isProcessing ? new ProcessingVoiceReading() : new UnavailableVoiceReading();
         }
         const values = this.getValuesOf(report.measures, report.talkTimePercent);
-        const curves = new VoiceSessionCurves(report.pitch, report.articulation, report.intensity, report.durationMinutes);
+        const curves = new VoiceSessionCurves(
+            report.pitch,
+            report.articulation,
+            report.intensity,
+            report.durationMinutes,
+        );
         const issues = this.getIssuesOf(report);
         if (issues.length > 0) {
             return new NotComparableVoiceReading(issues, values, curves, report.voiceRegistries);
         }
+
         if (!report.status.hasHabit()) {
             return new BuildingVoiceReading(
                 report.status.nbComparableEncounters,
@@ -130,26 +134,35 @@ export class VoiceReadingBuilder {
             gapRatio,
             this.getLevelOf(gapRatio),
             measure.trend?.nbEncounters ?? 1,
-            measure.recent.map((mark) => this.toRecentMark(mark)),
+            measure.recent,
         );
+    }
+
+    private static getAspectRankOf(value: VoiceMeasureValue): number {
+        if (value.aspect === null) {
+            return VoiceReadingBuilder.ASPECT_ORDER.length;
+        }
+
+        return VoiceReadingBuilder.ASPECT_ORDER.indexOf(value.aspect);
     }
 
     /** Same floors as the history, so an encounter that could not join the habit is never compared with it. */
     private getIssuesOf(report: EncounterProsodyComparison): VoiceComparabilityIssue[] {
         const issues: VoiceComparabilityIssue[] = [];
+        const spokenMs = report.status.spokenMinutes * VoiceReadingBuilder.MILLISECONDS_PER_MINUTE;
         const hasEnoughSpeech =
-            report.status.hasSufficientVoicedCoverage &&
-            report.status.spokenMinutes * VoiceReadingBuilder.MILLISECONDS_PER_MINUTE >=
-                PatientHabitHistoryLoader.MIN_SPOKEN_MS;
+            report.status.hasSufficientVoicedCoverage && spokenMs >= PatientHabitHistoryLoader.MIN_SPOKEN_MS;
+
         if (!hasEnoughSpeech) {
             issues.push(VoiceComparabilityIssue.NotEnoughSpeech);
         }
-        if (
-            report.signalToNoiseDb === null ||
-            report.signalToNoiseDb < PatientHabitHistoryLoader.MIN_COMPARABLE_SIGNAL_TO_NOISE_DB
-        ) {
+
+        if (report.signalToNoiseDb === null) {
+            issues.push(VoiceComparabilityIssue.UnmeasurableNoiseFloor);
+        } else if (report.signalToNoiseDb < PatientHabitHistoryLoader.MIN_COMPARABLE_SIGNAL_TO_NOISE_DB) {
             issues.push(VoiceComparabilityIssue.NoisyRoom);
         }
+
         if (report.habitDeviceModel !== '' && report.deviceModel !== report.habitDeviceModel) {
             issues.push(VoiceComparabilityIssue.OtherDevice);
         }
@@ -168,24 +181,13 @@ export class VoiceReadingBuilder {
                 values.push(new VoiceMeasureValue(measure.kind, null, measure.value));
             }
         }
+
         if (talkTimePercent !== null && !values.some((value) => value.kind === ProsodyMeasureKind.TalkTime)) {
             values.push(new VoiceMeasureValue(ProsodyMeasureKind.TalkTime, null, talkTimePercent));
         }
-        const rank = (value: VoiceMeasureValue): number =>
-            value.aspect === null ? VoiceReadingBuilder.ASPECT_ORDER.length : VoiceReadingBuilder.ASPECT_ORDER.indexOf(value.aspect);
-
-        return values.sort((left, right) => rank(left) - rank(right));
-    }
-
-    private toRecentMark(mark: ProsodyRecentMark): RecentMark {
-        switch (mark) {
-            case ProsodyRecentMark.InRange:
-                return RecentMark.InRange;
-            case ProsodyRecentMark.OutOfRange:
-                return RecentMark.OutOfRange;
-            case ProsodyRecentMark.Missing:
-                return RecentMark.Missing;
-        }
+        return values.sort(
+            (left, right) => VoiceReadingBuilder.getAspectRankOf(left) - VoiceReadingBuilder.getAspectRankOf(right),
+        );
     }
 }
 

@@ -61,6 +61,30 @@ describe('EncounterSignalToNoiseAnalyzer', () => {
         );
     });
 
+    it('reads the floor at p10 so breaths in the pause tails stay out of it', async () => {
+        const breathAmplitude = 0.05;
+        const samples = samplesOf(6_000, (ms) => {
+            if (ms >= 1_000 && ms <= 2_000) {
+                return SPEECH_AMPLITUDE;
+            }
+            if (ms >= 3_000 && ms <= 3_700) {
+                return breathAmplitude;
+            }
+
+            return NOISE_AMPLITUDE;
+        });
+        const { reader } = readerOf(samples);
+
+        const reading = await analyzer().analyze(encounterOf(6_000), traceOf([1_000, 2_000]), reader);
+
+        expect(reading).not.toBeNull();
+        expect(reading?.noiseFloorDbfs).toBeCloseTo(20 * Math.log10(NOISE_AMPLITUDE), 1);
+        expect(reading?.signalToNoiseDb).toBeCloseTo(
+            20 * Math.log10(SPEECH_AMPLITUDE) - 20 * Math.log10(NOISE_AMPLITUDE),
+            1,
+        );
+    });
+
     it('excludes digital silence from the floor and reads null without valid floor frames', async () => {
         const samples = samplesOf(6_000, (ms) => (ms >= 1_000 && ms <= 2_000 ? SPEECH_AMPLITUDE : 0));
         const { reader } = readerOf(samples);

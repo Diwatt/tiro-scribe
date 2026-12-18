@@ -1,10 +1,10 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { RecentMark } from '@/Pipeline';
 import { PaperInk } from '@/theme/PaperInk';
-import { RecentMark } from './RecentMark';
 
 interface Props {
-    marks: ReadonlyArray<RecentMark>;
+    marks: readonly RecentMark[];
     label: string;
 }
 
@@ -29,7 +29,12 @@ export function RecentStrip({ marks, label }: Props): React.JSX.Element {
 
 const STYLES = StyleSheet.create({
     cell: { width: 12, height: 6, borderRadius: 2, backgroundColor: PaperInk.LINE_STRONG },
-    missing: { backgroundColor: 'transparent', borderWidth: 1, borderStyle: 'dashed', borderColor: PaperInk.LINE_STRONG },
+    missing: {
+        backgroundColor: 'transparent',
+        borderWidth: 1,
+        borderStyle: 'dashed',
+        borderColor: PaperInk.LINE_STRONG,
+    },
     out: { backgroundColor: PaperInk.OCHRE },
     strip: { flexDirection: 'row', gap: 3, paddingTop: 2 },
 });
