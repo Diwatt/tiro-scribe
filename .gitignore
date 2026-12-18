@@ -143,6 +143,13 @@ hf/
 # Skills agent locaux — jamais versionnés
 .agents/skills/
 
+# Index de code local (CodeGraphContext) — base du graphe dans ~/.codegraphcontext
+.cgcignore
+
+# Config agent-device locale par défaut (pin de l'appareil de la machine) —
+# les configs par cible agent-device.*.json sont versionnées, pas celle-ci
+agent-device.json
+
 # Dépendances natives DSP fetchées (CMake fetch_pinned_git / scripts/fetch-knf.sh iOS) — jamais versionnées
 modules/mel-spectrogram/cpp/vendor/
 modules/mel-spectrogram/cpp/.fetchcontent/
