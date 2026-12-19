@@ -78,8 +78,8 @@ describe('PacePolicy', () => {
             expect(policyWith(false).determinePace(stateOf(ThermalStatus.Moderate, null, false, false, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
         });
 
-        it('runs gentle on light thermal', () => {
-            expect(policyWith(false).determinePace(stateOf(ThermalStatus.Light, null, false, false, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
+        it('runs normal on light thermal', () => {
+            expect(policyWith(false).determinePace(stateOf(ThermalStatus.Light, null, false, false, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Normal));
         });
 
         it('runs normal on nominal thermal', () => {
@@ -92,8 +92,18 @@ describe('PacePolicy', () => {
             expect(policyWith(false).determinePace(stateOf(ThermalStatus.Nominal, null, false, true, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Full));
         });
 
-        it('never reaches Full on a light thermal even when charging', () => {
-            expect(policyWith(false).determinePace(stateOf(ThermalStatus.Light, null, false, true, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
+        it('runs normal on a light thermal when charging, never Full', () => {
+            expect(policyWith(false).determinePace(stateOf(ThermalStatus.Light, null, false, true, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Normal));
+        });
+
+        it('downgrades the light charging normal to gentle under power saver', () => {
+            expect(policyWith(false).determinePace(stateOf(ThermalStatus.Light, null, false, true, true, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
+        });
+
+        it('downgrades the light charging normal to gentle past the measured headroom threshold', () => {
+            expect(
+                policyWith(false).determinePace(stateOf(ThermalStatus.Light, 0.9, false, true, false, null, true), ExecutionMode.Background),
+            ).toEqual(new GrantedPace(Pace.Gentle));
         });
 
         it('runs normal on a moderate thermal when charging, never Full', () => {
@@ -108,6 +118,32 @@ describe('PacePolicy', () => {
             expect(
                 policyWith(false).determinePace(stateOf(ThermalStatus.Moderate, 0.9, false, true, false, null, true), ExecutionMode.Background),
             ).toEqual(new GrantedPace(Pace.Gentle));
+        });
+
+        it('never grants a faster pace on a warmer plateau, charging or on battery', () => {
+            const rankOf = (choice: ReturnType<PacePolicy['determinePace']>): number => {
+                if (choice.verdict !== Verdict.Granted) {
+                    return 0;
+                }
+
+                return { [Pace.Full]: 3, [Pace.Normal]: 2, [Pace.Gentle]: 1, [Pace.Paused]: 0 }[choice.pace];
+            };
+            const plateaus = [ThermalStatus.Nominal, ThermalStatus.Light, ThermalStatus.Moderate, ThermalStatus.Severe];
+            for (const isCharging of [true, false]) {
+                for (const batteryLevel of isCharging ? [null] : [0.8, 0.35]) {
+                    const ranks = plateaus.map((thermalStatus) =>
+                        rankOf(
+                            policyWith(false).determinePace(
+                                stateOf(thermalStatus, null, false, isCharging, false, batteryLevel),
+                                ExecutionMode.Background,
+                            ),
+                        ),
+                    );
+                    for (let index = 1; index < ranks.length; index++) {
+                        expect(ranks[index] ?? 0).toBeLessThanOrEqual(ranks[index - 1] ?? 0);
+                    }
+                }
+            }
         });
 
         it('does not reach Full when charging on a nominal thermal past the headroom threshold', () => {
@@ -155,12 +191,11 @@ describe('PacePolicy', () => {
             expect(choice).toEqual(new GrantedPace(Pace.Gentle));
         });
 
-        it('keeps a power-saver wait and its own resume condition on a 45 % battery', () => {
+        it('downgrades a light normal to gentle under power saver on a 45 % battery, without waiting', () => {
             const choice = policyWith(false).determinePace(stateOf(ThermalStatus.Light, null, false, false, true, 0.45), ExecutionMode.Background);
 
-            expect(choice.verdict).toBe(Verdict.Waiting);
-            expect(choice).toMatchObject({ verdict: Verdict.Waiting, reason: WaitReason.PowerSaverActive });
-            expect(choice).toMatchObject({ resumeWhen: ResumeCondition.PowerSaverDisabled });
+            expect(choice.verdict).toBe(Verdict.Granted);
+            expect(choice).toEqual(new GrantedPace(Pace.Gentle));
         });
 
         it('holds on the charger under the low level', () => {
@@ -209,13 +244,11 @@ describe('PacePolicy', () => {
             expect(policyWith(false).determinePace(stateOf(ThermalStatus.Nominal, null, false, false, true, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
         });
 
-        it('holds on the power saver lifting under power saver (light)', () => {
+        it('downgrades a light normal to gentle under power saver, never a wait', () => {
             const choice = policyWith(false).determinePace(stateOf(ThermalStatus.Light, null, false, false, true, null), ExecutionMode.Background);
 
-            expect(choice.verdict).toBe(Verdict.Waiting);
-            expect(choice).toMatchObject({ verdict: Verdict.Waiting, reason: WaitReason.PowerSaverActive });
-            // the power saver is not a thermal strain: its wait never arms the cooling probe
-            expect(choice).toMatchObject({ resumeWhen: ResumeCondition.PowerSaverDisabled });
+            expect(choice.verdict).toBe(Verdict.Granted);
+            expect(choice).toEqual(new GrantedPace(Pace.Gentle));
         });
     });
 
