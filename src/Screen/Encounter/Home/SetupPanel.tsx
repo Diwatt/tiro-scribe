@@ -7,15 +7,15 @@ import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 
 interface Props {
-    isSetupNeeded?: boolean;
-    onSetup?: () => void;
+    isSetupNeeded: boolean;
+    onSetup: () => void;
 }
 
 /** The setup-required prompt, above the record hero. */
 export function SetupPanel({ isSetupNeeded, onSetup }: Props): React.JSX.Element | null {
     const { LL } = useLocalization();
 
-    if (isSetupNeeded !== true) {
+    if (!isSetupNeeded) {
         return null;
     }
 

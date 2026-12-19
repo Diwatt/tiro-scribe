@@ -6,9 +6,9 @@ import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
-    isDisabled?: boolean;
-    freeSpace?: string;
-    onRecord?: () => void;
+    isDisabled: boolean;
+    freeSpace: string | null;
+    onRecord: () => void;
 }
 
 /** The record button: the tab's primary action. */

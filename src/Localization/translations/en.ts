@@ -264,6 +264,7 @@ const en: BaseTranslation = {
         running: 'Running · {percent}%',
         waiting: '{count} waiting',
         nextCharge: 'At next charge',
+        queued: 'Queued',
         recent: 'Recent',
         recentDateFormat: 'dddd · HH:mm',
         empty: 'Your encounters will appear here once recorded.',

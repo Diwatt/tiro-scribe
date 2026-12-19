@@ -4,8 +4,8 @@ import { LargeTitle, ScreenFrame, Tag } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import type { EncounterPreview } from '@/Screen/Display';
 import { Tone } from '@/theme/Tone';
-import { DownloadPanel } from './DownloadPanel';
 import { QueuePanel } from '../Queue/QueuePanel';
+import { DownloadPanel } from './DownloadPanel';
 import { RecentEncounterPanel } from './RecentEncounterPanel';
 import { RecordHero } from './RecordHero';
 import { SetupPanel } from './SetupPanel';
@@ -13,25 +13,26 @@ import { SetupPanel } from './SetupPanel';
 interface Props {
     dateLabel: string;
     recent: readonly EncounterPreview[];
-    runningPercent?: number;
-    runningDetail?: string;
-    nbWaitingEncounters?: number;
-    freeSpace?: string;
-    isSetupNeeded?: boolean;
-    downloadLabel?: string;
-    downloadProgress?: number;
-    isRecordDisabled?: boolean;
-    onRecord?: () => void;
-    onSetup?: () => void;
-    onOpenQueue?: () => void;
-    onOpenEncounter?: (id: string) => void;
+    runningPercent: number | null;
+    runningDetail: string | null;
+    nbWaitingEncounters: number;
+    isCharging: boolean;
+    freeSpace: string | null;
+    isSetupNeeded: boolean;
+    downloadLabel: string | null;
+    downloadProgress: number;
+    isRecordDisabled: boolean;
+    onRecord: () => void;
+    onSetup: () => void;
+    onOpenQueue: () => void;
+    onOpenEncounter: (id: string) => void;
 }
 
 /** Encounters tab: start an encounter, see what waits for transcription, reopen recent encounters. */
 export function EncountersHomeScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const nbWaiting = props.nbWaitingEncounters ?? 0;
-    const hasQueue = props.runningPercent !== undefined || nbWaiting > 0;
+    const nbWaiting = props.nbWaitingEncounters;
+    const hasQueue = props.runningPercent !== null || nbWaiting > 0;
 
     return (
         <ScreenFrame hasTabBar>
@@ -45,15 +46,12 @@ export function EncountersHomeScreen(props: Props): React.JSX.Element {
             <RecordHero isDisabled={props.isRecordDisabled} freeSpace={props.freeSpace} onRecord={props.onRecord} />
             <QueuePanel
                 nbWaiting={nbWaiting}
+                isCharging={props.isCharging}
                 runningPercent={props.runningPercent}
                 runningDetail={props.runningDetail}
                 onOpenQueue={props.onOpenQueue}
             />
-            <RecentEncounterPanel
-                recent={props.recent}
-                hasQueue={hasQueue}
-                onOpenEncounter={props.onOpenEncounter}
-            />
+            <RecentEncounterPanel recent={props.recent} hasQueue={hasQueue} onOpenEncounter={props.onOpenEncounter} />
         </ScreenFrame>
     );
 }

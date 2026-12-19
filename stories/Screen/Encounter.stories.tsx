@@ -20,16 +20,68 @@ type Story = StoryObj<typeof EncountersHomeScreen>;
 
 export const Home: Story = {
     render: () => (
-        <EncountersHomeScreen dateLabel="Thursday 5 November" recent={StoryFixture.RECENT} runningPercent={38} nbWaitingEncounters={2} />
+        <EncountersHomeScreen
+            dateLabel="Thursday 5 November"
+            recent={StoryFixture.RECENT}
+            runningPercent={38}
+            runningDetail={null}
+            nbWaitingEncounters={2}
+            isCharging
+            freeSpace={null}
+            isSetupNeeded={false}
+            downloadLabel={null}
+            downloadProgress={0}
+            isRecordDisabled={false}
+            onRecord={() => undefined}
+            onSetup={() => undefined}
+            onOpenQueue={() => undefined}
+            onOpenEncounter={() => undefined}
+        />
     ),
 };
 
 export const HomeEmpty: Story = {
-    render: () => <EncountersHomeScreen dateLabel="Thursday 5 November" recent={[]} />,
+    render: () => (
+        <EncountersHomeScreen
+            dateLabel="Thursday 5 November"
+            recent={[]}
+            runningPercent={null}
+            runningDetail={null}
+            nbWaitingEncounters={0}
+            isCharging={false}
+            freeSpace={null}
+            isSetupNeeded={false}
+            downloadLabel={null}
+            downloadProgress={0}
+            isRecordDisabled={false}
+            onRecord={() => undefined}
+            onSetup={() => undefined}
+            onOpenQueue={() => undefined}
+            onOpenEncounter={() => undefined}
+        />
+    ),
 };
 
 export const HomeFirstRun: Story = {
-    render: () => <EncountersHomeScreen dateLabel="Thursday 5 November" recent={[]} isSetupNeeded />,
+    render: () => (
+        <EncountersHomeScreen
+            dateLabel="Thursday 5 November"
+            recent={[]}
+            runningPercent={null}
+            runningDetail={null}
+            nbWaitingEncounters={0}
+            isSetupNeeded
+            isCharging={false}
+            freeSpace={null}
+            downloadLabel={null}
+            downloadProgress={0}
+            isRecordDisabled={false}
+            onRecord={() => undefined}
+            onSetup={() => undefined}
+            onOpenQueue={() => undefined}
+            onOpenEncounter={() => undefined}
+        />
+    ),
 };
 
 export const Recording: Story = {
