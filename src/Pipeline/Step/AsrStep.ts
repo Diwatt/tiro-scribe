@@ -214,11 +214,15 @@ export class AsrStep implements Step {
             ),
         );
 
+        const transcribeMs = Date.now() - startedAt;
+        const audioDurationMs = segment.getEndMs() - segment.getStartMs();
         this.logger.debug('[AsrStep] segment transcribed', {
             encounterUuid: encounter.getUuid(),
             segmentIndex: segment.getSegmentIndex(),
             nbTurns: mergedTurns.length,
-            transcribeMs: Date.now() - startedAt,
+            transcribeMs,
+            audioDurationMs,
+            rtf: audioDurationMs > 0 ? Math.round((transcribeMs / audioDurationMs) * 1000) / 1000 : null,
         });
     }
 

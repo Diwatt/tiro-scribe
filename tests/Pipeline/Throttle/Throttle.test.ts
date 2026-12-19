@@ -727,6 +727,7 @@ describe('Throttle', () => {
 
         it('a device under memory pressure waits without loading the model', async () => {
             const loader = new CountingLoader();
+            const logger = makeLogger();
             const signals = new FakeDeviceStateReader(
                 new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, pressuredMemory()),
             );
@@ -735,7 +736,7 @@ describe('Throttle', () => {
                 pacePolicyOf(true),
                 new ManualClock(),
                 new JobResourcePreparer(new ModelCache(loader), async () => false, new ManualClock()),
-                makeLogger(),
+                logger,
                 new CoolingDelayEstimator(),
             );
 
@@ -743,6 +744,14 @@ describe('Throttle', () => {
 
             AdmissionAssertion.assertWaiting(answer);
             expect(AdmissionAssertion.assertWaiting(answer).plan.reason).toBe(WaitReason.MemoryInsufficient);
+            expect(logger.debug).toHaveBeenCalledWith(
+                '[Throttle] memory insufficient wait',
+                expect.objectContaining({
+                    availableRamMb: 3000,
+                    isUnderMemoryPressure: true,
+                    isLowRamDevice: false,
+                }),
+            );
             expect(loader.nbLoadsPerCapability.has('asr-model')).toBe(false);
         });
 
@@ -1133,12 +1142,53 @@ describe('Throttle', () => {
             expect(logger.debug).toHaveBeenCalledWith(
                 '[Throttle] job asked',
                 expect.objectContaining({
+                    availableRamMb: 8000,
+                    isUnderMemoryPressure: false,
                     thermalStatus: ThermalStatus.Nominal,
                     isThermalHeadroomMeasured: false,
                     isPowerSaverActive: false,
                     decision: 'granted',
                     pace: Pace.Normal,
                     remainingCooldownMs: 0,
+                }),
+            );
+        });
+
+        it('logs a regime change at INFO only when the granted thermal or pace actually changes', async () => {
+            const clock = new ManualClock();
+            const logger = makeLogger();
+            const signals = new FakeDeviceStateReader(nominalState());
+            const throttle = throttleWithLoggerOf(clock, signals, logger);
+
+            await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            await throttle.reportFinishedJob(StepKey.Vad, new JobResult(1000, true));
+            await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+
+            expect(logger.info).toHaveBeenCalledTimes(1);
+            expect(logger.info).toHaveBeenCalledWith(
+                '[Throttle] regime changed',
+                expect.objectContaining({
+                    fromThermal: null,
+                    toThermal: ThermalStatus.Nominal,
+                    fromPace: null,
+                    toPace: Pace.Normal,
+                    availableRamMb: 8000,
+                    isThermalHeadroomMeasured: false,
+                }),
+            );
+
+            await throttle.reportFinishedJob(StepKey.Vad, new JobResult(1000, true));
+            signals.setState(batteryStateOf(1.0, ThermalStatus.Moderate));
+            await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+
+            expect(logger.info).toHaveBeenCalledTimes(2);
+            expect(logger.info).toHaveBeenLastCalledWith(
+                '[Throttle] regime changed',
+                expect.objectContaining({
+                    fromThermal: ThermalStatus.Nominal,
+                    toThermal: ThermalStatus.Moderate,
+                    fromPace: Pace.Normal,
+                    toPace: Pace.Gentle,
                 }),
             );
         });
