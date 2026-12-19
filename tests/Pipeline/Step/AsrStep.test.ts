@@ -184,7 +184,7 @@ describe('AsrStep', () => {
         // one job per call: the worker checkpoints between them and consults the throttle again
         expect(cursors).toEqual([1, 2, 3]);
         expect(engine.calls.map((call) => call.durationMs)).toEqual([1000, 1000, 1000]);
-        // the engine is reserved: its lifecycle belongs to the throttle, not to the job
+        // the engine is reserved: its lifecycle belongs to the stepJobThrottler, not to the job
         expect(disposeSpy).not.toHaveBeenCalled();
         // the reader stayed open across the three jobs: one open, blocks read = stream size
         expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(1);
@@ -217,6 +217,37 @@ describe('AsrStep', () => {
         )?.[1] as { transcribeMs: number; audioDurationMs: number; rtf: number };
         expect(payload.audioDurationMs).toBe(1000);
         expect(payload.rtf).toBe(Math.round((payload.transcribeMs / payload.audioDurationMs) * 1000) / 1000);
+    });
+
+    it('warns only on the short interior segment, never on first or last', async () => {
+        const engine = new StepTestEngine(['one', 'two', 'three']);
+        const logger = makeLogger();
+        const step = new AsrStep(
+            new RecordingReaderCache(new PcmSampleConverter()),
+            asrSegmentRepository,
+            encounterRepository,
+            new AsrDecodeJournal(),
+            new AsrInputNormalizer(),
+            logger,
+        );
+
+        await runSlot(step, engine, 0);
+        await runSlot(step, engine, 1);
+        await runSlot(step, engine, 2);
+
+        const warnCalls = (logger.warn as jest.Mock).mock.calls.filter(
+            ([message]: [string]) => message === '[AsrStep] short interior segment',
+        );
+        expect(warnCalls).toHaveLength(1);
+        expect(warnCalls[0][1]).toMatchObject({
+            encounterUuid: encounter.getUuid(),
+            segmentIndex: 1,
+            totalSegments: 3,
+            audioDurationMs: 1000,
+            gapBeforeMs: 0,
+            gapAfterMs: 0,
+        });
+        expect(step.getLastJobTiming()).toMatchObject({ segmentIndex: 2, totalSegments: 3, isInterior: false });
     });
 
     it('reads a null real-time factor on a zero-duration segment', async () => {

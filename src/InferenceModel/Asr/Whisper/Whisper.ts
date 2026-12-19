@@ -10,9 +10,9 @@ import { AsrEngineIdentity } from '../Contract/AsrEngineIdentity';
 import type { AsrEngineSpec } from '../Contract/AsrEngineSpec';
 import type { AsrTranscription } from '../Contract/AsrTranscription';
 import type { AsrTranscriptionOptions } from '../Contract/AsrTranscriptionOptions';
+import { WhisperModelSetting } from './Value/WhisperModelSetting';
 import { WhisperEngine } from './WhisperEngine';
 import { WhisperModel } from './WhisperModel';
-import { WhisperModelSetting } from './Value/WhisperModelSetting';
 import { WhisperTokenDecoder } from './WhisperTokenDecoder';
 
 /**

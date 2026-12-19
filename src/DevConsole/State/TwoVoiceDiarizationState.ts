@@ -578,7 +578,7 @@ export class TwoVoiceDiarizationState {
     private trackAttributionJob(): () => void {
         let jobStartedAtMs = 0;
         return this.pipelineActivity.subscribe((snapshot) => {
-            const job = snapshot.currentJob;
+            const job = snapshot.currentStepJob;
             if (job?.step !== StepKey.SpeakerAttribution) {
                 return;
             }

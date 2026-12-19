@@ -8,7 +8,7 @@ import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Excepti
 import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import { ModelDownloadProgress } from '@/InferenceModel/Installation/ModelDownloadProgress';
-import { type DeviceStateReader, PipelineLifecycle, SystemDeviceStateReader } from '@/Pipeline';
+import { PipelineLifecycle, SystemDeviceStateReader } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { type EncounterPreview, EncounterScreenDisplay } from '@/Screen/Display';
 import { DiskSpaceReader } from '@/Service/DiskSpaceReader';
@@ -56,7 +56,7 @@ export class HomeState {
         private readonly pipelineLifecycle: PipelineLifecycle,
         private readonly diskSpace: DiskSpaceReader,
         private readonly wifiVerifier: WifiVerifier,
-        private readonly deviceStateReader: DeviceStateReader,
+        private readonly deviceStateReader: SystemDeviceStateReader,
     ) {
         this.pipelineLifecycle.onProcessingFinished(() => {
             void this.refreshCharging();

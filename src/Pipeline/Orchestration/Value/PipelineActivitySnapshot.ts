@@ -1,8 +1,8 @@
 import type { DeviceState } from '../../DeviceState/Value/DeviceState';
-import type { Pace } from '../../Throttle/Value/Pace';
-import type { ActivityJob } from './ActivityJob';
+import type { Pace } from '../../Throttle/Pace/Value/Pace';
+import type { ActivityStepJob } from './ActivityStepJob';
 import type { ActivityWait } from './ActivityWait';
-import type { FinishedJob } from './FinishedJob';
+import type { FinishedStepJob } from './FinishedStepJob';
 
 /** The phase of the one processing loop: idle holds no loop, processing runs
  * jobs, waiting holds inside a throttle wait, paused holds a requested stop. */
@@ -24,12 +24,12 @@ export enum ActivityPhase {
 export class PipelineActivitySnapshot {
     public constructor(
         public phase: ActivityPhase,
-        public currentJob: ActivityJob | null,
+        public currentStepJob: ActivityStepJob | null,
         public wait: ActivityWait | null,
         public pace: Pace | null,
         public lastDeviceState: DeviceState | null,
         public nbProcessables: number,
-        public lastJob: FinishedJob | null = null,
+        public lastJob: FinishedStepJob | null = null,
     ) {}
 
     /** The state before the pipeline ever ran. */
@@ -42,7 +42,7 @@ export class PipelineActivitySnapshot {
     public clone(): PipelineActivitySnapshot {
         return new PipelineActivitySnapshot(
             this.phase,
-            this.currentJob,
+            this.currentStepJob,
             this.wait,
             this.pace,
             this.lastDeviceState,
@@ -51,14 +51,14 @@ export class PipelineActivitySnapshot {
         );
     }
 
-    public setLastJob(lastJob: FinishedJob | null): this {
+    public setLastJob(lastJob: FinishedStepJob | null): this {
         this.lastJob = lastJob;
 
         return this;
     }
 
-    public setCurrentJob(currentJob: ActivityJob | null): this {
-        this.currentJob = currentJob;
+    public setCurrentStepJob(currentStepJob: ActivityStepJob | null): this {
+        this.currentStepJob = currentStepJob;
 
         return this;
     }

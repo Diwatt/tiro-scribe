@@ -1,7 +1,6 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { type ClassType, Container } from '@/Core/Container';
-import type { DeviceStateReader } from '@/Pipeline';
-import { Throttle, PipelineLifecycle, PipelineWorker, SystemDeviceStateReader } from '@/Pipeline';
+import { StepJobThrottler, PipelineLifecycle, PipelineWorker, SystemDeviceStateReader } from '@/Pipeline';
 import { EncounterRecorder } from '@/Service';
 import { HomeState } from '@/State/HomeState';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
@@ -13,7 +12,7 @@ import { FakeDeviceStateReader } from './FakeDeviceStateReader';
  */
 export class FakeDeviceStateInstaller {
     private static readonly READER_DEPENDENTS: readonly ClassType<unknown>[] = [
-        Throttle,
+        StepJobThrottler,
         PipelineWorker,
         PipelineLifecycle,
         HomeState,
@@ -21,7 +20,7 @@ export class FakeDeviceStateInstaller {
     ];
 
     private fakeReader: FakeDeviceStateReader | null = null;
-    private realReader: DeviceStateReader | null = null;
+    private realReader: SystemDeviceStateReader | null = null;
 
     public constructor(private readonly logger: AppLogger) {}
 
@@ -70,8 +69,8 @@ export class FakeDeviceStateInstaller {
         }
     }
 
-    private static registerReader(reader: DeviceStateReader): void {
-        Container.register(SystemDeviceStateReader, () => reader as unknown as SystemDeviceStateReader);
+    private static registerReader(reader: SystemDeviceStateReader): void {
+        Container.register(SystemDeviceStateReader, () => reader);
         for (const dependent of FakeDeviceStateInstaller.READER_DEPENDENTS) {
             Container.renew(dependent);
         }

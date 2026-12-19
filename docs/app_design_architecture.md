@@ -213,7 +213,7 @@ background execution. Do not promise a generic NPU.
 
 ### 6.3 No RAM stacking
 
-`ModelCache.freeExcept` and `JobResourcePreparer` decide which model lives. Heavy models
+`ModelCache.freeExcept` and `Reserver` decide which model lives. Heavy models
 (`asr`, `llm`) **never coexist**. One job holds one complete Throttle reservation; J4
 and J6-summary share the same LLM reservation to avoid a reload.
 

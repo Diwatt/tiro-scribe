@@ -96,12 +96,6 @@ export class EncounterSummaryStep implements Step {
         return this.modelConfigResolver.isInstalled(LlmRunner.CAPABILITY);
     }
 
-    /** Nothing is held open across jobs: the model lifecycle belongs to the
-     * throttle and the model cache. */
-    public async releaseResources(): Promise<void> {
-        // no resource to release: the reserved LLM leaves with the job
-    }
-
     public async runJob(
         encounterId: string,
         cursor: number,

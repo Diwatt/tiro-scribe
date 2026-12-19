@@ -27,10 +27,8 @@ import {
     AsrDecodeJournal,
     AsrInputNormalizer,
     AsrStep,
-    AudioCutterPolicy,
-    DutyCyclePauseCalculator,
-    PacePolicy,
-    PaceSettings,
+    AudioCutterPolicy,    Policy,
+    Settings,
     PipelineActivity,
     PipelineLifecycle,
     ProcessingProfile,
@@ -38,22 +36,23 @@ import {
     StepGraph,
     StepInvalidator,
     StepQueue,
-    DeviceStrainMonitor,
+    StrainSlowdown,
     VadStep,
     WaitReason,
     SegmentingStep,
     AudioDestroyer,
 } from '@/Pipeline';
 import { ModelUnavailableException } from '@/Exception';
+import { Localization } from '@/Localization';
 import { ModelInstallationAnnouncer } from '@/InferenceModel';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import type { ModelLoader } from '@/Pipeline';
-import type { ForegroundObserver } from '@/Pipeline';
+import { AppStateForegroundObserver } from '@/Pipeline';
 import { DeviceState, ThermalStatus } from '@/Pipeline';
-import type { BackgroundLeaseObserver } from '@/Pipeline/Background/BackgroundLeaseObserver';
+import { BackgroundLeaseCoordinator } from '@/Pipeline';
 import type { Clock } from '@/Pipeline/Clock';
-import type { DeviceStateReader } from '@/Pipeline/DeviceState/DeviceStateReader';
+import type { SystemDeviceStateReader } from '@/Pipeline/DeviceState/SystemDeviceStateReader';
 import { FailedStepRetrier } from '@/Pipeline/Orchestration/FailedStepRetrier';
 import { PipelineBootstrapper } from '@/Pipeline/Orchestration/PipelineBootstrapper';
 import { PipelineWorker } from '@/Pipeline/Orchestration/PipelineWorker';
@@ -62,18 +61,17 @@ import type { InterruptedRecordingRecoverer } from '@/Pipeline/Orchestration/Int
 import type { AbandonedAudioDestroyer } from '@/Pipeline/Recording/AbandonedAudioDestroyer';
 import { BackgroundLeaseJournal } from '@/Pipeline/Background/BackgroundLeaseJournal';
 import { BackgroundLeaseReport } from '@/Pipeline/Background/Value/BackgroundLeaseReport';
-import { Throttle } from '@/Pipeline/Throttle/Throttle';
-import { CoolingDelayEstimator } from '@/Pipeline/Throttle/CoolingDelayEstimator';
+import { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
-import { JobResourcePreparer } from '@/Pipeline/Throttle/JobResourcePreparer';
+import { Reserver } from '@/Pipeline/Throttle/Resource/Reserver';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { createTestOrm } from '../../helpers/mikroOrm';
-import { ManualClock, FakeDeviceStateReader, nominalState, roomyMemory, warmState } from '../Throttle/ThrottleTestHarness';
-import type { Release } from 'background-execution';
+import { ManualClock, FakeDeviceStateReader, nominalState, roomyMemory, warmState, makeSilentAdaptiveDutyCycleCalibrationRepository, makeStepJobThrottler, makeStepJobThrottlerParts } from '../Throttle/ThrottleTestHarness';
+import { BackgroundExecution, type Release } from 'background-execution';
 import { ReleaseCause } from 'background-execution';
 import { StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 
@@ -91,7 +89,7 @@ const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * SEGMENT_MS;
 const STREAM_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
 const PATHS = ['/audio/session-1.dat', '/audio/session-2.dat'];
 
-const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn(), getChannel: jest.fn(() => ({ logEvent: jest.fn(), getFile: jest.fn() })) } as unknown as AppLogger);
 
 const engine = new StepTestEngine(Array.from({ length: 40 }, (_, index) => `turn ${index}`));
 const vad = new StepTestVad(SPEC_PROBABILITIES);
@@ -140,13 +138,20 @@ class CountingWorker extends PipelineWorker {
         registry: StepGraph,
         queueItemRepository: QueueItemRepository,
         encounterRepository: EncounterRepository,
-        throttle: Throttle,
-        clock: Clock,
+        stepJobThrottler: StepJobThrottler,        clock: Clock,
         logger: AppLogger,
         audioDestroyer: AudioDestroyer,
         activity: PipelineActivity,
     ) {
-        super(registry, queueItemRepository, encounterRepository, throttle, clock, logger, audioDestroyer, activity);
+        super(
+            registry,
+            queueItemRepository,
+            encounterRepository,
+            stepJobThrottler,            clock,
+            logger,
+            audioDestroyer,
+            activity,
+        );
     }
 
     public async processPending(): Promise<number> {
@@ -166,11 +171,11 @@ class CountingWorker extends PipelineWorker {
     }
 }
 
-/** The test ForegroundObserver: the lifecycle's subscription reacts to the flip. */
-class FakeForegroundObserver implements ForegroundObserver {
+/** The test foreground observer: the lifecycle's subscription reacts to the flip. */
+class FakeForegroundObserver extends AppStateForegroundObserver {
     private readonly listeners = new Set<() => void>();
 
-    public onForeground(listener: () => void): () => void {
+    public override onForeground(listener: () => void): () => void {
         this.listeners.add(listener);
 
         return () => {
@@ -185,26 +190,37 @@ class FakeForegroundObserver implements ForegroundObserver {
     }
 }
 
-    /** The test BackgroundLeaseObserver: the lifecycle's subscription reacts to
+    /** The test background lease observer: the lifecycle's subscription reacts to
      * the grant flips. */
-class FakeBackgroundLeaseObserver implements BackgroundLeaseObserver {
-    private readonly openedEvent = new Event<string>();
-    private readonly closingEvent = new Event<Release>();
-
-    public onLeaseOpened(listener: (source: string) => void): () => void {
-        return this.openedEvent.subscribe(listener);
+class FakeBackgroundLeaseObserver extends BackgroundLeaseCoordinator {
+    public constructor() {
+        super(
+            new BackgroundExecution(),
+            new ActiveRecordingTracker(),
+            new PipelineActivity(),
+            undefined as unknown as QueueItemRepository,
+            undefined as unknown as Localization,
+            makeLogger(),
+        );
     }
 
-    public onLeaseClosing(listener: (release: Release) => void): () => void {
-        return this.closingEvent.subscribe(listener);
+    private readonly fakeOpenedEvent = new Event<string>();
+    private readonly fakeClosingEvent = new Event<Release>();
+
+    public override onLeaseOpened(listener: (source: string) => void): () => void {
+        return this.fakeOpenedEvent.subscribe(listener);
+    }
+
+    public override onLeaseClosing(listener: (release: Release) => void): () => void {
+        return this.fakeClosingEvent.subscribe(listener);
     }
 
     public notifyLeaseOpened(source: string): void {
-        this.openedEvent.emit(source);
+        this.fakeOpenedEvent.emit(source);
     }
 
     public notifyLeaseClosing(release: Release): void {
-        this.closingEvent.emit(release);
+        this.fakeClosingEvent.emit(release);
     }
 }
 
@@ -239,7 +255,7 @@ describe('PipelineLifecycle', () => {
 
     const buildLifecycle = (
         clock: Clock = new ManualClock(),
-        deviceStateReader: DeviceStateReader = new FakeDeviceStateReader(warmState()),
+        deviceStateReader: SystemDeviceStateReader = new FakeDeviceStateReader(warmState()),
     ): void => {
         const steps = [
             new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
@@ -250,18 +266,16 @@ describe('PipelineLifecycle', () => {
         const queue = new StepQueue(registry, queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default());
         modelLoader = new TestModelLoader();
         activity = new PipelineActivity();
+        const throttleParts = makeStepJobThrottlerParts(deviceStateReader,
+                new Policy(new Settings(false), new StrainSlowdown()),
+                clock,
+                new Reserver(new ModelCache(modelLoader), async () => false),
+                makeLogger(),);
         worker = new CountingWorker(
             registry,
             queueItemRepository,
             encounterRepository,
-            new Throttle(
-                deviceStateReader,
-                new PacePolicy(new PaceSettings(false), new DutyCyclePauseCalculator(), new DeviceStrainMonitor()),
-                clock,
-                new JobResourcePreparer(new ModelCache(modelLoader), async () => false, clock),
-                makeLogger(),
-                new CoolingDelayEstimator(),
-            ),
+            throttleParts.stepJobThrottler,
             clock,
             makeLogger(),
             new AudioDestroyerSpy(queueItemRepository, encounterRepository),
@@ -280,6 +294,8 @@ describe('PipelineLifecycle', () => {
             { destroy: jest.fn(async (): Promise<void> => {}) } as unknown as AbandonedAudioDestroyer,
             makeLogger(),
             { read: jest.fn(async () => ({ memory: null })) } as never,
+            throttleParts.stepJobThrottler,
+            makeSilentAdaptiveDutyCycleCalibrationRepository(),
         );
         const loop = new ProcessingLoop(worker, makeLogger());
         const retry = new FailedStepRetrier(clock, activity);

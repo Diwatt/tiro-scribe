@@ -12,6 +12,20 @@ const makeTurn = (speakerLabel: string, startMs: number, endMs: number): SpeechT
     new SpeechTurn(`turn-${startMs}`, startMs, endMs, 'words', speakerLabel, 0.9);
 
 describe('SpeakerTalkTimeline', () => {
+    it('answers span layout percents on the encounter time base', () => {
+        const timeline = SpeakerTalkTimeline.of([makeTurn('patient', 1000, 3000)], 5000);
+
+        expect(timeline.getLeftPercentOf(timeline.spans[0])).toBe(20);
+        expect(timeline.getWidthPercentOf(timeline.spans[0])).toBe(40);
+    });
+
+    it('answers zero layout percents on an empty time base', () => {
+        const timeline = SpeakerTalkTimeline.of([makeTurn('patient', 1000, 3000)], 0);
+
+        expect(timeline.getLeftPercentOf(timeline.spans[0])).toBe(0);
+        expect(timeline.getWidthPercentOf(timeline.spans[0])).toBe(0);
+    });
+
     it('sums spoken time and turn counts per speaker over a balanced dialogue', () => {
         const timeline = SpeakerTalkTimeline.of(
             [makeTurn('therapist', 0, 1500), makeTurn('patient', 1500, 3000), makeTurn('therapist', 3000, 4000)],

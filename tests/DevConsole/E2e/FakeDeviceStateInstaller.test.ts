@@ -1,8 +1,8 @@
 import { Container } from '@/Core/Container';
-import { Throttle } from '@/Pipeline';
+import { StepJobThrottler } from '@/Pipeline';
 import { PipelineLifecycle } from '@/Pipeline';
 import { PipelineWorker } from '@/Pipeline';
-import type { DeviceState, DeviceStateReader } from '@/Pipeline';
+import type { DeviceState } from '@/Pipeline';
 import { SystemDeviceStateReader } from '@/Pipeline';
 import { FakeDeviceStateInstaller } from '@/DevConsole/E2e/FakeDeviceStateInstaller';
 import { FakeDeviceStateReader } from '@/DevConsole/E2e/FakeDeviceStateReader';
@@ -19,14 +19,14 @@ jest.mock('expo-intent-launcher', () => ({
     openSettings: jest.fn(async () => {}),
 }));
 
-class ReaderStandIn implements DeviceStateReader {
-    public async read(): Promise<DeviceState> {
+class ReaderStandIn extends SystemDeviceStateReader {
+    public override async read(): Promise<DeviceState> {
         throw new Error('the stand-in never reads');
     }
 
-    public async whenCharging(): Promise<void> {}
+    public override async whenCharging(): Promise<void> {}
 
-    public async whenCooled(): Promise<void> {}
+    public override async whenCooled(): Promise<void> {}
 }
 
 class LifecycleStandIn {
@@ -61,17 +61,17 @@ describe(FakeDeviceStateInstaller, () => {
         nbThrottleBuilds = 0;
         Container.register(SystemDeviceStateReader, () => realReader as unknown as SystemDeviceStateReader);
         Container.register(PipelineLifecycle, () => lifecycle as unknown as PipelineLifecycle);
-        Container.register(Throttle, () => {
+        Container.register(StepJobThrottler, () => {
             nbThrottleBuilds += 1;
 
-            return { throttle: `build-${nbThrottleBuilds}` } as unknown as Throttle;
+            return { stepJobThrottler: `build-${nbThrottleBuilds}` } as unknown as StepJobThrottler;
         });
         Container.register(PipelineWorker, () => ({}) as unknown as PipelineWorker);
         Container.register(HomeState, () => ({}) as unknown as HomeState);
         Container.register(EncounterRecorder, () => ({}) as unknown as EncounterRecorder);
 
         // Resolve once: the installer must rebuild instances built before it ran.
-        Container.get(Throttle);
+        Container.get(StepJobThrottler);
         Container.get(PipelineWorker);
         Container.get(HomeState);
         Container.get(EncounterRecorder);
@@ -86,7 +86,7 @@ describe(FakeDeviceStateInstaller, () => {
 
         expect(fake).toBeInstanceOf(FakeDeviceStateReader);
         expect(Container.get(SystemDeviceStateReader)).toBe(fake);
-        expect(Container.get(Throttle)).not.toBeNull();
+        expect(Container.get(StepJobThrottler)).not.toBeNull();
         expect(nbThrottleBuilds).toBe(buildsBefore + 1);
         expect(lifecycle.nbStops).toBe(stopsBefore + 1);
         expect(lifecycle.nbStarts).toBe(stopsBefore + 1);

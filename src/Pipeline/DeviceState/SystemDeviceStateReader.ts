@@ -5,12 +5,11 @@ import { SystemClock } from '@/Pipeline/SystemClock';
 import type { Clock } from '../Clock';
 import { ActiveRecordingTracker } from './ActiveRecordingTracker';
 import { ChargerAwaiter } from './ChargerAwaiter';
-import type { DeviceStateReader } from './DeviceStateReader';
 import { ThermalDropAwaiter } from './ThermalDropAwaiter';
 import { ThermalStatusMapper } from './ThermalStatusMapper';
 import { DeviceMemory } from './Value/DeviceMemory';
 import { DeviceState } from './Value/DeviceState';
-import type { ThermalStatus } from './Value/ThermalStatus';
+import { ThermalStatus } from './Value/ThermalStatus';
 
 /**
  * SystemDeviceStateReader - the DeviceStateReader implementation: thermal level and
@@ -23,33 +22,33 @@ import type { ThermalStatus } from './Value/ThermalStatus';
  * Android, docs.expo.dev/versions/latest/sdk/battery) if a cached state ever
  * needs push updates - the per-job pull makes it unnecessary today.
  */
-export class SystemDeviceStateReader implements DeviceStateReader {
+export class SystemDeviceStateReader {
     /** The guard delay of whenCharging when the platform listener is
      * unavailable: the waiting job re-asks after it. */
     private static readonly CHARGING_WAIT_FALLBACK_MS = 30000;
 
     public constructor(
-        private readonly recordingStatus: ActiveRecordingTracker,
-        // SAFETY: default is the module facade; tests inject a fake
+        // SAFETY: defaults are the production collaborators; tests inject fakes
+        private readonly recordingStatus: ActiveRecordingTracker = new ActiveRecordingTracker(),
         private readonly deviceStatus: DeviceStatus = DeviceStatusModule,
-        private readonly clock: Clock,
+        private readonly clock: Clock = new SystemClock(),
     ) {}
 
     public async read(): Promise<DeviceState> {
         const [thermalReading, memoryReading, powerState, batteryLevel] = await Promise.all([
-            this.deviceStatus.getSnapshot(),
+            this.deviceStatus.getSnapshot().catch(() => null),
             this.deviceStatus.getMemoryStatus().catch(() => null),
-            Battery.getPowerStateAsync(),
-            Battery.getBatteryLevelAsync(),
+            Battery.getPowerStateAsync().catch(() => null),
+            Battery.getBatteryLevelAsync().catch(() => -1),
         ]);
 
         return new DeviceState(
-            ThermalStatusMapper.toThermalStatus(thermalReading.level),
-            thermalReading.headroom,
-            thermalReading.isHeadroomMeasured,
+            thermalReading === null ? ThermalStatus.Unknown : ThermalStatusMapper.toThermalStatus(thermalReading.level),
+            thermalReading?.headroom ?? null,
+            thermalReading?.isHeadroomMeasured ?? false,
             this.recordingStatus.isRecordingInProgress(),
-            SystemDeviceStateReader.isCharging(powerState.batteryState),
-            powerState.lowPowerMode === true,
+            powerState !== null && SystemDeviceStateReader.isCharging(powerState.batteryState),
+            powerState?.lowPowerMode === true,
             SystemDeviceStateReader.getBatteryLevelOf(batteryLevel),
             memoryReading == null
                 ? null

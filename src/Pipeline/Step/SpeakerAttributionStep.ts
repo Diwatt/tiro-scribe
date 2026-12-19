@@ -139,11 +139,6 @@ export class SpeakerAttributionStep implements Step {
         return cursor + 1;
     }
 
-    /** Nothing is held open across jobs: the diarizer lives for the one job. */
-    public async releaseResources(): Promise<void> {
-        // no resource to release: the diarizer lives for the one job
-    }
-
     /** The attribution only: the turns go back to unattributed, the text and
      * bounds stay - a replayed diarization never re-runs the asr. */
     public async clearOutput(encounterId: string): Promise<void> {
