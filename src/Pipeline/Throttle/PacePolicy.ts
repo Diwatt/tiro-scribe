@@ -132,7 +132,10 @@ export class PacePolicy {
             return this.strainMonitor.applyTo(state, Pace.Normal);
         }
         if (state.thermalStatus === ThermalStatus.Light) {
-            return this.strainMonitor.applyTo(state, Pace.Gentle);
+            // Light is the first warm plateau: Normal duty (10 %) like
+            // Moderate on charge, still downgraded by the strain monitor;
+            // the battery band caps it at Gentle on battery.
+            return this.strainMonitor.applyTo(state, Pace.Normal);
         }
         if (state.thermalStatus === ThermalStatus.Moderate) {
             // On charge the moderate level is the sustained plateau: Normal
