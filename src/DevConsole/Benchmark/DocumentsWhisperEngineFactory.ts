@@ -29,7 +29,9 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
     public static readonly DEFAULT_ENCODER_FILE = 'turbo_encode_xnnpack_8da8w-v2.pte';
     public static readonly DEFAULT_STATE_FILE = 'turbo_state_xnnpack_8da8w-v2.pte';
 
-    public constructor(private readonly logger: AppLogger) {}
+    public constructor(
+        private readonly logger: AppLogger,
+    ) {}
 
     public getModelIdentity(): AsrEngineIdentity {
         return new AsrEngineIdentity(
@@ -42,13 +44,17 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
      * uses the default Documents files. */
     public async create(encoderPath?: string, statePath?: string): Promise<WhisperEngine> {
         return this.createEngine(
-            encoderPath ?? `${Paths.document.uri.replace('file://', '')}${DocumentsWhisperEngineFactory.DEFAULT_ENCODER_FILE}`,
-            statePath ?? `${Paths.document.uri.replace('file://', '')}${DocumentsWhisperEngineFactory.DEFAULT_STATE_FILE}`,
+            encoderPath ??
+                `${Paths.document.uri.replace('file://', '')}${DocumentsWhisperEngineFactory.DEFAULT_ENCODER_FILE}`,
+            statePath ??
+                `${Paths.document.uri.replace('file://', '')}${DocumentsWhisperEngineFactory.DEFAULT_STATE_FILE}`,
         );
     }
 
     private async createEngine(encoderPath: string, statePath: string): Promise<WhisperEngine> {
-        const { ReactNativeExecuTorchBackend } = await import('@/InferenceModel/ExecuTorch/ReactNativeExecuTorchBackend');
+        const { ReactNativeExecuTorchBackend } = await import(
+            '@/InferenceModel/ExecuTorch/ReactNativeExecuTorchBackend'
+        );
         const documents = Paths.document.uri.replace('file://', '');
         try {
             const generationConfig = JSON.parse(await new File(`file://${documents}/generation_config.json`).text());

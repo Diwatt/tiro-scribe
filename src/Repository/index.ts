@@ -4,6 +4,7 @@
  * Add a re-export here when you add a new custom repository.
  */
 
+export { AdaptiveDutyCycleCalibrationRepository } from './AdaptiveDutyCycleCalibrationRepository';
 export { AsrSegmentRepository } from './AsrSegmentRepository';
 export { DownloadQueueRepository } from './DownloadQueueRepository';
 export { EncounterAcousticQualityRepository } from './EncounterAcousticQualityRepository';

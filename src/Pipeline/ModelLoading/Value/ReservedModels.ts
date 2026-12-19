@@ -2,7 +2,7 @@ import { PipelineException } from '@/Exception';
 
 /**
  * ReservedModels - the loaded models an execution holds reserved from the
- * throttle: a frozen view captured at the grant, typed through get<TModel>. The
+ * stepJobThrottler: a frozen view captured at the grant, typed through get<TModel>. The
  * throttle never frees a reserved model; the reservation ends when the finished
  * job is reported.
  */

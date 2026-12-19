@@ -6,12 +6,10 @@ import { ModelInstallationAnnouncer } from '@/InferenceModel';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { BackgroundLeaseCoordinator } from '../Background/BackgroundLeaseCoordinator';
 import { BackgroundLeaseJournal } from '../Background/BackgroundLeaseJournal';
-import type { BackgroundLeaseObserver } from '../Background/BackgroundLeaseObserver';
 import { BackgroundLeaseSession } from '../Background/BackgroundLeaseSession';
 import type { Clock } from '../Clock';
 import { ActiveRecordingTracker } from '../DeviceState/ActiveRecordingTracker';
 import { AppStateForegroundObserver } from '../DeviceState/AppStateForegroundObserver';
-import type { ForegroundObserver } from '../DeviceState/ForegroundObserver';
 import { SystemClock } from '../SystemClock';
 import { FailedStepRetrier } from './FailedStepRetrier';
 import { PipelineBootstrapper } from './PipelineBootstrapper';
@@ -43,8 +41,8 @@ export class PipelineLifecycle {
         private readonly queue: StepQueue,
         private readonly recordingStatus: ActiveRecordingTracker,
         private readonly modelInstallationAnnouncer: ModelInstallationAnnouncer,
-        private readonly foregroundFeed: ForegroundObserver,
-        private readonly backgroundLeaseObserver: BackgroundLeaseObserver,
+        private readonly foregroundFeed: AppStateForegroundObserver,
+        private readonly backgroundLeaseObserver: BackgroundLeaseCoordinator,
         private readonly clock: Clock,
         private readonly backgroundLeaseJournal: BackgroundLeaseJournal,
         private readonly logger: AppLogger,

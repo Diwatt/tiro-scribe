@@ -6,11 +6,11 @@
 
 import {
     ActivityPhase,
-    ActivityJob,
+    ActivityStepJob,
     ActivityWait,
     DeviceMemory,
     DeviceState,
-    FinishedJob,
+    FinishedStepJob,
     PipelineActivitySnapshot,
     ThermalStatus,
     WaitReason,
@@ -52,7 +52,7 @@ describe('DevOverlaySnapshot', () => {
     it('the running asr job names the step, the transcribed count and its elapsed time', () => {
         const activitySnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityJob('enc-1', StepKey.Asr, 2, 60_000),
+            new ActivityStepJob('enc-1', StepKey.Asr, 2, 60_000),
             null,
             Pace.Normal,
             deviceState(),
@@ -73,7 +73,7 @@ describe('DevOverlaySnapshot', () => {
     it('the asr job without a segment count still names the step and its elapsed time', () => {
         const activitySnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityJob('enc-1', StepKey.Asr, 2, 60_000),
+            new ActivityStepJob('enc-1', StepKey.Asr, 2, 60_000),
             null,
             Pace.Normal,
             deviceState(),
@@ -87,7 +87,7 @@ describe('DevOverlaySnapshot', () => {
     it('the vad unit formats as its stream position, the segmenting unit as the pass name', () => {
         const vadSnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityJob('enc-1', StepKey.Vad, 63_000, 55_000),
+            new ActivityStepJob('enc-1', StepKey.Vad, 63_000, 55_000),
             null,
             Pace.Gentle,
             deviceState(),
@@ -95,7 +95,7 @@ describe('DevOverlaySnapshot', () => {
         );
         const segmentingSnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityJob('enc-1', StepKey.Segmenting, 3, 55_000),
+            new ActivityStepJob('enc-1', StepKey.Segmenting, 3, 55_000),
             null,
             Pace.Gentle,
             deviceState(),
@@ -109,7 +109,7 @@ describe('DevOverlaySnapshot', () => {
     it('the attribution job names itself and an unknown step falls back on its raw key', () => {
         const attributionSnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityJob('enc-1', StepKey.SpeakerAttribution, 0, 1_000_000),
+            new ActivityStepJob('enc-1', StepKey.SpeakerAttribution, 0, 1_000_000),
             null,
             Pace.Gentle,
             deviceState(),
@@ -117,7 +117,7 @@ describe('DevOverlaySnapshot', () => {
         );
         const recordSnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityJob('enc-1', StepKey.Record, 0, 1_000_000),
+            new ActivityStepJob('enc-1', StepKey.Record, 0, 1_000_000),
             null,
             Pace.Gentle,
             deviceState(),
@@ -172,21 +172,21 @@ describe('DevOverlaySnapshot', () => {
     it('the last finished job reads as its step, its cost and its outcome', () => {
         const okSnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityJob('enc-1', StepKey.Asr, 2, 60_000),
+            new ActivityStepJob('enc-1', StepKey.Asr, 2, 60_000),
             null,
             Pace.Normal,
             deviceState(),
             4,
-            new FinishedJob(StepKey.Asr, 19_800, true),
+            new FinishedStepJob(StepKey.Asr, 19_800, true),
         );
         const failedSnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityJob('enc-1', StepKey.Asr, 2, 60_000),
+            new ActivityStepJob('enc-1', StepKey.Asr, 2, 60_000),
             null,
             Pace.Normal,
             deviceState(),
             4,
-            new FinishedJob(StepKey.Segmenting, 21_000, false),
+            new FinishedStepJob(StepKey.Segmenting, 21_000, false),
         );
 
         expect(snapshotOf(okSnapshot).getLastJobLabel()).toBe('asr 19.8s ok');
@@ -196,7 +196,7 @@ describe('DevOverlaySnapshot', () => {
     it('the queue counters read as words', () => {
         const activitySnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityJob('enc-1', StepKey.Vad, 1000, 55_000),
+            new ActivityStepJob('enc-1', StepKey.Vad, 1000, 55_000),
             null,
             Pace.Normal,
             deviceState(),
@@ -210,7 +210,7 @@ describe('DevOverlaySnapshot', () => {
     it('a live push overwrites the battery and thermal readings without touching the memory label', () => {
         const activitySnapshot = new PipelineActivitySnapshot(
             ActivityPhase.Processing,
-            new ActivityJob('enc-1', StepKey.Vad, 1000, 55_000),
+            new ActivityStepJob('enc-1', StepKey.Vad, 1000, 55_000),
             null,
             Pace.Normal,
             deviceState(),

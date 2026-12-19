@@ -13,6 +13,18 @@ import { ThermalStatus } from './ThermalStatus';
  * never block.
  */
 export class DeviceState {
+    /** Measured headroom past this normalized level engages strain (downgrade). */
+    public static readonly HEADROOM_DOWNGRADE_THRESHOLD = 0.7;
+    /** Measured headroom at or under this normalized level releases strain. */
+    public static readonly HEADROOM_RELEASE_THRESHOLD = 0.6;
+
+    /** The thermal plateaus at or past severe. */
+    private static readonly SEVERE_THERMAL_STATUSES: readonly ThermalStatus[] = [
+        ThermalStatus.Severe,
+        ThermalStatus.Critical,
+        ThermalStatus.Shutdown,
+    ];
+
     public constructor(
         public readonly thermalStatus: ThermalStatus,
         public readonly thermalHeadroom: number | null,
@@ -24,20 +36,48 @@ export class DeviceState {
         public readonly memory: DeviceMemory | null,
     ) {}
 
+    /** The available RAM in megabytes, rounded: null where the platform
+     * could not answer. */
+    public getAvailableRamMb(): number | null {
+        if (this.memory === null) {
+            return null;
+        }
+
+        return Math.round(this.memory.availableBytes / 1_000_000);
+    }
+
+    /** The reading where every signal is unknown: a failed read answers this
+     * instead of breaking the close-out. */
+    public static unknown(): DeviceState {
+        return new DeviceState(ThermalStatus.Unknown, null, false, false, false, false, null, null);
+    }
+
     public isThermalSevereOrWorse(): boolean {
-        return (
-            this.thermalStatus === ThermalStatus.Severe ||
-            this.thermalStatus === ThermalStatus.Critical ||
-            this.thermalStatus === ThermalStatus.Shutdown
-        );
+        return DeviceState.SEVERE_THERMAL_STATUSES.includes(this.thermalStatus);
     }
 
     public isThermalLightOrWorse(): boolean {
-        return this.thermalStatus !== ThermalStatus.Nominal;
+        return this.thermalStatus !== ThermalStatus.Nominal && this.thermalStatus !== ThermalStatus.Unknown;
     }
 
     public hasThermalHeadroomAbove(threshold: number): boolean {
         return this.thermalHeadroom != null && this.thermalHeadroom > threshold;
+    }
+
+    /** Nominal, no power saver, and - when the headroom is measured - under
+     * the strain release threshold: nothing to cool, nothing to bound. */
+    public isCold(): boolean {
+        if (this.thermalStatus !== ThermalStatus.Nominal) {
+            return false;
+        }
+        if (this.isPowerSaverActive) {
+            return false;
+        }
+        if (!this.isThermalHeadroomMeasured) {
+            return true;
+        }
+
+        return (this.thermalHeadroom ?? 0) <= DeviceState.HEADROOM_RELEASE_THRESHOLD;
     }
 
     /** On battery (not charging) and below the level: an unknown level never
@@ -49,18 +89,18 @@ export class DeviceState {
     /** The same reading with one simulated signal: the bench overrides a value,
      * everything else stays measured. */
     public withBatteryLevel(batteryLevel: number | null): DeviceState {
-        return this.copyWith(this.thermalStatus, this.isCharging, batteryLevel);
+        return this.cloneWith(this.thermalStatus, this.isCharging, batteryLevel);
     }
 
     public withCharging(isCharging: boolean): DeviceState {
-        return this.copyWith(this.thermalStatus, isCharging, this.batteryLevel);
+        return this.cloneWith(this.thermalStatus, isCharging, this.batteryLevel);
     }
 
     public withThermalStatus(thermalStatus: ThermalStatus): DeviceState {
-        return this.copyWith(thermalStatus, this.isCharging, this.batteryLevel);
+        return this.cloneWith(thermalStatus, this.isCharging, this.batteryLevel);
     }
 
-    private copyWith(
+    private cloneWith(
         thermalStatus: ThermalStatus,
         isCharging: boolean,
         batteryLevel: number | null,

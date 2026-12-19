@@ -9,14 +9,13 @@ import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { ErrorMessage } from '@/Util/ErrorMessage';
 import { ActiveRecordingTracker } from '../DeviceState/ActiveRecordingTracker';
 import { PipelineActivity } from '../Orchestration/PipelineActivity';
-import type { ActivityJob } from '../Orchestration/Value/ActivityJob';
+import type { ActivityStepJob } from '../Orchestration/Value/ActivityStepJob';
 import type { PipelineActivitySnapshot } from '../Orchestration/Value/PipelineActivitySnapshot';
-import type { BackgroundLeaseObserver } from './BackgroundLeaseObserver';
 import { BackgroundLeaseReport } from './Value/BackgroundLeaseReport';
 
 /**
- * BackgroundLeaseCoordinator - the session-end side of the grant, and the
- * BackgroundLeaseObserver the lifecycle subscribes to: a recording stop
+ * BackgroundLeaseCoordinator - the session-end side of the grant, whose lease
+ * announcements the lifecycle subscribes to: a recording stop
  * requests the grant when work is pending (the title carries the localized
  * remaining encounters, the bar the jobs), a recording start hands it over
  * at once - the stop that follows requests a fresh one - the activity
@@ -25,7 +24,7 @@ import { BackgroundLeaseReport } from './Value/BackgroundLeaseReport';
  * the grant back. It drives nothing of the processing itself and reads the
  * queue, never writes it.
  */
-export class BackgroundLeaseCoordinator implements BackgroundLeaseObserver {
+export class BackgroundLeaseCoordinator {
     /** The JS-side key of the Headless task the native keep-alive starts at
      * the grant and finishes at the release: an active Headless task holds
      * the React timers and event dispatchers awake in the background. */
@@ -40,12 +39,13 @@ export class BackgroundLeaseCoordinator implements BackgroundLeaseObserver {
     private releaseKeepAliveTask: (() => void) | null = null;
     private totalJobs = 0;
     private nbJobsFinished = 0;
-    private lastJob: ActivityJob | null = null;
+    private lastJob: ActivityStepJob | null = null;
 
     public constructor(
-        private readonly execution: BackgroundExecution,
-        private readonly recordingStatus: ActiveRecordingTracker,
-        private readonly activity: PipelineActivity,
+        // SAFETY: defaults are the production collaborators; tests inject fakes
+        private readonly execution: BackgroundExecution = new BackgroundExecution(),
+        private readonly recordingStatus: ActiveRecordingTracker = new ActiveRecordingTracker(),
+        private readonly activity: PipelineActivity = new PipelineActivity(),
         private readonly queueItemRepository: QueueItemRepository,
         private readonly localization: Localization,
         private readonly logger: AppLogger,
@@ -195,16 +195,16 @@ export class BackgroundLeaseCoordinator implements BackgroundLeaseObserver {
      * system reclaims first the tasks that barely progress - and an empty
      * queue hands the grant back. */
     private handleActivity(snapshot: PipelineActivitySnapshot): void {
-        const job = snapshot.currentJob;
+        const job = snapshot.currentStepJob;
         if (job === this.lastJob) {
             return;
         }
-        const hasFinishedJob = this.lastJob !== null;
+        const hasFinishedStepJob = this.lastJob !== null;
         this.lastJob = job;
-        if (hasFinishedJob) {
+        if (hasFinishedStepJob) {
             this.nbJobsFinished += 1;
         }
-        if (this.grant == null || this.grant.isReleased || !hasFinishedJob) {
+        if (this.grant == null || this.grant.isReleased || !hasFinishedStepJob) {
             return;
         }
         void this.reportProgress();

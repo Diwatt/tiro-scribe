@@ -23,7 +23,7 @@ import type { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigResolver';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { ConnectionKind, type NetworkStateReader } from '@/InferenceModel/Installation/NetworkStateReader';
-import { DeviceState, type DeviceStateReader, PipelineLifecycle, ThermalStatus } from '@/Pipeline';
+import { DeviceState, PipelineLifecycle, SystemDeviceStateReader, ThermalStatus } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
 import { Localization } from '@/Localization';
@@ -94,9 +94,9 @@ describe('HomeState', () => {
     const buildState = (
         installer: Installer = {} as Installer,
         appRouter: AppRouter = {} as AppRouter,
-        deviceStateReader: DeviceStateReader = {
+        deviceStateReader: SystemDeviceStateReader = {
             read: jest.fn(async () => new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, null, null)),
-        } as unknown as DeviceStateReader,
+        } as unknown as SystemDeviceStateReader,
     ): void => {
         const lifecycle = {
             onProcessingFinished: jest.fn((listener: (nbJobs: number) => void): (() => void) => {
@@ -164,7 +164,7 @@ describe('HomeState', () => {
     it('reads the charging state from the device reader at construction', async () => {
         const chargingReader = {
             read: jest.fn(async () => new DeviceState(ThermalStatus.Nominal, null, false, false, true, false, 0.9, null)),
-        } as unknown as DeviceStateReader;
+        } as unknown as SystemDeviceStateReader;
         buildState({} as Installer, {} as AppRouter, chargingReader);
         await new Promise((resolve) => setTimeout(resolve, 0));
 

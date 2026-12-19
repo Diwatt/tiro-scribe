@@ -78,7 +78,7 @@ describe('ReactNativeExecuTorchBackend', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
+        logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn(), getChannel: jest.fn(() => ({ logEvent: jest.fn(), getFile: jest.fn() })) } as unknown as AppLogger;
         backend = new ReactNativeExecuTorchBackend(logger);
     });
 

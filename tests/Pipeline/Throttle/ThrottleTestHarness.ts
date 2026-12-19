@@ -1,9 +1,22 @@
+import type { AppLogger } from '@/Core/AppLogger';
+import { BrakeDetector } from '@/Pipeline/Throttle/Cooldown/BrakeDetector';
+import { Calculator } from '@/Pipeline/Throttle/Cooldown/Calculator';
+import { Governor } from '@/Pipeline/Throttle/Cooldown/Governor';
+import { PassTally } from '@/Pipeline/Throttle/Cooldown/PassTally';
+import { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
+import { Telemetry } from '@/Pipeline/Throttle/Telemetry';
+import type { Policy } from '@/Pipeline/Throttle/Pace/Policy';
+import { Scheduler } from '@/Pipeline/Throttle/Postponement/Scheduler';
+import type { Reserver } from '@/Pipeline/Throttle/Resource/Reserver';
+import { PipelineActivity } from '@/Pipeline/Orchestration/PipelineActivity';
 import { DeviceMemory } from '@/Pipeline/DeviceState/Value/DeviceMemory';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
-import type { DeviceStateReader } from '@/Pipeline/DeviceState/DeviceStateReader';
+import { SystemDeviceStateReader } from '@/Pipeline/DeviceState/SystemDeviceStateReader';
 import type { Clock } from '@/Pipeline/Clock';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { ThermalStatusMapper } from '@/Pipeline/DeviceState/ThermalStatusMapper';
+import type { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
+import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
 
 /**
  * ThrottleTestHarness - fakes shared by the throttle suites: one manual
@@ -76,7 +89,7 @@ export class ManualClock implements Clock {
         this.expireDueSleeps();
     }
 
-    /** The sleeps the clock still holds: the duty-cycle tests read them. */
+    /** The sleeps the clock still holds: the cooldown tests read them. */
     public getPendingSleeps(): readonly PendingSleep[] {
         return [...this.sleeps];
     }
@@ -115,13 +128,14 @@ export class ManualClock implements Clock {
     }
 }
 
-export class FakeDeviceStateReader implements DeviceStateReader {
+export class FakeDeviceStateReader extends SystemDeviceStateReader {
     private state: DeviceState;
     private chargingListeners: Array<() => void> = [];
     private coolingListeners: Array<() => void> = [];
     private holdingListeners: Array<() => void> = [];
 
     public constructor(state: DeviceState) {
+        super();
         this.state = state;
     }
 
@@ -129,13 +143,13 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         this.state = state;
     }
 
-    public async read(): Promise<DeviceState> {
+    public override async read(): Promise<DeviceState> {
         return this.state;
     }
 
     /** The recorded wait: every registered listener resolves when the test
      * plugs the phone (plug()). */
-    public whenCharging(): Promise<void> {
+    public override whenCharging(): Promise<void> {
         this.resolveListeners(this.holdingListeners);
 
         return new Promise((resolve) => {
@@ -147,7 +161,7 @@ export class FakeDeviceStateReader implements DeviceStateReader {
      * strictly colder than fromStatus, else when the test drops the thermal
      * status (emitThermalDrop()) - the abort signal unsubscribes like the
      * native event disposal would. */
-    public whenCooled(fromStatus: ThermalStatus, signal?: AbortSignal): Promise<void> {
+    public override whenCooled(fromStatus: ThermalStatus, signal?: AbortSignal): Promise<void> {
         if (ThermalStatusMapper.isColderThan(this.state.thermalStatus, fromStatus)) {
             return Promise.resolve();
         }
@@ -240,3 +254,54 @@ export const memoryOf = (availableBytes: number, isUnderMemoryPressure = false):
 };
 
 export const pressuredMemory = (): DeviceMemory => memoryOf(3_000_000_000, true);
+
+/** A profile store that never persists: load answers null, save echoes. */
+export const makeSilentAdaptiveDutyCycleCalibrationRepository = (): AdaptiveDutyCycleCalibrationRepository =>
+    ({
+        getModelId: jest.fn((): string => 'test-model'),
+        getPlatform: jest.fn((): string => 'test-platform'),
+        loadCalibration: jest.fn(async (): Promise<AdaptiveDutyCycleCalibration | null> => null),
+        saveCalibration: jest.fn(async (profile: AdaptiveDutyCycleCalibration): Promise<AdaptiveDutyCycleCalibration> => profile),
+        deleteCalibration: jest.fn(async (): Promise<void> => undefined),
+    }) as unknown as AdaptiveDutyCycleCalibrationRepository;
+
+/** One throttle over real collaborators, with the silent repository by default. */
+export interface ThrottleParts {
+    stepJobThrottler: StepJobThrottler;
+}
+
+export const makeStepJobThrottlerParts = (
+    signals: SystemDeviceStateReader,
+    pacePolicy: Policy,
+    clock: Clock,
+    reserver: Reserver,
+    logger: AppLogger,
+    activity?: PipelineActivity,
+    repository: AdaptiveDutyCycleCalibrationRepository = makeSilentAdaptiveDutyCycleCalibrationRepository(),
+): ThrottleParts => {
+    const stepJobThrottler = new StepJobThrottler(
+        signals,
+        pacePolicy,
+        new Scheduler(signals, clock),
+        reserver,
+        new Calculator(),
+        new Governor(new BrakeDetector()),
+        repository,
+        new Telemetry(logger),
+        clock,
+        activity ?? new PipelineActivity(),
+        () => new PassTally(),
+    );
+
+    return { stepJobThrottler };
+};
+
+export const makeStepJobThrottler = (
+    signals: SystemDeviceStateReader,
+    pacePolicy: Policy,
+    clock: Clock,
+    reserver: Reserver,
+    logger: AppLogger,
+    activity?: PipelineActivity,
+    repository?: AdaptiveDutyCycleCalibrationRepository,
+): StepJobThrottler => makeStepJobThrottlerParts(signals, pacePolicy, clock, reserver, logger, activity, repository).stepJobThrottler;

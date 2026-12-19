@@ -8,10 +8,12 @@ import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 import { DevSetupState } from '../State/DevSetupState';
 import { SyntheticMicrophoneState } from '../State/SyntheticMicrophoneState';
+import { TuningConsoleState } from '../State/TuningConsoleState';
 import { DevResetCard } from './DevResetCard';
 import { EnrollmentTab } from './EnrollmentTab';
 import { IngestTab } from './IngestTab';
 import { SyntheticMicrophoneCard } from './SyntheticMicrophoneCard';
+import { TuningThrottleCard } from './TuningThrottleCard';
 
 interface Props {
     onResetDone: () => void;
@@ -21,11 +23,13 @@ interface Props {
 export const SetupTab = observer(function SetupTab(props: Props): React.JSX.Element {
     const devSetup = Container.get(DevSetupState);
     const syntheticMicrophone = Container.get(SyntheticMicrophoneState);
+    const tuningConsole = Container.get(TuningConsoleState);
     const state = devSetup.state$.get();
 
     useEffect(() => {
         devSetup.load().catch(() => undefined);
-    }, [devSetup]);
+        tuningConsole.load().catch(() => undefined);
+    }, [devSetup, tuningConsole]);
 
     return (
         <View style={STYLES.tab}>
@@ -61,6 +65,20 @@ export const SetupTab = observer(function SetupTab(props: Props): React.JSX.Elem
                 }}
                 onDisarm={() => {
                     syntheticMicrophone.uninstall().catch(() => undefined);
+                }}
+            />
+            <TuningThrottleCard
+                chargingSummary={tuningConsole.chargingSummary.get()}
+                batterySummary={tuningConsole.batterySummary.get()}
+                baselineSummary={tuningConsole.baselineSummary.get()}
+                logSizeSummary={tuningConsole.logSizeSummary.get()}
+                isLoading={tuningConsole.isLoading.get()}
+                error={tuningConsole.error.get()}
+                onExport={() => {
+                    tuningConsole.exportLogs().catch(() => undefined);
+                }}
+                onReset={() => {
+                    tuningConsole.resetData().catch(() => undefined);
                 }}
             />
             <IngestTab />

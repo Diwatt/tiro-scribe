@@ -18,7 +18,7 @@ import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import { createTestOrm } from '../../helpers/mikroOrm';
 
-const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn(), getChannel: jest.fn(() => ({ logEvent: jest.fn(), getFile: jest.fn() })) } as unknown as AppLogger);
 
 describe('SegmentingStep', () => {
     let orm: InstanceType<typeof MikroORM>;

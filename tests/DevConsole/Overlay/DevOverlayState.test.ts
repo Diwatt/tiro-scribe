@@ -9,7 +9,7 @@ import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import {
     ActivityPhase,
-    ActivityJob,
+    ActivityStepJob,
     ActivityWait,
     DeviceMemory,
     DeviceState,
@@ -67,7 +67,7 @@ describe('DevOverlayState', () => {
         activity.setLastDeviceState(
             new DeviceState(ThermalStatus.Nominal, 0.2, false, false, true, false, 0.87, new DeviceMemory(1_000_000_000, 8_000_000_000, false, false)),
         );
-        activity.setCurrentJob(new ActivityJob('enc-1', StepKey.Asr, 2, 1_000));
+        activity.setCurrentStepJob(new ActivityStepJob('enc-1', StepKey.Asr, 2, 1_000));
         activity.setPace(Pace.Normal);
         await pumpMicrotasks();
 

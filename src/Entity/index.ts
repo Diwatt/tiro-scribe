@@ -1,4 +1,5 @@
 import type { Options } from '@mikro-orm/core';
+import { AdaptiveDutyCycleCalibration } from './AdaptiveDutyCycleCalibration';
 import { AsrSegment } from './AsrSegment';
 import { DownloadQueue } from './DownloadQueue';
 import { Encounter } from './Encounter';
@@ -30,6 +31,7 @@ export const ENTITY_CLASSES: Options['entities'] = [
     EncounterSummary,
     EncounterAcousticQuality,
     TurnProsodyMetrics,
+    AdaptiveDutyCycleCalibration,
 ];
 
 export { CursorUnit } from './CursorUnit';
@@ -48,6 +50,7 @@ export { StepKey } from './StepKey';
 export { SummaryBlock } from './SummaryBlock';
 export { TranscriptionTiming } from './TranscriptionTiming';
 export {
+    AdaptiveDutyCycleCalibration,
     AsrSegment,
     DownloadQueue,
     Encounter,

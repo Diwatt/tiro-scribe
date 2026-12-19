@@ -1,9 +1,9 @@
 # ComputeBudget — arbre de décision et frontière d'isolation
 
-> **Note (10/12/2026)** : ce document garde l'historique de la conception et de ses
-> renommages. L'implémentation actuelle s'appelle **`Throttle`** (`src/Pipeline/Throttle/` :
-> `Throttle`, `PacePolicy`, `StepRequirements`, `JobResourcePreparer`, `ModelCache.freeExcept`).
-> Pour l'état courant, lire `docs/COOLING.md` et `docs/V1_ROADMAP.md` § 2.4.
+> **Note (10/12/2026, noms mis à jour le 19/12/2026)** : ce document garde l'historique de la conception et de ses
+> renommages. L'implémentation actuelle s'appelle **`StepJobThrottler`** (`src/Pipeline/Throttle/` :
+> `StepJobThrottler`, `Policy`, `StepRequirements`, `Reserver`, `Telemetry`, `ModelCache.freeExcept`).
+> Pour l'état courant, lire `docs/COOLING.md`, `docs/V1_ROADMAP.md` § 2.4 et `src/Pipeline/Throttle/README.md`.
 
 Statut : document de conception. Codé et testé : les sections 2 à 7 (règles de pace, signaux,
 scheduler dosé — commits `2ac0569`, `573a3b8` ; module `device-status` avec les signaux
@@ -191,11 +191,11 @@ Les seuils (disponible contre `estimatedRamBytes`) sont **[À TESTER]** :
 | Composant | Lit | Décide | Doit décider |
 |---|---|---|---|
 | Module `device-status` | thermique natif, mémoire, batterie | rien (source) | rien (source) |
-| `DeviceStateReader` | lit l'état de l'appareil une fois par unité | rien | rien |
-| `PaceRules` | l'état lu | le pace et sa raison de refus | le pace |
-| `DeviceStrainSlowdown` | l'état lu | le downgrade d'un palier sous tension (headroom, power saver) | le palier de tension |
-| `DutyCyclePause` | — | l'arithmétique de la pause duty-cycle | les facteurs et le cap |
-| ComputeBudget | tout le § 2 + § 3 | Granted / Deferred / Refused, backend, cycle de vie des modèles, pause due | tout |
+| `SystemDeviceStateReader` | lit l'état de l'appareil une fois par unité | rien | rien |
+| `Policy` | l'état lu | le pace et sa raison de refus | le pace |
+| `StrainSlowdown` | l'état lu | le downgrade d'un palier sous tension (headroom, power saver) | le palier de tension |
+| `Calculator` | — | l'arithmétique du cooldown | les facteurs et le cap |
+| `StepJobThrottler` | tout le § 2 + § 3 | Granted / Deferred / Refused, backend, cycle de vie des modèles, cooldown dû | tout |
 | PipelineWorker | la réponse du budget | rien : il exécute Granted, attend Deferred, s'arrête sur Refused — `reason` ne sert qu'au log | rien |
 | Steps (vad, fenêtrage, asr) | leur `AbortSignal`, leur `ComputeTarget`, leurs `ReservedModels` | finir l'unité en cours et rendre la main | rien du budget |
 

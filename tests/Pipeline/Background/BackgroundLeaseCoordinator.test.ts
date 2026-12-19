@@ -2,7 +2,7 @@ import { Container } from '@/Core/Container';
 import { StepKey } from '@/Entity/StepKey';
 import { BackgroundLeaseReport } from '@/Pipeline';
 import { BackgroundLeaseCoordinator } from '@/Pipeline/Background/BackgroundLeaseCoordinator';
-import { ActivityJob } from '@/Pipeline/Orchestration/Value/ActivityJob';
+import { ActivityStepJob } from '@/Pipeline/Orchestration/Value/ActivityStepJob';
 import { ActivityPhase, PipelineActivitySnapshot } from '@/Pipeline/Orchestration/Value/PipelineActivitySnapshot';
 import type { ExecutionGrant, Release } from 'background-execution';
 import { ExecutionRequestException, ReleaseCause } from 'background-execution';
@@ -84,7 +84,7 @@ describe('BackgroundLeaseCoordinator', () => {
             queueItemRepository,
             pressRecordingStarted: () => onRecordingStarted(),
             pressRecordingStopped: () => onRecordingStopped(),
-            publishJob: (next: ActivityJob | null) =>
+            publishJob: (next: ActivityStepJob | null) =>
                 activityListener(new PipelineActivitySnapshot(ActivityPhase.Processing, next, null, null, null, 0)),
         };
     };
@@ -153,8 +153,8 @@ describe('BackgroundLeaseCoordinator', () => {
         deps.pressRecordingStopped();
         await flush();
 
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0, 0)); // the first job is reserved: nothing finished yet
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512, 0)); // the first job finished
+        deps.publishJob(new ActivityStepJob('e-1', StepKey.Asr, 0, 0)); // the first job is reserved: nothing finished yet
+        deps.publishJob(new ActivityStepJob('e-1', StepKey.Asr, 512, 0)); // the first job finished
         deps.publishJob(null); // the second job finished
         await flush();
 
@@ -181,8 +181,8 @@ describe('BackgroundLeaseCoordinator', () => {
         await flush();
         (deps.queueItemRepository.countEncountersWithUnfinishedWork as jest.Mock).mockResolvedValue(0);
 
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0, 0));
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512, 0)); // the first job finished: the queue is out of work
+        deps.publishJob(new ActivityStepJob('e-1', StepKey.Asr, 0, 0));
+        deps.publishJob(new ActivityStepJob('e-1', StepKey.Asr, 512, 0)); // the first job finished: the queue is out of work
         await flush();
 
         expect(deps.grant.release).toHaveBeenCalledTimes(1);
@@ -312,8 +312,8 @@ describe('BackgroundLeaseCoordinator', () => {
         await flush();
 
         (deps.grant as { isReleased: boolean }).isReleased = true;
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 0, 0));
-        deps.publishJob(new ActivityJob('e-1', StepKey.Asr, 512, 0));
+        deps.publishJob(new ActivityStepJob('e-1', StepKey.Asr, 0, 0));
+        deps.publishJob(new ActivityStepJob('e-1', StepKey.Asr, 512, 0));
         await flush();
 
         expect(deps.grant.updateProgress).not.toHaveBeenCalled();

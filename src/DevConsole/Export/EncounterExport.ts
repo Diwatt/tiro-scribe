@@ -6,7 +6,7 @@ import type { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import type { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
 import { ErrorMessage } from '@/Exception';
-import type { CollatedTranscript } from '@/Pipeline';
+import type { CollatedTranscript, EncounterProsodyMeasurement } from '@/Pipeline';
 import {
     CollationDeltaFormatter,
     EncounterCollator,
@@ -18,7 +18,6 @@ import {
     WitnessReport,
     WitnessSignalKind,
 } from '@/Pipeline';
-import type { EncounterProsodyMeasurement } from '@/Pipeline';
 import { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
@@ -252,23 +251,23 @@ export class EncounterExport {
     /** The aggregated encounter measures as the reading computes them (never
      * persisted): absent or non-finite values read as null, never NaN. */
     private buildMeasures(measurement: EncounterProsodyMeasurement | null) {
-        const valueOf = (kind: ProsodyMeasureKind): number | null =>
+        const getMeasureValueOf = (kind: ProsodyMeasureKind): number | null =>
             EncounterExport.finiteOrNull(measurement?.getValueOf(kind) ?? null);
         const responseDelay = measurement?.responseDelay ?? null;
 
         return {
-            medianPitch: valueOf(ProsodyMeasureKind.MedianPitch),
-            pitchVariability: valueOf(ProsodyMeasureKind.PitchVariability),
-            pitchRangeSemitones: valueOf(ProsodyMeasureKind.PitchRangeSemitones),
-            intensityVariability: valueOf(ProsodyMeasureKind.IntensityVariability),
-            relativeIntensity: valueOf(ProsodyMeasureKind.RelativeIntensity),
-            articulationRate: valueOf(ProsodyMeasureKind.ArticulationRate),
-            pauseRatio: valueOf(ProsodyMeasureKind.PauseRatio),
-            medianPauseDuration: valueOf(ProsodyMeasureKind.MedianPauseDuration),
-            longPauses: valueOf(ProsodyMeasureKind.LongPauses),
-            turnLength: valueOf(ProsodyMeasureKind.TurnLength),
-            talkTime: valueOf(ProsodyMeasureKind.TalkTime),
-            responseDelay: valueOf(ProsodyMeasureKind.ResponseDelay),
+            medianPitch: getMeasureValueOf(ProsodyMeasureKind.MedianPitch),
+            pitchVariability: getMeasureValueOf(ProsodyMeasureKind.PitchVariability),
+            pitchRangeSemitones: getMeasureValueOf(ProsodyMeasureKind.PitchRangeSemitones),
+            intensityVariability: getMeasureValueOf(ProsodyMeasureKind.IntensityVariability),
+            relativeIntensity: getMeasureValueOf(ProsodyMeasureKind.RelativeIntensity),
+            articulationRate: getMeasureValueOf(ProsodyMeasureKind.ArticulationRate),
+            pauseRatio: getMeasureValueOf(ProsodyMeasureKind.PauseRatio),
+            medianPauseDuration: getMeasureValueOf(ProsodyMeasureKind.MedianPauseDuration),
+            longPauses: getMeasureValueOf(ProsodyMeasureKind.LongPauses),
+            turnLength: getMeasureValueOf(ProsodyMeasureKind.TurnLength),
+            talkTime: getMeasureValueOf(ProsodyMeasureKind.TalkTime),
+            responseDelay: getMeasureValueOf(ProsodyMeasureKind.ResponseDelay),
             responseDelayP90: responseDelay === null ? null : EncounterExport.finiteOrNull(responseDelay.p90Ms / 1000),
             responseDelayNbSamples: responseDelay?.nbSamples ?? null,
         };

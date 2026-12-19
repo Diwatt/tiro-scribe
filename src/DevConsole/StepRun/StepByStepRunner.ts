@@ -4,11 +4,11 @@ import type { Encounter } from '@/Entity/Encounter';
 import type { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { StepKey } from '@/Entity/StepKey';
-import { PipelineLifecycle, PipelineWorker, ProsodyMeasureKind, StepGraph } from '@/Pipeline';
+import { PipelineLifecycle, PipelineWorker, ProsodyMeasureKind, type StepGraph } from '@/Pipeline';
 import { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
+import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { StepRunException } from '../Exception/StepRunException';
@@ -23,9 +23,11 @@ export class StepRunResult {
     ) {}
 }
 
-interface ParkedItem {
-    item: QueueItem;
-    status: QueueItemStatus;
+class ParkedItem {
+    public constructor(
+        public readonly item: QueueItem,
+        public readonly status: QueueItemStatus,
+    ) {}
 }
 
 /**
@@ -66,7 +68,10 @@ export class StepByStepRunner {
             throw new StepRunException('A step is already running: wait for it to finish', 'STEP_RUN_IN_PROGRESS');
         }
         if (this.e2eScenarioState.isRunning()) {
-            throw new StepRunException('A scenario is running: stop it before stepping the pipeline', 'E2E_ALREADY_RUNNING');
+            throw new StepRunException(
+                'A scenario is running: stop it before stepping the pipeline',
+                'E2E_ALREADY_RUNNING',
+            );
         }
         this.isStepRunning = true;
         try {
@@ -112,7 +117,7 @@ export class StepByStepRunner {
             if (item.getUuid() === target.getUuid() || !item.isProcessable) {
                 continue;
             }
-            parked.push({ item, status: item.getStatus() });
+            parked.push(new ParkedItem(item, item.getStatus()));
             item.setStatus(QueueItemStatus.Paused);
             await this.queueItemRepository.persist(item);
         }

@@ -21,6 +21,26 @@ export class SpeakerTalkTimeline {
         public readonly patientShare: number | null,
     ) {}
 
+    /** The span's start as a percent of the encounter time base (0 on an
+     * empty base). */
+    public getLeftPercentOf(span: SpeakerTalkSpan): number {
+        if (this.totalDurationMs <= 0) {
+            return 0;
+        }
+
+        return (span.startMs / this.totalDurationMs) * 100;
+    }
+
+    /** The span's width as a percent of the encounter time base (0 on an
+     * empty base, negative on a degenerate span). */
+    public getWidthPercentOf(span: SpeakerTalkSpan): number {
+        if (this.totalDurationMs <= 0) {
+            return 0;
+        }
+
+        return ((span.endMs - span.startMs) / this.totalDurationMs) * 100;
+    }
+
     /** False only when the transcript carries no turn at all: the bar and the
      * rows hide instead of showing zeros. */
     public isEmpty(): boolean {

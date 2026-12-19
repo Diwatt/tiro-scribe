@@ -1,33 +1,33 @@
 import { FakeDeviceStateReader } from '@/DevConsole/E2e/FakeDeviceStateReader';
-import type { DeviceStateReader } from '@/Pipeline';
+import { SystemDeviceStateReader } from '@/Pipeline';
 import { DeviceState, ThermalStatus } from '@/Pipeline';
 
-class RealReaderStandIn implements DeviceStateReader {
+class RealReaderStandIn extends SystemDeviceStateReader {
     public nbChargingWaits = 0;
     public nbCoolingWaits = 0;
 
-    public async read(): Promise<DeviceState> {
+    public override async read(): Promise<DeviceState> {
         return new DeviceState(ThermalStatus.Nominal, 0.5, false, false, false, false, 0.8, null);
     }
 
-    public async whenCharging(): Promise<void> {
+    public override async whenCharging(): Promise<void> {
         this.nbChargingWaits += 1;
     }
 
-    public async whenCooled(): Promise<void> {
+    public override async whenCooled(): Promise<void> {
         this.nbCoolingWaits += 1;
     }
 }
 
 /** The bench's always-plugged virtual charger: the real reader reports charging. */
-class PluggedRealReader implements DeviceStateReader {
-    public async read(): Promise<DeviceState> {
+class PluggedRealReader extends SystemDeviceStateReader {
+    public override async read(): Promise<DeviceState> {
         return new DeviceState(ThermalStatus.Nominal, 0.5, false, false, true, false, 1, null);
     }
 
-    public async whenCharging(): Promise<void> {}
+    public override async whenCharging(): Promise<void> {}
 
-    public async whenCooled(): Promise<void> {}
+    public override async whenCooled(): Promise<void> {}
 }
 
 const isResolved = async (promise: Promise<void>): Promise<boolean> => {

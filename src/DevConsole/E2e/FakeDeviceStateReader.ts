@@ -1,4 +1,4 @@
-import type { DeviceStateReader } from '@/Pipeline';
+import { SystemDeviceStateReader } from '@/Pipeline';
 import { DeviceState, type ThermalStatus, ThermalStatusMapper } from '@/Pipeline';
 
 /** A cooling wait the simulation holds until the thermal status drops
@@ -14,7 +14,7 @@ interface PendingCoolingWait {
  * `whenCharging()` waits like the real event would, and a simulated thermal status strictly colder than a
  * pending `whenCooled()` one releases it like the native drop event would.
  */
-export class FakeDeviceStateReader implements DeviceStateReader {
+export class FakeDeviceStateReader extends SystemDeviceStateReader {
     private batteryLevelOverride: number | null = null;
     private isChargerPluggedOverride = false;
     private isChargerUnpluggedOverride = false;
@@ -22,7 +22,9 @@ export class FakeDeviceStateReader implements DeviceStateReader {
     private pendingCoolingWaits: PendingCoolingWait[] = [];
     private thermalStatusOverride: ThermalStatus | null = null;
 
-    public constructor(private readonly realReader: DeviceStateReader) {}
+    public constructor(private readonly realReader: SystemDeviceStateReader) {
+        super();
+    }
 
     /** Simulates the thermal status: a status strictly colder than a pending
      * cooling wait releases it, like the native level event would. */
@@ -60,7 +62,7 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         this.releaseCoolingWaitsBelow(null);
     }
 
-    public async read(): Promise<DeviceState> {
+    public override async read(): Promise<DeviceState> {
         const state = await this.realReader.read();
         let simulated = state;
         if (this.thermalStatusOverride !== null) {
@@ -78,7 +80,7 @@ export class FakeDeviceStateReader implements DeviceStateReader {
         return simulated;
     }
 
-    public async whenCharging(): Promise<void> {
+    public override async whenCharging(): Promise<void> {
         if (this.isChargerPluggedOverride) {
             return;
         }
@@ -94,7 +96,7 @@ export class FakeDeviceStateReader implements DeviceStateReader {
 
     /** Resolves when the simulated thermal status drops strictly colder than
      * fromStatus, delegating to the real reader outside a thermal simulation. */
-    public whenCooled(fromStatus: ThermalStatus, signal?: AbortSignal): Promise<void> {
+    public override whenCooled(fromStatus: ThermalStatus, signal?: AbortSignal): Promise<void> {
         if (this.thermalStatusOverride === null) {
             return this.realReader.whenCooled(fromStatus, signal);
         }

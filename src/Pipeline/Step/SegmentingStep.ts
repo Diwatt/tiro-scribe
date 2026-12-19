@@ -6,11 +6,14 @@ import type { Encounter } from '@/Entity/Encounter';
 import type { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { StepKey } from '@/Entity/StepKey';
 import { WhisperTranscriber } from '@/InferenceModel/Asr';
+import { Statistics } from '@/Math';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepRequirements } from '../Throttle/Value/StepRequirements';
+import { SegmentPlanTuningEvent } from '../TuningLog/Value/SegmentPlanTuningEvent';
+import { AsrStep } from './AsrStep';
 import type { Step } from './Step';
 import { PackedAsrWindow } from './Value/PackedAsrWindow';
 
@@ -103,19 +106,49 @@ export class SegmentingStep implements Step {
             nbSegments: segments.length,
             nbPhrases: phrases.length - cursor,
         });
+        this.logSegmentPlan(encounterId, phrases.length - cursor, nbExistingSegments, segments);
 
         return phrases.length;
-    }
-
-    /** Nothing is held open across jobs: the planner only reads persisted rows. */
-    public async releaseResources(): Promise<void> {
-        // no resource to release: the planner only reads persisted rows
     }
 
     /** Segments are never rewritten, only deleted: an invalidation replay
      * re-emits the whole list from the (new) phrase map. */
     public async clearOutput(encounterId: string): Promise<void> {
         await this.asrSegmentRepository.deleteByEncounter(encounterId);
+    }
+
+    private logSegmentPlan(
+        encounterUuid: string,
+        nbPhrases: number,
+        nbExistingSegments: number,
+        segments: readonly AsrSegment[],
+    ): void {
+        if (segments.length === 0) {
+            return;
+        }
+        const durationsMs = segments.map((segment) => segment.getEndMs() - segment.getStartMs());
+        const nbShortInterior = durationsMs.filter((durationMs, offset) => {
+            const segmentIndex = nbExistingSegments + offset;
+
+            return (
+                segmentIndex > 0 &&
+                segmentIndex < nbExistingSegments + segments.length - 1 &&
+                durationMs < AsrStep.SHORT_INTERIOR_THRESHOLD_MS
+            );
+        }).length;
+        this.logger
+            .getChannel(AppLogger.TUNING_CHANNEL)
+            .logEvent(
+                new SegmentPlanTuningEvent(
+                    encounterUuid,
+                    nbPhrases,
+                    segments.length,
+                    Math.min(...durationsMs),
+                    Statistics.getMedianOf(durationsMs),
+                    Math.max(...durationsMs),
+                    nbShortInterior,
+                ),
+            );
     }
 
     /** Packs consecutive runs into contiguous [first start, last end] windows:

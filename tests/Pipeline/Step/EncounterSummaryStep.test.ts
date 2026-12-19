@@ -426,7 +426,4 @@ describe(EncounterSummaryStep, () => {
         expect(repository.deleteEncounterSummary).toHaveBeenCalledWith('encounter-1');
     });
 
-    it('releases nothing between jobs', async () => {
-        await expect(makeStep(new FakeRepository(), makeResolver(true)).releaseResources()).resolves.toBeUndefined();
-    });
 });

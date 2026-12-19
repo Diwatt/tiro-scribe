@@ -169,11 +169,31 @@ jest.mock('expo-file-system', () => {
     return mod && mod.expoFileSystemMock ? mod.expoFileSystemMock : {
       documentDirectory: '/documents/',
       cacheDirectory: '/cache/',
+      Paths: { document: { uri: 'file:///documents/' } },
+      File: class {
+        public readonly name: string;
+        public readonly uri: string;
+        public exists = false;
+        public constructor(parent: { uri: string }, name: string) {
+          this.name = name;
+          this.uri = `${parent.uri}/${name}`;
+        }
+      },
     };
   } catch (e) {
     return {
       documentDirectory: '/documents/',
       cacheDirectory: '/cache/',
+      Paths: { document: { uri: 'file:///documents/' } },
+      File: class {
+        public readonly name: string;
+        public readonly uri: string;
+        public exists = false;
+        public constructor(parent: { uri: string }, name: string) {
+          this.name = name;
+          this.uri = `${parent.uri}/${name}`;
+        }
+      },
     };
   }
 });

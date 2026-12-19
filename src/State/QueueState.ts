@@ -2,7 +2,7 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import {
-    type ActivityJob,
+    type ActivityStepJob,
     ActivityPhase,
     EncounterProgress,
     PipelineActivity,
@@ -29,7 +29,7 @@ export class QueueState {
 
     private isRefreshing = false;
     private isRefreshRequested = false;
-    private runningJob: ActivityJob | null = null;
+    private runningJob: ActivityStepJob | null = null;
 
     public constructor(
         private readonly logger: AppLogger,
@@ -70,7 +70,7 @@ export class QueueState {
      * the queue. */
     private followActivity(snapshot: PipelineActivitySnapshot): void {
         const isPassAlive = snapshot.phase === ActivityPhase.Processing || snapshot.phase === ActivityPhase.Waiting;
-        const runningJob = isPassAlive ? (snapshot.currentJob ?? this.runningJob) : null;
+        const runningJob = isPassAlive ? (snapshot.currentStepJob ?? this.runningJob) : null;
         if (runningJob === this.runningJob) {
             return;
         }

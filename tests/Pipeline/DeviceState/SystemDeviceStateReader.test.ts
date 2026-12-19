@@ -92,6 +92,22 @@ describe('SystemDeviceStateReader', () => {
         expect(state.thermalStatus).toBe(ThermalStatus.Moderate);
     });
 
+    it('lands a failing thermal snapshot as unknown thermal, the rest of the state intact', async () => {
+        class RejectingFacade extends FakeDeviceStatusFacade {
+            public override async getSnapshot(): Promise<ModuleThermalStatus> {
+                throw new Error('thermal snapshot failed');
+            }
+        }
+        const reader = new SystemDeviceStateReader(recordingStatus, new RejectingFacade(ThermalStatusLevel.Nominal, null), new PendingClock());
+
+        const state = await reader.read();
+
+        expect(state.thermalStatus).toBe(ThermalStatus.Unknown);
+        expect(state.thermalHeadroom).toBeNull();
+        expect(state.isThermalHeadroomMeasured).toBe(false);
+        expect(state.batteryLevel).toBe(0.8);
+    });
+
     it('keeps the battery level as a 0-1 reading', async () => {
         getBatteryLevelAsync.mockResolvedValue(0.42);
         const reader = makeReaderWith(ThermalStatusLevel.Nominal);
