@@ -23,7 +23,7 @@ import type { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigResolver';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { ConnectionKind, type NetworkStateReader } from '@/InferenceModel/Installation/NetworkStateReader';
-import { PipelineLifecycle } from '@/Pipeline';
+import { DeviceState, type DeviceStateReader, PipelineLifecycle, ThermalStatus } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
 import { Localization } from '@/Localization';
@@ -36,6 +36,10 @@ dayjs.extend(utc);
 
 // The WifiVerifier arrives injected as a stub: the two expo ESM modules stay
 // outside these tests, which exercise only the home reads and the download authorizer.
+jest.mock('expo-battery', () => ({
+    BatteryState: { UNKNOWN: 0, UNPLUGGED: 1, CHARGING: 2, FULL: 3 },
+    addBatteryStateListener: jest.fn(),
+}));
 jest.mock(
     'expo-network',
     () => ({
@@ -87,7 +91,13 @@ describe('HomeState', () => {
             { getTotalSize: jest.fn(async () => 900 * 1024 * 1024) } as unknown as ConfigProvider,
         );
 
-    const buildState = (installer: Installer = {} as Installer, appRouter: AppRouter = {} as AppRouter): void => {
+    const buildState = (
+        installer: Installer = {} as Installer,
+        appRouter: AppRouter = {} as AppRouter,
+        deviceStateReader: DeviceStateReader = {
+            read: jest.fn(async () => new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, null, null)),
+        } as unknown as DeviceStateReader,
+    ): void => {
         const lifecycle = {
             onProcessingFinished: jest.fn((listener: (nbJobs: number) => void): (() => void) => {
                 processingListener = listener;
@@ -105,6 +115,7 @@ describe('HomeState', () => {
             lifecycle,
             { getAvailableBytes: availableBytes } as unknown as DiskSpaceReader,
             { isConnected: jest.fn(async () => true), openSettings: jest.fn(async () => {}) } as unknown as WifiVerifier,
+            deviceStateReader,
         );
     };
 
@@ -148,6 +159,16 @@ describe('HomeState', () => {
 
     afterEach(async () => {
         await orm.close(true);
+    });
+
+    it('reads the charging state from the device reader at construction', async () => {
+        const chargingReader = {
+            read: jest.fn(async () => new DeviceState(ThermalStatus.Nominal, null, false, false, true, false, 0.9, null)),
+        } as unknown as DeviceStateReader;
+        buildState({} as Installer, {} as AppRouter, chargingReader);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(homeState.isCharging.get()).toBe(true);
     });
 
     it('reads the free disk space at construction', async () => {

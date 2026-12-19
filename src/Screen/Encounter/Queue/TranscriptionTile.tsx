@@ -6,16 +6,16 @@ import { PaperInk } from '@/theme/PaperInk';
 import { ProgressRing } from './ProgressRing';
 
 interface Props {
-    runningPercent?: number;
-    runningDetail?: string;
-    onOpenQueue?: () => void;
+    runningPercent: number | null;
+    runningDetail: string | null;
+    onOpenQueue: () => void;
 }
 
 /** The running transcription, with its circular progress. */
 export function TranscriptionTile({ runningPercent, runningDetail, onOpenQueue }: Props): React.JSX.Element | null {
     const { LL } = useLocalization();
 
-    if (runningPercent === undefined) {
+    if (runningPercent === null) {
         return null;
     }
 

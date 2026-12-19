@@ -12,7 +12,7 @@ import { RecentEncounterRow } from './RecentEncounterRow';
 interface Props {
     recent: readonly EncounterPreview[];
     hasQueue: boolean;
-    onOpenEncounter?: (id: string) => void;
+    onOpenEncounter: (id: string) => void;
 }
 
 /** The recent encounters, or the first-encounter guide when the list is empty. */

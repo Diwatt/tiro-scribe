@@ -4,20 +4,20 @@ import { Panel, ProgressBar, Text } from '@/Components/Kit';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
-    label?: string;
-    progress?: number;
+    label: string | null;
+    progress: number;
 }
 
 /** The model download progress, above the record hero. */
 export function DownloadPanel({ label, progress }: Props): React.JSX.Element | null {
-    if (label === undefined) {
+    if (label === null) {
         return null;
     }
 
     return (
         <Panel>
             <Text style={STYLES.strong}>{label}</Text>
-            <ProgressBar progress={progress ?? 0} label={label} />
+            <ProgressBar progress={progress} label={label} />
         </Panel>
     );
 }

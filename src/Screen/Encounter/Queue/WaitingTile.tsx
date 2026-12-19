@@ -7,11 +7,12 @@ import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
     nbWaiting: number;
+    isCharging: boolean;
     onOpenQueue?: () => void;
 }
 
-/** The encounters waiting for a charge. */
-export function WaitingTile({ nbWaiting, onOpenQueue }: Props): React.JSX.Element | null {
+/** The encounters waiting in the queue: plugged in they are queued, else they wait for the next charge. */
+export function WaitingTile({ nbWaiting, isCharging, onOpenQueue }: Props): React.JSX.Element | null {
     const { LL } = useLocalization();
 
     if (nbWaiting === 0) {
@@ -25,7 +26,9 @@ export function WaitingTile({ nbWaiting, onOpenQueue }: Props): React.JSX.Elemen
             </View>
             <View style={STYLES.texts}>
                 <Text style={[STYLES.title, STYLES.waitingInk]}>{LL.homeScreen.waiting({ count: nbWaiting })}</Text>
-                <Text style={[STYLES.detail, STYLES.waitingInk]}>{LL.homeScreen.nextCharge()}</Text>
+                <Text style={[STYLES.detail, STYLES.waitingInk]}>
+                    {isCharging ? LL.homeScreen.queued() : LL.homeScreen.nextCharge()}
+                </Text>
             </View>
         </Pressable>
     );

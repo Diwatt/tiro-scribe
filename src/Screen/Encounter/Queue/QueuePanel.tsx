@@ -9,16 +9,17 @@ import { WaitingTile } from './WaitingTile';
 
 interface Props {
     nbWaiting: number;
-    runningPercent?: number;
-    runningDetail?: string;
-    onOpenQueue?: () => void;
+    isCharging: boolean;
+    runningPercent: number | null;
+    runningDetail: string | null;
+    onOpenQueue: () => void;
 }
 
 /** What waits for transcription: the running pass and the queued encounters. */
-export function QueuePanel({ nbWaiting, runningPercent, runningDetail, onOpenQueue }: Props): React.JSX.Element | null {
+export function QueuePanel({ nbWaiting, isCharging, runningPercent, runningDetail, onOpenQueue }: Props): React.JSX.Element | null {
     const { LL } = useLocalization();
 
-    if (runningPercent === undefined && nbWaiting === 0) {
+    if (runningPercent === null && nbWaiting === 0) {
         return null;
     }
 
@@ -38,8 +39,8 @@ export function QueuePanel({ nbWaiting, runningPercent, runningDetail, onOpenQue
                     runningDetail={runningDetail}
                     onOpenQueue={onOpenQueue}
                 />
-                <WaitingTile nbWaiting={nbWaiting} onOpenQueue={onOpenQueue} />
-                {runningPercent === undefined || nbWaiting === 0 ? <View style={STYLES.spacer} /> : null}
+                <WaitingTile nbWaiting={nbWaiting} isCharging={isCharging} onOpenQueue={onOpenQueue} />
+                {runningPercent === null || nbWaiting === 0 ? <View style={STYLES.spacer} /> : null}
             </View>
         </View>
     );

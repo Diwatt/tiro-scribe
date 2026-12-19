@@ -1,5 +1,6 @@
 import type { Observable } from '@legendapp/state';
 import { observable } from '@legendapp/state';
+import * as Battery from 'expo-battery';
 import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
@@ -7,7 +8,7 @@ import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Excepti
 import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import { ModelDownloadProgress } from '@/InferenceModel/Installation/ModelDownloadProgress';
-import { PipelineLifecycle } from '@/Pipeline';
+import { type DeviceStateReader, PipelineLifecycle, SystemDeviceStateReader } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { type EncounterPreview, EncounterScreenDisplay } from '@/Screen/Display';
 import { DiskSpaceReader } from '@/Service/DiskSpaceReader';
@@ -40,6 +41,8 @@ export class HomeState {
     /** The most recent encounters as the home lists them, refreshed on every
      * pipeline processing-finished event. */
     public readonly recentEncounters: Observable<EncounterPreview[]> = observable([]);
+    /** Whether the device is plugged in; seeds the waiting tile's honest label. */
+    public readonly isCharging: Observable<boolean> = observable(false);
 
     private wifiRetryUnsubscribe: (() => void) | null = null;
 
@@ -53,13 +56,17 @@ export class HomeState {
         private readonly pipelineLifecycle: PipelineLifecycle,
         private readonly diskSpace: DiskSpaceReader,
         private readonly wifiVerifier: WifiVerifier,
+        private readonly deviceStateReader: DeviceStateReader,
     ) {
         this.pipelineLifecycle.onProcessingFinished(() => {
+            void this.refreshCharging();
             this.refreshAvailableDiskBytes();
             void this.refreshRecentEncounters();
         });
         this.refreshAvailableDiskBytes();
         void this.refreshRecentEncounters();
+        void this.refreshCharging();
+        this.watchCharging();
     }
 
     /**
@@ -222,6 +229,28 @@ export class HomeState {
 
     /** Retries the download the moment the policy allows it again: wifi
      * turned back on, or the consent covers the connection. */
+    private async refreshCharging(): Promise<void> {
+        try {
+            const state = await this.deviceStateReader.read();
+            this.isCharging.set(state.isCharging);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.warn('[HomeState] charging state unreadable, keeping the last reading', { message });
+        }
+    }
+
+    private watchCharging(): void {
+        try {
+            Battery.addBatteryStateListener(({ batteryState }) => {
+                this.isCharging.set(
+                    batteryState === Battery.BatteryState.CHARGING || batteryState === Battery.BatteryState.FULL,
+                );
+            });
+        } catch {
+            // listener unavailable (Expo Go): the pull refresh on pipeline events keeps the label honest enough
+        }
+    }
+
     private startWifiMonitoring(): void {
         if (this.wifiRetryUnsubscribe !== null) {
             return;
@@ -265,5 +294,6 @@ Container.register(
             Container.get(PipelineLifecycle),
             Container.get(DiskSpaceReader),
             Container.get(WifiVerifier),
+            Container.get(SystemDeviceStateReader),
         ),
 );

@@ -34,28 +34,40 @@ export const Home = observer((): React.JSX.Element => {
         homeState.ensureSetupComplete();
     }, [homeState]);
 
+    const runningPercent = queueSnapshot.running?.progress.getPercent() ?? null;
+    let runningDetail: string | null = null;
+    if (queueSnapshot.running !== null) {
+        runningDetail = queueDisplay.getRunningDetailOf(queueSnapshot.running);
+    }
+    const nbWaitingEncounters = queueSnapshot.waiting.length;
+    const isCharging = homeState.isCharging.get();
+    const recentEncounters = homeState.recentEncounters.get();
+    let freeSpace: string | null = null;
+    if (availableDiskBytes !== null) {
+        freeSpace = Container.get(EncounterScreenDisplay).getFreeSpaceOf(availableDiskBytes);
+    }
+    const isSetupNeeded = setupBannerVisible && !isDownloading;
+    let downloadLabel: string | null = null;
+    if (isDownloading && currentCapability) {
+        downloadLabel = LL.download.downloading({ capability: currentCapability });
+    }
+    const downloadProgress = currentCapabilityProgress / 100;
+
     return (
         <View style={{ flex: 1 }}>
             <EncountersHomeScreen
                 dateLabel={dateLabel}
-                recent={homeState.recentEncounters.get()}
-                runningPercent={queueSnapshot.running?.progress.getPercent()}
-                runningDetail={
-                    queueSnapshot.running === null ? undefined : queueDisplay.getRunningDetailOf(queueSnapshot.running)
-                }
-                nbWaitingEncounters={queueSnapshot.waiting.length}
-                freeSpace={
-                    availableDiskBytes === null
-                        ? undefined
-                        : Container.get(EncounterScreenDisplay).getFreeSpaceOf(availableDiskBytes)
-                }
+                recent={recentEncounters}
+                runningPercent={runningPercent}
+                runningDetail={runningDetail}
+                nbWaitingEncounters={nbWaitingEncounters}
+                isCharging={isCharging}
+                freeSpace={freeSpace}
                 onOpenQueue={() => homeState.openQueue()}
                 onOpenEncounter={(id) => Container.get(AppRouter).push(`/main/encounter/${id}`)}
-                isSetupNeeded={setupBannerVisible && !isDownloading}
-                downloadLabel={
-                    isDownloading && currentCapability ? LL.download.downloading({ capability: currentCapability }) : undefined
-                }
-                downloadProgress={currentCapabilityProgress / 100}
+                isSetupNeeded={isSetupNeeded}
+                downloadLabel={downloadLabel}
+                downloadProgress={downloadProgress}
                 isRecordDisabled={isDownloading}
                 onRecord={() => homeState.navigateToRecording(true)}
                 onSetup={() => homeState.presentSetupModal()}
