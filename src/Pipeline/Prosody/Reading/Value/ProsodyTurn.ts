@@ -16,8 +16,18 @@ export class ProsodyTurn {
         return Math.max(0, this.turn.endTime - this.turn.startTime);
     }
 
+    /** Weight of the intensity level: voiced frames when pitch measured them, else the turn duration. */
+    public getIntensityWeight(): number {
+        return this.isIntensityOnly() ? this.getDurationMs() : this.getVoicedFrameWeight();
+    }
+
     public getVoicedFrameWeight(): number {
         return this.row.getNbFrames() * this.row.getVoicedRatio();
+    }
+
+    /** True for a therapist row that carries an RMS level but no pitch frame. */
+    public isIntensityOnly(): boolean {
+        return !this.isMeasured() && this.row.getAverageIntensityDbfs() !== 0;
     }
 
     public isMeasured(): boolean {

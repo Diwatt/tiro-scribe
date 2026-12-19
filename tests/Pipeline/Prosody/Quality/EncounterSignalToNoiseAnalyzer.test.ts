@@ -9,6 +9,8 @@
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Encounter } from '@/Entity/Encounter';
 import {
+    AudioFrameGrid,
+    EncounterChunkLevels,
     EncounterSignalToNoiseAnalyzer,
     SignalLevelMeasurer,
     VoiceActivityTrace,
@@ -122,5 +124,33 @@ describe('EncounterSignalToNoiseAnalyzer', () => {
         expect(read).not.toHaveBeenCalled();
         expect(withoutIntervals).toBeNull();
         expect(withoutDuration).toBeNull();
+    });
+
+    it('measures the RMS levels of one chunk on the 25 ms / 10 ms grid anchored at its start', () => {
+        const samples = samplesOf(1_000, () => NOISE_AMPLITUDE);
+        const frameGrid = AudioFrameGrid.fromDurations(
+            EncounterSignalToNoiseAnalyzer.FRAME_MS,
+            EncounterSignalToNoiseAnalyzer.HOP_MS,
+        );
+
+        const chunk = analyzer().measureChunk(samples, 20_000);
+
+        expect(chunk.chunkStartMs).toBe(20_000);
+        expect(chunk.levelsDbfs).toHaveLength(frameGrid.getFrameCountIn(samples.length));
+        expect(chunk.levelsDbfs[0]).toBeCloseTo(20 * Math.log10(NOISE_AMPLITUDE), 5);
+    });
+
+    it('reads the reading from precomputed chunk levels exactly like a streamed chunk', () => {
+        const samples = samplesOf(6_000, (ms) => (ms >= 1_000 && ms <= 2_000 ? SPEECH_AMPLITUDE : NOISE_AMPLITUDE));
+        const trace = traceOf([1_000, 2_000]);
+        const chunk = analyzer().measureChunk(samples, 0);
+        const noSamples = new EncounterChunkLevels(0, []);
+
+        const reading = analyzer().readFromChunkLevels(trace, [chunk]);
+
+        expect(reading?.speechLevelDbfs).toBeCloseTo(20 * Math.log10(SPEECH_AMPLITUDE), 1);
+        expect(reading?.noiseFloorDbfs).toBeCloseTo(20 * Math.log10(NOISE_AMPLITUDE), 1);
+        expect(analyzer().readFromChunkLevels(traceOf(), [chunk])).toBeNull();
+        expect(analyzer().readFromChunkLevels(trace, [noSamples])).toBeNull();
     });
 });

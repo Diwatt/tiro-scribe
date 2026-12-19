@@ -207,13 +207,14 @@ export class EncounterExport {
         acousticQuality: EncounterAcousticQuality | null,
         measurement: EncounterProsodyMeasurement | null,
     ) {
-        const firstRow = rows[0] ?? null;
+        const modelRow = rows.find((row) => row.getModelName() !== '' || row.getModelVersion() !== '') ?? null;
+        const dspRow = rows.find((row) => row.getDspVersion() !== '') ?? null;
 
         return {
             nbMeasuredTurns: rows.length,
-            modelName: firstRow?.getModelName() ?? null,
-            modelVersion: firstRow?.getModelVersion() ?? null,
-            dspVersion: firstRow?.getDspVersion() ?? null,
+            modelName: modelRow?.getModelName() ?? null,
+            modelVersion: modelRow?.getModelVersion() ?? null,
+            dspVersion: dspRow?.getDspVersion() ?? null,
             quality: {
                 signalToNoiseDb: acousticQuality?.getSignalToNoiseDb() ?? null,
                 speechLevelDbfs: acousticQuality?.getSpeechLevelDbfs() ?? null,

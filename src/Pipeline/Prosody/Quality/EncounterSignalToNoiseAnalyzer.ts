@@ -5,6 +5,7 @@ import type { RecordingSampleReader } from '../../Recording/RecordingSampleReade
 import { SignalLevelMeasurer } from '../SpeechTurn/SignalLevelMeasurer';
 import { AudioChunkLayout } from '../Value/AudioChunkLayout';
 import { AudioFrameGrid } from '../Value/AudioFrameGrid';
+import { EncounterChunkLevels } from './Value/EncounterChunkLevels';
 import { EncounterSignalMeasurement } from './Value/EncounterSignalMeasurement';
 import { EncounterSignalToNoiseReading } from './Value/EncounterSignalToNoiseReading';
 import type { VoiceActivityTrace } from './Value/VoiceActivityTrace';
@@ -43,9 +44,60 @@ export class EncounterSignalToNoiseAnalyzer {
         if (durationMs <= 0 || trace.intervals.length === 0) {
             return null;
         }
-        const measurement = await this.measureEncounter(encounter, trace, reader);
+        const chunkLayout = AudioChunkLayout.fromDurations(
+            durationMs,
+            EncounterSignalToNoiseAnalyzer.CHUNK_MS,
+        );
+        const chunkLevels: EncounterChunkLevels[] = [];
+        for (let index = 0; index < chunkLayout.getNbChunks(); index++) {
+            const samples = await reader.read(
+                chunkLayout.getChunkStartSampleOf(index),
+                chunkLayout.getChunkEndSampleOf(index),
+            );
+            chunkLevels.push(this.measureChunk(samples, chunkLayout.getChunkStartMsOf(index)));
+        }
 
-        return this.calculateSignalToNoise(measurement);
+        return this.readFromChunkLevels(trace, chunkLevels);
+    }
+
+    public measureChunk(samples: Float32Array, chunkStartMs: number): EncounterChunkLevels {
+        const frameGrid = AudioFrameGrid.fromDurations(
+            EncounterSignalToNoiseAnalyzer.FRAME_MS,
+            EncounterSignalToNoiseAnalyzer.HOP_MS,
+        );
+
+        return new EncounterChunkLevels(chunkStartMs, this.signalLevelMeasurer.getLevelsDbfs(samples, frameGrid));
+    }
+
+    public readFromChunkLevels(
+        trace: VoiceActivityTrace,
+        chunkLevels: readonly EncounterChunkLevels[],
+    ): EncounterSignalToNoiseReading | null {
+        if (trace.intervals.length === 0) {
+            return null;
+        }
+        const frameGrid = AudioFrameGrid.fromDurations(
+            EncounterSignalToNoiseAnalyzer.FRAME_MS,
+            EncounterSignalToNoiseAnalyzer.HOP_MS,
+        );
+        const speechLevelsDbfs: number[] = [];
+        const noiseLevelsDbfs: number[] = [];
+        for (const chunk of chunkLevels) {
+            for (let index = 0; index < chunk.levelsDbfs.length; index++) {
+                const centerMs = chunk.chunkStartMs + frameGrid.getFrameCenterMsOf(index);
+                const level = chunk.levelsDbfs[index] as number;
+                const role = this.classifyFrame(centerMs, trace);
+                if (role === EncounterFrameRole.Speech) {
+                    speechLevelsDbfs.push(level);
+                    continue;
+                }
+                if (role === EncounterFrameRole.Silence && level > EncounterSignalToNoiseAnalyzer.DIGITAL_SILENCE_DBFS) {
+                    noiseLevelsDbfs.push(level);
+                }
+            }
+        }
+
+        return this.calculateSignalToNoise(new EncounterSignalMeasurement(speechLevelsDbfs, noiseLevelsDbfs));
     }
 
     private calculateSignalToNoise(measurement: EncounterSignalMeasurement): EncounterSignalToNoiseReading | null {
@@ -100,58 +152,6 @@ export class EncounterSignalToNoiseAnalyzer {
         }
 
         return candidate;
-    }
-
-    private measureChunkLevels(
-        samples: Float32Array,
-        chunkStartMs: number,
-        trace: VoiceActivityTrace,
-    ): EncounterSignalMeasurement {
-        const frameGrid = AudioFrameGrid.fromDurations(
-            EncounterSignalToNoiseAnalyzer.FRAME_MS,
-            EncounterSignalToNoiseAnalyzer.HOP_MS,
-        );
-        const levelsDbfs = this.signalLevelMeasurer.getLevelsDbfs(samples, frameGrid);
-        const speechLevelsDbfs: number[] = [];
-        const noiseLevelsDbfs: number[] = [];
-        for (let index = 0; index < levelsDbfs.length; index++) {
-            const centerMs = chunkStartMs + frameGrid.getFrameCenterMsOf(index);
-            const level = levelsDbfs[index] as number;
-            const role = this.classifyFrame(centerMs, trace);
-            if (role === EncounterFrameRole.Speech) {
-                speechLevelsDbfs.push(level);
-                continue;
-            }
-            if (role === EncounterFrameRole.Silence && level > EncounterSignalToNoiseAnalyzer.DIGITAL_SILENCE_DBFS) {
-                noiseLevelsDbfs.push(level);
-            }
-        }
-
-        return new EncounterSignalMeasurement(speechLevelsDbfs, noiseLevelsDbfs);
-    }
-
-    private async measureEncounter(
-        encounter: Encounter,
-        trace: VoiceActivityTrace,
-        reader: RecordingSampleReader,
-    ): Promise<EncounterSignalMeasurement> {
-        const chunkLayout = AudioChunkLayout.fromDurations(
-            encounter.getTotalDuration(),
-            EncounterSignalToNoiseAnalyzer.CHUNK_MS,
-        );
-        const speechLevelsDbfs: number[] = [];
-        const noiseLevelsDbfs: number[] = [];
-        for (let index = 0; index < chunkLayout.getNbChunks(); index++) {
-            const samples = await reader.read(
-                chunkLayout.getChunkStartSampleOf(index),
-                chunkLayout.getChunkEndSampleOf(index),
-            );
-            const chunkMeasurement = this.measureChunkLevels(samples, chunkLayout.getChunkStartMsOf(index), trace);
-            speechLevelsDbfs.push(...chunkMeasurement.speechLevelsDbfs);
-            noiseLevelsDbfs.push(...chunkMeasurement.noiseLevelsDbfs);
-        }
-
-        return new EncounterSignalMeasurement(speechLevelsDbfs, noiseLevelsDbfs);
     }
 }
 
