@@ -1,9 +1,9 @@
 import { Container } from '@/Core/Container';
 import type { DeviceState } from '../DeviceState/Value/DeviceState';
-import type { Pace } from '../Throttle/Value/Pace';
-import type { ActivityJob } from './Value/ActivityJob';
+import type { Pace } from '../Throttle/Pace/Value/Pace';
+import type { ActivityStepJob } from './Value/ActivityStepJob';
 import type { ActivityWait } from './Value/ActivityWait';
-import type { FinishedJob } from './Value/FinishedJob';
+import type { FinishedStepJob } from './Value/FinishedStepJob';
 import { ActivityPhase, PipelineActivitySnapshot } from './Value/PipelineActivitySnapshot';
 
 /**
@@ -33,11 +33,11 @@ export class PipelineActivity {
         };
     }
 
-    public setCurrentJob(job: ActivityJob | null): void {
-        this.publish(this.snapshot.clone().setCurrentJob(job));
+    public setCurrentStepJob(job: ActivityStepJob | null): void {
+        this.publish(this.snapshot.clone().setCurrentStepJob(job));
     }
 
-    public setLastJob(lastJob: FinishedJob | null): void {
+    public setLastJob(lastJob: FinishedStepJob | null): void {
         this.publish(this.snapshot.clone().setLastJob(lastJob));
     }
 

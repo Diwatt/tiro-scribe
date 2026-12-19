@@ -26,9 +26,8 @@ import {
     AsrDecodeJournal,
     AsrInputNormalizer,
     AsrStep,
-    Throttle,
-    PacePolicy,
-    DutyCyclePauseCalculator,
+    StepJobThrottler,
+    Policy,
     PipelineActivity,
     PipelineActivitySnapshot,
     PipelineWorker,
@@ -36,13 +35,13 @@ import {
     RecordingReaderCache,
     StepGraph,
     StepQueue,
-    DeviceStrainMonitor,
-    JobResourcePreparer,
+    StrainSlowdown,
+    Reserver,
+    Scheduler,
     VadStep,
     SegmentingStep,
-    PaceSettings,
+    Settings,
     AudioDestroyer,
-    CoolingDelayEstimator,
 } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { Step } from '@/Pipeline/Step';
@@ -57,7 +56,7 @@ import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import type { Clock } from '@/Pipeline/Clock';
 import { createTestOrm } from '../../helpers/mikroOrm';
-import { ManualClock, FakeDeviceStateReader, nominalState } from '../Throttle/ThrottleTestHarness';
+import { ManualClock, FakeDeviceStateReader, nominalState, makeSilentAdaptiveDutyCycleCalibrationRepository, makeStepJobThrottlerParts, type ThrottleParts } from '../Throttle/ThrottleTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 
 jest.mock('secure-recorder', () => ({
@@ -68,7 +67,7 @@ jest.mock('secure-recorder', () => ({
 
 const mockReader = { current: null as StepTestReader | null };
 
-const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn(), getChannel: jest.fn(() => ({ logEvent: jest.fn(), getFile: jest.fn() })) } as unknown as AppLogger);
 
 /** Never touches the native shred: the activity phases are what these tests
  * observe, the shredding decision itself lives in AudioDestroyer. */
@@ -100,7 +99,7 @@ const snapshotAtPhase = async (activity: PipelineActivity, phase: ActivityPhase)
 
 const engineRef = { current: new StepTestEngine(ALL_WINDOW_TEXTS) };
 
-/** Loads the scripted engines the steps reserve from the throttle. */
+/** Loads the scripted engines the steps reserve from the stepJobThrottler. */
 class TestModelLoader implements ModelLoader {
     public async load(capability: string): Promise<unknown> {
         if (capability === Vad.CAPABILITY) {
@@ -157,13 +156,12 @@ describe('PipelineActivity', () => {
         extraSteps: readonly Step[] = [],
         loader: ModelLoader = new TestModelLoader(),
         clock: Clock = new ManualClock(),
-        throttle: Throttle = new Throttle(
+        throttleParts: ThrottleParts = makeStepJobThrottlerParts(
             new FakeDeviceStateReader(nominalState()),
-            new PacePolicy(new PaceSettings(false), new DutyCyclePauseCalculator(), new DeviceStrainMonitor()),
+            new Policy(new Settings(false), new StrainSlowdown()),
             clock,
-            new JobResourcePreparer(new ModelCache(loader), async () => false, clock),
+            new Reserver(new ModelCache(loader), async () => false),
             makeLogger(),
-            new CoolingDelayEstimator(),
             activity,
         ),
     ): PipelineWorker =>
@@ -171,7 +169,7 @@ describe('PipelineActivity', () => {
             new StepGraph([...buildRealSteps(), ...extraSteps]),
             queueItemRepository,
             encounterRepository,
-            throttle,
+            throttleParts.stepJobThrottler,
             clock,
             makeLogger(),
             new AudioDestroyerSpy(queueItemRepository, encounterRepository),
@@ -230,8 +228,8 @@ describe('PipelineActivity', () => {
         expect(heldSnapshot.wait?.reason).toBe('model-unavailable');
         expect(heldSnapshot.wait?.resumeWhen).toBeNull();
         expect(heldSnapshot.wait?.startedAtMs).toBe(clock.now());
-        expect(heldSnapshot.wait?.totalMs).toBe(JobResourcePreparer.MEMORY_RETRY_DELAY_MS);
-        expect(heldSnapshot.currentJob).toBeNull();
+        expect(heldSnapshot.wait?.totalMs).toBe(Scheduler.RESOURCE_RETRY_DELAY_MS);
+        expect(heldSnapshot.currentStepJob).toBeNull();
         expect(heldSnapshot.nbProcessables).toBeGreaterThan(0);
         expect(heldSnapshot.lastDeviceState).not.toBeNull();
 
@@ -242,7 +240,7 @@ describe('PipelineActivity', () => {
         const finalSnapshot = activity.getSnapshot();
         expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
         expect(finalSnapshot.wait).toBeNull();
-        expect(finalSnapshot.currentJob).toBeNull();
+        expect(finalSnapshot.currentStepJob).toBeNull();
         expect(finalSnapshot.pace).not.toBeNull();
         expect(finalSnapshot.lastDeviceState).not.toBeNull();
         expect(finalSnapshot.nbProcessables).toBe(0);
@@ -260,7 +258,7 @@ describe('PipelineActivity', () => {
         expect(activity.getSnapshot().phase).toBe(ActivityPhase.Paused);
         expect(await worker.processPending()).toBe(0);
         expect(activity.getSnapshot().phase).toBe(ActivityPhase.Paused);
-        expect(activity.getSnapshot().currentJob).toBeNull();
+        expect(activity.getSnapshot().currentStepJob).toBeNull();
 
         worker.resume();
         expect(await worker.processPending()).toBe(3);
@@ -272,7 +270,7 @@ describe('PipelineActivity', () => {
         const activity = new PipelineActivity();
         const jobsSeen: Array<{ step: StepKey; offset: number } | null> = [];
         activity.subscribe(() => {
-            const job = activity.getSnapshot().currentJob;
+            const job = activity.getSnapshot().currentStepJob;
             const previous = jobsSeen[jobsSeen.length - 1];
             if (job?.step !== previous?.step || job?.offset !== previous?.offset || (job == null) !== (previous == null)) {
                 jobsSeen.push(job == null ? null : { step: job.step, offset: job.offset });
@@ -299,20 +297,31 @@ describe('PipelineActivity', () => {
 
         const finalSnapshot = activity.getSnapshot();
         expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
-        expect(finalSnapshot.currentJob).toBeNull();
+        expect(finalSnapshot.currentStepJob).toBeNull();
         expect(throwing.nbRunCalls).toBe(3); // one attempt per retry budget, then the item stops being processable
     });
 
     it('a preparer error clears the current job and rejects the pass with the activity waiting', async () => {
         const activity = new PipelineActivity();
         const throwingThrottle = {
-            async askToRun(): Promise<never> {
+            async askPermission(): Promise<never> {
                 throw new Error('encoder load failed');
             },
-            async reportFinishedJob(): Promise<void> {},
-            async releaseModels(): Promise<void> {},
-        } as unknown as Throttle;
-        const worker = buildWorker(activity, [], new TestModelLoader(), new ManualClock(), throwingThrottle);
+            async reportFinished(): Promise<void> {},
+            async endPass(): Promise<void> {},
+        } as unknown as StepJobThrottler;
+        const throwingParts: ThrottleParts = {
+            ...makeStepJobThrottlerParts(
+                new FakeDeviceStateReader(nominalState()),
+                new Policy(new Settings(false), new StrainSlowdown()),
+                new ManualClock(),
+                new Reserver(new ModelCache(new TestModelLoader()), async () => false),
+                makeLogger(),
+                activity,
+            ),
+            stepJobThrottler: throwingThrottle,
+        };
+        const worker = buildWorker(activity, [], new TestModelLoader(), new ManualClock(), throwingParts);
 
         await expect(worker.processPending()).rejects.toThrow('encoder load failed');
 
@@ -320,6 +329,6 @@ describe('PipelineActivity', () => {
         // waiting, the retry publishes the wait detail right after
         const finalSnapshot = activity.getSnapshot();
         expect(finalSnapshot.phase).toBe(ActivityPhase.Waiting);
-        expect(finalSnapshot.currentJob).toBeNull();
+        expect(finalSnapshot.currentStepJob).toBeNull();
     });
 });

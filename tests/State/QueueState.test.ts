@@ -5,7 +5,7 @@ import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { StepKey } from '@/Entity/StepKey';
 import {
-    ActivityJob,
+    ActivityStepJob,
     ActivityPhase,
     ActivityWait,
     DeviceState,
@@ -67,7 +67,7 @@ describe('QueueState', () => {
 
     const reserve = (encounterId: string, step: StepKey): void => {
         activity.setPhase(ActivityPhase.Processing);
-        activity.setCurrentJob(new ActivityJob(encounterId, step, 0, 0));
+        activity.setCurrentStepJob(new ActivityStepJob(encounterId, step, 0, 0));
     };
 
     beforeEach(() => {
@@ -114,7 +114,7 @@ describe('QueueState', () => {
         reserve(ENCOUNTER_A, StepKey.Vad);
         await tick();
 
-        activity.setCurrentJob(null);
+        activity.setCurrentStepJob(null);
         await tick();
 
         expect(state.snapshot$.get().running?.encounter.getUuid()).toBe(ENCOUNTER_A);
@@ -125,7 +125,7 @@ describe('QueueState', () => {
         reserve(ENCOUNTER_A, StepKey.Vad);
         await tick();
 
-        activity.setCurrentJob(null);
+        activity.setCurrentStepJob(null);
         activity.setPhase(ActivityPhase.Waiting);
         await tick();
 
@@ -137,7 +137,7 @@ describe('QueueState', () => {
         reserve(ENCOUNTER_A, StepKey.Vad);
         await tick();
 
-        activity.setCurrentJob(null);
+        activity.setCurrentStepJob(null);
         activity.setPhase(ActivityPhase.Idle);
         await tick();
 

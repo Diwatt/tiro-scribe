@@ -16,7 +16,7 @@ In call order.
 | `StepInvalidator` | Rewinds a changed step, its descendants and the upstream steps that produced nothing, in one flush; owns the startup invalidation and never auto-invalidates a legacy stamp. |
 | `PipelineLifecycle` | Reacts to the signals (recording start/stop, fresh model, foreground return, due retry, background grant): pauses or resumes the processing. `start()` and `enqueueEncounter()` are fire-and-forget. |
 | `ProcessingLoop` | The single processing guarantee: at most one loop runs, a request issued while it processes is honoured on exit, and `waitUntilIdle()` awaits the processed queue. A failure and a success are only signals to the lifecycle. |
-| `PipelineWorker` | Processes the processable jobs of the graph, one job per throttle call: runs a granted job with an `AbortSignal`, honors a wait interruptibly, stops on a refusal, checkpoints the returned cursor. |
+| `PipelineWorker` | Processes the processable step jobs of the graph, one step job per throttle call: runs a granted step job with an `AbortSignal`, honors a wait interruptibly, stops on a refusal, checkpoints the returned cursor. |
 | `FailedStepRetrier` | The delayed retry of a failed pass: one timer per failure, walked through a backoff (2 → 5 → 15 min, capped at 30). `stop()` is one-way per lifecycle run. |
 | `PipelineActivity` | The read-only publication of what the pipeline is doing: writers publish a fresh copy, observers read `getSnapshot()` or subscribe. A phase other than Waiting is never published with a wait attached. |
 
@@ -26,7 +26,7 @@ Data with their own small rules, no I/O, no orchestration.
 
 | Stage | Classes |
 |---|---|
-| Job | `ReservedJob` (the job reserved on the queue and ready for the throttle call), `ActivityJob` (the job running at the moment), `FinishedJob` (the last job run to its end) |
+| Step job | `ReservedStepJob` (the step job reserved on the queue and ready for the throttle call), `ActivityStepJob` (the step job running at the moment), `FinishedStepJob` (the last step job run to its end) |
 | Wait | `ActivityWait` (the throttle's reason, the resume condition, the planned duration) |
 | Publication | `PipelineActivitySnapshot` (+ `ActivityPhase`: idle, processing, waiting, paused) |
 | Encounter view | `EncounterProcessingStatus` (+ `…Kind`, derived from the queue items), `EncounterProgress` (how far the background processing went) |

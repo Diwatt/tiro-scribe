@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { Clock } from '../Clock';
 import { SystemClock } from '../SystemClock';
-import { WaitReason } from '../Throttle/Value/JobAdmission';
+import { WaitReason } from '../Throttle/Postponement/Value/WaitReason';
 import { PipelineActivity } from './PipelineActivity';
 import { ActivityWait } from './Value/ActivityWait';
 
@@ -43,7 +43,7 @@ export class FailedStepRetrier {
         this.generation += 1;
         const generation = this.generation;
         const delayMs = this.getBackoffMs();
-        this.activity.setWait(this.buildWait(delayMs));
+        this.activity.setWait(ActivityWait.forDelay(WaitReason.ProcessingFailed, null, delayMs, this.clock));
         void this.awaitRetry(generation, delayMs);
     }
 
@@ -77,9 +77,6 @@ export class FailedStepRetrier {
         };
     }
 
-    private buildWait(delayMs: number): ActivityWait {
-        return new ActivityWait(WaitReason.ProcessingFailed, null, this.clock.now(), delayMs);
-    }
 
     private async awaitRetry(generation: number, delayMs: number): Promise<void> {
         await this.clock.sleep(delayMs);

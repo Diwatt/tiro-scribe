@@ -2,7 +2,7 @@ import { DevSettings } from 'react-native';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
-import { ModelCache, PipelineActivity, PipelineLifecycle, PipelineWorker, Throttle } from '@/Pipeline';
+import { ModelCache, PipelineActivity, PipelineLifecycle, PipelineWorker, StepJobThrottler } from '@/Pipeline';
 import { AppStartup } from '@/State/Start/AppStartup';
 import { VaultLifecycle } from '@/State/Start/VaultLifecycle';
 import { DevResetException } from '../Exception/DevResetException';
@@ -52,7 +52,7 @@ export class DevDatabaseResetter {
      * worker's wiring, the model cache, the published activity and the boot
      * state all restart fresh on the gate. */
     private renewSingletons(): void {
-        Container.renew(Throttle);
+        Container.renew(StepJobThrottler);
         Container.renew(PipelineWorker);
         Container.renew(StepByStepRunner);
         Container.renew(StepRunState);

@@ -5,6 +5,7 @@ import type { Therapist } from '@/Entity/Therapist';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import type { StepRequirements } from '../Throttle/Value/StepRequirements';
+import type { StepJobTiming } from './Value/StepJobTiming';
 
 /**
  * Step - the contract one pipeline step implements (docs/plan-pipeline-
@@ -72,9 +73,14 @@ export interface Step {
         models: ReservedModels,
         signal: AbortSignal,
     ): Promise<number>;
+    /** The timing of the last job this step ran, when it measures one (the
+     * ASR step's segment): the worker forwards it to the throttle's
+     * finished-job report. Absent on steps that measure nothing. */
+    getLastJobTiming?(): StepJobTiming | null;
     /** Closes what the step holds open across jobs (asr: the recording
-     * reader): the worker releases it when the pass stops or finishes. */
-    releaseResources(): Promise<void>;
+     * reader): the worker releases it when the pass stops or finishes.
+     * Absent on steps that hold nothing open. */
+    releaseResources?(): Promise<void>;
     /** Deletes the step's persisted output for the encounter, before an
      * invalidation replay (model-version change) re-runs it from cursor zero. */
     clearOutput(encounterId: string): Promise<void>;

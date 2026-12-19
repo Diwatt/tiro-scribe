@@ -2,6 +2,7 @@ import { observable } from '@legendapp/state';
 import { Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { Statistics } from '@/Math';
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
 import { Pitch, type PitchEstimate } from '@/InferenceModel/Pitch';
 import type { PitchConfig } from '@/InferenceModel/Pitch/PitchConfig';
@@ -120,7 +121,7 @@ export class VadPitchSmokeState {
     ): Promise<void> {
         const estimates = await this.estimateTonePitch(pitch, config, toneHz);
         const voicedHz = estimates.filter((estimate) => estimate.hz > 0).map((estimate) => estimate.hz);
-        const medianHz = VadPitchSmokeState.getMedian(voicedHz);
+        const medianHz = Statistics.getMedianOf(voicedHz);
         const relativeError = Math.abs(medianHz - toneHz) / toneHz;
         const summary = `target ${toneHz} Hz, measured ${medianHz.toFixed(2)} Hz over ${estimates.length} frames`;
         const isPassed = voicedHz.length > 0 && relativeError <= VadPitchSmokeState.TONE_TOLERANCE;
@@ -247,15 +248,6 @@ export class VadPitchSmokeState {
         return segments;
     }
 
-    private static getMedian(values: readonly number[]): number {
-        if (values.length === 0) {
-            return 0;
-        }
-        const sorted = [...values].sort((left, right) => left - right);
-        const middle = Math.floor(sorted.length / 2);
-
-        return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
-    }
 }
 
 Container.register(

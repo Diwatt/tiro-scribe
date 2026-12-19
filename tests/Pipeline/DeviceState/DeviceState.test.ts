@@ -15,6 +15,34 @@ const stateOf = (): DeviceState =>
     );
 
 describe(DeviceState, () => {
+    it('answers the available RAM in megabytes, rounded', () => {
+        const state = new DeviceState(
+            ThermalStatus.Nominal,
+            null,
+            false,
+            false,
+            true,
+            false,
+            null,
+            new DeviceMemory(3_400_000_000, 8_000_000_000, false, false),
+        );
+
+        expect(state.getAvailableRamMb()).toBe(3400);
+    });
+
+    it('answers null RAM where the platform could not answer', () => {
+        const state = new DeviceState(ThermalStatus.Nominal, null, false, false, true, false, null, null);
+
+        expect(state.getAvailableRamMb()).toBeNull();
+    });
+    it('an unknown thermal status is neither cold, nor light-or-worse, nor severe', () => {
+        const unknown = DeviceState.unknown();
+
+        expect(unknown.isCold()).toBe(false);
+        expect(unknown.isThermalLightOrWorse()).toBe(false);
+        expect(unknown.isThermalSevereOrWorse()).toBe(false);
+    });
+
     it('withThermalStatus moves the thermal status only', () => {
         const simulated = stateOf().withThermalStatus(ThermalStatus.Severe);
 

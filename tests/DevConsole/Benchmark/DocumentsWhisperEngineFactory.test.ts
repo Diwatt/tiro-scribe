@@ -18,7 +18,7 @@ import { DocumentsWhisperEngineFactory } from '@/DevConsole/Benchmark/DocumentsW
 
 describe('DocumentsWhisperEngineFactory', () => {
     const factory = new DocumentsWhisperEngineFactory(
-        { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
+        { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn(), getChannel: jest.fn(() => ({ logEvent: jest.fn(), getFile: jest.fn() })) } as unknown as AppLogger,
     );
     const documentsPath = Paths.document.uri.replace('file://', '');
     const encoderPath = `${documentsPath}${DocumentsWhisperEngineFactory.DEFAULT_ENCODER_FILE}`;

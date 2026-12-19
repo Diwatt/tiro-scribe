@@ -1,68 +1,79 @@
-/**
- * AppLogger – central react-native-logs singleton with env-aware defaults.
- */
-
-import { consoleTransport, logger as reactNativeLogger } from 'react-native-logs';
+import type { LoggerInstance } from 'react-native-logs';
 import { AppConfig } from '@/Core/AppConfig';
 import { Container } from '@/Core/Container';
+import { TiroScribeException } from '@/Exception';
+import { LogChannel } from './LogChannel';
 
+/**
+ * AppLogger – central react-native-logs singleton with env-aware defaults.
+ * A registry of named channels, each with its own transport: the default
+ * app channel (human lines, severity by environment) always exists and is
+ * what getChannel() answers without a name, the tuning channel (one JSON
+ * line per event in the journal file, always on) is reached by name.
+ */
 export class AppLogger {
-    private readonly logger: ReturnType<typeof reactNativeLogger.createLogger>;
+    public static readonly DEFAULT_CHANNEL = 'app';
+    public static readonly TUNING_CHANNEL = 'tuning';
+    public static readonly TUNING_FILE_NAME = 'tuning-log.jsonl';
+
+    private readonly channels: ReadonlyMap<string, LogChannel>;
 
     public constructor(config: AppConfig) {
-        this.logger = reactNativeLogger.createLogger({
-            severity: config.isDev ? 'debug' : 'error',
-            transport: consoleTransport,
-            transportOptions: {
-                colors: {
-                    info: 'blueBright',
-                    warn: 'yellowBright',
-                    error: 'redBright',
-                    debug: 'whiteBright',
-                } as const,
-            },
-            dateFormat: 'time',
-            printLevel: true,
-            printDate: true,
-        });
+        this.channels = new Map<string, LogChannel>([
+            [AppLogger.DEFAULT_CHANNEL, LogChannel.createConsole(config.isDev ? 'debug' : 'error')],
+            [AppLogger.TUNING_CHANNEL, LogChannel.createTuning(AppLogger.TUNING_FILE_NAME)],
+        ]);
     }
 
-    // Proxy all logging methods
+    /** The named channel - the default app channel when no name is given,
+     * tuning for the journal: an unknown name is a programming error,
+     * channels are declared here, never invented by callers.
+     * @throws {TiroScribeException} When no channel carries this name. */
+    public getChannel(name: string = AppLogger.DEFAULT_CHANNEL): LogChannel {
+        const channel = this.channels.get(name);
+        if (channel === undefined) {
+            throw new TiroScribeException(`Unknown log channel: ${name}`, 'UNKNOWN_LOG_CHANNEL');
+        }
+
+        return channel;
+    }
+
+    // The AppLogger methods are the default app channel's: asking for no
+    // channel answers the same destination.
     public debug(message: string, ...args: unknown[]): void {
-        this.logger.debug(message, ...args);
+        this.getChannel().debug(message, ...args);
     }
 
     public info(message: string, ...args: unknown[]): void {
-        this.logger.info(message, ...args);
+        this.getChannel().info(message, ...args);
     }
 
     public warn(message: string, ...args: unknown[]): void {
-        this.logger.warn(message, ...args);
+        this.getChannel().warn(message, ...args);
     }
 
     public error(message: string, ...args: unknown[]): void {
-        this.logger.error(message, ...args);
+        this.getChannel().error(message, ...args);
     }
 
-    // Proxy other LoggerInstance methods
-    public extend(extension: string): ReturnType<typeof reactNativeLogger.createLogger> {
-        return this.logger.extend(extension);
+    public extend(extension: string): LoggerInstance<string> {
+        return this.getChannel().extend(extension);
     }
 
     public getExtensions(): string[] {
-        return this.logger.getExtensions();
+        return this.getChannel().getExtensions();
     }
 
     public setSeverity(level: string): string {
-        return this.logger.setSeverity(level);
+        return this.getChannel().setSeverity(level);
     }
 
     public getSeverity(): string {
-        return this.logger.getSeverity();
+        return this.getChannel().getSeverity();
     }
 
     public patchConsole(): void {
-        this.logger.patchConsole();
+        this.getChannel().patchConsole();
     }
 }
 

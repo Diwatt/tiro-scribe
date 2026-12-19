@@ -21,6 +21,7 @@ import { StepRequirements } from '../Throttle/Value/StepRequirements';
 import { AsrSegmentDecodeReport } from '../Value/AsrSegmentDecodeReport';
 import { AsrInputNormalizer } from './AsrInputNormalizer';
 import type { Step } from './Step';
+import { StepJobTiming } from './Value/StepJobTiming';
 
 /**
  * AsrStep - the per-segment ASR pass: ONE segment per job (the throttle consults
@@ -44,6 +45,10 @@ export class AsrStep implements Step {
     /** A truncated tail shorter than this is not worth a second decode; the
      * retry also needs a strictly positive loop break so the slice advances. */
     public static readonly MIN_RETRY_AUDIO_MS = 1_000;
+    /** An interior segment shorter than this wastes a near-fixed encoder call
+     * on a few seconds of audio: it warns (packing stays untouched until the
+     * tuning export measures its real frequency). */
+    public static readonly SHORT_INTERIOR_THRESHOLD_MS = 8_000;
 
     public readonly key = StepKey.Asr;
     public readonly dependsOn: readonly StepKey[] = [StepKey.Segmenting];
@@ -57,6 +62,8 @@ export class AsrStep implements Step {
         estimatedRamBytes: AsrStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,
     });
+
+    private lastJobTiming: StepJobTiming | null = null;
 
     public constructor(
         private readonly heldReader: RecordingReaderCache,
@@ -77,6 +84,10 @@ export class AsrStep implements Step {
 
     public async getPersistedCursorOf(_encounter: Encounter): Promise<number> {
         return 0;
+    }
+
+    public getLastJobTiming(): StepJobTiming | null {
+        return this.lastJobTiming;
     }
 
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
@@ -216,14 +227,52 @@ export class AsrStep implements Step {
 
         const transcribeMs = Date.now() - startedAt;
         const audioDurationMs = segment.getEndMs() - segment.getStartMs();
+        const rtf = audioDurationMs > 0 ? Math.round((transcribeMs / audioDurationMs) * 1000) / 1000 : null;
         this.logger.debug('[AsrStep] segment transcribed', {
             encounterUuid: encounter.getUuid(),
             segmentIndex: segment.getSegmentIndex(),
             nbTurns: mergedTurns.length,
             transcribeMs,
             audioDurationMs,
-            rtf: audioDurationMs > 0 ? Math.round((transcribeMs / audioDurationMs) * 1000) / 1000 : null,
+            rtf,
         });
+        this.lastJobTiming = await this.buildJobTiming(encounter.getUuid(), segment, audioDurationMs, transcribeMs, rtf);
+    }
+
+    /** The segment's place in its plan: interior segments are neither the
+     * first nor the last; a short interior one warns with its neighbouring
+     * silences so the packing tuning can be measured before it is touched. */
+    private async buildJobTiming(
+        encounterUuid: string,
+        segment: AsrSegment,
+        audioDurationMs: number,
+        transcribeMs: number,
+        rtf: number | null,
+    ): Promise<StepJobTiming> {
+        const segmentIndex = segment.getSegmentIndex();
+        const totalSegments = await this.asrSegmentRepository.countForEncounter(encounterUuid);
+        const isInterior = segmentIndex > 0 && segmentIndex < totalSegments - 1;
+        const isShortInterior = isInterior && audioDurationMs < AsrStep.SHORT_INTERIOR_THRESHOLD_MS;
+        let gapBeforeMs: number | null = null;
+        let gapAfterMs: number | null = null;
+        if (isShortInterior) {
+            const previousSegment = await this.asrSegmentRepository.findAtIndex(encounterUuid, segmentIndex - 1);
+            const nextSegment = await this.asrSegmentRepository.findAtIndex(encounterUuid, segmentIndex + 1);
+            gapBeforeMs = previousSegment != null ? segment.getStartMs() - previousSegment.getEndMs() : null;
+            gapAfterMs = nextSegment != null ? nextSegment.getStartMs() - segment.getEndMs() : null;
+            this.logger.warn('[AsrStep] short interior segment', {
+                encounterUuid,
+                segmentIndex,
+                totalSegments,
+                audioDurationMs,
+                gapBeforeMs,
+                gapAfterMs,
+                transcribeMs,
+                rtf,
+            });
+        }
+
+        return new StepJobTiming(encounterUuid, segmentIndex, totalSegments, isInterior, isShortInterior, audioDurationMs, transcribeMs, rtf);
     }
 
     /** The one bounded retry of a truncated segment: restart at the cut timestamp,

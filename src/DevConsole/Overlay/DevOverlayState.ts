@@ -133,12 +133,12 @@ export class DevOverlayState {
 
     private async refresh(): Promise<void> {
         const activitySnapshot = this.activity.getSnapshot();
-        const currentJob = activitySnapshot.currentJob;
+        const currentStepJob = activitySnapshot.currentStepJob;
         const queue = await this.getQueueCounts();
         const nbAsrSegments =
-            currentJob == null || currentJob.step !== StepKey.Asr
+            currentStepJob == null || currentStepJob.step !== StepKey.Asr
                 ? null
-                : await this.countAsrSegments(currentJob.encounterId);
+                : await this.countAsrSegments(currentStepJob.encounterId);
 
         const snapshot = new DevOverlaySnapshot(
             activitySnapshot,

@@ -6,9 +6,11 @@
  */
 
 import { PipelineBootstrapper } from '@/Pipeline/Orchestration/PipelineBootstrapper';
+import { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
+import { makeSilentAdaptiveDutyCycleCalibrationRepository } from '../Throttle/ThrottleTestHarness';
 import type { AppLogger } from '@/Core/AppLogger';
 
-const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn(), getChannel: jest.fn(() => ({ logEvent: jest.fn(), getFile: jest.fn() })) } as unknown as AppLogger);
 
 const makeBootstrapper = (): {
     bootstrapper: PipelineBootstrapper;
@@ -21,6 +23,7 @@ const makeBootstrapper = (): {
         invalidator: jest.fn(),
         destroy: jest.fn(),
     };
+    const restoreCalibration = jest.fn();
     const logger = makeLogger();
 
     return {
@@ -31,6 +34,8 @@ const makeBootstrapper = (): {
             { destroy: calls.destroy } as never,
             logger,
             { read: jest.fn(async () => ({ memory: { totalBytes: 16_000_000_000, isLowRamDevice: false } })) } as never,
+            { restoreCalibration } as unknown as StepJobThrottler,
+            makeSilentAdaptiveDutyCycleCalibrationRepository(),
         ),
         calls,
         logger,
@@ -62,9 +67,8 @@ describe('PipelineBootstrapper', () => {
             expect.objectContaining({
                 totalMemoryMb: 16000,
                 isLowRamDevice: false,
-                profile: 'default',
+                hasLoadedCalibration: false,
                 threads: 'default',
-                acceleratorEnabled: false,
             }),
         );
         expect(logger.debug).not.toHaveBeenCalledWith('[PipelineBootstrapper] boot completed', expect.anything());

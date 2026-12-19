@@ -28,7 +28,7 @@ export class DevOverlaySnapshot {
      * stream position, the attribution pass - every step names itself, the
      * fallback names the raw step rather than a lying neighbour. */
     public getJobLabel(nowMs: number): string | null {
-        const job = this.activity.currentJob;
+        const job = this.activity.currentStepJob;
         if (job == null || this.activity.phase === ActivityPhase.Idle) {
             return null;
         }

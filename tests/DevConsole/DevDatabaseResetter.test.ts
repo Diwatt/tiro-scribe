@@ -16,7 +16,7 @@ import { DevDatabaseResetter } from '@/DevConsole/Reset/DevDatabaseResetter';
 import { DevResetFilePurger } from '@/DevConsole/Reset/DevResetFilePurger';
 import type { E2eScenarioState } from '@/DevConsole/State/E2eScenarioState';
 import type { SyntheticMicrophoneState } from '@/DevConsole/State/SyntheticMicrophoneState';
-import { ModelCache, PipelineActivity, PipelineLifecycle, PipelineWorker, Throttle } from '@/Pipeline';
+import { ModelCache, PipelineActivity, PipelineLifecycle, PipelineWorker, StepJobThrottler } from '@/Pipeline';
 import { StepByStepRunner } from '@/DevConsole/StepRun/StepByStepRunner';
 import { StepRunState } from '@/DevConsole/State/StepRunState';
 import { AppStartup } from '@/State/Start/AppStartup';
@@ -73,7 +73,7 @@ describe('DevDatabaseResetter', () => {
         expect(resetOrder).toBeLessThan(vaultOrder);
         expect(vaultOrder).toBeLessThan(purgeOrder);
         expect(purgeOrder).toBeLessThan(renewOrder);
-        expect(renewSpy).toHaveBeenCalledWith(Throttle);
+        expect(renewSpy).toHaveBeenCalledWith(StepJobThrottler);
         expect(renewSpy).toHaveBeenCalledWith(PipelineWorker);
         expect(renewSpy).toHaveBeenCalledWith(StepByStepRunner);
         expect(renewSpy).toHaveBeenCalledWith(StepRunState);

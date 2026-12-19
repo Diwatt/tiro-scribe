@@ -1,11 +1,16 @@
 import { File } from 'expo-file-system';
-import { type DType, loadModel, tensor } from 'react-native-executorch';
-import type { AppLogger } from '@/Core/AppLogger';
+import { type DType, loadModel, type Model, type Tensor, tensor } from 'react-native-executorch';
+import { AppLogger } from '@/Core/AppLogger';
 import { ExecuTorchException, ModelUnavailableException } from '@/Exception';
-import { ExecuTorchProgram } from './ExecuTorchProgram';
+import { ModelLoadedTuningEvent } from '@/Pipeline/TuningLog/Value/ModelLoadedTuningEvent';
+import { ExecuTorchProgram, type ExecuTorchProgramAsyncExecutor, type ExecuTorchProgramDisposer, type ExecuTorchProgramExecutor } from './ExecuTorchProgram';
 import type { ExecuTorchDType, ExecuTorchProgramSchemas } from './ExecuTorchProgramSchema';
 import { ExecuTorchProgramSchema } from './ExecuTorchProgramSchema';
 import type { ExecuTorchBackend, ExecuTorchTensor } from './ExecuTorchRuntime';
+
+/** The binding's Model plus the threadCount our native patch adds to the
+ * payload (absent upstream, probed at runtime). */
+type NativeModel = Model & { readonly threadCount?: unknown };
 
 /**
  * Real backend over the react-native-executorch native module. The native
@@ -24,27 +29,10 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
             throw new ModelUnavailableException(`The program file is missing: ${path}`);
         }
 
-        const native = loadModel(path) as unknown as {
-            schema?: unknown;
-            backends?: unknown;
-            execute?: unknown;
-            executeAsync?: unknown;
-            dispose?: unknown;
-            threadCount?: unknown;
-        };
-
-        if (typeof native.execute !== 'function' || typeof native.dispose !== 'function') {
-            throw new ExecuTorchException(`ExecuTorch program at '${path}' does not expose execute/dispose native methods`);
-        }
-
-        const { execute, dispose } = native as {
-            execute: ExecuTorchProgram['execute'];
-            dispose: ExecuTorchProgram['dispose'];
-        };
-        const executeAsync =
-            typeof native.executeAsync === 'function'
-                ? (native as { executeAsync: ExecuTorchProgram['executeAsync'] }).executeAsync
-                : undefined;
+        const native: NativeModel = loadModel(path);
+        const execute = ReactNativeExecuTorchBackend.requireExecuteFunction(native, path);
+        const dispose = ReactNativeExecuTorchBackend.requireDisposeFunction(native, path);
+        const executeAsync = ReactNativeExecuTorchBackend.getExecuteAsyncFunction(native);
         const schemas = this.parseSchema(native.schema, path);
         const backends = this.parseBackends(native.backends, path);
         this.logProgramBackends(path, backends);
@@ -88,11 +76,55 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
                 deduped.add(backend);
             }
         }
+        const dedupedBackends = [...deduped].sort();
         this.logger.info('[ReactNativeExecuTorchBackend] program loaded', {
             programPath: path,
-            backends: [...deduped].sort(),
+            backends: dedupedBackends,
             backendsByMethod,
         });
+        this.logger.getChannel(AppLogger.TUNING_CHANNEL).logEvent(new ModelLoadedTuningEvent(path, dedupedBackends));
+    }
+
+    /** The native execute entry point, probed before the program is handed out. */
+    private static requireExecuteFunction(native: NativeModel, path: string): ExecuTorchProgramExecutor {
+        if (typeof native.execute !== 'function') {
+            throw new ExecuTorchException(`ExecuTorch program at '${path}' does not expose the execute native method`);
+        }
+
+        return (methodName, inputs, outputTensors) =>
+            native.execute(methodName, ReactNativeExecuTorchBackend.getNativeTensorsOf(inputs), ReactNativeExecuTorchBackend.getNativeTensorsOf(outputTensors));
+    }
+
+    /** The native dispose entry point, probed before the program is handed out. */
+    private static requireDisposeFunction(native: NativeModel, path: string): ExecuTorchProgramDisposer {
+        if (typeof native.dispose !== 'function') {
+            throw new ExecuTorchException(`ExecuTorch program at '${path}' does not expose the dispose native method`);
+        }
+
+        return native.dispose;
+    }
+
+    /** The async entry point when the native payload exposes it (our patch),
+     * undefined on an older payload. */
+    private static getExecuteAsyncFunction(native: NativeModel): ExecuTorchProgramAsyncExecutor | undefined {
+        if (typeof native.executeAsync !== 'function') {
+            return undefined;
+        }
+
+        return async (methodName, inputs, outputTensors) => {
+            await native.executeAsync(
+                methodName,
+                ReactNativeExecuTorchBackend.getNativeTensorsOf(inputs),
+                ReactNativeExecuTorchBackend.getNativeTensorsOf(outputTensors),
+            );
+        };
+    }
+
+    /** Our tensor interface over the binding's Tensor: every tensor instance
+     * here was built by createTensor from the binding, so the conversion is
+     * an identity the type system cannot see. */
+    private static getNativeTensorsOf(inputs: readonly ExecuTorchTensor[]): Tensor[] {
+        return inputs as unknown as Tensor[];
     }
 
     private parseBackends(raw: unknown, path: string): ReadonlyMap<string, readonly string[]> {
