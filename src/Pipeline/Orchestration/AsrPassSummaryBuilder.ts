@@ -3,17 +3,19 @@ import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCal
 import { Statistics } from '@/Math';
 import type { ThermalStatus } from '../DeviceState/Value/ThermalStatus';
 import type { StepJobTiming } from '../Step/Value/StepJobTiming';
+import type { PassReport } from '../Throttle/Value/PassReport';
 import { PassSummaryTuningEvent } from '../TuningLog/Value/PassSummaryTuningEvent';
 import { AsrPassTotal } from './Value/AsrPassTotal';
 
 /**
  * AsrPassSummaryBuilder - remembers each transcribed segment's timing per
  * encounter during a worker pass (long-segment RTFs and short-interior
- * warnings counted apart) and builds the pass_summary tuning event from
- * them at encounter completion, exactly once.
+ * warnings counted apart) and builds the pass_summary tuning events at pass
+ * end, once the throttle folded the profile.
  */
 export class AsrPassSummaryBuilder {
     private readonly passTotalByEncounter = new Map<string, AsrPassTotal>();
+    private readonly completedEncounterUuids: string[] = [];
 
     /** Records one segment timing; timings without audio/transcribe durations
      * (every non-ASR step) are ignored. */
@@ -42,9 +44,38 @@ export class AsrPassSummaryBuilder {
         );
     }
 
+    /** The encounter finished every queued step: its summary waits for the
+     * pass end so the calibration snapshot carries the folded profile. */
+    public markEncounterCompleted(encounterUuid: string): void {
+        this.completedEncounterUuids.push(encounterUuid);
+    }
+
+    /** Builds one pass_summary per encounter completed in this pass from the
+     * folded pass report; encounters that transcribed nothing yield none. */
+    public buildCompletedPassSummaries(report: PassReport): PassSummaryTuningEvent[] {
+        const completedEncounterUuids = this.completedEncounterUuids.splice(0);
+        if (completedEncounterUuids.length === 0) {
+            return [];
+        }
+        const summaries: PassSummaryTuningEvent[] = [];
+        for (const encounterUuid of completedEncounterUuids) {
+            const passSummary = this.buildPassSummary(
+                encounterUuid,
+                report.nbStepJobsByThermalStatus,
+                report.lastCooldownFactor,
+                report.calibration,
+            );
+            if (passSummary !== null) {
+                summaries.push(passSummary);
+            }
+        }
+
+        return summaries;
+    }
+
     /** Takes the recorded pass total of an encounter out (null when nothing
      * was transcribed for it this pass). */
-    public takePassTotal(encounterUuid: string): AsrPassTotal | null {
+    private takePassTotal(encounterUuid: string): AsrPassTotal | null {
         const passTotal = this.passTotalByEncounter.get(encounterUuid);
         this.passTotalByEncounter.delete(encounterUuid);
         if (passTotal === undefined) {
@@ -56,7 +87,7 @@ export class AsrPassSummaryBuilder {
 
     /** Builds the pass_summary event from the taken passTotal, or null when the
      * encounter transcribed nothing this pass. */
-    public buildPassSummary(
+    private buildPassSummary(
         encounterUuid: string,
         nbStepJobsByThermalStatus: Readonly<Record<ThermalStatus, number>>,
         finalPauseRatio: number,

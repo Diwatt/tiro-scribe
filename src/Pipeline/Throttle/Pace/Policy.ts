@@ -25,7 +25,7 @@ export class Policy {
     // TO CALIBRATE: battery thresholds (level 0-1 via expo-battery) - the
     // device proof pass measures the processing per segment per pace to tune them.
     // Above the low level no battery tier caps the pace: the adaptive cooldown
-    // governor's learned ratio (battery bucket) is the only battery signal.
+    // ratio adjuster's learned ratio (battery bucket) is the only battery signal.
     public static readonly BATTERY_RESERVED_FOR_RECORDING_LEVEL = 0.5;
     public static readonly BATTERY_LOW_LEVEL = 0.2;
     public static readonly BATTERY_CRITICAL_LEVEL = 0.1;

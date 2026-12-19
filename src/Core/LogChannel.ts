@@ -1,11 +1,11 @@
 import { File, Paths } from 'expo-file-system';
 import {
     consoleTransport,
-    fileAsyncTransport,
     type LoggerInstance,
     logger as reactNativeLogger,
 } from 'react-native-logs';
 import { TiroScribeException } from '@/Exception';
+import { SafeJsonlFileTransport } from './SafeJsonlFileTransport';
 
 /**
  * LogChannel - one named destination of the app logger: a logger instance
@@ -17,6 +17,7 @@ export class LogChannel {
     private constructor(
         private readonly logger: LoggerInstance<string>,
         private readonly logFile: File | null,
+        private readonly fileTransport: SafeJsonlFileTransport | null,
     ) {}
 
     /** The human console channel: colored lines with time and level,
@@ -38,27 +39,23 @@ export class LogChannel {
             printDate: true,
         });
 
-        return new LogChannel(logger, null);
+        return new LogChannel(logger, null, null);
     }
 
     /** The file channel: raw JSON lines appended to the named document file
-     * by the file transport's own queue, always on. */
+     * by the safe transport's own queue, always on. */
     public static createTuning(fileName: string): LogChannel {
         const logFile = new File(Paths.document, fileName);
+        const fileTransport = new SafeJsonlFileTransport(logFile);
         const logger: LoggerInstance<string> = reactNativeLogger.createLogger({
             severity: 'debug',
-            transport: fileAsyncTransport,
-            transportOptions: {
-                FS: { File, Paths },
-                fileName: logFile.name,
-                filePath: Paths.document.uri,
-            },
+            transport: fileTransport.write,
             formatFunc: (_level, _extension, msgs) => msgs[0],
             printLevel: false,
             printDate: false,
         });
 
-        return new LogChannel(logger, logFile);
+        return new LogChannel(logger, logFile, fileTransport);
     }
 
     public debug(message: string, ...args: unknown[]): void {
@@ -81,6 +78,13 @@ export class LogChannel {
      * channel's file. */
     public logEvent(event: object): void {
         this.logger.info(JSON.stringify({ ts: new Date().toISOString(), ...event }));
+    }
+
+    /** Resolves once the channel's file carries every line logged so far. */
+    public async flush(): Promise<void> {
+        if (this.fileTransport !== null) {
+            await this.fileTransport.flush();
+        }
     }
 
     /** The file this channel writes to.

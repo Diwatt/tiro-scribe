@@ -1,4 +1,4 @@
-/** RatioChangeReason - why the AIMD governor moved the cooldown ratio: a brake
+/** RatioChangeReason - why the AIMD ratio adjuster moved the cooldown ratio: a brake
  * (fast increase) or a promotion (slow decrease after stable jobs). */
 export enum RatioChangeReason {
     ThermalRise = 'thermal_rise',

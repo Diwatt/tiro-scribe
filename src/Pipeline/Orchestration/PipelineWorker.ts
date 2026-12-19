@@ -7,14 +7,15 @@ import type { Clock } from '../Clock';
 import { AudioDestroyer } from '../Recording/AudioDestroyer';
 import { SystemClock } from '../SystemClock';
 import { StepJobThrottler } from '../Throttle/StepJobThrottler';
+import type { PassReport } from '../Throttle/Value/PassReport';
 import { AsrPassSummaryBuilder } from './AsrPassSummaryBuilder';
 import { EncounterFinalizer } from './EncounterFinalizer';
-import { StepJobReserver } from './StepJobReserver';
-import { StepJobRunner } from './StepJobRunner';
 import { PipelineActivity } from './PipelineActivity';
 import { StepGraph } from './StepGraph';
-import { StepJobRunResult } from './Value/StepJobRunResult';
+import { StepJobReserver } from './StepJobReserver';
+import { StepJobRunner } from './StepJobRunner';
 import { ActivityPhase } from './Value/PipelineActivitySnapshot';
+import { StepJobRunResult } from './Value/StepJobRunResult';
 
 /**
  * PipelineWorker - the pass lifecycle over the step graph, one job per
@@ -50,7 +51,6 @@ export class PipelineWorker {
             encounterRepository,
             audioDestroyer,
             logger,
-            stepJobThrottler,
             this.passSummaryBuilder,
         );
         this.jobReserver = new StepJobReserver(
@@ -136,12 +136,19 @@ export class PipelineWorker {
         return nbJobs;
     }
 
-    /** The pass closes: the activity phase settles, the steps release what
-     * they held open across jobs, and the throttle returns its models. */
+    /** The pass closes: phase settles, the throttle folds the profile, then the
+     * completed encounters journal their summary with that folded calibration. */
     private async endPass(hasFailed: boolean): Promise<void> {
         this.activity.setPhase(this.getPhaseAfterPass(hasFailed));
         await this.releaseStepResources();
-        await this.stepJobThrottler.endPass();
+        const passReport = await this.stepJobThrottler.endPass();
+        this.logPassSummaries(passReport);
+    }
+
+    private logPassSummaries(passReport: PassReport): void {
+        for (const passSummary of this.passSummaryBuilder.buildCompletedPassSummaries(passReport)) {
+            this.logger.getChannel(AppLogger.TUNING_CHANNEL).logEvent(passSummary);
+        }
     }
 
     /** The worker is the only phase writer: a failed pass ends on Waiting

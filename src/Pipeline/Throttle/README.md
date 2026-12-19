@@ -33,15 +33,15 @@ Stateless, registered in the Container, in call order.
 | `Postponement/Scheduler` | Turns a wait into its single `Postponement`: the charger on the battery event, the cooling wait racing the thermal event against the learned probe, the session end and power saver on the re-check delay, the cooldown and resource retries on their delays. |
 | `Resource/Reserver` | Loads what an admitted job needs within the known memory reading, reserves the capabilities right after the load and picks the compute target; a shortage answers `Shortage`, a failing probe releases the reservation. |
 | `Cooldown/Calculator` | The cooldown arithmetic of a finished job: pace and reading give a factor and a capped duration, an unknown reading owes the full factor of the pace. |
-| `Cooldown/BrakeDetector` | Reads one finished job's signals (cooling wait, thermal rise, measured headroom, power saver, RTF drift) and answers the brake reason; it tracks the last thermal plateau in the pass tally. |
-| `Cooldown/Governor` | The AIMD ratio rule: brake fast (+0.10, hold-off armed), promote slowly (−0.05 after six stable jobs, never inside a hold-off); it holds no memory. |
-| `Telemetry` | The throttle's logs and tuning journal: asked job, cooling probe, regime change, finished job, stale-session unload and error-path notices. |
+| `Cooldown/BrakeDetector` | Reads one finished job's signals (cooling wait, thermal rise, measured headroom, power saver, RTF drift) and answers the brake reason; it tracks the last thermal plateau in the pass accumulator. |
+| `Cooldown/RatioAdjuster` | The AIMD ratio rule: brake fast (+0.10, hold-off armed), promote slowly (−0.05 after six stable jobs, never inside a hold-off); it holds no memory. RTF drift is evaluated only on a new long ASR segment and needs three fresh long segments after a drift brake. |
+| `Telemetry` | The throttle's logs and tuning journal: asked job, cooling probe, thermal pace change, finished job, stale-session unload and error-path notices. |
 
 ## Working object
 
 | File | Holds |
 |---|---|
-| `Cooldown/PassTally` | One pass's mutable counters: jobs per power source, stable streak, hold-off, last thermal plateau, long-segment RTF window, thermal spread. The throttle creates a fresh one per pass through `Container.factory(PassTally)`. |
+| `Cooldown/PassAccumulator` | One pass's mutable counters: jobs per power source, stable streak, hold-off, last thermal plateau, long-segment RTF window (since the last drift brake too), thermal spread. The throttle creates a fresh one per pass through `Container.factory(PassAccumulator)`. |
 
 ## Values
 
@@ -50,7 +50,7 @@ Immutable data with their own small rules, no I/O, no orchestration.
 | Group | Classes |
 |---|---|
 | Request (`Value/`) | `Permission` (`Grant \| Postponement \| Refusal`), `JobSlot` (`JobSlotPhase`), `PassReport`, `Verdict`, `StepRequirements`, `ComputeTarget` (`ExecutionBackend`), `RefusedReason` |
-| Pace (`Pace/Value/`) | `Pace`, `PaceDecision` (`GrantedPace \| WaitingPace \| RefusedPace`), `Ruling`, `StrainLatch`, `GrantedRegime`, `Settings` |
+| Pace (`Pace/Value/`) | `Pace`, `PaceDecision` (`GrantedPace \| WaitingPace \| RefusedPace`), `Ruling`, `StrainLatch`, `GrantedThermalPace`, `Settings` |
 | Postponement (`Postponement/Value/`) | `Postponement`, `WaitReason`, `ResumeCondition`, `WaitTrigger`, `CoolingRecheck` |
 | Resource (`Resource/Value/`) | `ReservationAttempt` (`Reservation \| Shortage`) |
 | Cooldown (`Cooldown/Value/`) | `Cooldown`, `Debt`, `LearnedCalibration`, `LearnedRatio`, `RtfBaseline`, `Observation`, `Adjustment`, `RatioChange`, `RatioChangeReason` |
@@ -60,10 +60,10 @@ Immutable data with their own small rules, no I/O, no orchestration.
 `StepJobThrottler` holds the only memory of the folder: the job slot (at most
 one job in flight), the cooldown debt (a monotonic deadline that only its
 remaining part makes pay), the cooling recheck, the strain latch, the last
-granted regime, the last cooldown, the learned calibration and the pass tally.
-Its public methods are `askPermission`, `reportFinished`, `endPass`,
-`unloadCapabilitiesForStaleSession`, `restoreCalibration`, `resetLearning`,
-`getCalibrationSnapshot` and `getPassReport`.
+granted thermal pace, the last cooldown, the learned calibration and the pass accumulator.
+Its public methods are `askPermission`, `reportFinished`, `endPass` (answers the
+folded `PassReport`), `unloadCapabilitiesForStaleSession`,
+`restoreCalibration`, `resetLearning` and `getCalibrationSnapshot`.
 
 ## Not here
 

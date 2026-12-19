@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import { DeviceState } from '../../DeviceState/Value/DeviceState';
 import { ThermalStatus } from '../../DeviceState/Value/ThermalStatus';
-import type { PassTally } from './PassTally';
+import type { PassAccumulator } from './PassAccumulator';
 import type { Observation } from './Value/Observation';
 import { RatioChangeReason } from './Value/RatioChangeReason';
 
@@ -9,7 +9,7 @@ import { RatioChangeReason } from './Value/RatioChangeReason';
  * BrakeDetector - reads one finished job's signals and answers why the
  * cooldown must brake now (cooling wait, thermal rise, measured headroom
  * strain, power saver, RTF drift), tracking the last thermal plateau in the
- * pass tally so a rise is seen when it happens. Null when no signal brakes.
+ * pass accumulator so a rise is seen when it happens. Null when no signal brakes.
  */
 export class BrakeDetector {
     /** Thermal plateaus from coolest to hottest: index comparison is the rise test. */
@@ -22,15 +22,15 @@ export class BrakeDetector {
         ThermalStatus.Shutdown,
     ];
 
-    public detect(observation: Observation, passTally: PassTally, hasRtfDrifted: boolean): RatioChangeReason | null {
+    public detect(observation: Observation, passAccumulator: PassAccumulator, hasRtfDrifted: boolean): RatioChangeReason | null {
         const thermalStatus = observation.deviceStateAfter.thermalStatus;
         const brakeReason = this.detectBrakeReason(
             observation,
-            passTally.getLastThermalStatus(),
+            passAccumulator.getLastThermalStatus(),
             hasRtfDrifted,
         );
         if (BrakeDetector.THERMAL_STATUS_ORDER.includes(thermalStatus)) {
-            passTally.setLastThermalStatus(thermalStatus);
+            passAccumulator.setLastThermalStatus(thermalStatus);
         }
 
         return brakeReason;

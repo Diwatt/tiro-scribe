@@ -1,9 +1,9 @@
 import { Container } from '@/Core/Container';
 import type { Clock } from '../../Clock';
-import { SystemClock } from '../../SystemClock';
 import { SystemDeviceStateReader } from '../../DeviceState/SystemDeviceStateReader';
 import type { DeviceState } from '../../DeviceState/Value/DeviceState';
 import { ThermalStatus } from '../../DeviceState/Value/ThermalStatus';
+import { SystemClock } from '../../SystemClock';
 import type { WaitingPace } from '../Pace/Value/WaitingPace';
 import { Postponement } from './Value/Postponement';
 import { ResumeCondition } from './Value/ResumeCondition';
@@ -36,13 +36,22 @@ export class Scheduler {
     public scheduleFor(waitingPace: WaitingPace, deviceState: DeviceState, coolingDelayMs: number): Postponement {
         const reason = waitingPace.reason;
         if (waitingPace.resumeWhen === ResumeCondition.ChargerConnected) {
-            return Postponement.onEvent(reason, ResumeCondition.ChargerConnected, this.deviceStateReader.whenCharging());
+            return Postponement.onEvent(
+                reason,
+                ResumeCondition.ChargerConnected,
+                this.deviceStateReader.whenCharging(),
+            );
         }
         if (waitingPace.resumeWhen === ResumeCondition.DeviceCooled) {
             return this.scheduleCoolingWait(reason, deviceState, coolingDelayMs);
         }
 
-        return Postponement.afterDelay(reason, waitingPace.resumeWhen, Scheduler.STATE_CHANGE_RETRY_DELAY_MS, this.clock);
+        return Postponement.afterDelay(
+            reason,
+            waitingPace.resumeWhen,
+            Scheduler.STATE_CHANGE_RETRY_DELAY_MS,
+            this.clock,
+        );
     }
 
     /** The retry wait of a resource shortage: the demand is re-asked after a
@@ -54,7 +63,10 @@ export class Scheduler {
     /** The cooling wait: the native event wakes it below the status read at this
      * request; on Nominal/Unknown the learned probe alone decides. */
     private scheduleCoolingWait(reason: WaitReason, deviceState: DeviceState, coolingDelayMs: number): Postponement {
-        if (deviceState.thermalStatus === ThermalStatus.Nominal || deviceState.thermalStatus === ThermalStatus.Unknown) {
+        if (
+            deviceState.thermalStatus === ThermalStatus.Nominal ||
+            deviceState.thermalStatus === ThermalStatus.Unknown
+        ) {
             return Postponement.afterDelay(reason, ResumeCondition.DeviceCooled, coolingDelayMs, this.clock);
         }
         const abort = new AbortController();
@@ -72,7 +84,4 @@ export class Scheduler {
     }
 }
 
-Container.register(
-    Scheduler,
-    () => new Scheduler(Container.get(SystemDeviceStateReader), Container.get(SystemClock)),
-);
+Container.register(Scheduler, () => new Scheduler(Container.get(SystemDeviceStateReader), Container.get(SystemClock)));

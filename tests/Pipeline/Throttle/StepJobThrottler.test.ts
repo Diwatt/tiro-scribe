@@ -189,7 +189,7 @@ describe('StepJobThrottler', () => {
             expect(pendingDurations(clock)).toEqual([Calculator.MAX_DURATION_MS]);
         });
 
-        it('a job in the warm regime waits 10 % of its duration before the next request', async () => {
+        it('a job granted while warm waits 10 % of its duration before the next request', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(warmState());
             const stepJobThrottler = makeStepJobThrottler(
@@ -949,7 +949,7 @@ describe('StepJobThrottler', () => {
             );
         });
 
-        it('logs a regime change at INFO only when the granted thermal or pace actually changes', async () => {
+        it('logs a thermal pace change at INFO only when the granted thermal or pace actually changes', async () => {
             const clock = new ManualClock();
             const logger = makeLogger();
             const signals = new FakeDeviceStateReader(nominalState());
@@ -961,7 +961,7 @@ describe('StepJobThrottler', () => {
 
             expect(logger.info).toHaveBeenCalledTimes(1);
             expect(logger.info).toHaveBeenCalledWith(
-                '[StepJobThrottler] regime changed',
+                '[StepJobThrottler] thermal pace changed',
                 expect.objectContaining({
                     fromThermal: null,
                     toThermal: ThermalStatus.Nominal,
@@ -978,7 +978,7 @@ describe('StepJobThrottler', () => {
 
             expect(logger.info).toHaveBeenCalledTimes(2);
             expect(logger.info).toHaveBeenLastCalledWith(
-                '[StepJobThrottler] regime changed',
+                '[StepJobThrottler] thermal pace changed',
                 expect.objectContaining({
                     fromThermal: ThermalStatus.Nominal,
                     toThermal: ThermalStatus.Moderate,
@@ -1112,21 +1112,20 @@ describe('StepJobThrottler', () => {
             expect(activity.getSnapshot().pace).toBe(Pace.Gentle);
         });
 
-        it('reports the thermal spread, the last cooldown factor and the calibration for the pass summary', async () => {
+        it('answers the pass report with the folded calibration when the pass ends', async () => {
             const clock = new ManualClock();
             const stepJobThrottler = stepJobThrottlerWith(clock, new FakeDeviceStateReader(nominalState()));
-
-            const initialReport = stepJobThrottler.getPassReport();
-            expect(initialReport.nbStepJobsByThermalStatus[ThermalStatus.Nominal]).toBe(0);
-            expect(initialReport.lastCooldownFactor).toBe(Calculator.NORMAL_FACTOR);
 
             await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Background);
             await stepJobThrottler.reportFinished(new FinishedStepJob(StepKey.Vad, 10000, true));
 
-            const report = stepJobThrottler.getPassReport();
+            const report = await stepJobThrottler.endPass();
+
             expect(report.nbStepJobsByThermalStatus[ThermalStatus.Nominal]).toBe(1);
             expect(report.lastCooldownFactor).toBe(0);
             expect(report.calibration.getModelId()).toBe('test-model');
+            expect(report.calibration.getBatterySessionsObserved()).toBe(1);
+            expect(report.calibration.getChargingSessionsObserved()).toBe(0);
         });
 
         it('endPass folds the pass into the learned calibration and persists it', async () => {
@@ -1182,8 +1181,9 @@ describe('StepJobThrottler', () => {
                 repository,
             );
 
-            await expect(stepJobThrottler.endPass()).resolves.toBeUndefined();
+            const report = await stepJobThrottler.endPass();
 
+            expect(report.calibration.getBatterySessionsObserved()).toBe(0);
             expect(logger.warn).toHaveBeenCalledWith('[StepJobThrottler] adaptive profile save failed', {
                 message: 'disk full',
             });

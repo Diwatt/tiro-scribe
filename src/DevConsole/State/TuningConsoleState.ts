@@ -4,6 +4,7 @@ import * as Sharing from 'expo-sharing';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
+import { BootTuningReporter } from '@/Pipeline';
 import { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
 import { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
 import { BenchmarkException } from '../Exception/BenchmarkException';
@@ -26,6 +27,7 @@ export class TuningConsoleState {
         private readonly logger: AppLogger,
         private readonly calibrationRepository: AdaptiveDutyCycleCalibrationRepository,
         private readonly stepJobThrottler: StepJobThrottler,
+        private readonly bootTuningReporter: BootTuningReporter,
     ) {}
 
     public async load(): Promise<void> {
@@ -76,17 +78,20 @@ export class TuningConsoleState {
         }
     }
 
-    /** Clears the journal and the learned profile: the next pass relearns
-     * from the neutral ratios. */
+    /** Clears the journal and the learned profile, then re-emits the boot
+     * line: the next pass relearns from the neutral ratios. */
     public async resetData(): Promise<void> {
         try {
             this.isLoading.set(true);
-            const tuningLogFile = this.logger.getChannel(AppLogger.TUNING_CHANNEL).getFile();
+            const tuningChannel = this.logger.getChannel(AppLogger.TUNING_CHANNEL);
+            const tuningLogFile = tuningChannel.getFile();
             if (tuningLogFile.exists) {
                 tuningLogFile.delete();
             }
             await this.calibrationRepository.deleteCalibration();
             this.stepJobThrottler.resetLearning();
+            await this.bootTuningReporter.report(this.stepJobThrottler.getCalibrationSnapshot());
+            await tuningChannel.flush();
             this.error.set(null);
             await this.load();
         } catch (error: unknown) {
@@ -106,7 +111,9 @@ export class TuningConsoleState {
         const stamp = TuningConsoleState.getStampOf(now);
         const exportFile = new File(Paths.document, `tiro-tuning-${modelId}-${stamp}.jsonl`);
         const header = `${JSON.stringify({ ts: now.toISOString(), type: 'calibration_snapshot', calibration })}\n`;
-        const tuningLogFile = this.logger.getChannel(AppLogger.TUNING_CHANNEL).getFile();
+        const tuningChannel = this.logger.getChannel(AppLogger.TUNING_CHANNEL);
+        await tuningChannel.flush();
+        const tuningLogFile = tuningChannel.getFile();
         const retained = tuningLogFile.exists ? await tuningLogFile.text() : '';
         await exportFile.write(`${header}${retained}`);
 
@@ -140,5 +147,6 @@ Container.register(
             Container.get(AppLogger),
             Container.get(AdaptiveDutyCycleCalibrationRepository),
             Container.get(StepJobThrottler),
+            Container.get(BootTuningReporter),
         ),
 );
