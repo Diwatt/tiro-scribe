@@ -1,16 +1,18 @@
 import { Container } from '@/Core/Container';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
-import { Statistics } from '@/Math';
 import { ProsodyMeasurePolicy } from '../Measure/Value/ProsodyMeasurePolicy';
 import type { ProsodyTurn } from './Value/ProsodyTurn';
 import { VoicedCoverage } from './Value/VoicedCoverage';
 
 /**
  * VoicedCoverageMeasurer - checks whether the patient's retained turns are
- * measured and voiced enough to compare: at least the policy share of turns
- * measured and at least the policy average voiced ratio on those measured turns.
+ * measured and voiced enough to compare: measured-turn share, frame-weighted
+ * voiced ratio and voiced duration floor.
  */
 export class VoicedCoverageMeasurer {
+    /** CREPE analyses 1024-sample frames at 16 kHz without overlap: one frame lasts 64 ms. */
+    public static readonly FRAME_DURATION_MS = 64;
+
     public constructor(private readonly policy: ProsodyMeasurePolicy) {}
 
     public measure(patientTurns: readonly SpeechTurn[], prosodyTurns: readonly ProsodyTurn[]): VoicedCoverage {
@@ -22,9 +24,18 @@ export class VoicedCoverageMeasurer {
         if (measuredTurns.length / patientTurns.length < this.policy.minMeasuredTurnRatio) {
             return new VoicedCoverage(nbVoicedPatientTurns, false);
         }
-        const voicedRatio = Statistics.getAverageOf(measuredTurns.map((turn) => turn.row.getVoicedRatio()));
+        let totalFrames = 0;
+        let voicedFrames = 0;
+        for (const turn of measuredTurns) {
+            totalFrames += turn.row.getNbFrames();
+            voicedFrames += turn.getVoicedFrameWeight();
+        }
+        const weightedVoicedRatio = totalFrames > 0 ? voicedFrames / totalFrames : 0;
+        const voicedMs = voicedFrames * VoicedCoverageMeasurer.FRAME_DURATION_MS;
+        const hasSufficientCoverage =
+            weightedVoicedRatio >= this.policy.minVoicedRatio && voicedMs >= this.policy.minVoicedMs;
 
-        return new VoicedCoverage(nbVoicedPatientTurns, voicedRatio >= this.policy.minVoicedRatio);
+        return new VoicedCoverage(nbVoicedPatientTurns, hasSufficientCoverage);
     }
 }
 

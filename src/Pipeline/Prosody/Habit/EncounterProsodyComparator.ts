@@ -5,6 +5,7 @@ import { ProsodyMeasureKind } from '../Measure/Value/ProsodyMeasureKind';
 import type { ProsodyTrack } from '../Measure/Value/ProsodyTrack';
 import { EncounterProsodyReadingLoader } from '../Reading/EncounterProsodyReadingLoader';
 import { EncounterProsodyMeasurement } from '../Reading/Value/EncounterProsodyMeasurement';
+import { EncounterComparability } from './EncounterComparability';
 import { MeasureHabitComparator } from './MeasureHabitComparator';
 import { PatientHabitHistoryLoader } from './PatientHabitHistoryLoader';
 import { EncounterProsodyComparison } from './Value/EncounterProsodyComparison';
@@ -20,6 +21,7 @@ export class EncounterProsodyComparator {
         private readonly readingLoader: EncounterProsodyReadingLoader,
         private readonly habitHistoryLoader: PatientHabitHistoryLoader,
         private readonly measureComparator: MeasureHabitComparator,
+        private readonly comparability: EncounterComparability,
     ) {}
 
     public async compare(encounter: Encounter): Promise<EncounterProsodyComparison> {
@@ -49,6 +51,7 @@ export class EncounterProsodyComparator {
             habitDeviceModel,
             this.getTalkTimePercentOf(current),
             current.voiceRegistries,
+            this.comparability.getIssuesOf(current, habitDeviceModel),
         );
     }
 
@@ -99,5 +102,6 @@ Container.register(
             Container.get(EncounterProsodyReadingLoader),
             Container.get(PatientHabitHistoryLoader),
             Container.get(MeasureHabitComparator),
+            Container.get(EncounterComparability),
         ),
 );

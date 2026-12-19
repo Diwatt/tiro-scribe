@@ -8,6 +8,9 @@ import { z } from 'zod';
 import { InferenceModelDownloaderException } from '@/Exception';
 
 export class PitchConfig {
+    /** torchcrepe default; caps the legacy 0.6 still served by a cached remote config. */
+    public static readonly MAX_VOICED_THRESHOLD = 0.5;
+
     public static readonly yamlSchema = z
         .object({
             pitch_args: z.object({
@@ -56,7 +59,7 @@ export class PitchConfig {
             parsed.data.pitch_args.pitch_bins,
             parsed.data.pitch_args.cents_per_bin,
             parsed.data.pitch_args.min_frequency_hz,
-            parsed.data.pitch_args.voiced_threshold,
+            Math.min(parsed.data.pitch_args.voiced_threshold, PitchConfig.MAX_VOICED_THRESHOLD),
         );
     }
 }

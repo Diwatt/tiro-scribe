@@ -33,7 +33,6 @@ export { TurnTiming } from './Encounter/TurnTiming';
 export { UnavailableVoiceReading } from './Voice/UnavailableVoiceReading';
 export { VoiceAspect } from './Voice/VoiceAspect';
 export { VoiceChange } from './Voice/VoiceChange';
-export { VoiceComparabilityIssue } from './Voice/VoiceComparabilityIssue';
 export { VoiceGapLevel } from './Voice/VoiceGapLevel';
 export { VoiceMeasureValue } from './Voice/VoiceMeasureValue';
 export { VoiceSessionCurves } from './Voice/VoiceSessionCurves';

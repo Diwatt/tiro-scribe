@@ -12,9 +12,11 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
 import {
+    EncounterComparability,
     EncounterProsodyMeasurement,
     PatientHabitHistoryLoader,
     ProsodyMeasureKind,
+    ProsodyStep,
     ProsodyTrack,
 } from '@/Pipeline';
 import type { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
@@ -41,6 +43,7 @@ const readingOf = (
         spokenMs?: number;
         nbPatientTurns?: number;
         nbVoicedPatientTurns?: number;
+        hasSufficientVoicedCoverage?: boolean;
         dspVersion?: string;
         modelVersion?: string;
         signalToNoiseDb?: number | null;
@@ -55,8 +58,8 @@ const readingOf = (
         overrides.nbVoicedPatientTurns ?? 20,
         0,
         null,
-        true,
-        overrides.dspVersion ?? 'prosody-dsp@1.0.0',
+        overrides.hasSufficientVoicedCoverage ?? true,
+        overrides.dspVersion ?? ProsodyStep.DSP_VERSION,
         overrides.modelVersion ?? '1.0.0',
         new ProsodyTrack([], 0, 1),
         new ProsodyTrack([], 0, 1),
@@ -131,6 +134,7 @@ const makeLoader = (
         loader: new PatientHabitHistoryLoader(
             { findComparableHistory, findMostRecentComparableDeviceModel } as unknown as EncounterRepository,
             { read } as unknown as EncounterProsodyReadingLoader,
+            new EncounterComparability(),
         ),
         read,
         findComparableHistory,
@@ -167,10 +171,10 @@ describe('PatientHabitHistoryLoader', () => {
             ['before-1', readingOf(11)],
             ['before-2', readingOf(12)],
             ['other-model', readingOf(13, { modelVersion: '2.0.0' })],
-            ['other-dsp', readingOf(14, { dspVersion: 'prosody-dsp@0.9.0' })],
+            ['other-dsp', readingOf(14, { dspVersion: 'prosody-dsp@2.1.0' })],
             ['few-turns', readingOf(15, { spokenMs: 10_000, nbPatientTurns: 3, nbVoicedPatientTurns: 3 })],
-            ['low-voiced', readingOf(16, { nbPatientTurns: 20, nbVoicedPatientTurns: 5 })],
-            ['no-turns', readingOf(17, { nbPatientTurns: 0, nbVoicedPatientTurns: 0 })],
+            ['low-voiced', readingOf(16, { hasSufficientVoicedCoverage: false })],
+            ['no-turns', readingOf(17, { spokenMs: 0, nbPatientTurns: 0, nbVoicedPatientTurns: 0, hasSufficientVoicedCoverage: false })],
         ]);
         const { loader } = makeLoader(encounters, readings);
 
@@ -179,7 +183,19 @@ describe('PatientHabitHistoryLoader', () => {
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([11, 12]);
     });
 
-    it('accepts a short encounter with enough spoken minutes', async () => {
+    it('rejects a short encounter even with many turns', async () => {
+        const current = encounterOf('current', 10);
+        const encounters = [current, encounterOf('two-minutes', 1)];
+        const readings = new Map<string, EncounterProsodyMeasurement>([
+            ['current', readingOf(0)],
+            ['two-minutes', readingOf(21, { spokenMs: 120_000, nbPatientTurns: 50, nbVoicedPatientTurns: 50 })],
+        ]);
+        const { loader } = makeLoader(encounters, readings);
+
+        expect(await loader.loadHistory(current, readingOf(0))).toEqual([]);
+    });
+
+    it('accepts an encounter at the spoken floor with sufficient voiced coverage', async () => {
         const current = encounterOf('current', 10);
         const encounters = [current, encounterOf('long-speech', 1)];
         const readings = new Map<string, EncounterProsodyMeasurement>([
@@ -233,6 +249,18 @@ describe('PatientHabitHistoryLoader', () => {
         expect(await loader.loadHistory(current, readingOf(0))).toEqual([]);
     });
 
+    it('rejects a candidate without sufficient voiced coverage', async () => {
+        const current = encounterOf('current', 10);
+        const encounters = [current, encounterOf('unvoiced', 1)];
+        const readings = new Map<string, EncounterProsodyMeasurement>([
+            ['current', readingOf(0)],
+            ['unvoiced', readingOf(31, { hasSufficientVoicedCoverage: false })],
+        ]);
+        const { loader } = makeLoader(encounters, readings);
+
+        expect(await loader.loadHistory(current, readingOf(0))).toEqual([]);
+    });
+
     it('returns no history when the current encounter has no comparable acoustic quality', async () => {
         const current = encounterOf('current', 10);
         const before = encounterOf('before', 1);
@@ -250,6 +278,9 @@ describe('PatientHabitHistoryLoader', () => {
             ),
         ).toEqual([11]);
         expect(await loader.loadHistory(current, readingOf(0, { deviceModel: '' }))).toEqual([]);
+        expect(await loader.loadHistory(current, readingOf(0, { hasSufficientVoicedCoverage: false }))).toEqual([]);
+        expect(await loader.loadHistory(current, readingOf(0, { spokenMs: 179_999 }))).toEqual([]);
+        expect(await loader.loadHistory(current, readingOf(0, { dspVersion: 'prosody-dsp@2.1.0' }))).toEqual([]);
     });
 
     it('skips a candidate without quality, below the signal-to-noise floor or on another device', async () => {

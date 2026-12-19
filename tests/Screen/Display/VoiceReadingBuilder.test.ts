@@ -1,4 +1,5 @@
 import {
+    EncounterComparabilityIssue,
     EncounterProsodyComparison,
     HabitRange,
     HabitStatus,
@@ -16,7 +17,6 @@ import {
     ComparedVoiceReading,
     NotComparableVoiceReading,
     VoiceAspect,
-    VoiceComparabilityIssue,
     VoiceGapLevel,
     VoiceReadingBuilder,
     VoiceReadingVerdict,
@@ -36,6 +36,7 @@ const makeReport = (
     habitDeviceModel = '',
     talkTimePercent: number | null = null,
     voiceRegistries: VoiceRegistryDistribution | null = null,
+    comparabilityIssues: readonly EncounterComparabilityIssue[] = [],
 ): EncounterProsodyComparison =>
     new EncounterProsodyComparison(
         status,
@@ -50,6 +51,7 @@ const makeReport = (
         habitDeviceModel,
         talkTimePercent,
         voiceRegistries,
+        comparabilityIssues,
     );
 
 // Habit band 150–190 around a median of 170: half-width 20.
@@ -86,58 +88,80 @@ describe('VoiceReadingBuilder', () => {
             expect(builder.build(makeReport([makePitch(170)]), true).verdict).toBe(VoiceReadingVerdict.Compared);
         });
 
-        it('sets aside a noisy encounter below the comparable signal-to-noise floor', () => {
-            const reading = builder.build(makeReport([makePitch(170)], COMPARABLE, 6.5)) as NotComparableVoiceReading;
+        it('sets aside an encounter the pipeline marked as noisy', () => {
+            const reading = builder.build(
+                makeReport([makePitch(170)], COMPARABLE, 30, '', '', null, null, [
+                    EncounterComparabilityIssue.NoisyRoom,
+                ]),
+            ) as NotComparableVoiceReading;
 
-            expect(reading.issues).toEqual([VoiceComparabilityIssue.NoisyRoom]);
+            expect(reading.issues).toEqual([EncounterComparabilityIssue.NoisyRoom]);
         });
 
         it('sets aside an encounter whose noise floor could not be measured, without calling it noisy', () => {
             const reading = builder.build(
-                makeReport([makePitch(170)], COMPARABLE, null),
+                makeReport([makePitch(170)], COMPARABLE, 30, '', '', null, null, [
+                    EncounterComparabilityIssue.UnmeasurableNoiseFloor,
+                ]),
             ) as NotComparableVoiceReading;
 
             expect(reading).toBeInstanceOf(NotComparableVoiceReading);
-            expect(reading.issues).toEqual([VoiceComparabilityIssue.UnmeasurableNoiseFloor]);
-            expect(reading.issues).not.toContain(VoiceComparabilityIssue.NoisyRoom);
+            expect(reading.issues).toEqual([EncounterComparabilityIssue.UnmeasurableNoiseFloor]);
+            expect(reading.issues).not.toContain(EncounterComparabilityIssue.NoisyRoom);
         });
 
-        it('compares an encounter measured exactly at the signal-to-noise floor', () => {
+        it('compares an encounter the pipeline marked as comparable', () => {
             const reading = builder.build(makeReport([makePitch(170)], COMPARABLE, 12));
 
             expect(reading.verdict).toBe(VoiceReadingVerdict.Compared);
         });
 
-        it('sets aside an encounter recorded on a different device than the history', () => {
+        it('sets aside an encounter the pipeline marked as recorded on another device', () => {
             const reading = builder.build(
-                makeReport([makePitch(170)], COMPARABLE, 30, 'iPhone 16', 'Pixel 10a'),
+                makeReport([makePitch(170)], COMPARABLE, 30, '', '', null, null, [
+                    EncounterComparabilityIssue.OtherDevice,
+                ]),
             ) as NotComparableVoiceReading;
 
-            expect(reading.issues).toEqual([VoiceComparabilityIssue.OtherDevice]);
+            expect(reading.issues).toEqual([EncounterComparabilityIssue.OtherDevice]);
         });
 
-        it('cumulates the comparability issues', () => {
+        it('cumulates the comparability issues handed by the pipeline', () => {
             const reading = builder.build(
-                makeReport([makePitch(170)], new HabitStatus(8, 24, false), 5, 'iPhone 16', 'Pixel 10a'),
+                makeReport([makePitch(170)], new HabitStatus(8, 24, false), 5, '', '', null, null, [
+                    EncounterComparabilityIssue.NotEnoughSpeech,
+                    EncounterComparabilityIssue.NoisyRoom,
+                    EncounterComparabilityIssue.OtherDevice,
+                ]),
             ) as NotComparableVoiceReading;
 
             expect(reading.issues).toEqual([
-                VoiceComparabilityIssue.NotEnoughSpeech,
-                VoiceComparabilityIssue.NoisyRoom,
-                VoiceComparabilityIssue.OtherDevice,
+                EncounterComparabilityIssue.NotEnoughSpeech,
+                EncounterComparabilityIssue.NoisyRoom,
+                EncounterComparabilityIssue.OtherDevice,
             ]);
         });
 
         it('sets aside an encounter without enough voiced coverage', () => {
-            const reading = builder.build(makeReport([makePitch(170)], new HabitStatus(8, 24, false)));
+            const reading = builder.build(
+                makeReport([makePitch(170)], new HabitStatus(8, 24, false), 30, '', '', null, null, [
+                    EncounterComparabilityIssue.NotEnoughSpeech,
+                ]),
+            );
 
             expect(reading).toBeInstanceOf(NotComparableVoiceReading);
-            expect((reading as NotComparableVoiceReading).issues).toEqual([VoiceComparabilityIssue.NotEnoughSpeech]);
+            expect((reading as NotComparableVoiceReading).issues).toEqual([
+                EncounterComparabilityIssue.NotEnoughSpeech,
+            ]);
             expect((reading as NotComparableVoiceReading).measures.map((measure) => measure.value)).toEqual([170]);
         });
 
         it('sets aside an encounter with less patient speech than the history floor', () => {
-            const reading = builder.build(makeReport([makePitch(170)], new HabitStatus(8, 2, true)));
+            const reading = builder.build(
+                makeReport([makePitch(170)], new HabitStatus(8, 2, true), 30, '', '', null, null, [
+                    EncounterComparabilityIssue.NotEnoughSpeech,
+                ]),
+            );
 
             expect(reading.verdict).toBe(VoiceReadingVerdict.NotComparable);
         });
@@ -305,6 +329,9 @@ describe('VoiceReadingBuilder', () => {
             30,
             '',
             '',
+            null,
+            null,
+            [EncounterComparabilityIssue.NotEnoughSpeech],
         );
         const reading = builder.build(report) as NotComparableVoiceReading;
 
