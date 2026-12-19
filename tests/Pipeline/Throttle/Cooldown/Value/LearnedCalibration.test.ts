@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
-import { PassTally } from '@/Pipeline/Throttle/Cooldown/PassTally';
+import { PassAccumulator } from '@/Pipeline/Throttle/Cooldown/PassAccumulator';
 import { LearnedCalibration } from '@/Pipeline/Throttle/Cooldown/Value/LearnedCalibration';
 import { RtfBaseline } from '@/Pipeline/Throttle/Cooldown/Value/RtfBaseline';
 
@@ -77,11 +77,11 @@ describe('LearnedCalibration', () => {
     });
 
     it('folds a pass into the persisted profile by EMA and counts the session', () => {
-        const tally = new PassTally();
-        tally.countJob(true);
+        const accumulator = new PassAccumulator();
+        accumulator.countJob(true);
         const calibration = LearnedCalibration.fromCalibration(calibrationOf()).withRatioFor(true, 0.4);
 
-        const folded = calibration.withFoldedPass(tally, 123456);
+        const folded = calibration.withFoldedPass(accumulator, 123456);
 
         expect(folded.chargingRatio).toBeCloseTo(0.33);
         expect(folded.persistedCharging.sessionsObserved).toBe(2 + 1);
@@ -91,11 +91,11 @@ describe('LearnedCalibration', () => {
     });
 
     it('folds only the power buckets the pass observed', () => {
-        const tally = new PassTally();
-        tally.countJob(false);
+        const accumulator = new PassAccumulator();
+        accumulator.countJob(false);
         const calibration = LearnedCalibration.fromCalibration(calibrationOf()).withRatioFor(true, 0.5);
 
-        const folded = calibration.withFoldedPass(tally, 123456);
+        const folded = calibration.withFoldedPass(accumulator, 123456);
 
         expect(folded.chargingRatio).toBe(0.5);
         expect(folded.persistedCharging.sessionsObserved).toBe(2);
@@ -104,11 +104,11 @@ describe('LearnedCalibration', () => {
     });
 
     it('adopts the first observed pass whole and counts it', () => {
-        const tally = new PassTally();
-        tally.countJob(false);
+        const accumulator = new PassAccumulator();
+        accumulator.countJob(false);
         const calibration = LearnedCalibration.neutral().withRatioFor(false, 0.25);
 
-        const folded = calibration.withFoldedPass(tally, 123456);
+        const folded = calibration.withFoldedPass(accumulator, 123456);
 
         expect(folded.batteryRatio).toBe(0.25);
         expect(folded.persistedBattery.sessionsObserved).toBe(1);

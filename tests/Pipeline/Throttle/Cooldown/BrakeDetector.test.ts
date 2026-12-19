@@ -3,7 +3,7 @@ import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { StepKey } from '@/Entity/StepKey';
 import { FinishedStepJob } from '@/Pipeline/Orchestration/Value/FinishedStepJob';
 import { BrakeDetector } from '@/Pipeline/Throttle/Cooldown/BrakeDetector';
-import { PassTally } from '@/Pipeline/Throttle/Cooldown/PassTally';
+import { PassAccumulator } from '@/Pipeline/Throttle/Cooldown/PassAccumulator';
 import { Observation } from '@/Pipeline/Throttle/Cooldown/Value/Observation';
 import { RatioChangeReason } from '@/Pipeline/Throttle/Cooldown/Value/RatioChangeReason';
 
@@ -33,58 +33,58 @@ describe('BrakeDetector', () => {
     const detector = new BrakeDetector();
 
     it('brakes on a DeviceCooled wait even on a stable reading', () => {
-        const tally = new PassTally();
-        tally.setLastThermalStatus(ThermalStatus.Nominal);
+        const accumulator = new PassAccumulator();
+        accumulator.setLastThermalStatus(ThermalStatus.Nominal);
 
-        expect(detector.detect(observationOf({}, true), tally, false)).toBe(RatioChangeReason.DeviceCooled);
+        expect(detector.detect(observationOf({}, true), accumulator, false)).toBe(RatioChangeReason.DeviceCooled);
     });
 
     it('brakes on a thermal rise and then tracks the new plateau', () => {
-        const tally = new PassTally();
-        tally.setLastThermalStatus(ThermalStatus.Nominal);
+        const accumulator = new PassAccumulator();
+        accumulator.setLastThermalStatus(ThermalStatus.Nominal);
 
-        expect(detector.detect(observationOf({ thermalStatus: ThermalStatus.Light }), tally, false)).toBe(
+        expect(detector.detect(observationOf({ thermalStatus: ThermalStatus.Light }), accumulator, false)).toBe(
             RatioChangeReason.ThermalRise,
         );
-        expect(tally.getLastThermalStatus()).toBe(ThermalStatus.Light);
+        expect(accumulator.getLastThermalStatus()).toBe(ThermalStatus.Light);
     });
 
     it('never brakes on a thermal drop', () => {
-        const tally = new PassTally();
-        tally.setLastThermalStatus(ThermalStatus.Moderate);
+        const accumulator = new PassAccumulator();
+        accumulator.setLastThermalStatus(ThermalStatus.Moderate);
 
-        expect(detector.detect(observationOf({ thermalStatus: ThermalStatus.Nominal }), tally, false)).toBeNull();
-        expect(tally.getLastThermalStatus()).toBe(ThermalStatus.Nominal);
+        expect(detector.detect(observationOf({ thermalStatus: ThermalStatus.Nominal }), accumulator, false)).toBeNull();
+        expect(accumulator.getLastThermalStatus()).toBe(ThermalStatus.Nominal);
     });
 
     it('ignores an unknown thermal status in the plateau tracking', () => {
-        const tally = new PassTally();
-        tally.setLastThermalStatus(ThermalStatus.Nominal);
+        const accumulator = new PassAccumulator();
+        accumulator.setLastThermalStatus(ThermalStatus.Nominal);
 
-        expect(detector.detect(observationOf({ thermalStatus: ThermalStatus.Unknown }), tally, false)).toBeNull();
-        expect(tally.getLastThermalStatus()).toBe(ThermalStatus.Nominal);
+        expect(detector.detect(observationOf({ thermalStatus: ThermalStatus.Unknown }), accumulator, false)).toBeNull();
+        expect(accumulator.getLastThermalStatus()).toBe(ThermalStatus.Nominal);
     });
 
     it('brakes on a measured headroom past the strain threshold, never on an estimated one', () => {
         expect(
-            detector.detect(observationOf({ thermalHeadroom: 0.8, isThermalHeadroomMeasured: true }), new PassTally(), false),
+            detector.detect(observationOf({ thermalHeadroom: 0.8, isThermalHeadroomMeasured: true }), new PassAccumulator(), false),
         ).toBe(RatioChangeReason.HeadroomStrain);
         expect(
-            detector.detect(observationOf({ thermalHeadroom: 0.8, isThermalHeadroomMeasured: false }), new PassTally(), false),
+            detector.detect(observationOf({ thermalHeadroom: 0.8, isThermalHeadroomMeasured: false }), new PassAccumulator(), false),
         ).toBeNull();
     });
 
     it('brakes under power saver', () => {
-        expect(detector.detect(observationOf({ isPowerSaverActive: true }), new PassTally(), false)).toBe(
+        expect(detector.detect(observationOf({ isPowerSaverActive: true }), new PassAccumulator(), false)).toBe(
             RatioChangeReason.PowerSaver,
         );
     });
 
     it('brakes on an RTF drift when no earlier signal fires', () => {
-        expect(detector.detect(observationOf(), new PassTally(), true)).toBe(RatioChangeReason.RtfDrift);
+        expect(detector.detect(observationOf(), new PassAccumulator(), true)).toBe(RatioChangeReason.RtfDrift);
     });
 
     it('answers null on a stable reading', () => {
-        expect(detector.detect(observationOf(), new PassTally(), false)).toBeNull();
+        expect(detector.detect(observationOf(), new PassAccumulator(), false)).toBeNull();
     });
 });

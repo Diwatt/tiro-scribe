@@ -41,6 +41,7 @@ import {
     WaitReason,
     SegmentingStep,
     AudioDestroyer,
+    BootTuningReporter,
 } from '@/Pipeline';
 import { ModelUnavailableException } from '@/Exception';
 import { Localization } from '@/Localization';
@@ -293,7 +294,7 @@ describe('PipelineLifecycle', () => {
             new StepInvalidator(registry, queueItemRepository),
             { destroy: jest.fn(async (): Promise<void> => {}) } as unknown as AbandonedAudioDestroyer,
             makeLogger(),
-            { read: jest.fn(async () => ({ memory: null })) } as never,
+            new BootTuningReporter(makeLogger(), { read: jest.fn(async () => ({ memory: null })) } as never),
             throttleParts.stepJobThrottler,
             makeSilentAdaptiveDutyCycleCalibrationRepository(),
         );

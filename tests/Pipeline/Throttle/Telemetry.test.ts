@@ -11,9 +11,9 @@ import { Cooldown } from '@/Pipeline/Throttle/Cooldown/Value/Cooldown';
 import { LearnedCalibration } from '@/Pipeline/Throttle/Cooldown/Value/LearnedCalibration';
 import { RatioChange } from '@/Pipeline/Throttle/Cooldown/Value/RatioChange';
 import { RatioChangeReason } from '@/Pipeline/Throttle/Cooldown/Value/RatioChangeReason';
-import { PassTally } from '@/Pipeline/Throttle/Cooldown/PassTally';
+import { PassAccumulator } from '@/Pipeline/Throttle/Cooldown/PassAccumulator';
 import { GrantedPace } from '@/Pipeline/Throttle/Pace/Value/GrantedPace';
-import { GrantedRegime } from '@/Pipeline/Throttle/Pace/Value/GrantedRegime';
+import { GrantedThermalPace } from '@/Pipeline/Throttle/Pace/Value/GrantedThermalPace';
 import { Pace } from '@/Pipeline/Throttle/Pace/Value/Pace';
 import { WaitingPace } from '@/Pipeline/Throttle/Pace/Value/WaitingPace';
 import { CoolingRecheck } from '@/Pipeline/Throttle/Postponement/Value/CoolingRecheck';
@@ -126,16 +126,16 @@ describe('Telemetry', () => {
         });
     });
 
-    it('logs a regime change at INFO and in the tuning journal', () => {
+    it('logs a thermal pace change at INFO and in the tuning journal', () => {
         const logger = makeLogger();
         const telemetry = new Telemetry(logger);
-        const previous = new GrantedRegime(ThermalStatus.Nominal, Pace.Normal);
-        const current = new GrantedRegime(ThermalStatus.Light, Pace.Gentle);
+        const previous = new GrantedThermalPace(ThermalStatus.Nominal, Pace.Normal);
+        const current = new GrantedThermalPace(ThermalStatus.Light, Pace.Gentle);
 
-        telemetry.logRegimeChange(previous, current, nominalState());
+        telemetry.logThermalPaceChange(previous, current, nominalState());
 
         expect(logger.getChannel).toHaveBeenCalledWith('tuning');
-        expect(logger.info).toHaveBeenCalledWith('[StepJobThrottler] regime changed', {
+        expect(logger.info).toHaveBeenCalledWith('[StepJobThrottler] thermal pace changed', {
             fromThermal: ThermalStatus.Nominal,
             toThermal: ThermalStatus.Light,
             fromPace: Pace.Normal,
@@ -162,7 +162,7 @@ describe('Telemetry', () => {
             nominalState(),
             new Cooldown(0.5, 10000),
             adjustment,
-            new PassTally(),
+            new PassAccumulator(),
         );
 
         expect(tuningChannel.logEvent).toHaveBeenCalledTimes(2);
@@ -187,7 +187,7 @@ describe('Telemetry', () => {
             nominalState(),
             new Cooldown(0, 0),
             new Adjustment(LearnedCalibration.neutral(), null),
-            new PassTally(),
+            new PassAccumulator(),
         );
 
         expect(tuningChannel.logEvent).not.toHaveBeenCalled();

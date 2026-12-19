@@ -3,11 +3,11 @@ import { Statistics } from '@/Math';
 import { ThermalStatus } from '../../DeviceState/Value/ThermalStatus';
 
 /**
- * PassTally - the working object of one pass: jobs seen per power source,
+ * PassAccumulator - the working object of one pass: jobs seen per power source,
  * stable streak and hold-off, last ordered thermal plateau, long-segment RTF
  * window and thermal spread. The throttle creates a fresh one per pass.
  */
-export class PassTally {
+export class PassAccumulator {
     public static readonly RECENT_LONG_RTFS_WINDOW = 3;
 
     private nbChargingJobs = 0;
@@ -17,13 +17,15 @@ export class PassTally {
     private lastThermalStatus: ThermalStatus | null = null;
     private readonly recentLongRtfs: number[] = [];
     private nbLongSegmentsSeen = 0;
+    private nbLongSegmentsSinceRtfBrake = 0;
     private readonly nbJobsByThermalStatus: Record<ThermalStatus, number> =
-        PassTally.createEmptyNbJobsByThermalStatus();
+        PassAccumulator.createEmptyNbJobsByThermalStatus();
 
     public addLongSegmentRtf(rtf: number): void {
         this.nbLongSegmentsSeen += 1;
+        this.nbLongSegmentsSinceRtfBrake += 1;
         this.recentLongRtfs.push(rtf);
-        if (this.recentLongRtfs.length > PassTally.RECENT_LONG_RTFS_WINDOW) {
+        if (this.recentLongRtfs.length > PassAccumulator.RECENT_LONG_RTFS_WINDOW) {
             this.recentLongRtfs.shift();
         }
     }
@@ -33,6 +35,13 @@ export class PassTally {
     public consumeHoldOffJob(): void {
         this.holdOffRemaining -= 1;
         this.stableStreak = 0;
+    }
+
+    /** Consumes the drift window after an RTF-drift brake: the next brake
+     * needs a fresh window of long segments under the new ratio. */
+    public consumeRtfDriftWindow(): void {
+        this.nbLongSegmentsSinceRtfBrake = 0;
+        this.recentLongRtfs.length = 0;
     }
 
     public countJob(isCharging: boolean): void {
@@ -65,6 +74,10 @@ export class PassTally {
 
     public getNbLongSegmentsSeen(): number {
         return this.nbLongSegmentsSeen;
+    }
+
+    public getNbLongSegmentsSinceRtfBrake(): number {
+        return this.nbLongSegmentsSinceRtfBrake;
     }
 
     /** Median of the last long-segment RTFs (the drift window), null before
@@ -119,4 +132,4 @@ export class PassTally {
     }
 }
 
-Container.register(PassTally, () => new PassTally());
+Container.register(PassAccumulator, () => new PassAccumulator());

@@ -4,12 +4,12 @@ import { ErrorMessage } from '@/Exception';
 import type { DeviceState } from '../DeviceState/Value/DeviceState';
 import type { FinishedStepJob } from '../Orchestration/Value/FinishedStepJob';
 import { AsrSegmentTuningEvent } from '../TuningLog/Value/AsrSegmentTuningEvent';
-import { RegimeChangeTuningEvent } from '../TuningLog/Value/RegimeChangeTuningEvent';
+import { ThermalPaceChangeTuningEvent } from '../TuningLog/Value/ThermalPaceChangeTuningEvent';
 import { ThrottleAdjustTuningEvent } from '../TuningLog/Value/ThrottleAdjustTuningEvent';
-import type { PassTally } from './Cooldown/PassTally';
+import type { PassAccumulator } from './Cooldown/PassAccumulator';
 import type { Adjustment } from './Cooldown/Value/Adjustment';
 import type { Cooldown } from './Cooldown/Value/Cooldown';
-import type { GrantedRegime } from './Pace/Value/GrantedRegime';
+import type { GrantedThermalPace } from './Pace/Value/GrantedThermalPace';
 import type { Pace } from './Pace/Value/Pace';
 import type { PaceDecision } from './Pace/Value/PaceDecision';
 import { CoolingRecheck } from './Postponement/Value/CoolingRecheck';
@@ -18,7 +18,7 @@ import { Verdict } from './Value/Verdict';
 
 /**
  * Telemetry - the throttle's logs and tuning journal: one asked job, the
- * cooling recheck feedback, the regime changes, the finished-job events and
+ * cooling recheck feedback, the thermal pace changes, the finished-job events and
  * the error-path notices. The throttler holds no logger of its own.
  */
 export class Telemetry {
@@ -43,7 +43,7 @@ export class Telemetry {
         deviceStateAfter: DeviceState,
         cooldown: Cooldown,
         adjustment: Adjustment,
-        passTally: PassTally,
+        passAccumulator: PassAccumulator,
     ): void {
         this.logAsrSegmentEvent(finishedStepJob, deviceStateAfter, cooldown);
         if (adjustment.change !== null) {
@@ -54,7 +54,7 @@ export class Telemetry {
                         adjustment.change,
                         deviceStateAfter,
                         adjustment.learnedCalibration.baseline.rtf,
-                        passTally.getRecentLongRtf(),
+                        passAccumulator.getRecentLongRtf(),
                     ),
                 );
         }
@@ -100,28 +100,28 @@ export class Telemetry {
         });
     }
 
-    public logRegimeChange(
-        previousRegime: GrantedRegime | null,
-        grantedRegime: GrantedRegime,
+    public logThermalPaceChange(
+        previousThermalPace: GrantedThermalPace | null,
+        grantedThermalPace: GrantedThermalPace,
         deviceState: DeviceState,
     ): void {
         this.logger
             .getChannel(AppLogger.TUNING_CHANNEL)
             .logEvent(
-                new RegimeChangeTuningEvent(
-                    previousRegime?.thermalStatus ?? null,
-                    grantedRegime.thermalStatus,
-                    previousRegime?.pace ?? null,
-                    grantedRegime.pace,
+                new ThermalPaceChangeTuningEvent(
+                    previousThermalPace?.thermalStatus ?? null,
+                    grantedThermalPace.thermalStatus,
+                    previousThermalPace?.pace ?? null,
+                    grantedThermalPace.pace,
                     deviceState.isCharging,
                     deviceState.getAvailableRamMb(),
                 ),
             );
-        this.logger.info('[StepJobThrottler] regime changed', {
-            fromThermal: previousRegime?.thermalStatus ?? null,
-            toThermal: grantedRegime.thermalStatus,
-            fromPace: previousRegime?.pace ?? null,
-            toPace: grantedRegime.pace,
+        this.logger.info('[StepJobThrottler] thermal pace changed', {
+            fromThermal: previousThermalPace?.thermalStatus ?? null,
+            toThermal: grantedThermalPace.thermalStatus,
+            fromPace: previousThermalPace?.pace ?? null,
+            toPace: grantedThermalPace.pace,
             isCharging: deviceState.isCharging,
             availableRamMb: deviceState.getAvailableRamMb(),
             isThermalHeadroomMeasured: deviceState.isThermalHeadroomMeasured,

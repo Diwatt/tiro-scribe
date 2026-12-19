@@ -4,15 +4,14 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AudioDestroyer } from '../Recording/AudioDestroyer';
 import type { Step } from '../Step/Step';
-import type { StepJobThrottler } from '../Throttle/StepJobThrottler';
 import type { AsrPassSummaryBuilder } from './AsrPassSummaryBuilder';
 import { EncounterProcessingStatus } from './Value/EncounterProcessingStatus';
 
 /**
  * EncounterFinalizer - closes what a pass finished: items completed
  * without upstream work, released encounter audio, and the encounter itself
- * once every queued step completed (its
- * pass summary is journaled at that moment, exactly once).
+ * once every queued step completed (its pass summary is journaled at pass
+ * end, once the throttle folded the profile).
  */
 export class EncounterFinalizer {
     public constructor(
@@ -20,7 +19,6 @@ export class EncounterFinalizer {
         private readonly encounterRepository: EncounterRepository,
         private readonly audioDestroyer: AudioDestroyer,
         private readonly logger: AppLogger,
-        private readonly stepJobThrottler: StepJobThrottler,
         private readonly passSummaryBuilder: AsrPassSummaryBuilder,
     ) {}
 
@@ -60,15 +58,6 @@ export class EncounterFinalizer {
             return;
         }
         await this.encounterRepository.markAsCompleted(encounterUuid);
-        const passReport = this.stepJobThrottler.getPassReport();
-        const passSummary = this.passSummaryBuilder.buildPassSummary(
-            encounterUuid,
-            passReport.nbStepJobsByThermalStatus,
-            passReport.lastCooldownFactor,
-            passReport.calibration,
-        );
-        if (passSummary !== null) {
-            this.logger.getChannel(AppLogger.TUNING_CHANNEL).logEvent(passSummary);
-        }
+        this.passSummaryBuilder.markEncounterCompleted(encounterUuid);
     }
 }

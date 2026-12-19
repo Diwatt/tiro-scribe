@@ -58,6 +58,26 @@ describe('AppLogger tuning channel', () => {
         expect(lines[1].rtf).toBe(0.9);
     });
 
+    it('flushes the queued tuning lines before the file is read', async () => {
+        const logger = makeLogger();
+        const channel = logger.getChannel(AppLogger.TUNING_CHANNEL);
+        const tuningLogFile = channel.getFile();
+        if (tuningLogFile.exists) {
+            tuningLogFile.delete();
+        }
+
+        channel.logEvent(new BootTuningEvent('iPad8,10', 'iPadOS', '27.2.1', 5976, false, null));
+        await channel.flush();
+
+        const lines = parseLines(await tuningLogFile.text());
+        expect(lines).toHaveLength(1);
+        expect(lines[0].type).toBe('boot');
+    });
+
+    it('resolves flush on a channel without a file', async () => {
+        await expect(makeLogger().getChannel().flush()).resolves.toBeUndefined();
+    });
+
     it('throws for an unknown channel name', () => {
         expect(() => makeLogger().getChannel('nope')).toThrow(TiroScribeException);
     });

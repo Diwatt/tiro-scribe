@@ -25,7 +25,7 @@ import { EventLoop } from '@/Util/EventLoop';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AsrDecodeJournal, AsrInputNormalizer, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, StepJobRunResult, VadStep, SegmentingStep, Settings, Policy, StrainSlowdown, ProcessingProfile, Scheduler, BrakeDetector, Calculator, Governor, PassTally, Telemetry, PipelineActivity } from '@/Pipeline';
+import { AsrDecodeJournal, AsrInputNormalizer, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, StepJobRunResult, VadStep, SegmentingStep, Settings, Policy, StrainSlowdown, ProcessingProfile, Scheduler, BrakeDetector, Calculator, RatioAdjuster, PassAccumulator, Telemetry, PipelineActivity } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { Permission } from '@/Pipeline/Throttle/Value/Permission';
 import { RefusedReason } from '@/Pipeline/Throttle/Value/RefusedReason';
@@ -52,6 +52,7 @@ import { ManualClock, FakeDeviceStateReader, roomyMemory, nominalState, makeSile
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
 import { FinishedStepJob } from '@/Pipeline/Orchestration/Value/FinishedStepJob';
+import { PassSummaryTuningEvent } from '@/Pipeline/TuningLog/Value/PassSummaryTuningEvent';
 
 jest.mock('secure-recorder', () => ({
     SecureRecorder: {
@@ -204,12 +205,17 @@ describe('PipelineWorker', () => {
         new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), new AsrInputNormalizer(), makeLogger()),
     ];
 
-    const buildWorker = (extraSteps: readonly Step[] = [], clock: Clock = new ManualClock()): { worker: PipelineWorker; asrStep: AsrStep; destroyer: AudioDestroyerSpy } => {
+    const buildWorker = (
+        extraSteps: readonly Step[] = [],
+        clock: Clock = new ManualClock(),
+        deviceState: DeviceState = nominalState(),
+        logger: AppLogger = makeLogger(),
+    ): { worker: PipelineWorker; asrStep: AsrStep; destroyer: AudioDestroyerSpy } => {
         const steps = buildRealSteps();
         const registry = new StepGraph([...steps, ...extraSteps]);
         const destroyer = new AudioDestroyerSpy(queueItemRepository, encounterRepository);
 
-        const throttleParts = makeStepJobThrottlerParts(new FakeDeviceStateReader(nominalState()),
+        const throttleParts = makeStepJobThrottlerParts(new FakeDeviceStateReader(deviceState),
                     new Policy(new Settings(false), new StrainSlowdown()),
                     clock,
                     new Reserver(new ModelCache(new TestModelLoader()), async () => false),
@@ -221,7 +227,7 @@ describe('PipelineWorker', () => {
                 encounterRepository,
                 throttleParts.stepJobThrottler,
                 clock,
-                makeLogger(),
+                logger,
                 destroyer,
             ),
             asrStep: steps[2] as AsrStep,
@@ -302,6 +308,34 @@ describe('PipelineWorker', () => {
 
         const reloaded = await encounterRepository.findOne({ uuid: encounter.getUuid() });
         expect(reloaded?.getStatus()).toBe(EncounterStatus.Completed);
+    });
+
+    it('journals the pass_summary at pass end with the folded calibration', async () => {
+        const loggedEvents: object[] = [];
+        const tuningChannel = {
+            logEvent: jest.fn((event: object) => {
+                loggedEvents.push(event);
+            }),
+            getFile: jest.fn(),
+        };
+        const logger = {
+            debug: jest.fn(),
+            error: jest.fn(),
+            info: jest.fn(),
+            warn: jest.fn(),
+            getChannel: jest.fn(() => tuningChannel),
+        } as unknown as AppLogger;
+        const chargingState = new DeviceState(ThermalStatus.Nominal, null, false, false, true, false, 1.0, roomyMemory());
+        const { worker } = buildWorker([], new ManualClock(), chargingState, logger);
+
+        await worker.processPending();
+
+        const summaries = loggedEvents.filter(
+            (event) => (event as PassSummaryTuningEvent).type === 'pass_summary',
+        ) as PassSummaryTuningEvent[];
+        expect(summaries).toHaveLength(1);
+        expect(summaries[0]?.updatedCalibration.getChargingSessionsObserved()).toBe(1);
+        expect(summaries[0]?.updatedCalibration.getBatterySessionsObserved()).toBe(0);
     });
 
     it('never marks the encounter Completed while one queued step stays unfinished', async () => {
@@ -671,12 +705,12 @@ describe('PipelineWorker', () => {
             new Scheduler(signals, clock),
             new Reserver(new ModelCache(new TestModelLoader()), async () => false),
             new Calculator(),
-            new Governor(new BrakeDetector()),
+            new RatioAdjuster(new BrakeDetector()),
             makeSilentAdaptiveDutyCycleCalibrationRepository(),
             new Telemetry(logger),
             clock,
             new PipelineActivity(),
-            () => new PassTally(),
+            () => new PassAccumulator(),
         );
         const worker = new PipelineWorker(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, stepJobThrottler, clock, makeLogger(), new AudioDestroyerSpy(queueItemRepository, encounterRepository));
 
