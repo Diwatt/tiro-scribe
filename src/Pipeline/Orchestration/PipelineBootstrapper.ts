@@ -3,11 +3,10 @@ import { Container } from '@/Core/Container';
 import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
 import { ErrorMessage } from '@/Exception';
 import { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
-import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
 import { AbandonedAudioDestroyer } from '../Recording/AbandonedAudioDestroyer';
 import { StepJobThrottler } from '../Throttle/StepJobThrottler';
 import { ComputeTarget } from '../Throttle/Value/ComputeTarget';
-import { BootTuningEvent } from '../TuningLog/Value/BootTuningEvent';
+import { BootTuningReporter } from '../TuningLog/BootTuningReporter';
 import { InterruptedRecordingRecoverer } from './InterruptedRecordingRecoverer';
 import { StepInvalidator } from './StepInvalidator';
 import { StepQueue } from './StepQueue';
@@ -30,7 +29,7 @@ export class PipelineBootstrapper {
         private readonly invalidator: StepInvalidator,
         private readonly abandonedAudioDestroyer: AbandonedAudioDestroyer,
         private readonly logger: AppLogger,
-        private readonly deviceStateReader: SystemDeviceStateReader,
+        private readonly bootTuningReporter: BootTuningReporter,
         private readonly stepJobThrottler: StepJobThrottler,
         private readonly calibrationRepository: AdaptiveDutyCycleCalibrationRepository,
     ) {}
@@ -65,19 +64,7 @@ export class PipelineBootstrapper {
     /** One INFO line tying the session to the hardware it runs on; a failed
      * memory reading never blocks the boot log - its fields read null. */
     private async logBootSummary(): Promise<void> {
-        let totalMemoryMb: number | null = null;
-        let isLowRamDevice: boolean | null = null;
-        try {
-            const deviceState = await this.deviceStateReader.read();
-            if (deviceState.memory !== null) {
-                totalMemoryMb = Math.round(deviceState.memory.totalBytes / 1_000_000);
-                isLowRamDevice = deviceState.memory.isLowRamDevice;
-            }
-        } catch {
-            // observability only: the boot log still emits with null memory fields
-        }
-        const bootEvent = BootTuningEvent.create(totalMemoryMb, isLowRamDevice, this.loadedCalibration);
-        this.logger.getChannel(AppLogger.TUNING_CHANNEL).logEvent(bootEvent);
+        const bootEvent = await this.bootTuningReporter.report(this.loadedCalibration);
         this.logger.info('[PipelineBootstrapper] boot completed', {
             modelId: bootEvent.modelId,
             platform: bootEvent.platform,
@@ -99,7 +86,7 @@ Container.register(
             Container.get(StepInvalidator),
             Container.get(AbandonedAudioDestroyer),
             Container.get(AppLogger),
-            Container.get(SystemDeviceStateReader),
+            Container.get(BootTuningReporter),
             Container.get(StepJobThrottler),
             Container.get(AdaptiveDutyCycleCalibrationRepository),
         ),

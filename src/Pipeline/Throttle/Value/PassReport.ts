@@ -2,9 +2,9 @@ import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCal
 import type { ThermalStatus } from '../../DeviceState/Value/ThermalStatus';
 
 /**
- * PassReport - what the encounter finalizer reads from the throttle for the
- * pass summary: the thermal spread of the pass, the last cooldown factor and
- * the learned calibration.
+ * PassReport - the pass snapshot the worker hands to the pass summary at
+ * pass end: the thermal spread of the pass, the last cooldown factor and the
+ * folded, just-persisted calibration.
  */
 export class PassReport {
     public constructor(

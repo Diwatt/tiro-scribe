@@ -10,15 +10,15 @@ import { ActivityWait } from '../Orchestration/Value/ActivityWait';
 import type { FinishedStepJob } from '../Orchestration/Value/FinishedStepJob';
 import { SystemClock } from '../SystemClock';
 import { Calculator } from './Cooldown/Calculator';
-import { Governor } from './Cooldown/Governor';
-import { PassTally } from './Cooldown/PassTally';
+import { PassAccumulator } from './Cooldown/PassAccumulator';
+import { RatioAdjuster } from './Cooldown/RatioAdjuster';
 import { Cooldown } from './Cooldown/Value/Cooldown';
 import { Debt } from './Cooldown/Value/Debt';
 import { LearnedCalibration } from './Cooldown/Value/LearnedCalibration';
 import { Observation } from './Cooldown/Value/Observation';
 import { Policy } from './Pace/Policy';
 import type { GrantedPace } from './Pace/Value/GrantedPace';
-import { GrantedRegime } from './Pace/Value/GrantedRegime';
+import { GrantedThermalPace } from './Pace/Value/GrantedThermalPace';
 import type { PaceDecision } from './Pace/Value/PaceDecision';
 import { StrainLatch } from './Pace/Value/StrainLatch';
 import { Scheduler } from './Postponement/Scheduler';
@@ -40,18 +40,18 @@ import { Verdict } from './Value/Verdict';
 /**
  * StepJobThrottler - the admission desk the pipeline worker asks before every job.
  * This is the only class of the folder holding memory, in named values: job slot,
- * cooldown debt, cooling recheck, strain latch, granted regime, last cooldown,
- * learned calibration and pass tally. The worker knows this class only.
+ * cooldown debt, cooling recheck, strain latch, granted thermal pace, last cooldown,
+ * learned calibration and pass accumulator. The worker knows this class only.
  */
 export class StepJobThrottler {
     private jobSlot = JobSlot.free();
     private cooldownDebt = Debt.none();
     private coolingRecheck = CoolingRecheck.initial();
     private strainLatch = StrainLatch.released();
-    private grantedRegime: GrantedRegime | null = null;
+    private grantedThermalPace: GrantedThermalPace | null = null;
     private lastCooldown = new Cooldown(Calculator.NORMAL_FACTOR, 0);
     private learnedCalibration = LearnedCalibration.neutral();
-    private passTally: PassTally;
+    private passAccumulator: PassAccumulator;
 
     public constructor(
         private readonly deviceStateReader: SystemDeviceStateReader,
@@ -59,14 +59,14 @@ export class StepJobThrottler {
         private readonly postponementScheduler: Scheduler,
         private readonly resourceReserver: Reserver,
         private readonly cooldownCalculator: Calculator,
-        private readonly cooldownGovernor: Governor,
+        private readonly cooldownRatioAdjuster: RatioAdjuster,
         private readonly calibrationRepository: AdaptiveDutyCycleCalibrationRepository,
         private readonly telemetry: Telemetry,
         private readonly clock: Clock,
         private readonly activity: PipelineActivity,
-        private readonly createPassTally: () => PassTally,
+        private readonly createPassAccumulator: () => PassAccumulator,
     ) {
-        this.passTally = this.createPassTally();
+        this.passAccumulator = this.createPassAccumulator();
     }
 
     /** @throws {PipelineException} When a job is already in flight: the
@@ -78,7 +78,7 @@ export class StepJobThrottler {
         const ruling = this.pacePolicy.decide(deviceState, mode, this.strainLatch);
         this.strainLatch = ruling.strainLatch;
         const decision = ruling.decision;
-        this.announceRegimeChange(decision, deviceState);
+        this.announceThermalPaceChange(decision, deviceState);
         if (this.coolingRecheck.isArmed) {
             const nextCoolingRecheck = this.coolingRecheck.withOutcome(decision);
             this.telemetry.logCoolingRecheck(this.coolingRecheck, nextCoolingRecheck, decision);
@@ -91,7 +91,7 @@ export class StepJobThrottler {
         return permission;
     }
 
-    /** Closes the finished job: cooldown computed, debt charged, governor fed,
+    /** Closes the finished job: cooldown computed, debt charged, ratio adjuster fed,
      * telemetry logged. @throws {PipelineException} When no job is running. */
     public async reportFinished(finishedStepJob: FinishedStepJob): Promise<void> {
         const pace = this.jobSlot.getRunningPace();
@@ -106,14 +106,18 @@ export class StepJobThrottler {
         );
         this.jobSlot = this.jobSlot.withFree();
         this.cooldownDebt = Debt.until(this.clock.now() + this.lastCooldown.durationMs);
-        this.passTally.countThermalStatus(deviceStateAfter.thermalStatus);
+        this.passAccumulator.countThermalStatus(deviceStateAfter.thermalStatus);
         const observation = new Observation(
             finishedStepJob,
             deviceStateAfter,
             this.coolingRecheck.hasWaitedSinceLastJob,
         );
         this.coolingRecheck = this.coolingRecheck.withJobFinished();
-        const adjustment = this.cooldownGovernor.adjust(observation, this.passTally, this.learnedCalibration);
+        const adjustment = this.cooldownRatioAdjuster.adjust(
+            observation,
+            this.passAccumulator,
+            this.learnedCalibration,
+        );
         this.learnedCalibration = adjustment.learnedCalibration;
         this.telemetry.logFinished(
             finishedStepJob,
@@ -121,7 +125,7 @@ export class StepJobThrottler {
             deviceStateAfter,
             this.lastCooldown,
             adjustment,
-            this.passTally,
+            this.passAccumulator,
         );
     }
 
@@ -136,20 +140,23 @@ export class StepJobThrottler {
         }
     }
 
-    /** The pass ended: job slot freed, recheck disarmed, models released,
-     * calibration folded and persisted, pass tally restarted. */
-    public async endPass(): Promise<void> {
+    /** The pass ended: folds and persists the profile, then answers the pass
+     * report whose calibration is the folded one. */
+    public async endPass(): Promise<PassReport> {
         this.jobSlot = this.jobSlot.withFree();
         this.coolingRecheck = this.coolingRecheck.withDisarmed();
         this.resourceReserver.release();
         await this.resourceReserver.releaseModels();
-        this.learnedCalibration = this.learnedCalibration.withFoldedPass(this.passTally, this.clock.now());
-        this.passTally = this.createPassTally();
+        this.learnedCalibration = this.learnedCalibration.withFoldedPass(this.passAccumulator, this.clock.now());
+        const passReport = this.buildPassReport();
+        this.passAccumulator = this.createPassAccumulator();
         try {
-            await this.calibrationRepository.saveCalibration(this.getCalibrationSnapshot());
+            await this.calibrationRepository.saveCalibration(passReport.calibration);
         } catch (error: unknown) {
             this.telemetry.logCalibrationSaveFailure(error);
         }
+
+        return passReport;
     }
 
     /** The loaded calibration seeds the learning; null starts neutral. */
@@ -161,7 +168,7 @@ export class StepJobThrottler {
      * cooling recheck, the strain latch and the cooldown debt stay untouched. */
     public resetLearning(): void {
         this.learnedCalibration = this.learnedCalibration.withLearningReset();
-        this.passTally = this.createPassTally();
+        this.passAccumulator = this.createPassAccumulator();
     }
 
     /** The learned calibration as the persisted entity, stamped with this
@@ -173,25 +180,24 @@ export class StepJobThrottler {
         );
     }
 
-    /** What the encounter finalizer reads for the pass summary. */
-    public getPassReport(): PassReport {
-        return new PassReport(
-            this.passTally.getNbJobsByThermalStatus(),
-            this.lastCooldown.factor,
-            this.getCalibrationSnapshot(),
-        );
-    }
-
-    private announceRegimeChange(decision: PaceDecision, deviceState: DeviceState): void {
+    private announceThermalPaceChange(decision: PaceDecision, deviceState: DeviceState): void {
         if (decision.verdict !== Verdict.Granted) {
             return;
         }
-        const grantedRegime = new GrantedRegime(deviceState.thermalStatus, decision.pace);
-        if (this.grantedRegime?.equals(grantedRegime)) {
+        const grantedThermalPace = new GrantedThermalPace(deviceState.thermalStatus, decision.pace);
+        if (this.grantedThermalPace?.equals(grantedThermalPace)) {
             return;
         }
-        this.telemetry.logRegimeChange(this.grantedRegime, grantedRegime, deviceState);
-        this.grantedRegime = grantedRegime;
+        this.telemetry.logThermalPaceChange(this.grantedThermalPace, grantedThermalPace, deviceState);
+        this.grantedThermalPace = grantedThermalPace;
+    }
+
+    private buildPassReport(): PassReport {
+        return new PassReport(
+            this.passAccumulator.getNbJobsByThermalStatus(),
+            this.lastCooldown.factor,
+            this.getCalibrationSnapshot(),
+        );
     }
 
     /** The permission of a decided request: refusal, wait on the resume
@@ -300,11 +306,11 @@ Container.register(
             Container.get(Scheduler),
             Container.get(Reserver),
             Container.get(Calculator),
-            Container.get(Governor),
+            Container.get(RatioAdjuster),
             Container.get(AdaptiveDutyCycleCalibrationRepository),
             Container.get(Telemetry),
             Container.get(SystemClock),
             Container.get(PipelineActivity),
-            Container.factory(PassTally),
+            Container.factory(PassAccumulator),
         ),
 );

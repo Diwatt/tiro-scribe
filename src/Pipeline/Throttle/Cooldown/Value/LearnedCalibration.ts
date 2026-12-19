@@ -2,7 +2,7 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
-import type { PassTally } from '../PassTally';
+import type { PassAccumulator } from '../PassAccumulator';
 import { LearnedRatio } from './LearnedRatio';
 import { RtfBaseline } from './RtfBaseline';
 
@@ -103,10 +103,10 @@ export class LearnedCalibration {
     /** End of pass: folds each observed power bucket into its persisted ratio
      * by EMA (a first session adopts the pass ratio whole), counts the
      * session and stamps the finalization. */
-    public withFoldedPass(passTally: PassTally, nowMs: number): LearnedCalibration {
+    public withFoldedPass(passAccumulator: PassAccumulator, nowMs: number): LearnedCalibration {
         let persistedCharging = this.persistedCharging;
         let chargingRatio = this.chargingRatio;
-        if (passTally.hasObservedJobs(true)) {
+        if (passAccumulator.hasObservedJobs(true)) {
             chargingRatio = LearnedCalibration.foldRatio(
                 chargingRatio,
                 persistedCharging.ratio,
@@ -116,7 +116,7 @@ export class LearnedCalibration {
         }
         let persistedBattery = this.persistedBattery;
         let batteryRatio = this.batteryRatio;
-        if (passTally.hasObservedJobs(false)) {
+        if (passAccumulator.hasObservedJobs(false)) {
             batteryRatio = LearnedCalibration.foldRatio(
                 batteryRatio,
                 persistedBattery.ratio,

@@ -37,7 +37,7 @@ Autres doublons :
 ## 2. Principe cible
 
 > **Une seule classe a de la mémoire : `StepJobThrottler`. Il la tient sous forme de valeurs
-> nommées. Tout le reste est un acteur sans état, ou `PassTally`, l'objet de travail de la passe.**
+> nommées. Tout le reste est un acteur sans état, ou `PassAccumulator`, l'objet de travail de la passe.**
 
 On lit les champs du throttler pour savoir ce qu'il sait, et ses 3 méthodes publiques pour savoir
 ce qu'il fait. Chaque acteur se teste en une ligne, entrée → sortie, sans préparation.
@@ -91,7 +91,7 @@ src/Pipeline/Throttle/
 │       ├── Settings.ts            ex-PaceSettings
 │       ├── Ruling.ts              sortie de Policy : décision + verrou
 │       ├── StrainLatch.ts
-│       └── GrantedRegime.ts
+│       └── GrantedThermalPace.ts
 ├── Postponement/                  quand le worker peut redemander
 │   ├── Scheduler.ts               acteur (ex-WaitPlanner)
 │   └── Value/
@@ -108,9 +108,9 @@ src/Pipeline/Throttle/
 │       └── Shortage.ts            raison du manque (mémoire, modèle indisponible)
 └── Cooldown/                      le repos dû après un job, et son apprentissage
     ├── Calculator.ts              acteur (ex-Pace/DutyCyclePauseCalculator)
-    ├── Governor.ts                acteur AIMD (ex-AdaptiveDutyCycleController)
+    ├── RatioAdjuster.ts                acteur AIMD (ex-AdaptiveDutyCycleController)
     ├── BrakeDetector.ts           acteur (ex-BrakeReasonDetector)
-    ├── PassTally.ts               objet de travail : compteurs de la passe
+    ├── PassAccumulator.ts               objet de travail : compteurs de la passe
     └── Value/
         ├── Cooldown.ts            facteur + durée d'un repos
         ├── Debt.ts                le repos encore dû
@@ -119,13 +119,13 @@ src/Pipeline/Throttle/
         ├── LearnedRatio.ts        ex-LearnedPauseBucket
         ├── RatioChange.ts         ex-AdaptivePauseAdjustment
         ├── RatioChangeReason.ts   ex-AdaptiveAdjustmentReason
-        ├── Adjustment.ts          sortie de Governor : calibration + changement
+        ├── Adjustment.ts          sortie de RatioAdjuster : calibration + changement
         └── Observation.ts         ex-FinishedStepJobReading
 ```
 
 Noms de champs dans la façade : le champ garde le contexte que le chemin d'import donnait
 (`pacePolicy: Policy`, `postponementScheduler: Scheduler`, `resourceReserver: Reserver`,
-`cooldownCalculator: Calculator`, `cooldownGovernor: Governor`, `cooldownDebt: Debt`).
+`cooldownCalculator: Calculator`, `cooldownRatioAdjuster: RatioAdjuster`, `cooldownDebt: Debt`).
 
 Supprimés à la fin : `StepJobCloser`, `RegimeChangeNotifier`, `CoolingDelayEstimator`, `WaitPlanner`,
 les dossiers `DutyCycleLearning/` et `Strain/`, `Pace/DutyCyclePauseCalculator`, `Value/StepJobResult`,
@@ -146,14 +146,14 @@ Champs (la seule mémoire du dossier) :
 | `cooldownDebt` | `Debt` | oui |
 | `strainLatch` | `StrainLatch` | oui |
 | `coolingRecheck` | `CoolingRecheck` | désarmé ; le délai et `hasWaitedSinceLastJob` survivent |
-| `grantedRegime` | `GrantedRegime \| null` | oui |
+| `grantedThermalPace` | `GrantedThermalPace \| null` | oui |
 | `lastCooldown` | `Cooldown` (facteur initial `NORMAL_FACTOR`, durée 0) | oui |
 | `learnedCalibration` | `LearnedCalibration` | replié (EMA) |
-| `passTally` | `PassTally` | remplacé par `Container.factory(PassTally)()` |
+| `passAccumulator` | `PassAccumulator` | remplacé par `Container.factory(PassAccumulator)()` |
 
 Dépendances : `SystemDeviceStateReader`, `Pace/Policy`, `Postponement/Scheduler`, `Resource/Reserver`,
-`Cooldown/Calculator`, `Cooldown/Governor`, `AdaptiveDutyCycleCalibrationRepository`,
-`Telemetry`, `Clock`, `PipelineActivity` (sans valeur par défaut), `() => PassTally`.
+`Cooldown/Calculator`, `Cooldown/RatioAdjuster`, `AdaptiveDutyCycleCalibrationRepository`,
+`Telemetry`, `Clock`, `PipelineActivity` (sans valeur par défaut), `() => PassAccumulator`.
 
 Méthodes publiques :
 
@@ -172,8 +172,8 @@ Déroulé de `askPermission` (l'ordre actuel est conservé) :
 1. `jobSlot.assertFree()` (écart § 7.1).
 2. `deviceState = deviceStateReader.read()` ; `activity.setLastDeviceState(deviceState)`.
 3. `ruling = pacePolicy.decide(deviceState, mode, strainLatch)` ; `strainLatch = ruling.strainLatch`.
-4. `announceRegimeChange(ruling.decision, deviceState)` : si accordé et différent de `grantedRegime`,
-   alors `telemetry.logRegimeChange(...)` et mise à jour du champ.
+4. `announceThermalPaceChange(ruling.decision, deviceState)` : si accordé et différent de
+   `grantedThermalPace`, alors `telemetry.logThermalPaceChange(...)` et mise à jour du champ.
 5. Si `coolingRecheck.isArmed` : `next = coolingRecheck.withOutcome(ruling.decision)`,
    puis `telemetry.logCoolingRecheck(coolingRecheck, next, ruling.decision)`, puis
    `coolingRecheck = next`.
@@ -209,18 +209,18 @@ Déroulé de `reportFinished` (ordre actuel conservé) :
 3. `lastCooldown = cooldownCalculator.compute(pace, finishedStepJob.durationMs, deviceStateAfter,
    learnedCalibration.getRatioFor(deviceStateAfter.isCharging))`.
 4. `jobSlot = jobSlot.withFree()` ; `cooldownDebt = Debt.until(now + lastCooldown.durationMs)`.
-5. `passTally.countThermalStatus(deviceStateAfter.thermalStatus)`.
+5. `passAccumulator.countThermalStatus(deviceStateAfter.thermalStatus)`.
 6. `observation = new Observation(finishedStepJob, deviceStateAfter, coolingRecheck.hasWaitedSinceLastJob)` ;
    `coolingRecheck = coolingRecheck.withJobFinished()`.
-7. `adjustment = cooldownGovernor.adjust(observation, passTally, learnedCalibration)` ; `learnedCalibration = adjustment.learnedCalibration`.
-8. `telemetry.logFinished(finishedStepJob, pace, deviceStateAfter, lastCooldown, adjustment, passTally)` :
+7. `adjustment = cooldownRatioAdjuster.adjust(observation, passAccumulator, learnedCalibration)` ; `learnedCalibration = adjustment.learnedCalibration`.
+8. `telemetry.logFinished(finishedStepJob, pace, deviceStateAfter, lastCooldown, adjustment, passAccumulator)` :
    événement `AsrSegment`, événement `ThrottleAdjust` si `change !== null`, puis le debug
    « finished step job closed ».
 
 Déroulé de `endPass` (ordre actuel conservé) :
 1. `jobSlot = jobSlot.withFree()` ; `coolingRecheck = coolingRecheck.withDisarmed()`.
 2. `resourceReserver.release()` ; `await resourceReserver.releaseModels()`.
-3. `learnedCalibration = learnedCalibration.withFoldedPass(passTally, now)` ; `passTally = createPassTally()`.
+3. `learnedCalibration = learnedCalibration.withFoldedPass(passAccumulator, now)` ; `passAccumulator = createPassAccumulator()`.
 4. `calibrationRepository.saveCalibration(getCalibrationSnapshot())`. Un échec appelle
    `telemetry.logCalibrationSaveFailure` sans relancer.
 
@@ -245,7 +245,7 @@ Déroulé de `endPass` (ordre actuel conservé) :
     décision attend toujours `DeviceCooled`, sinon par 0,5 (plancher 8 000), arrondi ;
   - `withTrigger(t)`, `withJobFinished()` (remet `hasWaitedSinceLastJob` à faux), `withDisarmed()` ;
   - `isStillStrained(decision)` (static, réutilisé par le log).
-- **`GrantedRegime`** (`thermalStatus`, `pace`). Méthode : `equals(other)`.
+- **`GrantedThermalPace`** (`thermalStatus`, `pace`). Méthode : `equals(other)`.
 - **`Cooldown`** (`factor`, `durationMs`).
 - **`LearnedCalibration`** (`chargingRatio`, `batteryRatio`, `persistedCharging: LearnedRatio`,
   `persistedBattery: LearnedRatio`, `baseline: RtfBaseline`, `updatedAtMs: number | null`).
@@ -256,7 +256,7 @@ Déroulé de `endPass` (ordre actuel conservé) :
     gelée si non nulle ;
   - `getRatioFor(isCharging)`, `withRatioFor(isCharging, ratio)` (arrondi au millième) ;
   - `withBaseline(baseline)` ;
-  - `withFoldedPass(passTally, nowMs)` : EMA seulement sur l'alimentation où la passe a vu des
+  - `withFoldedPass(passAccumulator, nowMs)` : EMA seulement sur l'alimentation où la passe a vu des
     jobs, une première session adopte le ratio tel quel, sessions + 1 ;
   - `withLearningReset()` : ratios neutres, sessions à 0, référence vide, `updatedAtMs` conservé ;
   - `toCalibration(modelId, platform)` : `updatedAt` vaut `dayjs.utc(updatedAtMs)`, ou maintenant
@@ -286,13 +286,13 @@ Déroulé de `endPass` (ordre actuel conservé) :
 
 ### Objet de travail
 
-- **`PassTally`**, enregistré par `Container.register(PassTally, () => new PassTally())`, créé par
+- **`PassAccumulator`**, enregistré par `Container.register(PassAccumulator, () => new PassAccumulator())`, créé par
   `Container.factory`. Champs : jobs vus par alimentation, `stableStreak`, `holdOffRemaining`,
   `lastThermalStatus`, `recentLongRtfs` (fenêtre de 3), `nbLongSegmentsSeen`,
   `nbJobsByThermalStatus`. Méthodes : `countJob(isCharging)`, `countThermalStatus(status)`,
   `addLongSegmentRtf(rtf)`, `getRecentLongRtf()`, `hasObservedJobs(isCharging)`,
   `getNbJobsByThermalStatus()`, `getLastThermalStatus()`/`setLastThermalStatus(status)`, et les
-  méthodes d'intention du compteur AIMD utilisées par `Governor` : `startHoldOff(nbJobs)`,
+  méthodes d'intention du compteur AIMD utilisées par `RatioAdjuster` : `startHoldOff(nbJobs)`,
   `hasHoldOff()`, `consumeHoldOffJob()`, `countStableJob()`, `restartStableCount()`.
 
 ### Acteurs (sans état, injectés)
@@ -313,13 +313,13 @@ Déroulé de `endPass` (ordre actuel conservé) :
 - **`Calculator.compute(pace, durationMs, deviceState, learnedRatio): Cooldown`**. Il délègue
   à `computeFull(pace, durationMs)` quand l'état est `Unknown`. Facteurs, plafond 15 000 et arrondi
   identiques.
-- **`BrakeDetector.detect(observation, passTally, hasRtfDrifted): RatioChangeReason | null`**,
-  puis met à jour `passTally.lastThermalStatus` si le statut est ordonné.
-- **`Governor.adjust(observation, passTally, learnedCalibration): Adjustment`**. Ordre :
+- **`BrakeDetector.detect(observation, passAccumulator, hasRtfDrifted): RatioChangeReason | null`**,
+  puis met à jour `passAccumulator.lastThermalStatus` si le statut est ordonné.
+- **`RatioAdjuster.adjust(observation, passAccumulator, learnedCalibration): Adjustment`**. Ordre :
   `countJob`, segment long (fenêtre de la passe, puis `learnedCalibration.baseline.withLongSegment`), dérive,
   frein, hold-off, promotion.
 - **`Telemetry`**. Méthodes : `logPermission`, `logMemoryWait`, `logCoolingRecheck`,
-  `logRegimeChange`, `logFinished`, `logPostJobReadFailure`, `logStaleCapabilityUnload`,
+  `logThermalPaceChange`, `logFinished`, `logPostJobReadFailure`, `logStaleCapabilityUnload`,
   `logStaleCapabilityUnloadFailure`, `logCalibrationSaveFailure`. Préfixes, champs et niveaux
   identiques aux logs actuels. Le contexte appareil commun est une méthode privée
   `getDeviceContext(deviceState)`.
@@ -356,7 +356,7 @@ Déroulé de `endPass` (ordre actuel conservé) :
    Avant, une calibration chargée apportait la sienne, mais c'est le même appareil, et
    `saveCalibration` tamponnait déjà l'identité du repository.
 3. `updatedAt` est daté par `Clock`, plus par `new Date()`.
-4. `resetLearning` recrée le `PassTally` : il remet aussi à zéro la répartition thermique de la
+4. `resetLearning` recrée le `PassAccumulator` : il remet aussi à zéro la répartition thermique de la
    passe (et la fenêtre longue, le plateau, le hold-off), que l'ancien contrôleur laissait
    intacte. Chemin de remise à zéro de banc uniquement.
 
@@ -370,7 +370,7 @@ Aucune étape ne commence avant que la précédente soit verte.
 
 Chaque fichier naît directement à son chemin final (§ 3), et les tests suivent la même
 arborescence sous `tests/Pipeline/Throttle/`.
-Créer `Value/JobSlot`, `Value/RefusedReason`, `Pace/Value/StrainLatch`, `Pace/Value/GrantedRegime`,
+Créer `Value/JobSlot`, `Value/RefusedReason`, `Pace/Value/StrainLatch`, `Pace/Value/GrantedThermalPace`,
 `Postponement/Value/CoolingRecheck`, `Postponement/Value/WaitTrigger`, `Postponement/Value/WaitReason`,
 `Cooldown/Value/Cooldown` et `Cooldown/Value/Debt`, avec un test par wither et par branche.
 `ThrottleState.test.ts` devient `Value/JobSlot.test.ts`, sans les cas `Cooling`. Il n'y a encore
@@ -430,9 +430,9 @@ deviennent des `Shortage`).
 
 ### Étape 5 — Apprentissage
 
-- `PassTally` (objet de travail), `LearnedCalibration`, `RtfBaseline`, `LearnedRatio`,
+- `PassAccumulator` (objet de travail), `LearnedCalibration`, `RtfBaseline`, `LearnedRatio`,
   `Observation`, `Adjustment`, `RatioChange`, `RatioChangeReason`.
-- `Governor` et `BrakeDetector` deviennent sans état.
+- `RatioAdjuster` et `BrakeDetector` deviennent sans état.
 - `AdaptiveDutyCycleController`, `PauseBucketPair`, `LongSegmentBaseline`, `BrakeReasonDetector`
   et `FinishedStepJobReading` sont supprimés.
 - `restoreCalibration`, `resetLearning` et `getCalibrationSnapshot` passent sur le throttler.
@@ -442,7 +442,7 @@ Appelants :
   `setCalibrationModelId/Platform` sont supprimés.
 - `TuningConsoleState` : `stepJobThrottler.getCalibrationSnapshot()` / `resetLearning()`.
 - `ThrottleAdjustTuningEvent.create(change, deviceState, baselineRtf, recentRtf)`.
-- Tests : `AdaptiveDutyCycleController.test.ts` est éclaté en `Cooldown/Governor.test.ts`,
+- Tests : `AdaptiveDutyCycleController.test.ts` est éclaté en `Cooldown/RatioAdjuster.test.ts`,
   `Cooldown/Value/LearnedCalibration.test.ts` et `Cooldown/Value/RtfBaseline.test.ts`, avec les
   mêmes cas. `DutyCyclePauseCalculator.test.ts` devient `Cooldown/Calculator.test.ts`.
   `PipelineBootstrapper.test.ts` et `TuningConsoleState.test.ts` sont mis à jour.
@@ -471,4 +471,4 @@ Appelants :
   ne renvoie plus que l'entité persistée `AdaptiveDutyCycleCalibration`, son repository et leurs
   tests, dont le nom est volontairement inchangé (un renommage de table demanderait une migration).
 - `rg -P "^\s+private (?!readonly)\w+\s*[:=]" src/Pipeline/Throttle` ne renvoie que les
-  champs de `StepJobThrottler.ts` et `Cooldown/PassTally.ts`.
+  champs de `StepJobThrottler.ts` et `Cooldown/PassAccumulator.ts`.

@@ -1,8 +1,8 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { BrakeDetector } from '@/Pipeline/Throttle/Cooldown/BrakeDetector';
 import { Calculator } from '@/Pipeline/Throttle/Cooldown/Calculator';
-import { Governor } from '@/Pipeline/Throttle/Cooldown/Governor';
-import { PassTally } from '@/Pipeline/Throttle/Cooldown/PassTally';
+import { RatioAdjuster } from '@/Pipeline/Throttle/Cooldown/RatioAdjuster';
+import { PassAccumulator } from '@/Pipeline/Throttle/Cooldown/PassAccumulator';
 import { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
 import { Telemetry } from '@/Pipeline/Throttle/Telemetry';
 import type { Policy } from '@/Pipeline/Throttle/Pace/Policy';
@@ -285,12 +285,12 @@ export const makeStepJobThrottlerParts = (
         new Scheduler(signals, clock),
         reserver,
         new Calculator(),
-        new Governor(new BrakeDetector()),
+        new RatioAdjuster(new BrakeDetector()),
         repository,
         new Telemetry(logger),
         clock,
         activity ?? new PipelineActivity(),
-        () => new PassTally(),
+        () => new PassAccumulator(),
     );
 
     return { stepJobThrottler };

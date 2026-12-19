@@ -63,7 +63,7 @@ describe('CoolingRecheck', () => {
         expect(consumed.withJobFinished().hasWaitedSinceLastJob).toBe(false);
     });
 
-    it('records the trigger that ended the wait and forgets it on the next arming', () => {
+    it('keeps the trigger that ended the wait and forgets it on the next arming', () => {
         const triggered = CoolingRecheck.initial().withArmed().withTrigger(WaitTrigger.Event);
 
         expect(triggered.lastTrigger).toBe(WaitTrigger.Event);
