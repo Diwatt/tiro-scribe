@@ -237,7 +237,7 @@ describe('PipelineActivity', () => {
 
         loader.isVadAvailable = true;
         clock.advance(held.durationMs);
-        expect(await processed).toBe(6);
+        expect(await processed).toBe(3);
 
         const finalSnapshot = activity.getSnapshot();
         expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
@@ -263,7 +263,7 @@ describe('PipelineActivity', () => {
         expect(activity.getSnapshot().currentJob).toBeNull();
 
         worker.resume();
-        expect(await worker.processPending()).toBe(6);
+        expect(await worker.processPending()).toBe(3);
         expect(activity.getSnapshot().phase).toBe(ActivityPhase.Idle);
         expect(activity.getSnapshot().wait).toBeNull();
     });
@@ -280,7 +280,7 @@ describe('PipelineActivity', () => {
         });
 
         const worker = buildWorker(activity);
-        expect(await worker.processPending()).toBe(6);
+        expect(await worker.processPending()).toBe(3);
 
         expect(jobsSeen[0]).toEqual({ step: StepKey.Vad, offset: 0 });
         expect(jobsSeen[jobsSeen.length - 1]).toBeNull();
@@ -295,7 +295,7 @@ describe('PipelineActivity', () => {
         );
         const worker = buildWorker(activity, [throwing]);
 
-        expect(await worker.processPending()).toBe(9); // the three real steps (6) plus every failed prosody attempt (3)
+        expect(await worker.processPending()).toBe(6); // the three real steps (3) plus every failed prosody attempt (3)
 
         const finalSnapshot = activity.getSnapshot();
         expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);

@@ -3,26 +3,38 @@ import { Container } from '@/Core/Container';
 import { AsrSegment } from '@/Entity/AsrSegment';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
+import type { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { StepKey } from '@/Entity/StepKey';
+import { WhisperTranscriber } from '@/InferenceModel/Asr';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepRequirements } from '../Throttle/Value/StepRequirements';
 import type { Step } from './Step';
+import { PackedAsrWindow } from './Value/PackedAsrWindow';
 
 /**
  * SegmentingStep - the asr segment planner over the vad phrase map: one job
  * emits EVERY AsrSegment whose bounds are fixed past the cursor, without ever
  * rewriting an emitted segment (the live lot (e) prerequisite) - the planner
- * only re-arranges persisted rows, its compute is negligible. The fills of
- * several runs into one <=30 s segment are the packing acceleration, disabled
- * until the WER validation (frozen decision) — one run per segment until then.
+ * only re-arranges persisted rows, its compute is negligible. Consecutive runs
+ * pack into ONE contiguous window [first start, last end] (the silence between
+ * them stays inside the window, so no timestamp ever drifts): the whisper
+ * encoder pays a near-fixed cost per call, so filling the 30 s window divides
+ * the calls by ~2. The cursor counts phrases consumed, the segment index
+ * counts emitted segments - the two diverge as soon as packing merges.
  */
 export class SegmentingStep implements Step {
+    /** Widest mergeable silence between two runs: past it, a fresh window
+     * starts instead of feeding whisper a long tail of silence. */
+    public static readonly MAX_MERGEABLE_GAP_MS = 3_000;
+    /** Widest packed window: a 1 s safety margin under the whisper 30 s
+     * encoder window. A single run longer than the cap is emitted as is. */
+    public static readonly MAX_PACKED_ASR_WINDOW_MS = WhisperTranscriber.SEGMENT_MS - 1_000;
     /** The version of the planning rules, not a model: this step runs no
      * inference, it re-arranges the vad step's phrase map into asr segments. */
-    public static readonly MODEL_VERSION = 'segment-plan@v3';
+    public static readonly MODEL_VERSION = 'segment-plan@v4';
 
     public readonly key = StepKey.Segmenting;
     public readonly dependsOn: readonly StepKey[] = [StepKey.Vad];
@@ -76,18 +88,20 @@ export class SegmentingStep implements Step {
             return cursor; // no fixed bounds beyond the cursor: the job is done
         }
 
-        // one job: every segment whose bounds are fixed past the cursor
-        const segments = phrases
-            .slice(cursor)
-            .map((phrase, offset) =>
-                AsrSegment.create(encounterId, cursor + offset, phrase.getStartMs(), phrase.getEndMs()),
-            );
+        // one job: every segment whose bounds are fixed past the cursor,
+        // packed over the runs already persisted; the next segment index is
+        // the count the encounter already carries, never the phrase cursor
+        const nbExistingSegments = await this.asrSegmentRepository.countForEncounter(encounterId);
+        const segments = SegmentingStep.getPackedAsrWindowsOf(phrases.slice(cursor)).map((window, offset) =>
+            AsrSegment.create(encounterId, nbExistingSegments + offset, window.startMs, window.endMs),
+        );
         await this.asrSegmentRepository.persistMany(segments); // the worker checkpoints the cursor after the job
 
         this.logger.debug('[SegmentingStep] segments emitted', {
             encounterUuid: encounterId,
-            fromSegmentIndex: cursor,
-            nbSegments: phrases.length - cursor,
+            fromSegmentIndex: nbExistingSegments,
+            nbSegments: segments.length,
+            nbPhrases: phrases.length - cursor,
         });
 
         return phrases.length;
@@ -102,6 +116,27 @@ export class SegmentingStep implements Step {
      * re-emits the whole list from the (new) phrase map. */
     public async clearOutput(encounterId: string): Promise<void> {
         await this.asrSegmentRepository.deleteByEncounter(encounterId);
+    }
+
+    /** Packs consecutive runs into contiguous [first start, last end] windows:
+     * a run joins the open window only when the silence before it stays under
+     * MAX_MERGEABLE_GAP_MS and the window stays under MAX_PACKED_ASR_WINDOW_MS. */
+    private static getPackedAsrWindowsOf(phrases: readonly SpokenPhrase[]): PackedAsrWindow[] {
+        const windows: PackedAsrWindow[] = [];
+        for (const phrase of phrases) {
+            const openWindow = windows[windows.length - 1];
+            const isMergeable =
+                openWindow != null &&
+                phrase.getStartMs() - openWindow.endMs <= SegmentingStep.MAX_MERGEABLE_GAP_MS &&
+                phrase.getEndMs() - openWindow.startMs <= SegmentingStep.MAX_PACKED_ASR_WINDOW_MS;
+            if (isMergeable) {
+                windows[windows.length - 1] = openWindow.withEndMs(phrase.getEndMs());
+            } else {
+                windows.push(new PackedAsrWindow(phrase.getStartMs(), phrase.getEndMs()));
+            }
+        }
+
+        return windows;
     }
 }
 

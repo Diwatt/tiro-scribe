@@ -1,5 +1,6 @@
 import { File } from 'expo-file-system';
 import { type DType, loadModel, tensor } from 'react-native-executorch';
+import type { AppLogger } from '@/Core/AppLogger';
 import { ExecuTorchException, ModelUnavailableException } from '@/Exception';
 import { ExecuTorchProgram } from './ExecuTorchProgram';
 import type { ExecuTorchDType, ExecuTorchProgramSchemas } from './ExecuTorchProgramSchema';
@@ -14,6 +15,8 @@ import type { ExecuTorchBackend, ExecuTorchTensor } from './ExecuTorchRuntime';
  * comes from the JS side, the single source of truth for what was loaded.
  */
 export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
+    public constructor(private readonly logger: AppLogger) {}
+
     public async loadProgram(path: string): Promise<ExecuTorchProgram> {
         // the native failure for a missing file is untyped: every .pte load crosses
         // this gate so the throttle can wait on an explicit ModelUnavailableException
@@ -21,7 +24,7 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
             throw new ModelUnavailableException(`The program file is missing: ${path}`);
         }
 
-        const native = (await loadModel(path)) as unknown as {
+        const native = loadModel(path) as unknown as {
             schema?: unknown;
             backends?: unknown;
             execute?: unknown;
@@ -43,12 +46,14 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
                 ? (native as { executeAsync: ExecuTorchProgram['executeAsync'] }).executeAsync
                 : undefined;
         const schemas = this.parseSchema(native.schema, path);
+        const backends = this.parseBackends(native.backends, path);
+        this.logProgramBackends(path, backends);
 
         return new ExecuTorchProgram(
             path,
             schemas.inputSchema,
             schemas.outputSchema,
-            this.parseBackends(native.backends, path),
+            backends,
             typeof native.threadCount === 'number' ? native.threadCount : null,
             execute,
             dispose,
@@ -69,6 +74,25 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
                 error instanceof Error ? error : undefined,
             );
         }
+    }
+
+    /** One INFO line per load (never per segment): the real backend partition
+     * of each method plus their deduped union, empty when the program declares
+     * no delegation (portable CPU). */
+    private logProgramBackends(path: string, backends: ReadonlyMap<string, readonly string[]>): void {
+        const backendsByMethod: Record<string, readonly string[]> = {};
+        const deduped = new Set<string>();
+        for (const [methodName, methodBackends] of backends) {
+            backendsByMethod[methodName] = methodBackends;
+            for (const backend of methodBackends) {
+                deduped.add(backend);
+            }
+        }
+        this.logger.info('[ReactNativeExecuTorchBackend] program loaded', {
+            programPath: path,
+            backends: [...deduped].sort(),
+            backendsByMethod,
+        });
     }
 
     private parseBackends(raw: unknown, path: string): ReadonlyMap<string, readonly string[]> {

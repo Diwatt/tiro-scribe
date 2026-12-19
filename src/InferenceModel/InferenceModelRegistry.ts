@@ -114,7 +114,7 @@ export class InferenceModelRegistry {
         const { ExecuTorchRuntime } = await import('./ExecuTorch');
         const { ReactNativeExecuTorchBackend } = await import('./ExecuTorch/ReactNativeExecuTorchBackend');
 
-        return new ExecuTorchRuntime(new ReactNativeExecuTorchBackend());
+        return new ExecuTorchRuntime(new ReactNativeExecuTorchBackend(this.logger));
     }
 }
 

@@ -65,7 +65,7 @@ describe('SegmentingStep', () => {
         return segments.map((segment) => [segment.getSegmentIndex(), segment.getStartMs(), segment.getEndMs()]);
     };
 
-    it('emits every fixed segment in one job and reports no ready job once covered', async () => {
+    it('packs runs separated by a short silence into one contiguous window and reports no ready job once covered', async () => {
         await addRun(0, 5000);
         await addRun(6000, 11000);
 
@@ -73,11 +73,70 @@ describe('SegmentingStep', () => {
         const onlyCursor = await runSlot(0);
 
         expect(onlyCursor).toBe(2);
+        expect(await segmentBounds()).toEqual([[0, 0, 11000]]);
+        await expect(step.isJobReady(encounter.getUuid(), 2)).resolves.toBe(false);
+    });
+
+    it('stops packing at the 29 s window cap and opens a new window', async () => {
+        await addRun(0, 5000);
+        await addRun(6000, 11000);
+        await addRun(12000, 17000);
+        await addRun(18000, 23000);
+        await addRun(24000, 29000);
+        await addRun(30000, 35000);
+
+        await runSlot(0);
+
+        expect(await segmentBounds()).toEqual([
+            [0, 0, 29000],
+            [1, 30000, 35000],
+        ]);
+    });
+
+    it('merges a silence of exactly the max mergeable gap', async () => {
+        await addRun(0, 5000);
+        await addRun(8000, 13000);
+
+        await runSlot(0);
+
+        expect(await segmentBounds()).toEqual([[0, 0, 13000]]);
+    });
+
+    it('does not merge across a silence past the max mergeable gap', async () => {
+        await addRun(0, 5000);
+        await addRun(9000, 14000);
+
+        await runSlot(0);
+
         expect(await segmentBounds()).toEqual([
             [0, 0, 5000],
-            [1, 6000, 11000],
+            [1, 9000, 14000],
         ]);
-        await expect(step.isJobReady(encounter.getUuid(), 2)).resolves.toBe(false);
+    });
+
+    it('emits a single run longer than the packing cap as is', async () => {
+        await addRun(0, 30000);
+
+        await runSlot(0);
+
+        expect(await segmentBounds()).toEqual([[0, 0, 30000]]);
+    });
+
+    it('halves the encoder calls on a realistic 5 min dialogue: 22 runs become 11 windows', async () => {
+        for (let index = 0; index < 22; index += 1) {
+            await addRun(index * 13_000, index * 13_000 + 12_000);
+        }
+
+        const cursor = await runSlot(0);
+        const bounds = await segmentBounds();
+
+        expect(cursor).toBe(22);
+        expect(bounds).toHaveLength(11);
+        expect(bounds[0]).toEqual([0, 0, 25000]);
+        expect(bounds[10]).toEqual([10, 260000, 285000]);
+        for (const [, startMs, endMs] of bounds) {
+            expect(endMs - startMs).toBeLessThanOrEqual(SegmentingStep.MAX_PACKED_ASR_WINDOW_MS);
+        }
     });
 
     it('emits only the new runs on resume and never rewrites emitted segments', async () => {

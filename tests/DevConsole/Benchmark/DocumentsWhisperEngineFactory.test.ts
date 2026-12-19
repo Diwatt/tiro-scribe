@@ -12,11 +12,14 @@ jest.mock('react-native-executorch', () => ({
 }));
 
 import { File, Paths } from 'expo-file-system';
+import type { AppLogger } from '@/Core/AppLogger';
 import { AsrException, ModelUnavailableException } from '@/Exception';
 import { DocumentsWhisperEngineFactory } from '@/DevConsole/Benchmark/DocumentsWhisperEngineFactory';
 
 describe('DocumentsWhisperEngineFactory', () => {
-    const factory = new DocumentsWhisperEngineFactory();
+    const factory = new DocumentsWhisperEngineFactory(
+        { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
+    );
     const documentsPath = Paths.document.uri.replace('file://', '');
     const encoderPath = `${documentsPath}${DocumentsWhisperEngineFactory.DEFAULT_ENCODER_FILE}`;
     const statePath = `${documentsPath}${DocumentsWhisperEngineFactory.DEFAULT_STATE_FILE}`;
