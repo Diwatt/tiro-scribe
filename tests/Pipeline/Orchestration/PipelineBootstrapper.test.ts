@@ -13,6 +13,7 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
 const makeBootstrapper = (): {
     bootstrapper: PipelineBootstrapper;
     calls: Record<string, jest.Mock>;
+    logger: AppLogger;
 } => {
     const calls = {
         recovery: jest.fn(),
@@ -20,6 +21,7 @@ const makeBootstrapper = (): {
         invalidator: jest.fn(),
         destroy: jest.fn(),
     };
+    const logger = makeLogger();
 
     return {
         bootstrapper: new PipelineBootstrapper(
@@ -27,9 +29,11 @@ const makeBootstrapper = (): {
             { ensureQueueForEveryEncounter: calls.queue } as never,
             { invalidateOutdatedSteps: calls.invalidator } as never,
             { destroy: calls.destroy } as never,
-            makeLogger(),
+            logger,
+            { read: jest.fn(async () => ({ memory: { totalBytes: 16_000_000_000, isLowRamDevice: false } })) } as never,
         ),
         calls,
+        logger,
     };
 };
 
@@ -46,6 +50,24 @@ describe('PipelineBootstrapper', () => {
         expect(calls.destroy.mock.invocationCallOrder[0]).toBeGreaterThan(calls.invalidator.mock.invocationCallOrder[0]);
         expect(calls.destroy.mock.invocationCallOrder[0]).toBeGreaterThan(calls.queue.mock.invocationCallOrder[0]);
         expect(calls.destroy.mock.invocationCallOrder[0]).toBeGreaterThan(calls.recovery.mock.invocationCallOrder[0]);
+    });
+
+    it('logs the boot summary at INFO with the hardware reading', async () => {
+        const { bootstrapper, logger } = makeBootstrapper();
+
+        await bootstrapper.run();
+
+        expect(logger.info).toHaveBeenCalledWith(
+            '[PipelineBootstrapper] boot completed',
+            expect.objectContaining({
+                totalMemoryMb: 16000,
+                isLowRamDevice: false,
+                profile: 'default',
+                threads: 'default',
+                acceleratorEnabled: false,
+            }),
+        );
+        expect(logger.debug).not.toHaveBeenCalledWith('[PipelineBootstrapper] boot completed', expect.anything());
     });
 
     it('stops at the first failing boot step and never reaches the boot destroy', async () => {

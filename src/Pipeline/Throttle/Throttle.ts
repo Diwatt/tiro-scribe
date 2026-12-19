@@ -20,6 +20,7 @@ import type { GrantedAdmission } from './Value/GrantedAdmission';
 import type { GrantedPace } from './Value/GrantedPace';
 import { type JobAdmission, type RefusedReason, WaitReason } from './Value/JobAdmission';
 import type { JobResult } from './Value/JobResult';
+import type { Pace } from './Value/Pace';
 import type { PaceDecision } from './Value/PaceDecision';
 import { RefusedAdmission } from './Value/RefusedAdmission';
 import { ResumeCondition } from './Value/ResumeCondition';
@@ -49,6 +50,7 @@ export class Throttle {
     private static readonly STATE_CHANGE_RETRY_DELAY_MS = 30000;
 
     private coolingWokenBy: CoolingWakeSource | null = null;
+    private lastGrantedRegime: { thermalStatus: ThermalStatus; pace: Pace } | null = null;
     private state = ThrottleState.idle();
 
     public constructor(
@@ -69,12 +71,15 @@ export class Throttle {
         const deviceState = await this.deviceStateReader.read();
         this.activity.setLastDeviceState(deviceState);
         const decision = this.pacePolicy.determinePace(deviceState, mode);
+        this.logRegimeChangeIfNeeded(decision, deviceState);
         this.consumeCoolingProbe(decision);
         // a Now demand skips the duty cycle, the pending cooldown included
         const remainingCooldownMs =
             mode === ExecutionMode.Now ? 0 : this.state.getRemainingCooldownMs(this.clock.now());
         const answer = await this.admitOrWaitFor(requirements, decision, deviceState, remainingCooldownMs);
         this.logger.debug('[Throttle] job asked', {
+            availableRamMb: Throttle.getAvailableRamMbOf(deviceState),
+            isUnderMemoryPressure: deviceState.memory?.isUnderMemoryPressure ?? null,
             thermalStatus: deviceState.thermalStatus,
             thermalHeadroom: deviceState.thermalHeadroom,
             isThermalHeadroomMeasured: deviceState.isThermalHeadroomMeasured,
@@ -146,6 +151,13 @@ export class Throttle {
         }
         if (answer.verdict === Verdict.Waiting) {
             this.state = this.state.withPreparationAbandoned();
+            if (answer.plan.reason === WaitReason.MemoryInsufficient) {
+                this.logger.debug('[Throttle] memory insufficient wait', {
+                    availableRamMb: Throttle.getAvailableRamMbOf(deviceState),
+                    isUnderMemoryPressure: deviceState.memory?.isUnderMemoryPressure ?? null,
+                    isLowRamDevice: deviceState.memory?.isLowRamDevice ?? null,
+                });
+            }
 
             return this.answerWaiting(answer.plan);
         }
@@ -267,6 +279,36 @@ export class Throttle {
         this.activity.setWait(ActivityWait.ofPlan(plan, this.clock.now()));
 
         return new WaitingAdmission(plan);
+    }
+
+    /** INFO only on a granted-regime change (thermal plateau or pace): the
+     * steady state stays silent, however many jobs pass through it. */
+    private logRegimeChangeIfNeeded(decision: PaceDecision, deviceState: DeviceState): void {
+        if (decision.verdict !== Verdict.Granted) {
+            return;
+        }
+        const previousRegime = this.lastGrantedRegime;
+        if (
+            previousRegime !== null &&
+            previousRegime.thermalStatus === deviceState.thermalStatus &&
+            previousRegime.pace === decision.pace
+        ) {
+            return;
+        }
+        this.lastGrantedRegime = { thermalStatus: deviceState.thermalStatus, pace: decision.pace };
+        this.logger.info('[Throttle] regime changed', {
+            fromThermal: previousRegime?.thermalStatus ?? null,
+            toThermal: deviceState.thermalStatus,
+            fromPace: previousRegime?.pace ?? null,
+            toPace: decision.pace,
+            isCharging: deviceState.isCharging,
+            availableRamMb: Throttle.getAvailableRamMbOf(deviceState),
+            isThermalHeadroomMeasured: deviceState.isThermalHeadroomMeasured,
+        });
+    }
+
+    private static getAvailableRamMbOf(state: DeviceState): number | null {
+        return state.memory === null ? null : Math.round(state.memory.availableBytes / 1_000_000);
     }
 
     private static getLoggedReasonOf(answer: JobAdmission): WaitReason | RefusedReason | null {

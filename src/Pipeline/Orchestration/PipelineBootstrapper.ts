@@ -1,6 +1,10 @@
+import * as Device from 'expo-device';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import type { DeviceStateReader } from '../DeviceState/DeviceStateReader';
+import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
 import { AbandonedAudioDestroyer } from '../Recording/AbandonedAudioDestroyer';
+import { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { InterruptedRecordingRecoverer } from './InterruptedRecordingRecoverer';
 import { StepInvalidator } from './StepInvalidator';
 import { StepQueue } from './StepQueue';
@@ -21,6 +25,7 @@ export class PipelineBootstrapper {
         private readonly invalidator: StepInvalidator,
         private readonly abandonedAudioDestroyer: AbandonedAudioDestroyer,
         private readonly logger: AppLogger,
+        private readonly deviceStateReader: DeviceStateReader,
     ) {}
 
     public async run(): Promise<void> {
@@ -33,7 +38,33 @@ export class PipelineBootstrapper {
         // Last: an encounter whose steps were invalidated re-processes and may
         // still need the audio the boot pass would otherwise read as abandoned.
         await this.abandonedAudioDestroyer.destroy();
-        this.logger.debug('[PipelineBootstrapper] boot completed');
+        await this.logBootSummary();
+    }
+
+    /** One INFO line tying the session to the hardware it runs on; a failed
+     * memory reading never blocks the boot log - its fields read null. */
+    private async logBootSummary(): Promise<void> {
+        let totalMemoryMb: number | null = null;
+        let isLowRamDevice: boolean | null = null;
+        try {
+            const deviceState = await this.deviceStateReader.read();
+            if (deviceState.memory !== null) {
+                totalMemoryMb = Math.round(deviceState.memory.totalBytes / 1_000_000);
+                isLowRamDevice = deviceState.memory.isLowRamDevice;
+            }
+        } catch {
+            // observability only: the boot log still emits with null memory fields
+        }
+        this.logger.info('[PipelineBootstrapper] boot completed', {
+            modelId: Device.modelId ?? Device.modelName ?? '',
+            platform: Device.osName ?? '',
+            osVersion: Device.osVersion ?? '',
+            totalMemoryMb,
+            isLowRamDevice,
+            profile: 'default',
+            threads: ComputeTarget.DEFAULT_THREADS,
+            acceleratorEnabled: false,
+        });
     }
 }
 
@@ -46,5 +77,6 @@ Container.register(
             Container.get(StepInvalidator),
             Container.get(AbandonedAudioDestroyer),
             Container.get(AppLogger),
+            Container.get(SystemDeviceStateReader),
         ),
 );

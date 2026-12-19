@@ -198,6 +198,51 @@ describe('AsrStep', () => {
         expect(turns.map((turn) => [turn.startTime, turn.endTime])).toEqual([[0, 1000], [1000, 2000], [2000, 3000]]);
     });
 
+    it('logs the audio duration and real-time factor of the transcribed segment', async () => {
+        const engine = new StepTestEngine(['one']);
+        const logger = makeLogger();
+        const step = new AsrStep(
+            new RecordingReaderCache(new PcmSampleConverter()),
+            asrSegmentRepository,
+            encounterRepository,
+            new AsrDecodeJournal(),
+            new AsrInputNormalizer(),
+            logger,
+        );
+
+        await runSlot(step, engine, 0);
+
+        const payload = (logger.debug as jest.Mock).mock.calls.find(
+            ([message]: [string]) => message === '[AsrStep] segment transcribed',
+        )?.[1] as { transcribeMs: number; audioDurationMs: number; rtf: number };
+        expect(payload.audioDurationMs).toBe(1000);
+        expect(payload.rtf).toBe(Math.round((payload.transcribeMs / payload.audioDurationMs) * 1000) / 1000);
+    });
+
+    it('reads a null real-time factor on a zero-duration segment', async () => {
+        await orm.em.nativeDelete(AsrSegment, {});
+        await orm.em.persist(AsrSegment.create(encounter.getUuid(), 0, 1000, 1000));
+        await orm.em.flush();
+        const engine = new StepTestEngine([''] );
+        const logger = makeLogger();
+        const step = new AsrStep(
+            new RecordingReaderCache(new PcmSampleConverter()),
+            asrSegmentRepository,
+            encounterRepository,
+            new AsrDecodeJournal(),
+            new AsrInputNormalizer(),
+            logger,
+        );
+
+        await runSlot(step, engine, 0);
+
+        const payload = (logger.debug as jest.Mock).mock.calls.find(
+            ([message]: [string]) => message === '[AsrStep] segment transcribed',
+        )?.[1] as { audioDurationMs: number; rtf: number | null };
+        expect(payload.audioDurationMs).toBe(0);
+        expect(payload.rtf).toBeNull();
+    });
+
     it('re-opens the reader only after releaseResources closed it', async () => {
         const engine = new StepTestEngine(['one', 'two', 'three']);
         const step = makeStep();
