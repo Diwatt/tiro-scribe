@@ -13,7 +13,7 @@ pitch_args:
   pitch_bins: 360
   cents_per_bin: 20
   min_frequency_hz: 10
-  voiced_threshold: 0.6
+  voiced_threshold: 0.5
 `;
 
 const FRAME_SAMPLES = 1024;
@@ -86,7 +86,20 @@ describe('Pitch', () => {
             expect(executorch.load).toHaveBeenCalledWith('/bundle/crepe.pte');
             expect(await pitch.isReady()).toBe(true);
             expect(pitch.getConfig().frameSamples).toBe(FRAME_SAMPLES);
-            expect(pitch.getConfig().voicedThreshold).toBe(0.6);
+            expect(pitch.getConfig().voicedThreshold).toBe(0.5);
+        });
+
+        it('caps a legacy cached 0.6 config threshold at the torchcrepe 0.5 default', async () => {
+            const activations = new Float32Array(PITCH_BINS);
+            activations[VOICED_BIN] = 0.55;
+            const configText = CONFIG_YAML.replace('voiced_threshold: 0.5', 'voiced_threshold: 0.6');
+            const { pitch } = createHarness({ configText, activations });
+            await pitch.initialize();
+
+            const estimate = await pitch.run(new Float32Array(FRAME_SAMPLES));
+
+            expect(pitch.getConfig().voicedThreshold).toBe(0.5);
+            expect(estimate.hz).toBeCloseTo(VOICED_HZ, 6);
         });
 
         it('rejects a config with an out-of-range voiced threshold', async () => {

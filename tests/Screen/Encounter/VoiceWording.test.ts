@@ -1,6 +1,6 @@
 import { Localization } from '@/Localization';
-import { ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
-import { VoiceAspect, VoiceComparabilityIssue, VoiceGapLevel } from '@/Screen/Display';
+import { EncounterComparabilityIssue, ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
+import { VoiceAspect, VoiceGapLevel } from '@/Screen/Display';
 import { VoiceWording } from '@/Screen/Encounter/Voice/VoiceWording';
 
 const LL = new Localization().getTranslationFunctions('fr');
@@ -34,9 +34,12 @@ describe('VoiceWording', () => {
     it('names aspects, levels and comparability issues', () => {
         expect(VoiceWording.getAspectName(LL, VoiceAspect.VoiceQuality)).toBe('Qualité de la voix');
         expect(VoiceWording.getLevelName(LL, VoiceGapLevel.Clear)).toBe('net');
-        expect(VoiceWording.getIssue(LL, VoiceComparabilityIssue.NoisyRoom)).toBe('Trop de bruit de fond');
-        expect(VoiceWording.getIssue(LL, VoiceComparabilityIssue.UnmeasurableNoiseFloor)).toBe(
+        expect(VoiceWording.getIssue(LL, EncounterComparabilityIssue.NoisyRoom)).toBe('Trop de bruit de fond');
+        expect(VoiceWording.getIssue(LL, EncounterComparabilityIssue.UnmeasurableNoiseFloor)).toBe(
             'Bruit de fond non mesurable : pas assez de silences dans la séance',
+        );
+        expect(VoiceWording.getIssue(LL, EncounterComparabilityIssue.OutdatedMeasures)).toBe(
+            'Mesures d’une autre version d’analyse',
         );
     });
 

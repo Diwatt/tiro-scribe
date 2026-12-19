@@ -22,6 +22,7 @@ const policyWith = (overrides: Partial<Record<string, number>> = {}): ProsodyMea
         overrides.maxArticulationRate ?? defaults.maxArticulationRate,
         overrides.minVoicedRatio ?? defaults.minVoicedRatio,
         overrides.minMeasuredTurnRatio ?? defaults.minMeasuredTurnRatio,
+        overrides.minVoicedMs ?? defaults.minVoicedMs,
         overrides.pitchBinMs ?? defaults.pitchBinMs,
         overrides.articulationBinMs ?? defaults.articulationBinMs,
         overrides.minArticulationScaleMax ?? defaults.minArticulationScaleMax,
@@ -50,8 +51,9 @@ describe('ProsodyMeasurePolicy', () => {
         expect(policy.maxPitchHz).toBe(450);
         expect(policy.minArticulationRate).toBe(1.5);
         expect(policy.maxArticulationRate).toBe(9);
-        expect(policy.minVoicedRatio).toBe(0.6);
+        expect(policy.minVoicedRatio).toBe(0.4);
         expect(policy.minMeasuredTurnRatio).toBe(0.8);
+        expect(policy.minVoicedMs).toBe(60_000);
         expect(policy.pitchBinMs).toBe(60_000);
         expect(policy.articulationBinMs).toBe(300_000);
         expect(policy.minArticulationScaleMax).toBe(8);
@@ -65,6 +67,11 @@ describe('ProsodyMeasurePolicy', () => {
         expect(policy.slowMaxPitchVariabilitySt).toBe(1.5);
         expect(policy.slowMinPauseRatio).toBe(0.2);
         expect(policy.lowVoiceRegularityDb).toBe(8.0);
+    });
+
+    it('rejects a non-positive voiced speech floor', () => {
+        expect(() => policyWith({ minVoicedMs: 0 })).toThrow(PipelineException);
+        expect(() => policyWith({ minVoicedMs: 0 })).toThrow('voiced speech floor');
     });
 
     it('rejects a non-positive registry phonation floor', () => {
@@ -134,6 +141,7 @@ describe('ProsodyMeasurePolicy', () => {
         expect(policy.longPauseMs).toBe(1_500);
         expect(policy.minPitchHz).toBe(70);
         expect(policy.minArticulationRate).toBe(2);
+        expect(policy.minVoicedMs).toBe(60_000);
         expect(policy.pitchBinMs).toBe(30_000);
     });
 });

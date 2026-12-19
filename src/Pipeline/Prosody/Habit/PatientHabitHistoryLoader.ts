@@ -3,23 +3,19 @@ import type { Encounter } from '@/Entity/Encounter';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { EncounterProsodyReadingLoader } from '../Reading/EncounterProsodyReadingLoader';
 import type { EncounterProsodyMeasurement } from '../Reading/Value/EncounterProsodyMeasurement';
+import { EncounterComparability } from './EncounterComparability';
 import { HabitStatus } from './Value/HabitStatus';
 
 /**
  * PatientHabitHistoryLoader - the comparable history before the current
  * encounter: the repository query (patient, date, device, SNR floor) is
- * EncounterRepository's; the measurement-level comparability rules live here.
+ * EncounterRepository's, the comparability rule is EncounterComparability's.
  */
 export class PatientHabitHistoryLoader {
-    public static readonly MIN_PATIENT_TURNS = 10;
-    public static readonly MIN_SPOKEN_MS = 180_000;
-    public static readonly MIN_VOICED_TURN_RATIO = 0.5;
-    /** Below this speech-over-noise ratio an encounter is not comparable; an unmeasurable floor (null) never is either. */
-    public static readonly MIN_COMPARABLE_SIGNAL_TO_NOISE_DB = 12;
-
     public constructor(
         private readonly encounterRepository: EncounterRepository,
         private readonly readingLoader: EncounterProsodyReadingLoader,
+        private readonly comparability: EncounterComparability,
     ) {}
 
     public async loadHistory(
@@ -30,19 +26,14 @@ export class PatientHabitHistoryLoader {
         if (patientId === null) {
             return [];
         }
-        if (
-            !PatientHabitHistoryLoader.isComparableQuality(
-                currentReading.signalToNoiseDb,
-                currentReading.deviceModel,
-            )
-        ) {
+        if (this.comparability.getIssuesOf(currentReading, '').length > 0) {
             return [];
         }
         const candidates = await this.encounterRepository.findComparableHistory(
             patientId,
             encounter.getCreatedAt(),
             currentReading.deviceModel,
-            PatientHabitHistoryLoader.MIN_COMPARABLE_SIGNAL_TO_NOISE_DB,
+            EncounterComparability.MIN_SIGNAL_TO_NOISE_DB,
         );
         const comparableReadings: EncounterProsodyMeasurement[] = [];
         for (const candidate of candidates) {
@@ -50,7 +41,7 @@ export class PatientHabitHistoryLoader {
                 break;
             }
             const reading = await this.readingLoader.read(candidate);
-            if (PatientHabitHistoryLoader.isComparable(reading, currentReading)) {
+            if (this.comparability.isComparable(reading, currentReading)) {
                 comparableReadings.push(reading);
             }
         }
@@ -68,41 +59,7 @@ export class PatientHabitHistoryLoader {
         return this.encounterRepository.findMostRecentComparableDeviceModel(
             patientId,
             encounter.getCreatedAt(),
-            PatientHabitHistoryLoader.MIN_COMPARABLE_SIGNAL_TO_NOISE_DB,
-        );
-    }
-
-    private static isComparableQuality(signalToNoiseDb: number | null, deviceModel: string): boolean {
-        if (signalToNoiseDb === null || signalToNoiseDb < PatientHabitHistoryLoader.MIN_COMPARABLE_SIGNAL_TO_NOISE_DB) {
-            return false;
-        }
-
-        return deviceModel !== '';
-    }
-
-    private static isComparable(
-        candidate: EncounterProsodyMeasurement,
-        current: EncounterProsodyMeasurement,
-    ): boolean {
-        if (candidate.dspVersion === '' || candidate.dspVersion !== current.dspVersion) {
-            return false;
-        }
-        if (candidate.modelVersion === '' || candidate.modelVersion !== current.modelVersion) {
-            return false;
-        }
-        if (candidate.nbPatientTurns === 0) {
-            return false;
-        }
-        const hasEnoughSpeech =
-            candidate.nbPatientTurns >= PatientHabitHistoryLoader.MIN_PATIENT_TURNS ||
-            candidate.spokenMs >= PatientHabitHistoryLoader.MIN_SPOKEN_MS;
-        if (!hasEnoughSpeech) {
-            return false;
-        }
-
-        return (
-            candidate.nbVoicedPatientTurns / candidate.nbPatientTurns >=
-            PatientHabitHistoryLoader.MIN_VOICED_TURN_RATIO
+            EncounterComparability.MIN_SIGNAL_TO_NOISE_DB,
         );
     }
 }
@@ -113,5 +70,6 @@ Container.register(
         new PatientHabitHistoryLoader(
             Container.get(EncounterRepository),
             Container.get(EncounterProsodyReadingLoader),
+            Container.get(EncounterComparability),
         ),
 );

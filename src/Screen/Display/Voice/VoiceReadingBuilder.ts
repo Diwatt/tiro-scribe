@@ -2,7 +2,6 @@ import { Container } from '@/Core/Container';
 import {
     type EncounterProsodyComparison,
     HabitStatus,
-    PatientHabitHistoryLoader,
     type ProsodyMeasure,
     ProsodyMeasureKind,
     ShiftDirection,
@@ -14,7 +13,6 @@ import { ProcessingVoiceReading } from './ProcessingVoiceReading';
 import { UnavailableVoiceReading } from './UnavailableVoiceReading';
 import { VoiceAspect } from './VoiceAspect';
 import { VoiceChange } from './VoiceChange';
-import { VoiceComparabilityIssue } from './VoiceComparabilityIssue';
 import { VoiceGapLevel } from './VoiceGapLevel';
 import { VoiceMeasureValue } from './VoiceMeasureValue';
 import type { VoiceReading } from './VoiceReading';
@@ -47,8 +45,6 @@ export class VoiceReadingBuilder {
         [ProsodyMeasureKind.PitchVariability]: VoiceAspect.Pitch,
     };
 
-    private static readonly MILLISECONDS_PER_MINUTE = 60_000;
-
     public static getAspectOf(kind: ProsodyMeasureKind): VoiceAspect | null {
         return VoiceReadingBuilder.ASPECTS[kind] ?? null;
     }
@@ -64,9 +60,8 @@ export class VoiceReadingBuilder {
             report.intensity,
             report.durationMinutes,
         );
-        const issues = this.getIssuesOf(report);
-        if (issues.length > 0) {
-            return new NotComparableVoiceReading(issues, values, curves, report.voiceRegistries);
+        if (report.comparabilityIssues.length > 0) {
+            return new NotComparableVoiceReading(report.comparabilityIssues, values, curves, report.voiceRegistries);
         }
 
         if (!report.status.hasHabit()) {
@@ -146,29 +141,6 @@ export class VoiceReadingBuilder {
         return VoiceReadingBuilder.ASPECT_ORDER.indexOf(value.aspect);
     }
 
-    /** Same floors as the history, so an encounter that could not join the habit is never compared with it. */
-    private getIssuesOf(report: EncounterProsodyComparison): VoiceComparabilityIssue[] {
-        const issues: VoiceComparabilityIssue[] = [];
-        const spokenMs = report.status.spokenMinutes * VoiceReadingBuilder.MILLISECONDS_PER_MINUTE;
-        const hasEnoughSpeech =
-            report.status.hasSufficientVoicedCoverage && spokenMs >= PatientHabitHistoryLoader.MIN_SPOKEN_MS;
-
-        if (!hasEnoughSpeech) {
-            issues.push(VoiceComparabilityIssue.NotEnoughSpeech);
-        }
-
-        if (report.signalToNoiseDb === null) {
-            issues.push(VoiceComparabilityIssue.UnmeasurableNoiseFloor);
-        } else if (report.signalToNoiseDb < PatientHabitHistoryLoader.MIN_COMPARABLE_SIGNAL_TO_NOISE_DB) {
-            issues.push(VoiceComparabilityIssue.NoisyRoom);
-        }
-
-        if (report.habitDeviceModel !== '' && report.deviceModel !== report.habitDeviceModel) {
-            issues.push(VoiceComparabilityIssue.OtherDevice);
-        }
-
-        return issues;
-    }
 
     /** The monitored measures grouped by aspect in reading order, then the talk-time context last. */
     private getValuesOf(measures: readonly ProsodyMeasure[], talkTimePercent: number | null): VoiceMeasureValue[] {

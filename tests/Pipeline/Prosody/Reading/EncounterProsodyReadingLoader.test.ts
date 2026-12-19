@@ -19,6 +19,7 @@ import {
     ProsodyMeasureAggregator,
     ProsodyMeasureKind,
     ProsodyMeasurePolicy,
+    ProsodyStep,
     ProsodyTrackSetBuilder,
     ProsodyTurnMatcher,
     ProsodyTurnSelector,
@@ -49,7 +50,7 @@ const makeLoader = (
             turnId: 'patient-1',
             startTime: 0,
             endTime: 5_000,
-            nbFrames: 48,
+            nbFrames: 1_200,
             voicedRatio: 0.9,
             medianPitchHz: 200,
             pitchDispersionSemitones: 2,
@@ -58,7 +59,7 @@ const makeLoader = (
             speakingRateWordsPerMinute: 120,
             modelName: 'crepe-tiny',
             modelVersion: '1.0.0',
-            dspVersion: 'prosody-dsp@1.0.0',
+            dspVersion: ProsodyStep.DSP_VERSION,
         }),
     ];
     const findByEncounter = jest.fn(async () => rows);
