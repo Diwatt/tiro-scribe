@@ -3,10 +3,12 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import type { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { ErrorMessage } from '@/Exception';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EventLoop } from '@/Util/EventLoop';
 import type { Clock } from '../Clock';
+import { ModelCache } from '../ModelLoading/ModelCache';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import { AudioDestroyer } from '../Recording/AudioDestroyer';
 import type { Step } from '../Step';
@@ -287,7 +289,10 @@ export class PipelineWorker {
             }
         } catch (error: unknown) {
             succeeded = false;
-            const message = error instanceof Error ? error.message : String(error);
+            const message = ErrorMessage.describe(error);
+            if (ModelCache.isStaleSessionError(error)) {
+                await this.unloadStaleCapabilities(step);
+            }
             item.markAsFailed(message);
             await this.queueItemRepository.persist(item);
             this.logger.error('[PipelineWorker] job failed', {
@@ -333,8 +338,27 @@ export class PipelineWorker {
         }
     }
 
+    /** A stale native session (a JS reload replaced the runtime under the
+     * loaded programs) unloads the step's model capabilities: the retry
+     * reloads them fresh instead of failing instantly on the dead handles.
+     * The attempt still counts (markAsFailed) - only the reload is forced. */
+    private async unloadStaleCapabilities(step: Step): Promise<void> {
+        try {
+            await this.throttle.unloadCapabilities(step.requirements.capabilities);
+            this.logger.warn('[PipelineWorker] stale native session: model capabilities unloaded for a fresh reload', {
+                step: step.key,
+                capabilities: step.requirements.capabilities,
+            });
+        } catch (error: unknown) {
+            this.logger.warn('[PipelineWorker] stale capability unload failed', {
+                step: step.key,
+                message: ErrorMessage.describe(error),
+            });
+        }
+    }
+
     private static getErrorMessage(error: unknown): string {
-        return error instanceof Error ? error.message : String(error);
+        return ErrorMessage.describe(error);
     }
 }
 

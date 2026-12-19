@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import { InsufficientMemoryException } from '@/Exception';
+import { ErrorMessage, InsufficientMemoryException } from '@/Exception';
 import type { DeviceMemory } from '../DeviceState/Value/DeviceMemory';
 import type { StepRequirements } from '../Throttle/Value/StepRequirements';
 import type { ModelLoader } from './ModelLoader';
@@ -69,6 +69,37 @@ export class ModelCache {
      * pass stopped), the RAM returns to the OS. */
     public async freeUnreserved(): Promise<void> {
         await this.freeExcept([]);
+    }
+
+    /** Unloads the listed capabilities whatever their reservation: after a JS
+     * reload the loaded programs may be bound to the previous native session,
+     * so the next load installs a fresh program instead of serving the stale
+     * one. A failed unload propagates to the caller, who logs it. */
+    public async unloadCapabilities(capabilities: readonly string[]): Promise<void> {
+        for (const capability of capabilities) {
+            const model = this.loaded.get(capability);
+            if (model === undefined) {
+                continue;
+            }
+            this.loaded.delete(capability);
+            await this.loader.unload(capability, model);
+        }
+    }
+
+    /** Whether a thrown value reports a native session gone stale (a Metro
+     * reload replaced the runtime under the loaded programs): its code or
+     * message names the stale session or the disposed model. */
+    public static isStaleSessionError(error: unknown): boolean {
+        const described = ErrorMessage.describe(error).toLowerCase();
+
+        return (
+            described.includes('session_stale') ||
+            described.includes('stale session') ||
+            described.includes('session expired') ||
+            described.includes('resource_disposed') ||
+            described.includes('model disposed') ||
+            (described.includes('session') && described.includes('disposed'))
+        );
     }
 
     /** The frozen reservation of one owner: nothing it lists can be freed

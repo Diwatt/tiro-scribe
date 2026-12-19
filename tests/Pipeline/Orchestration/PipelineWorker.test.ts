@@ -30,7 +30,7 @@ import type { ModelLoader } from '@/Pipeline';
 import type { JobAdmission } from '@/Pipeline/Throttle/Value/JobAdmission';
 import { RefusedReason } from '@/Pipeline/Throttle/Value/JobAdmission';
 import { RefusedAdmission } from '@/Pipeline/Throttle/Value/RefusedAdmission';
-import type { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
+import { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
 import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
@@ -85,6 +85,18 @@ class FailingStep extends FakeStep {
     }
 }
 
+/** Rejects its first attempt with a plain native-session object, then recovers. */
+class StaleThenRecoverStep extends FakeStep {
+    public async runJob(_encounterId: string, cursor: number): Promise<number> {
+        this.nbRunCalls += 1;
+        if (this.nbRunCalls === 1) {
+            throw { code: 'SESSION_STALE', message: 'native session is stale' };
+        }
+
+        return cursor + 1;
+    }
+}
+
 const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
 const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * SEGMENT_MS;
 const STREAM_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
@@ -116,18 +128,27 @@ const gentleState = (): DeviceState => new DeviceState(ThermalStatus.Light, null
 
 /** Loads the scripted engines the steps reserve from the throttle. */
 class TestModelLoader implements ModelLoader {
+    public nbAsrLoads = 0;
+    public nbAsrUnloads = 0;
+
     public async load(capability: string): Promise<unknown> {
         if (capability === Vad.CAPABILITY) {
             return new StepTestVad(SPEC_PROBABILITIES).asVad();
         }
         if (capability === Whisper.CAPABILITY) {
+            this.nbAsrLoads += 1;
+
             return engineRef.current;
         }
 
         throw new Error(`no test model for ${capability}`);
     }
 
-    public async unload(): Promise<void> {}
+    public async unload(capability: string): Promise<void> {
+        if (capability === Whisper.CAPABILITY) {
+            this.nbAsrUnloads += 1;
+        }
+    }
 }
 
 /** The asr model arrives late: the loader reports it unavailable until switched. */
@@ -300,6 +321,58 @@ describe('PipelineWorker', () => {
         expect((await itemOf(StepKey.Prosody)).getStatus()).toBe(QueueItemStatus.Failed);
         const reloaded = await encounterRepository.findOne({ uuid: encounter.getUuid() });
         expect(reloaded?.getStatus()).not.toBe(EncounterStatus.Completed);
+    });
+
+    it('unloads the stale capability on a native session rejection so the retry reloads and recovers', async () => {
+        const staleStep = new StaleThenRecoverStep(
+            StepKey.Prosody,
+            [StepKey.Asr],
+            CursorUnit.ClipIndex,
+            'stale@1',
+            undefined,
+            undefined,
+            new StepRequirements({ capabilities: [Whisper.CAPABILITY], estimatedRamBytes: 0, canUseAccelerator: false }),
+        );
+        await new StepQueue(
+            new StepGraph([...buildRealSteps(), staleStep]),
+            queueItemRepository,
+            encounterRepository,
+            therapistRepository,
+            ProcessingProfile.default(),
+        ).ensureQueueForEncounter(encounter);
+        await orm.em.flush();
+
+        const clock = new ManualClock();
+        const loader = new TestModelLoader();
+        const logger = makeLogger();
+        const worker = new PipelineWorker(
+            new StepGraph([...buildRealSteps(), staleStep]),
+            queueItemRepository,
+            encounterRepository,
+            new Throttle(
+                new FakeDeviceStateReader(nominalState()),
+                new PacePolicy(new PaceSettings(false), new DutyCyclePauseCalculator(), new DeviceStrainMonitor()),
+                clock,
+                new JobResourcePreparer(new ModelCache(loader), async () => false, clock),
+                makeLogger(),
+                new CoolingDelayEstimator(),
+            ),
+            clock,
+            logger,
+            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
+        );
+
+        await worker.processPending();
+        await worker.processPending();
+
+        expect((await itemOf(StepKey.Prosody)).getStatus()).toBe(QueueItemStatus.Completed);
+        // the asr capability was unloaded after the stale rejection and reloaded fresh for the retry
+        expect(loader.nbAsrLoads).toBe(2);
+        expect(loader.nbAsrUnloads).toBeGreaterThanOrEqual(1);
+        const errorCalls = (logger.error as jest.Mock).mock.calls;
+        const described = errorCalls.map((call) => JSON.stringify(call)).join('\n');
+        expect(described).toContain('SESSION_STALE');
+        expect(described).not.toContain('[object Object]');
     });
 
     it('a vad item whose live seed covers the whole stream completes without a vad job, the chain follows', async () => {
