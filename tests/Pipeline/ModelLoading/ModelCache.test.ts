@@ -181,4 +181,32 @@ describe('ModelCache', () => {
         await cache.load(requirementsOf(['vad'], 64_000_000), quietMemory());
         expect(loader.nbLoadsPerCapability.get('vad')).toBe(1);
     });
+
+    it('unloads a capability so the next load installs a fresh model', async () => {
+        const loader = new FakeLoader();
+        const cache = new ModelCache(loader);
+
+        await cache.load(requirementsOf(['asr'], 1_600_000_000), quietMemory());
+        await cache.unloadCapabilities(['asr']);
+        await cache.load(requirementsOf(['asr'], 1_600_000_000), quietMemory());
+
+        expect(loader.nbLoadsPerCapability.get('asr')).toBe(2);
+        expect(loader.nbUnloadsPerCapability.get('asr')).toBe(1);
+    });
+
+    it('unloading a capability that is not loaded is a no-op', async () => {
+        const loader = new FakeLoader();
+        const cache = new ModelCache(loader);
+
+        await expect(cache.unloadCapabilities(['asr'])).resolves.toBeUndefined();
+
+        expect(loader.nbUnloadsPerCapability.get('asr')).toBeUndefined();
+    });
+
+    it('recognizes stale-session rejections and leaves business errors alone', () => {
+        expect(ModelCache.isStaleSessionError({ code: 'SESSION_STALE', message: 'native session is stale' })).toBe(true);
+        expect(ModelCache.isStaleSessionError(new Error('RESOURCE_DISPOSED: model disposed'))).toBe(true);
+        expect(ModelCache.isStaleSessionError(new Error('disk full'))).toBe(false);
+        expect(ModelCache.isStaleSessionError('timeout')).toBe(false);
+    });
 });
