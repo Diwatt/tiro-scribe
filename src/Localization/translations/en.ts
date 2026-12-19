@@ -551,6 +551,7 @@ const en: BaseTranslation = {
         issueNoisyRoom: 'Too much background noise',
         issueUnmeasurableNoiseFloor: 'Background noise could not be measured: not enough silence in the encounter',
         issueOtherDevice: 'A different device than usual',
+        issueOutdatedMeasures: 'Measured with a different analysis version',
         detailBack: 'Voice',
         detailToday: 'Today {value} {unit}, usually around {usual} {unit}.',
         recentTitle: 'Their last encounters',

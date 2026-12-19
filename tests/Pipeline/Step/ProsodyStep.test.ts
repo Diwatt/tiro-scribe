@@ -489,7 +489,7 @@ describe('ProsodyStep', () => {
         expect(step.isAudioRequired).toBe(true);
         expect(step.isEnabledFor()).toBe(true);
         expect(ProsodyStep.MODEL_VERSION).toBe('prosody@2.0.0');
-        expect(ProsodyStep.DSP_VERSION).toBe('prosody-dsp@2.1.0');
+        expect(ProsodyStep.DSP_VERSION).toBe('prosody-dsp@2.2.0');
         expect(step.supersededVersions).toEqual([]);
         expect(await step.getPersistedCursorOf(encounter)).toBe(0);
         await expect(step.releaseResources()).resolves.toBeUndefined();

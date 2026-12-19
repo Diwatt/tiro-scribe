@@ -187,7 +187,7 @@ describe('InferenceModelRegistry', () => {
                         '  pitch_bins: 360',
                         '  cents_per_bin: 20',
                         '  min_frequency_hz: 10',
-                        '  voiced_threshold: 0.6',
+                        '  voiced_threshold: 0.5',
                     ].join('\n'),
                 });
             });

@@ -36,7 +36,7 @@ export class ProsodyStep implements Step {
     /** The artifact identity of the pass: a model or DSP change invalidates it. */
     public static readonly MODEL_VERSION = 'prosody@2.0.0';
     /** The DSP algorithm version stamped on every row (intensity, articulation, quality). */
-    public static readonly DSP_VERSION = 'prosody-dsp@2.1.0';
+    public static readonly DSP_VERSION = 'prosody-dsp@2.2.0';
     /** [TO BE CALIBRATED ON DEVICE] the crepe-tiny encoder plus its frame buffers. */
     public static readonly ESTIMATED_RAM_BYTES = 64_000_000;
 

@@ -1039,6 +1039,8 @@ type RootTranslation = {
         issueUnmeasurableNoiseFloor: string;
         /** A different device than usual */
         issueOtherDevice: string;
+        /** Measured with a different analysis version */
+        issueOutdatedMeasures: string;
         /** Voice */
         detailBack: string;
         /** Today {value} {unit}, usually around {usual} {unit}. */
@@ -2151,6 +2153,8 @@ export type TranslationFunctions = {
         issueUnmeasurableNoiseFloor: () => LocalizedString;
         /** A different device than usual */
         issueOtherDevice: () => LocalizedString;
+        /** Measured with a different analysis version */
+        issueOutdatedMeasures: () => LocalizedString;
         /** Voice */
         detailBack: () => LocalizedString;
         /** Today {value} {unit}, usually around {usual} {unit}. */

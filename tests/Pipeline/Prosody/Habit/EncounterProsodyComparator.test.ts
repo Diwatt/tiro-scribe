@@ -12,6 +12,8 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
 import {
+    EncounterComparability,
+    EncounterComparabilityIssue,
     EncounterProsodyComparator,
     EncounterProsodyMeasurement,
     MeasureHabitComparator,
@@ -19,6 +21,7 @@ import {
     PatientHabitHistoryLoader,
     ProsodyMeasureGroup,
     ProsodyMeasureKind,
+    ProsodyStep,
     ProsodyTrack,
     RecentMark,
     ShiftDirection,
@@ -59,7 +62,7 @@ const readingOf = (
         0,
         null,
         overrides.hasSufficientVoicedCoverage ?? true,
-        'prosody-dsp@1.0.0',
+        ProsodyStep.DSP_VERSION,
         '1.0.0',
         new ProsodyTrack([200, 200], 180, 220),
         new ProsodyTrack([120], 0, 140),
@@ -116,10 +119,16 @@ const makeAnalysis = (
     const habitHistoryLoader = new PatientHabitHistoryLoader(
         { findComparableHistory, findMostRecentComparableDeviceModel } as unknown as EncounterRepository,
         readingLoader,
+        new EncounterComparability(),
     );
 
     return {
-        comparator: new EncounterProsodyComparator(readingLoader, habitHistoryLoader, new MeasureHabitComparator()),
+        comparator: new EncounterProsodyComparator(
+            readingLoader,
+            habitHistoryLoader,
+            new MeasureHabitComparator(),
+            new EncounterComparability(),
+        ),
         read,
     };
 };
@@ -197,6 +206,7 @@ describe('EncounterProsodyComparator', () => {
         expect(voice.signalToNoiseDb).toBe(18);
         expect(voice.deviceModel).toBe('Pixel 10a');
         expect(voice.habitDeviceModel).toBe('');
+        expect(voice.comparabilityIssues).toEqual([]);
     });
 
     it('reports the history device when the current encounter changed device', async () => {
@@ -224,6 +234,7 @@ describe('EncounterProsodyComparator', () => {
         expect(voice.status.nbComparableEncounters).toBe(0);
         expect(voice.deviceModel).toBe('iPhone 16');
         expect(voice.habitDeviceModel).toBe('Pixel 10a');
+        expect(voice.comparabilityIssues).toContain(EncounterComparabilityIssue.OtherDevice);
     });
 
     it('fills the recent slots with missing ones while the habit is building', async () => {

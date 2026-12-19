@@ -551,6 +551,7 @@ const fr: Translation = {
         issueNoisyRoom: 'Trop de bruit de fond',
         issueUnmeasurableNoiseFloor: 'Bruit de fond non mesurable : pas assez de silences dans la séance',
         issueOtherDevice: 'Un autre appareil que d’habitude',
+        issueOutdatedMeasures: 'Mesures d’une autre version d’analyse',
         detailBack: 'Voix',
         detailToday: 'Aujourd’hui {value} {unit}, d’habitude autour de {usual} {unit}.',
         recentTitle: 'Ses dernières séances',

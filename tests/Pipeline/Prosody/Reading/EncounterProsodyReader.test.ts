@@ -18,6 +18,7 @@ import {
     ProsodyMeasureAggregator,
     ProsodyMeasureKind,
     ProsodyMeasurePolicy,
+    ProsodyStep,
     ProsodyTrackSetBuilder,
     ProsodyTurnMatcher,
     VoiceRegistryClassifier,
@@ -67,7 +68,7 @@ const rowOf = (turnId: string, overrides: Partial<TurnProsodyMetrics> = {}): Tur
         nbSyllables: null,
         modelName: 'crepe-tiny',
         modelVersion: '1.0.0',
-        dspVersion: 'prosody-dsp@1.0.0',
+        dspVersion: ProsodyStep.DSP_VERSION,
         ...overrides,
     });
 
@@ -114,7 +115,7 @@ describe('EncounterProsodyReader', () => {
                 pitchDispersionSemitones: 2,
                 intensityDispersionDb: 3,
                 averageIntensityDbfs: -20,
-                nbFrames: 100,
+                nbFrames: 500,
                 voicedRatio: 1,
                 nbSyllables: 4,
                 pitchHistogram: histogramOf([0, 10], [40, 10]),
@@ -126,7 +127,7 @@ describe('EncounterProsodyReader', () => {
                 pitchDispersionSemitones: 4,
                 intensityDispersionDb: 5,
                 averageIntensityDbfs: -10,
-                nbFrames: 100,
+                nbFrames: 500,
                 voicedRatio: 1,
                 nbSyllables: 4,
                 pitchHistogram: histogramOf([0, 10], [40, 10]),
@@ -157,7 +158,7 @@ describe('EncounterProsodyReader', () => {
         expect(reading.nbVoicedPatientTurns).toBe(2);
         expect(reading.nbExcludedTurns).toBe(0);
         expect(reading.hasSufficientVoicedCoverage).toBe(true);
-        expect(reading.dspVersion).toBe('prosody-dsp@1.0.0');
+        expect(reading.dspVersion).toBe(ProsodyStep.DSP_VERSION);
         expect(reading.modelVersion).toBe('1.0.0');
         expect(reading.pitch.values).toEqual([210]);
         expect(reading.intensity.values).toEqual([-15]);

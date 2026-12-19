@@ -2,6 +2,7 @@ import { Speaker } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { SpeechTurn } from '@/Entity';
 import {
+    EncounterComparabilityIssue,
     EncounterProsodyComparison,
     HabitRange,
     HabitStatus,
@@ -128,11 +129,16 @@ export class EncounterSample {
     public static readonly VOICE_NOT_COMPARABLE: VoiceReading = EncounterSample.readVoice(
         new HabitStatus(8, 24, false),
         false,
+        [EncounterComparabilityIssue.NotEnoughSpeech],
     );
     public static readonly VOICE_UNAVAILABLE: VoiceReading = Container.get(VoiceReadingBuilder).build(null);
     public static readonly VOICE_PROCESSING: VoiceReading = Container.get(VoiceReadingBuilder).build(null, true);
 
-    private static readVoice(status: HabitStatus, hasChanges: boolean): VoiceReading {
+    private static readVoice(
+        status: HabitStatus,
+        hasChanges: boolean,
+        comparabilityIssues: readonly EncounterComparabilityIssue[] = [],
+    ): VoiceReading {
         const pitch = new ProsodyTrack(
             Array.from({ length: 52 }, (_, index) => 172 - 14 * Math.exp(-(((index - 27) / 9) ** 2)) + ((index * 7) % 9) - 4),
             120,
@@ -165,7 +171,21 @@ export class EncounterSample {
             new ProsodyMeasure(ProsodyMeasureKind.RelativeIntensity, -2.1, new HabitRange(-6, 2, -2, 1.1), recent(0)),
             new ProsodyMeasure(ProsodyMeasureKind.TalkTime, 58, new HabitRange(44, 72, 58, 4), recent(0)),
         ];
-        const report = new EncounterProsodyComparison(status, measures, pitch, articulation, intensity, 52, 4, 30, '', '');
+        const report = new EncounterProsodyComparison(
+            status,
+            measures,
+            pitch,
+            articulation,
+            intensity,
+            52,
+            4,
+            30,
+            '',
+            '',
+            null,
+            null,
+            comparabilityIssues,
+        );
 
         return Container.get(VoiceReadingBuilder).build(report);
     }

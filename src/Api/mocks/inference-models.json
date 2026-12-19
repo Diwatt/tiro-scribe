@@ -115,7 +115,7 @@
                     },
                     {
                         "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/pitch/config.yaml?download=true",
-                        "hash": "01feb5cbfcb4a9a80e4d0e70171355418bbfbbbd723d8aeb360a20b3f208e5b2",
+                        "hash": "91360bf0f94a9985056152b515d4feda3c5458da88b2dd67cbc764dd86a52362",
                         "sizeBytes": 142,
                         "role": "config"
                     }

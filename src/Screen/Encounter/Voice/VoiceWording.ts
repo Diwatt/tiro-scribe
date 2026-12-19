@@ -1,7 +1,12 @@
 import { TiroScribeException } from '@/Exception';
 import type { TranslationFunctions } from '@/Localization';
-import { ProsodyMeasureKind, ShiftDirection, VoiceRegistry } from '@/Pipeline';
-import { DecimalLabel, VoiceAspect, VoiceComparabilityIssue, VoiceGapLevel } from '@/Screen/Display';
+import {
+    EncounterComparabilityIssue,
+    ProsodyMeasureKind,
+    ShiftDirection,
+    VoiceRegistry,
+} from '@/Pipeline';
+import { DecimalLabel, VoiceAspect, VoiceGapLevel } from '@/Screen/Display';
 
 type Wording = (LL: TranslationFunctions) => string;
 
@@ -85,11 +90,12 @@ export class VoiceWording {
         [VoiceGapLevel.Strong]: (LL) => LL.voiceTab.levelStrong(),
     };
 
-    private static readonly ISSUES: Readonly<Record<VoiceComparabilityIssue, Wording>> = {
-        [VoiceComparabilityIssue.NoisyRoom]: (LL) => LL.voiceTab.issueNoisyRoom(),
-        [VoiceComparabilityIssue.UnmeasurableNoiseFloor]: (LL) => LL.voiceTab.issueUnmeasurableNoiseFloor(),
-        [VoiceComparabilityIssue.NotEnoughSpeech]: (LL) => LL.voiceTab.issueNotEnoughSpeech(),
-        [VoiceComparabilityIssue.OtherDevice]: (LL) => LL.voiceTab.issueOtherDevice(),
+    private static readonly ISSUES: Readonly<Record<EncounterComparabilityIssue, Wording>> = {
+        [EncounterComparabilityIssue.NoisyRoom]: (LL) => LL.voiceTab.issueNoisyRoom(),
+        [EncounterComparabilityIssue.UnmeasurableNoiseFloor]: (LL) => LL.voiceTab.issueUnmeasurableNoiseFloor(),
+        [EncounterComparabilityIssue.NotEnoughSpeech]: (LL) => LL.voiceTab.issueNotEnoughSpeech(),
+        [EncounterComparabilityIssue.OtherDevice]: (LL) => LL.voiceTab.issueOtherDevice(),
+        [EncounterComparabilityIssue.OutdatedMeasures]: (LL) => LL.voiceTab.issueOutdatedMeasures(),
     };
 
     public static formatValue(kind: ProsodyMeasureKind, value: number, locale: string): string {
@@ -104,7 +110,7 @@ export class VoiceWording {
         return VoiceWording.getRequiredOf(VoiceWording.DEFINITIONS, kind)(LL);
     }
 
-    public static getIssue(LL: TranslationFunctions, issue: VoiceComparabilityIssue): string {
+    public static getIssue(LL: TranslationFunctions, issue: EncounterComparabilityIssue): string {
         return VoiceWording.ISSUES[issue](LL);
     }
 

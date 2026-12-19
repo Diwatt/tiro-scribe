@@ -18,10 +18,12 @@ export class ProsodyMeasurePolicy {
     public static readonly DEFAULT_MAX_PITCH_HZ = 450;
     public static readonly DEFAULT_MIN_ARTICULATION_RATE = 1.5;
     public static readonly DEFAULT_MAX_ARTICULATION_RATE = 9;
-    /** Coverage floor: at least this voiced share on the measured turns... */
-    public static readonly DEFAULT_MIN_VOICED_RATIO = 0.6;
+    /** Coverage floor: at least this voiced share of the measured-turn frames... */
+    public static readonly DEFAULT_MIN_VOICED_RATIO = 0.4;
     /** ...and at least this share of the retained subject turns measured. */
     public static readonly DEFAULT_MIN_MEASURED_TURN_RATIO = 0.8;
+    /** ...and at least this much actually voiced speech in the encounter. */
+    public static readonly DEFAULT_MIN_VOICED_MS = 60_000;
     public static readonly DEFAULT_PITCH_BIN_MS = 60_000;
     public static readonly DEFAULT_ARTICULATION_BIN_MS = 300_000;
     public static readonly DEFAULT_MIN_ARTICULATION_SCALE_MAX = 8;
@@ -50,6 +52,7 @@ export class ProsodyMeasurePolicy {
         public readonly maxArticulationRate: number,
         public readonly minVoicedRatio: number,
         public readonly minMeasuredTurnRatio: number,
+        public readonly minVoicedMs: number,
         public readonly pitchBinMs: number,
         public readonly articulationBinMs: number,
         public readonly minArticulationScaleMax: number,
@@ -92,6 +95,11 @@ export class ProsodyMeasurePolicy {
         if (pitchBinMs <= 0 || articulationBinMs <= 0) {
             throw new PipelineException(
                 `ProsodyMeasurePolicy requires positive bin sizes, got ${pitchBinMs} / ${articulationBinMs}`,
+            );
+        }
+        if (minVoicedMs <= 0) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a positive voiced speech floor, got ${minVoicedMs}`,
             );
         }
         if (minRegistryPhonationMs <= 0) {
@@ -145,6 +153,7 @@ export class ProsodyMeasurePolicy {
             ProsodyMeasurePolicy.DEFAULT_MAX_ARTICULATION_RATE,
             ProsodyMeasurePolicy.DEFAULT_MIN_VOICED_RATIO,
             ProsodyMeasurePolicy.DEFAULT_MIN_MEASURED_TURN_RATIO,
+            ProsodyMeasurePolicy.DEFAULT_MIN_VOICED_MS,
             ProsodyMeasurePolicy.DEFAULT_PITCH_BIN_MS,
             ProsodyMeasurePolicy.DEFAULT_ARTICULATION_BIN_MS,
             ProsodyMeasurePolicy.DEFAULT_MIN_ARTICULATION_SCALE_MAX,
