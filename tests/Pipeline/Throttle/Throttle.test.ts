@@ -103,7 +103,8 @@ const pacePolicyOf = (isGentleDuringRecordingEnabled: boolean): PacePolicy =>
     new PacePolicy(preferencesOf(isGentleDuringRecordingEnabled), new DutyCyclePauseCalculator(), new DeviceStrainMonitor());
 
 const gentleState = (): DeviceState => {
-    return new DeviceState(ThermalStatus.Light, null, false, false, false, false, 1.0, roomyMemory());
+    // Moderate on battery: the row that still grants Gentle after the Light alignment.
+    return new DeviceState(ThermalStatus.Moderate, null, false, false, false, false, 1.0, roomyMemory());
 };
 
 const severeState = (): DeviceState => {
@@ -1095,17 +1096,15 @@ describe('Throttle', () => {
             expect(pendingDurations(clock)).toEqual([8000]);
         });
 
-        it('a light idle phone under power saver waits on the power saver, not on cooling', async () => {
+        it('a light idle phone under power saver runs gentle, downgraded from normal', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(powerSaverStateOf(ThermalStatus.Light, false));
             const throttle = throttleWith(clock, signals);
 
-            const waiting = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
+            const granted = await throttle.askToRun(noModelRequirements(), ExecutionMode.Background);
 
-            AdmissionAssertion.assertWaiting(waiting);
-            expect(AdmissionAssertion.assertWaiting(waiting).plan.reason).toBe(WaitReason.PowerSaverActive);
-            expect(AdmissionAssertion.assertWaiting(waiting).plan.resumeWhen).toBe(ResumeCondition.PowerSaverDisabled);
-            expect(pendingDurations(clock)).toEqual([30000]);
+            AdmissionAssertion.assertGranted(granted);
+            expect(pendingDurations(clock)).toEqual([]);
         });
     });
 
