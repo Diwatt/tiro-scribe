@@ -5,7 +5,7 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { ProsodyMeasurePolicy, ProsodyTurnSelector } from '@/Pipeline';
+import { ProsodyMeasurePolicy, ProsodyTurnRoute, ProsodyTurnSelector } from '@/Pipeline';
 
 const turnOf = (
     id: string,
@@ -56,5 +56,19 @@ describe('ProsodyTurnSelector', () => {
 
         expect(selection.retainedTurns).toEqual([]);
         expect(selection.nbExcludedTurns).toBe(1);
+    });
+
+    it('routes a retained turn to the full patient path or the intensity-only therapist path', () => {
+        expect(selector().getRouteOf(turnOf('patient-1', 'patient', 1))).toBe(ProsodyTurnRoute.Patient);
+        expect(selector().getRouteOf(turnOf('therapist-1', 'therapist', 1))).toBe(ProsodyTurnRoute.Therapist);
+    });
+
+    it('routes a doubtful, unattributed or zero-duration turn to the excluded path', () => {
+        expect(selector().getRouteOf(turnOf('doubtful', 'patient', 0.89))).toBe(ProsodyTurnRoute.Excluded);
+        expect(selector().getRouteOf(turnOf('unmeasured', 'patient', null))).toBe(ProsodyTurnRoute.Excluded);
+        expect(selector().getRouteOf(turnOf('raw', SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 1))).toBe(
+            ProsodyTurnRoute.Excluded,
+        );
+        expect(selector().getRouteOf(turnOf('empty', 'patient', 1, 500, 500))).toBe(ProsodyTurnRoute.Excluded);
     });
 });

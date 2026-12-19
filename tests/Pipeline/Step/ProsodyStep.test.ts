@@ -1,10 +1,11 @@
 /**
  * ProsodyStep tests: ONE attributed turn per job over the raw decrypted PCM
- * (never normalized), the three J5 measure groups are persisted per turn with the
- * model identity and the DSP version, the final job streams the whole
- * recording for the encounter acoustic quality, a replay updates both rows in
- * place, and the edge cases (no turn, zero-duration turn, missing audio,
- * missing pitch config, aborted job) never persist a NaN nor a partial measure.
+ * (never normalized), patient turns on the full CREPE + DSP path, therapist
+ * turns on the light RMS path, excluded turns reading nothing; the final job
+ * streams the whole recording once for the encounter acoustic quality. A replay
+ * updates both rows in place, and the edge cases (no turn, zero-duration turn,
+ * missing audio, missing pitch config, aborted job) never persist a NaN nor a
+ * partial measure.
  */
 
 import { AudioFormat } from '@/Core/AudioFormat';
@@ -23,8 +24,11 @@ import type { ModelConfigResolver } from '@/InferenceModel';
 import { PcmSampleConverter } from '@/Math';
 import { RecordingReaderCache } from '@/Pipeline/Recording/RecordingReaderCache';
 import { DeviceModelReader } from '@/Service';
+import { EncounterAcousticQualityMeasurer } from '@/Pipeline/Prosody/Quality/EncounterAcousticQualityMeasurer';
 import { EncounterSignalToNoiseAnalyzer } from '@/Pipeline/Prosody/Quality/EncounterSignalToNoiseAnalyzer';
 import { VoiceActivityTraceBuilder } from '@/Pipeline/Prosody/Quality/VoiceActivityTraceBuilder';
+import { ProsodyMeasurePolicy } from '@/Pipeline/Prosody/Measure/Value/ProsodyMeasurePolicy';
+import { ProsodyTurnSelector } from '@/Pipeline/Prosody/Reading/ProsodyTurnSelector';
 
 import { HighFrequencyEnergyMeasurer } from '@/Pipeline/Prosody/SpeechTurn/HighFrequencyEnergyMeasurer';
 import { VoicePeriodicityMeasurer } from '@/Pipeline/Prosody/SpeechTurn/VoicePeriodicityMeasurer';
@@ -33,6 +37,7 @@ import { SyllableCounter } from '@/Pipeline/Prosody/SpeechTurn/SyllableCounter';
 import { SyllableFrameSequenceBuilder } from '@/Pipeline/Prosody/SpeechTurn/SyllableFrameSequenceBuilder';
 import { ProsodyStep } from '@/Pipeline/Step/ProsodyStep';
 import { SpeechTurnProsodyAnalyzer } from '@/Pipeline/Prosody/SpeechTurn/SpeechTurnProsodyAnalyzer';
+import { SpeechTurnProsodyMode } from '@/Pipeline/Prosody/SpeechTurn/Value/SpeechTurnProsodyMode';
 import { WordBreaker } from '@/Pipeline/Collation/WordBreaker';
 import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
@@ -151,10 +156,13 @@ const makeTurn = (
     text: string,
     speakerLabel: string,
     segmentIndex = 0,
-): SpeechTurn => new SpeechTurn(id, startTime, endTime, text, speakerLabel, 0.9, 'fr', 0.8, segmentIndex);
+    speakerConfidence = 1,
+): SpeechTurn => new SpeechTurn(id, startTime, endTime, text, speakerLabel, 0.9, 'fr', speakerConfidence, segmentIndex);
 
-const makeModelConfigResolver = (config: { id: string; version: string } | null = { id: 'crepe-tiny', version: '1.0.0' }): ModelConfigResolver =>
-    ({ findInstalled: jest.fn(async () => config) }) as unknown as ModelConfigResolver;
+const makeModelConfigResolver = (
+    config: { id: string; version: string } | null = { id: 'crepe-tiny', version: '1.0.0' },
+): ModelConfigResolver & { findInstalled: jest.Mock } =>
+    ({ findInstalled: jest.fn(async () => config) }) as unknown as ModelConfigResolver & { findInstalled: jest.Mock };
 
 describe('ProsodyStep', () => {
     let orm: InstanceType<typeof MikroORM>;
@@ -166,8 +174,10 @@ describe('ProsodyStep', () => {
     let vad: StepTestVad;
     let logger: AppLogger;
 
-    const buildStep = (resolver: ModelConfigResolver = makeModelConfigResolver()): ProsodyStep =>
-        new ProsodyStep(
+    const buildStep = (resolver: ModelConfigResolver = makeModelConfigResolver()): ProsodyStep => {
+        const signalLevelMeasurer = new SignalLevelMeasurer();
+
+        return new ProsodyStep(
             new RecordingReaderCache(new PcmSampleConverter()),
             metricsRepository,
             acousticQualityRepository,
@@ -175,17 +185,21 @@ describe('ProsodyStep', () => {
             resolver,
             new SpeechTurnProsodyAnalyzer(
                 new WordBreaker(),
-                new SyllableFrameSequenceBuilder(new SignalLevelMeasurer()),
+                new SyllableFrameSequenceBuilder(signalLevelMeasurer),
                 new SyllableCounter(),
-                new SignalLevelMeasurer(),
+                signalLevelMeasurer,
                 new HighFrequencyEnergyMeasurer(),
                 new VoicePeriodicityMeasurer(),
             ),
-            new EncounterSignalToNoiseAnalyzer(new SignalLevelMeasurer()),
-            new VoiceActivityTraceBuilder(),
+            new ProsodyTurnSelector(ProsodyMeasurePolicy.default()),
+            new EncounterAcousticQualityMeasurer(
+                new VoiceActivityTraceBuilder(),
+                new EncounterSignalToNoiseAnalyzer(signalLevelMeasurer),
+            ),
             new DeviceModelReader(),
             logger,
         );
+    };
 
     const runTurn = async (step: ProsodyStep, cursor: number, signal: AbortSignal = new AbortController().signal): Promise<number> =>
         step.runJob(
@@ -232,15 +246,15 @@ describe('ProsodyStep', () => {
         await orm.close(true);
     });
 
-    it('measures the raw PCM of the turn and persists the three measure groups with the model identity', async () => {
-        const turn = makeTurn('turn-1', 0, 1_000, 'un deux trois', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0);
+    it('measures the raw PCM of a patient turn and persists the three measure groups with the model identity', async () => {
+        const turn = makeTurn('turn-1', 0, 1_000, 'un deux trois', 'patient', 0);
         await persistTranscription([turn]);
         const step = buildStep();
 
         expect(await runTurn(step, 0)).toBe(1);
 
         const row = await metricsRepository.findForTurn(encounter.getUuid(), 'turn-1');
-        expect(row?.getSpeakerLabel()).toBe(SpeechTurn.THERAPIST_SPEAKER_LABEL);
+        expect(row?.getSpeakerLabel()).toBe('patient');
         expect(row?.getSegmentIndex()).toBe(0);
         expect(row?.getStartTime()).toBe(0);
         expect(row?.getEndTime()).toBe(1_000);
@@ -284,7 +298,7 @@ describe('ProsodyStep', () => {
 
     it('walks the turns in reading order whatever the stored order', async () => {
         await persistTranscription([
-            makeTurn('turn-late', 1_000, 2_000, 'oui', 'therapist', 1),
+            makeTurn('turn-late', 1_000, 2_000, 'oui', 'patient', 1),
             makeTurn('turn-early', 0, 1_000, 'un deux trois quatre cinq six', 'patient', 0),
         ]);
         const step = buildStep();
@@ -295,12 +309,12 @@ describe('ProsodyStep', () => {
         const rows = await metricsRepository.findByEncounter(encounter.getUuid());
         expect(rows.map((row) => row.getTurnId())).toEqual(['turn-early', 'turn-late']);
         expect(rows[0]?.getSpeakerLabel()).toBe('patient');
-        expect(rows[1]?.getSpeakerLabel()).toBe('therapist');
+        expect(rows[1]?.getSpeakerLabel()).toBe('patient');
         expect(rows[1]?.getSpeakingRateWordsPerMinute()).toBe(60);
     });
 
     it('updates the turn row in place on a replay instead of stacking a second one', async () => {
-        await persistTranscription([makeTurn('turn-1', 0, 1_000, 'un deux trois', 'therapist', 0)]);
+        await persistTranscription([makeTurn('turn-1', 0, 1_000, 'un deux trois', 'patient', 0)]);
         const step = buildStep();
 
         await runTurn(step, 0);
@@ -309,8 +323,8 @@ describe('ProsodyStep', () => {
         expect(await metricsRepository.countForEncounter(encounter.getUuid())).toBe(1);
     });
 
-    it('persists zeroed measures for a turn shorter than one CREPE frame, without any NaN', async () => {
-        await persistTranscription([makeTurn('turn-short', 0, 5, 'oui', 'therapist', 0)]);
+    it('persists zeroed measures for a patient turn shorter than one CREPE frame, without any NaN', async () => {
+        await persistTranscription([makeTurn('turn-short', 0, 5, 'oui', 'patient', 0)]);
         const step = buildStep();
 
         await runTurn(step, 0);
@@ -326,16 +340,183 @@ describe('ProsodyStep', () => {
         expect(row?.getPitchHistogram()?.reduce((total, count) => total + count, 0)).toBe(0);
     });
 
-    it('persists zeroed measures for a zero-duration turn without reading the audio', async () => {
+    it('measures only the RMS level of a retained therapist turn without CREPE or the heavy DSP stages', async () => {
+        await persistTranscription([makeTurn('turn-1', 0, 1_000, 'oui', 'therapist', 0)]);
+        const periodicitySpy = jest.spyOn(VoicePeriodicityMeasurer.prototype, 'getVoicePeriodicityDbOf');
+        const highFrequencySpy = jest.spyOn(HighFrequencyEnergyMeasurer.prototype, 'getHighFrequencyEnergyRatioDbOf');
+        const syllableSpy = jest.spyOn(SyllableFrameSequenceBuilder.prototype, 'build');
+        const step = buildStep();
+
+        expect(await runTurn(step, 0)).toBe(1);
+
+        const row = await metricsRepository.findForTurn(encounter.getUuid(), 'turn-1');
+        expect(pitch.frameLengths).toEqual([]);
+        expect(periodicitySpy).not.toHaveBeenCalled();
+        expect(highFrequencySpy).not.toHaveBeenCalled();
+        expect(syllableSpy).not.toHaveBeenCalled();
+        expect(row?.getNbFrames()).toBe(0);
+        expect(row?.getVoicedRatio()).toBe(0);
+        expect(row?.getAverageIntensityDbfs()).toBeCloseTo(20 * Math.log10(TONE_AMPLITUDE / Math.SQRT2), 1);
+        expect(row?.getIntensityDispersionDb()).toBeCloseTo(0, 1);
+        expect(row?.getMedianPitchHz()).toBe(0);
+        expect(row?.getPitchDispersionSemitones()).toBe(0);
+        expect(row?.getSpeakingRateWordsPerMinute()).toBe(0);
+        expect(row?.getNbSyllables()).toBeNull();
+        expect(row?.getPitchHistogram()).toBeNull();
+        expect(row?.getHighFrequencyEnergyRatioDb()).toBeNull();
+        expect(row?.getVoicePeriodicityDb()).toBeNull();
+        expect(row?.getModelName()).toBe('');
+        expect(row?.getModelVersion()).toBe('');
+        expect(row?.getDspVersion()).toBe(ProsodyStep.DSP_VERSION);
+        const measuredCall = (logger.debug as jest.Mock).mock.calls.find(
+            ([message]) => message === '[ProsodyStep] turn measured',
+        );
+        expect(measuredCall?.[1]).toEqual(
+            expect.objectContaining({
+                mode: SpeechTurnProsodyMode.RmsOnly,
+                speakerLabel: 'therapist',
+                nbFrames: 15,
+                voicedRatio: 0,
+            }),
+        );
+    });
+
+    it('skips an excluded turn without reading audio or DSP and still advances the cursor', async () => {
+        await persistTranscription([makeTurn('turn-1', 0, 1_000, 'oui', 'patient', 0, 0.8)]);
+        const analyzeSpy = jest.spyOn(SpeechTurnProsodyAnalyzer.prototype, 'analyze');
+        const intensitySpy = jest.spyOn(SpeechTurnProsodyAnalyzer.prototype, 'measureIntensity');
+        const step = buildStep();
+
+        expect(await runTurn(step, 0)).toBe(1);
+
+        expect(SecureRecorder.openDecryptedStream).not.toHaveBeenCalled();
+        expect(pitch.frameLengths).toEqual([]);
+        expect(analyzeSpy).not.toHaveBeenCalled();
+        expect(intensitySpy).not.toHaveBeenCalled();
+        expect(await metricsRepository.countForEncounter(encounter.getUuid())).toBe(0);
+    });
+
+    it('skips a zero-duration turn and persists nothing', async () => {
         await persistTranscription([makeTurn('turn-empty', 500, 500, 'oui', 'therapist', 0)]);
+        const step = buildStep();
+
+        expect(await runTurn(step, 0)).toBe(1);
+
+        expect(await metricsRepository.findForTurn(encounter.getUuid(), 'turn-empty')).toBeNull();
+        expect(await metricsRepository.countForEncounter(encounter.getUuid())).toBe(0);
+        expect(SecureRecorder.openDecryptedStream).not.toHaveBeenCalled();
+    });
+
+    it('logs the substage timings and routing mode of a measured patient turn', async () => {
+        await persistTranscription([makeTurn('turn-1', 0, 1_000, 'un deux', 'patient', 0)]);
         const step = buildStep();
 
         await runTurn(step, 0);
 
-        const row = await metricsRepository.findForTurn(encounter.getUuid(), 'turn-empty');
-        expect(row?.getNbFrames()).toBe(0);
-        expect(row?.getSpeakingRateWordsPerMinute()).toBe(0);
-        expect(SecureRecorder.openDecryptedStream).not.toHaveBeenCalled();
+        const measuredCall = (logger.debug as jest.Mock).mock.calls.find(
+            ([message]) => message === '[ProsodyStep] turn measured',
+        );
+        expect(measuredCall?.[1]).toEqual(
+            expect.objectContaining({
+                mode: SpeechTurnProsodyMode.Full,
+                speakerLabel: 'patient',
+                nbFrames: 100,
+                voicedRatio: 1,
+                crepeMs: expect.any(Number),
+                periodicityMs: expect.any(Number),
+                highFrequencyMs: expect.any(Number),
+                syllablesMs: expect.any(Number),
+                otherMs: expect.any(Number),
+                elapsedMs: expect.any(Number),
+            }),
+        );
+    });
+
+    it('never resolves the pitch config on a pass with no retained patient turn', async () => {
+        await persistTranscription([
+            makeTurn('therapist-1', 0, 1_000, 'oui', 'therapist', 0),
+            makeTurn('doubtful', 1_000, 2_000, 'oui', 'patient', 1, 0.8),
+        ]);
+        const resolver = makeModelConfigResolver();
+        const step = buildStep(resolver);
+
+        expect(await runTurn(step, 0)).toBe(1);
+        expect(await runTurn(step, 1)).toBe(2);
+
+        expect(resolver.findInstalled).not.toHaveBeenCalled();
+        expect(pitch.frameLengths).toEqual([]);
+    });
+
+    it('resolves the sorted turns and the pitch model config once per encounter pass', async () => {
+        await persistTranscription([
+            makeTurn('patient-1', 0, 1_000, 'un deux', 'patient', 0),
+            makeTurn('patient-2', 1_000, 2_000, 'trois quatre', 'patient', 1),
+        ]);
+        const resolver = makeModelConfigResolver();
+        const transcriptionSpy = jest.spyOn(encounterRepository, 'findTranscription');
+        const step = buildStep(resolver);
+
+        expect(await runTurn(step, 0)).toBe(1);
+        expect(await runTurn(step, 1)).toBe(2);
+
+        expect(resolver.findInstalled).toHaveBeenCalledTimes(1);
+        expect(transcriptionSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('invalidates the pass cache on release so the next pass reloads config and turns', async () => {
+        await persistTranscription([makeTurn('patient-1', 0, 1_000, 'un deux', 'patient', 0)]);
+        const resolver = makeModelConfigResolver();
+        const step = buildStep(resolver);
+
+        expect(await runTurn(step, 0)).toBe(1);
+        await step.releaseResources();
+        expect(await runTurn(step, 0)).toBe(1);
+
+        expect(resolver.findInstalled).toHaveBeenCalledTimes(2);
+    });
+
+    it('invalidates the pass cache when the encounter changes', async () => {
+        await persistTranscription([makeTurn('patient-1', 0, 1_000, 'un deux', 'patient', 0)]);
+        const secondEncounter = new Encounter({
+            encryptedAudioPaths: ['/audio/encounter.dat'],
+            therapistId: encounter.therapistId,
+            languageTag: 'fr',
+            totalDuration: 2_000,
+        });
+        await orm.em.persist(secondEncounter);
+        await orm.em.persist(
+            new Transcription({
+                encounterId: secondEncounter.getUuid(),
+                speechTurns: [makeTurn('patient-2', 0, 1_000, 'trois', 'patient', 0)],
+            }),
+        );
+        await orm.em.flush();
+        const resolver = makeModelConfigResolver();
+        const step = buildStep(resolver);
+
+        expect(await runTurn(step, 0)).toBe(1);
+        expect(
+            await step.runJob(
+                secondEncounter.getUuid(),
+                0,
+                new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
+                pitch.getReservedModels(vad.asVad()),
+                new AbortController().signal,
+            ),
+        ).toBe(1);
+
+        expect(resolver.findInstalled).toHaveBeenCalledTimes(2);
+    });
+
+    it('retries the pitch config resolution after a missing model error', async () => {
+        await persistTranscription([makeTurn('patient-1', 0, 1_000, 'un deux', 'patient', 0)]);
+        const resolver = makeModelConfigResolver(null);
+        const step = buildStep(resolver);
+
+        await expect(runTurn(step, 0)).rejects.toThrow(PipelineException);
+        await expect(runTurn(step, 0)).rejects.toThrow(PipelineException);
+
+        expect(resolver.findInstalled).toHaveBeenCalledTimes(2);
     });
 
     it('streams the encounter quality in the final job, builds the trace and persists signal-to-noise, levels and device model', async () => {
@@ -358,11 +539,14 @@ describe('ProsodyStep', () => {
                 ]).asReader(),
             ),
         );
+        const getReaderSpy = jest.spyOn(RecordingReaderCache.prototype, 'getReaderFor');
         const step = buildStep();
 
         expect(await step.isJobReady(encounter.getUuid(), 0)).toBe(true);
         expect(await runTurn(step, 0)).toBe(1);
 
+        expect(getReaderSpy).toHaveBeenCalledTimes(1);
+        expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(1);
         const quality = await acousticQualityRepository.findByEncounter(encounter.getUuid());
         expect(quality?.getSpeechLevelDbfs()).toBeCloseTo(EXPECTED_SPEECH_LEVEL, 1);
         expect(quality?.getNoiseFloorDbfs()).toBeCloseTo(EXPECTED_NOISE_FLOOR, 1);
@@ -380,6 +564,7 @@ describe('ProsodyStep', () => {
 
     it('persists an empty acoustic quality for an encounter with zero turn and silent vad', async () => {
         await persistTranscription([]);
+        const getReaderSpy = jest.spyOn(RecordingReaderCache.prototype, 'getReaderFor');
         const step = buildStep();
 
         expect(await step.isJobReady(encounter.getUuid(), 0)).toBe(true);
@@ -391,6 +576,7 @@ describe('ProsodyStep', () => {
         expect(quality?.getNoiseFloorDbfs()).toBeNull();
         expect(quality?.getVoiceActivityIntervals()).toEqual([]);
         expect(quality?.getDeviceModel()).toBe('iPhone14');
+        expect(getReaderSpy).toHaveBeenCalledTimes(1);
         expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(1);
         expect(await step.isJobReady(encounter.getUuid(), 1)).toBe(false);
     });
@@ -456,7 +642,7 @@ describe('ProsodyStep', () => {
     });
 
     it('fails explicitly when no pitch model is installed for the reserved job', async () => {
-        await persistTranscription([makeTurn('turn-1', 0, 1_000, 'oui', 'therapist', 0)]);
+        await persistTranscription([makeTurn('turn-1', 0, 1_000, 'oui', 'patient', 0)]);
         const step = buildStep(makeModelConfigResolver(null));
 
         await expect(runTurn(step, 0)).rejects.toThrow(PipelineException);
@@ -464,7 +650,7 @@ describe('ProsodyStep', () => {
     });
 
     it('reports its output once a turn or the quality is measured and clears every row on invalidation', async () => {
-        await persistTranscription([makeTurn('turn-1', 0, 1_000, 'oui', 'therapist', 0)]);
+        await persistTranscription([makeTurn('turn-1', 0, 1_000, 'oui', 'patient', 0)]);
         const step = buildStep();
         expect(await step.hasPersistedOutput(encounter.getUuid())).toBe(false);
 

@@ -71,4 +71,21 @@ describe('VoiceActivityTraceBuilder', () => {
         expect(trace.toJson()).toEqual([[0, FRAME_MS * 2]]);
         expect(empty.toJson()).toEqual([]);
     });
+
+    it('accumulates the same trace from arbitrary chunk splits and resets the vad once', async () => {
+        const probabilities = [0.1, 0.5, 0.4, 0.2, 0.1, 0.6, 0.5, 0.1];
+        const vad = new StepTestVad(probabilities);
+        const accumulator = new VoiceActivityTraceBuilder().createAccumulator(vad.asVad());
+        const samples = new Float32Array(probabilities.length * SAMPLES_PER_FRAME);
+
+        await accumulator.consume(samples.subarray(0, 300));
+        await accumulator.consume(samples.subarray(300));
+
+        expect(vad.reset).toHaveBeenCalledTimes(1);
+        expect(vad.run).toHaveBeenCalledTimes(probabilities.length);
+        expect(accumulator.buildTrace().toJson()).toEqual([
+            [FRAME_MS, FRAME_MS * 3],
+            [FRAME_MS * 5, FRAME_MS * 7],
+        ]);
+    });
 });

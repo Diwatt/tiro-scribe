@@ -403,6 +403,40 @@ describe('EncounterProsodyReader', () => {
         expect(reading.getValueOf(ProsodyMeasureKind.MedianPauseDuration)).toBeNull();
     });
 
+    it('reads the version from the first row that carries one when a therapist intensity-only row comes first', () => {
+        const turns = [
+            turnOf('therapist-1', 0, 1_000, 'therapist'),
+            turnOf('patient-1', 1_000, 5_000, 'patient'),
+        ];
+        const rows = [
+            rowOf('therapist-1', {
+                speakerLabel: 'therapist',
+                nbFrames: 0,
+                voicedRatio: 0,
+                medianPitchHz: 0,
+                pitchDispersionSemitones: 0,
+                averageIntensityDbfs: -30,
+                speakingRateWordsPerMinute: 0,
+                modelName: '',
+                modelVersion: '',
+            }),
+            rowOf('patient-1', {
+                startTime: 1_000,
+                endTime: 5_000,
+                nbFrames: 500,
+                voicedRatio: 1,
+                averageIntensityDbfs: -20,
+                pitchHistogram: histogramOf([40, 10]),
+            }),
+        ];
+
+        const reading = analyzer().read(encounterOf(5_000), rows, turns, traceOf([0, 1_000], [1_000, 5_000]));
+
+        expect(reading.dspVersion).toBe(ProsodyStep.DSP_VERSION);
+        expect(reading.modelVersion).toBe('1.0.0');
+        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
+    });
+
     it('keeps the relative intensity absent without a valid therapist turn', () => {
         const turns = [turnOf('patient-1', 0, 1_000, 'patient')];
         const rows = [rowOf('patient-1')];
@@ -410,6 +444,23 @@ describe('EncounterProsodyReader', () => {
         const reading = analyzer().read(encounterOf(1_000), rows, turns, traceOf());
 
         expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
+    });
+
+    it('weights the therapist intensity by duration when its row carries no pitch frame', () => {
+        const turns = [
+            turnOf('patient-1', 0, 1_000, 'patient'),
+            turnOf('therapist-1', 1_000, 3_000, 'therapist'),
+            turnOf('therapist-2', 3_000, 4_000, 'therapist'),
+        ];
+        const rows = [
+            rowOf('patient-1', { averageIntensityDbfs: -20, nbFrames: 10, voicedRatio: 1 }),
+            rowOf('therapist-1', { averageIntensityDbfs: -30, nbFrames: 0, voicedRatio: 0, startTime: 1_000, endTime: 3_000 }),
+            rowOf('therapist-2', { averageIntensityDbfs: 0, nbFrames: 0, voicedRatio: 0, startTime: 3_000, endTime: 4_000 }),
+        ];
+
+        const reading = analyzer().read(encounterOf(4_000), rows, turns, traceOf());
+
+        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
     });
 
     it('weights the relative intensity by voiced frames so a silent turn does not drag it down', () => {

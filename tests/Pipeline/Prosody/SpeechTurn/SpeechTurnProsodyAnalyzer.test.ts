@@ -2,7 +2,8 @@
  * SpeechTurnProsodyAnalyzer tests: the analyzer slices the raw PCM into CREPE frames,
  * feeds every frame to the pitch model and reduces the three J5 groups. A
  * pure tone yields its own F0, silence and a too-short buffer yield zeroed
- * measures, never a NaN.
+ * measures, never a NaN. The intensity-only path keeps the same RMS scale and
+ * every substage timing adds up to the elapsed time.
  */
 
 import { Container } from '@/Core/Container';
@@ -12,9 +13,10 @@ import { PitchConfig, PitchEstimate } from '@/InferenceModel/Pitch';
 import type { Pitch } from '@/InferenceModel/Pitch';
 import {
     HighFrequencyEnergyMeasurer,
+    SpeechTurnProsodyAnalyzer,
+    SpeechTurnProsodyMode,
     VoicePeriodicityMeasurer,
     SignalLevelMeasurer,
-    SpeechTurnProsodyAnalyzer,
     SyllableCounter,
     SyllableFrameSequenceBuilder,
     WordBreaker,
@@ -93,11 +95,12 @@ describe('SpeechTurnProsodyAnalyzer', () => {
 
     it('measures a pure tone: expected F0, its intensity in dBFS and the turn rate', async () => {
         const pitch = new TonePitch();
-        const prosody = await analyzer().analyze(
+        const analysis = await analyzer().analyze(
             toneOf(FRAME_SAMPLES * 10),
             turnOf('un deux trois quatre', 1_000),
             pitch.asPitch(),
         );
+        const prosody = analysis.prosody;
 
         expect(pitch.frameLengths).toHaveLength(10);
         expect(pitch.frameLengths.every((length) => length === FRAME_SAMPLES)).toBe(true);
@@ -118,7 +121,8 @@ describe('SpeechTurnProsodyAnalyzer', () => {
     it('reports the voiced share of a turn whose second half is silent', async () => {
         const samples = new Float32Array(FRAME_SAMPLES * 10);
         samples.set(toneOf(FRAME_SAMPLES * 5), 0);
-        const prosody = await analyzer().analyze(samples, turnOf('silence', 1_000), new TonePitch().asPitch());
+        const analysis = await analyzer().analyze(samples, turnOf('silence', 1_000), new TonePitch().asPitch());
+        const prosody = analysis.prosody;
 
         expect(prosody.pitch.nbFrames).toBe(10);
         expect(prosody.pitch.voicedRatio).toBe(0.5);
@@ -126,11 +130,12 @@ describe('SpeechTurnProsodyAnalyzer', () => {
     });
 
     it('keeps every measure finite on digital silence', async () => {
-        const prosody = await analyzer().analyze(
+        const analysis = await analyzer().analyze(
             new Float32Array(FRAME_SAMPLES * 10),
             turnOf('un deux', 1_000),
             new TonePitch().asPitch(),
         );
+        const prosody = analysis.prosody;
 
         expect(prosody.pitch.nbFrames).toBe(10);
         expect(prosody.pitch.voicedRatio).toBe(0);
@@ -144,7 +149,8 @@ describe('SpeechTurnProsodyAnalyzer', () => {
 
     it('measures zero frames for a turn shorter than one CREPE frame', async () => {
         const pitch = new TonePitch();
-        const prosody = await analyzer().analyze(toneOf(FRAME_SAMPLES - 1), turnOf('oui', 0), pitch.asPitch());
+        const analysis = await analyzer().analyze(toneOf(FRAME_SAMPLES - 1), turnOf('oui', 0), pitch.asPitch());
+        const prosody = analysis.prosody;
 
         expect(pitch.frameLengths).toEqual([]);
         expect(prosody.pitch.nbFrames).toBe(0);
@@ -167,10 +173,10 @@ describe('SpeechTurnProsodyAnalyzer', () => {
             }
         }
 
-        const prosody = await analyzer().analyze(samples, turnOf('un deux', 1_200), new TonePitch().asPitch());
+        const analysis = await analyzer().analyze(samples, turnOf('un deux', 1_200), new TonePitch().asPitch());
 
-        expect(prosody.nbSyllables).toBe(4);
-        expect(prosody.pitch.voicedRatio).toBe(1);
+        expect(analysis.prosody.nbSyllables).toBe(4);
+        expect(analysis.prosody.pitch.voicedRatio).toBe(1);
     });
 
     it('counts no syllable on silent or too-short audio', async () => {
@@ -185,14 +191,63 @@ describe('SpeechTurnProsodyAnalyzer', () => {
             new TonePitch().asPitch(),
         );
 
-        expect(silent.nbSyllables).toBe(0);
-        expect(tooShort.nbSyllables).toBe(0);
+        expect(silent.prosody.nbSyllables).toBe(0);
+        expect(tooShort.prosody.nbSyllables).toBe(0);
     });
 
     it('counts no word on punctuation only', async () => {
-        const prosody = await analyzer().analyze(toneOf(FRAME_SAMPLES), turnOf('... !', 1_000), new TonePitch().asPitch());
+        const analysis = await analyzer().analyze(
+            toneOf(FRAME_SAMPLES),
+            turnOf('... !', 1_000),
+            new TonePitch().asPitch(),
+        );
 
-        expect(prosody.speechRate.nbWords).toBe(0);
-        expect(prosody.speechRate.wordsPerMinute).toBe(0);
+        expect(analysis.prosody.speechRate.nbWords).toBe(0);
+        expect(analysis.prosody.speechRate.wordsPerMinute).toBe(0);
+    });
+
+    it('exposes full-analysis timings whose substages sum to elapsedMs', async () => {
+        const analysis = await analyzer().analyze(
+            toneOf(FRAME_SAMPLES * 10),
+            turnOf('un deux', 1_000),
+            new TonePitch().asPitch(),
+        );
+
+        expect(analysis.mode).toBe(SpeechTurnProsodyMode.Full);
+        expect(analysis.timing.crepeMs).toBeGreaterThanOrEqual(0);
+        expect(analysis.timing.periodicityMs).toBeGreaterThanOrEqual(0);
+        expect(analysis.timing.highFrequencyMs).toBeGreaterThanOrEqual(0);
+        expect(analysis.timing.syllablesMs).toBeGreaterThanOrEqual(0);
+        expect(analysis.timing.otherMs).toBeGreaterThanOrEqual(0);
+        expect(analysis.timing.elapsedMs).toBe(
+            analysis.timing.crepeMs +
+                analysis.timing.periodicityMs +
+                analysis.timing.highFrequencyMs +
+                analysis.timing.syllablesMs +
+                analysis.timing.otherMs,
+        );
+        expect(Number.isInteger(analysis.timing.elapsedMs)).toBe(true);
+    });
+
+    it('measures the intensity-only path on the same RMS dBFS scale with zeroed heavy stages', () => {
+        const analysis = analyzer().measureIntensity(toneOf(SpeechTurnProsodyAnalyzer.INTENSITY_FRAME_SAMPLES * 8));
+
+        expect(analysis.mode).toBe(SpeechTurnProsodyMode.RmsOnly);
+        expect(analysis.intensity.nbFrames).toBe(8);
+        expect(analysis.intensity.averageDbfs).toBeCloseTo(20 * Math.log10(TONE_AMPLITUDE / Math.SQRT2), 1);
+        expect(analysis.timing.crepeMs).toBe(0);
+        expect(analysis.timing.periodicityMs).toBe(0);
+        expect(analysis.timing.highFrequencyMs).toBe(0);
+        expect(analysis.timing.syllablesMs).toBe(0);
+        expect(analysis.timing.otherMs).toBeGreaterThanOrEqual(0);
+        expect(analysis.timing.elapsedMs).toBe(analysis.timing.otherMs);
+    });
+
+    it('measures zero intensity frames for a buffer shorter than one RMS frame', () => {
+        const analysis = analyzer().measureIntensity(toneOf(SpeechTurnProsodyAnalyzer.INTENSITY_FRAME_SAMPLES - 1));
+
+        expect(analysis.intensity.nbFrames).toBe(0);
+        expect(analysis.intensity.averageDbfs).toBe(0);
+        expect(analysis.intensity.dispersionDb).toBe(0);
     });
 });

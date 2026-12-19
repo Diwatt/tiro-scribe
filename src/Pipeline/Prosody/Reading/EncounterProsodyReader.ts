@@ -102,8 +102,8 @@ export class EncounterProsodyReader {
             selection.nbExcludedTurns,
             aggregate.responseDelay,
             coverage.hasSufficientCoverage,
-            rows[0]?.getDspVersion() ?? '',
-            rows[0]?.getModelVersion() ?? '',
+            EncounterProsodyReader.getDspVersionOf(rows),
+            EncounterProsodyReader.getModelVersionOf(rows),
             tracks.pitch,
             tracks.articulation,
             tracks.intensity,
@@ -150,6 +150,14 @@ export class EncounterProsodyReader {
         }
 
         return this.voiceRegistryClassifier.classify(inputs);
+    }
+
+    private static getDspVersionOf(rows: readonly TurnProsodyMetrics[]): string {
+        return rows.find((row) => row.getDspVersion() !== '')?.getDspVersion() ?? '';
+    }
+
+    private static getModelVersionOf(rows: readonly TurnProsodyMetrics[]): string {
+        return rows.find((row) => row.getModelVersion() !== '')?.getModelVersion() ?? '';
     }
 
     private static getWeightedAverageOf(values: readonly number[], weights: readonly number[]): number | null {
