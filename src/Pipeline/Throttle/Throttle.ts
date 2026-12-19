@@ -122,6 +122,12 @@ export class Throttle {
         });
     }
 
+    /** Unloads the listed capabilities: their loaded programs may be bound to
+     * a native session a JS reload replaced, so the next grant reloads them. */
+    public async unloadCapabilities(capabilities: readonly string[]): Promise<void> {
+        await this.preparer.unloadCapabilities(capabilities);
+    }
+
     /** The pass ended (queue idle, a stop or a failure): nothing a worker
      * interrupted mid-flight left in flight or armed survives, the cooldown
      * deadline does - a job arriving right after still owes it - and every

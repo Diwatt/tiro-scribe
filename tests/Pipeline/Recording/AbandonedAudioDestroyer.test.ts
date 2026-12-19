@@ -18,6 +18,8 @@ import { AbandonedAudioDestroyer } from '@/Pipeline/Recording/AbandonedAudioDest
 import { StepGraph } from '@/Pipeline/Orchestration/StepGraph';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
+import { TherapistAccessStatus } from '@/Repository/TherapistRepository';
+import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { ActiveRecordingTracker } from '@/Pipeline/DeviceState/ActiveRecordingTracker';
 import { FakeStep } from '../Step/StepTestHarness';
 
@@ -55,14 +57,23 @@ const makeGraph = (): StepGraph => {
 const makeRecordingTracker = (isRecording: boolean): ActiveRecordingTracker =>
     ({ isRecordingInProgress: jest.fn(() => isRecording) }) as unknown as ActiveRecordingTracker;
 
+const makeTherapistRepository = (isActive = true): TherapistRepository =>
+    ({
+        getAccessStatus: jest.fn(async (): Promise<TherapistAccessStatus> =>
+            isActive ? TherapistAccessStatus.Active : TherapistAccessStatus.NoTherapist,
+        ),
+    }) as unknown as TherapistRepository;
+
 const makeDestroyer = (
     encounters: readonly Encounter[],
     queueItems: readonly QueueItem[],
     isRecording = false,
+    isTherapistActive = true,
 ): AbandonedAudioDestroyer =>
     new AbandonedAudioDestroyer(
         { findAll: jest.fn(async (): Promise<Encounter[]> => [...encounters]) } as unknown as EncounterRepository,
-        { findByEncounter: jest.fn(async (): Promise<QueueItem[]> => [...queueItems]) } as unknown as QueueItemRepository,
+        { findAll: jest.fn(async (): Promise<QueueItem[]> => [...queueItems]) } as unknown as QueueItemRepository,
+        makeTherapistRepository(isTherapistActive),
         makeRecordingTracker(isRecording),
         makeGraph(),
         makeLogger(),
@@ -128,6 +139,83 @@ describe('AbandonedAudioDestroyer', () => {
         expect(destroyMock()).not.toHaveBeenCalled();
     });
 
+    it('keeps the audio while an audio step of the encounter has failed', async () => {
+        const encounter = makeEncounter('encounter-1', ['/recordings/failed.dat']);
+        listMock().mockResolvedValue([new RecordedFile('/recordings/failed.dat', 2_048)]);
+        const items = [
+            makeQueueItem(encounter.getUuid(), StepKey.Vad, QueueItemStatus.Completed),
+            makeQueueItem(encounter.getUuid(), StepKey.Asr, QueueItemStatus.Failed),
+        ];
+        const destroyer = makeDestroyer([encounter], items);
+
+        await destroyer.destroy();
+
+        expect(destroyMock()).not.toHaveBeenCalled();
+    });
+
+    it('keeps a referenced recording whose path differs only by container and file scheme', async () => {
+        const encounter = makeEncounter('encounter-1', ['/container-A/Library/encounter-1.dat']);
+        listMock().mockResolvedValue([new RecordedFile('file:///container-B/Library/encounter-1.dat', 2_048)]);
+        const items = [
+            makeQueueItem(encounter.getUuid(), StepKey.Vad, QueueItemStatus.Completed),
+            makeQueueItem(encounter.getUuid(), StepKey.Asr, QueueItemStatus.Pending),
+        ];
+        const destroyer = makeDestroyer([encounter], items);
+
+        await destroyer.destroy();
+
+        expect(destroyMock()).not.toHaveBeenCalled();
+    });
+
+    it('shreds the released leftover matched by basename across containers', async () => {
+        const encounter = makeEncounter('encounter-1', ['/container-A/Library/encounter-1.dat']);
+        listMock().mockResolvedValue([new RecordedFile('file:///container-B/Library/encounter-1.dat', 2_048)]);
+        const items = [
+            makeQueueItem(encounter.getUuid(), StepKey.Vad, QueueItemStatus.Completed),
+            makeQueueItem(encounter.getUuid(), StepKey.Asr, QueueItemStatus.Completed),
+        ];
+        const destroyer = makeDestroyer([encounter], items);
+
+        await destroyer.destroy();
+
+        expect(destroyMock()).toHaveBeenCalledWith('file:///container-B/Library/encounter-1.dat');
+    });
+
+    it('skips the whole sweep while the vault has no therapist (database not unlocked)', async () => {
+        listMock().mockResolvedValue([new RecordedFile('/recordings/abandoned.dat', 16)]);
+        const destroyer = makeDestroyer([], [], false, false);
+
+        await destroyer.destroy();
+
+        expect(listMock()).not.toHaveBeenCalled();
+        expect(destroyMock()).not.toHaveBeenCalled();
+    });
+
+    it('skips the whole sweep when the database answers with an init error', async () => {
+        const logger = makeLogger();
+        listMock().mockResolvedValue([new RecordedFile('/recordings/abandoned.dat', 16)]);
+        const lockedTherapistRepository = {
+            getAccessStatus: jest.fn(async (): Promise<TherapistAccessStatus> => {
+                throw new Error('Database not initialized. Call Database.initialize() before using repositories.');
+            }),
+        } as unknown as TherapistRepository;
+        const destroyer = new AbandonedAudioDestroyer(
+            { findAll: jest.fn(async (): Promise<Encounter[]> => []) } as unknown as EncounterRepository,
+            { findAll: jest.fn(async (): Promise<QueueItem[]> => []) } as unknown as QueueItemRepository,
+            lockedTherapistRepository,
+            makeRecordingTracker(false),
+            makeGraph(),
+            logger,
+        );
+
+        await expect(destroyer.destroy()).resolves.toBeUndefined();
+
+        expect(destroyMock()).not.toHaveBeenCalled();
+        expect(logger.warn).toHaveBeenCalledWith('[AbandonedAudioDestroyer] database unavailable, sweep skipped', {
+            message: 'Database not initialized. Call Database.initialize() before using repositories.',
+        });
+    });
+
     it('skips the whole pass while a capture is live', async () => {
         const destroyer = makeDestroyer([], [], true);
 
@@ -145,11 +233,12 @@ describe('AbandonedAudioDestroyer', () => {
         const destroyer = new AbandonedAudioDestroyer(
             { findAll: jest.fn(async (): Promise<Encounter[]> => [encounter]) } as unknown as EncounterRepository,
             {
-                findByEncounter: jest.fn(async (): Promise<QueueItem[]> => [
+                findAll: jest.fn(async (): Promise<QueueItem[]> => [
                     makeQueueItem(encounter.getUuid(), StepKey.Vad, QueueItemStatus.Completed),
                     makeQueueItem(encounter.getUuid(), StepKey.Asr, QueueItemStatus.Completed),
                 ]),
             } as unknown as QueueItemRepository,
+            makeTherapistRepository(),
             makeRecordingTracker(false),
             makeGraph(),
             logger,

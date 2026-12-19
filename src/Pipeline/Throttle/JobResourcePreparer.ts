@@ -60,6 +60,13 @@ export class JobResourcePreparer {
         return new GrantedAdmission(target, models);
     }
 
+    /** Unloads the listed capabilities from the cache: the next grant reloads
+     * them fresh (used when a native session went stale under the loaded
+     * programs). */
+    public async unloadCapabilities(capabilities: readonly string[]): Promise<void> {
+        await this.models.unloadCapabilities(capabilities);
+    }
+
     /** Ends the worker reservation of a finished job: the other owners (the
      * live vad pass) keep theirs. */
     public releaseReservations(): void {
