@@ -1,4 +1,5 @@
 import { File, Paths } from 'expo-file-system';
+import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { AsrException } from '@/Exception';
 import {
@@ -28,6 +29,8 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
     public static readonly DEFAULT_ENCODER_FILE = 'turbo_encode_xnnpack_8da8w-v2.pte';
     public static readonly DEFAULT_STATE_FILE = 'turbo_state_xnnpack_8da8w-v2.pte';
 
+    public constructor(private readonly logger: AppLogger) {}
+
     public getModelIdentity(): AsrEngineIdentity {
         return new AsrEngineIdentity(
             DocumentsWhisperEngineFactory.IDENTITY_NAME,
@@ -53,7 +56,7 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
             const vocab = JSON.parse(await new File(`file://${documents}/vocab.json`).text());
 
             return new WhisperEngine(
-                new WhisperModel(new ReactNativeExecuTorchBackend()),
+                new WhisperModel(new ReactNativeExecuTorchBackend(this.logger)),
                 WhisperTokenDecoder.fromAssets(vocab, addedTokens),
                 WhisperModelSetting.fromAssets(generationConfig, addedTokens),
                 new AsrEngineIdentity(
@@ -72,4 +75,7 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
     }
 }
 
-Container.register(DocumentsWhisperEngineFactory, () => new DocumentsWhisperEngineFactory());
+Container.register(
+    DocumentsWhisperEngineFactory,
+    () => new DocumentsWhisperEngineFactory(Container.get(AppLogger)),
+);

@@ -41,6 +41,7 @@ jest.mock('expo-file-system', () => {
 // Import after mocks
 // ---------------------------------------------------------------------------
 
+import type { AppLogger } from '@/Core/AppLogger';
 import { ReactNativeExecuTorchBackend } from '@/InferenceModel/ExecuTorch/ReactNativeExecuTorchBackend';
 
 // Raw JSON shape exactly as the native bridge delivers it.
@@ -73,10 +74,12 @@ const makeNativePayload = (overrides: Record<string, unknown> = {}): Record<stri
 
 describe('ReactNativeExecuTorchBackend', () => {
     let backend: ReactNativeExecuTorchBackend;
+    let logger: AppLogger;
 
     beforeEach(() => {
         jest.clearAllMocks();
-        backend = new ReactNativeExecuTorchBackend();
+        logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
+        backend = new ReactNativeExecuTorchBackend(logger);
     });
 
     describe('loadProgram', () => {
@@ -95,7 +98,7 @@ describe('ReactNativeExecuTorchBackend', () => {
         });
 
         it('returns a program carrying the parsed input/output maps and the requested path', async () => {
-            mockLoadModel.mockResolvedValue(makeNativePayload());
+            mockLoadModel.mockReturnValue(makeNativePayload());
 
             const program = await backend.loadProgram('/m.pte');
 
@@ -106,22 +109,49 @@ describe('ReactNativeExecuTorchBackend', () => {
         });
 
         it('rejects a native payload whose schema does not match the .pte method format', async () => {
-            mockLoadModel.mockResolvedValue(makeNativePayload({ schema: { forward: { inputs: 'not-an-array' } } }));
+            mockLoadModel.mockReturnValue(makeNativePayload({ schema: { forward: { inputs: 'not-an-array' } } }));
 
             await expect(backend.loadProgram('/m.pte')).rejects.toThrow(ExecuTorchException);
             await expect(backend.loadProgram('/m.pte')).rejects.toThrow(/invalid method schema/i);
         });
 
         it('rejects a native payload that is missing the execute method', async () => {
-            mockLoadModel.mockResolvedValue(makeNativePayload({ execute: undefined }));
+            mockLoadModel.mockReturnValue(makeNativePayload({ execute: undefined }));
 
             await expect(backend.loadProgram('/m.pte')).rejects.toThrow(ExecuTorchException);
         });
 
         it('rejects a native payload that is missing the dispose method', async () => {
-            mockLoadModel.mockResolvedValue(makeNativePayload({ dispose: undefined }));
+            mockLoadModel.mockReturnValue(makeNativePayload({ dispose: undefined }));
 
             await expect(backend.loadProgram('/m.pte')).rejects.toThrow(ExecuTorchException);
+        });
+
+        it('logs the delegated backends once per load, by method and deduped', async () => {
+            mockLoadModel.mockReturnValue(
+                makeNativePayload({ backends: { forward: ['CoreML'], decode_step: ['XNNPACK', 'CoreML'] } }),
+            );
+
+            await backend.loadProgram('/m.pte');
+
+            expect(logger.info).toHaveBeenCalledTimes(1);
+            expect(logger.info).toHaveBeenCalledWith('[ReactNativeExecuTorchBackend] program loaded', {
+                programPath: '/m.pte',
+                backends: ['CoreML', 'XNNPACK'],
+                backendsByMethod: { forward: ['CoreML'], decode_step: ['XNNPACK', 'CoreML'] },
+            });
+        });
+
+        it('logs empty backends for a portable program without delegation metadata', async () => {
+            mockLoadModel.mockReturnValue(makeNativePayload());
+
+            await backend.loadProgram('/m.pte');
+
+            expect(logger.info).toHaveBeenCalledWith('[ReactNativeExecuTorchBackend] program loaded', {
+                programPath: '/m.pte',
+                backends: [],
+                backendsByMethod: {},
+            });
         });
     });
 

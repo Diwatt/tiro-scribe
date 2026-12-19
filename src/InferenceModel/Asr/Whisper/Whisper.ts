@@ -86,7 +86,7 @@ export class Whisper extends AbstractInferenceModel implements AsrEngine {
         const { ReactNativeExecuTorchBackend } = await import('../../ExecuTorch/ReactNativeExecuTorchBackend');
 
         this.engine = new WhisperEngine(
-            new WhisperModel(new ReactNativeExecuTorchBackend()),
+            new WhisperModel(new ReactNativeExecuTorchBackend(this.logger)),
             WhisperTokenDecoder.fromAssets(vocab, addedTokens),
             WhisperModelSetting.fromAssets(generationConfig, addedTokens),
             identity,

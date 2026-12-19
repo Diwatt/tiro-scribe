@@ -270,7 +270,7 @@ describe('PipelineWorker', () => {
         expect(await worker.processPending()).toBe(0);
 
         worker.resume();
-        expect(await worker.processPending()).toBe(6);
+        expect(await worker.processPending()).toBe(3);
     });
 
     it('moves the encounter to Completed once every queued step completed', async () => {
@@ -395,7 +395,7 @@ describe('PipelineWorker', () => {
 
         loader.isAsrAvailable = true;
         clock.advance(held.durationMs); // the retry wait is over: the model loads and the processing completes
-        expect(await processed).toBe(6); // 1 vad slice job + 1 segmenting job + 4 asr segments
+        expect(await processed).toBe(3); // 1 vad slice job + 1 segmenting job + 1 packed asr window
         const completed = await itemOf(StepKey.Asr);
         expect(completed.getStatus()).toBe(QueueItemStatus.Completed);
         expect(completed.getNbRetries()).toBe(0);
@@ -435,7 +435,7 @@ describe('PipelineWorker', () => {
 
         loader.isVadAvailable = true;
         clock.advance(held.durationMs); // the retry wait is over: the model loads and the processing completes
-        expect(await processed).toBe(6); // 1 vad slice job + 1 segmenting job + 4 asr segments
+        expect(await processed).toBe(3); // 1 vad slice job + 1 segmenting job + 1 packed asr window
         const completed = await itemOf(StepKey.Vad);
         expect(completed.getStatus()).toBe(QueueItemStatus.Completed);
         expect(completed.getNbRetries()).toBe(0);
@@ -446,7 +446,7 @@ describe('PipelineWorker', () => {
 
         const nbJobs = await worker.processPending();
 
-        expect(nbJobs).toBe(6); // 1 vad slice job (the stream fits one slice) + 1 segmenting job (all fixed segments) + 4 asr segments
+        expect(nbJobs).toBe(3); // 1 vad slice job (the stream fits one slice) + 1 segmenting job (all fixed segments, packed) + 1 asr window
         const vad = await itemOf(StepKey.Vad);
         const plan = await itemOf(StepKey.Segmenting);
         const asr = await itemOf(StepKey.Asr);
@@ -479,9 +479,9 @@ describe('PipelineWorker', () => {
 
         const nbJobs = await worker.processPending();
 
-        // one yield per loop iteration: six ran jobs plus the closing idle pick
+        // one yield per loop iteration: three ran jobs plus the closing idle pick
         // keep the timers and the UI alive during a whole backfill
-        expect(nbJobs).toBe(6);
+        expect(nbJobs).toBe(3);
         expect(yieldSpy.mock.calls.length).toBeGreaterThanOrEqual(nbJobs);
         yieldSpy.mockRestore();
     });
@@ -506,7 +506,7 @@ describe('PipelineWorker', () => {
 
         const nbJobs = await buildWorker().worker.processPending();
 
-        expect(nbJobs).toBe(6);
+        expect(nbJobs).toBe(3);
         // the forked writes leave the caller's entity a detached copy: the row
         // is re-read from the store
         const processed = await itemOf(StepKey.Asr);
@@ -568,7 +568,7 @@ describe('PipelineWorker', () => {
         expect((await persistedTurns()).map((turn) => turn.segmentIndex)).toEqual([0]);
     });
 
-    it('consults the throttle once per asr segment: three gentle segments grant three times and owe three pauses', async () => {
+    it('consults the throttle once per asr segment: three normal-pace segments grant three times and owe three pauses', async () => {
         // the vad and segmenting steps are already done: exactly three segments to transcribe
         const segmentsMs = [[0, 1000], [1000, 2000], [2000, 3000]] as const;
         for (const [index, [startMs, endMs]] of segmentsMs.entries()) {
@@ -586,7 +586,7 @@ describe('PipelineWorker', () => {
         const jobMs = 20000;
         const clock = new ManualClock();
         // each segment transcription lasts exactly what the test advances: a
-        // 20 s job in Gentle owes half its duration back as a pause
+        // 20 s job at Normal pace (thermal Light) owes a tenth back as a pause
         engineRef.current.onSegmentTranscribed = () => {
             clock.advance(jobMs);
         };
@@ -615,9 +615,9 @@ describe('PipelineWorker', () => {
         expect(nbJobs).toBe(3);
         expect(throttle.nbFinishedReportsPerStep.get(StepKey.Asr)).toBe(3);
         expect(await persistedTurns()).toHaveLength(3);
-        // every segment in Gentle owes half its duration back: two pauses were
+        // every segment at Normal pace owes a tenth of its duration back: two pauses were
         // served between the segments, the third stays pending for the next pass
-        expect([first, second].map((sleep) => sleep.durationMs)).toEqual([jobMs / 2, jobMs / 2]);
+        expect([first, second].map((sleep) => sleep.durationMs)).toEqual([jobMs / 10, jobMs / 10]);
         expect(clock.getPendingSleeps()).toEqual([]);
     });
 
@@ -793,7 +793,8 @@ describe('PipelineWorker', () => {
         // reference: the full uninterrupted pass
         await buildWorker().worker.processPending();
         const expected = await persistedTurns();
-        expect(expected.length).toBeGreaterThan(1);
+        // the harness stream packs into one asr window, hence one turn
+        expect(expected.length).toBe(1);
 
         await resetPipelineState();
 
@@ -919,7 +920,7 @@ describe('PipelineWorker', () => {
 
             const nbJobs = await buildWorker().worker.processPending();
 
-            expect(nbJobs).toBe(6);
+            expect(nbJobs).toBe(3);
             const turns = await persistedTurns();
             expect(turns.length).toBeGreaterThan(0);
             for (const turn of turns) {

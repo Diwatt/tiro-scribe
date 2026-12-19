@@ -84,7 +84,9 @@ jest.mock('secure-recorder', () => ({
     },
 }));
 
-const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 10);
+// 120 gap frames = 3840 ms of silence: past the segmenting mergeable gap,
+// so the two runs stay two asr windows for the multi-segment scenarios below
+const SPEC_PROBABILITIES = TWO_RUN_SCRIPT(100, 120);
 const STREAM_DURATION_MS = SPEC_PROBABILITIES.length * SEGMENT_MS;
 const STREAM_CHUNKS = makeStreamChunks(SPEC_PROBABILITIES, 16);
 const PATHS = ['/audio/session-1.dat', '/audio/session-2.dat'];
