@@ -264,6 +264,7 @@ const fr: Translation = {
         running: 'En cours · {percent} %',
         waiting: '{count} en attente',
         nextCharge: 'Au prochain branchement',
+        queued: 'En file d’attente',
         recent: 'Récentes',
         recentDateFormat: 'dddd · HH:mm',
         empty: 'Vos séances apparaîtront ici après leur enregistrement.',

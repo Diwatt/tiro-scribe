@@ -482,6 +482,8 @@ type RootTranslation = {
         waiting: RequiredParams<'count'>;
         /** At next charge */
         nextCharge: string;
+        /** Queued */
+        queued: string;
         /** Recent */
         recent: string;
         recentDateFormat: string;
@@ -1630,6 +1632,8 @@ export type TranslationFunctions = {
         waiting: (arg: { count: unknown }) => LocalizedString;
         /** At next charge */
         nextCharge: () => LocalizedString;
+        /** Queued */
+        queued: () => LocalizedString;
         /** Recent */
         recent: () => LocalizedString;
         recentDateFormat: () => LocalizedString;
