@@ -277,6 +277,7 @@ describe('PipelineLifecycle', () => {
             new StepInvalidator(registry, queueItemRepository),
             { destroy: jest.fn(async (): Promise<void> => {}) } as unknown as AbandonedAudioDestroyer,
             makeLogger(),
+            { read: jest.fn(async () => ({ memory: null })) } as never,
         );
         const loop = new ProcessingLoop(worker, makeLogger());
         const retry = new FailedStepRetrier(clock, activity);
