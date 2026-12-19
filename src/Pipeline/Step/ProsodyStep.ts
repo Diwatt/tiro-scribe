@@ -1,3 +1,4 @@
+import type { ModelConfig } from '@/Api';
 import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
@@ -16,21 +17,24 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
 import { DeviceModelReader } from '@/Service';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
-import { EncounterSignalToNoiseAnalyzer } from '../Prosody/Quality/EncounterSignalToNoiseAnalyzer';
-import type { EncounterSignalToNoiseReading } from '../Prosody/Quality/Value/EncounterSignalToNoiseReading';
+import { EncounterAcousticQualityMeasurer } from '../Prosody/Quality/EncounterAcousticQualityMeasurer';
+import { EncounterAcousticQualityReading } from '../Prosody/Quality/Value/EncounterAcousticQualityReading';
 import { VoiceActivityTrace } from '../Prosody/Quality/Value/VoiceActivityTrace';
-import { VoiceActivityTraceBuilder } from '../Prosody/Quality/VoiceActivityTraceBuilder';
+import { ProsodyTurnSelector } from '../Prosody/Reading/ProsodyTurnSelector';
+import { ProsodyTurnRoute } from '../Prosody/Reading/Value/ProsodyTurnRoute';
 import { SpeechTurnProsodyAnalyzer } from '../Prosody/SpeechTurn/SpeechTurnProsodyAnalyzer';
-import type { SpeechTurnProsody } from '../Prosody/SpeechTurn/Value/SpeechTurnProsody';
+import type { SpeechTurnProsodyMode } from '../Prosody/SpeechTurn/Value/SpeechTurnProsodyMode';
+import type { SpeechTurnProsodyTiming } from '../Prosody/SpeechTurn/Value/SpeechTurnProsodyTiming';
 import { RecordingReaderCache } from '../Recording/RecordingReaderCache';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepRequirements } from '../Throttle/Value/StepRequirements';
 import type { Step } from './Step';
 
 /**
- * ProsodyStep - ONE attributed turn per job over the raw decrypted PCM, then
- * the final encounter job builds the Silero voice activity trace and measures
- * the encounter acoustic quality. Rows update in place on replay.
+ * ProsodyStep - ONE attributed turn per job over the raw decrypted PCM: patient
+ * turns take the full CREPE + DSP path, therapist turns keep the light RMS
+ * level, excluded turns read nothing. The final encounter job streams the
+ * recording once for the voice activity trace and the acoustic quality.
  */
 export class ProsodyStep implements Step {
     /** The artifact identity of the pass: a model or DSP change invalidates it. */
@@ -53,6 +57,11 @@ export class ProsodyStep implements Step {
         canUseAccelerator: false,
     });
 
+    private cachedEncounterId: string | null = null;
+    private cachedOrderedTurns: SpeechTurn[] | null = null;
+    private cachedPitchModelConfig: ModelConfig | null = null;
+    private isPitchModelConfigResolved = false;
+
     public constructor(
         private readonly heldReader: RecordingReaderCache,
         private readonly metricsRepository: TurnProsodyMetricsRepository,
@@ -60,8 +69,8 @@ export class ProsodyStep implements Step {
         private readonly encounterRepository: EncounterRepository,
         private readonly modelConfigResolver: ModelConfigResolver,
         private readonly prosodyAnalyzer: SpeechTurnProsodyAnalyzer,
-        private readonly signalToNoiseAnalyzer: EncounterSignalToNoiseAnalyzer,
-        private readonly voiceActivityTraceBuilder: VoiceActivityTraceBuilder,
+        private readonly turnSelector: ProsodyTurnSelector,
+        private readonly acousticQualityMeasurer: EncounterAcousticQualityMeasurer,
         private readonly deviceModelReader: DeviceModelReader,
         private readonly logger: AppLogger,
     ) {}
@@ -110,8 +119,9 @@ export class ProsodyStep implements Step {
     }
 
     /** The recording reader held open across jobs: the worker releases it when
-     * the pass stops or finishes. */
+     * the pass stops or finishes, and the pass cache goes with it. */
     public async releaseResources(): Promise<void> {
+        this.invalidatePassCache();
         await this.heldReader.release();
     }
 
@@ -137,37 +147,6 @@ export class ProsodyStep implements Step {
         return cursor; // nothing left beyond the cursor: the job is done
     }
 
-    private buildMetricsRow(
-        encounterId: string,
-        turn: SpeechTurn,
-        prosody: SpeechTurnProsody,
-        modelName: string,
-        modelVersion: string,
-    ): TurnProsodyMetrics {
-        return new TurnProsodyMetrics({
-            encounterId,
-            turnId: turn.id,
-            segmentIndex: turn.segmentIndex,
-            speakerLabel: turn.speakerLabel,
-            startTime: turn.startTime,
-            endTime: turn.endTime,
-            nbFrames: prosody.pitch.nbFrames,
-            voicedRatio: prosody.pitch.voicedRatio,
-            medianPitchHz: prosody.pitch.medianHz,
-            pitchDispersionSemitones: prosody.pitch.dispersionSemitones,
-            averageIntensityDbfs: prosody.intensity.averageDbfs,
-            intensityDispersionDb: prosody.intensity.dispersionDb,
-            speakingRateWordsPerMinute: prosody.speechRate.wordsPerMinute,
-            nbSyllables: prosody.nbSyllables,
-            pitchHistogram: [...prosody.pitchHistogram.counts],
-            highFrequencyEnergyRatioDb: prosody.highFrequencyEnergyRatioDb,
-            voicePeriodicityDb: prosody.voicePeriodicityDb,
-            modelName,
-            modelVersion,
-            dspVersion: ProsodyStep.DSP_VERSION,
-        });
-    }
-
     private getEncryptedPathOf(encounter: Encounter): string {
         const encryptedPath = encounter.getEncryptedAudioPaths()[0];
         if (encryptedPath == null || encryptedPath === '') {
@@ -178,10 +157,70 @@ export class ProsodyStep implements Step {
     }
 
     private async getOrderedTurnsOf(encounter: Encounter): Promise<SpeechTurn[]> {
+        this.resetPassCacheForEncounter(encounter.getUuid());
+        if (this.cachedOrderedTurns !== null) {
+            return this.cachedOrderedTurns;
+        }
         const transcription = await this.encounterRepository.findTranscription(encounter);
         const turns = transcription?.getSpeechTurns() ?? [];
+        const orderedTurns = [...turns].sort(
+            (first, second) => first.startTime - second.startTime || first.endTime - second.endTime,
+        );
+        this.cachedOrderedTurns = orderedTurns;
 
-        return [...turns].sort((first, second) => first.startTime - second.startTime || first.endTime - second.endTime);
+        return orderedTurns;
+    }
+
+    private async getPitchModelConfigOf(): Promise<ModelConfig> {
+        if (this.isPitchModelConfigResolved && this.cachedPitchModelConfig !== null) {
+            return this.cachedPitchModelConfig;
+        }
+        try {
+            const modelConfig = await this.modelConfigResolver.findInstalled(Pitch.CAPABILITY);
+            if (modelConfig === null) {
+                throw new PipelineException('The prosody step holds no installed pitch model for the reserved job');
+            }
+            this.cachedPitchModelConfig = modelConfig;
+            this.isPitchModelConfigResolved = true;
+
+            return modelConfig;
+        } catch (error: unknown) {
+            this.invalidatePassCache();
+
+            throw error;
+        }
+    }
+
+    private invalidatePassCache(): void {
+        this.cachedEncounterId = null;
+        this.cachedOrderedTurns = null;
+        this.cachedPitchModelConfig = null;
+        this.isPitchModelConfigResolved = false;
+    }
+
+    private logTurnMeasured(
+        encounterUuid: string,
+        turnIndex: number,
+        speakerLabel: string,
+        mode: SpeechTurnProsodyMode,
+        timing: SpeechTurnProsodyTiming,
+        nbFrames: number,
+        voicedRatio: number,
+    ): void {
+        this.logger.debug('[ProsodyStep] turn measured', {
+            encounterUuid,
+            turnIndex,
+            mode,
+            speakerLabel,
+            nbFrames,
+            voicedRatio,
+            crepeMs: timing.crepeMs,
+            periodicityMs: timing.periodicityMs,
+            highFrequencyMs: timing.highFrequencyMs,
+            syllablesMs: timing.syllablesMs,
+            otherMs: timing.otherMs,
+            elapsedMs: timing.elapsedMs,
+        });
     }
 
     private async measureAcousticQuality(
@@ -190,26 +229,84 @@ export class ProsodyStep implements Step {
         models: ReservedModels,
     ): Promise<number> {
         const encounterId = encounter.getUuid();
-        const trace = await this.readVoiceActivityTrace(encounter, models);
-        const reading = await this.readEncounterSignalToNoise(encounter, trace);
+        const reading = await this.readAcousticQuality(encounter, models);
+        const signalToNoise = reading.signalToNoise;
         await this.acousticQualityRepository.save(
             new EncounterAcousticQuality({
                 encounterId,
-                signalToNoiseDb: reading?.signalToNoiseDb ?? null,
-                speechLevelDbfs: reading?.speechLevelDbfs ?? null,
-                noiseFloorDbfs: reading?.noiseFloorDbfs ?? null,
-                voiceActivityIntervals: trace.toJson(),
+                signalToNoiseDb: signalToNoise?.signalToNoiseDb ?? null,
+                speechLevelDbfs: signalToNoise?.speechLevelDbfs ?? null,
+                noiseFloorDbfs: signalToNoise?.noiseFloorDbfs ?? null,
+                voiceActivityIntervals: reading.trace.toJson(),
                 deviceModel: this.deviceModelReader.read(),
                 dspVersion: ProsodyStep.DSP_VERSION,
             }),
         );
         this.logger.debug('[ProsodyStep] encounter quality measured', {
             encounterUuid: encounterId,
-            signalToNoiseDb: reading?.signalToNoiseDb ?? null,
-            speechLevelDbfs: reading?.speechLevelDbfs ?? null,
-            noiseFloorDbfs: reading?.noiseFloorDbfs ?? null,
-            nbVoiceActivityIntervals: trace.intervals.length,
+            signalToNoiseDb: signalToNoise?.signalToNoiseDb ?? null,
+            speechLevelDbfs: signalToNoise?.speechLevelDbfs ?? null,
+            noiseFloorDbfs: signalToNoise?.noiseFloorDbfs ?? null,
+            nbVoiceActivityIntervals: reading.trace.intervals.length,
         });
+        this.invalidatePassCache();
+
+        return cursor + 1;
+    }
+
+    private async measurePatientTurn(
+        encounter: Encounter,
+        turn: SpeechTurn,
+        cursor: number,
+        models: ReservedModels,
+    ): Promise<number> {
+        const modelConfig = await this.getPitchModelConfigOf();
+        const samples = await this.readTurnSamples(encounter, turn);
+        const analysis = await this.prosodyAnalyzer.analyze(samples, turn, models.get<Pitch>(Pitch.CAPABILITY));
+        await this.metricsRepository.saveTurn(
+            TurnProsodyMetrics.createForTurn(
+                encounter.getUuid(),
+                turn,
+                analysis.prosody.getTurnProsodyMeasure(),
+                modelConfig.id,
+                modelConfig.version,
+                ProsodyStep.DSP_VERSION,
+            ),
+        );
+        this.logTurnMeasured(
+            encounter.getUuid(),
+            cursor,
+            turn.speakerLabel,
+            analysis.mode,
+            analysis.timing,
+            analysis.prosody.pitch.nbFrames,
+            analysis.prosody.pitch.voicedRatio,
+        );
+
+        return cursor + 1;
+    }
+
+    private async measureTherapistTurn(encounter: Encounter, turn: SpeechTurn, cursor: number): Promise<number> {
+        const samples = await this.readTurnSamples(encounter, turn);
+        const analysis = this.prosodyAnalyzer.measureIntensity(samples);
+        await this.metricsRepository.saveTurn(
+            TurnProsodyMetrics.createIntensityOnlyForTurn(
+                encounter.getUuid(),
+                turn,
+                analysis.intensity.averageDbfs,
+                analysis.intensity.dispersionDb,
+                ProsodyStep.DSP_VERSION,
+            ),
+        );
+        this.logTurnMeasured(
+            encounter.getUuid(),
+            cursor,
+            turn.speakerLabel,
+            analysis.mode,
+            analysis.timing,
+            analysis.intensity.nbFrames,
+            0,
+        );
 
         return cursor + 1;
     }
@@ -220,56 +317,33 @@ export class ProsodyStep implements Step {
         cursor: number,
         models: ReservedModels,
     ): Promise<number> {
-        const modelConfig = await this.modelConfigResolver.findInstalled(Pitch.CAPABILITY);
-        if (modelConfig === null) {
-            throw new PipelineException('The prosody step holds no installed pitch model for the reserved job');
-        }
-        const samples = await this.readTurnSamples(encounter, turn);
-        const startedAtMs = Date.now();
-        const prosody = await this.prosodyAnalyzer.analyze(samples, turn, models.get<Pitch>(Pitch.CAPABILITY));
-        await this.metricsRepository.saveTurn(
-            this.buildMetricsRow(encounter.getUuid(), turn, prosody, modelConfig.id, modelConfig.version),
-        );
-        this.logger.debug('[ProsodyStep] turn measured', {
-            encounterUuid: encounter.getUuid(),
-            turnIndex: cursor,
-            nbFrames: prosody.pitch.nbFrames,
-            elapsedMs: Date.now() - startedAtMs,
-        });
+        const route = this.turnSelector.getRouteOf(turn);
+        if (route === ProsodyTurnRoute.Excluded) {
+            this.logger.debug('[ProsodyStep] turn skipped', {
+                encounterUuid: encounter.getUuid(),
+                turnIndex: cursor,
+                speakerLabel: turn.speakerLabel,
+            });
 
-        return cursor + 1;
+            return cursor + 1;
+        }
+        if (route === ProsodyTurnRoute.Therapist) {
+            return this.measureTherapistTurn(encounter, turn, cursor);
+        }
+
+        return this.measurePatientTurn(encounter, turn, cursor, models);
     }
 
-    private async readEncounterSignalToNoise(
-        encounter: Encounter,
-        trace: VoiceActivityTrace,
-    ): Promise<EncounterSignalToNoiseReading | null> {
-        if (trace.intervals.length === 0 || encounter.getTotalDuration() <= 0) {
-            return null;
-        }
-        const reader = await this.heldReader.getReaderFor(
-            encounter.getUuid(),
-            this.getEncryptedPathOf(encounter),
-            0,
-        );
-
-        return this.signalToNoiseAnalyzer.analyze(encounter, trace, reader);
-    }
-
-    private async readVoiceActivityTrace(
+    private async readAcousticQuality(
         encounter: Encounter,
         models: ReservedModels,
-    ): Promise<VoiceActivityTrace> {
+    ): Promise<EncounterAcousticQualityReading> {
         if (encounter.getTotalDuration() <= 0) {
-            return new VoiceActivityTrace([]);
+            return new EncounterAcousticQualityReading(new VoiceActivityTrace([]), null);
         }
-        const reader = await this.heldReader.getReaderFor(
-            encounter.getUuid(),
-            this.getEncryptedPathOf(encounter),
-            0,
-        );
+        const reader = await this.heldReader.getReaderFor(encounter.getUuid(), this.getEncryptedPathOf(encounter), 0);
 
-        return this.voiceActivityTraceBuilder.build(encounter, reader, models.get<Vad>(Vad.CAPABILITY));
+        return this.acousticQualityMeasurer.measure(encounter, reader, models.get<Vad>(Vad.CAPABILITY));
     }
 
     private async readTurnSamples(encounter: Encounter, turn: SpeechTurn): Promise<Float32Array> {
@@ -295,6 +369,14 @@ export class ProsodyStep implements Step {
 
         return encounter;
     }
+
+    private resetPassCacheForEncounter(encounterId: string): void {
+        if (this.cachedEncounterId === encounterId) {
+            return;
+        }
+        this.invalidatePassCache();
+        this.cachedEncounterId = encounterId;
+    }
 }
 
 Container.register(
@@ -307,8 +389,8 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(ModelConfigResolver),
             Container.get(SpeechTurnProsodyAnalyzer),
-            Container.get(EncounterSignalToNoiseAnalyzer),
-            Container.get(VoiceActivityTraceBuilder),
+            Container.get(ProsodyTurnSelector),
+            Container.get(EncounterAcousticQualityMeasurer),
             Container.get(DeviceModelReader),
             Container.get(AppLogger),
         ),

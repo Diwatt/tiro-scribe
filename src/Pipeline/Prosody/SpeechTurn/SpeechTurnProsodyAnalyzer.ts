@@ -5,22 +5,26 @@ import { WordBreaker } from '../../Collation/WordBreaker';
 import { AudioFrameGrid } from '../Value/AudioFrameGrid';
 import { HighFrequencyEnergyMeasurer } from './HighFrequencyEnergyMeasurer';
 import { SignalLevelMeasurer } from './SignalLevelMeasurer';
+import { SpeechTurnProsodyStopwatch } from './SpeechTurnProsodyStopwatch';
 import { SyllableCounter } from './SyllableCounter';
 import { SyllableFrameSequenceBuilder } from './SyllableFrameSequenceBuilder';
 import { IntensitySummary } from './Value/IntensitySummary';
-import { PitchHistogram } from './Value/PitchHistogram';
-import { PitchSummary } from './Value/PitchSummary';
-import { SpeechRateSummary } from './Value/SpeechRateSummary';
+import { SpeechTurnIntensityAnalysis } from './Value/SpeechTurnIntensityAnalysis';
 import { SpeechTurnProsody } from './Value/SpeechTurnProsody';
+import { SpeechTurnProsodyAnalysis } from './Value/SpeechTurnProsodyAnalysis';
+import { SpeechTurnSyllables } from './Value/SpeechTurnSyllables';
+import type { SyllableFrameSequence } from './Value/SyllableFrameSequence';
 import { VoicePeriodicityMeasurer } from './VoicePeriodicityMeasurer';
 
 /**
- * SpeechTurnProsodyAnalyzer - measures the prosody of one attributed
- * SpeechTurn on the raw PCM: pitch estimates for melody and histogram, frame
- * RMS for dynamics, syllable frame grid and count, and text word count over
- * duration for rate. A turn shorter than one frame measures zero, never NaN.
+ * SpeechTurnProsodyAnalyzer - measures one attributed SpeechTurn on the raw PCM:
+ * pitch, RMS dynamics, syllables and rate, either full or intensity-only.
+ * A turn shorter than one frame measures zero, never NaN.
  */
 export class SpeechTurnProsodyAnalyzer {
+    /** Shipped crepe-tiny frame size at 16 kHz: the intensity-only RMS grid matches the full path. */
+    public static readonly INTENSITY_FRAME_SAMPLES = 1024;
+
     public constructor(
         private readonly wordBreaker: WordBreaker,
         private readonly syllableFrameSequenceBuilder: SyllableFrameSequenceBuilder,
@@ -30,22 +34,63 @@ export class SpeechTurnProsodyAnalyzer {
         private readonly voicePeriodicityMeasurer: VoicePeriodicityMeasurer,
     ) {}
 
-    public async analyze(samples: Float32Array, turn: SpeechTurn, pitch: Pitch): Promise<SpeechTurnProsody> {
+    public async analyze(samples: Float32Array, turn: SpeechTurn, pitch: Pitch): Promise<SpeechTurnProsodyAnalysis> {
         const frameSamples = pitch.getConfig().frameSamples;
         const frameGrid = new AudioFrameGrid(frameSamples, frameSamples);
-        const estimates = await this.runPitchOnFrames(samples, pitch, frameGrid);
-        const voicedFrames = estimates.map((estimate) => estimate.hz > 0);
-        const syllableFrames = this.syllableFrameSequenceBuilder.build(samples, voicedFrames, frameSamples);
+        const stopwatch = new SpeechTurnProsodyStopwatch();
 
-        return new SpeechTurnProsody(
-            PitchSummary.of(estimates),
-            IntensitySummary.ofLevels(this.signalLevelMeasurer.getLevelsDbfs(samples, frameGrid)),
-            SpeechRateSummary.of(this.wordBreaker.countWords(turn.text), turn.endTime - turn.startTime),
-            PitchHistogram.ofEstimates(estimates),
-            this.syllableCounter.count(syllableFrames.levelsDbfs, syllableFrames.voicedFrames, syllableFrames.hopMs),
-            this.highFrequencyEnergyMeasurer.getHighFrequencyEnergyRatioDbOf(samples, syllableFrames.voicedFrames),
-            await this.voicePeriodicityMeasurer.getVoicePeriodicityDbOf(samples, syllableFrames.voicedFrames),
+        const estimates = await stopwatch.timeCrepe(() => this.runPitchOnFrames(samples, pitch, frameGrid));
+        const syllables = stopwatch.timeSyllables(() => this.measureSyllables(samples, estimates, frameSamples));
+        const highFrequencyEnergyRatioDb = stopwatch.timeHighFrequency(() =>
+            this.measureHighFrequency(samples, syllables.frames),
         );
+        const voicePeriodicityDb = await stopwatch.timePeriodicity(() =>
+            this.measurePeriodicity(samples, syllables.frames),
+        );
+        const prosody = stopwatch.timeOther(() =>
+            SpeechTurnProsody.create(
+                estimates,
+                this.signalLevelMeasurer.getLevelsDbfs(samples, frameGrid),
+                this.wordBreaker.countWords(turn.text),
+                turn.endTime - turn.startTime,
+                syllables.nbSyllables,
+                highFrequencyEnergyRatioDb,
+                voicePeriodicityDb,
+            ),
+        );
+
+        return new SpeechTurnProsodyAnalysis(prosody, stopwatch.buildTiming());
+    }
+
+    public measureIntensity(samples: Float32Array): SpeechTurnIntensityAnalysis {
+        const frameSamples = SpeechTurnProsodyAnalyzer.INTENSITY_FRAME_SAMPLES;
+        const frameGrid = new AudioFrameGrid(frameSamples, frameSamples);
+        const stopwatch = new SpeechTurnProsodyStopwatch();
+        const intensity = stopwatch.timeOther(() =>
+            IntensitySummary.ofLevels(this.signalLevelMeasurer.getLevelsDbfs(samples, frameGrid)),
+        );
+
+        return new SpeechTurnIntensityAnalysis(intensity, stopwatch.buildTiming());
+    }
+
+    private measureHighFrequency(samples: Float32Array, syllables: SyllableFrameSequence): number | null {
+        return this.highFrequencyEnergyMeasurer.getHighFrequencyEnergyRatioDbOf(samples, syllables.voicedFrames);
+    }
+
+    private measurePeriodicity(samples: Float32Array, syllables: SyllableFrameSequence): Promise<number | null> {
+        return this.voicePeriodicityMeasurer.getVoicePeriodicityDbOf(samples, syllables.voicedFrames);
+    }
+
+    private measureSyllables(
+        samples: Float32Array,
+        estimates: readonly PitchEstimate[],
+        frameSamples: number,
+    ): SpeechTurnSyllables {
+        const voicedFrames = estimates.map((estimate) => estimate.hz > 0);
+        const frames = this.syllableFrameSequenceBuilder.build(samples, voicedFrames, frameSamples);
+        const nbSyllables = this.syllableCounter.count(frames.levelsDbfs, frames.voicedFrames, frames.hopMs);
+
+        return new SpeechTurnSyllables(frames, nbSyllables);
     }
 
     private async runPitchOnFrames(

@@ -49,6 +49,7 @@ export { SpeechTurn } from './SpeechTurn';
 export { StepKey } from './StepKey';
 export { SummaryBlock } from './SummaryBlock';
 export { TranscriptionTiming } from './TranscriptionTiming';
+export { TurnProsodyMeasure } from './TurnProsodyMeasure';
 export {
     AdaptiveDutyCycleCalibration,
     AsrSegment,

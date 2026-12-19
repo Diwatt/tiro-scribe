@@ -5,6 +5,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
 import { Encounter } from './Encounter';
+import type { SpeechTurn } from './SpeechTurn';
+import type { TurnProsodyMeasure } from './TurnProsodyMeasure';
 
 dayjs.extend(utc);
 
@@ -65,6 +67,58 @@ export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
     public constructor(data: Partial<TurnProsodyMetrics> = {}) {
         super();
         Object.assign(this, TurnProsodyMetrics.initialValues(), data);
+    }
+
+    public static createForTurn(
+        encounterId: string,
+        turn: SpeechTurn,
+        measure: TurnProsodyMeasure,
+        modelName: string,
+        modelVersion: string,
+        dspVersion: string,
+    ): TurnProsodyMetrics {
+        return new TurnProsodyMetrics({
+            encounterId,
+            turnId: turn.id,
+            segmentIndex: turn.segmentIndex,
+            speakerLabel: turn.speakerLabel,
+            startTime: turn.startTime,
+            endTime: turn.endTime,
+            nbFrames: measure.nbFrames,
+            voicedRatio: measure.voicedRatio,
+            medianPitchHz: measure.medianPitchHz,
+            pitchDispersionSemitones: measure.pitchDispersionSemitones,
+            averageIntensityDbfs: measure.averageIntensityDbfs,
+            intensityDispersionDb: measure.intensityDispersionDb,
+            speakingRateWordsPerMinute: measure.speakingRateWordsPerMinute,
+            nbSyllables: measure.nbSyllables,
+            pitchHistogram: [...measure.pitchHistogram],
+            highFrequencyEnergyRatioDb: measure.highFrequencyEnergyRatioDb,
+            voicePeriodicityDb: measure.voicePeriodicityDb,
+            modelName,
+            modelVersion,
+            dspVersion,
+        });
+    }
+
+    public static createIntensityOnlyForTurn(
+        encounterId: string,
+        turn: SpeechTurn,
+        averageIntensityDbfs: number,
+        intensityDispersionDb: number,
+        dspVersion: string,
+    ): TurnProsodyMetrics {
+        return new TurnProsodyMetrics({
+            encounterId,
+            turnId: turn.id,
+            segmentIndex: turn.segmentIndex,
+            speakerLabel: turn.speakerLabel,
+            startTime: turn.startTime,
+            endTime: turn.endTime,
+            averageIntensityDbfs,
+            intensityDispersionDb,
+            dspVersion,
+        });
     }
 
     public getHighFrequencyEnergyRatioDb(): number | null {

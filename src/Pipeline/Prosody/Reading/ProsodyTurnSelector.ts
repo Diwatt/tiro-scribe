@@ -1,8 +1,9 @@
 import { Container } from '@/Core/Container';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import { VoiceLabel } from '../../Diarize/Value/VoiceLabel';
-import { ProsodyTurnSelection } from '../MergedTurn/Value/ProsodyTurnSelection';
 import { ProsodyMeasurePolicy } from '../Measure/Value/ProsodyMeasurePolicy';
+import { ProsodyTurnSelection } from '../MergedTurn/Value/ProsodyTurnSelection';
+import { ProsodyTurnRoute } from './Value/ProsodyTurnRoute';
 
 /**
  * ProsodyTurnSelector - keeps the attributed turns whose speaker voice was
@@ -13,6 +14,14 @@ import { ProsodyMeasurePolicy } from '../Measure/Value/ProsodyMeasurePolicy';
 export class ProsodyTurnSelector {
     public constructor(private readonly policy: ProsodyMeasurePolicy) {}
 
+    public getRouteOf(turn: SpeechTurn): ProsodyTurnRoute {
+        if (!this.isRetained(turn)) {
+            return ProsodyTurnRoute.Excluded;
+        }
+
+        return turn.speakerLabel === VoiceLabel.PATIENT ? ProsodyTurnRoute.Patient : ProsodyTurnRoute.Therapist;
+    }
+
     public select(turns: readonly SpeechTurn[]): ProsodyTurnSelection {
         const orderedTurns = [...turns].sort(
             (first, second) => first.startTime - second.startTime || first.endTime - second.endTime,
@@ -20,7 +29,7 @@ export class ProsodyTurnSelector {
         const retainedTurns: SpeechTurn[] = [];
         let nbExcludedTurns = 0;
         for (const turn of orderedTurns) {
-            if (this.isRetained(turn)) {
+            if (this.getRouteOf(turn) !== ProsodyTurnRoute.Excluded) {
                 retainedTurns.push(turn);
                 continue;
             }

@@ -240,17 +240,17 @@ export class ProsodyMeasureAggregator {
 
 
     private getVoicedIntensityLevelOf(prosodyTurns: readonly ProsodyTurn[]): number | null {
-        const voicedTurns = prosodyTurns.filter((turn) => turn.isVoiced());
-        if (voicedTurns.length === 0) {
+        const intensityTurns = prosodyTurns.filter((turn) => turn.isVoiced() || turn.isIntensityOnly());
+        if (intensityTurns.length === 0) {
             return null;
         }
-        const weights = voicedTurns.map((turn) => turn.getVoicedFrameWeight());
+        const weights = intensityTurns.map((turn) => turn.getIntensityWeight());
         if (Statistics.getSumOf(weights) <= 0) {
             return null;
         }
 
         return Statistics.getWeightedAverageOf(
-            voicedTurns.map((turn) => turn.row.getAverageIntensityDbfs()),
+            intensityTurns.map((turn) => turn.row.getAverageIntensityDbfs()),
             weights,
         );
     }
