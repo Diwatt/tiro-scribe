@@ -9,12 +9,12 @@ impl DecodedPcm16 {
     pub fn from_little_endian(bytes: &[u8]) -> Result<Self, TiroDspException> {
         if bytes.is_empty() {
             return Err(TiroDspException::InvalidInput {
-                message: "PCM input is empty".to_string(),
+                detail: "PCM input is empty".to_string(),
             });
         }
         if bytes.len() % 2 != 0 {
             return Err(TiroDspException::InvalidInput {
-                message: "PCM input must be a 16-bit little-endian byte buffer".to_string(),
+                detail: "PCM input must be a 16-bit little-endian byte buffer".to_string(),
             });
         }
         let mut samples = Vec::with_capacity(bytes.len() / 2);

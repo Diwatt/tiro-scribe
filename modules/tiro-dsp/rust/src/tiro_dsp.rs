@@ -41,7 +41,7 @@ impl TiroDsp {
             geometry.get_frame_length_ms(),
             preemphasis.get_coeff(),
         )
-        .map_err(|message| TiroDspException::InvalidInput { message })?;
+        .map_err(|detail| TiroDspException::InvalidInput { detail })?;
         let values = log_mel.extract(samples.get_samples());
         let num_frames = values.len() / geometry.get_num_mel_bins();
 
@@ -69,7 +69,7 @@ impl TiroDsp {
             geometry.get_frame_shift_ms(),
             geometry.get_frame_length_ms(),
         )
-        .map_err(|message| TiroDspException::InvalidInput { message })?;
+        .map_err(|detail| TiroDspException::InvalidInput { detail })?;
         let values = filter_bank.extract(samples.get_samples());
         let num_frames = values.len() / geometry.get_num_mel_bins();
 

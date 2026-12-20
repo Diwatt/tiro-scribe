@@ -9,7 +9,7 @@ impl Preemphasis {
     pub fn new(preemph_coeff: f64) -> Result<Self, TiroDspException> {
         if !(0.0..=1.0).contains(&preemph_coeff) {
             return Err(TiroDspException::InvalidInput {
-                message: "preemphCoeff must be in [0, 1]".to_string(),
+                detail: "preemphCoeff must be in [0, 1]".to_string(),
             });
         }
 
