@@ -9,7 +9,7 @@ impl SampleRate {
     pub fn new(sample_rate_hz: i64) -> Result<Self, TiroDspException> {
         if sample_rate_hz <= 0 {
             return Err(TiroDspException::InvalidInput {
-                message: "sampleRateHz must be positive".to_string(),
+                detail: "sampleRateHz must be positive".to_string(),
             });
         }
 

@@ -19,12 +19,12 @@ impl MelGeometry {
         let sample_rate = SampleRate::new(sample_rate_hz)?;
         if num_mel_bins < 3 {
             return Err(TiroDspException::InvalidInput {
-                message: "numMelBins must be at least 3".to_string(),
+                detail: "numMelBins must be at least 3".to_string(),
             });
         }
         if !(frame_shift_ms > 0.0 && frame_length_ms > 0.0) {
             return Err(TiroDspException::InvalidInput {
-                message: "frameShiftMs and frameLengthMs must be positive".to_string(),
+                detail: "frameShiftMs and frameLengthMs must be positive".to_string(),
             });
         }
 

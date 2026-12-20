@@ -9,7 +9,7 @@ impl DecodedPcmFloat32 {
     pub fn from_little_endian(bytes: &[u8]) -> Result<Self, TiroDspException> {
         if bytes.len() % 4 != 0 {
             return Err(TiroDspException::InvalidInput {
-                message: "samples must be a little-endian float32 byte buffer".to_string(),
+                detail: "samples must be a little-endian float32 byte buffer".to_string(),
             });
         }
         let mut samples = Vec::with_capacity(bytes.len() / 4);
