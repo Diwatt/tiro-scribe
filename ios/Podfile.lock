@@ -223,30 +223,6 @@ PODS:
   - hermes-engine (260318099.0.5):
     - hermes-engine/Pre-built (= 260318099.0.5)
   - hermes-engine/Pre-built (260318099.0.5)
-  - MelSpectrogram (1.0.0):
-    - hermes-engine
-    - NitroModules
-    - RCTRequired
-    - RCTTypeSafety
-    - React-bridging
-    - React-Core
-    - React-Core-prebuilt
-    - React-cxxstableapi
-    - React-debug
-    - React-Fabric
-    - React-featureflags
-    - React-graphics
-    - React-ImageManager
-    - React-jsi
-    - React-NativeModulesApple
-    - React-RCTFabric
-    - React-renderercss
-    - React-rendererdebug
-    - React-utils
-    - ReactCodegen
-    - ReactCommon/turbomodule/core
-    - ReactNativeDependencies
-    - Yoga
   - NitroModules (0.37.2):
     - hermes-engine
     - RCTRequired
@@ -2568,6 +2544,8 @@ PODS:
     - ExpoModulesCore
   - SocketRocket (0.7.1):
     - ReactNativeDependencies
+  - TiroDsp (1.0.0):
+    - ExpoModulesCore
   - Yoga (0.0.0):
     - React-Core-prebuilt
 
@@ -2616,7 +2594,6 @@ DEPENDENCIES:
   - fmt (from `build/rndeps-facades/fmt`)
   - glog (from `build/rndeps-facades/glog`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
-  - MelSpectrogram (from `../modules/mel-spectrogram`)
   - NitroModules (from `../node_modules/react-native-nitro-modules`)
   - OnDeviceSpeech (from `../modules/on-device-speech`)
   - QuickCrypto (from `../node_modules/react-native-quick-crypto`)
@@ -2714,6 +2691,7 @@ DEPENDENCIES:
   - RNWorklets (from `../node_modules/react-native-worklets`)
   - SecureRecorder (from `../modules/secure-recorder`)
   - SocketRocket (from `build/rndeps-facades/SocketRocket`)
+  - TiroDsp (from `../modules/tiro-dsp`)
   - Yoga (from `build/rncore-facades/Yoga`)
 
 SPEC REPOS:
@@ -2810,8 +2788,6 @@ EXTERNAL SOURCES:
   hermes-engine:
     :podspec: "../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec"
     :tag: hermes-v260318099.0.5
-  MelSpectrogram:
-    :path: "../modules/mel-spectrogram"
   NitroModules:
     :path: "../node_modules/react-native-nitro-modules"
   OnDeviceSpeech:
@@ -3004,6 +2980,8 @@ EXTERNAL SOURCES:
     :path: "../modules/secure-recorder"
   SocketRocket:
     :path: build/rndeps-facades/SocketRocket
+  TiroDsp:
+    :path: "../modules/tiro-dsp"
   Yoga:
     :path: build/rncore-facades/Yoga
 
@@ -3052,7 +3030,6 @@ SPEC CHECKSUMS:
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: 79484fc4e58f328d01b9339ef899ca633d3702ee
-  MelSpectrogram: 1cb36dce6907fd2ab875f4e3f4039498cb4c3041
   NitroModules: 7bf29af7ff79c45abd39262df30a18b23dd5b04a
   OnDeviceSpeech: 3a2dee8b4e800d809c6820adfd6172792612a2db
   opencv-rne: 2305807573b6e29c8c87e3416ab096d09047a7a0
@@ -3150,6 +3127,7 @@ SPEC CHECKSUMS:
   RNWorklets: 49ffbd4d04897b57c8464545392c0f65a212b8c8
   SecureRecorder: ccd15c4502001716cd0e51eff222ab527db08fff
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
+  TiroDsp: 49f4a72a8fa3451c73ce74aad8eae1433c806882
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
 
 PODFILE CHECKSUM: b2f1effacce876e1f9f08c3f23361ae12bf24258

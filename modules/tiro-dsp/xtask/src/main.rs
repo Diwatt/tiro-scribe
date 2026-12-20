@@ -1,8 +1,6 @@
-mod dsp_build;
-
 use std::process::ExitCode;
 
-use dsp_build::DspBuild;
+use tiro_dsp_xtask::dsp_build::DspBuild;
 
 fn main() -> ExitCode {
     match DspBuild::from_environment().and_then(|build| build.run()) {
