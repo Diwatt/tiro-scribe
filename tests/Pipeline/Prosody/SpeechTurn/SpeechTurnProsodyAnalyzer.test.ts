@@ -11,6 +11,7 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { PitchConfig, PitchEstimate } from '@/InferenceModel/Pitch';
 import type { Pitch } from '@/InferenceModel/Pitch';
+import { TiroDsp } from 'tiro-dsp';
 import {
     HighFrequencyEnergyMeasurer,
     SpeechTurnProsodyAnalyzer,
@@ -21,6 +22,26 @@ import {
     SyllableFrameSequenceBuilder,
     WordBreaker,
 } from '@/Pipeline';
+
+jest.mock('tiro-dsp', () => ({
+    TiroDsp: class {
+        public async measureVoicePeriodicityDb(
+            _samples: Float32Array,
+            _sampleRateHz: number,
+            hasVoicedFrame: boolean,
+        ): Promise<number | null> {
+            return hasVoicedFrame ? 12.5 : null;
+        }
+
+        public measureHighFrequencyEnergyRatioDb(
+            _samples: Float32Array,
+            _sampleRateHz: number,
+            voicedFrames: readonly boolean[],
+        ): number | null {
+            return voicedFrames.some((isVoiced) => isVoiced) ? -20 : null;
+        }
+    },
+}));
 
 const SAMPLE_RATE_HZ = AudioFormat.SAMPLE_RATE_HZ;
 const FRAME_SAMPLES = 160;
@@ -83,15 +104,18 @@ const turnOf = (text: string, durationMs: number): SpeechTurn =>
     new SpeechTurn('turn-1', 0, durationMs, text, 'patient', 0.9, 'fr', 0.8, 0);
 
 describe('SpeechTurnProsodyAnalyzer', () => {
-    const analyzer = (): SpeechTurnProsodyAnalyzer =>
-        new SpeechTurnProsodyAnalyzer(
+    const analyzer = (): SpeechTurnProsodyAnalyzer => {
+        const dsp = new TiroDsp();
+
+        return new SpeechTurnProsodyAnalyzer(
             Container.get(WordBreaker),
             new SyllableFrameSequenceBuilder(new SignalLevelMeasurer()),
             new SyllableCounter(),
             new SignalLevelMeasurer(),
-            new HighFrequencyEnergyMeasurer(),
-            new VoicePeriodicityMeasurer(),
+            new HighFrequencyEnergyMeasurer(dsp),
+            new VoicePeriodicityMeasurer(dsp),
         );
+    };
 
     it('measures a pure tone: expected F0, its intensity in dBFS and the turn rate', async () => {
         const pitch = new TonePitch();

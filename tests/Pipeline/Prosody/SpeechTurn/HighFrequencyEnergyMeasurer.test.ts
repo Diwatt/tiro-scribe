@@ -1,57 +1,52 @@
-/**
- * HighFrequencyEnergyMeasurer tests: a low sine puts its energy under 1 kHz, a high
- * sine over 1 kHz, and an equal mix of both reads near 0 dB.
- */
-
+import { TiroDsp } from 'tiro-dsp';
 import { HighFrequencyEnergyMeasurer } from '@/Pipeline';
 
-const SAMPLE_RATE_HZ = 16_000;
-const DURATION_MS = 500;
+let mockDsp: { measureVoicePeriodicityDb: jest.Mock; measureHighFrequencyEnergyRatioDb: jest.Mock };
 
-const sineOf = (frequencyHz: number, amplitude = 0.5): Float32Array => {
-    const samples = new Float32Array((SAMPLE_RATE_HZ * DURATION_MS) / 1000);
-    for (let index = 0; index < samples.length; index++) {
-        samples[index] = amplitude * Math.sin((2 * Math.PI * frequencyHz * index) / SAMPLE_RATE_HZ);
-    }
+jest.mock('tiro-dsp', () => ({
+    TiroDsp: class {
+        public measureVoicePeriodicityDb(...args: unknown[]): Promise<number | null> {
+            return mockDsp.measureVoicePeriodicityDb(...args);
+        }
 
-    return samples;
-};
-
-const allVoicedOf = (samples: Float32Array): boolean[] =>
-    new Array<boolean>(Math.ceil(samples.length / 160)).fill(true);
+        public measureHighFrequencyEnergyRatioDb(...args: unknown[]): number | null {
+            return mockDsp.measureHighFrequencyEnergyRatioDb(...args);
+        }
+    },
+}));
 
 describe('HighFrequencyEnergyMeasurer', () => {
-    const measurer = (): HighFrequencyEnergyMeasurer => new HighFrequencyEnergyMeasurer();
+    const measurer = (): HighFrequencyEnergyMeasurer => new HighFrequencyEnergyMeasurer(new TiroDsp());
 
-    it('reads a low sine far below 0 dB', () => {
-        const samples = sineOf(300);
-        expect(measurer().getHighFrequencyEnergyRatioDbOf(samples, allVoicedOf(samples))).toBeLessThan(-15);
+    it('forwards the samples, the sample rate and the voiced frames to TiroDsp', () => {
+        mockDsp = {
+            measureVoicePeriodicityDb: jest.fn(),
+            measureHighFrequencyEnergyRatioDb: jest.fn().mockReturnValue(-7.25),
+        };
+        const samples = new Float32Array([0.25, -0.5, 0.75]);
+        const voicedFrames = [true, false, true];
+
+        const value = measurer().getHighFrequencyEnergyRatioDbOf(samples, voicedFrames);
+
+        expect(value).toBe(-7.25);
+        const [forwardedSamples, sampleRateHz, forwardedFlags] = mockDsp.measureHighFrequencyEnergyRatioDb.mock.calls[0];
+        expect(forwardedSamples).toBe(samples);
+        expect(sampleRateHz).toBe(16_000);
+        expect(forwardedFlags).toBe(voicedFrames);
     });
 
-    it('reads a high sine far above 0 dB', () => {
-        const samples = sineOf(3_000);
-        expect(measurer().getHighFrequencyEnergyRatioDbOf(samples, allVoicedOf(samples))).toBeGreaterThan(15);
-    });
+    it('propagates null and native failures', () => {
+        mockDsp = {
+            measureVoicePeriodicityDb: jest.fn(),
+            measureHighFrequencyEnergyRatioDb: jest.fn().mockReturnValue(null),
+        };
+        expect(measurer().getHighFrequencyEnergyRatioDbOf(new Float32Array([0.1]), [true])).toBeNull();
 
-    it('reads an equal low and high mix near 0 dB', () => {
-        const low = sineOf(300);
-        const high = sineOf(3_000);
-        const mixed = new Float32Array(low.length);
-        for (let index = 0; index < low.length; index++) {
-            mixed[index] = (low[index] ?? 0) + (high[index] ?? 0);
-        }
-        const alphaDb = measurer().getHighFrequencyEnergyRatioDbOf(mixed, allVoicedOf(mixed));
-        expect(alphaDb).not.toBeNull();
-        expect(Math.abs(alphaDb as number)).toBeLessThan(3);
-    });
-
-    it('returns null without any voiced frame', () => {
-        const samples = sineOf(300);
-        const unvoiced = new Array<boolean>(Math.ceil(samples.length / 160)).fill(false);
-        expect(measurer().getHighFrequencyEnergyRatioDbOf(samples, unvoiced)).toBeNull();
-    });
-
-    it('returns null on an empty buffer', () => {
-        expect(measurer().getHighFrequencyEnergyRatioDbOf(new Float32Array(0), [])).toBeNull();
+        mockDsp.measureHighFrequencyEnergyRatioDb.mockImplementation(() => {
+            throw new Error('native failure');
+        });
+        expect(() => measurer().getHighFrequencyEnergyRatioDbOf(new Float32Array([0.1]), [true])).toThrow(
+            'native failure',
+        );
     });
 });

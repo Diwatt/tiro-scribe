@@ -1,33 +1,31 @@
+import { TiroDsp } from 'tiro-dsp';
 import { Container } from '@/Core/Container';
 import { SpectrogramException } from '@/Exception';
+import type { LogMelSpectrogramOptions } from './LogMelSpectrogramOptions';
 import type { MelFilterBankOptions } from './MelFilterBankOptions';
 import { MelSpectrogram } from './MelSpectrogram';
-import type { LogMelSpectrogramOptions } from './LogMelSpectrogramOptions';
-import type { MelSpectrogramModule } from './MelSpectrogramModule';
-import { NitroMelSpectrogramModule } from './MelSpectrogramModule';
-
-export interface MelSpectrogramExtractor {
-    extractLogMelSpectrogram(
-        pcm16Samples: Int16Array,
-        options: LogMelSpectrogramOptions,
-    ): Promise<MelSpectrogram>;
-    extractMelFilterBank(pcm16Samples: Int16Array, options: MelFilterBankOptions): Promise<MelSpectrogram>;
-}
 
 /**
- * NativeMelSpectrogramExtractor – extracts mel spectrograms from 16-bit mono PCM
- * through the native MelSpectrogram module. PCM leaves as little-endian
- * bytes; spectrograms come back row-major inside a MelSpectrogram.
+ * MelSpectrogramExtractor – extracts mel spectrograms from 16-bit mono PCM
+ * through TiroDsp. PCM leaves as little-endian bytes; spectrograms come back
+ * row-major inside a MelSpectrogram.
  */
-export class NativeMelSpectrogramExtractor implements MelSpectrogramExtractor {
-    public constructor(private readonly nativeModule: MelSpectrogramModule) {}
+export class MelSpectrogramExtractor {
+    public constructor(private readonly dsp: TiroDsp) {}
 
     public async extractLogMelSpectrogram(
         pcm16Samples: Int16Array,
         options: LogMelSpectrogramOptions,
     ): Promise<MelSpectrogram> {
-        const pcm16Bytes = NativeMelSpectrogramExtractor.toLittleEndianBytes(pcm16Samples);
-        const payload = await this.nativeModule.computeLogMelSpectrogram(options, pcm16Bytes);
+        const pcm16Bytes = MelSpectrogramExtractor.toLittleEndianBytes(pcm16Samples);
+        const payload = await this.dsp.computeLogMelSpectrogram(
+            pcm16Bytes,
+            options.sampleRateHz,
+            options.nbBands,
+            options.frameShiftMs,
+            options.frameLengthMs,
+            options.preemphCoeff,
+        );
 
         return MelSpectrogram.fromNative(payload, options.nbBands);
     }
@@ -36,8 +34,14 @@ export class NativeMelSpectrogramExtractor implements MelSpectrogramExtractor {
         pcm16Samples: Int16Array,
         options: MelFilterBankOptions,
     ): Promise<MelSpectrogram> {
-        const pcm16Bytes = NativeMelSpectrogramExtractor.toLittleEndianBytes(pcm16Samples);
-        const payload = await this.nativeModule.computeMelFilterBank(options, pcm16Bytes);
+        const pcm16Bytes = MelSpectrogramExtractor.toLittleEndianBytes(pcm16Samples);
+        const payload = await this.dsp.computeMelFilterBank(
+            pcm16Bytes,
+            options.sampleRateHz,
+            options.nbBands,
+            options.frameShiftMs,
+            options.frameLengthMs,
+        );
 
         return MelSpectrogram.fromNative(payload, options.nbBands);
     }
@@ -51,4 +55,4 @@ export class NativeMelSpectrogramExtractor implements MelSpectrogramExtractor {
     }
 }
 
-Container.register(NativeMelSpectrogramExtractor, () => new NativeMelSpectrogramExtractor(Container.get(NitroMelSpectrogramModule)));
+Container.register(MelSpectrogramExtractor, () => new MelSpectrogramExtractor(new TiroDsp()));

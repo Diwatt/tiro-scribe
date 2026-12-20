@@ -1,0 +1,31 @@
+[package]
+name = "tiro-dsp"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Shared Rust DSP core for Tiro Scribe: prosody measures and mel spectrograms"
+
+[lib]
+name = "tiro_dsp"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+cli = ["uniffi/cli", "uniffi/cargo-metadata"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi_bindgen.rs"
+required-features = ["cli"]
+
+[dependencies]
+kaldi-fbank = "0.3.0"
+rustfft = "6.4.1"
+uniffi = { version = "0.33.0", default-features = false, features = ["macro-scaffolding"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = "debuginfo"
