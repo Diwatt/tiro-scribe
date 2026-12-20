@@ -25,6 +25,8 @@ export class TokenGenerator {
     /** One timestamp token spans 20 ms of the segment. */
     public static readonly MS_PER_TIMESTAMP_TOKEN = WhisperTranscriber.MS_PER_TIMESTAMP;
 
+    private readonly recentTokens = new Set<number>();
+
     public constructor(
         private readonly encoder: WhisperEncoder,
         private readonly decoder: WhisperDecoder,
@@ -110,34 +112,10 @@ export class TokenGenerator {
         nbMaxGeneratedTokens: number,
     ): TokenGenerationResult {
         if (progress.isLoopBroken) {
-            return new TokenGenerationResult(
-                progress.generatedTokens,
-                progress.tokenLogProbs,
-                progress.nbTokensAtLoopBreak as number,
-                progress.nbSpecialTokens,
-                progress.nbDecodeSteps,
-                true,
-                1,
-                progress.loopBreakMs,
-                true,
-                encodeMs,
-                decodeMs,
-            );
+            return TokenGenerationResult.fromLoopBreak(progress, encodeMs, decodeMs);
         }
 
-        return new TokenGenerationResult(
-            progress.generatedTokens,
-            progress.tokenLogProbs,
-            progress.generatedTokens.length,
-            progress.nbSpecialTokens,
-            progress.nbDecodeSteps,
-            progress.generatedTokens.length >= nbMaxGeneratedTokens,
-            0,
-            null,
-            false,
-            encodeMs,
-            decodeMs,
-        );
+        return TokenGenerationResult.fromCompletedGeneration(progress, nbMaxGeneratedTokens, encodeMs, decodeMs);
     }
 
     /** A tail that keeps reusing the same few tokens is going in circles: the
@@ -146,9 +124,16 @@ export class TokenGenerator {
         if (generatedTail.length < TokenGenerator.TOKEN_LOOP_MIN_TOKENS) {
             return false;
         }
-        const recentTokens = generatedTail.slice(-TokenGenerator.TOKEN_LOOP_REVIEW_TOKENS);
+        const start = generatedTail.length - TokenGenerator.TOKEN_LOOP_REVIEW_TOKENS;
+        this.recentTokens.clear();
+        for (let index = start; index < generatedTail.length; index++) {
+            const token = generatedTail[index];
+            if (token !== undefined) {
+                this.recentTokens.add(token);
+            }
+        }
 
-        return recentTokens.length / new Set(recentTokens).size > TokenGenerator.TOKEN_LOOP_COMPRESSION_RATIO;
+        return TokenGenerator.TOKEN_LOOP_REVIEW_TOKENS / this.recentTokens.size > TokenGenerator.TOKEN_LOOP_COMPRESSION_RATIO;
     }
 
     /** Segment time of the last emitted timestamp: where the loop was cut. */

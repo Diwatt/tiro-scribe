@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod next_token_vector_fixture;
+
 use std::fs;
 use std::path::PathBuf;
 

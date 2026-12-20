@@ -1,7 +1,11 @@
 import { AsrException } from '@/Exception';
+import { TiroDsp } from 'tiro-dsp';
+import type { AppLogger } from '@/Core/AppLogger';
 import {
     AsrEngineIdentity,
+    AsrInputNormalizer,
     AsrTranscriptionOptions,
+    AsrWaveformPreparer,
     WhisperEngine,
     WhisperModel,
     WhisperModelSetting,
@@ -33,7 +37,14 @@ const makeModelSettings = (): WhisperModelSetting =>
 
 const IDENTITY = new AsrEngineIdentity('whisper-large-v3-turbo-int8', '3.4');
 
+const makeLogger = (): AppLogger =>
+    ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
+
+const makeWaveformPreparer = (logger: AppLogger): AsrWaveformPreparer =>
+    new AsrWaveformPreparer(new AsrInputNormalizer(), new TiroDsp(), logger);
+
 const makeEngine = async (backend: WhisperTestBackend): Promise<WhisperEngine> => {
+    const logger = makeLogger();
     const engine = new WhisperEngine(
         new WhisperModel(backend),
         WhisperTokenDecoder.fromAssets(VOCAB, ADDED_TOKENS),
@@ -41,6 +52,8 @@ const makeEngine = async (backend: WhisperTestBackend): Promise<WhisperEngine> =
         IDENTITY,
         '/tmp/whisper-turbo-encode.pte',
         '/tmp/whisper-turbo-state.pte',
+        makeWaveformPreparer(logger),
+        logger,
     );
     await engine.initialize();
 
@@ -141,6 +154,7 @@ describe(WhisperEngine, () => {
 
     it('only transcribes once initialized', async () => {
         const backend = new WhisperTestBackend();
+        const logger = makeLogger();
         const engine = new WhisperEngine(
             new WhisperModel(backend),
             WhisperTokenDecoder.fromAssets(VOCAB, ADDED_TOKENS),
@@ -148,6 +162,8 @@ describe(WhisperEngine, () => {
             IDENTITY,
             '/tmp/whisper-turbo-encode.pte',
             '/tmp/whisper-turbo-state.pte',
+            makeWaveformPreparer(logger),
+            logger,
         );
 
         expect(await engine.isReady()).toBe(false);

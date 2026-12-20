@@ -5,6 +5,9 @@
  */
 export class FixedLengthBuffer {
     public static fit(values: Float32Array, nbValues: number): Float32Array {
+        if (values.length === nbValues) {
+            return values;
+        }
         const fitted = new Float32Array(nbValues);
         fitted.set(values.subarray(0, Math.min(values.length, nbValues)));
 

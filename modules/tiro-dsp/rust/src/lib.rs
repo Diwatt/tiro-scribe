@@ -7,6 +7,7 @@ pub mod prosody;
 pub mod sample_rate;
 pub mod tiro_dsp;
 pub mod tiro_dsp_exception;
+pub mod whisper;
 
 pub use tiro_dsp::TiroDsp;
 pub use tiro_dsp_exception::TiroDspException;

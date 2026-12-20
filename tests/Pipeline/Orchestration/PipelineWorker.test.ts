@@ -25,7 +25,7 @@ import { EventLoop } from '@/Util/EventLoop';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AsrDecodeJournal, AsrInputNormalizer, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, StepJobRunResult, VadStep, SegmentingStep, Settings, Policy, StrainSlowdown, ProcessingProfile, Scheduler, BrakeDetector, Calculator, RatioAdjuster, PassAccumulator, Telemetry, PipelineActivity } from '@/Pipeline';
+import { AsrDecodeJournal, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, StepJobRunResult, VadStep, SegmentingStep, Settings, Policy, StrainSlowdown, ProcessingProfile, Scheduler, BrakeDetector, Calculator, RatioAdjuster, PassAccumulator, Telemetry, PipelineActivity } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { Permission } from '@/Pipeline/Throttle/Value/Permission';
 import { RefusedReason } from '@/Pipeline/Throttle/Value/RefusedReason';
@@ -202,7 +202,7 @@ describe('PipelineWorker', () => {
     const buildRealSteps = (): Step[] => [
         new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
         new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger()),
-        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), new AsrInputNormalizer(), makeLogger()),
+        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
     ];
 
     const buildWorker = (

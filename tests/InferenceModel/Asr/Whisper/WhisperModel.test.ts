@@ -61,6 +61,14 @@ class ContractBackend implements ExecuTorchBackend {
 
                 return destination;
             },
+            setData: (source: Float32Array | BigInt64Array): void => {
+                if (data instanceof BigInt64Array && source instanceof BigInt64Array) {
+                    data.set(source);
+                }
+                if (data instanceof Float32Array && source instanceof Float32Array) {
+                    data.set(source);
+                }
+            },
             dispose: () => undefined,
         };
     }
@@ -85,6 +93,22 @@ describe(WhisperModel, () => {
         expect(() => model.getNbMemorySlots()).toThrow(ExecuTorchException);
     });
 
+    it('reports no runtime thread count before any load', () => {
+        const model = new WhisperModel(new WhisperTestBackend());
+
+        expect(model.getRuntimeThreadCount()).toBeNull();
+    });
+
+    it('reports the runtime thread count the loaded programs declare', async () => {
+        const backend = new WhisperTestBackend();
+        backend.runtimeThreadCount = 6;
+        const model = new WhisperModel(backend);
+
+        await model.load(ENCODER_PATH, STATE_PATH);
+
+        expect(model.getRuntimeThreadCount()).toBe(6);
+    });
+
     it('refuses a second load while programs are held', async () => {
         const model = new WhisperModel(new WhisperTestBackend());
         await model.load(ENCODER_PATH, STATE_PATH);
@@ -92,9 +116,23 @@ describe(WhisperModel, () => {
         await expect(model.load(ENCODER_PATH, STATE_PATH)).rejects.toThrow(ExecuTorchException);
     });
 
+    it('releases the encoder tensors and both programs when a decoder allocation fails', async () => {
+        const backend = new WhisperTestBackend();
+        backend.failCreateTensorAt = 5;
+        const model = new WhisperModel(backend);
+
+        await expect(model.load(ENCODER_PATH, STATE_PATH)).rejects.toThrow('tensor allocation failed');
+
+        expect(backend.nbDisposedTensors).toBe(4);
+        expect(backend.nbDisposedPrograms).toBe(2);
+        expect(() => model.getEncoder()).toThrow(ExecuTorchException);
+        expect(() => model.getDecoder()).toThrow(ExecuTorchException);
+    });
+
     it('loads again after dispose', async () => {
         const model = new WhisperModel(new WhisperTestBackend());
         await model.load(ENCODER_PATH, STATE_PATH);
+        model.dispose();
         model.dispose();
 
         await model.load(ENCODER_PATH, STATE_PATH);

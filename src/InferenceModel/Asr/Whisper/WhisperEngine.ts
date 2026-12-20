@@ -1,12 +1,13 @@
+import { TiroDsp } from 'tiro-dsp';
+import type { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { AsrException } from '@/Exception';
-import { FixedLengthBuffer } from '@/InferenceModel/ExecuTorch';
 import type { AsrEngine } from '../AsrEngine';
 import type { AsrEngineIdentity } from '../Contract/AsrEngineIdentity';
 import { AsrEngineSpec } from '../Contract/AsrEngineSpec';
 import { AsrTranscription } from '../Contract/AsrTranscription';
 import type { AsrTranscriptionOptions } from '../Contract/AsrTranscriptionOptions';
-import { AsrTranscriptionReport } from '../Contract/AsrTranscriptionReport';
+import type { AsrWaveformPreparer } from './AsrWaveformPreparer';
 import { NextTokenPicker } from './Decoding/NextTokenPicker';
 import { TokenGenerator } from './Decoding/TokenGenerator';
 import type { WhisperModelSetting } from './Value/WhisperModelSetting';
@@ -17,8 +18,8 @@ import { WhisperTranscriber } from './WhisperTranscriber';
 
 /**
  * WhisperEngine – the production AsrEngine over the exported Whisper .pte
- * pair: it pads the handed audio up to the frozen 30 s segment itself and
- * imposes the transcript language the caller hands down (never a free
+ * pair: it conditions the handed audio into the frozen 30 s segment itself
+ * and imposes the transcript language the caller hands down (never a free
  * detection). It only orchestrates: load the model once, generate the segment
  * tokens (every native run awaited on the worker thread), cut the tokens into
  * the dated transcript on the JS thread.
@@ -37,6 +38,8 @@ export class WhisperEngine implements AsrEngine {
         private readonly identity: AsrEngineIdentity,
         private readonly encoderPath: string,
         private readonly statePath: string,
+        private readonly waveformPreparer: AsrWaveformPreparer,
+        private readonly logger: AppLogger,
     ) {
         this.transcriber = new WhisperTranscriber(textDecoder, modelSettings);
     }
@@ -47,7 +50,7 @@ export class WhisperEngine implements AsrEngine {
     }
 
     public getProfile(): AsrEngineSpec {
-        return new AsrEngineSpec(this.identity, WhisperEngine.MAX_AUDIO_MS, true, this.model.runtimeThreadCount);
+        return new AsrEngineSpec(this.identity, WhisperEngine.MAX_AUDIO_MS, true, this.model.getRuntimeThreadCount());
     }
 
     public async initialize(): Promise<void> {
@@ -59,7 +62,7 @@ export class WhisperEngine implements AsrEngine {
             this.model.getEncoder(),
             this.model.getDecoder(),
             this.modelSettings,
-            new NextTokenPicker(this.modelSettings),
+            new NextTokenPicker(this.modelSettings, new TiroDsp(), this.logger),
         );
     }
 
@@ -73,10 +76,8 @@ export class WhisperEngine implements AsrEngine {
         }
         const startedAtMs = Date.now();
         WhisperEngine.validateAudioLength(audio);
-        // the engine pads the handed audio up to the frozen segment itself; the
-        // segments already carry the token confidence the model measured
-        const waveform = FixedLengthBuffer.fit(audio, WhisperEncoder.WAVEFORM_SAMPLES);
-        WhisperEngine.validateSamples(waveform);
+        // the engine conditions the handed audio into the frozen segment itself
+        const waveform = this.waveformPreparer.prepare(audio);
         const prompt = this.modelSettings.buildTranscribePrompt(options.language);
         const generated = await this.tokenGenerator.generate(
             waveform,
@@ -89,18 +90,7 @@ export class WhisperEngine implements AsrEngine {
             run.segments,
             options.language,
             run.tokenIds,
-            new AsrTranscriptionReport(
-                1,
-                run.nbDecodeSteps,
-                run.nbGeneratedTokens,
-                run.nbSpecialTokens,
-                run.isTruncated,
-                run.nbLoopBreaks,
-                run.loopBreakMs,
-                run.encodeMs,
-                run.decodeMs,
-                Date.now() - startedAtMs,
-            ),
+            run.buildReport(Date.now() - startedAtMs),
         );
     }
 
@@ -110,14 +100,6 @@ export class WhisperEngine implements AsrEngine {
             throw new AsrException(
                 `Whisper accepts at most ${WhisperEngine.MAX_AUDIO_MS} ms of audio, got ${Math.round(durationMs)} ms`,
             );
-        }
-    }
-
-    private static validateSamples(waveform: Float32Array): void {
-        for (const sample of waveform) {
-            if (!Number.isFinite(sample) || sample < -1 || sample > 1) {
-                throw new AsrException('Whisper expects float samples within [-1, 1]');
-            }
         }
     }
 }

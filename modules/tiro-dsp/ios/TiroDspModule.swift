@@ -1,6 +1,23 @@
 import ExpoModulesCore
 import Foundation
 
+struct TokenRuleRecord: Record {
+  @Field var eosId: Int = 0
+  @Field var noTimestampsId: Int = 0
+  @Field var timestampBeginId: Int = 0
+  @Field var maxInitialTimestampIndex: Int = 0
+  @Field var suppressTokens: [Int] = []
+  @Field var beginSuppressTokens: [Int] = []
+}
+
+struct GrammarStateRecord: Record {
+  @Field var lastIsTimestamp: Bool = false
+  @Field var penultimateIsTimestamp: Bool = false
+  @Field var lastTimestampId: Int = -1
+  @Field var isFirstGeneratedStep: Bool = false
+  @Field var hasTimestamps: Bool = true
+}
+
 /**
  * Expo module exposing the shared Rust DSP core through the UniFFI-generated
  * Swift bindings. ISOMORPHIC: matches Android TiroDspModule method for method.
@@ -50,6 +67,39 @@ public class TiroDspModule: Module {
         frameLengthMs: frameLengthMs,
         preemphCoeff: preemphCoeff
       ).dataF32Le
+    }
+
+    Function("pickNextWhisperToken") {
+      (scores: Float32Array, nbScores: Int, rule: TokenRuleRecord, grammar: GrammarStateRecord) -> [String: Any] in
+      let pick = try self.dsp.pickNextWhisperToken(
+        scoresF32Le: Data(bytesNoCopy: scores.rawPointer, count: scores.byteLength, deallocator: .none),
+        nbScores: Int64(nbScores),
+        rule: TokenRule(
+          eosId: Int64(rule.eosId),
+          noTimestampsId: Int64(rule.noTimestampsId),
+          timestampBeginId: Int64(rule.timestampBeginId),
+          maxInitialTimestampIndex: Int64(rule.maxInitialTimestampIndex),
+          suppressTokens: rule.suppressTokens.map { Int64($0) },
+          beginSuppressTokens: rule.beginSuppressTokens.map { Int64($0) }
+        ),
+        grammarState: GrammarState(
+          lastIsTimestamp: grammar.lastIsTimestamp,
+          penultimateIsTimestamp: grammar.penultimateIsTimestamp,
+          lastTimestampId: Int64(grammar.lastTimestampId),
+          isFirstGeneratedStep: grammar.isFirstGeneratedStep,
+          hasTimestamps: grammar.hasTimestamps
+        )
+      )
+
+      return ["tokenId": pick.tokenId, "logProbability": pick.logProbability]
+    }
+
+    Function("prepareAsrInput") {
+      (samples: Float32Array, targetSampleCount: Int) -> Data in
+      return try self.dsp.prepareAsrInput(
+        samplesF32Le: Data(bytesNoCopy: samples.rawPointer, count: samples.byteLength, deallocator: .none),
+        targetSampleCount: Int64(targetSampleCount)
+      )
     }
   }
 }
