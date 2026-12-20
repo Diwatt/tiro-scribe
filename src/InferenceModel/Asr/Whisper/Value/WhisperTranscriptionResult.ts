@@ -1,3 +1,4 @@
+import { AsrTranscriptionReport } from '../../Contract/AsrTranscriptionReport';
 import type { SpeechSegment } from '../../Transcript/SpeechSegment';
 
 /**
@@ -23,4 +24,21 @@ export class WhisperTranscriptionResult {
         public readonly encodeMs: number,
         public readonly decodeMs: number,
     ) {}
+
+    /** The report of the transcribe call this run came from: one encode per
+     * segment, the call wall time added to the generation counters. */
+    public buildReport(wallMs: number): AsrTranscriptionReport {
+        return new AsrTranscriptionReport(
+            1,
+            this.nbDecodeSteps,
+            this.nbGeneratedTokens,
+            this.nbSpecialTokens,
+            this.isTruncated,
+            this.nbLoopBreaks,
+            this.loopBreakMs,
+            this.encodeMs,
+            this.decodeMs,
+            wallMs,
+        );
+    }
 }

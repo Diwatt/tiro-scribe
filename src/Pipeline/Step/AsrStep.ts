@@ -19,7 +19,6 @@ import type { RecordingSampleReader } from '../Recording/RecordingSampleReader';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepRequirements } from '../Throttle/Value/StepRequirements';
 import { AsrSegmentDecodeReport } from '../Value/AsrSegmentDecodeReport';
-import { AsrInputNormalizer } from './AsrInputNormalizer';
 import type { Step } from './Step';
 import { StepJobTiming } from './Value/StepJobTiming';
 
@@ -70,7 +69,6 @@ export class AsrStep implements Step {
         private readonly asrSegmentRepository: AsrSegmentRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly decodeJournal: AsrDecodeJournal,
-        private readonly inputNormalizer: AsrInputNormalizer,
         private readonly logger: AppLogger,
     ) {}
 
@@ -186,7 +184,7 @@ export class AsrStep implements Step {
         const startedAt = Date.now();
         const endSample = Math.round(AudioFormat.getNbSamplesOf(segment.getEndMs()));
         const samples = await reader.read(startSample, endSample);
-        const transcription = await engine.transcribe(this.inputNormalizer.normalize(samples), new AsrTranscriptionOptions(language));
+        const transcription = await engine.transcribe(samples, new AsrTranscriptionOptions(language));
         const turns = this.buildSegmentTurns(segment, transcription);
         const retriedTurns = await this.retryAfterLoopBreak(
             encounter,
@@ -302,10 +300,7 @@ export class AsrStep implements Step {
         if (fromSample >= samples.length) {
             return []; // the cut sits past the slice: no progress possible
         }
-        const retry = await engine.transcribe(
-            this.inputNormalizer.normalize(samples.subarray(fromSample)),
-            new AsrTranscriptionOptions(language),
-        );
+        const retry = await engine.transcribe(samples.subarray(fromSample), new AsrTranscriptionOptions(language));
         this.logger.debug('[AsrStep] truncated segment retried once from the last reliable timestamp', {
             encounterUuid: encounter.getUuid(),
             segmentIndex: segment.getSegmentIndex(),
@@ -370,7 +365,6 @@ Container.register(
             Container.get(AsrSegmentRepository),
             Container.get(EncounterRepository),
             Container.get(AsrDecodeJournal),
-            Container.get(AsrInputNormalizer),
             Container.get(AppLogger),
         ),
 );

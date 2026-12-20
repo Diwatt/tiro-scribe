@@ -1,6 +1,6 @@
 import { ExecuTorchException } from '@/Exception';
 import type { ExecuTorchBackend, ExecuTorchProgram } from '@/InferenceModel/ExecuTorch';
-import type { WhisperModelContract } from './Value/WhisperModelContract';
+import { WhisperLoadedModel } from './Value/WhisperLoadedModel';
 import { WhisperContractReader } from './WhisperContractReader';
 import { WhisperDecoder } from './WhisperDecoder';
 import { WhisperEncoder } from './WhisperEncoder';
@@ -13,74 +13,89 @@ import { WhisperEncoder } from './WhisperEncoder';
  * (WhisperEncoder, WhisperDecoder); it runs none itself.
  */
 export class WhisperModel {
-    /** The threadpool size the native layer reports at load: the decoding
-     * counters only compare between runs with the same value. Null before the
-     * first load or when the native payload does not expose it. */
-    public runtimeThreadCount: number | null = null;
-
-    private contract: WhisperModelContract | null = null;
-    private decoder: WhisperDecoder | null = null;
-    private encoder: WhisperEncoder | null = null;
-    private encoderProgram: ExecuTorchProgram | null = null;
-    private stateProgram: ExecuTorchProgram | null = null;
+    private loaded: WhisperLoadedModel | null = null;
 
     public constructor(private readonly backend: ExecuTorchBackend) {}
 
     public async load(encoderPath: string, statePath: string): Promise<void> {
-        if (this.encoderProgram != null || this.stateProgram != null) {
+        if (this.loaded != null) {
             throw new ExecuTorchException('WhisperModel already holds loaded programs');
         }
-
-        this.loadPrograms(await this.backend.loadProgram(encoderPath), await this.backend.loadProgram(statePath));
+        const encoderProgram = await this.backend.loadProgram(encoderPath);
+        let stateProgram: ExecuTorchProgram;
+        try {
+            stateProgram = await this.backend.loadProgram(statePath);
+        } catch (error: unknown) {
+            encoderProgram.dispose();
+            throw error;
+        }
+        this.loadPrograms(encoderProgram, stateProgram);
     }
 
     /** Adopts already-loaded programs, validates their contract and composes
-     * the encoder/decoder pair, synchronously. */
+     * the encoder/decoder pair, synchronously. A failure leaves no half-loaded
+     * pair and releases both programs it took ownership of. */
     public loadPrograms(encoderProgram: ExecuTorchProgram, stateProgram: ExecuTorchProgram): void {
-        if (this.encoderProgram != null || this.stateProgram != null) {
+        if (this.loaded != null) {
             throw new ExecuTorchException('WhisperModel already holds loaded programs');
         }
-
-        const contract = new WhisperContractReader().readContract(encoderProgram, stateProgram);
-        this.encoderProgram = encoderProgram;
-        this.stateProgram = stateProgram;
-        this.contract = contract;
-        this.encoder = new WhisperEncoder(this.backend, encoderProgram, contract);
-        this.decoder = new WhisperDecoder(this.backend, stateProgram, contract);
-        this.runtimeThreadCount = stateProgram.runtimeThreadCount ?? encoderProgram.runtimeThreadCount;
+        let encoder: WhisperEncoder | null = null;
+        try {
+            const contract = new WhisperContractReader().readContract(encoderProgram, stateProgram);
+            encoder = new WhisperEncoder(this.backend, encoderProgram, contract);
+            const decoder = new WhisperDecoder(this.backend, stateProgram, contract);
+            this.loaded = new WhisperLoadedModel(
+                contract,
+                decoder,
+                encoder,
+                encoderProgram,
+                stateProgram.runtimeThreadCount ?? encoderProgram.runtimeThreadCount,
+                stateProgram,
+            );
+        } catch (error: unknown) {
+            encoder?.dispose();
+            encoderProgram.dispose();
+            stateProgram.dispose();
+            throw error;
+        }
     }
 
     public dispose(): void {
-        this.encoderProgram?.dispose();
-        this.stateProgram?.dispose();
-        this.encoderProgram = null;
-        this.stateProgram = null;
-        this.contract = null;
-        this.encoder = null;
-        this.decoder = null;
+        const loaded = this.loaded;
+        this.loaded = null;
+        if (loaded == null) {
+            return;
+        }
+        loaded.encoder.dispose();
+        loaded.decoder.dispose();
+        loaded.encoderProgram.dispose();
+        loaded.stateProgram.dispose();
     }
 
     public getDecoder(): WhisperDecoder {
-        if (this.decoder == null) {
-            throw new ExecuTorchException('WhisperModel is not loaded: call load() first');
-        }
-
-        return this.decoder;
+        return this.requireLoaded().decoder;
     }
 
     public getEncoder(): WhisperEncoder {
-        if (this.encoder == null) {
-            throw new ExecuTorchException('WhisperModel is not loaded: call load() first');
-        }
-
-        return this.encoder;
+        return this.requireLoaded().encoder;
     }
 
     public getNbMemorySlots(): number {
-        if (this.contract == null) {
+        return this.requireLoaded().contract.nbMemorySlots;
+    }
+
+    /** The threadpool size the native layer reports at load: the decoding
+     * counters only compare between runs with the same value. Null before the
+     * first load or when the native payload does not expose it. */
+    public getRuntimeThreadCount(): number | null {
+        return this.loaded?.runtimeThreadCount ?? null;
+    }
+
+    private requireLoaded(): WhisperLoadedModel {
+        if (this.loaded == null) {
             throw new ExecuTorchException('WhisperModel is not loaded: call load() first');
         }
 
-        return this.contract.nbMemorySlots;
+        return this.loaded;
     }
 }

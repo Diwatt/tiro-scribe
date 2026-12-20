@@ -1,3 +1,4 @@
+import { TokenRule } from 'tiro-dsp';
 import { z } from 'zod';
 import { AsrException } from '@/Exception';
 
@@ -42,7 +43,11 @@ export class WhisperModelSetting {
             generationConfig,
             'generation_config.json',
         );
-        const added = WhisperModelSetting.parseOrThrow(WhisperModelSetting.ADDED_TOKENS_SCHEMA, addedTokens, 'added_tokens.json');
+        const added = WhisperModelSetting.parseOrThrow(
+            WhisperModelSetting.ADDED_TOKENS_SCHEMA,
+            addedTokens,
+            'added_tokens.json',
+        );
         const timestampBeginId = WhisperModelSetting.timestampBeginId(added);
 
         return new WhisperModelSetting(
@@ -72,16 +77,23 @@ export class WhisperModelSetting {
         return [this.sotId, this.getLanguageTokenId(languageTag), this.transcribeTaskId];
     }
 
+    /** The token-rule contract the native picker consumes, built from these ids and suppression lists. */
+    public buildTokenRule(): TokenRule {
+        return new TokenRule(
+            this.eosId,
+            this.noTimestampsId,
+            this.timestampBeginId,
+            this.maxInitialTimestampIndex,
+            this.suppressTokens,
+            this.beginSuppressTokens,
+        );
+    }
+
     /** The decode scan treats the suppressed and marker tokens as text-side
      * ids and the timestamp region as suppression-free: a model breaking that
      * layout would silently decode wrong, so it is rejected here. */
     public validateLayout(): void {
-        const textSideIds = [
-            this.eosId,
-            this.noTimestampsId,
-            ...this.suppressTokens,
-            ...this.beginSuppressTokens,
-        ];
+        const textSideIds = [this.eosId, this.noTimestampsId, ...this.suppressTokens, ...this.beginSuppressTokens];
         const offender = textSideIds.find((tokenId) => tokenId >= this.timestampBeginId);
         if (offender !== undefined) {
             throw new AsrException(
@@ -121,7 +133,9 @@ export class WhisperModelSetting {
 
     /** generation_config lists language ids under their raw HF content ('<|fr|>');
      * the app hands plain BCP-47-ish tags ('fr'). */
-    private static normalizeLanguageTags(languageIdByContent: Readonly<Record<string, number>>): Record<string, number> {
+    private static normalizeLanguageTags(
+        languageIdByContent: Readonly<Record<string, number>>,
+    ): Record<string, number> {
         const languageIdByTag: Record<string, number> = {};
         for (const [content, id] of Object.entries(languageIdByContent)) {
             languageIdByTag[content.replaceAll('<|', '').replaceAll('|>', '')] = id;

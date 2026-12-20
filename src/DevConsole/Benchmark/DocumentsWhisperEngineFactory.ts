@@ -1,9 +1,12 @@
 import { File, Paths } from 'expo-file-system';
+import { TiroDsp } from 'tiro-dsp';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { AsrException } from '@/Exception';
 import {
     AsrEngineIdentity,
+    AsrInputNormalizer,
+    AsrWaveformPreparer,
     WhisperEngine,
     WhisperModel,
     WhisperModelSetting,
@@ -71,6 +74,8 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
                 ),
                 encoderPath,
                 statePath,
+                new AsrWaveformPreparer(new AsrInputNormalizer(), new TiroDsp(), this.logger),
+                this.logger,
             );
         } catch (error: unknown) {
             throw new AsrException(

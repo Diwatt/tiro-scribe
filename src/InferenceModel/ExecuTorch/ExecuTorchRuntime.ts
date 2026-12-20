@@ -8,6 +8,7 @@ import type { ExecuTorchRunInput } from './ExecuTorchRunInput';
 export interface ExecuTorchTensor {
     readonly shape: readonly number[];
     getData(destination: Float32Array | BigInt64Array): Float32Array | BigInt64Array;
+    setData(source: Float32Array | BigInt64Array): void;
     dispose(): void;
 }
 

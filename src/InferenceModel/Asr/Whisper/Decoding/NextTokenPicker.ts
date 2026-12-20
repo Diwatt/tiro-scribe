@@ -1,29 +1,37 @@
-import { AsrException } from '@/Exception';
+import type { TokenRule } from 'tiro-dsp';
+import { GrammarState, type TiroDsp, TiroDspUnavailableException } from 'tiro-dsp';
+import type { AppLogger } from '@/Core/AppLogger';
+import { AsrException, ErrorMessage } from '@/Exception';
 import type { WhisperModelSetting } from '../Value/WhisperModelSetting';
 import { ChosenToken } from './ChosenToken';
-import { TimestampGrammar, TimestampsMode } from './TimestampGrammar';
-import { TokenScoreShortlist } from './TokenScoreShortlist';
-import { SuppressedTokenLookup } from './SuppressedTokenLookup';
-import { BestTextToken } from './Value/BestTextToken';
-import { BestTimestampToken } from './Value/BestTimestampToken';
-import { NextTokenRange } from './Value/NextTokenRange';
+import { TimestampGrammar, type TimestampsMode } from './TimestampGrammar';
+import { TypeScriptTokenPicker } from './TypeScriptTokenPicker';
+import type { NextTokenRuleInput } from './Value/NextTokenRuleInput';
 import type { NextTokenScoreVector } from './Value/NextTokenScoreVector';
 
 /**
- * NextTokenPicker – Picks the next token and measures how sure the model is,
- * in one reading of the scores: timestamps win when their combined score
- * beats the best raw text score. Nothing is allocated per token.
+ * NextTokenPicker – Picks the next token and measures how sure the model is.
+ * The native TiroDsp picker runs the scan in Rust (one synchronous call per
+ * step, the score bytes read in place); when the native module is absent, the
+ * TypeScript picker takes over with one warning.
  */
 export class NextTokenPicker {
-    private readonly shortlist = new TokenScoreShortlist();
     private readonly decision = new ChosenToken();
-    private readonly suppressedTokenLookup: SuppressedTokenLookup;
     private readonly timestampGrammar: TimestampGrammar;
+    private readonly tokenRule: TokenRule;
+    private readonly typeScriptPicker: TypeScriptTokenPicker;
+    private hasWarnedFallback = false;
+    private isNativeAvailable = true;
 
-    public constructor(private readonly modelSettings: WhisperModelSetting) {
-        this.suppressedTokenLookup = new SuppressedTokenLookup(modelSettings);
-        this.timestampGrammar = new TimestampGrammar(modelSettings);
+    public constructor(
+        modelSettings: WhisperModelSetting,
+        private readonly dsp: TiroDsp,
+        private readonly logger: AppLogger,
+    ) {
         modelSettings.validateLayout();
+        this.timestampGrammar = new TimestampGrammar(modelSettings);
+        this.tokenRule = modelSettings.buildTokenRule();
+        this.typeScriptPicker = new TypeScriptTokenPicker(modelSettings, this.timestampGrammar);
     }
 
     public decideNextToken(
@@ -32,139 +40,60 @@ export class NextTokenPicker {
         isFirstGeneratedStep: boolean,
         mode: TimestampsMode,
     ): ChosenToken {
-        let allowedRanges: NextTokenRange;
-        if (mode === TimestampsMode.WithTimestamps) {
-            allowedRanges = this.timestampGrammar.getAllowedRanges(
-                generatedTokens,
-                isFirstGeneratedStep,
-                scores.getNbTokens(),
-            );
-        } else {
-            allowedRanges = NextTokenRange.allowAll(scores.getNbTokens());
-        }
-        this.shortlist.clear();
-        const bestText = this.readTextRange(scores.values, allowedRanges, isFirstGeneratedStep, mode);
-        const bestTimestamp = this.readTimestampRange(scores.values, allowedRanges);
-        // When the timestamp tokens' combined score beats the best raw text
-        // score, the pick is a timestamp even if a text token scores higher
-        // (the reference zeroes the whole text side in that case).
-        const timestampsWinOnTotal = bestTimestamp.combinedTimestampScore > bestText.bestRawTextScore;
-        let chosenTokenId: number;
-        let chosenScore: number;
-        if (timestampsWinOnTotal || bestTimestamp.bestTimestampTokenScore > bestText.bestTextTokenScore) {
-            chosenTokenId = bestTimestamp.bestTimestampTokenId;
-            chosenScore = bestTimestamp.bestTimestampTokenScore;
-        } else {
-            chosenTokenId = bestText.bestTextTokenId;
-            chosenScore = bestText.bestTextTokenScore;
-        }
-      
-        if (chosenTokenId < 0) {
-            throw new AsrException('Whisper decode step found no allowed token: the rules forbid the whole vocabulary');
-        }
-      
-        const logShare = this.getLogShareOfPick(
-            chosenScore,
-            bestTimestamp.combinedTimestampScore,
-            timestampsWinOnTotal,
-        );
-        this.decision.prepare(chosenTokenId, logShare);
-
-        return this.decision;
-    }
-
-    /** How sure the model is of the pick (log of its share): the shortlisted
-     * text tokens within the negligible gap, plus the combined timestamps. */
-    private getLogShareOfPick(
-        chosenScore: number,
-        combinedTimestampScore: number,
-        timestampsWinOnTotal: boolean,
-    ): number {
-        let shareSum = 0;
-        // timestamps winning zeroes the text side, like in the reference
-        if (!timestampsWinOnTotal) {
-            for (const score of this.shortlist.tokenScores) {
-                if (score > chosenScore - TokenScoreShortlist.NEGLIGIBLE_SCORE_GAP) {
-                    shareSum += Math.exp(score - chosenScore);
-                }
+        if (this.isNativeAvailable) {
+            const pick = this.pickWithNative(scores, generatedTokens, isFirstGeneratedStep, mode);
+            if (pick != null) {
+                return pick;
             }
         }
-        shareSum += Math.exp(combinedTimestampScore - chosenScore);
 
-        return -Math.log(shareSum);
+        return this.typeScriptPicker.pick(scores, generatedTokens, isFirstGeneratedStep, mode);
     }
 
-    /** The combined score of a whole range of tokens: every token's share is
-     * added, then converted back to the score scale. An empty range (best
-     * score -Infinity) combines to -Infinity: it holds no share at all. */
-    private getCombinedScoreOf(values: Float32Array, firstId: number, endId: number, bestScore: number): number {
-        if (bestScore === -Infinity) {
-            return -Infinity;
-        }
-        let shareSum = 0;
-        for (let tokenId = firstId; tokenId < endId; tokenId++) {
-            shareSum += Math.exp((values[tokenId] ?? -Infinity) - bestScore);
-        }
-
-        return bestScore + Math.log(shareSum);
+    private static toGrammarState(ruleInput: NextTokenRuleInput): GrammarState {
+        return new GrammarState(
+            ruleInput.lastIsTimestamp,
+            ruleInput.penultimateIsTimestamp,
+            ruleInput.lastTimestampId,
+            ruleInput.isFirstStep,
+            ruleInput.timestampsMode,
+        );
     }
 
-    private readTextRange(
-        values: Float32Array,
-        allowedRanges: NextTokenRange,
+    /** The native pick, or null once the native module turns out to be absent:
+     * any other native failure is a real decode error. */
+    private pickWithNative(
+        scores: NextTokenScoreVector,
+        generatedTokens: readonly number[],
         isFirstGeneratedStep: boolean,
         mode: TimestampsMode,
-    ): BestTextToken {
-        const suppressedTokens = this.suppressedTokenLookup.get(values.length, isFirstGeneratedStep);
-        const excludedMarkerId = mode === TimestampsMode.WithTimestamps ? this.modelSettings.noTimestampsId : -1;
-        let bestRawTextScore = -Infinity;
-        let bestTextTokenId = -1;
-        let bestTextTokenScore = -Infinity;
-        for (let tokenId = allowedRanges.textFirstId; tokenId < allowedRanges.textEndId; tokenId++) {
-            if (tokenId === excludedMarkerId) {
-                continue;
-            }
-            const score = values[tokenId] ?? -Infinity;
-            if (score > bestRawTextScore) {
-                // the raw best counts every token, excluded ones included:
-                // the comparison with the timestamps uses it as-is
-                bestRawTextScore = score;
-            }
-            if (suppressedTokens[tokenId] === 1) {
-                continue;
-            }
-            if (score > bestTextTokenScore) {
-                bestTextTokenScore = score;
-                bestTextTokenId = tokenId;
-            }
-            if (score > bestTextTokenScore - TokenScoreShortlist.NEGLIGIBLE_SCORE_GAP) {
-                this.shortlist.addToken(tokenId, score, bestTextTokenScore);
-            }
-        }
+    ): ChosenToken | null {
+        const ruleInput = this.timestampGrammar.computeGrammarState(generatedTokens, isFirstGeneratedStep, mode);
+        try {
+            const pick = this.dsp.pickNextWhisperToken(
+                scores.values,
+                this.tokenRule,
+                NextTokenPicker.toGrammarState(ruleInput),
+            );
+            this.decision.prepare(pick.tokenId, pick.logProbability);
 
-        return new BestTextToken(bestRawTextScore, bestTextTokenId, bestTextTokenScore);
+            return this.decision;
+        } catch (error: unknown) {
+            if (!(error instanceof TiroDspUnavailableException)) {
+                throw new AsrException(ErrorMessage.describe(error), error instanceof Error ? error : undefined);
+            }
+            this.isNativeAvailable = false;
+            this.warnFallbackOnce();
+
+            return null;
+        }
     }
 
-    private readTimestampRange(values: Float32Array, allowedRanges: NextTokenRange): BestTimestampToken {
-        let bestTimestampTokenId = -1;
-        let bestTimestampTokenScore = -Infinity;
-        for (let tokenId = allowedRanges.timestampsFirstId; tokenId < allowedRanges.timestampsEndId; tokenId++) {
-            const score = values[tokenId] ?? -Infinity;
-            if (score > bestTimestampTokenScore) {
-                bestTimestampTokenScore = score;
-                bestTimestampTokenId = tokenId;
-            }
+    private warnFallbackOnce(): void {
+        if (this.hasWarnedFallback) {
+            return;
         }
-
-        return new BestTimestampToken(
-            bestTimestampTokenId,
-            bestTimestampTokenScore,
-            this.getCombinedScoreOf(
-                values,
-                allowedRanges.timestampsFirstId,
-                allowedRanges.timestampsEndId,
-                bestTimestampTokenScore,
-            ),
-        );
+        this.hasWarnedFallback = true;
+        this.logger.warn('[NextTokenPicker] TiroDsp unavailable, falling back to the TypeScript token picker');
     }
 }

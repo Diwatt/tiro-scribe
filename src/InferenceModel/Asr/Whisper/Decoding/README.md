@@ -11,10 +11,13 @@ segment without any worklet.
 1. `TokenGenerator.generate` – the prime+decode loop of one segment: encode,
    memorize, prime the prompt, then step until EOS, the memory cap or a
    stuck loop cut back to one pattern occurrence.
-2. `NextTokenPicker.decideNextToken` – one step: grammar ranges first, mass
-   gate on the raw scores, suppression on the pick only, confidence around
-   the winner.
-3. `TimestampGrammar.getAllowedRanges` (timestamp grammar), `SuppressedTokenLookup`
+2. `NextTokenPicker.decideNextToken` – one step: the native TiroDsp picker
+   runs the scan in Rust, or `TypeScriptTokenPicker.pick` takes over when the
+   native module is absent.
+3. `TypeScriptTokenPicker.pick` – grammar ranges first, mass gate on the raw
+   scores, suppression on the pick only, then `DecodeStepReading.pickChosenToken`
+   decides the winner and the confidence around it.
+4. `TimestampGrammar.getAllowedRanges` (timestamp grammar), `SuppressedTokenLookup`
    suppression lookups, `TokenScoreShortlist` (the close-scoring tokens a step buffers
    for its confidence), `DecoderStepBuffer.prepare` (step buffers).
 
@@ -22,6 +25,10 @@ segment without any worklet.
 
 - `TokenScoreShortlist` – the tokens of one step scoring close to the best
   text score, trimmed when the list fills.
+- `DecodeStepReading` – what one step read (best text, best timestamp,
+  shortlist): the winner between text and timestamps and its confidence.
+- `TextRangeReader` – the single pass over the allowed text range: raw best,
+  pickable best and the close scores fed to the shortlist.
 
 ## Values
 

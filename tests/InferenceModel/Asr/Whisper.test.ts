@@ -102,6 +102,8 @@ describe('Whisper', () => {
             AsrEngineIdentity.fromConfig(CATALOGUE_CONFIG),
             '/bundle/encode.pte',
             '/bundle/state.pte',
+            expect.anything(),
+            expect.anything(),
         );
         expect(mockEngine.initialize).toHaveBeenCalled();
         expect(await whisper.isReady()).toBe(true);

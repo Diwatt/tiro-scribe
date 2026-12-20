@@ -36,6 +36,11 @@ export class WhisperTestBackend implements ExecuTorchBackend {
 
     public nbDecodeSteps = 0;
     public nbMemorizeCalls = 0;
+    public nbCreatedTensors = 0;
+    public nbDisposedTensors = 0;
+    public nbDisposedPrograms = 0;
+    public failCreateTensorAt = -1;
+    public runtimeThreadCount: number | null = null;
     public tokensToEmit: readonly number[] = [];
     /** When set, the next decode step throws it once (then clears): a
      * mid-segment native failure the runner must survive. */
@@ -52,7 +57,14 @@ export class WhisperTestBackend implements ExecuTorchBackend {
         shape: readonly number[],
         source?: Float32Array | BigInt64Array,
     ): ExecuTorchTensor {
-        return new WhisperTestTensor(shape, dtype, WhisperTestBackend.copyOrAllocate(dtype, shape, source));
+        this.nbCreatedTensors += 1;
+        if (this.nbCreatedTensors === this.failCreateTensorAt) {
+            throw new Error('tensor allocation failed');
+        }
+
+        return new WhisperTestTensor(shape, dtype, WhisperTestBackend.copyOrAllocate(dtype, shape, source), () => {
+            this.nbDisposedTensors += 1;
+        });
     }
 
     private static copyOrAllocate(
@@ -86,9 +98,11 @@ export class WhisperTestBackend implements ExecuTorchBackend {
             WhisperTestBackend.ENCODER_INPUTS,
             WhisperTestBackend.ENCODER_OUTPUTS,
             new Map(),
-            null,
+            this.runtimeThreadCount,
             () => undefined,
-            () => undefined,
+            () => {
+                this.nbDisposedPrograms += 1;
+            },
             async () => undefined,
         );
     }
@@ -107,9 +121,11 @@ export class WhisperTestBackend implements ExecuTorchBackend {
             inputSchema,
             outputSchema,
             new Map(),
-            null,
+            this.runtimeThreadCount,
             (methodName, inputs, outputs) => this.execute(methodName, inputs, outputs),
-            () => undefined,
+            () => {
+                this.nbDisposedPrograms += 1;
+            },
             async (methodName, inputs, outputs) => {
                 this.execute(methodName, inputs, outputs);
             },
@@ -156,6 +172,7 @@ class WhisperTestTensor implements ExecuTorchTensor {
         public readonly shape: readonly number[],
         public readonly dtype: ExecuTorchDType,
         public data: Float32Array | BigInt64Array,
+        private readonly onDispose: () => void,
     ) {}
 
     public getData(destination: Float32Array | BigInt64Array): Float32Array | BigInt64Array {
@@ -169,7 +186,18 @@ class WhisperTestTensor implements ExecuTorchTensor {
         return destination;
     }
 
-    public dispose(): void {}
+    public setData(source: Float32Array | BigInt64Array): void {
+        if (this.data instanceof Float32Array && source instanceof Float32Array) {
+            this.data.set(source);
+        }
+        if (this.data instanceof BigInt64Array && source instanceof BigInt64Array) {
+            this.data.set(source);
+        }
+    }
+
+    public dispose(): void {
+        this.onDispose();
+    }
 
     public write(values: number[]): void {
         this.data = Float32Array.from(values);

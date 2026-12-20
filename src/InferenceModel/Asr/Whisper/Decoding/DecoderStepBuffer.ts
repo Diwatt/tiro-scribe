@@ -3,7 +3,7 @@
  * model, where it sits in the model's memory, which memory slot is written,
  * which slots are still read, and where the raw scores of the next token land.
  * Allocated once, rewritten between calls: nothing is allocated per step.
- * WhisperDecoder rebuilds the native wrappers around them for every call.
+ * WhisperDecoder wraps them in the native tensors it allocated at load.
  */
 export class DecoderStepBuffer {
     public constructor(

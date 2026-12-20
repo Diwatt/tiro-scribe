@@ -1,14 +1,20 @@
+use crate::decoded_pcm16::DecodedPcm16;
+use crate::decoded_pcm_float32::DecodedPcmFloat32;
 use crate::mel::kaldi_mel_filter_bank::KaldiMelFilterBank;
 use crate::mel::nemo_log_mel_spectrogram::NemoLogMelSpectrogram;
 use crate::mel::MelSpectrogramResult;
-use crate::decoded_pcm16::DecodedPcm16;
-use crate::decoded_pcm_float32::DecodedPcmFloat32;
 use crate::mel_geometry::MelGeometry;
 use crate::preemphasis::Preemphasis;
 use crate::prosody::high_frequency_energy_analyzer::HighFrequencyEnergyAnalyzer;
 use crate::prosody::voice_periodicity_analyzer::VoicePeriodicityAnalyzer;
 use crate::sample_rate::SampleRate;
 use crate::tiro_dsp_exception::TiroDspException;
+use crate::whisper::asr_waveform_preparer::AsrWaveformPreparer;
+use crate::whisper::decoding::chosen_token::ChosenToken;
+use crate::whisper::decoding::grammar_state::GrammarState;
+use crate::whisper::decoding::next_token_picker::NextTokenPicker;
+use crate::whisper::decoding::next_token_score_vector::NextTokenScoreVector;
+use crate::whisper::decoding::token_rule::TokenRule;
 
 /// UniFFI boundary class exposing the shared Rust DSP core to iOS and Android.
 #[derive(uniffi::Object)]
@@ -114,5 +120,32 @@ impl TiroDsp {
         );
 
         Ok(analyzer.measure())
+    }
+
+    /// Picks the next Whisper token from the raw scores (little-endian f32 bytes)
+    /// and returns the token with its exact log-probability.
+    pub fn pick_next_whisper_token(
+        &self,
+        scores_f32_le: &[u8],
+        nb_scores: i64,
+        rule: TokenRule,
+        grammar_state: GrammarState,
+    ) -> Result<ChosenToken, TiroDspException> {
+        let nb_tokens = usize::try_from(nb_scores).map_err(|_| TiroDspException::InvalidInput {
+            detail: "nbScores must be positive".to_string(),
+        })?;
+        let scores = NextTokenScoreVector::from_little_endian(scores_f32_le, nb_tokens)?;
+
+        NextTokenPicker::from_rule(&rule)?.pick(&scores, &grammar_state)
+    }
+
+    /// Conditions the samples handed to Whisper (little-endian f32 bytes):
+    /// level toward -20 dBFS, soft knee, padding to the frozen segment and range check.
+    pub fn prepare_asr_input(
+        &self,
+        samples_f32_le: &[u8],
+        target_sample_count: i64,
+    ) -> Result<Vec<u8>, TiroDspException> {
+        AsrWaveformPreparer::new(target_sample_count)?.prepare(samples_f32_le)
     }
 }
