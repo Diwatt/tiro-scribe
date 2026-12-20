@@ -27,7 +27,7 @@ export const RecordingScreen = observer((): React.JSX.Element => {
             return;
         }
         logger.debug('[RecordingScreen] Auto-starting recording');
-        audioRecording.start();
+        void audioRecording.start();
     }, [autoStart, audioRecording, isRecording, isPaused, logger]);
 
     // A system-gesture dismissal bypasses the SlideToConfirm stop: close any session left open
