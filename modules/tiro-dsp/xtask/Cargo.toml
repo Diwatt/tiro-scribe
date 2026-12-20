@@ -1,0 +1,10 @@
+[package]
+name = "tiro-dsp-xtask"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Build orchestrator for the tiro-dsp Rust artifacts"
+
+[dependencies]
+hex = "0.4.3"
+sha2 = "0.11.3"

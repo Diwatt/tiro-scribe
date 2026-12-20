@@ -1,18 +1,16 @@
 /**
  * SpeakerMelSpectrogramExtractor Tests - ZOMBIE Methodology
  *
- * Z - Zero: empty PCM is rejected before any native call
+ * Z - Zero: empty PCM is rejected before any extractor call
  * O - One: one chunk of PCM produces one band-centred spectrogram
  * M - Many: every frame/band pair is centred on its band mean
  * B - Boundaries: int16 conversion of the float extremes
- * I - Interfaces: the native extractor receives Int16Array + default options
+ * I - Interfaces: the mel extractor receives Int16Array + default options
  * E - Exceptions: empty PCM throws SpectrogramException
  */
 
 import { SpectrogramException } from '@/Exception';
-import { MelFilterBankOptions } from '@/InferenceModel/Spectrogram';
-import { MelSpectrogram } from '@/InferenceModel/Spectrogram';
-import type { MelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
+import { MelFilterBankOptions, MelSpectrogram, MelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
 import { SpeakerMelSpectrogramExtractor } from '@/InferenceModel/SpeakerRecognition/SpeakerMelSpectrogramExtractor';
 import { PcmSampleConverter } from '@/Math';
 
@@ -23,7 +21,7 @@ const makeMelExtractor = (spectrogram: MelSpectrogram): MelSpectrogramExtractor 
     }) as unknown as MelSpectrogramExtractor;
 
 describe('SpeakerMelSpectrogramExtractor', () => {
-    it('converts float PCM to int16 and hands it to the native extractor', async () => {
+    it('converts float PCM to int16 and hands it to the mel extractor', async () => {
         const melExtractor = makeMelExtractor(MelSpectrogram.create(new Float32Array([1, 1]), 1));
         const extractor = new SpeakerMelSpectrogramExtractor(melExtractor, new PcmSampleConverter());
 
@@ -45,7 +43,7 @@ describe('SpeakerMelSpectrogramExtractor', () => {
         expect(spectrogramValues).toEqual(new Float32Array([-1, -1, 1, 1]));
     });
 
-    it('rejects empty PCM before calling the native extractor', async () => {
+    it('rejects empty PCM before calling the mel extractor', async () => {
         const melExtractor = makeMelExtractor(MelSpectrogram.create(new Float32Array([1]), 1));
         const extractor = new SpeakerMelSpectrogramExtractor(melExtractor, new PcmSampleConverter());
 
@@ -53,7 +51,7 @@ describe('SpeakerMelSpectrogramExtractor', () => {
         expect(melExtractor.extractMelFilterBank).not.toHaveBeenCalled();
     });
 
-    it('propagates native extractor failures', async () => {
+    it('propagates mel extractor failures', async () => {
         const melExtractor = makeMelExtractor(MelSpectrogram.create(new Float32Array([1]), 1));
         jest.mocked(melExtractor.extractMelFilterBank).mockRejectedValueOnce(new Error('native failure'));
         const extractor = new SpeakerMelSpectrogramExtractor(melExtractor, new PcmSampleConverter());

@@ -1,19 +1,16 @@
 import { Container } from '@/Core/Container';
 import { SpectrogramException } from '@/Exception';
 import { PcmSampleConverter } from '@/Math';
-import { MelFilterBankOptions } from '../Spectrogram';
+import { MelFilterBankOptions, MelSpectrogramExtractor } from '../Spectrogram';
 import type { MelSpectrogram } from '../Spectrogram';
-import type { MelSpectrogramExtractor } from '../Spectrogram';
-import { NativeMelSpectrogramExtractor } from '../Spectrogram';
 
 /**
  * SpeakerMelSpectrogramExtractor - PCM float32 in, the mel spectrogram the
  * CAM++ speaker model consumes out: 80 Kaldi-style filterbank bands,
  * mean-centred per band so every band contributes around zero. The per-band
  * centring is part of the calibrated front-end (09/11 desktop harness): it
- * halves the speaker-verification EER on the Gloria fixtures. The native
- * extractor (kaldi-native-fbank) consumes 16-bit PCM, so float samples
- * convert back before the native call.
+ * halves the speaker-verification EER on the Gloria fixtures. TiroDsp
+ * consumes 16-bit PCM, so float samples convert back before the call.
  */
 export class SpeakerMelSpectrogramExtractor {
     public constructor(
@@ -64,5 +61,5 @@ export class SpeakerMelSpectrogramExtractor {
 
 Container.register(
     SpeakerMelSpectrogramExtractor,
-    () => new SpeakerMelSpectrogramExtractor(Container.get(NativeMelSpectrogramExtractor), Container.get(PcmSampleConverter)),
+    () => new SpeakerMelSpectrogramExtractor(Container.get(MelSpectrogramExtractor), Container.get(PcmSampleConverter)),
 );
