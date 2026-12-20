@@ -150,11 +150,13 @@ hf/
 # les configs par cible agent-device.*.json sont versionnées, pas celle-ci
 agent-device.json
 
-# Dépendances natives DSP fetchées (CMake fetch_pinned_git / scripts/fetch-knf.sh iOS) — jamais versionnées
-modules/mel-spectrogram/cpp/vendor/
-modules/mel-spectrogram/cpp/.fetchcontent/
-modules/mel-spectrogram/build/
-modules/mel-spectrogram/.clangd-includes/
+# Sortie de build du crate Rust tiro-dsp — jamais versionnée
+modules/tiro-dsp/rust/target/
+modules/tiro-dsp/xtask/target/
+modules/tiro-dsp/ios/Generated/
+modules/tiro-dsp/ios/TiroDsp.xcframework/
+modules/tiro-dsp/android/src/main/jniLibs/
+modules/tiro-dsp/android/src/main/java/uniffi/
 modules/secure-recorder/android/.cxx/
 modules/secure-recorder/android/build/
 modules/secure-recorder/build/

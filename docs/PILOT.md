@@ -37,7 +37,7 @@
   - `@legendapp/state` côté UI ;
   - expo-sqlite **SQLCipher** avec MikroORM 7.2.7 (kysely-expo) ;
   - `react-native-executorch` 0.11.0, patché `share_memory_arenas` ;
-  - modules natifs maison : `secure-recorder`, `device-status`, `mel-spectrogram` (Nitro) et `background-execution` (non commité) ;
+  - modules natifs maison : `secure-recorder`, `device-status`, `tiro-dsp` (Rust via UniFFI : prosodie + mel spectrogram) et `background-execution` (non commité) ;
   - pnpm, Jest 30, Biome, ast-grep, typesafe-i18n, agent-device pour l'E2E.
 - **Sécurité :**
   - un coffre protégé par mot de passe (KEK/DEK) ;

@@ -95,7 +95,7 @@ graph TD
 - **UI:** React Native Paper (Material Design 3) + Lucide icons
 - **Navigation:** expo-router (file-based `app/`)
 - **Localization:** typesafe-i18n (en/fr)
-- **Native modules:** `secure-recorder`, `mel-spectrogram` (Nitro), `device-status`, `background-execution`
+- **Native modules:** `secure-recorder`, `tiro-dsp` (Rust via UniFFI), `device-status`, `background-execution`
 - **Tooling:** pnpm, Jest 30, Biome, ast-grep naming rules, agent-device E2E
 
 ### Pipeline Design
@@ -115,7 +115,7 @@ Dependency direction: `Screen → State → Service → Entity → Exception`. O
 | `src/Entity/` · `src/Repository/` | MikroORM entities and aggregate repositories |
 | `src/Security/` | Crypto, vault, keyfile, recovery kit |
 | `src/InferenceModel/` | ExecuTorch model handles and reservations |
-| `modules/` | Native modules: `secure-recorder`, `mel-spectrogram`, `device-status`, `background-execution` |
+| `modules/` | Native modules: `secure-recorder`, `tiro-dsp`, `device-status`, `background-execution` |
 | `scripts/` | Dev tooling (see [`scripts/README.md`](scripts/README.md)) |
 | `e2e/` | agent-device flows and golden references |
 

@@ -45,6 +45,7 @@ import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterA
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
 import type { AppLogger } from '@/Core/AppLogger';
+import { TiroDsp } from 'tiro-dsp';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
@@ -58,6 +59,26 @@ jest.mock('secure-recorder', () => ({
         openDecryptedStream: jest.fn((): Promise<DecryptedStreamReader> =>
             Promise.resolve(mockReader.current?.asReader() as DecryptedStreamReader),
         ),
+    },
+}));
+
+jest.mock('tiro-dsp', () => ({
+    TiroDsp: class {
+        public async measureVoicePeriodicityDb(
+            _samples: Float32Array,
+            _sampleRateHz: number,
+            hasVoicedFrame: boolean,
+        ): Promise<number | null> {
+            return hasVoicedFrame ? 12.5 : null;
+        }
+
+        public measureHighFrequencyEnergyRatioDb(
+            _samples: Float32Array,
+            _sampleRateHz: number,
+            voicedFrames: readonly boolean[],
+        ): number | null {
+            return voicedFrames.some((isVoiced) => isVoiced) ? -20 : null;
+        }
     },
 }));
 
@@ -176,6 +197,7 @@ describe('ProsodyStep', () => {
 
     const buildStep = (resolver: ModelConfigResolver = makeModelConfigResolver()): ProsodyStep => {
         const signalLevelMeasurer = new SignalLevelMeasurer();
+        const dsp = new TiroDsp();
 
         return new ProsodyStep(
             new RecordingReaderCache(new PcmSampleConverter()),
@@ -188,8 +210,8 @@ describe('ProsodyStep', () => {
                 new SyllableFrameSequenceBuilder(signalLevelMeasurer),
                 new SyllableCounter(),
                 signalLevelMeasurer,
-                new HighFrequencyEnergyMeasurer(),
-                new VoicePeriodicityMeasurer(),
+                new HighFrequencyEnergyMeasurer(dsp),
+                new VoicePeriodicityMeasurer(dsp),
             ),
             new ProsodyTurnSelector(ProsodyMeasurePolicy.default()),
             new EncounterAcousticQualityMeasurer(
