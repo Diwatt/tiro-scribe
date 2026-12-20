@@ -55,8 +55,8 @@ export const StepVault = observer(function StepVault({ step, total }: Props): Re
             error={accountError ?? fieldError}
             isBusy={isBusy}
             onSelectLanguage={selectLanguage}
-            onEmailChange={(value) => setValue('email', value)}
-            onPasswordChange={(value) => setValue('password', value)}
+            onEmailChange={(value) => setValue('email', value, { shouldValidate: formState.isSubmitted })}
+            onPasswordChange={(value) => setValue('password', value, { shouldValidate: formState.isSubmitted })}
             onConfirmationChange={(value) => setValue('confirmPassword', value, { shouldValidate: formState.isSubmitted })}
             onSubmit={() => void submit()}
         />
