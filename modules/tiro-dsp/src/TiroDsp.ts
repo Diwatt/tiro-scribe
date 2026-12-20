@@ -1,5 +1,13 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
+import { ChosenToken } from './ChosenToken';
+import type { GrammarState } from './GrammarState';
 import { TiroDspUnavailableException } from './TiroDspUnavailableException';
+import type { TokenRule } from './TokenRule';
+
+interface NativeChosenToken {
+    tokenId: number;
+    logProbability: number;
+}
 
 interface TiroDspModule {
     measureVoicePeriodicityDb(
@@ -27,6 +35,13 @@ interface TiroDspModule {
         frameLengthMs: number,
         preemphCoeff: number,
     ): Promise<Uint8Array>;
+    pickNextWhisperToken(
+        scores: Float32Array,
+        nbScores: number,
+        rule: TokenRule,
+        grammarState: GrammarState,
+    ): NativeChosenToken;
+    prepareAsrInput(samples: Float32Array, targetSampleCount: number): Uint8Array;
 }
 
 /**
@@ -98,6 +113,32 @@ export class TiroDsp {
         );
     }
 
+    /** Picks the next Whisper token from the raw scores: synchronous, one native
+     * call per decode step, no Promise and no JS copy of the score bytes. */
+    public pickNextWhisperToken(
+        scores: Float32Array,
+        rule: TokenRule,
+        grammarState: GrammarState,
+    ): ChosenToken {
+        const nativePick = this.resolveModule().pickNextWhisperToken(
+            scores,
+            scores.length,
+            rule,
+            grammarState,
+        );
+
+        return new ChosenToken(nativePick.tokenId, nativePick.logProbability);
+    }
+
+    /** Conditions the samples handed to Whisper (level, soft knee, padding to
+     * the frozen segment and range check): synchronous, one native call per
+     * segment, the prepared floats come back as a Float32Array view. */
+    public prepareAsrInput(samples: Float32Array, targetSampleCount: number): Float32Array {
+        const prepared = this.resolveModule().prepareAsrInput(samples, targetSampleCount);
+
+        return TiroDsp.toFloat32Array(prepared);
+    }
+
     private resolveModule(): TiroDspModule {
         if (this.module === undefined) {
             this.module = requireOptionalNativeModule<TiroDspModule>('TiroDsp') ?? null;
@@ -115,6 +156,14 @@ export class TiroDsp {
         }
 
         return bytes.slice().buffer;
+    }
+
+    private static toFloat32Array(bytes: Uint8Array): Float32Array {
+        if (bytes.byteOffset % 4 === 0 && bytes.byteLength % 4 === 0) {
+            return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+        }
+
+        return new Float32Array(bytes.slice().buffer);
     }
 
     private static toSamplesBytes(samples: Float32Array): Uint8Array {

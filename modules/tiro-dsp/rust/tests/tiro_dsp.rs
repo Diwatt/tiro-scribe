@@ -117,3 +117,110 @@ fn prosody_entry_points_measure_the_same_samples_as_the_core() {
     assert_eq!(periodicity, periodicity_analyzer.measure());
     assert_eq!(high_frequency, high_frequency_analyzer.measure());
 }
+
+#[test]
+fn pick_next_whisper_token_picks_from_the_raw_score_bytes() {
+    let dsp = TiroDsp::new();
+    let mut scores = vec![0.0_f32; 51_866];
+    scores[400] = 12.0;
+    let mut score_bytes = Vec::with_capacity(scores.len() * 4);
+    for score in &scores {
+        score_bytes.extend_from_slice(&score.to_le_bytes());
+    }
+    let rule = tiro_dsp::whisper::TokenRule {
+        eos_id: 50_257,
+        no_timestamps_id: 50_364,
+        timestamp_begin_id: 50_365,
+        max_initial_timestamp_index: 50,
+        suppress_tokens: vec![1, 2],
+        begin_suppress_tokens: vec![220, 50_257],
+    };
+    let grammar_state = tiro_dsp::whisper::GrammarState {
+        last_is_timestamp: false,
+        penultimate_is_timestamp: true,
+        last_timestamp_id: -1,
+        is_first_generated_step: false,
+        has_timestamps: true,
+    };
+
+    let pick = dsp
+        .pick_next_whisper_token(&score_bytes, 51_866, rule, grammar_state)
+        .expect("valid pick");
+
+    assert_eq!(pick.token_id, 400);
+    assert!(pick.log_probability < 0.0);
+}
+
+#[test]
+fn pick_next_whisper_token_validates_its_inputs() {
+    let dsp = TiroDsp::new();
+    let rule = tiro_dsp::whisper::TokenRule {
+        eos_id: 50_257,
+        no_timestamps_id: 50_364,
+        timestamp_begin_id: 50_365,
+        max_initial_timestamp_index: 50,
+        suppress_tokens: Vec::new(),
+        begin_suppress_tokens: Vec::new(),
+    };
+    let grammar_state = tiro_dsp::whisper::GrammarState {
+        last_is_timestamp: false,
+        penultimate_is_timestamp: true,
+        last_timestamp_id: -1,
+        is_first_generated_step: false,
+        has_timestamps: true,
+    };
+
+    assert!(matches!(
+        dsp.pick_next_whisper_token(&[0, 1, 2], 1, rule.clone(), grammar_state),
+        Err(TiroDspException::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        dsp.pick_next_whisper_token(&[0; 4], -1, rule, grammar_state),
+        Err(TiroDspException::InvalidInput { .. })
+    ));
+}
+
+#[test]
+fn prepare_asr_input_conditions_and_pads_the_take() {
+    let dsp = TiroDsp::new();
+    let input: Vec<f32> = (0..16).map(|index| 0.01 * (index as f32 * 0.7).sin()).collect();
+    let mut input_bytes = Vec::with_capacity(input.len() * 4);
+    for sample in &input {
+        input_bytes.extend_from_slice(&sample.to_le_bytes());
+    }
+
+    let prepared = dsp.prepare_asr_input(&input_bytes, 32).expect("prepared");
+
+    assert_eq!(prepared.len(), 32 * 4);
+    let first = f32::from_le_bytes([prepared[0], prepared[1], prepared[2], prepared[3]]);
+    let padded = f32::from_le_bytes([prepared[16 * 4], prepared[16 * 4 + 1], prepared[16 * 4 + 2], prepared[16 * 4 + 3]]);
+    let peak = (0..16)
+        .map(|index| {
+            let offset = index * 4;
+            f32::from_le_bytes([
+                prepared[offset],
+                prepared[offset + 1],
+                prepared[offset + 2],
+                prepared[offset + 3],
+            ])
+            .abs()
+        })
+        .fold(0.0_f32, f32::max);
+    assert!(first != 0.0);
+    assert!(peak > 0.01);
+    assert_eq!(padded, 0.0);
+}
+
+#[test]
+fn prepare_asr_input_validates_its_inputs() {
+    let dsp = TiroDsp::new();
+
+    assert!(matches!(
+        dsp.prepare_asr_input(&[0, 1, 2], 16),
+        Err(TiroDspException::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        dsp.prepare_asr_input(&[0; 4], 0),
+        Err(TiroDspException::InvalidInput { .. })
+    ));
+}

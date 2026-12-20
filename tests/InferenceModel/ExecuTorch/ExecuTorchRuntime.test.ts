@@ -43,6 +43,14 @@ class FakeTensor implements ExecuTorchTensor {
         return destination;
     }
 
+    public setData(source: Float32Array | BigInt64Array): void {
+        if (this.data instanceof BigInt64Array && source instanceof BigInt64Array) {
+            this.data.set(source);
+        } else if (this.data instanceof Float32Array && source instanceof Float32Array) {
+            this.data.set(source);
+        }
+    }
+
     public writeFloat(source: Float32Array): void {
         if (this.data instanceof Float32Array) {
             this.data.set(source);

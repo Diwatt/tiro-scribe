@@ -1,4 +1,4 @@
-import { AsrInputNormalizer } from '@/Pipeline/Step/AsrInputNormalizer';
+import { AsrInputNormalizer } from '@/InferenceModel/Asr';
 
 const SAMPLE_RATE_HZ = 16_000;
 

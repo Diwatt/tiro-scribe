@@ -35,46 +35,15 @@ export class TimestampGrammar {
         isFirstGeneratedStep: boolean,
         nbTokens: number,
     ): NextTokenRange {
-        const lastIsTimestamp = this.isTimestamp(generatedTokens, generatedTokens.length - 1);
-        const penultimateIsTimestamp =
-            generatedTokens.length < 2 || this.isTimestamp(generatedTokens, generatedTokens.length - 2);
-        const isSegmentOpen = lastIsTimestamp && !penultimateIsTimestamp;
-        if (isFirstGeneratedStep) {
-            return NextTokenRange.timestampsOnly(
-                this.modelSettings.timestampBeginId,
-                Math.min(
-                    this.modelSettings.timestampBeginId + this.modelSettings.maxInitialTimestampIndex + 1,
-                    nbTokens,
-                ),
-            );
+        const grammarState = this.computeGrammarState(generatedTokens, isFirstGeneratedStep, TimestampsMode.WithTimestamps);
+        if (grammarState.isFirstStep) {
+            return this.getInitialRanges(nbTokens);
         }
-        if (lastIsTimestamp && penultimateIsTimestamp) {
-            return NextTokenRange.textOnly(Math.min(this.modelSettings.timestampBeginId, nbTokens));
-        }
-        const latestTimestamp = this.lastProducedTimestamp(generatedTokens);
-        let timestampsFirstId: number;
-        if (latestTimestamp == null) {
-            timestampsFirstId = this.modelSettings.timestampBeginId;
-        } else if (isSegmentOpen) {
-            // the closing timestamp may repeat the opening one
-            timestampsFirstId = latestTimestamp;
-        } else {
-            // time never goes back: the next timestamp is strictly later
-            timestampsFirstId = latestTimestamp + 1;
+        if (grammarState.lastIsTimestamp && grammarState.penultimateIsTimestamp) {
+            return this.getClosedSegmentRanges(nbTokens);
         }
 
-        let textFirstId = 0;
-        if (isSegmentOpen) {
-            // an open segment may only be closed by EOS or a later timestamp
-            textFirstId = this.modelSettings.eosId;
-        }
-
-        return new NextTokenRange(
-            textFirstId,
-            Math.min(this.modelSettings.timestampBeginId, nbTokens),
-            timestampsFirstId,
-            nbTokens,
-        );
+        return this.getSegmentRanges(grammarState, nbTokens);
     }
 
     /** The grammar state derived from the generated tokens with the same
@@ -98,6 +67,46 @@ export class TimestampGrammar {
             isFirstGeneratedStep,
             mode === TimestampsMode.WithTimestamps,
         );
+    }
+
+    /** First generated step: only the initial timestamps may open the segment. */
+    private getInitialRanges(nbTokens: number): NextTokenRange {
+        return NextTokenRange.timestampsOnly(
+            this.modelSettings.timestampBeginId,
+            Math.min(this.modelSettings.timestampBeginId + this.modelSettings.maxInitialTimestampIndex + 1, nbTokens),
+        );
+    }
+
+    /** Two timestamps in a row close the segment: only text may follow. */
+    private getClosedSegmentRanges(nbTokens: number): NextTokenRange {
+        return NextTokenRange.textOnly(Math.min(this.modelSettings.timestampBeginId, nbTokens));
+    }
+
+    /** Between two timestamps: the open segment waits for its closing timestamp,
+     * a closed one for text or the next timestamp. */
+    private getSegmentRanges(grammarState: NextTokenRuleInput, nbTokens: number): NextTokenRange {
+        const isSegmentOpen = grammarState.lastIsTimestamp;
+        const textFirstId = isSegmentOpen ? this.modelSettings.eosId : 0;
+
+        return new NextTokenRange(
+            textFirstId,
+            Math.min(this.modelSettings.timestampBeginId, nbTokens),
+            this.getTimestampsFirstId(grammarState, isSegmentOpen),
+            nbTokens,
+        );
+    }
+
+    private getTimestampsFirstId(grammarState: NextTokenRuleInput, isSegmentOpen: boolean): number {
+        if (grammarState.lastTimestampId < 0) {
+            return this.modelSettings.timestampBeginId;
+        }
+        if (isSegmentOpen) {
+            // the closing timestamp may repeat the opening one
+            return grammarState.lastTimestampId;
+        }
+
+        // time never goes back: the next timestamp is strictly later
+        return grammarState.lastTimestampId + 1;
     }
 
     private isTimestamp(tokens: readonly number[], index: number): boolean {

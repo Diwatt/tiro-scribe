@@ -1,3 +1,6 @@
+import { ChosenToken, TiroDsp, TiroDspUnavailableException, GrammarState, TokenRule } from 'tiro-dsp';
+import type { AppLogger } from '@/Core/AppLogger';
+import { AsrException } from '@/Exception';
 import { NextTokenRange, TimestampsMode, NextTokenPicker, NextTokenScoreVector, WhisperModelSetting } from '@/InferenceModel/Asr';
 
 const VOCAB = 50_500; // wide enough for TS_BEGIN + MAX_INITIAL_TIMESTAMP_INDEX + 1
@@ -17,9 +20,18 @@ const makeScores = (values: ScoreValues): NextTokenScoreVector => {
     return scores;
 };
 
-const makeRules = (suppressTokens: readonly number[] = []): NextTokenPicker =>
+const makeLogger = (): AppLogger =>
+    ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
+
+const makeRules = (
+    suppressTokens: readonly number[] = [],
+    dsp: TiroDsp = new TiroDsp(),
+    logger: AppLogger = makeLogger(),
+): NextTokenPicker =>
     new NextTokenPicker(
         new WhisperModelSetting(EOS, 50258, NOTIMESTAMPS, TS_BEGIN, suppressTokens, [220, EOS], MAX_INITIAL_TIMESTAMP_INDEX, { fr: 50265 }, 50360),
+        dsp,
+        logger,
     );
 
 describe(NextTokenPicker, () => {
@@ -379,5 +391,59 @@ describe('NextTokenPicker equivalence with the retired chain', () => {
             expect(decision.token).toBe(oracle.token);
             expect(Math.abs(decision.logProbability - oracle.logProbability)).toBeLessThan(1e-4);
         }
+    });
+});
+
+describe('NextTokenPicker native bridge', () => {
+    it('delegates the pick to TiroDsp when the native module answers', () => {
+        const dsp = { pickNextWhisperToken: jest.fn(() => new ChosenToken(200, -0.25)) } as unknown as TiroDsp;
+        const logger = makeLogger();
+        const rules = makeRules([], dsp, logger);
+        const scores = makeScores({ 100: 4.0, 200: 5.0 });
+
+        const decision = rules.decideNextToken(scores, [5, 50365], false, TimestampsMode.WithTimestamps);
+
+        expect(decision.token).toBe(200);
+        expect(decision.logProbability).toBe(-0.25);
+        expect(dsp.pickNextWhisperToken).toHaveBeenCalledWith(
+            scores.values,
+            expect.any(TokenRule),
+            new GrammarState(true, false, 50365, false, true),
+        );
+        expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the TypeScript picker once when TiroDsp is unavailable', () => {
+        const dsp = {
+            pickNextWhisperToken: jest.fn(() => {
+                throw new TiroDspUnavailableException('missing');
+            }),
+        } as unknown as TiroDsp;
+        const logger = makeLogger();
+        const rules = makeRules([], dsp, logger);
+        const scores = makeScores({ 100: 10.0, 200: 3.0 });
+
+        const first = rules.decideNextToken(scores, [5], false, TimestampsMode.WithTimestamps);
+        const second = rules.decideNextToken(scores, [5], false, TimestampsMode.WithTimestamps);
+
+        expect(first.token).toBe(100);
+        expect(second.token).toBe(100);
+        expect(dsp.pickNextWhisperToken).toHaveBeenCalledTimes(1);
+        expect(logger.warn).toHaveBeenCalledTimes(1);
+        expect(logger.warn).toHaveBeenCalledWith(
+            '[NextTokenPicker] TiroDsp unavailable, falling back to the TypeScript token picker',
+        );
+    });
+
+    it('surfaces a native rule failure as an AsrException', () => {
+        const dsp = {
+            pickNextWhisperToken: jest.fn(() => {
+                throw new Error('Whisper decode step found no allowed token: the rules forbid the whole vocabulary');
+            }),
+        } as unknown as TiroDsp;
+        const rules = makeRules([], dsp, makeLogger());
+        const scores = makeScores({ 100: 4.0 });
+
+        expect(() => rules.decideNextToken(scores, [5], false, TimestampsMode.WithTimestamps)).toThrow(AsrException);
     });
 });

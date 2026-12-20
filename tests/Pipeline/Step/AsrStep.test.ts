@@ -27,7 +27,6 @@ import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import { PcmSampleConverter } from '@/Math';
 import { AsrDecodeJournal } from '@/Pipeline/AsrDecodeJournal';
-import { AsrInputNormalizer } from '@/Pipeline/Step/AsrInputNormalizer';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { RecordingReaderCache } from '@/Pipeline/Recording/RecordingReaderCache';
 import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
@@ -152,7 +151,6 @@ describe('AsrStep', () => {
             asrSegmentRepository,
             encounterRepository,
             new AsrDecodeJournal(),
-            new AsrInputNormalizer(),
             makeLogger(),
         );
 
@@ -206,7 +204,6 @@ describe('AsrStep', () => {
             asrSegmentRepository,
             encounterRepository,
             new AsrDecodeJournal(),
-            new AsrInputNormalizer(),
             logger,
         );
 
@@ -227,7 +224,6 @@ describe('AsrStep', () => {
             asrSegmentRepository,
             encounterRepository,
             new AsrDecodeJournal(),
-            new AsrInputNormalizer(),
             logger,
         );
 
@@ -261,7 +257,6 @@ describe('AsrStep', () => {
             asrSegmentRepository,
             encounterRepository,
             new AsrDecodeJournal(),
-            new AsrInputNormalizer(),
             logger,
         );
 

@@ -1,3 +1,4 @@
+import { TiroDsp } from 'tiro-dsp';
 import type { AppLogger } from '@/Core/AppLogger';
 import { AsrException, ModelUnavailableException } from '@/Exception';
 import { AbstractInferenceModel } from '../../AbstractInferenceModel';
@@ -10,6 +11,8 @@ import { AsrEngineIdentity } from '../Contract/AsrEngineIdentity';
 import type { AsrEngineSpec } from '../Contract/AsrEngineSpec';
 import type { AsrTranscription } from '../Contract/AsrTranscription';
 import type { AsrTranscriptionOptions } from '../Contract/AsrTranscriptionOptions';
+import { AsrInputNormalizer } from './AsrInputNormalizer';
+import { AsrWaveformPreparer } from './AsrWaveformPreparer';
 import { WhisperModelSetting } from './Value/WhisperModelSetting';
 import { WhisperEngine } from './WhisperEngine';
 import { WhisperModel } from './WhisperModel';
@@ -92,6 +95,8 @@ export class Whisper extends AbstractInferenceModel implements AsrEngine {
             identity,
             encoderPath,
             statePath,
+            new AsrWaveformPreparer(new AsrInputNormalizer(), new TiroDsp(), this.logger),
+            this.logger,
         );
         await this.engine.initialize();
     }

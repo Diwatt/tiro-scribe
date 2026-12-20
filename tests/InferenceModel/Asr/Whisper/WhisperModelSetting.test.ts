@@ -53,3 +53,18 @@ describeWithModelAssets(WhisperModelSetting, () => {
         expect(() => WhisperModelSetting.fromAssets(readJson('generation_config.json'), addedTokens)).toThrow(AsrException);
     });
 });
+
+describe(WhisperModelSetting, () => {
+    it('builds the native token rule from the model ids and suppression lists', () => {
+        const settings = new WhisperModelSetting(50257, 50258, 50364, 50365, [1, 2], [220], 50, { fr: 50265 }, 50360);
+
+        const rule = settings.buildTokenRule();
+
+        expect(rule.eosId).toBe(50257);
+        expect(rule.noTimestampsId).toBe(50364);
+        expect(rule.timestampBeginId).toBe(50365);
+        expect(rule.maxInitialTimestampIndex).toBe(50);
+        expect(rule.suppressTokens).toEqual([1, 2]);
+        expect(rule.beginSuppressTokens).toEqual([220]);
+    });
+});
