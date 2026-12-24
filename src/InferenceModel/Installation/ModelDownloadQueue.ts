@@ -68,19 +68,28 @@ export class ModelDownloadQueue {
         }
     }
 
-    public getActiveDownload(capability: string): ModelDownload | null {
-        return this.activeDownloads.get(capability) ?? null;
+    /** The in-flight download of a capability, or one exact variant when named. */
+    public getActiveDownload(capability: string, variantId?: string): ModelDownload | null {
+        if (variantId != null) {
+            const download = this.activeDownloads.get(variantId);
+            return download?.config.capability === capability ? download : null;
+        }
+        for (const download of this.activeDownloads.values()) {
+            if (download.capability === capability) {
+                return download;
+            }
+        }
+
+        return null;
     }
 
     public getOrCreateDownload(queueEntity: DownloadQueue, config: ModelConfig): ModelDownload {
-        // If a download already exists for this capability, return it
-        const existing = this.activeDownloads.get(queueEntity.capability);
+        const existing = this.activeDownloads.get(config.id);
         if (existing) {
-            this.logger.debug(`Download already exists for capability ${queueEntity.capability}`);
+            this.logger.debug(`Download already exists for model ${config.id}`);
             return existing;
         }
 
-        // Otherwise create and cache a new download
         const download = new ModelDownload(
             this.logger,
             queueEntity,
@@ -89,8 +98,8 @@ export class ModelDownloadQueue {
             this.artifactStorage,
             this.installationAnnouncer,
         );
-        this.activeDownloads.set(queueEntity.capability, download);
-        this.logger.debug(`Created download for capability ${queueEntity.capability}`);
+        this.activeDownloads.set(config.id, download);
+        this.logger.debug(`Created download for model ${config.id}`);
 
         return download;
     }

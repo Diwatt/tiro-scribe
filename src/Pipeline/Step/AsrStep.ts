@@ -9,7 +9,7 @@ import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/StepKey';
 import { PipelineException } from '@/Exception';
 import type { AsrEngine, AsrTranscription, AsrTranscriptionReport } from '@/InferenceModel/Asr';
-import { AsrTranscriptionOptions, Whisper } from '@/InferenceModel/Asr';
+import { AsrEngineProfile, AsrEngineSetting, AsrTranscriptionOptions } from '@/InferenceModel/Asr';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { AsrDecodeJournal } from '../AsrDecodeJournal';
@@ -35,12 +35,12 @@ import { StepJobTiming } from './Value/StepJobTiming';
  * segment by range, so a crash never duplicates a result.
  */
 export class AsrStep implements Step {
-    /** The artifact identity the dev wiring declares: the queue items'
-     * invalidation key. The engine instance reports the same at runtime and it
-     * is what the transcription row carries. */
-    public static readonly MODEL_VERSION = 'whisper-large-v3-turbo-int8@8da8w-v2';
-    /** [TO BE CALIBRATED ON DEVICE] quantized encoder plus decoder plus mel buffers. */
-    public static readonly ESTIMATED_RAM_BYTES = 1_600_000_000;
+    /** The default Whisper artifact identity: the queue items' invalidation
+     * key. The active engine profile owns the live value; the engine instance
+     * reports the same at runtime and it is what the transcription row carries. */
+    public static readonly MODEL_VERSION = AsrEngineProfile.WHISPER.modelVersion;
+    /** [TO BE CALIBRATED ON DEVICE] Whisper quantized encoder plus decoder plus mel buffers. */
+    public static readonly ESTIMATED_RAM_BYTES = AsrEngineProfile.WHISPER.estimatedRamBytes;
     /** A truncated tail shorter than this is not worth a second decode; the
      * retry also needs a strictly positive loop break so the slice advances. */
     public static readonly MIN_RETRY_AUDIO_MS = 1_000;
@@ -52,15 +52,9 @@ export class AsrStep implements Step {
     public readonly key = StepKey.Asr;
     public readonly dependsOn: readonly StepKey[] = [StepKey.Segmenting];
     public readonly cursorUnit = CursorUnit.SegmentIndex;
-    public readonly modelVersion = AsrStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
     public readonly isAudioRequired = true;
     public readonly supersededVersions: readonly string[] = [];
-    public readonly requirements: StepRequirements = new StepRequirements({
-        capabilities: [Whisper.CAPABILITY],
-        estimatedRamBytes: AsrStep.ESTIMATED_RAM_BYTES,
-        canUseAccelerator: false,
-    });
 
     private lastJobTiming: StepJobTiming | null = null;
 
@@ -70,7 +64,22 @@ export class AsrStep implements Step {
         private readonly encounterRepository: EncounterRepository,
         private readonly decodeJournal: AsrDecodeJournal,
         private readonly logger: AppLogger,
+        private readonly asrEngineSetting: AsrEngineSetting,
     ) {}
+
+    /** The queue invalidation key follows the active engine profile. */
+    public get modelVersion(): string {
+        return this.getProfile().modelVersion;
+    }
+
+    /** The memory floor follows the active engine profile. */
+    public get requirements(): StepRequirements {
+        return new StepRequirements({
+            capabilities: [AsrEngineProfile.CAPABILITY],
+            estimatedRamBytes: this.getProfile().estimatedRamBytes,
+            canUseAccelerator: false,
+        });
+    }
 
     public isEnabledFor(): boolean {
         return true;
@@ -103,7 +112,7 @@ export class AsrStep implements Step {
             return cursor; // aborted before anything: the job persists nothing
         }
         const encounter = await this.requireEncounter(encounterId);
-        const engine = models.get<AsrEngine>(Whisper.CAPABILITY);
+        const engine = models.get<AsrEngine>(AsrEngineProfile.CAPABILITY);
         const language = encounter.getLanguageTag() ?? Encounter.DEFAULT_LANGUAGE_TAG;
         const segment = await this.asrSegmentRepository.findAtIndex(encounterId, cursor);
         if (segment == null) {
@@ -355,6 +364,10 @@ export class AsrStep implements Step {
 
         return encryptedPath;
     }
+
+    private getProfile(): AsrEngineProfile {
+        return AsrEngineProfile.getOf(this.asrEngineSetting.getKind());
+    }
 }
 
 Container.register(
@@ -366,5 +379,6 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(AsrDecodeJournal),
             Container.get(AppLogger),
+            Container.get(AsrEngineSetting),
         ),
 );

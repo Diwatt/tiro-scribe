@@ -48,6 +48,7 @@ import type { Clock } from '@/Pipeline/Clock';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { createTestOrm } from '../../helpers/mikroOrm';
+import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 import { ManualClock, FakeDeviceStateReader, roomyMemory, nominalState, makeSilentAdaptiveDutyCycleCalibrationRepository, makeStepJobThrottler, makeStepJobThrottlerParts } from '../Throttle/ThrottleTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
@@ -201,8 +202,8 @@ describe('PipelineWorker', () => {
 
     const buildRealSteps = (): Step[] => [
         new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
-        new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger()),
-        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
+        new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
+        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
     ];
 
     const buildWorker = (

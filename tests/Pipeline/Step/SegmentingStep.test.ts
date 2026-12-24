@@ -13,10 +13,12 @@ import type { AppLogger } from '@/Core/AppLogger';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { MikroORM } from '@mikro-orm/sql';
+import { AsrEngineKind } from '@/InferenceModel/Asr';
 import { SegmentingStep } from '@/Pipeline/Step/SegmentingStep';
 import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import { createTestOrm } from '../../helpers/mikroOrm';
+import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn(), getChannel: jest.fn(() => ({ logEvent: jest.fn(), getFile: jest.fn() })) } as unknown as AppLogger);
 
@@ -25,6 +27,7 @@ describe('SegmentingStep', () => {
     let encounter: Encounter;
     let spokenPhraseRepository: SpokenPhraseRepository;
     let asrSegmentRepository: AsrSegmentRepository;
+    let engineSetting: StubAsrEngineSetting;
     let step: SegmentingStep;
 
     beforeEach(async () => {
@@ -38,7 +41,13 @@ describe('SegmentingStep', () => {
 
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
-        step = new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger());
+        engineSetting = new StubAsrEngineSetting();
+        step = new SegmentingStep(
+            spokenPhraseRepository,
+            asrSegmentRepository,
+            makeLogger(),
+            engineSetting.asAsrEngineSetting(),
+        );
     });
 
     afterEach(async () => {
@@ -161,5 +170,28 @@ describe('SegmentingStep', () => {
 
     it('declares no model need: the planner runs no inference', () => {
         expect(step.requirements.capabilities).toEqual([]);
+    });
+
+    it('stops packing at the 27.5 s Parakeet window cap and opens a new window', async () => {
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        await addRun(0, 5000);
+        await addRun(6000, 11000);
+        await addRun(12000, 17000);
+        await addRun(18000, 23000);
+        await addRun(24000, 28000);
+        await addRun(29000, 33000);
+
+        await runSlot(0);
+
+        expect(await segmentBounds()).toEqual([
+            [0, 0, 23000],
+            [1, 24000, 33000],
+        ]);
+    });
+
+    it('keys the planning version on the active engine profile', () => {
+        expect(step.modelVersion).toBe('segment-plan@v4');
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        expect(step.modelVersion).toBe('segment-plan@v4-parakeet-ultra');
     });
 });

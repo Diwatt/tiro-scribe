@@ -154,14 +154,13 @@ export class Downloader {
      * files stay on disk while the policy refuses, so the next failed load
      * re-runs the checksum path on unmetered network. */
     private async reinstall(capability: string, localization?: string): Promise<void> {
-        const active = this.downloadTaskManager.getActiveDownload(capability);
+        const config = await this.configResolver.resolve(capability, localization);
+        const active = this.downloadTaskManager.getActiveDownload(capability, config.id);
         if (active != null) {
             this.logger.debug(`[Downloader] reusing the in-flight download for ${capability}`);
 
             return;
         }
-
-        const config = await this.configResolver.resolve(capability, localization);
         try {
             await this.networkAuthorizer.assertDownloadAllowed();
         } catch (error) {

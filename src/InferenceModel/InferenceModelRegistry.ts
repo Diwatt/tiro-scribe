@@ -2,6 +2,9 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { UnsupportedCapabilityException } from '@/Exception';
 import type { AbstractInferenceModel } from './AbstractInferenceModel';
+import { AsrEngineSetting } from './Asr/AsrEngineSetting';
+import { AsrEngineKind } from './Asr/Contract/AsrEngineKind';
+import { AsrEngineProfile } from './Asr/Contract/AsrEngineProfile';
 import { Downloader } from './Installation/Downloader';
 import { ModelConfigResolver } from './Installation/ModelConfigResolver';
 
@@ -14,12 +17,14 @@ import { ModelConfigResolver } from './Installation/ModelConfigResolver';
  */
 export class InferenceModelRegistry {
     private models = new Map<string, AbstractInferenceModel>();
+    private engineKinds = new Map<string, AsrEngineKind>();
     private isInitialized = false;
 
     public constructor(
         private readonly logger: AppLogger,
         private readonly downloader: Downloader,
         private readonly configResolver: ModelConfigResolver,
+        private readonly asrEngineSetting: AsrEngineSetting,
     ) {}
 
     public async initialize(): Promise<void> {
@@ -36,6 +41,7 @@ export class InferenceModelRegistry {
             await model.dispose();
         }
         this.models.clear();
+        this.engineKinds.clear();
 
         this.isInitialized = false;
         this.logger.debug('[InferenceModelRegistry] Disposed all models');
@@ -47,19 +53,24 @@ export class InferenceModelRegistry {
 
     public async load(capability: string): Promise<void> {
         const cached = this.models.get(capability);
-        if (cached == null) {
+        if (cached != null && this.isStaleEngine(capability)) {
+            await this.releaseModel(capability, cached);
+        }
+        const current = this.models.get(capability);
+        if (current == null) {
             const model = await this.createModel(capability);
             // Initialize before caching: a failed initialization must not brick
             // the capability — the next load retries with a fresh instance.
             await model.initialize();
             this.models.set(capability, model);
+            this.recordEngineKind(capability);
 
             return;
         }
         // The model store may have freed this instance: initialize() rebuilds it
         // from the installed artifacts instead of handing out a dead engine.
-        if (!(await cached.isReady())) {
-            await cached.initialize();
+        if (!(await current.isReady())) {
+            await current.initialize();
         }
     }
 
@@ -70,6 +81,28 @@ export class InferenceModelRegistry {
             throw new UnsupportedCapabilityException(`Model ${capability} could not be loaded after initialization`);
         }
         return model as T;
+    }
+
+    /** The ASR instance of the previous engine is rebuilt when the DevConsole
+     * switched the active engine, so the cached model never shadows the choice. */
+    private isStaleEngine(capability: string): boolean {
+        if (capability !== AsrEngineProfile.CAPABILITY) {
+            return false;
+        }
+
+        return this.engineKinds.get(capability) !== this.asrEngineSetting.getKind();
+    }
+
+    private recordEngineKind(capability: string): void {
+        if (capability === AsrEngineProfile.CAPABILITY) {
+            this.engineKinds.set(capability, this.asrEngineSetting.getKind());
+        }
+    }
+
+    private async releaseModel(capability: string, model: AbstractInferenceModel): Promise<void> {
+        this.models.delete(capability);
+        this.engineKinds.delete(capability);
+        await model.dispose();
     }
 
     private async createModel(capability: string): Promise<AbstractInferenceModel> {
@@ -87,6 +120,15 @@ export class InferenceModelRegistry {
                 return new Pitch(this.downloader, await this.createExecuTorchRuntime(), this.logger);
             }
             case 'asr': {
+                if (this.asrEngineSetting.getKind() === AsrEngineKind.ParakeetUltra) {
+                    const { ParakeetUltra } = await import('./Asr/Parakeet/ParakeetUltra');
+                    return new ParakeetUltra(
+                        this.downloader,
+                        this.configResolver,
+                        await this.createExecuTorchRuntime(),
+                        this.logger,
+                    );
+                }
                 const { Whisper } = await import('./Asr/Whisper/Whisper');
                 return new Whisper(
                     this.downloader,
@@ -125,5 +167,6 @@ Container.register(
             Container.get(AppLogger),
             Container.get(Downloader),
             Container.get(ModelConfigResolver),
+            Container.get(AsrEngineSetting),
         ),
 );

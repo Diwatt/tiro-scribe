@@ -4,11 +4,14 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ButtonKind, Panel, PillButton, Text } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
+import { AsrEngineSetting } from '@/InferenceModel/Asr';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
+import { AsrEngineSwitchState } from '../State/AsrEngineSwitchState';
 import { DevSetupState } from '../State/DevSetupState';
 import { SyntheticMicrophoneState } from '../State/SyntheticMicrophoneState';
 import { TuningConsoleState } from '../State/TuningConsoleState';
+import { AsrEngineCard } from './AsrEngineCard';
 import { DevResetCard } from './DevResetCard';
 import { EnrollmentTab } from './EnrollmentTab';
 import { IngestTab } from './IngestTab';
@@ -24,12 +27,15 @@ export const SetupTab = observer(function SetupTab(props: Props): React.JSX.Elem
     const devSetup = Container.get(DevSetupState);
     const syntheticMicrophone = Container.get(SyntheticMicrophoneState);
     const tuningConsole = Container.get(TuningConsoleState);
+    const asrEngineSetting = Container.get(AsrEngineSetting);
+    const asrEngineSwitch = Container.get(AsrEngineSwitchState);
     const state = devSetup.state$.get();
 
     useEffect(() => {
         devSetup.load().catch(() => undefined);
         tuningConsole.load().catch(() => undefined);
-    }, [devSetup, tuningConsole]);
+        asrEngineSetting.load().catch(() => undefined);
+    }, [devSetup, tuningConsole, asrEngineSetting]);
 
     return (
         <View style={STYLES.tab}>
@@ -37,9 +43,7 @@ export const SetupTab = observer(function SetupTab(props: Props): React.JSX.Elem
                 <Text style={TypeScale.HEADLINE}>Status</Text>
                 <Text style={STYLES.detail}>Therapist: {state.therapistStatus}</Text>
                 <Text style={STYLES.detail}>Encounters: {state.nbEncounters}</Text>
-                <Text style={STYLES.detail}>
-                    Synthetic microphone: {state.syntheticSummary ?? 'disarmed'}
-                </Text>
+                <Text style={STYLES.detail}>Synthetic microphone: {state.syntheticSummary ?? 'disarmed'}</Text>
                 {state.error != null && <Text style={STYLES.error}>{state.error}</Text>}
                 <PillButton
                     label="Refresh"
@@ -50,6 +54,14 @@ export const SetupTab = observer(function SetupTab(props: Props): React.JSX.Elem
                     isCompact
                 />
             </Panel>
+            <AsrEngineCard
+                currentKind={asrEngineSetting.kind$.get()}
+                downloadSummary={asrEngineSwitch.downloadSummary.get()}
+                error={asrEngineSwitch.error.get()}
+                onSelect={(kind) => {
+                    asrEngineSwitch.select(kind).catch(() => undefined);
+                }}
+            />
             <EnrollmentTab />
             <SyntheticMicrophoneCard
                 wavFileName={syntheticMicrophone.wavFileName.get()}

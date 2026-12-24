@@ -5,7 +5,7 @@ import { CursorUnit } from '@/Entity/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import type { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { StepKey } from '@/Entity/StepKey';
-import { WhisperTranscriber } from '@/InferenceModel/Asr';
+import { AsrEngineProfile, AsrEngineSetting } from '@/InferenceModel/Asr';
 import { Statistics } from '@/Math';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
@@ -30,19 +30,19 @@ import { PackedAsrWindow } from './Value/PackedAsrWindow';
  */
 export class SegmentingStep implements Step {
     /** Widest mergeable silence between two runs: past it, a fresh window
-     * starts instead of feeding whisper a long tail of silence. */
+     * starts instead of feeding the encoder a long tail of silence. */
     public static readonly MAX_MERGEABLE_GAP_MS = 3_000;
-    /** Widest packed window: a 1 s safety margin under the whisper 30 s
-     * encoder window. A single run longer than the cap is emitted as is. */
-    public static readonly MAX_PACKED_ASR_WINDOW_MS = WhisperTranscriber.SEGMENT_MS - 1_000;
-    /** The version of the planning rules, not a model: this step runs no
-     * inference, it re-arranges the vad step's phrase map into asr segments. */
-    public static readonly MODEL_VERSION = 'segment-plan@v4';
+    /** Widest packed window for the default Whisper engine: a 1 s safety margin
+     * under its 30 s encoder window. The active engine profile owns the live
+     * value; a single run longer than the cap is emitted as is. */
+    public static readonly MAX_PACKED_ASR_WINDOW_MS = AsrEngineProfile.WHISPER.maxWindowMs;
+    /** The Whisper default of the planning rules: this step runs no inference,
+     * it re-arranges the vad step's phrase map into asr segments. */
+    public static readonly MODEL_VERSION = AsrEngineProfile.WHISPER.segmentPlanVersion;
 
     public readonly key = StepKey.Segmenting;
     public readonly dependsOn: readonly StepKey[] = [StepKey.Vad];
     public readonly cursorUnit = CursorUnit.SegmentIndex;
-    public readonly modelVersion = SegmentingStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = true;
     public readonly isAudioRequired = false;
     public readonly supersededVersions: readonly string[] = [];
@@ -56,7 +56,14 @@ export class SegmentingStep implements Step {
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly asrSegmentRepository: AsrSegmentRepository,
         private readonly logger: AppLogger,
+        private readonly asrEngineSetting: AsrEngineSetting,
     ) {}
+
+    /** The planning rules follow the active engine: its packing cap changes the
+     * emitted windows, so the model-version key changes with it. */
+    public get modelVersion(): string {
+        return this.getProfile().segmentPlanVersion;
+    }
 
     public isEnabledFor(): boolean {
         return true;
@@ -95,7 +102,7 @@ export class SegmentingStep implements Step {
         // packed over the runs already persisted; the next segment index is
         // the count the encounter already carries, never the phrase cursor
         const nbExistingSegments = await this.asrSegmentRepository.countForEncounter(encounterId);
-        const segments = SegmentingStep.getPackedAsrWindowsOf(phrases.slice(cursor)).map((window, offset) =>
+        const segments = this.getPackedAsrWindowsOf(phrases.slice(cursor)).map((window, offset) =>
             AsrSegment.create(encounterId, nbExistingSegments + offset, window.startMs, window.endMs),
         );
         await this.asrSegmentRepository.persistMany(segments); // the worker checkpoints the cursor after the job
@@ -153,15 +160,17 @@ export class SegmentingStep implements Step {
 
     /** Packs consecutive runs into contiguous [first start, last end] windows:
      * a run joins the open window only when the silence before it stays under
-     * MAX_MERGEABLE_GAP_MS and the window stays under MAX_PACKED_ASR_WINDOW_MS. */
-    private static getPackedAsrWindowsOf(phrases: readonly SpokenPhrase[]): PackedAsrWindow[] {
+     * MAX_MERGEABLE_GAP_MS and the window stays under the active engine's
+     * max packed window. */
+    private getPackedAsrWindowsOf(phrases: readonly SpokenPhrase[]): PackedAsrWindow[] {
+        const maxWindowMs = this.getProfile().maxWindowMs;
         const windows: PackedAsrWindow[] = [];
         for (const phrase of phrases) {
             const openWindow = windows[windows.length - 1];
             const isMergeable =
                 openWindow != null &&
                 phrase.getStartMs() - openWindow.endMs <= SegmentingStep.MAX_MERGEABLE_GAP_MS &&
-                phrase.getEndMs() - openWindow.startMs <= SegmentingStep.MAX_PACKED_ASR_WINDOW_MS;
+                phrase.getEndMs() - openWindow.startMs <= maxWindowMs;
             if (isMergeable) {
                 windows[windows.length - 1] = openWindow.withEndMs(phrase.getEndMs());
             } else {
@@ -170,6 +179,10 @@ export class SegmentingStep implements Step {
         }
 
         return windows;
+    }
+
+    private getProfile(): AsrEngineProfile {
+        return AsrEngineProfile.getOf(this.asrEngineSetting.getKind());
     }
 }
 
@@ -180,5 +193,6 @@ Container.register(
             Container.get(SpokenPhraseRepository),
             Container.get(AsrSegmentRepository),
             Container.get(AppLogger),
+            Container.get(AsrEngineSetting),
         ),
 );
