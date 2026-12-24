@@ -5,6 +5,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import expo.modules.kotlin.typedarray.Float32Array
+import uniffi.tiro_dsp.AsrTimedText
 import uniffi.tiro_dsp.GrammarState
 import uniffi.tiro_dsp.TiroDsp
 import uniffi.tiro_dsp.TokenRule
@@ -54,6 +55,16 @@ public class TiroDspModule : Module() {
       ).dataF32Le
     }
 
+    AsyncFunction("computeAsrMelInput") { pcmS16Le: ByteArray ->
+      val melInput = dsp.computeAsrMelInput(pcmS16Le)
+      mapOf(
+        "dataF32Le" to melInput.dataF32Le,
+        "numFrames" to melInput.numFrames.toInt(),
+        "numMelBins" to melInput.numMelBins.toInt(),
+        "realFrames" to melInput.realFrames.toInt()
+      )
+    }
+
     AsyncFunction("computeLogMelSpectrogram") { pcmS16Le: ByteArray, sampleRateHz: Int, numMelBins: Int, frameShiftMs: Double, frameLengthMs: Double, preemphCoeff: Double ->
       dsp.computeLogMelSpectrogram(
         pcmS16Le,
@@ -91,5 +102,21 @@ public class TiroDspModule : Module() {
     Function("prepareAsrInput") { samples: Float32Array, targetSampleCount: Int ->
       dsp.prepareAsrInput(samples.toDirectBuffer(), targetSampleCount.toLong())
     }
+
+    Function("buildAsrTurns") { tokenPieces: List<String>, frameIndexes: List<Int> ->
+      val result = dsp.buildAsrTurns(tokenPieces, frameIndexes.map { it.toLong() })
+
+      mapOf(
+        "words" to result.words.map { timedTextMap(it) },
+        "turns" to result.turns.map { timedTextMap(it) }
+      )
+    }
   }
+
+  private fun timedTextMap(timedText: AsrTimedText): Map<String, Any> =
+    mapOf(
+      "text" to timedText.text,
+      "startMs" to timedText.startMs.toInt(),
+      "endMs" to timedText.endMs.toInt()
+    )
 }
