@@ -11,10 +11,14 @@ archivé hors dépôt sous `turbo_state_xnnpack_8da8w-v2_ingraph.pte`.
 
 | Fichier | Rôle |
 |---|---|
-| `export_turbo_pte_v2.py` | Export encoder + state program (XNNPACK, int8 8da8w-pc). Le state program expose `fill_cross_kv` et `decode_step` (scores bruts, contrat v2). |
+| `export_turbo_pte_v2.py` | Export encoder + state program (XNNPACK, int8 8da8w-pc). Le state program expose `fill_cross_kv` et `decode_step` (scores bruts, contrat v2). Front-end mel : sous-classe op-safe de `WhisperAudioProcessor` d'ExecuTorch. |
+| `export_parakeet_ultra_pte.py` | Export du bundle Parakeet-ultra int8 8da8w : `encoder.pte` (int8), `decoder.pte` et `joint.pte` (fp32 XNNPACK), `tokenizer.json`, `generation_config.json` TDT et SHA-256. |
 | `test_policy_head.py` | Obsolète pour l'export livré : ne sert plus que contre le repli ingraph. Tests unitaires de la politique in-graph contre l'oracle `whisper_decode.apply_logit_processors` (ordre a′). |
 | `validate_policy_loop.py` | Obsolète pour l'export livré : ne sert plus que contre le repli ingraph. Validation Mac des 27 fenêtres v3 avec `decode_step_policy`. |
-| `whisper_decode.py` | Boucle de décodage TS de référence + `apply_logit_processors` (l'oracle des règles, ordre HF). |
+| `whisper_decode.py` | Boucle de décodage TS de référence + `apply_logit_processors` (l'oracle des règles, ordre HF) — classe `WhisperDecoder`. |
+| `whisper_contract.py` | Contrat partagé Whisper turbo (`WhisperContract`, `DecoderGeometry`, `WhisperPrograms`) : token ids, géométrie, padding, pas de décodage, état de grammaire, gardes de boucle, chargement des programmes. |
+| `whisper_reference.py` | Décodeur de référence simple passe (`ReferenceDecoder`) : gardes TS, choix par processeurs HF, découpage en segments — partagé par le générateur de référence et les validations état/policy. |
+| `parakeet_bundle.py` | Contrat partagé du bundle Parakeet-ultra (`ParakeetBundle`) : fichiers, SHA-256, fenêtre mel, parité encodeur. |
 | `gen_next_token_vectors.py` | Vecteurs oracle pour le picker C++ (`modules/next-token-picker/`) : états de grammaire + pièges de parité. |
 
 ## Dépendances
@@ -39,6 +43,10 @@ pnpm heavy export-state-v3 40 tools/.venv/bin/python \
 # validation Mac du repli ingraph sur les 27 fenêtres v3
 pnpm heavy validate-policy-loop 40 tools/.venv/bin/python \
   tools/export/validate_policy_loop.py
+
+# export du bundle Parakeet-ultra int8 8da8w (sortie fixtures-local/parakeet-ultra-int8/)
+pnpm heavy export-parakeet-ultra 40 tools/.venv/bin/python \
+  tools/export/export_parakeet_ultra_pte.py
 ```
 
 ## Artefacts (hors dépôt, dans `fixtures-local/`)
@@ -48,3 +56,6 @@ pnpm heavy validate-policy-loop 40 tools/.venv/bin/python \
 - `mac_reference_v3.json` : la référence Mac (27 fenêtres) — régénérable par
   `tools/bench/generate_mac_reference_v3.py`.
 - `podcast_windows/v3/` : les fenêtres audio.
+- `parakeet-ultra-int8/` : le bundle Parakeet-ultra (`encoder.pte`, `decoder.pte`,
+  `joint.pte`, `tokenizer.json`, `generation_config.json`), ses SHA-256
+  (`parakeet-ultra-artifacts.sha256`), `export_report.json` et `validation.json`.
