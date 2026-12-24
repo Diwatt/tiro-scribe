@@ -1,4 +1,7 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
+import { AsrMelInput } from './AsrMelInput';
+import { AsrTimedText, type NativeTimedText } from './AsrTimedText';
+import { AsrTurnResult } from './AsrTurnResult';
 import { ChosenToken } from './ChosenToken';
 import type { GrammarState } from './GrammarState';
 import { TiroDspUnavailableException } from './TiroDspUnavailableException';
@@ -7,6 +10,18 @@ import type { TokenRule } from './TokenRule';
 interface NativeChosenToken {
     tokenId: number;
     logProbability: number;
+}
+
+interface NativeAsrMelInputResult {
+    dataF32Le: Uint8Array;
+    numFrames: number;
+    numMelBins: number;
+    realFrames: number;
+}
+
+interface NativeAsrTurnResult {
+    words: NativeTimedText[];
+    turns: NativeTimedText[];
 }
 
 interface TiroDspModule {
@@ -35,6 +50,7 @@ interface TiroDspModule {
         frameLengthMs: number,
         preemphCoeff: number,
     ): Promise<Uint8Array>;
+    computeAsrMelInput(pcmS16Le: Uint8Array): Promise<NativeAsrMelInputResult>;
     pickNextWhisperToken(
         scores: Float32Array,
         nbScores: number,
@@ -42,6 +58,7 @@ interface TiroDspModule {
         grammarState: GrammarState,
     ): NativeChosenToken;
     prepareAsrInput(samples: Float32Array, targetSampleCount: number): Uint8Array;
+    buildAsrTurns(tokenPieces: readonly string[], frameIndexes: readonly number[]): NativeAsrTurnResult;
 }
 
 /**
@@ -50,6 +67,30 @@ interface TiroDspModule {
  */
 export class TiroDsp {
     private module: TiroDspModule | null | undefined = undefined;
+
+    /** Fixed Parakeet encoder mel input (variant A): per-band normalized on the
+     * real frames, then zero-padded to 2800 frames, with the real frame count. */
+    public async computeAsrMelInput(pcm16Bytes: Uint8Array): Promise<AsrMelInput> {
+        const melInput = await this.resolveModule().computeAsrMelInput(pcm16Bytes);
+
+        return new AsrMelInput(
+            TiroDsp.toFloat32Array(melInput.dataF32Le),
+            melInput.numFrames,
+            melInput.numMelBins,
+            melInput.realFrames,
+        );
+    }
+
+    /** Places the decoded SentencePiece pieces on the TDT 80 ms grid and splits
+     * them into turns on a 500 ms pause or sentence punctuation: synchronous. */
+    public buildAsrTurns(tokenPieces: readonly string[], frameIndexes: readonly number[]): AsrTurnResult {
+        const result = this.resolveModule().buildAsrTurns([...tokenPieces], [...frameIndexes]);
+
+        return new AsrTurnResult(
+            result.words.map((word) => AsrTimedText.fromNative(word)),
+            result.turns.map((turn) => AsrTimedText.fromNative(turn)),
+        );
+    }
 
     public async computeLogMelSpectrogram(
         pcm16Bytes: Uint8Array,
