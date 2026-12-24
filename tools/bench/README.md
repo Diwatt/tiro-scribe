@@ -12,7 +12,11 @@ runs device, profil par opération, fixture teacher-forcing.
 | `compare_tensors.py` | Comparaison numérique de dumps `.npy` (cosinus, écart max @index, non-finis, moyenne) — émet aussi `bench-metrics-v1` avec `--out`. |
 | `analyze_etdump.py` | Profil par opération depuis un ETDump (mesure B, coût par instance d'op). |
 | `gen_device_teacher_forcing.py` | Génère la fixture teacher-forcing du bench 3.4 (mesure du pas natif, tokens imposés). |
-| `text_normalization.py` | Normalisation de texte partagée du scorer. |
+| `text_normalization.py` | Normalisation de texte partagée du scorer (`TextNormalization`). |
+| `word_error_rate.py` | Distance d'édition et WER partagés par les scorers (`WordErrorRate`, `EditCounts`). |
+| `bench_metrics.py` | Écriture des événements `bench-metrics-v1` (`metrics.jsonl`, `BenchMetrics`). |
+| `mac_reference.py` | Lecture de la référence Mac (`mac_reference_v3.json`) : fenêtres et fenêtre exclue (`MacReferenceReader`). |
+| `validate_parakeet_ultra_pte.py` | Harnais de parité du bundle Parakeet-ultra int8 : SHA-256, cosinus encodeur int8 vs fp32, WER `legacy20` et `extract_w03`. |
 
 ## Environnement
 
@@ -38,6 +42,10 @@ tools/.venv/bin/python tools/bench/analyze_etdump.py <etdump.ET>
 
 # comparer des dumps de tenseurs (captures P1, références…)
 tools/.venv/bin/python tools/bench/compare_tensors.py <reference.npy> <candidat.npy> [...] [--out metrics.jsonl]
+
+# valider le bundle Parakeet-ultra int8 (écrit fixtures-local/parakeet-ultra-int8/validation.json)
+pnpm heavy validate-parakeet-ultra 40 tools/.venv/bin/python \
+  tools/bench/validate_parakeet_ultra_pte.py
 ```
 
 ## Artefacts (hors dépôt, dans `fixtures-local/`)
