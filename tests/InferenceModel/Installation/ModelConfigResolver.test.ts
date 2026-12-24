@@ -1,4 +1,6 @@
 import type { ModelConfig } from '@/Api';
+import type { AsrEngineSetting } from '@/InferenceModel/Asr/AsrEngineSetting';
+import { AsrEngineKind } from '@/InferenceModel/Asr/Contract/AsrEngineKind';
 import type { CatalogCache } from '@/InferenceModel/Installation/CatalogCache';
 import type { ConfigProvider } from '@/InferenceModel/Installation/ConfigProvider';
 import type { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
@@ -26,6 +28,7 @@ describe('ModelConfigResolver', () => {
     let configProvider: { getConfig: jest.Mock };
     let networkAuthorizer: { assertOnline: jest.Mock };
     let localization: { getLocale: jest.Mock };
+    let asrEngineSetting: { getKind: jest.Mock };
 
     const makeResolver = (): ModelConfigResolver =>
         new ModelConfigResolver(
@@ -34,6 +37,7 @@ describe('ModelConfigResolver', () => {
             configProvider as unknown as ConfigProvider,
             networkAuthorizer as unknown as DownloadNetworkAuthorizer,
             localization as unknown as Localization,
+            asrEngineSetting as unknown as AsrEngineSetting,
         );
 
     beforeEach(() => {
@@ -43,6 +47,7 @@ describe('ModelConfigResolver', () => {
         configProvider = { getConfig: jest.fn(async () => config) };
         networkAuthorizer = { assertOnline: jest.fn(async () => undefined) };
         localization = { getLocale: jest.fn((): string => 'fr') };
+        asrEngineSetting = { getKind: jest.fn((): AsrEngineKind => AsrEngineKind.Whisper) };
     });
 
     describe('getLanguage', () => {
@@ -179,6 +184,49 @@ describe('ModelConfigResolver', () => {
         it('falls back to the network when the cache is empty', async () => {
             await expect(makeResolver().resolve(CAPABILITY, 'fr')).resolves.toEqual(config);
             expect(configProvider.getConfig).toHaveBeenCalledWith(CAPABILITY, 'fr');
+        });
+    });
+
+    describe('asr engine variant', () => {
+        const whisperConfig = makeConfig({
+            capability: 'asr',
+            id: 'asr-whisper-large-v3-turbo-int8',
+            files: [{ url: 'https://models.example.com/asr/encode.pte', hash: 'whisperhash', sizeBytes: 16 }],
+        });
+        const parakeetConfig = makeConfig({
+            capability: 'asr',
+            id: 'asr-parakeet-ultra-int8',
+            files: [{ url: 'https://models.example.com/asr/encoder.pte', hash: 'parakeethash', sizeBytes: 16 }],
+        });
+
+        it('reads the bare capability key for the default Whisper engine', async () => {
+            catalogCache.read.mockResolvedValue(whisperConfig);
+
+            await expect(makeResolver().findInstalled('asr')).resolves.toEqual(whisperConfig);
+            expect(catalogCache.read).toHaveBeenCalledWith('asr', 'fr');
+        });
+
+        it('reads and fetches the Parakeet variant under its own cache key', async () => {
+            asrEngineSetting.getKind.mockReturnValue(AsrEngineKind.ParakeetUltra);
+            configProvider.getConfig.mockResolvedValue(parakeetConfig);
+
+            await expect(makeResolver().resolve('asr')).resolves.toEqual(parakeetConfig);
+            expect(catalogCache.read).toHaveBeenCalledWith('asr-parakeet-ultra', 'fr');
+            expect(configProvider.getConfig).toHaveBeenCalledWith('asr', 'fr', 'asr-parakeet-ultra-int8');
+        });
+
+        it('writes the Parakeet config under its own cache key', async () => {
+            await makeResolver().markAsInstalled(parakeetConfig, 'fr');
+
+            expect(catalogCache.write).toHaveBeenCalledWith(parakeetConfig, 'fr', 'asr-parakeet-ultra');
+        });
+
+        it('keeps the two-argument write for the Whisper and non-ASR configs', async () => {
+            await makeResolver().markAsInstalled(whisperConfig, 'fr');
+            await makeResolver().markAsInstalled(config, 'fr');
+
+            expect(catalogCache.write).toHaveBeenNthCalledWith(1, whisperConfig, 'fr');
+            expect(catalogCache.write).toHaveBeenNthCalledWith(2, config, 'fr');
         });
     });
 

@@ -73,6 +73,28 @@ describe('ConfigProvider', () => {
             expect(mockClient.getInferenceModels).toHaveBeenCalledWith('fr');
         });
 
+        it('should forward the requested variant id to the client', async () => {
+            const parakeetConfig: ModelConfig = { ...speakerConfig, capability: 'asr', id: 'asr-parakeet-ultra-int8' };
+            mockClient.getInferenceModels.mockResolvedValue({ asr: parakeetConfig });
+
+            const result = await configProvider.getConfig('asr', 'fr', 'asr-parakeet-ultra-int8');
+
+            expect(result).toEqual(parakeetConfig);
+            expect(mockClient.getInferenceModels).toHaveBeenCalledWith('fr', 'asr-parakeet-ultra-int8');
+        });
+
+        it('should refuse when the resolved config is not the requested variant', async () => {
+            const whisperConfig: ModelConfig = { ...speakerConfig, capability: 'asr', id: 'asr-whisper-large-v3-turbo-int8' };
+            mockClient.getInferenceModels.mockResolvedValue({ asr: whisperConfig });
+
+            await expect(configProvider.getConfig('asr', 'fr', 'asr-parakeet-ultra-int8')).rejects.toThrow(
+                /not available for capability asr/,
+            );
+            await expect(configProvider.getConfig('asr', 'fr', 'asr-parakeet-ultra-int8')).rejects.toThrow(
+                InferenceModelDownloaderException,
+            );
+        });
+
         it('should throw InferenceModelDownloaderException for unknown capability', async () => {
             mockClient.getInferenceModels.mockResolvedValue({ speaker_id: speakerConfig });
 
