@@ -55,6 +55,7 @@ import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import type { Clock } from '@/Pipeline/Clock';
 import { createTestOrm } from '../../helpers/mikroOrm';
+import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 import { ManualClock, FakeDeviceStateReader, nominalState, makeSilentAdaptiveDutyCycleCalibrationRepository, makeStepJobThrottlerParts, type ThrottleParts } from '../Throttle/ThrottleTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 
@@ -146,8 +147,8 @@ describe('PipelineActivity', () => {
 
     const buildRealSteps = (): Step[] => [
         new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
-        new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger()),
-        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
+        new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
+        new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
     ];
 
     const buildWorker = (

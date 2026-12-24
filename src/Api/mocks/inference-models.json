@@ -95,6 +95,48 @@
                     }
                 ],
                 "minAppVersion": "0.0.0"
+            },
+            {
+                "language": "fr",
+                "isDefault": false,
+                "id": "asr-parakeet-ultra-int8",
+                "version": "8da8w",
+                "requirements": {
+                    "Paths.availableDiskSpace": ">=2200000000"
+                },
+                "files": [
+                    {
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/encoder.pte?download=true",
+                        "hash": "8c5248a01ff19250606ee4acf968b2e215bdd45059cbf7e77df3d4f04e775c66",
+                        "sizeBytes": 840211712,
+                        "role": "encoder"
+                    },
+                    {
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/decoder.pte?download=true",
+                        "hash": "4c6c848faf392b134baa55607ed9e29fb2d01bb2d59c8713e1a87c6d39ba20c4",
+                        "sizeBytes": 48887168,
+                        "role": "decoder"
+                    },
+                    {
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/joint.pte?download=true",
+                        "hash": "9549bafe369737c6a7b003dbbdf3e2c4858056fa0c0b3a28ac877bf08202c46c",
+                        "sizeBytes": 21022104,
+                        "role": "joint"
+                    },
+                    {
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/tokenizer.json?download=true",
+                        "hash": "bd321b096832a3f270bd3b2a88823957920f1a5c5ada71114a26ea729d0cbe91",
+                        "sizeBytes": 1159960,
+                        "role": "tokenizer"
+                    },
+                    {
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/generation_config.json?download=true",
+                        "hash": "15b09ede9a270deeb5798189e30baf996ca65a61e40930cfa909f11c15c53ba9",
+                        "sizeBytes": 546,
+                        "role": "generation_config"
+                    }
+                ],
+                "minAppVersion": "0.0.0"
             }
         ]
     },

@@ -70,6 +70,7 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { createTestOrm } from '../../helpers/mikroOrm';
+import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 import { ManualClock, FakeDeviceStateReader, nominalState, roomyMemory, warmState, makeSilentAdaptiveDutyCycleCalibrationRepository, makeStepJobThrottler, makeStepJobThrottlerParts } from '../Throttle/ThrottleTestHarness';
 import { BackgroundExecution, type Release } from 'background-execution';
 import { ReleaseCause } from 'background-execution';
@@ -259,8 +260,8 @@ describe('PipelineLifecycle', () => {
     ): void => {
         const steps = [
             new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
-            new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger()),
-            new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
+            new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
+            new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
         ];
         const registry = new StepGraph(steps);
         const queue = new StepQueue(registry, queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default());

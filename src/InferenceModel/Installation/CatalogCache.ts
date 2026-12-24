@@ -51,16 +51,16 @@ export class CatalogCache {
         }
     }
 
-    /** Persists the entry. The caller writes only once its files are on disk, so
-     * a newer remote version never evicts the working offline entry. */
-    public async write(config: ModelConfig, appLanguage?: string): Promise<void> {
+    /** Persists the entry once its files are on disk; the key defaults to the
+     * capability and a variant-aware caller passes its own key. */
+    public async write(config: ModelConfig, appLanguage?: string, key: string = config.capability): Promise<void> {
         try {
-            const file = CatalogCache.getFile(config.capability, appLanguage);
+            const file = CatalogCache.getFile(key, appLanguage);
             file.parentDirectory.create({ intermediates: true, idempotent: true });
             await file.write(JSON.stringify({ formatVersion: CatalogCache.FORMAT_VERSION, config }));
         } catch (error: unknown) {
             this.logger.warn('[CatalogCache] catalogue cache write failed', {
-                key: config.capability,
+                key,
                 message: error instanceof Error ? error.message : String(error),
             });
         }

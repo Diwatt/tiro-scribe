@@ -1,6 +1,9 @@
 import type { ModelConfig } from '@/Api';
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
+import { AsrEngineSetting } from '../Asr/AsrEngineSetting';
+import { AsrEngineKind } from '../Asr/Contract/AsrEngineKind';
+import { AsrEngineProfile } from '../Asr/Contract/AsrEngineProfile';
 import { CatalogCache } from './CatalogCache';
 import { ConfigProvider } from './ConfigProvider';
 import { DownloadNetworkAuthorizer } from './DownloadNetworkAuthorizer';
@@ -11,7 +14,9 @@ import { ModelArtifactStorage } from './ModelArtifactStorage';
  * local catalogue first, the network only when the entry misses. The language is
  * resolved here once, so the cache key a write uses is exactly the one a later
  * read uses. Every write goes through markAsInstalled, so a newer remote version
- * whose files are not downloaded yet never evicts the working offline entry.
+ * whose files are not downloaded yet never evicts the working offline entry. The
+ * ASR engine choice selects the catalogue variant and gives each engine its own
+ * cache entry, so a DevConsole switch never serves the other engine's config.
  */
 export class ModelConfigResolver {
     public constructor(
@@ -20,12 +25,13 @@ export class ModelConfigResolver {
         private readonly configProvider: ConfigProvider,
         private readonly networkAuthorizer: DownloadNetworkAuthorizer,
         private readonly localization: Localization,
+        private readonly asrEngineSetting: AsrEngineSetting,
     ) {}
 
     /** The installed config for this capability, or null when the local entry is
      * missing or its files are not all on disk. Never touches the network. */
     public async findInstalled(capability: string, appLanguage?: string): Promise<ModelConfig | null> {
-        const cached = await this.catalogCache.read(capability, this.getLanguage(appLanguage));
+        const cached = await this.catalogCache.read(this.getCacheKeyOf(capability), this.getLanguage(appLanguage));
         if (cached === null || !this.artifactStorage.hasAllFiles(cached)) {
             return null;
         }
@@ -49,7 +55,7 @@ export class ModelConfigResolver {
             return true;
         }
         try {
-            const config = await this.configProvider.getConfig(capability, language);
+            const config = await this.fetchConfig(capability, language);
             if (!this.artifactStorage.hasAllFiles(config)) {
                 return false;
             }
@@ -69,7 +75,14 @@ export class ModelConfigResolver {
         if (!this.artifactStorage.hasAllFiles(config)) {
             return;
         }
-        await this.catalogCache.write(config, this.getLanguage(appLanguage));
+        const language = this.getLanguage(appLanguage);
+        const cacheKey = this.getCacheKeyOfConfig(config);
+        if (cacheKey === config.capability) {
+            await this.catalogCache.write(config, language);
+
+            return;
+        }
+        await this.catalogCache.write(config, language, cacheKey);
     }
 
     /** Best-effort refresh of an installed capability: offline keeps the cache
@@ -78,7 +91,7 @@ export class ModelConfigResolver {
         const language = this.getLanguage(appLanguage);
         try {
             await this.networkAuthorizer.assertOnline();
-            const fresh = await this.configProvider.getConfig(capability, language);
+            const fresh = await this.fetchConfig(capability, language);
             await this.markAsInstalled(fresh, language);
         } catch {
             // offline or API failure: the installed cache keeps working
@@ -88,12 +101,12 @@ export class ModelConfigResolver {
     /** The last working entry first, the network only when it misses. */
     public async resolve(capability: string, appLanguage?: string): Promise<ModelConfig> {
         const language = this.getLanguage(appLanguage);
-        const cached = await this.catalogCache.read(capability, language);
+        const cached = await this.catalogCache.read(this.getCacheKeyOf(capability), language);
         if (cached !== null) {
             return cached;
         }
 
-        return this.configProvider.getConfig(capability, language);
+        return this.fetchConfig(capability, language);
     }
 
     /** Offline is refused before the fetch: a structured refusal, not a bare
@@ -102,7 +115,49 @@ export class ModelConfigResolver {
         const language = this.getLanguage(appLanguage);
         await this.networkAuthorizer.assertOnline();
 
-        return this.configProvider.getConfig(capability, language);
+        return this.fetchConfig(capability, language);
+    }
+
+    /** The catalogue variant the active ASR engine runs, null for other capabilities. */
+    private getVariantIdOf(capability: string): string | null {
+        if (capability !== AsrEngineProfile.CAPABILITY) {
+            return null;
+        }
+
+        return AsrEngineProfile.getOf(this.asrEngineSetting.getKind()).catalogueVariantId;
+    }
+
+    /** One cache entry per ASR engine: the historical Whisper key stays the bare
+     * capability so existing installed bundles survive the upgrade offline. */
+    private getCacheKeyOf(capability: string): string {
+        if (capability !== AsrEngineProfile.CAPABILITY) {
+            return capability;
+        }
+        const profile = AsrEngineProfile.getOf(this.asrEngineSetting.getKind());
+
+        return profile.kind === AsrEngineKind.Whisper ? capability : `${capability}-${profile.kind}`;
+    }
+
+    /** The write key follows the written config's variant, not the current choice. */
+    private getCacheKeyOfConfig(config: ModelConfig): string {
+        if (config.capability !== AsrEngineProfile.CAPABILITY) {
+            return config.capability;
+        }
+        const profile = AsrEngineProfile.fromCatalogueVariantId(config.id);
+        if (profile == null || profile.kind === AsrEngineKind.Whisper) {
+            return config.capability;
+        }
+
+        return `${config.capability}-${profile.kind}`;
+    }
+
+    private async fetchConfig(capability: string, language: string): Promise<ModelConfig> {
+        const variantId = this.getVariantIdOf(capability);
+        if (variantId == null) {
+            return this.configProvider.getConfig(capability, language);
+        }
+
+        return this.configProvider.getConfig(capability, language, variantId);
     }
 }
 
@@ -115,5 +170,6 @@ Container.register(
             Container.get(ConfigProvider),
             Container.get(DownloadNetworkAuthorizer),
             Container.get(Localization),
+            Container.get(AsrEngineSetting),
         ),
 );

@@ -14,6 +14,16 @@ const findVariant = (capability: string): CatalogueVariant => {
     return entry.variants[0] as CatalogueVariant;
 };
 
+const findVariantById = (capability: string, variantId: string): CatalogueVariant => {
+    const entry = CATALOGUE.find((candidate) => candidate.capability === capability);
+    const variant = entry?.variants.find((candidate) => candidate.id === variantId) as CatalogueVariant | undefined;
+    if (variant == null) {
+        throw new Error(`missing variant ${variantId} for capability ${capability}`);
+    }
+
+    return variant;
+};
+
 const rolesOf = (files: readonly InferenceModelFile[]): Array<string | undefined> =>
     files.map((file) => file.role);
 
@@ -45,6 +55,63 @@ describe('/inference-models catalogue', () => {
             'Paths.availableDiskSpace': '>=4000000000',
             'Device.totalMemory': '>=5000000000',
         });
+    });
+
+    it('exposes the Parakeet-ultra int8 variant as the non-default second ASR variant', () => {
+        const entry = CATALOGUE.find((candidate) => candidate.capability === 'asr');
+
+        expect(entry?.variants.map((variant) => variant.id)).toEqual([
+            'asr-whisper-large-v3-turbo-int8',
+            'asr-parakeet-ultra-int8',
+        ]);
+        expect(findVariantById('asr', 'asr-parakeet-ultra-int8')).toMatchObject({
+            language: 'fr',
+            isDefault: false,
+            id: 'asr-parakeet-ultra-int8',
+            version: '8da8w',
+            minAppVersion: '0.0.0',
+        });
+        expect(findVariantById('asr', 'asr-parakeet-ultra-int8').requirements).toEqual({
+            'Paths.availableDiskSpace': '>=2200000000',
+        });
+    });
+
+    it('lists the Parakeet programs and assets with their exact hashes and sizes', () => {
+        const files = findVariantById('asr', 'asr-parakeet-ultra-int8').files;
+
+        expect(rolesOf(files)).toEqual(['encoder', 'decoder', 'joint', 'tokenizer', 'generation_config']);
+        expect(files).toEqual([
+            {
+                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/encoder.pte?download=true',
+                hash: '8c5248a01ff19250606ee4acf968b2e215bdd45059cbf7e77df3d4f04e775c66',
+                sizeBytes: 840211712,
+                role: 'encoder',
+            },
+            {
+                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/decoder.pte?download=true',
+                hash: '4c6c848faf392b134baa55607ed9e29fb2d01bb2d59c8713e1a87c6d39ba20c4',
+                sizeBytes: 48887168,
+                role: 'decoder',
+            },
+            {
+                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/joint.pte?download=true',
+                hash: '9549bafe369737c6a7b003dbbdf3e2c4858056fa0c0b3a28ac877bf08202c46c',
+                sizeBytes: 21022104,
+                role: 'joint',
+            },
+            {
+                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/tokenizer.json?download=true',
+                hash: 'bd321b096832a3f270bd3b2a88823957920f1a5c5ada71114a26ea729d0cbe91',
+                sizeBytes: 1159960,
+                role: 'tokenizer',
+            },
+            {
+                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/generation_config.json?download=true',
+                hash: '15b09ede9a270deeb5798189e30baf996ca65a61e40930cfa909f11c15c53ba9',
+                sizeBytes: 546,
+                role: 'generation_config',
+            },
+        ]);
     });
 
     it('lists the model and its two tokenizer files with their exact hashes and sizes', () => {
