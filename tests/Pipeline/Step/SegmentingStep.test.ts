@@ -194,4 +194,38 @@ describe('SegmentingStep', () => {
         engineSetting.setKind(AsrEngineKind.ParakeetUltra);
         expect(step.modelVersion).toBe('segment-plan@v4-parakeet-ultra');
     });
+
+    it('splits a run longer than the Parakeet phrase cap under its packing window', async () => {
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        await addRun(0, 29_984);
+
+        await runSlot(0);
+
+        expect(await segmentBounds()).toEqual([
+            [0, 0, 14_992],
+            [1, 14_992, 29_984],
+        ]);
+    });
+
+    it('never emits a split part over the Parakeet packing window on a non-divisible run', async () => {
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        await addRun(0, 60_000);
+
+        await runSlot(0);
+
+        const bounds = await segmentBounds();
+        expect(bounds.length).toBeGreaterThan(1);
+        for (const [, startMs, endMs] of bounds) {
+            expect(endMs).toBeGreaterThan(startMs);
+            expect(endMs - startMs).toBeLessThanOrEqual(27_500);
+        }
+    });
+
+    it('keeps a 29 984 ms run whole under the Whisper profile', async () => {
+        await addRun(0, 29_984);
+
+        await runSlot(0);
+
+        expect(await segmentBounds()).toEqual([[0, 0, 29_984]]);
+    });
 });
