@@ -29,6 +29,18 @@ const fillForm = (state: TherapistEnrollmentState, recordingPath: string, start:
     state.setSegmentEndInput(end);
 };
 
+const flushMicrotasks = async (nbTicks = 6): Promise<void> => {
+    for (let tick = 0; tick < nbTicks; tick += 1) {
+        await Promise.resolve();
+    }
+};
+
+const flushUntil = async (condition: () => boolean): Promise<void> => {
+    for (let tick = 0; tick < 20 && !condition(); tick += 1) {
+        await Promise.resolve();
+    }
+};
+
 describe('TherapistEnrollmentState', () => {
     let dependencies: Dependencies;
 
@@ -128,6 +140,67 @@ describe('TherapistEnrollmentState', () => {
             expect(dependencies.therapistSeeder.seedFromRecording).not.toHaveBeenCalled();
             expect(state.state$.error.get()).toBe('missing fixture');
             expect(state.state$.notification.get()?.kind).toBe(NotificationKind.Error);
+            expect(state.state$.isLoading.get()).toBe(false);
+        });
+
+        it('enrolls once when two onboarding close taps race', async () => {
+            const state = createState(dependencies);
+            let resolveDuration: (durationMs: number) => void = () => undefined;
+            const durationPromise = new Promise<number>((resolve) => {
+                resolveDuration = resolve;
+            });
+            jest.spyOn(CaptureAssertion, 'readFixtureDurationMs')
+                .mockReturnValueOnce(durationPromise)
+                .mockResolvedValue(7082);
+            let resolveSeed: (therapist: { getUuid: () => string }) => void = () => undefined;
+            const seedPromise = new Promise<{ getUuid: () => string }>((resolve) => {
+                resolveSeed = resolve;
+            });
+            dependencies.therapistSeeder.seedFromRecording.mockReturnValueOnce(seedPromise);
+
+            const first = state.enrollOnboardingClose();
+            const second = state.enrollOnboardingClose();
+
+            expect(state.state$.isLoading.get()).toBe(true);
+            await flushMicrotasks();
+            expect(CaptureAssertion.readFixtureDurationMs).toHaveBeenCalledTimes(1);
+            resolveDuration(7082);
+            await flushUntil(() => dependencies.therapistSeeder.seedFromRecording.mock.calls.length > 0);
+            expect(dependencies.therapistSeeder.seedFromRecording).toHaveBeenCalledTimes(1);
+            expect(state.state$.isLoading.get()).toBe(true);
+            resolveSeed({ getUuid: () => 'therapist-uuid-9' });
+            await Promise.all([first, second]);
+
+            expect(state.state$.isLoading.get()).toBe(false);
+            expect(state.state$.enrolledTherapistUuid.get()).toBe('therapist-uuid-9');
+        });
+
+        it('enrolls once when two onboarding far taps race', async () => {
+            const state = createState(dependencies);
+            let resolveDuration: (durationMs: number) => void = () => undefined;
+            const durationPromise = new Promise<number>((resolve) => {
+                resolveDuration = resolve;
+            });
+            jest.spyOn(CaptureAssertion, 'readFixtureDurationMs')
+                .mockReturnValueOnce(durationPromise)
+                .mockResolvedValue(7082);
+            dependencies.therapistSeeder.seedFromRecording.mockResolvedValueOnce({
+                getUuid: () => 'therapist-uuid-9',
+            });
+
+            const first = state.enrollOnboardingFar();
+            const second = state.enrollOnboardingFar();
+
+            expect(state.state$.isLoading.get()).toBe(true);
+            await flushMicrotasks();
+            expect(CaptureAssertion.readFixtureDurationMs).toHaveBeenCalledTimes(1);
+            resolveDuration(7082);
+            await flushUntil(() => dependencies.therapistSeeder.seedFromRecording.mock.calls.length > 0);
+            await Promise.all([first, second]);
+
+            expect(dependencies.therapistSeeder.seedFromRecording).toHaveBeenCalledTimes(1);
+            expect(state.state$.isLoading.get()).toBe(false);
+            expect(state.state$.notification.get()?.message).toContain('close + far biocodes');
         });
     });
 
@@ -180,6 +253,41 @@ describe('TherapistEnrollmentState', () => {
             expect(state.state$.error.get()).toBe('Range starts out of bounds');
             expect(state.state$.notification.get()?.kind).toBe(NotificationKind.Error);
             expect(state.state$.isLoading.get()).toBe(false);
+        });
+
+        it('seeds once when two enroll calls race', async () => {
+            const state = createState(dependencies);
+            fillForm(state, RECORDING_PATH, '0', '2000');
+            let resolveSeed: (therapist: { getUuid: () => string }) => void = () => undefined;
+            const seedPromise = new Promise<{ getUuid: () => string }>((resolve) => {
+                resolveSeed = resolve;
+            });
+            dependencies.therapistSeeder.seedFromRecording.mockReturnValueOnce(seedPromise);
+
+            const first = state.enroll();
+            const second = state.enroll();
+
+            expect(state.state$.isLoading.get()).toBe(true);
+            await flushMicrotasks();
+            expect(dependencies.therapistSeeder.seedFromRecording).toHaveBeenCalledTimes(1);
+            resolveSeed({ getUuid: () => 'therapist-uuid-9' });
+            await Promise.all([first, second]);
+
+            expect(state.state$.isLoading.get()).toBe(false);
+        });
+
+        it('releases the lock after a failure so a later enroll runs', async () => {
+            const state = createState(dependencies);
+            fillForm(state, RECORDING_PATH, '0', '2000');
+            dependencies.therapistSeeder.seedFromRecording.mockRejectedValueOnce(new Error('boom'));
+
+            await expect(state.enroll()).rejects.toThrow(FixtureException);
+            expect(state.state$.isLoading.get()).toBe(false);
+            dependencies.therapistSeeder.seedFromRecording.mockResolvedValueOnce({ getUuid: () => 'therapist-uuid-9' });
+            await state.enroll();
+
+            expect(dependencies.therapistSeeder.seedFromRecording).toHaveBeenCalledTimes(2);
+            expect(state.state$.enrolledTherapistUuid.get()).toBe('therapist-uuid-9');
         });
     });
 

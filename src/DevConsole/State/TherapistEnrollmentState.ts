@@ -30,6 +30,8 @@ export class TherapistEnrollmentState {
 
     public readonly state$ = observable(new TherapistEnrollmentSnapshot());
 
+    private enrollmentInFlight: Promise<void> | null = null;
+
     public constructor(
         private readonly therapistSeeder: TherapistSeeder,
         private readonly logger: AppLogger,
@@ -56,10 +58,88 @@ export class TherapistEnrollmentState {
     }
 
     /** @throws {FixtureException} When the form is invalid or seeding fails, after reporting it in the state. */
-    public async enroll(): Promise<void> {
+    public enroll(): Promise<void> {
+        return this.runEnrollmentFlight(() => this.enrollFromForm());
+    }
+
+    /** Preset: the onboarding close fixture, whole file as the voice segment.
+     * @throws {FixtureException} When the fixture is missing or unreadable, after reporting it in the state. */
+    public async applyOnboardingClosePreset(): Promise<void> {
+        const closePath = TherapistEnrollmentState.getDocumentsPath(TherapistEnrollmentState.CLOSE_FILE_NAME);
+        try {
+            const durationMs = await CaptureAssertion.readFixtureDurationMs(closePath);
+            this.state$.assign({
+                recordingPath: closePath,
+                farRecordingPath: '',
+                segmentStartInput: '0',
+                segmentEndInput: String(durationMs),
+                error: null,
+            });
+        } catch (error) {
+            this.reportPresetError(error);
+            throw new FixtureException(
+                error instanceof Error ? error.message : String(error),
+                'FIXTURE_NOT_FOUND',
+                error instanceof Error ? error : undefined,
+            );
+        }
+    }
+
+    /** Preset: close enrollment plus the far fixture as the far reference.
+     * @throws {FixtureException} When a fixture is missing or unreadable, after reporting it in the state. */
+    public async applyOnboardingFarPreset(): Promise<void> {
+        const farPath = TherapistEnrollmentState.getDocumentsPath(TherapistEnrollmentState.FAR_FILE_NAME);
+        try {
+            const closePath = TherapistEnrollmentState.getDocumentsPath(TherapistEnrollmentState.CLOSE_FILE_NAME);
+            const closeDurationMs = await CaptureAssertion.readFixtureDurationMs(closePath);
+            await CaptureAssertion.readFixtureDurationMs(farPath);
+            this.state$.assign({
+                recordingPath: closePath,
+                farRecordingPath: farPath,
+                segmentStartInput: '0',
+                segmentEndInput: String(closeDurationMs),
+                error: null,
+            });
+        } catch (error) {
+            this.reportPresetError(error);
+            throw new FixtureException(
+                error instanceof Error ? error.message : String(error),
+                'FIXTURE_NOT_FOUND',
+                error instanceof Error ? error : undefined,
+            );
+        }
+    }
+
+    public enrollOnboardingClose(): Promise<void> {
+        return this.runEnrollmentFlight(async () => {
+            try {
+                await this.applyOnboardingClosePreset();
+                await this.enrollFromForm();
+            } catch {
+                // already reported in the state by the preset or the enrollment
+            }
+        });
+    }
+
+    public enrollOnboardingFar(): Promise<void> {
+        return this.runEnrollmentFlight(async () => {
+            try {
+                await this.applyOnboardingFarPreset();
+                await this.enrollFromForm();
+            } catch {
+                // already reported in the state by the preset or the enrollment
+            }
+        });
+    }
+
+    public dismissNotification(): void {
+        this.state$.notification.set(null);
+    }
+
+    private async enrollFromForm(): Promise<void> {
         const recordingPath = this.state$.recordingPath.get();
         const voiceRange = this.getVoiceRange();
-        this.state$.assign({ isLoading: true, error: null, notification: null });
+        this.state$.assign({ error: null, notification: null });
 
         try {
             if (recordingPath.length === 0) {
@@ -114,79 +194,25 @@ export class TherapistEnrollmentState {
                 'THERAPIST_ONBOARDING_FAILED',
                 error instanceof Error ? error : undefined,
             );
-        } finally {
-            this.state$.isLoading.set(false);
         }
     }
 
-    /** Preset: the onboarding close fixture, whole file as the voice segment.
-     * @throws {FixtureException} When the fixture is missing or unreadable, after reporting it in the state. */
-    public async applyOnboardingClosePreset(): Promise<void> {
-        const closePath = TherapistEnrollmentState.getDocumentsPath(TherapistEnrollmentState.CLOSE_FILE_NAME);
-        try {
-            const durationMs = await CaptureAssertion.readFixtureDurationMs(closePath);
-            this.state$.assign({
-                recordingPath: closePath,
-                farRecordingPath: '',
-                segmentStartInput: '0',
-                segmentEndInput: String(durationMs),
-                error: null,
+    /** One enrollment at a time: a second tap while a flight is open shares it
+     * instead of launching a second seed, and the lock always releases. */
+    private runEnrollmentFlight(work: () => Promise<void>): Promise<void> {
+        if (this.enrollmentInFlight !== null) {
+            return this.enrollmentInFlight;
+        }
+        this.state$.isLoading.set(true);
+        const flight = Promise.resolve()
+            .then(work)
+            .finally(() => {
+                this.enrollmentInFlight = null;
+                this.state$.isLoading.set(false);
             });
-        } catch (error) {
-            this.reportPresetError(error);
-            throw new FixtureException(
-                error instanceof Error ? error.message : String(error),
-                'FIXTURE_NOT_FOUND',
-                error instanceof Error ? error : undefined,
-            );
-        }
-    }
+        this.enrollmentInFlight = flight;
 
-    /** Preset: close enrollment plus the far fixture as the far reference.
-     * @throws {FixtureException} When a fixture is missing or unreadable, after reporting it in the state. */
-    public async applyOnboardingFarPreset(): Promise<void> {
-        const farPath = TherapistEnrollmentState.getDocumentsPath(TherapistEnrollmentState.FAR_FILE_NAME);
-        try {
-            const closePath = TherapistEnrollmentState.getDocumentsPath(TherapistEnrollmentState.CLOSE_FILE_NAME);
-            const closeDurationMs = await CaptureAssertion.readFixtureDurationMs(closePath);
-            await CaptureAssertion.readFixtureDurationMs(farPath);
-            this.state$.assign({
-                recordingPath: closePath,
-                farRecordingPath: farPath,
-                segmentStartInput: '0',
-                segmentEndInput: String(closeDurationMs),
-                error: null,
-            });
-        } catch (error) {
-            this.reportPresetError(error);
-            throw new FixtureException(
-                error instanceof Error ? error.message : String(error),
-                'FIXTURE_NOT_FOUND',
-                error instanceof Error ? error : undefined,
-            );
-        }
-    }
-
-    public async enrollOnboardingClose(): Promise<void> {
-        try {
-            await this.applyOnboardingClosePreset();
-            await this.enroll();
-        } catch {
-            // already reported in the state by the preset or the enrollment
-        }
-    }
-
-    public async enrollOnboardingFar(): Promise<void> {
-        try {
-            await this.applyOnboardingFarPreset();
-            await this.enroll();
-        } catch {
-            // already reported in the state by the preset or the enrollment
-        }
-    }
-
-    public dismissNotification(): void {
-        this.state$.notification.set(null);
+        return flight;
     }
 
     private reportPresetError(error: unknown): void {
