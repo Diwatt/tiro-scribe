@@ -1,5 +1,7 @@
 use crate::decoded_pcm16::DecodedPcm16;
 use crate::decoded_pcm_float32::DecodedPcmFloat32;
+use crate::diarize::two_voice_clusterer::TwoVoiceClusterer;
+use crate::diarize::voiceprint_matrix::VoiceprintMatrix;
 use crate::mel::asr_mel_input_extractor::AsrMelInputExtractor;
 use crate::mel::kaldi_mel_filter_bank::KaldiMelFilterBank;
 use crate::mel::nemo_log_mel_spectrogram::NemoLogMelSpectrogram;
@@ -30,6 +32,19 @@ impl TiroDsp {
     #[uniffi::constructor]
     pub fn new() -> Self {
         Self
+    }
+
+    /// Diarization primitive: splits the voiceprints into two voices and
+    /// returns 0 or 1 per vector, in input order, with the reference tie-break.
+    pub fn split_voiceprints_in_two_voices(
+        &self,
+        vectors_f64_le: &[u8],
+        dimension: i64,
+    ) -> Result<Vec<u8>, TiroDspException> {
+        let matrix = VoiceprintMatrix::from_little_endian(vectors_f64_le, dimension)?;
+        let clusterer = TwoVoiceClusterer::new();
+
+        Ok(clusterer.cluster_sides(&matrix))
     }
 
     /// Rebuilds word timings on the TDT 80 ms grid and groups them into turns

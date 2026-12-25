@@ -114,6 +114,14 @@ public class TiroDspModule: Module {
       )
     }
 
+    Function("splitVoiceprintsInTwoVoices") {
+      (vectors: Float64Array, dimension: Int) -> Data in
+      return try self.dsp.splitVoiceprintsInTwoVoices(
+        vectorsF64Le: Data(bytesNoCopy: vectors.rawPointer, count: vectors.byteLength, deallocator: .none),
+        dimension: Int64(dimension)
+      )
+    }
+
     Function("buildAsrTurns") {
       (tokenPieces: [String], frameIndexes: [Int]) -> [String: Any] in
       let result = try self.dsp.buildAsrTurns(

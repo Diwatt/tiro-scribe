@@ -5,6 +5,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import expo.modules.kotlin.typedarray.Float32Array
+import expo.modules.kotlin.typedarray.Float64Array
 import uniffi.tiro_dsp.AsrTimedText
 import uniffi.tiro_dsp.GrammarState
 import uniffi.tiro_dsp.TiroDsp
@@ -101,6 +102,10 @@ public class TiroDspModule : Module() {
 
     Function("prepareAsrInput") { samples: Float32Array, targetSampleCount: Int ->
       dsp.prepareAsrInput(samples.toDirectBuffer(), targetSampleCount.toLong())
+    }
+
+    Function("splitVoiceprintsInTwoVoices") { vectors: Float64Array, dimension: Int ->
+      dsp.splitVoiceprintsInTwoVoices(vectors.toDirectBuffer(), dimension.toLong())
     }
 
     Function("buildAsrTurns") { tokenPieces: List<String>, frameIndexes: List<Int> ->
