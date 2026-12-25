@@ -1,5 +1,7 @@
 import type { ModelConfig } from '@/Api';
+import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { ModelUnavailableException } from '@/Exception';
 import { Localization } from '@/Localization';
 import { AsrEngineSetting } from '../Asr/AsrEngineSetting';
 import { AsrEngineKind } from '../Asr/Contract/AsrEngineKind';
@@ -8,6 +10,7 @@ import { CatalogCache } from './CatalogCache';
 import { ConfigProvider } from './ConfigProvider';
 import { DownloadNetworkAuthorizer } from './DownloadNetworkAuthorizer';
 import { ModelArtifactStorage } from './ModelArtifactStorage';
+import { ModelVariantContract } from './ModelVariantContract';
 
 /**
  * ModelConfigResolver - the one place a capability turns into its config: the
@@ -17,9 +20,12 @@ import { ModelArtifactStorage } from './ModelArtifactStorage';
  * whose files are not downloaded yet never evicts the working offline entry. The
  * ASR engine choice selects the catalogue variant and gives each engine its own
  * cache entry, so a DevConsole switch never serves the other engine's config.
+ * Every cached entry is checked against the variant contract of this build: a
+ * stale variant is invalidated and refreshed instead of being served.
  */
 export class ModelConfigResolver {
     public constructor(
+        private readonly logger: AppLogger,
         private readonly artifactStorage: ModelArtifactStorage,
         private readonly catalogCache: CatalogCache,
         private readonly configProvider: ConfigProvider,
@@ -29,9 +35,10 @@ export class ModelConfigResolver {
     ) {}
 
     /** The installed config for this capability, or null when the local entry is
-     * missing or its files are not all on disk. Never touches the network. */
+     * missing, stale or its files are not all on disk. Never touches the network. */
     public async findInstalled(capability: string, appLanguage?: string): Promise<ModelConfig | null> {
-        const cached = await this.catalogCache.read(this.getCacheKeyOf(capability), this.getLanguage(appLanguage));
+        const language = this.getLanguage(appLanguage);
+        const cached = await this.readContractEntry(capability, language);
         if (cached === null || !this.artifactStorage.hasAllFiles(cached)) {
             return null;
         }
@@ -69,9 +76,17 @@ export class ModelConfigResolver {
     }
 
     /** Writes the catalogue entry for an installed capability. The write is
-     * skipped while any file is missing, so an incomplete bundle never becomes
-     * the offline entry and a newer remote version never evicts the working one. */
+     * skipped while any file is missing or the variant left the contract, so an
+     * incomplete or incompatible bundle never becomes the offline entry. */
     public async markAsInstalled(config: ModelConfig, appLanguage?: string): Promise<void> {
+        if (!ModelVariantContract.isCompatible(config)) {
+            this.logger.warn('[ModelConfigResolver] catalogue entry outside the variant contract, not cached', {
+                capability: config.capability,
+                variantId: config.id,
+            });
+
+            return;
+        }
         if (!this.artifactStorage.hasAllFiles(config)) {
             return;
         }
@@ -101,7 +116,7 @@ export class ModelConfigResolver {
     /** The last working entry first, the network only when it misses. */
     public async resolve(capability: string, appLanguage?: string): Promise<ModelConfig> {
         const language = this.getLanguage(appLanguage);
-        const cached = await this.catalogCache.read(this.getCacheKeyOf(capability), language);
+        const cached = await this.readContractEntry(capability, language);
         if (cached !== null) {
             return cached;
         }
@@ -153,11 +168,37 @@ export class ModelConfigResolver {
 
     private async fetchConfig(capability: string, language: string): Promise<ModelConfig> {
         const variantId = this.getVariantIdOf(capability);
-        if (variantId == null) {
-            return this.configProvider.getConfig(capability, language);
+        const config =
+            variantId == null
+                ? await this.configProvider.getConfig(capability, language)
+                : await this.configProvider.getConfig(capability, language, variantId);
+        if (!ModelVariantContract.isCompatible(config)) {
+            throw new ModelUnavailableException(
+                `The ${capability} catalogue serves ${config.id}, outside the variant contract of this build`,
+                undefined,
+                capability,
+            );
         }
 
-        return this.configProvider.getConfig(capability, language, variantId);
+        return config;
+    }
+
+    /** Reads the cached entry and drops it when its variant left the contract of
+     * this build: an incompatible artifact is never handed to a model. */
+    private async readContractEntry(capability: string, language: string): Promise<ModelConfig | null> {
+        const cacheKey = this.getCacheKeyOf(capability);
+        const cached = await this.catalogCache.read(cacheKey, language);
+        if (cached === null || ModelVariantContract.isCompatible(cached)) {
+            return cached;
+        }
+        this.logger.warn('[ModelConfigResolver] stale catalogue entry rejected', {
+            capability,
+            cachedVariantId: cached.id,
+            expectedVariantId: ModelVariantContract.getExpectedVariantIdOf(capability) ?? '',
+        });
+        this.catalogCache.invalidate(cacheKey, language);
+
+        return null;
     }
 }
 
@@ -165,6 +206,7 @@ Container.register(
     ModelConfigResolver,
     () =>
         new ModelConfigResolver(
+            Container.get(AppLogger),
             Container.get(ModelArtifactStorage),
             Container.get(CatalogCache),
             Container.get(ConfigProvider),

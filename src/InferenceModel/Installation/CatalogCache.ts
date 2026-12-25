@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { ModelConfig } from '@/Api';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { FileEraser } from '@/Core/FileEraser';
 
 /**
  * CatalogCache - the local copy of the last working catalogue entry: one JSON
@@ -27,6 +28,18 @@ export class CatalogCache {
     });
 
     public constructor(private readonly logger: AppLogger) {}
+
+    /** Drops one entry so a stale variant the contract rejects never comes back. */
+    public invalidate(key: string, appLanguage?: string): void {
+        try {
+            FileEraser.eraseIfPresent(CatalogCache.getFile(key, appLanguage));
+        } catch (error: unknown) {
+            this.logger.warn('[CatalogCache] catalogue cache invalidate failed', {
+                key,
+                message: error instanceof Error ? error.message : String(error),
+            });
+        }
+    }
 
     /** The last working entry for this capability, or null on a miss. */
     public async read(key: string, appLanguage?: string): Promise<ModelConfig | null> {

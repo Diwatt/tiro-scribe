@@ -1,5 +1,5 @@
 import type { AppLogger } from '@/Core/AppLogger';
-import { ModelUnavailableException } from '@/Exception';
+import { DownloadNetworkRefusal, ModelDownloadBlockedException, ModelUnavailableException } from '@/Exception';
 import { AbstractInferenceModel } from '@/InferenceModel/AbstractInferenceModel';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
@@ -63,6 +63,30 @@ describe('AbstractInferenceModel', () => {
 
         await expect(model.initialize()).rejects.toBe(hydrateError);
         expect(downloader.repairIfCorrupted).toHaveBeenCalledWith(CAPABILITY);
+    });
+
+    it('a download refused by the network policy surfaces as unavailable so the job waits', async () => {
+        const downloadError = new ModelDownloadBlockedException(DownloadNetworkRefusal.Offline);
+        downloader.ensureDownloaded.mockRejectedValue(downloadError);
+        const model = makeModel(async () => {});
+
+        const failure = model.initialize();
+
+        await expect(failure).rejects.toBeInstanceOf(ModelUnavailableException);
+        await expect(failure).rejects.toMatchObject({ capability: CAPABILITY, originalError: downloadError });
+    });
+
+    it('an integrity check that cannot resolve never masks the load failure', async () => {
+        const hydrateError = new ModelDownloadBlockedException(DownloadNetworkRefusal.Offline);
+        downloader.repairIfCorrupted.mockRejectedValue(new Error('offline'));
+        const model = makeModel(async () => {
+            throw hydrateError;
+        });
+
+        const failure = model.initialize();
+
+        await expect(failure).rejects.toBeInstanceOf(ModelUnavailableException);
+        await expect(failure).rejects.toMatchObject({ originalError: hydrateError });
     });
 
     it('a healthy load never runs a checksum', async () => {
