@@ -10,6 +10,7 @@ import { TimedText } from '@/InferenceModel/Asr';
 import { SpeakerId, type TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { Vad } from '@/InferenceModel/Vad';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import { PatientMatcher } from '@/Service/PatientMatcher';
 import { TherapistVoiceReferenceLoader } from '@/Service/TherapistVoiceReferenceLoader';
 import type { EncounterDiarizer } from '../Diarize/EncounterDiarizer';
@@ -29,9 +30,12 @@ import { VadStep } from './VadStep';
  * the encrypted recording once, so the job is the whole encounter and the
  * cursor moves 0 -> 1). It consumes the asr step's transcription row - only
  * the speaker label and confidence of each turn move, the text, the bounds
- * and the segment plan stay. Without an enrolled therapist the job completes
- * with every turn left unattributed: the attribution is a business feature,
- * not a precondition of the transcript.
+ * and the segment plan stay. The diarization replay consumes the batch vad
+ * pass's persisted speech probabilities when present and re-runs the VAD
+ * otherwise (a legacy encounter or a live capture whose offline pass never
+ * produced a track). Without an enrolled therapist the job completes with
+ * every turn left unattributed: the attribution is a business feature, not a
+ * precondition of the transcript.
  */
 export class SpeakerAttributionStep implements Step {
     /** The artifact identity the diarization carries: changing the speaker
@@ -61,6 +65,7 @@ export class SpeakerAttributionStep implements Step {
         private readonly diarizerFactory: EncounterDiarizerFactory,
         private readonly therapistVoiceReferenceLoader: TherapistVoiceReferenceLoader,
         private readonly encounterRepository: EncounterRepository,
+        private readonly vadTrackRepository: EncounterVadTrackRepository,
         private readonly patientMatcher: PatientMatcher,
         private readonly hybridSpeakerPass: HybridSpeakerPass,
         private readonly logger: AppLogger,
@@ -116,7 +121,12 @@ export class SpeakerAttributionStep implements Step {
         }
 
         const encryptedPath = this.getEncryptedPathOf(encounter);
-        const diarizer = await this.diarizerFactory.create(models);
+        const probabilityTrack = await this.vadTrackRepository.findTrack(encounterId, VadStep.MODEL_VERSION);
+        this.logger.debug('[SpeakerAttributionStep] diarization replay', {
+            encounterUuid: encounterId,
+            hasPersistedVadTrack: probabilityTrack !== null,
+        });
+        const diarizer = await this.diarizerFactory.create(models, probabilityTrack);
         const diarization = await this.attributeTurns(transcription, encryptedPath, voiceReference, diarizer);
         await this.encounterRepository.applySpeakerAttribution(encounter, diarization.attributedTurns);
         if (diarization.patientBiocode === null) {
@@ -225,6 +235,7 @@ Container.register(
             Container.get(EncounterDiarizerFactory),
             Container.get(TherapistVoiceReferenceLoader),
             Container.get(EncounterRepository),
+            Container.get(EncounterVadTrackRepository),
             Container.get(PatientMatcher),
             Container.get(HybridSpeakerPass),
             Container.get(AppLogger),

@@ -5,6 +5,7 @@ import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { RecordingCutter } from '../Cut/RecordingCutter';
 import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
+import type { VadProbabilityTrack } from '../Cut/Value/VadProbabilityTrack';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import { EncounterDiarizer } from './EncounterDiarizer';
 import { VoiceRecognizer } from './VoiceRecognizer';
@@ -25,9 +26,17 @@ export class EncounterDiarizerFactory {
         private readonly logger: AppLogger,
     ) {}
 
-    public async create(models: ReservedModels): Promise<EncounterDiarizer> {
+    public async create(
+        models: ReservedModels,
+        probabilityTrack: VadProbabilityTrack | null,
+    ): Promise<EncounterDiarizer> {
         const vad = models.get<Vad>(Vad.CAPABILITY);
-        const inputSource = new RecordingCutter(vad, this.sampleConverter, AudioCutterPolicy.createForDiarization());
+        const inputSource = new RecordingCutter(
+            vad,
+            this.sampleConverter,
+            AudioCutterPolicy.createForDiarization(),
+            probabilityTrack,
+        );
         const voiceRecognizer = new VoiceRecognizer(inputSource, Container.get(SpeakerVectorExtractor), this.logger);
 
         return new EncounterDiarizer(voiceRecognizer, this.logger);

@@ -3,6 +3,7 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 import type { AsrEngine, AsrEngineSpec, AsrTranscriptionOptions } from '@/InferenceModel/Asr';
@@ -37,6 +38,7 @@ export class TestPolicyVadStep extends VadStep {
         sampleConverter: PcmSampleConverter,
         spokenPhraseRepository: SpokenPhraseRepository,
         encounterRepository: EncounterRepository,
+        vadTrackRepository: EncounterVadTrackRepository,
         logger: AppLogger,
         jobSliceMs?: number,
     ) {
@@ -45,6 +47,7 @@ export class TestPolicyVadStep extends VadStep {
             new StubAsrEngineSetting().asAsrEngineSetting(),
             spokenPhraseRepository,
             encounterRepository,
+            vadTrackRepository,
             logger,
             jobSliceMs,
         );

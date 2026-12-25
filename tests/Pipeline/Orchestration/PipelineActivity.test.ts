@@ -14,6 +14,7 @@ import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { StepKey } from '@/Entity/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
+import { EncounterVadTrack } from '@/Entity/EncounterVadTrack';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
@@ -47,6 +48,7 @@ import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import { SecureRecorder } from 'secure-recorder';
@@ -143,9 +145,10 @@ describe('PipelineActivity', () => {
     let therapistRepository: TherapistRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
     let asrSegmentRepository: AsrSegmentRepository;
+    let vadTrackRepository: EncounterVadTrackRepository;
 
     const buildRealSteps = (): Step[] => [
-        new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, makeLogger()),
+        new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, vadTrackRepository, makeLogger()),
         new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
         new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
     ];
@@ -190,6 +193,7 @@ describe('PipelineActivity', () => {
         therapistRepository = em.getRepository(Therapist) as unknown as TherapistRepository;
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
+        vadTrackRepository = em.getRepository(EncounterVadTrack) as unknown as EncounterVadTrackRepository;
         engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
         await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
         await em.flush();

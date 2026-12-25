@@ -27,6 +27,7 @@ import { EncounterDiarizer } from '../../../src/Pipeline/Diarize/EncounterDiariz
 import { VoiceRecognizer } from '../../../src/Pipeline/Diarize/VoiceRecognizer';
 import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
 import { VoiceLabel } from '../../../src/Pipeline/Diarize/Value/VoiceLabel';
+import { VadProbabilityTrack } from '../../../src/Pipeline/Cut/Value/VadProbabilityTrack';
 
 const POLICY = DiarizationCalibration.calibrated();
 
@@ -350,6 +351,55 @@ describe('EncounterDiarizer', () => {
         };
         expect(payload.decision).toBe('rejected-floor');
         expect(payload.bestSim).toBeLessThanOrEqual(payload.floor);
+    });
+
+    it('replays the same diarization from a persisted probability track without running the VAD', async () => {
+        const specs = [
+            ...silence(20),
+            ...voiced(55, PATIENT_AMPLITUDE),
+            ...silence(20),
+            ...voiced(55, THERAPIST_AMPLITUDE),
+            ...silence(5),
+        ];
+        const jobs = [new TimedText(1000, 2000, 'premiere voix'), new TimedText(3500, 4800, 'seconde voix')];
+        const reference = makeDiarizer(specs);
+        const referenceDiarization = await reference.diarizer.attributeSpeakers(
+            jobs,
+            '/fixtures/session.dat',
+            makeVoiceReference(),
+        );
+        const track = new VadProbabilityTrack(Float32Array.from(specs.map((spec) => spec.probability)));
+        const vad = makeVad(specs);
+        const reader = new FakeReader([makeChunk(specs)]);
+        jest.spyOn(SecureRecorder, 'openDecryptedStream').mockResolvedValue(reader as unknown as DecryptedStreamReader);
+        const inputSource = new RecordingCutter(
+            vad as never,
+            new PcmSampleConverter(),
+            AudioCutterPolicy.createForDiarization(),
+            track,
+        );
+        const embedder = makeEmbedder();
+        const diarizer = new EncounterDiarizer(new VoiceRecognizer(inputSource, embedder as never, mockLogger), mockLogger);
+
+        const diarization = await diarizer.attributeSpeakers(jobs, '/fixtures/session.dat', makeVoiceReference());
+
+        expect(vad.run).not.toHaveBeenCalled();
+        expect(vad.reset).not.toHaveBeenCalled();
+        expect(embedder.extract).toHaveBeenCalledTimes(reference.embedder.extract.mock.calls.length);
+        expect(
+            diarization.attributedTurns.map((turn) => [
+                turn.timedText.text,
+                turn.speakerLabel,
+                turn.speakerConfidence,
+            ]),
+        ).toEqual(
+            referenceDiarization.attributedTurns.map((turn) => [
+                turn.timedText.text,
+                turn.speakerLabel,
+                turn.speakerConfidence,
+            ]),
+        );
+        expect(diarization.voiceprints).toEqual(referenceDiarization.voiceprints);
     });
 
     it('logs the winning reference per centroid on a bimodal reference (the mixed case never names)', async () => {

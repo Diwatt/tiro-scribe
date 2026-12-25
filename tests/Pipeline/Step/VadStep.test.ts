@@ -12,6 +12,8 @@ import { StepKey } from '@/Entity/StepKey';
 import { Therapist } from '@/Entity/Therapist';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
+import { EncounterVadTrack } from '@/Entity/EncounterVadTrack';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import { createTestOrm } from '../../helpers/mikroOrm';
@@ -92,6 +94,7 @@ describe('VadStep', () => {
     let step: VadStep;
     let spokenPhraseRepository: SpokenPhraseRepository;
     let encounterRepository: EncounterRepository;
+    let vadTrackRepository: EncounterVadTrackRepository;
 
     const persistedRunsOf = async (enc: Encounter): Promise<Array<[number, number]>> => {
         const runs = await spokenPhraseRepository.findByEncounter(enc.getUuid());
@@ -112,7 +115,14 @@ describe('VadStep', () => {
     };
 
     const makeStep = (jobSliceMs: number): VadStep =>
-        new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, makeLogger(), jobSliceMs);
+        new TestPolicyVadStep(
+            new PcmSampleConverter(),
+            spokenPhraseRepository,
+            encounterRepository,
+            vadTrackRepository,
+            makeLogger(),
+            jobSliceMs,
+        );
 
     const makeEngineStep = (engineSetting: StubAsrEngineSetting): VadStep =>
         new VadStep(
@@ -120,6 +130,7 @@ describe('VadStep', () => {
             engineSetting.asAsrEngineSetting(),
             spokenPhraseRepository,
             encounterRepository,
+            vadTrackRepository,
             makeLogger(),
             CONTINUOUS_DURATION_MS,
         );
@@ -163,6 +174,7 @@ describe('VadStep', () => {
 
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
+        vadTrackRepository = em.getRepository(EncounterVadTrack) as unknown as EncounterVadTrackRepository;
         vad = new StepTestVad(SPEC_PROBABILITIES);
         step = makeStep(JOB_SLICE_MS);
         openedPulls.length = 0;
@@ -196,6 +208,35 @@ describe('VadStep', () => {
         // the pull stayed open across the jobs: ONE open, and the stream was decrypted exactly once
         expect(openedPulls).toHaveLength(1);
         expect(openedPulls[0].reader.servedBytes).toBe(STREAM_BYTES);
+    });
+
+    it('persists the vad probability track only once the recording is exhausted', async () => {
+        const firstCursor = await runSlot(step, vad, encounter, 0);
+        expect(firstCursor).toBeLessThan(STREAM_DURATION_MS);
+        expect(await vadTrackRepository.findByEncounter(encounter.getUuid())).toBeNull();
+
+        let cursor = firstCursor;
+        while (cursor < STREAM_DURATION_MS) {
+            cursor = await runSlot(step, vad, encounter, cursor);
+        }
+
+        const stored = await vadTrackRepository.findByEncounter(encounter.getUuid());
+        expect(stored?.getModelVersion()).toBe(VadStep.MODEL_VERSION);
+        expect(stored?.getNbFrames()).toBe(SPEC_PROBABILITIES.length);
+        const track = await vadTrackRepository.findTrack(encounter.getUuid(), VadStep.MODEL_VERSION);
+        expect(Array.from(track?.probabilities ?? [])).toEqual(Array.from(Float32Array.from(SPEC_PROBABILITIES)));
+    });
+
+    it('clears the persisted vad probability track on an invalidation replay', async () => {
+        let cursor = 0;
+        while (cursor < STREAM_DURATION_MS) {
+            cursor = await runSlot(step, vad, encounter, cursor);
+        }
+        expect(await vadTrackRepository.findByEncounter(encounter.getUuid())).not.toBeNull();
+
+        await step.clearOutput(encounter.getUuid());
+
+        expect(await vadTrackRepository.findByEncounter(encounter.getUuid())).toBeNull();
     });
 
     it('ends with the card of an uninterrupted run', async () => {
@@ -341,7 +382,14 @@ describe('VadStep', () => {
             return Promise.resolve(reader.asReader());
         });
         const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
-        const truncatedStep = new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, logger, JOB_SLICE_MS);
+        const truncatedStep = new TestPolicyVadStep(
+            new PcmSampleConverter(),
+            spokenPhraseRepository,
+            encounterRepository,
+            vadTrackRepository,
+            logger,
+            JOB_SLICE_MS,
+        );
 
         const cursor = await runSlot(truncatedStep, new StepTestVad(silentScript), encounter, 0);
 
@@ -354,7 +402,14 @@ describe('VadStep', () => {
 
     it('does not log a truncation when the stream covers its declared duration', async () => {
         const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
-        const healthyStep = new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, logger, STREAM_DURATION_MS);
+        const healthyStep = new TestPolicyVadStep(
+            new PcmSampleConverter(),
+            spokenPhraseRepository,
+            encounterRepository,
+            vadTrackRepository,
+            logger,
+            STREAM_DURATION_MS,
+        );
 
         const cursor = await runSlot(healthyStep, new StepTestVad(SPEC_PROBABILITIES), encounter, 0);
 
