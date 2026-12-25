@@ -11,6 +11,7 @@ describe('TiroDsp', () => {
         measureHighFrequencyEnergyRatioDb: jest.fn(),
         computeMelFilterBank: jest.fn(),
         computeLogMelSpectrogram: jest.fn(),
+        splitVoiceprintsInTwoVoices: jest.fn(),
     };
 
     beforeEach(() => {
@@ -105,6 +106,18 @@ describe('TiroDsp', () => {
         expect(preemphCoeff).toBe(0.97);
         expect(payload.byteLength).toBe(2 * Float32Array.BYTES_PER_ELEMENT);
         expect(Array.from(new Float32Array(payload))).toEqual([0.5, 0.25]);
+    });
+
+    it('forwards row-major double voiceprint vectors and returns the native cluster sides', () => {
+        mockNative.splitVoiceprintsInTwoVoices.mockReturnValue(new Uint8Array([0, 1, 0]));
+        const vectors = new Float64Array([1, 2, 3, 4, 5, 6]);
+
+        const sides = new TiroDsp().splitVoiceprintsInTwoVoices(vectors, 3);
+
+        expect(Array.from(sides)).toEqual([0, 1, 0]);
+        const [forwarded, dimension] = mockNative.splitVoiceprintsInTwoVoices.mock.calls[0];
+        expect(forwarded).toBe(vectors);
+        expect(dimension).toBe(3);
     });
 
     it('throws a domain exception when the native module is not registered', async () => {

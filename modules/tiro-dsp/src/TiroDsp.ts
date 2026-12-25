@@ -59,6 +59,7 @@ interface TiroDspModule {
     ): NativeChosenToken;
     prepareAsrInput(samples: Float32Array, targetSampleCount: number): Uint8Array;
     buildAsrTurns(tokenPieces: readonly string[], frameIndexes: readonly number[]): NativeAsrTurnResult;
+    splitVoiceprintsInTwoVoices(vectors: Float64Array, dimension: number): Uint8Array;
 }
 
 /**
@@ -90,6 +91,12 @@ export class TiroDsp {
             result.words.map((word) => AsrTimedText.fromNative(word)),
             result.turns.map((turn) => AsrTimedText.fromNative(turn)),
         );
+    }
+
+    /** Diarization primitive: splits row-major voiceprint vectors into two
+     * voices and returns 0 or 1 per vector; synchronous, doubles stay exact. */
+    public splitVoiceprintsInTwoVoices(vectors: Float64Array, dimension: number): Uint8Array {
+        return this.resolveModule().splitVoiceprintsInTwoVoices(vectors, dimension);
     }
 
     public async computeLogMelSpectrogram(
