@@ -1,5 +1,5 @@
 /**
- * VadConfig – Validated Silero VAD v5 inference parameters parsed from the
+ * VadConfig – Validated Silero VAD v6.3 inference parameters parsed from the
  * config.yaml shipped with the model bundle.
  */
 
@@ -20,7 +20,7 @@ export class VadConfig {
             }),
         })
         .refine((data) => data.vad_args.window_samples % 64 === 0, {
-            message: 'window_samples must be a multiple of 64 (Silero v5 constraint)',
+            message: 'window_samples must be a multiple of 64 (Silero 16 kHz window constraint)',
         });
 
     public constructor(
