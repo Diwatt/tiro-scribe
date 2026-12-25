@@ -26,7 +26,7 @@ const makeLogger = (): AppLogger =>
 
 const makeConfig = (): ModelConfig => ({
     capability: CAPABILITY,
-    id: 'asr-whisper-fr',
+    id: 'asr-whisper-large-v3-turbo-int8',
     version: '1.0.0',
     minAppVersion: '1.0.0',
     requirements: {},
@@ -86,6 +86,7 @@ describe('offline catalogue round-trip', () => {
         const localization = { getLocale: jest.fn((): string => 'fr') } as unknown as Localization;
         const asrEngineSetting = { getKind: jest.fn((): AsrEngineKind => AsrEngineKind.Whisper) };
         const resolver = new ModelConfigResolver(
+            logger,
             storage as unknown as ModelArtifactStorage,
             cache,
             configProvider as unknown as ConfigProvider,
