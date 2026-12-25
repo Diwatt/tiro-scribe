@@ -1,9 +1,10 @@
+import { WhisperTranscriber } from '../Whisper/WhisperTranscriber';
 import { AsrEngineKind } from './AsrEngineKind';
 
 /**
  * AsrEngineProfile - the static capabilities of one ASR engine family: its
- * catalogue variant, audio envelope, packing cap, reserved RAM and step
- * model-version keys.
+ * catalogue variant, audio envelope, packing cap, phrase cap, reserved RAM
+ * and step model-version keys.
  */
 export class AsrEngineProfile {
     public static readonly CAPABILITY = 'asr';
@@ -15,6 +16,7 @@ export class AsrEngineProfile {
         1_300_000_000,
         'parakeet-ultra-int8@8da8w',
         'segment-plan@v4-parakeet-ultra',
+        27_500,
     );
     public static readonly WHISPER = new AsrEngineProfile(
         AsrEngineKind.Whisper,
@@ -24,6 +26,7 @@ export class AsrEngineProfile {
         1_600_000_000,
         'whisper-large-v3-turbo-int8@8da8w-v2',
         'segment-plan@v4',
+        WhisperTranscriber.SEGMENT_MS,
     );
 
     public readonly maxWindowMs: number;
@@ -36,6 +39,9 @@ export class AsrEngineProfile {
         public readonly estimatedRamBytes: number,
         public readonly modelVersion: string,
         public readonly segmentPlanVersion: string,
+        /** Longest speech run the cutter may emit: the encoder window for Whisper,
+            the packing window (500 ms under the 28 s mel envelope) for Parakeet. */
+        public readonly maxRunMs: number,
     ) {
         this.maxWindowMs = maxAudioMs - tailMarginMs;
     }

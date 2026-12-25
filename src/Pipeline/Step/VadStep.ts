@@ -5,7 +5,7 @@ import type { Encounter } from '@/Entity/Encounter';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { StepKey } from '@/Entity/StepKey';
 import { PipelineException } from '@/Exception';
-import { WhisperTranscriber } from '@/InferenceModel/Asr';
+import { AsrEngineProfile, AsrEngineSetting } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -54,10 +54,11 @@ export class VadStep implements Step {
 
     private recordingCut: ResumableRecordingCutter | null = null;
     private recordingCutEncounterId: string | null = null;
+    private recordingCutMaxRunMs: number | null = null;
 
     public constructor(
         private readonly sampleConverter: PcmSampleConverter,
-        private readonly cutterPolicy: AudioCutterPolicy,
+        private readonly asrEngineSetting: AsrEngineSetting,
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
@@ -158,6 +159,7 @@ export class VadStep implements Step {
         const recordingCut = this.recordingCut;
         this.recordingCut = null;
         this.recordingCutEncounterId = null;
+        this.recordingCutMaxRunMs = null;
         await recordingCut.close();
     }
 
@@ -171,21 +173,30 @@ export class VadStep implements Step {
         await this.encounterRepository.updateLiveVadCoveredMsById(encounterId, 0);
     }
 
-    /** The cut belongs to one encounter: another encounter's job or a cut
-     * closed by an internal error drops the held one. */
+    /** The cutter policy follows the active ASR profile at pass time: a
+     * DevConsole engine switch reopens the cut with the new phrase cap. */
+    protected createCutterPolicy(): AudioCutterPolicy {
+        return AudioCutterPolicy.createForAsr(AsrEngineProfile.getOf(this.asrEngineSetting.getKind()).maxRunMs);
+    }
+
+    /** The cut belongs to one encounter: another encounter's job, an engine
+     * switch or a cut closed by an internal error drops the held one. */
     private async getOpenCut(encounter: Encounter, vad: Vad): Promise<ResumableRecordingCutter> {
+        const cutterPolicy = this.createCutterPolicy();
         const isAnotherEncounter = this.recordingCut != null && this.recordingCutEncounterId !== encounter.getUuid();
-        if (isAnotherEncounter || (this.recordingCut?.isClosed() ?? false)) {
+        const isPolicyChanged = this.recordingCut != null && this.recordingCutMaxRunMs !== cutterPolicy.maxRunMs;
+        if (isAnotherEncounter || isPolicyChanged || (this.recordingCut?.isClosed() ?? false)) {
             await this.releaseResources();
         }
         if (this.recordingCut == null) {
             this.recordingCut = await ResumableRecordingCutter.open(
                 vad,
                 this.sampleConverter,
-                this.cutterPolicy,
+                cutterPolicy,
                 this.getEncryptedPathOf(encounter),
             );
             this.recordingCutEncounterId = encounter.getUuid();
+            this.recordingCutMaxRunMs = cutterPolicy.maxRunMs;
         }
 
         return this.recordingCut;
@@ -215,7 +226,7 @@ Container.register(
     () =>
         new VadStep(
             Container.get(PcmSampleConverter),
-            AudioCutterPolicy.createForAsr(WhisperTranscriber.SEGMENT_MS),
+            Container.get(AsrEngineSetting),
             Container.get(SpokenPhraseRepository),
             Container.get(EncounterRepository),
             Container.get(AppLogger),

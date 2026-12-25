@@ -4,7 +4,7 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
-import { WhisperTranscriber } from '@/InferenceModel/Asr';
+import { AsrEngineProfile, AsrEngineSetting } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -47,7 +47,7 @@ export class LivePhraseCutter {
     public constructor(
         private readonly modelCache: ModelCache,
         private readonly sampleConverter: PcmSampleConverter,
-        private readonly cutterPolicy: AudioCutterPolicy,
+        private readonly asrEngineSetting: AsrEngineSetting,
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
@@ -68,7 +68,7 @@ export class LivePhraseCutter {
             await this.modelCache.load(LivePhraseCutter.VAD_REQUIREMENTS, null);
             this.reservedModels = this.modelCache.reserve(LivePhraseCutter.RESERVATION_OWNER, [Vad.CAPABILITY]);
             const vad = this.reservedModels.get<Vad>(Vad.CAPABILITY);
-            this.cutter = LiveRecordingCutter.open(vad, this.sampleConverter, this.cutterPolicy);
+            this.cutter = LiveRecordingCutter.open(vad, this.sampleConverter, this.createCutterPolicy());
         } catch (error: unknown) {
             this.logger.debug('[LivePhraseCutter] live vad unavailable, the offline pass covers the recording', {
                 message: error instanceof Error ? error.message : String(error),
@@ -185,6 +185,10 @@ export class LivePhraseCutter {
         ]);
     }
 
+    private createCutterPolicy(): AudioCutterPolicy {
+        return AudioCutterPolicy.createForAsr(AsrEngineProfile.getOf(this.asrEngineSetting.getKind()).maxRunMs);
+    }
+
     private async releaseResources(): Promise<void> {
         this.isLive = false;
         this.modelCache.releaseReservations(LivePhraseCutter.RESERVATION_OWNER);
@@ -200,7 +204,7 @@ Container.register(
         new LivePhraseCutter(
             Container.get(ModelCache),
             Container.get(PcmSampleConverter),
-            AudioCutterPolicy.createForAsr(WhisperTranscriber.SEGMENT_MS),
+            Container.get(AsrEngineSetting),
             Container.get(SpokenPhraseRepository),
             Container.get(EncounterRepository),
             Container.get(AppLogger),

@@ -37,7 +37,6 @@ import {
     StrainSlowdown,
     Reserver,
     Scheduler,
-    VadStep,
     SegmentingStep,
     Settings,
     AudioDestroyer,
@@ -57,7 +56,7 @@ import type { Clock } from '@/Pipeline/Clock';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 import { ManualClock, FakeDeviceStateReader, nominalState, makeSilentAdaptiveDutyCycleCalibrationRepository, makeStepJobThrottlerParts, type ThrottleParts } from '../Throttle/ThrottleTestHarness';
-import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
+import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TestPolicyVadStep, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 
 jest.mock('secure-recorder', () => ({
     SecureRecorder: {
@@ -146,7 +145,7 @@ describe('PipelineActivity', () => {
     let asrSegmentRepository: AsrSegmentRepository;
 
     const buildRealSteps = (): Step[] => [
-        new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
+        new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, makeLogger()),
         new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
         new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
     ];
