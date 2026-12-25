@@ -5,8 +5,8 @@ The clinical summary of one encounter, built from the attributed transcript by
 
 | Class | Role |
 |---|---|
-| `EncounterSummaryPlanner` | splits the transcript into blocks: prompt budget first (~2 400 tokens, measured), ten minutes as a hard cap |
-| `EncounterSummaryPrompt` | the versioned wording of the two calls: free text, no structure for the model to respect (no JSON, no citation) |
+| `EncounterSummaryPlanner` | splits the transcript into blocks: prompt budget first (~3 400 tokens, measured), fifteen minutes as a hard cap |
+| `EncounterSummaryPrompt` | the versioned wording of the calls: a prose single-pass prompt, a short factual bullet map prompt for multi-block encounters, and a prose merge prompt (no JSON, no citation) |
 | `EncounterSummaryStep` | the pipeline step: one map job per block, one merge job past the last block (a one-block encounter completes on its map job), cursor = block index |
 
 The reply is free text and is trusted as it is: no parsing, no citation
