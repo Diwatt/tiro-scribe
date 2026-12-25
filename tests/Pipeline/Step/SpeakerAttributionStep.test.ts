@@ -13,6 +13,7 @@ import { StepKey } from '@/Entity/StepKey';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import type { TherapistVoiceReferenceLoader } from '@/Service/TherapistVoiceReferenceLoader';
 import { Vad } from '@/InferenceModel/Vad';
 import { Biocode, SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
@@ -23,6 +24,7 @@ import { HybridSpeakerPass } from '@/Pipeline/Diarize/HybridSpeakerPass';
 import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
 import { DiarizationResult } from '@/Pipeline/Diarize/Value/DiarizationResult';
 import { TextAttribution } from '@/Pipeline/Diarize/Value/TextAttribution';
+import { VadProbabilityTrack } from '@/Pipeline/Cut/Value/VadProbabilityTrack';
 import { SpeakerAttributionStep } from '@/Pipeline/Step/SpeakerAttributionStep';
 import type { PatientMatcher } from '@/Service/PatientMatcher';
 import { VadStep } from '@/Pipeline/Step/VadStep';
@@ -80,6 +82,11 @@ class FakeDiarizerFactory {
 
 const makeVoiceReference = (): TherapistVoiceReference => ({ therapistUuid: 'therapist-1' }) as TherapistVoiceReference;
 
+const makeVadTrackRepository = (track: VadProbabilityTrack | null = null): EncounterVadTrackRepository =>
+    ({
+        findTrack: jest.fn(async (): Promise<VadProbabilityTrack | null> => track),
+    }) as unknown as EncounterVadTrackRepository;
+
 const makeModels = (): ReservedModels =>
     ReservedModels.create(
         new Map([
@@ -96,11 +103,13 @@ describe('SpeakerAttributionStep', () => {
         enrollment: TherapistVoiceReferenceLoader,
         factory: EncounterDiarizerFactory,
         patientMatcher: PatientMatcher = makePatientMatcher(),
+        vadTrackRepository: EncounterVadTrackRepository = makeVadTrackRepository(),
     ): SpeakerAttributionStep =>
         new SpeakerAttributionStep(
             factory,
             enrollment,
             repository,
+            vadTrackRepository,
             patientMatcher,
             new HybridSpeakerPass(makeLogger()),
             makeLogger(),
@@ -151,7 +160,7 @@ describe('SpeakerAttributionStep', () => {
         );
 
         expect(newCursor).toBe(1);
-        expect(factory.create).toHaveBeenCalledWith(makeModels());
+        expect(factory.create).toHaveBeenCalledWith(makeModels(), null);
         const [persistedEncounter, persistedTurns] = (repository.applySpeakerAttribution as jest.Mock).mock
             .calls[0] as unknown as [Encounter, SpeechTurn[]];
         expect(persistedEncounter.getUuid()).toBe('encounter-1');
@@ -164,6 +173,46 @@ describe('SpeakerAttributionStep', () => {
             [1200, 2500],
         ]);
         expect(persistedTurns.map((turn) => turn.segmentIndex)).toEqual([0, 1]);
+    });
+
+    it('hands the persisted vad probability track to the diarizer factory', async () => {
+        const transcription = makeTranscription();
+        const repository = makeRepository(transcription);
+        const factory = new FakeDiarizerFactory(new FakeDiarizer(['therapist']));
+        const track = new VadProbabilityTrack(Float32Array.from([0.1, 0.9, 0.2]));
+        const vadTrackRepository = makeVadTrackRepository(track);
+        const step = makeStep(
+            repository,
+            makeEnrollment(makeVoiceReference()),
+            factory as unknown as EncounterDiarizerFactory,
+            makePatientMatcher(),
+            vadTrackRepository,
+        );
+
+        await step.runJob('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
+
+        expect(vadTrackRepository.findTrack).toHaveBeenCalledWith('encounter-1', VadStep.MODEL_VERSION);
+        expect(factory.create).toHaveBeenCalledWith(makeModels(), track);
+    });
+
+    it('falls back to the live vad pass when no persisted vad track exists', async () => {
+        const transcription = makeTranscription();
+        const repository = makeRepository(transcription);
+        const factory = new FakeDiarizerFactory(new FakeDiarizer(['therapist']));
+        const vadTrackRepository = makeVadTrackRepository(null);
+        const step = makeStep(
+            repository,
+            makeEnrollment(makeVoiceReference()),
+            factory as unknown as EncounterDiarizerFactory,
+            makePatientMatcher(),
+            vadTrackRepository,
+        );
+
+        const newCursor = await step.runJob('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
+
+        expect(newCursor).toBe(1);
+        expect(factory.create).toHaveBeenCalledWith(makeModels(), null);
+        expect(repository.applySpeakerAttribution).toHaveBeenCalled();
     });
 
     it('replays idempotently: a second run re-attributes the stored turns without duplicating them', async () => {

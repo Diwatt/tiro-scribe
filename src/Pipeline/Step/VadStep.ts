@@ -9,12 +9,14 @@ import { AsrEngineProfile, AsrEngineSetting } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { EventLoop } from '@/Util/EventLoop';
 import { ResumableRecordingCutter } from '../Cut/ResumableRecordingCutter';
 import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
 import { AudioCutterTuning } from '../Cut/Value/AudioCutterTuning';
 import type { CutPhrase } from '../Cut/Value/CutPhrase';
+import { VadProbabilityTrack } from '../Cut/Value/VadProbabilityTrack';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepRequirements } from '../Throttle/Value/StepRequirements';
@@ -31,7 +33,9 @@ import type { Step } from './Step';
  * own recording. The pass replays from the beginning once per interruption - a
  * fresh cut is deterministic from a fresh VAD state, already persisted runs
  * (endMs <= cursor) are skipped, and the final card is identical to an
- * uninterrupted run, to the millisecond.
+ * uninterrupted run, to the millisecond. The job that exhausts the recording
+ * also persists the per-frame speech probabilities it produced, so the
+ * diarization replay can reuse them instead of running Silero again.
  */
 export class VadStep implements Step {
     public static readonly MODEL_VERSION = 'silero-vad@5';
@@ -62,6 +66,7 @@ export class VadStep implements Step {
         private readonly asrEngineSetting: AsrEngineSetting,
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly encounterRepository: EncounterRepository,
+        private readonly vadTrackRepository: EncounterVadTrackRepository,
         private readonly logger: AppLogger,
         private readonly jobSliceMs: number = VadStep.JOB_SLICE_MS,
     ) {}
@@ -136,6 +141,14 @@ export class VadStep implements Step {
             );
         }
 
+        if (recordingCut.isExhausted()) {
+            await this.vadTrackRepository.save(
+                encounterId,
+                this.modelVersion,
+                new VadProbabilityTrack(recordingCut.getSpeechProbabilities()),
+            );
+        }
+
         const newCursor = recordingCut.isExhausted()
             ? encounter.getTotalDuration()
             : Math.max(cursor, recordingCut.getCoveredMs());
@@ -171,6 +184,7 @@ export class VadStep implements Step {
     public async clearOutput(encounterId: string): Promise<void> {
         await this.releaseResources();
         await this.spokenPhraseRepository.deleteByEncounter(encounterId);
+        await this.vadTrackRepository.deleteByEncounter(encounterId);
         await this.encounterRepository.updateLiveVadCoveredMsById(encounterId, 0);
     }
 
@@ -235,6 +249,7 @@ Container.register(
             Container.get(AsrEngineSetting),
             Container.get(SpokenPhraseRepository),
             Container.get(EncounterRepository),
+            Container.get(EncounterVadTrackRepository),
             Container.get(AppLogger),
         ),
 );

@@ -10,6 +10,7 @@ import { ENTITY_CLASSES } from '@/Entity';
 import { AsrSegment } from '@/Entity/AsrSegment';
 import { Encounter } from '@/Entity/Encounter';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
+import { EncounterVadTrack } from '@/Entity/EncounterVadTrack';
 import { StepKey } from '@/Entity/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
@@ -66,6 +67,7 @@ import { Reserver } from '@/Pipeline/Throttle/Resource/Reserver';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { createTestOrm } from '../../helpers/mikroOrm';
@@ -242,6 +244,7 @@ describe('PipelineLifecycle', () => {
     let therapistRepository: TherapistRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
     let asrSegmentRepository: AsrSegmentRepository;
+    let vadTrackRepository: EncounterVadTrackRepository;
     let modelLoader: TestModelLoader;
 
     const itemOf = async (encounter: Encounter, step: StepKey): Promise<QueueItem> => {
@@ -258,7 +261,7 @@ describe('PipelineLifecycle', () => {
         deviceStateReader: SystemDeviceStateReader = new FakeDeviceStateReader(warmState()),
     ): void => {
         const steps = [
-            new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, makeLogger()),
+            new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, vadTrackRepository, makeLogger()),
             new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
             new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
         ];
@@ -339,6 +342,7 @@ describe('PipelineLifecycle', () => {
         therapistRepository = em.getRepository(Therapist) as unknown as TherapistRepository;
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
+        vadTrackRepository = em.getRepository(EncounterVadTrack) as unknown as EncounterVadTrackRepository;
 
         // Every open gets a fresh reader: each step opens the recording on
         // its own, as in production.
