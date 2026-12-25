@@ -30,11 +30,25 @@ describe(EncounterSummaryPlanner, () => {
         expect(blocks[1].index).toBe(1);
     });
 
-    it('splits on the ten-minute cap even under the budget', () => {
-        const blocks = planner.plan([turnOf(0, 0, 1_000), turnOf(1, 700_000, 700_500)]);
+    it('recalibrates the block budget on the measured French ratio', () => {
+        expect(EncounterSummaryPlanner.PROMPT_TOKEN_BUDGET).toBe(3_400);
+        expect(EncounterSummaryPlanner.PROMPT_OVERHEAD_TOKENS).toBe(200);
+        expect(EncounterSummaryPlanner.CHARS_PER_TOKEN).toBe(3.1);
+        expect(EncounterSummaryPlanner.CHAR_BUDGET).toBe(9_920);
+        expect(EncounterSummaryPlanner.BLOCK_MAX_DURATION_MS).toBe(900_000);
+    });
+
+    it('splits on the fifteen-minute cap even under the budget', () => {
+        const blocks = planner.plan([turnOf(0, 0, 1_000), turnOf(1, 1_000_000, 1_000_500)]);
 
         expect(blocks).toHaveLength(2);
-        expect(blocks[1].getStartTime()).toBe(700_000);
+        expect(blocks[1].getStartTime()).toBe(1_000_000);
+    });
+
+    it('keeps an eleven-minute calm stretch inside one block', () => {
+        const blocks = planner.plan([turnOf(0, 0, 1_000), turnOf(1, 700_000, 700_500)]);
+
+        expect(blocks).toHaveLength(1);
     });
 
     it('never splits a turn across two blocks', () => {
