@@ -228,4 +228,27 @@ describe('SegmentingStep', () => {
 
         expect(await segmentBounds()).toEqual([[0, 0, 29_984]]);
     });
+
+    it('keeps a 27 488 ms run whole under the Parakeet phrase cap', async () => {
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        await addRun(0, 27_488);
+
+        await runSlot(0);
+
+        expect(await segmentBounds()).toEqual([[0, 0, 27_488]]);
+    });
+
+    it('splits a 27 520 ms run under the Parakeet packing window', async () => {
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        await addRun(0, 27_520);
+
+        await runSlot(0);
+
+        const bounds = await segmentBounds();
+        expect(bounds).toEqual([
+            [0, 0, 13_760],
+            [1, 13_760, 27_520],
+        ]);
+        expect(bounds.every(([, startMs, endMs]) => endMs - startMs <= 28_000)).toBe(true);
+    });
 });

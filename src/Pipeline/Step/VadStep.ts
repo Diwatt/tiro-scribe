@@ -13,6 +13,7 @@ import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { EventLoop } from '@/Util/EventLoop';
 import { ResumableRecordingCutter } from '../Cut/ResumableRecordingCutter';
 import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
+import { AudioCutterTuning } from '../Cut/Value/AudioCutterTuning';
 import type { CutPhrase } from '../Cut/Value/CutPhrase';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
@@ -176,7 +177,12 @@ export class VadStep implements Step {
     /** The cutter policy follows the active ASR profile at pass time: a
      * DevConsole engine switch reopens the cut with the new phrase cap. */
     protected createCutterPolicy(): AudioCutterPolicy {
-        return AudioCutterPolicy.createForAsr(AsrEngineProfile.getOf(this.asrEngineSetting.getKind()).maxRunMs);
+        const profile = AsrEngineProfile.getOf(this.asrEngineSetting.getKind());
+
+        return AudioCutterPolicy.createForAsr(
+            profile.maxRunMs,
+            new AudioCutterTuning(profile.energySearchMs, profile.microPauseMinFrames, profile.tailPaddingMs),
+        );
     }
 
     /** The cut belongs to one encounter: another encounter's job, an engine

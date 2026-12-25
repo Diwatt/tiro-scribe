@@ -12,6 +12,7 @@ import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { EventLoop } from '@/Util/EventLoop';
 import { LiveRecordingCutter } from '../Cut/LiveRecordingCutter';
 import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
+import { AudioCutterTuning } from '../Cut/Value/AudioCutterTuning';
 import type { CutPhrase } from '../Cut/Value/CutPhrase';
 import { ModelCache } from '../ModelLoading/ModelCache';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
@@ -186,7 +187,12 @@ export class LivePhraseCutter {
     }
 
     private createCutterPolicy(): AudioCutterPolicy {
-        return AudioCutterPolicy.createForAsr(AsrEngineProfile.getOf(this.asrEngineSetting.getKind()).maxRunMs);
+        const profile = AsrEngineProfile.getOf(this.asrEngineSetting.getKind());
+
+        return AudioCutterPolicy.createForAsr(
+            profile.maxRunMs,
+            new AudioCutterTuning(profile.energySearchMs, profile.microPauseMinFrames, profile.tailPaddingMs),
+        );
     }
 
     private async releaseResources(): Promise<void> {
