@@ -38,7 +38,7 @@ import type { Step } from './Step';
  * diarization replay can reuse them instead of running Silero again.
  */
 export class VadStep implements Step {
-    public static readonly MODEL_VERSION = 'silero-vad@5';
+    public static readonly MODEL_VERSION = 'silero-vad@6.3';
     /** [TO BE CALIBRATED ON DEVICE] runtime plus model headroom. */
     public static readonly ESTIMATED_RAM_BYTES = 64_000_000;
     /** [TO BE CALIBRATED ON DEVICE] the audio one vad job covers. */

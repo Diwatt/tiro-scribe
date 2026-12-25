@@ -216,6 +216,32 @@ describe('SpeakerAttributionStep', () => {
         expect(repository.applySpeakerAttribution).toHaveBeenCalled();
     });
 
+    it('falls back to the live vad pass on a legacy vad track from another model version without touching it', async () => {
+        const transcription = makeTranscription();
+        const repository = makeRepository(transcription);
+        const factory = new FakeDiarizerFactory(new FakeDiarizer(['therapist']));
+        const legacyTrack = new VadProbabilityTrack(Float32Array.from([0.1, 0.9, 0.2]));
+        const findTrack = jest.fn(async (_encounterId: string, version: string) =>
+            version === 'silero-vad@5' ? legacyTrack : null,
+        );
+        const vadTrackRepository = { findTrack } as unknown as EncounterVadTrackRepository;
+        const step = makeStep(
+            repository,
+            makeEnrollment(makeVoiceReference()),
+            factory as unknown as EncounterDiarizerFactory,
+            makePatientMatcher(),
+            vadTrackRepository,
+        );
+
+        const newCursor = await step.runJob('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
+
+        expect(newCursor).toBe(1);
+        expect(findTrack).toHaveBeenCalledWith('encounter-1', VadStep.MODEL_VERSION);
+        expect(VadStep.MODEL_VERSION).toBe('silero-vad@6.3');
+        expect(factory.create).toHaveBeenCalledWith(makeModels(), null);
+        expect(repository.applySpeakerAttribution).toHaveBeenCalled();
+    });
+
     it('replays idempotently: a second run re-attributes the stored turns without duplicating them', async () => {
         const transcription = makeTranscription();
         const repository = makeRepository(transcription);

@@ -31,17 +31,17 @@
             {
                 "language": "multilingual",
                 "isDefault": true,
-                "id": "silero-vad-v5",
+                "id": "silero-vad-v6.3",
                 "version": "1.0.0",
                 "files": [
                     {
-                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/vad/encoder.pte?download=true",
-                        "hash": "85377a7849b41be8b93fd8777a17dc8a0d94dac0593120cc56c4be4de8577ddb",
-                        "sizeBytes": 1256068,
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/vad/silero-v6.3/encoder.pte?download=true",
+                        "hash": "2a338eb9ed7976b1b62d873db721633bd240a4f06069424adc02115a0a0bf9f1",
+                        "sizeBytes": 1257988,
                         "role": "encoder"
                     },
                     {
-                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/vad/config.yaml?download=true",
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/vad/silero-v6.3/config.yaml?download=true",
                         "hash": "ac70ee38485b88c6d97f9facb3640b0da2c6b26485b229ee6ac12f8af5497de8",
                         "sizeBytes": 94,
                         "role": "config"
