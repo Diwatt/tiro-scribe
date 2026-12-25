@@ -17,12 +17,14 @@ import type { DecryptedStreamReader } from 'secure-recorder';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import type { MikroORM } from '@mikro-orm/sql';
 import { PcmSampleConverter } from '@/Math';
+import { AsrEngineKind } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
-import { TEST_POLICY, StepTestReader, StepTestVad, TWO_RUN_SCRIPT, SEGMENT_MS, VOICE_PROBABILITY, SILENCE_PROBABILITY, makeStreamChunks } from './StepTestHarness';
+import { TestPolicyVadStep, StepTestReader, StepTestVad, TWO_RUN_SCRIPT, SEGMENT_MS, VOICE_PROBABILITY, SILENCE_PROBABILITY, WINDOW_SAMPLES, makeStreamChunks } from './StepTestHarness';
+import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 
 jest.mock('secure-recorder', () => ({
@@ -46,8 +48,41 @@ const JOB_SLICE_MS = 2000;
 const VOICE_SCRIPT = (frames: number): number[] => Array.from({ length: frames }, () => VOICE_PROBABILITY);
 const SILENCE_SCRIPT = (frames: number): number[] => Array.from({ length: frames }, () => SILENCE_PROBABILITY);
 const BOUNDARY_STREAM_DURATION_MS = (50 + 13 + 34 + 34 + 19) * SEGMENT_MS;
+/** Continuous speech (1 000 frames = 32 s) then its closing gap: one run that
+ * must split under the active phrase cap. The quiet frame sits at index 936 so
+ * the Whisper policy splits at the last 30 s search frame (937 frames = 29 984
+ * ms, the production pronunciation) while Parakeet stays under its 27,5 s cap. */
+const CONTINUOUS_VOICE_FRAMES = 1000;
+const CONTINUOUS_SILENCE_FRAMES = 16;
+const CONTINUOUS_NB_FRAMES = CONTINUOUS_VOICE_FRAMES + CONTINUOUS_SILENCE_FRAMES;
+const CONTINUOUS_DURATION_MS = CONTINUOUS_NB_FRAMES * SEGMENT_MS;
+const CONTINUOUS_SCRIPT = [...VOICE_SCRIPT(CONTINUOUS_VOICE_FRAMES), ...SILENCE_SCRIPT(CONTINUOUS_SILENCE_FRAMES)];
+const CONTINUOUS_QUIET_FRAME_INDEX = 936;
+const CONTINUOUS_AMPLITUDES = CONTINUOUS_SCRIPT.map((_, frameIndex) =>
+    frameIndex === CONTINUOUS_QUIET_FRAME_INDEX ? 1 : 1000,
+);
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
+
+/** One chunk per N frames, each frame filled with its amplitude: the cutter
+ * energy split reads the samples, not the VAD probability. */
+const makeAmplitudeChunks = (amplitudes: readonly number[], framesPerChunk: number): Uint8Array[] => {
+    const chunks: Uint8Array[] = [];
+    for (let chunkStart = 0; chunkStart < amplitudes.length; chunkStart += framesPerChunk) {
+        const nbFrames = Math.min(framesPerChunk, amplitudes.length - chunkStart);
+        const samples = new Int16Array(nbFrames * WINDOW_SAMPLES);
+        for (let frameOffset = 0; frameOffset < nbFrames; frameOffset += 1) {
+            samples.fill(
+                amplitudes[chunkStart + frameOffset],
+                frameOffset * WINDOW_SAMPLES,
+                (frameOffset + 1) * WINDOW_SAMPLES,
+            );
+        }
+        chunks.push(new Uint8Array(samples.buffer));
+    }
+
+    return chunks;
+};
 
 describe('VadStep', () => {
     let orm: InstanceType<typeof MikroORM>;
@@ -77,7 +112,41 @@ describe('VadStep', () => {
     };
 
     const makeStep = (jobSliceMs: number): VadStep =>
-        new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger(), jobSliceMs);
+        new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, makeLogger(), jobSliceMs);
+
+    const makeEngineStep = (engineSetting: StubAsrEngineSetting): VadStep =>
+        new VadStep(
+            new PcmSampleConverter(),
+            engineSetting.asAsrEngineSetting(),
+            spokenPhraseRepository,
+            encounterRepository,
+            makeLogger(),
+            CONTINUOUS_DURATION_MS,
+        );
+
+    const installContinuousStream = (): void => {
+        const chunks = makeAmplitudeChunks(CONTINUOUS_AMPLITUDES, 16);
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation((path: string) => {
+            const reader = new StepTestReader(chunks);
+            openedPulls.push({ path, reader });
+            mockReader.current = reader;
+
+            return Promise.resolve(reader.asReader());
+        });
+        encounter.setTotalDuration(CONTINUOUS_DURATION_MS);
+    };
+
+    const drainContinuous = async (engineStep: VadStep): Promise<void> => {
+        const testVad = new StepTestVad(CONTINUOUS_SCRIPT);
+        let cursor = 0;
+        while (cursor < CONTINUOUS_DURATION_MS) {
+            const next = await runSlot(engineStep, testVad, encounter, cursor);
+            if (next === cursor) {
+                throw new Error('the vad job stopped advancing');
+            }
+            cursor = next;
+        }
+    };
 
     beforeEach(async () => {
         orm = await createTestOrm(ENTITY_CLASSES);
@@ -272,7 +341,7 @@ describe('VadStep', () => {
             return Promise.resolve(reader.asReader());
         });
         const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
-        const truncatedStep = new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, logger, JOB_SLICE_MS);
+        const truncatedStep = new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, logger, JOB_SLICE_MS);
 
         const cursor = await runSlot(truncatedStep, new StepTestVad(silentScript), encounter, 0);
 
@@ -285,11 +354,57 @@ describe('VadStep', () => {
 
     it('does not log a truncation when the stream covers its declared duration', async () => {
         const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
-        const healthyStep = new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, logger, STREAM_DURATION_MS);
+        const healthyStep = new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, logger, STREAM_DURATION_MS);
 
         const cursor = await runSlot(healthyStep, new StepTestVad(SPEC_PROBABILITIES), encounter, 0);
 
         expect(cursor).toBe(STREAM_DURATION_MS);
         expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    it('keeps the 30 s Whisper policy: a continuous run closes a 29 984 ms phrase', async () => {
+        installContinuousStream();
+        const engineStep = makeEngineStep(new StubAsrEngineSetting(AsrEngineKind.Whisper));
+
+        await drainContinuous(engineStep);
+
+        const runs = await persistedRunsOf(encounter);
+        expect(runs[0]).toEqual([0, 29_984]);
+        expect(runs.every(([startMs, endMs]) => endMs > startMs)).toBe(true);
+        expect(runs.every(([, endMs]) => endMs <= CONTINUOUS_DURATION_MS)).toBe(true);
+        expect(runs.every(([startMs, endMs]) => endMs - startMs <= 30_000)).toBe(true);
+    });
+
+    it('caps the Parakeet policy: a continuous run never emits a phrase over 27 500 ms', async () => {
+        installContinuousStream();
+        const engineStep = makeEngineStep(new StubAsrEngineSetting(AsrEngineKind.ParakeetUltra));
+
+        await drainContinuous(engineStep);
+
+        const runs = await persistedRunsOf(encounter);
+        expect(runs.length).toBeGreaterThan(0);
+        expect(runs.every(([startMs, endMs]) => endMs > startMs)).toBe(true);
+        expect(runs.every(([, endMs]) => endMs <= CONTINUOUS_DURATION_MS)).toBe(true);
+        expect(runs.every(([startMs, endMs]) => endMs - startMs <= 27_500)).toBe(true);
+        expect(runs.every(([startMs, endMs]) => endMs - startMs <= 28_000)).toBe(true);
+    });
+
+    it('applies an engine switch at the next pass, not once for all', async () => {
+        installContinuousStream();
+        const engineSetting = new StubAsrEngineSetting(AsrEngineKind.Whisper);
+        const engineStep = makeEngineStep(engineSetting);
+
+        await drainContinuous(engineStep);
+        const whisperRuns = await persistedRunsOf(encounter);
+        expect(Math.max(...whisperRuns.map(([startMs, endMs]) => endMs - startMs))).toBe(29_984);
+
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        await engineStep.clearOutput(encounter.getUuid());
+        installContinuousStream();
+        await drainContinuous(engineStep);
+
+        const parakeetRuns = await persistedRunsOf(encounter);
+        expect(parakeetRuns.length).toBeGreaterThan(0);
+        expect(Math.max(...parakeetRuns.map(([startMs, endMs]) => endMs - startMs))).toBeLessThanOrEqual(27_500);
     });
 });

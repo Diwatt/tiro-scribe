@@ -159,26 +159,49 @@ export class SegmentingStep implements Step {
     }
 
     /** Packs consecutive runs into contiguous [first start, last end] windows:
-     * a run joins the open window only when the silence before it stays under
-     * MAX_MERGEABLE_GAP_MS and the window stays under the active engine's
-     * max packed window. */
+     * a run joins only under MAX_MERGEABLE_GAP_MS and the active max window;
+     * a persisted run longer than the phrase cap is split under that window. */
     private getPackedAsrWindowsOf(phrases: readonly SpokenPhrase[]): PackedAsrWindow[] {
-        const maxWindowMs = this.getProfile().maxWindowMs;
+        const profile = this.getProfile();
         const windows: PackedAsrWindow[] = [];
         for (const phrase of phrases) {
-            const openWindow = windows[windows.length - 1];
-            const isMergeable =
-                openWindow != null &&
-                phrase.getStartMs() - openWindow.endMs <= SegmentingStep.MAX_MERGEABLE_GAP_MS &&
-                phrase.getEndMs() - openWindow.startMs <= maxWindowMs;
-            if (isMergeable) {
-                windows[windows.length - 1] = openWindow.withEndMs(phrase.getEndMs());
-            } else {
-                windows.push(new PackedAsrWindow(phrase.getStartMs(), phrase.getEndMs()));
+            for (const candidate of this.getCandidateWindowsOf(phrase, profile)) {
+                const openWindow = windows[windows.length - 1];
+                const isMergeable =
+                    openWindow != null &&
+                    candidate.startMs - openWindow.endMs <= SegmentingStep.MAX_MERGEABLE_GAP_MS &&
+                    candidate.endMs - openWindow.startMs <= profile.maxWindowMs;
+                if (isMergeable) {
+                    windows[windows.length - 1] = openWindow.withEndMs(candidate.endMs);
+                } else {
+                    windows.push(candidate);
+                }
             }
         }
 
         return windows;
+    }
+
+    /** Equal contiguous parts under the packing cap when the run outgrew the active phrase cap. */
+    private getCandidateWindowsOf(phrase: SpokenPhrase, profile: AsrEngineProfile): readonly PackedAsrWindow[] {
+        const startMs = phrase.getStartMs();
+        const endMs = phrase.getEndMs();
+        const durationMs = endMs - startMs;
+        if (durationMs <= profile.maxRunMs) {
+            return [new PackedAsrWindow(startMs, endMs)];
+        }
+        const nbParts = Math.ceil(durationMs / profile.maxWindowMs);
+        const candidates: PackedAsrWindow[] = [];
+        for (let partIndex = 0; partIndex < nbParts; partIndex += 1) {
+            const partStartMs = startMs + Math.floor((durationMs * partIndex) / nbParts);
+            const partEndMs =
+                partIndex === nbParts - 1 ? endMs : startMs + Math.floor((durationMs * (partIndex + 1)) / nbParts);
+            if (partEndMs > partStartMs) {
+                candidates.push(new PackedAsrWindow(partStartMs, partEndMs));
+            }
+        }
+
+        return candidates;
     }
 
     private getProfile(): AsrEngineProfile {

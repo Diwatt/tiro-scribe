@@ -1,5 +1,10 @@
-import { AudioCutterPolicy } from '@/Pipeline';
+import { AudioCutterPolicy, VadStep } from '@/Pipeline';
 import { AudioFormat } from '@/Core/AudioFormat';
+import type { AppLogger } from '@/Core/AppLogger';
+import { PcmSampleConverter } from '@/Math';
+import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
+import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 import type { AsrEngine, AsrEngineSpec, AsrTranscriptionOptions } from '@/InferenceModel/Asr';
 import { AsrEngineIdentity, AsrTranscriptionReport, AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
 import type { Vad, VadConfig } from '@/InferenceModel/Vad';
@@ -25,6 +30,30 @@ export const SILENCE_PROBABILITY = 0.1;
 /** Small cutting policy so tests stay tiny: a 200 ms voice run closes on a
  * 100 ms gap, splits at 2000 ms. */
 export const TEST_POLICY = new AudioCutterPolicy(2000, 200, 50, 100, 200, 50, 0.5, 0.35, 1);
+
+/** VadStep over TEST_POLICY so the existing slicing scenarios keep their short scripts. */
+export class TestPolicyVadStep extends VadStep {
+    public constructor(
+        sampleConverter: PcmSampleConverter,
+        spokenPhraseRepository: SpokenPhraseRepository,
+        encounterRepository: EncounterRepository,
+        logger: AppLogger,
+        jobSliceMs?: number,
+    ) {
+        super(
+            sampleConverter,
+            new StubAsrEngineSetting().asAsrEngineSetting(),
+            spokenPhraseRepository,
+            encounterRepository,
+            logger,
+            jobSliceMs,
+        );
+    }
+
+    protected override createCutterPolicy(): AudioCutterPolicy {
+        return TEST_POLICY;
+    }
+}
 
 export class StepTestVad {
     public reset = jest.fn((): void => {
