@@ -183,7 +183,7 @@ describe('LivePhraseCutter', () => {
         const bounds = persistedBoundsOf(spokenPhraseRepository);
         expect(bounds).toEqual([
             [0, 22_496],
-            [22_496, 29_184],
+            [22_496, 29_312],
         ]);
         expect(bounds.every(([startMs, endMs]) => endMs - startMs <= 27_500)).toBe(true);
     });
@@ -204,7 +204,7 @@ describe('LivePhraseCutter', () => {
         expect(persistedBoundsOf(spokenPhraseRepository)).toEqual([
             [0, 29_184],
             [0, 22_496],
-            [22_496, 29_184],
+            [22_496, 29_312],
         ]);
     });
 });

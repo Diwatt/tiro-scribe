@@ -136,8 +136,8 @@ describe('VadStep', () => {
         encounter.setTotalDuration(CONTINUOUS_DURATION_MS);
     };
 
-    const drainContinuous = async (engineStep: VadStep): Promise<void> => {
-        const testVad = new StepTestVad(CONTINUOUS_SCRIPT);
+    const drainContinuous = async (engineStep: VadStep, script: readonly number[] = CONTINUOUS_SCRIPT): Promise<void> => {
+        const testVad = new StepTestVad(script);
         let cursor = 0;
         while (cursor < CONTINUOUS_DURATION_MS) {
             const next = await runSlot(engineStep, testVad, encounter, cursor);
@@ -406,5 +406,29 @@ describe('VadStep', () => {
         const parakeetRuns = await persistedRunsOf(encounter);
         expect(parakeetRuns.length).toBeGreaterThan(0);
         expect(Math.max(...parakeetRuns.map(([startMs, endMs]) => endMs - startMs))).toBeLessThanOrEqual(27_500);
+    });
+
+    it('cuts a long run at the longest micro-pause under the Parakeet profile', async () => {
+        const script = [...VOICE_SCRIPT(700), ...SILENCE_SCRIPT(4), ...VOICE_SCRIPT(296), ...SILENCE_SCRIPT(16)];
+        const chunks = makeAmplitudeChunks(script.map(() => 1000), 16);
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation((path: string) => {
+            const reader = new StepTestReader(chunks);
+            openedPulls.push({ path, reader });
+            mockReader.current = reader;
+
+            return Promise.resolve(reader.asReader());
+        });
+        encounter.setTotalDuration(CONTINUOUS_DURATION_MS);
+        const engineStep = makeEngineStep(new StubAsrEngineSetting(AsrEngineKind.ParakeetUltra));
+
+        await drainContinuous(engineStep, script);
+
+        const runs = await persistedRunsOf(encounter);
+        expect(runs).toEqual([
+            [0, 22_528],
+            [22_528, 32_320],
+        ]);
+        expect(runs.every(([startMs, endMs]) => endMs - startMs <= 27_500)).toBe(true);
+        expect(runs.every(([startMs, endMs]) => endMs - startMs <= 28_000)).toBe(true);
     });
 });
