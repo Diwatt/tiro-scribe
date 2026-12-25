@@ -1,5 +1,6 @@
 pub mod decoded_pcm16;
 pub mod decoded_pcm_float32;
+pub mod diarize;
 pub mod mel;
 pub mod mel_geometry;
 pub mod parakeet;
