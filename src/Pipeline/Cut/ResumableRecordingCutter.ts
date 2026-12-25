@@ -8,6 +8,7 @@ import { AudioCutter } from './AudioCutter';
 import { VadFramer } from './VadFramer';
 import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
 import type { CutPhrase } from './Value/CutPhrase';
+import type { VadProbabilityTrack } from './Value/VadProbabilityTrack';
 
 /**
  * ResumableRecordingCutter - the recording cut of one background pass, held open
@@ -26,8 +27,11 @@ export class ResumableRecordingCutter {
         sampleConverter: PcmSampleConverter,
         cutterPolicy: AudioCutterPolicy,
         encryptedPath: string,
+        probabilityTrack: VadProbabilityTrack | null = null,
     ): Promise<ResumableRecordingCutter> {
-        vad.reset();
+        if (probabilityTrack == null) {
+            vad.reset();
+        }
         const config: VadConfig = vad.getConfig();
 
         return new ResumableRecordingCutter(
@@ -36,12 +40,15 @@ export class ResumableRecordingCutter {
             sampleConverter,
             new VadFramer(config.windowSamples),
             AudioCutter.createForVadConfig(config, cutterPolicy),
+            probabilityTrack,
         );
     }
 
+    private frameIndex = 0;
     private isDone = false;
     private isTailDone = false;
     private nbCoveredSamples = 0;
+    private readonly speechProbabilities: number[] = [];
     private iterator: AsyncIterableIterator<DecryptedChunk> | null;
 
     private constructor(
@@ -50,6 +57,7 @@ export class ResumableRecordingCutter {
         private readonly sampleConverter: PcmSampleConverter,
         private readonly framer: VadFramer,
         private readonly cutter: AudioCutter,
+        private readonly probabilityTrack: VadProbabilityTrack | null,
     ) {
         this.iterator = reader[Symbol.asyncIterator]();
     }
@@ -57,6 +65,12 @@ export class ResumableRecordingCutter {
     /** The audio the cut consumed so far, in milliseconds. */
     public getCoveredMs(): number {
         return AudioFormat.getDurationMsOf(this.nbCoveredSamples);
+    }
+
+    /** The speech probabilities this cut produced, one per VAD frame: empty
+     * when the cut replayed a precomputed track instead of running the VAD. */
+    public getSpeechProbabilities(): Float32Array {
+        return Float32Array.from(this.speechProbabilities);
     }
 
     public isExhausted(): boolean {
@@ -134,7 +148,7 @@ export class ResumableRecordingCutter {
         this.nbCoveredSamples += samples.length;
         const runs: CutPhrase[] = [];
         for (const vadFrame of this.framer.frame(samples)) {
-            const speechProbability = await this.runVad(vadFrame, timings);
+            const speechProbability = await this.getSpeechProbabilityOf(vadFrame, timings);
             const asrInput = this.cutOnVadFrame(vadFrame, speechProbability, timings);
             if (asrInput !== null) {
                 runs.push(asrInput);
@@ -151,6 +165,21 @@ export class ResumableRecordingCutter {
         timings.add(PipelinePhase.Convert, Date.now() - startedAt);
 
         return samples;
+    }
+
+    private async getSpeechProbabilityOf(vadFrame: Float32Array, timings: PipelineTimings): Promise<number> {
+        if (this.probabilityTrack !== null) {
+            const startedAt = Date.now();
+            const probability = this.probabilityTrack.getFrameProbability(this.frameIndex);
+            this.frameIndex += 1;
+            timings.add(PipelinePhase.Vad, Date.now() - startedAt);
+
+            return probability;
+        }
+        const probability = await this.runVad(vadFrame, timings);
+        this.speechProbabilities.push(probability);
+
+        return probability;
     }
 
     private async runVad(vadFrame: Float32Array, timings: PipelineTimings): Promise<number> {

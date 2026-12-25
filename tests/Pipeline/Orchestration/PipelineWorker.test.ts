@@ -11,6 +11,7 @@ import { ENTITY_CLASSES } from '@/Entity';
 import { ModelUnavailableException } from '@/Exception';
 import { AsrSegment } from '@/Entity/AsrSegment';
 import { CursorUnit } from '@/Entity/CursorUnit';
+import { EncounterVadTrack } from '@/Entity/EncounterVadTrack';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
@@ -39,6 +40,7 @@ import { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import { SecureRecorder } from 'secure-recorder';
@@ -190,6 +192,7 @@ describe('PipelineWorker', () => {
     let therapistRepository: TherapistRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
     let asrSegmentRepository: AsrSegmentRepository;
+    let vadTrackRepository: EncounterVadTrackRepository;
 
     const itemOf = async (step: StepKey): Promise<QueueItem> => {
         const item = await queueItemRepository.findByEncounterAndStep(encounter.getUuid(), step);
@@ -201,7 +204,7 @@ describe('PipelineWorker', () => {
     };
 
     const buildRealSteps = (): Step[] => [
-        new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, makeLogger()),
+        new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, vadTrackRepository, makeLogger()),
         new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
         new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
     ];
@@ -276,6 +279,7 @@ describe('PipelineWorker', () => {
         therapistRepository = em.getRepository(Therapist) as unknown as TherapistRepository;
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
+        vadTrackRepository = em.getRepository(EncounterVadTrack) as unknown as EncounterVadTrackRepository;
         engineRef.current = new StepTestEngine(ALL_WINDOW_TEXTS);
         await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
         await em.flush();
