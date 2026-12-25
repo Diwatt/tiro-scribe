@@ -1,4 +1,5 @@
 import type { ModelConfig } from '@/Api';
+import type { AppLogger } from '@/Core/AppLogger';
 import type { AsrEngineSetting } from '@/InferenceModel/Asr/AsrEngineSetting';
 import { AsrEngineKind } from '@/InferenceModel/Asr/Contract/AsrEngineKind';
 import type { CatalogCache } from '@/InferenceModel/Installation/CatalogCache';
@@ -6,14 +7,14 @@ import type { ConfigProvider } from '@/InferenceModel/Installation/ConfigProvide
 import type { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
 import type { ModelArtifactStorage } from '@/InferenceModel/Installation/ModelArtifactStorage';
 import { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigResolver';
-import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
+import { DownloadNetworkRefusal, ModelDownloadBlockedException, ModelUnavailableException } from '@/Exception';
 import type { Localization } from '@/Localization';
 
 const CAPABILITY = 'vad';
 
 const makeConfig = (overrides: Partial<ModelConfig> = {}): ModelConfig => ({
     capability: CAPABILITY,
-    id: 'silero-vad-v5',
+    id: 'silero-vad-v6.3',
     version: '1.0.0',
     minAppVersion: '1.0.0',
     requirements: {},
@@ -23,8 +24,9 @@ const makeConfig = (overrides: Partial<ModelConfig> = {}): ModelConfig => ({
 
 describe('ModelConfigResolver', () => {
     let config: ModelConfig;
+    let logger: { debug: jest.Mock; info: jest.Mock; warn: jest.Mock; error: jest.Mock };
     let storage: { hasAllFiles: jest.Mock };
-    let catalogCache: { read: jest.Mock; write: jest.Mock };
+    let catalogCache: { read: jest.Mock; write: jest.Mock; invalidate: jest.Mock };
     let configProvider: { getConfig: jest.Mock };
     let networkAuthorizer: { assertOnline: jest.Mock };
     let localization: { getLocale: jest.Mock };
@@ -32,6 +34,7 @@ describe('ModelConfigResolver', () => {
 
     const makeResolver = (): ModelConfigResolver =>
         new ModelConfigResolver(
+            logger as unknown as AppLogger,
             storage as unknown as ModelArtifactStorage,
             catalogCache as unknown as CatalogCache,
             configProvider as unknown as ConfigProvider,
@@ -42,8 +45,13 @@ describe('ModelConfigResolver', () => {
 
     beforeEach(() => {
         config = makeConfig();
+        logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
         storage = { hasAllFiles: jest.fn(() => true) };
-        catalogCache = { read: jest.fn(async () => null), write: jest.fn(async () => undefined) };
+        catalogCache = {
+            read: jest.fn(async () => null),
+            write: jest.fn(async () => undefined),
+            invalidate: jest.fn(),
+        };
         configProvider = { getConfig: jest.fn(async () => config) };
         networkAuthorizer = { assertOnline: jest.fn(async () => undefined) };
         localization = { getLocale: jest.fn((): string => 'fr') };
@@ -79,6 +87,19 @@ describe('ModelConfigResolver', () => {
             await expect(makeResolver().findInstalled(CAPABILITY, 'fr')).resolves.toEqual(config);
             expect(catalogCache.read).toHaveBeenCalledWith(CAPABILITY, 'fr');
             expect(configProvider.getConfig).not.toHaveBeenCalled();
+        });
+
+        it('rejects a stale cached variant, drops the entry and answers null', async () => {
+            catalogCache.read.mockResolvedValue(makeConfig({ id: 'silero-vad-v5' }));
+
+            await expect(makeResolver().findInstalled(CAPABILITY, 'fr')).resolves.toBeNull();
+
+            expect(catalogCache.invalidate).toHaveBeenCalledWith(CAPABILITY, 'fr');
+            expect(storage.hasAllFiles).not.toHaveBeenCalled();
+            expect(logger.warn).toHaveBeenCalledWith(
+                '[ModelConfigResolver] stale catalogue entry rejected',
+                expect.objectContaining({ capability: CAPABILITY, cachedVariantId: 'silero-vad-v5' }),
+            );
         });
     });
 
@@ -134,6 +155,18 @@ describe('ModelConfigResolver', () => {
             await expect(makeResolver().markAsInstalled(config)).resolves.toBeUndefined();
             expect(catalogCache.write).not.toHaveBeenCalled();
         });
+
+        it('skips the write when the variant is outside the contract', async () => {
+            const stale = makeConfig({ id: 'silero-vad-v5' });
+
+            await expect(makeResolver().markAsInstalled(stale, 'fr')).resolves.toBeUndefined();
+
+            expect(catalogCache.write).not.toHaveBeenCalled();
+            expect(logger.warn).toHaveBeenCalledWith(
+                '[ModelConfigResolver] catalogue entry outside the variant contract, not cached',
+                expect.objectContaining({ capability: CAPABILITY, variantId: 'silero-vad-v5' }),
+            );
+        });
     });
 
     describe('refreshInstalled', () => {
@@ -185,6 +218,24 @@ describe('ModelConfigResolver', () => {
             await expect(makeResolver().resolve(CAPABILITY, 'fr')).resolves.toEqual(config);
             expect(configProvider.getConfig).toHaveBeenCalledWith(CAPABILITY, 'fr');
         });
+
+        it('ignores a stale cached entry, drops it and fetches the catalogue', async () => {
+            catalogCache.read.mockResolvedValue(makeConfig({ id: 'silero-vad-v5' }));
+
+            await expect(makeResolver().resolve(CAPABILITY, 'fr')).resolves.toEqual(config);
+
+            expect(catalogCache.invalidate).toHaveBeenCalledWith(CAPABILITY, 'fr');
+            expect(configProvider.getConfig).toHaveBeenCalledWith(CAPABILITY, 'fr');
+        });
+
+        it('refuses a fresh catalogue entry outside the contract with a typed unavailable error', async () => {
+            configProvider.getConfig.mockResolvedValue(makeConfig({ id: 'silero-vad-v5' }));
+
+            const failure = makeResolver().resolve(CAPABILITY, 'fr');
+
+            await expect(failure).rejects.toBeInstanceOf(ModelUnavailableException);
+            await expect(failure).rejects.toMatchObject({ capability: CAPABILITY });
+        });
     });
 
     describe('asr engine variant', () => {
@@ -227,6 +278,33 @@ describe('ModelConfigResolver', () => {
 
             expect(catalogCache.write).toHaveBeenNthCalledWith(1, whisperConfig, 'fr');
             expect(catalogCache.write).toHaveBeenNthCalledWith(2, config, 'fr');
+        });
+
+        it('rejects a cached ASR entry outside the supported engine variants', async () => {
+            catalogCache.read.mockResolvedValue(makeConfig({ capability: 'asr', id: 'asr-whisper-fr' }));
+            configProvider.getConfig.mockResolvedValue(whisperConfig);
+
+            await expect(makeResolver().resolve('asr')).resolves.toEqual(whisperConfig);
+
+            expect(catalogCache.invalidate).toHaveBeenCalledWith('asr', 'fr');
+            expect(configProvider.getConfig).toHaveBeenCalledWith('asr', 'fr', 'asr-whisper-large-v3-turbo-int8');
+        });
+    });
+
+    describe('variant contract', () => {
+        it('accepts the Parakeet variant under the Parakeet engine key', async () => {
+            asrEngineSetting.getKind.mockReturnValue(AsrEngineKind.ParakeetUltra);
+            catalogCache.read.mockResolvedValue(makeConfig({ capability: 'asr', id: 'asr-parakeet-ultra-int8' }));
+
+            await expect(makeResolver().resolve('asr')).resolves.toMatchObject({ id: 'asr-parakeet-ultra-int8' });
+            expect(catalogCache.invalidate).not.toHaveBeenCalled();
+        });
+
+        it('accepts a capability that has no contract yet', async () => {
+            catalogCache.read.mockResolvedValue(makeConfig({ capability: 'telemetry', id: 'anything' }));
+
+            await expect(makeResolver().resolve('telemetry')).resolves.toMatchObject({ id: 'anything' });
+            expect(catalogCache.invalidate).not.toHaveBeenCalled();
         });
     });
 
