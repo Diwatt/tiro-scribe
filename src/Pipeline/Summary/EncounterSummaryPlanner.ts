@@ -4,24 +4,23 @@ import { SummaryBlockPlan } from './Value/SummaryBlockPlan';
 
 /**
  * EncounterSummaryPlanner - splits a transcript into the blocks the step sends
- * one call at a time: prompt budget first, ten minutes as the hard cap. Pure
- * and deterministic, so the cursor (a block index) resumes on the right block.
+ * one call at a time: prompt budget first, fifteen minutes as the hard cap.
+ * Pure and deterministic, so the cursor (a block index) resumes on the right block.
  */
 export class EncounterSummaryPlanner {
-    /** Measured on `podcast_16k` with the Gemma 4 tokenizer: 67 850 characters
-     * of transcript tokenized to ~25 600 tokens. */
-    public static readonly CHARS_PER_TOKEN = 2.6;
+    /** Measured on the French Run A2/ep02 transcripts with the Gemma 4 tokenizer. */
+    public static readonly CHARS_PER_TOKEN = 3.1;
     /** The system instruction and the block header. */
     public static readonly PROMPT_OVERHEAD_TOKENS = 200;
-    public static readonly PROMPT_TOKEN_BUDGET = 2_400;
+    public static readonly PROMPT_TOKEN_BUDGET = 3_400;
     /** Characters of transcript one block may carry: the budget minus the
      * fixed part of the prompt, converted at the measured ratio. */
     public static readonly CHAR_BUDGET = Math.floor(
         (EncounterSummaryPlanner.PROMPT_TOKEN_BUDGET - EncounterSummaryPlanner.PROMPT_OVERHEAD_TOKENS) *
             EncounterSummaryPlanner.CHARS_PER_TOKEN,
     );
-    /** Ten minutes: the cap the product spec sets, checked after the budget. */
-    public static readonly BLOCK_MAX_DURATION_MS = 600_000;
+    /** Fifteen minutes: the cap checked after the budget. */
+    public static readonly BLOCK_MAX_DURATION_MS = 900_000;
     /** The `T: ` speaker label and the newline, approximated: only the ratio
      * matters. */
     private static readonly LINE_OVERHEAD_CHARS = 8;

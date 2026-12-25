@@ -2,6 +2,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterSummary } from '@/Entity/EncounterSummary';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { StepKey } from '@/Entity/StepKey';
 import { SummaryBlock } from '@/Entity/SummaryBlock';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
@@ -35,15 +36,15 @@ const TWO_TURNS = (): SpeechTurn[] => [
 /** Scripted runner: every call pops the next reply and streams it through
  * onToken, the way the native runner does. */
 class FakeLlmRunner {
-    public readonly calls: Array<{ system: string; user: string }> = [];
+    public readonly calls: Array<{ system: string; user: string; config: unknown }> = [];
     private readonly replies: string[];
 
     public constructor(replies: readonly string[]) {
         this.replies = [...replies];
     }
 
-    public generatePrompt = (system: string, user: string, _config: unknown, onToken?: (token: string) => void): unknown => {
-        this.calls.push({ system, user });
+    public generatePrompt = (system: string, user: string, config: unknown, onToken?: (token: string) => void): unknown => {
+        this.calls.push({ system, user, config });
         const reply = this.replies.length > 1 ? (this.replies.shift() as string) : (this.replies[0] ?? '');
         onToken?.(reply);
 
@@ -218,7 +219,7 @@ describe(EncounterSummaryStep, () => {
         expect(repository.completeEncounterSummary).toHaveBeenCalledWith('encounter-1', VALID_REPLY);
     });
 
-    it('sends the free-text contract and the unlabeled block to the model', async () => {
+    it('sends the single-pass prose contract and the unlabeled block to the model', async () => {
         const runner = new FakeLlmRunner([VALID_REPLY]);
 
         await makeStep(new FakeRepository(), makeResolver(true)).runJob(
@@ -229,12 +230,49 @@ describe(EncounterSummaryStep, () => {
             new AbortController().signal,
         );
 
-        expect(runner.calls[0].system).toBe(new EncounterSummaryPrompt().getSystemSummaryPrompt('fr'));
+        expect(runner.calls[0].system).toBe(new EncounterSummaryPrompt().getSystemSinglePassSummaryPrompt('fr'));
         expect(runner.calls[0].system).toContain('Summarize this therapy session excerpt in French.');
+        expect(runner.calls[0].config).toEqual(expect.objectContaining({ maxNewTokens: 400 }));
         expect(runner.calls[0].user).toContain('T: comment ça va ?');
         expect(runner.calls[0].user).toContain('P: je dors mal');
         expect(runner.calls[0].user).not.toContain('turn-a');
         expect(runner.calls[0].user).not.toContain('[');
+    });
+
+    it('uses the bullet map prompt and the 250-token cap on a multi-block encounter, then the prose merge at 400', async () => {
+        const repository = new FakeRepository();
+        const longText = 'a'.repeat(Math.floor(EncounterSummaryPlanner.CHAR_BUDGET / 2) + 10);
+        repository.transcription = makeTranscription([
+            turnOf('turn-a', 0, 1_000, SpeechTurn.THERAPIST_SPEAKER_LABEL, longText),
+            turnOf('turn-b', 1_000, 2_000, 'patient', longText),
+        ]);
+        const runner = new FakeLlmRunner(['* Puces du bloc 0.', '* Puces du bloc 1.', VALID_REPLY]);
+        const step = makeStep(repository, makeResolver(true));
+        const models = makeModels(runner);
+
+        expect(await step.runJob('encounter-1', 0, TARGET, models, new AbortController().signal)).toBe(1);
+        expect(await step.runJob('encounter-1', 1, TARGET, models, new AbortController().signal)).toBe(2);
+        expect(await step.runJob('encounter-1', 2, TARGET, models, new AbortController().signal)).toBe(3);
+
+        expect(runner.calls).toHaveLength(3);
+        expect(runner.calls[0].system).toBe(new EncounterSummaryPrompt().getSystemMapSummaryPrompt('fr'));
+        expect(runner.calls[0].system).toContain('Extract 5 to 7 concise factual bullet points in French');
+        expect(runner.calls[0].config).toEqual(expect.objectContaining({ maxNewTokens: 250 }));
+        expect(runner.calls[1].config).toEqual(expect.objectContaining({ maxNewTokens: 250 }));
+        expect(runner.calls[2].system).toBe(new EncounterSummaryPrompt().getSystemReducePrompt('fr'));
+        expect(runner.calls[2].config).toEqual(expect.objectContaining({ maxNewTokens: 400 }));
+        expect(runner.calls[2].user).toContain('[block 1] * Puces du bloc 0.');
+        expect(runner.calls[2].user).toContain('[block 2] * Puces du bloc 1.');
+        expect(repository.completeEncounterSummary).toHaveBeenCalledWith('encounter-1', VALID_REPLY);
+    });
+
+    it('stamps the recalibrated summary contract for invalidation without touching upstream steps', () => {
+        const step = makeStep(new FakeRepository(), makeResolver(true));
+
+        expect(EncounterSummaryStep.CONTRACT_VERSION).toBe('encounter-summary@2.1.0');
+        expect(step.modelVersion).toBe('encounter-summary@2.1.0');
+        expect(step.supersededVersions).toContain('encounter-summary@2.0.0');
+        expect(step.dependsOn).toEqual([StepKey.SpeakerAttribution, StepKey.Prosody]);
     });
 
     it('writes the summary in the encounter language', async () => {

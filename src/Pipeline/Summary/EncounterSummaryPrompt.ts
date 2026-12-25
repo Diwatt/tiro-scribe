@@ -10,7 +10,7 @@ import type { SummaryBlockPlan } from './Value/SummaryBlockPlan';
  * summaries.
  */
 export class EncounterSummaryPrompt {
-    public static readonly VERSION = '6';
+    public static readonly VERSION = '7';
     /** Prompt vocabulary, not UI copy: the names stay English whatever the app
      * locale. An unknown tag falls back to the transcript's own language. */
     public static readonly LANGUAGE_NAMES: Readonly<Record<string, string>> = {
@@ -21,12 +21,17 @@ export class EncounterSummaryPrompt {
         it: 'Italian',
     };
     public static readonly MAP_INSTRUCTION =
+        'Extract 5 to 7 concise factual bullet points in {language} covering only what the patient discussed, ' +
+        'felt, or experienced. Stick strictly to the transcript: never extrapolate, diagnose, or add facts not ' +
+        'explicitly stated. Ignore greetings and small talk. Short bullets only, no title, no commentary.';
+    public static readonly REDUCE_INSTRUCTION =
+        'Merge these sequential summaries of one therapy session into one concise, cohesive summary ' +
+        '(1 to 2 short paragraphs) in {language}. Do not add facts, advice, or diagnosis. Refer to the patient ' +
+        'consistently with the same term throughout, never alternating synonyms or pronouns. Plain text only.';
+    public static readonly SINGLE_PASS_INSTRUCTION =
         'Summarize this therapy session excerpt in {language}. Focus on what the patient discussed, felt, or ' +
         'experienced. Stick strictly to the transcript. Ignore greetings and small talk. Plain text only, no ' +
         'bullet points, no title, no commentary.';
-    public static readonly REDUCE_INSTRUCTION =
-        'Merge these sequential summaries of one therapy session into one concise, cohesive summary ' +
-        '(1 to 2 short paragraphs) in {language}. Do not add facts, advice, or diagnosis. Plain text only.';
     public static readonly SPEAKER_HEADER = 'Speakers: T = therapist, P = patient.';
 
     public formatBlockUser(plan: SummaryBlockPlan): string {
@@ -47,6 +52,13 @@ export class EncounterSummaryPrompt {
         return lines.join('\n');
     }
 
+    public getSystemMapSummaryPrompt(languageTag: string | null): string {
+        return EncounterSummaryPrompt.MAP_INSTRUCTION.replace(
+            '{language}',
+            EncounterSummaryPrompt.getLanguageNameOf(languageTag) ?? 'the same language as the transcript',
+        );
+    }
+
     public getSystemReducePrompt(languageTag: string | null): string {
         return EncounterSummaryPrompt.REDUCE_INSTRUCTION.replace(
             '{language}',
@@ -54,8 +66,8 @@ export class EncounterSummaryPrompt {
         );
     }
 
-    public getSystemSummaryPrompt(languageTag: string | null): string {
-        return EncounterSummaryPrompt.MAP_INSTRUCTION.replace(
+    public getSystemSinglePassSummaryPrompt(languageTag: string | null): string {
+        return EncounterSummaryPrompt.SINGLE_PASS_INSTRUCTION.replace(
             '{language}',
             EncounterSummaryPrompt.getLanguageNameOf(languageTag) ?? 'the same language as the transcript',
         );
