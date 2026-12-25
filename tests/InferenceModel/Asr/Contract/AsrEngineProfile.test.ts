@@ -10,6 +10,9 @@ describe(AsrEngineProfile, () => {
         expect(profile.tailMarginMs).toBe(1_000);
         expect(profile.maxWindowMs).toBe(29_000);
         expect(profile.maxRunMs).toBe(30_000);
+        expect(profile.energySearchMs).toBe(5_000);
+        expect(profile.microPauseMinFrames).toBe(0);
+        expect(profile.tailPaddingMs).toBe(200);
         expect(profile.estimatedRamBytes).toBe(1_600_000_000);
         expect(profile.modelVersion).toBe('whisper-large-v3-turbo-int8@8da8w-v2');
         expect(profile.segmentPlanVersion).toBe('segment-plan@v4');
@@ -24,6 +27,9 @@ describe(AsrEngineProfile, () => {
         expect(profile.tailMarginMs).toBe(500);
         expect(profile.maxWindowMs).toBe(27_500);
         expect(profile.maxRunMs).toBe(27_500);
+        expect(profile.energySearchMs).toBe(17_400);
+        expect(profile.microPauseMinFrames).toBe(4);
+        expect(profile.tailPaddingMs).toBe(448);
         expect(profile.estimatedRamBytes).toBe(1_300_000_000);
         expect(profile.modelVersion).toBe('parakeet-ultra-int8@8da8w');
         expect(profile.segmentPlanVersion).toBe('segment-plan@v4-parakeet-ultra');
