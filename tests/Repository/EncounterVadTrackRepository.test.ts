@@ -14,7 +14,7 @@ import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrack
 import { VadProbabilityTrack } from '@/Pipeline/Cut/Value/VadProbabilityTrack';
 import { createTestOrm } from '../helpers/mikroOrm';
 
-const MODEL_VERSION = 'silero-vad@5';
+const MODEL_VERSION = 'silero-vad@6.3';
 
 describe('EncounterVadTrackRepository', () => {
     let orm: InstanceType<typeof MikroORM>;
@@ -66,10 +66,13 @@ describe('EncounterVadTrackRepository', () => {
         expect(await repository.findTrack(encounterId, MODEL_VERSION)).toBeNull();
     });
 
-    it('returns null when the stored track was produced by another VAD version', async () => {
-        await repository.save(encounterId, 'silero-vad@4', new VadProbabilityTrack(Float32Array.from([0.5])));
+    it('returns null without altering the stored track when it was produced by an older VAD version', async () => {
+        await repository.save(encounterId, 'silero-vad@5', new VadProbabilityTrack(Float32Array.from([0.5])));
 
         expect(await repository.findTrack(encounterId, MODEL_VERSION)).toBeNull();
+        const stored = await repository.findByEncounter(encounterId);
+        expect(stored?.getModelVersion()).toBe('silero-vad@5');
+        expect(stored?.getNbFrames()).toBe(1);
     });
 
     it('rejects a stored row whose declared frame count disagrees with its payload', async () => {

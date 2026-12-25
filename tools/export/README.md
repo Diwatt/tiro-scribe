@@ -19,6 +19,7 @@ archivé hors dépôt sous `turbo_state_xnnpack_8da8w-v2_ingraph.pte`.
 | `whisper_contract.py` | Contrat partagé Whisper turbo (`WhisperContract`, `DecoderGeometry`, `WhisperPrograms`) : token ids, géométrie, padding, pas de décodage, état de grammaire, gardes de boucle, chargement des programmes. |
 | `whisper_reference.py` | Décodeur de référence simple passe (`ReferenceDecoder`) : gardes TS, choix par processeurs HF, découpage en segments — partagé par le générateur de référence et les validations état/policy. |
 | `export_campp_pte.py` | Export CAM++ (VoxCeleb) en `.pte` XNNPACK à axe temporel figé (`--frames`, 250 = 2,5 s) : fige le ONNX dynamique via onnxsim, convertit avec onnx2torch, vérifie la parité ORT/ET et écrit `speaker-id-artifacts.sha256`. |
+| `export_silero_vad_pte.py` | Export Silero VAD 16 kHz v6.3 (`silero_vad_16k_op15.onnx`) en `.pte` XNNPACK : replie `sr` en constante 16000, fige les formes `[1, 576]` / `[2, 1, 128]`, valide ORT/ET bruit + parole + silence et écrit `vad-artifacts.sha256`. |
 | `parakeet_bundle.py` | Contrat partagé du bundle Parakeet-ultra (`ParakeetBundle`) : fichiers, SHA-256, fenêtre mel, parité encodeur. |
 | `gen_next_token_vectors.py` | Vecteurs oracle pour le picker C++ (`modules/next-token-picker/`) : états de grammaire + pièges de parité. |
 
@@ -52,6 +53,11 @@ pnpm heavy export-parakeet-ultra 40 tools/.venv/bin/python \
 # export CAM++ fenêtre fixe 250 frames (sortie fixtures-local/speaker_id/)
 pnpm heavy export-campp 40 tools/.venv/bin/python \
   tools/export/export_campp_pte.py --frames 250
+
+# export Silero VAD v6.3 16 kHz (sortie fixtures-local/vad/)
+pnpm heavy export-vad 40 tools/.venv/bin/python \
+  tools/export/export_silero_vad_pte.py \
+  --verify-source-sha 59892301a48e373121ff29ef512598b4e5ff7ebba1a461e05d490fb3c21b354b
 ```
 
 ## Artefacts (hors dépôt, dans `fixtures-local/`)
@@ -66,3 +72,5 @@ pnpm heavy export-campp 40 tools/.venv/bin/python \
   (`parakeet-ultra-artifacts.sha256`), `export_report.json` et `validation.json`.
 - `speaker_id/` : `voxceleb_CAM++.onnx` (source dynamique), `campp_static_T250.onnx`,
   `voxceleb_CAM++_xnnpack.pte` (250 frames) et `speaker-id-artifacts.sha256`.
+- `vad/` : `silero_vad_16k_op15.onnx` (v6.3), `silero_vad_16k_op15_flat.onnx`
+  (`sr` replié + formes figées), `silero_vad_v63_xnnpack.pte` et `vad-artifacts.sha256`.

@@ -8,7 +8,7 @@ import { AbstractInferenceModel } from '../AbstractInferenceModel';
 import { VadConfig } from './VadConfig';
 
 /**
- * Vad – Silero VAD v5 speech activity detection over a frozen ExecuTorch program.
+ * Vad – Silero VAD v6.3 speech activity detection over a frozen ExecuTorch program.
  *
  * The program is stateful: each call feeds the recurrent state forward and
  * returns the updated state alongside the speech probability. Both the state

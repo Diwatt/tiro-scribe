@@ -76,6 +76,32 @@ describe('/inference-models catalogue', () => {
         ]);
     });
 
+    it('exposes the Silero VAD v6.3 variant with its exact hash and size', () => {
+        const variant = findVariant('vad');
+
+        expect(variant).toMatchObject({
+            language: 'multilingual',
+            isDefault: true,
+            id: 'silero-vad-v6.3',
+            version: '1.0.0',
+            minAppVersion: '0.0.0',
+        });
+        expect(variant.files).toEqual([
+            {
+                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/vad/silero-v6.3/encoder.pte?download=true',
+                hash: '2a338eb9ed7976b1b62d873db721633bd240a4f06069424adc02115a0a0bf9f1',
+                sizeBytes: 1257988,
+                role: 'encoder',
+            },
+            {
+                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/vad/silero-v6.3/config.yaml?download=true',
+                hash: 'ac70ee38485b88c6d97f9facb3640b0da2c6b26485b229ee6ac12f8af5497de8',
+                sizeBytes: 94,
+                role: 'config',
+            },
+        ]);
+    });
+
     it('gates the llm variant on four gigabytes of disk and five gigabytes of memory', () => {
         expect(findVariant('llm').requirements).toEqual({
             'Paths.availableDiskSpace': '>=4000000000',
