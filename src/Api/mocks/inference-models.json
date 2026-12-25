@@ -5,17 +5,17 @@
             {
                 "language": "multilingual",
                 "isDefault": true,
-                "id": "voxceleb-campp-pte",
+                "id": "voxceleb-campp-250f-pte",
                 "version": "1.0.0",
                 "files": [
                     {
-                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/speaker_id/encoder.pte?download=true",
-                        "hash": "07ea7af2072ca3fe7960d18d1db7195d2be962e613f902f65dd845a0af928010",
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/speaker_id/campp-250f/encoder.pte?download=true",
+                        "hash": "1857e4b7bec2b8da503690317250572b948144c70c121e116ee598ea5404ed1e",
                         "sizeBytes": 29190784,
                         "role": "encoder"
                     },
                     {
-                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/speaker_id/config.yaml?download=true",
+                        "url": "https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/speaker_id/campp-250f/config.yaml?download=true",
                         "hash": "2001f5334a8737b558a0fe6a23c30a92f244461512bf60896d3269d2fcc27821",
                         "sizeBytes": 1569,
                         "role": "config"

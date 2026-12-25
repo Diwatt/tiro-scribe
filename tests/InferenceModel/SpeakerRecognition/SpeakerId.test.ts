@@ -20,7 +20,7 @@ dataset_args:
 
 const EMBEDDING_DIM = 512;
 const NUM_MEL_BINS = 80;
-const FIXED_TIME_FRAMES = 500;
+const FIXED_TIME_FRAMES = 250;
 
 const makeArtifact = (options: { text?: string | null; uri?: string }): ModelArtifact =>
     new ModelArtifact(

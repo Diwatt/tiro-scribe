@@ -40,7 +40,7 @@ import { VadStep } from './VadStep';
 export class SpeakerAttributionStep implements Step {
     /** The artifact identity the diarization carries: changing the speaker
      * model invalidates THIS step only - the asr output is never re-run. */
-    public static readonly MODEL_VERSION = 'speaker-campp@1.1.0';
+    public static readonly MODEL_VERSION = 'speaker-campp@1.2.0';
     /** [TO BE CALIBRATED ON DEVICE] the CAM++ encoder plus mel buffers. */
     public static readonly CAMPP_ESTIMATED_RAM_BYTES = 96_000_000;
     /** The job holds the vad and the CAM++ models at once: their RAM adds up
@@ -54,7 +54,7 @@ export class SpeakerAttributionStep implements Step {
     public readonly modelVersion = SpeakerAttributionStep.MODEL_VERSION;
     public readonly isCoveredByExistingTranscription = false;
     public readonly isAudioRequired = true;
-    public readonly supersededVersions: readonly string[] = [];
+    public readonly supersededVersions: readonly string[] = ['speaker-campp@1.1.0'];
     public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [Vad.CAPABILITY, SpeakerId.CAPABILITY],
         estimatedRamBytes: SpeakerAttributionStep.ESTIMATED_RAM_BYTES,

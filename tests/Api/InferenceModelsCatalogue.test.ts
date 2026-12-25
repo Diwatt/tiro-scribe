@@ -50,6 +50,32 @@ describe('/inference-models catalogue', () => {
         });
     });
 
+    it('exposes the 250-frame CAM++ variant with its exact hash and size', () => {
+        const variant = findVariant('speaker_id');
+
+        expect(variant).toMatchObject({
+            language: 'multilingual',
+            isDefault: true,
+            id: 'voxceleb-campp-250f-pte',
+            version: '1.0.0',
+            minAppVersion: '0.0.0',
+        });
+        expect(variant.files).toEqual([
+            {
+                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/speaker_id/campp-250f/encoder.pte?download=true',
+                hash: '1857e4b7bec2b8da503690317250572b948144c70c121e116ee598ea5404ed1e',
+                sizeBytes: 29190784,
+                role: 'encoder',
+            },
+            {
+                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/speaker_id/campp-250f/config.yaml?download=true',
+                hash: '2001f5334a8737b558a0fe6a23c30a92f244461512bf60896d3269d2fcc27821',
+                sizeBytes: 1569,
+                role: 'config',
+            },
+        ]);
+    });
+
     it('gates the llm variant on four gigabytes of disk and five gigabytes of memory', () => {
         expect(findVariant('llm').requirements).toEqual({
             'Paths.availableDiskSpace': '>=4000000000',
