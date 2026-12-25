@@ -16,8 +16,8 @@ import { SpeakerIdConfig } from './SpeakerIdConfig';
  */
 export class SpeakerId extends AbstractInferenceModel {
     public static readonly CAPABILITY = 'speaker_id';
-    /** Time frames of the frozen export (P2): input is [1, FIXED_TIME_FRAMES, numMelBins]. */
-    public static readonly FIXED_TIME_FRAMES = 500;
+    /** Time frames of the frozen export (2.5 s at 10 ms hop): input is [1, FIXED_TIME_FRAMES, numMelBins]. */
+    public static readonly FIXED_TIME_FRAMES = 250;
     private static readonly ENCODER_FILE_ROLE: InferenceModelFileRole = 'encoder';
     private static readonly CONFIG_FILE_ROLE: InferenceModelFileRole = 'config';
 

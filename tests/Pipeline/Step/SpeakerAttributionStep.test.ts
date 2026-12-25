@@ -138,7 +138,8 @@ describe('SpeakerAttributionStep', () => {
 
         expect(step.key).toBe(StepKey.SpeakerAttribution);
         expect(step.dependsOn).toEqual([StepKey.Asr]);
-        expect(step.modelVersion).toBe('speaker-campp@1.1.0');
+        expect(step.modelVersion).toBe('speaker-campp@1.2.0');
+        expect(step.supersededVersions).toEqual(['speaker-campp@1.1.0']);
         expect(step.cursorUnit).toBe('clipIndex');
         expect(step.isCoveredByExistingTranscription).toBe(false);
         expect(step.requirements.capabilities).toEqual([Vad.CAPABILITY, SpeakerId.CAPABILITY]);

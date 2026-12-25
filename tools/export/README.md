@@ -18,6 +18,7 @@ archivé hors dépôt sous `turbo_state_xnnpack_8da8w-v2_ingraph.pte`.
 | `whisper_decode.py` | Boucle de décodage TS de référence + `apply_logit_processors` (l'oracle des règles, ordre HF) — classe `WhisperDecoder`. |
 | `whisper_contract.py` | Contrat partagé Whisper turbo (`WhisperContract`, `DecoderGeometry`, `WhisperPrograms`) : token ids, géométrie, padding, pas de décodage, état de grammaire, gardes de boucle, chargement des programmes. |
 | `whisper_reference.py` | Décodeur de référence simple passe (`ReferenceDecoder`) : gardes TS, choix par processeurs HF, découpage en segments — partagé par le générateur de référence et les validations état/policy. |
+| `export_campp_pte.py` | Export CAM++ (VoxCeleb) en `.pte` XNNPACK à axe temporel figé (`--frames`, 250 = 2,5 s) : fige le ONNX dynamique via onnxsim, convertit avec onnx2torch, vérifie la parité ORT/ET et écrit `speaker-id-artifacts.sha256`. |
 | `parakeet_bundle.py` | Contrat partagé du bundle Parakeet-ultra (`ParakeetBundle`) : fichiers, SHA-256, fenêtre mel, parité encodeur. |
 | `gen_next_token_vectors.py` | Vecteurs oracle pour le picker C++ (`modules/next-token-picker/`) : états de grammaire + pièges de parité. |
 
@@ -47,6 +48,10 @@ pnpm heavy validate-policy-loop 40 tools/.venv/bin/python \
 # export du bundle Parakeet-ultra int8 8da8w (sortie fixtures-local/parakeet-ultra-int8/)
 pnpm heavy export-parakeet-ultra 40 tools/.venv/bin/python \
   tools/export/export_parakeet_ultra_pte.py
+
+# export CAM++ fenêtre fixe 250 frames (sortie fixtures-local/speaker_id/)
+pnpm heavy export-campp 40 tools/.venv/bin/python \
+  tools/export/export_campp_pte.py --frames 250
 ```
 
 ## Artefacts (hors dépôt, dans `fixtures-local/`)
@@ -59,3 +64,5 @@ pnpm heavy export-parakeet-ultra 40 tools/.venv/bin/python \
 - `parakeet-ultra-int8/` : le bundle Parakeet-ultra (`encoder.pte`, `decoder.pte`,
   `joint.pte`, `tokenizer.json`, `generation_config.json`), ses SHA-256
   (`parakeet-ultra-artifacts.sha256`), `export_report.json` et `validation.json`.
+- `speaker_id/` : `voxceleb_CAM++.onnx` (source dynamique), `campp_static_T250.onnx`,
+  `voxceleb_CAM++_xnnpack.pte` (250 frames) et `speaker-id-artifacts.sha256`.
