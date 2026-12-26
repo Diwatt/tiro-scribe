@@ -1,5 +1,6 @@
 import { PipelineException } from '@/Exception';
 import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
+import { AudioCutterTuning } from '../../../src/Pipeline/Cut/Value/AudioCutterTuning';
 
 describe('AudioCutterPolicy', () => {
     describe('forAsr', () => {
@@ -15,6 +16,17 @@ describe('AudioCutterPolicy', () => {
             expect(policy.voicedThreshold).toBe(AudioCutterPolicy.DEFAULT_VOICED_THRESHOLD);
             expect(policy.silenceThreshold).toBe(AudioCutterPolicy.DEFAULT_SILENCE_THRESHOLD);
             expect(policy.voicedEnergyPenalty).toBe(AudioCutterPolicy.DEFAULT_VOICED_ENERGY_PENALTY);
+            expect(policy.tailPaddingMs).toBe(AudioCutterPolicy.DEFAULT_PADDING_MS);
+            expect(policy.microPauseMinFrames).toBe(AudioCutterPolicy.DEFAULT_MICRO_PAUSE_MIN_FRAMES);
+        });
+
+        it('should apply the engine cut tuning when one is given', () => {
+            const policy = AudioCutterPolicy.createForAsr(27_500, new AudioCutterTuning(17_400, 4, 448));
+
+            expect(policy.maxRunMs).toBe(27_500);
+            expect(policy.energySearchMs).toBe(17_400);
+            expect(policy.microPauseMinFrames).toBe(4);
+            expect(policy.tailPaddingMs).toBe(448);
         });
     });
 
@@ -60,6 +72,18 @@ describe('AudioCutterPolicy', () => {
 
         it('should reject a silence threshold above the voiced threshold', () => {
             expect(() => new AudioCutterPolicy(30000, 5000, 200, 500, 5000, 1000, 0.35, 0.5, 1)).toThrow(PipelineException);
+        });
+
+        it('should reject a negative tail padding', () => {
+            expect(
+                () => new AudioCutterPolicy(30000, 5000, 200, 500, 5000, 1000, 0.5, 0.35, 1, -1, 0),
+            ).toThrow(PipelineException);
+        });
+
+        it('should reject a negative micro-pause length', () => {
+            expect(
+                () => new AudioCutterPolicy(30000, 5000, 200, 500, 5000, 1000, 0.5, 0.35, 1, 200, -1),
+            ).toThrow(PipelineException);
         });
     });
 });

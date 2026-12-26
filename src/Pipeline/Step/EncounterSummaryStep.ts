@@ -27,11 +27,14 @@ export class EncounterSummaryStep implements Step {
     /** The artifact identity of the summary: its prompt contract. The LLM is a
      * runtime choice (Gemma 4 E2B on 6-8 Go), so its own identity is persisted
      * per summary, never stamped here. */
-    public static readonly CONTRACT_VERSION = 'encounter-summary@2.0.0';
+    public static readonly CONTRACT_VERSION = 'encounter-summary@2.2.0';
 
     /** The bench peak of Gemma 4 E2B on the Pixel (2,69 GiB PSS) with headroom
      * for the tokenizer and the prompt buffers. */
     public static readonly LLM_ESTIMATED_RAM_BYTES = 2_900_000_000;
+    /** The multi-block map returns short factual bullets and fits a smaller cap. */
+    public static readonly MAP_MAX_NEW_TOKENS = 250;
+    /** The single-pass summary and the merge keep the full prose budget. */
     public static readonly MAX_NEW_TOKENS = 400;
     /** The measured winner of the free-text bench: a grounded summary where 1.0
      * drifted into invention. */
@@ -47,9 +50,14 @@ export class EncounterSummaryStep implements Step {
     public readonly modelVersion = EncounterSummaryStep.CONTRACT_VERSION;
     public readonly isCoveredByExistingTranscription = false;
     public readonly isAudioRequired = false;
-    /** The summary contracts this one replaces: the cited-facts schema and the
-     * first free-text cut. */
-    public readonly supersededVersions: readonly string[] = ['encounter-summary@1.0.0', 'encounter-summary@1.1.0'];
+    /** The summary contracts this one replaces: the cited-facts schema, the
+     * first free-text cuts and the bullet-map contracts up to prompt v7. */
+    public readonly supersededVersions: readonly string[] = [
+        'encounter-summary@1.0.0',
+        'encounter-summary@1.1.0',
+        'encounter-summary@2.0.0',
+        'encounter-summary@2.1.0',
+    ];
     public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [LlmRunner.CAPABILITY],
         estimatedRamBytes: EncounterSummaryStep.LLM_ESTIMATED_RAM_BYTES,
@@ -151,7 +159,10 @@ export class EncounterSummaryStep implements Step {
         if (config === null) {
             throw new PipelineException('The encounter summary holds no installed llm model for the reserved job');
         }
-        const block = await this.getBlockOf(encounter, models, plan, signal);
+        const block = await this.getBlockOf(encounter, models, plan, nbBlocks, signal);
+        if (signal.aborted) {
+            return plan.index; // aborted mid-generation: nothing persisted, the job resumes on this block
+        }
         await this.encounterRepository.persistSummaryBlock(
             encounter.getUuid(),
             block,
@@ -176,16 +187,23 @@ export class EncounterSummaryStep implements Step {
         encounter: Encounter,
         models: ReservedModels,
         plan: SummaryBlockPlan,
+        nbBlocks: number,
         signal: AbortSignal,
     ): Promise<SummaryBlock> {
         const runner = models.get<LlmModel>(LlmRunner.CAPABILITY).getRunner();
-        const system = this.prompt.getSystemSummaryPrompt(encounter.getLanguageTag());
+        const isSingleBlock = nbBlocks === 1;
+        const system = isSingleBlock
+            ? this.prompt.getSystemSinglePassSummaryPrompt(encounter.getLanguageTag())
+            : this.prompt.getSystemMapSummaryPrompt(encounter.getLanguageTag());
+        const maxNewTokens = isSingleBlock
+            ? EncounterSummaryStep.MAX_NEW_TOKENS
+            : EncounterSummaryStep.MAP_MAX_NEW_TOKENS;
         const user = this.prompt.formatBlockUser(plan);
         for (let attempt = 1; attempt <= EncounterSummaryStep.MAX_ATTEMPTS; attempt += 1) {
             if (signal.aborted) {
                 return this.getEmptyBlockOf(plan);
             }
-            const text = this.generate(system, user, runner);
+            const text = await this.generate(system, user, runner, maxNewTokens, signal);
             if (text !== '') {
                 return new SummaryBlock(plan.index, plan.getStartTime(), plan.getEndTime(), text);
             }
@@ -214,14 +232,15 @@ export class EncounterSummaryStep implements Step {
         if (summary === null) {
             throw new PipelineException(`The encounter summary found no block to merge for encounter ${encounterId}`);
         }
-        const text = signal.aborted
-            ? this.getFallbackTextOf(summary)
-            : await this.getMergedTextOf(encounter, summary, models);
-        await this.encounterRepository.completeEncounterSummary(encounterId, text);
+        const merged = await this.getMergedTextOf(encounter, summary, models, signal);
+        if (merged === null) {
+            return cursor; // aborted mid-generation: nothing persisted, the merge resumes
+        }
+        await this.encounterRepository.completeEncounterSummary(encounterId, merged);
         this.logger.debug('[EncounterSummaryStep] summary completed', {
             encounterUuid: encounterId,
             nbBlocks: summary.getBlocks().length,
-            nbCharacters: text.length,
+            nbCharacters: merged.length,
         });
 
         return cursor + 1;
@@ -231,12 +250,19 @@ export class EncounterSummaryStep implements Step {
         encounter: Encounter,
         summary: EncounterSummary,
         models: ReservedModels,
-    ): Promise<string> {
+        signal: AbortSignal,
+    ): Promise<string | null> {
         const runner = models.get<LlmModel>(LlmRunner.CAPABILITY).getRunner();
         const system = this.prompt.getSystemReducePrompt(encounter.getLanguageTag());
         const user = this.prompt.formatReduceUser(summary.getBlocks());
         for (let attempt = 1; attempt <= EncounterSummaryStep.MAX_ATTEMPTS; attempt += 1) {
-            const text = this.generate(system, user, runner);
+            if (signal.aborted) {
+                return null;
+            }
+            const text = await this.generate(system, user, runner, EncounterSummaryStep.MAX_NEW_TOKENS, signal);
+            if (signal.aborted) {
+                return null;
+            }
             if (text !== '') {
                 return text;
             }
@@ -255,25 +281,44 @@ export class EncounterSummaryStep implements Step {
             .join('\n\n');
     }
 
-    private generate(system: string, user: string, runner: LlmRunner): string {
+    private async generate(
+        system: string,
+        user: string,
+        runner: LlmRunner,
+        maxNewTokens: number,
+        signal: AbortSignal,
+    ): Promise<string> {
         const tokens: string[] = [];
-        const stats = runner.generatePrompt(system, user, EncounterSummaryStep.getGenerationConfig(), (token) => {
-            tokens.push(token);
-        });
-        this.logger.debug('[EncounterSummaryStep] llm call', {
-            promptTokens: stats.prefill.numTokens,
-            outputTokens: stats.numTokens,
-            prefillMs: stats.prefill.durationMs,
-            decodeMs: stats.durationMs,
-        });
+        const stopOnAbort = (): void => {
+            runner.stop();
+        };
+        signal.addEventListener('abort', stopOnAbort, { once: true });
+        try {
+            const stats = await runner.generatePrompt(
+                system,
+                user,
+                EncounterSummaryStep.getGenerationConfig(maxNewTokens),
+                (token) => {
+                    tokens.push(token);
+                },
+            );
+            this.logger.debug('[EncounterSummaryStep] llm call', {
+                promptTokens: stats.prefill.numTokens,
+                outputTokens: stats.numTokens,
+                prefillMs: stats.prefill.durationMs,
+                decodeMs: stats.durationMs,
+            });
+        } finally {
+            signal.removeEventListener('abort', stopOnAbort);
+        }
 
         return tokens.join('').trim();
     }
 
-    private static getGenerationConfig(): llm.LLMGenerationConfig {
+    private static getGenerationConfig(maxNewTokens: number): llm.LLMGenerationConfig {
         return {
             enableThinking: false,
-            maxNewTokens: EncounterSummaryStep.MAX_NEW_TOKENS,
+            maxNewTokens,
             temperature: EncounterSummaryStep.TEMPERATURE,
             topK: EncounterSummaryStep.TOP_K,
             topP: EncounterSummaryStep.TOP_P,

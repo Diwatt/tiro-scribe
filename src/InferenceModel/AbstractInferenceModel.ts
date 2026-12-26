@@ -1,5 +1,5 @@
 import type { AppLogger } from '@/Core/AppLogger';
-import { ModelUnavailableException } from '@/Exception';
+import { ModelDownloadBlockedException, ModelUnavailableException } from '@/Exception';
 import type { ExecuTorchRuntime } from './ExecuTorch';
 import { ExecuTorchBundle } from './ExecuTorch';
 import type { Downloader } from './Installation/Downloader';
@@ -35,15 +35,22 @@ export abstract class AbstractInferenceModel {
             this.logger.debug(`[${this.bundle.getCapability()}] Model initialized`);
         } catch (error) {
             this.logger.error(`[${this.bundle.getCapability()}] Failed to initialize`, { error });
-            // a load that failed on installed files re-checksums them once: a
-            // corrupted bundle is erased and re-downloaded by the installer, so
-            // the case falls back to plain unavailable (the job waits, no retry
-            // consumed); an intact bundle leaves the error untouched (the
-            // processing backoff applies)
-            if (await this.downloader.repairIfCorrupted(this.bundle.getCapability())) {
+            // a load failure on installed files re-checksums them once: a corrupted
+            // bundle is erased and re-downloaded, so the case waits as unavailable;
+            // an intact bundle keeps its error (the processing backoff applies)
+            if (await this.hasStartedCorruptionRepair()) {
                 throw new ModelUnavailableException(
                     `The ${this.bundle.getCapability()} artifacts failed checksum verification: erased, re-downloading`,
                     error instanceof Error ? error : undefined,
+                    this.bundle.getCapability(),
+                );
+            }
+            // the catalogue could not be reached: the model waits for the network
+            // instead of failing the job, and resumes on the next grant
+            if (error instanceof ModelDownloadBlockedException) {
+                throw new ModelUnavailableException(
+                    `The ${this.bundle.getCapability()} model is unavailable until the network allows the catalogue`,
+                    error,
                     this.bundle.getCapability(),
                 );
             }
@@ -69,4 +76,16 @@ export abstract class AbstractInferenceModel {
     protected abstract loadBundle(): Promise<void>;
 
     protected abstract releaseBundle(): void;
+
+    /** The integrity check is best effort: an unreachable catalogue leaves the
+     * bundle unverified and never masks the failure that triggered the check. */
+    private async hasStartedCorruptionRepair(): Promise<boolean> {
+        try {
+            return await this.downloader.repairIfCorrupted(this.bundle.getCapability());
+        } catch (error) {
+            this.logger.warn(`[${this.bundle.getCapability()}] Integrity check failed`, { error });
+
+            return false;
+        }
+    }
 }

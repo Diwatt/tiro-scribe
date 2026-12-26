@@ -3,6 +3,8 @@ import { Directory, Paths } from 'expo-file-system';
 import type { ModelConfig } from '@/Api';
 import type { AppLogger } from '@/Core/AppLogger';
 import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
+import { AsrEngineKind } from '@/InferenceModel/Asr';
+import type { AsrEngineSetting } from '@/InferenceModel/Asr';
 import { CatalogCache } from '@/InferenceModel/Installation/CatalogCache';
 import type { ChecksumVerifier } from '@/InferenceModel/Installation/ChecksumVerifier';
 import type { ConfigProvider } from '@/InferenceModel/Installation/ConfigProvider';
@@ -24,7 +26,7 @@ const makeLogger = (): AppLogger =>
 
 const makeConfig = (): ModelConfig => ({
     capability: CAPABILITY,
-    id: 'asr-whisper-fr',
+    id: 'asr-whisper-large-v3-turbo-int8',
     version: '1.0.0',
     minAppVersion: '1.0.0',
     requirements: {},
@@ -82,12 +84,15 @@ describe('offline catalogue round-trip', () => {
             }),
         };
         const localization = { getLocale: jest.fn((): string => 'fr') } as unknown as Localization;
+        const asrEngineSetting = { getKind: jest.fn((): AsrEngineKind => AsrEngineKind.Whisper) };
         const resolver = new ModelConfigResolver(
+            logger,
             storage as unknown as ModelArtifactStorage,
             cache,
             configProvider as unknown as ConfigProvider,
             networkAuthorizer as unknown as DownloadNetworkAuthorizer,
             localization,
+            asrEngineSetting as unknown as AsrEngineSetting,
         );
         const queueManager = {
             add: jest.fn(async () => ({}) as never),

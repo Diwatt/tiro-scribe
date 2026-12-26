@@ -14,6 +14,7 @@ import { PipelineException } from '@/Exception';
 import type { VadConfig } from '@/InferenceModel/Vad';
 import { AudioCutter } from '../../../src/Pipeline/Cut/AudioCutter';
 import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
+import { AudioCutterTuning } from '../../../src/Pipeline/Cut/Value/AudioCutterTuning';
 import { CutPhrase } from '../../../src/Pipeline/Cut/Value/CutPhrase';
 import { CutPhraseBuilder } from '../../../src/Pipeline/Cut/CutPhraseBuilder';
 import { PreRoll } from '../../../src/Pipeline/Cut/PreRoll';
@@ -28,7 +29,9 @@ const VOICED = 0.9;
 const SILENT = 0.05;
 const PIT = 0.1;
 const CUTTER_POLICY = AudioCutterPolicy.createForAsr(30000);
+const PARAKEET_POLICY = AudioCutterPolicy.createForAsr(27_500, new AudioCutterTuning(17_400, 4, 448));
 const MAX_RUN_SAMPLES = (CUTTER_POLICY.maxRunMs * SAMPLE_RATE_HZ) / 1000;
+const ENCODER_ENVELOPE_MS = 28_000;
 
 type ProbabilityBlock = readonly [probability: number, nbFrames: number];
 
@@ -98,6 +101,32 @@ const runScenario = (
     probabilityOverrides: Map<number, number> = new Map(),
 ): CutPhrase[] => {
     const cutter = makeCutter();
+    const probabilities = probabilitiesOf(blocks);
+    const collected: CutPhrase[] = [];
+    for (let index = 0; index < probabilities.length; index += 1) {
+        const input = cutter.cut(frameFactory(index), probabilityOverrides.get(index) ?? probabilities[index]);
+        if (input !== null) {
+            collected.push(input);
+        }
+    }
+    const finalInput = cutter.flushOpenPhrase();
+    if (finalInput !== null) {
+        collected.push(finalInput);
+    }
+
+    return collected;
+};
+
+const runPolicyScenario = (
+    policy: AudioCutterPolicy,
+    blocks: readonly ProbabilityBlock[],
+    frameFactory: (segmentIndex: number) => Float32Array,
+    probabilityOverrides: Map<number, number> = new Map(),
+): CutPhrase[] => {
+    const cutter = AudioCutter.createForVadConfig(
+        { windowSamples: WINDOW_SAMPLES, sampleRateHz: SAMPLE_RATE_HZ } as VadConfig,
+        policy,
+    );
     const probabilities = probabilitiesOf(blocks);
     const collected: CutPhrase[] = [];
     for (let index = 0; index < probabilities.length; index += 1) {
@@ -303,6 +332,55 @@ describe('AudioCutter - ZOMBIE Tests (v3 policy)', () => {
             for (const input of inputs) {
                 expect(input.getSamples().length).toBeLessThanOrEqual(MAX_RUN_SAMPLES);
             }
+        });
+
+        it('should cut continuous speech at the longest micro-pause under the Parakeet profile and stay under 28 s', () => {
+            const probabilityOverrides = new Map<number, number>();
+            for (let index = 700; index < 704; index += 1) {
+                probabilityOverrides.set(index, PIT);
+            }
+            probabilityOverrides.set(820, PIT);
+            const inputs = runPolicyScenario(
+                PARAKEET_POLICY,
+                [[SILENT, 20], [VOICED, 1100]],
+                () => flatFrame(),
+                probabilityOverrides,
+            );
+
+            expect(inputs).toHaveLength(2);
+            expect(frameCountOf(inputs[0])).toBe(690);
+            expect(inputs[0].endMs).toBe(704 * SEGMENT_MS);
+            expect(inputs[1].startMs).toBe(inputs[0].endMs);
+            expect(inputs.every((input) => input.endMs - input.startMs <= ENCODER_ENVELOPE_MS)).toBe(true);
+        });
+
+        it('should keep the Parakeet tail padding while preserving the next pre-roll', () => {
+            const inputs = runPolicyScenario(
+                PARAKEET_POLICY,
+                [[SILENT, 20], [VOICED, 160], [SILENT, 16], [VOICED, 160], [SILENT, 16]],
+                (index) => binaryFrame((index >= 20 && index < 180) || (index >= 196 && index < 356)),
+            );
+
+            expect(inputs).toHaveLength(2);
+            expect(frameCountOf(inputs[0])).toBe(176);
+            expect(inputs[0].startMs).toBe(14 * SEGMENT_MS);
+            expect(inputs[0].endMs).toBe((14 + 176) * SEGMENT_MS);
+            expect(inputs[1].startMs).toBe(inputs[0].endMs);
+            expect(frameCountOf(inputs[1])).toBe(176);
+        });
+
+        it('should keep the Whisper 200 ms margins through the VAD-config factory', () => {
+            const inputs = runPolicyScenario(
+                CUTTER_POLICY,
+                [[SILENT, 20], [VOICED, 160], [SILENT, 16], [VOICED, 160], [SILENT, 16]],
+                (index) => binaryFrame((index >= 20 && index < 180) || (index >= 196 && index < 356)),
+            );
+
+            expect(inputs).toHaveLength(2);
+            expect(frameCountOf(inputs[0])).toBe(172);
+            expect(inputs[0].endMs).toBe((14 + 172) * SEGMENT_MS);
+            expect(inputs[1].startMs).toBe(190 * SEGMENT_MS);
+            expect(inputs[1].startMs - inputs[0].endMs).toBe(4 * SEGMENT_MS);
         });
 
         it('should return nothing after reset even mid-phrase', () => {

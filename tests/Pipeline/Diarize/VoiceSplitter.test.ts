@@ -1,7 +1,7 @@
 import { DiarizationCalibration } from '../../../src/Pipeline/Diarize/Value/DiarizationCalibration';
 import { PhraseVoiceprint } from '../../../src/Pipeline/Diarize/Value/PhraseVoiceprint';
 import { VoiceSplitter } from '../../../src/Pipeline/Diarize/VoiceSplitter';
-import { WardVoiceClusterer } from '../../../src/Pipeline/Diarize/WardVoiceClusterer';
+import { TwoVoiceClusterer } from '../../../src/Pipeline/Diarize/TwoVoiceClusterer';
 
 const THERAPIST_VOICE = [1, 0, 0, 0];
 const PATIENT_VOICE = [0, 1, 0, 0];
@@ -158,16 +158,16 @@ describe('VoiceSplitter', () => {
     });
 
     it('repairs an isolated flip and preserves a genuine two-phrase run', () => {
-        expect(WardVoiceClusterer.getSmoothedSidesOf([0, 1, 0], 3)).toEqual([0, 0, 0]);
-        expect(WardVoiceClusterer.getSmoothedSidesOf([0, 1, 1, 0], 3)).toEqual([0, 1, 1, 0]);
-        expect(WardVoiceClusterer.getSmoothedSidesOf([1, 0, 1, 1, 0], 3)).toEqual([1, 1, 1, 1, 0]);
-        expect(WardVoiceClusterer.getSmoothedSidesOf([0, 0, 0], 3)).toEqual([0, 0, 0]);
+        expect(TwoVoiceClusterer.getSmoothedSidesOf([0, 1, 0], 3)).toEqual([0, 0, 0]);
+        expect(TwoVoiceClusterer.getSmoothedSidesOf([0, 1, 1, 0], 3)).toEqual([0, 1, 1, 0]);
+        expect(TwoVoiceClusterer.getSmoothedSidesOf([1, 0, 1, 1, 0], 3)).toEqual([1, 1, 1, 1, 0]);
+        expect(TwoVoiceClusterer.getSmoothedSidesOf([0, 0, 0], 3)).toEqual([0, 0, 0]);
     });
 
     it('splits two jittered voices even when outlier phrases sit farther apart than the voices', () => {
         // regression from the offline bench of 01/12/2026: a two-means seeded
         // with the most distant phrases latched onto energy-cut outliers and
-        // split the encounter into outliers versus everyone - Ward follows the
+        // split the encounter into outliers versus everyone - the clustering follows the
         // dense groups instead
         const vectors = [
             ...THERAPIST_JITTERED_VOICES,
@@ -211,7 +211,7 @@ describe('VoiceSplitter', () => {
     });
 
     it('trusts a thin but real margin since the 04/12 scale (0.044 clears the doubt mark)', () => {
-        // a phrase excluded from the Ward shaping (400ms of voiced speech)
+        // a phrase excluded from the clustering shaping (400ms of voiced speech)
         // still carries its measured margin: normalize([1, 0.94, 0, 0]) sits
         // at cos 0.7286 of the therapist centroid and 0.6849 of the patient
         // one - margin 0.0437, confidence sigmoid(74 × 0.0437) ≈ 0.962. The

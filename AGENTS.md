@@ -85,6 +85,7 @@ The dev Mac (24 GB) has hard-frozen when a native build, the Android emulator, M
 - **Emulator via agent-device:** `agent-device boot` is not wrapped by the guard. Before calling it, check that free memory is ≥ 35 % and that no `HeavyTask` is running (`$TMPDIR/tiro-heavy.lock` absent). Boot only the `Pixel_8` AVD with `hw.ramSize=4096` (MB, no suffix — a `4G` value is silently ignored): a 2 GB AVD gets the ASR bundle killed by lmkd right after model load. `pnpm android:dev` refuses to start while an emulator is running, so use `pnpm start` for Metro only once agent-device has booted one
 - **Android ABI:** only `arm64-v8a` is built (Pixel 8 / Apple Silicon emulator). Do not widen `buildArchs` or `reactNativeArchitectures` without asking
 - **Never run `pnpm prebuild`, `prebuild:clean`, `clean:native` or `android:fresh` / `ios:fresh` without an explicit request:** `android/` and `ios/` are versioned and would be overwritten
+- **iOS linking of `tiro-dsp`:** never remove `s.user_target_xcconfig` `-Wl,-no_compact_unwind` from `modules/tiro-dsp/TiroDsp.podspec` — the precompiled Rust std still references `_rust_eh_personality` even with `panic = "abort"`, and ld64 refuses a fourth personality routine next to Swift, C++ and ObjC in compact unwind. Prove a link change with `nm -u` on `libtiro_dsp.a` and a plain Xcode build (no `XCODE_XCCONFIG_FILE`)
 - If a guarded script aborts for lack of memory, report the top consumers it prints and ask the user. Do not retry in a loop or bypass the guard
 
 ### Upstream inventory before any export (critical)

@@ -76,7 +76,7 @@ export class SpeakerVectorExtractor {
         }
     }
 
-    /** Embeds consecutive spectrogram windows (500 frames each); every window embedding is unit-length. */
+    /** Embeds consecutive spectrogram windows (250 frames each); every window embedding is unit-length. */
     private async embedSpectrogramWindows(
         speakerId: SpeakerId,
         spectrogram: Float32Array,
