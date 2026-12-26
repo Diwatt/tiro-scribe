@@ -12,6 +12,8 @@ const TherapistSchema = defineEntity({
     repository: () => TherapistRepository,
     properties: {
         biocode: p.json<number[]>().onCreate(() => []),
+        /** Speaker model version the stored biocode/far vector were measured with ('' for legacy rows). */
+        biocodeModelVersion: p.string().default(''),
         /** SQL default required: the additive ALTER TABLE must survive the rows already stored. */
         farVector: p.json<number[]>().default('[]').onCreate(() => []),
         email: p.string().default(''),
@@ -42,6 +44,10 @@ export class Therapist extends TherapistSchema.class {
 
     public getBiocode(): number[] {
         return this.biocode;
+    }
+
+    public getBiocodeModelVersion(): string {
+        return this.biocodeModelVersion;
     }
 
     /** The far-distance enrollment capture (~2 m, cabinet conditions); empty
@@ -96,6 +102,10 @@ export class Therapist extends TherapistSchema.class {
         this.biocode = value;
     }
 
+    public setBiocodeModelVersion(value: string): void {
+        this.biocodeModelVersion = value;
+    }
+
     public setFarVector(value: number[]): void {
         this.farVector = value;
     }
@@ -144,6 +154,7 @@ export class Therapist extends TherapistSchema.class {
         return {
             uuid: uuidv4(),
             biocode: [],
+            biocodeModelVersion: '',
             farVector: [],
             email: '',
             defaultLanguageTag: Therapist.DEFAULT_LANGUAGE_TAG,

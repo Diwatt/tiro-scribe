@@ -212,6 +212,7 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 - No top-level `utils` or `i18n`. Logic lives in classes; localization in `Localization/`
 - Dependency direction: `Screen → State → Service → Entity → Exception`
 - Never import from a file directly if a domain barrel exists (`@/Service`, `@/Entity`, etc.)
+- **Exception `Entity/` / `Repository/` → `InferenceModel/`:** import the class's sub-path (`@/InferenceModel/SpeakerRecognition/SpeakerModelContract`), never the barrel — the barrel pulls `VoiceCalibrator` → `Service` and the cycle leaves entity classes `undefined` at `MikroORM.init`.
 - **Generated code under `src/Api/generated/` is exempt.** All wrapper/application code must comply.
 
 ### Rôles et noms (toute arborescence de domaine)
