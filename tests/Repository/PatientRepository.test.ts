@@ -1,17 +1,23 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Patient } from '@/Entity/Patient';
-import { Biocode } from '@/InferenceModel/SpeakerRecognition';
+import { Biocode, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
 import { createTestOrm } from '../helpers/mikroOrm';
 
 dayjs.extend(utc);
+
+const makePatient = (
+    uuid: string,
+    biocode: number[],
+    biocodeModelVersion: string = SpeakerModelContract.MODEL_VERSION,
+): Patient => new Patient({ uuid, biocode, biocodeModelVersion });
 
 describe('PatientRepository findClosestByBiocode', () => {
     test('returns the closest patient at or above the threshold', async () => {
         const orm = await createTestOrm([Patient]);
         const repository = orm.em.getRepository(Patient);
-        await repository.persist(new Patient({ uuid: 'patient-near', biocode: [1, 0] }));
-        await repository.persist(new Patient({ uuid: 'patient-far', biocode: [0, 1] }));
+        await repository.persist(makePatient('patient-near', [1, 0]));
+        await repository.persist(makePatient('patient-far', [0, 1]));
 
         const best = await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.38);
 
@@ -23,7 +29,7 @@ describe('PatientRepository findClosestByBiocode', () => {
     test('returns null when every stored biocode is farther than the threshold', async () => {
         const orm = await createTestOrm([Patient]);
         const repository = orm.em.getRepository(Patient);
-        await repository.persist(new Patient({ uuid: 'patient-far', biocode: [0, 1] }));
+        await repository.persist(makePatient('patient-far', [0, 1]));
 
         expect(await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.38)).toBeNull();
         await orm.close(true);
@@ -32,7 +38,7 @@ describe('PatientRepository findClosestByBiocode', () => {
     test('skips legacy rows without a measured biocode', async () => {
         const orm = await createTestOrm([Patient]);
         const repository = orm.em.getRepository(Patient);
-        await repository.persist(new Patient({ uuid: 'patient-legacy', biocode: [] }));
+        await repository.persist(makePatient('patient-legacy', []));
 
         expect(await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.38)).toBeNull();
         await orm.close(true);
@@ -41,7 +47,16 @@ describe('PatientRepository findClosestByBiocode', () => {
     test('skips legacy biocodes measured at another embedding dimension', async () => {
         const orm = await createTestOrm([Patient]);
         const repository = orm.em.getRepository(Patient);
-        await repository.persist(new Patient({ uuid: 'patient-legacy-128', biocode: [1, 0, 0, 0] }));
+        await repository.persist(makePatient('patient-legacy-128', [1, 0, 0, 0]));
+
+        expect(await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.38)).toBeNull();
+        await orm.close(true);
+    });
+
+    test('skips biocodes measured by another speaker model generation at the same dimension', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+        await repository.persist(makePatient('patient-campp-500f', [1, 0], 'speaker-campp@1.1.0'));
 
         expect(await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.38)).toBeNull();
         await orm.close(true);
@@ -51,7 +66,7 @@ describe('PatientRepository findClosestByBiocode', () => {
         const orm = await createTestOrm([Patient]);
         const repository = orm.em.getRepository(Patient);
         const impostorNorm = Math.sqrt(1 - 0.86 * 0.86);
-        await repository.persist(new Patient({ uuid: 'patient-impostor', biocode: [0.86, impostorNorm] }));
+        await repository.persist(makePatient('patient-impostor', [0.86, impostorNorm]));
 
         expect(await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.96)).toBeNull();
         await orm.close(true);
@@ -60,7 +75,7 @@ describe('PatientRepository findClosestByBiocode', () => {
     test('still merges the same patient across sessions at the calibrated 0.96 threshold', async () => {
         const orm = await createTestOrm([Patient]);
         const repository = orm.em.getRepository(Patient);
-        await repository.persist(new Patient({ uuid: 'patient-same', biocode: [1, 0] }));
+        await repository.persist(makePatient('patient-same', [1, 0]));
 
         const best = await repository.findClosestByBiocode(new Biocode([1, 0], 1), 0.96);
 

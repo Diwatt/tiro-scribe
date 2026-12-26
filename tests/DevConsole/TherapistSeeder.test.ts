@@ -38,7 +38,7 @@ import { EnrollmentRecording } from '@/DevConsole/Seed/EnrollmentRecording';
 import { AudioIngestException } from '@/DevConsole/Exception/AudioIngestException';
 import { AudioFileReader } from '@/DevConsole/Ingest/AudioFileReader';
 import { TimeRange } from '@/DevConsole/Value/TimeRange';
-import { ReferenceDistance } from '@/InferenceModel/SpeakerRecognition';
+import { ReferenceDistance, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
 
 const RECORDING_PATH = '/data/user/0/files/scene_01.wav';
 const FAR_RECORDING_PATH = '/data/user/0/files/scene_far_01.wav';
@@ -57,6 +57,7 @@ const createDeps = () => {
         uuid: 'therapist-uuid-7',
         email: 'dev@tiro-scribe.local',
         setBiocode: jest.fn(),
+        setBiocodeModelVersion: jest.fn(),
         setFarVector: jest.fn(),
         getFarVector: () => [0.1, 0.2, 0.3],
     };
@@ -115,6 +116,7 @@ describe('TherapistSeeder', () => {
         expect(deps.audioFileDecoder.decodeRange).toHaveBeenCalledWith(RECORDING_PATH, VOICE_RANGE);
         expect(deps.calibrator.generateBiocode).toHaveBeenCalledWith(expect.any(Float32Array), ReferenceDistance.Close);
         expect(deps.therapist.setBiocode).toHaveBeenCalledWith([0.1, 0.2, 0.3]);
+        expect(deps.therapist.setBiocodeModelVersion).toHaveBeenCalledWith(SpeakerModelContract.MODEL_VERSION);
         expect(deps.therapist.setFarVector).not.toHaveBeenCalled();
         expect(deps.repository.persist).toHaveBeenCalledWith(therapist);
         expect(mockEncounterRepository.reassignAllTo).toHaveBeenCalledTimes(1);

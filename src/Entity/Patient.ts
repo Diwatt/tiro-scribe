@@ -20,6 +20,8 @@ const PatientSchema = defineEntity({
     properties: {
         /** Projected-voice biocode (from Biocode service), the JSON numeric array Biocode persists as. */
         biocode: p.json<number[]>().onCreate(() => []),
+        /** Speaker model version the stored biocode was measured with ('' for legacy rows). */
+        biocodeModelVersion: p.string().default(''),
         /** UTC, stored as ISO string. */
         createdAt: p.type(DayjsType).onCreate(() => dayjs.utc()),
         /** Server-assigned patient UUID after recognition; null until then. */
@@ -35,6 +37,7 @@ export class Patient extends PatientSchema.class {
         super();
         this.uuid = data.uuid ?? uuidv4();
         this.biocode = data.biocode ?? [];
+        this.biocodeModelVersion = data.biocodeModelVersion ?? '';
         this.createdAt = data.createdAt ?? dayjs.utc();
         this.serverPatientUuid = data.serverPatientUuid ?? null;
         this.updatedAt = data.updatedAt ?? dayjs.utc();
@@ -42,6 +45,10 @@ export class Patient extends PatientSchema.class {
 
     public getBiocode(): number[] {
         return this.biocode;
+    }
+
+    public getBiocodeModelVersion(): string {
+        return this.biocodeModelVersion;
     }
 
     public getCreatedAt(): Dayjs {
@@ -62,6 +69,10 @@ export class Patient extends PatientSchema.class {
 
     public setBiocode(value: number[]): void {
         this.biocode = value;
+    }
+
+    public setBiocodeModelVersion(value: string): void {
+        this.biocodeModelVersion = value;
     }
 
     public setCreatedAt(value: Dayjs): void {
