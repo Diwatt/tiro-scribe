@@ -19,6 +19,7 @@ import { MicrophoneRouteKind } from '@/Service/MicrophoneRouteReader';
 import type { MicrophoneRouteReader } from '@/Service/MicrophoneRouteReader';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
 import { ReferenceDistance } from '@/InferenceModel/SpeakerRecognition/ReferenceDistance';
+import { SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition/SpeakerModelContract';
 import { Therapist } from '@/Entity';
 
 const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() } as unknown as AppLogger;
@@ -75,6 +76,7 @@ describe('VoiceState recalibration', () => {
         expect(mockCalibrator.captureVoiceSample).toHaveBeenCalledTimes(1);
         expect(mockCalibrator.generateBiocode).toHaveBeenCalledWith(expect.any(Float32Array), ReferenceDistance.Close);
         expect(therapist.getBiocode()).toEqual([0.9, 0.1]);
+        expect(therapist.getBiocodeModelVersion()).toBe(SpeakerModelContract.MODEL_VERSION);
         expect(therapist.getFarVector()).toEqual([]);
         expect(voiceState.isAwaitingFarCapture.get()).toBe(true);
         expect(voiceState.isCalibrated.get()).toBe(false);

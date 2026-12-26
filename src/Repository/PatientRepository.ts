@@ -2,6 +2,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Patient } from '@/Entity/Patient';
 import type { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
+import { SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition/SpeakerModelContract';
 import { VectorMath } from '@/Math/VectorMath';
 import { AbstractRepository } from './AbstractRepository';
 
@@ -12,9 +13,7 @@ export class PatientRepository extends AbstractRepository<Patient> {
     }
 
     /** The stored patient whose biocode sits closest to the given one at or
-     * above the threshold, null when every stored biocode is farther away,
-     * not a measured vector (legacy empty strings) or was measured at another
-     * embedding dimension (legacy projections). Static for the tests. */
+     * above the threshold, skipping legacy or other-model rows. Static for the tests. */
     public async findClosestByBiocode(
         biocode: Biocode,
         threshold: number,
@@ -31,7 +30,11 @@ export class PatientRepository extends AbstractRepository<Patient> {
         let bestSimilarity = threshold;
         for (const patient of patients) {
             const storedBiocode = patient.getBiocode();
-            if (!Array.isArray(storedBiocode) || !biocode.isCompatibleWith(storedBiocode.length)) {
+            if (
+                !Array.isArray(storedBiocode) ||
+                !biocode.isCompatibleWith(storedBiocode.length) ||
+                !SpeakerModelContract.isCompatible(patient.getBiocodeModelVersion())
+            ) {
                 continue;
             }
             const similarity = VectorMath.getCosineOf(biocode.getVector(), storedBiocode);
