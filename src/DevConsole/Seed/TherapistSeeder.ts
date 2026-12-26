@@ -4,7 +4,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import type { Therapist } from '@/Entity/Therapist';
-import { type Biocode, ReferenceDistance, VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition';
+import { type Biocode, ReferenceDistance, SpeakerModelContract, VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition';
 import { EncounterRepository, TherapistRepository } from '@/Repository';
 
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
@@ -65,6 +65,7 @@ export class TherapistSeeder {
         const { therapist } = this.therapistAccount.create(account);
         const biocode = await this.computeBiocode(closeRecording, ReferenceDistance.Close);
         therapist.setBiocode(biocode.getVector());
+        therapist.setBiocodeModelVersion(SpeakerModelContract.MODEL_VERSION);
         if (farRecording != null) {
             const farBiocode = await this.computeBiocode(farRecording, ReferenceDistance.Far);
             therapist.setFarVector(farBiocode.getVector());

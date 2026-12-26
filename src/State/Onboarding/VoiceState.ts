@@ -4,7 +4,7 @@ import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity/Therapist';
-import { type Biocode, ReferenceDistance } from '@/InferenceModel/SpeakerRecognition';
+import { type Biocode, ReferenceDistance, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
 import { Localization } from '@/Localization';
 import { MicrophoneRouteKind, MicrophoneRouteReader, VoiceCalibrator } from '@/Service';
 import { ErrorMessage } from '@/Util/ErrorMessage';
@@ -78,6 +78,7 @@ export class VoiceState extends AbstractState {
 
                 const closeBiocode = await this.captureDistance(therapist, ReferenceDistance.Close);
                 therapist.setBiocode(closeBiocode.getVector());
+                therapist.setBiocodeModelVersion(SpeakerModelContract.MODEL_VERSION);
                 this.isAwaitingFarCapture.set(true);
             });
         } catch (error: unknown) {

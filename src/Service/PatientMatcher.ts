@@ -2,7 +2,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { Patient } from '@/Entity/Patient';
-import type { Biocode } from '@/InferenceModel/SpeakerRecognition';
+import { type Biocode, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
 
@@ -56,7 +56,12 @@ export class PatientMatcher {
             return;
         }
 
-        const patient = await this.patientRepository.persist(new Patient({ biocode: patientBiocode.getVector() }));
+        const patient = await this.patientRepository.persist(
+            new Patient({
+                biocode: patientBiocode.getVector(),
+                biocodeModelVersion: SpeakerModelContract.MODEL_VERSION,
+            }),
+        );
         await this.encounterRepository.attachPatient(encounter, patient.getUuid());
         this.logger.debug('[PatientMatcher] new patient created', {
             encounterUuid: encounter.getUuid(),

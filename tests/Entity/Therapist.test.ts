@@ -9,6 +9,7 @@ describe('Therapist (entity)', () => {
         const therapist = new Therapist();
         expect(therapist.getUuid()).toHaveLength(36);
         expect(therapist.getBiocode()).toEqual([]);
+        expect(therapist.getBiocodeModelVersion()).toBe('');
         expect(therapist.getFarVector()).toEqual([]);
         expect(therapist.getDefaultLanguageTag()).toBe('fr');
         expect(therapist.getYearsOfExperience()).toBeNull();
@@ -22,6 +23,14 @@ describe('Therapist (entity)', () => {
         therapist.setFarVector([0.3]);
         expect(therapist.getFarVector()).toEqual([0.3]);
         expect(therapist.getBiocode()).toEqual([0.5, 0.5]);
+    });
+
+    it('round-trips the speaker model version of the biocode', () => {
+        const therapist = new Therapist({ biocodeModelVersion: 'speaker-campp@1.2.0' });
+        expect(therapist.getBiocodeModelVersion()).toBe('speaker-campp@1.2.0');
+
+        therapist.setBiocodeModelVersion('speaker-campp@1.3.0');
+        expect(therapist.getBiocodeModelVersion()).toBe('speaker-campp@1.3.0');
     });
 
     it('keeps explicit values over defaults', () => {
