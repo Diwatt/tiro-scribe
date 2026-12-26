@@ -1,13 +1,17 @@
 import { AppLogger } from '@/Core/AppLogger';
-import { ReferenceDistance } from '@/InferenceModel/SpeakerRecognition';
+import { ReferenceDistance, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
 import { ProjectionMatrix } from '../../src/Math/ProjectionMatrix';
 import { TherapistVoiceReferenceLoader } from '../../src/Service/TherapistVoiceReferenceLoader';
 
 const mockLogger = { debug: jest.fn(), error: jest.fn() } as unknown as AppLogger;
 
-const makeTherapist = (farVector: number[] = []) => ({
+const makeTherapist = (
+    farVector: number[] = [],
+    modelVersion: string = SpeakerModelContract.MODEL_VERSION,
+) => ({
     uuid: 'therapist-uuid-7',
     getBiocode: () => [0.5, 0.5, 0.5, 0.5],
+    getBiocodeModelVersion: () => modelVersion,
     getFarVector: () => farVector,
 });
 
@@ -94,6 +98,7 @@ describe('TherapistVoiceReferenceLoader', () => {
         const legacyTherapist = {
             uuid: 'therapist-legacy-128',
             getBiocode: () => new Array<number>(128).fill(0.1),
+            getBiocodeModelVersion: () => SpeakerModelContract.MODEL_VERSION,
         };
         const { enrollment, projectionFactory } = makeEnrollment(legacyTherapist, 512);
 
@@ -102,6 +107,21 @@ describe('TherapistVoiceReferenceLoader', () => {
         expect(mockLogger.debug).toHaveBeenCalledWith(
             '[TherapistVoiceReferenceLoader] diarization unavailable',
             expect.objectContaining({ storedDimensions: 128, expectedDimensions: 512 }),
+        );
+    });
+
+    it('should return null on a biocode measured by another speaker model generation, without touching the projection', async () => {
+        const { enrollment, projectionFactory } = makeEnrollment(makeTherapist([], 'speaker-campp@1.1.0'));
+
+        expect(await enrollment.load()).toBeNull();
+        expect(projectionFactory.create).not.toHaveBeenCalled();
+        expect(mockLogger.debug).toHaveBeenCalledWith(
+            '[TherapistVoiceReferenceLoader] diarization unavailable',
+            expect.objectContaining({
+                reason: 'therapist voice reference carries another speaker model version, recalibration required',
+                storedModelVersion: 'speaker-campp@1.1.0',
+                expectedModelVersion: SpeakerModelContract.MODEL_VERSION,
+            }),
         );
     });
 });

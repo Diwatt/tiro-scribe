@@ -4,6 +4,7 @@ export { ReferenceDistance } from './ReferenceDistance';
 export { SpeakerId } from './SpeakerId';
 export { SpeakerIdConfig } from './SpeakerIdConfig';
 export { SpeakerMelSpectrogramExtractor } from './SpeakerMelSpectrogramExtractor';
+export { SpeakerModelContract } from './SpeakerModelContract';
 export { SpeakerVector } from './SpeakerVector';
 export { SpeakerVectorExtractor } from './SpeakerVectorExtractor';
 export { TherapistSimilarity } from './TherapistSimilarity';

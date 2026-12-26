@@ -1,7 +1,7 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
-import { SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
+import { SpeakerId, SpeakerModelContract, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
 import { ProjectionMatrixFactory } from '@/Math/ProjectionMatrixFactory';
 import { TherapistRepository } from '@/Repository';
 import { BiocodeProjectionKey } from '@/Security/BiocodeProjectionKey';
@@ -39,6 +39,19 @@ export class TherapistVoiceReferenceLoader {
                 reason: 'therapist voice reference carries another embedding dimension, recalibration required',
                 storedDimensions: therapist.getBiocode().length,
                 expectedDimensions: embeddingDimensions,
+            });
+
+            return null;
+        }
+        if (!SpeakerModelContract.isCompatible(therapist.getBiocodeModelVersion())) {
+            // A reference measured by another speaker generation (the 500-frame
+            // CAM++ heritage shares the 192-d dimension) cannot be compared with
+            // fresh embeddings: the job stays unattributed until the therapist
+            // re-enrols with the active model.
+            this.logger.debug('[TherapistVoiceReferenceLoader] diarization unavailable', {
+                reason: 'therapist voice reference carries another speaker model version, recalibration required',
+                storedModelVersion: therapist.getBiocodeModelVersion(),
+                expectedModelVersion: SpeakerModelContract.MODEL_VERSION,
             });
 
             return null;
