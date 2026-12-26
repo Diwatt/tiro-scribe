@@ -52,6 +52,10 @@ cargo install cargo-ndk --locked
 cargo run --manifest-path modules/tiro-dsp/xtask/Cargo.toml --release
 ```
 
+Without the Android NDK, `-- --ios-only` builds the two iOS slices, the
+UniFFI bindings and the xcframework alone (the CI iOS job uses it before
+`pod install`).
+
 The xtask builds each target sequentially, regenerates the UniFFI Swift and
 Kotlin bindings with the crate's own `uniffi-bindgen` binary (version pinned in
 `rust/Cargo.lock`), assembles `ios/TiroDsp.xcframework` and refreshes

@@ -255,17 +255,6 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return '';
     }
 
-    /** Comparable quality rows as encounter uuid -> device model, read from the
-     * quality repository resolved on the same unit of work. Resolved by entity
-     * name: importing the entity class here would cycle with its own repository. */
-    private async findComparableDeviceModels(minSignalToNoiseDb: number): Promise<Map<string, string>> {
-        const entityManager = this.getEntityManager() as unknown as {
-            getRepository(name: string): EncounterAcousticQualityRepository;
-        };
-
-        return entityManager.getRepository('EncounterAcousticQuality').findComparableDeviceModels(minSignalToNoiseDb);
-    }
-
     /** The encounter's rank among its patient's encounters (1 for the first),
      * counted in creation order; null while no patient is attached. */
     public async getRankForPatient(encounter: Encounter): Promise<number | null> {
@@ -473,6 +462,17 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
             entityManager.persist(storedEncounter);
             await entityManager.flush();
         });
+    }
+
+    /** Comparable quality rows as encounter uuid -> device model, read from the
+     * quality repository resolved on the same unit of work. Resolved by entity
+     * name: importing the entity class here would cycle with its own repository. */
+    private async findComparableDeviceModels(minSignalToNoiseDb: number): Promise<Map<string, string>> {
+        const entityManager = this.getEntityManager() as unknown as {
+            getRepository(name: string): EncounterAcousticQualityRepository;
+        };
+
+        return entityManager.getRepository('EncounterAcousticQuality').findComparableDeviceModels(minSignalToNoiseDb);
     }
 
     private async ensureExists(encounter: Encounter): Promise<void> {
