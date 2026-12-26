@@ -5,7 +5,7 @@ import { readdirSync } from 'node:fs';
  * StepJobThrottler frontier - the pipeline and the steps import from the throttle
  * folders only the admission desk class and its contract types:
  * StepJobThrottler, StepRequirements, Permission, Grant, Refusal, Postponement,
- * ComputeTarget and ReservedModels. Every device decision (signals, pace policy,
+ * PassReport, ComputeTarget and ReservedModels. Every device decision (signals, pace policy,
  * model cache, clocks) lives behind the throttler and never crosses. The vocabulary
  * guard keeps the folder's naming clean too: no pacing or choice survives in
  * it - the pace policy decides, the throttle carries the decision.
@@ -28,6 +28,7 @@ const ALLOWED_THROTTLE_IMPORTS = [
     'Throttle/Value/Grant',
     'Throttle/Value/Refusal',
     'Throttle/Value/Verdict',
+    'Throttle/Value/PassReport',
     'Throttle/Value/ComputeTarget',
     'Throttle/Postponement/Value/Postponement',
     'ModelLoading/Value/ReservedModels',
