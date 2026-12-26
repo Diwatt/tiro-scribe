@@ -5,6 +5,7 @@ on:
     branches: [main, dev]
     paths:
       - 'modules/secure-recorder/**'
+      - 'modules/tiro-dsp/**'
       - 'android/**'
       - 'ios/**'
       - 'app.json'
@@ -16,6 +17,7 @@ on:
     branches: [main, dev]
     paths:
       - 'modules/secure-recorder/**'
+      - 'modules/tiro-dsp/**'
       - 'android/**'
       - 'ios/**'
       - 'app.json'
@@ -61,7 +63,7 @@ jobs:
   ios:
     name: 🍎 iOS
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     
     steps:
       - uses: actions/checkout@v4
@@ -76,10 +78,29 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            modules/tiro-dsp/rust/target
+            modules/tiro-dsp/xtask/target
+          key: tiro-dsp-rust-${{ runner.os }}-${{ hashFiles('modules/tiro-dsp/rust/Cargo.lock', 'modules/tiro-dsp/xtask/Cargo.lock') }}
+          restore-keys: |
+            tiro-dsp-rust-${{ runner.os }}-
+
+      - name: Add iOS Rust targets
+        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+
+      - name: Build tiro-dsp iOS artifacts
+        run: cargo run --manifest-path modules/tiro-dsp/xtask/Cargo.toml --release -- --ios-only
+
       - uses: ./.github/actions/verify-ios
         id: verify
         with:
           run-tests: 'true'
+          build-app: ${{ github.event_name != 'pull_request' }}
       
       - name: Summary
         run: |
