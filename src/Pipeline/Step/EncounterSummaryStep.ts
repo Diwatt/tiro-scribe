@@ -27,7 +27,7 @@ export class EncounterSummaryStep implements Step {
     /** The artifact identity of the summary: its prompt contract. The LLM is a
      * runtime choice (Gemma 4 E2B on 6-8 Go), so its own identity is persisted
      * per summary, never stamped here. */
-    public static readonly CONTRACT_VERSION = 'encounter-summary@2.1.0';
+    public static readonly CONTRACT_VERSION = 'encounter-summary@2.2.0';
 
     /** The bench peak of Gemma 4 E2B on the Pixel (2,69 GiB PSS) with headroom
      * for the tokenizer and the prompt buffers. */
@@ -51,11 +51,12 @@ export class EncounterSummaryStep implements Step {
     public readonly isCoveredByExistingTranscription = false;
     public readonly isAudioRequired = false;
     /** The summary contracts this one replaces: the cited-facts schema, the
-     * first free-text cut and the prompt-v6 map/reduce contract. */
+     * first free-text cuts and the bullet-map contracts up to prompt v7. */
     public readonly supersededVersions: readonly string[] = [
         'encounter-summary@1.0.0',
         'encounter-summary@1.1.0',
         'encounter-summary@2.0.0',
+        'encounter-summary@2.1.0',
     ];
     public readonly requirements: StepRequirements = new StepRequirements({
         capabilities: [LlmRunner.CAPABILITY],
