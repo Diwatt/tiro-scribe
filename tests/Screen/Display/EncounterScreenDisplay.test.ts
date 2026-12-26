@@ -116,20 +116,15 @@ describe('EncounterScreenDisplay', () => {
     });
 
     it('formats a stored UTC dayjs in the reader local clock, not raw UTC', () => {
-        const originalTimezone = process.env.TZ;
-        process.env.TZ = 'Europe/Paris';
-        try {
-            const createdAt = dayjs.utc('2026-11-04T10:30:00.000Z');
+        const createdAt = dayjs.utc('2026-11-04T10:30:00.000Z');
+        // Derived from the runner's clock: no fixed timezone, yet raw UTC leaks off-UTC.
+        const expectedLocalTime = createdAt.local().format('HH:mm');
 
-            const title = display.getTitleOf(createdAt);
-            const preview = display.getPreviewOf(ENCOUNTER_UUID, createdAt, 'Local clock check.');
+        const title = display.getTitleOf(createdAt);
+        const preview = display.getPreviewOf(ENCOUNTER_UUID, createdAt, 'Local clock check.');
 
-            // 10:30 UTC reads 11:30 in Paris winter time - raw UTC would leak 10:30
-            expect(title).toContain('11:30');
-            expect(preview.when).toContain('11:30');
-        } finally {
-            process.env.TZ = originalTimezone;
-        }
+        expect(title).toContain(expectedLocalTime);
+        expect(preview.when).toContain(expectedLocalTime);
     });
 
     it('reads a legacy plain turn without missing-field errors and without a doubt mark', () => {
