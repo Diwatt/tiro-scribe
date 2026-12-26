@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { ModelConfig } from '@/Api';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { FileEraser } from '@/Core/FileEraser';
 
 /**
  * CatalogCache - the local copy of the last working catalogue entry: one JSON
@@ -28,6 +29,18 @@ export class CatalogCache {
 
     public constructor(private readonly logger: AppLogger) {}
 
+    /** Drops one entry so a stale variant the contract rejects never comes back. */
+    public invalidate(key: string, appLanguage?: string): void {
+        try {
+            FileEraser.eraseIfPresent(CatalogCache.getFile(key, appLanguage));
+        } catch (error: unknown) {
+            this.logger.warn('[CatalogCache] catalogue cache invalidate failed', {
+                key,
+                message: error instanceof Error ? error.message : String(error),
+            });
+        }
+    }
+
     /** The last working entry for this capability, or null on a miss. */
     public async read(key: string, appLanguage?: string): Promise<ModelConfig | null> {
         try {
@@ -51,16 +64,16 @@ export class CatalogCache {
         }
     }
 
-    /** Persists the entry. The caller writes only once its files are on disk, so
-     * a newer remote version never evicts the working offline entry. */
-    public async write(config: ModelConfig, appLanguage?: string): Promise<void> {
+    /** Persists the entry once its files are on disk; the key defaults to the
+     * capability and a variant-aware caller passes its own key. */
+    public async write(config: ModelConfig, appLanguage?: string, key: string = config.capability): Promise<void> {
         try {
-            const file = CatalogCache.getFile(config.capability, appLanguage);
+            const file = CatalogCache.getFile(key, appLanguage);
             file.parentDirectory.create({ intermediates: true, idempotent: true });
             await file.write(JSON.stringify({ formatVersion: CatalogCache.FORMAT_VERSION, config }));
         } catch (error: unknown) {
             this.logger.warn('[CatalogCache] catalogue cache write failed', {
-                key: config.capability,
+                key,
                 message: error instanceof Error ? error.message : String(error),
             });
         }

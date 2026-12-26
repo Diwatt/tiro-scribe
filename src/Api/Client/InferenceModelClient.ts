@@ -33,10 +33,8 @@ export class InferenceModelClient extends AbstractClient {
         super(client);
     }
 
-    /**
-     * Resolves one model configuration per capability. Pass app locale from Localization.getLocale() (primary tag: en, fr) to match API variant.language (same format).
-     */
-    public async getInferenceModels(appLanguage?: string): Promise<Record<string, ModelConfig>> {
+    /** Resolves one config per capability; preferredVariantId forces one variant by id. */
+    public async getInferenceModels(appLanguage?: string, preferredVariantId?: string): Promise<Record<string, ModelConfig>> {
         const list = await this.fetchWithCachedData<InferenceModel[]>(
             () => getInferenceModels({ client: this.client, throwOnError: true }),
             'inference-models',
@@ -47,6 +45,7 @@ export class InferenceModelClient extends AbstractClient {
             const variant = await this.resolveVariant(
                 model.variants as InferenceModelVariantWithRequirements[],
                 appLanguage,
+                preferredVariantId,
             );
             if (variant != null) {
                 const { id, version, files, minAppVersion, requirements } = variant;
@@ -75,12 +74,21 @@ export class InferenceModelClient extends AbstractClient {
     private async resolveVariant(
         variants: InferenceModelVariantWithRequirements[],
         appLanguage?: string,
+        preferredVariantId?: string,
     ): Promise<InferenceModelVariantWithRequirements | null> {
         // Filter variants asynchronously to keep only those supported by the system
         const validVariants: InferenceModelVariantWithRequirements[] = [];
         for (const variant of variants) {
             if (await this.systemVerifier.isSupported(variant.requirements)) {
                 validVariants.push(variant);
+            }
+        }
+
+        // An explicitly requested variant wins over the language/default rules
+        if (preferredVariantId != null) {
+            const preferred = validVariants.find((variant) => variant.id === preferredVariantId);
+            if (preferred != null) {
+                return preferred;
             }
         }
 

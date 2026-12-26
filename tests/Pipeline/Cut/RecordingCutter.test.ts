@@ -18,6 +18,7 @@ import { PcmSampleConverter } from '@/Math';
 import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
 import { PipelinePhase, PipelineTimings } from '../../../src/Pipeline/Value/PipelineTimings';
 import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
+import { VadProbabilityTrack } from '../../../src/Pipeline/Cut/Value/VadProbabilityTrack';
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;
@@ -154,6 +155,42 @@ describe('RecordingCutter', () => {
         vad.run.mockRejectedValueOnce(new Error('VAD bundle failure'));
 
         await expect(collect(source)).rejects.toThrow('VAD bundle failure');
+        expect(reader.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('should cut the same phrases from a persisted track without running the VAD', async () => {
+        const probabilities = [
+            ...new Array(20).fill(SILENT_PROBABILITY),
+            ...new Array(100).fill(VOICED_PROBABILITY),
+            ...new Array(3).fill(SILENT_PROBABILITY),
+        ];
+        const buildReader = (): FakeReader =>
+            new FakeReader([makeChunk({ amplitude: 1000, probability: VOICED_PROBABILITY }, 123)]);
+        const { source: referenceSource } = makeSource(buildReader(), [...probabilities]);
+        const reference = await collect(referenceSource);
+        const track = new VadProbabilityTrack(Float32Array.from(probabilities));
+        const reader = buildReader();
+        const vad = makeVad([]);
+        const source = new RecordingCutter(vad as unknown as Vad, new PcmSampleConverter(), CUTTER_POLICY, track);
+        jest.spyOn(SecureRecorder, 'openDecryptedStream').mockResolvedValue(reader as unknown as DecryptedStreamReader);
+
+        const inputs = await collect(source);
+
+        expect(vad.run).not.toHaveBeenCalled();
+        expect(vad.reset).not.toHaveBeenCalled();
+        expect(inputs.map((input) => [input.startMs, input.endMs, input.voicedMs])).toEqual(
+            reference.map((input) => [input.startMs, input.endMs, input.voicedMs]),
+        );
+    });
+
+    it('should fail explicitly when the persisted track ends before the stream', async () => {
+        const reader = new FakeReader([makeChunk({ amplitude: 1000, probability: VOICED_PROBABILITY }, 10)]);
+        const track = new VadProbabilityTrack(Float32Array.from([SILENT_PROBABILITY]));
+        const vad = makeVad([]);
+        const source = new RecordingCutter(vad as unknown as Vad, new PcmSampleConverter(), CUTTER_POLICY, track);
+        jest.spyOn(SecureRecorder, 'openDecryptedStream').mockResolvedValue(reader as unknown as DecryptedStreamReader);
+
+        await expect(collect(source)).rejects.toThrow('cannot read frame 1');
         expect(reader.close).toHaveBeenCalledTimes(1);
     });
 });

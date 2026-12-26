@@ -12,53 +12,77 @@ const planOf = (): SummaryBlockPlan =>
 describe(EncounterSummaryPrompt, () => {
     const prompt = new EncounterSummaryPrompt();
 
-    it('writes the summary in the encounter language', () => {
-        const system = prompt.getSystemSummaryPrompt('fr');
+    it('writes the single-pass summary in the encounter language', () => {
+        const system = prompt.getSystemSinglePassSummaryPrompt('fr');
 
         expect(system).toContain('Summarize this therapy session excerpt in French.');
         expect(system).not.toContain('one French therapy session');
     });
 
+    it('writes the multi-block map summary in prose in the encounter language', () => {
+        const system = prompt.getSystemMapSummaryPrompt('fr');
+
+        expect(system).toContain(
+            'Summarize this therapy session excerpt in French in one concise paragraph (4 to 6 sentences)',
+        );
+        expect(system).toContain('covering all key topics the patient discussed, felt, or experienced from start to end.');
+        expect(system).toContain('Always refer to the patient in the third person.');
+        expect(system).toContain('never extrapolate, invent numbers, diagnose, or add facts not explicitly stated.');
+        expect(system).toContain('Plain text only, no bullet points, no title, no commentary.');
+    });
+
     it('names another language from its tag', () => {
-        expect(prompt.getSystemSummaryPrompt('en')).toContain('in English.');
-        expect(prompt.getSystemSummaryPrompt('de')).toContain('in German.');
+        expect(prompt.getSystemSinglePassSummaryPrompt('en')).toContain('in English.');
+        expect(prompt.getSystemMapSummaryPrompt('de')).toContain('in German');
     });
 
     it('reads a region-qualified tag as its primary language', () => {
-        expect(prompt.getSystemSummaryPrompt('fr-CA')).toContain('in French.');
-        expect(prompt.getSystemSummaryPrompt('EN-gb')).toContain('in English.');
+        expect(prompt.getSystemSinglePassSummaryPrompt('fr-CA')).toContain('in French.');
+        expect(prompt.getSystemMapSummaryPrompt('EN-gb')).toContain('in English');
     });
 
     it('falls back to the transcript language when the tag is unknown', () => {
-        const fallback = 'Summarize this therapy session excerpt in the same language as the transcript.';
+        const singleFallback = 'in the same language as the transcript.';
+        const mapFallback = 'in the same language as the transcript in one concise paragraph';
 
-        expect(prompt.getSystemSummaryPrompt(null)).toContain(fallback);
-        expect(prompt.getSystemSummaryPrompt('xx')).toContain(fallback);
-        expect(prompt.getSystemSummaryPrompt('')).toContain(fallback);
+        expect(prompt.getSystemSinglePassSummaryPrompt(null)).toContain(singleFallback);
+        expect(prompt.getSystemSinglePassSummaryPrompt('xx')).toContain(singleFallback);
+        expect(prompt.getSystemMapSummaryPrompt('')).toContain(mapFallback);
     });
 
-    it('writes the merged summary in the encounter language', () => {
-        expect(prompt.getSystemReducePrompt('fr')).toContain('one concise, cohesive summary (1 to 2 short paragraphs) in French.');
-        expect(prompt.getSystemReducePrompt(null)).toContain(
-            'in the same language as the summaries below.',
-        );
+    it('writes the merged summary in the encounter language with one patient term', () => {
+        const system = prompt.getSystemReducePrompt('fr');
+
+        expect(system).toContain('one concise, cohesive summary (1 to 2 short paragraphs) in French.');
+        expect(system).toContain('Refer to the patient consistently with the same term throughout');
+        expect(prompt.getSystemReducePrompt(null)).toContain('in the same language as the summaries below.');
     });
 
-    it('keeps the output free of structure and of an example to copy', () => {
-        const system = prompt.getSystemSummaryPrompt('fr');
+    it('keeps the single-pass output free of structure and of an example to copy', () => {
+        const system = prompt.getSystemSinglePassSummaryPrompt('fr');
 
         expect(system).toContain('Plain text only, no bullet points, no title, no commentary.');
         expect(system).not.toContain('[');
         expect(system).not.toContain('{"');
     });
 
-    it('sticks strictly to the transcript', () => {
-        expect(prompt.getSystemSummaryPrompt('fr')).toContain('Stick strictly to the transcript.');
-        expect(prompt.getSystemReducePrompt('fr')).not.toContain('Stick strictly to the transcript.');
+    it('keeps the map output in prose without bullets or an example to copy', () => {
+        const system = prompt.getSystemMapSummaryPrompt('fr');
+
+        expect(system).toContain('Plain text only, no bullet points, no title, no commentary.');
+        expect(system).toContain('Always refer to the patient in the third person.');
+        expect(system).not.toContain('Extract 5 to 7');
+        expect(system).not.toContain('{"');
+    });
+
+    it('sticks strictly to the transcript on both summary prompts but not on the merge', () => {
+        expect(prompt.getSystemSinglePassSummaryPrompt('fr')).toContain('Stick strictly to the transcript.');
+        expect(prompt.getSystemMapSummaryPrompt('fr')).toContain('Stick strictly to the transcript');
+        expect(prompt.getSystemReducePrompt('fr')).not.toContain('Stick strictly to the transcript');
     });
 
     it('bumps the prompt version when the wording changes', () => {
-        expect(EncounterSummaryPrompt.VERSION).toBe('6');
+        expect(EncounterSummaryPrompt.VERSION).toBe('8');
     });
 
     it('labels the speakers without numbering the turns', () => {

@@ -5,15 +5,18 @@ import type { Encounter } from '@/Entity/Encounter';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { StepKey } from '@/Entity/StepKey';
 import { PipelineException } from '@/Exception';
-import { WhisperTranscriber } from '@/InferenceModel/Asr';
+import { AsrEngineProfile, AsrEngineSetting } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { EventLoop } from '@/Util/EventLoop';
 import { ResumableRecordingCutter } from '../Cut/ResumableRecordingCutter';
 import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
+import { AudioCutterTuning } from '../Cut/Value/AudioCutterTuning';
 import type { CutPhrase } from '../Cut/Value/CutPhrase';
+import { VadProbabilityTrack } from '../Cut/Value/VadProbabilityTrack';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepRequirements } from '../Throttle/Value/StepRequirements';
@@ -30,10 +33,12 @@ import type { Step } from './Step';
  * own recording. The pass replays from the beginning once per interruption - a
  * fresh cut is deterministic from a fresh VAD state, already persisted runs
  * (endMs <= cursor) are skipped, and the final card is identical to an
- * uninterrupted run, to the millisecond.
+ * uninterrupted run, to the millisecond. The job that exhausts the recording
+ * also persists the per-frame speech probabilities it produced, so the
+ * diarization replay can reuse them instead of running Silero again.
  */
 export class VadStep implements Step {
-    public static readonly MODEL_VERSION = 'silero-vad@5';
+    public static readonly MODEL_VERSION = 'silero-vad@6.3';
     /** [TO BE CALIBRATED ON DEVICE] runtime plus model headroom. */
     public static readonly ESTIMATED_RAM_BYTES = 64_000_000;
     /** [TO BE CALIBRATED ON DEVICE] the audio one vad job covers. */
@@ -54,12 +59,14 @@ export class VadStep implements Step {
 
     private recordingCut: ResumableRecordingCutter | null = null;
     private recordingCutEncounterId: string | null = null;
+    private recordingCutMaxRunMs: number | null = null;
 
     public constructor(
         private readonly sampleConverter: PcmSampleConverter,
-        private readonly cutterPolicy: AudioCutterPolicy,
+        private readonly asrEngineSetting: AsrEngineSetting,
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly encounterRepository: EncounterRepository,
+        private readonly vadTrackRepository: EncounterVadTrackRepository,
         private readonly logger: AppLogger,
         private readonly jobSliceMs: number = VadStep.JOB_SLICE_MS,
     ) {}
@@ -134,6 +141,14 @@ export class VadStep implements Step {
             );
         }
 
+        if (recordingCut.isExhausted()) {
+            await this.vadTrackRepository.save(
+                encounterId,
+                this.modelVersion,
+                new VadProbabilityTrack(recordingCut.getSpeechProbabilities()),
+            );
+        }
+
         const newCursor = recordingCut.isExhausted()
             ? encounter.getTotalDuration()
             : Math.max(cursor, recordingCut.getCoveredMs());
@@ -158,6 +173,7 @@ export class VadStep implements Step {
         const recordingCut = this.recordingCut;
         this.recordingCut = null;
         this.recordingCutEncounterId = null;
+        this.recordingCutMaxRunMs = null;
         await recordingCut.close();
     }
 
@@ -168,24 +184,39 @@ export class VadStep implements Step {
     public async clearOutput(encounterId: string): Promise<void> {
         await this.releaseResources();
         await this.spokenPhraseRepository.deleteByEncounter(encounterId);
+        await this.vadTrackRepository.deleteByEncounter(encounterId);
         await this.encounterRepository.updateLiveVadCoveredMsById(encounterId, 0);
     }
 
-    /** The cut belongs to one encounter: another encounter's job or a cut
-     * closed by an internal error drops the held one. */
+    /** The cutter policy follows the active ASR profile at pass time: a
+     * DevConsole engine switch reopens the cut with the new phrase cap. */
+    protected createCutterPolicy(): AudioCutterPolicy {
+        const profile = AsrEngineProfile.getOf(this.asrEngineSetting.getKind());
+
+        return AudioCutterPolicy.createForAsr(
+            profile.maxRunMs,
+            new AudioCutterTuning(profile.energySearchMs, profile.microPauseMinFrames, profile.tailPaddingMs),
+        );
+    }
+
+    /** The cut belongs to one encounter: another encounter's job, an engine
+     * switch or a cut closed by an internal error drops the held one. */
     private async getOpenCut(encounter: Encounter, vad: Vad): Promise<ResumableRecordingCutter> {
+        const cutterPolicy = this.createCutterPolicy();
         const isAnotherEncounter = this.recordingCut != null && this.recordingCutEncounterId !== encounter.getUuid();
-        if (isAnotherEncounter || (this.recordingCut?.isClosed() ?? false)) {
+        const isPolicyChanged = this.recordingCut != null && this.recordingCutMaxRunMs !== cutterPolicy.maxRunMs;
+        if (isAnotherEncounter || isPolicyChanged || (this.recordingCut?.isClosed() ?? false)) {
             await this.releaseResources();
         }
         if (this.recordingCut == null) {
             this.recordingCut = await ResumableRecordingCutter.open(
                 vad,
                 this.sampleConverter,
-                this.cutterPolicy,
+                cutterPolicy,
                 this.getEncryptedPathOf(encounter),
             );
             this.recordingCutEncounterId = encounter.getUuid();
+            this.recordingCutMaxRunMs = cutterPolicy.maxRunMs;
         }
 
         return this.recordingCut;
@@ -215,9 +246,10 @@ Container.register(
     () =>
         new VadStep(
             Container.get(PcmSampleConverter),
-            AudioCutterPolicy.createForAsr(WhisperTranscriber.SEGMENT_MS),
+            Container.get(AsrEngineSetting),
             Container.get(SpokenPhraseRepository),
             Container.get(EncounterRepository),
+            Container.get(EncounterVadTrackRepository),
             Container.get(AppLogger),
         ),
 );

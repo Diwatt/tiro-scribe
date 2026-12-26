@@ -12,6 +12,7 @@ import { ApiClientException, InferenceModelDownloaderException } from '@/Excepti
 
 enum ErrorCodes {
     UnknownCapability = 'UNKNOWN_CAPABILITY',
+    UnknownVariant = 'UNKNOWN_VARIANT',
 }
 
 export class ConfigProvider {
@@ -24,18 +25,28 @@ export class ConfigProvider {
      * Get a single model configuration by capability key.
      * @param key - Capability identifier (e.g., 'speaker_id')
      * @param appLanguage - Optional language filter
+     * @param variantId - Optional catalogue variant id the caller runs (the selected ASR engine)
      * @throws {ApiClientException} If capability is unknown
      * @throws {InferenceModelDownloaderException} If API request fails
      */
-    public async getConfig(key: string, appLanguage?: string): Promise<ModelConfig> {
+    public async getConfig(key: string, appLanguage?: string, variantId?: string): Promise<ModelConfig> {
         try {
-            const resolved = await this.inferenceModels.getInferenceModels(appLanguage);
+            const resolved =
+                variantId == null
+                    ? await this.inferenceModels.getInferenceModels(appLanguage)
+                    : await this.inferenceModels.getInferenceModels(appLanguage, variantId);
             if (!resolved || typeof resolved !== 'object') {
                 throw new ApiClientException('Configs unavailable or not an object', ErrorCodes.UnknownCapability);
             }
             const one = resolved[key];
             if (one == null) {
                 throw new ApiClientException(`Unknown capability: ${key}`, ErrorCodes.UnknownCapability);
+            }
+            if (variantId != null && one.id !== variantId) {
+                throw new ApiClientException(
+                    `Model variant ${variantId} is not available for capability ${key}`,
+                    ErrorCodes.UnknownVariant,
+                );
             }
             return one;
         } catch (error) {

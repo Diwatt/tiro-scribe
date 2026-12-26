@@ -17,7 +17,7 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
-import { Whisper } from '@/InferenceModel/Asr';
+import { AsrEngineKind, Whisper } from '@/InferenceModel/Asr';
 import type { AsrEngine } from '@/InferenceModel/Asr';
 import { AsrEngineIdentity, AsrEngineSpec, AsrTranscription, AsrTranscriptionReport, SpeechSegment } from '@/InferenceModel/Asr';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
@@ -35,6 +35,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import type { MikroORM } from '@mikro-orm/sql';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { StepTestEngine, StepTestReader, makeStreamChunks } from './StepTestHarness';
+import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 
 const mockReader = { current: null as StepTestReader | null };
 
@@ -145,13 +146,14 @@ describe('AsrStep', () => {
         await orm.close(true);
     });
 
-    const makeStep = (): AsrStep =>
+    const makeStep = (engineSetting = new StubAsrEngineSetting()): AsrStep =>
         new AsrStep(
             new RecordingReaderCache(new PcmSampleConverter()),
             asrSegmentRepository,
             encounterRepository,
             new AsrDecodeJournal(),
             makeLogger(),
+            engineSetting.asAsrEngineSetting(),
         );
 
     const runSlot = async (step: AsrStep, engine: AsrEngine, cursor: number): Promise<number> => {
@@ -205,6 +207,7 @@ describe('AsrStep', () => {
             encounterRepository,
             new AsrDecodeJournal(),
             logger,
+            new StubAsrEngineSetting().asAsrEngineSetting(),
         );
 
         await runSlot(step, engine, 0);
@@ -225,6 +228,7 @@ describe('AsrStep', () => {
             encounterRepository,
             new AsrDecodeJournal(),
             logger,
+            new StubAsrEngineSetting().asAsrEngineSetting(),
         );
 
         await runSlot(step, engine, 0);
@@ -258,6 +262,7 @@ describe('AsrStep', () => {
             encounterRepository,
             new AsrDecodeJournal(),
             logger,
+            new StubAsrEngineSetting().asAsrEngineSetting(),
         );
 
         await runSlot(step, engine, 0);
@@ -500,5 +505,16 @@ describe('AsrStep', () => {
 
         expect(step.requirements.capabilities).toEqual([Whisper.CAPABILITY]);
         expect(step.requirements.canUseAccelerator).toBe(false);
+    });
+
+    it('follows the active engine profile for its model version and RAM floor', () => {
+        const engineSetting = new StubAsrEngineSetting(AsrEngineKind.ParakeetUltra);
+        const step = makeStep(engineSetting);
+
+        expect(step.modelVersion).toBe('parakeet-ultra-int8@8da8w');
+        expect(step.requirements.estimatedRamBytes).toBe(1_300_000_000);
+        engineSetting.setKind(AsrEngineKind.Whisper);
+        expect(step.modelVersion).toBe('whisper-large-v3-turbo-int8@8da8w-v2');
+        expect(step.requirements.estimatedRamBytes).toBe(1_600_000_000);
     });
 });

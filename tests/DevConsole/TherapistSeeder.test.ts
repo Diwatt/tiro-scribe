@@ -208,6 +208,41 @@ describe('TherapistSeeder', () => {
         }
     });
 
+    it('seeds once when two calls race and both callers share the result', async () => {
+        writeRecording();
+        const deps = createDeps();
+        let resolveDecode: (samples: Float32Array) => void = () => undefined;
+        const decodePromise = new Promise<Float32Array>((resolve) => {
+            resolveDecode = resolve;
+        });
+        deps.audioFileDecoder.decodeRange.mockReturnValueOnce(decodePromise);
+
+        const first = deps.seeder.seedFromRecording(RECORDING_PATH, VOICE_RANGE, ACCOUNT);
+        const second = deps.seeder.seedFromRecording(RECORDING_PATH, VOICE_RANGE, ACCOUNT);
+
+        expect(deps.therapistAccount.create).toHaveBeenCalledTimes(1);
+        resolveDecode(new Float32Array(480));
+        const [firstTherapist, secondTherapist] = await Promise.all([first, second]);
+
+        expect(secondTherapist).toBe(firstTherapist);
+        expect(deps.repository.persist).toHaveBeenCalledTimes(1);
+        expect(mockEncounterRepository.reassignAllTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('releases the seed lock after a failure so a later call seeds', async () => {
+        writeRecording();
+        const deps = createDeps();
+        deps.audioFileDecoder.decodeRange.mockRejectedValueOnce(new Error('decode failed'));
+
+        await expect(deps.seeder.seedFromRecording(RECORDING_PATH, VOICE_RANGE, ACCOUNT)).rejects.toThrow(
+            'decode failed',
+        );
+        await expect(deps.seeder.seedFromRecording(RECORDING_PATH, VOICE_RANGE, ACCOUNT)).resolves.toBe(deps.therapist);
+
+        expect(deps.therapistAccount.create).toHaveBeenCalledTimes(2);
+        expect(deps.repository.persist).toHaveBeenCalledTimes(1);
+    });
+
     it('never logs the email or anything derived from the master key', async () => {
         writeRecording();
         const deps = createDeps();

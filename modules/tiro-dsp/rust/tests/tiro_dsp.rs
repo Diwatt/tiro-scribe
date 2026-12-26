@@ -1,5 +1,6 @@
 mod test_fixture;
 
+use tiro_dsp::parakeet::AsrTimedText;
 use tiro_dsp::prosody::high_frequency_energy_analyzer::HighFrequencyEnergyAnalyzer;
 use tiro_dsp::prosody::voice_periodicity_analyzer::VoicePeriodicityAnalyzer;
 use tiro_dsp::{TiroDsp, TiroDspException};
@@ -221,6 +222,96 @@ fn prepare_asr_input_validates_its_inputs() {
     ));
     assert!(matches!(
         dsp.prepare_asr_input(&[0; 4], 0),
+        Err(TiroDspException::InvalidInput { .. })
+    ));
+}
+
+#[test]
+fn compute_asr_mel_input_returns_the_zero_padded_frames() {
+    let pcm16 = TestFixture::synthesize_sinusoid_pcm16(440.0, 10000.0, 1600, 16000.0);
+    let bytes = TestFixture::encode_pcm16_bytes(&pcm16);
+    let dsp = TiroDsp::new();
+
+    let mel_input = dsp.compute_asr_mel_input(bytes).expect("mel input");
+
+    assert_eq!(mel_input.num_frames, 2800);
+    assert_eq!(mel_input.num_mel_bins, 128);
+    assert_eq!(mel_input.real_frames, 10);
+    assert_eq!(mel_input.data_f32_le.len(), 2800 * 128 * 4);
+    let first_value = f32::from_le_bytes(mel_input.data_f32_le[0..4].try_into().expect("first value"));
+    assert!(first_value.is_finite());
+    let padding_offset = 10 * 128 * 4;
+    let padding_value = f32::from_le_bytes(
+        mel_input.data_f32_le[padding_offset..padding_offset + 4]
+            .try_into()
+            .expect("padding value"),
+    );
+    assert_eq!(padding_value, 0.0);
+}
+
+#[test]
+fn compute_asr_mel_input_rejects_invalid_pcm() {
+    let dsp = TiroDsp::new();
+
+    assert!(matches!(
+        dsp.compute_asr_mel_input(Vec::new()),
+        Err(TiroDspException::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        dsp.compute_asr_mel_input(vec![0, 1, 2]),
+        Err(TiroDspException::InvalidInput { .. })
+    ));
+}
+
+#[test]
+fn build_asr_turns_assembles_words_and_turns() {
+    let dsp = TiroDsp::new();
+    let pieces = vec!["▁Grosse".to_string(), "▁dépression".to_string(), ".".to_string()];
+
+    let result = dsp.build_asr_turns(pieces, vec![0, 8, 10]).expect("valid tokens");
+
+    assert_eq!(
+        result.words,
+        vec![
+            AsrTimedText {
+                text: "Grosse".to_string(),
+                start_ms: 0,
+                end_ms: 80,
+            },
+            AsrTimedText {
+                text: "dépression.".to_string(),
+                start_ms: 640,
+                end_ms: 880,
+            },
+        ]
+    );
+    assert_eq!(
+        result.turns,
+        vec![
+            AsrTimedText {
+                text: "Grosse".to_string(),
+                start_ms: 0,
+                end_ms: 80,
+            },
+            AsrTimedText {
+                text: "dépression.".to_string(),
+                start_ms: 640,
+                end_ms: 880,
+            },
+        ]
+    );
+}
+
+#[test]
+fn build_asr_turns_rejects_invalid_token_inputs() {
+    let dsp = TiroDsp::new();
+
+    assert!(matches!(
+        dsp.build_asr_turns(vec!["▁Grosse".to_string()], vec![0, 1]),
+        Err(TiroDspException::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        dsp.build_asr_turns(vec!["▁Grosse".to_string()], vec![-1]),
         Err(TiroDspException::InvalidInput { .. })
     ));
 }
