@@ -231,7 +231,7 @@ export class LlmRuntimeBenchState {
         const startedAtMs = Date.now();
         let firstTokenAtMs: number | null = null;
         try {
-            const stats = llmRunner.generateChat(prompt.text, LlmRuntimeBenchState.getGenerationConfig(), (token) => {
+            const stats = await llmRunner.generateChat(prompt.text, LlmRuntimeBenchState.getGenerationConfig(), (token) => {
                 firstTokenAtMs ??= Date.now();
                 tokens.push(token);
             });

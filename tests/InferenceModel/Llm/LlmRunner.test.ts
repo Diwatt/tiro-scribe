@@ -3,7 +3,6 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { LlmException } from '@/Exception';
 import type { LlmChatTemplate, LlmChatTemplateReader, LlmRunnerLoader } from '@/InferenceModel';
 import { LlmBundle, LlmRunner } from '@/InferenceModel';
-import type { llm } from 'react-native-executorch';
 
 jest.mock('@/Core/Container', () => ({
     Container: {
@@ -33,23 +32,27 @@ const GENERATION_STATS = {
 
 const KV_CACHE_STATE = { maxContextLen: 4_096, pos: 128, remainingTokens: 3_968, usageRatio: 0.03 };
 
+interface FakeTextRunner {
+    dispose: jest.Mock;
+    generate: jest.Mock;
+    getKvCacheState: jest.Mock;
+    reset: jest.Mock;
+    stop: jest.Mock;
+}
+
 function seedTokenizerConfig(): void {
     const file = new File(`file://${TOKENIZER_CONFIG_PATH}`);
     file.parentDirectory.create({ intermediates: true, idempotent: true });
     file.write(TOKENIZER_CONFIG_JSON);
 }
 
-function makeNativeRunner(): llm.LLMRunner {
+function makeNativeRunner(): FakeTextRunner {
     return {
         dispose: jest.fn(),
-        generate: jest.fn().mockReturnValue(GENERATION_STATS),
-        getKVCacheState: jest.fn().mockReturnValue(KV_CACHE_STATE),
-        modalities: [],
-        modelPath: MODEL_PATH,
-        prefill: jest.fn().mockReturnValue(PREFILL_STATS),
+        generate: jest.fn().mockResolvedValue(GENERATION_STATS),
+        getKvCacheState: jest.fn().mockReturnValue(KV_CACHE_STATE),
         reset: jest.fn(),
         stop: jest.fn(),
-        tokenizerPath: TOKENIZER_PATH,
     };
 }
 
@@ -75,7 +78,7 @@ function makeLogger(): AppLogger {
 }
 
 function makeRunner(
-    nativeRunner: llm.LLMRunner,
+    nativeRunner: FakeTextRunner,
     chatTemplate: LlmChatTemplate,
 ): { chatTemplateReader: { read: jest.Mock }; runner: LlmRunner; runnerLoader: { load: jest.Mock } } {
     const runnerLoader = { load: jest.fn().mockResolvedValue(nativeRunner) };
@@ -116,7 +119,7 @@ describe(LlmRunner, () => {
         const { runner } = makeRunner(nativeRunner, chatTemplate);
         await runner.load(BUNDLE);
 
-        const stats = runner.generateChat('Réponds OK.', { maxNewTokens: 4 });
+        const stats = await runner.generateChat('Réponds OK.', { maxNewTokens: 4 });
 
         expect(chatTemplate.formatUserPrompt).toHaveBeenCalledWith('Réponds OK.', undefined);
         expect(nativeRunner.generate).toHaveBeenCalledWith('<user>Réponds OK.</user><assistant>', { maxNewTokens: 4 }, undefined);
@@ -129,7 +132,7 @@ describe(LlmRunner, () => {
         const { runner } = makeRunner(nativeRunner, chatTemplate);
         await runner.load(BUNDLE);
 
-        const stats = runner.generatePrompt('tu résumes', 'bonjour', { enableThinking: false, maxNewTokens: 4 });
+        const stats = await runner.generatePrompt('tu résumes', 'bonjour', { enableThinking: false, maxNewTokens: 4 });
 
         expect(chatTemplate.formatPrompt).toHaveBeenCalledWith('tu résumes', 'bonjour', false);
         expect(nativeRunner.generate).toHaveBeenCalledWith(
@@ -162,12 +165,13 @@ describe(LlmRunner, () => {
         await expect(runner.load(missingBundle)).rejects.toBeInstanceOf(LlmException);
     });
 
-    it('refuses to generate before any load', () => {
+    it('refuses to generate before any load', async () => {
         const { runner } = makeRunner(makeNativeRunner(), makeChatTemplate());
 
-        expect(() => runner.generateChat('bonjour')).toThrow(LlmException);
+        await expect(runner.generateChat('bonjour')).rejects.toBeInstanceOf(LlmException);
         expect(() => runner.getKvCacheState()).toThrow(LlmException);
         expect(() => runner.reset()).toThrow(LlmException);
+        expect(() => runner.stop()).toThrow(LlmException);
     });
 
     it('reads the KV cache state through the native runner', async () => {
@@ -187,6 +191,16 @@ describe(LlmRunner, () => {
         expect(nativeRunner.reset).toHaveBeenCalledWith(42);
     });
 
+    it('stops the generation through the native runner', async () => {
+        const nativeRunner = makeNativeRunner();
+        const { runner } = makeRunner(nativeRunner, makeChatTemplate());
+        await runner.load(BUNDLE);
+
+        runner.stop();
+
+        expect(nativeRunner.stop).toHaveBeenCalledTimes(1);
+    });
+
     it('disposes the native runner and the chat template once', async () => {
         const nativeRunner = makeNativeRunner();
         const chatTemplate = makeChatTemplate();
@@ -203,25 +217,21 @@ describe(LlmRunner, () => {
 
     it('wraps a native generation failure in an LlmException', async () => {
         const nativeRunner = makeNativeRunner();
-        (nativeRunner.generate as jest.Mock).mockImplementation(() => {
-            throw new Error('kv cache full');
-        });
+        nativeRunner.generate.mockRejectedValue(new Error('kv cache full'));
         const { runner } = makeRunner(nativeRunner, makeChatTemplate());
         await runner.load(BUNDLE);
 
-        expect(() => runner.generateChat('bonjour')).toThrow(LlmException);
+        await expect(runner.generateChat('bonjour')).rejects.toBeInstanceOf(LlmException);
     });
 
     it('resets the KV cache before every generation, even after a failure', async () => {
         const nativeRunner = makeNativeRunner();
-        (nativeRunner.generate as jest.Mock).mockImplementationOnce(() => {
-            throw new Error('kv cache full');
-        });
+        nativeRunner.generate.mockRejectedValueOnce(new Error('kv cache full'));
         const { runner } = makeRunner(nativeRunner, makeChatTemplate());
         await runner.load(BUNDLE);
 
-        expect(() => runner.generateChat('un')).toThrow(LlmException);
-        runner.generateChat('deux');
+        await expect(runner.generateChat('un')).rejects.toBeInstanceOf(LlmException);
+        await runner.generateChat('deux');
 
         expect(nativeRunner.reset).toHaveBeenCalledTimes(2);
     });

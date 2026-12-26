@@ -6,19 +6,21 @@ import { ErrorMessage, LlmException } from '@/Exception';
 import type { LlmChatTemplate } from './LlmChatTemplate';
 import { LlmChatTemplateReader } from './LlmChatTemplateReader';
 import { LlmRunnerLoader } from './LlmRunnerLoader';
+import type { LlmTextRunner } from './LlmTextRunner';
 import type { LlmBundle } from './Value/LlmBundle';
 
 /**
  * LlmRunner - the imperative handle on one ExecuTorch text-generation runner.
- * It applies the bundle's chat template before every generation and keeps
- * prefill/generate synchronous in 0.11.1: the caller measures their wall time.
+ * It applies the bundle's chat template before every generation; prefill and
+ * decode run on the native worker thread (Model.executeAsync), so the JS
+ * thread stays free between tokens while the caller awaits the wall time.
  */
 export class LlmRunner {
     public static readonly CAPABILITY = 'llm';
 
     private chatTemplate: LlmChatTemplate | null = null;
     private loadMs = 0;
-    private runner: llm.LLMRunner | null = null;
+    private runner: LlmTextRunner | null = null;
 
     public constructor(
         private readonly chatTemplateReader: LlmChatTemplateReader,
@@ -43,11 +45,11 @@ export class LlmRunner {
      * prompt must reset it first: without that, the second request prefills on top
      * of the first and the window overflows with a position that no longer relates
      * to the prompt size. */
-    public generateChat(
+    public async generateChat(
         message: string,
         config?: llm.LLMGenerationConfig,
         onToken?: (token: string) => void,
-    ): llm.LLMGenerationStats {
+    ): Promise<llm.LLMGenerationStats> {
         return this.generateText(
             this.requireChatTemplate().formatUserPrompt(message, config?.enableThinking),
             config,
@@ -58,12 +60,12 @@ export class LlmRunner {
     /** Generates the assistant answer to one system+user conversation: the
      * prompt is rendered by the bundle's template, so the caller passes the two
      * raw texts and the template owns every marker the model expects. */
-    public generatePrompt(
+    public async generatePrompt(
         system: string | null,
         user: string,
         config?: llm.LLMGenerationConfig,
         onToken?: (token: string) => void,
-    ): llm.LLMGenerationStats {
+    ): Promise<llm.LLMGenerationStats> {
         return this.generateText(
             this.requireChatTemplate().formatPrompt(system, user, config?.enableThinking),
             config,
@@ -72,7 +74,7 @@ export class LlmRunner {
     }
 
     public getKvCacheState(): llm.LLMKVCacheState {
-        return this.requireRunner().getKVCacheState();
+        return this.requireRunner().getKvCacheState();
     }
 
     public getLoadMs(): number {
@@ -103,16 +105,21 @@ export class LlmRunner {
         this.requireRunner().reset(targetPosition);
     }
 
-    private generateText(
+    /** Stops the generation in flight at the next native step. */
+    public stop(): void {
+        this.requireRunner().stop();
+    }
+
+    private async generateText(
         prompt: string,
         config?: llm.LLMGenerationConfig,
         onToken?: (token: string) => void,
-    ): llm.LLMGenerationStats {
+    ): Promise<llm.LLMGenerationStats> {
         const runner = this.requireRunner();
         try {
             runner.reset();
 
-            return runner.generate(prompt, config, onToken);
+            return await runner.generate(prompt, config, onToken);
         } catch (error: unknown) {
             throw new LlmException(`The LLM generation failed: ${ErrorMessage.describe(error)}`, LlmRunner.toError(error));
         }
@@ -126,7 +133,7 @@ export class LlmRunner {
         return this.chatTemplate;
     }
 
-    private requireRunner(): llm.LLMRunner {
+    private requireRunner(): LlmTextRunner {
         if (this.runner === null) {
             throw new LlmException('The LLM runner is not loaded');
         }
