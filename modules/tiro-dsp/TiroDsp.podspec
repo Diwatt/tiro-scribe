@@ -14,6 +14,8 @@ Pod::Spec.new do |s|
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
+    # The simulator slice ships arm64 only: exclude x86_64 like the app target.
+    'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'x86_64',
     'SWIFT_COMPILATION_MODE' => 'wholemodule',
     'SUPPORTED_PLATFORMS' => 'iphoneos iphonesimulator',
     'SUPPORTS_MACCATALYST' => 'NO',
