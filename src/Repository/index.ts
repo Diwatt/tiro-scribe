@@ -9,6 +9,7 @@ export { AsrSegmentRepository } from './AsrSegmentRepository';
 export { DownloadQueueRepository } from './DownloadQueueRepository';
 export { EncounterAcousticQualityRepository } from './EncounterAcousticQualityRepository';
 export { EncounterRepository } from './EncounterRepository';
+export { EncounterVadTrackRepository } from './EncounterVadTrackRepository';
 export { PatientRepository } from './PatientRepository';
 export { QueueItemRepository } from './QueueItemRepository';
 export { SpeechTrackStatementRepository } from './SpeechTrackStatementRepository';

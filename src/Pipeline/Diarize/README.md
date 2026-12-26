@@ -14,8 +14,8 @@ In call order.
 | `EncounterDiarizer` | Attributes each dated text job to the therapist or the patient: the majority speaker of its interval, a diluted confidence for a job straddling two speakers, every job patient when the replay measured no voice. The patient centroid leaves the session only as the encrypted biocode the encounter carries forward. |
 | `HybridSpeakerPass` | The session-wide correction the per-turn vote cannot make: a two-voice split computed on the long turns only (`TurnSelection`), re-labeling just those turns and anchoring the orientation on the therapist, never on the cluster order. Short turns keep the diarizer's label. |
 | `VoiceRecognizer` | The replay: one raw unit-length CAM++ voiceprint per phrase through its own `RecordingCutter`, the session's own voice split (`VoiceSplitter`), the voice clearing the enrolled therapist floor named therapist, every other voice patient, each phrase labeled from its voice. Hands back the `ReplayReading`. |
-| `VoiceSplitter` | Splits the eligible phrase voiceprints across the encounter's own voices: Ward clustering over the cosine space, each phrase assigned to the majority voice of its neighbourhood, one voice when the centroids stay too close. |
-| `WardVoiceClusterer` | The pure clustering behind the split: Ward's minimum-variance agglomeration over the voiceprints, cut at two voices, then the median smoothing of the side sequence. |
+| `VoiceSplitter` | Splits the eligible phrase voiceprints across the encounter's own voices: minimum-variance clustering over the cosine space, each phrase assigned to the majority voice of its neighbourhood, one voice when the centroids stay too close. |
+| `TwoVoiceClusterer` | The pure clustering behind the split: minimum-variance agglomeration over the voiceprints, cut at two voices, then the median smoothing of the side sequence. |
 
 ## Values (`Value/`)
 

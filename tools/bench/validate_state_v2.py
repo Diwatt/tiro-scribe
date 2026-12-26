@@ -20,60 +20,24 @@ import sys
 import time
 from pathlib import Path
 
-import soundfile as sf
-import torch
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'export'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'export'))
 
-from generate_mac_reference_v3 import (  # noqa: E402
-    ENCODER_PTE,
-    STATE_PTE,
-    TARGET_SAMPLES,
-    WINDOWS_DIR,
-    decode_window,
-    read_token_ids,
-)
-from whisper_decode import load_runtime  # noqa: E402
-
-REFERENCE_PATH = Path('fixtures-local/mac_reference_v3.json')
-RESULT_PATH = Path('fixtures-local/state_nopolicy_validation.json')
-MAX_LISTED_DIFFS = 10
+from generate_mac_reference_v3 import MacReferenceGenerator  # noqa: E402
+from mac_reference import MacReferenceReader  # noqa: E402
+from whisper_contract import WhisperContract, WhisperPrograms  # noqa: E402
+from whisper_reference import ReferenceDecoder  # noqa: E402
 
 
-def main() -> int:
-    reference = json.loads(REFERENCE_PATH.read_text(encoding='utf-8'))
-    reference_by_window = {record['window']: record for record in reference['windows']}
-    token_ids_config = read_token_ids()
-    prompt = [token_ids_config['sot'], token_ids_config['fr'], token_ids_config['transcribe']]
-    runtime = load_runtime()
-    encoder = runtime.load_program(ENCODER_PTE).load_method('forward')
-    state_program = runtime.load_program(STATE_PTE)
-    methods = sorted(state_program.method_names)
-    assert methods == ['decode_step', 'fill_cross_kv'], f'unexpected state methods: {methods}'
-    fill = state_program.load_method('fill_cross_kv')
-    step = state_program.load_method('decode_step')
-    print(f'state: {STATE_PTE} methods={methods}', flush=True)
+class StateValidator:
+    REFERENCE_PATH = Path('fixtures-local/mac_reference_v3.json')
+    RESULT_PATH = Path('fixtures-local/state_nopolicy_validation.json')
+    MAX_LISTED_DIFFS = 10
 
-    wavs = sorted(WINDOWS_DIR.glob('window_*.wav'))
-    if os.environ.get('WINDOW_LIMIT'):
-        wavs = wavs[: int(os.environ['WINDOW_LIMIT'])]
+    def __init__(self) -> None:
+        self.window_limit = int(os.environ.get('WINDOW_LIMIT', '0') or 0)
 
-    records = []
-    windows_with_token_diffs = 0
-    total_token_diffs = 0
-    for wav_path in wavs:
-        window = int(wav_path.stem.split('_')[1])
-        expected = reference_by_window[window]
-        samples, _ = sf.read(str(wav_path), dtype='float32')
-        # the TS engine pads the tail itself (FixedLengthBuffer.fit)
-        waveform = torch.zeros(TARGET_SAMPLES, dtype=torch.float32)
-        waveform[: min(len(samples), TARGET_SAMPLES)] = torch.tensor(samples[:TARGET_SAMPLES])
-
-        started = time.perf_counter()
-        decoded = decode_window(encoder, fill, step, waveform, prompt, token_ids_config)
-        wall_s = time.perf_counter() - started
-
+    def compare_window(self, decoded: dict, expected: dict, window: int, wall_s: float) -> dict:
         got_tokens = decoded['tokenIds']
         diffs = [
             {'position': index, 'expected': expected['tokenIds'][index], 'got': token}
@@ -94,21 +58,19 @@ def main() -> int:
             and decoded['eosReached'] == expected['eosReached']
             and decoded['loopBreakMs'] == expected['loopBreakMs']
         )
-        windows_with_token_diffs += 1 if nb_diffs else 0
-        total_token_diffs += nb_diffs
-        records.append({
+        record = {
             'window': window,
             'nbTokensExpected': len(expected['tokenIds']),
             'nbTokensGot': len(got_tokens),
             'nbTokenDiffs': nb_diffs,
             'lengthDiff': length_diff,
-            'firstDiffs': diffs[:MAX_LISTED_DIFFS],
+            'firstDiffs': diffs[:self.MAX_LISTED_DIFFS],
             'flagsMatch': flags_match,
             'meanLogProbAbsDiff': mean_log_prob_abs_diff,
             'encodeMs': decoded['encodeMs'],
             'decodeMs': decoded['decodeMs'],
             'wallS': wall_s,
-        })
+        }
         mark = f'{nb_diffs} TOKEN DIFFS' if nb_diffs else 'identical'
         flags = 'flags ok' if flags_match else 'FLAGS DIFFER'
         print(
@@ -116,23 +78,55 @@ def main() -> int:
             f"(tokens {len(got_tokens)} vs {len(expected['tokenIds'])}, {wall_s:.1f}s)",
             flush=True,
         )
+        return record
 
-    summary = {
-        'meta': {
-            'encoder': ENCODER_PTE,
-            'state': STATE_PTE,
-            'reference': str(REFERENCE_PATH),
-            'stateMethods': methods,
-        },
-        'nbWindows': len(records),
-        'windowsWithTokenDiffs': windows_with_token_diffs,
-        'totalTokenDiffs': total_token_diffs,
-        'windows': records,
-    }
-    RESULT_PATH.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding='utf-8')
-    print(f"\n{len(records)} windows: {total_token_diffs} token diffs over {windows_with_token_diffs} windows -> {RESULT_PATH}")
-    return 1 if total_token_diffs else 0
+    def run(self) -> int:
+        expected_by_window = MacReferenceReader(self.REFERENCE_PATH).by_window
+        token_ids_config = WhisperContract.read_token_ids(WhisperContract.MODEL_DIR)
+        decoder = ReferenceDecoder(token_ids_config)
+        programs = WhisperPrograms.load(MacReferenceGenerator.ENCODER_PTE, MacReferenceGenerator.STATE_PTE)
+        methods = programs.state_method_names
+        assert methods == ['decode_step', 'fill_cross_kv'], f'unexpected state methods: {methods}'
+        print(f'state: {MacReferenceGenerator.STATE_PTE} methods={methods}', flush=True)
+
+        wavs = WhisperContract.sorted_window_paths(MacReferenceGenerator.WINDOWS_DIR)
+        if self.window_limit:
+            wavs = wavs[:self.window_limit]
+
+        records = []
+        windows_with_token_diffs = 0
+        total_token_diffs = 0
+        for wav_path in wavs:
+            window = WhisperContract.window_number(wav_path)
+            expected = expected_by_window[window]
+            waveform = WhisperContract.read_window_waveform(wav_path)
+
+            started = time.perf_counter()
+            decoded = decoder.decode_window(programs, waveform)
+            wall_s = time.perf_counter() - started
+
+            record = self.compare_window(decoded, expected, window, wall_s)
+            windows_with_token_diffs += 1 if record['nbTokenDiffs'] else 0
+            total_token_diffs += record['nbTokenDiffs']
+            records.append(record)
+
+        summary = {
+            'meta': {
+                'encoder': MacReferenceGenerator.ENCODER_PTE,
+                'state': MacReferenceGenerator.STATE_PTE,
+                'reference': str(self.REFERENCE_PATH),
+                'stateMethods': methods,
+            },
+            'nbWindows': len(records),
+            'windowsWithTokenDiffs': windows_with_token_diffs,
+            'totalTokenDiffs': total_token_diffs,
+            'windows': records,
+        }
+        self.RESULT_PATH.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding='utf-8')
+        print(f"\n{len(records)} windows: {total_token_diffs} token diffs over "
+              f"{windows_with_token_diffs} windows -> {self.RESULT_PATH}")
+        return 1 if total_token_diffs else 0
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(StateValidator().run())

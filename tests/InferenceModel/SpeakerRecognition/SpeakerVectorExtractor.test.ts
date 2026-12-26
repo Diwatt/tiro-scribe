@@ -18,7 +18,8 @@ jest.mock('@/Core/Container', () => ({
 }));
 
 const NUM_MEL_BINS = 80;
-const WINDOW_ELEMENTS = 500 * NUM_MEL_BINS;
+const WINDOW_ELEMENTS = 250 * NUM_MEL_BINS;
+const TEN_SECONDS_FRAMES = 1000;
 
 const makeModel = () => ({
     getConfig: jest.fn(() => ({ numMelBins: NUM_MEL_BINS, embeddingDim: 3 })),
@@ -36,7 +37,7 @@ const makeSpectrogramExtractor = (features: Float32Array) => ({
 });
 
 describe('SpeakerVectorExtractor', () => {
-    it('embeds a single window when the features fit the frozen input', async () => {
+    it('embeds a phrase shorter than 2.5 s as one zero-padded 250-frame window', async () => {
         const model = makeModel();
         const features = new Float32Array(WINDOW_ELEMENTS - 1);
         const extractor = new SpeakerVectorExtractor(makeSpectrogramExtractor(features) as never, makeRuntime(model) as never);
@@ -50,6 +51,32 @@ describe('SpeakerVectorExtractor', () => {
         expect(window[WINDOW_ELEMENTS - 1]).toBe(0);
         expect(result).toBeInstanceOf(SpeakerVector);
         expect(result.vector).toHaveLength(3);
+    });
+
+    it('embeds a 10 s enrollment clip as four 250-frame windows and averages them', async () => {
+        const model = makeModel();
+        const features = new Float32Array(TEN_SECONDS_FRAMES * NUM_MEL_BINS);
+        const extractor = new SpeakerVectorExtractor(makeSpectrogramExtractor(features) as never, makeRuntime(model) as never);
+
+        await extractor.extract(new Float32Array([0.1]));
+
+        expect(model.run).toHaveBeenCalledTimes(4);
+        for (const [window] of jest.mocked(model.run).mock.calls) {
+            expect(window).toHaveLength(WINDOW_ELEMENTS);
+        }
+    });
+
+    it('pads the last of four windows when the clip overshoots 10 s by one frame', async () => {
+        const model = makeModel();
+        const features = new Float32Array((TEN_SECONDS_FRAMES + 1) * NUM_MEL_BINS);
+        const extractor = new SpeakerVectorExtractor(makeSpectrogramExtractor(features) as never, makeRuntime(model) as never);
+
+        await extractor.extract(new Float32Array([0.1]));
+
+        expect(model.run).toHaveBeenCalledTimes(5);
+        const lastWindow = jest.mocked(model.run).mock.calls[4][0];
+        expect(lastWindow).toHaveLength(WINDOW_ELEMENTS);
+        expect(lastWindow[lastWindow.length - 1]).toBe(0);
     });
 
     it('embeds every window and averages the unit-length embeddings', async () => {

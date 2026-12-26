@@ -39,6 +39,11 @@ const ENV_SCHEMA = z.object({
         .default('')
         .transform((s) => s === 'true'),
     // biome-ignore lint/style/useNamingConvention: environment variable name
+    EXPO_PUBLIC_ASR_ENGINE: z
+        .enum(['whisper', 'parakeet-ultra'])
+        .optional()
+        .default('whisper'),
+    // biome-ignore lint/style/useNamingConvention: environment variable name
     EXPO_PUBLIC_ARTIFACT_STORAGE_SUBDIR: z.string().trim().optional().default('artifacts'),
     // biome-ignore lint/style/useNamingConvention: environment variable name
     EXPO_PUBLIC_PROJECTION_SALT: z.string().trim().optional().default('biocode_projection'),
@@ -63,6 +68,10 @@ export class AppConfig {
 
     public get apiHost(): string {
         return this.config.EXPO_PUBLIC_API_BASE_URL;
+    }
+
+    public get asrEngine(): string {
+        return this.config.EXPO_PUBLIC_ASR_ENGINE;
     }
 
     public get artifactStorageDirName(): string {
@@ -97,6 +106,9 @@ export class AppConfig {
         return {
             // biome-ignore lint/style/useNamingConvention: environment variable name
             EXPO_PUBLIC_API_BASE_URL: process.env.EXPO_PUBLIC_API_BASE_URL ?? '',
+            // biome-ignore lint/style/useNamingConvention: environment variable name
+            EXPO_PUBLIC_ASR_ENGINE: (process.env.EXPO_PUBLIC_ASR_ENGINE ??
+                'whisper') as EnvConfig['EXPO_PUBLIC_ASR_ENGINE'],
             // biome-ignore lint/style/useNamingConvention: environment variable name
             EXPO_PUBLIC_DATABASE_NAME: process.env.EXPO_PUBLIC_DATABASE_NAME ?? 'tiro-scribe.sqlite',
             // biome-ignore lint/style/useNamingConvention: environment variable name

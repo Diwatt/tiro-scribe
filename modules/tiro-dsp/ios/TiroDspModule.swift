@@ -57,6 +57,18 @@ public class TiroDspModule: Module {
       ).dataF32Le
     }
 
+    AsyncFunction("computeAsrMelInput") {
+      (pcmS16Le: Data) -> [String: Any] in
+      let melInput = try self.dsp.computeAsrMelInput(pcmS16Le: pcmS16Le)
+
+      return [
+        "dataF32Le": melInput.dataF32Le,
+        "numFrames": Int(melInput.numFrames),
+        "numMelBins": Int(melInput.numMelBins),
+        "realFrames": Int(melInput.realFrames),
+      ]
+    }
+
     AsyncFunction("computeLogMelSpectrogram") {
       (pcmS16Le: Data, sampleRateHz: Int, numMelBins: Int, frameShiftMs: Double, frameLengthMs: Double, preemphCoeff: Double) -> Data in
       return try self.dsp.computeLogMelSpectrogram(
@@ -101,5 +113,30 @@ public class TiroDspModule: Module {
         targetSampleCount: Int64(targetSampleCount)
       )
     }
+
+    Function("splitVoiceprintsInTwoVoices") {
+      (vectors: Float64Array, dimension: Int) -> Data in
+      return try self.dsp.splitVoiceprintsInTwoVoices(
+        vectorsF64Le: Data(bytesNoCopy: vectors.rawPointer, count: vectors.byteLength, deallocator: .none),
+        dimension: Int64(dimension)
+      )
+    }
+
+    Function("buildAsrTurns") {
+      (tokenPieces: [String], frameIndexes: [Int]) -> [String: Any] in
+      let result = try self.dsp.buildAsrTurns(
+        tokenPieces: tokenPieces,
+        frameIndexes: frameIndexes.map { Int64($0) }
+      )
+
+      return [
+        "words": result.words.map { self.timedTextDictionary($0) },
+        "turns": result.turns.map { self.timedTextDictionary($0) },
+      ]
+    }
+  }
+
+  private func timedTextDictionary(_ timedText: AsrTimedText) -> [String: Any] {
+    return ["text": timedText.text, "startMs": Int(timedText.startMs), "endMs": Int(timedText.endMs)]
   }
 }

@@ -21,6 +21,8 @@ import { EnrollmentRecording } from './EnrollmentRecording';
  * and replaces any previous therapist (the app keeps a single one).
  */
 export class TherapistSeeder {
+    private seedInFlight: Promise<Therapist> | null = null;
+
     public constructor(
         private readonly therapistAccount: TherapistAccount,
         private readonly voiceCalibrator: VoiceCalibrator,
@@ -29,7 +31,26 @@ export class TherapistSeeder {
     ) {}
 
     /** @throws {AudioIngestException} When a recording is missing or a range is invalid. */
-    public async seedFromRecording(
+    public seedFromRecording(
+        recordingPath: string,
+        voiceRange: TimeRange,
+        account: CreateTherapistInput,
+        farRecording?: EnrollmentRecording | null,
+    ): Promise<Therapist> {
+        if (this.seedInFlight !== null) {
+            return this.seedInFlight;
+        }
+        const seed = this.seedTherapist(recordingPath, voiceRange, account, farRecording).finally(() => {
+            this.seedInFlight = null;
+        });
+        this.seedInFlight = seed;
+
+        return seed;
+    }
+
+    /** One seeding at a time: two concurrent taps share the in-flight seed so a
+     * second therapist UUID is never created and the writes never interleave. */
+    private async seedTherapist(
         recordingPath: string,
         voiceRange: TimeRange,
         account: CreateTherapistInput,
