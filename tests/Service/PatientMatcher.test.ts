@@ -9,7 +9,7 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter } from '@/Entity/Encounter';
 import { Patient } from '@/Entity/Patient';
-import { Biocode } from '@/InferenceModel/SpeakerRecognition';
+import { Biocode, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { PatientRepository } from '@/Repository/PatientRepository';
 import { PatientMatcher } from '@/Service/PatientMatcher';
@@ -44,6 +44,7 @@ describe('PatientMatcher', () => {
         expect(patientRepository.persist).toHaveBeenCalledTimes(1);
         const created = (patientRepository.persist as jest.Mock).mock.calls[0][0] as Patient;
         expect(created.getBiocode()).toEqual([0.9, 0.1]);
+        expect(created.getBiocodeModelVersion()).toBe(SpeakerModelContract.MODEL_VERSION);
         expect(encounterRepository.attachPatient).toHaveBeenCalledWith(encounter, created.getUuid());
     });
 
