@@ -5,6 +5,7 @@ on:
     branches: [main, dev]
     paths:
       - 'modules/secure-recorder/**'
+      - 'modules/tiro-dsp/**'
       - 'android/**'
       - 'ios/**'
       - 'app.json'
@@ -16,6 +17,7 @@ on:
     branches: [main, dev]
     paths:
       - 'modules/secure-recorder/**'
+      - 'modules/tiro-dsp/**'
       - 'android/**'
       - 'ios/**'
       - 'app.json'
@@ -76,6 +78,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       
+      - name: Add iOS Rust targets
+        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+
+      - name: Build tiro-dsp iOS artifacts
+        run: cargo run --manifest-path modules/tiro-dsp/xtask/Cargo.toml --release -- --ios-only
+
       - uses: ./.github/actions/verify-ios
         id: verify
         with:
