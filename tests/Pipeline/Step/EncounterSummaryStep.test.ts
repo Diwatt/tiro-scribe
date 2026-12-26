@@ -239,14 +239,14 @@ describe(EncounterSummaryStep, () => {
         expect(runner.calls[0].user).not.toContain('[');
     });
 
-    it('uses the bullet map prompt and the 250-token cap on a multi-block encounter, then the prose merge at 400', async () => {
+    it('uses the prose map prompt and the 250-token cap on a multi-block encounter, then the prose merge at 400', async () => {
         const repository = new FakeRepository();
         const longText = 'a'.repeat(Math.floor(EncounterSummaryPlanner.CHAR_BUDGET / 2) + 10);
         repository.transcription = makeTranscription([
             turnOf('turn-a', 0, 1_000, SpeechTurn.THERAPIST_SPEAKER_LABEL, longText),
             turnOf('turn-b', 1_000, 2_000, 'patient', longText),
         ]);
-        const runner = new FakeLlmRunner(['* Puces du bloc 0.', '* Puces du bloc 1.', VALID_REPLY]);
+        const runner = new FakeLlmRunner(['Résumé prose du bloc 0.', 'Résumé prose du bloc 1.', VALID_REPLY]);
         const step = makeStep(repository, makeResolver(true));
         const models = makeModels(runner);
 
@@ -256,21 +256,26 @@ describe(EncounterSummaryStep, () => {
 
         expect(runner.calls).toHaveLength(3);
         expect(runner.calls[0].system).toBe(new EncounterSummaryPrompt().getSystemMapSummaryPrompt('fr'));
-        expect(runner.calls[0].system).toContain('Extract 5 to 7 concise factual bullet points in French');
+        expect(runner.calls[0].system).toContain(
+            'Summarize this therapy session excerpt in French in one concise paragraph (4 to 6 sentences)',
+        );
+        expect(runner.calls[0].system).toContain('Always refer to the patient in the third person.');
+        expect(runner.calls[0].system).not.toContain('Extract 5 to 7');
         expect(runner.calls[0].config).toEqual(expect.objectContaining({ maxNewTokens: 250 }));
         expect(runner.calls[1].config).toEqual(expect.objectContaining({ maxNewTokens: 250 }));
         expect(runner.calls[2].system).toBe(new EncounterSummaryPrompt().getSystemReducePrompt('fr'));
         expect(runner.calls[2].config).toEqual(expect.objectContaining({ maxNewTokens: 400 }));
-        expect(runner.calls[2].user).toContain('[block 1] * Puces du bloc 0.');
-        expect(runner.calls[2].user).toContain('[block 2] * Puces du bloc 1.');
+        expect(runner.calls[2].user).toContain('[block 1] Résumé prose du bloc 0.');
+        expect(runner.calls[2].user).toContain('[block 2] Résumé prose du bloc 1.');
         expect(repository.completeEncounterSummary).toHaveBeenCalledWith('encounter-1', VALID_REPLY);
     });
 
-    it('stamps the recalibrated summary contract for invalidation without touching upstream steps', () => {
+    it('stamps the prompt-v8 summary contract for invalidation without touching upstream steps', () => {
         const step = makeStep(new FakeRepository(), makeResolver(true));
 
-        expect(EncounterSummaryStep.CONTRACT_VERSION).toBe('encounter-summary@2.1.0');
-        expect(step.modelVersion).toBe('encounter-summary@2.1.0');
+        expect(EncounterSummaryStep.CONTRACT_VERSION).toBe('encounter-summary@2.2.0');
+        expect(step.modelVersion).toBe('encounter-summary@2.2.0');
+        expect(step.supersededVersions).toContain('encounter-summary@2.1.0');
         expect(step.supersededVersions).toContain('encounter-summary@2.0.0');
         expect(step.dependsOn).toEqual([StepKey.SpeakerAttribution, StepKey.Prosody]);
     });

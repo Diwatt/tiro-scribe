@@ -19,12 +19,16 @@ describe(EncounterSummaryPrompt, () => {
         expect(system).not.toContain('one French therapy session');
     });
 
-    it('writes the multi-block map bullets in the encounter language', () => {
+    it('writes the multi-block map summary in prose in the encounter language', () => {
         const system = prompt.getSystemMapSummaryPrompt('fr');
 
-        expect(system).toContain('Extract 5 to 7 concise factual bullet points in French');
-        expect(system).toContain('never extrapolate, diagnose, or add facts not explicitly stated.');
-        expect(system).toContain('Short bullets only, no title, no commentary.');
+        expect(system).toContain(
+            'Summarize this therapy session excerpt in French in one concise paragraph (4 to 6 sentences)',
+        );
+        expect(system).toContain('covering all key topics the patient discussed, felt, or experienced from start to end.');
+        expect(system).toContain('Always refer to the patient in the third person.');
+        expect(system).toContain('never extrapolate, invent numbers, diagnose, or add facts not explicitly stated.');
+        expect(system).toContain('Plain text only, no bullet points, no title, no commentary.');
     });
 
     it('names another language from its tag', () => {
@@ -39,7 +43,7 @@ describe(EncounterSummaryPrompt, () => {
 
     it('falls back to the transcript language when the tag is unknown', () => {
         const singleFallback = 'in the same language as the transcript.';
-        const mapFallback = 'in the same language as the transcript covering';
+        const mapFallback = 'in the same language as the transcript in one concise paragraph';
 
         expect(prompt.getSystemSinglePassSummaryPrompt(null)).toContain(singleFallback);
         expect(prompt.getSystemSinglePassSummaryPrompt('xx')).toContain(singleFallback);
@@ -62,11 +66,12 @@ describe(EncounterSummaryPrompt, () => {
         expect(system).not.toContain('{"');
     });
 
-    it('keeps the map output limited to short bullets without an example to copy', () => {
+    it('keeps the map output in prose without bullets or an example to copy', () => {
         const system = prompt.getSystemMapSummaryPrompt('fr');
 
-        expect(system).toContain('Short bullets only, no title, no commentary.');
-        expect(system).toContain('Extract 5 to 7 concise factual bullet points');
+        expect(system).toContain('Plain text only, no bullet points, no title, no commentary.');
+        expect(system).toContain('Always refer to the patient in the third person.');
+        expect(system).not.toContain('Extract 5 to 7');
         expect(system).not.toContain('{"');
     });
 
@@ -77,7 +82,7 @@ describe(EncounterSummaryPrompt, () => {
     });
 
     it('bumps the prompt version when the wording changes', () => {
-        expect(EncounterSummaryPrompt.VERSION).toBe('7');
+        expect(EncounterSummaryPrompt.VERSION).toBe('8');
     });
 
     it('labels the speakers without numbering the turns', () => {

@@ -1,11 +1,13 @@
 import { Container } from '@/Core/Container';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
+import { EvenBlockSplitter } from './EvenBlockSplitter';
+import { SummaryBlockBudget } from './Value/SummaryBlockBudget';
 import { SummaryBlockPlan } from './Value/SummaryBlockPlan';
 
 /**
- * EncounterSummaryPlanner - splits a transcript into the blocks the step sends
- * one call at a time: prompt budget first, fifteen minutes as the hard cap.
- * Pure and deterministic, so the cursor (a block index) resumes on the right block.
+ * EncounterSummaryPlanner - splits a transcript into the blocks the summary step
+ * sends, within the block budget: multi-block transcripts get near-equal blocks.
+ * Pure and deterministic, so the block-index cursor resumes on the same block.
  */
 export class EncounterSummaryPlanner {
     /** Measured on the French Run A2/ep02 transcripts with the Gemma 4 tokenizer. */
@@ -26,31 +28,64 @@ export class EncounterSummaryPlanner {
     private static readonly LINE_OVERHEAD_CHARS = 8;
 
     public plan(turns: readonly SpeechTurn[]): readonly SummaryBlockPlan[] {
-        const blocks: SummaryBlockPlan[] = [];
-        let current: SpeechTurn[] = [];
-        let nbChars = 0;
-        for (const turn of turns) {
-            const isOverBudget = current.length > 0 && nbChars + this.getLineCostOf(turn) > EncounterSummaryPlanner.CHAR_BUDGET;
-            const isOverTime =
-                current.length > 0 &&
-                turn.endTime - (current[0] as SpeechTurn).startTime > EncounterSummaryPlanner.BLOCK_MAX_DURATION_MS;
-            if (isOverBudget || isOverTime) {
-                blocks.push(new SummaryBlockPlan(blocks.length, current));
-                current = [];
-                nbChars = 0;
-            }
-            current.push(turn);
-            nbChars += this.getLineCostOf(turn);
+        const budget = this.getBudget();
+        const prefixCosts = budget.getPrefixCostsOf(turns);
+        const packedBlocks = this.packBlocks(turns, budget, prefixCosts);
+        const blocks =
+            packedBlocks.length <= 1
+                ? packedBlocks
+                : (this.balanceBlocks(turns, budget, prefixCosts, packedBlocks.length) ?? packedBlocks);
+
+        return blocks.map((blockTurns, index) => new SummaryBlockPlan(index, blockTurns));
+    }
+
+    /** The packed block count with near-equal block costs, or null when no such
+     * split fits the budget. */
+    /** The packed block count again, with blocks of near-equal cost: every
+     * block fits the budget and lands as close as possible to the mean cost.
+     * Null when no split of that count fits (the packed split then stands). */
+    private balanceBlocks(
+        turns: readonly SpeechTurn[],
+        budget: SummaryBlockBudget,
+        prefixCosts: readonly number[],
+        nbBlocks: number,
+    ): SpeechTurn[][] | null {
+        const cutIndices = new EvenBlockSplitter(turns, budget, prefixCosts, nbBlocks).getCutIndices();
+        if (cutIndices === null) {
+            return null;
         }
-        if (current.length > 0) {
-            blocks.push(new SummaryBlockPlan(blocks.length, current));
+
+        return Array.from({ length: nbBlocks }, (_, index) => turns.slice(cutIndices[index], cutIndices[index + 1]));
+    }
+
+    private getBudget(): SummaryBlockBudget {
+        return new SummaryBlockBudget(
+            EncounterSummaryPlanner.CHAR_BUDGET,
+            EncounterSummaryPlanner.BLOCK_MAX_DURATION_MS,
+            EncounterSummaryPlanner.LINE_OVERHEAD_CHARS,
+        );
+    }
+
+    /** The fewest blocks the budget allows: each block grows until the next turn
+     * would break the character budget or the duration cap. */
+    private packBlocks(
+        turns: readonly SpeechTurn[],
+        budget: SummaryBlockBudget,
+        prefixCosts: readonly number[],
+    ): SpeechTurn[][] {
+        const blocks: SpeechTurn[][] = [];
+        let blockStart = 0;
+        for (let turnIndex = 1; turnIndex < turns.length; turnIndex += 1) {
+            if (!budget.isRangeWithinLimits(turns, prefixCosts, blockStart, turnIndex + 1)) {
+                blocks.push(turns.slice(blockStart, turnIndex));
+                blockStart = turnIndex;
+            }
+        }
+        if (blockStart < turns.length) {
+            blocks.push(turns.slice(blockStart));
         }
 
         return blocks;
-    }
-
-    private getLineCostOf(turn: SpeechTurn): number {
-        return turn.text.length + EncounterSummaryPlanner.LINE_OVERHEAD_CHARS;
     }
 }
 
