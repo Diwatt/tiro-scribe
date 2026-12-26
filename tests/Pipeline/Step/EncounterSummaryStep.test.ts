@@ -37,14 +37,30 @@ const TWO_TURNS = (): SpeechTurn[] => [
  * onToken, the way the native runner does. */
 class FakeLlmRunner {
     public readonly calls: Array<{ system: string; user: string; config: unknown }> = [];
+    public readonly stop = jest.fn();
+    private readonly gate: Promise<void> | null;
     private readonly replies: string[];
 
-    public constructor(replies: readonly string[]) {
+    public constructor(replies: readonly string[], gate: Promise<void> | null = null) {
         this.replies = [...replies];
+        this.gate = gate;
     }
 
-    public generatePrompt = (system: string, user: string, config: unknown, onToken?: (token: string) => void): unknown => {
+    public generatePrompt = async (
+        system: string,
+        user: string,
+        config: unknown,
+        onToken?: (token: string) => void,
+    ): Promise<{
+        durationMs: number;
+        numTokens: number;
+        prefill: { durationMs: number; numTokens: number; tokensPerSecond: number };
+        tokensPerSecond: number;
+    }> => {
         this.calls.push({ system, user, config });
+        if (this.gate !== null) {
+            await this.gate;
+        }
         const reply = this.replies.length > 1 ? (this.replies.shift() as string) : (this.replies[0] ?? '');
         onToken?.(reply);
 
@@ -55,6 +71,21 @@ class FakeLlmRunner {
             tokensPerSecond: 1,
         };
     };
+}
+
+function makeGate(): { gate: Promise<void>; release: () => void } {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+
+    return { gate, release };
+}
+
+async function waitForFirstCall(runner: FakeLlmRunner): Promise<void> {
+    while (runner.calls.length === 0) {
+        await Promise.resolve();
+    }
 }
 
 class FakeRepository {
@@ -407,6 +438,45 @@ describe(EncounterSummaryStep, () => {
 
         expect(cursor).toBe(0);
         expect(repository.persistSummaryBlock).not.toHaveBeenCalled();
+    });
+
+    it('stops the runner and persists nothing when a block job is aborted mid-generation', async () => {
+        const repository = new FakeRepository();
+        const controller = new AbortController();
+        const { gate, release } = makeGate();
+        const runner = new FakeLlmRunner([VALID_REPLY], gate);
+        const step = makeStep(repository, makeResolver(true));
+        const running = step.runJob('encounter-1', 0, TARGET, makeModels(runner), controller.signal);
+        await waitForFirstCall(runner);
+        controller.abort();
+        release();
+
+        const cursor = await running;
+
+        expect(runner.stop).toHaveBeenCalledTimes(1);
+        expect(cursor).toBe(0);
+        expect(repository.persistSummaryBlock).not.toHaveBeenCalled();
+    });
+
+    it('stops the runner and persists nothing when the merge job is aborted mid-generation', async () => {
+        const repository = new FakeRepository();
+        repository.summary = new EncounterSummary({ encounterId: 'encounter-1' });
+        repository.summary.setBlock(new SummaryBlock(0, 0, 3_400, 'Premier bloc.'));
+        repository.summary.setBlock(new SummaryBlock(1, 3_400, 6_000, 'Second bloc.'));
+        const controller = new AbortController();
+        const { gate, release } = makeGate();
+        const runner = new FakeLlmRunner([VALID_REPLY], gate);
+        const step = makeStep(repository, makeResolver(true));
+        const running = step.runJob('encounter-1', 1, TARGET, makeModels(runner), controller.signal);
+        await waitForFirstCall(runner);
+        controller.abort();
+        release();
+
+        const cursor = await running;
+
+        expect(runner.stop).toHaveBeenCalledTimes(1);
+        expect(cursor).toBe(1);
+        expect(repository.completeEncounterSummary).not.toHaveBeenCalled();
     });
 
     it('is not ready on an empty transcript', async () => {

@@ -145,7 +145,7 @@ function createBench(options: {
     const collator = {
         collate: jest.fn().mockResolvedValue(options.collated === undefined ? null : options.collated),
     } as unknown as EncounterCollator;
-    const defaultGenerate = jest.fn((_prompt: string, _config: unknown, onToken?: (token: string) => void) => {
+    const defaultGenerate = jest.fn(async (_prompt: string, _config: unknown, onToken?: (token: string) => void) => {
         onToken?.('ok');
 
         return GENERATION_STATS;
@@ -267,9 +267,7 @@ describe(LlmRuntimeBenchState, () => {
 
     it('writes no output file when the only synthetic prompts failed', async () => {
         seedLocalBundle();
-        const generate = jest.fn().mockImplementation(() => {
-            throw new Error('kv cache full');
-        });
+        const generate = jest.fn().mockRejectedValue(new Error('kv cache full'));
         const { bench } = createBench({ collated: makeCollatedTranscript(), generate });
 
         await bench.run();
@@ -279,7 +277,7 @@ describe(LlmRuntimeBenchState, () => {
 
     it('omits the TTFT when the runner emits no token', async () => {
         seedLocalBundle();
-        const { bench } = createBench({ generate: jest.fn().mockReturnValue(GENERATION_STATS) });
+        const { bench } = createBench({ generate: jest.fn().mockResolvedValue(GENERATION_STATS) });
 
         await bench.run();
 
@@ -314,10 +312,8 @@ describe(LlmRuntimeBenchState, () => {
         seedLocalBundle();
         const generate = jest
             .fn()
-            .mockImplementationOnce(() => {
-                throw new Error('context window exceeded');
-            })
-            .mockReturnValue(GENERATION_STATS);
+            .mockRejectedValueOnce(new Error('context window exceeded'))
+            .mockResolvedValue(GENERATION_STATS);
         const { bench, llmRunner } = createBench({ collated: makeCollatedTranscript(), generate });
 
         await bench.run();
@@ -330,9 +326,7 @@ describe(LlmRuntimeBenchState, () => {
 
     it('reports a prompt failure as the run error when every prompt fails', async () => {
         seedLocalBundle();
-        const generate = jest.fn().mockImplementation(() => {
-            throw new Error('kv cache full');
-        });
+        const generate = jest.fn().mockRejectedValue(new Error('kv cache full'));
         const { bench } = createBench({ collated: makeCollatedTranscript(), generate });
 
         await bench.run();
