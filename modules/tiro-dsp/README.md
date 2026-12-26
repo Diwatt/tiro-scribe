@@ -11,10 +11,16 @@ Expo module exposing the shared pure-Rust DSP core to iOS and Android:
 - `computeLogMelSpectrogram` — NeMo log-mel spectrogram (128 bands, centered
   zero-padded STFT, symmetric Hann window, Slaney mel triangles, log guard
   2^-24 offset, per-band mean/variance normalization);
+- `computeAsrMelInput` — Parakeet encoder mel input (variant A): the same
+  NeMo log-mel normalized per band on the real frames then zero-padded to
+  2800 frames, returned with the real frame count;
 - `pickNextWhisperToken` — next Whisper token choice (timestamp grammar,
   suppression tables, exact f64 confidence), synchronous;
 - `prepareAsrInput` — Whisper segment conditioning (level toward -20 dBFS,
-  soft-knee limiting, padding to 480 000 samples, range check), synchronous.
+  soft-knee limiting, padding to 480 000 samples, range check), synchronous;
+- `buildAsrTurns` — TDT post-processing: words on the 80 ms grid from
+  SentencePiece pieces and frame indexes, turns split on a 500 ms pause or
+  `. ? !`, synchronous.
 
 The prosody algorithms are ported value-for-value from the TypeScript measurers
 in `src/Pipeline/Prosody/SpeechTurn/Calculator/` (parity `< 1e-5 dB`). The mel
@@ -34,6 +40,7 @@ for NeMo `melRaw`/`melNormalized` and `< 1e-6` for the Slaney filter matrices.
 | `rust/src/mel/kaldi_mel_filter_bank.rs` | Kaldi mel filter bank configuration |
 | `rust/src/mel/nemo_log_mel_spectrogram.rs` | NeMo log-mel configuration + per-band normalizer |
 | `rust/src/whisper/` | Whisper input conditioning + next-token rules (`rust/src/whisper/README.md`) |
+| `rust/src/parakeet/` | Parakeet TDT post-processing: word grid + turns (`rust/src/parakeet/README.md`) |
 | `ios/Generated/` | UniFFI-generated Swift bindings + C header/modulemap |
 | `ios/TiroDsp.xcframework` | prebuilt static library slices (device + simulator) |
 | `ios/TiroDspModule.swift` | Expo Module Swift wrapper |

@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import type React from 'react';
 import { useEffect, useMemo, useRef } from 'react';
 import { Container } from '@/Core/Container';
+import { AsrEngineSetting } from '@/InferenceModel/Asr';
 import { LaunchScreen } from '@/Screen/Start/LaunchScreen';
 import { AppStartup, StartupState } from '../src/State/Start/AppStartup';
 import { SplashScreenHider } from '../src/State/Start/SplashScreenHider';
@@ -26,7 +27,9 @@ export default observer(function GateScreen(): React.JSX.Element | null {
         }
         bootStarted.current = true;
 
-        void Container.get(AppStartup).start();
+        void Container.get(AsrEngineSetting)
+            .load()
+            .then(() => Container.get(AppStartup).start());
     }, []);
 
     const state = appStartup.stateObservable.get();

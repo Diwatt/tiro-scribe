@@ -4,7 +4,7 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
-import { WhisperTranscriber } from '@/InferenceModel/Asr';
+import { AsrEngineProfile, AsrEngineSetting } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -12,6 +12,7 @@ import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { EventLoop } from '@/Util/EventLoop';
 import { LiveRecordingCutter } from '../Cut/LiveRecordingCutter';
 import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
+import { AudioCutterTuning } from '../Cut/Value/AudioCutterTuning';
 import type { CutPhrase } from '../Cut/Value/CutPhrase';
 import { ModelCache } from '../ModelLoading/ModelCache';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
@@ -23,8 +24,10 @@ import { StepRequirements } from '../Throttle/Value/StepRequirements';
  * lots the live pcm pump hands over through the exact offline cutting stack and
  * persists the phrase card as it closes, so the offline pass has nothing left to do
  * on a clean recording. The cursor never passes the first gap: a missed range is the
- * offline replay's job, without any duplicated phrase. A failure here never touches
- * the recording - the pass falls back silently and the offline pass covers the stream.
+ * offline replay's job, without any duplicated phrase. The per-frame speech
+ * probabilities stay in memory (the batch vad pass owns the persisted track the
+ * diarization reuses). A failure here never touches the recording - the pass falls
+ * back silently and the offline pass covers the stream.
  */
 export class LivePhraseCutter {
     /** The reservation owner of the live capture: from prepare() to the final
@@ -47,7 +50,7 @@ export class LivePhraseCutter {
     public constructor(
         private readonly modelCache: ModelCache,
         private readonly sampleConverter: PcmSampleConverter,
-        private readonly cutterPolicy: AudioCutterPolicy,
+        private readonly asrEngineSetting: AsrEngineSetting,
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly logger: AppLogger,
@@ -68,7 +71,7 @@ export class LivePhraseCutter {
             await this.modelCache.load(LivePhraseCutter.VAD_REQUIREMENTS, null);
             this.reservedModels = this.modelCache.reserve(LivePhraseCutter.RESERVATION_OWNER, [Vad.CAPABILITY]);
             const vad = this.reservedModels.get<Vad>(Vad.CAPABILITY);
-            this.cutter = LiveRecordingCutter.open(vad, this.sampleConverter, this.cutterPolicy);
+            this.cutter = LiveRecordingCutter.open(vad, this.sampleConverter, this.createCutterPolicy());
         } catch (error: unknown) {
             this.logger.debug('[LivePhraseCutter] live vad unavailable, the offline pass covers the recording', {
                 message: error instanceof Error ? error.message : String(error),
@@ -185,6 +188,15 @@ export class LivePhraseCutter {
         ]);
     }
 
+    private createCutterPolicy(): AudioCutterPolicy {
+        const profile = AsrEngineProfile.getOf(this.asrEngineSetting.getKind());
+
+        return AudioCutterPolicy.createForAsr(
+            profile.maxRunMs,
+            new AudioCutterTuning(profile.energySearchMs, profile.microPauseMinFrames, profile.tailPaddingMs),
+        );
+    }
+
     private async releaseResources(): Promise<void> {
         this.isLive = false;
         this.modelCache.releaseReservations(LivePhraseCutter.RESERVATION_OWNER);
@@ -200,7 +212,7 @@ Container.register(
         new LivePhraseCutter(
             Container.get(ModelCache),
             Container.get(PcmSampleConverter),
-            AudioCutterPolicy.createForAsr(WhisperTranscriber.SEGMENT_MS),
+            Container.get(AsrEngineSetting),
             Container.get(SpokenPhraseRepository),
             Container.get(EncounterRepository),
             Container.get(AppLogger),

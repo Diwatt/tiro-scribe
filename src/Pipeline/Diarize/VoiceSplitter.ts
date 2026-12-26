@@ -2,13 +2,13 @@ import type { DiarizationCalibration } from './Value/DiarizationCalibration';
 import type { PhraseVoiceprint, VoiceprintVector } from './Value/PhraseVoiceprint';
 import { VoiceAssignment } from './Value/VoiceAssignment';
 import { VoiceSplit } from './Value/VoiceSplit';
-import { WardVoiceClusterer } from './WardVoiceClusterer';
+import { TwoVoiceClusterer } from './TwoVoiceClusterer';
 
 /**
  * VoiceSplitter - splits the encounter's phrases across its own voices,
  * determined by the in-session voice space alone, never an absolute
  * threshold. It cuts the normalized phrase voiceprints into the two voices of
- * the encounter over the Ward minimum-variance clusterer and assigns each
+ * the encounter over the minimum-variance clusterer and assigns each
  * phrase to the majority voice of its neighbours, so a phrase's speaker is
  * determined by which side of the encounter's own voice space it lands on -
  * robust to the room, the microphone and the voice. Only the phrases whose
@@ -17,7 +17,7 @@ import { WardVoiceClusterer } from './WardVoiceClusterer';
  * the two centroids stay too close the encounter carries a single voice
  * (monologue, single-speaker fixture): the split is not forced, every phrase
  * shares the one group. The thresholds come from the DiarizationCalibration the
- * caller passes in; the clustering itself lives in WardVoiceClusterer.
+ * caller passes in; the clustering itself lives in TwoVoiceClusterer.
  */
 export class VoiceSplitter {
     /** The normalized mean of the given vectors, null when there is none. */
@@ -117,7 +117,7 @@ export class VoiceSplitter {
         return centroids;
     }
 
-    /** The Ward split guarded by the mono-voice bound: two centroids at
+    /** The two-voice clustering guarded by the mono-voice bound: two centroids at
      * least calibration.monoSpeakerAbove alike mean one voice, not two - the guard
      * a split of a single voice always falls into (both halves are the same
      * words). A collapsed split hands back the one all-voice centroid. */
@@ -129,7 +129,7 @@ export class VoiceSplitter {
         if (allVoiceCentroid === null) {
             return [];
         }
-        const sides = WardVoiceClusterer.getClusterSidesOf(eligibleVectors);
+        const sides = TwoVoiceClusterer.getClusterSidesOf(eligibleVectors);
         const centroids = VoiceSplitter.determineCentroidsPerSide(eligibleVectors, sides);
         if (centroids.length < 2 || VoiceSplitter.getDotProductOf(centroids[0], centroids[1]) >= calibration.monoSpeakerAbove) {
             return [allVoiceCentroid];
@@ -154,7 +154,7 @@ export class VoiceSplitter {
         assignments: readonly VoiceAssignment[],
         calibration: DiarizationCalibration,
     ): readonly VoiceAssignment[] {
-        const smoothedSides = WardVoiceClusterer.getSmoothedSidesOf(
+        const smoothedSides = TwoVoiceClusterer.getSmoothedSidesOf(
             assignments.map((assignment) => assignment.voiceIndex),
             calibration.medianWindowPhrases,
         );

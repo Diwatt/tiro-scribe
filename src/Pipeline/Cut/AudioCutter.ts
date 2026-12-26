@@ -33,6 +33,7 @@ export class AudioCutter {
         private readonly phrase: AudioPhrase,
         private readonly preRoll: PreRoll,
         private readonly runSplitPoint: AudioPhraseSplitPointFinder,
+        private readonly tailPaddingFrames: number | null = null,
     ) {
         if (windowSamples <= 0) {
             throw new PipelineException(`AudioCutter requires a positive frame size, got ${windowSamples}`);
@@ -68,6 +69,9 @@ export class AudioCutter {
 
     /** The cutting stack assembled for the VAD segment size of the active config. */
     public static createForVadConfig(config: VadConfig, policy: AudioCutterPolicy): AudioCutter {
+        const frameMs = (config.windowSamples / config.sampleRateHz) * 1000;
+        const tailPaddingFrames = Math.floor(policy.tailPaddingMs / frameMs);
+
         return new AudioCutter(
             config.windowSamples,
             policy,
@@ -79,6 +83,7 @@ export class AudioCutter {
             ),
             new PreRoll(policy, config.sampleRateHz, config.windowSamples),
             new AudioPhraseSplitPointFinder(policy, config.sampleRateHz, config.windowSamples),
+            tailPaddingFrames,
         );
     }
 
@@ -122,7 +127,9 @@ export class AudioCutter {
     }
 
     private cutAtSilence(): CutPhrase | null {
-        const asrInput = this.phrase.cutAtLastSilence(this.preRoll.capacity, this.policy.maxRunMs);
+        const trailingSilentFrames = this.phrase.getNbTrailingSilentFrames();
+        const tailPaddingFrames = this.getTailPaddingFramesOf(trailingSilentFrames);
+        const asrInput = this.phrase.cutAtLastSilence(tailPaddingFrames, this.policy.maxRunMs);
         this.closeRun();
 
         return asrInput;
@@ -130,6 +137,12 @@ export class AudioCutter {
 
     private cutAtEnergyMinimum(): CutPhrase | null {
         return this.phrase.splitAtQuietestFrame(this.runSplitPoint);
+    }
+
+    private getTailPaddingFramesOf(trailingSilentFrames: number): number {
+        const requestedTailFrames = this.tailPaddingFrames ?? this.preRoll.capacity;
+
+        return Math.min(requestedTailFrames, Math.max(0, trailingSilentFrames - this.preRoll.capacity));
     }
 
     private closeRun(): void {

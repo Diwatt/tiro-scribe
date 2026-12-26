@@ -10,6 +10,7 @@ import { ENTITY_CLASSES } from '@/Entity';
 import { AsrSegment } from '@/Entity/AsrSegment';
 import { Encounter } from '@/Entity/Encounter';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
+import { EncounterVadTrack } from '@/Entity/EncounterVadTrack';
 import { StepKey } from '@/Entity/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
@@ -36,7 +37,6 @@ import {
     StepInvalidator,
     StepQueue,
     StrainSlowdown,
-    VadStep,
     WaitReason,
     SegmentingStep,
     AudioDestroyer,
@@ -67,13 +67,15 @@ import { Reserver } from '@/Pipeline/Throttle/Resource/Reserver';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { createTestOrm } from '../../helpers/mikroOrm';
+import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 import { ManualClock, FakeDeviceStateReader, nominalState, roomyMemory, warmState, makeSilentAdaptiveDutyCycleCalibrationRepository, makeStepJobThrottler, makeStepJobThrottlerParts } from '../Throttle/ThrottleTestHarness';
 import { BackgroundExecution, type Release } from 'background-execution';
 import { ReleaseCause } from 'background-execution';
-import { StepTestEngine, StepTestReader, StepTestVad, TEST_POLICY, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
+import { StepTestEngine, StepTestReader, StepTestVad, TestPolicyVadStep, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 
 jest.mock('secure-recorder', () => ({
     SecureRecorder: {
@@ -242,6 +244,7 @@ describe('PipelineLifecycle', () => {
     let therapistRepository: TherapistRepository;
     let spokenPhraseRepository: SpokenPhraseRepository;
     let asrSegmentRepository: AsrSegmentRepository;
+    let vadTrackRepository: EncounterVadTrackRepository;
     let modelLoader: TestModelLoader;
 
     const itemOf = async (encounter: Encounter, step: StepKey): Promise<QueueItem> => {
@@ -258,9 +261,9 @@ describe('PipelineLifecycle', () => {
         deviceStateReader: SystemDeviceStateReader = new FakeDeviceStateReader(warmState()),
     ): void => {
         const steps = [
-            new VadStep(new PcmSampleConverter(), TEST_POLICY, spokenPhraseRepository, encounterRepository, makeLogger()),
-            new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger()),
-            new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger()),
+            new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, vadTrackRepository, makeLogger()),
+            new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
+            new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
         ];
         const registry = new StepGraph(steps);
         const queue = new StepQueue(registry, queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default());
@@ -339,6 +342,7 @@ describe('PipelineLifecycle', () => {
         therapistRepository = em.getRepository(Therapist) as unknown as TherapistRepository;
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
+        vadTrackRepository = em.getRepository(EncounterVadTrack) as unknown as EncounterVadTrackRepository;
 
         // Every open gets a fresh reader: each step opens the recording on
         // its own, as in production.

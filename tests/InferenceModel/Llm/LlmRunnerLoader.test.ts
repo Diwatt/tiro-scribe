@@ -7,30 +7,81 @@ jest.mock('@/Core/Container', () => ({
     },
 }));
 
+const mockLoadModel = jest.fn();
+const mockLoadTokenizer = jest.fn();
+
 jest.mock('react-native-executorch', () => ({
-    llm: { createLLMRunner: jest.fn().mockResolvedValue({ modelPath: '/Documents/model.pte' }) },
+    loadModel: (...args: unknown[]) => mockLoadModel(...args),
+    nlp: { loadTokenizer: (...args: unknown[]) => mockLoadTokenizer(...args) },
 }));
 
-const executorchModule = jest.requireMock('react-native-executorch') as { llm: { createLLMRunner: jest.Mock } };
+const mockTextRunnerCreate = jest.fn();
+
+jest.mock('@/InferenceModel/Llm/LlmTextRunner', () => ({
+    LlmTextRunner: jest.fn().mockImplementation((...args: unknown[]) => mockTextRunnerCreate(...args)),
+}));
+
+const BUNDLE = new LlmBundle('/Documents/model.pte', '/Documents/tokenizer.json', '/Documents/tokenizer_config.json');
+
+const makeModel = (): { dispose: jest.Mock; kind: string } => ({ dispose: jest.fn(), kind: 'model' });
+const makeTokenizer = (): { dispose: jest.Mock; kind: string } => ({ dispose: jest.fn(), kind: 'tokenizer' });
 
 describe(LlmRunnerLoader, () => {
-    it('loads the native runner with the bundle paths', async () => {
-        const loader = new LlmRunnerLoader();
-        const bundle = new LlmBundle('/Documents/model.pte', '/Documents/tokenizer.json', '/Documents/tokenizer_config.json');
-
-        const runner = (await loader.load(bundle)) as unknown as { modelPath: string };
-
-        expect(executorchModule.llm.createLLMRunner).toHaveBeenCalledWith(
-            '/Documents/model.pte',
-            '/Documents/tokenizer.json',
-        );
-        expect(runner.modelPath).toBe('/Documents/model.pte');
+    beforeEach(() => {
+        mockTextRunnerCreate.mockReset();
     });
 
-    it('propagates a native load failure', async () => {
-        executorchModule.llm.createLLMRunner.mockRejectedValueOnce(new Error('unsupported schema'));
+    it('loads the model and the tokenizer with the bundle paths and hands them to the text runner', async () => {
+        const model = makeModel();
+        const tokenizer = makeTokenizer();
+        const textRunner = { tag: 'text-runner' };
+        mockLoadModel.mockReturnValue(model);
+        mockLoadTokenizer.mockReturnValue(tokenizer);
+        mockTextRunnerCreate.mockReturnValue(textRunner);
         const loader = new LlmRunnerLoader();
 
-        await expect(loader.load(new LlmBundle('/m.pte', '/t.json', '/tc.json'))).rejects.toThrow('unsupported schema');
+        const runner = await loader.load(BUNDLE);
+
+        expect(mockLoadModel).toHaveBeenCalledWith('/Documents/model.pte');
+        expect(mockLoadTokenizer).toHaveBeenCalledWith('/Documents/tokenizer.json');
+        expect(mockTextRunnerCreate).toHaveBeenCalledWith(model, tokenizer);
+        expect(runner).toBe(textRunner);
+    });
+
+    it('propagates a native model load failure without touching the tokenizer', async () => {
+        mockLoadModel.mockImplementation(() => {
+            throw new Error('unsupported schema');
+        });
+        const loader = new LlmRunnerLoader();
+
+        await expect(loader.load(BUNDLE)).rejects.toThrow('unsupported schema');
+        expect(mockLoadTokenizer).not.toHaveBeenCalled();
+    });
+
+    it('disposes the model when the tokenizer load fails', async () => {
+        const model = makeModel();
+        mockLoadModel.mockReturnValue(model);
+        mockLoadTokenizer.mockImplementation(() => {
+            throw new Error('tokenizer.json is invalid');
+        });
+        const loader = new LlmRunnerLoader();
+
+        await expect(loader.load(BUNDLE)).rejects.toThrow('tokenizer.json is invalid');
+        expect(model.dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it('disposes the model and the tokenizer when the runner rejects the model schema', async () => {
+        const model = makeModel();
+        const tokenizer = makeTokenizer();
+        mockLoadModel.mockReturnValue(model);
+        mockLoadTokenizer.mockReturnValue(tokenizer);
+        mockTextRunnerCreate.mockImplementation(() => {
+            throw new Error('Schema mismatch');
+        });
+        const loader = new LlmRunnerLoader();
+
+        await expect(loader.load(BUNDLE)).rejects.toThrow('Schema mismatch');
+        expect(model.dispose).toHaveBeenCalledTimes(1);
+        expect(tokenizer.dispose).toHaveBeenCalledTimes(1);
     });
 });

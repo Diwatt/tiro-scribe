@@ -240,7 +240,7 @@ graph. No step after it may read the PCM.
 |---|---|---|
 | `vad` | Silero v5 | 16 kHz, live + offline replay |
 | `speaker_id` | CAM++ (512-d) | fbank 80 native front-end, mean-norm per band |
-| `asr` | Whisper large-v3-turbo | int8 8da8w-v2 (≥ 6 GB), int4 8da4w (4 GB); fixed shapes |
+| `asr` | Whisper large-v3-turbo (défaut) ; Parakeet-ultra int8 (variante) | Whisper int8 8da8w-v2 (≥ 6 GB), int4 8da4w (4 GB) ; Parakeet-ultra 8da8w, fenêtre 27,5 s |
 | `pitch` | CREPE tiny | frozen `[1,1024]`, 360 bins |
 | `llm` | Gemma 4 E2B / Qwen 3 1.7B / LFM 2.5 1.2B | tier-dependent; imperative `createLLMRunner` |
 | `embedding` | TBD (J6) | multilingual, 100–200 MB target, recall@k gate |
@@ -248,6 +248,13 @@ graph. No step after it may read the PCM.
 **Language-aware ASR:** the language is **always imposed** — therapist default, per-
 encounter override. No free detection (it disqualified Parakeet). `AsrEngine.transcribe`
 takes a mandatory language; unsupported language → `AsrException`.
+
+**Exception Parakeet-ultra:** `asr-parakeet-ultra-int8` (`moondream/parakeet-ultra`,
+dérivé de `nvidia/parakeet-tdt-0.6b-v3`, CC-BY-4.0) revient comme variante
+sélectionnable (`EXPO_PUBLIC_ASR_ENGINE=parakeet-ultra` ou DevConsole), distincte de
+`parakeet-tdt-0.6b-v3` retiré le 22/11. Mel 128 NeMo variante A, fenêtre 27,5 s + 500 ms
+de queue dans l'enveloppe 28 s, timestamps TDT 80 ms, tours sur pause ≥ 500 ms ou `. ? !`.
+Whisper reste le défaut et le repli tant que la validation terrain n'est pas acquise.
 
 **Segmentation (rules v3):** cuts only in VAD silences (gap > 500 ms); 200 ms margin
 around each voiced run; short silences (≤ 500 ms) kept; **no speech is dropped**;

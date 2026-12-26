@@ -20,6 +20,14 @@ Pod::Spec.new do |s|
     'SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD' => 'NO'
   }
 
+  # The Rust static library carries `_rust_eh_personality` (std is precompiled
+  # with unwind, so `panic = "abort"` cannot drop it): next to Swift, C++ and
+  # ObjC it is a fourth personality routine and ld refuses to encode compact
+  # unwind. Disabling compact unwind for the app link keeps the binary valid.
+  s.user_target_xcconfig = {
+    'OTHER_LDFLAGS' => '$(inherited) -Wl,-no_compact_unwind'
+  }
+
   s.source_files = "ios/**/*.{swift}"
   s.preserve_paths = "ios/**/*.swift", "ios/TiroDsp.xcframework/**/*"
 end

@@ -19,16 +19,35 @@ const mockEngine = {
     dispose: jest.fn(),
 };
 
+const mockParakeetEngine = {
+    initialize: jest.fn(),
+    isReady: jest.fn(async (): Promise<boolean> => true),
+    getProfile: jest.fn(),
+    transcribe: jest.fn(),
+    dispose: jest.fn(),
+};
+
 jest.mock('@/InferenceModel/Asr/Whisper/WhisperEngine', () => ({
     WhisperEngine: jest.fn(() => mockEngine),
 }));
 
+jest.mock('@/InferenceModel/Asr/Parakeet/ParakeetUltraEngine', () => ({
+    ParakeetUltraEngine: jest.fn(() => mockParakeetEngine),
+}));
+
 import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
-import { WhisperModelSetting, WhisperTokenDecoder } from '@/InferenceModel/Asr';
+import {
+    AsrEngineKind,
+    ParakeetTokenizer,
+    ParakeetUltraSetting,
+    WhisperModelSetting,
+    WhisperTokenDecoder,
+} from '@/InferenceModel/Asr';
 import { ExecuTorchProgram, ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
 import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 import { UnsupportedCapabilityException } from '@/Exception';
 import type { File } from 'expo-file-system';
+import { StubAsrEngineSetting } from '../helpers/StubAsrEngineSetting';
 
 const VAD_CONFIG_YAML = ['vad_args:', '  sample_rate: 16000', '  window_samples: 512', '  context_samples: 0', '  hidden_size: 128'].join('\n');
 
@@ -40,6 +59,7 @@ const makeArtifact = (options: { text?: string | null; uri?: string }): ModelArt
 
 describe('InferenceModelRegistry', () => {
     let runtime: InferenceModelRegistry;
+    let asrEngineSetting: StubAsrEngineSetting;
     const mockLogger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() };
     const mockDownloader = {
         ensureDownloaded: jest.fn(),
@@ -68,7 +88,15 @@ describe('InferenceModelRegistry', () => {
         // here are opaque '{}' payloads, the builders are stubbed to the identity
         jest.spyOn(WhisperTokenDecoder, 'fromAssets').mockReturnValue({} as never);
         jest.spyOn(WhisperModelSetting, 'fromAssets').mockReturnValue({} as never);
-        runtime = new InferenceModelRegistry(mockLogger as never, mockDownloader as never, mockResolver as never);
+        jest.spyOn(ParakeetTokenizer, 'fromAssets').mockReturnValue({} as never);
+        jest.spyOn(ParakeetUltraSetting, 'fromAssets').mockReturnValue({} as never);
+        asrEngineSetting = new StubAsrEngineSetting();
+        runtime = new InferenceModelRegistry(
+            mockLogger as never,
+            mockDownloader as never,
+            mockResolver as never,
+            asrEngineSetting.asAsrEngineSetting(),
+        );
     });
 
     describe('load', () => {
@@ -219,6 +247,57 @@ describe('InferenceModelRegistry', () => {
 
             const model = await runtime.getModel('asr');
             expect(await model.isReady()).toBe(true);
+        });
+
+        it('initializes the Parakeet-ultra engine when it is the selected ASR engine', async () => {
+            asrEngineSetting.setKind(AsrEngineKind.ParakeetUltra);
+            mockResolver.resolve.mockResolvedValue({
+                capability: 'asr',
+                id: 'asr-parakeet-ultra-int8',
+                version: '8da8w',
+                files: [],
+            });
+            mockDownloader.getArtifact.mockImplementation(async (_capability: string, role: string) => {
+                if (role === 'encoder' || role === 'decoder' || role === 'joint') {
+                    return makeArtifact({ uri: `/bundle/${role}.pte` });
+                }
+                return makeArtifact({ text: '{}' });
+            });
+
+            await runtime.load('asr');
+
+            const model = await runtime.getModel('asr');
+            expect(mockParakeetEngine.initialize).toHaveBeenCalled();
+            expect(await model.isReady()).toBe(true);
+        });
+
+        it('rebuilds the ASR model when the selected engine changes between loads', async () => {
+            mockResolver.resolve.mockResolvedValue({
+                capability: 'asr',
+                id: 'asr-whisper-large-v3-turbo-int8',
+                version: '8da8w-v2',
+                files: [],
+            });
+            mockDownloader.getArtifact.mockImplementation(async (_capability: string, role: string) => {
+                if (role === 'encoder' || role === 'decoder') {
+                    return makeArtifact({ uri: `/bundle/${role}.pte` });
+                }
+                if (role === 'joint') {
+                    return makeArtifact({ uri: '/bundle/joint.pte' });
+                }
+                return makeArtifact({ text: '{}' });
+            });
+            await runtime.load('asr');
+            const whisperModel = await runtime.getModel('asr');
+
+            asrEngineSetting.setKind(AsrEngineKind.ParakeetUltra);
+            await runtime.load('asr');
+            const parakeetModel = await runtime.getModel('asr');
+
+            expect(parakeetModel).not.toBe(whisperModel);
+            expect(mockEngine.dispose).toHaveBeenCalled();
+            expect(mockParakeetEngine.initialize).toHaveBeenCalled();
+            expect(await parakeetModel.isReady()).toBe(true);
         });
 
         it('rejects an unknown capability', async () => {

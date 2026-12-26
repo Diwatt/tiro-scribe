@@ -5,6 +5,7 @@ import { DownloadQueue } from './DownloadQueue';
 import { Encounter } from './Encounter';
 import { EncounterAcousticQuality } from './EncounterAcousticQuality';
 import { EncounterSummary } from './EncounterSummary';
+import { EncounterVadTrack } from './EncounterVadTrack';
 import { Patient } from './Patient';
 import { ProsodyMetrics } from './ProsodyMetrics';
 import { QueueItem } from './QueueItem';
@@ -30,6 +31,7 @@ export const ENTITY_CLASSES: Options['entities'] = [
     AsrSegment,
     EncounterSummary,
     EncounterAcousticQuality,
+    EncounterVadTrack,
     TurnProsodyMetrics,
     AdaptiveDutyCycleCalibration,
 ];
@@ -57,6 +59,7 @@ export {
     Encounter,
     EncounterAcousticQuality,
     EncounterSummary,
+    EncounterVadTrack,
     Patient,
     ProsodyMetrics,
     QueueItem,

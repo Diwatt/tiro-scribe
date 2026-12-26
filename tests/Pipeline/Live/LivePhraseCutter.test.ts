@@ -10,17 +10,25 @@
 
 import { AppLogger } from '@/Core/AppLogger';
 import type { Encounter } from '@/Entity/Encounter';
+import { AsrEngineKind } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
 import { LivePhraseCutter } from '../../../src/Pipeline/Live/LivePhraseCutter';
 import { ModelCache } from '../../../src/Pipeline/ModelLoading/ModelCache';
 import { ReservedModels } from '../../../src/Pipeline/ModelLoading/Value/ReservedModels';
+import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 
 const WINDOW_SAMPLES = 512;
 const SILENT_PROBABILITY = 0.1;
 const VOICED_PROBABILITY = 0.9;
 const ENCOUNTER_ID = 'encounter-1';
+const CONTINUOUS_VOICE_FRAMES = 906;
+const CONTINUOUS_SILENCE_FRAMES = 16;
+const CONTINUOUS_NB_FRAMES = CONTINUOUS_VOICE_FRAMES + CONTINUOUS_SILENCE_FRAMES;
+const CONTINUOUS_SCRIPT = [
+    ...new Array(CONTINUOUS_VOICE_FRAMES).fill(VOICED_PROBABILITY),
+    ...new Array(CONTINUOUS_SILENCE_FRAMES).fill(SILENT_PROBABILITY),
+] as number[];
 
 const makeLot = (nbFrames: number, amplitude: number): Uint8Array => {
     const samples = new Int16Array(nbFrames * WINDOW_SAMPLES);
@@ -41,9 +49,12 @@ const makeEncounter = (): Encounter =>
         getLiveVadCoveredMs: () => 0,
     }) as unknown as Encounter;
 
-const makePass = (probabilities: number[]) => {
+const makePass = (probabilities: number[], engineSetting: StubAsrEngineSetting = new StubAsrEngineSetting()) => {
+    const pendingProbabilities = [...probabilities];
     const vad = makeVad();
-    vad.run.mockImplementation(async () => (probabilities.length > 0 ? (probabilities.shift() as number) : SILENT_PROBABILITY));
+    vad.run.mockImplementation(async () =>
+        pendingProbabilities.length > 0 ? (pendingProbabilities.shift() as number) : SILENT_PROBABILITY,
+    );
     const modelCache = {
         load: jest.fn().mockResolvedValue(undefined),
         reserve: jest.fn((_owner: string) => ReservedModels.create(new Map([[Vad.CAPABILITY, vad]]))),
@@ -56,14 +67,17 @@ const makePass = (probabilities: number[]) => {
     const pass = new LivePhraseCutter(
         modelCache as unknown as ModelCache,
         new PcmSampleConverter(),
-        AudioCutterPolicy.createForAsr(30000),
+        engineSetting.asAsrEngineSetting(),
         spokenPhraseRepository as never,
         encounterRepository as never,
         logger as unknown as AppLogger,
     );
 
-    return { pass, modelCache, spokenPhraseRepository, encounterRepository, logger };
+    return { pass, modelCache, spokenPhraseRepository, encounterRepository, logger, engineSetting };
 };
+
+const persistedBoundsOf = (spokenPhraseRepository: { replacePhrasesStartingBetween: jest.Mock }): Array<[number, number]> =>
+    spokenPhraseRepository.replacePhrasesStartingBetween.mock.calls.map((call) => [call[1] as number, call[2] as number]);
 
 describe('LivePhraseCutter', () => {
     afterEach(() => {
@@ -143,5 +157,54 @@ describe('LivePhraseCutter', () => {
         expect(persisted[1]).toBe(0);
         expect(persisted[2]).toBe(100 * 32);
         expect(encounterRepository.updateLiveVadCoveredMsById).toHaveBeenLastCalledWith(ENCOUNTER_ID, 100 * 32);
+    });
+
+    it('should keep the Whisper policy: a continuous run closes a phrase up to the 30 s cap', async () => {
+        const engineSetting = new StubAsrEngineSetting(AsrEngineKind.Whisper);
+        const { pass, spokenPhraseRepository } = makePass(CONTINUOUS_SCRIPT, engineSetting);
+
+        await pass.startFor(makeEncounter());
+        await pass.consume({ kind: 'samples', startSample: 0, data: makeLot(CONTINUOUS_NB_FRAMES, 1000) });
+        await pass.finish();
+
+        const bounds = persistedBoundsOf(spokenPhraseRepository);
+        expect(bounds).toEqual([[0, 29_184]]);
+        expect(bounds.every(([startMs, endMs]) => endMs - startMs <= 30_000)).toBe(true);
+    });
+
+    it('should never emit a phrase over the 27.5 s Parakeet cap', async () => {
+        const engineSetting = new StubAsrEngineSetting(AsrEngineKind.ParakeetUltra);
+        const { pass, spokenPhraseRepository } = makePass(CONTINUOUS_SCRIPT, engineSetting);
+
+        await pass.startFor(makeEncounter());
+        await pass.consume({ kind: 'samples', startSample: 0, data: makeLot(CONTINUOUS_NB_FRAMES, 1000) });
+        await pass.finish();
+
+        const bounds = persistedBoundsOf(spokenPhraseRepository);
+        expect(bounds).toEqual([
+            [0, 22_496],
+            [22_496, 29_312],
+        ]);
+        expect(bounds.every(([startMs, endMs]) => endMs - startMs <= 27_500)).toBe(true);
+    });
+
+    it('should apply an engine switch at the next pass, not once for all', async () => {
+        const engineSetting = new StubAsrEngineSetting(AsrEngineKind.Whisper);
+        const { pass, spokenPhraseRepository } = makePass([...CONTINUOUS_SCRIPT, ...CONTINUOUS_SCRIPT], engineSetting);
+
+        await pass.startFor(makeEncounter());
+        await pass.consume({ kind: 'samples', startSample: 0, data: makeLot(CONTINUOUS_NB_FRAMES, 1000) });
+        await pass.finish();
+
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        await pass.startFor(makeEncounter());
+        await pass.consume({ kind: 'samples', startSample: 0, data: makeLot(CONTINUOUS_NB_FRAMES, 1000) });
+        await pass.finish();
+
+        expect(persistedBoundsOf(spokenPhraseRepository)).toEqual([
+            [0, 29_184],
+            [0, 22_496],
+            [22_496, 29_312],
+        ]);
     });
 });

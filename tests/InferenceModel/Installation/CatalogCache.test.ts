@@ -117,4 +117,27 @@ describe('CatalogCache', () => {
             }
         });
     });
+
+    describe('invalidate', () => {
+        it('drops the entry so the next read misses', async () => {
+            await cache.write(makeConfig(), 'fr');
+
+            cache.invalidate('vad', 'fr');
+
+            await expect(cache.read('vad', 'fr')).resolves.toBeNull();
+        });
+
+        it('leaves the other languages untouched', async () => {
+            await cache.write(makeConfig({ id: 'vad-fr' }), 'fr');
+            await cache.write(makeConfig({ id: 'vad-en' }), 'en');
+
+            cache.invalidate('vad', 'fr');
+
+            await expect(cache.read('vad', 'en')).resolves.toMatchObject({ id: 'vad-en' });
+        });
+
+        it('is a no-op when the entry is already absent', () => {
+            expect(() => cache.invalidate('vad', 'fr')).not.toThrow();
+        });
+    });
 });

@@ -4,6 +4,7 @@ import type { PipelineTimings } from '../Value/PipelineTimings';
 import { ResumableRecordingCutter } from './ResumableRecordingCutter';
 import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
 import type { CutPhrase } from './Value/CutPhrase';
+import type { VadProbabilityTrack } from './Value/VadProbabilityTrack';
 
 /**
  * RecordingCutter - the shared cut path of every pass: opens the encrypted
@@ -20,12 +21,19 @@ export class RecordingCutter {
         private readonly vad: Vad,
         private readonly sampleConverter: PcmSampleConverter,
         private readonly cutterPolicy: AudioCutterPolicy,
+        private readonly probabilityTrack: VadProbabilityTrack | null = null,
     ) {}
 
     /** The open cut of one recording: the background pass holds it across jobs
         and closes it when the pass stops or finishes. */
     public async open(encryptedPath: string): Promise<ResumableRecordingCutter> {
-        return ResumableRecordingCutter.open(this.vad, this.sampleConverter, this.cutterPolicy, encryptedPath);
+        return ResumableRecordingCutter.open(
+            this.vad,
+            this.sampleConverter,
+            this.cutterPolicy,
+            encryptedPath,
+            this.probabilityTrack,
+        );
     }
 
     /** Cuts the whole recording through the VAD framing pipeline and

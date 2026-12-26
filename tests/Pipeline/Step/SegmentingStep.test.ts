@@ -13,10 +13,12 @@ import type { AppLogger } from '@/Core/AppLogger';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { MikroORM } from '@mikro-orm/sql';
+import { AsrEngineKind } from '@/InferenceModel/Asr';
 import { SegmentingStep } from '@/Pipeline/Step/SegmentingStep';
 import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import { createTestOrm } from '../../helpers/mikroOrm';
+import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn(), getChannel: jest.fn(() => ({ logEvent: jest.fn(), getFile: jest.fn() })) } as unknown as AppLogger);
 
@@ -25,6 +27,7 @@ describe('SegmentingStep', () => {
     let encounter: Encounter;
     let spokenPhraseRepository: SpokenPhraseRepository;
     let asrSegmentRepository: AsrSegmentRepository;
+    let engineSetting: StubAsrEngineSetting;
     let step: SegmentingStep;
 
     beforeEach(async () => {
@@ -38,7 +41,13 @@ describe('SegmentingStep', () => {
 
         spokenPhraseRepository = em.getRepository(SpokenPhrase) as unknown as SpokenPhraseRepository;
         asrSegmentRepository = em.getRepository(AsrSegment) as unknown as AsrSegmentRepository;
-        step = new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger());
+        engineSetting = new StubAsrEngineSetting();
+        step = new SegmentingStep(
+            spokenPhraseRepository,
+            asrSegmentRepository,
+            makeLogger(),
+            engineSetting.asAsrEngineSetting(),
+        );
     });
 
     afterEach(async () => {
@@ -161,5 +170,85 @@ describe('SegmentingStep', () => {
 
     it('declares no model need: the planner runs no inference', () => {
         expect(step.requirements.capabilities).toEqual([]);
+    });
+
+    it('stops packing at the 27.5 s Parakeet window cap and opens a new window', async () => {
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        await addRun(0, 5000);
+        await addRun(6000, 11000);
+        await addRun(12000, 17000);
+        await addRun(18000, 23000);
+        await addRun(24000, 28000);
+        await addRun(29000, 33000);
+
+        await runSlot(0);
+
+        expect(await segmentBounds()).toEqual([
+            [0, 0, 23000],
+            [1, 24000, 33000],
+        ]);
+    });
+
+    it('keys the planning version on the active engine profile', () => {
+        expect(step.modelVersion).toBe('segment-plan@v4');
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        expect(step.modelVersion).toBe('segment-plan@v4-parakeet-ultra');
+    });
+
+    it('splits a run longer than the Parakeet phrase cap under its packing window', async () => {
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        await addRun(0, 29_984);
+
+        await runSlot(0);
+
+        expect(await segmentBounds()).toEqual([
+            [0, 0, 14_992],
+            [1, 14_992, 29_984],
+        ]);
+    });
+
+    it('never emits a split part over the Parakeet packing window on a non-divisible run', async () => {
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        await addRun(0, 60_000);
+
+        await runSlot(0);
+
+        const bounds = await segmentBounds();
+        expect(bounds.length).toBeGreaterThan(1);
+        for (const [, startMs, endMs] of bounds) {
+            expect(endMs).toBeGreaterThan(startMs);
+            expect(endMs - startMs).toBeLessThanOrEqual(27_500);
+        }
+    });
+
+    it('keeps a 29 984 ms run whole under the Whisper profile', async () => {
+        await addRun(0, 29_984);
+
+        await runSlot(0);
+
+        expect(await segmentBounds()).toEqual([[0, 0, 29_984]]);
+    });
+
+    it('keeps a 27 488 ms run whole under the Parakeet phrase cap', async () => {
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        await addRun(0, 27_488);
+
+        await runSlot(0);
+
+        expect(await segmentBounds()).toEqual([[0, 0, 27_488]]);
+    });
+
+    it('splits a 27 520 ms run under the Parakeet packing window', async () => {
+        engineSetting.setKind(AsrEngineKind.ParakeetUltra);
+        await addRun(0, 27_520);
+
+        await runSlot(0);
+
+        const bounds = await segmentBounds();
+        expect(bounds).toEqual([
+            [0, 0, 13_760],
+            [1, 13_760, 27_520],
+        ]);
+        expect(bounds.every(([, startMs, endMs]) => endMs - startMs <= 28_000)).toBe(true);
     });
 });

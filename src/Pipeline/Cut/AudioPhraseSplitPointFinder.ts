@@ -1,12 +1,11 @@
-import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
+import { AudioCutterPolicy } from './Value/AudioCutterPolicy';
 import type { AudioPhraseFrame } from './Value/AudioPhraseFrame';
+import { AudioPhraseSilenceRun } from './Value/AudioPhraseSilenceRun';
 
 /**
- * AudioPhraseSplitPointFinder - where to split a spoken phrase that outgrew the frozen
- * ASR input: the quietest frame of the policy energy search tail, preferring
- * non-voiced frames (short internal pauses), never past the policy max phrase
- * and never inside the policy minimum cut tail. getNbFramesBeforeCut returns
- * how many segments to commit before the cut.
+ * AudioPhraseSplitPointFinder - where to split a spoken phrase that outgrew the
+ * frozen ASR input: the longest micro-pause of the policy search window, or the
+ * quietest frame (voiced frames never win), bounded by the policy max phrase.
  */
 export class AudioPhraseSplitPointFinder {
     private readonly minTailFrames: number;
@@ -26,7 +25,66 @@ export class AudioPhraseSplitPointFinder {
     public getNbFramesBeforeCut(storedFrames: readonly AudioPhraseFrame[]): number {
         const nbFrames = Math.min(storedFrames.length, this.nbMaxFrames);
         const searchStart = Math.max(this.minTailFrames, nbFrames - this.searchFrames);
+        if (this.policy.microPauseMinFrames > 0) {
+            const pauseCut = this.getPauseCutOf(storedFrames, nbFrames, searchStart);
+            if (pauseCut !== null) {
+                return pauseCut;
+            }
+        }
 
+        const fallbackSearchFrames = Math.ceil(AudioCutterPolicy.DEFAULT_ENERGY_SEARCH_MS / this.getFrameMs());
+        const fallbackSearchStart = Math.max(this.minTailFrames, nbFrames - fallbackSearchFrames);
+
+        return this.getQuietestCutOf(storedFrames, nbFrames, Math.max(searchStart, fallbackSearchStart));
+    }
+
+    private getPauseCutOf(
+        storedFrames: readonly AudioPhraseFrame[],
+        nbFrames: number,
+        searchStart: number,
+    ): number | null {
+        const searchRuns = this.getSilenceRunsOf(storedFrames, nbFrames).filter((run) => run.endFrame >= searchStart);
+        if (searchRuns.length === 0) {
+            return null;
+        }
+        const pauseRuns = searchRuns.filter((run) => run.isLongEnoughFor(this.policy.microPauseMinFrames));
+        const candidates = pauseRuns.length > 0 ? pauseRuns : searchRuns;
+
+        return this.getLongestRunOf(candidates).endFrame + 1;
+    }
+
+    private getSilenceRunsOf(
+        storedFrames: readonly AudioPhraseFrame[],
+        nbFrames: number,
+    ): readonly AudioPhraseSilenceRun[] {
+        const runs: AudioPhraseSilenceRun[] = [];
+        let runStartFrame: number | null = null;
+        for (let frame = 0; frame < nbFrames; frame += 1) {
+            if (!storedFrames[frame].isVoiced) {
+                runStartFrame = runStartFrame ?? frame;
+                continue;
+            }
+            if (runStartFrame !== null) {
+                runs.push(new AudioPhraseSilenceRun(runStartFrame, frame - 1));
+                runStartFrame = null;
+            }
+        }
+        if (runStartFrame !== null) {
+            runs.push(new AudioPhraseSilenceRun(runStartFrame, nbFrames - 1));
+        }
+
+        return runs;
+    }
+
+    private getLongestRunOf(runs: readonly AudioPhraseSilenceRun[]): AudioPhraseSilenceRun {
+        return runs.reduce((best, candidate) => (candidate.isLongerOrLaterThan(best) ? candidate : best));
+    }
+
+    private getQuietestCutOf(
+        storedFrames: readonly AudioPhraseFrame[],
+        nbFrames: number,
+        searchStart: number,
+    ): number {
         let bestFrame = nbFrames - 1;
         let bestScore = Number.POSITIVE_INFINITY;
         for (let frame = searchStart; frame < nbFrames; frame += 1) {

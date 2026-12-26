@@ -64,6 +64,10 @@ export class AudioPhrase {
         return this.toMs(this.builder.getNbStoredSamples());
     }
 
+    public getNbTrailingSilentFrames(): number {
+        return this.voicing.getNbTrailingSilentFrames();
+    }
+
     public hasClosingGap(): boolean {
         return this.voicing.hasClosingGap();
     }

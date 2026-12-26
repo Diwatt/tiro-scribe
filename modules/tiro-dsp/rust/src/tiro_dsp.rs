@@ -1,9 +1,16 @@
 use crate::decoded_pcm16::DecodedPcm16;
 use crate::decoded_pcm_float32::DecodedPcmFloat32;
+use crate::diarize::two_voice_clusterer::TwoVoiceClusterer;
+use crate::diarize::voiceprint_matrix::VoiceprintMatrix;
+use crate::mel::asr_mel_input_extractor::AsrMelInputExtractor;
 use crate::mel::kaldi_mel_filter_bank::KaldiMelFilterBank;
 use crate::mel::nemo_log_mel_spectrogram::NemoLogMelSpectrogram;
+use crate::mel::AsrMelInputResult;
 use crate::mel::MelSpectrogramResult;
 use crate::mel_geometry::MelGeometry;
+use crate::parakeet::asr_turn_splitter::AsrTurnSplitter;
+use crate::parakeet::asr_turn_result::AsrTurnResult;
+use crate::parakeet::tdt_word_aligner::TdtWordAligner;
 use crate::preemphasis::Preemphasis;
 use crate::prosody::high_frequency_energy_analyzer::HighFrequencyEnergyAnalyzer;
 use crate::prosody::voice_periodicity_analyzer::VoicePeriodicityAnalyzer;
@@ -25,6 +32,44 @@ impl TiroDsp {
     #[uniffi::constructor]
     pub fn new() -> Self {
         Self
+    }
+
+    /// Diarization primitive: splits the voiceprints into two voices and
+    /// returns 0 or 1 per vector, in input order, with the reference tie-break.
+    pub fn split_voiceprints_in_two_voices(
+        &self,
+        vectors_f64_le: &[u8],
+        dimension: i64,
+    ) -> Result<Vec<u8>, TiroDspException> {
+        let matrix = VoiceprintMatrix::from_little_endian(vectors_f64_le, dimension)?;
+        let clusterer = TwoVoiceClusterer::new();
+
+        Ok(clusterer.cluster_sides(&matrix))
+    }
+
+    /// Rebuilds word timings on the TDT 80 ms grid and groups them into turns
+    /// split on a 500 ms pause or sentence-ending punctuation.
+    pub fn build_asr_turns(
+        &self,
+        token_pieces: Vec<String>,
+        frame_indexes: Vec<i64>,
+    ) -> Result<AsrTurnResult, TiroDspException> {
+        let aligner = TdtWordAligner::new();
+        let words = aligner.align(&token_pieces, &frame_indexes)?;
+        let splitter = AsrTurnSplitter::new();
+        let turns = splitter.split(&words);
+
+        Ok(AsrTurnResult { words, turns })
+    }
+
+    /// Parakeet encoder mel input (NeMo log-mel variant A): per-band
+    /// normalized on the real frames, then zero-padded to 2800 frames.
+    pub fn compute_asr_mel_input(&self, pcm_s16_le: Vec<u8>) -> Result<AsrMelInputResult, TiroDspException> {
+        let samples = DecodedPcm16::from_little_endian(&pcm_s16_le)?;
+        let mut extractor = AsrMelInputExtractor::new()?;
+        let mel_input = extractor.extract(samples.get_samples())?;
+
+        Ok(AsrMelInputResult::from_input(&mel_input))
     }
 
     /// Normalized NeMo log-mel spectrogram (ASR reference), row-major f32 little-endian.
