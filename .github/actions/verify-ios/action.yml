@@ -14,6 +14,10 @@ inputs:
     description: 'Skip expo prebuild if workspace already exists'
     required: false
     default: 'false'
+  build-app:
+    description: 'Build the full iOS app (integration check, post-merge only)'
+    required: false
+    default: 'true'
 
 outputs:
   test-results:
@@ -57,18 +61,18 @@ runs:
         echo "✅ All Swift files passed syntax check"
         echo "::endgroup::"
     
-    - name: Check for iOS workspace
-      id: check-workspace
+    - name: Check for iOS project
+      id: check-project
       shell: bash
       run: |
-        if [ -d "ios/TiroScribe.xcworkspace" ]; then
+        if [ -f "ios/TiroScribe.xcodeproj/project.pbxproj" ]; then
           echo "exists=true" >> $GITHUB_OUTPUT
         else
           echo "exists=false" >> $GITHUB_OUTPUT
         fi
     
     - name: Run expo prebuild
-      if: steps.check-workspace.outputs.exists == 'false' && inputs.skip-prebuild == 'false'
+      if: steps.check-project.outputs.exists == 'false' && inputs.skip-prebuild == 'false'
       shell: bash
       run: |
         echo "::group::Expo Prebuild (iOS)"
@@ -76,7 +80,7 @@ runs:
         echo "::endgroup::"
     
     - name: Install CocoaPods
-      if: steps.check-workspace.outputs.exists == 'true' || inputs.skip-prebuild == 'false'
+      if: steps.check-project.outputs.exists == 'true' || inputs.skip-prebuild == 'false'
       shell: bash
       working-directory: ios
       run: |
@@ -84,12 +88,28 @@ runs:
         pod install --repo-update
         echo "::endgroup::"
     
-    - name: Build iOS module
-      if: steps.check-workspace.outputs.exists == 'true' || inputs.skip-prebuild == 'false'
+    - name: Build iOS module pods
+      if: steps.check-project.outputs.exists == 'true' || inputs.skip-prebuild == 'false'
       shell: bash
       working-directory: ios
       run: |
         echo "::group::iOS Module Build"
+        xcodebuild \
+          -project Pods/Pods.xcodeproj \
+          -target TiroDsp \
+          -target SecureRecorder \
+          -configuration Debug \
+          -sdk iphonesimulator \
+          ARCHS=arm64 \
+          -quiet
+        echo "::endgroup::"
+
+    - name: Build iOS app
+      if: inputs.build-app == 'true' && (steps.check-project.outputs.exists == 'true' || inputs.skip-prebuild == 'false')
+      shell: bash
+      working-directory: ios
+      run: |
+        echo "::group::iOS App Build"
         # Use generic destination that works in CI
         xcodebuild build \
           -workspace TiroScribe.xcworkspace \
@@ -99,7 +119,7 @@ runs:
         echo "::endgroup::"
     
     - name: List available simulators
-      if: (steps.check-workspace.outputs.exists == 'true' || inputs.skip-prebuild == 'false') && inputs.run-tests == 'true'
+      if: (steps.check-project.outputs.exists == 'true' || inputs.skip-prebuild == 'false') && inputs.run-tests == 'true'
       shell: bash
       run: |
         echo "::group::Available iOS Simulators"
@@ -107,7 +127,7 @@ runs:
         echo "::endgroup::"
     
     - name: Run Swift tests
-      if: (steps.check-workspace.outputs.exists == 'true' || inputs.skip-prebuild == 'false') && inputs.run-tests == 'true'
+      if: (steps.check-project.outputs.exists == 'true' || inputs.skip-prebuild == 'false') && inputs.run-tests == 'true'
       id: test
       shell: bash
       working-directory: modules/secure-recorder/ios
