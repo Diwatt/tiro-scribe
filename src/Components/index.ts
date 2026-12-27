@@ -5,6 +5,7 @@ export { AsyncButtonLabel } from './AsyncButtonLabel';
 export type { CheckboxProps, SelectMenuOption, SelectMenuProps, TextInputProps } from './Form';
 export { Checkbox, SelectMenu, TextInput } from './Form';
 export { default as ObservedGlobalActivityBar, GlobalActivityBar } from './GlobalActivityBar';
+export { PatientRow } from './PatientRow';
 export { StatusBatchWaiting } from './Status/StatusBatchWaiting';
 export { StatusError } from './Status/StatusError';
 export { StatusProcessing } from './Status/StatusProcessing';
