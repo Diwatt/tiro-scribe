@@ -14,11 +14,12 @@ import {
     Text,
 } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { type AnalysisStage, AnalysisStatus, type PatientSummary, StageState } from '@/ViewData';
-import type { EncounterAnalysisConfirmation } from '@/State/Encounter/EncounterAnalysisConfirmation';
+import type { EncounterAnalysisConfirmation } from '@/State/Encounter/Value/EncounterAnalysisConfirmation';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
+import type { AnalysisStage, AnalysisStatus, PatientSummary } from '@/ViewData';
+import { StageState } from '@/ViewData';
 
 interface Props {
     encounterLabel: string;
@@ -32,6 +33,7 @@ interface Props {
     onConfirmAsNewSubject?: () => void;
     onAssignToClosest?: () => void;
     onChooseOtherSubject?: () => void;
+    onIdentify?: () => void;
     onSelectSubject?: (patientId: string) => void;
     onCloseSubjectSelector?: () => void;
     onSubjectQueryChange?: (query: string) => void;
@@ -43,132 +45,198 @@ export function AnalysisScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const status = props.status ?? null;
     const confirmation = props.subjectConfirmation ?? null;
-    const patients = props.patients ?? [];
 
     return (
         <View style={STYLES.root}>
             <ScreenFrame>
                 <NavigationBar backLabel={LL.shell.back()} onBack={props.onBack} />
                 <LargeTitle title={LL.analysis.title()} subtitle={props.encounterLabel} isCompact />
-                {status === null ? null : (
-                    <View style={[STYLES.status, status.isActive() ? STYLES.statusActive : STYLES.statusWaiting]}>
-                        <Text
-                            style={[
-                                STYLES.statusTitle,
-                                status.isActive() ? STYLES.statusInkActive : STYLES.statusInkWaited,
-                            ]}
-                        >
-                            {status.title}
-                        </Text>
-                        {status.detail === null ? null : (
-                            <Text
-                                style={[
-                                    STYLES.statusDetail,
-                                    status.isActive() ? STYLES.statusInkActive : STYLES.statusInkWaited,
-                                ]}
-                            >
-                                {status.detail}
-                            </Text>
-                        )}
-                    </View>
-                )}
-                <View style={STYLES.list}>
-                    {props.stages.map((stage, index) => (
-                        <View
-                            key={stage.title}
-                            style={[STYLES.stage, index < props.stages.length - 1 && STYLES.line]}
-                        >
-                            <View style={[STYLES.dot, STYLES[stage.state]]}>
-                                {stage.state === StageState.Done ? (
-                                    <Check size={12} color={PaperInk.WHITE} strokeWidth={3.4} />
-                                ) : null}
-                                {stage.state === StageState.Ask ? <Text style={STYLES.question}>?</Text> : null}
-                            </View>
-                            <View style={STYLES.flex}>
-                                <Text style={STYLES.title}>{stage.title}</Text>
-                                {stage.detail === '' ? null : <Text style={STYLES.detail}>{stage.detail}</Text>}
-                            </View>
-                        </View>
-                    ))}
-                </View>
+                {status === null ? null : <StatusBanner status={status} />}
+                <StageList stages={props.stages} />
                 {confirmation === null ? null : (
-                    <View style={STYLES.confirmation}>
-                        <Text style={STYLES.confirmationTitle}>{LL.analysis.unknownTitle()}</Text>
-                        <Text style={STYLES.confirmationBody}>
-                            {confirmation.hasClosestPatient()
-                                ? LL.analysis.unknownBody({ name: confirmation.closestPatientName ?? '' })
-                                : LL.analysis.unknownBodyNoCandidate()}
-                        </Text>
-                        <View style={STYLES.confirmationActions}>
-                            <PillButton
-                                label={LL.analysis.newPatient()}
-                                height={Metric.PILL_IN_CARD_HEIGHT}
-                                onPress={props.onConfirmAsNewSubject}
-                            />
-                            {confirmation.hasClosestPatient() ? (
-                                <PillButton
-                                    label={LL.analysis.itIs({ name: confirmation.closestPatientName ?? '' })}
-                                    kind={ButtonKind.Outline}
-                                    height={Metric.PILL_IN_CARD_HEIGHT}
-                                    onPress={props.onAssignToClosest}
-                                />
-                            ) : null}
-                            <PillButton
-                                label={
-                                    confirmation.hasClosestPatient() ? LL.analysis.other() : LL.analysis.chooseSubject()
-                                }
-                                kind={ButtonKind.Outline}
-                                height={Metric.PILL_IN_CARD_HEIGHT}
-                                onPress={props.onChooseOtherSubject}
-                            />
-                        </View>
-                    </View>
+                    <ConfirmationCard
+                        confirmation={confirmation}
+                        onConfirmAsNewSubject={props.onConfirmAsNewSubject}
+                        onAssignToClosest={props.onAssignToClosest}
+                        onChooseOtherSubject={props.onChooseOtherSubject}
+                        onIdentify={props.onIdentify}
+                    />
                 )}
                 <Text style={[TypeScale.CAPTION, STYLES.footnote]}>{LL.analysis.footnote()}</Text>
             </ScreenFrame>
             {props.isSelectorOpen === true ? (
-                <View style={STYLES.overlay}>
-                    <Pressable
-                        style={StyleSheet.absoluteFill}
-                        onPress={props.onCloseSubjectSelector}
-                        accessibilityRole="button"
-                        accessibilityLabel={LL.shell.close()}
-                    />
-                    <View style={STYLES.sheet}>
-                        <ScrollView contentContainerStyle={STYLES.sheetContent} showsVerticalScrollIndicator={false}>
-                            <View style={STYLES.grabber} />
-                            <View style={STYLES.sheetHeader}>
-                                <Text style={STYLES.sheetTitle} accessibilityRole="header">
-                                    {LL.patientList.title()}
-                                </Text>
-                                <RoundIconButton
-                                    icon={X}
-                                    label={LL.shell.close()}
-                                    onPress={props.onCloseSubjectSelector}
-                                />
-                            </View>
-                            <SearchField
-                                placeholder={LL.patientList.search()}
-                                value={props.query}
-                                onChangeText={props.onSubjectQueryChange}
-                            />
-                            {patients.length === 0 ? (
-                                <Text style={STYLES.empty}>{LL.patientList.empty()}</Text>
-                            ) : (
-                                <GroupedList>
-                                    {patients.map((patient) => (
-                                        <PatientRow
-                                            key={patient.id}
-                                            patient={patient}
-                                            onPress={props.onSelectSubject}
-                                        />
-                                    ))}
-                                </GroupedList>
-                            )}
-                        </ScrollView>
-                    </View>
-                </View>
+                <SubjectSelectorSheet
+                    query={props.query}
+                    patients={props.patients ?? []}
+                    onClose={props.onCloseSubjectSelector}
+                    onQueryChange={props.onSubjectQueryChange}
+                    onSelectSubject={props.onSelectSubject}
+                />
             ) : null}
+        </View>
+    );
+}
+
+interface StatusBannerProps {
+    status: AnalysisStatus;
+}
+
+/** The queue state above the stages: active (progress) or waiting (ochre). */
+function StatusBanner({ status }: StatusBannerProps): React.JSX.Element {
+    const isActive = status.isActive();
+    const inkStyle = isActive ? STYLES.statusInkActive : STYLES.statusInkWaited;
+
+    return (
+        <View style={[STYLES.status, isActive ? STYLES.statusActive : STYLES.statusWaiting]}>
+            <Text style={[STYLES.statusTitle, inkStyle]}>{status.title}</Text>
+            {status.detail === null ? null : <Text style={[STYLES.statusDetail, inkStyle]}>{status.detail}</Text>}
+        </View>
+    );
+}
+
+interface StageListProps {
+    stages: readonly AnalysisStage[];
+}
+
+/** The six analysis stages, one dot per stage and a hairline between rows. */
+function StageList({ stages }: StageListProps): React.JSX.Element {
+    return (
+        <View style={STYLES.list}>
+            {stages.map((stage, index) => (
+                <StageRow key={stage.title} stage={stage} isLast={index === stages.length - 1} />
+            ))}
+        </View>
+    );
+}
+
+interface StageRowProps {
+    stage: AnalysisStage;
+    isLast: boolean;
+}
+
+function StageRow({ stage, isLast }: StageRowProps): React.JSX.Element {
+    return (
+        <View style={[STYLES.stage, isLast ? null : STYLES.line]}>
+            <View style={[STYLES.dot, STYLES[stage.state]]}>
+                {stage.state === StageState.Done ? <Check size={12} color={PaperInk.WHITE} strokeWidth={3.4} /> : null}
+                {stage.state === StageState.Ask ? <Text style={STYLES.question}>?</Text> : null}
+            </View>
+            <View style={STYLES.flex}>
+                <Text style={STYLES.title}>{stage.title}</Text>
+                {stage.detail === '' ? null : <Text style={STYLES.detail}>{stage.detail}</Text>}
+            </View>
+        </View>
+    );
+}
+
+interface ConfirmationCardProps {
+    confirmation: EncounterAnalysisConfirmation;
+    onConfirmAsNewSubject?: () => void;
+    onAssignToClosest?: () => void;
+    onChooseOtherSubject?: () => void;
+    onIdentify?: () => void;
+}
+
+/** New-voice confirmation card: the closest subject, when known, is proposed without certainty. */
+function ConfirmationCard({
+    confirmation,
+    onConfirmAsNewSubject,
+    onAssignToClosest,
+    onChooseOtherSubject,
+    onIdentify,
+}: ConfirmationCardProps): React.JSX.Element {
+    const { LL } = useLocalization();
+    const closestPatientName = confirmation.closestPatientName ?? '';
+    const hasClosestPatient = confirmation.hasClosestPatient();
+
+    return (
+        <View style={STYLES.confirmation}>
+            <Text style={STYLES.confirmationTitle}>{LL.analysis.unknownTitle()}</Text>
+            <Text style={STYLES.confirmationBody}>
+                {hasClosestPatient
+                    ? LL.analysis.unknownBody({ name: closestPatientName })
+                    : LL.analysis.unknownBodyNoCandidate()}
+            </Text>
+            <View style={STYLES.confirmationActions}>
+                <PillButton
+                    label={LL.analysis.newPatient()}
+                    height={Metric.PILL_IN_CARD_HEIGHT}
+                    onPress={onConfirmAsNewSubject}
+                />
+                {hasClosestPatient ? (
+                    <PillButton
+                        label={LL.analysis.itIs({ name: closestPatientName })}
+                        kind={ButtonKind.Outline}
+                        height={Metric.PILL_IN_CARD_HEIGHT}
+                        onPress={onAssignToClosest}
+                    />
+                ) : null}
+                <PillButton
+                    label={hasClosestPatient ? LL.analysis.other() : LL.analysis.chooseSubject()}
+                    kind={ButtonKind.Outline}
+                    height={Metric.PILL_IN_CARD_HEIGHT}
+                    onPress={onChooseOtherSubject}
+                />
+                {onIdentify === undefined ? null : (
+                    <PillButton
+                        label={LL.analysis.identify()}
+                        kind={ButtonKind.Outline}
+                        height={Metric.PILL_IN_CARD_HEIGHT}
+                        onPress={onIdentify}
+                    />
+                )}
+            </View>
+        </View>
+    );
+}
+
+interface SubjectSelectorSheetProps {
+    query?: string;
+    patients: readonly PatientSummary[];
+    onClose?: () => void;
+    onQueryChange?: (query: string) => void;
+    onSelectSubject?: (patientId: string) => void;
+}
+
+/** Sheet over the confirmed subjects: search field and the subject rows. */
+function SubjectSelectorSheet({
+    query,
+    patients,
+    onClose,
+    onQueryChange,
+    onSelectSubject,
+}: SubjectSelectorSheetProps): React.JSX.Element {
+    const { LL } = useLocalization();
+
+    return (
+        <View style={STYLES.overlay}>
+            <Pressable
+                style={StyleSheet.absoluteFill}
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel={LL.shell.close()}
+            />
+            <View style={STYLES.sheet}>
+                <ScrollView contentContainerStyle={STYLES.sheetContent} showsVerticalScrollIndicator={false}>
+                    <View style={STYLES.grabber} />
+                    <View style={STYLES.sheetHeader}>
+                        <Text style={STYLES.sheetTitle} accessibilityRole="header">
+                            {LL.patientList.title()}
+                        </Text>
+                        <RoundIconButton icon={X} label={LL.shell.close()} onPress={onClose} />
+                    </View>
+                    <SearchField placeholder={LL.patientList.search()} value={query} onChangeText={onQueryChange} />
+                    {patients.length === 0 ? (
+                        <Text style={STYLES.empty}>{LL.patientList.empty()}</Text>
+                    ) : (
+                        <GroupedList>
+                            {patients.map((patient) => (
+                                <PatientRow key={patient.id} patient={patient} onPress={onSelectSubject} />
+                            ))}
+                        </GroupedList>
+                    )}
+                </ScrollView>
+            </View>
         </View>
     );
 }

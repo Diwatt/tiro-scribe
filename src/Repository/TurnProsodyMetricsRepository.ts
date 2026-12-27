@@ -48,7 +48,7 @@ export class TurnProsodyMetricsRepository extends AbstractRepository<TurnProsody
 
             return existing;
         });
-        this.forgetCachedIdentity(savedRow);
+        await this.getEntityManager().refresh(savedRow);
     }
 }
 

@@ -20,6 +20,8 @@ export class EncounterScreenSnapshot {
         public readonly prosody: EncounterProsodyComparison | null = null,
         /** The patient's voice history up to this encounter, null until it can be read. */
         public readonly voiceHistory: VoiceHistory | null = null,
+        /** The patient's therapist-chosen memorable label, null while unnamed. */
+        public readonly patientMemorableLabel: string | null = null,
     ) {}
 
     public static createLoading(): EncounterScreenSnapshot {

@@ -112,6 +112,32 @@ describe('EncounterPreviewLoader display ranks', () => {
     });
 });
 
+describe('EncounterPreviewLoader memorable labels', () => {
+    it('names a labelled patient by its memorable label and keys its colour by patient uuid', async () => {
+        const labelled = new Patient({
+            uuid: 'patient-new',
+            createdAt: dayjs.utc('2026-02-01T10:00:00Z'),
+            memorableLabel: 'The Wolf Man',
+        });
+        const loader = new EncounterPreviewLoader(
+            {
+                findRecent: jest.fn().mockResolvedValue([ENCOUNTER_ASSIGNED]),
+                findAllNewestFirst: jest.fn().mockResolvedValue([ENCOUNTER_ASSIGNED]),
+                findTranscription: jest.fn().mockResolvedValue(null),
+            } as unknown as EncounterRepository,
+            {
+                findAllInCreationOrder: jest.fn().mockResolvedValue([PATIENT_OLD, labelled]),
+            } as unknown as PatientRepository,
+            display,
+        );
+
+        const previews = await loader.loadRecent(1);
+
+        expect(previews[0].patientName).toBe('The Wolf Man');
+        expect(previews[0].patientKey).toBe('patient-new');
+    });
+});
+
 describe('EncounterPreviewLoader.loadAll', () => {
     it('reads every encounter without a limit', async () => {
         const { loader, findAllNewestFirst, findRecent } = makeLoader();

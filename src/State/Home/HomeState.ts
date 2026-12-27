@@ -9,10 +9,12 @@ import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/Downloa
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import { ModelDownloadProgress } from '@/InferenceModel/Installation/ModelDownloadProgress';
 import { PipelineLifecycle, SystemDeviceStateReader } from '@/Pipeline';
-import type { EncounterPreview } from '@/ViewData';
 import { DiskSpaceReader } from '@/Service/DiskSpaceReader';
 import { WifiVerifier } from '@/Service/WifiVerifier';
-import { EncounterPreviewLoader } from '../Encounter/EncounterPreviewLoader';
+import { EncounterPreviewLoader } from '@/State/Encounter/EncounterPreviewLoader';
+import type { EncounterPreview } from '@/ViewData';
+import type { HomeSubjectPrompt } from './Value/HomeSubjectPrompt';
+import { HomeSubjectPromptLoader } from './HomeSubjectPromptLoader';
 
 /**
  * HomeState
@@ -31,6 +33,7 @@ export class HomeState {
     public static readonly MODELS_PATH = '/main/models';
     public static readonly ANALYSIS_PATH_PREFIX = '/main/analysis/';
     public static readonly ENCOUNTER_PATH_PREFIX = '/main/encounter/';
+    public static readonly IDENTIFY_PATH_PREFIX = '/main/identify/';
 
     public readonly downloadProgress: Observable<ModelDownloadProgress> = observable(new ModelDownloadProgress());
     public readonly setupModalVisible: Observable<boolean> = observable(false);
@@ -46,6 +49,9 @@ export class HomeState {
     /** The most recent encounters as the home lists them, refreshed on every
      * pipeline processing-finished event. */
     public readonly recentEncounters: Observable<EncounterPreview[]> = observable([]);
+    /** The subject card shown above the recent list: a provisional voice to identify,
+     * or the first subject waiting for its symbolic name; null when nothing waits. */
+    public readonly subjectPrompt: Observable<HomeSubjectPrompt | null> = observable<HomeSubjectPrompt | null>(null);
     /** Whether the device is plugged in; seeds the waiting tile's honest label. */
     public readonly isCharging: Observable<boolean> = observable(false);
 
@@ -57,6 +63,7 @@ export class HomeState {
         private readonly modelSetup: Installer,
         private readonly networkAuthorizer: DownloadNetworkAuthorizer,
         private readonly previewLoader: EncounterPreviewLoader,
+        private readonly subjectPromptLoader: HomeSubjectPromptLoader,
         private readonly pipelineLifecycle: PipelineLifecycle,
         private readonly diskSpace: DiskSpaceReader,
         private readonly wifiVerifier: WifiVerifier,
@@ -66,9 +73,11 @@ export class HomeState {
             void this.refreshCharging();
             this.refreshAvailableDiskBytes();
             void this.reloadRecentEncounters();
+            void this.reloadSubjectPrompt();
         });
         this.refreshAvailableDiskBytes();
         void this.reloadRecentEncounters();
+        void this.reloadSubjectPrompt();
         void this.refreshCharging();
         this.watchCharging();
     }
@@ -182,6 +191,11 @@ export class HomeState {
         this.appRouter.push(`${prefix}${encounterUuid}`);
     }
 
+    /** Opens the voice identification screen on this encounter. */
+    public openIdentification(encounterUuid: string): void {
+        this.appRouter.push(`${HomeState.IDENTIFY_PATH_PREFIX}${encounterUuid}`);
+    }
+
     /** Rereads the recent encounters: called at construction, on every focus and after a processing pass. */
     public async reloadRecentEncounters(): Promise<void> {
         try {
@@ -189,6 +203,16 @@ export class HomeState {
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
             this.logger.error('[HomeState] recent encounters failed', { message });
+        }
+    }
+
+    /** Rereads the subject prompt: called at construction, on every focus and after a processing pass. */
+    public async reloadSubjectPrompt(): Promise<void> {
+        try {
+            this.subjectPrompt.set(await this.subjectPromptLoader.load());
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.error('[HomeState] subject prompt failed', { message });
         }
     }
 
@@ -288,6 +312,7 @@ Container.register(
             Container.get(Installer),
             Container.get(DownloadNetworkAuthorizer),
             Container.get(EncounterPreviewLoader),
+            Container.get(HomeSubjectPromptLoader),
             Container.get(PipelineLifecycle),
             Container.get(DiskSpaceReader),
             Container.get(WifiVerifier),

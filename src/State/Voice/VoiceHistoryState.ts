@@ -14,7 +14,7 @@ import {
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
 import { PatientDisplay, VoiceHistoryDisplay, type VoiceHistoryView } from '@/ViewData';
-import { VoiceHistorySnapshot } from './VoiceHistorySnapshot';
+import { VoiceHistorySnapshot } from './Value/VoiceHistorySnapshot';
 
 /**
  * VoiceHistoryState - the "voice over time" screen of one patient: the
@@ -67,13 +67,13 @@ export class VoiceHistoryState {
 
     private async getPatientNameOf(patientUuid: string): Promise<string> {
         const patients = await this.patientRepository.findAllInCreationOrder();
-        const isKnownPatient = patients.some((patient) => patient.getUuid() === patientUuid);
-        if (!isKnownPatient) {
+        const patient = patients.find((candidate) => candidate.getUuid() === patientUuid);
+        if (patient === undefined) {
             throw new PatientNotFoundException(patientUuid);
         }
         const rank = PatientRepository.getCreationRanksOf(patients).get(patientUuid) ?? 1;
 
-        return this.patientDisplay.getPseudonymOf(rank);
+        return this.patientDisplay.getDisplayNameOf(rank, patient.getMemorableLabel());
     }
 
     private static getReferenceOf(encounters: readonly Encounter[], encounterUuid?: string): Encounter | null {

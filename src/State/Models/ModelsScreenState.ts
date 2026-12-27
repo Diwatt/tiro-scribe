@@ -9,8 +9,8 @@ import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload'
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Localization } from '@/Localization';
 import type { ModelStorageRow } from '@/ViewData';
-import { ModelGroupKey, ModelsDisplay } from '@/ViewData';
-import { HomeState } from '../Home/HomeState';
+import { type ModelGroupKey, ModelsDisplay } from '@/ViewData';
+import { HomeState } from '@/State/Home/HomeState';
 
 /**
  * ModelsScreenState - the models page: the live download list owned by the

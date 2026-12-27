@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Patient } from '@/Entity/Patient';
+import { PatientNotFoundException } from '@/Exception';
 import { Biocode, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
 import { createTestOrm } from '../helpers/mikroOrm';
 
@@ -313,6 +314,47 @@ describe('PatientRepository display ranks', () => {
         );
 
         expect(await repository.getNextDisplayRankOf()).toBe(6);
+        await orm.close(true);
+    });
+});
+
+describe('PatientRepository setMemorableLabel', () => {
+    test('persists the trimmed label and keeps the display rank', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+        const previousUpdate = dayjs.utc('2026-01-01T00:00:00Z');
+        await repository.persist(
+            new Patient({ uuid: 'patient-label', displayRank: 2, updatedAt: previousUpdate }),
+        );
+
+        await repository.setMemorableLabel('patient-label', '  The Wolf Man  ');
+
+        const stored = await repository.findOne({ uuid: 'patient-label' });
+        expect(stored?.getMemorableLabel()).toBe('The Wolf Man');
+        expect(stored?.getDisplayRank()).toBe(2);
+        expect(stored?.getUpdatedAt().isAfter(previousUpdate)).toBe(true);
+        await orm.close(true);
+    });
+
+    test('clears the label when given null', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+        await repository.persist(new Patient({ uuid: 'patient-label', memorableLabel: 'The Wolf Man' }));
+
+        await repository.setMemorableLabel('patient-label', null);
+
+        const stored = await repository.findOne({ uuid: 'patient-label' });
+        expect(stored?.getMemorableLabel()).toBeNull();
+        await orm.close(true);
+    });
+
+    test('raises when the patient does not exist', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+
+        await expect(repository.setMemorableLabel('patient-missing', 'The Wolf Man')).rejects.toBeInstanceOf(
+            PatientNotFoundException,
+        );
         await orm.close(true);
     });
 });

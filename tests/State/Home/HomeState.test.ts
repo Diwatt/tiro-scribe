@@ -32,6 +32,7 @@ import { Localization } from '@/Localization';
 import type { DiskSpaceReader } from '@/Service/DiskSpaceReader';
 import type { WifiVerifier } from '@/Service/WifiVerifier';
 import { EncounterPreviewLoader } from '@/State/Encounter/EncounterPreviewLoader';
+import { HomeSubjectPromptLoader } from '@/State/Home/HomeSubjectPromptLoader';
 import { HomeState } from '@/State/Home/HomeState';
 import { createTestOrm } from '../../helpers/mikroOrm';
 
@@ -118,6 +119,12 @@ describe('HomeState', () => {
                 encounterRepository,
                 patientRepository,
                 new EncounterScreenDisplay(new Localization(), new TurnTimingResolver()),
+            ),
+            new HomeSubjectPromptLoader(
+                encounterRepository,
+                patientRepository,
+                new EncounterScreenDisplay(new Localization(), new TurnTimingResolver()),
+                makeLogger(),
             ),
             lifecycle,
             { getAvailableBytes: availableBytes } as unknown as DiskSpaceReader,
@@ -258,6 +265,66 @@ describe('HomeState', () => {
         expect(push).toHaveBeenCalledWith(`${HomeState.ENCOUNTER_PATH_PREFIX}enc-1`);
     });
 
+    it('opens the voice identification screen for an encounter', () => {
+        const push = jest.fn();
+        buildState({} as Installer, { push } as unknown as AppRouter);
+
+        homeState.openIdentification('enc-1');
+
+        expect(push).toHaveBeenCalledWith(`${HomeState.IDENTIFY_PATH_PREFIX}enc-1`);
+    });
+
+    it('shows the subject prompt of a provisional voice waiting for confirmation', async () => {
+        const therapist = new Therapist({});
+        const patient = new Patient({ uuid: 'patient-provisional', isConfirmed: false, displayRank: 1 });
+        const encounter = new Encounter({
+            uuid: 'enc-provisional',
+            patientId: patient.uuid,
+            therapistId: therapist.uuid,
+            createdAt: dayjs.utc('2026-11-04T10:30:00Z'),
+        });
+        await orm.em.persist(therapist);
+        await orm.em.persist(patient);
+        await orm.em.persist(encounter);
+        await orm.em.flush();
+
+        buildState();
+        await tick();
+
+        expect(homeState.subjectPrompt.get()?.encounterId).toBe('enc-provisional');
+    });
+
+    it('keeps the subject prompt empty when the loader fails', async () => {
+        const failingLoader = {
+            load: jest.fn(async (): Promise<never> => {
+                throw new Error('read failed');
+            }),
+        } as unknown as HomeSubjectPromptLoader;
+        homeState = new HomeState(
+            makeLogger(),
+            {} as AppRouter,
+            {} as Installer,
+            authorizer,
+            new EncounterPreviewLoader(
+                encounterRepository,
+                patientRepository,
+                new EncounterScreenDisplay(new Localization(), new TurnTimingResolver()),
+            ),
+            failingLoader,
+            {
+                onProcessingFinished: jest.fn(() => () => {}),
+            } as unknown as PipelineLifecycle,
+            { getAvailableBytes: availableBytes } as unknown as DiskSpaceReader,
+            { isConnected: jest.fn(async () => true), openSettings: jest.fn(async () => {}) } as unknown as WifiVerifier,
+            {
+                read: jest.fn(async () => new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, null, null)),
+            } as unknown as SystemDeviceStateReader,
+        );
+        await tick();
+
+        expect(homeState.subjectPrompt.get()).toBeNull();
+    });
+
     it('lists the persisted encounters newest first with their transcript excerpt', async () => {
         await seedEncounterWithTranscription('enc-older', '2026-11-04T10:30:00Z', '');
         await seedEncounterWithTranscription('enc-newer', '2026-11-12T09:00:00Z', 'Rather better. I sleep a little more.');
@@ -268,7 +335,7 @@ describe('HomeState', () => {
         const recent = homeState.recentEncounters.get();
         expect(recent.map((preview) => preview.id)).toEqual(['enc-newer', 'enc-older']);
         expect(recent[0].excerpt).toBe('Rather better. I sleep a little more.');
-        expect(recent[0].when).toMatch(/^Thursday · \d{2}:\d{2}$/);
+        expect(recent[0].when).toMatch(/^12 Nov · \d{2}:\d{2}$/);
         expect(recent[1].excerpt).toBe('');
     });
 

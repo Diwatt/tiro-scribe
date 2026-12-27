@@ -1,4 +1,4 @@
-import { Speaker } from '@/Components';
+import { Speaker } from '@/Components/Primitives';
 import { SpeechTurn } from '@/Entity';
 import { SpeakerTalk } from './SpeakerTalk';
 import { SpeakerTalkSpan } from './SpeakerTalkSpan';

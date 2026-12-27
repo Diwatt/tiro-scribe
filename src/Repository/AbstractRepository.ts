@@ -1,4 +1,4 @@
-import { EntityRepository, helper } from '@mikro-orm/core';
+import { EntityRepository } from '@mikro-orm/core';
 import type { SqlEntityManager } from '@mikro-orm/sql';
 import { Container } from '@/Core/Container';
 import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
@@ -13,7 +13,7 @@ import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
 export abstract class AbstractRepository<TEntity extends object> extends EntityRepository<TEntity> {
     public async persist(entity: TEntity): Promise<TEntity> {
         await this.writeQueue.run((entityManager) => entityManager.upsert(entity));
-        this.forgetCachedIdentity(entity);
+        await this.getEntityManager().refresh(entity);
 
         return entity;
     }
@@ -30,7 +30,7 @@ export abstract class AbstractRepository<TEntity extends object> extends EntityR
             }
         });
         for (const entity of entities) {
-            this.forgetCachedIdentity(entity);
+            await this.getEntityManager().refresh(entity);
         }
     }
 
@@ -39,29 +39,13 @@ export abstract class AbstractRepository<TEntity extends object> extends EntityR
             entityManager.remove(entityManager.merge(entity));
             await entityManager.flush();
         });
-        this.forgetCachedIdentity(entity);
+        await this.getEntityManager().refresh(entity);
     }
 
     public async exists(primaryKey: string): Promise<boolean> {
         return (await this.findOne(primaryKey as never)) != null;
     }
 
-    /** Drops one row from the shared entity manager's read cache after a fork
-     * write: MikroORM's `unsetIdentity` would also delete the detached row's
-     * references in every managed entity (an encounter losing its patientId, a
-     * queue item its encounterId), so the cached instance is only detached. */
-    protected forgetCachedIdentity(entity: object): void {
-        const unitOfWork = this.getEntityManager().getUnitOfWork();
-        const wrapped = helper(entity);
-        const primaryKey = wrapped.getPrimaryKey();
-        const cached = primaryKey === null ? null : unitOfWork.tryGetById(wrapped.__meta.class, primaryKey as never);
-        const target = cached ?? entity;
-        const targetWrapped = helper(target);
-        unitOfWork.getIdentityMap().delete(target);
-        targetWrapped.__managed = false;
-        targetWrapped.__identifier = undefined;
-        targetWrapped.__originalEntityData = undefined;
-    }
 
     /** One serialized unit for the repository's own composite writes (inserts
      * with server-side defaults, native deletes): the fork never leaves it. */

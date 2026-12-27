@@ -1,5 +1,4 @@
-import { SystemDeviceStateReader } from '@/Pipeline';
-import { DeviceState, type ThermalStatus, ThermalStatusMapper } from '@/Pipeline';
+import { type DeviceState, SystemDeviceStateReader, type ThermalStatus, ThermalStatusMapper } from '@/Pipeline';
 
 /** A cooling wait the simulation holds until the thermal status drops
  * strictly colder than the status the wait armed on. */

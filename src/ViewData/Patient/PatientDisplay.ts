@@ -1,13 +1,13 @@
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import { Fact } from '@/Components';
+import { Fact } from '@/Components/DataDisplay';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { EncounterRow } from './EncounterRow';
 import { EncounterScreenDisplay } from '../Encounter/EncounterScreenDisplay';
+import { EncounterRow } from './EncounterRow';
 import { PatientStatus } from './PatientStatus';
 import { PatientSummary } from './PatientSummary';
 
@@ -57,6 +57,17 @@ export class PatientDisplay {
         return nbEncounters === 1 ? patientList.encounterOne() : patientList.encounterMany({ nb: nbEncounters });
     }
 
+    /** The displayed name of a subject: its memorable label when the therapist
+     * gave one, the numbered pseudonym of its creation rank otherwise. */
+    public getDisplayNameOf(rank: number, memorableLabel: string | null = null): string {
+        const trimmed = (memorableLabel ?? '').trim();
+        if (trimmed !== '') {
+            return trimmed;
+        }
+
+        return this.getPseudonymOf(rank);
+    }
+
     /** The pseudonym of the patient at this 1-based creation rank ('Subject 3'). */
     public getPseudonymOf(rank: number): string {
         return this.translationFunctions().patientList.pseudonym({ number: rank });
@@ -87,6 +98,7 @@ export class PatientDisplay {
         encountersNewestFirst: readonly Encounter[],
         isAnalysing: boolean,
         isConfirmed = true,
+        memorableLabel: string | null = null,
     ): PatientSummary {
         const patientList = this.translationFunctions().patientList;
         const lastEncounter = encountersNewestFirst[0];
@@ -106,7 +118,7 @@ export class PatientDisplay {
 
         return new PatientSummary(
             patientUuid,
-            this.getPseudonymOf(rank),
+            this.getDisplayNameOf(rank, memorableLabel),
             lastEncounter === undefined ? '' : lastEncounter.getCreatedAt().local().format(patientList.dateFormat()),
             this.getNbEncountersLabelOf(encountersNewestFirst.length),
             status,
