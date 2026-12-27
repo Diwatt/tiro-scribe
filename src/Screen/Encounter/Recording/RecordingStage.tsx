@@ -2,7 +2,7 @@ import { MicOff, Pause, Play } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ButtonKind, PillButton, SlideToConfirm, Text } from '@/Components/Kit';
+import { ButtonKind, PillButton, SlideToConfirm, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';

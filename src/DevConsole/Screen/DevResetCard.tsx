@@ -2,7 +2,7 @@ import { observer } from '@legendapp/state/react';
 import { CircleAlert } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components/Kit';
+import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components';
 import { Container } from '@/Core/Container';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';

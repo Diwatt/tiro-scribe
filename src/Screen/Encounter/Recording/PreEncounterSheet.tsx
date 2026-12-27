@@ -13,9 +13,9 @@ import {
     Tag,
     TagSize,
     Text,
-} from '@/Components/Kit';
+} from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { PatientSummary } from '@/Screen/Display';
+import type { PatientSummary } from '@/ViewData';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { SubjectColor } from '@/theme/SubjectColor';

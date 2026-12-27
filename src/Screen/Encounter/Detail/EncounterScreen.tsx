@@ -1,7 +1,7 @@
 import { Share } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { NavigationBar, RoundIconButton, ScreenFrame, SegmentedControl, Tag, Text } from '@/Components/Kit';
+import { NavigationBar, RoundIconButton, ScreenFrame, SegmentedControl, Tag, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
 import {
@@ -12,7 +12,7 @@ import {
     type VoiceHistoryView,
     type VoiceReading,
     VoiceReadingVerdict,
-} from '@/Screen/Display';
+} from '@/ViewData';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { SubjectColor } from '@/theme/SubjectColor';

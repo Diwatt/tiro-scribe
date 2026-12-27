@@ -1,7 +1,7 @@
 import type React from 'react';
 import { Fragment } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { EncounterPreview } from '@/Screen/Display';
+import type { EncounterPreview } from '@/ViewData';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { RecentEncounterRow } from './RecentEncounterRow';

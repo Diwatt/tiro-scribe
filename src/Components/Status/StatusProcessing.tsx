@@ -1,6 +1,6 @@
 import type React from 'react';
 import { StyleSheet } from 'react-native';
-import { Text } from '@/Components/Kit';
+import { Text } from '@/Components/Primitives';
 import { ActivityIndicator, ProgressBar, useTheme } from 'react-native-paper';
 import type { ExtendedTheme } from '@/theme/AppTheme';
 import { Status } from './Status';

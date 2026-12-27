@@ -1,4 +1,4 @@
-import { DeviceRequirement } from '@/Screen/Display';
+import { DeviceRequirement } from '@/ViewData';
 import { DeviceIncompatibleScreen } from '@/Screen/DeviceIncompatibleScreen';
 import { Localization } from '@/Localization';
 

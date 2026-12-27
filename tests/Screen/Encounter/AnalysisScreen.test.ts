@@ -8,9 +8,9 @@ jest.mock('@/Components', () => {
 });
 
 import { Localization } from '@/Localization';
-import { AnalysisStage, AnalysisStatus, AnalysisStatusKind, PatientStatus, PatientSummary, StageState } from '@/Screen/Display';
+import { AnalysisStage, AnalysisStatus, AnalysisStatusKind, PatientStatus, PatientSummary, StageState } from '@/ViewData';
 import { AnalysisScreen } from '@/Screen/Encounter/Detail/AnalysisScreen';
-import { EncounterAnalysisConfirmation } from '@/State/EncounterAnalysisConfirmation';
+import { EncounterAnalysisConfirmation } from '@/State/Encounter/EncounterAnalysisConfirmation';
 
 const LL = new Localization().getLL();
 

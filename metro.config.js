@@ -27,9 +27,16 @@ const isStorybookEnabled = process.env.STORYBOOK_ENABLED === 'true';
 // gate is blocked too, and the root layout's import of it resolves
 // to an empty module instead - the mount point ships, the overlay never does.
 if (process.env.NODE_ENV === 'production') {
-    config.resolver.blockList = [new RegExp('app/dev-console\\.tsx$'), new RegExp('app/dev-overlay\\.tsx$')];
+    config.resolver.blockList = [
+        new RegExp('app/\\(dev\\)/dev-console\\.tsx$'),
+        new RegExp('app/\\(dev\\)/dev-overlay\\.tsx$'),
+    ];
     config.resolver.resolveRequest = (context, moduleName, platform) => {
-        if (!context.dev && moduleName === './dev-overlay' && context.originModulePath.endsWith('app/_layout.tsx')) {
+        if (
+            !context.dev &&
+            moduleName === './(dev)/dev-overlay' &&
+            context.originModulePath.endsWith('app/_layout.tsx')
+        ) {
             return { type: 'empty' };
         }
 

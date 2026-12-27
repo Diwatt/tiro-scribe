@@ -5,7 +5,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LargeTitle, RoundIconButton, SegmentedControl } from '@/Components/Kit';
+import { LargeTitle, RoundIconButton, SegmentedControl } from '@/Components';
 import { Container } from '@/Core/Container';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';

@@ -1,4 +1,4 @@
-import { Speaker } from '@/Components/Kit';
+import { Speaker } from '@/Components';
 import { Container } from '@/Core/Container';
 import { SpeechTurn } from '@/Entity';
 import {
@@ -26,7 +26,7 @@ import {
     TurnTiming,
     type VoiceReading,
     VoiceReadingBuilder,
-} from '@/Screen/Display';
+} from '@/ViewData';
 
 /** Hard-coded placeholder encounter for the screens, until real transcripts are wired, plus voice readings built from invented prosody reports. */
 export class EncounterSample {

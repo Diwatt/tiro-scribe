@@ -1,6 +1,6 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Text } from '@/Components/Kit';
+import { Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceHistoryLegendKind } from './VoiceHistoryLegendKind';
 

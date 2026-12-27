@@ -18,7 +18,7 @@ import {
     VoiceGapLevel,
     VoiceHistoryDisplay,
     VoiceSessionCurves,
-} from '@/Screen/Display';
+} from '@/ViewData';
 import { EncounterVoiceTab } from '@/Screen/Encounter/Detail/EncounterVoiceTab';
 import { VoiceChangeExplanation } from '@/Screen/Encounter/Voice/VoiceChangeExplanation';
 import { VoiceComparedOverview } from '@/Screen/Encounter/Voice/VoiceComparedOverview';

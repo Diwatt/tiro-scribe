@@ -1,7 +1,7 @@
 import { CircleCheck, CircleX, LoaderCircle, Play } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, Notice, Panel, PillButton, Tag, Text } from '@/Components/Kit';
+import { ButtonKind, Notice, Panel, PillButton, Tag, Text } from '@/Components';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';

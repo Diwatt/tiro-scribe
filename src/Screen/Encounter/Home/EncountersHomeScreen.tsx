@@ -1,8 +1,8 @@
 import { Lock } from 'lucide-react-native';
 import type React from 'react';
-import { LargeTitle, ScreenFrame, Tag } from '@/Components/Kit';
+import { LargeTitle, ScreenFrame, Tag } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterPreview } from '@/Screen/Display';
+import type { EncounterPreview } from '@/ViewData';
 import { Tone } from '@/theme/Tone';
 import { QueuePanel } from '../Queue/QueuePanel';
 import { DownloadPanel } from './DownloadPanel';

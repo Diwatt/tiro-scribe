@@ -10,43 +10,44 @@ export default function MainLayout(): React.JSX.Element {
         <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen
-                name="recording"
+                name="(recording)/recording"
                 options={{
                     presentation: 'fullScreenModal',
                     animation: 'fade',
                 }}
             />
             <Stack.Screen
-                name="encounter-saved"
+                name="(recording)/encounter-saved"
                 options={{
                     presentation: 'fullScreenModal',
                     animation: 'fade',
                 }}
             />
             <Stack.Screen
-                name="pre-encounter"
+                name="(recording)/pre-encounter"
                 options={{
                     presentation: 'transparentModal',
                     animation: 'fade',
                 }}
             />
             <Stack.Screen
-                name="encounter-export/[id]"
+                name="(encounters)/encounter-export/[id]"
                 options={{
                     presentation: 'transparentModal',
                     animation: 'fade',
                 }}
             />
-            <Stack.Screen name="models" />
-            <Stack.Screen name="analysis/[id]" />
-            <Stack.Screen name="settings-voice" />
-            <Stack.Screen name="settings-profile" />
-            <Stack.Screen name="settings-security" />
-            <Stack.Screen name="settings-storage" />
-            <Stack.Screen name="settings-processing" />
-            <Stack.Screen name="patient/[id]" />
-            <Stack.Screen name="voice-history/[id]" />
-            <Stack.Screen name="encounters" />
+            <Stack.Screen name="(settings)/models" />
+            <Stack.Screen name="(encounters)/analysis/[id]" />
+            <Stack.Screen name="(encounters)/identify/[encounterId]" />
+            <Stack.Screen name="(settings)/settings-voice" />
+            <Stack.Screen name="(settings)/settings-profile" />
+            <Stack.Screen name="(settings)/settings-security" />
+            <Stack.Screen name="(settings)/settings-storage" />
+            <Stack.Screen name="(settings)/settings-processing" />
+            <Stack.Screen name="(subjects)/patient/[id]" />
+            <Stack.Screen name="(encounters)/voice-history/[id]" />
+            <Stack.Screen name="(encounters)/encounters" />
         </Stack>
     );
 }

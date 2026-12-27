@@ -1,6 +1,6 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { CueDivider, Text, TranscriptEntry } from '@/Components/Kit';
+import { CueDivider, Text, TranscriptEntry } from '@/Components';
 import { useLocalization } from '@/Localization';
 import {
     DecimalLabel,
@@ -8,7 +8,7 @@ import {
     TranscriptLine,
     type TurnCue,
     TurnCueKind,
-} from '@/Screen/Display';
+} from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 import { SpeakerTimelineBar } from '../Voice/SpeakerTimelineBar';
 import { TurnAccessory } from '../Voice/TurnAccessory';

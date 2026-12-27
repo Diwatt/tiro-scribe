@@ -11,7 +11,7 @@ import { BackgroundLeaseCoordinator, PipelineLifecycle } from '@/Pipeline';
 import { TherapistAccessStatus, TherapistRepository } from '@/Repository/TherapistRepository';
 import { DeviceCompatibilityVerifier } from '@/Security/DeviceCompatibilityVerifier';
 import { EncounterDocumentExporter } from '@/Service/EncounterDocumentExporter';
-import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
+import { ActivityStatus, GlobalActivityStatus } from '@/State/Activity/GlobalActivityStatus';
 import { OrphanVaultResetState } from './OrphanVaultResetState';
 import { VaultFileState, VaultLifecycle } from './VaultLifecycle';
 

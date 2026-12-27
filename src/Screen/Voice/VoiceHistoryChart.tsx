@@ -2,7 +2,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
-import type { VoiceHistoryMeasureDisplay, VoiceHistoryPointDisplay } from '@/Screen/Display';
+import type { VoiceHistoryMeasureDisplay, VoiceHistoryPointDisplay } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceHistoryChartGeometry } from './VoiceHistoryChartGeometry';
 import { VoiceHistoryDot } from './VoiceHistoryDot';

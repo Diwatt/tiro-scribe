@@ -1,9 +1,9 @@
 import { Trash2 } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { LargeTitle, NavigationBar, ScreenFrame, Text } from '@/Components/Kit';
+import { LargeTitle, NavigationBar, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { QueuedEncounter, QueueStatus, RunningEncounter } from '@/Screen/Display';
+import type { QueuedEncounter, QueueStatus, RunningEncounter } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 import { QueueStatusBanner } from './QueueStatusBanner';
 import { QueueRunningEncounter } from './QueueRunningEncounter';

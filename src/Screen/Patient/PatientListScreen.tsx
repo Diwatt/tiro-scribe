@@ -1,9 +1,9 @@
 import type React from 'react';
 import { StyleSheet } from 'react-native';
 import { PatientRow } from '@/Components';
-import { GroupedList, LargeTitle, ScreenFrame, SearchField, SectionLabel, Text } from '@/Components/Kit';
+import { GroupedList, LargeTitle, ScreenFrame, SearchField, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { PatientSummary } from '@/Screen/Display';
+import type { PatientSummary } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {

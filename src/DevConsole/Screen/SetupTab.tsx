@@ -2,7 +2,7 @@ import { observer } from '@legendapp/state/react';
 import type React from 'react';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, Panel, PillButton, Text } from '@/Components/Kit';
+import { ButtonKind, Panel, PillButton, Text } from '@/Components';
 import { Container } from '@/Core/Container';
 import { AsrEngineSetting } from '@/InferenceModel/Asr';
 import { PaperInk } from '@/theme/PaperInk';

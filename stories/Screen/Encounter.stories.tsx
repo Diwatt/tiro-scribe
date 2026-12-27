@@ -15,7 +15,7 @@ import {
     QueueStatus,
     QueueStatusKind,
     type VoiceReading,
-} from '../../src/Screen/Display';
+} from '../../src/ViewData/index';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
 const meta: Meta<typeof EncountersHomeScreen> = {
