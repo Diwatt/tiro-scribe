@@ -5,26 +5,16 @@ on:
     branches: [main, dev]
     paths:
       - 'modules/secure-recorder/**'
-      - 'modules/tiro-dsp/**'
-      - 'android/**'
-      - 'ios/**'
-      - 'app.json'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
       - '.github/workflows/secure-recorder.yml'
-      - '.github/actions/verify-*/**'
+      - '.github/actions/verify-android/**'
+      - '.github/actions/verify-ios/**'
   pull_request:
     branches: [main, dev]
     paths:
       - 'modules/secure-recorder/**'
-      - 'modules/tiro-dsp/**'
-      - 'android/**'
-      - 'ios/**'
-      - 'app.json'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
       - '.github/workflows/secure-recorder.yml'
-      - '.github/actions/verify-*/**'
+      - '.github/actions/verify-android/**'
+      - '.github/actions/verify-ios/**'
   workflow_dispatch:
 
 concurrency:
