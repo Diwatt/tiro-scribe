@@ -77,7 +77,7 @@ export const Home = observer((): React.JSX.Element => {
                 downloadLabel={downloadLabel}
                 downloadProgress={downloadProgress}
                 isRecordDisabled={isDownloading}
-                onRecord={() => homeState.navigateToRecording(true)}
+                onRecord={() => homeState.openPreEncounter()}
                 onSetup={() => homeState.presentSetupModal()}
             />
             <WifiRequiredModal

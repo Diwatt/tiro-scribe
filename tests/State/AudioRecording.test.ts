@@ -121,4 +121,27 @@ describe('AudioRecording', () => {
             expect(state.isSessionOpen$.get()).toBe(false);
         });
     });
+
+    describe('start', () => {
+        it('passes the chosen patient id to the recorder', async () => {
+            recorderMock.start.mockResolvedValue('encounter-uuid');
+            recorderMock.getFilePath.mockResolvedValue('/recordings/encounter.dat');
+            const state = buildState();
+
+            await state.start('patient-1');
+
+            expect(recorderMock.start).toHaveBeenCalledWith('patient-1');
+        });
+
+        it('starts without a patient id when none is chosen', async () => {
+            recorderMock.start.mockResolvedValue('encounter-uuid');
+            recorderMock.getFilePath.mockResolvedValue('/recordings/encounter.dat');
+            const state = buildState();
+
+            await state.start();
+
+            expect(recorderMock.start).toHaveBeenCalledWith(undefined);
+        });
+
+    });
 });
