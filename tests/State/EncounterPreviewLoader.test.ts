@@ -89,6 +89,29 @@ describe('EncounterPreviewLoader.loadRecent', () => {
     });
 });
 
+describe('EncounterPreviewLoader display ranks', () => {
+    it('names a patient by its persisted display rank rather than its creation order', async () => {
+        const ranked = [
+            new Patient({ uuid: 'patient-old', createdAt: dayjs.utc('2026-01-01T10:00:00Z'), displayRank: 3 }),
+            new Patient({ uuid: 'patient-new', createdAt: dayjs.utc('2026-02-01T10:00:00Z'), displayRank: 1 }),
+        ];
+        const encounter = new Encounter({ uuid: 'enc-ranked', patientId: 'patient-old' });
+        const loader = new EncounterPreviewLoader(
+            {
+                findRecent: jest.fn().mockResolvedValue([encounter]),
+                findAllNewestFirst: jest.fn().mockResolvedValue([encounter]),
+                findTranscription: jest.fn().mockResolvedValue(null),
+            } as unknown as EncounterRepository,
+            { findAllInCreationOrder: jest.fn().mockResolvedValue(ranked) } as unknown as PatientRepository,
+            display,
+        );
+
+        const previews = await loader.loadRecent(1);
+
+        expect(previews[0].patientName).toBe(display.getPatientName(3));
+    });
+});
+
 describe('EncounterPreviewLoader.loadAll', () => {
     it('reads every encounter without a limit', async () => {
         const { loader, findAllNewestFirst, findRecent } = makeLoader();
