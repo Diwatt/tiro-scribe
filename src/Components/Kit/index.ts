@@ -1,6 +1,7 @@
 export { BarChart } from './BarChart';
 export { ButtonKind } from './ButtonKind';
 export { ButtonPalette } from './ButtonPalette';
+export { CheckRow } from './CheckRow';
 export { CueDivider } from './CueDivider';
 export { Disclosure } from './Disclosure';
 export { Fact } from './Fact';
@@ -30,7 +31,7 @@ export { SlideToConfirm } from './SlideToConfirm';
 export { Speaker } from './Speaker';
 export { StepProgress } from './StepProgress';
 export { SwitchRow } from './SwitchRow';
-export { Tag } from './Tag';
+export { Tag, TagSize } from './Tag';
 export { Text } from './Text';
 export { TiroMark } from './TiroMark';
 export { TiroMarkShape } from './TiroMarkShape';
