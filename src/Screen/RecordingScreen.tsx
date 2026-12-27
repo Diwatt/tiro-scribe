@@ -12,8 +12,12 @@ import { RecordingStage } from './Encounter/Recording/RecordingStage';
 
 export const RecordingScreen = observer((): React.JSX.Element => {
     const { locale } = useLocalization();
-    const { autoStart: autoStartParam } = useLocalSearchParams<{ autoStart?: string }>();
+    const { autoStart: autoStartParam, patientId: patientIdParam } = useLocalSearchParams<{
+        autoStart?: string;
+        patientId?: string;
+    }>();
     const autoStart = autoStartParam === 'true';
+    const patientId = typeof patientIdParam === 'string' && patientIdParam.length > 0 ? patientIdParam : undefined;
     const audioRecording = useAudioRecording();
     const logger = Container.get(AppLogger);
     const [startedAt] = useState(() => new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
@@ -27,8 +31,8 @@ export const RecordingScreen = observer((): React.JSX.Element => {
             return;
         }
         logger.debug('[RecordingScreen] Auto-starting recording');
-        void audioRecording.start();
-    }, [autoStart, audioRecording, isRecording, isPaused, logger]);
+        void audioRecording.start(patientId);
+    }, [autoStart, audioRecording, isRecording, isPaused, logger, patientId]);
 
     // A system-gesture dismissal bypasses the SlideToConfirm stop: close any session left open
     // (stop() is idempotent, so the normal stop path stays a no-op here).

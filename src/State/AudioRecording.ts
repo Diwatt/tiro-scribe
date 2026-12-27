@@ -64,11 +64,11 @@ export class AudioRecording {
         return computed(() => this.encounterUuid.get());
     }
 
-    public async start(): Promise<void> {
+    public async start(patientId?: string): Promise<void> {
         this.logger.debug('▶️ [AudioRecording] start called');
 
         try {
-            const encounterUuid = await this.recorder.start();
+            const encounterUuid = await this.recorder.start(patientId);
             this.encounterUuid.set(encounterUuid);
             this.state.set(RecorderState.Recording);
 

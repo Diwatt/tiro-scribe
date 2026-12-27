@@ -171,6 +171,27 @@ describe('EncounterRecorder', () => {
         await expect(recorder.pause()).rejects.toThrow(NoActiveRecordingException);
     });
 
+    it('attaches the chosen patient id before persisting the encounter', async () => {
+        await recorder.start('patient-1');
+
+        const persistedEncounter = (encounterRepository.persist as jest.Mock).mock.calls[0][0] as Encounter;
+        expect(persistedEncounter.getPatientId()).toBe('patient-1');
+    });
+
+    it('ignores an empty patient id', async () => {
+        await recorder.start('');
+
+        const persistedEncounter = (encounterRepository.persist as jest.Mock).mock.calls[0][0] as Encounter;
+        expect(persistedEncounter.getPatientId()).toBeNull();
+    });
+
+    it('leaves the encounter unattached when no patient is chosen', async () => {
+        await recorder.start();
+
+        const persistedEncounter = (encounterRepository.persist as jest.Mock).mock.calls[0][0] as Encounter;
+        expect(persistedEncounter.getPatientId()).toBeNull();
+    });
+
     it('cleanup resets the flag', async () => {
         await recorder.start();
 

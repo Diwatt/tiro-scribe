@@ -27,6 +27,7 @@ export class HomeState {
     public static readonly RECENT_ENCOUNTER_MAX = 5;
     public static readonly QUEUE_PATH = '/main/queue';
     public static readonly ALL_ENCOUNTERS_PATH = '/main/encounters';
+    public static readonly PRE_ENCOUNTER_PATH = '/main/pre-encounter';
 
     public readonly downloadProgress: Observable<ModelDownloadProgress> = observable(new ModelDownloadProgress());
     public readonly setupModalVisible: Observable<boolean> = observable(false);
@@ -162,6 +163,11 @@ export class HomeState {
         this.appRouter.push(HomeState.ALL_ENCOUNTERS_PATH);
     }
 
+    /** Opens the pre-encounter sheet: the subject and phone checks are chosen before any capture starts. */
+    public openPreEncounter(): void {
+        this.appRouter.push(HomeState.PRE_ENCOUNTER_PATH);
+    }
+
     /** Rereads the recent encounters: called at construction, on every focus and after a processing pass. */
     public async reloadRecentEncounters(): Promise<void> {
         try {
@@ -169,18 +175,6 @@ export class HomeState {
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
             this.logger.error('[HomeState] recent encounters failed', { message });
-        }
-    }
-
-    /**
-     * Navigate to recording screen using the app router.
-     */
-    public navigateToRecording(autoStart = false): void {
-        const path = autoStart ? '/main/recording?autoStart=true' : '/main/recording';
-        try {
-            this.appRouter.push(path);
-        } catch (err) {
-            this.logger.error('[HomeState] navigation to recording failed', { error: err });
         }
     }
 
