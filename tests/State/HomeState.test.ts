@@ -26,6 +26,7 @@ import { ConnectionKind, type NetworkStateReader } from '@/InferenceModel/Instal
 import { DeviceState, PipelineLifecycle, SystemDeviceStateReader, ThermalStatus } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
+import { TurnTimingResolver } from '@/Screen/Display/Encounter/TurnTimingResolver';
 import { Localization } from '@/Localization';
 import type { DiskSpaceReader } from '@/Service/DiskSpaceReader';
 import type { WifiVerifier } from '@/Service/WifiVerifier';
@@ -111,7 +112,7 @@ describe('HomeState', () => {
             installer,
             authorizer,
             encounterRepository,
-            new EncounterScreenDisplay(new Localization()),
+            new EncounterScreenDisplay(new Localization(), new TurnTimingResolver()),
             lifecycle,
             { getAvailableBytes: availableBytes } as unknown as DiskSpaceReader,
             { isConnected: jest.fn(async () => true), openSettings: jest.fn(async () => {}) } as unknown as WifiVerifier,

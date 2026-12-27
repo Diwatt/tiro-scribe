@@ -7,12 +7,13 @@ import { StepKey } from '@/Entity/StepKey';
 import { Localization } from '@/Localization';
 import { EncounterProgress } from '@/Pipeline';
 import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
+import { TurnTimingResolver } from '@/Screen/Display/Encounter/TurnTimingResolver';
 import { QueueDisplay } from '@/Screen/Display/Queue/QueueDisplay';
 import { StageState } from '@/Screen/Display/Queue/StageState';
 import { QueuedEncounterProgress } from '@/State/QueuedEncounterProgress';
 
 const localization = new Localization();
-const display = new QueueDisplay(localization, new EncounterScreenDisplay(localization));
+const display = new QueueDisplay(localization, new EncounterScreenDisplay(localization, new TurnTimingResolver()));
 
 const createdAt = dayjs.utc('2026-11-04T10:30:00.000Z');
 const createdAtLabel = createdAt.local().format('dddd D MMM · HH:mm');
