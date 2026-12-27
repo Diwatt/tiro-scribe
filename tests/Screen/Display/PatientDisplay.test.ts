@@ -104,6 +104,20 @@ describe('PatientDisplay', () => {
         expect(summary.statusLabel).toBe(localized((translation) => translation.patientList.analysing()));
     });
 
+    it('marks an unconfirmed single-encounter patient as a new voice to confirm', () => {
+        const summary = display.getSummaryOf('patient-a', 1, [NEWEST], false, false);
+
+        expect(summary.status).toBe(PatientStatus.NewVoice);
+        expect(summary.statusLabel).toBe(localized((translation) => translation.patientList.newVoice()));
+    });
+
+    it('keeps a confirmed single-encounter patient without new-voice status', () => {
+        const summary = display.getSummaryOf('patient-a', 1, [NEWEST], false, true);
+
+        expect(summary.status).toBe(PatientStatus.None);
+        expect(summary.statusLabel).toBe('');
+    });
+
     it('leaves the last seen label empty without encounters', () => {
         expect(display.getSummaryOf('patient-a', 1, [], false).lastSeen).toBe('');
     });

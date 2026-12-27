@@ -380,9 +380,11 @@ const en: BaseTranslation = {
         summaryDetail: 'On demand, from the encounter',
         unknownTitle: 'This voice matches no subject',
         unknownBody: 'The closest is {name}, without certainty. Who is it?',
+        unknownBodyNoCandidate: 'Who is it?',
         newPatient: 'New subject',
         itIs: 'It is {name}',
         other: 'Other subject…',
+        chooseSubject: 'Choose a subject…',
         footnote: 'Recognition compares the voice print, never the content. You can correct it later from the encounter.',
     },
     exportSheet: {
@@ -420,6 +422,7 @@ const en: BaseTranslation = {
         encounterOne: '1 encounter',
         encounterMany: '{nb} encounters',
         analysing: 'Analysing',
+        newVoice: 'New voice to confirm',
         dateFormat: 'MMM D',
     },
     patientSheet: {

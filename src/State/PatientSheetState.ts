@@ -30,10 +30,11 @@ export class PatientSheetState {
         this.snapshot$.set(PatientSheetSnapshot.createLoading());
         try {
             const patients = await this.patientRepository.findAllInCreationOrder();
-            const rank = patients.findIndex((patient) => patient.getUuid() === patientUuid) + 1;
-            if (rank === 0) {
+            const patient = patients.find((candidate) => candidate.getUuid() === patientUuid);
+            if (patient === undefined) {
                 throw new PatientNotFoundException(patientUuid);
             }
+            const rank = PatientRepository.getCreationRanksOf(patients).get(patientUuid) ?? 1;
             const encounters = await this.encounterRepository.findByPatient(patientUuid);
             const [lastEncounter, ...previousEncounters] = encounters;
             const previous = await this.getRowsOf(previousEncounters);
@@ -50,6 +51,9 @@ export class PatientSheetState {
                     lastEncounter === undefined ? '' : this.patientDisplay.getTitleOf(lastEncounter),
                     lastSummary,
                     previous,
+                    false,
+                    null,
+                    patient.getIsConfirmed(),
                 ),
             );
         } catch (error: unknown) {

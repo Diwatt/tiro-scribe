@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
 import { AnalysisStage, AnalysisStatus, AnalysisStatusKind, StageState } from '../../src/Screen/Display';
 import { AnalysisScreen } from '../../src/Screen/Encounter/Detail/AnalysisScreen';
+import { EncounterAnalysisConfirmation } from '../../src/State/EncounterAnalysisConfirmation';
 
 const meta: Meta<typeof AnalysisScreen> = {
     title: 'Screen/Analysis',
@@ -114,4 +115,33 @@ export const Completed: Story = {
 
 export const NoStatus: Story = {
     render: () => <AnalysisScreen encounterLabel="Tuesday · 28 min" stages={DONE_STAGES} status={null} />,
+};
+
+const AWAITING_STAGES = [
+    new AnalysisStage('Voice', '', StageState.Done),
+    new AnalysisStage('Text', '', StageState.Done),
+    new AnalysisStage('Speakers', 'You and another voice', StageState.Done),
+    new AnalysisStage('Audio destroyed', 'No sound trace of the encounter remains', StageState.Done),
+    new AnalysisStage('Subject recognised', 'Your confirmation is needed', StageState.Ask),
+    new AnalysisStage('Mini-summary', 'On demand, from the encounter', StageState.Todo),
+];
+
+export const AwaitingConfirmationWithClosest: Story = {
+    render: () => (
+        <AnalysisScreen
+            encounterLabel="Tuesday · 28 min"
+            stages={AWAITING_STAGES}
+            subjectConfirmation={new EncounterAnalysisConfirmation('provisional-1', 'patient-a', 'Subject Saule')}
+        />
+    ),
+};
+
+export const AwaitingConfirmationWithoutClosest: Story = {
+    render: () => (
+        <AnalysisScreen
+            encounterLabel="Tuesday · 28 min"
+            stages={AWAITING_STAGES}
+            subjectConfirmation={new EncounterAnalysisConfirmation('provisional-1', null, null)}
+        />
+    ),
 };
