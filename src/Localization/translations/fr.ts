@@ -270,6 +270,7 @@ const fr: Translation = {
         seeAll: 'Tout voir',
         allEncounters: 'Toutes les séances',
         running: 'En cours · {percent} %',
+        paused: 'En pause · {percent} %',
         waiting: '{count} en attente',
         nextCharge: 'Au prochain branchement',
         queued: 'En file d’attente',
