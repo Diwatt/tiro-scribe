@@ -8,7 +8,7 @@ jest.mock('@/Core/Container', () => ({
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { AppLogger } from '@/Core/AppLogger';
-import { Encounter, Patient, SpeechTurn, Transcription } from '@/Entity';
+import { Encounter, EncounterSummary, Patient, SpeechTurn, Transcription } from '@/Entity';
 import { Localization } from '@/Localization';
 import type { Clock } from '@/Pipeline';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
@@ -40,6 +40,7 @@ const makeState = (encounters: Encounter[] = [NEWEST, OLDEST]) => {
         findTranscription: jest.fn(async (encounter: Encounter) =>
             encounter.getUuid() === 'enc-old' ? transcription : null,
         ),
+        findEncounterSummary: jest.fn(async (): Promise<EncounterSummary | null> => null),
     };
     const state = new PatientSheetState(
         {
@@ -73,7 +74,7 @@ describe('PatientSheetState.load', () => {
     });
 
     it('leaves the last encounter blank for a patient without encounters', async () => {
-        const { state } = makeState([]);
+        const { state, encounterRepository } = makeState([]);
 
         await state.load('patient-b');
 
@@ -81,7 +82,42 @@ describe('PatientSheetState.load', () => {
         expect(snapshot.lastEncounterId).toBeNull();
         expect(snapshot.lastAgo).toBe('');
         expect(snapshot.lastTitle).toBe('');
+        expect(snapshot.lastSummary).toBe('');
         expect(snapshot.previous).toEqual([]);
+        expect(encounterRepository.findEncounterSummary).not.toHaveBeenCalled();
+    });
+
+    it('puts the complete summary of the last encounter on the sheet', async () => {
+        const { state, encounterRepository } = makeState();
+        encounterRepository.findEncounterSummary.mockResolvedValue(
+            new EncounterSummary({ encounterId: 'enc-new', text: 'Le patient dort mieux.', isComplete: true }),
+        );
+
+        await state.load('patient-b');
+
+        expect(encounterRepository.findEncounterSummary).toHaveBeenCalledWith('enc-new');
+        expect(state.snapshot$.get().lastSummary).toBe('Le patient dort mieux.');
+    });
+
+    it('leaves the last summary empty while the summary is still being written', async () => {
+        const { state, encounterRepository } = makeState();
+        encounterRepository.findEncounterSummary.mockResolvedValue(
+            new EncounterSummary({ encounterId: 'enc-new', text: 'Partiel', isComplete: false }),
+        );
+
+        await state.load('patient-b');
+
+        expect(state.snapshot$.get().lastSummary).toBe('');
+    });
+
+    it('starts on the loading snapshot, then reports a failure as not loading', async () => {
+        const { state } = makeState();
+        expect(state.snapshot$.get().isLoading).toBe(true);
+
+        await state.load('patient-unknown');
+
+        expect(state.snapshot$.get().isLoading).toBe(false);
+        expect(state.snapshot$.get().error).toBe('Patient not found: patient-unknown');
     });
 
     it('fails on an unknown patient', async () => {

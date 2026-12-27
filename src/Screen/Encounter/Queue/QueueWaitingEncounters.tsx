@@ -11,6 +11,7 @@ interface Props {
     /** Present only while a resume is wired: the interrupted rows then show
      * the action, they stay plain otherwise. */
     onResume?: (id: string) => void;
+    onOpen?: (id: string) => void;
 }
 
 /** The encounters still waiting: their interrupted state and the resume action. */
@@ -24,7 +25,11 @@ export function QueueWaitingEncounters(props: Props): React.JSX.Element {
                 {props.encounters.map((encounter, index) => (
                     <Fragment key={encounter.id}>
                         {index > 0 ? <View style={STYLES.separator} /> : null}
-                        <View style={STYLES.row}>
+                        <Pressable
+                            onPress={props.onOpen === undefined ? undefined : () => props.onOpen?.(encounter.id)}
+                            accessibilityRole={props.onOpen === undefined ? undefined : 'button'}
+                            style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
+                        >
                             <View style={[STYLES.dot, encounter.isInterrupted() && STYLES.dotInterrupted]} />
                             <View style={STYLES.flex}>
                                 <Text style={STYLES.label}>{encounter.label}</Text>
@@ -43,7 +48,7 @@ export function QueueWaitingEncounters(props: Props): React.JSX.Element {
                                     <Text style={STYLES.resumeText}>{LL.queue.resume()}</Text>
                                 </Pressable>
                             ) : null}
-                        </View>
+                        </Pressable>
                     </Fragment>
                 ))}
             </View>

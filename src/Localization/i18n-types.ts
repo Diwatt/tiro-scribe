@@ -125,14 +125,6 @@ type RootTranslation = {
         /** Error */
         title: string;
     };
-    device: {
-        /** Device not supported */
-        notSupported: string;
-        /** Tiro Scribe requires a compatible device... */
-        notSupportedMessage: string;
-        /** iOS: 12.0+, 3.5GB+ RAM... */
-        notSupportedHint: string;
-    };
     settings: {
         /** Profile */
         profile: string;
@@ -262,6 +254,8 @@ type RootTranslation = {
         tabSettings: string;
         /** Back */
         back: string;
+        /** Retry */
+        retry: string;
         /** Close */
         close: string;
         /** More actions */
@@ -286,8 +280,12 @@ type RootTranslation = {
         title: string;
         /** Your encounters stay encrypted until you unlock. */
         subtitle: string;
+        /** Unlock with Face ID */
+        withFaceId: string;
+        /** Unlock with Touch ID */
+        withTouchId: string;
         /** Unlock with biometrics */
-        faceId: string;
+        withBiometrics: string;
         /** Use the master password */
         password: string;
     };
@@ -335,6 +333,20 @@ type RootTranslation = {
         title: string;
         /** Transcription runs entirely on the device. It needs a recent phone. */
         subtitle: string;
+        /** Memory */
+        memory: string;
+        /** System */
+        system: string;
+        /** Processor */
+        processor: string;
+        /** {size} GB */
+        gigabytes: RequiredParams<'size'>;
+        /** {os} {version}+ */
+        systemRequired: RequiredParams<'os' | 'version'>;
+        /** 64-bit */
+        processorRequired: string;
+        /** Unknown */
+        unknown: string;
         /** Requirement */
         requirement: string;
         /** This phone */
@@ -428,28 +440,32 @@ type RootTranslation = {
         codeLabel: string;
     };
     models: {
-        /** Step {current} · On-device intelligence */
-        step: RequiredParams<'current'>;
         /** Installing the models */
         title: string;
         /** Downloaded once. Afterwards everything works offline. */
         subtitle: string;
+        /** Voice detection */
+        voiceDetection: string;
+        /** Voice recognition */
+        voiceRecognition: string;
         /** Transcription */
         transcription: string;
-        /** Voices and speakers */
-        voice: string;
         /** Mini summary */
         summary: string;
-        /** On Wi-Fi */
-        wifi: string;
-        /** Enter Tiro */
-        enter: string;
         /** Ready */
         ready: string;
         /** Waiting */
         waiting: string;
-        /** You can already record: the download continues in the background. */
-        background: string;
+        /** Failed */
+        failed: string;
+        /** Retry */
+        retry: string;
+        /** {percent}% */
+        percent: RequiredParams<'percent'>;
+        /** On Wi-Fi · {downloaded} of {total} */
+        wifiProgress: RequiredParams<'downloaded' | 'total'>;
+        /** The models could not be loaded. Check the connection and try again. */
+        loadFailed: string;
     };
     backgroundExecution: {
         /** {count} encounters remaining */
@@ -527,8 +543,10 @@ type RootTranslation = {
         auto: string;
         /** Choose the subject */
         manual: string;
-        /** Tiro identifies the subject during analysis. You confirm if the voice is new. */
+        /** Tiro recognises the subject during analysis. A new voice creates a new subject. */
         autoHint: string;
+        /** Battery {percent} % */
+        battery: RequiredParams<'percent'>;
         /** Change */
         change: string;
         /** Last time: */
@@ -555,6 +573,10 @@ type RootTranslation = {
         resume: string;
         /** Slide to end */
         slide: string;
+        /** Microphone access is required to record the encounter. */
+        permissionDenied: string;
+        /** Open settings */
+        openSettings: string;
     };
     encounterSaved: {
         /** Encounter saved */
@@ -569,6 +591,24 @@ type RootTranslation = {
         back: string;
     };
     queue: {
+        /** On battery · transcription active */
+        activeOnBattery: string;
+        /** Waiting */
+        queued: string;
+        /** Transcription starts automatically. */
+        queuedDetail: string;
+        /** Waiting for charging */
+        waitingForCharge: string;
+        /** Plug the phone in to start transcription. */
+        waitingForChargeDetail: string;
+        /** Paused · phone too hot */
+        coolingDown: string;
+        /** Resumes automatically once cooled. */
+        coolingDownDetail: string;
+        /** Paused · last pass failed */
+        retrying: string;
+        /** Automatic retry. */
+        retryingDetail: string;
         /** To transcribe */
         title: string;
         /** Charging · transcription active */
@@ -641,10 +681,6 @@ type RootTranslation = {
         title: string;
         /** Encounter */
         back: string;
-        /** Decryption */
-        decrypt: string;
-        /** In memory, never on disk */
-        decryptDetail: string;
         /** Transcription */
         transcription: string;
         /** Speakers */
@@ -655,7 +691,7 @@ type RootTranslation = {
         destroyed: string;
         /** No sound of the encounter remains */
         destroyedDetail: string;
-        /** Subject recognition */
+        /** Subject recognised */
         recognition: string;
         /** Your confirmation is needed */
         recognitionAsk: string;
@@ -691,16 +727,34 @@ type RootTranslation = {
         transcript: string;
         /** Mini summary */
         summary: string;
-        /** Encounter notes */
-        notes: string;
-        /** Mask proper names */
-        maskNames: string;
-        /** People and places replaced by [NAME], [PLACE] */
-        maskNamesDetail: string;
+        /** Metadata (model, duration) */
+        metadata: string;
+        /** Sharing failed. Try again. */
+        shareFailed: string;
+        /** Sharing is not available on this device. */
+        shareUnavailable: string;
+        /** The encounter could not be loaded. */
+        loadFailed: string;
         /** Share… */
         share: string;
         /** The file is created on the device, then handed to the app you choose. */
         footnote: string;
+    };
+    exportDocument: {
+        /** Transcript */
+        transcript: string;
+        /** Summary */
+        summary: string;
+        /** Metadata */
+        metadata: string;
+        /** D MMMM YYYY */
+        dateFormat: string;
+        /** Date: {value} */
+        date: RequiredParams<'value'>;
+        /** Duration: {value} */
+        duration: RequiredParams<'value'>;
+        /** Model: {value} */
+        model: RequiredParams<'value'>;
     };
     patientList: {
         /** Subjects */
@@ -735,6 +789,8 @@ type RootTranslation = {
     patientSheet: {
         /** Recognised by voice · {count} encounters */
         recognised: RequiredParams<'count'>;
+        /** Recognised by voice · 1 encounter */
+        recognisedOne: string;
         /** First encounter */
         firstEncounter: string;
         /** Average rhythm */
@@ -753,6 +809,8 @@ type RootTranslation = {
         previous: string;
         /** MMMM D, YYYY */
         dateFormat: string;
+        /** The subject sheet could not be loaded. */
+        loadFailed: string;
     };
     settingsHome: {
         /** Settings */
@@ -837,8 +895,6 @@ type RootTranslation = {
         transcripts: string;
         /** Installed models */
         installed: string;
-        /** Transcription language */
-        language: string;
         /** Transcription */
         transcription: string;
         /** Mini summary */
@@ -937,6 +993,8 @@ type RootTranslation = {
         summaryGenerate: string;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: RequiredParams<'count'>;
+        /** The encounter could not be loaded. */
+        loadFailed: string;
         /** Timing cues: response delay, silences over 2 s, overlaps. */
         timingNote: string;
         /** transcribed on device · audio destroyed */
@@ -965,8 +1023,8 @@ type RootTranslation = {
         bannerMany: RequiredParams<'count'>;
         /** Compared with their usual encounters */
         headlineContext: string;
-        /** and 1 other change */
-        headlineMoreOne: string;
+        /** {first}, and {second}. */
+        headlineTwo: RequiredParams<'first' | 'second'>;
         /** and {count} other changes */
         headlineMoreMany: RequiredParams<'count'>;
         /** Everything else looks as usual. */
@@ -1009,6 +1067,8 @@ type RootTranslation = {
         processingBody: string;
         /** Their voice matches their usual encounters. */
         stableTitle: string;
+        /** Pitch, pauses, volume and exchanges within their usual range. */
+        stableBody: string;
         /** Their usual voice is still being learned. */
         buildingTitle: string;
         /** {missing} more encounters before telling what changes. */
@@ -1079,6 +1139,30 @@ type RootTranslation = {
         unitSeconds: string;
         /** dB */
         unitDecibels: string;
+        /** A higher voice */
+        headlineMedianPitchUp: string;
+        /** A lower voice */
+        headlineMedianPitchDown: string;
+        /** More varied intonation */
+        headlinePitchVariabilityUp: string;
+        /** Less varied intonation */
+        headlinePitchVariabilityDown: string;
+        /** Faster speech */
+        headlineArticulationRateUp: string;
+        /** Slower speech */
+        headlineArticulationRateDown: string;
+        /** More long pauses */
+        headlineLongPausesUp: string;
+        /** Fewer long pauses */
+        headlineLongPausesDown: string;
+        /** A brighter voice */
+        headlineHighFrequencyEnergyRatioUp: string;
+        /** A duller voice */
+        headlineHighFrequencyEnergyRatioDown: string;
+        /** A steadier voice */
+        headlineVoicePeriodicityUp: string;
+        /** A breathier voice */
+        headlineVoicePeriodicityDown: string;
         /** Higher voice */
         titleMedianPitchUp: string;
         /** Lower voice */
@@ -1265,14 +1349,6 @@ export type TranslationFunctions = {
         /** Error */
         title: () => LocalizedString;
     };
-    device: {
-        /** Device not supported */
-        notSupported: () => LocalizedString;
-        /** Tiro Scribe requires a compatible device... */
-        notSupportedMessage: () => LocalizedString;
-        /** iOS: 12.0+, 3.5GB+ RAM... */
-        notSupportedHint: () => LocalizedString;
-    };
     settings: {
         /** Profile */
         profile: () => LocalizedString;
@@ -1402,6 +1478,8 @@ export type TranslationFunctions = {
         tabSettings: () => LocalizedString;
         /** Back */
         back: () => LocalizedString;
+        /** Retry */
+        retry: () => LocalizedString;
         /** Close */
         close: () => LocalizedString;
         /** More actions */
@@ -1426,8 +1504,12 @@ export type TranslationFunctions = {
         title: () => LocalizedString;
         /** Your encounters stay encrypted until you unlock. */
         subtitle: () => LocalizedString;
+        /** Unlock with Face ID */
+        withFaceId: () => LocalizedString;
+        /** Unlock with Touch ID */
+        withTouchId: () => LocalizedString;
         /** Unlock with biometrics */
-        faceId: () => LocalizedString;
+        withBiometrics: () => LocalizedString;
         /** Use the master password */
         password: () => LocalizedString;
     };
@@ -1475,6 +1557,20 @@ export type TranslationFunctions = {
         title: () => LocalizedString;
         /** Transcription runs entirely on the device. It needs a recent phone. */
         subtitle: () => LocalizedString;
+        /** Memory */
+        memory: () => LocalizedString;
+        /** System */
+        system: () => LocalizedString;
+        /** Processor */
+        processor: () => LocalizedString;
+        /** {size} GB */
+        gigabytes: (arg: { size: unknown }) => LocalizedString;
+        /** {os} {version}+ */
+        systemRequired: (arg: { os: unknown; version: unknown }) => LocalizedString;
+        /** 64-bit */
+        processorRequired: () => LocalizedString;
+        /** Unknown */
+        unknown: () => LocalizedString;
         /** Requirement */
         requirement: () => LocalizedString;
         /** This phone */
@@ -1568,28 +1664,32 @@ export type TranslationFunctions = {
         codeLabel: () => LocalizedString;
     };
     models: {
-        /** Step {current} · On-device intelligence */
-        step: (arg: { current: unknown }) => LocalizedString;
         /** Installing the models */
         title: () => LocalizedString;
         /** Downloaded once. Afterwards everything works offline. */
         subtitle: () => LocalizedString;
+        /** Voice detection */
+        voiceDetection: () => LocalizedString;
+        /** Voice recognition */
+        voiceRecognition: () => LocalizedString;
         /** Transcription */
         transcription: () => LocalizedString;
-        /** Voices and speakers */
-        voice: () => LocalizedString;
         /** Mini summary */
         summary: () => LocalizedString;
-        /** On Wi-Fi */
-        wifi: () => LocalizedString;
-        /** Enter Tiro */
-        enter: () => LocalizedString;
         /** Ready */
         ready: () => LocalizedString;
         /** Waiting */
         waiting: () => LocalizedString;
-        /** You can already record: the download continues in the background. */
-        background: () => LocalizedString;
+        /** Failed */
+        failed: () => LocalizedString;
+        /** Retry */
+        retry: () => LocalizedString;
+        /** {percent}% */
+        percent: (arg: { percent: unknown }) => LocalizedString;
+        /** On Wi-Fi · {downloaded} of {total} */
+        wifiProgress: (arg: { downloaded: unknown; total: unknown }) => LocalizedString;
+        /** The models could not be loaded. Check the connection and try again. */
+        loadFailed: () => LocalizedString;
     };
     backgroundExecution: {
         /** {count} encounters remaining */
@@ -1667,8 +1767,10 @@ export type TranslationFunctions = {
         auto: () => LocalizedString;
         /** Choose the subject */
         manual: () => LocalizedString;
-        /** Tiro identifies the subject during analysis. You confirm if the voice is new. */
+        /** Tiro recognises the subject during analysis. A new voice creates a new subject. */
         autoHint: () => LocalizedString;
+        /** Battery {percent} % */
+        battery: (arg: { percent: unknown }) => LocalizedString;
         /** Change */
         change: () => LocalizedString;
         /** Last time: */
@@ -1695,6 +1797,10 @@ export type TranslationFunctions = {
         resume: () => LocalizedString;
         /** Slide to end */
         slide: () => LocalizedString;
+        /** Microphone access is required to record the encounter. */
+        permissionDenied: () => LocalizedString;
+        /** Open settings */
+        openSettings: () => LocalizedString;
     };
     encounterSaved: {
         /** Encounter saved */
@@ -1709,6 +1815,24 @@ export type TranslationFunctions = {
         back: () => LocalizedString;
     };
     queue: {
+        /** On battery · transcription active */
+        activeOnBattery: () => LocalizedString;
+        /** Waiting */
+        queued: () => LocalizedString;
+        /** Transcription starts automatically. */
+        queuedDetail: () => LocalizedString;
+        /** Waiting for charging */
+        waitingForCharge: () => LocalizedString;
+        /** Plug the phone in to start transcription. */
+        waitingForChargeDetail: () => LocalizedString;
+        /** Paused · phone too hot */
+        coolingDown: () => LocalizedString;
+        /** Resumes automatically once cooled. */
+        coolingDownDetail: () => LocalizedString;
+        /** Paused · last pass failed */
+        retrying: () => LocalizedString;
+        /** Automatic retry. */
+        retryingDetail: () => LocalizedString;
         /** To transcribe */
         title: () => LocalizedString;
         /** Charging · transcription active */
@@ -1781,10 +1905,6 @@ export type TranslationFunctions = {
         title: () => LocalizedString;
         /** Encounter */
         back: () => LocalizedString;
-        /** Decryption */
-        decrypt: () => LocalizedString;
-        /** In memory, never on disk */
-        decryptDetail: () => LocalizedString;
         /** Transcription */
         transcription: () => LocalizedString;
         /** Speakers */
@@ -1795,7 +1915,7 @@ export type TranslationFunctions = {
         destroyed: () => LocalizedString;
         /** No sound of the encounter remains */
         destroyedDetail: () => LocalizedString;
-        /** Subject recognition */
+        /** Subject recognised */
         recognition: () => LocalizedString;
         /** Your confirmation is needed */
         recognitionAsk: () => LocalizedString;
@@ -1831,16 +1951,34 @@ export type TranslationFunctions = {
         transcript: () => LocalizedString;
         /** Mini summary */
         summary: () => LocalizedString;
-        /** Encounter notes */
-        notes: () => LocalizedString;
-        /** Mask proper names */
-        maskNames: () => LocalizedString;
-        /** People and places replaced by [NAME], [PLACE] */
-        maskNamesDetail: () => LocalizedString;
+        /** Metadata (model, duration) */
+        metadata: () => LocalizedString;
+        /** Sharing failed. Try again. */
+        shareFailed: () => LocalizedString;
+        /** Sharing is not available on this device. */
+        shareUnavailable: () => LocalizedString;
+        /** The encounter could not be loaded. */
+        loadFailed: () => LocalizedString;
         /** Share… */
         share: () => LocalizedString;
         /** The file is created on the device, then handed to the app you choose. */
         footnote: () => LocalizedString;
+    };
+    exportDocument: {
+        /** Transcript */
+        transcript: () => LocalizedString;
+        /** Summary */
+        summary: () => LocalizedString;
+        /** Metadata */
+        metadata: () => LocalizedString;
+        /** D MMMM YYYY */
+        dateFormat: () => LocalizedString;
+        /** Date: {value} */
+        date: (arg: { value: unknown }) => LocalizedString;
+        /** Duration: {value} */
+        duration: (arg: { value: unknown }) => LocalizedString;
+        /** Model: {value} */
+        model: (arg: { value: unknown }) => LocalizedString;
     };
     patientList: {
         /** Subjects */
@@ -1869,6 +2007,8 @@ export type TranslationFunctions = {
     patientSheet: {
         /** Recognised by voice · {count} encounters */
         recognised: (arg: { count: unknown }) => LocalizedString;
+        /** Recognised by voice · 1 encounter */
+        recognisedOne: () => LocalizedString;
         /** First encounter */
         firstEncounter: () => LocalizedString;
         /** Average rhythm */
@@ -1887,6 +2027,8 @@ export type TranslationFunctions = {
         previous: () => LocalizedString;
         /** MMMM D, YYYY */
         dateFormat: () => LocalizedString;
+        /** The subject sheet could not be loaded. */
+        loadFailed: () => LocalizedString;
     };
     settingsHome: {
         /** Settings */
@@ -1965,8 +2107,6 @@ export type TranslationFunctions = {
         transcripts: () => LocalizedString;
         /** Installed models */
         installed: () => LocalizedString;
-        /** Transcription language */
-        language: () => LocalizedString;
         /** Transcription */
         transcription: () => LocalizedString;
         /** Mini summary */
@@ -2047,6 +2187,8 @@ export type TranslationFunctions = {
         summaryGenerate: () => LocalizedString;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: (arg: { count: unknown }) => LocalizedString;
+        /** The encounter could not be loaded. */
+        loadFailed: () => LocalizedString;
         /** Timing cues: response delay, silences over 2 s, overlaps. */
         timingNote: () => LocalizedString;
         /** transcribed on device · audio destroyed */
@@ -2075,8 +2217,8 @@ export type TranslationFunctions = {
         bannerMany: (arg: { count: unknown }) => LocalizedString;
         /** Compared with their usual encounters */
         headlineContext: () => LocalizedString;
-        /** and 1 other change */
-        headlineMoreOne: () => LocalizedString;
+        /** {first}, and {second}. */
+        headlineTwo: (arg: { first: unknown; second: unknown }) => LocalizedString;
         /** and {count} other changes */
         headlineMoreMany: (arg: { count: unknown }) => LocalizedString;
         /** Everything else looks as usual. */
@@ -2118,6 +2260,8 @@ export type TranslationFunctions = {
         processingBody: () => LocalizedString;
         /** Their voice matches their usual encounters. */
         stableTitle: () => LocalizedString;
+        /** Pitch, pauses, volume and exchanges within their usual range. */
+        stableBody: () => LocalizedString;
         /** Their usual voice is still being learned. */
         buildingTitle: () => LocalizedString;
         /** {missing} more encounters before telling what changes. */
@@ -2188,6 +2332,30 @@ export type TranslationFunctions = {
         unitSeconds: () => LocalizedString;
         /** dB */
         unitDecibels: () => LocalizedString;
+        /** A higher voice */
+        headlineMedianPitchUp: () => LocalizedString;
+        /** A lower voice */
+        headlineMedianPitchDown: () => LocalizedString;
+        /** More varied intonation */
+        headlinePitchVariabilityUp: () => LocalizedString;
+        /** Less varied intonation */
+        headlinePitchVariabilityDown: () => LocalizedString;
+        /** Faster speech */
+        headlineArticulationRateUp: () => LocalizedString;
+        /** Slower speech */
+        headlineArticulationRateDown: () => LocalizedString;
+        /** More long pauses */
+        headlineLongPausesUp: () => LocalizedString;
+        /** Fewer long pauses */
+        headlineLongPausesDown: () => LocalizedString;
+        /** A brighter voice */
+        headlineHighFrequencyEnergyRatioUp: () => LocalizedString;
+        /** A duller voice */
+        headlineHighFrequencyEnergyRatioDown: () => LocalizedString;
+        /** A steadier voice */
+        headlineVoicePeriodicityUp: () => LocalizedString;
+        /** A breathier voice */
+        headlineVoicePeriodicityDown: () => LocalizedString;
         /** Higher voice */
         titleMedianPitchUp: () => LocalizedString;
         /** Lower voice */

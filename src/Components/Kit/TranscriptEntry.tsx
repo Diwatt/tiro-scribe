@@ -18,7 +18,7 @@ interface Props {
 
 /**
  * Transcript entry, read like a document rather than a messenger: a header line (initial badge,
- * speaker, time) then the text underneath. The patient is aligned left, the therapist right.
+ * speaker, time) then the text underneath. Both speakers stay aligned left, as the layout draws them.
  */
 export function TranscriptEntry({
     speaker,
@@ -33,9 +33,9 @@ export function TranscriptEntry({
     const isTherapist = speaker === Speaker.Therapist;
 
     return (
-        <View style={[STYLES.entry, isTherapist ? STYLES.right : STYLES.left, isLastOfGroup && STYLES.groupEnd]}>
+        <View style={[STYLES.entry, STYLES.left, isLastOfGroup && STYLES.groupEnd]}>
             {isFirstOfGroup ? (
-                <View style={[STYLES.header, isTherapist && STYLES.therapistHeader]}>
+                <View style={STYLES.header}>
                     <Text style={[STYLES.badge, isTherapist ? STYLES.therapistBadge : STYLES.patientBadge]}>
                         {speakerLabel.charAt(0).toUpperCase()}
                     </Text>
@@ -44,7 +44,7 @@ export function TranscriptEntry({
                     {headerAccessory}
                 </View>
             ) : null}
-            <Text style={[STYLES.text, isTherapist && STYLES.therapistText]} accessibilityLabel={text}>
+            <Text style={STYLES.text} accessibilityLabel={text}>
                 {content ?? text}
             </Text>
         </View>
@@ -66,13 +66,10 @@ const STYLES = StyleSheet.create({
     groupEnd: { marginBottom: 18 },
     header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     left: { paddingRight: 32 },
-    right: { paddingLeft: 32 },
     speaker: { fontSize: 13, fontWeight: '700', color: PaperInk.TEXT },
     patientBadge: { backgroundColor: PaperInk.CHIP, color: PaperInk.INK },
     text: { fontSize: 16, lineHeight: 26, color: PaperInk.TEXT_READING, textAlign: 'left' },
     therapistBadge: { backgroundColor: PaperInk.YOU_SOFT, color: PaperInk.YOU_INK },
-    therapistHeader: { flexDirection: 'row-reverse' },
     therapistSpeaker: { color: PaperInk.YOU_INK },
-    therapistText: { textAlign: 'right' },
     time: { fontSize: 12, color: PaperInk.TEXT_SOFT, fontVariant: ['tabular-nums'] },
 });

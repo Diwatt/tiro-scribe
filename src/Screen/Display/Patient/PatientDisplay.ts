@@ -62,6 +62,13 @@ export class PatientDisplay {
         return this.translationFunctions().patientList.pseudonym({ number: rank });
     }
 
+    /** The sheet's voice-recognition line, singular for one encounter. */
+    public getRecognisedLabelOf(nbEncounters: number): string {
+        const patientSheet = this.translationFunctions().patientSheet;
+
+        return nbEncounters === 1 ? patientSheet.recognisedOne() : patientSheet.recognised({ count: nbEncounters });
+    }
+
     /** One earlier encounter of the sheet: date, duration and the transcript's opening words. */
     public getRowOf(encounter: Encounter, excerpt: string): EncounterRow {
         return new EncounterRow(

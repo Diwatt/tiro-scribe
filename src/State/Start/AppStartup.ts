@@ -10,6 +10,7 @@ import { Localization } from '@/Localization';
 import { BackgroundLeaseCoordinator, PipelineLifecycle } from '@/Pipeline';
 import { TherapistAccessStatus, TherapistRepository } from '@/Repository/TherapistRepository';
 import { DeviceCompatibilityVerifier } from '@/Security/DeviceCompatibilityVerifier';
+import { EncounterDocumentExporter } from '@/Service/EncounterDocumentExporter';
 import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
 import { OrphanVaultResetState } from './OrphanVaultResetState';
 import { VaultFileState, VaultLifecycle } from './VaultLifecycle';
@@ -53,6 +54,7 @@ export class AppStartup {
         private readonly pipelineStart: () => void,
         private readonly orphanVaultReset: OrphanVaultResetState,
         private readonly vaultLifecycle: VaultLifecycle,
+        private readonly documentExporter: EncounterDocumentExporter,
     ) {
         this.state = observable<StartupState>(initialState);
     }
@@ -79,6 +81,8 @@ export class AppStartup {
         files' classification decides between unlock, recovery and first-install
         creation. */
     public async start(): Promise<void> {
+        this.documentExporter.sweepCache();
+
         if (!this.deviceGate.isCompatible()) {
             this.state.set(StartupState.HardwareRejected);
             return;
@@ -240,5 +244,6 @@ Container.register(
             },
             Container.get(OrphanVaultResetState),
             Container.get(VaultLifecycle),
+            Container.get(EncounterDocumentExporter),
         ),
 );
