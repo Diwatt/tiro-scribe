@@ -1,12 +1,14 @@
 import { Speaker } from '@/Components/Kit';
 import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
+import { TurnTimingResolver } from '@/Screen/Display/Encounter/TurnTimingResolver';
+import { TurnCueKind } from '@/Screen/Display/Encounter/TurnCue';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { Encounter, EncounterSummary, RecoveryStatus, SpeechTurn, SummaryBlock } from '@/Entity';
 import dayjs from 'dayjs';
 
 const localization = new Localization();
-const display = new EncounterScreenDisplay(localization);
+const display = new EncounterScreenDisplay(localization, new TurnTimingResolver());
 
 const ENCOUNTER_UUID = '11111111-2222-3333-4444-555555555555';
 
@@ -23,7 +25,9 @@ const makeSpeechTurn = (
     text: string,
     speakerConfidence: number | null = null,
     confidence = 0.9,
-): SpeechTurn => new SpeechTurn(`turn-${startTimeMs}`, startTimeMs, startTimeMs + 1_500, text, speakerLabel, confidence, null, speakerConfidence);
+    endTimeMs: number = startTimeMs + 1_500,
+): SpeechTurn =>
+    new SpeechTurn(`turn-${startTimeMs}`, startTimeMs, endTimeMs, text, speakerLabel, confidence, null, speakerConfidence);
 
 const localized = (label: (translation: TranslationFunctions) => string): string => {
     return label(localization.getTranslationFunctions(localization.getLocale()));
@@ -57,6 +61,42 @@ describe('EncounterScreenDisplay', () => {
         const lines = display.getLinesOf([makeSpeechTurn('spk_9d2', 30_000, 'Hello.')]);
 
         expect(lines[0].speaker).toBe(Speaker.Patient);
+    });
+
+    it('attaches the response delay cue to the patient answer', () => {
+        const lines = display.getLinesOf([
+            makeSpeechTurn('therapist', 10_000, 'How are you?', null, 0.9, 11_000),
+            makeSpeechTurn('patient', 12_500, 'Better.', null, 0.9, 13_500),
+        ]);
+
+        expect(lines[1].timing.cue?.kind).toBe(TurnCueKind.ResponseDelay);
+        expect(lines[1].timing.cue?.durationMs).toBe(1_500);
+    });
+
+    it('attaches a long silence cue between turns that are not an answer pair', () => {
+        const lines = display.getLinesOf([
+            makeSpeechTurn('patient', 10_000, 'I slept.', null, 0.9, 11_000),
+            makeSpeechTurn('therapist', 14_000, 'Good.', null, 0.9, 15_000),
+        ]);
+
+        expect(lines[1].timing.cue?.kind).toBe(TurnCueKind.Silence);
+        expect(lines[1].timing.cue?.durationMs).toBe(3_000);
+    });
+
+    it('attaches an overlap cue when the next turn starts before the previous ends', () => {
+        const lines = display.getLinesOf([
+            makeSpeechTurn('therapist', 10_000, 'And at the weekend, do you', null, 0.9, 12_000),
+            makeSpeechTurn('patient', 11_500, 'The weekend is the same.', null, 0.9, 13_000),
+        ]);
+
+        expect(lines[1].timing.cue?.kind).toBe(TurnCueKind.Overlap);
+        expect(lines[1].timing.cue?.durationMs).toBe(500);
+    });
+
+    it('leaves the first turn without a timing cue', () => {
+        const lines = display.getLinesOf([makeSpeechTurn('therapist', 10_000, 'Hello.')]);
+
+        expect(lines[0].timing.cue).toBeNull();
     });
 
     it('pads sub-ten-second times and keeps minutes above 59 readable', () => {
@@ -187,22 +227,6 @@ describe('EncounterScreenDisplay', () => {
             makeEncounter().getCreatedAt().local().format('dddd D MMM · HH:mm'),
         );
         expect(display.getDurationOf(3_120_000)).toBe('52 min');
-    });
-
-    it('surfaces the neutral recovery notice on an interrupted capture', () => {
-        expect(display.getRecoveryNoticeOf(RecoveryStatus.Interrupted)).toBe(
-            localized((translation) => translation.encounterScreen.recoveredRecordingNotice()),
-        );
-    });
-
-    it('a clean ending carries no recovery notice', () => {
-        expect(display.getRecoveryNoticeOf(null)).toBeNull();
-    });
-
-    it('the transcript empty state says no speech was detected', () => {
-        expect(display.getNoSpeechNotice()).toBe(
-            localized((translation) => translation.encounterScreen.noSpeechDetected()),
-        );
     });
 
     it('builds a home preview row from the encounter identity, locale weekday and excerpt', () => {

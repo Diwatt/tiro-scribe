@@ -935,7 +935,7 @@ type RootTranslation = {
         summaryGenerate: string;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: RequiredParams<'count'>;
-        /** Timing cues: response delay, silences over 2 s, overlaps, and pace when it leaves the encounter range. */
+        /** Timing cues: response delay, silences over 2 s, overlaps. */
         timingNote: string;
         /** transcribed on device · audio destroyed */
         processedOnDevice: string;
@@ -2057,7 +2057,7 @@ export type TranslationFunctions = {
         summaryGenerate: () => LocalizedString;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: (arg: { count: unknown }) => LocalizedString;
-        /** Timing cues: response delay, silences over 2 s, overlaps, and pace when it leaves the encounter range. */
+        /** Timing cues: response delay, silences over 2 s, overlaps. */
         timingNote: () => LocalizedString;
         /** transcribed on device · audio destroyed */
         processedOnDevice: () => LocalizedString;
