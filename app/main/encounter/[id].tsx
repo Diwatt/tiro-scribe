@@ -7,16 +7,18 @@ import { useLocalSearchParams } from 'expo-router';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Text } from '@/Components/Kit';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
+import { useLocalization } from '@/Localization';
 import { EncounterProcessingStatusKind, type ProsodyMeasureKind } from '@/Pipeline';
 import { EncounterScreenDisplay, EncounterTab, VoiceReadingBuilder } from '@/Screen/Display';
 import { EncounterScreen } from '@/Screen/Encounter/Detail/EncounterScreen';
+import { LoadFailureScreen } from '@/Screen/LoadFailureScreen';
 import { EncounterScreenState } from '@/State/EncounterScreenState';
 import { PaperInk } from '@/theme/PaperInk';
 
 function EncounterRoute(): React.JSX.Element {
+    const { LL } = useLocalization();
     const { id } = useLocalSearchParams<{ id?: string }>();
     const state = Container.get(EncounterScreenState);
     const display = Container.get(EncounterScreenDisplay);
@@ -44,11 +46,15 @@ function EncounterRoute(): React.JSX.Element {
 
     if (snapshot.error != null) {
         return (
-            <View style={STYLES.centered}>
-                <Text style={STYLES.failure}>
-                    {snapshot.error}
-                </Text>
-            </View>
+            <LoadFailureScreen
+                message={LL.encounterScreen.loadFailed()}
+                onRetry={() => {
+                    if (id !== undefined) {
+                        void state.load(id);
+                    }
+                }}
+                onBack={() => Container.get(AppRouter).back()}
+            />
         );
     }
 
@@ -91,5 +97,4 @@ export default observer(EncounterRoute);
 
 const STYLES = StyleSheet.create({
     centered: { alignItems: 'center', backgroundColor: PaperInk.PAPER, flex: 1, justifyContent: 'center' },
-    failure: { color: PaperInk.DANGER_INK, fontSize: 13, marginHorizontal: 24, textAlign: 'center' },
 });
