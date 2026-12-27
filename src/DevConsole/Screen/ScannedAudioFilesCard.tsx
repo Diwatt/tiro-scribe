@@ -1,7 +1,7 @@
 import { FileAudio, Lock } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, GroupedList, IconTile, ListRow, PillButton, Text } from '@/Components/Kit';
+import { ButtonKind, GroupedList, IconTile, ListRow, PillButton, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';

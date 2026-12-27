@@ -1,18 +1,21 @@
 import { Lock } from 'lucide-react-native';
 import type React from 'react';
-import { LargeTitle, ScreenFrame, Tag } from '@/Components/Kit';
+import { LargeTitle, ScreenFrame, Tag } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterPreview } from '@/Screen/Display';
+import type { EncounterPreview } from '@/ViewData';
+import type { HomeSubjectPrompt } from '@/State/Home/Value/HomeSubjectPrompt';
 import { Tone } from '@/theme/Tone';
 import { QueuePanel } from '../Queue/QueuePanel';
 import { DownloadPanel } from './DownloadPanel';
 import { RecentEncounterPanel } from './RecentEncounterPanel';
 import { RecordHero } from './RecordHero';
 import { SetupPanel } from './SetupPanel';
+import { SubjectPromptPanel } from './SubjectPromptPanel';
 
 interface Props {
     dateLabel: string;
     recent: readonly EncounterPreview[];
+    subjectPrompt: HomeSubjectPrompt | null;
     runningPercent: number | null;
     runningTitle: string | null;
     runningDetail: string | null;
@@ -27,6 +30,7 @@ interface Props {
     onSetup: () => void;
     onOpenQueue: () => void;
     onOpenEncounter: (id: string) => void;
+    onOpenIdentify: (encounterId: string) => void;
     onOpenModels?: () => void;
     onSeeAllEncounters?: () => void;
 }
@@ -59,6 +63,9 @@ export function EncountersHomeScreen(props: Props): React.JSX.Element {
                 runningDetail={props.runningDetail}
                 onOpenQueue={props.onOpenQueue}
             />
+            {props.subjectPrompt === null ? null : (
+                <SubjectPromptPanel prompt={props.subjectPrompt} onIdentify={props.onOpenIdentify} />
+            )}
             <RecentEncounterPanel
                 recent={props.recent}
                 hasQueue={hasQueue}

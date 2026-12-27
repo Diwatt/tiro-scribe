@@ -1,7 +1,7 @@
 import { CircleAlert, Cpu, RefreshCw } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet } from 'react-native';
-import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components/Kit';
+import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';

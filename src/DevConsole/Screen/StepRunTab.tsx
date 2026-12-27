@@ -3,7 +3,7 @@ import { Check } from 'lucide-react-native';
 import type React from 'react';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, GroupedList, ListRow, Panel, PillButton, Text } from '@/Components/Kit';
+import { ButtonKind, GroupedList, ListRow, Panel, PillButton, Text } from '@/Components';
 import { Container } from '@/Core/Container';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';

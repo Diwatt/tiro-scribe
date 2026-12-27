@@ -1,9 +1,9 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { BarChart, LineChart, SectionLabel } from '@/Components/Kit';
+import { BarChart, LineChart, SectionLabel } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { ProsodyMeasureKind } from '@/Pipeline';
-import type { VoiceSessionCurves } from '@/Screen/Display';
+import type { VoiceSessionCurves } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceCurveCard } from './VoiceCurveCard';
 import { VoiceWording } from './VoiceWording';

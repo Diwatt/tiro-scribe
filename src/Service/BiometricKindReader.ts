@@ -1,7 +1,7 @@
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import { Container } from '@/Core/Container';
-import { BiometricKind } from '@/Screen/Display/Start/BiometricKind';
+import { BiometricKind } from '@/ViewData/Start/BiometricKind';
 
 /**
  * BiometricKindReader - which biometric family names the unlock button:

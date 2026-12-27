@@ -2,7 +2,7 @@ import { Check, Plug } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ButtonKind, PillButton, Text } from '@/Components/Kit';
+import { ButtonKind, PillButton, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';

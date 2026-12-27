@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
-import { Text } from '@/Components/Kit';
+import { Text } from '@/Components/Primitives';
 import { Chip, HelperText, TextInput, useTheme } from 'react-native-paper';
 import type { ExtendedTheme } from '../../theme/AppTheme';
 

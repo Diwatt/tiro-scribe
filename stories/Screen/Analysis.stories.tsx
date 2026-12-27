@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
-import { AnalysisStage, AnalysisStatus, AnalysisStatusKind, StageState } from '../../src/Screen/Display';
+import { AnalysisStage, AnalysisStatus, AnalysisStatusKind, StageState } from '../../src/ViewData';
 import { AnalysisScreen } from '../../src/Screen/Encounter/Detail/AnalysisScreen';
-import { EncounterAnalysisConfirmation } from '../../src/State/EncounterAnalysisConfirmation';
+import { EncounterAnalysisConfirmation } from '../../src/State/Encounter/Value/EncounterAnalysisConfirmation';
 
 const meta: Meta<typeof AnalysisScreen> = {
     title: 'Screen/Analysis',

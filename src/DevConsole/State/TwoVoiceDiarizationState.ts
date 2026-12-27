@@ -12,7 +12,7 @@ import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
 import { Biocode, SpeakerVector, SpeakerVectorExtractor } from '@/InferenceModel/SpeakerRecognition';
 import { DiarizationCalibration } from '@/Pipeline/Diarize/Value/DiarizationCalibration';
 import { EncounterRepository } from '@/Repository';
-import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
+import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
 import { EncounterRecorder, TherapistVoiceReferenceLoader } from '@/Service';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';

@@ -1,9 +1,9 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { NavigationBar, Panel, ScreenFrame, SectionLabel, Text } from '@/Components/Kit';
+import { NavigationBar, Panel, ScreenFrame, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
-import type { VoiceHistoryView } from '@/Screen/Display';
+import type { VoiceHistoryView } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 import { VoiceHistoryMeasureCard } from './VoiceHistoryMeasureCard';

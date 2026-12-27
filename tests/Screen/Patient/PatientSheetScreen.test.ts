@@ -1,5 +1,5 @@
 import { Localization } from '@/Localization';
-import { EncounterRow } from '@/Screen/Display';
+import { EncounterRow } from '@/ViewData';
 import { PatientSheetScreen } from '@/Screen/Patient/PatientSheetScreen';
 
 const LL = new Localization().getLL();
@@ -39,9 +39,11 @@ const renderSheet = (options: {
     previous?: readonly EncounterRow[];
     lastSummary?: string;
     onOpenVoiceHistory?: () => void;
+    onName?: () => void;
 } = {}) =>
     PatientSheetScreen({
         name: 'Subject Lotus',
+        patientKey: 'patient-lotus',
         recognisedLabel: 'Recognised by voice · 1 encounter',
         facts: [],
         lastAgo: 'Yesterday',
@@ -50,6 +52,7 @@ const renderSheet = (options: {
         previous: options.previous ?? [],
         onBack: jest.fn(),
         onOpenVoiceHistory: options.onOpenVoiceHistory,
+        onName: options.onName,
     });
 
 describe('PatientSheetScreen', () => {
@@ -91,5 +94,19 @@ describe('PatientSheetScreen', () => {
         const element = renderSheet();
 
         expect(collectText(element)).not.toContain(LL.voiceHistory.open());
+    });
+
+    it('offers the name-subject row when the callback is bound', () => {
+        const element = renderSheet({ onName: jest.fn() });
+        const texts = collectText(element);
+
+        expect(texts).toContain(LL.patientSheet.nameSubject());
+        expect(texts).toContain(LL.patientSheet.nameSubjectHint());
+    });
+
+    it('hides the name-subject row without the callback', () => {
+        const element = renderSheet();
+
+        expect(collectText(element)).not.toContain(LL.patientSheet.nameSubject());
     });
 });

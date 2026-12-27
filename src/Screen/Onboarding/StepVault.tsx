@@ -5,7 +5,7 @@ import { useCallback, useMemo } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { LanguageOption, PracticeLanguage } from '@/Screen/Display';
+import { LanguageOption, PracticeLanguage } from '@/ViewData';
 import { VaultStepScreen } from '@/Screen/Start/VaultStepScreen';
 import type { OnboardingFormInput } from '@/State/Onboarding';
 import { OnboardingState } from '@/State/Onboarding/OnboardingState';

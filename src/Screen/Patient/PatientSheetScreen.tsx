@@ -14,9 +14,9 @@ import {
     ScreenFrame,
     SectionLabel,
     Text,
-} from '@/Components/Kit';
+} from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterRow } from '@/Screen/Display';
+import type { EncounterRow } from '@/ViewData';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { SubjectColor } from '@/theme/SubjectColor';
@@ -24,6 +24,7 @@ import { TypeScale } from '@/theme/TypeScale';
 
 interface Props {
     name: string;
+    patientKey: string;
     recognisedLabel: string;
     facts: readonly Fact[];
     lastAgo: string;
@@ -36,6 +37,7 @@ interface Props {
     onOpenLast?: () => void;
     onOpenEncounter?: (id: string) => void;
     onOpenVoiceHistory?: () => void;
+    onName?: () => void;
 }
 
 /** Patient sheet: metadata, the last encounter put forward (summary, note), then earlier encounters. */
@@ -54,7 +56,7 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                 }
             />
             <View style={STYLES.identity}>
-                <Text style={[STYLES.avatar, SubjectColor.of(props.name).getAvatarStyle()]}>
+                <Text style={[STYLES.avatar, SubjectColor.of(props.patientKey).getAvatarStyle()]}>
                     {props.name.trim().split(' ').pop()?.charAt(0)}
                 </Text>
                 <View style={STYLES.flex}>
@@ -65,19 +67,34 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                 </View>
             </View>
             <FactGrid facts={props.facts} />
-            {props.onOpenVoiceHistory === undefined ? null : (
+            {props.onOpenVoiceHistory === undefined && props.onName === undefined ? null : (
                 <GroupedList>
-                    <Pressable
-                        onPress={props.onOpenVoiceHistory}
-                        accessibilityRole="button"
-                        style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
-                    >
-                        <View style={STYLES.rowTexts}>
-                            <Text style={STYLES.voiceTitle}>{LL.voiceHistory.open()}</Text>
-                            <Text style={STYLES.rowMuted}>{LL.voiceHistory.openHint()}</Text>
-                        </View>
-                        <ChevronRight size={18} color={PaperInk.CHEVRON} strokeWidth={2.4} />
-                    </Pressable>
+                    {props.onName === undefined ? null : (
+                        <Pressable
+                            onPress={props.onName}
+                            accessibilityRole="button"
+                            style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
+                        >
+                            <View style={STYLES.rowTexts}>
+                                <Text style={STYLES.voiceTitle}>{LL.patientSheet.nameSubject()}</Text>
+                                <Text style={STYLES.rowMuted}>{LL.patientSheet.nameSubjectHint()}</Text>
+                            </View>
+                            <ChevronRight size={18} color={PaperInk.CHEVRON} strokeWidth={2.4} />
+                        </Pressable>
+                    )}
+                    {props.onOpenVoiceHistory === undefined ? null : (
+                        <Pressable
+                            onPress={props.onOpenVoiceHistory}
+                            accessibilityRole="button"
+                            style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
+                        >
+                            <View style={STYLES.rowTexts}>
+                                <Text style={STYLES.voiceTitle}>{LL.voiceHistory.open()}</Text>
+                                <Text style={STYLES.rowMuted}>{LL.voiceHistory.openHint()}</Text>
+                            </View>
+                            <ChevronRight size={18} color={PaperInk.CHEVRON} strokeWidth={2.4} />
+                        </Pressable>
+                    )}
                 </GroupedList>
             )}
             <Panel isTonal style={STYLES.last}>

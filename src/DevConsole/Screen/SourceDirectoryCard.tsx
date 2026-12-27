@@ -1,7 +1,7 @@
 import { FolderOpen, RefreshCw } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, Panel, PillButton, RoundIconButton, Text } from '@/Components/Kit';
+import { ButtonKind, Panel, PillButton, RoundIconButton, Text } from '@/Components';
 import { Metric } from '@/theme/Metric';
 import { TypeScale } from '@/theme/TypeScale';
 import { DevConsoleField } from './DevConsoleField';

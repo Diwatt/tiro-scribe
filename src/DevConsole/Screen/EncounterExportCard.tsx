@@ -1,7 +1,7 @@
 import { observer } from '@legendapp/state/react';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, PillButton, Text } from '@/Components/Kit';
+import { ButtonKind, PillButton, Text } from '@/Components';
 import { Container } from '@/Core/Container';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';

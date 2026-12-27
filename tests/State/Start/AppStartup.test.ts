@@ -4,7 +4,7 @@ import { Container } from '@/Core/Container';
 import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
 import { Localization } from '@/Localization';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
-import { GlobalActivityStatus, ActivityStatus } from '@/State/GlobalActivityStatus';
+import { GlobalActivityStatus, ActivityStatus } from '@/State/Activity/GlobalActivityStatus';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { DeviceCompatibilityVerifier } from '@/Security/DeviceCompatibilityVerifier';

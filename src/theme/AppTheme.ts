@@ -12,7 +12,7 @@ import type { MD3Theme } from 'react-native-paper';
 import { MD3DarkTheme, MD3LightTheme } from 'react-native-paper';
 import type { StatusColors } from '@/Components/Status/Status';
 import { StatusState } from '@/Components/Status/StatusTypes';
-import { ActivityStatus } from '@/State/GlobalActivityStatus';
+import { ActivityStatus } from '@/State/Activity/GlobalActivityStatus';
 import { PaperInk } from '@/theme/PaperInk';
 import { SemanticStatusColors } from '@/theme/SemanticStatusColors';
 import { Typeface } from '@/theme/Typeface';

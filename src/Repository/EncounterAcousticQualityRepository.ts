@@ -48,7 +48,7 @@ export class EncounterAcousticQualityRepository extends AbstractRepository<Encou
 
             return existing;
         });
-        this.forgetCachedIdentity(saved);
+        await this.getEntityManager().refresh(saved);
     }
 }
 

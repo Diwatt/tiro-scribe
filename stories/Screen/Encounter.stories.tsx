@@ -15,7 +15,7 @@ import {
     QueueStatus,
     QueueStatusKind,
     type VoiceReading,
-} from '../../src/Screen/Display';
+} from '../../src/ViewData';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
 const meta: Meta<typeof EncountersHomeScreen> = {
@@ -30,6 +30,8 @@ export const Home: Story = {
     render: () => (
         <EncountersHomeScreen
             dateLabel="Thursday 5 November"
+            subjectPrompt={null}
+            onOpenIdentify={() => undefined}
             recent={StoryFixture.RECENT}
             runningPercent={38}
             runningTitle="Running · 38%"
@@ -53,6 +55,8 @@ export const HomeEmpty: Story = {
     render: () => (
         <EncountersHomeScreen
             dateLabel="Thursday 5 November"
+            subjectPrompt={null}
+            onOpenIdentify={() => undefined}
             recent={[]}
             runningPercent={null}
             runningTitle={null}
@@ -76,6 +80,8 @@ export const HomeFirstRun: Story = {
     render: () => (
         <EncountersHomeScreen
             dateLabel="Thursday 5 November"
+            subjectPrompt={null}
+            onOpenIdentify={() => undefined}
             recent={[]}
             runningPercent={null}
             runningTitle={null}
@@ -125,6 +131,7 @@ function ScreenStory({ initialTab, voice, summary = null, initialVoiceKind = nul
     return (
         <EncounterScreen
             patientName={EncounterSample.PATIENT_NAME}
+            patientKey="patient-demo"
             title={EncounterSample.TITLE}
             duration={`${EncounterSample.DURATION_MINUTES} min`}
             rank={null}

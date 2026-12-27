@@ -7,7 +7,7 @@ import type { Therapist } from '@/Entity';
 import { Localization } from '@/Localization';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
 import { BiometricKeyVault, DatabaseKeyCipher, type DatabaseKeyfileContent, DatabaseKeyfileStore, RecoveryKitExporter } from '@/Security';
-import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
+import { ActivityStatus, GlobalActivityStatus } from '@/State/Activity/GlobalActivityStatus';
 import { AppStartup } from '@/State/Start/AppStartup';
 import { AbstractState } from './AbstractState';
 import type { PendingPasswordProvider, PendingTherapistProvider } from './OnboardingStep';

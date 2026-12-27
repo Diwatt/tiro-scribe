@@ -42,12 +42,12 @@ import { setTelemetryEnabled } from 'react-native-executorch';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppErrorBoundary } from '@/Components/AppErrorBoundary';
-import { AppToast } from '@/Components/AppToast';
-import ObservedGlobalActivityBar from '@/Components/GlobalActivityBar';
+import { AppErrorBoundary } from '@/Components/Feedback/AppErrorBoundary';
+import { AppToast } from '@/Components/Feedback/AppToast';
+import { ObservedGlobalActivityBar } from '@/Components/Feedback/GlobalActivityBar';
 import { initAppLocale } from '@/Localization';
 import { APP_THEME } from '@/theme/AppTheme';
-import DevToolsLoader from './dev-overlay';
+import DevToolsLoader from './(dev)/dev-overlay';
 
 const queryClient = new QueryClient();
 const APP_FONTS = {

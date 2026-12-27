@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { GroupedList, LargeTitle, ListRow, NavigationBar, ScreenFrame, SectionLabel, Text } from '@/Components/Kit';
+import { GroupedList, LargeTitle, ListRow, NavigationBar, ScreenFrame, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';

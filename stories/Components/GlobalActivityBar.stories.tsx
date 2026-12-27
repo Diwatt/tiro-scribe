@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Button } from 'react-native-paper';
-import { GlobalActivityBar } from '../../src/Components/GlobalActivityBar';
-import { ActivityStatus } from '../../src/State/GlobalActivityStatus';
+import { GlobalActivityBar } from '../../src/Components/Feedback/GlobalActivityBar';
+import { ActivityStatus } from '../../src/State/Activity/GlobalActivityStatus';
 
 const meta: Meta<typeof GlobalActivityBar> = {
     title: 'Components/GlobalActivityBar',

@@ -2,7 +2,7 @@ import { ChevronLeft } from 'lucide-react-native';
 import type React from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { RoundIconButton, ScreenFrame, StepProgress, Text } from '@/Components/Kit';
+import { RoundIconButton, ScreenFrame, StepProgress, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { TypeScale } from '@/theme/TypeScale';
 

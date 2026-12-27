@@ -196,7 +196,7 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 | Folder | Purpose |
 |--------|---------|
 | **Api/** | Backend API client, HTTP transport, model resolution, generated types. Import from `@/Api` |
-| **Components/** | Shared UI components (dumb, presentational) |
+| **Components/** | Shared UI components (dumb, presentational), grouped by role: `Brand/`, `Primitives/`, `Controls/`, `Layout/`, `DataDisplay/`, `Feedback/`, `Form/`, `Status/`, `Patient/`. Import from `@/Components` |
 | **Context/** | React context providers |
 | **Database/** | Persistence bootstrap: MikroORM singleton, Dayjs mapping |
 | **Entity/** | Domain entities (pure data + getters/setters; no I/O) |
@@ -206,6 +206,7 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 | **Security/** | Crypto, secure storage, vault, recovery kit, hardware gate |
 | **Service/** | Capabilities (auth, biocode, voice calibration, etc.). No `*Service` suffix |
 | **State/** | ViewModels / observable state |
+| **ViewData/** | Screen view data (formatters, labels, dataclasses derived from entities and locale; no React). Import from `@/ViewData` |
 | **Screen/** | Screen components (one per route; dumb, render state + bind events) |
 | **theme/** | Colors, semantic status |
 
@@ -213,7 +214,7 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 - Dependency direction: `Screen → State → Service → Entity → Exception`
 - Never import from a file directly if a domain barrel exists (`@/Service`, `@/Entity`, etc.)
 - **Exception `Entity/` / `Repository/` → `InferenceModel/`:** import the class's sub-path (`@/InferenceModel/SpeakerRecognition/SpeakerModelContract`), never the barrel — the barrel pulls `VoiceCalibrator` → `Service` and the cycle leaves entity classes `undefined` at `MikroORM.init`.
-- **Service barrel → Display/Components forbidden:** never re-export from `src/Service/index.ts` a class that imports `@/Screen/Display` or `@/Components` — `Pipeline` imports `@/Service`, so the cycle `Pipeline → Service → Display → Kit → Pipeline` leaves shared enums (`ProsodyMeasureKind`) `undefined`. Import that class by its sub-path.
+- **Service barrel → ViewData/Components forbidden:** never re-export from `src/Service/index.ts` a class that imports `@/ViewData` or `@/Components` — `Pipeline` imports `@/Service`, so the cycle `Pipeline → Service → ViewData → Kit → Pipeline` leaves shared enums (`ProsodyMeasureKind`) `undefined`. Import that class by its sub-path.
 - **Generated code under `src/Api/generated/` is exempt.** All wrapper/application code must comply.
 
 ### Rôles et noms (toute arborescence de domaine)

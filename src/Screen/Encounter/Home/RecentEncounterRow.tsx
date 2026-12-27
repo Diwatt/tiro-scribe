@@ -1,8 +1,8 @@
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/Components/Kit';
+import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterPreview } from '@/Screen/Display';
+import type { EncounterPreview } from '@/ViewData';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { SubjectColor } from '@/theme/SubjectColor';
@@ -15,7 +15,7 @@ interface Props {
 /** One recent encounter: subject avatar and name in the subject's color, date, excerpt, out-of-habit badge. */
 export function RecentEncounterRow({ encounter, onPress }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const subjectColor = SubjectColor.of(encounter.patientName);
+    const subjectColor = SubjectColor.of(encounter.patientKey !== '' ? encounter.patientKey : encounter.patientName);
 
     return (
         <Pressable

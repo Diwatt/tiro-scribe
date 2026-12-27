@@ -11,7 +11,7 @@ import {
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '../../src/Pipeline';
-import { VoiceHistoryDisplay } from '../../src/Screen/Display/Voice/VoiceHistoryDisplay';
+import { VoiceHistoryDisplay } from '../../src/ViewData/Voice/VoiceHistoryDisplay';
 import { LoadFailureScreen } from '../../src/Screen/LoadFailureScreen';
 import { VoiceHistoryScreen } from '../../src/Screen/Voice/VoiceHistoryScreen';
 

@@ -1,7 +1,7 @@
 import { CircleAlert, Play } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, Notice, Panel, PillButton, SectionLabel, SwitchRow, Text } from '@/Components/Kit';
+import { ButtonKind, Notice, Panel, PillButton, SectionLabel, SwitchRow, Text } from '@/Components';
 import { Metric } from '@/theme/Metric';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';

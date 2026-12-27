@@ -8,7 +8,7 @@ import type { Encounter, EncounterSummary, Transcription } from '@/Entity';
 import { SharingUnavailableException } from '@/Exception';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { EncounterScreenDisplay } from '@/Screen/Display';
+import { EncounterScreenDisplay } from '@/ViewData';
 import { EncounterDocumentSection } from './Value/EncounterDocumentSection';
 import { EncounterExportFormat, type EncounterExportOptions } from './Value/EncounterExportOptions';
 

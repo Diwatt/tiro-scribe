@@ -4,6 +4,7 @@ import type { Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
+import { InvalidMemorableLabelException } from '@/Exception/InvalidMemorableLabelException';
 import { VectorMath } from '@/Math';
 import { PatientRepository } from '@/Repository/PatientRepository';
 
@@ -12,7 +13,8 @@ dayjs.extend(utc);
 /**
  * Patient entity: one row per patient (client), shared across sessions - the multi-session identity
  * is the biocode. Encounters point at their patient (Encounter.patientId); a patient never points
- * at one encounter. No names stored. Therapist is on Encounter.therapistId, not in this table.
+ * at one encounter. No real names stored: an optional memorable label names the subject in the UI.
+ * Therapist is on Encounter.therapistId, not in this table.
  */
 const PatientSchema = defineEntity({
     name: 'Patient',
@@ -31,15 +33,23 @@ const PatientSchema = defineEntity({
         displayRank: p.integer().default(0),
         /** A provisional patient waits for the user confirmation of its first voice; legacy rows are confirmed. */
         isConfirmed: p.boolean().default(true),
+        /** Optional symbolic name chosen by the therapist, never an identity; null keeps the numbered pseudonym.
+         * Nullable column added by the additive schema sync: legacy rows read null. */
+        memorableLabel: p.string().length(60).strictNullable(),
         /** Server-assigned patient UUID after recognition; null until then. */
         serverPatientUuid: p.string().length(36).nullable(),
         /** UTC, stored as ISO string. */
-        updatedAt: p.type(DayjsType).onCreate(() => dayjs.utc()),
+        updatedAt: p
+            .type(DayjsType)
+            .onCreate(() => dayjs.utc())
+            .onUpdate(() => dayjs.utc()),
         uuid: p.uuid().length(36).primary().onCreate(() => uuidv4()),
     },
 });
 
 export class Patient extends PatientSchema.class {
+    public static readonly MEMORABLE_LABEL_MAX_LENGTH = 60;
+
     public constructor(data: Partial<Patient> = {}) {
         super();
         this.uuid = data.uuid ?? uuidv4();
@@ -49,6 +59,7 @@ export class Patient extends PatientSchema.class {
         this.createdAt = data.createdAt ?? dayjs.utc();
         this.displayRank = data.displayRank ?? 0;
         this.isConfirmed = data.isConfirmed ?? true;
+        this.memorableLabel = data.memorableLabel ?? null;
         this.serverPatientUuid = data.serverPatientUuid ?? null;
         this.updatedAt = data.updatedAt ?? dayjs.utc();
     }
@@ -76,6 +87,10 @@ export class Patient extends PatientSchema.class {
     // ast-grep-ignore: boolean-method-prefix — MikroORM persists the isConfirmed column; the getter cannot share its name
     public getIsConfirmed(): boolean {
         return this.isConfirmed;
+    }
+
+    public getMemorableLabel(): string | null {
+        return this.memorableLabel;
     }
 
     public getServerPatientUuid(): string | null {
@@ -134,6 +149,15 @@ export class Patient extends PatientSchema.class {
 
     public setIsConfirmed(value: boolean): void {
         this.isConfirmed = value;
+    }
+
+    /** Stores the trimmed symbolic label; a blank value clears it. Never touches displayRank. */
+    public setMemorableLabel(value: string | null): void {
+        const trimmed = (value ?? '').trim();
+        if (trimmed.length > Patient.MEMORABLE_LABEL_MAX_LENGTH) {
+            throw new InvalidMemorableLabelException(trimmed, Patient.MEMORABLE_LABEL_MAX_LENGTH);
+        }
+        this.memorableLabel = trimmed === '' ? null : trimmed;
     }
 
     public setServerPatientUuid(value: string | null): void {

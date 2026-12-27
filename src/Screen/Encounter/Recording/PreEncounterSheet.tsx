@@ -13,9 +13,9 @@ import {
     Tag,
     TagSize,
     Text,
-} from '@/Components/Kit';
+} from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { PatientSummary } from '@/Screen/Display';
+import type { PatientSummary } from '@/ViewData';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { SubjectColor } from '@/theme/SubjectColor';
@@ -113,7 +113,7 @@ export function PreEncounterSheet(props: Props): React.JSX.Element {
                                 <View style={STYLES.recap}>
                                     <View style={STYLES.patientRow}>
                                         <Text
-                                            style={[STYLES.avatar, SubjectColor.of(props.patient.name).getAvatarStyle()]}
+                                            style={[STYLES.avatar, SubjectColor.of(props.patient.id).getAvatarStyle()]}
                                         >
                                             {props.patient.getInitial()}
                                         </Text>

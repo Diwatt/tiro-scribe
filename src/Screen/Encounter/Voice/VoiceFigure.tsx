@@ -1,8 +1,8 @@
 import type React from 'react';
 import { StyleSheet } from 'react-native';
-import { Text } from '@/Components/Kit';
+import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { VoiceChange } from '@/Screen/Display';
+import type { VoiceChange } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 import { Typeface } from '@/theme/Typeface';
 import { VoiceWording } from './VoiceWording';

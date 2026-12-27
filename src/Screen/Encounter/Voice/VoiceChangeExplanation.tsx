@@ -1,9 +1,9 @@
 import { ChevronLeft } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Panel, RecentStrip, Text } from '@/Components/Kit';
+import { Panel, RecentStrip, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { ComparedVoiceReading, VoiceChange, VoiceHistoryMeasureDisplay } from '@/Screen/Display';
+import type { ComparedVoiceReading, VoiceChange, VoiceHistoryMeasureDisplay } from '@/ViewData';
 import { VoiceHistoryChart } from '@/Screen/Voice/VoiceHistoryChart';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceFigure } from './VoiceFigure';
