@@ -1,4 +1,5 @@
 import { Container } from '@/Core/Container';
+import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import type { StorageFootprint } from '@/Service/StorageFootprint';
@@ -16,6 +17,7 @@ export class SettingsDisplay {
     public static readonly BYTES_PER_MEGABYTE = 1_000_000;
     public static readonly MAX_INITIALS = 2;
     public static readonly MEGABYTES_PER_GIGABYTE = 1_000;
+    public static readonly PERCENT_MAX = 100;
     public static readonly PROFILE_DETAIL_SEPARATOR = ' · ';
 
     public constructor(private readonly localization: Localization) {}
@@ -36,6 +38,24 @@ export class SettingsDisplay {
         }
 
         return this.translationFunctions().languageName[languageTag]();
+    }
+
+    /** The selected transcription timing as the settings row displays it. */
+    public getProcessingLabelOf(timing: TranscriptionTiming): string {
+        const processingPage = this.translationFunctions().processingPage;
+        switch (timing) {
+            case TranscriptionTiming.Charging:
+                return processingPage.charging();
+            case TranscriptionTiming.ChargingAtNight:
+                return processingPage.night();
+            case TranscriptionTiming.AsSoonAsPossible:
+                return processingPage.asap();
+        }
+    }
+
+    /** The 0-1 ratio the progress bar expects from a 0-100 percentage. */
+    public getProgressRatioOf(percent: number): number {
+        return percent / SettingsDisplay.PERCENT_MAX;
     }
 
     public getProfileDetailOf(email: string, languageTag: string): string {

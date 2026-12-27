@@ -4,13 +4,14 @@ import { Encounter } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
+import { TurnTimingResolver } from '@/Screen/Display/Encounter/TurnTimingResolver';
 import { PatientDisplay } from '@/Screen/Display/Patient/PatientDisplay';
 import { PatientStatus } from '@/Screen/Display/Patient/PatientStatus';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
-const encounterScreenDisplay = new EncounterScreenDisplay(localization);
+const encounterScreenDisplay = new EncounterScreenDisplay(localization, new TurnTimingResolver());
 const display = new PatientDisplay(localization, encounterScreenDisplay);
 
 const localized = (label: (translation: TranslationFunctions) => string): string => {

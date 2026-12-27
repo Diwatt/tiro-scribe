@@ -1,0 +1,102 @@
+jest.mock('@/Core/Container', () => ({
+    Container: {
+        register: jest.fn(),
+        get: jest.fn(() => undefined),
+    },
+}));
+
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import { Encounter, Patient, SpeechTurn, Transcription } from '@/Entity';
+import { Localization } from '@/Localization';
+import type { EncounterRepository, PatientRepository } from '@/Repository';
+import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
+import { TurnTimingResolver } from '@/Screen/Display/Encounter/TurnTimingResolver';
+import { EncounterPreviewLoader } from '@/State/EncounterPreviewLoader';
+
+dayjs.extend(utc);
+
+const localization = new Localization();
+const display = new EncounterScreenDisplay(localization, new TurnTimingResolver());
+
+const PATIENT_OLD = new Patient({ uuid: 'patient-old', createdAt: dayjs.utc('2026-01-01T10:00:00Z') });
+const PATIENT_NEW = new Patient({ uuid: 'patient-new', createdAt: dayjs.utc('2026-02-01T10:00:00Z') });
+
+const ENCOUNTER_ASSIGNED = new Encounter({
+    uuid: 'enc-assigned',
+    patientId: 'patient-new',
+    createdAt: dayjs.utc('2026-03-02T10:00:00Z'),
+});
+const ENCOUNTER_WITHOUT_PATIENT = new Encounter({
+    uuid: 'enc-none',
+    createdAt: dayjs.utc('2026-03-01T10:00:00Z'),
+});
+const ENCOUNTER_UNKNOWN_PATIENT = new Encounter({
+    uuid: 'enc-unknown',
+    patientId: 'patient-missing',
+    createdAt: dayjs.utc('2026-02-15T10:00:00Z'),
+});
+
+const TRANSCRIPTION = new Transcription({
+    encounterId: 'enc-assigned',
+    speechTurns: [new SpeechTurn('turn-0', 0, 1_200, 'Opening words.', 'patient', 0.9)],
+});
+
+const makeLoader = (
+    encounters: Encounter[] = [ENCOUNTER_ASSIGNED, ENCOUNTER_WITHOUT_PATIENT, ENCOUNTER_UNKNOWN_PATIENT],
+) => {
+    const findRecent = jest.fn().mockResolvedValue(encounters);
+    const findAllNewestFirst = jest.fn().mockResolvedValue(encounters);
+    const findTranscription = jest.fn(async (encounter: Encounter) =>
+        encounter.getUuid() === 'enc-assigned' ? TRANSCRIPTION : null,
+    );
+    const loader = new EncounterPreviewLoader(
+        { findRecent, findAllNewestFirst, findTranscription } as unknown as EncounterRepository,
+        { findAllInCreationOrder: jest.fn().mockResolvedValue([PATIENT_OLD, PATIENT_NEW]) } as unknown as PatientRepository,
+        display,
+    );
+
+    return { loader, findRecent, findAllNewestFirst };
+};
+
+describe('EncounterPreviewLoader.loadRecent', () => {
+    it('asks for the requested limit and names each subject by its creation rank', async () => {
+        const { loader, findRecent } = makeLoader();
+
+        const previews = await loader.loadRecent(5);
+
+        expect(findRecent).toHaveBeenCalledWith(5);
+        expect(previews.map((preview) => preview.id)).toEqual(['enc-assigned', 'enc-none', 'enc-unknown']);
+        expect(previews[0].patientName).toBe(display.getPatientName(2));
+        expect(previews[0].excerpt).toBe('Opening words.');
+    });
+
+    it('keeps the generic subject label when no patient is attached', async () => {
+        const { loader } = makeLoader();
+
+        const previews = await loader.loadRecent(5);
+
+        expect(previews[1].patientName).toBe(display.getPatientName(null));
+        expect(previews[1].excerpt).toBe('');
+    });
+
+    it('keeps the generic subject label when the attached patient is unknown', async () => {
+        const { loader } = makeLoader();
+
+        const previews = await loader.loadRecent(5);
+
+        expect(previews[2].patientName).toBe(display.getPatientName(null));
+    });
+});
+
+describe('EncounterPreviewLoader.loadAll', () => {
+    it('reads every encounter without a limit', async () => {
+        const { loader, findAllNewestFirst, findRecent } = makeLoader();
+
+        const previews = await loader.loadAll();
+
+        expect(findAllNewestFirst).toHaveBeenCalled();
+        expect(findRecent).not.toHaveBeenCalled();
+        expect(previews).toHaveLength(3);
+    });
+});

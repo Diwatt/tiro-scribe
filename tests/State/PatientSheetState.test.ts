@@ -13,13 +13,14 @@ import { Localization } from '@/Localization';
 import type { Clock } from '@/Pipeline';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
 import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
+import { TurnTimingResolver } from '@/Screen/Display/Encounter/TurnTimingResolver';
 import { PatientDisplay } from '@/Screen/Display/Patient/PatientDisplay';
 import { PatientSheetState } from '@/State/PatientSheetState';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
-const display = new PatientDisplay(localization, new EncounterScreenDisplay(localization));
+const display = new PatientDisplay(localization, new EncounterScreenDisplay(localization, new TurnTimingResolver()));
 const NOW_MS = dayjs.utc('2026-03-04T10:00:00Z').valueOf();
 
 const makeLogger = (): AppLogger =>
