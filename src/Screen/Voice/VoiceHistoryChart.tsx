@@ -1,0 +1,69 @@
+import type React from 'react';
+import { useState } from 'react';
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import Svg, { Line, Rect } from 'react-native-svg';
+import type { VoiceHistoryMeasureDisplay, VoiceHistoryPointDisplay } from '@/Screen/Display';
+import { PaperInk } from '@/theme/PaperInk';
+import { VoiceHistoryChartGeometry } from './VoiceHistoryChartGeometry';
+import { VoiceHistoryDot } from './VoiceHistoryDot';
+
+interface Props {
+    measure: VoiceHistoryMeasureDisplay;
+    label: string;
+    height?: number;
+}
+
+/** One measure over the patient's encounters: a habit band, one dot per
+ * encounter (ochre out of habit, dashed when set aside) and a ring on the
+ * current encounter. Fills the available width. */
+export function VoiceHistoryChart({ measure, label, height = 150 }: Props): React.JSX.Element {
+    const [width, setWidth] = useState(0);
+    const geometry = VoiceHistoryChartGeometry.of(measure);
+
+    return (
+        <View
+            style={[STYLES.frame, { height }]}
+            onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
+            accessible
+            accessibilityLabel={label}
+        >
+            {width > 0 ? (
+                <Svg width={width} height={height}>
+                    {measure.habitLow !== null && measure.habitHigh !== null ? (
+                        <Rect
+                            x={0}
+                            y={geometry.getYOf(measure.habitHigh, height)}
+                            width={width}
+                            height={Math.max(
+                                2,
+                                geometry.getYOf(measure.habitLow, height) -
+                                    geometry.getYOf(measure.habitHigh, height),
+                            )}
+                            fill={PaperInk.ACCENT_SOFT}
+                        />
+                    ) : null}
+                    <Line
+                        x1={VoiceHistoryChartGeometry.PADDING}
+                        y1={geometry.getYOf(geometry.axisValue, height)}
+                        x2={width - VoiceHistoryChartGeometry.PADDING}
+                        y2={geometry.getYOf(geometry.axisValue, height)}
+                        stroke={PaperInk.LINE}
+                        strokeWidth={1}
+                    />
+                    {measure.points.map((point: VoiceHistoryPointDisplay, index: number) => (
+                        <VoiceHistoryDot
+                            key={point.encounterId}
+                            point={point}
+                            centerX={geometry.getXOf(index, measure.points.length, width)}
+                            centerY={geometry.getYOf(point.value ?? geometry.axisValue, height)}
+                        />
+                    ))}
+                </Svg>
+            ) : null}
+        </View>
+    );
+}
+
+const STYLES = StyleSheet.create({
+    frame: { width: '100%' },
+});

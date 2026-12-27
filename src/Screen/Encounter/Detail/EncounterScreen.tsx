@@ -5,10 +5,11 @@ import { NavigationBar, RoundIconButton, ScreenFrame, SegmentedControl, Tag, Tex
 import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
 import {
-    EncounterTab,
     type EncounterSummaryDisplay,
+    EncounterTab,
     type SpeakerTalkTimeline,
     type TranscriptLine,
+    type VoiceHistoryView,
     type VoiceReading,
     VoiceReadingVerdict,
 } from '@/Screen/Display';
@@ -30,9 +31,11 @@ interface Props {
     timeline: SpeakerTalkTimeline;
     timingNote: string | null;
     voice: VoiceReading;
+    voiceHistory?: VoiceHistoryView | null;
     selectedVoiceKind?: ProsodyMeasureKind | null;
     onSelectVoiceChange?: (kind: ProsodyMeasureKind) => void;
     onCloseVoiceChange?: () => void;
+    onOpenVoiceHistory?: () => void;
     summary: EncounterSummaryDisplay | null;
     recoveryNotice?: string | null;
     onGenerateSummary?: () => void;
@@ -67,7 +70,9 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                         <Text style={[STYLES.subjectAvatar, { backgroundColor: subjectColor.foreground }]}>
                             {subjectInitial}
                         </Text>
-                        <Text style={[STYLES.subjectName, { color: subjectColor.foreground }]}>{props.patientName}</Text>
+                        <Text style={[STYLES.subjectName, { color: subjectColor.foreground }]}>
+                            {props.patientName}
+                        </Text>
                     </View>
                     {props.rank ? <Text style={TypeScale.CAPTION}>{props.rank}</Text> : null}
                 </View>
@@ -113,8 +118,10 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                 <EncounterVoiceTab
                     reading={props.voice}
                     selectedKind={props.selectedVoiceKind ?? null}
+                    voiceHistory={props.voiceHistory}
                     onSelectChange={props.onSelectVoiceChange}
                     onCloseChange={props.onCloseVoiceChange}
+                    onOpenVoiceHistory={props.onOpenVoiceHistory}
                 />
             ) : (
                 <View style={STYLES.sheet}>

@@ -1252,6 +1252,57 @@ type RootTranslation = {
         /** {minutes} min */
         axisMinutes: RequiredParams<'minutes'>;
     };
+    voiceHistory: {
+        /** Their voice over time */
+        open: string;
+        /** The voice history could not be loaded. */
+        loadFailed: string;
+        /** No encounters */
+        noSessions: string;
+        /** 1 encounter · since {date} */
+        sessionsSinceOne: RequiredParams<'date'>;
+        /** {count} encounters · since {date} */
+        sessionsSinceMany: RequiredParams<'count' | 'date'>;
+        /** Encounter by encounter */
+        sessionsSection: string;
+        /** Choose a measure */
+        measureSelectorLabel: string;
+        /** {name} over their encounters */
+        chartLabel: RequiredParams<'name'>;
+        bandNote: string;
+        /** Their habit: {low} – {high} {unit} */
+        habitRange: RequiredParams<'low' | 'high' | 'unit'>;
+        /** 1 more comparable encounter before their habit can be drawn. */
+        missingHabitOne: string;
+        /** {count} more comparable encounters before their habit can be drawn. */
+        missingHabitMany: RequiredParams<'count'>;
+        /** Set-aside encounters */
+        excludedSection: string;
+        /** as usual */
+        legendUsual: string;
+        /** something changes */
+        legendChanged: string;
+        /** poorly recorded */
+        legendExcluded: string;
+        /** this encounter */
+        legendCurrent: string;
+        /** In recent weeks */
+        headlineContext: string;
+        /** Their voice stays within their habit. */
+        headlineStable: string;
+        /** One aspect of their voice is outside their habit. */
+        headlineChangeOne: string;
+        /** {count} aspects of their voice are outside their habit. */
+        headlineChangeMany: RequiredParams<'count'>;
+        /** Their habit is taking shape encounter after encounter. */
+        headlineBuilding: string;
+        /** Each dot is an encounter. */
+        headlineDetail: string;
+        /** What stays the same, what changes */
+        openHint: string;
+        /** Measure */
+        measureTitle: string;
+    };
 };
 
 export type TranslationFunctions = {
@@ -2450,6 +2501,57 @@ export type TranslationFunctions = {
         axisStart: () => LocalizedString;
         /** {minutes} min */
         axisMinutes: (arg: { minutes: unknown }) => LocalizedString;
+    };
+    voiceHistory: {
+        /** Their voice over time */
+        open: () => LocalizedString;
+        /** The voice history could not be loaded. */
+        loadFailed: () => LocalizedString;
+        /** No encounters */
+        noSessions: () => LocalizedString;
+        /** 1 encounter · since {date} */
+        sessionsSinceOne: (arg: { date: unknown }) => LocalizedString;
+        /** {count} encounters · since {date} */
+        sessionsSinceMany: (arg: { count: unknown; date: unknown }) => LocalizedString;
+        /** Encounter by encounter */
+        sessionsSection: () => LocalizedString;
+        /** Choose a measure */
+        measureSelectorLabel: () => LocalizedString;
+        /** {name} over their encounters */
+        chartLabel: (arg: { name: unknown }) => LocalizedString;
+        bandNote: () => LocalizedString;
+        /** Their habit: {low} – {high} {unit} */
+        habitRange: (arg: { low: unknown; high: unknown; unit: unknown }) => LocalizedString;
+        /** 1 more comparable encounter before their habit can be drawn. */
+        missingHabitOne: () => LocalizedString;
+        /** {count} more comparable encounters before their habit can be drawn. */
+        missingHabitMany: (arg: { count: unknown }) => LocalizedString;
+        /** Set-aside encounters */
+        excludedSection: () => LocalizedString;
+        /** as usual */
+        legendUsual: () => LocalizedString;
+        /** something changes */
+        legendChanged: () => LocalizedString;
+        /** poorly recorded */
+        legendExcluded: () => LocalizedString;
+        /** this encounter */
+        legendCurrent: () => LocalizedString;
+        /** In recent weeks */
+        headlineContext: () => LocalizedString;
+        /** Their voice stays within their habit. */
+        headlineStable: () => LocalizedString;
+        /** One aspect of their voice is outside their habit. */
+        headlineChangeOne: () => LocalizedString;
+        /** {count} aspects of their voice are outside their habit. */
+        headlineChangeMany: (arg: { count: unknown }) => LocalizedString;
+        /** Their habit is taking shape encounter after encounter. */
+        headlineBuilding: () => LocalizedString;
+        /** Each dot is an encounter. */
+        headlineDetail: () => LocalizedString;
+        /** What stays the same, what changes */
+        openHint: () => LocalizedString;
+        /** Measure */
+        measureTitle: () => LocalizedString;
     };
 };
 

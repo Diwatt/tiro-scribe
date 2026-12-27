@@ -146,7 +146,7 @@ describe('PatientHabitHistoryLoader', () => {
         const current = encounterOf('current', 10, null);
         const { loader, findComparableHistory } = makeLoader([current], new Map());
 
-        const readings = await loader.loadHistory(current, readingOf(0));
+        const readings = await loader.load(current, readingOf(0));
 
         expect(readings).toEqual([]);
         expect(findComparableHistory).not.toHaveBeenCalled();
@@ -178,7 +178,7 @@ describe('PatientHabitHistoryLoader', () => {
         ]);
         const { loader } = makeLoader(encounters, readings);
 
-        const loaded = await loader.loadHistory(current, readingOf(0));
+        const loaded = await loader.load(current, readingOf(0));
 
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([11, 12]);
     });
@@ -192,7 +192,7 @@ describe('PatientHabitHistoryLoader', () => {
         ]);
         const { loader } = makeLoader(encounters, readings);
 
-        expect(await loader.loadHistory(current, readingOf(0))).toEqual([]);
+        expect(await loader.load(current, readingOf(0))).toEqual([]);
     });
 
     it('accepts an encounter at the spoken floor with sufficient voiced coverage', async () => {
@@ -204,7 +204,7 @@ describe('PatientHabitHistoryLoader', () => {
         ]);
         const { loader } = makeLoader(encounters, readings);
 
-        const loaded = await loader.loadHistory(current, readingOf(0));
+        const loaded = await loader.load(current, readingOf(0));
 
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([21]);
     });
@@ -216,7 +216,7 @@ describe('PatientHabitHistoryLoader', () => {
         older.forEach((encounter, index) => readings.set(encounter.getUuid(), readingOf(100 - index)));
         const { loader, read } = makeLoader([current, ...older], readings);
 
-        const loaded = await loader.loadHistory(current, readingOf(0));
+        const loaded = await loader.load(current, readingOf(0));
 
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([94, 95, 96, 97, 98, 99, 100]);
         expect(read).toHaveBeenCalledTimes(7);
@@ -229,7 +229,7 @@ describe('PatientHabitHistoryLoader', () => {
         older.forEach((encounter, index) => readings.set(encounter.getUuid(), readingOf(100 - index)));
         const { loader, read } = makeLoader([current, ...older], readings);
 
-        const loaded = await loader.loadHistory(current, readingOf(0));
+        const loaded = await loader.load(current, readingOf(0));
 
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([
             91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
@@ -246,7 +246,7 @@ describe('PatientHabitHistoryLoader', () => {
         ]);
         const { loader } = makeLoader(encounters, readings);
 
-        expect(await loader.loadHistory(current, readingOf(0))).toEqual([]);
+        expect(await loader.load(current, readingOf(0))).toEqual([]);
     });
 
     it('rejects a candidate without sufficient voiced coverage', async () => {
@@ -258,7 +258,7 @@ describe('PatientHabitHistoryLoader', () => {
         ]);
         const { loader } = makeLoader(encounters, readings);
 
-        expect(await loader.loadHistory(current, readingOf(0))).toEqual([]);
+        expect(await loader.load(current, readingOf(0))).toEqual([]);
     });
 
     it('returns no history when the current encounter has no comparable acoustic quality', async () => {
@@ -270,17 +270,17 @@ describe('PatientHabitHistoryLoader', () => {
         ]);
         const { loader } = makeLoader([current, before], readings);
 
-        expect(await loader.loadHistory(current, readingOf(0, { signalToNoiseDb: 11.9 }))).toEqual([]);
-        expect(await loader.loadHistory(current, readingOf(0, { signalToNoiseDb: null }))).toEqual([]);
+        expect(await loader.load(current, readingOf(0, { signalToNoiseDb: 11.9 }))).toEqual([]);
+        expect(await loader.load(current, readingOf(0, { signalToNoiseDb: null }))).toEqual([]);
         expect(
-            (await loader.loadHistory(current, readingOf(0, { signalToNoiseDb: 12 }))).map((reading) =>
+            (await loader.load(current, readingOf(0, { signalToNoiseDb: 12 }))).map((reading) =>
                 reading.getValueOf(ProsodyMeasureKind.ArticulationRate),
             ),
         ).toEqual([11]);
-        expect(await loader.loadHistory(current, readingOf(0, { deviceModel: '' }))).toEqual([]);
-        expect(await loader.loadHistory(current, readingOf(0, { hasSufficientVoicedCoverage: false }))).toEqual([]);
-        expect(await loader.loadHistory(current, readingOf(0, { spokenMs: 179_999 }))).toEqual([]);
-        expect(await loader.loadHistory(current, readingOf(0, { dspVersion: 'prosody-dsp@2.1.0' }))).toEqual([]);
+        expect(await loader.load(current, readingOf(0, { deviceModel: '' }))).toEqual([]);
+        expect(await loader.load(current, readingOf(0, { hasSufficientVoicedCoverage: false }))).toEqual([]);
+        expect(await loader.load(current, readingOf(0, { spokenMs: 179_999 }))).toEqual([]);
+        expect(await loader.load(current, readingOf(0, { dspVersion: 'prosody-dsp@2.1.0' }))).toEqual([]);
     });
 
     it('skips a candidate without quality, below the signal-to-noise floor or on another device', async () => {
@@ -303,7 +303,7 @@ describe('PatientHabitHistoryLoader', () => {
         qualities.set('other-device', qualityOf('other-device', 20, 'iPad14,5'));
         const { loader, read } = makeLoader(encounters, readings, qualities);
 
-        const loaded = await loader.loadHistory(current, readingOf(0));
+        const loaded = await loader.load(current, readingOf(0));
 
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([11]);
         expect(read).toHaveBeenCalledTimes(1);
@@ -320,7 +320,7 @@ describe('PatientHabitHistoryLoader', () => {
         qualities.set('before', qualityOf('before', 12, 'Pixel 10a'));
         const { loader } = makeLoader([current, before], readings, qualities);
 
-        const loaded = await loader.loadHistory(current, readingOf(0));
+        const loaded = await loader.load(current, readingOf(0));
 
         expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([11]);
     });
