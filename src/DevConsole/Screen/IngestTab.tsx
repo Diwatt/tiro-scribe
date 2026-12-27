@@ -1,7 +1,7 @@
 import { observer } from '@legendapp/state/react';
 import type React from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Text } from '@/Components/Kit';
+import { Text } from '@/Components';
 import { Container } from '@/Core/Container';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';

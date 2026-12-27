@@ -2,7 +2,7 @@ import { SpeakerModelPreparer } from '@/State/Onboarding/SpeakerModelPreparer';
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
+import { GlobalActivityStatus } from '@/State/Activity/GlobalActivityStatus';
 
 jest.mock('@/Core/Container', () => ({
     Container: { get: jest.fn(), register: jest.fn() },

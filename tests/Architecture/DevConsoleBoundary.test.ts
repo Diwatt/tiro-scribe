@@ -5,14 +5,14 @@ import { join, posix } from 'node:path';
  * DevConsole boundary – the dev bench code lives only inside src/DevConsole and
  * nothing outside may import it (the bench measures production, production
  * never depends on the bench). The one legal entry point is the expo-router
- * route app/dev-console.tsx, which mounts the DevConsole screen.
+ * route app/(dev)/dev-console.tsx, which mounts the DevConsole screen.
  */
 
 const SOURCE_ROOTS = ['src', 'app'] as const;
 const BANNED_ROOT = 'src/DevConsole';
 /** The expo-router routes are the only allowed entry points into the bench
  * code: the dev console screen and the dev overlay gate. */
-const ALLOWED_FILES = new Set(['app/dev-console.tsx', 'app/dev-overlay.tsx']);
+const ALLOWED_FILES = new Set(['app/(dev)/dev-console.tsx', 'app/(dev)/dev-overlay.tsx']);
 const IMPORT_SPECIFIER = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
 
 type FileStat = { path: string; content: string };
@@ -96,7 +96,7 @@ const CLEAN_SAMPLES: readonly FileStat[] = [
     { path: 'src/DevConsole/State/Bench.ts', content: "import { WhisperModel } from '@/InferenceModel/Asr';\n" },
     { path: 'src/State/Fine.ts', content: "import { Database } from '@/Database/Database';\n" },
     { path: 'src/State/Sibling.ts', content: "import { Entity } from '../Entity/Entity';\n" },
-    { path: 'app/dev-console.tsx', content: "import { DevConsoleScreen } from '@/DevConsole';\n" },
+    { path: 'app/(dev)/dev-console.tsx', content: "import { DevConsoleScreen } from '@/DevConsole';\n" },
     { path: 'src/State/DevString.ts', content: "const label = 'not an import: @/DevConsole';\n" },
 ];
 

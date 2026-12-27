@@ -1,7 +1,7 @@
 import { Circle, CircleCheck, CircleX, LoaderCircle } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Tag, Text } from '@/Components/Kit';
+import { Tag, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
 import { ToneColor } from '@/theme/ToneColor';
 import { TypeScale } from '@/theme/TypeScale';

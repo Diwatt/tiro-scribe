@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Pressable, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
-import { Text } from '@/Components/Kit';
+import { Text } from '@/Components/Primitives';
 import type { ExtendedTheme } from '../../theme/AppTheme';
 import { MultiSelectTriggerLabel } from './MultiSelectTriggerLabel';
 

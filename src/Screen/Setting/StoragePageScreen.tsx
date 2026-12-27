@@ -1,8 +1,8 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { GroupedList, LargeTitle, ListRow, NavigationBar, Panel, ScreenFrame, SectionLabel, Text } from '@/Components/Kit';
+import { GroupedList, LargeTitle, ListRow, NavigationBar, Panel, ScreenFrame, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { ModelStorageRow, StorageShare } from '@/Screen/Display';
+import type { ModelStorageRow, StorageShare } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {

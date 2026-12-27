@@ -16,7 +16,7 @@ jest.mock('@/Database/Database', () => ({
 }));
 
 import type { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore, RecoveryKitExporter } from '@/Security';
-import type { GlobalActivityStatus } from '@/State/GlobalActivityStatus';
+import type { GlobalActivityStatus } from '@/State/Activity/GlobalActivityStatus';
 import type { AppStartup } from '@/State/Start/AppStartup';
 import { RecoveryKitStepState } from '@/State/Onboarding/RecoveryKitStepState';
 

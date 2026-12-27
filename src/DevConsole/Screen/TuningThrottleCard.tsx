@@ -1,6 +1,6 @@
 import { CircleAlert, RotateCcw, Share2 } from 'lucide-react-native';
 import type React from 'react';
-import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components/Kit';
+import { ButtonKind, Notice, Panel, PillButton, Text } from '@/Components';
 import { Metric } from '@/theme/Metric';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';

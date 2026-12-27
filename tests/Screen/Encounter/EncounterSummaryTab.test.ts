@@ -1,5 +1,5 @@
 import { Localization } from '@/Localization';
-import { EncounterSummaryDisplay } from '@/Screen/Display/Encounter/EncounterSummaryDisplay';
+import { EncounterSummaryDisplay } from '@/ViewData/Encounter/EncounterSummaryDisplay';
 import { EncounterSummaryTab } from '@/Screen/Encounter/Detail/EncounterSummaryTab';
 
 const LL = new Localization().getLL();

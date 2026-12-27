@@ -14,9 +14,9 @@ import {
     ScreenFrame,
     SectionLabel,
     Text,
-} from '@/Components/Kit';
+} from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterRow } from '@/Screen/Display';
+import type { EncounterRow } from '@/ViewData';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { SubjectColor } from '@/theme/SubjectColor';

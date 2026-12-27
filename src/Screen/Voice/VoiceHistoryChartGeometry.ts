@@ -1,4 +1,4 @@
-import type { VoiceHistoryMeasureDisplay } from '@/Screen/Display';
+import type { VoiceHistoryMeasureDisplay } from '@/ViewData';
 
 /** The y-scale of one voice-history chart: the plotted values and the habit
  * band, with a small margin so the dots never touch the frame. */

@@ -7,7 +7,7 @@ import { SystemDeviceStateReader } from '@/Pipeline';
 import { FakeDeviceStateInstaller } from '@/DevConsole/E2e/FakeDeviceStateInstaller';
 import { FakeDeviceStateReader } from '@/DevConsole/E2e/FakeDeviceStateReader';
 import { EncounterRecorder } from '@/Service';
-import { HomeState } from '@/State/HomeState';
+import { HomeState } from '@/State/Home/HomeState';
 import type { AppLogger } from '@/Core/AppLogger';
 
 // HomeState pulls in expo-network and expo-intent-launcher (ESM): mocked, only the container rebuild is exercised

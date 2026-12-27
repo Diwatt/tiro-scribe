@@ -1,5 +1,6 @@
-import { Fact, Speaker } from '../../src/Components/Kit';
-import { EncounterPreview, PatientStatus, PatientSummary, TranscriptLine } from '../../src/Screen/Display';
+import { Fact } from '../../src/Components/DataDisplay';
+import { Speaker } from '../../src/Components/Primitives';
+import { EncounterPreview, PatientStatus, PatientSummary, TranscriptLine } from '../../src/ViewData';
 
 /** Sample data for stories only. Pseudonyms and excerpts are invented. */
 export class StoryFixture {

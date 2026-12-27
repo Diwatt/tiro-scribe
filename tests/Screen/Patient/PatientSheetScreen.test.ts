@@ -1,5 +1,5 @@
 import { Localization } from '@/Localization';
-import { EncounterRow } from '@/Screen/Display';
+import { EncounterRow } from '@/ViewData';
 import { PatientSheetScreen } from '@/Screen/Patient/PatientSheetScreen';
 
 const LL = new Localization().getLL();

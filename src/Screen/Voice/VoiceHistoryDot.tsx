@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Circle } from 'react-native-svg';
-import type { VoiceHistoryPointDisplay } from '@/Screen/Display';
+import type { VoiceHistoryPointDisplay } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {

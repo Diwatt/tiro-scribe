@@ -1,9 +1,9 @@
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ProgressBar, Text } from '@/Components/Kit';
+import { ProgressBar, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { RunningEncounter } from '@/Screen/Display';
-import { StageState } from '@/Screen/Display';
+import type { RunningEncounter } from '@/ViewData';
+import { StageState } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {

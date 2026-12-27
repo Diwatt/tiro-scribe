@@ -1,7 +1,7 @@
 import { CircleAlert } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, PillButton, ScreenFrame, Text } from '@/Components/Kit';
+import { ButtonKind, PillButton, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';

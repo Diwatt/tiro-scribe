@@ -4,8 +4,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import type React from 'react';
 import { useCallback } from 'react';
 import { Container } from '@/Core/Container';
-import { SettingsDisplay } from '@/Screen/Display';
-import { SettingsState } from '@/State/SettingsState';
+import { SettingsDisplay } from '@/ViewData';
+import { SettingsState } from '@/State/Settings/SettingsState';
 import { SettingsHomeScreen } from './Setting/SettingsHomeScreen';
 
 /** Settings tab, read from the device on every focus. Tapping "About" five times opens the developer console. */

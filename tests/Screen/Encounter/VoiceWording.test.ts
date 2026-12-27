@@ -1,6 +1,6 @@
 import { Localization } from '@/Localization';
 import { EncounterComparabilityIssue, ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
-import { VoiceAspect, VoiceGapLevel } from '@/Screen/Display';
+import { VoiceAspect, VoiceGapLevel } from '@/ViewData';
 import { VoiceWording } from '@/Screen/Encounter/Voice/VoiceWording';
 
 const LL = new Localization().getTranslationFunctions('fr');

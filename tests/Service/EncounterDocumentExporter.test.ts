@@ -75,8 +75,8 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter, EncounterSummary, SpeechTurn, Transcription } from '@/Entity';
 import { SharingUnavailableException } from '@/Exception';
 import { Localization } from '@/Localization';
-import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
-import { TurnTimingResolver } from '@/Screen/Display/Encounter/TurnTimingResolver';
+import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
 import { EncounterDocumentExporter } from '@/Service/EncounterDocumentExporter';
 import { EncounterExportFormat, EncounterExportOptions } from '@/Service/Value/EncounterExportOptions';
 

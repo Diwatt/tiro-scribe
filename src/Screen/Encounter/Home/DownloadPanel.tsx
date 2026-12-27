@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { Panel, ProgressBar, Text } from '@/Components/Kit';
+import { Panel, ProgressBar, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 

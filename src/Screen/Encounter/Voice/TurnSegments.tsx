@@ -1,8 +1,8 @@
 import type React from 'react';
 import { StyleSheet } from 'react-native';
-import { PauseMark, Text } from '@/Components/Kit';
+import { PauseMark, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { DecimalLabel, type TranscriptSegment } from '@/Screen/Display';
+import { DecimalLabel, type TranscriptSegment } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {

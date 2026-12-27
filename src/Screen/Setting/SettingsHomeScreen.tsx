@@ -1,7 +1,7 @@
 import { ChevronRight, Database, Info, Lock, Mic, User, Zap } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { GroupedList, IconTile, LargeTitle, ListRow, ScreenFrame, Text } from '@/Components/Kit';
+import { GroupedList, IconTile, LargeTitle, ListRow, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';

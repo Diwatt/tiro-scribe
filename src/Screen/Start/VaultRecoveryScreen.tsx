@@ -2,7 +2,7 @@ import { observer } from '@legendapp/state/react';
 import { CircleAlert, Vault } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components/Kit';
+import { ButtonKind, Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { OrphanVaultResetState } from '@/State/Start/OrphanVaultResetState';

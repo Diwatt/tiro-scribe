@@ -10,7 +10,7 @@ import {
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '@/Pipeline';
-import { VoiceHistoryDisplay } from '@/Screen/Display/Voice/VoiceHistoryDisplay';
+import { VoiceHistoryDisplay } from '@/ViewData/Voice/VoiceHistoryDisplay';
 import { VoiceHistoryScreen } from '@/Screen/Voice/VoiceHistoryScreen';
 
 const EXPANDABLE = new Set([

@@ -1,7 +1,7 @@
 import { TiroScribeException } from '@/Exception';
 import type { TranslationFunctions } from '@/Localization';
 import { EncounterComparabilityIssue, ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
-import { DecimalLabel, VoiceAspect, type VoiceChange, VoiceGapLevel, VoiceHeadline } from '@/Screen/Display';
+import { DecimalLabel, VoiceAspect, type VoiceChange, VoiceGapLevel, VoiceHeadline } from '@/ViewData';
 
 type Wording = (LL: TranslationFunctions) => string;
 

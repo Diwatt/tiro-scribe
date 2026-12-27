@@ -1,8 +1,8 @@
 import { ChevronRight } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/Components/Kit';
-import type { VoiceHistoryPointDisplay } from '@/Screen/Display';
+import { Text } from '@/Components';
+import type { VoiceHistoryPointDisplay } from '@/ViewData';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 
