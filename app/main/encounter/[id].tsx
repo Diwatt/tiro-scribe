@@ -58,13 +58,16 @@ function EncounterRoute(): React.JSX.Element {
         );
     }
 
+    const lines = display.getLinesOf(snapshot.speechTurns);
+
     return (
         <EncounterScreen
             patientName={display.getPatientName(snapshot.patientRank)}
             title={snapshot.encounter === null ? '' : display.getTitleOf(snapshot.encounter.getCreatedAt())}
             duration={display.getDurationOf(snapshot.encounter?.getTotalDuration() ?? 0)}
             rank={display.getRankOf(snapshot.rank)}
-            lines={display.getLinesOf(snapshot.speechTurns)}
+            lines={lines}
+            timingNote={display.getTimingNoteOf(lines)}
             timeline={display.getSpeakerTimelineOf(snapshot.speechTurns, snapshot.encounter?.getTotalDuration() ?? 0)}
             voice={voiceReadingBuilder.build(
                 snapshot.prosody,

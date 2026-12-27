@@ -13,6 +13,7 @@ import { EncounterSummaryDisplay } from './EncounterSummaryDisplay';
 import { SpeakerTalkTimeline } from './SpeakerTalkTimeline';
 
 import { TranscriptLine } from './TranscriptLine';
+import { TurnCueKind } from './TurnCue';
 import { TurnTiming } from './TurnTiming';
 import { TurnTimingResolver } from './TurnTimingResolver';
 
@@ -93,6 +94,25 @@ export class EncounterScreenDisplay {
 
     /** The speaking-time facts of the fiche: runs, per-speaker talk and the
      * patient's share, read from the stored turns. */
+    /** The legend of the timing cues the lines actually carry: only the kinds
+     * shown, and nothing when the transcript has no cue at all. */
+    public getTimingNoteOf(lines: readonly TranscriptLine[]): string | null {
+        const screen = this.translationFunctions().encounterScreen;
+        const kinds = new Set(lines.map((line) => line.timing.cue?.kind));
+        const cues: string[] = [];
+        if (kinds.has(TurnCueKind.ResponseDelay)) {
+            cues.push(screen.timingCueResponseDelay());
+        }
+        if (kinds.has(TurnCueKind.Silence)) {
+            cues.push(screen.timingCueSilence());
+        }
+        if (kinds.has(TurnCueKind.Overlap)) {
+            cues.push(screen.timingCueOverlap());
+        }
+
+        return cues.length === 0 ? null : screen.timingNote({ cues: cues.join(', ') });
+    }
+
     public getSpeakerTimelineOf(speechTurns: readonly SpeechTurn[], totalDurationMs: number): SpeakerTalkTimeline {
         return SpeakerTalkTimeline.of(speechTurns, totalDurationMs);
     }
