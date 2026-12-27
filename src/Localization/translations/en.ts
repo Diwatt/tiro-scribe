@@ -270,6 +270,7 @@ const en: BaseTranslation = {
         seeAll: 'See all',
         allEncounters: 'All encounters',
         running: 'Running · {percent}%',
+        paused: 'Paused · {percent}%',
         waiting: '{count} waiting',
         nextCharge: 'At next charge',
         queued: 'Queued',

@@ -496,6 +496,8 @@ type RootTranslation = {
         allEncounters: string;
         /** Running · {percent}% */
         running: RequiredParams<'percent'>;
+        /** Paused · {percent}% */
+        paused: RequiredParams<'percent'>;
         /** {count} waiting */
         waiting: RequiredParams<'count'>;
         /** At next charge */
@@ -1732,6 +1734,8 @@ export type TranslationFunctions = {
         allEncounters: () => LocalizedString;
         /** Running · {percent}% */
         running: (arg: { percent: unknown }) => LocalizedString;
+        /** Paused · {percent}% */
+        paused: (arg: { percent: unknown }) => LocalizedString;
         /** {count} waiting */
         waiting: (arg: { count: unknown }) => LocalizedString;
         /** At next charge */
