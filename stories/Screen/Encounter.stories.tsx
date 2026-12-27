@@ -127,6 +127,7 @@ function ScreenStory({ initialTab, voice, summary = null, initialVoiceKind = nul
             rank={null}
             lines={EncounterSample.LINES}
             timeline={EncounterSample.TIMELINE}
+            timingNote="Timing cues: response delay."
             voice={voice}
             selectedVoiceKind={voiceKind}
             onSelectVoiceChange={setVoiceKind}
