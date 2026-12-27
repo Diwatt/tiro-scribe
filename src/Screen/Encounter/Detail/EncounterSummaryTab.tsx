@@ -29,14 +29,14 @@ export function EncounterSummaryTab({ summary, onGenerate }: Props): React.JSX.E
 
     return (
         <View style={STYLES.tab}>
-            {summary.isComplete ? null : (
+            {summary.shouldShowProgress() ? (
                 <View style={STYLES.progress}>
                     <Text style={STYLES.progressText}>
                         {LL.encounterScreen.summaryInProgress({ count: summary.nbBlocks })}
                     </Text>
                 </View>
-            )}
-            {summary.paragraphs.length === 0 ? (
+            ) : null}
+            {summary.shouldShowEmpty() ? (
                 <Text style={STYLES.empty}>{LL.encounterScreen.summaryEmpty()}</Text>
             ) : (
                 summary.paragraphs.map((paragraph, index) => (
@@ -59,10 +59,10 @@ const STYLES = StyleSheet.create({
         textAlign: 'center',
     },
     paragraph: {
-        color: PaperInk.INK,
-        fontSize: 14,
-        lineHeight: 20,
-        marginBottom: 10,
+        color: PaperInk.TEXT,
+        fontSize: 16,
+        lineHeight: 24,
+        marginBottom: 12,
         paddingHorizontal: 4,
     },
     progress: {

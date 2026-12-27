@@ -229,6 +229,12 @@ describe('EncounterScreenDisplay', () => {
         expect(display.getDurationOf(3_120_000)).toBe('52 min');
     });
 
+    it('abbreviates the month in the French title format', () => {
+        const french = localization.getTranslationFunctions('fr');
+
+        expect(french.encounterScreen.titleFormat()).toBe('dddd D MMM · HH:mm');
+    });
+
     it('names the patient from its creation rank pseudonym', () => {
         expect(display.getPatientName(3)).toBe(
             localized((translation) => translation.patientList.pseudonym({ number: 3 })),

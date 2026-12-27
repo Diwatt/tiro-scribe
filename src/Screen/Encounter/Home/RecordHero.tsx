@@ -73,5 +73,5 @@ const STYLES = StyleSheet.create({
         borderColor: 'rgba(255,255,255,0.16)',
     },
     recordOuterPressed: { borderColor: 'rgba(217,58,43,0.45)' },
-    texts: { flex: 1, gap: 4 },
+    texts: { flex: 1, gap: 6 },
 });
