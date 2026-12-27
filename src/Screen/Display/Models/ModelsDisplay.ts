@@ -6,6 +6,7 @@ import { Localization } from '@/Localization';
 import { SettingsDisplay } from '../Settings/SettingsDisplay';
 import { ModelGroupKey } from './ModelGroupKey';
 import { ModelRow, ModelRowState } from './ModelRow';
+import { ModelStorageRow } from './ModelStorageRow';
 
 /**
  * ModelsDisplay - the models wording and row models: four capability groups fed
@@ -41,6 +42,21 @@ export class ModelsDisplay {
     /** The four rows in display order, pending when no download is known yet. */
     public getRowsOf(downloads: readonly ModelDownload[]): ModelRow[] {
         return ModelsDisplay.GROUPS.map((group) => this.getRowOf(group, downloads));
+    }
+
+    /** The three installed-model rows of the storage screen, empty while no download is known. */
+    public getStorageRowsOf(downloads: readonly ModelDownload[]): ModelStorageRow[] {
+        if (downloads.length === 0) {
+            return [];
+        }
+        const storagePage = this.translationFunctions().storagePage;
+        const voiceGroups: readonly ModelGroupKey[] = [ModelGroupKey.VoiceDetection, ModelGroupKey.VoiceRecognition];
+
+        return [
+            this.getStorageRowOf(storagePage.transcription(), [ModelGroupKey.Transcription], downloads),
+            this.getStorageRowOf(storagePage.summary(), [ModelGroupKey.Summary], downloads),
+            this.getStorageRowOf(storagePage.voice(), voiceGroups, downloads),
+        ];
     }
 
     /** 'On Wi-Fi · 412 MB of 680 MB' from the real downloaded and catalogue bytes, null while nothing is known. */
@@ -139,6 +155,21 @@ export class ModelsDisplay {
             case ModelRowState.Pending:
                 return models.waiting();
         }
+    }
+
+    private getStorageRowOf(
+        title: string,
+        groups: readonly ModelGroupKey[],
+        downloads: readonly ModelDownload[],
+    ): ModelStorageRow {
+        const groupDownloads = this.getDownloadsOf(groups, downloads);
+        const totalBytes = groupDownloads.reduce((sum, download) => sum + ModelsDisplay.getSizeOf(download), 0);
+
+        return new ModelStorageRow(
+            title,
+            this.getDetailOf(groupDownloads),
+            totalBytes > 0 ? this.settingsDisplay.getSizeLabelOf(totalBytes) : '',
+        );
     }
 
     private static getTotalBytesOf(downloads: readonly ModelDownload[]): number {

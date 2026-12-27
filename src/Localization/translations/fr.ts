@@ -465,7 +465,6 @@ const fr: Translation = {
         pending: 'Séances à transcrire (audio chiffré)',
         transcripts: 'Transcripts',
         installed: 'Modèles installés',
-        language: 'Langue de transcription',
         transcription: 'Transcription',
         summary: 'Mini-résumé',
         voice: 'Voix et locuteurs',

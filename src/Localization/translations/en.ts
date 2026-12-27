@@ -465,7 +465,6 @@ const en: BaseTranslation = {
         pending: 'Encounters to transcribe (encrypted audio)',
         transcripts: 'Transcripts',
         installed: 'Installed models',
-        language: 'Transcription language',
         transcription: 'Transcription',
         summary: 'Mini summary',
         voice: 'Voices and speakers',

@@ -8,6 +8,7 @@ import { Installer } from '@/InferenceModel/Installation/Installer';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Localization } from '@/Localization';
+import type { ModelStorageRow } from '@/Screen/Display';
 import { ModelGroupKey, ModelsDisplay } from '@/Screen/Display';
 import { HomeState } from './HomeState';
 
@@ -27,6 +28,7 @@ export class ModelsScreenState {
         private readonly installer: Installer,
         private readonly localization: Localization,
         private readonly logger: AppLogger,
+        private readonly modelsDisplay: ModelsDisplay,
     ) {}
 
     public closeWifiModal(): void {
@@ -45,6 +47,11 @@ export class ModelsScreenState {
     /** The live downloads owned by the home: the page never starts a second queue. */
     public getDownloads(): readonly ModelDownload[] {
         return this.homeState.downloadProgress.get().getDownloads();
+    }
+
+    /** The installed-model rows of the storage screen, from the same live downloads. */
+    public getStorageRows(): readonly ModelStorageRow[] {
+        return this.modelsDisplay.getStorageRowsOf(this.getDownloads());
     }
 
     public async load(): Promise<void> {
@@ -136,5 +143,6 @@ Container.register(
             Container.get(Installer),
             Container.get(Localization),
             Container.get(AppLogger),
+            Container.get(ModelsDisplay),
         ),
 );
