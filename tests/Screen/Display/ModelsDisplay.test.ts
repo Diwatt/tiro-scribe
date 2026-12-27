@@ -157,3 +157,25 @@ describe('ModelsDisplay.getWifiLabelOf', () => {
         );
     });
 });
+
+describe('ModelsDisplay.getStorageRowsOf', () => {
+    it('returns no row while no download is known', () => {
+        expect(display.getStorageRowsOf([])).toEqual([]);
+    });
+
+    it('fills the three storage rows with the real model names and sizes', () => {
+        const rows = display.getStorageRowsOf(allCompleted());
+
+        expect(rows.map((row) => row.title)).toEqual([
+            ll.storagePage.transcription(),
+            ll.storagePage.summary(),
+            ll.storagePage.voice(),
+        ]);
+        expect(rows[0].detail).toBe('parakeet-ultra-int8');
+        expect(rows[0].value).toBe(settingsDisplay.getSizeLabelOf(4_000_000));
+        expect(rows[1].detail).toBe('gemma-4-e2b');
+        expect(rows[1].value).toBe(settingsDisplay.getSizeLabelOf(5_000_000));
+        expect(rows[2].detail).toBe('silero-vad-v6.3 · crepe-tiny · voxceleb-campp-250f-pte');
+        expect(rows[2].value).toBe(settingsDisplay.getSizeLabelOf(6_000_000));
+    });
+});

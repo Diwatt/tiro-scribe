@@ -32,7 +32,8 @@ import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload'
 import { ModelDownloadProgress } from '@/InferenceModel/Installation/ModelDownloadProgress';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Localization } from '@/Localization';
-import { ModelGroupKey } from '@/Screen/Display';
+import { ModelGroupKey, ModelsDisplay } from '@/Screen/Display';
+import { SettingsDisplay } from '@/Screen/Display/Settings/SettingsDisplay';
 import type { HomeState } from '@/State/HomeState';
 import { ModelsScreenState } from '@/State/ModelsScreenState';
 
@@ -74,12 +75,14 @@ const makeState = () => {
     const downloader = { retryDownload: jest.fn(async (): Promise<void> => {}) };
     const installer = { getTotalDownloadSizeMB: jest.fn(async (): Promise<number> => 900) };
     const logger = makeLogger();
+    const modelsDisplay = new ModelsDisplay(localization, new SettingsDisplay(localization));
     const state = new ModelsScreenState(
         homeState as unknown as HomeState,
         downloader as unknown as Downloader,
         installer as unknown as Installer,
         localization,
         logger,
+        modelsDisplay,
     );
 
     const setDownloads = (downloads: ModelDownload[]): void => {
@@ -98,6 +101,39 @@ describe('ModelsScreenState.getDownloads', () => {
         setDownloads([vad]);
 
         expect(state.getDownloads()).toEqual([vad]);
+    });
+});
+
+describe('ModelsScreenState.getStorageRows', () => {
+    it('returns no row while no download is known', () => {
+        const { state } = makeState();
+
+        expect(state.getStorageRows()).toEqual([]);
+    });
+
+    it('fills the storage rows with the real model names and sizes', () => {
+        const { state, setDownloads } = makeState();
+        const settingsDisplay = new SettingsDisplay(localization);
+        setDownloads([
+            makeDownload('vad', DownloadState.Completed),
+            makeDownload('pitch', DownloadState.Completed),
+            makeDownload('speaker_id', DownloadState.Completed),
+            makeDownload('asr', DownloadState.Completed),
+            makeDownload('llm', DownloadState.Completed),
+        ]);
+
+        const rows = state.getStorageRows();
+
+        expect(rows.map((row) => row.title)).toEqual([
+            ll.storagePage.transcription(),
+            ll.storagePage.summary(),
+            ll.storagePage.voice(),
+        ]);
+        expect(rows[0].detail).toBe('asr-model');
+        expect(rows[0].value).toBe(settingsDisplay.getSizeLabelOf(1_000_000));
+        expect(rows[1].detail).toBe('llm-model');
+        expect(rows[2].detail).toBe('vad-model · pitch-model · speaker_id-model');
+        expect(rows[2].value).toBe(settingsDisplay.getSizeLabelOf(3_000_000));
     });
 });
 
