@@ -420,6 +420,7 @@ const en: BaseTranslation = {
     },
     patientSheet: {
         recognised: 'Recognised by voice · {count} encounters',
+        recognisedOne: 'Recognised by voice · 1 encounter',
         firstEncounter: 'First encounter',
         rhythm: 'Average rhythm',
         total: 'Total time',
@@ -429,6 +430,7 @@ const en: BaseTranslation = {
         yourNote: 'Your note: {note}',
         previous: 'Previous encounters',
         dateFormat: 'MMMM D, YYYY',
+        loadFailed: 'The subject sheet could not be loaded.',
     },
     settingsHome: {
         title: 'Settings',
