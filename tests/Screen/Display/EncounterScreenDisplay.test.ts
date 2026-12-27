@@ -229,6 +229,37 @@ describe('EncounterScreenDisplay', () => {
         expect(display.getDurationOf(3_120_000)).toBe('52 min');
     });
 
+    it('names the patient from its creation rank pseudonym', () => {
+        expect(display.getPatientName(3)).toBe(
+            localized((translation) => translation.patientList.pseudonym({ number: 3 })),
+        );
+    });
+
+    it('names the preview subject from its creation rank', () => {
+        const preview = display.getPreviewOf('uuid-1', dayjs.utc('2026-11-04T10:30:00.000Z'), 'Words.', 3);
+
+        expect(preview.patientName).toBe(
+            localized((translation) => translation.patientList.pseudonym({ number: 3 })),
+        );
+        expect(preview.getInitial()).toBe('3');
+    });
+
+    it('surfaces the neutral recovery notice on an interrupted capture', () => {
+        expect(display.getRecoveryNoticeOf(RecoveryStatus.Interrupted)).toBe(
+            localized((translation) => translation.encounterScreen.recoveredRecordingNotice()),
+        );
+    });
+
+    it('a clean ending carries no recovery notice', () => {
+        expect(display.getRecoveryNoticeOf(null)).toBeNull();
+    });
+
+    it('the transcript empty state says no speech was detected', () => {
+        expect(display.getNoSpeechNotice()).toBe(
+            localized((translation) => translation.encounterScreen.noSpeechDetected()),
+        );
+    });
+
     it('builds a home preview row from the encounter identity, locale weekday and excerpt', () => {
         const preview = display.getPreviewOf('uuid-1', dayjs.utc('2026-11-04T10:30:00.000Z'), 'Back on the week');
 

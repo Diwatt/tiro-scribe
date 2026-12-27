@@ -203,6 +203,11 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return this.find({}, { orderBy: { createdAt: 'desc' }, limit });
     }
 
+    /** Every encounter of the device, newest first: the full encounters list. */
+    public async findAllNewestFirst(): Promise<Encounter[]> {
+        return this.find({}, { orderBy: { createdAt: 'desc' } });
+    }
+
     /** The encounters the diarization attached to a patient, newest first: the patients list groups them. */
     public async findAttachedToPatient(): Promise<Encounter[]> {
         return this.find({ patientId: { $ne: null } }, { orderBy: { createdAt: 'desc' } });

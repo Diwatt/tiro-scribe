@@ -1,6 +1,7 @@
 import { observer } from '@legendapp/state/react';
+import { useFocusEffect } from 'expo-router';
 import type React from 'react';
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
 import { AppRouter } from '@/Core/AppRouter';
@@ -34,6 +35,12 @@ export const Home = observer((): React.JSX.Element => {
         homeState.ensureSetupComplete();
     }, [homeState]);
 
+    useFocusEffect(
+        useCallback(() => {
+            void homeState.reloadRecentEncounters();
+        }, [homeState]),
+    );
+
     const runningPercent = queueSnapshot.running?.progress.getPercent() ?? null;
     let runningDetail: string | null = null;
     if (queueSnapshot.running !== null) {
@@ -65,6 +72,7 @@ export const Home = observer((): React.JSX.Element => {
                 freeSpace={freeSpace}
                 onOpenQueue={() => homeState.openQueue()}
                 onOpenEncounter={(id) => Container.get(AppRouter).push(`/main/encounter/${id}`)}
+                onSeeAllEncounters={() => homeState.openAllEncounters()}
                 isSetupNeeded={isSetupNeeded}
                 downloadLabel={downloadLabel}
                 downloadProgress={downloadProgress}
