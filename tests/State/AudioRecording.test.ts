@@ -6,6 +6,7 @@ jest.mock('@/Core/Container', () => ({
 }));
 
 import { AppLogger } from '@/Core/AppLogger';
+import { RecordingPermissionException } from '@/Exception';
 import type { EncounterRecorder } from '@/Service/EncounterRecorder';
 import { AudioRecording } from '@/State/AudioRecording';
 
@@ -143,5 +144,45 @@ describe('AudioRecording', () => {
             expect(recorderMock.start).toHaveBeenCalledWith(undefined);
         });
 
+        it('flags a refused microphone permission', async () => {
+            recorderMock.start.mockRejectedValue(new RecordingPermissionException());
+            const state = buildState();
+
+            await state.start();
+
+            expect(state.isPermissionDenied.get()).toBe(true);
+            expect(state.isSessionOpen$.get()).toBe(false);
+        });
+
+        it('does not flag a refused microphone for another start failure', async () => {
+            recorderMock.start.mockRejectedValue(new Error('disk full'));
+            const state = buildState();
+
+            await state.start();
+
+            expect(state.isPermissionDenied.get()).toBe(false);
+        });
+
+        it('clears a previous refusal before the next start', async () => {
+            recorderMock.start.mockRejectedValueOnce(new RecordingPermissionException()).mockResolvedValueOnce('uuid');
+            recorderMock.getFilePath.mockResolvedValue('/recordings/encounter.dat');
+            const state = buildState();
+            await state.start();
+            expect(state.isPermissionDenied.get()).toBe(true);
+
+            await state.start();
+
+            expect(state.isPermissionDenied.get()).toBe(false);
+        });
+
+        it('clears the refusal on cleanup', async () => {
+            recorderMock.start.mockRejectedValue(new RecordingPermissionException());
+            const state = buildState();
+            await state.start();
+
+            state.cleanup();
+
+            expect(state.isPermissionDenied.get()).toBe(false);
+        });
     });
 });
