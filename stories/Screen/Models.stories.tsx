@@ -1,0 +1,98 @@
+import type { Meta, StoryObj } from '@storybook/react-native';
+import { ModelGroupKey, ModelRow, ModelRowState } from '../../src/Screen/Display';
+import { ModelsScreen } from '../../src/Screen/ModelsScreen';
+
+const meta: Meta<typeof ModelsScreen> = {
+    title: 'Screen/Models',
+    component: ModelsScreen,
+};
+
+export default meta;
+type Story = StoryObj<typeof ModelsScreen>;
+
+const PENDING_ROWS = [
+    new ModelRow(ModelGroupKey.VoiceDetection, 'Voice detection', '', ModelRowState.Pending, 'Waiting', 0, ''),
+    new ModelRow(ModelGroupKey.VoiceRecognition, 'Voice recognition', '', ModelRowState.Pending, 'Waiting', 0, ''),
+    new ModelRow(ModelGroupKey.Transcription, 'Transcription', '', ModelRowState.Pending, 'Waiting', 0, ''),
+    new ModelRow(ModelGroupKey.Summary, 'Mini-summary', '', ModelRowState.Pending, 'Waiting', 0, ''),
+];
+
+const DOWNLOADING_ROWS = [
+    new ModelRow(
+        ModelGroupKey.VoiceDetection,
+        'Voice detection',
+        'silero-vad-v6.3 · crepe-tiny',
+        ModelRowState.Ready,
+        'Ready',
+        1,
+        '92 MB',
+    ),
+    new ModelRow(
+        ModelGroupKey.VoiceRecognition,
+        'Voice recognition',
+        'voxceleb-campp-250f-pte',
+        ModelRowState.Ready,
+        'Ready',
+        1,
+        '280 MB',
+    ),
+    new ModelRow(
+        ModelGroupKey.Transcription,
+        'Transcription',
+        'parakeet-ultra-int8',
+        ModelRowState.Downloading,
+        '64 %',
+        0.64,
+        '2.1 GB',
+    ),
+    new ModelRow(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', ModelRowState.Pending, 'Waiting', 0, '3.2 GB'),
+];
+
+const READY_ROWS = [
+    new ModelRow(ModelGroupKey.VoiceDetection, 'Voice detection', 'silero-vad-v6.3 · crepe-tiny', ModelRowState.Ready, 'Ready', 1, '92 MB'),
+    new ModelRow(ModelGroupKey.VoiceRecognition, 'Voice recognition', 'voxceleb-campp-250f-pte', ModelRowState.Ready, 'Ready', 1, '280 MB'),
+    new ModelRow(ModelGroupKey.Transcription, 'Transcription', 'parakeet-ultra-int8', ModelRowState.Ready, 'Ready', 1, '2.1 GB'),
+    new ModelRow(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', ModelRowState.Ready, 'Ready', 1, '3.2 GB'),
+];
+
+const FAILED_ROWS = [
+    new ModelRow(ModelGroupKey.VoiceDetection, 'Voice detection', 'silero-vad-v6.3 · crepe-tiny', ModelRowState.Ready, 'Ready', 1, '92 MB'),
+    new ModelRow(ModelGroupKey.VoiceRecognition, 'Voice recognition', 'voxceleb-campp-250f-pte', ModelRowState.Ready, 'Ready', 1, '280 MB'),
+    new ModelRow(ModelGroupKey.Transcription, 'Transcription', 'parakeet-ultra-int8', ModelRowState.Failed, 'Failed', 0.12, '2.1 GB'),
+    new ModelRow(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', ModelRowState.Failed, 'Failed', 0, '3.2 GB'),
+];
+
+export const Pending: Story = {
+    render: () => <ModelsScreen rows={PENDING_ROWS} wifiLabel={null} />,
+};
+
+export const Downloading: Story = {
+    render: () => (
+        <ModelsScreen rows={DOWNLOADING_ROWS} wifiLabel="On Wi-Fi · 412 MB of 680 MB" />
+    ),
+};
+
+export const Ready: Story = {
+    render: () => <ModelsScreen rows={READY_ROWS} wifiLabel="On Wi-Fi · 680 MB of 680 MB" />,
+};
+
+export const Failed: Story = {
+    render: () => (
+        <ModelsScreen
+            rows={FAILED_ROWS}
+            wifiLabel="On Wi-Fi · 412 MB of 680 MB"
+            onRetry={() => {}}
+        />
+    ),
+};
+
+export const LoadFailed: Story = {
+    render: () => (
+        <ModelsScreen
+            rows={PENDING_ROWS}
+            wifiLabel={null}
+            error="The models could not be loaded. Check the connection and try again."
+            onRetryAll={() => {}}
+        />
+    ),
+};

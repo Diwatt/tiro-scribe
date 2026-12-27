@@ -28,6 +28,7 @@ export class HomeState {
     public static readonly QUEUE_PATH = '/main/queue';
     public static readonly ALL_ENCOUNTERS_PATH = '/main/encounters';
     public static readonly PRE_ENCOUNTER_PATH = '/main/pre-encounter';
+    public static readonly MODELS_PATH = '/main/models';
 
     public readonly downloadProgress: Observable<ModelDownloadProgress> = observable(new ModelDownloadProgress());
     public readonly setupModalVisible: Observable<boolean> = observable(false);
@@ -166,6 +167,11 @@ export class HomeState {
     /** Opens the pre-encounter sheet: the subject and phone checks are chosen before any capture starts. */
     public openPreEncounter(): void {
         this.appRouter.push(HomeState.PRE_ENCOUNTER_PATH);
+    }
+
+    /** Opens the models page from the download panel. */
+    public openModels(): void {
+        this.appRouter.push(HomeState.MODELS_PATH);
     }
 
     /** Rereads the recent encounters: called at construction, on every focus and after a processing pass. */

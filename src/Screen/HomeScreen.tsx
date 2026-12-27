@@ -71,6 +71,7 @@ export const Home = observer((): React.JSX.Element => {
                 isCharging={isCharging}
                 freeSpace={freeSpace}
                 onOpenQueue={() => homeState.openQueue()}
+                onOpenModels={() => homeState.openModels()}
                 onOpenEncounter={(id) => Container.get(AppRouter).push(`/main/encounter/${id}`)}
                 onSeeAllEncounters={() => homeState.openAllEncounters()}
                 isSetupNeeded={isSetupNeeded}

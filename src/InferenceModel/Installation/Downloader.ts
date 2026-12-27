@@ -117,6 +117,13 @@ export class Downloader {
         return this.getModelUriOf(config);
     }
 
+    /** Retries a failed download once the network policy allows it, then caches the installed bundle. */
+    public async retryDownload(download: ModelDownload, localization?: string): Promise<void> {
+        await this.networkAuthorizer.assertDownloadAllowed();
+        await download.start();
+        await this.configResolver.markAsInstalled(download.config, localization);
+    }
+
     /** Verifies the installed bundle and, when it reads back corrupted, erases it
      * and hands the re-download to the queue: same file, same rules, same
      * installation feed at the end (the pipeline wakes when the fresh model

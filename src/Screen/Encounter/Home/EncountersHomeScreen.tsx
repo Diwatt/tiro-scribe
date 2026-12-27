@@ -26,6 +26,7 @@ interface Props {
     onSetup: () => void;
     onOpenQueue: () => void;
     onOpenEncounter: (id: string) => void;
+    onOpenModels?: () => void;
     onSeeAllEncounters?: () => void;
 }
 
@@ -43,7 +44,11 @@ export function EncountersHomeScreen(props: Props): React.JSX.Element {
                 trailing={<Tag label={LL.homeScreen.onDevice()} tone={Tone.Privacy} icon={Lock} />}
             />
             <SetupPanel isSetupNeeded={props.isSetupNeeded} onSetup={props.onSetup} />
-            <DownloadPanel label={props.downloadLabel} progress={props.downloadProgress} />
+            <DownloadPanel
+                label={props.downloadLabel}
+                progress={props.downloadProgress}
+                onPress={props.onOpenModels}
+            />
             <RecordHero isDisabled={props.isRecordDisabled} freeSpace={props.freeSpace} onRecord={props.onRecord} />
             <QueuePanel
                 nbWaiting={nbWaiting}
