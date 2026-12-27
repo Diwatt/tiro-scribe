@@ -28,6 +28,7 @@ interface Props {
     rank: string | null;
     lines: readonly TranscriptLine[];
     timeline: SpeakerTalkTimeline;
+    timingNote: string | null;
     voice: VoiceReading;
     selectedVoiceKind?: ProsodyMeasureKind | null;
     onSelectVoiceChange?: (kind: ProsodyMeasureKind) => void;
@@ -102,7 +103,11 @@ export function EncounterScreen(props: Props): React.JSX.Element {
             />
             {props.selectedTab === EncounterTab.Transcript ? (
                 <View style={STYLES.sheet}>
-                    <EncounterTranscriptTab lines={props.lines} timeline={props.timeline} />
+                    <EncounterTranscriptTab
+                        lines={props.lines}
+                        timeline={props.timeline}
+                        timingNote={props.timingNote}
+                    />
                 </View>
             ) : props.selectedTab === EncounterTab.Voice ? (
                 <EncounterVoiceTab

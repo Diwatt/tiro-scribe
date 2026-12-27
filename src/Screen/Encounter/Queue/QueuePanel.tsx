@@ -11,12 +11,20 @@ interface Props {
     nbWaiting: number;
     isCharging: boolean;
     runningPercent: number | null;
+    runningTitle: string | null;
     runningDetail: string | null;
     onOpenQueue: () => void;
 }
 
 /** What waits for transcription: the running pass and the queued encounters. */
-export function QueuePanel({ nbWaiting, isCharging, runningPercent, runningDetail, onOpenQueue }: Props): React.JSX.Element | null {
+export function QueuePanel({
+    nbWaiting,
+    isCharging,
+    runningPercent,
+    runningTitle,
+    runningDetail,
+    onOpenQueue,
+}: Props): React.JSX.Element | null {
     const { LL } = useLocalization();
 
     if (runningPercent === null && nbWaiting === 0) {
@@ -36,6 +44,7 @@ export function QueuePanel({ nbWaiting, isCharging, runningPercent, runningDetai
             <View style={STYLES.tiles}>
                 <TranscriptionTile
                     runningPercent={runningPercent}
+                    runningTitle={runningTitle}
                     runningDetail={runningDetail}
                     onOpenQueue={onOpenQueue}
                 />

@@ -17,10 +17,11 @@ import { TurnSegments } from '../Voice/TurnSegments';
 interface Props {
     lines: readonly TranscriptLine[];
     timeline: SpeakerTalkTimeline;
+    timingNote: string | null;
 }
 
 /** Transcript with timing cues only: response delays, long silences, overlaps and out-of-range pace. */
-export function EncounterTranscriptTab({ lines, timeline }: Props): React.JSX.Element {
+export function EncounterTranscriptTab({ lines, timeline, timingNote }: Props): React.JSX.Element {
     const { LL, locale } = useLocalization();
     const cueLabel = (cue: TurnCue): string => {
         const seconds = DecimalLabel.formatSeconds(cue.durationMs, locale);
@@ -34,12 +35,11 @@ export function EncounterTranscriptTab({ lines, timeline }: Props): React.JSX.El
         }
     };
 
-    const hasTimingCue = lines.some((line) => line.timing.cue !== null);
 
     return (
         <View style={STYLES.list}>
             <SpeakerTimelineBar timeline={timeline} />
-            {hasTimingCue ? <Text style={STYLES.note}>{LL.encounterScreen.timingNote()}</Text> : null}
+            {timingNote === null ? null : <Text style={STYLES.note}>{timingNote}</Text>}
             {lines.length === 0 ? <Text style={STYLES.empty}>{LL.encounterScreen.noSpeechDetected()}</Text> : null}
             {lines.map((line, index) => {
                 const { cue, pace, isInterrupted } = line.timing;

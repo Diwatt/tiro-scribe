@@ -14,6 +14,7 @@ interface Props {
     dateLabel: string;
     recent: readonly EncounterPreview[];
     runningPercent: number | null;
+    runningTitle: string | null;
     runningDetail: string | null;
     nbWaitingEncounters: number;
     isCharging: boolean;
@@ -54,6 +55,7 @@ export function EncountersHomeScreen(props: Props): React.JSX.Element {
                 nbWaiting={nbWaiting}
                 isCharging={props.isCharging}
                 runningPercent={props.runningPercent}
+                runningTitle={props.runningTitle}
                 runningDetail={props.runningDetail}
                 onOpenQueue={props.onOpenQueue}
             />
