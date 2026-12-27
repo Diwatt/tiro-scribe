@@ -15,6 +15,10 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { createTestOrm } from '../helpers/mikroOrm';
 import { EncounterRepository } from '../../src/Repository/EncounterRepository';
+import { EncounterNotFoundException } from '@/Exception/EncounterNotFoundException';
+import { PatientNotFoundException } from '@/Exception/PatientNotFoundException';
+import { PipelineException } from '@/Exception/PipelineException';
+import { SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition/SpeakerModelContract';
 
 dayjs.extend(utc);
 
@@ -549,6 +553,203 @@ describe('EncounterRepository comparable history', () => {
         );
 
         expect(deviceModel).toBe('');
+        await orm.close(true);
+    });
+});
+
+describe('EncounterRepository provisional confirmation', () => {
+    const makeProvisionalOrm = async () => {
+        const orm = await createTestOrm([Therapist, Encounter, Patient]);
+        const repository = new EncounterRepository(orm.em, Encounter);
+        const therapist = new Therapist();
+        await orm.em.upsert(therapist);
+        return { orm, repository, therapistUuid: therapist.uuid };
+    };
+
+    const makePatient = (uuid: string, data: Partial<Patient> = {}): Patient =>
+        new Patient({
+            uuid,
+            biocode: [1, 0],
+            biocodeModelVersion: SpeakerModelContract.MODEL_VERSION,
+            displayRank: 1,
+            ...data,
+        });
+
+    const makeProvisionalEncounter = (therapistUuid: string, patientId: string, suggestedPatientId: string | null): Encounter =>
+        new Encounter({ uuid: 'enc-provisional', therapistId: therapistUuid, patientId, suggestedPatientId });
+
+    test('confirmProvisionalPatient confirms the provisional patient and clears the suggestion', async () => {
+        const { orm, repository, therapistUuid } = await makeProvisionalOrm();
+        await orm.em.upsert(makePatient('patient-provisional', { isConfirmed: false }));
+        const encounter = makeProvisionalEncounter(therapistUuid, 'patient-provisional', 'patient-candidate');
+        await orm.em.upsert(encounter);
+        await orm.em.flush();
+
+        await repository.confirmProvisionalPatient('enc-provisional');
+
+        const fork = orm.em.fork();
+        const storedEncounter = await fork.findOne(Encounter, { uuid: 'enc-provisional' });
+        const storedPatient = await fork.findOne(Patient, { uuid: 'patient-provisional' });
+        expect(storedEncounter?.getSuggestedPatientId()).toBeNull();
+        expect(storedPatient?.getIsConfirmed()).toBe(true);
+        await orm.close(true);
+    });
+
+    test('confirmProvisionalPatient keeps an already confirmed patient confirmed', async () => {
+        const { orm, repository, therapistUuid } = await makeProvisionalOrm();
+        await orm.em.upsert(makePatient('patient-confirmed', { isConfirmed: true }));
+        await orm.em.upsert(makeProvisionalEncounter(therapistUuid, 'patient-confirmed', null));
+        await orm.em.flush();
+
+        await repository.confirmProvisionalPatient('enc-provisional');
+
+        const storedPatient = await orm.em.fork().findOne(Patient, { uuid: 'patient-confirmed' });
+        expect(storedPatient?.getIsConfirmed()).toBe(true);
+        await orm.close(true);
+    });
+
+    test('confirmProvisionalPatient clears the suggestion without a patient', async () => {
+        const { orm, repository, therapistUuid } = await makeProvisionalOrm();
+        await orm.em.upsert(makeProvisionalEncounter(therapistUuid, null as unknown as string, 'patient-candidate'));
+        await orm.em.flush();
+
+        await repository.confirmProvisionalPatient('enc-provisional');
+
+        const storedEncounter = await orm.em.fork().findOne(Encounter, { uuid: 'enc-provisional' });
+        expect(storedEncounter?.getSuggestedPatientId()).toBeNull();
+        await orm.close(true);
+    });
+
+    test('confirmProvisionalPatient rejects an unknown encounter', async () => {
+        const { orm, repository } = await makeProvisionalOrm();
+
+        await expect(repository.confirmProvisionalPatient('enc-missing')).rejects.toThrow(EncounterNotFoundException);
+        await orm.close(true);
+    });
+
+    test('reassignPatientAndPruneProvisional moves the encounter, merges the weighted biocode and prunes the provisional', async () => {
+        const { orm, repository, therapistUuid } = await makeProvisionalOrm();
+        await orm.em.upsert(makePatient('patient-first', { displayRank: 1 }));
+        await orm.em.upsert(
+            makePatient('patient-target', {
+                biocode: [1, 0],
+                biocodeWeight: 1,
+                displayRank: 2,
+            }),
+        );
+        await orm.em.upsert(
+            makePatient('patient-provisional', {
+                biocode: [0, 1],
+                biocodeWeight: 3,
+                displayRank: 3,
+                isConfirmed: false,
+            }),
+        );
+        await orm.em.upsert(makeProvisionalEncounter(therapistUuid, 'patient-provisional', 'patient-target'));
+        await orm.em.flush();
+        const patientRepository = orm.em.fork().getRepository(Patient);
+
+        await repository.reassignPatientAndPruneProvisional('enc-provisional', 'patient-target');
+
+        const fork = orm.em.fork();
+        const storedEncounter = await fork.findOne(Encounter, { uuid: 'enc-provisional' });
+        const storedTarget = await fork.findOne(Patient, { uuid: 'patient-target' });
+        const storedProvisional = await fork.findOne(Patient, { uuid: 'patient-provisional' });
+        expect(storedEncounter?.getPatientId()).toBe('patient-target');
+        expect(storedEncounter?.getSuggestedPatientId()).toBeNull();
+        expect(storedTarget?.getBiocode()[0]).toBeCloseTo(0.316228, 5);
+        expect(storedTarget?.getBiocode()[1]).toBeCloseTo(0.948683, 5);
+        expect(storedTarget?.getBiocodeWeight()).toBe(4);
+        expect(storedProvisional).toBeNull();
+        expect(await patientRepository.getCreationRankOf('patient-first')).toBe(1);
+        expect(await patientRepository.getCreationRankOf('patient-target')).toBe(2);
+        await orm.close(true);
+    });
+
+    test('reassignPatientAndPruneProvisional keeps the provisional when it still carries another encounter', async () => {
+        const { orm, repository, therapistUuid } = await makeProvisionalOrm();
+        await orm.em.upsert(makePatient('patient-target', { displayRank: 1 }));
+        await orm.em.upsert(
+            makePatient('patient-provisional', { displayRank: 2, isConfirmed: false, biocodeWeight: 1 }),
+        );
+        await orm.em.upsert(makeProvisionalEncounter(therapistUuid, 'patient-provisional', 'patient-target'));
+        await orm.em.upsert(
+            new Encounter({
+                uuid: 'enc-other',
+                therapistId: therapistUuid,
+                patientId: 'patient-provisional',
+            }),
+        );
+        await orm.em.flush();
+
+        await repository.reassignPatientAndPruneProvisional('enc-provisional', 'patient-target');
+
+        const fork = orm.em.fork();
+        expect(await fork.findOne(Patient, { uuid: 'patient-provisional' })).not.toBeNull();
+        const storedOther = await fork.findOne(Encounter, { uuid: 'enc-other' });
+        expect(storedOther?.getPatientId()).toBe('patient-provisional');
+        await orm.close(true);
+    });
+
+    test('reassignPatientAndPruneProvisional skips the merge when the models are incompatible', async () => {
+        const { orm, repository, therapistUuid } = await makeProvisionalOrm();
+        await orm.em.upsert(makePatient('patient-target', { biocode: [1, 0], biocodeWeight: 1 }));
+        await orm.em.upsert(
+            makePatient('patient-provisional', {
+                biocode: [0, 1],
+                biocodeModelVersion: 'speaker-campp@1.1.0',
+                biocodeWeight: 3,
+                isConfirmed: false,
+                displayRank: 2,
+            }),
+        );
+        await orm.em.upsert(makeProvisionalEncounter(therapistUuid, 'patient-provisional', null));
+        await orm.em.flush();
+
+        await repository.reassignPatientAndPruneProvisional('enc-provisional', 'patient-target');
+
+        const fork = orm.em.fork();
+        const storedTarget = await fork.findOne(Patient, { uuid: 'patient-target' });
+        expect(storedTarget?.getBiocode()).toEqual([1, 0]);
+        expect(storedTarget?.getBiocodeWeight()).toBe(1);
+        expect(await fork.findOne(Patient, { uuid: 'patient-provisional' })).toBeNull();
+        await orm.close(true);
+    });
+
+    test('reassignPatientAndPruneProvisional rejects a missing target or a provisional target', async () => {
+        const { orm, repository, therapistUuid } = await makeProvisionalOrm();
+        await orm.em.upsert(makePatient('patient-target', { isConfirmed: true }));
+        await orm.em.upsert(makePatient('patient-other-provisional', { isConfirmed: false, displayRank: 2 }));
+        await orm.em.upsert(makeProvisionalEncounter(therapistUuid, 'patient-target', null));
+        await orm.em.flush();
+
+        await expect(
+            repository.reassignPatientAndPruneProvisional('enc-provisional', 'patient-missing'),
+        ).rejects.toThrow(PatientNotFoundException);
+        await expect(
+            repository.reassignPatientAndPruneProvisional('enc-provisional', 'patient-other-provisional'),
+        ).rejects.toThrow(PipelineException);
+        await orm.close(true);
+    });
+});
+
+describe('EncounterRepository attachPatient suggestion', () => {
+    test('stores the suggested patient with the attachment and never overwrites an existing one', async () => {
+        const orm = await createTestOrm([Therapist, Encounter, Patient]);
+        const repository = new EncounterRepository(orm.em, Encounter);
+        const therapist = new Therapist();
+        await orm.em.upsert(therapist);
+        await orm.em.upsert(new Patient({ uuid: 'patient-provisional' }));
+        const encounter = new Encounter({ uuid: 'enc-1', therapistId: therapist.uuid });
+        await orm.em.upsert(encounter);
+        await orm.em.flush();
+
+        await repository.attachPatient(encounter, 'patient-provisional', 'patient-suggested');
+        await repository.attachPatient(encounter, 'patient-other', 'patient-other-suggested');
+
+        const stored = await orm.em.fork().findOne(Encounter, { uuid: 'enc-1' });
+        expect(stored?.getPatientId()).toBe('patient-provisional');
+        expect(stored?.getSuggestedPatientId()).toBe('patient-suggested');
         await orm.close(true);
     });
 });

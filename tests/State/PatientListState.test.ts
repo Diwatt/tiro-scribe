@@ -38,12 +38,16 @@ const ENCOUNTERS_NEWEST_FIRST = [
     makeEncounter('enc-a-old', 'patient-a', '2026-01-01T10:00:00Z'),
 ];
 
-const makeState = (unfinishedEncounterIds: string[] = [], patients = [PATIENT_A, PATIENT_B, PATIENT_C]) => {
+const makeState = (
+    unfinishedEncounterIds: string[] = [],
+    patients = [PATIENT_A, PATIENT_B, PATIENT_C],
+    encounters = ENCOUNTERS_NEWEST_FIRST,
+) => {
     const logger = makeLogger();
     const patientRepository = { findAllInCreationOrder: jest.fn().mockResolvedValue(patients) };
     const state = new PatientListState(
         patientRepository as unknown as PatientRepository,
-        { findAttachedToPatient: jest.fn().mockResolvedValue(ENCOUNTERS_NEWEST_FIRST) } as unknown as EncounterRepository,
+        { findAttachedToPatient: jest.fn().mockResolvedValue(encounters) } as unknown as EncounterRepository,
         {
             findEncounterIdsWithUnfinishedWork: jest.fn().mockResolvedValue(unfinishedEncounterIds),
         } as unknown as QueueItemRepository,
@@ -69,6 +73,39 @@ describe('PatientListState.load', () => {
         ]);
         expect(patients[1].meta).toBe(display.getNbEncountersLabelOf(2));
         expect(patients[2].lastSeen).toBe('');
+    });
+
+    it('marks an unconfirmed single-encounter patient as a new voice to confirm', async () => {
+        const provisional = new Patient({
+            uuid: 'patient-provisional',
+            createdAt: dayjs.utc('2026-03-12T10:00:00Z'),
+            isConfirmed: false,
+        });
+        const provisionalEncounter = makeEncounter(
+            'enc-provisional',
+            'patient-provisional',
+            '2026-03-12T10:00:00Z',
+        );
+        const { state } = makeState([], [PATIENT_A, provisional], [provisionalEncounter]);
+
+        await state.load();
+
+        const summary = state.patients.get().find((patient) => patient.id === 'patient-provisional');
+        expect(summary?.status).toBe(PatientStatus.NewVoice);
+        expect(summary?.statusLabel).toBe(localization.getLL().patientList.newVoice());
+    });
+
+    it('keeps the pseudonym of a persisted display rank after another patient is removed later', async () => {
+        const ranked = [
+            new Patient({ uuid: 'patient-a', createdAt: dayjs.utc('2026-01-01T10:00:00Z'), displayRank: 1 }),
+            new Patient({ uuid: 'patient-b', createdAt: dayjs.utc('2026-02-01T10:00:00Z'), displayRank: 3 }),
+        ];
+        const { state } = makeState([], ranked);
+
+        await state.load();
+
+        const second = state.patients.get().find((patient) => patient.id === 'patient-b');
+        expect(second?.name).toBe(display.getPseudonymOf(3));
     });
 
     it('marks a patient with unfinished encounter work as analysing', async () => {

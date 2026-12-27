@@ -3,26 +3,29 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { Patient } from '@/Entity/Patient';
 import { type Biocode, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
+import type { PatientCandidate } from '@/Repository/Value/PatientCandidate';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
 
 /**
- * PatientMatcher - the multi-session identity: the patient repository finds
- * the stored patient whose biocode is closest to the one the diarization
- * extracted, and the matcher attaches the encounter to that best match at the
- * calibrated multi-session threshold, creating the patient row when nobody
- * matches. An encounter that already carries an explicit patient keeps it: the
- * matcher never overwrites a manual attachment.
+ * PatientMatcher - the multi-session identity: the patient repository offers
+ * the confirmed patients whose biocode clears the candidate floor, and the
+ * matcher either silently attaches the encounter above the calibrated
+ * thresholds, or creates a provisional patient waiting for the user
+ * confirmation (DESIGN §2.3 B). An encounter that already carries an explicit
+ * patient keeps it: the matcher never overwrites a manual attachment.
  */
 export class PatientMatcher {
-    /** Recalibrated on 03/12 in WHT 512-d on the mean-centred front-end, the
-     * same-channel regime production actually runs in
-     * (fixtures-local/diarlab/calibrate_final_thresholds.py): the same patient
-     * across pseudo-sessions scores 0.972-0.987 while the worst different-person
-     * centroid of the same channel (the session's own therapist) peaks at 0.858
-     * - 0.96 keeps a zero false-merge margin. The inter-day recall on real
-     * multi-day sessions will refine it once those sessions exist. */
-    public static readonly MULTI_SESSION_MATCH_THRESHOLD = 0.96;
+    /** Calibrated on CAM++ 250f (Mac, 27/12): 16 same-speaker pairs scored
+     * 0.855-0.978 while 27 impostors stayed at or below 0.386. The same-room /
+     * same-mic revalidation on 10-20 real sessions is still planned. */
+    public static readonly AUTO_ATTACH_THRESHOLD = 0.82;
+    /** Minimum best-minus-second margin for a silent automatic attachment. */
+    public static readonly AUTO_ATTACH_MIN_MARGIN = 0.15;
+    /** Lower bound of the grey zone proposing the closest subject to the user. */
+    public static readonly CANDIDATE_FLOOR = 0.55;
+    /** Minimum best-minus-second margin to name one closest candidate. */
+    public static readonly CANDIDATE_MIN_MARGIN = 0.05;
 
     public constructor(
         private readonly patientRepository: PatientRepository,
@@ -30,7 +33,13 @@ export class PatientMatcher {
         private readonly logger: AppLogger,
     ) {}
 
-    public async attachMatchingPatient(encounter: Encounter, patientBiocode: Biocode): Promise<void> {
+    /** Attaches the encounter to a matching confirmed patient, to a provisional
+     * one, or creates the confirmed first patient of the app. */
+    public async attachMatchingPatient(
+        encounter: Encounter,
+        patientBiocode: Biocode,
+        patientSpeechMs = 0,
+    ): Promise<void> {
         const attachedPatientUuid = encounter.getPatientId();
         if (attachedPatientUuid !== null) {
             this.logger.debug('[PatientMatcher] encounter keeps its attached patient', {
@@ -41,36 +50,115 @@ export class PatientMatcher {
             return;
         }
 
-        const best = await this.patientRepository.findClosestByBiocode(
-            patientBiocode,
-            PatientMatcher.MULTI_SESSION_MATCH_THRESHOLD,
-        );
-        if (best !== null) {
-            await this.encounterRepository.attachPatient(encounter, best.patient.getUuid());
-            this.logger.debug('[PatientMatcher] encounter attached to an existing patient', {
+        const weight = PatientMatcher.getSessionWeightOf(patientSpeechMs);
+        if (!(await this.patientRepository.hasConfirmedCompatiblePatient(patientBiocode))) {
+            const patient = await this.createPatient(patientBiocode, weight, true);
+            await this.encounterRepository.attachPatient(encounter, patient.getUuid(), null);
+            this.logger.debug('[PatientMatcher] first patient created', {
                 encounterUuid: encounter.getUuid(),
-                patientUuid: best.patient.getUuid(),
-                similarity: PatientMatcher.roundThousandths(best.similarity),
+                patientUuid: patient.getUuid(),
+                weight,
             });
 
             return;
         }
 
-        const patient = await this.patientRepository.persist(
-            new Patient({
-                biocode: patientBiocode.getVector(),
-                biocodeModelVersion: SpeakerModelContract.MODEL_VERSION,
-            }),
+        const candidates = await this.patientRepository.findCandidatesByBiocode(
+            patientBiocode,
+            PatientMatcher.CANDIDATE_FLOOR,
+            2,
         );
-        await this.encounterRepository.attachPatient(encounter, patient.getUuid());
-        this.logger.debug('[PatientMatcher] new patient created', {
+        const best = candidates[0] ?? null;
+        const second = candidates[1] ?? null;
+        if (
+            best !== null &&
+            PatientMatcher.isAboveThreshold(
+                best,
+                second,
+                PatientMatcher.AUTO_ATTACH_THRESHOLD,
+                PatientMatcher.AUTO_ATTACH_MIN_MARGIN,
+            )
+        ) {
+            await this.encounterRepository.attachPatient(encounter, best.patient.getUuid(), null);
+            await this.patientRepository.mergeConfirmedBiocode(best.patient, patientBiocode, weight);
+            this.logger.debug('[PatientMatcher] encounter attached to an existing patient', {
+                encounterUuid: encounter.getUuid(),
+                patientUuid: best.patient.getUuid(),
+                similarity: PatientMatcher.roundThousandths(best.similarity),
+                margin: PatientMatcher.getMarginOf(best, second),
+                weight,
+            });
+
+            return;
+        }
+
+        const hasUniqueCandidate =
+            best !== null &&
+            PatientMatcher.isAboveThreshold(
+                best,
+                second,
+                PatientMatcher.CANDIDATE_FLOOR,
+                PatientMatcher.CANDIDATE_MIN_MARGIN,
+            );
+        const suggestedPatientId = hasUniqueCandidate ? best.patient.getUuid() : null;
+        const provisional = await this.createPatient(patientBiocode, weight, false);
+        await this.encounterRepository.attachPatient(encounter, provisional.getUuid(), suggestedPatientId);
+        this.logger.debug('[PatientMatcher] provisional patient created', {
             encounterUuid: encounter.getUuid(),
-            patientUuid: patient.getUuid(),
+            patientUuid: provisional.getUuid(),
+            suggestedPatientId,
+            similarity: best === null ? null : PatientMatcher.roundThousandths(best.similarity),
+            margin: best === null ? null : PatientMatcher.getMarginOf(best, second),
+            weight,
         });
+    }
+
+    private static isAboveThreshold(
+        candidate: PatientCandidate,
+        second: PatientCandidate | null,
+        threshold: number,
+        minMargin: number,
+    ): boolean {
+        if (candidate.similarity < threshold) {
+            return false;
+        }
+        if (second === null) {
+            return true;
+        }
+
+        return candidate.similarity - second.similarity >= minMargin;
+    }
+
+    private static getMarginOf(candidate: PatientCandidate, second: PatientCandidate | null): number | null {
+        return second === null ? null : PatientMatcher.roundThousandths(candidate.similarity - second.similarity);
+    }
+
+    /** The cumulative biocode weight of one session: its patient speech in
+     * seconds, or one session when the duration is unavailable. */
+    private static getSessionWeightOf(patientSpeechMs: number): number {
+        return patientSpeechMs > 0 ? patientSpeechMs / 1000 : 1;
     }
 
     private static roundThousandths(value: number): number {
         return Math.round(value * 1000) / 1000;
+    }
+
+    private async createPatient(
+        patientBiocode: Biocode,
+        weight: number,
+        isConfirmed: boolean,
+    ): Promise<Patient> {
+        const displayRank = await this.patientRepository.getNextDisplayRankOf();
+
+        return this.patientRepository.persist(
+            new Patient({
+                biocode: patientBiocode.getVector(),
+                biocodeModelVersion: SpeakerModelContract.MODEL_VERSION,
+                biocodeWeight: weight,
+                displayRank,
+                isConfirmed,
+            }),
+        );
     }
 }
 

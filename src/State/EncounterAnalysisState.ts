@@ -26,11 +26,15 @@ import {
     AnalysisStatusKind,
     EncounterScreenDisplay,
     PatientDisplay,
+    PatientStatus,
+    type PatientSummary,
     StageState,
 } from '@/Screen/Display';
 import { EncryptedAudioPresence } from '@/Service/EncryptedAudioPresence';
 import { ErrorMessage } from '@/Util/ErrorMessage';
+import { EncounterAnalysisConfirmation } from './EncounterAnalysisConfirmation';
 import { EncounterAnalysisSnapshot } from './EncounterAnalysisSnapshot';
+import { PatientListState } from './PatientListState';
 import type { QueuedEncounterProgress } from './QueuedEncounterProgress';
 import type { QueueSnapshot } from './QueueSnapshot';
 import { QueueState } from './QueueState';
@@ -54,6 +58,8 @@ export class EncounterAnalysisState {
     ];
 
     public readonly snapshot$: Observable<EncounterAnalysisSnapshot> = observable(EncounterAnalysisSnapshot.createLoading());
+    public readonly isSelectorOpen: Observable<boolean> = observable(false);
+    public readonly query: Observable<string> = observable('');
 
     private encounterUuid: string | null = null;
     private encounter: Encounter | null = null;
@@ -61,6 +67,7 @@ export class EncounterAnalysisState {
     private progress: EncounterProgress | null = null;
     private transcription: Transcription | null = null;
     private patientRank: number | null = null;
+    private subjectConfirmation: EncounterAnalysisConfirmation | null = null;
     private stopQueueSubscription: (() => void) | null = null;
     private stopActivitySubscription: (() => void) | null = null;
     private stopProcessingSubscription: (() => void) | null = null;
@@ -79,8 +86,51 @@ export class EncounterAnalysisState {
         private readonly queueState: QueueState,
         private readonly pipelineActivity: PipelineActivity,
         private readonly pipelineLifecycle: PipelineLifecycle,
+        private readonly patientListState: PatientListState,
         private readonly localization: Localization,
     ) {}
+
+    public async assignToPatient(targetPatientId: string): Promise<void> {
+        const encounterUuid = this.encounterUuid;
+        if (encounterUuid === null) {
+            return;
+        }
+        try {
+            await this.encounterRepository.reassignPatientAndPruneProvisional(encounterUuid, targetPatientId);
+            this.closeSelector();
+            await this.refresh();
+        } catch (error: unknown) {
+            const message = ErrorMessage.toString(error);
+            this.logger.error('[EncounterAnalysisState] reassignment failed', { encounterUuid, message });
+        }
+    }
+
+    public async assignToSuggestedPatient(): Promise<void> {
+        const closestPatientId = this.subjectConfirmation?.closestPatientId ?? null;
+        if (closestPatientId === null) {
+            return;
+        }
+        await this.assignToPatient(closestPatientId);
+    }
+
+    public closeSelector(): void {
+        this.isSelectorOpen.set(false);
+        this.query.set('');
+    }
+
+    public async confirmAsNewSubject(): Promise<void> {
+        const encounterUuid = this.encounterUuid;
+        if (encounterUuid === null) {
+            return;
+        }
+        try {
+            await this.encounterRepository.confirmProvisionalPatient(encounterUuid);
+            await this.refresh();
+        } catch (error: unknown) {
+            const message = ErrorMessage.toString(error);
+            this.logger.error('[EncounterAnalysisState] confirmation failed', { encounterUuid, message });
+        }
+    }
 
     public dispose(): void {
         this.stopListening();
@@ -90,6 +140,20 @@ export class EncounterAnalysisState {
         this.progress = null;
         this.transcription = null;
         this.patientRank = null;
+        this.subjectConfirmation = null;
+        this.closeSelector();
+    }
+
+    public getAssignablePatients(): PatientSummary[] {
+        const provisionalPatientId = this.subjectConfirmation?.provisionalPatientId ?? null;
+        const query = this.query.get().trim().toLocaleLowerCase();
+
+        return this.patientListState.patients.get().filter(
+            (patient) =>
+                patient.id !== provisionalPatientId &&
+                patient.status !== PatientStatus.NewVoice &&
+                (query.length === 0 || patient.name.toLocaleLowerCase().includes(query)),
+        );
     }
 
     public async load(encounterUuid: string): Promise<void> {
@@ -98,6 +162,18 @@ export class EncounterAnalysisState {
         this.snapshot$.set(EncounterAnalysisSnapshot.createLoading());
         this.listenForUpdates();
         await this.refresh();
+    }
+
+    public async openSelector(): Promise<void> {
+        if (this.subjectConfirmation === null) {
+            return;
+        }
+        this.isSelectorOpen.set(true);
+        await this.patientListState.load();
+    }
+
+    public setQuery(query: string): void {
+        this.query.set(query);
     }
 
     private static getWaitReasonOf(activity: PipelineActivity): WaitReason | null {
@@ -202,6 +278,9 @@ export class EncounterAnalysisState {
 
     private getSubjectStageOf(): AnalysisStage {
         const analysis = this.translationFunctions().analysis;
+        if (this.subjectConfirmation !== null) {
+            return new AnalysisStage(analysis.recognition(), analysis.recognitionAsk(), StageState.Ask);
+        }
         const patientId = this.encounter?.getPatientId() ?? null;
         if (patientId === null || this.patientRank === null) {
             return new AnalysisStage(analysis.recognition(), '', StageState.Todo);
@@ -211,6 +290,35 @@ export class EncounterAnalysisState {
             analysis.recognition(),
             this.patientDisplay.getPseudonymOf(this.patientRank),
             StageState.Done,
+        );
+    }
+
+    private async getSubjectConfirmationOf(
+        encounter: Encounter,
+        provisionalPatientId: string,
+    ): Promise<EncounterAnalysisConfirmation | null> {
+        const patient = await this.patientRepository.findOne({ uuid: provisionalPatientId });
+        if (patient === null || patient.getIsConfirmed()) {
+            return null;
+        }
+        const patientEncounters = await this.encounterRepository.findByPatient(provisionalPatientId);
+        if (patientEncounters.length !== 1) {
+            return null;
+        }
+        const suggestedPatientId = encounter.getSuggestedPatientId();
+        if (suggestedPatientId === null || suggestedPatientId === provisionalPatientId) {
+            return new EncounterAnalysisConfirmation(provisionalPatientId, null, null);
+        }
+        const suggestedPatient = await this.patientRepository.findOne({ uuid: suggestedPatientId });
+        const suggestedRank = await this.patientRepository.getCreationRankOf(suggestedPatientId);
+        if (suggestedPatient === null || !suggestedPatient.getIsConfirmed() || suggestedRank === null) {
+            return new EncounterAnalysisConfirmation(provisionalPatientId, null, null);
+        }
+
+        return new EncounterAnalysisConfirmation(
+            provisionalPatientId,
+            suggestedPatientId,
+            this.patientDisplay.getPseudonymOf(suggestedRank),
         );
     }
 
@@ -249,6 +357,9 @@ export class EncounterAnalysisState {
                 this.getEncounterLabelOf(encounter),
                 this.buildStages(progress, runningStep),
                 this.getStatusOf(queueSnapshot, encounterUuid),
+                false,
+                null,
+                this.subjectConfirmation,
             ),
         );
     }
@@ -268,6 +379,8 @@ export class EncounterAnalysisState {
             const transcription = await this.encounterRepository.findTranscription(encounter);
             const patientId = encounter.getPatientId();
             const patientRank = patientId === null ? null : await this.patientRepository.getCreationRankOf(patientId);
+            const subjectConfirmation =
+                patientId === null ? null : await this.getSubjectConfirmationOf(encounter, patientId);
             this.encounter = encounter;
             this.queueItems = queueItems;
             this.progress = EncounterProgress.fromQueueItems(
@@ -277,6 +390,7 @@ export class EncounterAnalysisState {
             );
             this.transcription = transcription;
             this.patientRank = patientRank;
+            this.subjectConfirmation = subjectConfirmation;
             this.publish();
         } catch (error: unknown) {
             const message = ErrorMessage.toString(error);
@@ -316,6 +430,7 @@ Container.register(
             Container.get(QueueState),
             Container.get(PipelineActivity),
             Container.get(PipelineLifecycle),
+            Container.get(PatientListState),
             Container.get(Localization),
         ),
 );

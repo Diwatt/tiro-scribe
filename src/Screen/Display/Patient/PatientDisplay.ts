@@ -79,23 +79,38 @@ export class PatientDisplay {
         );
     }
 
-    /** One row of the patients list; a patient whose encounters still wait for their passes reads as analysing. */
+    /** One row of the patients list; a provisional single-encounter patient reads as a new voice to confirm,
+     * otherwise a patient whose encounters still wait for their passes reads as analysing. */
     public getSummaryOf(
         patientUuid: string,
         rank: number,
         encountersNewestFirst: readonly Encounter[],
         isAnalysing: boolean,
+        isConfirmed = true,
     ): PatientSummary {
         const patientList = this.translationFunctions().patientList;
         const lastEncounter = encountersNewestFirst[0];
+        const isNewVoice = !isConfirmed && encountersNewestFirst.length === 1;
+        let status = PatientStatus.None;
+        if (isNewVoice) {
+            status = PatientStatus.NewVoice;
+        } else if (isAnalysing) {
+            status = PatientStatus.Analysing;
+        }
+        let statusLabel = '';
+        if (status === PatientStatus.NewVoice) {
+            statusLabel = patientList.newVoice();
+        } else if (status === PatientStatus.Analysing) {
+            statusLabel = patientList.analysing();
+        }
 
         return new PatientSummary(
             patientUuid,
             this.getPseudonymOf(rank),
             lastEncounter === undefined ? '' : lastEncounter.getCreatedAt().local().format(patientList.dateFormat()),
             this.getNbEncountersLabelOf(encountersNewestFirst.length),
-            isAnalysing ? PatientStatus.Analysing : PatientStatus.None,
-            isAnalysing ? patientList.analysing() : '',
+            status,
+            statusLabel,
         );
     }
 

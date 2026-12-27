@@ -42,7 +42,7 @@ export class EncounterPreviewLoader {
     private async getPatientRanksOf(): Promise<Map<string, number>> {
         const patients = await this.patientRepository.findAllInCreationOrder();
 
-        return new Map(patients.map((patient, index) => [patient.getUuid(), index + 1]));
+        return PatientRepository.getCreationRanksOf(patients);
     }
 }
 
