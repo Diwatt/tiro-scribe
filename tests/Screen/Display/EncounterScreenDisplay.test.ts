@@ -284,4 +284,41 @@ describe('EncounterScreenDisplay', () => {
     it('formats the free-storage line from floored whole gigabytes', () => {
         expect(display.getFreeSpaceOf(43 * 1024 ** 3 + 512 * 1024 ** 2)).toBe('43 GB free');
     });
+
+    it('hides the timing legend when no line carries a cue', () => {
+        const lines = display.getLinesOf([makeSpeechTurn('therapist', 10_000, 'Hello.')]);
+
+        expect(display.getTimingNoteOf(lines)).toBeNull();
+    });
+
+    it('names only the silence cue on a transcript with silences alone', () => {
+        const lines = display.getLinesOf([
+            makeSpeechTurn('patient', 10_000, 'I slept.', null, 0.9, 11_000),
+            makeSpeechTurn('therapist', 14_000, 'Good.', null, 0.9, 15_000),
+        ]);
+
+        expect(display.getTimingNoteOf(lines)).toBe(
+            'Timing cues: silences over 2 s.',
+        );
+    });
+
+    it('names only the overlap cue on a transcript with overlaps alone', () => {
+        const lines = display.getLinesOf([
+            makeSpeechTurn('patient', 10_000, 'I slept.', null, 0.9, 11_000),
+            makeSpeechTurn('therapist', 10_500, 'Good.', null, 0.9, 12_000),
+        ]);
+
+        expect(display.getTimingNoteOf(lines)).toBe('Timing cues: overlaps.');
+    });
+
+    it('lists every cue kind present in pipeline order', () => {
+        const lines = display.getLinesOf([
+            makeSpeechTurn('therapist', 10_000, 'How are you?', null, 0.9, 11_000),
+            makeSpeechTurn('patient', 12_500, 'Better.', null, 0.9, 13_500),
+            makeSpeechTurn('patient', 20_000, 'And calmer.', null, 0.9, 21_000),
+            makeSpeechTurn('therapist', 20_500, 'Good.', null, 0.9, 22_000),
+        ]);
+
+        expect(display.getTimingNoteOf(lines)).toBe('Timing cues: response delay, silences over 2 s, overlaps.');
+    });
 });

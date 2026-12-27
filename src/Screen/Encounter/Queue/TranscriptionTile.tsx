@@ -1,21 +1,24 @@
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components/Kit';
-import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { ProgressRing } from './ProgressRing';
 
 interface Props {
     runningPercent: number | null;
+    runningTitle: string | null;
     runningDetail: string | null;
     onOpenQueue: () => void;
 }
 
 /** The running transcription, with its circular progress. */
-export function TranscriptionTile({ runningPercent, runningDetail, onOpenQueue }: Props): React.JSX.Element | null {
-    const { LL } = useLocalization();
-
-    if (runningPercent === null) {
+export function TranscriptionTile({
+    runningPercent,
+    runningTitle,
+    runningDetail,
+    onOpenQueue,
+}: Props): React.JSX.Element | null {
+    if (runningPercent === null || runningTitle === null) {
         return null;
     }
 
@@ -23,9 +26,7 @@ export function TranscriptionTile({ runningPercent, runningDetail, onOpenQueue }
         <Pressable onPress={onOpenQueue} accessibilityRole="button" style={[STYLES.tile, STYLES.tileRunning]}>
             <ProgressRing percent={runningPercent} />
             <View style={STYLES.texts}>
-                <Text style={[STYLES.title, STYLES.runningInk]}>
-                    {LL.homeScreen.running({ percent: runningPercent })}
-                </Text>
+                <Text style={[STYLES.title, STYLES.runningInk]}>{runningTitle}</Text>
                 {runningDetail ? <Text style={[STYLES.detail, STYLES.runningInk]}>{runningDetail}</Text> : null}
             </View>
         </Pressable>

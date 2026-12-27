@@ -54,7 +54,7 @@ export class EncounterVadTrackRepository extends AbstractRepository<EncounterVad
 
             return existing;
         });
-        this.getEntityManager().getUnitOfWork().unsetIdentity(saved);
+        this.forgetCachedIdentity(saved);
     }
 }
 
