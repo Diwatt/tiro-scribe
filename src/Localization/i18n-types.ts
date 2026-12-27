@@ -1013,8 +1013,8 @@ type RootTranslation = {
         bannerMany: RequiredParams<'count'>;
         /** Compared with their usual encounters */
         headlineContext: string;
-        /** and 1 other change */
-        headlineMoreOne: string;
+        /** {first}, and {second}. */
+        headlineTwo: RequiredParams<'first' | 'second'>;
         /** and {count} other changes */
         headlineMoreMany: RequiredParams<'count'>;
         /** Everything else looks as usual. */
@@ -1057,6 +1057,8 @@ type RootTranslation = {
         processingBody: string;
         /** Their voice matches their usual encounters. */
         stableTitle: string;
+        /** Pitch, pauses, volume and exchanges within their usual range. */
+        stableBody: string;
         /** Their usual voice is still being learned. */
         buildingTitle: string;
         /** {missing} more encounters before telling what changes. */
@@ -1127,6 +1129,30 @@ type RootTranslation = {
         unitSeconds: string;
         /** dB */
         unitDecibels: string;
+        /** A higher voice */
+        headlineMedianPitchUp: string;
+        /** A lower voice */
+        headlineMedianPitchDown: string;
+        /** More varied intonation */
+        headlinePitchVariabilityUp: string;
+        /** Less varied intonation */
+        headlinePitchVariabilityDown: string;
+        /** Faster speech */
+        headlineArticulationRateUp: string;
+        /** Slower speech */
+        headlineArticulationRateDown: string;
+        /** More long pauses */
+        headlineLongPausesUp: string;
+        /** Fewer long pauses */
+        headlineLongPausesDown: string;
+        /** A brighter voice */
+        headlineHighFrequencyEnergyRatioUp: string;
+        /** A duller voice */
+        headlineHighFrequencyEnergyRatioDown: string;
+        /** A steadier voice */
+        headlineVoicePeriodicityUp: string;
+        /** A breathier voice */
+        headlineVoicePeriodicityDown: string;
         /** Higher voice */
         titleMedianPitchUp: string;
         /** Lower voice */
@@ -2171,8 +2197,8 @@ export type TranslationFunctions = {
         bannerMany: (arg: { count: unknown }) => LocalizedString;
         /** Compared with their usual encounters */
         headlineContext: () => LocalizedString;
-        /** and 1 other change */
-        headlineMoreOne: () => LocalizedString;
+        /** {first}, and {second}. */
+        headlineTwo: (arg: { first: unknown; second: unknown }) => LocalizedString;
         /** and {count} other changes */
         headlineMoreMany: (arg: { count: unknown }) => LocalizedString;
         /** Everything else looks as usual. */
@@ -2214,6 +2240,8 @@ export type TranslationFunctions = {
         processingBody: () => LocalizedString;
         /** Their voice matches their usual encounters. */
         stableTitle: () => LocalizedString;
+        /** Pitch, pauses, volume and exchanges within their usual range. */
+        stableBody: () => LocalizedString;
         /** Their usual voice is still being learned. */
         buildingTitle: () => LocalizedString;
         /** {missing} more encounters before telling what changes. */
@@ -2284,6 +2312,30 @@ export type TranslationFunctions = {
         unitSeconds: () => LocalizedString;
         /** dB */
         unitDecibels: () => LocalizedString;
+        /** A higher voice */
+        headlineMedianPitchUp: () => LocalizedString;
+        /** A lower voice */
+        headlineMedianPitchDown: () => LocalizedString;
+        /** More varied intonation */
+        headlinePitchVariabilityUp: () => LocalizedString;
+        /** Less varied intonation */
+        headlinePitchVariabilityDown: () => LocalizedString;
+        /** Faster speech */
+        headlineArticulationRateUp: () => LocalizedString;
+        /** Slower speech */
+        headlineArticulationRateDown: () => LocalizedString;
+        /** More long pauses */
+        headlineLongPausesUp: () => LocalizedString;
+        /** Fewer long pauses */
+        headlineLongPausesDown: () => LocalizedString;
+        /** A brighter voice */
+        headlineHighFrequencyEnergyRatioUp: () => LocalizedString;
+        /** A duller voice */
+        headlineHighFrequencyEnergyRatioDown: () => LocalizedString;
+        /** A steadier voice */
+        headlineVoicePeriodicityUp: () => LocalizedString;
+        /** A breathier voice */
+        headlineVoicePeriodicityDown: () => LocalizedString;
         /** Higher voice */
         titleMedianPitchUp: () => LocalizedString;
         /** Lower voice */

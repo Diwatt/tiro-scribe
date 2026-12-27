@@ -40,6 +40,7 @@ export { UnavailableVoiceReading } from './Voice/UnavailableVoiceReading';
 export { VoiceAspect } from './Voice/VoiceAspect';
 export { VoiceChange } from './Voice/VoiceChange';
 export { VoiceGapLevel } from './Voice/VoiceGapLevel';
+export { VoiceHeadline } from './Voice/VoiceHeadline';
 export { VoiceMeasureValue } from './Voice/VoiceMeasureValue';
 export { VoiceSessionCurves } from './Voice/VoiceSessionCurves';
 export type { VoiceReading } from './Voice/VoiceReading';
