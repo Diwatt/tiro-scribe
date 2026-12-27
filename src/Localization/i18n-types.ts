@@ -779,6 +779,8 @@ type RootTranslation = {
     patientSheet: {
         /** Recognised by voice · {count} encounters */
         recognised: RequiredParams<'count'>;
+        /** Recognised by voice · 1 encounter */
+        recognisedOne: string;
         /** First encounter */
         firstEncounter: string;
         /** Average rhythm */
@@ -797,6 +799,8 @@ type RootTranslation = {
         previous: string;
         /** MMMM D, YYYY */
         dateFormat: string;
+        /** The subject sheet could not be loaded. */
+        loadFailed: string;
     };
     settingsHome: {
         /** Settings */
@@ -1957,6 +1961,8 @@ export type TranslationFunctions = {
     patientSheet: {
         /** Recognised by voice · {count} encounters */
         recognised: (arg: { count: unknown }) => LocalizedString;
+        /** Recognised by voice · 1 encounter */
+        recognisedOne: () => LocalizedString;
         /** First encounter */
         firstEncounter: () => LocalizedString;
         /** Average rhythm */
@@ -1975,6 +1981,8 @@ export type TranslationFunctions = {
         previous: () => LocalizedString;
         /** MMMM D, YYYY */
         dateFormat: () => LocalizedString;
+        /** The subject sheet could not be loaded. */
+        loadFailed: () => LocalizedString;
     };
     settingsHome: {
         /** Settings */
