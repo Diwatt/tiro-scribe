@@ -60,13 +60,14 @@ runs:
       shell: bash
       working-directory: android
       run: |
-        echo "::group::SecureRecorder Unit Tests (195 tests)"
+        echo "::group::SecureRecorder Unit Tests"
         ./gradlew :secure-recorder:testDebugUnitTest --console=plain
         echo "::endgroup::"
-        
+
         # Extract test summary
-        if [ -f secure-recorder/build/test-results/testDebugUnitTest/TEST-*.xml ]; then
-          TEST_COUNT=$(grep -o 'tests="[0-9]*"' secure-recorder/build/test-results/testDebugUnitTest/TEST-*.xml | head -1 | grep -o '[0-9]*')
+        TEST_RESULTS_DIR=../modules/secure-recorder/android/build/test-results/testDebugUnitTest
+        if compgen -G "$TEST_RESULTS_DIR/TEST-*.xml" > /dev/null; then
+          TEST_COUNT=$(grep -ho 'tests="[0-9]*"' "$TEST_RESULTS_DIR"/TEST-*.xml | grep -o '[0-9]*' | awk '{total += $1} END {print total}')
           echo "summary=✅ $TEST_COUNT tests passed" >> $GITHUB_OUTPUT
         else
           echo "summary=✅ Tests completed" >> $GITHUB_OUTPUT
@@ -77,5 +78,5 @@ runs:
       uses: actions/upload-artifact@v4
       with:
         name: android-test-results
-        path: android/secure-recorder/build/test-results/
+        path: modules/secure-recorder/android/build/test-results/
         retention-days: 7
