@@ -15,40 +15,34 @@ interface Props {
  * Measured facts only - the app never interprets them. */
 export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | null {
     const { LL } = useLocalization();
-    const getColorOf = (speaker: Speaker): string => (speaker === Speaker.Therapist ? PaperInk.YOU : PaperInk.OCHRE);
+    const getColorOf = (speaker: Speaker): string => (speaker === Speaker.Therapist ? PaperInk.LINE_STRONG : PaperInk.ACCENT_DEEP);
     if (timeline.isEmpty()) {
         return null;
     }
 
     const therapistShare = timeline.patientShare === null ? null : 1 - timeline.patientShare;
+    const visibleSpans = timeline.spans.filter((span) => timeline.getWidthPercentOf(span) > 0);
 
     return (
         <View style={STYLES.section}>
             <SectionLabel label={LL.encounterScreen.talkSection()} />
-            {timeline.totalDurationMs > 0 ? (
+            {timeline.totalDurationMs > 0 && (
                 <View style={STYLES.bar}>
-                    {timeline.spans.map((span) => {
-                        const widthPercent = ((span.endMs - span.startMs) / timeline.totalDurationMs) * 100;
-                        if (widthPercent <= 0) {
-                            return null;
-                        }
-
-                        return (
-                            <View
-                                key={`${span.speaker}-${span.startMs}`}
-                                style={[
-                                    STYLES.span,
-                                    {
-                                        backgroundColor: getColorOf(span.speaker),
-                                        left: `${(span.startMs / timeline.totalDurationMs) * 100}%`,
-                                        width: `${widthPercent}%`,
-                                    },
-                                ]}
-                            />
-                        );
-                    })}
+                    {visibleSpans.map((span) => (
+                        <View
+                            key={`${span.speaker}-${span.startMs}`}
+                            style={[
+                                STYLES.span,
+                                {
+                                    backgroundColor: getColorOf(span.speaker),
+                                    left: `${timeline.getLeftPercentOf(span)}%`,
+                                    width: `${timeline.getWidthPercentOf(span)}%`,
+                                },
+                            ]}
+                        />
+                    ))}
                 </View>
-            ) : null}
+            )}
             <SpeakerTalkRow
                 color={getColorOf(Speaker.Patient)}
                 label={LL.encounter.patient()}
@@ -67,9 +61,9 @@ export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | nul
 
 const STYLES = StyleSheet.create({
     bar: {
-        backgroundColor: PaperInk.TRACK,
-        borderRadius: 5,
-        height: 10,
+        backgroundColor: PaperInk.CHIP,
+        borderRadius: 7,
+        height: 14,
         overflow: 'hidden',
     },
     section: {
@@ -77,6 +71,9 @@ const STYLES = StyleSheet.create({
         paddingBottom: 4,
     },
     span: {
+        borderColor: PaperInk.CARD,
+        borderRadius: 4,
+        borderWidth: 1,
         bottom: 0,
         position: 'absolute',
         top: 0,
