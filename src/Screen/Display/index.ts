@@ -1,4 +1,5 @@
 export { AnalysisStage } from './Queue/AnalysisStage';
+export { BiometricKind } from './Start/BiometricKind';
 export { AnalysisStatus, AnalysisStatusKind } from './Queue/AnalysisStatus';
 export { AnalysisStageBuilder } from './Queue/AnalysisStageBuilder';
 export { BuildingVoiceReading } from './Voice/BuildingVoiceReading';
@@ -32,6 +33,8 @@ export { SpeakerTalkTimeline } from './Encounter/SpeakerTalkTimeline';
 export { StageState } from './Queue/StageState';
 export { StorageShare } from './Settings/StorageShare';
 export { TranscriptLine } from './Encounter/TranscriptLine';
+export { UnlockPromptDisplay } from './Start/UnlockPromptDisplay';
+export { UnlockPromptView } from './Start/UnlockPromptView';
 export { TranscriptSegment, TranscriptSegmentKind } from './Encounter/TranscriptSegment';
 export { TurnCue, TurnCueKind } from './Encounter/TurnCue';
 export { TurnTiming } from './Encounter/TurnTiming';

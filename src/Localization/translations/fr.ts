@@ -61,11 +61,6 @@ const fr: Translation = {
     error: {
         title: 'Erreur',
     },
-    device: {
-        notSupported: 'Ce téléphone ne peut pas faire tourner Tiro',
-        notSupportedMessage: "Toute la transcription se fait sur l'appareil. Il lui faut un minimum de mémoire et de puissance pour rester fiable.",
-        notSupportedHint: 'iOS : 12.0+, 3,5 Go+ RAM, 64 bits.\nAndroid : 9.0+, 3,5 Go+ RAM, processeur 64 bits.',
-    },
     settings: {
         profile: 'Profil',
         therapistProfile: 'Profil thérapeute',
@@ -155,7 +150,9 @@ const fr: Translation = {
     unlock: {
         title: 'Tiro est verrouillé',
         subtitle: 'Vos séances restent chiffrées jusqu\'au déverrouillage.',
-        faceId: 'Déverrouiller avec la biométrie',
+        withFaceId: 'Déverrouiller avec Face ID',
+        withTouchId: 'Déverrouiller avec Touch ID',
+        withBiometrics: 'Déverrouiller avec la biométrie',
         password: 'Utiliser le mot de passe maître',
     },
     unlockVault: {
@@ -184,6 +181,13 @@ const fr: Translation = {
     incompatible: {
         title: 'Ce téléphone ne peut pas faire tourner Tiro',
         subtitle: 'Toute la transcription se fait sur l\'appareil. Il lui faut un minimum de mémoire et de puissance pour rester fiable.',
+        memory: 'Mémoire',
+        system: 'Système',
+        processor: 'Processeur',
+        gigabytes: '{size} Go',
+        systemRequired: '{os} {version}+',
+        processorRequired: '64 bits',
+        unknown: 'Inconnu',
         requirement: 'Exigence',
         yours: 'Ce téléphone',
         recommended: 'Appareils conseillés',
