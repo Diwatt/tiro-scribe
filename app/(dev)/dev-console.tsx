@@ -44,7 +44,7 @@ function DevConsoleLoader(): React.JSX.Element {
 
             await Database.initialize({ entities: ENTITY_CLASSES, dbKey: databaseKey });
             // SAFETY: dynamic import on purpose: Metro blocks the DevConsole graph from release bundles.
-            const devConsole = await import('../../src/DevConsole/index');
+            const devConsole = await import('../../src/DevConsole');
             setDevConsoleScreen(devConsole.DevConsoleScreen);
         };
         bootstrap().catch((error: unknown) => {

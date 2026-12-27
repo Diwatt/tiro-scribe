@@ -16,7 +16,7 @@ export default function DevToolsLoader(): React.JSX.Element | null {
     useEffect(() => {
         let mounted = true;
         // SAFETY: dynamic import on purpose: Metro blocks the overlay graph from release bundles.
-        import('../../src/DevConsole/index')
+        import('../../src/DevConsole')
             .then((devConsole) => {
                 if (mounted) {
                     setOverlay(() => devConsole.DevOverlay);

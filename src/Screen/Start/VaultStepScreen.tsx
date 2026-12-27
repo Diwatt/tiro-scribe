@@ -13,7 +13,7 @@ import { OnboardingStepFrame } from './OnboardingStepFrame';
 interface Props {
     step: number;
     total: number;
-    languages: ReadonlyArray<LanguageOption>;
+    languages: readonly LanguageOption[];
     selectedLanguage: string;
     email: string;
     password: string;

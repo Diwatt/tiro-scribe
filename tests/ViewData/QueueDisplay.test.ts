@@ -12,8 +12,8 @@ import { AnalysisStageBuilder } from '@/ViewData/Queue/AnalysisStageBuilder';
 import { QueueDisplay } from '@/ViewData/Queue/QueueDisplay';
 import { QueueStatusKind } from '@/ViewData/Queue/QueueStatus';
 import { StageState } from '@/ViewData/Queue/StageState';
-import { QueueSnapshot } from '@/State/Queue/QueueSnapshot';
-import { QueuedEncounterProgress } from '@/State/Queue/QueuedEncounterProgress';
+import { QueueSnapshot } from '@/State/Queue/Value/QueueSnapshot';
+import { QueuedEncounterProgress } from '@/State/Queue/Value/QueuedEncounterProgress';
 
 const localization = new Localization();
 const display = new QueueDisplay(

@@ -1,12 +1,13 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import { EncounterRepository, PatientRepository } from '@/Repository';
-import { type EncounterPreview, EncounterScreenDisplay } from '@/ViewData';
+import { type EncounterPreview, EncounterPreviewSource, EncounterScreenDisplay } from '@/ViewData';
 
 /**
  * EncounterPreviewLoader - reads encounters into the home's preview rows: the
- * patient's creation rank names the subject and the first transcript turn
- * gives the excerpt; no patient keeps the generic subject label.
+ * subject's memorable label or creation rank names it (its uuid keys the colour),
+ * and the first transcript turn gives the excerpt; no patient keeps the generic
+ * subject label.
  */
 export class EncounterPreviewLoader {
     public constructor(
@@ -24,25 +25,27 @@ export class EncounterPreviewLoader {
     }
 
     private async buildPreviews(encounters: readonly Encounter[]): Promise<EncounterPreview[]> {
-        const patientRanks = await this.getPatientRanksOf();
+        const patients = await this.patientRepository.findAllInCreationOrder();
+        const patientRanks = PatientRepository.getCreationRanksOf(patients);
+        const patientsById = new Map(patients.map((patient) => [patient.getUuid(), patient]));
         const previews: EncounterPreview[] = [];
         for (const encounter of encounters) {
             const transcription = await this.encounterRepository.findTranscription(encounter);
             const excerpt = transcription?.getSpeechTurns()[0]?.text ?? '';
             const patientId = encounter.getPatientId();
-            const patientRank = patientId === null ? null : (patientRanks.get(patientId) ?? null);
-            previews.push(
-                this.screenDisplay.getPreviewOf(encounter.getUuid(), encounter.getCreatedAt(), excerpt, patientRank),
+            const patient = patientId === null ? undefined : patientsById.get(patientId);
+            const source = new EncounterPreviewSource(
+                encounter.getUuid(),
+                encounter.getCreatedAt(),
+                excerpt,
+                patient === undefined ? null : (patientRanks.get(patient.getUuid()) ?? null),
+                patient?.getMemorableLabel() ?? null,
+                patientId,
             );
+            previews.push(this.screenDisplay.getPreviewOf(source));
         }
 
         return previews;
-    }
-
-    private async getPatientRanksOf(): Promise<Map<string, number>> {
-        const patients = await this.patientRepository.findAllInCreationOrder();
-
-        return PatientRepository.getCreationRanksOf(patients);
     }
 }
 

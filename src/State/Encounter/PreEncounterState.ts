@@ -8,7 +8,7 @@ import { Localization } from '@/Localization';
 import { SystemDeviceStateReader } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { EncounterScreenDisplay, type PatientSummary } from '@/ViewData';
-import { HomeState } from '../Home/HomeState';
+import { HomeState } from '@/State/Home/HomeState';
 import { PatientListState } from '../Patient/PatientListState';
 
 /** PreEncounterState - the sheet shown before a capture: mode, chosen

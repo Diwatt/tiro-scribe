@@ -1,0 +1,260 @@
+jest.mock('@/Components', () => {
+    const React = jest.requireActual('react');
+    const actual = jest.requireActual('@/Components');
+
+    return {
+        ...actual,
+        PatientRow: ({ patient, onPress }: { patient: { id: string; name: string }; onPress?: (id: string) => void }) =>
+            React.createElement('mock-patient-row', { patient, onPress: () => onPress?.(patient.id) }, patient.name),
+    };
+});
+
+import { Localization } from '@/Localization';
+import { PatientStatus, PatientSummary } from '@/ViewData';
+import { VoiceIdentificationScreen } from '@/Screen/Encounter/Identify/VoiceIdentificationScreen';
+import { collectText, expandTree, findElementsByProp, findElementsOfType } from '../../helpers/renderTree';
+
+const LL = new Localization().getLL();
+
+const PATIENTS = [
+    new PatientSummary('patient-a', 'The wolf man', '', '2 encounters', PatientStatus.None, ''),
+    new PatientSummary('patient-b', 'Subject 3', '', '1 encounter', PatientStatus.None, ''),
+];
+
+type ScreenProps = Parameters<typeof VoiceIdentificationScreen>[0];
+
+const renderScreen = (overrides: Partial<ScreenProps> = {}): unknown =>
+    expandTree(
+        VoiceIdentificationScreen({
+            encounterTitle: 'Wednesday 4 November · 10:30',
+            durationLabel: '30 min',
+            summaryParagraphs: ['First paragraph.', 'Second paragraph.'],
+            closestPatientName: 'The wolf man',
+            pseudonym: 'Subject 2',
+            isProvisional: true,
+            ...overrides,
+        }),
+    );
+
+const patientRows = (element: unknown): { props: Record<string, unknown> }[] => findElementsOfType(element, 'mock-patient-row');
+
+describe('VoiceIdentificationScreen', () => {
+    it('recaps the session and offers the three association rows of equal weight', () => {
+        const element = renderScreen();
+        const texts = collectText(element);
+
+        expect(texts).toContain('Wednesday 4 November · 10:30');
+        expect(texts).toContain('30 min');
+        expect(texts).toContain('First paragraph.');
+        expect(texts).toContain('Second paragraph.');
+        expect(texts).toContain(LL.voiceIdentification.associationTitle());
+        expect(texts).toContain(LL.voiceIdentification.itIs({ name: 'The wolf man' }));
+        expect(texts).toContain(LL.voiceIdentification.chooseOther());
+        expect(texts).toContain(LL.voiceIdentification.noneOfThem());
+    });
+
+    it('keeps the naming zone closed until the practitioner rejects every association', () => {
+        const element = renderScreen();
+
+        expect(collectText(element)).not.toContain(LL.voiceIdentification.nameTitle());
+        expect(findElementsByProp(element, 'label', LL.voiceIdentification.useName({ name: '' }))).toHaveLength(0);
+    });
+
+    it('hides the closest row without a candidate', () => {
+        const element = renderScreen({ closestPatientName: null });
+
+        expect(collectText(element)).not.toContain(LL.voiceIdentification.itIs({ name: 'The wolf man' }));
+    });
+
+    it('reports a session whose mini summary has not been requested yet', () => {
+        const element = renderScreen({ summaryParagraphs: [] });
+
+        expect(collectText(element)).toContain(LL.voiceIdentification.summaryMissing());
+    });
+
+    it('forwards the association choice to its callback', () => {
+        const onAssignToClosest = jest.fn();
+        const onChooseOtherSubject = jest.fn();
+        const onOpenNameZone = jest.fn();
+        const element = renderScreen({ onAssignToClosest, onChooseOtherSubject, onOpenNameZone });
+        const closest = findElementsByProp(element, 'label', LL.voiceIdentification.itIs({ name: 'The wolf man' }))[0];
+        const other = findElementsByProp(element, 'label', LL.voiceIdentification.chooseOther())[0];
+        const none = findElementsByProp(element, 'label', LL.voiceIdentification.noneOfThem())[0];
+
+        (closest.props.onPress as () => void)();
+        (other.props.onPress as () => void)();
+        (none.props.onPress as () => void)();
+
+        expect(onAssignToClosest).toHaveBeenCalledTimes(1);
+        expect(onChooseOtherSubject).toHaveBeenCalledTimes(1);
+        expect(onOpenNameZone).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the naming zone with the three proposals, the regenerate action and the free field', () => {
+        const element = renderScreen({
+            isNameZoneOpen: true,
+            proposals: ['The open door', 'The long winter', 'The quiet shore'],
+        });
+        const texts = collectText(element);
+
+        expect(texts).toContain(LL.voiceIdentification.nameTitle());
+        expect(texts).toContain(LL.voiceIdentification.nameHint());
+        expect(texts).toContain('The open door');
+        expect(texts).toContain('The long winter');
+        expect(texts).toContain('The quiet shore');
+        expect(findElementsByProp(element, 'label', LL.voiceIdentification.regenerate())).toHaveLength(1);
+        expect(findElementsByProp(element, 'placeholder', LL.voiceIdentification.freeNamePlaceholder())).toHaveLength(1);
+    });
+
+    it('selects exactly one proposal in the naming zone and forwards the tap', () => {
+        const onSelectProposal = jest.fn();
+        const element = renderScreen({
+            isNameZoneOpen: true,
+            proposals: ['The open door', 'The long winter', 'The quiet shore'],
+            selectedProposal: 'The long winter',
+            onSelectProposal,
+        });
+        const radios = findElementsByProp(element, 'accessibilityRole', 'radio');
+        const checked = radios.filter(
+            (radio) => (radio.props.accessibilityState as { checked: boolean } | undefined)?.checked === true,
+        );
+
+        expect(radios).toHaveLength(3);
+        expect(checked).toHaveLength(1);
+
+        (radios[0].props.onPress as () => void)();
+
+        expect(onSelectProposal).toHaveBeenCalledWith('The open door');
+    });
+
+    it('keeps the use action disabled until a name is chosen', () => {
+        const element = renderScreen({ isNameZoneOpen: true, proposals: ['The open door'] });
+        const useButton = findElementsByProp(element, 'label', LL.voiceIdentification.useName({ name: '' }))[0];
+
+        expect(useButton.props.isDisabled).toBe(true);
+    });
+
+    it('enables the use action once a name is chosen and keeps the pseudonym as the outline action', () => {
+        const onUseName = jest.fn();
+        const onKeepPseudonym = jest.fn();
+        const element = renderScreen({
+            isNameZoneOpen: true,
+            proposals: ['The open door'],
+            selectedProposal: 'The open door',
+            chosenName: 'The open door',
+            onUseName,
+            onKeepPseudonym,
+        });
+        const useButton = findElementsByProp(element, 'label', LL.voiceIdentification.useName({ name: 'The open door' }))[0];
+        const keepButton = findElementsByProp(element, 'label', LL.voiceIdentification.keep({ name: 'Subject 2' }))[0];
+
+        expect(useButton.props.isDisabled).toBe(false);
+        expect(keepButton.props.kind).toBe('outline');
+        (useButton.props.onPress as () => void)();
+        (keepButton.props.onPress as () => void)();
+
+        expect(onUseName).toHaveBeenCalledTimes(1);
+        expect(onKeepPseudonym).toHaveBeenCalledTimes(1);
+    });
+
+    it('forwards the free name and the regenerate request', () => {
+        const onFreeNameChange = jest.fn();
+        const onRegenerateNames = jest.fn();
+        const element = renderScreen({
+            isNameZoneOpen: true,
+            proposals: ['The open door'],
+            onFreeNameChange,
+            onRegenerateNames,
+        });
+        const input = findElementsByProp(element, 'placeholder', LL.voiceIdentification.freeNamePlaceholder())[0];
+        const regenerate = findElementsByProp(element, 'label', LL.voiceIdentification.regenerate())[0];
+
+        (input.props.onChangeText as (value: string) => void)('The quiet shore');
+        (regenerate.props.onPress as () => void)();
+
+        expect(onFreeNameChange).toHaveBeenCalledWith('The quiet shore');
+        expect(onRegenerateNames).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows three waiting rows while the names are being prepared', () => {
+        const element = renderScreen({ isNameZoneOpen: true, isGenerating: true });
+        const texts = collectText(element);
+
+        expect(texts.filter((text) => text === LL.voiceIdentification.namesLoading())).toHaveLength(3);
+        expect(findElementsByProp(element, 'label', LL.voiceIdentification.regenerate())).toHaveLength(0);
+    });
+
+    it('falls back to the free field when no name could be proposed', () => {
+        const element = renderScreen({ isNameZoneOpen: true, proposals: [] });
+
+        expect(collectText(element)).toContain(LL.voiceIdentification.noProposal());
+    });
+
+    it('opens the confirmed-subject selector with its search field', () => {
+        const element = renderScreen({
+            isSelectorOpen: true,
+            query: '',
+            patients: PATIENTS,
+        });
+        const texts = collectText(element);
+
+        expect(texts).toContain(LL.voiceIdentification.selectorTitle());
+        expect(findElementsByProp(element, 'placeholder', LL.voiceIdentification.searchPlaceholder()).length).toBeGreaterThanOrEqual(
+            1,
+        );
+        expect(texts).toContain('The wolf man');
+        expect(texts).toContain('Subject 3');
+        expect(patientRows(element)).toHaveLength(2);
+    });
+
+    it('forwards the selected subject and the query to their callbacks', () => {
+        const onSelectSubject = jest.fn();
+        const onSubjectQueryChange = jest.fn();
+        const element = renderScreen({
+            isSelectorOpen: true,
+            patients: PATIENTS,
+            onSelectSubject,
+            onSubjectQueryChange,
+        });
+        const rows = patientRows(element);
+        const search = findElementsByProp(element, 'placeholder', LL.voiceIdentification.searchPlaceholder())[0];
+
+        (rows[0].props.onPress as () => void)();
+        (search.props.onChangeText as (value: string) => void)('wolf');
+
+        expect(onSelectSubject).toHaveBeenCalledWith('patient-a');
+        expect(onSubjectQueryChange).toHaveBeenCalledWith('wolf');
+    });
+
+    it('closes the selector from its overlay and its close button', () => {
+        const onCloseSubjectSelector = jest.fn();
+        const element = renderScreen({ isSelectorOpen: true, patients: PATIENTS, onCloseSubjectSelector });
+        const closeButtons = findElementsByProp(element, 'accessibilityLabel', LL.shell.close());
+
+        expect(closeButtons.length).toBeGreaterThanOrEqual(1);
+        (closeButtons[0].props.onPress as () => void)();
+
+        expect(onCloseSubjectSelector).toHaveBeenCalled();
+    });
+
+    it('shows the selector empty state without confirmed subjects', () => {
+        const element = renderScreen({ isSelectorOpen: true, patients: [] });
+
+        expect(collectText(element)).toContain(LL.patientList.empty());
+    });
+
+    it('opens the naming zone directly for a confirmed unnamed first subject', () => {
+        const element = renderScreen({ isProvisional: false, proposals: ['The open door'] });
+        const texts = collectText(element);
+
+        expect(texts).not.toContain(LL.voiceIdentification.associationTitle());
+        expect(texts).toContain(LL.voiceIdentification.nameTitle());
+        expect(texts).toContain('The open door');
+    });
+
+    it('shows the association failure as a notice', () => {
+        const element = renderScreen({ error: LL.voiceIdentification.associateFailed() });
+
+        expect(collectText(element)).toContain(LL.voiceIdentification.associateFailed());
+    });
+});

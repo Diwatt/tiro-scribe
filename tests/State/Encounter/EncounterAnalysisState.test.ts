@@ -43,10 +43,10 @@ import {
 } from '@/ViewData';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
 import type { EncryptedAudioPresence } from '@/Service/EncryptedAudioPresence';
-import { EncounterAnalysisSnapshot } from '@/State/Encounter/EncounterAnalysisSnapshot';
+import { EncounterAnalysisSnapshot } from '@/State/Encounter/Value/EncounterAnalysisSnapshot';
 import { EncounterAnalysisState } from '@/State/Encounter/EncounterAnalysisState';
-import { QueuedEncounterProgress } from '@/State/Queue/QueuedEncounterProgress';
-import { QueueSnapshot } from '@/State/Queue/QueueSnapshot';
+import { QueuedEncounterProgress } from '@/State/Queue/Value/QueuedEncounterProgress';
+import { QueueSnapshot } from '@/State/Queue/Value/QueueSnapshot';
 import type { PatientListState } from '@/State/Patient/PatientListState';
 import type { QueueState } from '@/State/Queue/QueueState';
 

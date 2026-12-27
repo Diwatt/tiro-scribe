@@ -1,6 +1,7 @@
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Patient } from '@/Entity/Patient';
+import { PatientNotFoundException } from '@/Exception/PatientNotFoundException';
 import type { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
 import { SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition/SpeakerModelContract';
 import { VectorMath } from '@/Math/VectorMath';
@@ -15,23 +16,12 @@ export class PatientRepository extends AbstractRepository<Patient> {
 
     /** The effective display rank of every patient: persisted on new rows, creation order for legacy rows. */
     public static getCreationRanksOf(patients: readonly Patient[]): Map<string, number> {
+        const takenRanks = new Set(patients.map((patient) => patient.getDisplayRank()));
         const ranks = new Map<string, number>();
-        const explicitRanks = new Set<number>();
-        for (const patient of patients) {
-            const rank = patient.getDisplayRank();
-            if (rank > 0) {
-                ranks.set(patient.getUuid(), rank);
-                explicitRanks.add(rank);
-            }
-        }
         patients.forEach((patient, index) => {
-            if (ranks.has(patient.getUuid())) {
-                return;
-            }
-            let rank = index + 1;
-            while (explicitRanks.has(rank)) {
-                rank += 1;
-            }
+            const persistedRank = patient.getDisplayRank();
+            const rank = persistedRank > 0 ? persistedRank : PatientRepository.getFreeRankFromOf(takenRanks, index + 1);
+            takenRanks.add(rank);
             ranks.set(patient.getUuid(), rank);
         });
 
@@ -71,7 +61,7 @@ export class PatientRepository extends AbstractRepository<Patient> {
     public async findCandidatesByBiocode(
         biocode: Biocode,
         floor: number,
-        limit: number = 2,
+        limit = 2,
     ): Promise<PatientCandidate[]> {
         return PatientRepository.getCandidatesOf(await this.findAll(), biocode, floor, limit);
     }
@@ -81,6 +71,23 @@ export class PatientRepository extends AbstractRepository<Patient> {
         const patients = await this.findAll();
 
         return patients.some((patient) => PatientRepository.isComparablePatient(patient, biocode));
+    }
+
+    /** Stores the therapist-chosen symbolic label of one patient; a blank label
+     * clears it. Display rank and colour key never change. */
+    public async setMemorableLabel(patientUuid: string, label: string | null): Promise<void> {
+        const patient = await this.runWrite(async (entityManager) => {
+            const stored = await entityManager.findOne(Patient, { uuid: patientUuid });
+            if (stored === null) {
+                throw new PatientNotFoundException(patientUuid);
+            }
+            stored.setMemorableLabel(label);
+            entityManager.persist(stored);
+            await entityManager.flush();
+
+            return stored;
+        });
+        await this.getEntityManager().refresh(patient);
     }
 
     /** Folds one confirmed session biocode into the patient's cumulative unit biocode.
@@ -110,7 +117,16 @@ export class PatientRepository extends AbstractRepository<Patient> {
             entityManager.persist(stored);
             await entityManager.flush();
         });
-        this.forgetCachedIdentity(patient);
+        await this.getEntityManager().refresh(patient);
+    }
+
+    private static getFreeRankFromOf(takenRanks: ReadonlySet<number>, startingRank: number): number {
+        let rank = startingRank;
+        while (takenRanks.has(rank)) {
+            rank += 1;
+        }
+
+        return rank;
     }
 
     private static getCandidatesOf(

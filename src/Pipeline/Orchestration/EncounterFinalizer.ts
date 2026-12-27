@@ -1,4 +1,4 @@
-import { AppLogger } from '@/Core/AppLogger';
+import type { AppLogger } from '@/Core/AppLogger';
 import type { QueueItem } from '@/Entity/QueueItem';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';

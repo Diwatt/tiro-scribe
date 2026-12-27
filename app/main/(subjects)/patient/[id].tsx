@@ -56,6 +56,7 @@ function PatientSheetRoute(): React.JSX.Element {
     return (
         <PatientSheetScreen
             name={snapshot.name}
+            patientKey={id ?? snapshot.name}
             recognisedLabel={patientDisplay.getRecognisedLabelOf(snapshot.nbEncounters)}
             facts={snapshot.facts}
             lastAgo={snapshot.lastAgo}
@@ -75,6 +76,11 @@ function PatientSheetRoute(): React.JSX.Element {
             }
             onOpenEncounter={(encounterId) => router.push(`/main/encounter/${encounterId}`)}
             onOpenVoiceHistory={id === undefined ? undefined : () => router.push(`/main/voice-history/${id}`)}
+            onName={
+                snapshot.memorableLabel === null && lastEncounterId !== null
+                    ? () => router.push(`/main/identify/${lastEncounterId}`)
+                    : undefined
+            }
         />
     );
 }

@@ -326,6 +326,20 @@ type RootTranslation = {
         confirmErase: string;
         /** Cancel */
         confirmCancel: string;
+        /** The vault will not open */
+        wontOpenTitle: string;
+        /** Tiro cannot open your sessions. Try again first: nothing has been erased. */
+        wontOpenMessage: string;
+        /** Try again */
+        retry: string;
+        /** Reset the vault */
+        resetVault: string;
+        /** Transcripts, summaries, subjects and voice measurements will be lost. Tiro keeps no copy anywhere else. */
+        confirmWontOpenBody: string;
+        /** Keep my sessions */
+        confirmKeep: string;
+        /** Erase everything permanently */
+        confirmEraseAll: string;
     };
 
     incompatible: {
@@ -507,6 +521,7 @@ type RootTranslation = {
         /** Recent */
         recent: string;
         recentDateFormat: string;
+        recentDateFormatOtherYear: string;
         /** Your encounters will appear here once recorded. */
         empty: string;
         /** Models are not installed */
@@ -535,6 +550,18 @@ type RootTranslation = {
         outOfHabit: RequiredParams<'count'>;
         /** {size} GB free */
         freeSpace: RequiredParams<'size'>;
+    };
+    homeSubjectPrompt: {
+        /** New subject to identify */
+        newVoiceTitle: string;
+        /** The closest is {name}, without certainty. */
+        newVoiceClosest: RequiredParams<'name'>;
+        /** Identify */
+        identify: string;
+        /** Give this subject a name */
+        nameTitle: string;
+        /** Name */
+        name: string;
     };
     preEncounter: {
         /** Ready to record */
@@ -717,6 +744,50 @@ type RootTranslation = {
         chooseSubject: string;
         /** Recognition compares the voice print, never the content. You can correct it later from the encounter. */
         footnote: string;
+        /** Identify and name */
+        identify: string;
+    };
+    voiceIdentification: {
+        /** Identify the voice */
+        title: string;
+        /** The encounter could not be loaded. */
+        loadFailed: string;
+        /** The mini summary has not been requested for this encounter yet. */
+        summaryMissing: string;
+        /** Whose voice is this? */
+        associationTitle: string;
+        /** It is {name} */
+        itIs: RequiredParams<'name'>;
+        /** Choose another subject… */
+        chooseOther: string;
+        /** None of these voices */
+        noneOfThem: string;
+        /** Subjects */
+        selectorTitle: string;
+        /** Search a subject */
+        searchPlaceholder: string;
+        /** The association failed. Try again. */
+        associateFailed: string;
+        /** Name a new subject */
+        nameTitle: string;
+        /** A 2 to 4 word motif drawn from the first encounter, never an identity. */
+        nameHint: string;
+        /** Preparing names… */
+        namesLoading: string;
+        /** Suggest other names */
+        regenerate: string;
+        /** No name could be proposed. You can write one. */
+        noProposal: string;
+        /** Write a name */
+        freeNamePlaceholder: string;
+        /** Use “{name}” */
+        useName: RequiredParams<'name'>;
+        /** Keep {name} */
+        keep: RequiredParams<'name'>;
+        /** The name could not be saved. Try again. */
+        saveFailed: string;
+        /** The subject could not be confirmed. Try again. */
+        confirmFailed: string;
     };
     exportSheet: {
         /** Export the encounter */
@@ -819,6 +890,10 @@ type RootTranslation = {
         dateFormat: string;
         /** The subject sheet could not be loaded. */
         loadFailed: string;
+        /** Name this subject */
+        nameSubject: string;
+        /** A symbolic name, never an identity. */
+        nameSubjectHint: string;
     };
     settingsHome: {
         /** Settings */
@@ -1615,6 +1690,20 @@ export type TranslationFunctions = {
         confirmErase: () => LocalizedString;
         /** Cancel */
         confirmCancel: () => LocalizedString;
+        /** The vault will not open */
+        wontOpenTitle: () => LocalizedString;
+        /** Tiro cannot open your sessions. Try again first: nothing has been erased. */
+        wontOpenMessage: () => LocalizedString;
+        /** Try again */
+        retry: () => LocalizedString;
+        /** Reset the vault */
+        resetVault: () => LocalizedString;
+        /** Transcripts, summaries, subjects and voice measurements will be lost. Tiro keeps no copy anywhere else. */
+        confirmWontOpenBody: () => LocalizedString;
+        /** Keep my sessions */
+        confirmKeep: () => LocalizedString;
+        /** Erase everything permanently */
+        confirmEraseAll: () => LocalizedString;
     };
 
     incompatible: {
@@ -1796,6 +1885,7 @@ export type TranslationFunctions = {
         /** Recent */
         recent: () => LocalizedString;
         recentDateFormat: () => LocalizedString;
+        recentDateFormatOtherYear: () => LocalizedString;
         /** Your encounters will appear here once recorded. */
         empty: () => LocalizedString;
         /** Models are not installed */
@@ -1824,6 +1914,18 @@ export type TranslationFunctions = {
         outOfHabit: (arg: { count: unknown }) => LocalizedString;
         /** {size} GB free */
         freeSpace: (arg: { size: unknown }) => LocalizedString;
+    };
+    homeSubjectPrompt: {
+        /** New subject to identify */
+        newVoiceTitle: () => LocalizedString;
+        /** The closest is {name}, without certainty. */
+        newVoiceClosest: (arg: { name: unknown }) => LocalizedString;
+        /** Identify */
+        identify: () => LocalizedString;
+        /** Give this subject a name */
+        nameTitle: () => LocalizedString;
+        /** Name */
+        name: () => LocalizedString;
     };
     preEncounter: {
         /** Ready to record */
@@ -2006,6 +2108,50 @@ export type TranslationFunctions = {
         chooseSubject: () => LocalizedString;
         /** Recognition compares the voice print, never the content. You can correct it later from the encounter. */
         footnote: () => LocalizedString;
+        /** Identify and name */
+        identify: () => LocalizedString;
+    };
+    voiceIdentification: {
+        /** Identify the voice */
+        title: () => LocalizedString;
+        /** The encounter could not be loaded. */
+        loadFailed: () => LocalizedString;
+        /** The mini summary has not been requested for this encounter yet. */
+        summaryMissing: () => LocalizedString;
+        /** Whose voice is this? */
+        associationTitle: () => LocalizedString;
+        /** It is {name} */
+        itIs: (arg: { name: unknown }) => LocalizedString;
+        /** Choose another subject… */
+        chooseOther: () => LocalizedString;
+        /** None of these voices */
+        noneOfThem: () => LocalizedString;
+        /** Subjects */
+        selectorTitle: () => LocalizedString;
+        /** Search a subject */
+        searchPlaceholder: () => LocalizedString;
+        /** The association failed. Try again. */
+        associateFailed: () => LocalizedString;
+        /** Name a new subject */
+        nameTitle: () => LocalizedString;
+        /** A 2 to 4 word motif drawn from the first encounter, never an identity. */
+        nameHint: () => LocalizedString;
+        /** Preparing names… */
+        namesLoading: () => LocalizedString;
+        /** Suggest other names */
+        regenerate: () => LocalizedString;
+        /** No name could be proposed. You can write one. */
+        noProposal: () => LocalizedString;
+        /** Write a name */
+        freeNamePlaceholder: () => LocalizedString;
+        /** Use “{name}” */
+        useName: (arg: { name: unknown }) => LocalizedString;
+        /** Keep {name} */
+        keep: (arg: { name: unknown }) => LocalizedString;
+        /** The name could not be saved. Try again. */
+        saveFailed: () => LocalizedString;
+        /** The subject could not be confirmed. Try again. */
+        confirmFailed: () => LocalizedString;
     };
     exportSheet: {
         /** Export the encounter */
@@ -2102,6 +2248,10 @@ export type TranslationFunctions = {
         dateFormat: () => LocalizedString;
         /** The subject sheet could not be loaded. */
         loadFailed: () => LocalizedString;
+        /** Name this subject */
+        nameSubject: () => LocalizedString;
+        /** A symbolic name, never an identity. */
+        nameSubjectHint: () => LocalizedString;
     };
     settingsHome: {
         /** Settings */

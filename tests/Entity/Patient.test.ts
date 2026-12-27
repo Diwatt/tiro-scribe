@@ -1,4 +1,5 @@
 import { Patient } from '@/Entity/Patient';
+import { InvalidMemorableLabelException } from '@/Exception';
 
 describe('Patient (entity)', () => {
     it('applies defaults on construction', () => {
@@ -10,6 +11,7 @@ describe('Patient (entity)', () => {
         expect(patient.getDisplayRank()).toBe(0);
         expect(patient.getIsConfirmed()).toBe(true);
         expect(patient.getServerPatientUuid()).toBeNull();
+        expect(patient.getMemorableLabel()).toBeNull();
     });
 
     it('carries the projected biocode across sessions', () => {
@@ -23,6 +25,40 @@ describe('Patient (entity)', () => {
 
         patient.setBiocodeModelVersion('speaker-campp@1.3.0');
         expect(patient.getBiocodeModelVersion()).toBe('speaker-campp@1.3.0');
+    });
+
+    it('stores the trimmed symbolic label without touching the display rank', () => {
+        const patient = new Patient({ displayRank: 4 });
+
+        patient.setMemorableLabel('  The Wolf Man  ');
+
+        expect(patient.getMemorableLabel()).toBe('The Wolf Man');
+        expect(patient.getDisplayRank()).toBe(4);
+    });
+
+    it('clears the memorable label on a blank value', () => {
+        const patient = new Patient({ memorableLabel: 'The Wolf Man' });
+
+        patient.setMemorableLabel('   ');
+
+        expect(patient.getMemorableLabel()).toBeNull();
+    });
+
+    it('clears the memorable label on null', () => {
+        const patient = new Patient({ memorableLabel: 'The Wolf Man' });
+
+        patient.setMemorableLabel(null);
+
+        expect(patient.getMemorableLabel()).toBeNull();
+    });
+
+    it('refuses a memorable label longer than its maximum length', () => {
+        const patient = new Patient();
+
+        expect(() => patient.setMemorableLabel('a'.repeat(Patient.MEMORABLE_LABEL_MAX_LENGTH + 1))).toThrow(
+            InvalidMemorableLabelException,
+        );
+        expect(patient.getMemorableLabel()).toBeNull();
     });
 
     it('round-trips the server patient uuid', () => {

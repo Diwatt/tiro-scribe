@@ -18,7 +18,7 @@ import {
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { EncounterScreenSnapshot } from './EncounterScreenSnapshot';
+import { EncounterScreenSnapshot } from './Value/EncounterScreenSnapshot';
 
 /**
  * EncounterScreenState – ViewModel for the encounter fiche: loads the
@@ -79,6 +79,16 @@ export class EncounterScreenState {
         return error instanceof Error ? error.message : String(error);
     }
 
+    private async getPatientMemorableLabelOf(encounter: Encounter): Promise<string | null> {
+        const patientId = encounter.getPatientId();
+        if (patientId === null) {
+            return null;
+        }
+        const patient = await this.patientRepository.findOne({ uuid: patientId });
+
+        return patient?.getMemorableLabel() ?? null;
+    }
+
     private async getPatientRankOf(encounter: Encounter): Promise<number | null> {
         const patientId = encounter.getPatientId();
         if (patientId === null) {
@@ -101,6 +111,7 @@ export class EncounterScreenState {
         const queueStatus = EncounterProcessingStatus.fromQueueItems(queueItems).kind;
         const rank = await this.encounterRepository.getRankForPatient(encounter);
         const patientRank = await this.getPatientRankOf(encounter);
+        const patientMemorableLabel = await this.getPatientMemorableLabelOf(encounter);
         const prosody = await this.loadOptional('prosody', encounter, () => this.prosodyComparator.compare(encounter));
         const voiceHistory = await this.loadOptional('voice history', encounter, () =>
             this.voiceHistoryLoader.load(encounter, ProsodyMeasure.HABIT_MONITORED_MEASURES),
@@ -117,6 +128,7 @@ export class EncounterScreenState {
             null,
             prosody,
             voiceHistory,
+            patientMemorableLabel,
         );
     }
 

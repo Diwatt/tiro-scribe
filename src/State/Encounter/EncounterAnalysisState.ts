@@ -32,12 +32,12 @@ import {
 } from '@/ViewData';
 import { EncryptedAudioPresence } from '@/Service/EncryptedAudioPresence';
 import { ErrorMessage } from '@/Util/ErrorMessage';
-import { EncounterAnalysisConfirmation } from './EncounterAnalysisConfirmation';
-import { EncounterAnalysisSnapshot } from './EncounterAnalysisSnapshot';
-import { PatientListState } from '../Patient/PatientListState';
-import type { QueuedEncounterProgress } from '../Queue/QueuedEncounterProgress';
-import type { QueueSnapshot } from '../Queue/QueueSnapshot';
-import { QueueState } from '../Queue/QueueState';
+import { EncounterAnalysisConfirmation } from './Value/EncounterAnalysisConfirmation';
+import { EncounterAnalysisSnapshot } from './Value/EncounterAnalysisSnapshot';
+import { PatientListState } from '@/State/Patient/PatientListState';
+import type { QueuedEncounterProgress } from '@/State/Queue/Value/QueuedEncounterProgress';
+import type { QueueSnapshot } from '@/State/Queue/Value/QueueSnapshot';
+import { QueueState } from '@/State/Queue/QueueState';
 
 /**
  * EncounterAnalysisState - the read-only analysis follow-up of one encounter:
@@ -67,6 +67,7 @@ export class EncounterAnalysisState {
     private progress: EncounterProgress | null = null;
     private transcription: Transcription | null = null;
     private patientRank: number | null = null;
+    private patientMemorableLabel: string | null = null;
     private subjectConfirmation: EncounterAnalysisConfirmation | null = null;
     private stopQueueSubscription: (() => void) | null = null;
     private stopActivitySubscription: (() => void) | null = null;
@@ -140,6 +141,7 @@ export class EncounterAnalysisState {
         this.progress = null;
         this.transcription = null;
         this.patientRank = null;
+        this.patientMemorableLabel = null;
         this.subjectConfirmation = null;
         this.closeSelector();
     }
@@ -285,7 +287,7 @@ export class EncounterAnalysisState {
 
         return new AnalysisStage(
             analysis.recognition(),
-            this.patientDisplay.getPseudonymOf(this.patientRank),
+            this.patientDisplay.getDisplayNameOf(this.patientRank, this.patientMemorableLabel),
             StageState.Done,
         );
     }
@@ -315,7 +317,7 @@ export class EncounterAnalysisState {
         return new EncounterAnalysisConfirmation(
             provisionalPatientId,
             suggestedPatientId,
-            this.patientDisplay.getPseudonymOf(suggestedRank),
+            this.patientDisplay.getDisplayNameOf(suggestedRank, suggestedPatient.getMemorableLabel()),
         );
     }
 
@@ -376,6 +378,8 @@ export class EncounterAnalysisState {
             const transcription = await this.encounterRepository.findTranscription(encounter);
             const patientId = encounter.getPatientId();
             const patientRank = patientId === null ? null : await this.patientRepository.getCreationRankOf(patientId);
+            const patient = patientId === null ? null : await this.patientRepository.findOne({ uuid: patientId });
+            const patientMemorableLabel = patient?.getMemorableLabel() ?? null;
             const subjectConfirmation =
                 patientId === null ? null : await this.getSubjectConfirmationOf(encounter, patientId);
             this.encounter = encounter;
@@ -387,6 +391,7 @@ export class EncounterAnalysisState {
             );
             this.transcription = transcription;
             this.patientRank = patientRank;
+            this.patientMemorableLabel = patientMemorableLabel;
             this.subjectConfirmation = subjectConfirmation;
             this.publish();
         } catch (error: unknown) {

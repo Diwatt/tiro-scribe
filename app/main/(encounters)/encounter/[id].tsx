@@ -60,7 +60,7 @@ function EncounterRoute(): React.JSX.Element {
     }
 
     const lines = display.getLinesOf(snapshot.speechTurns);
-    const patientName = display.getPatientName(snapshot.patientRank);
+    const patientName = display.getPatientName(snapshot.patientRank, snapshot.patientMemorableLabel);
     const voiceHistory =
         snapshot.voiceHistory === null ? null : voiceHistoryDisplay.getViewOf(patientName, snapshot.voiceHistory);
     const patientId = snapshot.encounter?.getPatientId() ?? null;
@@ -68,6 +68,7 @@ function EncounterRoute(): React.JSX.Element {
     return (
         <EncounterScreen
             patientName={patientName}
+            patientKey={patientId ?? patientName}
             title={snapshot.encounter === null ? '' : display.getTitleOf(snapshot.encounter.getCreatedAt())}
             duration={display.getDurationOf(snapshot.encounter?.getTotalDuration() ?? 0)}
             rank={display.getRankOf(snapshot.rank)}
