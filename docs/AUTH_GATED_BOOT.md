@@ -1,6 +1,8 @@
 # Boot auth-gated — données radioactives, aucun accès sans facteur d'auth
 
-*Statut : décision actée 07/11/2026 (« l'app ne boot pas autrement qu'avec password ou biométrie »). Ce doc remplace le débat Design A/B : c'est le Design A, implémenté sans re-chiffrement de la base et sans perdre le recovery kit. Prérequis livrés : SQLCipher (P6), restore in-device (P5).*
+*Statut (27/12/2026) : **livré — v1 (keyfile `password` + `recovery`, boot auth-gated avant `Database.initialize`) et le déverrouillage biométrie-first (étape 6 : slot `biometry`, `BiometricKeyVault`) sont en place**. L'écran d'unlock nomme la biométrie de l'appareil (`BiometricKindReader` : Face ID sur les iPad Pro concernés, sinon empreinte) et retombe sur le mot de passe maître quand le coffre n'a pas de slot biométrie (`8712f588`, `ef5db3d8`).*
+
+*Statut d'origine : décision actée 07/11/2026 (« l'app ne boot pas autrement qu'avec password ou biométrie »). Ce doc remplace le débat Design A/B : c'est le Design A, implémenté sans re-chiffrement de la base et sans perdre le recovery kit. Prérequis livrés : SQLCipher (P6), restore in-device (P5).*
 
 ## 1. Décision
 

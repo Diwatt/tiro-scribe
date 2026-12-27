@@ -1,7 +1,7 @@
 # Attribution des locuteurs (J4) : bilan et passation
 
 > **Écrit le 10/12/2026** pour passer le chantier à un nouvel agent.
-> **À lire avant de toucher à J4.** Ensuite : `PILOT.md` (méthode de travail, règles ; état général au 26/11), `TODO.md` (M7 / J4), `docs/V1_ROADMAP.md`.
+> **À lire avant de toucher à J4.** Ensuite : `docs/archive/PILOT-2026-11-26.md` (méthode de travail, règles ; état général au 26/11, archive), `TODO.md` (M7 / J4), `docs/V1_ROADMAP.md`.
 > **Statut :** l'arbitrage des locuteurs **par LLM est abandonné**. La piste retenue est un **modèle de segmentation acoustique** (détection des changements de locuteur et des chevauchements), combiné à CAM++. L'attribution CAM++ tourne déjà dans l'étape `speaker-attribution` du pipeline ; le modèle de
   segmentation acoustique, lui, n'est pas encore branché (mis à jour le 18/12/2026).
 
@@ -186,7 +186,7 @@ Le venv `.venv-pyannote/` pèse environ 2 Go. `.gitignore` appartient à F. : **
 
 ---
 
-## 8. Règles à respecter (rappel, le détail est dans `PILOT.md` §2)
+## 8. Règles à respecter (rappel, le détail est dans `docs/archive/PILOT-2026-11-26.md` §2)
 
 - Pas de commit sans un « go » explicite de F. ; on ajoute fichier par fichier, jamais `git add -A`.
 - Jamais de modification de `.never-stage`, `.gitignore`, `TODO.md`, `AGENTS.md` ou `docs/plan-*` (fichiers de F.).

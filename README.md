@@ -22,22 +22,26 @@ The bottleneck it addresses is **Data Privacy**: GDPR and medical ethics make re
 
 The app follows a strict **clinical neutrality** principle: it measures and tracks; it never diagnoses or interprets.
 
-## 📍 Status (December 2026)
+## 📍 Status (December 2026 — `dev` `516a84da`)
 
-Working end-to-end on Android (Pixel 10a):
+Working end-to-end on Android (Pixel 10a) and iOS (iPad Pro verified on 27/12):
 
 - Onboarding, including download of every model from the catalogue (Whisper large-v3-turbo included, checksums verified)
 - Encrypted recording (KEK/DEK envelope, TSV2 format), crash recovery of interrupted sessions
-- Live capture: Silero VAD during the recording, native OS speech track (iOS 26 `SpeechTranscriber`, Android 34+ SODA) kept outside `ModelCache`
-- Step pipeline `vad → segmenting → asr → speaker-attribution` (Whisper large-v3-turbo int8, CAM++ diarization), resumable via database cursors
+- Live capture: Silero VAD v6.3 during the recording, native OS speech track (iOS 26 `SpeechTranscriber`, Android 34+ SODA) kept outside `ModelCache`
+- Step pipeline `vad → segmenting → asr → speaker-attribution → prosody → encounter-summary` (Whisper large-v3-turbo int8, CAM++ `campp-250f` diarization), resumable via database cursors; audio destroyed as soon as the last audio step completes
+- Patient matching v2: CAM++ 250f calibrated thresholds (0.82 / 0.15 / 0.55 / 0.05), weighted cumulative L2 biocode, provisional voices waiting for confirmation
+- Prosody (CREPE + Rust DSP): per-turn metrics, patient habit baseline, longitudinal voice history
+- On-device LLM session summary (Gemma 4 E2B), requested on demand from the session
+- Full V1 UI: pre-encounter sheet, export (PDF / text), analysis follow-up with subject confirmation, models page, voice history screen, biometric-first unlock
 - Multi-track collation (`TranscriptCollator`, `EncounterCollator`) against the reference transcript, without ever rewriting it
 - Offline-first catalogue and full pipeline validated in **airplane mode** on Pixel 10a
-- Throttle v1: paces with thermal state, power saver, battery and charger
+- Throttle v1 with adaptive AIMD: paces with thermal state, power saver, battery and charger
 - Tooling: native fake microphone (debug builds), 6 E2E scenarios against a versioned golden reference, release-bundle proof that no dev tooling ships
 
-Not there yet: on-device LLM arbitration (J4), clinical memory / RAG / summaries (J6), anonymization. iOS is validated on a physical iPad (full transcription pipeline); endurance measurements are still pending.
+Not there yet: clinical memory / RAG / embeddings (J6), coherent per-patient PII anonymization (ExecuTorch `.pte`, no ONNX), the autonomous *Métamorphose* release-build scenario pack. The release catalogue backend still has to be aligned with the `pitch/config.yaml` served on Hugging Face. Endurance measurements are still pending.
 
-Full roadmap: [`docs/V1_ROADMAP.md`](docs/V1_ROADMAP.md). Task tracking: [`TODO.md`](TODO.md).
+Full roadmap: [`docs/V1_ROADMAP.md`](docs/V1_ROADMAP.md) · V1 UI contract: [`docs/DESIGN.md`](docs/DESIGN.md). Task tracking: [`TODO.md`](TODO.md).
 
 ## 🛡️ Privacy by Design
 
@@ -53,13 +57,13 @@ All inference runs locally through **ExecuTorch** (`.pte` graphs with frozen inp
 
 | Task | Model | Status |
 |------|-------|--------|
-| ASR (speech-to-text) | Whisper large-v3-turbo (int8 on ≥ 6 GB, int4 `8da4w` on 4 GB) | ✅ Working |
-| VAD (voice activity) | Silero v5 | ✅ Working |
-| Speaker recognition | CAM++ (512-d) | ✅ Working |
-| Prosody (pitch, articulation, pauses) | CREPE tiny + DSP | ✅ Working |
-| LLM (arbitration, summaries) | Gemma 4 E2B / Qwen 3 1.7B / LFM 2.5 1.2B by RAM tier | 🔜 Planned (J4/J6) |
-| Embeddings (RAG) | multilingual, catalogue model TBD | 🔜 Planned (J6) |
-| PII anonymization | BERT-NER + heuristics + temporal fuzzing | 🔭 After V1 |
+| ASR (speech-to-text) | Whisper large-v3-turbo (int8 on ≥ 6 GB, int4 `8da4w` on 4 GB); Parakeet-ultra behind the `AsrEngine` contract (dev switch) | ✅ Working |
+| VAD (voice activity) | Silero v6.3 | ✅ Working |
+| Speaker recognition | CAM++ `campp-250f` (512-d) | ✅ Working |
+| Prosody (pitch, articulation, pauses) | CREPE tiny + `tiro-dsp` (Rust) | ✅ Working |
+| Session summary (LLM) | Gemma 4 E2B `8da4w` (4 GB tier TBD) | ✅ Working (on demand) |
+| Embeddings (RAG) | multilingual, catalogue model TBD | 🔜 Next (J6) |
+| PII anonymization (coherent per patient) | `.pte` ExecuTorch only, zero ONNX — model TBD | 🔜 Next (ExecuTorch `.pte`) |
 
 **Patient biocode:** instead of storing a hashable speaker fingerprint, the voice vector is projected through a therapist-derived matrix (`Biocode = ProjectionMatrix × SpeakerVector`). Sessions are matched across time by cosine similarity, without ever being re-identifiable without the therapist's secret.
 
@@ -80,8 +84,8 @@ graph TD
     G --> H[Diarization + speaker attribution]
     H --> P[Prosody: CREPE + DSP, per turn]
     P --> X[Audio destroyed]
-    X --> J[LLM arbitration + summary]
-    J --> K[Embedding index + FTS5]
+    X --> S[LLM session summary, on demand]
+    S --> K[Embedding index + FTS5, next J6]
 ```
 
 ## 🏗️ Architecture
@@ -100,7 +104,7 @@ graph TD
 
 ### Pipeline Design
 
-The analysis is **a single run** composed of steps, in canonical order: `record → vad → segmenting → asr → speaker-attribution → prosody → destroy → speaker-arbitration → session-summary → embedding-index`. One `QueueItem` per (encounter, step), with resumable cursors in the database. `PipelineLifecycle` is the single entry point: it reacts to announcements (recording finished, model installed, app foregrounded, retry) and performs no processing itself. Adding a pass means adding one step to the graph. Heavy models never stack: `ModelCache.freeExcept` keeps one of `asr` / `llm` / `embedding` alive at a time.
+The analysis is **a single run** composed of steps, in canonical order: `record → vad → segmenting → asr → speaker-attribution → prosody → destroy → encounter-summary`. The audio is shredded as soon as the last audio step completes; the summary runs after it, on demand. One `QueueItem` per (encounter, step), with resumable cursors in the database. `PipelineLifecycle` is the single entry point: it reacts to announcements (recording finished, model installed, app foregrounded, retry) and performs no processing itself. Adding a pass means adding one step to the graph. Heavy models never stack: `ModelCache.freeExcept` keeps one of `asr` / `llm` / `embedding` alive at a time.
 
 ### Domain Layout
 
@@ -147,6 +151,8 @@ The Android emulator needs ~6 GB RAM configured, or the compute budget refuses A
 ## 📚 Documentation
 
 - [`docs/app_design_architecture.md`](docs/app_design_architecture.md) — reference architecture, single source of truth
-- [`TODO.md`](TODO.md) — milestone plan (M0 → M6), actuated decisions, active pitfalls
+- [`docs/V1_ROADMAP.md`](docs/V1_ROADMAP.md) — V1 roadmap, delivery status and next workstreams
+- [`docs/DESIGN.md`](docs/DESIGN.md) — V1 UI contract and the remaining screens (French)
+- [`TODO.md`](TODO.md) — remaining tasks, actuated decisions, active pitfalls
 - [`docs/`](docs/) — plans, protocols and handoffs (bench protocol, encryption format, pipeline plans…)
 - [`AGENTS.md`](AGENTS.md) — coding conventions and AI assistant workflow
