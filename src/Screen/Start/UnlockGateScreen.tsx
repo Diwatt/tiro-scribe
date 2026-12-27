@@ -3,9 +3,11 @@ import { CircleAlert } from 'lucide-react-native';
 import type React from 'react';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { ButtonKind, Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components/Kit';
+import { Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components/Kit';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
+import { UnlockPromptDisplay } from '@/Screen/Display';
+import { BiometricKindReader } from '@/Service';
 import { UnlockState } from '@/State/Start/UnlockState';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
@@ -16,11 +18,16 @@ import { TypeScale } from '@/theme/TypeScale';
 /**
  * Auth-gated boot screen: the database stays locked until a keyfile slot
  * (master password, or biometry when enrolled) yields the database key.
- * The password field always stays available as the fallback.
+ * Biometry leads when enrolled; the master password sits behind its link.
  */
 export const UnlockGateScreen = observer(function UnlockGateScreen(): React.JSX.Element {
     const { LL } = useLocalization();
     const unlock = Container.get(UnlockState);
+    const view = Container.get(UnlockPromptDisplay).getOf(
+        unlock.hasBiometricSlot.get(),
+        Container.get(BiometricKindReader).read(),
+        unlock.isPasswordRevealed.get(),
+    );
 
     useEffect(() => {
         void unlock.unlockWithBiometryIfAvailable();
@@ -30,17 +37,33 @@ export const UnlockGateScreen = observer(function UnlockGateScreen(): React.JSX.
         await unlock.unlock();
     };
 
+    const footer = view.isBiometricPrimary ? (
+        <>
+            <PillButton
+                label={view.primaryLabel}
+                onPress={() => void unlock.unlockWithBiometry()}
+                isDisabled={unlock.isBusy.get()}
+            />
+            {view.hasPasswordLink ? (
+                <Pressable
+                    onPress={() => unlock.revealPassword()}
+                    accessibilityRole="button"
+                    style={STYLES.link}
+                >
+                    <Text style={STYLES.linkText}>{LL.unlock.password()}</Text>
+                </Pressable>
+            ) : null}
+        </>
+    ) : (
+        <PillButton
+            label={view.primaryLabel}
+            onPress={() => void submit()}
+            isDisabled={unlock.isBusy.get()}
+        />
+    );
+
     return (
-        <ScreenFrame
-            isScrollable={false}
-            footer={
-                <PillButton
-                    label={LL.unlockVault.submit()}
-                    onPress={() => void submit()}
-                    isDisabled={unlock.isBusy.get()}
-                />
-            }
-        >
+        <ScreenFrame isScrollable={false} footer={footer}>
             <View style={STYLES.center}>
                 <View style={STYLES.tile}>
                     <TiroMark size={76} />
@@ -48,25 +71,19 @@ export const UnlockGateScreen = observer(function UnlockGateScreen(): React.JSX.
                 <Text style={[TypeScale.TITLE, STYLES.centered]}>{LL.unlock.title()}</Text>
                 <Text style={[TypeScale.SUBHEAD, STYLES.centered]}>{LL.unlock.subtitle()}</Text>
             </View>
-            <View style={STYLES.form}>
-                <Text style={STYLES.fieldLabel}>{LL.unlockVault.masterPassword()}</Text>
-                <TextInput
-                    value={unlock.password.get()}
-                    onChangeText={(value) => unlock.password.set(value)}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    accessibilityLabel={LL.unlockVault.masterPassword()}
-                    style={Typeface.resolve(STYLES.input)}
-                    onSubmitEditing={() => void submit()}
-                />
-            </View>
-            {unlock.hasBiometricSlot.get() ? (
-                <PillButton
-                    label={LL.unlockVault.unlockWithBiometry()}
-                    kind={ButtonKind.Outline}
-                    onPress={() => void unlock.unlockWithBiometry()}
-                    isDisabled={unlock.isBusy.get()}
-                />
+            {view.isPasswordFieldVisible ? (
+                <View style={STYLES.form}>
+                    <Text style={STYLES.fieldLabel}>{LL.unlockVault.masterPassword()}</Text>
+                    <TextInput
+                        value={unlock.password.get()}
+                        onChangeText={(value) => unlock.password.set(value)}
+                        secureTextEntry
+                        autoCapitalize="none"
+                        accessibilityLabel={LL.unlockVault.masterPassword()}
+                        style={Typeface.resolve(STYLES.input)}
+                        onSubmitEditing={() => void submit()}
+                    />
+                </View>
             ) : null}
             {unlock.error.get() != null ? (
                 <Notice text={unlock.error.get() ?? ''} icon={CircleAlert} tone={Tone.Danger} />
@@ -98,6 +115,8 @@ const STYLES = StyleSheet.create({
         gap: 2,
     },
     input: { fontSize: 17, color: PaperInk.TEXT, paddingVertical: 4 },
+    link: { paddingVertical: 6 },
+    linkText: { textAlign: 'center', fontSize: 16, fontWeight: '500', color: PaperInk.ACCENT },
     recovery: { paddingVertical: 6 },
     recoveryText: {
         fontSize: 13,
