@@ -10,6 +10,7 @@ import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState
 import { DeviceCompatibilityVerifier } from '@/Security/DeviceCompatibilityVerifier';
 import { TherapistAccessStatus } from '@/Repository/TherapistRepository';
 import { VaultFileState, VaultLifecycle } from '@/State/Start/VaultLifecycle';
+import type { EncounterDocumentExporter } from '@/Service/EncounterDocumentExporter';
 
 
 const mockTherapistRepository = { getAccessStatus: jest.fn() };
@@ -17,6 +18,8 @@ const mockDownloader = { download: jest.fn() };
 const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 
 const mockRecoveryState = { markBootAsFailed: jest.fn(), markOrphanState: jest.fn() };
+const mockDocumentExporter = { sweepCache: jest.fn() };
+
 const mockVaultLifecycle = {
     getFileState: jest.fn(),
     createVault: jest.fn(),
@@ -52,6 +55,7 @@ describe('AppStartup', () => {
             pipelineStart,
             mockRecoveryState as never,
             mockVaultLifecycle as never,
+            mockDocumentExporter as unknown as EncounterDocumentExporter,
         );
 
     beforeEach(() => {
@@ -77,12 +81,19 @@ describe('AppStartup', () => {
         mockVaultLifecycle.getFileState.mockReset().mockResolvedValue(VaultFileState.Present);
         mockVaultLifecycle.createVault.mockReset().mockResolvedValue(undefined);
         mockVaultLifecycle.resetVaultFiles.mockReset().mockResolvedValue(undefined);
+        mockDocumentExporter.sweepCache.mockReset();
         orchestrator = makeOrchestrator();
     });
 
     afterEach(() => {
         jest.useRealTimers();
         jest.restoreAllMocks();
+    });
+
+    it('sweeps the leftover export files at cold boot', async () => {
+        await orchestrator.start();
+
+        expect(mockDocumentExporter.sweepCache).toHaveBeenCalledTimes(1);
     });
 
     it('shows a pending startup status and hides it after 5 seconds', async () => {

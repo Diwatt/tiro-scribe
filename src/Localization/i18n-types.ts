@@ -527,8 +527,10 @@ type RootTranslation = {
         auto: string;
         /** Choose the subject */
         manual: string;
-        /** Tiro identifies the subject during analysis. You confirm if the voice is new. */
+        /** Tiro recognises the subject during analysis. A new voice creates a new subject. */
         autoHint: string;
+        /** Battery {percent} % */
+        battery: RequiredParams<'percent'>;
         /** Change */
         change: string;
         /** Last time: */
@@ -555,6 +557,10 @@ type RootTranslation = {
         resume: string;
         /** Slide to end */
         slide: string;
+        /** Microphone access is required to record the encounter. */
+        permissionDenied: string;
+        /** Open settings */
+        openSettings: string;
     };
     encounterSaved: {
         /** Encounter saved */
@@ -691,16 +697,34 @@ type RootTranslation = {
         transcript: string;
         /** Mini summary */
         summary: string;
-        /** Encounter notes */
-        notes: string;
-        /** Mask proper names */
-        maskNames: string;
-        /** People and places replaced by [NAME], [PLACE] */
-        maskNamesDetail: string;
+        /** Metadata (model, duration) */
+        metadata: string;
+        /** Sharing failed. Try again. */
+        shareFailed: string;
+        /** Sharing is not available on this device. */
+        shareUnavailable: string;
+        /** The encounter could not be loaded. */
+        loadFailed: string;
         /** Share… */
         share: string;
         /** The file is created on the device, then handed to the app you choose. */
         footnote: string;
+    };
+    exportDocument: {
+        /** Transcript */
+        transcript: string;
+        /** Summary */
+        summary: string;
+        /** Metadata */
+        metadata: string;
+        /** D MMMM YYYY */
+        dateFormat: string;
+        /** Date: {value} */
+        date: RequiredParams<'value'>;
+        /** Duration: {value} */
+        duration: RequiredParams<'value'>;
+        /** Model: {value} */
+        model: RequiredParams<'value'>;
     };
     patientList: {
         /** Subjects */
@@ -1667,8 +1691,10 @@ export type TranslationFunctions = {
         auto: () => LocalizedString;
         /** Choose the subject */
         manual: () => LocalizedString;
-        /** Tiro identifies the subject during analysis. You confirm if the voice is new. */
+        /** Tiro recognises the subject during analysis. A new voice creates a new subject. */
         autoHint: () => LocalizedString;
+        /** Battery {percent} % */
+        battery: (arg: { percent: unknown }) => LocalizedString;
         /** Change */
         change: () => LocalizedString;
         /** Last time: */
@@ -1695,6 +1721,10 @@ export type TranslationFunctions = {
         resume: () => LocalizedString;
         /** Slide to end */
         slide: () => LocalizedString;
+        /** Microphone access is required to record the encounter. */
+        permissionDenied: () => LocalizedString;
+        /** Open settings */
+        openSettings: () => LocalizedString;
     };
     encounterSaved: {
         /** Encounter saved */
@@ -1831,16 +1861,34 @@ export type TranslationFunctions = {
         transcript: () => LocalizedString;
         /** Mini summary */
         summary: () => LocalizedString;
-        /** Encounter notes */
-        notes: () => LocalizedString;
-        /** Mask proper names */
-        maskNames: () => LocalizedString;
-        /** People and places replaced by [NAME], [PLACE] */
-        maskNamesDetail: () => LocalizedString;
+        /** Metadata (model, duration) */
+        metadata: () => LocalizedString;
+        /** Sharing failed. Try again. */
+        shareFailed: () => LocalizedString;
+        /** Sharing is not available on this device. */
+        shareUnavailable: () => LocalizedString;
+        /** The encounter could not be loaded. */
+        loadFailed: () => LocalizedString;
         /** Share… */
         share: () => LocalizedString;
         /** The file is created on the device, then handed to the app you choose. */
         footnote: () => LocalizedString;
+    };
+    exportDocument: {
+        /** Transcript */
+        transcript: () => LocalizedString;
+        /** Summary */
+        summary: () => LocalizedString;
+        /** Metadata */
+        metadata: () => LocalizedString;
+        /** D MMMM YYYY */
+        dateFormat: () => LocalizedString;
+        /** Date: {value} */
+        date: (arg: { value: unknown }) => LocalizedString;
+        /** Duration: {value} */
+        duration: (arg: { value: unknown }) => LocalizedString;
+        /** Model: {value} */
+        model: (arg: { value: unknown }) => LocalizedString;
     };
     patientList: {
         /** Subjects */
