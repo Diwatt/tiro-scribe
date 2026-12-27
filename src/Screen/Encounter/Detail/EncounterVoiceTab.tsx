@@ -1,28 +1,32 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SectionLabel, Text } from '@/Components/Kit';
-import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
-import { type VoiceReading, VoiceReadingVerdict } from '@/Screen/Display';
-import { PaperInk } from '@/theme/PaperInk';
+import { type VoiceHistoryView, type VoiceReading, VoiceReadingVerdict } from '@/Screen/Display';
 import { VoiceChangeExplanation } from '../Voice/VoiceChangeExplanation';
-import { VoiceChangeRow } from '../Voice/VoiceChangeRow';
-import { VoiceHeadlineCard } from '../Voice/VoiceHeadlineCard';
+import { VoiceComparedOverview } from '../Voice/VoiceComparedOverview';
+import { VoiceHistoryLink } from '../Voice/VoiceHistoryLink';
 import { VoiceMeasureList } from '../Voice/VoiceMeasureList';
 import { VoiceSessionCurveList } from '../Voice/VoiceSessionCurveList';
 import { VoiceStateCard } from '../Voice/VoiceStateCard';
-import { VoiceUsualList } from '../Voice/VoiceUsualList';
 
 interface Props {
     reading: VoiceReading;
     selectedKind: ProsodyMeasureKind | null;
+    voiceHistory?: VoiceHistoryView | null;
     onSelectChange?: (kind: ProsodyMeasureKind) => void;
     onCloseChange?: () => void;
+    onOpenVoiceHistory?: () => void;
 }
 
-/** Voice tab: one sentence first, then what changes with a small figure, then what stays usual, the encounter's curves and the raw figures on demand; a change opens its explanation. */
-export function EncounterVoiceTab({ reading, selectedKind, onSelectChange, onCloseChange }: Props): React.JSX.Element {
-    const { LL } = useLocalization();
+/** Voice tab: the verdict picks the content, and one opened change replaces the overview. */
+export function EncounterVoiceTab({
+    reading,
+    selectedKind,
+    voiceHistory,
+    onSelectChange,
+    onCloseChange,
+    onOpenVoiceHistory,
+}: Props): React.JSX.Element {
     if (reading.verdict === VoiceReadingVerdict.Unavailable || reading.verdict === VoiceReadingVerdict.Processing) {
         return <VoiceStateCard reading={reading} />;
     }
@@ -32,43 +36,32 @@ export function EncounterVoiceTab({ reading, selectedKind, onSelectChange, onClo
                 <VoiceStateCard reading={reading} />
                 <VoiceSessionCurveList curves={reading.curves} />
                 <VoiceMeasureList measures={reading.measures} />
+                <VoiceHistoryLink onPress={onOpenVoiceHistory} />
             </View>
         );
     }
     const selected = selectedKind === null ? null : reading.findChange(selectedKind);
     if (selected !== null) {
-        return <VoiceChangeExplanation change={selected} reading={reading} onBack={onCloseChange} />;
+        return (
+            <VoiceChangeExplanation
+                change={selected}
+                reading={reading}
+                historyMeasure={voiceHistory?.getMeasureOf(selected.kind) ?? null}
+                onOpenHistory={onOpenVoiceHistory}
+                onBack={onCloseChange}
+            />
+        );
     }
 
     return (
-        <View style={STYLES.tab}>
-            <VoiceHeadlineCard reading={reading} />
-            {reading.hasChanges() ? (
-                <>
-                    <SectionLabel label={LL.voiceTab.changesSection()} />
-                    {reading.changes.map((change) => (
-                        <VoiceChangeRow
-                            key={change.kind}
-                            change={change}
-                            onPress={() => onSelectChange?.(change.kind)}
-                        />
-                    ))}
-                </>
-            ) : null}
-            {reading.usualAspects.length > 0 ? (
-                <>
-                    <SectionLabel label={LL.voiceTab.usualSection()} />
-                    <VoiceUsualList aspects={reading.usualAspects} />
-                </>
-            ) : null}
-            <VoiceSessionCurveList curves={reading.curves} />
-            <VoiceMeasureList measures={reading.measures} />
-            <Text style={STYLES.footnote}>{LL.voiceTab.footnote({ count: reading.nbHabitEncounters })}</Text>
-        </View>
+        <VoiceComparedOverview
+            reading={reading}
+            onSelectChange={onSelectChange}
+            onOpenVoiceHistory={onOpenVoiceHistory}
+        />
     );
 }
 
 const STYLES = StyleSheet.create({
-    footnote: { fontSize: 12, lineHeight: 17, color: PaperInk.TEXT_SOFT, paddingHorizontal: 6 },
     tab: { gap: 12 },
 });

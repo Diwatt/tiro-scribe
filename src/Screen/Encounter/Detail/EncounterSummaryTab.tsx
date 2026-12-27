@@ -39,8 +39,8 @@ export function EncounterSummaryTab({ summary, onGenerate }: Props): React.JSX.E
             {summary.shouldShowEmpty() ? (
                 <Text style={STYLES.empty}>{LL.encounterScreen.summaryEmpty()}</Text>
             ) : (
-                summary.paragraphs.map((paragraph, index) => (
-                    <Text key={`paragraph-${index}`} style={STYLES.paragraph}>
+                summary.paragraphs.map((paragraph) => (
+                    <Text key={paragraph} style={STYLES.paragraph}>
                         {paragraph}
                     </Text>
                 ))

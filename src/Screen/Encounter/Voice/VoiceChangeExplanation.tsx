@@ -3,21 +3,26 @@ import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Panel, RecentStrip, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import type { ComparedVoiceReading, VoiceChange } from '@/Screen/Display';
+import type { ComparedVoiceReading, VoiceChange, VoiceHistoryMeasureDisplay } from '@/Screen/Display';
+import { VoiceHistoryChart } from '@/Screen/Voice/VoiceHistoryChart';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceFigure } from './VoiceFigure';
 import { VoiceGapScale } from './VoiceGapScale';
+import { VoiceHistoryLink } from './VoiceHistoryLink';
 import { VoiceTechnicalFigures } from './VoiceTechnicalFigures';
 import { VoiceWording } from './VoiceWording';
 
 interface Props {
     change: VoiceChange;
     reading: ComparedVoiceReading;
+    historyMeasure?: VoiceHistoryMeasureDisplay | null;
+    onOpenHistory?: () => void;
     onBack?: () => void;
 }
 
 /** One change opened: its figure and gap, a plain sentence, its last encounters, what is counted, then the folded technical figures. */
-export function VoiceChangeExplanation({ change, reading, onBack }: Props): React.JSX.Element {
+export function VoiceChangeExplanation({ change, reading, historyMeasure, onOpenHistory, onBack }: Props): React.JSX.Element {
+    const hasHistory = historyMeasure != null && historyMeasure.getPlottedPoints().length > 0;
     const { LL, locale } = useLocalization();
     const unit = VoiceWording.getUnit(LL, change.kind);
 
@@ -43,7 +48,24 @@ export function VoiceChangeExplanation({ change, reading, onBack }: Props): Reac
                     })}
                 </Text>
             </View>
-            {change.recent.length > 0 ? (
+            {hasHistory && historyMeasure != null ? (
+                <Panel>
+                    <Text style={STYLES.cardTitle}>{LL.voiceTab.recentTitle()}</Text>
+                    <VoiceHistoryChart
+                        measure={historyMeasure}
+                        label={LL.voiceHistory.chartLabel({ name: historyMeasure.name })}
+                        height={120}
+                    />
+                    {historyMeasure.habitRangeLabel !== null ? (
+                        <Text style={STYLES.body}>{historyMeasure.habitRangeLabel}</Text>
+                    ) : null}
+                    <Text style={STYLES.body}>
+                        {change.nbEncounters > 1
+                            ? LL.voiceTab.recentSinceMany({ count: change.nbEncounters })
+                            : LL.voiceTab.recentSinceOne()}
+                    </Text>
+                </Panel>
+            ) : change.recent.length > 0 ? (
                 <Panel>
                     <Text style={STYLES.cardTitle}>{LL.voiceTab.recentTitle()}</Text>
                     <RecentStrip
@@ -62,6 +84,7 @@ export function VoiceChangeExplanation({ change, reading, onBack }: Props): Reac
                 <Text style={STYLES.body}>{VoiceWording.getDefinition(LL, change.kind)}</Text>
             </View>
             <VoiceTechnicalFigures change={change} reading={reading} />
+            <VoiceHistoryLink onPress={onOpenHistory} />
             <Text style={STYLES.footnote}>{LL.voiceTab.disclaimer()}</Text>
         </View>
     );
@@ -78,6 +101,7 @@ const STYLES = StyleSheet.create({
     figureLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 4 },
     footnote: { fontSize: 12, lineHeight: 17, color: PaperInk.TEXT_SOFT, paddingHorizontal: 6 },
     heading: { gap: 6, paddingHorizontal: 4 },
+
     sentence: { fontSize: 15, lineHeight: 22, color: PaperInk.INK_PRESSED },
     title: { fontSize: 26, fontWeight: '700', color: PaperInk.TEXT },
 });

@@ -7,7 +7,13 @@ jest.mock('@/Core/Container', () => ({
 
 import { AppLogger } from '@/Core/AppLogger';
 import { EncounterProcessingStatusKind } from '@/Pipeline';
-import type { EncounterProsodyComparator, EncounterProsodyComparison, PipelineLifecycle } from '@/Pipeline';
+import type {
+    EncounterProsodyComparator,
+    EncounterProsodyComparison,
+    PipelineLifecycle,
+    VoiceHistory,
+    VoiceHistoryLoader,
+} from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { PatientRepository } from '@/Repository/PatientRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
@@ -43,6 +49,10 @@ const queueItemRepositoryMock = {
 
 const prosodyComparatorMock = {
     compare: jest.fn(async (): Promise<EncounterProsodyComparison | null> => null),
+};
+
+const voiceHistoryLoaderMock = {
+    load: jest.fn(async (): Promise<VoiceHistory | null> => null),
 };
 
 let processingFinishedListener: ((nbJobs: number) => void) | null = null;
@@ -86,6 +96,7 @@ const buildState = (): EncounterScreenState =>
         queueItemRepositoryMock as unknown as QueueItemRepository,
         pipelineLifecycleMock(),
         prosodyComparatorMock as unknown as EncounterProsodyComparator,
+        voiceHistoryLoaderMock as unknown as VoiceHistoryLoader,
     );
 
 describe('EncounterScreenState', () => {
@@ -164,6 +175,34 @@ describe('EncounterScreenState', () => {
                 uuid: ENCOUNTER_UUID,
                 message: 'no prosody rows',
             });
+        });
+
+        it('exposes the voice history alongside the prosody report', async () => {
+            const encounter = makeEncounter();
+            encounterRepositoryMock.findOne.mockResolvedValue(encounter);
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            voiceHistoryLoaderMock.load.mockResolvedValueOnce('history' as unknown as VoiceHistory);
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            expect(voiceHistoryLoaderMock.load).toHaveBeenCalledWith(encounter, expect.any(Array));
+            expect(state.snapshot$.get().voiceHistory).toBe('history');
+        });
+
+        it('keeps the fiche readable when the voice history cannot be read', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            voiceHistoryLoaderMock.load.mockRejectedValueOnce(new Error('history failed'));
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            const snapshot = state.snapshot$.get();
+            expect(snapshot.error).toBeNull();
+            expect(snapshot.voiceHistory).toBeNull();
         });
 
         it('exposes the patient creation rank that names the fiche subject', async () => {
