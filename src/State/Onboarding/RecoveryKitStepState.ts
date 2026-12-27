@@ -3,6 +3,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
+import type { Therapist } from '@/Entity';
 import { Localization } from '@/Localization';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
 import { BiometricKeyVault, DatabaseKeyCipher, type DatabaseKeyfileContent, DatabaseKeyfileStore, RecoveryKitExporter } from '@/Security';
@@ -92,70 +93,21 @@ export class RecoveryKitStepState extends AbstractState {
             return;
         }
 
-        // The keyfile must exist before the vault is considered created: without it
-        // the next boot cannot decrypt the database (cf. docs/AUTH_GATED_BOOT.md).
-        let dbKey: string;
-        let content: DatabaseKeyfileContent;
-        try {
-            dbKey = Database.getDatabaseKey();
-            content = this.keyEncryption.create({
-                dbKey,
-                password,
-                recoveryCode: this.recoveryCode.get(),
-                therapistUuid: therapist.getUuid(),
-            });
-        } catch (error: unknown) {
-            this.logger.error('[RecoveryKitStepState] keyfile write failed', {
-                error: error instanceof Error ? error.message : String(error),
-            });
-            this.error.set(ll.onboarding.errorSaveAccount());
+        const content = await this.prepareKeyfileContent(therapist, password);
+        if (content === null) {
             return;
         }
 
-        if (this.isBiometryRequested.get()) {
-            try {
-                content = await this.enrollBiometry(content, dbKey);
-            } catch (error: unknown) {
-                // Biometry is optional: a failed enrollment (prompt refused, no hardware)
-                // must never block the vault creation; it can be enabled later in Settings.
-                this.logger.warn('[RecoveryKitStepState] biometry enrollment failed, continuing without it', {
-                    message: error instanceof Error ? error.message : String(error),
-                });
-            }
-        }
-
-        try {
-            await this.keyfile.write(content);
-        } catch (error: unknown) {
-            this.logger.error('[RecoveryKitStepState] keyfile write failed', {
-                error: error instanceof Error ? error.message : String(error),
-            });
-            this.error.set(ll.onboarding.errorSaveAccount());
+        if (!(await this.writeKeyfile(content))) {
             return;
         }
 
-        try {
-            await Container.get(TherapistRepository).persist(therapist);
-
-            // Ensure startup orchestration completes before attempting navigation.
-            // Awaiting helps guarantee the AppStartup's state flips to Ready.
-            await this.appStartup.run();
-
-            this.logger.debug('[RecoveryKitStepState] finalize success');
-
-            // Imperative navigation from state layer (explicitly requested).
-            // Wrap in try/catch to avoid throwing from navigation into the state flow.
-            try {
-                Container.get(AppRouter).replace('/main');
-            } catch (navError) {
-                this.logger.debug('[RecoveryKitStepState] navigation to /main failed', { navError });
-            }
-        } catch (error: unknown) {
-            this.logger.debug('[RecoveryKitStepState] finalize persist failed', {
-                error: error instanceof Error ? error.message : String(error),
-            });
-            this.error.set(error instanceof Error ? error.message : ll.onboarding.errorSaveAccount());
+        if (!(await this.persistTherapistAndStartApp(therapist))) {
+            return;
         }
+
+        this.logger.debug('[RecoveryKitStepState] finalize success');
+        this.navigateToMain();
     }
 
     public reset(): void {
@@ -177,6 +129,90 @@ export class RecoveryKitStepState extends AbstractState {
         } catch (error: unknown) {
             await this.biometricKeyVault.delete(alias);
             throw error;
+        }
+    }
+
+    // Imperative navigation from state layer (explicitly requested); a navigation
+    // failure never propagates into the state flow.
+    private navigateToMain(): void {
+        try {
+            Container.get(AppRouter).replace('/main');
+        } catch (navError) {
+            this.logger.debug('[RecoveryKitStepState] navigation to /main failed', { navError });
+        }
+    }
+
+    // ast-grep-ignore: boolean-method-prefix — a command reporting whether the therapist persisted, not a predicate
+    private async persistTherapistAndStartApp(therapist: Therapist): Promise<boolean> {
+        try {
+            await Container.get(TherapistRepository).persist(therapist);
+
+            // Ensure startup orchestration completes before attempting navigation.
+            // Awaiting helps guarantee the AppStartup's state flips to Ready.
+            await this.appStartup.run();
+            return true;
+        } catch (error: unknown) {
+            this.logger.debug('[RecoveryKitStepState] finalize persist failed', {
+                error: error instanceof Error ? error.message : String(error),
+            });
+            this.error.set(
+                error instanceof Error ? error.message : this.localization.getLL().onboarding.errorSaveAccount(),
+            );
+            return false;
+        }
+    }
+
+    // The keyfile must exist before the vault is considered created: without it
+    // the next boot cannot decrypt the database (cf. docs/AUTH_GATED_BOOT.md).
+    private async prepareKeyfileContent(
+        therapist: Therapist,
+        password: string,
+    ): Promise<DatabaseKeyfileContent | null> {
+        let dbKey: string;
+        let content: DatabaseKeyfileContent;
+        try {
+            dbKey = Database.getDatabaseKey();
+            content = this.keyEncryption.create({
+                dbKey,
+                password,
+                recoveryCode: this.recoveryCode.get(),
+                therapistUuid: therapist.getUuid(),
+            });
+        } catch (error: unknown) {
+            this.logger.error('[RecoveryKitStepState] keyfile write failed', {
+                error: error instanceof Error ? error.message : String(error),
+            });
+            this.error.set(this.localization.getLL().onboarding.errorSaveAccount());
+            return null;
+        }
+
+        if (!this.isBiometryRequested.get()) {
+            return content;
+        }
+
+        try {
+            return await this.enrollBiometry(content, dbKey);
+        } catch (error: unknown) {
+            // Biometry is optional: a failed enrollment (prompt refused, no hardware)
+            // must never block the vault creation; it can be enabled later in Settings.
+            this.logger.warn('[RecoveryKitStepState] biometry enrollment failed, continuing without it', {
+                message: error instanceof Error ? error.message : String(error),
+            });
+            return content;
+        }
+    }
+
+    // ast-grep-ignore: boolean-method-prefix — a command reporting whether the keyfile was written, not a predicate
+    private async writeKeyfile(content: DatabaseKeyfileContent): Promise<boolean> {
+        try {
+            await this.keyfile.write(content);
+            return true;
+        } catch (error: unknown) {
+            this.logger.error('[RecoveryKitStepState] keyfile write failed', {
+                error: error instanceof Error ? error.message : String(error),
+            });
+            this.error.set(this.localization.getLL().onboarding.errorSaveAccount());
+            return false;
         }
     }
 }
