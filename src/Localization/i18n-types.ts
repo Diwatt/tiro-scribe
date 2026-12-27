@@ -579,6 +579,24 @@ type RootTranslation = {
         back: string;
     };
     queue: {
+        /** On battery · transcription active */
+        activeOnBattery: string;
+        /** Waiting */
+        queued: string;
+        /** Transcription starts automatically. */
+        queuedDetail: string;
+        /** Waiting for charging */
+        waitingForCharge: string;
+        /** Plug the phone in to start transcription. */
+        waitingForChargeDetail: string;
+        /** Paused · phone too hot */
+        coolingDown: string;
+        /** Resumes automatically once cooled. */
+        coolingDownDetail: string;
+        /** Paused · last pass failed */
+        retrying: string;
+        /** Automatic retry. */
+        retryingDetail: string;
         /** To transcribe */
         title: string;
         /** Charging · transcription active */
@@ -651,10 +669,6 @@ type RootTranslation = {
         title: string;
         /** Encounter */
         back: string;
-        /** Decryption */
-        decrypt: string;
-        /** In memory, never on disk */
-        decryptDetail: string;
         /** Transcription */
         transcription: string;
         /** Speakers */
@@ -665,7 +679,7 @@ type RootTranslation = {
         destroyed: string;
         /** No sound of the encounter remains */
         destroyedDetail: string;
-        /** Subject recognition */
+        /** Subject recognised */
         recognition: string;
         /** Your confirmation is needed */
         recognitionAsk: string;
@@ -1745,6 +1759,24 @@ export type TranslationFunctions = {
         back: () => LocalizedString;
     };
     queue: {
+        /** On battery · transcription active */
+        activeOnBattery: () => LocalizedString;
+        /** Waiting */
+        queued: () => LocalizedString;
+        /** Transcription starts automatically. */
+        queuedDetail: () => LocalizedString;
+        /** Waiting for charging */
+        waitingForCharge: () => LocalizedString;
+        /** Plug the phone in to start transcription. */
+        waitingForChargeDetail: () => LocalizedString;
+        /** Paused · phone too hot */
+        coolingDown: () => LocalizedString;
+        /** Resumes automatically once cooled. */
+        coolingDownDetail: () => LocalizedString;
+        /** Paused · last pass failed */
+        retrying: () => LocalizedString;
+        /** Automatic retry. */
+        retryingDetail: () => LocalizedString;
         /** To transcribe */
         title: () => LocalizedString;
         /** Charging · transcription active */
@@ -1817,10 +1849,6 @@ export type TranslationFunctions = {
         title: () => LocalizedString;
         /** Encounter */
         back: () => LocalizedString;
-        /** Decryption */
-        decrypt: () => LocalizedString;
-        /** In memory, never on disk */
-        decryptDetail: () => LocalizedString;
         /** Transcription */
         transcription: () => LocalizedString;
         /** Speakers */
@@ -1831,7 +1859,7 @@ export type TranslationFunctions = {
         destroyed: () => LocalizedString;
         /** No sound of the encounter remains */
         destroyedDetail: () => LocalizedString;
-        /** Subject recognition */
+        /** Subject recognised */
         recognition: () => LocalizedString;
         /** Your confirmation is needed */
         recognitionAsk: () => LocalizedString;

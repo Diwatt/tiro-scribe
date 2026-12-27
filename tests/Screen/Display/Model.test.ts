@@ -1,5 +1,6 @@
 import { Speaker } from '@/Components/Kit/Speaker';
 import { AnalysisStage } from '@/Screen/Display/Queue/AnalysisStage';
+import { AnalysisStatus, AnalysisStatusKind } from '@/Screen/Display/Queue/AnalysisStatus';
 import { ModelGroupKey } from '@/Screen/Display/Models/ModelGroupKey';
 import { ModelRow, ModelRowState } from '@/Screen/Display/Models/ModelRow';
 import { DeviceRequirement } from '@/Screen/Display/Settings/DeviceRequirement';
@@ -87,6 +88,13 @@ describe('ModelRow', () => {
 
         expect(failed.isFailed()).toBe(true);
         expect(ready.isFailed()).toBe(false);
+    });
+});
+
+describe('AnalysisStatus', () => {
+    it('is active only when the analysis runs now', () => {
+        expect(new AnalysisStatus(AnalysisStatusKind.Active, 'Analyzing', null).isActive()).toBe(true);
+        expect(new AnalysisStatus(AnalysisStatusKind.Waiting, 'In the queue', null).isActive()).toBe(false);
     });
 });
 

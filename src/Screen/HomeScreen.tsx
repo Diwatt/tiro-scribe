@@ -4,7 +4,6 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
-import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { EncounterScreenDisplay, QueueDisplay } from '@/Screen/Display';
@@ -59,6 +58,12 @@ export const Home = observer((): React.JSX.Element => {
         downloadLabel = LL.download.downloading({ capability: currentCapability });
     }
     const downloadProgress = currentCapabilityProgress / 100;
+    const openEncounter = (id: string): void => {
+        const isPending =
+            queueSnapshot.running?.encounter.getUuid() === id ||
+            queueSnapshot.waiting.some((entry) => entry.encounter.getUuid() === id);
+        homeState.openEncounter(id, isPending);
+    };
 
     return (
         <View style={{ flex: 1 }}>
@@ -72,7 +77,7 @@ export const Home = observer((): React.JSX.Element => {
                 freeSpace={freeSpace}
                 onOpenQueue={() => homeState.openQueue()}
                 onOpenModels={() => homeState.openModels()}
-                onOpenEncounter={(id) => Container.get(AppRouter).push(`/main/encounter/${id}`)}
+                onOpenEncounter={openEncounter}
                 onSeeAllEncounters={() => homeState.openAllEncounters()}
                 isSetupNeeded={isSetupNeeded}
                 downloadLabel={downloadLabel}
