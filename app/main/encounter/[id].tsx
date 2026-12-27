@@ -69,6 +69,11 @@ function EncounterRoute(): React.JSX.Element {
             onCloseVoiceChange={() => setSelectedVoiceKind(null)}
             summary={display.getSummaryOf(snapshot.summary)}
             onGenerateSummary={id === undefined ? undefined : () => void state.requestSummaryNow(id)}
+            onExport={
+                snapshot.queueStatus === EncounterProcessingStatusKind.Transcribed && id !== undefined
+                    ? () => Container.get(AppRouter).push(`/main/encounter-export/${id}`)
+                    : undefined
+            }
             recoveryNotice={
                 snapshot.encounter === null ? null : display.getRecoveryNoticeOf(snapshot.encounter.getRecoveryStatus())
             }
