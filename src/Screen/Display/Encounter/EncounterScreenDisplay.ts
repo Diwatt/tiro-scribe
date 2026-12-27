@@ -14,6 +14,7 @@ import { SpeakerTalkTimeline } from './SpeakerTalkTimeline';
 
 import { TranscriptLine } from './TranscriptLine';
 import { TurnTiming } from './TurnTiming';
+import { TurnTimingResolver } from './TurnTimingResolver';
 
 dayjs.extend(duration);
 
@@ -35,7 +36,10 @@ export class EncounterScreenDisplay {
     public static readonly UNCERTAIN_TRANSCRIPTION_BELOW = 0.6;
     public static readonly BYTES_PER_GIGABYTE = 1024 ** 3;
 
-    public constructor(private readonly localization: Localization) {}
+    public constructor(
+        private readonly localization: Localization,
+        private readonly turnTimingResolver: TurnTimingResolver,
+    ) {}
 
     /** The fiche's heading title, in the app's date wording. The stored dayjs
      * reads in UTC (DayjsType), the clock of the reader is the local one. */
@@ -43,9 +47,15 @@ export class EncounterScreenDisplay {
         return createdAt.local().format(this.translationFunctions().encounterScreen.titleFormat());
     }
 
-    /** The patient label shown while the fiche carries no real patient name. */
-    public getPatientName(): string {
-        return this.translationFunctions().encounterScreen.defaultPatientName();
+    /** The pseudonym of the patient at this 1-based creation rank, or the generic
+     * subject label while the fiche carries no attributed patient. */
+    public getPatientName(patientRank: number | null = null): string {
+        const translation = this.translationFunctions();
+        if (patientRank === null) {
+            return translation.encounterScreen.defaultPatientName();
+        }
+
+        return translation.patientList.pseudonym({ number: patientRank });
     }
 
     /** The readable fiche duration ('52 min'). */
@@ -64,6 +74,8 @@ export class EncounterScreenDisplay {
     }
 
     public getLinesOf(speechTurns: readonly SpeechTurn[]): readonly TranscriptLine[] {
+        const timings = this.turnTimingResolver.resolve(speechTurns);
+
         return speechTurns.map((speechTurn) => {
             const speaker = this.toSpeaker(speechTurn.speakerLabel);
 
@@ -73,7 +85,7 @@ export class EncounterScreenDisplay {
                 this.getSpeakerLabelOf(speaker),
                 speechTurn.text,
                 this.formatTurnTime(speechTurn.startTime),
-                TurnTiming.NONE,
+                timings.get(speechTurn.id) ?? TurnTiming.NONE,
                 this.isUncertain(speechTurn),
             );
         });
@@ -126,13 +138,18 @@ export class EncounterScreenDisplay {
         return this.translationFunctions().encounterScreen.noSpeechDetected();
     }
 
-    /** One row of the home's recent list: the generic subject label (no names
-     * exist on the device), the locale weekday and the transcript's opening
-     * words as the excerpt. */
-    public getPreviewOf(uuid: string, createdAt: Dayjs, excerpt: string): EncounterPreview {
+    /** One row of the home's recent list: the patient pseudonym at its creation
+     * rank (generic label without a patient), the locale weekday and the
+     * transcript's opening words as the excerpt. */
+    public getPreviewOf(
+        uuid: string,
+        createdAt: Dayjs,
+        excerpt: string,
+        patientRank: number | null = null,
+    ): EncounterPreview {
         return new EncounterPreview(
             uuid,
-            this.getPatientName(),
+            this.getPatientName(patientRank),
             createdAt.local().format(this.translationFunctions().homeScreen.recentDateFormat()),
             excerpt,
         );
@@ -186,4 +203,7 @@ export class EncounterScreenDisplay {
     }
 }
 
-Container.register(EncounterScreenDisplay, () => new EncounterScreenDisplay(Container.get(Localization)));
+Container.register(
+    EncounterScreenDisplay,
+    () => new EncounterScreenDisplay(Container.get(Localization), Container.get(TurnTimingResolver)),
+);

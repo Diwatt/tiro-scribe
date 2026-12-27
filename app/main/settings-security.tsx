@@ -16,8 +16,6 @@ export const SettingsSecurityRoute = observer(function SettingsSecurityRoute(): 
         <SecurityPageScreen
             error={settings.securityError.get()}
             isBiometricOn={settings.isBiometricOn.get()}
-            autoLockLabel=""
-            isKitSaved={false}
             onBack={() => router.back()}
             onBiometricChange={(isOn) => {
                 void settings.setBiometricEnabled(isOn);

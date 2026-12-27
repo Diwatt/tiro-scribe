@@ -25,7 +25,11 @@ export function PatientListScreen({ patients, query, onQueryChange, onSort, onOp
         <ScreenFrame hasTabBar>
             <LargeTitle title={LL.patientList.title()} subtitle={LL.patientList.subtitle()} />
             <SearchField placeholder={LL.patientList.search()} value={query} onChangeText={onQueryChange} />
-            <SectionLabel label={LL.patientList.byLast()} actionLabel={LL.patientList.sort()} onAction={onSort} />
+            {onSort === undefined ? (
+                <SectionLabel label={LL.patientList.byLast()} />
+            ) : (
+                <SectionLabel label={LL.patientList.byLast()} actionLabel={LL.patientList.sort()} onAction={onSort} />
+            )}
             {patients.length === 0 ? (
                 <Text style={STYLES.empty}>{LL.patientList.empty()}</Text>
             ) : (

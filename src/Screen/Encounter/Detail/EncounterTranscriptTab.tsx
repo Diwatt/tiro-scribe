@@ -34,10 +34,12 @@ export function EncounterTranscriptTab({ lines, timeline }: Props): React.JSX.El
         }
     };
 
+    const hasTimingCue = lines.some((line) => line.timing.cue !== null);
+
     return (
         <View style={STYLES.list}>
             <SpeakerTimelineBar timeline={timeline} />
-            <Text style={STYLES.note}>{LL.encounterScreen.timingNote()}</Text>
+            {hasTimingCue ? <Text style={STYLES.note}>{LL.encounterScreen.timingNote()}</Text> : null}
             {lines.length === 0 ? <Text style={STYLES.empty}>{LL.encounterScreen.noSpeechDetected()}</Text> : null}
             {lines.map((line, index) => {
                 const { cue, pace, isInterrupted } = line.timing;

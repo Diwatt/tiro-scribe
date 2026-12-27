@@ -1,4 +1,4 @@
-import { Search, Share } from 'lucide-react-native';
+import { Share } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { NavigationBar, RoundIconButton, ScreenFrame, SegmentedControl, Tag, Text } from '@/Components/Kit';
@@ -38,7 +38,6 @@ interface Props {
     selectedTab: EncounterTab;
     onSelectTab?: (tab: EncounterTab) => void;
     onBack?: () => void;
-    onSearch?: () => void;
     onExport?: () => void;
 }
 
@@ -56,10 +55,9 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                 backLabel={LL.homeScreen.title()}
                 onBack={props.onBack}
                 trailing={
-                    <>
-                        <RoundIconButton icon={Search} label={LL.shell.search()} onPress={props.onSearch} />
+                    props.onExport === undefined ? null : (
                         <RoundIconButton icon={Share} label={LL.shell.export()} onPress={props.onExport} />
-                    </>
+                    )
                 }
             />
             <View style={STYLES.heading}>

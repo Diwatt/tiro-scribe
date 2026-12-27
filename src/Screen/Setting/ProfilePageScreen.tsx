@@ -22,9 +22,11 @@ export function ProfilePageScreen({ language, email, onBack, onEditLanguage }: P
                 backLabel={LL.settingsHome.title()}
                 onBack={onBack}
                 trailing={
-                    <Pressable onPress={onEditLanguage} accessibilityRole="button" hitSlop={8} style={STYLES.edit}>
-                        <Text style={STYLES.editLabel}>{LL.encounter.edit()}</Text>
-                    </Pressable>
+                    onEditLanguage === undefined ? null : (
+                        <Pressable onPress={onEditLanguage} accessibilityRole="button" hitSlop={8} style={STYLES.edit}>
+                            <Text style={STYLES.editLabel}>{LL.encounter.edit()}</Text>
+                        </Pressable>
+                    )
                 }
             />
             <LargeTitle title={LL.profilePage.title()} />

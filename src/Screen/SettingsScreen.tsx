@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import type React from 'react';
 import { useCallback } from 'react';
 import { Container } from '@/Core/Container';
+import { SettingsDisplay } from '@/Screen/Display';
 import { SettingsState } from '@/State/SettingsState';
 import { SettingsHomeScreen } from './Setting/SettingsHomeScreen';
 
@@ -11,6 +12,8 @@ import { SettingsHomeScreen } from './Setting/SettingsHomeScreen';
 export const SettingsScreen = observer(function SettingsScreen(): React.JSX.Element {
     const router = useRouter();
     const settings = Container.get(SettingsState);
+    const settingsDisplay = Container.get(SettingsDisplay);
+    const processingTiming = settings.processingTiming.get();
 
     useFocusEffect(
         useCallback(() => {
@@ -24,14 +27,13 @@ export const SettingsScreen = observer(function SettingsScreen(): React.JSX.Elem
             profileDetail={settings.profileDetail.get()}
             securityValue={settings.securityValue.get()}
             storageValue={settings.storageValue.get()}
-            processingValue=""
+            processingValue={processingTiming === null ? '' : settingsDisplay.getProcessingLabelOf(processingTiming)}
             version={Constants.expoConfig?.version ?? ''}
             onProfile={() => router.push('/main/settings-profile')}
             onSecurity={() => router.push('/main/settings-security')}
             onStorage={() => router.push('/main/settings-storage')}
             onProcessing={() => router.push('/main/settings-processing')}
             onVoice={() => router.push('/main/settings-voice')}
-            onAbout={() => settings.registerAboutTap()}
         />
     );
 });
