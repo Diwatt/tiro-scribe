@@ -262,6 +262,8 @@ type RootTranslation = {
         tabSettings: string;
         /** Back */
         back: string;
+        /** Retry */
+        retry: string;
         /** Close */
         close: string;
         /** More actions */
@@ -977,6 +979,8 @@ type RootTranslation = {
         summaryGenerate: string;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: RequiredParams<'count'>;
+        /** The encounter could not be loaded. */
+        loadFailed: string;
         /** Timing cues: response delay, silences over 2 s, overlaps. */
         timingNote: string;
         /** transcribed on device · audio destroyed */
@@ -1442,6 +1446,8 @@ export type TranslationFunctions = {
         tabSettings: () => LocalizedString;
         /** Back */
         back: () => LocalizedString;
+        /** Retry */
+        retry: () => LocalizedString;
         /** Close */
         close: () => LocalizedString;
         /** More actions */
@@ -2127,6 +2133,8 @@ export type TranslationFunctions = {
         summaryGenerate: () => LocalizedString;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: (arg: { count: unknown }) => LocalizedString;
+        /** The encounter could not be loaded. */
+        loadFailed: () => LocalizedString;
         /** Timing cues: response delay, silences over 2 s, overlaps. */
         timingNote: () => LocalizedString;
         /** transcribed on device · audio destroyed */
