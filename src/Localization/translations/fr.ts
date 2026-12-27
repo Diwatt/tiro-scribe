@@ -380,9 +380,11 @@ const fr: Translation = {
         summaryDetail: 'À la demande, depuis la séance',
         unknownTitle: 'Cette voix ne correspond à aucun sujet',
         unknownBody: 'La plus proche est celle du {name}, sans certitude. Qui est-ce ?',
+        unknownBodyNoCandidate: 'Qui est-ce ?',
         newPatient: 'Nouveau sujet',
         itIs: 'C\'est {name}',
         other: 'Autre sujet…',
+        chooseSubject: 'Choisir un sujet…',
         footnote: 'La reconnaissance compare l\'empreinte vocale, jamais le contenu. Vous pourrez corriger plus tard depuis la séance.',
     },
     exportSheet: {
@@ -420,6 +422,7 @@ const fr: Translation = {
         encounterOne: '1 séance',
         encounterMany: '{nb} séances',
         analysing: 'Analyse en cours',
+        newVoice: 'Nouvelle voix à confirmer',
         dateFormat: 'D MMM',
     },
     patientSheet: {

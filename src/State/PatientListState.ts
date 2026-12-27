@@ -40,11 +40,18 @@ export class PatientListState {
                 await this.encounterRepository.findAttachedToPatient(),
             );
             const unfinishedEncounterIds = new Set(await this.queueItemRepository.findEncounterIdsWithUnfinishedWork());
-            const summaries = patients.map((patient, index) => {
+            const creationRanks = PatientRepository.getCreationRanksOf(patients);
+            const summaries = patients.map((patient) => {
                 const encounters = encountersByPatient.get(patient.getUuid()) ?? [];
                 const isAnalysing = encounters.some((encounter) => unfinishedEncounterIds.has(encounter.getUuid()));
 
-                return this.patientDisplay.getSummaryOf(patient.getUuid(), index + 1, encounters, isAnalysing);
+                return this.patientDisplay.getSummaryOf(
+                    patient.getUuid(),
+                    creationRanks.get(patient.getUuid()) ?? 1,
+                    encounters,
+                    isAnalysing,
+                    patient.getIsConfirmed(),
+                );
             });
             summaries.sort(
                 (first, second) =>
