@@ -497,7 +497,7 @@ const en: BaseTranslation = {
         summaryEmpty: 'The clinical summary is not available yet.',
         summaryGenerate: 'Generate the summary now',
         summaryInProgress: 'Summary in progress — {count} blocks processed',
-        timingNote: 'Timing cues: response delay, silences over 2 s, overlaps, and pace when it leaves the encounter range.',
+        timingNote: 'Timing cues: response delay, silences over 2 s, overlaps.',
         processedOnDevice: 'transcribed on device · audio destroyed',
         recoveredRecordingNotice: 'Interrupted recording — the audio recovered up to the interruption was transcribed.',
         noSpeechDetected: 'No speech detected',

@@ -30,6 +30,7 @@ export { TranscriptLine } from './Encounter/TranscriptLine';
 export { TranscriptSegment, TranscriptSegmentKind } from './Encounter/TranscriptSegment';
 export { TurnCue, TurnCueKind } from './Encounter/TurnCue';
 export { TurnTiming } from './Encounter/TurnTiming';
+export { TurnTimingResolver } from './Encounter/TurnTimingResolver';
 export { UnavailableVoiceReading } from './Voice/UnavailableVoiceReading';
 export { VoiceAspect } from './Voice/VoiceAspect';
 export { VoiceChange } from './Voice/VoiceChange';

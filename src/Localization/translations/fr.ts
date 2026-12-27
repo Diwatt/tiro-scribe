@@ -497,7 +497,7 @@ const fr: Translation = {
         summaryEmpty: 'Le résumé clinique n\'est pas encore disponible.',
         summaryGenerate: 'Générer le résumé maintenant',
         summaryInProgress: 'Résumé en cours — {count} blocs traités',
-        timingNote: 'Repères de temps : délai de réponse, silences de plus de 2 s, chevauchements, et débit quand il sort de la plage de la séance.',
+        timingNote: 'Repères de temps : délai de réponse, silences de plus de 2 s, chevauchements.',
         processedOnDevice: 'transcrit sur l\'appareil · audio détruit',
         recoveredRecordingNotice: 'Enregistrement interrompu — l\'audio récupéré jusqu\'à l\'interruption a été transcrit.',
         noSpeechDetected: 'Aucune parole détectée',

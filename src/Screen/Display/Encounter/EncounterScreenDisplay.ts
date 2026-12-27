@@ -14,6 +14,7 @@ import { SpeakerTalkTimeline } from './SpeakerTalkTimeline';
 
 import { TranscriptLine } from './TranscriptLine';
 import { TurnTiming } from './TurnTiming';
+import { TurnTimingResolver } from './TurnTimingResolver';
 
 dayjs.extend(duration);
 
@@ -35,7 +36,10 @@ export class EncounterScreenDisplay {
     public static readonly UNCERTAIN_TRANSCRIPTION_BELOW = 0.6;
     public static readonly BYTES_PER_GIGABYTE = 1024 ** 3;
 
-    public constructor(private readonly localization: Localization) {}
+    public constructor(
+        private readonly localization: Localization,
+        private readonly turnTimingResolver: TurnTimingResolver,
+    ) {}
 
     /** The fiche's heading title, in the app's date wording. The stored dayjs
      * reads in UTC (DayjsType), the clock of the reader is the local one. */
@@ -64,6 +68,8 @@ export class EncounterScreenDisplay {
     }
 
     public getLinesOf(speechTurns: readonly SpeechTurn[]): readonly TranscriptLine[] {
+        const timings = this.turnTimingResolver.resolve(speechTurns);
+
         return speechTurns.map((speechTurn) => {
             const speaker = this.toSpeaker(speechTurn.speakerLabel);
 
@@ -73,7 +79,7 @@ export class EncounterScreenDisplay {
                 this.getSpeakerLabelOf(speaker),
                 speechTurn.text,
                 this.formatTurnTime(speechTurn.startTime),
-                TurnTiming.NONE,
+                timings.get(speechTurn.id) ?? TurnTiming.NONE,
                 this.isUncertain(speechTurn),
             );
         });
@@ -186,4 +192,7 @@ export class EncounterScreenDisplay {
     }
 }
 
-Container.register(EncounterScreenDisplay, () => new EncounterScreenDisplay(Container.get(Localization)));
+Container.register(
+    EncounterScreenDisplay,
+    () => new EncounterScreenDisplay(Container.get(Localization), Container.get(TurnTimingResolver)),
+);
