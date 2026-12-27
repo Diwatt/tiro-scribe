@@ -21,6 +21,7 @@ import { Localization } from '@/Localization';
 import {
     ActivityPhase,
     ActivityWait,
+    DeviceState,
     EncounterProgress,
     PipelineActivity,
     type PipelineLifecycle,
@@ -116,7 +117,7 @@ const makeState = (options: {
     patientEncounters?: Encounter[];
     patients?: PatientSummary[];
 } = {}) => {
-    const queueSnapshot = observable(new QueueSnapshot(null, [], false, false));
+    const queueSnapshot = observable(new QueueSnapshot(null, []));
     const activity = new PipelineActivity();
     let processingListener: ((nbJobs: number) => void) | null = null;
     let encounter =
@@ -373,7 +374,7 @@ describe('EncounterAnalysisState stages', () => {
     it('marks the summary running while the worker runs it', async () => {
         const items = [...allCompletedItems(), makeItem(StepKey.EncounterSummary)];
         const { state, queueSnapshot } = makeState({ queueItems: items });
-        queueSnapshot.set(new QueueSnapshot(makeQueued(items, StepKey.EncounterSummary), [], false, false));
+        queueSnapshot.set(new QueueSnapshot(makeQueued(items, StepKey.EncounterSummary), []));
 
         await state.load(ENCOUNTER_UUID);
 
@@ -399,7 +400,7 @@ describe('EncounterAnalysisState live updates', () => {
         expect(state.snapshot$.get().stages[1].state).toBe(StageState.Todo);
 
         const items = allCompletedItems();
-        queueSnapshot.set(new QueueSnapshot(makeQueued(items, StepKey.Asr), [], false, false));
+        queueSnapshot.set(new QueueSnapshot(makeQueued(items, StepKey.Asr), []));
 
         expect(state.snapshot$.get().stages[1].state).toBe(StageState.Running);
         expect(state.snapshot$.get().status?.title).toBe(ll.queue.activeOnBattery());
@@ -428,7 +429,7 @@ describe('EncounterAnalysisState live updates', () => {
         const before = state.snapshot$.get();
 
         state.dispose();
-        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), StepKey.Asr), [], false, false));
+        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), StepKey.Asr), []));
 
         expect(state.snapshot$.get()).toBe(before);
     });
@@ -437,7 +438,7 @@ describe('EncounterAnalysisState live updates', () => {
 describe('EncounterAnalysisState status', () => {
     it('shows the queued wording while the encounter waits behind another one', async () => {
         const { state, queueSnapshot } = makeState({ queueItems: allCompletedItems() });
-        queueSnapshot.set(new QueueSnapshot(null, [makeQueued(allCompletedItems(), null)], false, false));
+        queueSnapshot.set(new QueueSnapshot(null, [makeQueued(allCompletedItems(), null)]));
 
         await state.load(ENCOUNTER_UUID);
 
@@ -448,8 +449,9 @@ describe('EncounterAnalysisState status', () => {
     });
 
     it('shows the active wording on charge', async () => {
-        const { state, queueSnapshot } = makeState({ queueItems: allCompletedItems() });
-        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), [], true, false));
+        const { state, queueSnapshot, activity } = makeState({ queueItems: allCompletedItems() });
+        activity.setLastDeviceState(DeviceState.unknown().withCharging(true));
+        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), []));
 
         await state.load(ENCOUNTER_UUID);
 
@@ -459,7 +461,7 @@ describe('EncounterAnalysisState status', () => {
 
     it('explains the waiting for charge state', async () => {
         const { state, queueSnapshot, activity } = makeState({ queueItems: allCompletedItems() });
-        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), [], false, false));
+        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), []));
         activity.setPhase(ActivityPhase.Waiting);
         activity.setWait(new ActivityWait(WaitReason.ChargingRequired, null, 0, null));
 
@@ -472,7 +474,7 @@ describe('EncounterAnalysisState status', () => {
 
     it('explains the cooling pause state', async () => {
         const { state, queueSnapshot, activity } = makeState({ queueItems: allCompletedItems() });
-        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), [], false, false));
+        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), []));
         activity.setPhase(ActivityPhase.Waiting);
         activity.setWait(new ActivityWait(WaitReason.ThermalHeadroomLow, null, 0, null));
 
@@ -485,7 +487,7 @@ describe('EncounterAnalysisState status', () => {
 
     it('explains the failed pass retry state', async () => {
         const { state, queueSnapshot } = makeState({ queueItems: allCompletedItems() });
-        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), [], false, true));
+        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), [], WaitReason.ProcessingFailed));
 
         await state.load(ENCOUNTER_UUID);
 
@@ -496,7 +498,7 @@ describe('EncounterAnalysisState status', () => {
 
     it('treats the cooldown pause between jobs as active', async () => {
         const { state, queueSnapshot, activity } = makeState({ queueItems: allCompletedItems() });
-        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), [], false, false));
+        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), []));
         activity.setPhase(ActivityPhase.Waiting);
         activity.setWait(new ActivityWait(WaitReason.CooldownPause, null, 0, null));
 
@@ -507,7 +509,8 @@ describe('EncounterAnalysisState status', () => {
 
     it('shows the queued wording while a non thermal wait holds the pass', async () => {
         const { state, queueSnapshot, activity } = makeState({ queueItems: allCompletedItems() });
-        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), [], true, false));
+        activity.setLastDeviceState(DeviceState.unknown().withCharging(true));
+        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), []));
         activity.setPhase(ActivityPhase.Waiting);
         activity.setWait(new ActivityWait(WaitReason.MemoryInsufficient, null, 0, null));
 
@@ -539,7 +542,8 @@ describe('EncounterAnalysisState status', () => {
 
     it('updates the status when the activity changes after load', async () => {
         const { state, queueSnapshot, activity } = makeState({ queueItems: allCompletedItems() });
-        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), [], true, false));
+        activity.setLastDeviceState(DeviceState.unknown().withCharging(true));
+        queueSnapshot.set(new QueueSnapshot(makeQueued(allCompletedItems(), null), []));
         await state.load(ENCOUNTER_UUID);
 
         activity.setPhase(ActivityPhase.Waiting);

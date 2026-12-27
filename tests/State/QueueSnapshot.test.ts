@@ -3,7 +3,7 @@ import { Encounter } from '@/Entity/Encounter';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { StepKey } from '@/Entity/StepKey';
-import { EncounterProgress } from '@/Pipeline';
+import { EncounterProgress, WaitReason } from '@/Pipeline';
 import { QueuedEncounterProgress } from '@/State/QueuedEncounterProgress';
 import { QueueSnapshot } from '@/State/QueueSnapshot';
 
@@ -36,27 +36,31 @@ describe('QueuedEncounterProgress', () => {
 
 describe('QueueSnapshot', () => {
     it('counts the running encounter with the waiting ones', () => {
-        expect(new QueueSnapshot(makeQueued(false, StepKey.Vad), [makeQueued(false)], false).getNbQueuedEncounters()).toBe(2);
+        expect(new QueueSnapshot(makeQueued(false, StepKey.Vad), [makeQueued(false)]).getNbQueuedEncounters()).toBe(2);
     });
 
     it('counts only the waiting encounters when nothing runs', () => {
-        expect(new QueueSnapshot(null, [makeQueued(false)], false).getNbQueuedEncounters()).toBe(1);
+        expect(new QueueSnapshot(null, [makeQueued(false)]).getNbQueuedEncounters()).toBe(1);
     });
 
     it('averages the progress over every queued encounter', () => {
-        expect(new QueueSnapshot(makeQueued(true, StepKey.Asr), [makeQueued(false)], true).getOverallRatio()).toBe(0.5);
+        expect(new QueueSnapshot(makeQueued(true, StepKey.Asr), [makeQueued(false)]).getOverallRatio()).toBe(0.5);
     });
 
     it('averages the waiting encounters when nothing runs', () => {
-        expect(new QueueSnapshot(null, [makeQueued(true), makeQueued(true)], true).getOverallRatio()).toBe(1);
+        expect(new QueueSnapshot(null, [makeQueued(true), makeQueued(true)]).getOverallRatio()).toBe(1);
     });
 
     it('reads no progress on an empty queue', () => {
         expect(QueueSnapshot.EMPTY.getOverallRatio()).toBe(0);
     });
 
-    it('carries the retry flag the state read and defaults to none', () => {
-        expect(new QueueSnapshot(null, [], false, true).isWaitingForRetry).toBe(true);
-        expect(new QueueSnapshot(null, [], false).isWaitingForRetry).toBe(false);
+    it('waits for a retry inside a failed pass backoff', () => {
+        expect(new QueueSnapshot(null, [], WaitReason.ProcessingFailed).isWaitingForRetry()).toBe(true);
+    });
+
+    it('does not wait for a retry on another reason or none', () => {
+        expect(new QueueSnapshot(null, [], WaitReason.ChargingRequired).isWaitingForRetry()).toBe(false);
+        expect(new QueueSnapshot(null, []).isWaitingForRetry()).toBe(false);
     });
 });
