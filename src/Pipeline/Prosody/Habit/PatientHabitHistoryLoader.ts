@@ -18,7 +18,7 @@ export class PatientHabitHistoryLoader {
         private readonly comparability: EncounterComparability,
     ) {}
 
-    public async loadHistory(
+    public async load(
         encounter: Encounter,
         currentReading: EncounterProsodyMeasurement,
     ): Promise<readonly EncounterProsodyMeasurement[]> {
