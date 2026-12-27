@@ -2,21 +2,14 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GroupedList, LargeTitle, ListRow, NavigationBar, Panel, ScreenFrame, SectionLabel, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import type { StorageShare } from '@/Screen/Display';
+import type { ModelStorageRow, StorageShare } from '@/Screen/Display';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
     totalLabel: string;
     shares: ReadonlyArray<StorageShare>;
-    language: string;
-    transcriptionModel: string;
-    transcriptionSize: string;
-    summaryModel: string;
-    summarySize: string;
-    voiceModels: string;
-    voiceSize: string;
+    models: ReadonlyArray<ModelStorageRow>;
     onBack?: () => void;
-    onLanguage?: () => void;
 }
 
 /** Storage usage bar and installed on-device models. */
@@ -47,19 +40,16 @@ export function StoragePageScreen(props: Props): React.JSX.Element {
                     ))}
                 </View>
             </Panel>
-            <View style={STYLES.section}>
-                <SectionLabel label={LL.storagePage.installed()} />
-                <GroupedList>
-                    <ListRow title={LL.storagePage.language()} value={props.language} onPress={props.onLanguage} />
-                    <ListRow
-                        title={LL.storagePage.transcription()}
-                        detail={props.transcriptionModel}
-                        value={props.transcriptionSize}
-                    />
-                    <ListRow title={LL.storagePage.summary()} detail={props.summaryModel} value={props.summarySize} />
-                    <ListRow title={LL.storagePage.voice()} detail={props.voiceModels} value={props.voiceSize} />
-                </GroupedList>
-            </View>
+            {props.models.length === 0 ? null : (
+                <View style={STYLES.section}>
+                    <SectionLabel label={LL.storagePage.installed()} />
+                    <GroupedList>
+                        {props.models.map((model) => (
+                            <ListRow key={model.title} title={model.title} detail={model.detail} value={model.value} />
+                        ))}
+                    </GroupedList>
+                </View>
+            )}
         </ScreenFrame>
     );
 }

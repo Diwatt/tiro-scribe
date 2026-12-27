@@ -865,8 +865,6 @@ type RootTranslation = {
         transcripts: string;
         /** Installed models */
         installed: string;
-        /** Transcription language */
-        language: string;
         /** Transcription */
         transcription: string;
         /** Mini summary */
@@ -2021,8 +2019,6 @@ export type TranslationFunctions = {
         transcripts: () => LocalizedString;
         /** Installed models */
         installed: () => LocalizedString;
-        /** Transcription language */
-        language: () => LocalizedString;
         /** Transcription */
         transcription: () => LocalizedString;
         /** Mini summary */

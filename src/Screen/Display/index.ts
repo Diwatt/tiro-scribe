@@ -12,6 +12,7 @@ export { LanguageOption } from './Settings/LanguageOption';
 export { ModelGroupKey } from './Models/ModelGroupKey';
 export { ModelRow, ModelRowState } from './Models/ModelRow';
 export { ModelsDisplay } from './Models/ModelsDisplay';
+export { ModelStorageRow } from './Models/ModelStorageRow';
 export { NotComparableVoiceReading } from './Voice/NotComparableVoiceReading';
 export { ProcessingVoiceReading } from './Voice/ProcessingVoiceReading';
 export { PaceKind, PaceNote } from './Encounter/PaceNote';
