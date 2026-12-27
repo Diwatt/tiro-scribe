@@ -105,3 +105,24 @@ describe('PatientRepository findAllInCreationOrder', () => {
         await orm.close(true);
     });
 });
+
+describe('PatientRepository getCreationRankOf', () => {
+    test('returns the 1-based creation rank of a known patient', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+        await repository.persist(new Patient({ uuid: 'patient-old', createdAt: dayjs.utc('2026-01-01T10:00:00Z') }));
+        await repository.persist(new Patient({ uuid: 'patient-new', createdAt: dayjs.utc('2026-02-01T10:00:00Z') }));
+
+        expect(await repository.getCreationRankOf('patient-new')).toBe(2);
+        await orm.close(true);
+    });
+
+    test('returns null for an unknown patient', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+        await repository.persist(new Patient({ uuid: 'patient-only', createdAt: dayjs.utc('2026-01-01T10:00:00Z') }));
+
+        expect(await repository.getCreationRankOf('patient-missing')).toBeNull();
+        await orm.close(true);
+    });
+});

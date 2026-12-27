@@ -12,6 +12,14 @@ export class PatientRepository extends AbstractRepository<Patient> {
         return this.find({}, { orderBy: { createdAt: 'asc' } });
     }
 
+    /** The patient's 1-based creation rank, null when the uuid is unknown. */
+    public async getCreationRankOf(patientUuid: string): Promise<number | null> {
+        const patients = await this.findAllInCreationOrder();
+        const index = patients.findIndex((patient) => patient.getUuid() === patientUuid);
+
+        return index === -1 ? null : index + 1;
+    }
+
     /** The stored patient whose biocode sits closest to the given one at or
      * above the threshold, skipping legacy or other-model rows. Static for the tests. */
     public async findClosestByBiocode(

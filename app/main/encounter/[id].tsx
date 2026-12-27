@@ -54,7 +54,7 @@ function EncounterRoute(): React.JSX.Element {
 
     return (
         <EncounterScreen
-            patientName={display.getPatientName()}
+            patientName={display.getPatientName(snapshot.patientRank)}
             title={snapshot.encounter === null ? '' : display.getTitleOf(snapshot.encounter.getCreatedAt())}
             duration={display.getDurationOf(snapshot.encounter?.getTotalDuration() ?? 0)}
             rank={display.getRankOf(snapshot.rank)}

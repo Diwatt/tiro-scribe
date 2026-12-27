@@ -476,6 +476,8 @@ type RootTranslation = {
         toTranscribe: string;
         /** See all */
         seeAll: string;
+        /** All encounters */
+        allEncounters: string;
         /** Running · {percent}% */
         running: RequiredParams<'percent'>;
         /** {count} waiting */
@@ -1628,6 +1630,8 @@ export type TranslationFunctions = {
         toTranscribe: () => LocalizedString;
         /** See all */
         seeAll: () => LocalizedString;
+        /** All encounters */
+        allEncounters: () => LocalizedString;
         /** Running · {percent}% */
         running: (arg: { percent: unknown }) => LocalizedString;
         /** {count} waiting */

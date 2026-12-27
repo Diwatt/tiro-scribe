@@ -261,6 +261,7 @@ const fr: Translation = {
         startDetail: 'Micro prêt · transcription plus tard, en charge',
         toTranscribe: 'À transcrire',
         seeAll: 'Tout voir',
+        allEncounters: 'Toutes les séances',
         running: 'En cours · {percent} %',
         waiting: '{count} en attente',
         nextCharge: 'Au prochain branchement',

@@ -26,6 +26,7 @@ interface Props {
     onSetup: () => void;
     onOpenQueue: () => void;
     onOpenEncounter: (id: string) => void;
+    onSeeAllEncounters?: () => void;
 }
 
 /** Encounters tab: start an encounter, see what waits for transcription, reopen recent encounters. */
@@ -51,7 +52,12 @@ export function EncountersHomeScreen(props: Props): React.JSX.Element {
                 runningDetail={props.runningDetail}
                 onOpenQueue={props.onOpenQueue}
             />
-            <RecentEncounterPanel recent={props.recent} hasQueue={hasQueue} onOpenEncounter={props.onOpenEncounter} />
+            <RecentEncounterPanel
+                recent={props.recent}
+                hasQueue={hasQueue}
+                onOpenEncounter={props.onOpenEncounter}
+                onSeeAll={props.onSeeAllEncounters}
+            />
         </ScreenFrame>
     );
 }

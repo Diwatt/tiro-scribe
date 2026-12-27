@@ -47,9 +47,15 @@ export class EncounterScreenDisplay {
         return createdAt.local().format(this.translationFunctions().encounterScreen.titleFormat());
     }
 
-    /** The patient label shown while the fiche carries no real patient name. */
-    public getPatientName(): string {
-        return this.translationFunctions().encounterScreen.defaultPatientName();
+    /** The pseudonym of the patient at this 1-based creation rank, or the generic
+     * subject label while the fiche carries no attributed patient. */
+    public getPatientName(patientRank: number | null = null): string {
+        const translation = this.translationFunctions();
+        if (patientRank === null) {
+            return translation.encounterScreen.defaultPatientName();
+        }
+
+        return translation.patientList.pseudonym({ number: patientRank });
     }
 
     /** The readable fiche duration ('52 min'). */
@@ -132,13 +138,18 @@ export class EncounterScreenDisplay {
         return this.translationFunctions().encounterScreen.noSpeechDetected();
     }
 
-    /** One row of the home's recent list: the generic subject label (no names
-     * exist on the device), the locale weekday and the transcript's opening
-     * words as the excerpt. */
-    public getPreviewOf(uuid: string, createdAt: Dayjs, excerpt: string): EncounterPreview {
+    /** One row of the home's recent list: the patient pseudonym at its creation
+     * rank (generic label without a patient), the locale weekday and the
+     * transcript's opening words as the excerpt. */
+    public getPreviewOf(
+        uuid: string,
+        createdAt: Dayjs,
+        excerpt: string,
+        patientRank: number | null = null,
+    ): EncounterPreview {
         return new EncounterPreview(
             uuid,
-            this.getPatientName(),
+            this.getPatientName(patientRank),
             createdAt.local().format(this.translationFunctions().homeScreen.recentDateFormat()),
             excerpt,
         );
