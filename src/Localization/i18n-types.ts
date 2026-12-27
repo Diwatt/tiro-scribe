@@ -995,20 +995,6 @@ type RootTranslation = {
         aspectPitch: string;
         /** Voice quality */
         aspectVoiceQuality: string;
-        /** Speaking registers */
-        registriesTitle: string;
-        /** Fluent */
-        registryFluent: string;
-        /** Fast / activated */
-        registryActivated: string;
-        /** Slow / flat */
-        registrySlow: string;
-        /** Fragmented / hesitant */
-        registryFragmented: string;
-        /** Mixed */
-        registryMixed: string;
-        /** Low voice regularity */
-        lowVoiceRegularity: string;
         /** Speech rate */
         aspectPace: string;
         /** Pauses */
@@ -2118,13 +2104,6 @@ export type TranslationFunctions = {
         /** Pitch of the voice */
         aspectPitch: () => LocalizedString;
         aspectVoiceQuality: () => LocalizedString;
-        registriesTitle: () => LocalizedString;
-        registryFluent: () => LocalizedString;
-        registryActivated: () => LocalizedString;
-        registrySlow: () => LocalizedString;
-        registryFragmented: () => LocalizedString;
-        registryMixed: () => LocalizedString;
-        lowVoiceRegularity: () => LocalizedString;
         /** Speech rate */
         aspectPace: () => LocalizedString;
         /** Pauses */
