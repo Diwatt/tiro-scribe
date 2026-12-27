@@ -1,19 +1,18 @@
+import { WaitReason } from '@/Pipeline';
 import type { QueuedEncounterProgress } from './QueuedEncounterProgress';
 
 /** Dataclass holding the observable snapshot of {@link QueueState}: the
- * encounter the worker processes, the ones still waiting, and whether the
- * throttle last read the phone charging. Domain data only, the wording lives in
+ * encounter the worker processes, the ones still waiting, and why the pass
+ * holds. Domain data only, the wording lives in
  * QueueDisplay. */
 export class QueueSnapshot {
-    public static readonly EMPTY = new QueueSnapshot(null, [], false);
+    public static readonly EMPTY = new QueueSnapshot(null, []);
 
     public constructor(
         public readonly running: QueuedEncounterProgress | null,
         public readonly waiting: readonly QueuedEncounterProgress[],
-        public readonly isCharging: boolean,
-        /** True while the pass holds inside a failed-pass backoff: the screens
-         * then read the retry wording, never an activity that is not running. */
-        public readonly isWaitingForRetry = false,
+        /** Null while the pass runs, stops, or only breathes between two jobs. */
+        public readonly waitReason: WaitReason | null = null,
     ) {}
 
     public getNbQueuedEncounters(): number {
@@ -28,5 +27,10 @@ export class QueueSnapshot {
         }
 
         return queued.reduce((sum, entry) => sum + entry.progress.getRatio(), 0) / queued.length;
+    }
+
+    /** True inside a failed-pass backoff: the screens then read the retry wording. */
+    public isWaitingForRetry(): boolean {
+        return this.waitReason === WaitReason.ProcessingFailed;
     }
 }

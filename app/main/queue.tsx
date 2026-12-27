@@ -8,6 +8,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { QueueDisplay } from '@/Screen/Display';
 import { QueueScreen } from '@/Screen/Encounter/Queue/QueueScreen';
+import { HomeState } from '@/State/HomeState';
 import { QueueState } from '@/State/QueueState';
 
 function QueueRoute(): React.JSX.Element {
@@ -21,8 +22,8 @@ function QueueRoute(): React.JSX.Element {
 
     return (
         <QueueScreen
-            isCharging={snapshot.isCharging}
-            isWaitingForRetry={snapshot.isWaitingForRetry}
+            status={display.getStatusOf(snapshot, Container.get(HomeState).isCharging.get())}
+            isWaitingForRetry={snapshot.isWaitingForRetry()}
             nbQueuedEncounters={snapshot.getNbQueuedEncounters()}
             overallProgress={snapshot.getOverallRatio()}
             current={snapshot.running === null ? undefined : display.getRunningEncounterOf(snapshot.running)}

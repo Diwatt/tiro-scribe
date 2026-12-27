@@ -30,6 +30,7 @@ export class QueueState {
     private isRefreshing = false;
     private isRefreshRequested = false;
     private runningJob: ActivityStepJob | null = null;
+    private waitReason: WaitReason | null = null;
 
     public constructor(
         private readonly logger: AppLogger,
@@ -39,6 +40,7 @@ export class QueueState {
         private readonly activity: PipelineActivity,
         pipelineLifecycle: PipelineLifecycle,
     ) {
+        this.waitReason = QueueState.getWaitReasonOf(this.activity.getSnapshot());
         this.activity.subscribe((snapshot) => this.followActivity(snapshot));
         pipelineLifecycle.onProcessingFinished(() => {
             void this.refresh();
@@ -66,15 +68,17 @@ export class QueueState {
     }
 
     /** The running job outlives the gap between two reservations: it clears
-     * only once the pass stops (idle or paused), and a new reservation rereads
-     * the queue. */
+     * only once the pass stops (idle or paused); a new reservation or a new
+     * wait reason rereads the queue. */
     private followActivity(snapshot: PipelineActivitySnapshot): void {
         const isPassAlive = snapshot.phase === ActivityPhase.Processing || snapshot.phase === ActivityPhase.Waiting;
         const runningJob = isPassAlive ? (snapshot.currentStepJob ?? this.runningJob) : null;
-        if (runningJob === this.runningJob) {
+        const waitReason = QueueState.getWaitReasonOf(snapshot);
+        if (runningJob === this.runningJob && waitReason === this.waitReason) {
             return;
         }
         this.runningJob = runningJob;
+        this.waitReason = waitReason;
         void this.refresh();
     }
 
@@ -90,9 +94,7 @@ export class QueueState {
             }
             const running = queued.find((queuedEncounter) => queuedEncounter.isRunning()) ?? null;
             const waiting = queued.filter((queuedEncounter) => queuedEncounter !== running);
-            const isCharging = this.activity.getSnapshot().lastDeviceState?.isCharging ?? false;
-            const isWaitingForRetry = QueueState.isWaitingForRetry(this.activity.getSnapshot());
-            this.snapshot$.set(new QueueSnapshot(running, waiting, isCharging, isWaitingForRetry));
+            this.snapshot$.set(new QueueSnapshot(running, waiting, this.waitReason));
         } catch (error: unknown) {
             this.logger.error('[QueueState] queue read failed', { message: ErrorMessage.toString(error) });
         }
@@ -111,10 +113,13 @@ export class QueueState {
         return new QueuedEncounterProgress(encounter, progress, runningStep);
     }
 
-    /** True while the pass holds inside a failed-pass backoff: the screens
-     * then read the retry wording, never an activity that is not running. */
-    private static isWaitingForRetry(snapshot: PipelineActivitySnapshot): boolean {
-        return snapshot.phase === ActivityPhase.Waiting && snapshot.wait?.reason === WaitReason.ProcessingFailed;
+    /** The cooldown pause is the normal breath between two jobs, not a wait to explain. */
+    private static getWaitReasonOf(snapshot: PipelineActivitySnapshot): WaitReason | null {
+        if (snapshot.phase !== ActivityPhase.Waiting || snapshot.wait === null) {
+            return null;
+        }
+
+        return snapshot.wait.reason === WaitReason.CooldownPause ? null : snapshot.wait.reason;
     }
 }
 
