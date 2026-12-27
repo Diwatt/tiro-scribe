@@ -168,4 +168,46 @@ describe('QueueDisplay', () => {
             expect(display.getStatusOf(new QueueSnapshot(null, [waiting]), false)?.kind).toBe(QueueStatusKind.Queued);
         });
     });
+
+    describe('getRunningTitleOf', () => {
+        const running = makeQueued(fullQueue(), StepKey.Asr);
+        const waiting = makeQueued(fullQueue(), null);
+        const percent = running.progress.getPercent();
+
+        it('has no tile title without a running encounter', () => {
+            expect(display.getRunningTitleOf(new QueueSnapshot(null, [waiting]), false)).toBeNull();
+        });
+
+        it('reads the running percent while the pass advances on battery', () => {
+            expect(display.getRunningTitleOf(new QueueSnapshot(running, []), false)).toBe(`Running · ${percent}%`);
+        });
+
+        it('reads the running percent while the pass advances on charge', () => {
+            expect(display.getRunningTitleOf(new QueueSnapshot(running, []), true)).toBe(`Running · ${percent}%`);
+        });
+
+        it.each(QueueDisplay.CHARGER_REASONS)('reads paused while waiting for the charger (%s)', (reason) => {
+            expect(display.getRunningTitleOf(new QueueSnapshot(running, [], reason), false)).toBe(
+                `Paused · ${percent}%`,
+            );
+        });
+
+        it('reads paused while the charger is plugged before the pass resumes', () => {
+            const snapshot = new QueueSnapshot(running, [], WaitReason.ChargingRequired);
+
+            expect(display.getRunningTitleOf(snapshot, true)).toBe(`Paused · ${percent}%`);
+        });
+
+        it.each(QueueDisplay.COOLING_REASONS)('reads paused while cooling down (%s)', (reason) => {
+            expect(display.getRunningTitleOf(new QueueSnapshot(running, [], reason), true)).toBe(
+                `Paused · ${percent}%`,
+            );
+        });
+
+        it('reads paused while retrying after a failed pass', () => {
+            const snapshot = new QueueSnapshot(running, [], WaitReason.ProcessingFailed);
+
+            expect(display.getRunningTitleOf(snapshot, true)).toBe(`Paused · ${percent}%`);
+        });
+    });
 });

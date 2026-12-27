@@ -32,6 +32,7 @@ export const Home: Story = {
             dateLabel="Thursday 5 November"
             recent={StoryFixture.RECENT}
             runningPercent={38}
+            runningTitle="Running · 38%"
             runningDetail={null}
             nbWaitingEncounters={2}
             isCharging
@@ -54,6 +55,7 @@ export const HomeEmpty: Story = {
             dateLabel="Thursday 5 November"
             recent={[]}
             runningPercent={null}
+            runningTitle={null}
             runningDetail={null}
             nbWaitingEncounters={0}
             isCharging={false}
@@ -76,6 +78,7 @@ export const HomeFirstRun: Story = {
             dateLabel="Thursday 5 November"
             recent={[]}
             runningPercent={null}
+            runningTitle={null}
             runningDetail={null}
             nbWaitingEncounters={0}
             isSetupNeeded
@@ -127,6 +130,7 @@ function ScreenStory({ initialTab, voice, summary = null, initialVoiceKind = nul
             rank={null}
             lines={EncounterSample.LINES}
             timeline={EncounterSample.TIMELINE}
+            timingNote="Timing cues: response delay."
             voice={voice}
             selectedVoiceKind={voiceKind}
             onSelectVoiceChange={setVoiceKind}

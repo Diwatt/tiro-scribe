@@ -496,6 +496,8 @@ type RootTranslation = {
         allEncounters: string;
         /** Running · {percent}% */
         running: RequiredParams<'percent'>;
+        /** Paused · {percent}% */
+        paused: RequiredParams<'percent'>;
         /** {count} waiting */
         waiting: RequiredParams<'count'>;
         /** At next charge */
@@ -1001,8 +1003,14 @@ type RootTranslation = {
         summaryInProgress: RequiredParams<'count'>;
         /** The encounter could not be loaded. */
         loadFailed: string;
-        /** Timing cues: response delay, silences over 2 s, overlaps. */
-        timingNote: string;
+        /** Timing cues: {cues}. */
+        timingNote: RequiredParams<'cues'>;
+        /** response delay */
+        timingCueResponseDelay: string;
+        /** silences over 2 s */
+        timingCueSilence: string;
+        /** overlaps */
+        timingCueOverlap: string;
         /** transcribed on device · audio destroyed */
         processedOnDevice: string;
         recoveredRecordingNotice: string;
@@ -1726,6 +1734,8 @@ export type TranslationFunctions = {
         allEncounters: () => LocalizedString;
         /** Running · {percent}% */
         running: (arg: { percent: unknown }) => LocalizedString;
+        /** Paused · {percent}% */
+        paused: (arg: { percent: unknown }) => LocalizedString;
         /** {count} waiting */
         waiting: (arg: { count: unknown }) => LocalizedString;
         /** At next charge */
@@ -2201,8 +2211,14 @@ export type TranslationFunctions = {
         summaryInProgress: (arg: { count: unknown }) => LocalizedString;
         /** The encounter could not be loaded. */
         loadFailed: () => LocalizedString;
-        /** Timing cues: response delay, silences over 2 s, overlaps. */
-        timingNote: () => LocalizedString;
+        /** Timing cues: {cues}. */
+        timingNote: (arg: { cues: unknown }) => LocalizedString;
+        /** response delay */
+        timingCueResponseDelay: () => LocalizedString;
+        /** silences over 2 s */
+        timingCueSilence: () => LocalizedString;
+        /** overlaps */
+        timingCueOverlap: () => LocalizedString;
         /** transcribed on device · audio destroyed */
         processedOnDevice: () => LocalizedString;
         recoveredRecordingNotice: () => LocalizedString;

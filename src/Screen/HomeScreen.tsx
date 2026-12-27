@@ -40,13 +40,14 @@ export const Home = observer((): React.JSX.Element => {
         }, [homeState]),
     );
 
+    const isCharging = homeState.isCharging.get();
     const runningPercent = queueSnapshot.running?.progress.getPercent() ?? null;
     let runningDetail: string | null = null;
     if (queueSnapshot.running !== null) {
         runningDetail = queueDisplay.getRunningDetailOf(queueSnapshot.running);
     }
+    const runningTitle = queueDisplay.getRunningTitleOf(queueSnapshot, isCharging);
     const nbWaitingEncounters = queueSnapshot.waiting.length;
-    const isCharging = homeState.isCharging.get();
     const recentEncounters = homeState.recentEncounters.get();
     let freeSpace: string | null = null;
     if (availableDiskBytes !== null) {
@@ -71,6 +72,7 @@ export const Home = observer((): React.JSX.Element => {
                 dateLabel={dateLabel}
                 recent={recentEncounters}
                 runningPercent={runningPercent}
+                runningTitle={runningTitle}
                 runningDetail={runningDetail}
                 nbWaitingEncounters={nbWaitingEncounters}
                 isCharging={isCharging}
