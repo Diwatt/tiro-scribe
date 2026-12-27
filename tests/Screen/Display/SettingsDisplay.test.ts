@@ -1,3 +1,4 @@
+import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { SettingsDisplay } from '@/Screen/Display/Settings/SettingsDisplay';
@@ -48,6 +49,29 @@ describe('SettingsDisplay', () => {
         expect(display.getSecurityLabelOf(true)).toBe(
             localized((translation) => translation.settingsHome.securityPasswordAndBiometry()),
         );
+    });
+
+    it('names the charging timing', () => {
+        expect(display.getProcessingLabelOf(TranscriptionTiming.Charging)).toBe(
+            localized((translation) => translation.processingPage.charging()),
+        );
+    });
+
+    it('names the charging-at-night timing', () => {
+        expect(display.getProcessingLabelOf(TranscriptionTiming.ChargingAtNight)).toBe(
+            localized((translation) => translation.processingPage.night()),
+        );
+    });
+
+    it('names the as-soon-as-possible timing', () => {
+        expect(display.getProcessingLabelOf(TranscriptionTiming.AsSoonAsPossible)).toBe(
+            localized((translation) => translation.processingPage.asap()),
+        );
+    });
+
+    it('converts a percentage into the progress bar ratio', () => {
+        expect(display.getProgressRatioOf(42)).toBe(0.42);
+        expect(display.getProgressRatioOf(100)).toBe(1);
     });
 
     it('labels a size below one gigabyte in megabytes', () => {
