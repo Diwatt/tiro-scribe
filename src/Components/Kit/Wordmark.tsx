@@ -13,8 +13,7 @@ interface Props {
 }
 
 /**
- * Mark + "Tiro" in a handwritten script. The chosen face is Parisienne; until its font file
- * is bundled, the platform script face stands in.
+ * Mark + "Tiro" in the bundled Parisienne handwritten script.
  */
 export function Wordmark({
     size,

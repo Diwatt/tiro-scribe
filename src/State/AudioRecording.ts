@@ -4,6 +4,7 @@ import duration from 'dayjs/plugin/duration';
 import { RecorderState } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { RecordingPermissionException } from '@/Exception';
 import { EncounterRecorder } from '@/Service/EncounterRecorder';
 
 dayjs.extend(duration);
@@ -27,6 +28,8 @@ export class AudioRecording {
     public readonly durationMs: Observable<number> = observable(0);
     public readonly encounterUuid: Observable<string | null> = observable(null);
     public readonly isPaused: Observable<boolean> = observable(false);
+    /** True when the platform refused the microphone: the screen offers the system settings link. */
+    public readonly isPermissionDenied: Observable<boolean> = observable(false);
 
     public readonly isRecording$: ObservableComputed<boolean>;
     public readonly formattedDuration$: ObservableComputed<string>;
@@ -64,11 +67,12 @@ export class AudioRecording {
         return computed(() => this.encounterUuid.get());
     }
 
-    public async start(): Promise<void> {
+    public async start(patientId?: string): Promise<void> {
         this.logger.debug('▶️ [AudioRecording] start called');
+        this.isPermissionDenied.set(false);
 
         try {
-            const encounterUuid = await this.recorder.start();
+            const encounterUuid = await this.recorder.start(patientId);
             this.encounterUuid.set(encounterUuid);
             this.state.set(RecorderState.Recording);
 
@@ -82,6 +86,9 @@ export class AudioRecording {
                 filePath,
             });
         } catch (error: unknown) {
+            if (error instanceof RecordingPermissionException) {
+                this.isPermissionDenied.set(true);
+            }
             this.logger.error('❌ [AudioRecording] Failed to start recording', {
                 error: this.serializeError(error),
             });
@@ -184,6 +191,7 @@ export class AudioRecording {
         this.durationMs.set(0);
         this.encounterUuid.set(null);
         this.isPaused.set(false);
+        this.isPermissionDenied.set(false);
         this.accumulatedDuration = 0;
     }
 
