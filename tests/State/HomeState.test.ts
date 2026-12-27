@@ -231,6 +231,15 @@ describe('HomeState', () => {
         expect(push).toHaveBeenCalledWith(HomeState.PRE_ENCOUNTER_PATH);
     });
 
+    it('opens the models page', () => {
+        const push = jest.fn();
+        buildState({} as Installer, { push } as unknown as AppRouter);
+
+        homeState.openModels();
+
+        expect(push).toHaveBeenCalledWith(HomeState.MODELS_PATH);
+    });
+
     it('lists the persisted encounters newest first with their transcript excerpt', async () => {
         await seedEncounterWithTranscription('enc-older', '2026-11-04T10:30:00Z', '');
         await seedEncounterWithTranscription('enc-newer', '2026-11-12T09:00:00Z', 'Rather better. I sleep a little more.');

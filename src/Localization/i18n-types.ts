@@ -428,28 +428,32 @@ type RootTranslation = {
         codeLabel: string;
     };
     models: {
-        /** Step {current} · On-device intelligence */
-        step: RequiredParams<'current'>;
         /** Installing the models */
         title: string;
         /** Downloaded once. Afterwards everything works offline. */
         subtitle: string;
+        /** Voice detection */
+        voiceDetection: string;
+        /** Voice recognition */
+        voiceRecognition: string;
         /** Transcription */
         transcription: string;
-        /** Voices and speakers */
-        voice: string;
         /** Mini summary */
         summary: string;
-        /** On Wi-Fi */
-        wifi: string;
-        /** Enter Tiro */
-        enter: string;
         /** Ready */
         ready: string;
         /** Waiting */
         waiting: string;
-        /** You can already record: the download continues in the background. */
-        background: string;
+        /** Failed */
+        failed: string;
+        /** Retry */
+        retry: string;
+        /** {percent}% */
+        percent: RequiredParams<'percent'>;
+        /** On Wi-Fi · {downloaded} of {total} */
+        wifiProgress: RequiredParams<'downloaded' | 'total'>;
+        /** The models could not be loaded. Check the connection and try again. */
+        loadFailed: string;
     };
     backgroundExecution: {
         /** {count} encounters remaining */
@@ -1592,28 +1596,32 @@ export type TranslationFunctions = {
         codeLabel: () => LocalizedString;
     };
     models: {
-        /** Step {current} · On-device intelligence */
-        step: (arg: { current: unknown }) => LocalizedString;
         /** Installing the models */
         title: () => LocalizedString;
         /** Downloaded once. Afterwards everything works offline. */
         subtitle: () => LocalizedString;
+        /** Voice detection */
+        voiceDetection: () => LocalizedString;
+        /** Voice recognition */
+        voiceRecognition: () => LocalizedString;
         /** Transcription */
         transcription: () => LocalizedString;
-        /** Voices and speakers */
-        voice: () => LocalizedString;
         /** Mini summary */
         summary: () => LocalizedString;
-        /** On Wi-Fi */
-        wifi: () => LocalizedString;
-        /** Enter Tiro */
-        enter: () => LocalizedString;
         /** Ready */
         ready: () => LocalizedString;
         /** Waiting */
         waiting: () => LocalizedString;
-        /** You can already record: the download continues in the background. */
-        background: () => LocalizedString;
+        /** Failed */
+        failed: () => LocalizedString;
+        /** Retry */
+        retry: () => LocalizedString;
+        /** {percent}% */
+        percent: (arg: { percent: unknown }) => LocalizedString;
+        /** On Wi-Fi · {downloaded} of {total} */
+        wifiProgress: (arg: { downloaded: unknown; total: unknown }) => LocalizedString;
+        /** The models could not be loaded. Check the connection and try again. */
+        loadFailed: () => LocalizedString;
     };
     backgroundExecution: {
         /** {count} encounters remaining */
