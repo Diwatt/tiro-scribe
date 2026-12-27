@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconTile, Panel, Text } from '@/Components/Kit';
+import { IconTile, Panel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';

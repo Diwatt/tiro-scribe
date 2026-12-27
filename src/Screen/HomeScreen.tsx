@@ -6,9 +6,9 @@ import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { EncounterScreenDisplay, QueueDisplay } from '@/Screen/Display';
-import { HomeState } from '@/State/HomeState';
-import { QueueState } from '@/State/QueueState';
+import { EncounterScreenDisplay, QueueDisplay } from '@/ViewData';
+import { HomeState } from '@/State/Home/HomeState';
+import { QueueState } from '@/State/Queue/QueueState';
 import { EncountersHomeScreen } from './Encounter/Home/EncountersHomeScreen';
 
 export const Home = observer((): React.JSX.Element => {

@@ -1,4 +1,4 @@
-import { BiometricKind } from '@/Screen/Display/Start/BiometricKind';
+import { BiometricKind } from '@/ViewData/Start/BiometricKind';
 
 const mockDevice: { modelId: string | null; modelName: string | null } = {
     modelId: null,

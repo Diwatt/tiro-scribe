@@ -12,10 +12,10 @@ import {
     ScreenFrame,
     SearchField,
     Text,
-} from '@/Components/Kit';
+} from '@/Components';
 import { useLocalization } from '@/Localization';
-import { type AnalysisStage, AnalysisStatus, type PatientSummary, StageState } from '@/Screen/Display';
-import type { EncounterAnalysisConfirmation } from '@/State/EncounterAnalysisConfirmation';
+import { type AnalysisStage, AnalysisStatus, type PatientSummary, StageState } from '@/ViewData';
+import type { EncounterAnalysisConfirmation } from '@/State/Encounter/EncounterAnalysisConfirmation';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';

@@ -1,9 +1,9 @@
 import type React from 'react';
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { SectionLabel, Text } from '@/Components/Kit';
+import { SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { QueuedEncounter } from '@/Screen/Display';
+import type { QueuedEncounter } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {

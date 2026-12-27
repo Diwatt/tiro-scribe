@@ -1,7 +1,7 @@
 import { X } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Text } from '@/Components/Kit';
+import { Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
 import type { DevOverlaySnapshot } from './DevOverlaySnapshot';
 

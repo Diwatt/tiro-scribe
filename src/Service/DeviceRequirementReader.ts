@@ -4,8 +4,8 @@ import { Platform } from 'react-native';
 import { Container } from '@/Core/Container';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { DecimalLabel } from '@/Screen/Display/Settings/DecimalLabel';
-import { DeviceRequirement } from '@/Screen/Display/Settings/DeviceRequirement';
+import { DecimalLabel } from '@/ViewData/Settings/DecimalLabel';
+import { DeviceRequirement } from '@/ViewData/Settings/DeviceRequirement';
 import { DEFAULT_MATRIX, type PlatformRequirements } from '@/Security';
 
 /**

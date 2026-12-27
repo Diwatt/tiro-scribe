@@ -31,7 +31,7 @@ import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterRecorder } from '@/Service';
-import { QueueState } from '@/State/QueueState';
+import { QueueState } from '@/State/Queue/QueueState';
 import { Timer } from '@/Util/Timer';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
 import { AssertionResult } from './AssertionResult';

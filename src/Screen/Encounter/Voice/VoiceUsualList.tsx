@@ -1,9 +1,9 @@
 import { Check } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Text } from '@/Components/Kit';
+import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { VoiceAspect } from '@/Screen/Display';
+import type { VoiceAspect } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceWording } from './VoiceWording';
 
