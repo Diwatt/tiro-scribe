@@ -223,6 +223,43 @@ describe('Downloader', () => {
         });
     });
 
+    describe('retryDownload', () => {
+        it('checks the network policy, starts the download and caches the installed bundle', async () => {
+            const download = { config, start: jest.fn(async (): Promise<void> => {}) } as unknown as ModelDownload;
+
+            await makeDownloader().retryDownload(download, 'fr');
+
+            expect(networkAuthorizer.assertDownloadAllowed).toHaveBeenCalledTimes(1);
+            expect((download.start as jest.Mock)).toHaveBeenCalledTimes(1);
+            expect(configResolver.markAsInstalled).toHaveBeenCalledWith(config, 'fr');
+        });
+
+        it('does not start the download while the network policy refuses', async () => {
+            const download = { config, start: jest.fn(async (): Promise<void> => {}) } as unknown as ModelDownload;
+            networkAuthorizer.assertDownloadAllowed.mockRejectedValue(
+                new ModelDownloadBlockedException(DownloadNetworkRefusal.WifiRequired),
+            );
+
+            await expect(makeDownloader().retryDownload(download)).rejects.toBeInstanceOf(
+                ModelDownloadBlockedException,
+            );
+            expect((download.start as jest.Mock)).not.toHaveBeenCalled();
+            expect(configResolver.markAsInstalled).not.toHaveBeenCalled();
+        });
+
+        it('propagates a failed start without marking the model installed', async () => {
+            const download = {
+                config,
+                start: jest.fn(async (): Promise<void> => {
+                    throw new Error('disk full');
+                }),
+            } as unknown as ModelDownload;
+
+            await expect(makeDownloader().retryDownload(download)).rejects.toThrow('disk full');
+            expect(configResolver.markAsInstalled).not.toHaveBeenCalled();
+        });
+    });
+
     describe('getArtifact', () => {
         it('resolves the config then reads the role from the storage', async () => {
             const artifact = await makeDownloader().getArtifact(CAPABILITY, 'encoder');
