@@ -9,6 +9,7 @@ export { DatabaseKeyCipher, type DatabaseKeyfileCreateInput } from './DatabaseKe
 export { type DatabaseKeyfileContent, DatabaseKeyfileStore } from './DatabaseKeyfileStore';
 export {
     type CompatibilityMatrix,
+    DEFAULT_MATRIX,
     DeviceCompatibilityVerifier,
     type PlatformRequirements,
 } from './DeviceCompatibilityVerifier';

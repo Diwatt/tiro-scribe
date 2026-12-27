@@ -1,7 +1,7 @@
 import { TiroScribeException } from '@/Exception';
 import type { TranslationFunctions } from '@/Localization';
 import { EncounterComparabilityIssue, ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
-import { DecimalLabel, VoiceAspect, VoiceGapLevel } from '@/Screen/Display';
+import { DecimalLabel, VoiceAspect, type VoiceChange, VoiceGapLevel, VoiceHeadline } from '@/Screen/Display';
 
 type Wording = (LL: TranslationFunctions) => string;
 
@@ -25,6 +25,24 @@ export class VoiceWording {
         [ProsodyMeasureKind.MedianPitch]: (LL) => LL.voiceTab.unitHertz(),
         [ProsodyMeasureKind.PitchVariability]: (LL) => LL.voiceTab.unitSemitones(),
         [ProsodyMeasureKind.TalkTime]: (LL) => LL.voiceTab.unitPercent(),
+    };
+
+    private static readonly HEADLINES_UP: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>> = {
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.headlineHighFrequencyEnergyRatioUp(),
+        [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.headlineArticulationRateUp(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.headlineVoicePeriodicityUp(),
+        [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.headlineLongPausesUp(),
+        [ProsodyMeasureKind.MedianPitch]: (LL) => LL.voiceTab.headlineMedianPitchUp(),
+        [ProsodyMeasureKind.PitchVariability]: (LL) => LL.voiceTab.headlinePitchVariabilityUp(),
+    };
+
+    private static readonly HEADLINES_DOWN: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>> = {
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.headlineHighFrequencyEnergyRatioDown(),
+        [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.headlineArticulationRateDown(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.headlineVoicePeriodicityDown(),
+        [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.headlineLongPausesDown(),
+        [ProsodyMeasureKind.MedianPitch]: (LL) => LL.voiceTab.headlineMedianPitchDown(),
+        [ProsodyMeasureKind.PitchVariability]: (LL) => LL.voiceTab.headlinePitchVariabilityDown(),
     };
 
     private static readonly TITLES_UP: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>> = {
@@ -97,6 +115,29 @@ export class VoiceWording {
         return VoiceWording.getRequiredOf(VoiceWording.DEFINITIONS, kind)(LL);
     }
 
+    /** The opening of the Voice tab: stable with its body, one change, two named together, or the strongest plus the rest. */
+    public static getHeadlineOf(LL: TranslationFunctions, changes: readonly VoiceChange[]): VoiceHeadline {
+        const [strongest, second] = changes;
+        if (strongest === undefined) {
+            return new VoiceHeadline(LL.voiceTab.stableTitle(), LL.voiceTab.stableBody(), true);
+        }
+        const title = VoiceWording.getTitle(LL, strongest.kind, strongest.direction);
+        if (second === undefined) {
+            return new VoiceHeadline(title, null, false);
+        }
+        if (changes.length > 2) {
+            return new VoiceHeadline(title, LL.voiceTab.headlineMoreMany({ count: changes.length - 1 }), false);
+        }
+        const firstClause = VoiceWording.getStandaloneTitle(LL, strongest.kind, strongest.direction);
+        const secondClause = VoiceWording.getStandaloneTitle(LL, second.kind, second.direction);
+
+        return new VoiceHeadline(
+            LL.voiceTab.headlineTwo({ first: firstClause, second: VoiceWording.lowerFirst(secondClause) }),
+            null,
+            false,
+        );
+    }
+
     public static getIssue(LL: TranslationFunctions, issue: EncounterComparabilityIssue): string {
         return VoiceWording.ISSUES[issue](LL);
     }
@@ -130,5 +171,15 @@ export class VoiceWording {
         }
 
         return entry;
+    }
+
+    private static getStandaloneTitle(LL: TranslationFunctions, kind: ProsodyMeasureKind, direction: ShiftDirection): string {
+        const headlines = direction === ShiftDirection.Up ? VoiceWording.HEADLINES_UP : VoiceWording.HEADLINES_DOWN;
+
+        return VoiceWording.getRequiredOf(headlines, kind)(LL);
+    }
+
+    private static lowerFirst(text: string): string {
+        return text.length === 0 ? text : text.charAt(0).toLowerCase() + text.slice(1);
     }
 }

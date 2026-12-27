@@ -1,0 +1,55 @@
+import { Localization } from '@/Localization';
+import { ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
+import { VoiceAspect, VoiceChange, VoiceGapLevel } from '@/Screen/Display';
+import { VoiceWording } from '@/Screen/Encounter/Voice/VoiceWording';
+
+const LOCALIZATION = new Localization();
+const LL_FR = LOCALIZATION.getTranslationFunctions('fr');
+const LL_EN = LOCALIZATION.getTranslationFunctions('en');
+
+const makeChange = (kind: ProsodyMeasureKind, direction: ShiftDirection): VoiceChange =>
+    new VoiceChange(kind, VoiceAspect.Pitch, direction, 0, 0, 0, 0, 0, 0, VoiceGapLevel.Slight, 1, []);
+
+const PITCH_UP = makeChange(ProsodyMeasureKind.MedianPitch, ShiftDirection.Up);
+const LONG_PAUSES_UP = makeChange(ProsodyMeasureKind.LongPauses, ShiftDirection.Up);
+const FASTER_RATE = makeChange(ProsodyMeasureKind.ArticulationRate, ShiftDirection.Up);
+
+describe('VoiceWording.getHeadlineOf', () => {
+    it('shows the stable wording and its body without any change', () => {
+        const headline = VoiceWording.getHeadlineOf(LL_FR, []);
+
+        expect(headline.title).toBe(LL_FR.voiceTab.stableTitle());
+        expect(headline.detail).toBe('Hauteur, pauses, volume et échanges dans son habitude.');
+        expect(headline.isStable).toBe(true);
+    });
+
+    it('names the single change with no detail', () => {
+        const headline = VoiceWording.getHeadlineOf(LL_FR, [PITCH_UP]);
+
+        expect(headline.title).toBe('Voix plus aiguë');
+        expect(headline.detail).toBeNull();
+        expect(headline.isStable).toBe(false);
+    });
+
+    it('names both changes in one sentence when there are exactly two', () => {
+        const headline = VoiceWording.getHeadlineOf(LL_FR, [PITCH_UP, LONG_PAUSES_UP]);
+
+        expect(headline.title).toBe('Une voix plus aiguë, et plus de longues pauses.');
+        expect(headline.detail).toBeNull();
+        expect(headline.isStable).toBe(false);
+    });
+
+    it('keeps the strongest change and counts the others from three changes', () => {
+        const headline = VoiceWording.getHeadlineOf(LL_FR, [PITCH_UP, LONG_PAUSES_UP, FASTER_RATE]);
+
+        expect(headline.title).toBe('Voix plus aiguë');
+        expect(headline.detail).toBe('et 2 autres changements');
+        expect(headline.isStable).toBe(false);
+    });
+
+    it('words the two-change sentence in English too', () => {
+        const headline = VoiceWording.getHeadlineOf(LL_EN, [PITCH_UP, LONG_PAUSES_UP]);
+
+        expect(headline.title).toBe('A higher voice, and more long pauses.');
+    });
+});

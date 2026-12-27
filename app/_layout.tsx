@@ -32,6 +32,7 @@ import {
     IBMPlexSans_700Bold_Italic,
     useFonts,
 } from '@expo-google-fonts/ibm-plex-sans';
+import { Parisienne_400Regular } from '@expo-google-fonts/parisienne';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Slot } from 'expo-router';
 import type React from 'react';
@@ -49,7 +50,7 @@ import { APP_THEME } from '@/theme/AppTheme';
 import DevToolsLoader from './dev-overlay';
 
 const queryClient = new QueryClient();
-const PLEX_FONTS = {
+const APP_FONTS = {
     IBMPlexMono_300Light,
     IBMPlexMono_400Regular,
     IBMPlexMono_500Medium,
@@ -65,10 +66,11 @@ const PLEX_FONTS = {
     IBMPlexSans_600SemiBold_Italic,
     IBMPlexSans_700Bold,
     IBMPlexSans_700Bold_Italic,
+    Parisienne_400Regular,
 };
 
 export default function RootLayout(): React.JSX.Element {
-    const [areFontsLoaded, fontError] = useFonts(PLEX_FONTS);
+    const [areFontsLoaded, fontError] = useFonts(APP_FONTS);
 
     useEffect(() => {
         initAppLocale();

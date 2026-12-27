@@ -19,6 +19,8 @@ interface Props {
     next: readonly QueuedEncounter[];
     onBack?: () => void;
     onResume?: (id: string) => void;
+    onOpenCurrent?: () => void;
+    onOpenEncounter?: (id: string) => void;
 }
 
 /** Transcription queue: charging banner, current encounter stages, encounters waiting. */
@@ -37,10 +39,18 @@ export function QueueScreen(props: Props): React.JSX.Element {
                 />
             ) : null}
             {props.current ? (
-                <QueueRunningEncounter encounter={props.current} isWaitingForRetry={props.isWaitingForRetry} />
+                <QueueRunningEncounter
+                    encounter={props.current}
+                    isWaitingForRetry={props.isWaitingForRetry}
+                    onPress={props.onOpenCurrent}
+                />
             ) : null}
             {props.next.length > 0 ? (
-                <QueueWaitingEncounters encounters={props.next} onResume={props.onResume} />
+                <QueueWaitingEncounters
+                    encounters={props.next}
+                    onResume={props.onResume}
+                    onOpen={props.onOpenEncounter}
+                />
             ) : null}
             <View style={STYLES.footnote}>
                 <Trash2 size={16} color={PaperInk.TEXT_MUTED} strokeWidth={2} />

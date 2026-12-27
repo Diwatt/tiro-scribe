@@ -1,8 +1,10 @@
 import { Speaker } from '@/Components/Kit/Speaker';
 import { AnalysisStage } from '@/Screen/Display/Queue/AnalysisStage';
+import { AnalysisStatus, AnalysisStatusKind } from '@/Screen/Display/Queue/AnalysisStatus';
+import { ModelGroupKey } from '@/Screen/Display/Models/ModelGroupKey';
+import { ModelRow, ModelRowState } from '@/Screen/Display/Models/ModelRow';
 import { DeviceRequirement } from '@/Screen/Display/Settings/DeviceRequirement';
 import { LanguageOption } from '@/Screen/Display/Settings/LanguageOption';
-import { ModelDownload } from '@/Screen/Display/Settings/ModelDownload';
 import { QueuedEncounter } from '@/Screen/Display/Queue/QueuedEncounter';
 import { RunningEncounter } from '@/Screen/Display/Queue/RunningEncounter';
 import { EncounterPreview } from '@/Screen/Display/Encounter/EncounterPreview';
@@ -79,18 +81,20 @@ describe('AnalysisStage', () => {
     });
 });
 
-describe('ModelDownload', () => {
-    it('clamps progress above one', () => {
-        expect(ModelDownload.create('ASR', '', 1.4).progress).toBe(1);
-    });
+describe('ModelRow', () => {
+    it('is failed only in the failed state', () => {
+        const failed = new ModelRow(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', ModelRowState.Failed, 'Failed', 0, '5 GB');
+        const ready = new ModelRow(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', ModelRowState.Ready, 'Ready', 1, '5 GB');
 
-    it('clamps progress below zero', () => {
-        expect(ModelDownload.create('ASR', '', -0.2).progress).toBe(0);
+        expect(failed.isFailed()).toBe(true);
+        expect(ready.isFailed()).toBe(false);
     });
+});
 
-    it('is complete at full progress', () => {
-        expect(ModelDownload.create('ASR', '', 1).isComplete()).toBe(true);
-        expect(ModelDownload.create('ASR', '', 0.5).isComplete()).toBe(false);
+describe('AnalysisStatus', () => {
+    it('is active only when the analysis runs now', () => {
+        expect(new AnalysisStatus(AnalysisStatusKind.Active, 'Analyzing', null).isActive()).toBe(true);
+        expect(new AnalysisStatus(AnalysisStatusKind.Waiting, 'In the queue', null).isActive()).toBe(false);
     });
 });
 
