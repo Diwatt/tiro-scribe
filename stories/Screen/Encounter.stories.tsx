@@ -5,9 +5,17 @@ import { EncounterScreen } from '../../src/Screen/Encounter/Detail/EncounterScre
 import { EncounterSample } from '../../src/Screen/Encounter/Detail/EncounterSample';
 import { RecordingStage } from '../../src/Screen/Encounter/Recording/RecordingStage';
 import { EncounterSavedScreen } from '../../src/Screen/Encounter/Recording/EncounterSavedScreen';
+import { QueueScreen } from '../../src/Screen/Encounter/Queue/QueueScreen';
 import { EncountersHomeScreen } from '../../src/Screen/Encounter/Home/EncountersHomeScreen';
 import { ProsodyMeasureKind } from '../../src/Pipeline';
-import { EncounterTab, EncounterSummaryDisplay, type VoiceReading } from '../../src/Screen/Display';
+import {
+    EncounterTab,
+    EncounterSummaryDisplay,
+    QueuedEncounter,
+    QueueStatus,
+    QueueStatusKind,
+    type VoiceReading,
+} from '../../src/Screen/Display';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
 const meta: Meta<typeof EncountersHomeScreen> = {
@@ -175,5 +183,25 @@ export const ScreenSummary: Story = {
 export const ScreenSummaryInProgress: Story = {
     render: () => (
         <ScreenStory initialTab={EncounterTab.Summary} voice={EncounterSample.VOICE} summary={IN_PROGRESS_SUMMARY} />
+    ),
+};
+
+export const QueueWaitingForCharge: Story = {
+    render: () => (
+        <QueueScreen
+            status={
+                new QueueStatus(
+                    QueueStatusKind.WaitingForCharge,
+                    'Waiting for the charger',
+                    'Plug the phone in to run the transcription.',
+                )
+            }
+            nbQueuedEncounters={2}
+            overallProgress={0.3}
+            next={[
+                new QueuedEncounter('1', 'Yesterday 16:00', '55 min · pending'),
+                new QueuedEncounter('2', 'Tue. 14:00', '41 min · pending', 63),
+            ]}
+        />
     ),
 };

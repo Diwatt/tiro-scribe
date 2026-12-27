@@ -8,11 +8,8 @@ import {
     ActivityStepJob,
     ActivityPhase,
     ActivityWait,
-    DeviceState,
     PipelineActivity,
     type PipelineLifecycle,
-    ThermalStatus,
-    ResumeCondition,
     WaitReason,
 } from '@/Pipeline';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
@@ -167,43 +164,55 @@ describe('QueueState', () => {
         expect(state.snapshot$.get().waiting.map((queued) => queued.encounter.getUuid())).toEqual([ENCOUNTER_B]);
     });
 
-    it('reads charging from the last device state the throttle read', async () => {
-        activity.setLastDeviceState(new DeviceState(ThermalStatus.Nominal, null, false, false, true, false, null, null));
-        const state = buildState();
-        await tick();
-
-        expect(state.snapshot$.get().isCharging).toBe(true);
-    });
-
-    it('reads not charging before the throttle read the device', async () => {
-        const state = buildState();
-        await tick();
-
-        expect(state.snapshot$.get().isCharging).toBe(false);
-    });
-
-    it('flags the failed pass backoff as waiting for a retry', async () => {
-        const state = buildState();
-        await tick();
-
+    const holdOn = (reason: WaitReason): void => {
         activity.setPhase(ActivityPhase.Waiting);
-        activity.setWait(
-            new ActivityWait(WaitReason.ProcessingFailed, null, Date.now(), 5 * 60_000),
-        );
-        await state.refresh();
+        activity.setWait(new ActivityWait(reason, null, Date.now(), null));
+    };
 
-        expect(state.snapshot$.get().isWaitingForRetry).toBe(true);
-    });
-
-    it('does not flag another wait as waiting for a retry', async () => {
+    it('publishes the wait reason as soon as the pass holds', async () => {
         const state = buildState();
         await tick();
 
-        activity.setPhase(ActivityPhase.Waiting);
-        activity.setWait(new ActivityWait(WaitReason.ChargingRequired, ResumeCondition.ChargerConnected, Date.now(), null));
-        await state.refresh();
+        holdOn(WaitReason.ChargingRequired);
+        await tick();
 
-        expect(state.snapshot$.get().isWaitingForRetry).toBe(false);
+        expect(state.snapshot$.get().waitReason).toBe(WaitReason.ChargingRequired);
+    });
+
+    it('reads a wait already held at construction', async () => {
+        holdOn(WaitReason.BatteryLow);
+        const state = buildState();
+        await tick();
+
+        expect(state.snapshot$.get().waitReason).toBe(WaitReason.BatteryLow);
+    });
+
+    it('clears the wait reason once the pass resumes', async () => {
+        const state = buildState();
+        holdOn(WaitReason.ChargingRequired);
+        await tick();
+
+        activity.setPhase(ActivityPhase.Processing);
+        await tick();
+
+        expect(state.snapshot$.get().waitReason).toBeNull();
+    });
+
+    it('ignores the cooldown between two jobs', async () => {
+        const state = buildState();
+        holdOn(WaitReason.CooldownPause);
+        await tick();
+
+        expect(state.snapshot$.get().waitReason).toBeNull();
+    });
+
+    it('ignores a wait published before the phase turns to waiting', async () => {
+        const state = buildState();
+        activity.setPhase(ActivityPhase.Processing);
+        activity.setWait(new ActivityWait(WaitReason.ChargingRequired, null, Date.now(), null));
+        await tick();
+
+        expect(state.snapshot$.get().waitReason).toBeNull();
     });
 
     it('runs one more read when a refresh lands during a read', async () => {

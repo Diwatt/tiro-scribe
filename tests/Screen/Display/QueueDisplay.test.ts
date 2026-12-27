@@ -5,12 +5,14 @@ import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { StepKey } from '@/Entity/StepKey';
 import { Localization } from '@/Localization';
-import { EncounterProgress } from '@/Pipeline';
+import { EncounterProgress, WaitReason } from '@/Pipeline';
 import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
 import { TurnTimingResolver } from '@/Screen/Display/Encounter/TurnTimingResolver';
 import { AnalysisStageBuilder } from '@/Screen/Display/Queue/AnalysisStageBuilder';
 import { QueueDisplay } from '@/Screen/Display/Queue/QueueDisplay';
+import { QueueStatusKind } from '@/Screen/Display/Queue/QueueStatus';
 import { StageState } from '@/Screen/Display/Queue/StageState';
+import { QueueSnapshot } from '@/State/QueueSnapshot';
 import { QueuedEncounterProgress } from '@/State/QueuedEncounterProgress';
 
 const localization = new Localization();
@@ -37,6 +39,13 @@ const fullQueue = (): QueueItem[] => [
     makeItem(StepKey.Vad, CursorUnit.Ms, 0, QueueItemStatus.Completed),
     makeItem(StepKey.Segmenting, CursorUnit.SegmentIndex, 4, QueueItemStatus.Completed),
     makeItem(StepKey.Asr, CursorUnit.SegmentIndex, 1),
+    makeItem(StepKey.SpeakerAttribution, CursorUnit.ClipIndex, 0),
+];
+
+const queueWithText = (textOffset: number, status = QueueItemStatus.Pending): QueueItem[] => [
+    makeItem(StepKey.Vad, CursorUnit.Ms, 0, QueueItemStatus.Completed),
+    makeItem(StepKey.Segmenting, CursorUnit.SegmentIndex, 4, QueueItemStatus.Completed),
+    makeItem(StepKey.Asr, CursorUnit.SegmentIndex, textOffset, status),
     makeItem(StepKey.SpeakerAttribution, CursorUnit.ClipIndex, 0),
 ];
 
@@ -79,12 +88,84 @@ describe('QueueDisplay', () => {
     });
 
     it('lists the waiting encounters by date, duration and pending state', () => {
-        const waiting = display.getWaitingEncountersOf([makeQueued(fullQueue(), null)]);
+        const waiting = display.getWaitingEncountersOf([makeQueued(queueWithText(0), null)]);
 
         expect(waiting).toHaveLength(1);
         expect(waiting[0].id).toBe('enc-1');
         expect(waiting[0].label).toBe(createdAtLabel);
         expect(waiting[0].detail).toBe('52 min · pending');
         expect(waiting[0].isInterrupted()).toBe(false);
+    });
+
+    it('reads a transcription stopped midway as interrupted, at the overall percent', () => {
+        const queued = makeQueued(queueWithText(1), null);
+
+        expect(display.getWaitingEncountersOf([queued])[0].interruptedPercent).toBe(queued.progress.getPercent());
+    });
+
+    it('does not read an encounter whose text is whole as interrupted', () => {
+        const queued = makeQueued(queueWithText(4, QueueItemStatus.Completed), null);
+
+        expect(display.getWaitingEncountersOf([queued])[0].isInterrupted()).toBe(false);
+    });
+
+    it('does not read an encounter without a transcription step as interrupted', () => {
+        const queued = makeQueued([makeItem(StepKey.Vad, CursorUnit.Ms, 60_000)], null);
+
+        expect(display.getWaitingEncountersOf([queued])[0].isInterrupted()).toBe(false);
+    });
+
+    describe('getStatusOf', () => {
+        const running = makeQueued(fullQueue(), StepKey.Asr);
+        const waiting = makeQueued(fullQueue(), null);
+
+        it('has no status on an empty queue', () => {
+            expect(display.getStatusOf(QueueSnapshot.EMPTY, true)).toBeNull();
+        });
+
+        it.each([
+            [true, QueueStatusKind.ActiveOnCharge],
+            [false, QueueStatusKind.ActiveOnBattery],
+        ])('is active while the worker runs (charging: %s)', (isCharging, kind) => {
+            const status = display.getStatusOf(new QueueSnapshot(running, []), isCharging);
+
+            expect(status?.kind).toBe(kind);
+            expect(status?.isActive()).toBe(true);
+        });
+
+        it.each(QueueDisplay.CHARGER_REASONS)('waits for the charger on %s', (reason) => {
+            const status = display.getStatusOf(new QueueSnapshot(null, [waiting], reason), false);
+
+            expect(status?.kind).toBe(QueueStatusKind.WaitingForCharge);
+            expect(status?.isActive()).toBe(false);
+        });
+
+        it('reads queued once the charger is plugged, before the pass resumes', () => {
+            const snapshot = new QueueSnapshot(null, [waiting], WaitReason.ChargingRequired);
+
+            expect(display.getStatusOf(snapshot, true)?.kind).toBe(QueueStatusKind.Queued);
+        });
+
+        it.each(QueueDisplay.COOLING_REASONS)('cools down on %s', (reason) => {
+            expect(display.getStatusOf(new QueueSnapshot(running, [], reason), true)?.kind).toBe(
+                QueueStatusKind.CoolingDown,
+            );
+        });
+
+        it('retries after a failed pass', () => {
+            const snapshot = new QueueSnapshot(running, [], WaitReason.ProcessingFailed);
+
+            expect(display.getStatusOf(snapshot, true)?.kind).toBe(QueueStatusKind.Retrying);
+        });
+
+        it('reads queued on any other wait, even with a running encounter', () => {
+            const snapshot = new QueueSnapshot(running, [], WaitReason.MemoryInsufficient);
+
+            expect(display.getStatusOf(snapshot, true)?.kind).toBe(QueueStatusKind.Queued);
+        });
+
+        it('reads queued while the worker is idle', () => {
+            expect(display.getStatusOf(new QueueSnapshot(null, [waiting]), false)?.kind).toBe(QueueStatusKind.Queued);
+        });
     });
 });
