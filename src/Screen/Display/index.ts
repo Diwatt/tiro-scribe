@@ -1,4 +1,6 @@
 export { AnalysisStage } from './Queue/AnalysisStage';
+export { AnalysisStatus, AnalysisStatusKind } from './Queue/AnalysisStatus';
+export { AnalysisStageBuilder } from './Queue/AnalysisStageBuilder';
 export { BuildingVoiceReading } from './Voice/BuildingVoiceReading';
 export { ComparedVoiceReading } from './Voice/ComparedVoiceReading';
 export { DecimalLabel } from './Settings/DecimalLabel';

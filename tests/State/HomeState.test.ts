@@ -240,6 +240,24 @@ describe('HomeState', () => {
         expect(push).toHaveBeenCalledWith(HomeState.MODELS_PATH);
     });
 
+    it('opens the analysis follow-up for a pending encounter', () => {
+        const push = jest.fn();
+        buildState({} as Installer, { push } as unknown as AppRouter);
+
+        homeState.openEncounter('enc-1', true);
+
+        expect(push).toHaveBeenCalledWith(`${HomeState.ANALYSIS_PATH_PREFIX}enc-1`);
+    });
+
+    it('opens the encounter detail for a finished encounter', () => {
+        const push = jest.fn();
+        buildState({} as Installer, { push } as unknown as AppRouter);
+
+        homeState.openEncounter('enc-1', false);
+
+        expect(push).toHaveBeenCalledWith(`${HomeState.ENCOUNTER_PATH_PREFIX}enc-1`);
+    });
+
     it('lists the persisted encounters newest first with their transcript excerpt', async () => {
         await seedEncounterWithTranscription('enc-older', '2026-11-04T10:30:00Z', '');
         await seedEncounterWithTranscription('enc-newer', '2026-11-12T09:00:00Z', 'Rather better. I sleep a little more.');

@@ -29,6 +29,8 @@ export class HomeState {
     public static readonly ALL_ENCOUNTERS_PATH = '/main/encounters';
     public static readonly PRE_ENCOUNTER_PATH = '/main/pre-encounter';
     public static readonly MODELS_PATH = '/main/models';
+    public static readonly ANALYSIS_PATH_PREFIX = '/main/analysis/';
+    public static readonly ENCOUNTER_PATH_PREFIX = '/main/encounter/';
 
     public readonly downloadProgress: Observable<ModelDownloadProgress> = observable(new ModelDownloadProgress());
     public readonly setupModalVisible: Observable<boolean> = observable(false);
@@ -172,6 +174,12 @@ export class HomeState {
     /** Opens the models page from the download panel. */
     public openModels(): void {
         this.appRouter.push(HomeState.MODELS_PATH);
+    }
+
+    /** Opens the analysis follow-up while the encounter still waits, the fiche once it is done. */
+    public openEncounter(encounterUuid: string, isPending: boolean): void {
+        const prefix = isPending ? HomeState.ANALYSIS_PATH_PREFIX : HomeState.ENCOUNTER_PATH_PREFIX;
+        this.appRouter.push(`${prefix}${encounterUuid}`);
     }
 
     /** Rereads the recent encounters: called at construction, on every focus and after a processing pass. */
