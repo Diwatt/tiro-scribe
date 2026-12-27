@@ -261,6 +261,7 @@ const en: BaseTranslation = {
         startDetail: 'Microphone ready · transcribed later, while charging',
         toTranscribe: 'To transcribe',
         seeAll: 'See all',
+        allEncounters: 'All encounters',
         running: 'Running · {percent}%',
         waiting: '{count} waiting',
         nextCharge: 'At next charge',

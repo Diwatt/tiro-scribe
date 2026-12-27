@@ -9,10 +9,10 @@ import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/Downloa
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import { ModelDownloadProgress } from '@/InferenceModel/Installation/ModelDownloadProgress';
 import { PipelineLifecycle, SystemDeviceStateReader } from '@/Pipeline';
-import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { type EncounterPreview, EncounterScreenDisplay } from '@/Screen/Display';
+import type { EncounterPreview } from '@/Screen/Display';
 import { DiskSpaceReader } from '@/Service/DiskSpaceReader';
 import { WifiVerifier } from '@/Service/WifiVerifier';
+import { EncounterPreviewLoader } from './EncounterPreviewLoader';
 
 /**
  * HomeState
@@ -26,6 +26,7 @@ export class HomeState {
     /** How many encounters the home's recent list carries. */
     public static readonly RECENT_ENCOUNTER_MAX = 5;
     public static readonly QUEUE_PATH = '/main/queue';
+    public static readonly ALL_ENCOUNTERS_PATH = '/main/encounters';
 
     public readonly downloadProgress: Observable<ModelDownloadProgress> = observable(new ModelDownloadProgress());
     public readonly setupModalVisible: Observable<boolean> = observable(false);
@@ -51,8 +52,7 @@ export class HomeState {
         private readonly appRouter: AppRouter,
         private readonly modelSetup: Installer,
         private readonly networkAuthorizer: DownloadNetworkAuthorizer,
-        private readonly encounterRepository: EncounterRepository,
-        private readonly screenDisplay: EncounterScreenDisplay,
+        private readonly previewLoader: EncounterPreviewLoader,
         private readonly pipelineLifecycle: PipelineLifecycle,
         private readonly diskSpace: DiskSpaceReader,
         private readonly wifiVerifier: WifiVerifier,
@@ -61,10 +61,10 @@ export class HomeState {
         this.pipelineLifecycle.onProcessingFinished(() => {
             void this.refreshCharging();
             this.refreshAvailableDiskBytes();
-            void this.refreshRecentEncounters();
+            void this.reloadRecentEncounters();
         });
         this.refreshAvailableDiskBytes();
-        void this.refreshRecentEncounters();
+        void this.reloadRecentEncounters();
         void this.refreshCharging();
         this.watchCharging();
     }
@@ -157,6 +157,21 @@ export class HomeState {
         this.appRouter.push(HomeState.QUEUE_PATH);
     }
 
+    /** Opens the full encounters list, including the encounters without an attributed subject. */
+    public openAllEncounters(): void {
+        this.appRouter.push(HomeState.ALL_ENCOUNTERS_PATH);
+    }
+
+    /** Rereads the recent encounters: called at construction, on every focus and after a processing pass. */
+    public async reloadRecentEncounters(): Promise<void> {
+        try {
+            this.recentEncounters.set(await this.previewLoader.loadRecent(HomeState.RECENT_ENCOUNTER_MAX));
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.error('[HomeState] recent encounters failed', { message });
+        }
+    }
+
     /**
      * Navigate to recording screen using the app router.
      */
@@ -199,31 +214,6 @@ export class HomeState {
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
             this.logger.error('[HomeState] free disk space read failed', { message });
-        }
-    }
-
-    /** The home's recent list reads the persisted encounters (newest first):
-     * the excerpt is the transcript's opening words, empty while the session
-     * still waits for its passes. */
-    private async refreshRecentEncounters(): Promise<void> {
-        try {
-            const encounters = await this.encounterRepository.findRecent(HomeState.RECENT_ENCOUNTER_MAX);
-            const previews: EncounterPreview[] = [];
-            for (const encounter of encounters) {
-                const transcription = await this.encounterRepository.findTranscription(encounter);
-                const firstTurn = transcription?.getSpeechTurns()[0];
-                previews.push(
-                    this.screenDisplay.getPreviewOf(
-                        encounter.getUuid(),
-                        encounter.getCreatedAt(),
-                        firstTurn?.text ?? '',
-                    ),
-                );
-            }
-            this.recentEncounters.set(previews);
-        } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
-            this.logger.error('[HomeState] recent encounters failed', { message });
         }
     }
 
@@ -289,8 +279,7 @@ Container.register(
             Container.get(AppRouter),
             Container.get(Installer),
             Container.get(DownloadNetworkAuthorizer),
-            Container.get(EncounterRepository),
-            Container.get(EncounterScreenDisplay),
+            Container.get(EncounterPreviewLoader),
             Container.get(PipelineLifecycle),
             Container.get(DiskSpaceReader),
             Container.get(WifiVerifier),
