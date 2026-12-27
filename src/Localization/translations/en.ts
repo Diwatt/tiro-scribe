@@ -95,7 +95,7 @@ const en: BaseTranslation = {
         wifiRequired: 'Wi-Fi connection required to download models',
         unknownConnectionWarning: 'Could not confirm that you are on Wi-Fi. Downloading may use mobile data.',
         openWifiSettings: 'Open Wi-Fi Settings',
-        downloadAnyway: 'Download on cellular',
+        downloadAnyway: 'Download using mobile data',
         continueAnyway: 'Continue anyway',
         remindMeLater: 'Remind Me Later',
     },
