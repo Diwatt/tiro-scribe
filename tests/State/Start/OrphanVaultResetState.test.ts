@@ -4,6 +4,7 @@ import { Localization } from '@/Localization';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { VaultFileState, VaultLifecycle } from '@/State/Start/VaultLifecycle';
 import { OrphanVaultResetState } from '@/State/Start/OrphanVaultResetState';
+import { VaultRecoveryCause } from '@/State/Start/VaultRecoveryCause';
 
 jest.mock('@legendapp/state', () => jest.requireActual('../../stubs/LegendAppStateStub'));
 
@@ -22,6 +23,7 @@ describe(OrphanVaultResetState, () => {
     } as unknown as VaultLifecycle;
     const mockOrchestrator = {
         run: jest.fn(),
+        start: jest.fn(async (): Promise<void> => {}),
         stateObservable: { get: jest.fn(() => StartupState.Onboarding) },
     } as unknown as AppStartup;
     const mockRouter = { replace: jest.fn() } as unknown as AppRouter;
@@ -67,34 +69,80 @@ describe(OrphanVaultResetState, () => {
         expect(mockRouter.replace).not.toHaveBeenCalled();
     });
 
-    it('carries the boot failure detail for the screen', () => {
+    it('marks a boot or unlock failure as a vault that will not open, the detail staying in the logs', () => {
         const recovery = create();
         recovery.markBootAsFailed('Database key does not match');
 
-        expect(recovery.detail.get()).toBe('Database key does not match');
+        expect(recovery.cause.get()).toBe(VaultRecoveryCause.WontOpen);
+        expect(mockLogger.warn).toHaveBeenCalledWith('[OrphanVaultResetState] vault failed to open', {
+            detail: 'Database key does not match',
+        });
     });
 
-    it('surfaces the classified setup-interrupted orphan on the detail', () => {
+    it('marks a classified setup-interrupted orphan as an interrupted setup', () => {
         const recovery = create();
         recovery.markOrphanState(VaultFileState.SetupInterrupted);
 
-        expect(recovery.detail.get()).toBe('setup interrupted: the database exists without its keyfile');
-        expect(mockLogger.debug).toHaveBeenCalled();
+        expect(recovery.cause.get()).toBe(VaultRecoveryCause.InterruptedSetup);
+        expect(mockLogger.debug).toHaveBeenCalledWith('[OrphanVaultResetState] orphan state classified', {
+            orphan: VaultFileState.SetupInterrupted,
+            detail: 'setup interrupted: the database exists without its keyfile',
+        });
     });
 
-    it('surfaces the classified keyfile orphan on the detail', () => {
+    it('marks a classified keyfile orphan as an interrupted setup', () => {
         const recovery = create();
         recovery.markOrphanState(VaultFileState.KeyfileOrphan);
 
-        expect(recovery.detail.get()).toBe('keyfile orphan: the keyfile exists without its database');
+        expect(recovery.cause.get()).toBe(VaultRecoveryCause.InterruptedSetup);
     });
 
-    it('clears the detail on reset', () => {
+    it('clears the cause on reset', () => {
         const recovery = create();
         recovery.markBootAsFailed('boom');
 
         recovery.reset();
 
-        expect(recovery.detail.get()).toBe('');
+        expect(recovery.cause.get()).toBeNull();
+    });
+
+    it('retries the boot and routes to the unlock screen once the vault is healthy again', async () => {
+        (mockOrchestrator as { stateObservable: unknown }).stateObservable = {
+            get: jest.fn(() => StartupState.Unlock),
+        };
+        const recovery = create();
+
+        await recovery.retry();
+
+        expect((mockOrchestrator as unknown as { start: jest.Mock }).start).toHaveBeenCalledTimes(1);
+        expect(mockRouter.replace).toHaveBeenCalledWith('/unlock');
+    });
+
+    it('arms the destructive confirmation when the reset is proposed', () => {
+        const recovery = create();
+
+        recovery.proposeReset();
+
+        expect(recovery.isAwaitingResetConfirmation.get()).toBe(true);
+    });
+
+    it('disarms the destructive confirmation when the reset is cancelled', () => {
+        const recovery = create();
+        recovery.proposeReset();
+
+        recovery.cancelReset();
+
+        expect(recovery.isAwaitingResetConfirmation.get()).toBe(false);
+    });
+
+    it('stays on the recovery screen when the retried boot still fails', async () => {
+        (mockOrchestrator as { stateObservable: unknown }).stateObservable = {
+            get: jest.fn(() => StartupState.Recovery),
+        };
+        const recovery = create();
+
+        await recovery.retry();
+
+        expect(mockRouter.replace).not.toHaveBeenCalled();
     });
 });

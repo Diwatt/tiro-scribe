@@ -1,7 +1,7 @@
+import type { Release } from 'background-execution';
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { SecureRecorder } from 'secure-recorder';
-import type { Release } from 'background-execution';
 import { AppLogger } from '@/Core/AppLogger';
 import { BuildStamp } from '@/Core/BuildStamp';
 import { Container } from '@/Core/Container';
@@ -11,18 +11,15 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { ModelInstallationAnnouncer } from '@/InferenceModel';
 import { Whisper } from '@/InferenceModel/Asr';
-import { InferenceModelRegistry } from '@/InferenceModel/InferenceModelRegistry';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { Vad } from '@/InferenceModel/Vad';
-import { PcmSampleConverter } from '@/Math';
 import type { Clock, PipelineActivitySnapshot } from '@/Pipeline';
 import {
     AsrDecodeJournal,
-    EncounterProcessingStatus,
+    BackgroundLeaseCoordinator,
     BackgroundLeaseJournal,
+    EncounterProcessingStatus,
     PipelineActivity,
     PipelineLifecycle,
-    BackgroundLeaseCoordinator,
     SystemClock,
     ThermalStatus,
     WaitReason,
@@ -51,7 +48,6 @@ import { SegmentBoundsAssertion } from './SegmentBoundsAssertion';
 import { SegmentText } from './SegmentText';
 import { TranscriptAssertion } from './TranscriptAssertion';
 import { TranscriptQualityAssertion } from './TranscriptQualityAssertion';
-
 
 /**
  * Runs the E2E scenarios on the real app path: a synthetic microphone plays the pushed WAV into
@@ -398,7 +394,6 @@ export class ScenarioRunner {
         });
     }
 
-
     /** Opens the run directory, purges the leftovers of earlier runs, runs the scenario body and writes
      * metrics.jsonl and verdict.json. The encounters the body created are deleted in the cleanup, whatever
      * the outcome; a run killed mid-flight skips it and its leftovers are caught by the next purge. */
@@ -482,7 +477,10 @@ export class ScenarioRunner {
     private writeBackgroundLeaseMetrics(runDirectory: ScenarioRunDirectory): void {
         const platform = Platform.OS;
         for (const report of this.backgroundLeaseJournal.clearReports()) {
-            runDirectory.recordMetric('background_grant_opened', report.openedAtMs, 'ms', { platform, source: report.source });
+            runDirectory.recordMetric('background_grant_opened', report.openedAtMs, 'ms', {
+                platform,
+                source: report.source,
+            });
             runDirectory.recordMetric('background_grant_closed', report.closedAtMs, 'ms', {
                 platform,
                 source: report.source,

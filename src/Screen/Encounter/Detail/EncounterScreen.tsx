@@ -24,6 +24,7 @@ import { EncounterVoiceTab } from './EncounterVoiceTab';
 
 interface Props {
     patientName: string;
+    patientKey: string;
     title: string;
     duration: string;
     rank: string | null;
@@ -49,7 +50,7 @@ interface Props {
 export function EncounterScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const nbChanges = props.voice.verdict === VoiceReadingVerdict.Compared ? props.voice.changes.length : 0;
-    const subjectColor = SubjectColor.of(props.patientName);
+    const subjectColor = SubjectColor.of(props.patientKey);
     const subjectInitial = props.patientName.trim().split(' ').pop()?.charAt(0).toUpperCase() ?? '';
     const banner = nbChanges === 1 ? LL.voiceTab.bannerOne() : LL.voiceTab.bannerMany({ count: nbChanges });
 

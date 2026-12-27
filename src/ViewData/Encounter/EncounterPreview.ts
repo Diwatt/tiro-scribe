@@ -6,6 +6,7 @@ export class EncounterPreview {
         public readonly when: string,
         public readonly excerpt: string,
         public readonly nbOutOfHabit: number = 0,
+        public readonly patientKey: string = '',
     ) {}
 
     public getInitial(): string {

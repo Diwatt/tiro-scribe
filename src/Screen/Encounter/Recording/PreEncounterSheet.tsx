@@ -113,7 +113,7 @@ export function PreEncounterSheet(props: Props): React.JSX.Element {
                                 <View style={STYLES.recap}>
                                     <View style={STYLES.patientRow}>
                                         <Text
-                                            style={[STYLES.avatar, SubjectColor.of(props.patient.name).getAvatarStyle()]}
+                                            style={[STYLES.avatar, SubjectColor.of(props.patient.id).getAvatarStyle()]}
                                         >
                                             {props.patient.getInitial()}
                                         </Text>

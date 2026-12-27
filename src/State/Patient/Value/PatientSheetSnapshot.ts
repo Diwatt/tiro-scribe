@@ -1,4 +1,4 @@
-import type { Fact } from '@/Components';
+import type { Fact } from '@/Components/DataDisplay';
 import type { EncounterRow } from '@/ViewData';
 
 /** Dataclass holding the observable snapshot of {@link PatientSheetState}: the
@@ -16,6 +16,7 @@ export class PatientSheetSnapshot {
         public readonly isLoading = false,
         public readonly error: string | null = null,
         public readonly isConfirmed = true,
+        public readonly memorableLabel: string | null = null,
     ) {}
 
     public static createLoading(): PatientSheetSnapshot {

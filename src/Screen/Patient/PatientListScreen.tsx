@@ -7,7 +7,7 @@ import type { PatientSummary } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
-    patients: ReadonlyArray<PatientSummary>;
+    patients: readonly PatientSummary[];
     query?: string;
     onQueryChange?: (query: string) => void;
     onSort?: () => void;

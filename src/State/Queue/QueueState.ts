@@ -14,8 +14,8 @@ import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { ErrorMessage } from '@/Util/ErrorMessage';
-import { QueuedEncounterProgress } from './QueuedEncounterProgress';
-import { QueueSnapshot } from './QueueSnapshot';
+import { QueuedEncounterProgress } from './Value/QueuedEncounterProgress';
+import { QueueSnapshot } from './Value/QueueSnapshot';
 
 /**
  * QueueState – ViewModel of the background transcription queue, shared by the

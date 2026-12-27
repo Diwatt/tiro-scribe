@@ -2,13 +2,14 @@ import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import type { Duration } from 'dayjs/plugin/duration';
 import duration from 'dayjs/plugin/duration';
-import { Speaker } from '@/Components';
+import { Speaker } from '@/Components/Primitives';
 import { Container } from '@/Core/Container';
 import type { EncounterSummary } from '@/Entity';
 import { RecoveryStatus, SpeechTurn } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { EncounterPreview } from './EncounterPreview';
+import type { EncounterPreviewSource } from './EncounterPreviewSource';
 import { EncounterSummaryDisplay } from './EncounterSummaryDisplay';
 import { SpeakerTalkTimeline } from './SpeakerTalkTimeline';
 
@@ -48,12 +49,17 @@ export class EncounterScreenDisplay {
         return createdAt.local().format(this.translationFunctions().encounterScreen.titleFormat());
     }
 
-    /** The pseudonym of the patient at this 1-based creation rank, or the generic
-     * subject label while the fiche carries no attributed patient. */
-    public getPatientName(patientRank: number | null = null): string {
+    /** The displayed name of the subject: its memorable label when set, the
+     * pseudonym at this 1-based creation rank otherwise, or the generic subject
+     * label while the fiche carries no attributed patient. */
+    public getPatientName(patientRank: number | null = null, memorableLabel: string | null = null): string {
         const translation = this.translationFunctions();
         if (patientRank === null) {
             return translation.encounterScreen.defaultPatientName();
+        }
+        const label = (memorableLabel ?? '').trim();
+        if (label !== '') {
+            return label;
         }
 
         return translation.patientList.pseudonym({ number: patientRank });
@@ -158,20 +164,27 @@ export class EncounterScreenDisplay {
         return this.translationFunctions().encounterScreen.noSpeechDetected();
     }
 
-    /** One row of the home's recent list: the patient pseudonym at its creation
-     * rank (generic label without a patient), the locale weekday and the
-     * transcript's opening words as the excerpt. */
-    public getPreviewOf(
-        uuid: string,
-        createdAt: Dayjs,
-        excerpt: string,
-        patientRank: number | null = null,
-    ): EncounterPreview {
+    /** The home row date: day and month with the time ('4 Nov · 17:00'), plus the
+     * year when the encounter is not from the current year. */
+    public getPreviewDateOf(createdAt: Dayjs, now: Dayjs = dayjs()): string {
+        const home = this.translationFunctions().homeScreen;
+        const local = createdAt.local();
+        const format = local.year() === now.local().year() ? home.recentDateFormat() : home.recentDateFormatOtherYear();
+
+        return local.format(format);
+    }
+
+    /** One row of the home's recent list: the subject's displayed name (label
+     * or pseudonym, generic without a patient), the date and the transcript's
+     * opening words as the excerpt. */
+    public getPreviewOf(source: EncounterPreviewSource, now: Dayjs = dayjs()): EncounterPreview {
         return new EncounterPreview(
-            uuid,
-            this.getPatientName(patientRank),
-            createdAt.local().format(this.translationFunctions().homeScreen.recentDateFormat()),
-            excerpt,
+            source.uuid,
+            this.getPatientName(source.patientRank, source.memorableLabel),
+            this.getPreviewDateOf(source.createdAt, now),
+            source.excerpt,
+            0,
+            source.patientKey ?? '',
         );
     }
 

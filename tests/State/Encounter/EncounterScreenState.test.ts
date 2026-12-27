@@ -19,7 +19,7 @@ import type { PatientRepository } from '@/Repository/PatientRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterScreenState } from '@/State/Encounter/EncounterScreenState';
 import dayjs from 'dayjs';
-import { Encounter, EncounterSummary, QueueItem, QueueItemStatus, SpeechTurn, StepKey, Transcription } from '@/Entity';
+import { Encounter, EncounterSummary, Patient, QueueItem, QueueItemStatus, SpeechTurn, StepKey, Transcription } from '@/Entity';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { CursorUnit } from '@/Entity/CursorUnit';
 
@@ -38,6 +38,7 @@ const encounterRepositoryMock = {
 };
 
 const patientRepositoryMock = {
+    findOne: jest.fn(async (): Promise<Patient | null> => null),
     getCreationRankOf: jest.fn(async (): Promise<number | null> => null),
 };
 
@@ -240,6 +241,46 @@ describe('EncounterScreenState', () => {
             await state.load(ENCOUNTER_UUID);
 
             expect(state.snapshot$.get().patientRank).toBeNull();
+        });
+
+        it('exposes the memorable label of the encounter patient', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter('patient-a'));
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            patientRepositoryMock.findOne.mockResolvedValueOnce(
+                new Patient({ uuid: 'patient-a', displayRank: 4, memorableLabel: 'L\'homme aux loups' }),
+            );
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            expect(patientRepositoryMock.findOne).toHaveBeenCalledWith({ uuid: 'patient-a' });
+            expect(state.snapshot$.get().patientMemorableLabel).toBe('L\'homme aux loups');
+        });
+
+        it('keeps the memorable label null when the encounter has no patient', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            patientRepositoryMock.findOne.mockClear();
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            expect(patientRepositoryMock.findOne).not.toHaveBeenCalled();
+            expect(state.snapshot$.get().patientMemorableLabel).toBeNull();
+        });
+
+        it('keeps the memorable label null when the patient is unknown', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter('patient-missing'));
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            patientRepositoryMock.findOne.mockResolvedValueOnce(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            expect(state.snapshot$.get().patientMemorableLabel).toBeNull();
         });
 
         it('exposes the encounter rank its patient reached', async () => {

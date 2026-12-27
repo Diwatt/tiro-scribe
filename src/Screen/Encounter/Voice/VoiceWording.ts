@@ -3,7 +3,7 @@ import type { TranslationFunctions } from '@/Localization';
 import { EncounterComparabilityIssue, ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
 import { DecimalLabel, VoiceAspect, type VoiceChange, VoiceGapLevel, VoiceHeadline } from '@/ViewData';
 
-type Wording = (LL: TranslationFunctions) => string;
+type Wording = (Ll: TranslationFunctions) => string;
 
 /** Everyday words, units and number formats of the Voice tab, per exposed measure, aspect and level. */
 export class VoiceWording {
@@ -18,153 +18,156 @@ export class VoiceWording {
     };
 
     private static readonly UNITS: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>> = {
-        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.unitDecibels(),
-        [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.unitSyllablesPerSecond(),
-        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.unitDecibels(),
-        [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.unitPerMinute(),
-        [ProsodyMeasureKind.MedianPitch]: (LL) => LL.voiceTab.unitHertz(),
-        [ProsodyMeasureKind.PitchVariability]: (LL) => LL.voiceTab.unitSemitones(),
-        [ProsodyMeasureKind.TalkTime]: (LL) => LL.voiceTab.unitPercent(),
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (Ll) => Ll.voiceTab.unitDecibels(),
+        [ProsodyMeasureKind.ArticulationRate]: (Ll) => Ll.voiceTab.unitSyllablesPerSecond(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (Ll) => Ll.voiceTab.unitDecibels(),
+        [ProsodyMeasureKind.LongPauses]: (Ll) => Ll.voiceTab.unitPerMinute(),
+        [ProsodyMeasureKind.MedianPitch]: (Ll) => Ll.voiceTab.unitHertz(),
+        [ProsodyMeasureKind.PitchVariability]: (Ll) => Ll.voiceTab.unitSemitones(),
+        [ProsodyMeasureKind.TalkTime]: (Ll) => Ll.voiceTab.unitPercent(),
     };
 
     private static readonly HEADLINES_UP: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>> = {
-        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.headlineHighFrequencyEnergyRatioUp(),
-        [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.headlineArticulationRateUp(),
-        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.headlineVoicePeriodicityUp(),
-        [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.headlineLongPausesUp(),
-        [ProsodyMeasureKind.MedianPitch]: (LL) => LL.voiceTab.headlineMedianPitchUp(),
-        [ProsodyMeasureKind.PitchVariability]: (LL) => LL.voiceTab.headlinePitchVariabilityUp(),
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (Ll) => Ll.voiceTab.headlineHighFrequencyEnergyRatioUp(),
+        [ProsodyMeasureKind.ArticulationRate]: (Ll) => Ll.voiceTab.headlineArticulationRateUp(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (Ll) => Ll.voiceTab.headlineVoicePeriodicityUp(),
+        [ProsodyMeasureKind.LongPauses]: (Ll) => Ll.voiceTab.headlineLongPausesUp(),
+        [ProsodyMeasureKind.MedianPitch]: (Ll) => Ll.voiceTab.headlineMedianPitchUp(),
+        [ProsodyMeasureKind.PitchVariability]: (Ll) => Ll.voiceTab.headlinePitchVariabilityUp(),
     };
 
     private static readonly HEADLINES_DOWN: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>> = {
-        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.headlineHighFrequencyEnergyRatioDown(),
-        [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.headlineArticulationRateDown(),
-        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.headlineVoicePeriodicityDown(),
-        [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.headlineLongPausesDown(),
-        [ProsodyMeasureKind.MedianPitch]: (LL) => LL.voiceTab.headlineMedianPitchDown(),
-        [ProsodyMeasureKind.PitchVariability]: (LL) => LL.voiceTab.headlinePitchVariabilityDown(),
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (Ll) => Ll.voiceTab.headlineHighFrequencyEnergyRatioDown(),
+        [ProsodyMeasureKind.ArticulationRate]: (Ll) => Ll.voiceTab.headlineArticulationRateDown(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (Ll) => Ll.voiceTab.headlineVoicePeriodicityDown(),
+        [ProsodyMeasureKind.LongPauses]: (Ll) => Ll.voiceTab.headlineLongPausesDown(),
+        [ProsodyMeasureKind.MedianPitch]: (Ll) => Ll.voiceTab.headlineMedianPitchDown(),
+        [ProsodyMeasureKind.PitchVariability]: (Ll) => Ll.voiceTab.headlinePitchVariabilityDown(),
     };
 
     private static readonly TITLES_UP: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>> = {
-        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.titleHighFrequencyEnergyRatioUp(),
-        [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.titleArticulationRateUp(),
-        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.titleVoicePeriodicityUp(),
-        [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.titleLongPausesUp(),
-        [ProsodyMeasureKind.MedianPitch]: (LL) => LL.voiceTab.titleMedianPitchUp(),
-        [ProsodyMeasureKind.PitchVariability]: (LL) => LL.voiceTab.titlePitchVariabilityUp(),
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (Ll) => Ll.voiceTab.titleHighFrequencyEnergyRatioUp(),
+        [ProsodyMeasureKind.ArticulationRate]: (Ll) => Ll.voiceTab.titleArticulationRateUp(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (Ll) => Ll.voiceTab.titleVoicePeriodicityUp(),
+        [ProsodyMeasureKind.LongPauses]: (Ll) => Ll.voiceTab.titleLongPausesUp(),
+        [ProsodyMeasureKind.MedianPitch]: (Ll) => Ll.voiceTab.titleMedianPitchUp(),
+        [ProsodyMeasureKind.PitchVariability]: (Ll) => Ll.voiceTab.titlePitchVariabilityUp(),
     };
 
     private static readonly TITLES_DOWN: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>> = {
-        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.titleHighFrequencyEnergyRatioDown(),
-        [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.titleArticulationRateDown(),
-        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.titleVoicePeriodicityDown(),
-        [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.titleLongPausesDown(),
-        [ProsodyMeasureKind.MedianPitch]: (LL) => LL.voiceTab.titleMedianPitchDown(),
-        [ProsodyMeasureKind.PitchVariability]: (LL) => LL.voiceTab.titlePitchVariabilityDown(),
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (Ll) => Ll.voiceTab.titleHighFrequencyEnergyRatioDown(),
+        [ProsodyMeasureKind.ArticulationRate]: (Ll) => Ll.voiceTab.titleArticulationRateDown(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (Ll) => Ll.voiceTab.titleVoicePeriodicityDown(),
+        [ProsodyMeasureKind.LongPauses]: (Ll) => Ll.voiceTab.titleLongPausesDown(),
+        [ProsodyMeasureKind.MedianPitch]: (Ll) => Ll.voiceTab.titleMedianPitchDown(),
+        [ProsodyMeasureKind.PitchVariability]: (Ll) => Ll.voiceTab.titlePitchVariabilityDown(),
     };
 
     private static readonly DEFINITIONS: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>> = {
-        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.definitionHighFrequencyEnergyRatio(),
-        [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.definitionArticulationRate(),
-        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.definitionVoicePeriodicity(),
-        [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.definitionLongPauses(),
-        [ProsodyMeasureKind.MedianPitch]: (LL) => LL.voiceTab.definitionMedianPitch(),
-        [ProsodyMeasureKind.PitchVariability]: (LL) => LL.voiceTab.definitionPitchVariability(),
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (Ll) => Ll.voiceTab.definitionHighFrequencyEnergyRatio(),
+        [ProsodyMeasureKind.ArticulationRate]: (Ll) => Ll.voiceTab.definitionArticulationRate(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (Ll) => Ll.voiceTab.definitionVoicePeriodicity(),
+        [ProsodyMeasureKind.LongPauses]: (Ll) => Ll.voiceTab.definitionLongPauses(),
+        [ProsodyMeasureKind.MedianPitch]: (Ll) => Ll.voiceTab.definitionMedianPitch(),
+        [ProsodyMeasureKind.PitchVariability]: (Ll) => Ll.voiceTab.definitionPitchVariability(),
     };
 
     private static readonly NAMES: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>> = {
-        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (LL) => LL.voiceTab.nameHighFrequencyEnergyRatio(),
-        [ProsodyMeasureKind.ArticulationRate]: (LL) => LL.voiceTab.nameArticulationRate(),
-        [ProsodyMeasureKind.VoicePeriodicity]: (LL) => LL.voiceTab.nameVoicePeriodicity(),
-        [ProsodyMeasureKind.LongPauses]: (LL) => LL.voiceTab.nameLongPauses(),
-        [ProsodyMeasureKind.MedianPitch]: (LL) => LL.voiceTab.nameMedianPitch(),
-        [ProsodyMeasureKind.PitchVariability]: (LL) => LL.voiceTab.namePitchVariability(),
-        [ProsodyMeasureKind.TalkTime]: (LL) => LL.voiceTab.nameTalkTime(),
+        [ProsodyMeasureKind.HighFrequencyEnergyRatio]: (Ll) => Ll.voiceTab.nameHighFrequencyEnergyRatio(),
+        [ProsodyMeasureKind.ArticulationRate]: (Ll) => Ll.voiceTab.nameArticulationRate(),
+        [ProsodyMeasureKind.VoicePeriodicity]: (Ll) => Ll.voiceTab.nameVoicePeriodicity(),
+        [ProsodyMeasureKind.LongPauses]: (Ll) => Ll.voiceTab.nameLongPauses(),
+        [ProsodyMeasureKind.MedianPitch]: (Ll) => Ll.voiceTab.nameMedianPitch(),
+        [ProsodyMeasureKind.PitchVariability]: (Ll) => Ll.voiceTab.namePitchVariability(),
+        [ProsodyMeasureKind.TalkTime]: (Ll) => Ll.voiceTab.nameTalkTime(),
     };
 
     private static readonly ASPECTS: Readonly<Record<VoiceAspect, Wording>> = {
-        [VoiceAspect.Pace]: (LL) => LL.voiceTab.aspectPace(),
-        [VoiceAspect.Pauses]: (LL) => LL.voiceTab.aspectPauses(),
-        [VoiceAspect.Pitch]: (LL) => LL.voiceTab.aspectPitch(),
-        [VoiceAspect.VoiceQuality]: (LL) => LL.voiceTab.aspectVoiceQuality(),
+        [VoiceAspect.Pace]: (Ll) => Ll.voiceTab.aspectPace(),
+        [VoiceAspect.Pauses]: (Ll) => Ll.voiceTab.aspectPauses(),
+        [VoiceAspect.Pitch]: (Ll) => Ll.voiceTab.aspectPitch(),
+        [VoiceAspect.VoiceQuality]: (Ll) => Ll.voiceTab.aspectVoiceQuality(),
     };
 
     private static readonly LEVELS: Readonly<Record<VoiceGapLevel, Wording>> = {
-        [VoiceGapLevel.Slight]: (LL) => LL.voiceTab.levelSlight(),
-        [VoiceGapLevel.Clear]: (LL) => LL.voiceTab.levelClear(),
-        [VoiceGapLevel.Strong]: (LL) => LL.voiceTab.levelStrong(),
+        [VoiceGapLevel.Slight]: (Ll) => Ll.voiceTab.levelSlight(),
+        [VoiceGapLevel.Clear]: (Ll) => Ll.voiceTab.levelClear(),
+        [VoiceGapLevel.Strong]: (Ll) => Ll.voiceTab.levelStrong(),
     };
 
     private static readonly ISSUES: Readonly<Record<EncounterComparabilityIssue, Wording>> = {
-        [EncounterComparabilityIssue.NoisyRoom]: (LL) => LL.voiceTab.issueNoisyRoom(),
-        [EncounterComparabilityIssue.UnmeasurableNoiseFloor]: (LL) => LL.voiceTab.issueUnmeasurableNoiseFloor(),
-        [EncounterComparabilityIssue.NotEnoughSpeech]: (LL) => LL.voiceTab.issueNotEnoughSpeech(),
-        [EncounterComparabilityIssue.OtherDevice]: (LL) => LL.voiceTab.issueOtherDevice(),
-        [EncounterComparabilityIssue.OutdatedMeasures]: (LL) => LL.voiceTab.issueOutdatedMeasures(),
+        [EncounterComparabilityIssue.NoisyRoom]: (Ll) => Ll.voiceTab.issueNoisyRoom(),
+        [EncounterComparabilityIssue.UnmeasurableNoiseFloor]: (Ll) => Ll.voiceTab.issueUnmeasurableNoiseFloor(),
+        [EncounterComparabilityIssue.NotEnoughSpeech]: (Ll) => Ll.voiceTab.issueNotEnoughSpeech(),
+        [EncounterComparabilityIssue.OtherDevice]: (Ll) => Ll.voiceTab.issueOtherDevice(),
+        [EncounterComparabilityIssue.OutdatedMeasures]: (Ll) => Ll.voiceTab.issueOutdatedMeasures(),
     };
 
     public static formatValue(kind: ProsodyMeasureKind, value: number, locale: string): string {
         return DecimalLabel.format(value, locale, VoiceWording.getRequiredOf(VoiceWording.FRACTION_DIGITS, kind));
     }
 
-    public static getAspectName(LL: TranslationFunctions, aspect: VoiceAspect): string {
-        return VoiceWording.ASPECTS[aspect](LL);
+    public static getAspectName(Ll: TranslationFunctions, aspect: VoiceAspect): string {
+        return VoiceWording.ASPECTS[aspect](Ll);
     }
 
-    public static getDefinition(LL: TranslationFunctions, kind: ProsodyMeasureKind): string {
-        return VoiceWording.getRequiredOf(VoiceWording.DEFINITIONS, kind)(LL);
+    public static getDefinition(Ll: TranslationFunctions, kind: ProsodyMeasureKind): string {
+        return VoiceWording.getRequiredOf(VoiceWording.DEFINITIONS, kind)(Ll);
     }
 
     /** The opening of the Voice tab: stable with its body, one change, two named together, or the strongest plus the rest. */
-    public static getHeadlineOf(LL: TranslationFunctions, changes: readonly VoiceChange[]): VoiceHeadline {
+    public static getHeadlineOf(Ll: TranslationFunctions, changes: readonly VoiceChange[]): VoiceHeadline {
         const [strongest, second] = changes;
         if (strongest === undefined) {
-            return new VoiceHeadline(LL.voiceTab.stableTitle(), LL.voiceTab.stableBody(), true);
+            return new VoiceHeadline(Ll.voiceTab.stableTitle(), Ll.voiceTab.stableBody(), true);
         }
-        const title = VoiceWording.getTitle(LL, strongest.kind, strongest.direction);
+        const title = VoiceWording.getTitle(Ll, strongest.kind, strongest.direction);
         if (second === undefined) {
             return new VoiceHeadline(title, null, false);
         }
         if (changes.length > 2) {
-            return new VoiceHeadline(title, LL.voiceTab.headlineMoreMany({ count: changes.length - 1 }), false);
+            return new VoiceHeadline(title, Ll.voiceTab.headlineMoreMany({ count: changes.length - 1 }), false);
         }
-        const firstClause = VoiceWording.getStandaloneTitle(LL, strongest.kind, strongest.direction);
-        const secondClause = VoiceWording.getStandaloneTitle(LL, second.kind, second.direction);
+        const firstClause = VoiceWording.getStandaloneTitle(Ll, strongest.kind, strongest.direction);
+        const secondClause = VoiceWording.getStandaloneTitle(Ll, second.kind, second.direction);
 
         return new VoiceHeadline(
-            LL.voiceTab.headlineTwo({ first: firstClause, second: VoiceWording.lowerFirst(secondClause) }),
+            Ll.voiceTab.headlineTwo({ first: firstClause, second: VoiceWording.lowerFirst(secondClause) }),
             null,
             false,
         );
     }
 
-    public static getIssue(LL: TranslationFunctions, issue: EncounterComparabilityIssue): string {
-        return VoiceWording.ISSUES[issue](LL);
+    public static getIssue(Ll: TranslationFunctions, issue: EncounterComparabilityIssue): string {
+        return VoiceWording.ISSUES[issue](Ll);
     }
 
-    public static getLevelName(LL: TranslationFunctions, level: VoiceGapLevel): string {
-        return VoiceWording.LEVELS[level](LL);
+    public static getLevelName(Ll: TranslationFunctions, level: VoiceGapLevel): string {
+        return VoiceWording.LEVELS[level](Ll);
     }
 
-    public static getMeasureName(LL: TranslationFunctions, kind: ProsodyMeasureKind): string {
-        return VoiceWording.getRequiredOf(VoiceWording.NAMES, kind)(LL);
+    public static getMeasureName(Ll: TranslationFunctions, kind: ProsodyMeasureKind): string {
+        return VoiceWording.getRequiredOf(VoiceWording.NAMES, kind)(Ll);
     }
 
-    public static getSince(LL: TranslationFunctions, nbEncounters: number): string {
-        return nbEncounters > 1 ? LL.voiceTab.sinceMany({ count: nbEncounters }) : LL.voiceTab.sinceOne();
+    public static getSince(Ll: TranslationFunctions, nbEncounters: number): string {
+        return nbEncounters > 1 ? Ll.voiceTab.sinceMany({ count: nbEncounters }) : Ll.voiceTab.sinceOne();
     }
 
-    public static getTitle(LL: TranslationFunctions, kind: ProsodyMeasureKind, direction: ShiftDirection): string {
+    public static getTitle(Ll: TranslationFunctions, kind: ProsodyMeasureKind, direction: ShiftDirection): string {
         const titles = direction === ShiftDirection.Up ? VoiceWording.TITLES_UP : VoiceWording.TITLES_DOWN;
 
-        return VoiceWording.getRequiredOf(titles, kind)(LL);
+        return VoiceWording.getRequiredOf(titles, kind)(Ll);
     }
 
-    public static getUnit(LL: TranslationFunctions, kind: ProsodyMeasureKind): string {
-        return VoiceWording.getRequiredOf(VoiceWording.UNITS, kind)(LL);
+    public static getUnit(Ll: TranslationFunctions, kind: ProsodyMeasureKind): string {
+        return VoiceWording.getRequiredOf(VoiceWording.UNITS, kind)(Ll);
     }
 
-    private static getRequiredOf<TEntry>(record: Readonly<Partial<Record<ProsodyMeasureKind, TEntry>>>, kind: ProsodyMeasureKind): TEntry {
+    private static getRequiredOf<TEntry>(
+        record: Readonly<Partial<Record<ProsodyMeasureKind, TEntry>>>,
+        kind: ProsodyMeasureKind,
+    ): TEntry {
         const entry = record[kind];
         if (entry === undefined) {
             throw new TiroScribeException(`No Voice tab wording for measure '${kind}'`, 'VOICE_WORDING_MISSING');
@@ -173,10 +176,14 @@ export class VoiceWording {
         return entry;
     }
 
-    private static getStandaloneTitle(LL: TranslationFunctions, kind: ProsodyMeasureKind, direction: ShiftDirection): string {
+    private static getStandaloneTitle(
+        Ll: TranslationFunctions,
+        kind: ProsodyMeasureKind,
+        direction: ShiftDirection,
+    ): string {
         const headlines = direction === ShiftDirection.Up ? VoiceWording.HEADLINES_UP : VoiceWording.HEADLINES_DOWN;
 
-        return VoiceWording.getRequiredOf(headlines, kind)(LL);
+        return VoiceWording.getRequiredOf(headlines, kind)(Ll);
     }
 
     private static lowerFirst(text: string): string {

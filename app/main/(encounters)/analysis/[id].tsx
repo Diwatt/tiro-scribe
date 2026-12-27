@@ -61,6 +61,7 @@ const EncounterAnalysisRoute = observer(function EncounterAnalysisRoute(): React
             onConfirmAsNewSubject={() => void state.confirmAsNewSubject()}
             onAssignToClosest={() => void state.assignToSuggestedPatient()}
             onChooseOtherSubject={() => void state.openSelector()}
+            onIdentify={id === undefined ? undefined : () => Container.get(AppRouter).push(`/main/identify/${id}`)}
             onSelectSubject={(patientId) => void state.assignToPatient(patientId)}
             onCloseSubjectSelector={() => state.closeSelector()}
             onSubjectQueryChange={(nextQuery) => state.setQuery(nextQuery)}

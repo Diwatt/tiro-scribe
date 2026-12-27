@@ -1,7 +1,9 @@
 jest.mock('@/Components', () => {
     const React = jest.requireActual('react');
+    const actual = jest.requireActual('@/Components');
 
     return {
+        ...actual,
         PatientRow: ({ patient }: { patient: { name: string } }) =>
             React.createElement('mock-patient-row', null, patient.name),
     };
@@ -10,54 +12,24 @@ jest.mock('@/Components', () => {
 import { Localization } from '@/Localization';
 import { AnalysisStage, AnalysisStatus, AnalysisStatusKind, PatientStatus, PatientSummary, StageState } from '@/ViewData';
 import { AnalysisScreen } from '@/Screen/Encounter/Detail/AnalysisScreen';
-import { EncounterAnalysisConfirmation } from '@/State/Encounter/EncounterAnalysisConfirmation';
+import { EncounterAnalysisConfirmation } from '@/State/Encounter/Value/EncounterAnalysisConfirmation';
+import { collectText, expandTree, findElements, findElementsByProp } from '../../helpers/renderTree';
 
 const LL = new Localization().getLL();
 
-const collectText = (node: unknown): string[] => {
-    if (typeof node === 'string' || typeof node === 'number') {
-        return [String(node)];
-    }
-    if (Array.isArray(node)) {
-        return node.flatMap(collectText);
-    }
-    if (node !== null && typeof node === 'object' && 'props' in node) {
-        return collectText((node as { props: { children?: unknown } }).props.children);
-    }
+type ScreenProps = Parameters<typeof AnalysisScreen>[0];
 
-    return [];
-};
+const renderScreen = (props: ScreenProps): unknown => expandTree(AnalysisScreen(props));
 
-const hasPatientNamed = (node: unknown, name: string): boolean => {
-    if (node === null || node === undefined || typeof node !== 'object') {
-        return false;
-    }
-    if (Array.isArray(node)) {
-        return node.some((child) => hasPatientNamed(child, name));
-    }
-    const element = node as { props?: Record<string, unknown> };
-    const patient = element.props?.patient as { name?: string } | undefined;
-    if (patient?.name === name && typeof element.props?.onPress === 'function') {
-        return true;
-    }
+const hasPatientNamed = (node: unknown, name: string): boolean =>
+    findElements(
+        node,
+        (props) =>
+            (props.patient as { name?: string } | undefined)?.name === name && typeof props.onPress === 'function',
+    ).length > 0;
 
-    return hasPatientNamed(element.props?.children, name);
-};
-
-const hasProp = (node: unknown, prop: string, expected: string): boolean => {
-    if (node === null || node === undefined || typeof node !== 'object') {
-        return false;
-    }
-    if (Array.isArray(node)) {
-        return node.some((child) => hasProp(child, prop, expected));
-    }
-    const element = node as { props?: Record<string, unknown> };
-    if (element.props?.[prop] === expected) {
-        return true;
-    }
-
-    return hasProp(element.props?.children, prop, expected);
-};
+const hasProp = (node: unknown, prop: string, expected: string): boolean =>
+    findElementsByProp(node, prop, expected).length > 0;
 
 const STAGES = [
     new AnalysisStage('Voice', '', StageState.Done),
@@ -75,7 +47,7 @@ const PATIENTS = [
 
 describe('AnalysisScreen confirmation card', () => {
     it('shows the closest subject wording and the three confirmation actions', () => {
-        const element = AnalysisScreen({
+        const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
             subjectConfirmation: new EncounterAnalysisConfirmation('provisional-1', 'patient-a', 'Sujet 2'),
@@ -91,8 +63,30 @@ describe('AnalysisScreen confirmation card', () => {
         expect(texts).toContain(LL.analysis.footnote());
     });
 
+    it('shows the identify and name action when the callback is bound', () => {
+        const onIdentify = jest.fn();
+        const element = renderScreen({
+            encounterLabel: 'Tuesday · 28 min',
+            stages: STAGES,
+            subjectConfirmation: new EncounterAnalysisConfirmation('provisional-1', 'patient-a', 'Sujet 2'),
+            onIdentify,
+        });
+
+        expect(hasProp(element, 'label', LL.analysis.identify())).toBe(true);
+    });
+
+    it('hides the identify and name action without the callback', () => {
+        const element = renderScreen({
+            encounterLabel: 'Tuesday · 28 min',
+            stages: STAGES,
+            subjectConfirmation: new EncounterAnalysisConfirmation('provisional-1', 'patient-a', 'Sujet 2'),
+        });
+
+        expect(hasProp(element, 'label', LL.analysis.identify())).toBe(false);
+    });
+
     it('shows the no-closest wording and the choose-subject action', () => {
-        const element = AnalysisScreen({
+        const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
             subjectConfirmation: new EncounterAnalysisConfirmation('provisional-1', null, null),
@@ -107,7 +101,7 @@ describe('AnalysisScreen confirmation card', () => {
     });
 
     it('hides the card and status details outside the confirmation state', () => {
-        const element = AnalysisScreen({
+        const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
             status: new AnalysisStatus(AnalysisStatusKind.Active, 'On battery · analysis in progress'),
@@ -119,7 +113,7 @@ describe('AnalysisScreen confirmation card', () => {
     });
 
     it('renders the subject selector with search field and confirmed patients only', () => {
-        const element = AnalysisScreen({
+        const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
             subjectConfirmation: new EncounterAnalysisConfirmation('provisional-1', null, null),

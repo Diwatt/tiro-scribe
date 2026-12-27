@@ -8,7 +8,7 @@ import { PatientNotFoundException } from '@/Exception';
 import { type Clock, SystemClock } from '@/Pipeline';
 import { EncounterRepository, PatientRepository } from '@/Repository';
 import { type EncounterRow, PatientDisplay } from '@/ViewData';
-import { PatientSheetSnapshot } from './PatientSheetSnapshot';
+import { PatientSheetSnapshot } from './Value/PatientSheetSnapshot';
 
 /**
  * PatientSheetState - one patient's sheet: pseudonym, encounter facts, the
@@ -41,7 +41,7 @@ export class PatientSheetState {
             const lastSummary = lastEncounter === undefined ? '' : await this.getSummaryOf(lastEncounter.getUuid());
             this.snapshot$.set(
                 new PatientSheetSnapshot(
-                    this.patientDisplay.getPseudonymOf(rank),
+                    this.patientDisplay.getDisplayNameOf(rank, patient.getMemorableLabel()),
                     encounters.length,
                     this.patientDisplay.getFactsOf(encounters),
                     lastEncounter?.getUuid() ?? null,
@@ -54,6 +54,7 @@ export class PatientSheetState {
                     false,
                     null,
                     patient.getIsConfirmed(),
+                    patient.getMemorableLabel(),
                 ),
             );
         } catch (error: unknown) {

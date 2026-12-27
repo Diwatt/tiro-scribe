@@ -13,3 +13,5 @@ export { NativeNotificationPermissionRequester } from './NativeNotificationPermi
 export { NotificationPermissionAnswer } from './NotificationPermissionAnswer';
 export type { NotificationPermissionRequester } from './NotificationPermissionRequester';
 export { TherapistVoiceReferenceLoader } from './TherapistVoiceReferenceLoader';
+export { PseudonymPrompt } from './PseudonymPrompt';
+export { PseudonymSuggester } from './PseudonymSuggester';

@@ -1,4 +1,4 @@
-import type { Speaker } from '@/Components';
+import type { Speaker } from '@/Components/Primitives';
 import { TranscriptSegment } from './TranscriptSegment';
 import { TurnTiming } from './TurnTiming';
 

@@ -37,6 +37,7 @@ export const Home = observer((): React.JSX.Element => {
     useFocusEffect(
         useCallback(() => {
             void homeState.reloadRecentEncounters();
+            void homeState.reloadSubjectPrompt();
         }, [homeState]),
     );
 
@@ -49,6 +50,7 @@ export const Home = observer((): React.JSX.Element => {
     const runningTitle = queueDisplay.getRunningTitleOf(queueSnapshot, isCharging);
     const nbWaitingEncounters = queueSnapshot.waiting.length;
     const recentEncounters = homeState.recentEncounters.get();
+    const subjectPrompt = homeState.subjectPrompt.get();
     let freeSpace: string | null = null;
     if (availableDiskBytes !== null) {
         freeSpace = Container.get(EncounterScreenDisplay).getFreeSpaceOf(availableDiskBytes);
@@ -71,6 +73,7 @@ export const Home = observer((): React.JSX.Element => {
             <EncountersHomeScreen
                 dateLabel={dateLabel}
                 recent={recentEncounters}
+                subjectPrompt={subjectPrompt}
                 runningPercent={runningPercent}
                 runningTitle={runningTitle}
                 runningDetail={runningDetail}
@@ -80,6 +83,7 @@ export const Home = observer((): React.JSX.Element => {
                 onOpenQueue={() => homeState.openQueue()}
                 onOpenModels={() => homeState.openModels()}
                 onOpenEncounter={openEncounter}
+                onOpenIdentify={(encounterId) => homeState.openIdentification(encounterId)}
                 onSeeAllEncounters={() => homeState.openAllEncounters()}
                 isSetupNeeded={isSetupNeeded}
                 downloadLabel={downloadLabel}

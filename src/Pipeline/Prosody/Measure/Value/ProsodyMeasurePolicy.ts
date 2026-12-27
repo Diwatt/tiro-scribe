@@ -67,56 +67,12 @@ export class ProsodyMeasurePolicy {
         public readonly slowMinPauseRatio: number,
         public readonly lowVoiceRegularityDb: number,
     ) {
-        if (longPauseMs <= 0 || longPauseMs >= maxPauseMs) {
-            throw new PipelineException(
-                `ProsodyMeasurePolicy requires a positive long pause below its maximum, got ${longPauseMs} / ${maxPauseMs}`,
-            );
-        }
-        if (minPauseMs < 0 || minPauseMs >= longPauseMs) {
-            throw new PipelineException(
-                `ProsodyMeasurePolicy requires a non-negative minimum pause below the long pause, got ${minPauseMs}`,
-            );
-        }
-        if (minSpeakerConfidence <= 0 || minSpeakerConfidence > 1) {
-            throw new PipelineException(
-                `ProsodyMeasurePolicy requires a speaker confidence floor in (0, 1], got ${minSpeakerConfidence}`,
-            );
-        }
-        if (minPitchHz <= 0 || minPitchHz >= maxPitchHz) {
-            throw new PipelineException(
-                `ProsodyMeasurePolicy requires a positive pitch bound below its maximum, got ${minPitchHz} / ${maxPitchHz}`,
-            );
-        }
-        if (minArticulationRate <= 0 || minArticulationRate >= maxArticulationRate) {
-            throw new PipelineException(
-                `ProsodyMeasurePolicy requires a positive articulation rate bound below its maximum, got ${minArticulationRate} / ${maxArticulationRate}`,
-            );
-        }
-        if (pitchBinMs <= 0 || articulationBinMs <= 0) {
-            throw new PipelineException(
-                `ProsodyMeasurePolicy requires positive bin sizes, got ${pitchBinMs} / ${articulationBinMs}`,
-            );
-        }
-        if (minVoicedMs <= 0) {
-            throw new PipelineException(
-                `ProsodyMeasurePolicy requires a positive voiced speech floor, got ${minVoicedMs}`,
-            );
-        }
-        if (minRegistryPhonationMs <= 0) {
-            throw new PipelineException(
-                `ProsodyMeasurePolicy requires a positive registry phonation floor, got ${minRegistryPhonationMs}`,
-            );
-        }
-        if (
-            fragmentedPauseRatio < 0 ||
-            fragmentedPauseRatio > 1 ||
-            slowMinPauseRatio < 0 ||
-            slowMinPauseRatio > 1
-        ) {
-            throw new PipelineException(
-                `ProsodyMeasurePolicy requires pause ratios within [0, 1], got ${fragmentedPauseRatio} / ${slowMinPauseRatio}`,
-            );
-        }
+        ProsodyMeasurePolicy.validatePauseThresholds(longPauseMs, maxPauseMs, minPauseMs);
+        ProsodyMeasurePolicy.validateConfidenceAndPitch(minSpeakerConfidence, minPitchHz, maxPitchHz);
+        ProsodyMeasurePolicy.validateArticulationBounds(minArticulationRate, maxArticulationRate);
+        ProsodyMeasurePolicy.validateBinSizes(pitchBinMs, articulationBinMs);
+        ProsodyMeasurePolicy.validatePositiveFloors(minVoicedMs, minRegistryPhonationMs);
+        ProsodyMeasurePolicy.validatePauseRatios(fragmentedPauseRatio, slowMinPauseRatio);
     }
 
     public isArticulationInBounds(syllablesPerSecond: number): boolean {
@@ -169,6 +125,79 @@ export class ProsodyMeasurePolicy {
             ProsodyMeasurePolicy.DEFAULT_LOW_VOICE_REGULARITY_DB,
         );
     }
+
+    private static validatePauseThresholds(longPauseMs: number, maxPauseMs: number, minPauseMs: number): void {
+        if (longPauseMs <= 0 || longPauseMs >= maxPauseMs) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a positive long pause below its maximum, got ${longPauseMs} / ${maxPauseMs}`,
+            );
+        }
+        if (minPauseMs < 0 || minPauseMs >= longPauseMs) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a non-negative minimum pause below the long pause, got ${minPauseMs}`,
+            );
+        }
+    }
+
+    private static validateConfidenceAndPitch(
+        minSpeakerConfidence: number,
+        minPitchHz: number,
+        maxPitchHz: number,
+    ): void {
+        if (minSpeakerConfidence <= 0 || minSpeakerConfidence > 1) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a speaker confidence floor in (0, 1], got ${minSpeakerConfidence}`,
+            );
+        }
+        if (minPitchHz <= 0 || minPitchHz >= maxPitchHz) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a positive pitch bound below its maximum, got ${minPitchHz} / ${maxPitchHz}`,
+            );
+        }
+    }
+
+    private static validateArticulationBounds(minArticulationRate: number, maxArticulationRate: number): void {
+        if (minArticulationRate <= 0 || minArticulationRate >= maxArticulationRate) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a positive articulation rate bound below its maximum, got ${minArticulationRate} / ${maxArticulationRate}`,
+            );
+        }
+    }
+
+    private static validateBinSizes(pitchBinMs: number, articulationBinMs: number): void {
+        if (pitchBinMs <= 0 || articulationBinMs <= 0) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires positive bin sizes, got ${pitchBinMs} / ${articulationBinMs}`,
+            );
+        }
+    }
+
+    private static validatePositiveFloors(minVoicedMs: number, minRegistryPhonationMs: number): void {
+        if (minVoicedMs <= 0) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a positive voiced speech floor, got ${minVoicedMs}`,
+            );
+        }
+        if (minRegistryPhonationMs <= 0) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires a positive registry phonation floor, got ${minRegistryPhonationMs}`,
+            );
+        }
+    }
+
+    private static validatePauseRatios(fragmentedPauseRatio: number, slowMinPauseRatio: number): void {
+        if (
+            fragmentedPauseRatio < 0 ||
+            fragmentedPauseRatio > 1 ||
+            slowMinPauseRatio < 0 ||
+            slowMinPauseRatio > 1
+        ) {
+            throw new PipelineException(
+                `ProsodyMeasurePolicy requires pause ratios within [0, 1], got ${fragmentedPauseRatio} / ${slowMinPauseRatio}`,
+            );
+        }
+    }
+
 }
 
 Container.register(ProsodyMeasurePolicy, () => ProsodyMeasurePolicy.default());

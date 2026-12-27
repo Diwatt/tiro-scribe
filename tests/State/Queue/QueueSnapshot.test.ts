@@ -4,8 +4,8 @@ import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { StepKey } from '@/Entity/StepKey';
 import { EncounterProgress, WaitReason } from '@/Pipeline';
-import { QueuedEncounterProgress } from '@/State/Queue/QueuedEncounterProgress';
-import { QueueSnapshot } from '@/State/Queue/QueueSnapshot';
+import { QueuedEncounterProgress } from '@/State/Queue/Value/QueuedEncounterProgress';
+import { QueueSnapshot } from '@/State/Queue/Value/QueueSnapshot';
 
 const makeQueued = (isVadDone: boolean, runningStep: StepKey | null = null): QueuedEncounterProgress =>
     new QueuedEncounterProgress(

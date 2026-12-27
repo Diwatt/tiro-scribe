@@ -76,6 +76,18 @@ describe('PatientDisplay', () => {
         expect(display.getPseudonymOf(3)).toBe(localized((translation) => translation.patientList.pseudonym({ number: 3 })));
     });
 
+    it('names a subject by its memorable label when set', () => {
+        expect(display.getDisplayNameOf(3, 'The Wolf Man')).toBe('The Wolf Man');
+    });
+
+    it('names a subject by its pseudonym when the memorable label is blank', () => {
+        expect(display.getDisplayNameOf(3, '   ')).toBe(display.getPseudonymOf(3));
+    });
+
+    it('names a subject by its pseudonym when it has no memorable label', () => {
+        expect(display.getDisplayNameOf(3, null)).toBe(display.getPseudonymOf(3));
+    });
+
     it('maps an earlier encounter to a sheet row', () => {
         const row = display.getRowOf(OLDEST, 'Opening words');
 
@@ -95,6 +107,12 @@ describe('PatientDisplay', () => {
         expect(summary.meta).toBe(display.getNbEncountersLabelOf(2));
         expect(summary.status).toBe(PatientStatus.None);
         expect(summary.statusLabel).toBe('');
+    });
+
+    it('summarises a patient by its memorable label when one is set', () => {
+        const summary = display.getSummaryOf('patient-a', 2, [NEWEST], false, true, 'The Wolf Man');
+
+        expect(summary.name).toBe('The Wolf Man');
     });
 
     it('marks a patient whose encounters still wait for their passes as analysing', () => {

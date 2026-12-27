@@ -51,6 +51,7 @@ export class PatientListState {
                     encounters,
                     isAnalysing,
                     patient.getIsConfirmed(),
+                    patient.getMemorableLabel(),
                 );
             });
             summaries.sort(

@@ -15,7 +15,7 @@ interface Props {
 /** One recent encounter: subject avatar and name in the subject's color, date, excerpt, out-of-habit badge. */
 export function RecentEncounterRow({ encounter, onPress }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const subjectColor = SubjectColor.of(encounter.patientName);
+    const subjectColor = SubjectColor.of(encounter.patientKey !== '' ? encounter.patientKey : encounter.patientName);
 
     return (
         <Pressable
