@@ -3,6 +3,7 @@
 
 export { VoiceCalibrator } from '../InferenceModel/SpeakerRecognition/VoiceCalibrator';
 export { DeviceModelReader } from './DeviceModelReader';
+export { DeviceSettingsOpener } from './DeviceSettingsOpener';
 export { EncounterRecorder } from './EncounterRecorder';
 export { MicrophoneRouteKind, MicrophoneRouteReader } from './MicrophoneRouteReader';
 export { NativeNotificationPermissionRequester } from './NativeNotificationPermissionRequester';

@@ -1,8 +1,8 @@
-import { Pause, Play } from 'lucide-react-native';
+import { MicOff, Pause, Play } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SlideToConfirm, Text } from '@/Components/Kit';
+import { ButtonKind, PillButton, SlideToConfirm, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
@@ -11,15 +11,39 @@ interface Props {
     elapsed: string;
     startedAt: string;
     isPaused: boolean;
+    error?: string | null;
     onTogglePause?: () => void;
+    onOpenSettings?: () => void;
     onStop: () => void;
 }
 
-/** Full-screen dark recording view: timer in concentric rings, pause, slide to end. */
-export function RecordingStage({ elapsed, startedAt, isPaused, onTogglePause, onStop }: Props): React.JSX.Element {
+/** Full-screen dark recording view: timer in concentric rings, pause, slide to end, or the microphone refusal. */
+export function RecordingStage({
+    elapsed,
+    startedAt,
+    isPaused,
+    error = null,
+    onTogglePause,
+    onOpenSettings,
+    onStop,
+}: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const insets = useSafeAreaInsets();
     const PauseIcon = isPaused ? Play : Pause;
+
+    if (error !== null) {
+        return (
+            <View style={[STYLES.root, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
+                <View style={STYLES.center}>
+                    <MicOff size={36} color={PaperInk.NIGHT_TEXT_MUTED} strokeWidth={1.8} />
+                    <Text style={STYLES.errorText} accessibilityRole="alert">
+                        {error}
+                    </Text>
+                </View>
+                <PillButton kind={ButtonKind.Light} label={LL.recording.openSettings()} onPress={onOpenSettings} />
+            </View>
+        );
+    }
 
     return (
         <View style={[STYLES.root, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
@@ -68,6 +92,7 @@ const STYLES = StyleSheet.create({
     controls: { alignItems: 'center', gap: 18 },
     dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: PaperInk.RECORD },
     dotPaused: { backgroundColor: PaperInk.OCHRE_ON_DARK },
+    errorText: { maxWidth: 280, textAlign: 'center', fontSize: 16, lineHeight: 22, color: PaperInk.NIGHT_TEXT },
     hint: { maxWidth: 260, textAlign: 'center', fontSize: 15, lineHeight: 21, color: PaperInk.NIGHT_TEXT_MUTED },
     pause: {
         flexDirection: 'row',

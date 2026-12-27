@@ -11,7 +11,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import { Therapist } from '@/Entity/Therapist';
-import { NoActiveRecordingException, NoActiveTherapistException } from '@/Exception';
+import { NoActiveRecordingException, NoActiveTherapistException, RecordingPermissionException } from '@/Exception';
 import { ActiveRecordingTracker } from '@/Pipeline';
 import type { LivePcmPump, PipelineLifecycle } from '@/Pipeline';
 import { EncounterRecorder } from '@/Service/EncounterRecorder';
@@ -190,6 +190,16 @@ describe('EncounterRecorder', () => {
 
         const persistedEncounter = (encounterRepository.persist as jest.Mock).mock.calls[0][0] as Encounter;
         expect(persistedEncounter.getPatientId()).toBeNull();
+    });
+
+    it('refuses when the microphone permission is denied', async () => {
+        (SecureRecorder.hasPermission as jest.Mock).mockResolvedValueOnce(false);
+        (SecureRecorder.requestPermission as jest.Mock).mockResolvedValueOnce(false);
+
+        await expect(recorder.start()).rejects.toThrow(RecordingPermissionException);
+
+        expect(recordingStatus.isRecordingInProgress()).toBe(false);
+        expect(encounterRepository.persist).not.toHaveBeenCalled();
     });
 
     it('cleanup resets the flag', async () => {

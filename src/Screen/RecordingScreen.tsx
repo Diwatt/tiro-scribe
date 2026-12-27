@@ -6,12 +6,13 @@ import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
+import { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
 import { useAudioRecording } from '@/State';
 import { AutoStartDecision } from './Encounter/Recording/AutoStartDecision';
 import { RecordingStage } from './Encounter/Recording/RecordingStage';
 
 export const RecordingScreen = observer((): React.JSX.Element => {
-    const { locale } = useLocalization();
+    const { LL, locale } = useLocalization();
     const { autoStart: autoStartParam, patientId: patientIdParam } = useLocalSearchParams<{
         autoStart?: string;
         patientId?: string;
@@ -24,6 +25,7 @@ export const RecordingScreen = observer((): React.JSX.Element => {
     const autoStartDecision = useRef(new AutoStartDecision());
     const isRecording = useSelector(() => audioRecording.state.get() === RecorderState.Recording);
     const isPaused = useSelector(() => audioRecording.isPaused.get());
+    const isPermissionDenied = useSelector(() => audioRecording.isPermissionDenied.get());
     const formattedDuration = useSelector(() => audioRecording.formattedDuration$.get());
 
     useEffect(() => {
@@ -71,7 +73,9 @@ export const RecordingScreen = observer((): React.JSX.Element => {
             elapsed={formattedDuration}
             startedAt={startedAt}
             isPaused={isPaused}
+            error={isPermissionDenied ? LL.recording.permissionDenied() : null}
             onTogglePause={handleTogglePause}
+            onOpenSettings={() => void Container.get(DeviceSettingsOpener).open()}
             onStop={handleStop}
         />
     );
