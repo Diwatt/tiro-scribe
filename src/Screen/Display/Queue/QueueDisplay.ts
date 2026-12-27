@@ -65,6 +65,22 @@ export class QueueDisplay {
         );
     }
 
+    /** The home running tile's title: a held queue reads as paused whatever the
+     * stage, so the tile never promises progress while the worker waits. */
+    public getRunningTitleOf(snapshot: QueueSnapshot, isCharging: boolean): string | null {
+        if (snapshot.running === null) {
+            return null;
+        }
+        const home = this.translationFunctions().homeScreen;
+        const percent = snapshot.running.progress.getPercent();
+        const status = this.getStatusOf(snapshot, isCharging);
+        if (status === null || status.isActive()) {
+            return home.running({ percent });
+        }
+
+        return home.paused({ percent });
+    }
+
     /** Why the queue runs or holds, null when it is empty. */
     public getStatusOf(snapshot: QueueSnapshot, isCharging: boolean): QueueStatus | null {
         if (snapshot.getNbQueuedEncounters() === 0) {
