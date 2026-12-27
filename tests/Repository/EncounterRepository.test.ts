@@ -19,6 +19,10 @@ import { EncounterNotFoundException } from '@/Exception/EncounterNotFoundExcepti
 import { PatientNotFoundException } from '@/Exception/PatientNotFoundException';
 import { PipelineException } from '@/Exception/PipelineException';
 import { SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition/SpeakerModelContract';
+import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
+import type { AppLogger } from '@/Core/AppLogger';
+import { PatientRepository } from '../../src/Repository/PatientRepository';
+import { PatientMatcher } from '../../src/Service/PatientMatcher';
 
 dayjs.extend(utc);
 
@@ -750,6 +754,93 @@ describe('EncounterRepository attachPatient suggestion', () => {
         const stored = await orm.em.fork().findOne(Encounter, { uuid: 'enc-1' });
         expect(stored?.getPatientId()).toBe('patient-provisional');
         expect(stored?.getSuggestedPatientId()).toBe('patient-suggested');
+        await orm.close(true);
+    });
+});
+
+describe('EncounterRepository shared identity coherence', () => {
+    const makeLogger = (): AppLogger =>
+        ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
+
+    const makeConfirmedPatient = (uuid: string, displayRank: number): Patient =>
+        new Patient({
+            uuid,
+            biocode: [1, 0],
+            biocodeModelVersion: SpeakerModelContract.MODEL_VERSION,
+            biocodeWeight: 1,
+            displayRank,
+            isConfirmed: true,
+        });
+
+    test('keeps the cached sibling encounter and pseudonym after a PatientMatcher silent attachment', async () => {
+        const orm = await createTestOrm([Therapist, Encounter, Patient]);
+        const encounterRepository = new EncounterRepository(orm.em, Encounter);
+        const patientRepository = new PatientRepository(orm.em, Patient);
+        const therapist = new Therapist();
+        await orm.em.upsert(therapist);
+        await orm.em.upsert(makeConfirmedPatient('patient-1', 1));
+        await orm.em.upsert(
+            new Encounter({ uuid: 'enc-sibling', therapistId: therapist.uuid, patientId: 'patient-1' }),
+        );
+        await orm.em.upsert(new Encounter({ uuid: 'enc-new', therapistId: therapist.uuid }));
+        await orm.em.flush();
+        // the shared entity manager caches the sibling and the patient, as the screens do
+        expect((await encounterRepository.findOne({ uuid: 'enc-sibling' }))?.getPatientId()).toBe('patient-1');
+        expect(await patientRepository.getCreationRankOf('patient-1')).toBe(1);
+        const newEncounter = await encounterRepository.findOne({ uuid: 'enc-new' });
+
+        await new PatientMatcher(patientRepository, encounterRepository, makeLogger()).attachMatchingPatient(
+            newEncounter as Encounter,
+            new Biocode([1, 0], 1),
+            60_000,
+        );
+
+        const sibling = await encounterRepository.findOne({ uuid: 'enc-sibling' });
+        const attached = await encounterRepository.findOne({ uuid: 'enc-new' });
+        expect(sibling?.getPatientId()).toBe('patient-1');
+        expect(attached?.getPatientId()).toBe('patient-1');
+        expect(await patientRepository.getCreationRankOf('patient-1')).toBe(1);
+        await orm.close(true);
+    });
+
+    test('keeps the cached sibling encounter attached after a reassignment prunes the provisional patient', async () => {
+        const orm = await createTestOrm([Therapist, Encounter, Patient]);
+        const encounterRepository = new EncounterRepository(orm.em, Encounter);
+        const patientRepository = new PatientRepository(orm.em, Patient);
+        const therapist = new Therapist();
+        await orm.em.upsert(therapist);
+        await orm.em.upsert(makeConfirmedPatient('patient-1', 1));
+        await orm.em.upsert(
+            new Patient({
+                uuid: 'patient-provisional',
+                biocode: [0, 1],
+                biocodeModelVersion: SpeakerModelContract.MODEL_VERSION,
+                displayRank: 2,
+                isConfirmed: false,
+            }),
+        );
+        await orm.em.upsert(
+            new Encounter({ uuid: 'enc-sibling', therapistId: therapist.uuid, patientId: 'patient-1' }),
+        );
+        await orm.em.upsert(
+            new Encounter({
+                uuid: 'enc-provisional',
+                therapistId: therapist.uuid,
+                patientId: 'patient-provisional',
+                suggestedPatientId: 'patient-1',
+            }),
+        );
+        await orm.em.flush();
+        // the shared entity manager caches the sibling encounter, as the encounter screen does
+        expect((await encounterRepository.findOne({ uuid: 'enc-sibling' }))?.getPatientId()).toBe('patient-1');
+
+        await encounterRepository.reassignPatientAndPruneProvisional('enc-provisional', 'patient-1');
+
+        const sibling = await encounterRepository.findOne({ uuid: 'enc-sibling' });
+        const moved = await encounterRepository.findOne({ uuid: 'enc-provisional' });
+        expect(sibling?.getPatientId()).toBe('patient-1');
+        expect(moved?.getPatientId()).toBe('patient-1');
+        expect(await patientRepository.getCreationRankOf('patient-1')).toBe(1);
         await orm.close(true);
     });
 });
