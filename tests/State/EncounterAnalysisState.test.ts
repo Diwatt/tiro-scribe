@@ -16,6 +16,7 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/StepKey';
 import { Transcription } from '@/Entity/Transcription';
+import { Patient } from '@/Entity/Patient';
 import { Localization } from '@/Localization';
 import {
     ActivityPhase,
@@ -31,13 +32,21 @@ import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { PatientRepository } from '@/Repository/PatientRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { AnalysisStageBuilder, EncounterScreenDisplay, PatientDisplay, StageState } from '@/Screen/Display';
+import {
+    AnalysisStageBuilder,
+    EncounterScreenDisplay,
+    PatientDisplay,
+    PatientStatus,
+    PatientSummary,
+    StageState,
+} from '@/Screen/Display';
 import { TurnTimingResolver } from '@/Screen/Display/Encounter/TurnTimingResolver';
 import type { EncryptedAudioPresence } from '@/Service/EncryptedAudioPresence';
 import { EncounterAnalysisSnapshot } from '@/State/EncounterAnalysisSnapshot';
 import { EncounterAnalysisState } from '@/State/EncounterAnalysisState';
 import { QueuedEncounterProgress } from '@/State/QueuedEncounterProgress';
 import { QueueSnapshot } from '@/State/QueueSnapshot';
+import type { PatientListState } from '@/State/PatientListState';
 import type { QueueState } from '@/State/QueueState';
 
 dayjs.extend(utc);
@@ -57,12 +66,13 @@ const tick = async (): Promise<void> => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
-const makeEncounter = (options: { patientId?: string | null } = {}): Encounter =>
+const makeEncounter = (options: { patientId?: string | null; suggestedPatientId?: string | null } = {}): Encounter =>
     new Encounter({
         uuid: ENCOUNTER_UUID,
         createdAt: dayjs.utc('2026-11-04T10:30:00Z'),
         totalDuration: DURATION_MS,
         patientId: options.patientId === undefined ? 'patient-a' : options.patientId,
+        suggestedPatientId: options.suggestedPatientId ?? null,
         encryptedAudioPaths: ['/audio/a.dat'],
     });
 
@@ -100,24 +110,78 @@ const makeState = (options: {
     patientRank?: number | null;
     isAudioConsumed?: boolean;
     hasAudioOnDisk?: boolean;
+    isConfirmed?: boolean;
+    suggestedPatientId?: string | null;
+    suggestedPatientRank?: number | null;
+    patientEncounters?: Encounter[];
+    patients?: PatientSummary[];
 } = {}) => {
     const queueSnapshot = observable(new QueueSnapshot(null, [], false, false));
     const activity = new PipelineActivity();
     let processingListener: ((nbJobs: number) => void) | null = null;
-    const encounter = options.encounter === undefined ? makeEncounter() : options.encounter;
+    let encounter =
+        options.encounter === undefined
+            ? makeEncounter({ suggestedPatientId: options.suggestedPatientId ?? null })
+            : options.encounter;
+    let encounterPatientConfirmed = options.isConfirmed ?? true;
+    let suggestedPatientId = options.suggestedPatientId ?? null;
     const transcription =
         options.transcription === undefined ? makeTranscription() : options.transcription;
     const queueItems = options.queueItems ?? [];
     const encounterRepository = {
+        confirmProvisionalPatient: jest.fn(async (): Promise<void> => {
+            encounterPatientConfirmed = true;
+            encounter = new Encounter({
+                uuid: encounter?.getUuid() ?? ENCOUNTER_UUID,
+                patientId: encounter?.getPatientId() ?? null,
+                suggestedPatientId: null,
+                createdAt: dayjs.utc('2026-11-04T10:30:00Z'),
+                totalDuration: DURATION_MS,
+            });
+        }),
+        findByPatient: jest.fn(async (): Promise<Encounter[]> => options.patientEncounters ?? (encounter === null ? [] : [encounter])),
         findOne: jest.fn(async (): Promise<Encounter | null> => encounter),
         findTranscription: jest.fn(async (): Promise<Transcription | null> => transcription),
+        reassignPatientAndPruneProvisional: jest.fn(async (_encounterId: string, targetPatientId: string): Promise<void> => {
+            encounterPatientConfirmed = true;
+            encounter = new Encounter({
+                uuid: encounter?.getUuid() ?? ENCOUNTER_UUID,
+                patientId: targetPatientId,
+                suggestedPatientId: null,
+                createdAt: dayjs.utc('2026-11-04T10:30:00Z'),
+                totalDuration: DURATION_MS,
+            });
+        }),
     };
     const queueItemRepository = {
         findByEncounter: jest.fn(async (): Promise<QueueItem[]> => queueItems),
     };
     const asrSegmentRepository = { countForEncounter: jest.fn(async (): Promise<number> => 4) };
     const patientRank = options.patientRank === undefined ? 3 : options.patientRank;
-    const patientRepository = { getCreationRankOf: jest.fn(async (): Promise<number | null> => patientRank) };
+    const suggestedPatientRank = options.suggestedPatientRank === undefined ? 2 : options.suggestedPatientRank;
+    const patientRepository = {
+        findOne: jest.fn(async (where: { uuid: string }): Promise<Patient | null> => {
+            if (encounter?.getPatientId() === where.uuid) {
+                return new Patient({ uuid: where.uuid, isConfirmed: encounterPatientConfirmed });
+            }
+            if (suggestedPatientId !== null && where.uuid === suggestedPatientId) {
+                return new Patient({ uuid: where.uuid, isConfirmed: true });
+            }
+
+            return null;
+        }),
+        getCreationRankOf: jest.fn(async (patientUuid: string): Promise<number | null> => {
+            if (suggestedPatientId !== null && patientUuid === suggestedPatientId) {
+                return suggestedPatientRank;
+            }
+
+            return patientRank;
+        }),
+    };
+    const patientListState = {
+        load: jest.fn(async (): Promise<void> => {}),
+        patients: observable(options.patients ?? []),
+    };
     const stepGraph = { isAudioConsumed: jest.fn((): boolean => options.isAudioConsumed ?? true) };
     const encryptedAudioPresence = { hasAudioOnDisk: jest.fn((): boolean => options.hasAudioOnDisk ?? false) };
     const pipelineLifecycle = {
@@ -142,6 +206,7 @@ const makeState = (options: {
         { snapshot$: queueSnapshot } as unknown as QueueState,
         activity,
         pipelineLifecycle as unknown as PipelineLifecycle,
+        patientListState as unknown as PatientListState,
         localization,
     );
 
@@ -152,6 +217,7 @@ const makeState = (options: {
         encounterRepository,
         queueItemRepository,
         patientRepository,
+        patientListState,
         stepGraph,
         encryptedAudioPresence,
         logger,
@@ -480,5 +546,182 @@ describe('EncounterAnalysisState status', () => {
         activity.setWait(new ActivityWait(WaitReason.ProcessingFailed, null, 0, null));
 
         expect(state.snapshot$.get().status?.title).toBe(ll.queue.retrying());
+    });
+});
+
+describe('EncounterAnalysisState new-voice confirmation', () => {
+    const makeConfirmationState = (options: Parameters<typeof makeState>[0] = {}) =>
+        makeState({
+            isConfirmed: false,
+            suggestedPatientId: 'patient-closest',
+            patientRank: 4,
+            suggestedPatientRank: 2,
+            queueItems: allCompletedItems(),
+            ...options,
+        });
+
+    it('marks the subject stage asking and exposes the closest candidate', async () => {
+        const { state } = makeConfirmationState();
+
+        await state.load(ENCOUNTER_UUID);
+
+        const snapshot = state.snapshot$.get();
+        expect(snapshot.stages[4].state).toBe(StageState.Ask);
+        expect(snapshot.stages[4].detail).toBe(ll.analysis.recognitionAsk());
+        expect(snapshot.subjectConfirmation?.provisionalPatientId).toBe('patient-a');
+        expect(snapshot.subjectConfirmation?.closestPatientId).toBe('patient-closest');
+        expect(snapshot.subjectConfirmation?.closestPatientName).toBe(patientDisplay.getPseudonymOf(2));
+        expect(snapshot.subjectConfirmation?.hasClosestPatient()).toBe(true);
+    });
+
+    it('exposes no closest candidate when the encounter carries no suggestion', async () => {
+        const { state } = makeConfirmationState({ suggestedPatientId: null });
+
+        await state.load(ENCOUNTER_UUID);
+
+        const confirmation = state.snapshot$.get().subjectConfirmation;
+        expect(confirmation?.closestPatientId).toBeNull();
+        expect(confirmation?.closestPatientName).toBeNull();
+        expect(confirmation?.hasClosestPatient()).toBe(false);
+        expect(state.snapshot$.get().stages[4].state).toBe(StageState.Ask);
+    });
+
+    it('keeps the confirmation card off a provisional patient with several encounters', async () => {
+        const other = new Encounter({ uuid: 'enc-other', patientId: 'patient-a' });
+        const { state } = makeConfirmationState({ patientEncounters: [makeEncounter(), other] });
+
+        await state.load(ENCOUNTER_UUID);
+
+        expect(state.snapshot$.get().subjectConfirmation).toBeNull();
+    });
+
+    it('keeps the confirmation card off a confirmed patient', async () => {
+        const { state } = makeConfirmationState({ isConfirmed: true });
+
+        await state.load(ENCOUNTER_UUID);
+
+        expect(state.snapshot$.get().subjectConfirmation).toBeNull();
+        expect(state.snapshot$.get().stages[4].state).toBe(StageState.Done);
+    });
+
+    it('confirms the new subject and refreshes the stage to done', async () => {
+        const { state, encounterRepository } = makeConfirmationState();
+        await state.load(ENCOUNTER_UUID);
+
+        await state.confirmAsNewSubject();
+
+        expect(encounterRepository.confirmProvisionalPatient).toHaveBeenCalledWith(ENCOUNTER_UUID);
+        const snapshot = state.snapshot$.get();
+        expect(snapshot.subjectConfirmation).toBeNull();
+        expect(snapshot.stages[4].state).toBe(StageState.Done);
+        expect(snapshot.stages[4].detail).toBe(patientDisplay.getPseudonymOf(4));
+    });
+
+    it('assigns the encounter to the suggested patient and refreshes to the target pseudonym', async () => {
+        const { state, encounterRepository } = makeConfirmationState();
+        await state.load(ENCOUNTER_UUID);
+
+        await state.assignToSuggestedPatient();
+
+        expect(encounterRepository.reassignPatientAndPruneProvisional).toHaveBeenCalledWith(
+            ENCOUNTER_UUID,
+            'patient-closest',
+        );
+        const snapshot = state.snapshot$.get();
+        expect(snapshot.subjectConfirmation).toBeNull();
+        expect(snapshot.stages[4].state).toBe(StageState.Done);
+        expect(snapshot.stages[4].detail).toBe(patientDisplay.getPseudonymOf(2));
+    });
+
+    it('assigns the encounter to a chosen patient and closes the selector', async () => {
+        const { state, encounterRepository, patientListState } = makeConfirmationState();
+        await state.load(ENCOUNTER_UUID);
+        await state.openSelector();
+        state.setQuery('sujet');
+        expect(state.isSelectorOpen.get()).toBe(true);
+        expect(patientListState.load).toHaveBeenCalled();
+
+        await state.assignToPatient('patient-closest');
+
+        expect(encounterRepository.reassignPatientAndPruneProvisional).toHaveBeenCalledWith(
+            ENCOUNTER_UUID,
+            'patient-closest',
+        );
+        expect(state.isSelectorOpen.get()).toBe(false);
+        expect(state.query.get()).toBe('');
+    });
+
+    it('does nothing without an encounter uuid', async () => {
+        const { state, encounterRepository } = makeConfirmationState();
+
+        await state.confirmAsNewSubject();
+        await state.assignToPatient('patient-closest');
+        await state.assignToSuggestedPatient();
+
+        expect(encounterRepository.confirmProvisionalPatient).not.toHaveBeenCalled();
+        expect(encounterRepository.reassignPatientAndPruneProvisional).not.toHaveBeenCalled();
+    });
+
+    it('logs a confirmation failure without crashing', async () => {
+        const { state, encounterRepository, logger } = makeConfirmationState();
+        await state.load(ENCOUNTER_UUID);
+        encounterRepository.confirmProvisionalPatient.mockRejectedValueOnce(new Error('locked'));
+
+        await state.confirmAsNewSubject();
+
+        expect(logger.error).toHaveBeenCalledWith('[EncounterAnalysisState] confirmation failed', {
+            encounterUuid: ENCOUNTER_UUID,
+            message: 'locked',
+        });
+    });
+
+    it('logs a reassignment failure without crashing', async () => {
+        const { state, encounterRepository, logger } = makeConfirmationState();
+        await state.load(ENCOUNTER_UUID);
+        encounterRepository.reassignPatientAndPruneProvisional.mockRejectedValueOnce(new Error('locked'));
+
+        await state.assignToPatient('patient-closest');
+
+        expect(logger.error).toHaveBeenCalledWith('[EncounterAnalysisState] reassignment failed', {
+            encounterUuid: ENCOUNTER_UUID,
+            message: 'locked',
+        });
+    });
+
+    it('does not open the selector without a pending confirmation', async () => {
+        const { state, patientListState } = makeState({ queueItems: allCompletedItems() });
+        await state.load(ENCOUNTER_UUID);
+
+        await state.openSelector();
+
+        expect(state.isSelectorOpen.get()).toBe(false);
+        expect(patientListState.load).not.toHaveBeenCalled();
+    });
+});
+
+describe('EncounterAnalysisState assignable patients', () => {
+    const patients = [
+        new PatientSummary('patient-new-voice', 'Sujet 2', '', '1 séance', PatientStatus.NewVoice, 'Nouvelle voix à confirmer'),
+        new PatientSummary('patient-closest', 'Sujet 4', '', '', PatientStatus.None, ''),
+        new PatientSummary('patient-analysing', 'Sujet 5', '', '', PatientStatus.Analysing, 'Analyse en cours'),
+    ];
+
+    it('excludes the provisional patient and every other unconfirmed voice, and filters on the query', async () => {
+        const { state } = makeState({
+            isConfirmed: false,
+            suggestedPatientId: 'patient-closest',
+            patients,
+            queueItems: allCompletedItems(),
+        });
+        await state.load(ENCOUNTER_UUID);
+
+        expect(state.getAssignablePatients().map((patient) => patient.id)).toEqual([
+            'patient-closest',
+            'patient-analysing',
+        ]);
+        state.setQuery('sujet 5');
+        expect(state.getAssignablePatients().map((patient) => patient.id)).toEqual(['patient-analysing']);
+        state.closeSelector();
+        expect(state.query.get()).toBe('');
     });
 });

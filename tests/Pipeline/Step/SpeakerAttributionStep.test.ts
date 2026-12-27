@@ -287,10 +287,11 @@ describe('SpeakerAttributionStep', () => {
         const newCursor = await step.runJob('encounter-1', 0, TARGET, makeModels(), new AbortController().signal);
 
         expect(newCursor).toBe(1);
-        const [matchedEncounter, matchedBiocode] = (patientMatcher.attachMatchingPatient as jest.Mock).mock
-            .calls[0] as unknown as [Encounter, Biocode];
+        const [matchedEncounter, matchedBiocode, patientSpeechMs] = (patientMatcher.attachMatchingPatient as jest.Mock)
+            .mock.calls[0] as unknown as [Encounter, Biocode, number];
         expect(matchedEncounter.getUuid()).toBe('encounter-1');
         expect(matchedBiocode.getVector()).toEqual([0.5, 0.5]);
+        expect(patientSpeechMs).toBe(2_100);
         expect(repository.applySpeakerAttribution).toHaveBeenCalled();
     });
 

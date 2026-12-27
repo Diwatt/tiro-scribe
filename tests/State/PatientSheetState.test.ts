@@ -29,7 +29,7 @@ const makeLogger = (): AppLogger =>
 const NEWEST = new Encounter({ uuid: 'enc-new', patientId: 'patient-b', createdAt: dayjs.utc('2026-03-01T10:00:00Z') });
 const OLDEST = new Encounter({ uuid: 'enc-old', patientId: 'patient-b', createdAt: dayjs.utc('2026-01-01T10:00:00Z') });
 
-const makeState = (encounters: Encounter[] = [NEWEST, OLDEST]) => {
+const makeState = (encounters: Encounter[] = [NEWEST, OLDEST], patients?: Patient[]) => {
     const logger = makeLogger();
     const transcription = new Transcription({
         encounterId: 'enc-old',
@@ -44,7 +44,9 @@ const makeState = (encounters: Encounter[] = [NEWEST, OLDEST]) => {
     };
     const state = new PatientSheetState(
         {
-            findAllInCreationOrder: jest.fn().mockResolvedValue([new Patient({ uuid: 'patient-a' }), new Patient({ uuid: 'patient-b' })]),
+            findAllInCreationOrder: jest
+                .fn()
+                .mockResolvedValue(patients ?? [new Patient({ uuid: 'patient-a' }), new Patient({ uuid: 'patient-b' })]),
         } as unknown as PatientRepository,
         encounterRepository as unknown as EncounterRepository,
         display,
@@ -71,6 +73,28 @@ describe('PatientSheetState.load', () => {
         expect(snapshot.lastTitle).toBe(display.getTitleOf(NEWEST));
         expect(snapshot.previous.map((row) => row.id)).toEqual(['enc-old']);
         expect(snapshot.previous[0].excerpt).toBe('Opening words');
+        expect(snapshot.isConfirmed).toBe(true);
+    });
+
+    it('exposes the provisional patient as not confirmed', async () => {
+        const provisional = new Patient({ uuid: 'patient-b', isConfirmed: false });
+        const { state } = makeState([NEWEST], [new Patient({ uuid: 'patient-a' }), provisional]);
+
+        await state.load('patient-b');
+
+        expect(state.snapshot$.get().isConfirmed).toBe(false);
+    });
+
+    it('keeps the persisted display rank of the patient', async () => {
+        const ranked = [
+            new Patient({ uuid: 'patient-b', displayRank: 4 }),
+            new Patient({ uuid: 'patient-a', displayRank: 1 }),
+        ];
+        const { state } = makeState([NEWEST], ranked);
+
+        await state.load('patient-b');
+
+        expect(state.snapshot$.get().name).toBe(display.getPseudonymOf(4));
     });
 
     it('leaves the last encounter blank for a patient without encounters', async () => {

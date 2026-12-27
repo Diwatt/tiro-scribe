@@ -11,6 +11,7 @@ export { EncounterAcousticQualityRepository } from './EncounterAcousticQualityRe
 export { EncounterRepository } from './EncounterRepository';
 export { EncounterVadTrackRepository } from './EncounterVadTrackRepository';
 export { PatientRepository } from './PatientRepository';
+export { PatientCandidate } from './Value/PatientCandidate';
 export { QueueItemRepository } from './QueueItemRepository';
 export { SpeechTrackStatementRepository } from './SpeechTrackStatementRepository';
 export { SpokenPhraseRepository } from './SpokenPhraseRepository';

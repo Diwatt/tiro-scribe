@@ -1,5 +1,6 @@
 /**
- * Analysis follow-up route – read-only progress of one pending encounter; param: id.
+ * Analysis follow-up route – read-only progress of one pending encounter and the
+ * new-voice confirmation when a provisional subject waits; param: id.
  */
 
 import { observer } from '@legendapp/state/react';
@@ -18,6 +19,9 @@ const EncounterAnalysisRoute = observer(function EncounterAnalysisRoute(): React
     const { id } = useLocalSearchParams<{ id?: string }>();
     const state = Container.get(EncounterAnalysisState);
     const snapshot = state.snapshot$.get();
+    const isSelectorOpen = state.isSelectorOpen.get();
+    const query = state.query.get();
+    const patients = state.getAssignablePatients();
 
     useEffect(() => {
         if (id === undefined) {
@@ -49,7 +53,17 @@ const EncounterAnalysisRoute = observer(function EncounterAnalysisRoute(): React
             encounterLabel={snapshot.encounterLabel}
             stages={snapshot.stages}
             status={snapshot.status}
+            subjectConfirmation={snapshot.subjectConfirmation}
+            isSelectorOpen={isSelectorOpen}
+            query={query}
+            patients={patients}
             onBack={() => Container.get(AppRouter).back()}
+            onConfirmAsNewSubject={() => void state.confirmAsNewSubject()}
+            onAssignToClosest={() => void state.assignToSuggestedPatient()}
+            onChooseOtherSubject={() => void state.openSelector()}
+            onSelectSubject={(patientId) => void state.assignToPatient(patientId)}
+            onCloseSubjectSelector={() => state.closeSelector()}
+            onSubjectQueryChange={(nextQuery) => state.setQuery(nextQuery)}
         />
     );
 });

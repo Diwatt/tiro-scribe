@@ -137,7 +137,10 @@ export class SpeakerAttributionStep implements Step {
 
             return cursor + 1;
         }
-        await this.patientMatcher.attachMatchingPatient(encounter, diarization.patientBiocode);
+        const patientSpeechMs = diarization.attributedTurns
+            .filter((turn) => turn.speakerLabel === VoiceLabel.PATIENT)
+            .reduce((total, turn) => total + Math.max(0, turn.endTime - turn.startTime), 0);
+        await this.patientMatcher.attachMatchingPatient(encounter, diarization.patientBiocode, patientSpeechMs);
 
         this.logger.debug('[SpeakerAttributionStep] encounter attributed', {
             encounterUuid: encounterId,

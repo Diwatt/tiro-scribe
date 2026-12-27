@@ -36,6 +36,18 @@ describe('Encounter', () => {
             expect(encounter.getIsIncognito()).toBe(false);
             expect(encounter.getTotalDuration()).toBe(0);
             expect(encounter.getRecoveryStatus()).toBeNull();
+            expect(encounter.getSuggestedPatientId()).toBeNull();
+        });
+    });
+
+    describe('suggestedPatientId', () => {
+        it('round-trips the grey-zone candidate and clears back to null', () => {
+            const encounter = new Encounter({ therapistId: 'therapist-1' });
+
+            encounter.setSuggestedPatientId('patient-candidate');
+            expect(encounter.getSuggestedPatientId()).toBe('patient-candidate');
+            encounter.setSuggestedPatientId(null);
+            expect(encounter.getSuggestedPatientId()).toBeNull();
         });
     });
 
