@@ -1,10 +1,15 @@
 # Roadmap V1 — J4, J5, J6 et transverse
 
-> **Mis à jour le 10/12/2026.** Document de pilotage de la V1. Les tâches ouvertes
-> restent dans `TODO.md` ; les mesures J1-J3 dans `docs/LIVE_PIPELINE.md` ; les
-> invariants d'architecture dans `docs/app_design_architecture.md`. Spécifications
+> **Mis à jour le 27/12/2026** (`dev` `516a84da`). Document de pilotage de la V1. Les
+> tâches ouvertes restent dans `TODO.md` ; les mesures J1-J3 dans `docs/LIVE_PIPELINE.md` ;
+> les invariants d'architecture dans `docs/app_design_architecture.md`. Spécifications
 > détaillées : `docs/plan-prosodie-j5.md` (J5), `docs/EMBEDDINGS.md` (J6),
-> `docs/COOLING.md` et `docs/plan-compute-budget.md` (Throttle).
+> `docs/COOLING.md` et `docs/plan-compute-budget.md` (Throttle). UI V1 : `docs/DESIGN.md`
+> (§2.6 = prochain écran).
+>
+> **État au 27/12/2026** : J1 à J5 livrés, socle LLM J4.0 livré, résumé de séance livré
+> (J6 1/2), UI V1 complète (`DESIGN.md` §1, §2.1–§2.5, §3), `PatientMatcher` v2 calibré.
+> Non démarrés : embeddings/RAG J6, NER PII cohérente, pack scénario *Métamorphose*.
 
 Conventions : **[VÉRIFIÉ]** = mesuré ou présent dans le code · **[CIBLE]** = décision
 de conception à implémenter · **[À MESURER]** = hypothèse à trancher par bench.
@@ -21,6 +26,12 @@ de conception à implémenter · **[À MESURER]** = hypothèse à trancher par b
 | **B2 — consommateurs live** | `LivePhraseCutter` (Silero VAD → `spoken_phrases`) et `LiveSpeechTrackWriter` (SODA Android 34+, `SpeechTranscriber` iOS 26+) ; `Container.factory`, locale région-qualifiée, export DevConsole. | Pixel 10a ; matrice J3.1 dans `LIVE_PIPELINE.md` § 5. |
 | **Lot B — offline-first** | Catalogue local `Documents/models/catalog/` (`CatalogCache`, `ModelConfigResolver`, `ModelIntegrity`, `Downloader`) ; pipeline VAD + SODA + Whisper + diarisation + attribution + destruction audio. | Run complet **100 % mode avion** sur Pixel 10a. |
 | **Collation branchée** | `EncounterCollator` calcule la collation et le delta J4 à la demande sur les tours attribués + `speech_track_statements`. Pas de `StepKey.Collation`, pas de table redondante. | `EncounterExport` DevConsole ; `src/Pipeline/Collation/`. |
+| **J4.0 — socle LLM ExecuTorch** | `createLLMRunner` (RNE 1.0.0, API impérative ; génération sur worker natif via `executeAsync`), `LlmChatTemplate`, catalogue `llm` (Gemma 4 E2B `8da4w`). Arbitrage des locuteurs abandonné (pivot acoustique CAM++, `601bdcfe`). | `src/InferenceModel/Llm/` ; `tests/InferenceModel/Llm/`. |
+| **J5 — prosodie** | `ProsodyStep` (CREPE + DSP `tiro-dsp`), métriques par tour, comparaison à l'habitude du patient, onglet Voix ; `VoiceHistoryLoader` et écran « Sa voix au fil des séances » (PR #12). | `docs/plan-prosodie-j5.md` ; `docs/prosody-missing.md` (§3 à §8 ouverts). |
+| **J6 (1/2) — résumé de séance** | `EncounterSummaryStep` (`encounter-summary@2.2.0`), Map-Reduce par blocs, à la demande depuis la séance (`requestSummaryNow`), onglet Résumé, mini-résumé de la fiche sujet, export. | `src/Pipeline/Step/EncounterSummaryStep.ts` ; `tests/Pipeline/Step/EncounterSummaryStep.test.ts`. |
+| **UI V1 complète** | `docs/DESIGN.md` §1, §2.1–§2.5 et §3 : avant la séance, export, suivi de l'analyse + confirmation du sujet, modèles, historique vocal, déverrouillage biométrie-first. | PR #4 à #12 ; vérifié sur iPad Pro le 27/12. |
+| **PatientMatcher v2** | CAM++ 250f (`speaker-campp@1.2.0`), seuils calibrés **0,82 / 0,15 / 0,55 / 0,05**, biocode cumulé pondéré L2 par poids de parole (`Patient.mergeBiocode`), `biocodeModelVersion` versionné, confirmation en zone grise (`isConfirmed`, `suggestedPatientId`), `reassignPatientAndPruneProvisional`. | PR #3 et #9 ; revalidation terrain sur 10–20 séances même salle / même micro à faire (`TODO.md`). |
+| **Modèles et moteur** | Silero VAD v6.3, CAM++ `campp-250f`, CREPE seuil voisé 0,5 + DSP `tiro-dsp` 2.2.0 ; Whisper turbo `8da8w-v2` par défaut, moteur Parakeet-ultra derrière le contrat `AsrEngine` (bascule DevConsole) ; Throttle AIMD + télémétrie JSONL. | `src/Api/mocks/inference-models.json` ; commits du 19 au 27/12. |
 
 ---
 
@@ -89,11 +100,11 @@ L'ordre ci-dessous remplace le graphe J1-J3 de `LIVE_PIPELINE.md` § 2.
 | 2 | **`VadStep`** (rattrapage) → **`SegmentingStep`** | différé / dosé | carte complétée, fenêtres ASR | le VAD live a déjà couvert le nominal |
 | 3 | **`AsrStep`** | `asr` seul | `Transcription.speechTurns` | Whisper, puis **libération** de l'ASR |
 | 4 | **Diarisation + `SpeakerAttributionStep`** | `speaker_id` | labels thérapeute/patient, confiance, `PatientMatcher` | CAM++, empreinte patient, métriques de confiance |
-| 5 | **`ProsodyStep` (J5)** | `pitch` + DSP | `ProsodyMetrics` **par tour/segment** | CREPE + DSP léger sur PCM |
-| 6 | **`AudioDestroyer`** (acteur, pas un `StepKey`) | — | audio chiffré détruit définitivement | **impérativement après `ProsodyStep`** ; déclencheur à déplacer (aujourd'hui : tous les items terminés) |
+| 5 | **`ProsodyStep` (J5, livré)** | `pitch` + DSP | `ProsodyMetrics` **par tour/segment** | CREPE + DSP léger sur PCM |
+| 6 | **`AudioDestroyer`** (acteur, pas un `StepKey`) | — | audio chiffré détruit définitivement | **impérativement après `ProsodyStep`** ; déclenché par `EncounterFinalizer.destroyIfReleased` dès que `StepGraph.isAudioConsumed` (livré) |
 | 7 | ~~`SpeakerArbitrationStep` (J4)~~ **supprimé** | — | — | L'arbitrage LLM a été retiré (`601bdcfe`) : les tours longs sont re-labellisés par la passe hybride CAM++ de `SpeakerAttributionStep` (tours ≥ 1 200 ms, **90,1 %** sur `podcast_16k`, +22 / −0). |
-| 8 | **`EncounterSummaryStep` (J6)** | `llm` seul (`freeExcept([])`) | résumé Map-Reduce par blocs (~2 400 tokens de prompt, 10 min en borne haute), persisté | dépend de `speaker-attribution` ; plus de réservation partagée avec l'étape 7 |
-| 9 | **`EmbeddingIndexStep` (J6)** | `embedding` | tours/blocs découpés et indexés dans SQLCipher | ~100–200 Mo |
+| 8 | **`EncounterSummaryStep` (J6, livré)** | `llm` seul (`freeExcept([])`) | résumé Map-Reduce par blocs (~2 400 tokens de prompt, 10 min en borne haute), persisté, à la demande | `dependsOn: speaker-attribution, prosody` ; plus de réservation partagée avec l'étape 7 |
+| 9 | **`EmbeddingIndexStep` (J6, à faire)** | `embedding` | tours/blocs découpés et indexés dans SQLCipher | ~100–200 Mo |
 
 **Conséquences à acter** :
 
@@ -103,16 +114,15 @@ L'ordre ci-dessous remplace le graphe J1-J3 de `LIVE_PIPELINE.md` § 2.
 - `ProsodyStep` dépend des labels de `SpeakerAttributionStep` : c'est ce qui permet des
   métriques **par tour patient**. Le recalcul après correction manuelle d'un locuteur
   doit donc se faire **depuis les métriques persistées par tour**, sans audio.
-- Les clés `encounter-summary` et `embedding-index` sont à ajouter à `StepKey` ; aucune
-  migration n'est nécessaire (valeurs texte). `StepKey.Prosody` est branchée : `ProsodyStep` tourne dans le graphe (J5
-  implémenté). `speaker-arbitration` n'existe plus.
-- `AudioDestroyer` existe déjà, mais son déclencheur actuel attend que **tous** les items de
-  la file soient terminés. Il doit être déplacé pour se déclencher **dès la fin de
-  `prosody`**, sans attendre les steps LLM.
+- `StepKey.EncounterSummary` (`encounter-summary`) est livrée et branchée ; `StepKey.Prosody` tourne dans le graphe (J5 livré) ; `embedding-index` reste à ajouter à `StepKey` (aucune
+  migration nécessaire, valeurs texte). `speaker-arbitration` n'existe plus.
+- **Livré** : `EncounterFinalizer` déclenche `AudioDestroyer.destroyIfReleased` dès que `StepGraph.isAudioConsumed` est vrai (tous les steps qui exigent l'audio sont terminés), sans attendre le résumé.
 
 ---
 
 ## 4. J4 — Socle LLM ExecuTorch et arbitrage des locuteurs
+
+**Statut (27/12/2026) : J4.0 livré, J4.1 à J4.3 abandonnés (pivot acoustique du 11/12) ; J4 clos.**
 
 ### J4.0 — Runtime & bench
 
@@ -153,10 +163,13 @@ L'ordre ci-dessous remplace le graphe J1-J3 de `LIVE_PIPELINE.md` § 2.
 
 Spécification complète : `docs/plan-prosodie-j5.md`.
 
-**Statut (18/12/2026)** : J5 est implémenté — `ProsodyStep` mesure pitch, articulation
-et pauses par tour, la comparaison à l'habitude et l'onglet Voix sont en place. Restent
-ouverts : les écarts suivis dans `docs/prosody-missing.md` (§2–§8) et les lots 2/4 de la
-refonte J5.2-R (simulation d'habitude, banc split-half — `docs/archive/plan_de_refonte_prosodie_baseline_j5_2_r.md`).
+**Statut (27/12/2026)** : J5 est implémenté et le lot §2.5 de `DESIGN.md` est livré
+(PR #12) — `ProsodyStep` mesure pitch, articulation et pauses par tour, la comparaison à
+l'habitude, l'onglet Voix et l'écran « Sa voix au fil des séances » sont en place ;
+`VoiceHistoryLoader` expose la série complète par sujet (date, valeur, bande d'habitude,
+raison d'exclusion). Restent ouverts : les écarts suivis dans `docs/prosody-missing.md`
+(§3 à §8 ; les points 1 et 2 sont soldés) et les lots 2/4 de la refonte J5.2-R (simulation
+d'habitude, banc split-half — `docs/archive/plan_de_refonte_prosodie_baseline_j5_2_r.md`).
 
 - **Positionnement clinique strict** : aide à l'observation, marqueurs acoustiques et
   temporels objectifs ; **aucun diagnostic ni étiquetage psychiatrique automatisé**.
@@ -172,7 +185,13 @@ refonte J5.2-R (simulation d'habitude, banc split-half — `docs/archive/plan_de
 
 ## 6. J6 — Mémoire clinique, RAG local et synthèse
 
-Spécification complète : `docs/EMBEDDINGS.md`. Résumé :
+Spécification complète : `docs/EMBEDDINGS.md`.
+
+**Statut (27/12/2026)** : le **résumé de séance** est livré (`EncounterSummaryStep`, Map-Reduce
+par blocs, à la demande depuis la séance, onglet Résumé, mini-résumé et export). Les
+embeddings, la recherche hybride, les synthèses multi-séances et le résumé comparé ne sont
+**pas démarrés** : `docs/EMBEDDINGS.md` porte le bandeau « Spec validée — implémentation non
+démarrée ». Prochain jalon : J6 — Embeddings & RAG local (§ 8).
 
 - **Quatre usages** : recherche sémantique multi-séances, synthèse longitudinale,
   résumé structuré de séance, **résumé comparé** (transcrit vs notes du praticien).
@@ -183,8 +202,8 @@ Spécification complète : `docs/EMBEDDINGS.md`. Résumé :
 - **Contexte ≤ 4 096 tokens** : pyramide **Map-Reduce** en fin de séance (blocs ~10 min
   → résumé structuré persisté). Les synthèses multi-séances et le comparatif de notes
   consomment les résumés persistés + le top RAG, jamais cinq verbatims bruts.
-- Pipeline : `EncounterSummaryStep` puis `EmbeddingIndexStep`, après J4, dans la même
-  réservation LLM.
+- Pipeline : `EncounterSummaryStep` (livré, après `speaker-attribution` et `prosody`) puis
+  `EmbeddingIndexStep` (à faire, capability `embedding` seule).
 
 ---
 
@@ -197,12 +216,12 @@ Spécification complète : `docs/EMBEDDINGS.md`. Résumé :
 
 ### 7.2 UI et workflow produit
 
-- Écran séance + correction manuelle locuteur/mot en **1 tap**, avec recalcul immédiat
-  de la prosodie depuis les métriques persistées.
-- Onglet Prosodie : séance + évolution longitudinale du patient.
-- Prise de notes praticien + **vue comparée** (transcrit vs notes).
-- Recherche RAG et synthèses multi-séances avec citations datées.
-- Onboarding et téléchargements adaptés au **palier RAM** détecté.
+- **Livré** (PR #4 à #12, `docs/DESIGN.md` §1, §2.1–§2.5, §3) : avant la séance, export, suivi de l'analyse + confirmation du sujet, page des modèles, onglet Voix + évolution longitudinale (« Sa voix au fil des séances »), déverrouillage biométrie-first.
+- **À faire** : bloc Accueil + identification / nommage symbolique (§2.6 de `DESIGN.md`, premier chantier du § 8).
+- **À faire** : écran séance + correction manuelle locuteur/mot en **1 tap**, avec recalcul immédiat de la prosodie depuis les métriques persistées.
+- **À faire (J6)** : prise de notes praticien + **vue comparée** (transcrit vs notes), recherche RAG et synthèses multi-séances avec citations datées.
+- **À faire** : onboarding et téléchargements adaptés au **palier RAM** détecté.
+- **Ouvert** : durée restante et « Reprendre » sur `QueueScreen` (`DESIGN.md` §3.2) ; masquage des noms propres dans `ExportSheet` (§2.2, brancher sur le NER cohérent) ; retour propre après réattribution d'un provisoire (§2.6).
 
 ### 7.3 Endurance terrain
 
@@ -211,14 +230,22 @@ Spécification complète : `docs/EMBEDDINGS.md`. Résumé :
 
 ---
 
-## 8. Ordre d'exécution
+## 8. Ordre d'exécution (au 27/12/2026)
 
-1. **J4.0** — runtime LLM + bench : décide export maison et palier 4 Go.
-2. **J4.1** — entrées pures, sans modèle.
-3. ~~J4.2 / J4.3~~ — abandonné : pivot acoustique CAM++ (J4 clos le 11/12).
-4. **J6** — résumé (`EncounterSummaryStep`) puis embeddings, sur le socle LLM encore chaud.
-5. **J5** — runner prosodie et persistance par tour, une fois J6 en place.
-6. **Transverse** — iOS, UI, endurance, dans la même fenêtre de validation.
+Fait : J1 à J5, le socle LLM (J4.0), le résumé de séance, l'UI V1 (`DESIGN.md` §1 à §3) et `PatientMatcher` v2.
+
+Ordre des prochains chantiers :
+
+1. **Bloc Accueil + écran d'identification et nommage symbolique** (`docs/DESIGN.md` §2.6) : bloc ocre « Nouveau sujet à identifier » sur `HomeScreen` (date, 1ʳᵉ ligne du résumé, candidat proche, bouton « Identifier ») + variante douce pour nommer le premier sujet ; écran `VoiceIdentificationScreen` (`/main/identify/[encounterId]`) en trois zones — rappel de la séance (résumé), association (« C'est [Sujet] » / « Choisir un autre sujet… » → `reassignPatientAndPruneProvisional` + retour propre vers la fiche cible), nouveau sujet (3 noms symboliques proposés par le LLM local dès la 1ʳᵉ séance, régénération, champ libre, `Patient.memorableLabel`, couleur et `displayRank` inchangés, « Garder Sujet N »).
+2. **Pack scénario autonome *Métamorphose* en build `Release` téléphone** : cinq lundis factices, hors DevConsole, sous le flag `EXPO_PUBLIC_SCENARIO_MODE=1`. Il exerce le parcours complet (séance → analyse → sujet → résumé → nommage) sur un téléphone réel sans aucun outillage de dev, et sert de banc au chantier suivant.
+3. **J6 — Embeddings & RAG local** (`docs/EMBEDDINGS.md`, non démarré) : jeu d'évaluation recall@k (corpus *Métamorphose*), capability `embedding`, `TranscriptChunk` + FTS5, `EmbeddingIndexStep`, recherche ponctuelle et `searchEvolution`, synthèses longitudinales et résumé comparé.
+4. **NER / Anonymisation PII cohérente par patient** : modèle `.pte` ExecuTorch **exclusivement** (zéro ONNX Runtime), `PatientEntityAlias` chiffré en SQLCipher, compteurs monotones par `(patientId, category)` fusionnés à la réattribution, toutes entités PII (personnes, lieux, organisations, dates exactes, contacts, identifiants) ; branche ensuite le masquage des noms propres de `ExportSheet` (`DESIGN.md` §2.2).
+
+En parallèle, transverse :
+
+- **Revalidation terrain `PatientMatcher`** : 10–20 séances réelles même salle / même micro pour confirmer les seuils calibrés sur CAM++ 250f (`0,82 / 0,15 / 0,55 / 0,05`).
+- **Correction du retour** après réattribution / suppression d'un sujet provisoire (couvert par le chantier 1, `DESIGN.md` §2.6 B).
+- **iOS iPhone SE 3** (`SpeechTranscriber`, `jetsam` 4 Go) ; **endurance** (séances 30–60 min, interruptions OS, reprise après kill) ; **durée restante / « Reprendre »** sur `QueueScreen`.
 
 ---
 
@@ -230,14 +257,22 @@ Spécification complète : `docs/EMBEDDINGS.md`. Résumé :
 3. **Embedding J6** : `multilingual-e5-small` n'est pas au catalogue RNE 1.0.0 —
    arbitrer entre `paraphrase-multilingual-MiniLM-L12-v2`, `distiluse-base-multilingual`
    et `LFM2.5-embedding-350M` sur recall@k.
-4. **Prosodie** : offline après attribution (ordre canonique) vs live au fil de l'eau.
-5. **Correction manuelle** : jusqu'où recalculer (tour seul, fenêtre de dialogue,
+4. **Correction manuelle** : jusqu'où recalculer (tour seul, fenêtre de dialogue,
    séance entière) et comment versionner le recalcul.
+5. **Modèle NER PII** : `.pte` ExecuTorch exclusivement (zéro ONNX) ; candidat à trancher
+   au banc de rappel / précision sur entités françaises, avant tout export.
 
 ### Tranchés
 
 - **Arbitrage des locuteurs** (11/12) : pas de LLM, passe hybride CAM++ dans
   `SpeakerAttributionStep`.
+- **Prosodie** (J5, 18/12) : offline après `speaker-attribution`, avant l'audio détruit ;
+  corrigé une fois pour toutes par ce choix (le recalcul après correction manuelle lit
+  les métriques persistées par tour).
+- **UI V1** (27/12) : `DESIGN.md` §2.1 à §2.5 et §3 livrés.
+- **Nommage des sujets** (27/12, `DESIGN.md` §2.6) : pseudonyme numéroté + `memorableLabel`
+  symbolique optionnel (2–4 mots, motif narratif non identifiant), proposé par le LLM
+  local dès la 1ʳᵉ séance ; couleur et `displayRank` inchangés.
 - **Résumé J6** (11/12) : blocs à ~2 400 tokens de prompt (10 min en borne haute),
   sortie plate `{"themes": string[], "facts": string[]}` avec `[n]` final, sampling
   officiel Gemma 4 (`temperature 1.0`, `topP 0.95`, `topK 64`, `enableThinking: false`,

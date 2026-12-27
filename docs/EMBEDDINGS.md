@@ -1,9 +1,14 @@
 # J6 — Mémoire clinique, RAG local et synthèse
 
-> **Mis à jour le 10/12/2026.** Spécification du jalon J6 de la V1. Entité « embeddings »
-> historique : le fichier garde son nom, le périmètre couvre désormais la recherche,
-> les résumés et le comparatif de notes. Ordre du pipeline : `docs/V1_ROADMAP.md` § 3.
-> Confidentialité : `docs/app_design_architecture.md` § 3 et § 7.
+> **Mis à jour le 27/12/2026.** Spécification du jalon J6 de la V1. Entité « embeddings »
+> historique : le fichier garde son nom, le périmètre couvre la recherche, les résumés et
+> le comparatif de notes. Ordre du pipeline : `docs/V1_ROADMAP.md` § 3. Confidentialité :
+> `docs/app_design_architecture.md` § 3 et § 7.
+>
+> **Statut : spec validée — implémentation non démarrée.** Le résumé de séance (J6 1/2,
+> `EncounterSummaryStep`, `encounter-summary@2.2.0`) est livré ; les embeddings, la
+> recherche hybride, les synthèses multi-séances et le résumé comparé restent à faire.
+> Chantier suivant : `docs/V1_ROADMAP.md` § 8 (rang 3).
 
 Conventions : **[VÉRIFIÉ]** = présent dans le code ou mesuré · **[CIBLE]** = décision
 de conception · **[À MESURER]** = hypothèse à trancher par bench.
@@ -160,11 +165,25 @@ Deux modes distincts :
 
 **Hybride dense + lexical** : FTS5 fusionné au kNN par **RRF (Reciprocal Rank
 Fusion)**. Le seuil « séance sans thème » s'applique **au cosinus dense seul** : les
-scores RRF ne sont pas calibrés.
+scores RRF ne sont pas calibrés. Le lexical (FTS5) restera juste quand le NER cohérent
+remplacera personnes et lieux par leurs alias par patient (`{PERSONNE_1}`, `{LIEU_1}` —
+§ 7 ci-dessous).
 
 **Jeu d'évaluation** : 20–30 questions annotées sur les fixtures (thèmes, personnes,
 symptômes) avec les chunks attendus → **recall@k**. Inclure des cas où la diarisation
 est connue fausse : le filtre `speakerLabel` hérite des erreurs de `speaker_id`.
+
+**Corpus *Métamorphose*** : quatre séances d'un même invité sur des dates distinctes
+(pack scénario autonome, `docs/V1_ROADMAP.md` § 8, chantier 2). C'est le banc de test
+naturel de `searchEvolution` — un thème suivi de séance en séance, avec des séances sans
+correspondance à signaler — et le support du jeu d'évaluation recall@k.
+
+**Couplage futur avec le NER cohérent par patient** (`docs/V1_ROADMAP.md` § 8, chantier 4) :
+dans les chunks embeddés et l'index FTS5, les entités PII sont remplacées par des alias
+stables par patient (`{PERSONNE_1}`, `{LIEU_1}`…). Les alias restent **trouvables en
+FTS5** et comparables d'une séance à l'autre (un nom réel recherché est résolu en alias
+via `PatientEntityAlias`, puis `{PERSONNE_1}` est interrogé), sans qu'un nom réel ne soit
+recopié dans un résumé ou une synthèse. Le jeu recall@k se construit sur les alias.
 
 ## 8. Résumés et contexte long
 
@@ -211,6 +230,8 @@ Compare le transcrit de la séance à la prise de notes du praticien :
 | 6 | Recherche (2 modes) + timeline DevConsole | « évolution sur N séances » correcte |
 | 7 | `EncounterSummaryStep` Map-Reduce + résumé comparé | citations vérifiées · contexte ≤ 4 096 |
 | 8 | Synthèse longitudinale bout-en-bout | critère clinique + **avis MDR** avant livraison |
+
+**Où en est le plan** : étape 7, le **résumé de séance** (`EncounterSummaryStep`, Map-Reduce par blocs, à la demande depuis la séance) est **livré** ; le résumé comparé et les étapes 1 à 6 et 8 restent à faire.
 
 ## 11. Points ouverts
 
