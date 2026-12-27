@@ -61,11 +61,6 @@ const en: BaseTranslation = {
     error: {
         title: 'Error',
     },
-    device: {
-        notSupported: 'Device not supported',
-        notSupportedMessage: 'Tiro Scribe requires a compatible device for on-device inference.',
-        notSupportedHint: 'iOS: 12.0+, 3.5GB+ RAM, 64-bit.\nAndroid: 9.0+, 3.5GB+ RAM, 64-bit CPU.',
-    },
     settings: {
         profile: 'Profile',
         therapistProfile: 'Therapist Profile',
@@ -155,7 +150,9 @@ const en: BaseTranslation = {
     unlock: {
         title: 'Tiro is locked',
         subtitle: 'Your encounters stay encrypted until you unlock.',
-        faceId: 'Unlock with biometrics',
+        withFaceId: 'Unlock with Face ID',
+        withTouchId: 'Unlock with Touch ID',
+        withBiometrics: 'Unlock with biometrics',
         password: 'Use the master password',
     },
     unlockVault: {
@@ -184,6 +181,13 @@ const en: BaseTranslation = {
     incompatible: {
         title: 'This phone cannot run Tiro',
         subtitle: 'Transcription runs entirely on the device. It needs a recent phone.',
+        memory: 'Memory',
+        system: 'System',
+        processor: 'Processor',
+        gigabytes: '{size} GB',
+        systemRequired: '{os} {version}+',
+        processorRequired: '64-bit',
+        unknown: 'Unknown',
         requirement: 'Requirement',
         yours: 'This phone',
         recommended: 'Recommended phones',

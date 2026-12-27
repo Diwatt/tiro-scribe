@@ -125,14 +125,6 @@ type RootTranslation = {
         /** Error */
         title: string;
     };
-    device: {
-        /** Device not supported */
-        notSupported: string;
-        /** Tiro Scribe requires a compatible device... */
-        notSupportedMessage: string;
-        /** iOS: 12.0+, 3.5GB+ RAM... */
-        notSupportedHint: string;
-    };
     settings: {
         /** Profile */
         profile: string;
@@ -288,8 +280,12 @@ type RootTranslation = {
         title: string;
         /** Your encounters stay encrypted until you unlock. */
         subtitle: string;
+        /** Unlock with Face ID */
+        withFaceId: string;
+        /** Unlock with Touch ID */
+        withTouchId: string;
         /** Unlock with biometrics */
-        faceId: string;
+        withBiometrics: string;
         /** Use the master password */
         password: string;
     };
@@ -337,6 +333,20 @@ type RootTranslation = {
         title: string;
         /** Transcription runs entirely on the device. It needs a recent phone. */
         subtitle: string;
+        /** Memory */
+        memory: string;
+        /** System */
+        system: string;
+        /** Processor */
+        processor: string;
+        /** {size} GB */
+        gigabytes: RequiredParams<'size'>;
+        /** {os} {version}+ */
+        systemRequired: RequiredParams<'os' | 'version'>;
+        /** 64-bit */
+        processorRequired: string;
+        /** Unknown */
+        unknown: string;
         /** Requirement */
         requirement: string;
         /** This phone */
@@ -1339,14 +1349,6 @@ export type TranslationFunctions = {
         /** Error */
         title: () => LocalizedString;
     };
-    device: {
-        /** Device not supported */
-        notSupported: () => LocalizedString;
-        /** Tiro Scribe requires a compatible device... */
-        notSupportedMessage: () => LocalizedString;
-        /** iOS: 12.0+, 3.5GB+ RAM... */
-        notSupportedHint: () => LocalizedString;
-    };
     settings: {
         /** Profile */
         profile: () => LocalizedString;
@@ -1502,8 +1504,12 @@ export type TranslationFunctions = {
         title: () => LocalizedString;
         /** Your encounters stay encrypted until you unlock. */
         subtitle: () => LocalizedString;
+        /** Unlock with Face ID */
+        withFaceId: () => LocalizedString;
+        /** Unlock with Touch ID */
+        withTouchId: () => LocalizedString;
         /** Unlock with biometrics */
-        faceId: () => LocalizedString;
+        withBiometrics: () => LocalizedString;
         /** Use the master password */
         password: () => LocalizedString;
     };
@@ -1551,6 +1557,20 @@ export type TranslationFunctions = {
         title: () => LocalizedString;
         /** Transcription runs entirely on the device. It needs a recent phone. */
         subtitle: () => LocalizedString;
+        /** Memory */
+        memory: () => LocalizedString;
+        /** System */
+        system: () => LocalizedString;
+        /** Processor */
+        processor: () => LocalizedString;
+        /** {size} GB */
+        gigabytes: (arg: { size: unknown }) => LocalizedString;
+        /** {os} {version}+ */
+        systemRequired: (arg: { os: unknown; version: unknown }) => LocalizedString;
+        /** 64-bit */
+        processorRequired: () => LocalizedString;
+        /** Unknown */
+        unknown: () => LocalizedString;
         /** Requirement */
         requirement: () => LocalizedString;
         /** This phone */
