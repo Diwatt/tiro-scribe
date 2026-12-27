@@ -13,6 +13,11 @@ import { QueueState } from '@/State/QueueState';
 function QueueRoute(): React.JSX.Element {
     const display = Container.get(QueueDisplay);
     const snapshot = Container.get(QueueState).snapshot$.get();
+    const appRouter = Container.get(AppRouter);
+    const runningUuid = snapshot.running?.encounter.getUuid() ?? null;
+    const openAnalysis = (encounterUuid: string): void => {
+        appRouter.push(`/main/analysis/${encounterUuid}`);
+    };
 
     return (
         <QueueScreen
@@ -22,7 +27,9 @@ function QueueRoute(): React.JSX.Element {
             overallProgress={snapshot.getOverallRatio()}
             current={snapshot.running === null ? undefined : display.getRunningEncounterOf(snapshot.running)}
             next={display.getWaitingEncountersOf(snapshot.waiting)}
-            onBack={() => Container.get(AppRouter).back()}
+            onBack={() => appRouter.back()}
+            onOpenCurrent={runningUuid === null ? undefined : () => openAnalysis(runningUuid)}
+            onOpenEncounter={openAnalysis}
         />
     );
 }

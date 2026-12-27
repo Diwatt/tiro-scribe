@@ -23,6 +23,22 @@ export default function MainLayout(): React.JSX.Element {
                     animation: 'fade',
                 }}
             />
+            <Stack.Screen
+                name="pre-encounter"
+                options={{
+                    presentation: 'transparentModal',
+                    animation: 'fade',
+                }}
+            />
+            <Stack.Screen
+                name="encounter-export/[id]"
+                options={{
+                    presentation: 'transparentModal',
+                    animation: 'fade',
+                }}
+            />
+            <Stack.Screen name="models" />
+            <Stack.Screen name="analysis/[id]" />
             <Stack.Screen name="settings-voice" />
             <Stack.Screen name="settings-profile" />
             <Stack.Screen name="settings-security" />

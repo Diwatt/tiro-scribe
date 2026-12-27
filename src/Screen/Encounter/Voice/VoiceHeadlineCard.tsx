@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components/Kit';
@@ -13,25 +14,23 @@ interface Props {
 /** The one sentence the therapist reads first: the strongest change, or that the voice is as usual. */
 export function VoiceHeadlineCard({ reading }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const [strongest, ...others] = reading.changes;
-    const headline = strongest
-        ? VoiceWording.getTitle(LL, strongest.kind, strongest.direction)
-        : LL.voiceTab.stableTitle();
-    const more =
-        others.length === 0
-            ? null
-            : others.length === 1
-              ? LL.voiceTab.headlineMoreOne()
-              : LL.voiceTab.headlineMoreMany({ count: others.length });
+    const headline = VoiceWording.getHeadlineOf(LL, reading.changes);
 
     return (
         <View style={STYLES.card}>
             <Text style={STYLES.context}>{LL.voiceTab.headlineContext()}</Text>
             <Text style={STYLES.headline} accessibilityRole="header">
-                {headline}
+                {headline.title}
             </Text>
-            {more !== null ? <Text style={STYLES.more}>{more}</Text> : null}
-            {strongest && reading.usualAspects.length > 0 ? (
+            {headline.isStable && headline.detail !== null ? (
+                <View style={STYLES.stable}>
+                    <Check size={18} color={PaperInk.PROGRESS} strokeWidth={2.6} />
+                    <Text style={STYLES.stableText}>{headline.detail}</Text>
+                </View>
+            ) : headline.detail !== null ? (
+                <Text style={STYLES.more}>{headline.detail}</Text>
+            ) : null}
+            {reading.changes.length > 0 && reading.usualAspects.length > 0 ? (
                 <Text style={STYLES.rest}>{LL.voiceTab.restUsual()}</Text>
             ) : null}
         </View>
@@ -53,4 +52,6 @@ const STYLES = StyleSheet.create({
     headline: { fontSize: 21, lineHeight: 28, fontWeight: '600', color: PaperInk.TEXT },
     more: { fontSize: 16, lineHeight: 22, fontWeight: '500', color: PaperInk.TEXT },
     rest: { fontSize: 14, lineHeight: 20, color: PaperInk.INK_PRESSED },
+    stable: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    stableText: { flex: 1, fontSize: 16, lineHeight: 22, fontWeight: '500', color: PaperInk.TEXT },
 });

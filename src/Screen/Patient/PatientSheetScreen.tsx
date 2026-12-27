@@ -11,7 +11,7 @@ import { TypeScale } from '@/theme/TypeScale';
 
 interface Props {
     name: string;
-    nbEncounters: number;
+    recognisedLabel: string;
     facts: ReadonlyArray<Fact>;
     lastAgo: string;
     lastTitle: string;
@@ -45,7 +45,7 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                     <Text style={TypeScale.TITLE} accessibilityRole="header">
                         {props.name}
                     </Text>
-                    <Text style={STYLES.recognised}>{LL.patientSheet.recognised({ count: props.nbEncounters })}</Text>
+                    <Text style={STYLES.recognised}>{props.recognisedLabel}</Text>
                 </View>
             </View>
             <FactGrid facts={props.facts} />
@@ -70,28 +70,34 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                 ) : null}
                 <PillButton label={LL.patientSheet.open()} kind={ButtonKind.Primary} height={44} onPress={props.onOpenLast} />
             </Panel>
-            <SectionLabel label={LL.patientSheet.previous()} detail={String(props.previous.length)} />
-            <GroupedList>
-                {props.previous.map((encounter) => (
-                    <Pressable
-                        key={encounter.id}
-                        onPress={() => props.onOpenEncounter?.(encounter.id)}
-                        accessibilityRole="button"
-                        style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
-                    >
-                        <View style={STYLES.rowTexts}>
-                            <View style={STYLES.rowHead}>
-                                <Text style={STYLES.rowDate}>{encounter.date}</Text>
-                                <Text style={STYLES.rowMuted}>{encounter.meta}</Text>
-                            </View>
-                            <Text style={STYLES.rowMuted} numberOfLines={1}>
-                                {encounter.excerpt}
-                            </Text>
-                        </View>
-                        {encounter.hasNote ? <Pencil size={15} color={PaperInk.OCHRE_INK} strokeWidth={2.2} /> : null}
-                    </Pressable>
-                ))}
-            </GroupedList>
+            {props.previous.length === 0 ? null : (
+                <>
+                    <SectionLabel label={LL.patientSheet.previous()} detail={String(props.previous.length)} />
+                    <GroupedList>
+                        {props.previous.map((encounter) => (
+                            <Pressable
+                                key={encounter.id}
+                                onPress={() => props.onOpenEncounter?.(encounter.id)}
+                                accessibilityRole="button"
+                                style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
+                            >
+                                <View style={STYLES.rowTexts}>
+                                    <View style={STYLES.rowHead}>
+                                        <Text style={STYLES.rowDate}>{encounter.date}</Text>
+                                        <Text style={STYLES.rowMuted}>{encounter.meta}</Text>
+                                    </View>
+                                    <Text style={STYLES.rowMuted} numberOfLines={1}>
+                                        {encounter.excerpt}
+                                    </Text>
+                                </View>
+                                {encounter.hasNote ? (
+                                    <Pencil size={15} color={PaperInk.OCHRE_INK} strokeWidth={2.2} />
+                                ) : null}
+                            </Pressable>
+                        ))}
+                    </GroupedList>
+                </>
+            )}
         </ScreenFrame>
     );
 }

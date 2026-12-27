@@ -43,7 +43,7 @@ export class EncounterRecorder {
         private readonly logger: AppLogger,
     ) {}
 
-    public async start(): Promise<string> {
+    public async start(patientId?: string): Promise<string> {
         this.logger.debug('Starting recording');
 
         await this.ensurePermission();
@@ -58,6 +58,9 @@ export class EncounterRecorder {
 
             // Create encounter in memory first (not persisted yet)
             const encounter = Encounter.create(therapist.getUuid());
+            if (patientId !== undefined && patientId.length > 0) {
+                encounter.setPatientId(patientId);
+            }
 
             const sessionId = encounter.getSessionId();
             const recorder = this.secureRecorderFactory(sessionId);

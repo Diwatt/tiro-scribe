@@ -60,6 +60,18 @@ describe('PatientDisplay', () => {
         );
     });
 
+    it('reads the voice-recognition line in the singular for one encounter', () => {
+        expect(display.getRecognisedLabelOf(1)).toBe(
+            localized((translation) => translation.patientSheet.recognisedOne()),
+        );
+    });
+
+    it('reads the voice-recognition line with the count for several encounters', () => {
+        expect(display.getRecognisedLabelOf(3)).toBe(
+            localized((translation) => translation.patientSheet.recognised({ count: 3 })),
+        );
+    });
+
     it('numbers the pseudonym with the creation rank', () => {
         expect(display.getPseudonymOf(3)).toBe(localized((translation) => translation.patientList.pseudonym({ number: 3 })));
     });

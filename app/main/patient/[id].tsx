@@ -3,34 +3,65 @@
  */
 
 import { observer } from '@legendapp/state/react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import type React from 'react';
-import { useEffect } from 'react';
+import { useCallback } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Container } from '@/Core/Container';
+import { useLocalization } from '@/Localization';
+import { PatientDisplay } from '@/Screen/Display';
+import { LoadFailureScreen } from '@/Screen/LoadFailureScreen';
 import { PatientSheetScreen } from '@/Screen/Patient/PatientSheetScreen';
 import { PatientSheetState } from '@/State/PatientSheetState';
+import { PaperInk } from '@/theme/PaperInk';
 
 function PatientSheetRoute(): React.JSX.Element {
     const router = useRouter();
+    const { LL } = useLocalization();
     const { id } = useLocalSearchParams<{ id?: string }>();
     const patientSheet = Container.get(PatientSheetState);
+    const patientDisplay = Container.get(PatientDisplay);
     const snapshot = patientSheet.snapshot$.get();
     const lastEncounterId = snapshot.lastEncounterId;
 
-    // Route-level navigation IO (not business logic): load the sheet of the routed id.
-    useEffect(() => {
-        if (id !== undefined) {
-            void patientSheet.load(id);
-        }
-    }, [id, patientSheet]);
+    useFocusEffect(
+        useCallback(() => {
+            if (id !== undefined) {
+                void patientSheet.load(id);
+            }
+        }, [id, patientSheet]),
+    );
+
+    if (snapshot.isLoading) {
+        return (
+            <View style={STYLES.centered}>
+                <ActivityIndicator size="large" color={PaperInk.PROGRESS} />
+            </View>
+        );
+    }
+
+    if (snapshot.error !== null) {
+        return (
+            <LoadFailureScreen
+                message={LL.patientSheet.loadFailed()}
+                onRetry={() => {
+                    if (id !== undefined) {
+                        void patientSheet.load(id);
+                    }
+                }}
+                onBack={() => router.back()}
+            />
+        );
+    }
 
     return (
         <PatientSheetScreen
             name={snapshot.name}
-            nbEncounters={snapshot.nbEncounters}
+            recognisedLabel={patientDisplay.getRecognisedLabelOf(snapshot.nbEncounters)}
             facts={snapshot.facts}
             lastAgo={snapshot.lastAgo}
             lastTitle={snapshot.lastTitle}
+            lastSummary={snapshot.lastSummary}
             previous={snapshot.previous}
             onBack={() => router.back()}
             onOpenLast={lastEncounterId === null ? undefined : () => router.push(`/main/encounter/${lastEncounterId}`)}
@@ -40,3 +71,7 @@ function PatientSheetRoute(): React.JSX.Element {
 }
 
 export default observer(PatientSheetRoute);
+
+const STYLES = StyleSheet.create({
+    centered: { alignItems: 'center', backgroundColor: PaperInk.PAPER, flex: 1, justifyContent: 'center' },
+});
