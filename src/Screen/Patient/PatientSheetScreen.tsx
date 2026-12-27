@@ -1,7 +1,20 @@
-import { MoreHorizontal, Pencil, Sparkles } from 'lucide-react-native';
+import { ChevronRight, MoreHorizontal, Pencil, Sparkles } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ButtonKind, Disclosure, FactGrid, GroupedList, NavigationBar, Panel, PillButton, RoundIconButton, ScreenFrame, SectionLabel, Text, type Fact } from '@/Components/Kit';
+import {
+    ButtonKind,
+    Disclosure,
+    type Fact,
+    FactGrid,
+    GroupedList,
+    NavigationBar,
+    Panel,
+    PillButton,
+    RoundIconButton,
+    ScreenFrame,
+    SectionLabel,
+    Text,
+} from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import type { EncounterRow } from '@/Screen/Display';
 import { Metric } from '@/theme/Metric';
@@ -12,16 +25,17 @@ import { TypeScale } from '@/theme/TypeScale';
 interface Props {
     name: string;
     recognisedLabel: string;
-    facts: ReadonlyArray<Fact>;
+    facts: readonly Fact[];
     lastAgo: string;
     lastTitle: string;
     lastSummary?: string;
     lastNote?: string;
-    previous: ReadonlyArray<EncounterRow>;
+    previous: readonly EncounterRow[];
     onBack?: () => void;
     onMore?: () => void;
     onOpenLast?: () => void;
     onOpenEncounter?: (id: string) => void;
+    onOpenVoiceHistory?: () => void;
 }
 
 /** Patient sheet: metadata, the last encounter put forward (summary, note), then earlier encounters. */
@@ -40,7 +54,9 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                 }
             />
             <View style={STYLES.identity}>
-                <Text style={[STYLES.avatar, SubjectColor.of(props.name).getAvatarStyle()]}>{props.name.trim().split(' ').pop()?.charAt(0)}</Text>
+                <Text style={[STYLES.avatar, SubjectColor.of(props.name).getAvatarStyle()]}>
+                    {props.name.trim().split(' ').pop()?.charAt(0)}
+                </Text>
                 <View style={STYLES.flex}>
                     <Text style={TypeScale.TITLE} accessibilityRole="header">
                         {props.name}
@@ -49,6 +65,21 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                 </View>
             </View>
             <FactGrid facts={props.facts} />
+            {props.onOpenVoiceHistory === undefined ? null : (
+                <GroupedList>
+                    <Pressable
+                        onPress={props.onOpenVoiceHistory}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
+                    >
+                        <View style={STYLES.rowTexts}>
+                            <Text style={STYLES.voiceTitle}>{LL.voiceHistory.open()}</Text>
+                            <Text style={STYLES.rowMuted}>{LL.voiceHistory.openHint()}</Text>
+                        </View>
+                        <ChevronRight size={18} color={PaperInk.CHEVRON} strokeWidth={2.4} />
+                    </Pressable>
+                </GroupedList>
+            )}
             <Panel isTonal style={STYLES.last}>
                 <View style={STYLES.lastHead}>
                     <Text style={STYLES.lastLabel}>{LL.patientSheet.last()}</Text>
@@ -57,7 +88,12 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                 <Text style={STYLES.lastTitle}>{props.lastTitle}</Text>
                 {props.lastSummary ? (
                     <View style={STYLES.divider}>
-                        <Disclosure title={LL.encounter.summary()} body={props.lastSummary} icon={Sparkles} isInitiallyOpen />
+                        <Disclosure
+                            title={LL.encounter.summary()}
+                            body={props.lastSummary}
+                            icon={Sparkles}
+                            isInitiallyOpen
+                        />
                     </View>
                 ) : null}
                 {props.lastNote ? (
@@ -68,7 +104,12 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                         <Text style={STYLES.noteText}>{LL.patientSheet.yourNote({ note: props.lastNote })}</Text>
                     </View>
                 ) : null}
-                <PillButton label={LL.patientSheet.open()} kind={ButtonKind.Primary} height={44} onPress={props.onOpenLast} />
+                <PillButton
+                    label={LL.patientSheet.open()}
+                    kind={ButtonKind.Primary}
+                    height={44}
+                    onPress={props.onOpenLast}
+                />
             </Panel>
             {props.previous.length === 0 ? null : (
                 <>
@@ -119,7 +160,13 @@ const STYLES = StyleSheet.create({
     last: { borderRadius: 22 },
     lastAgo: { fontSize: 13, color: PaperInk.TEXT_MUTED },
     lastHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-    lastLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: PaperInk.TEXT_MUTED },
+    lastLabel: {
+        fontSize: 12,
+        fontWeight: '700',
+        letterSpacing: 0.6,
+        textTransform: 'uppercase',
+        color: PaperInk.TEXT_MUTED,
+    },
     lastTitle: { fontSize: 19, fontWeight: '700', color: PaperInk.TEXT },
     note: {
         flexDirection: 'row',
@@ -146,4 +193,5 @@ const STYLES = StyleSheet.create({
     rowHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
     rowMuted: { fontSize: 13, color: PaperInk.TEXT_MUTED },
     rowTexts: { flex: 1, minWidth: 0, gap: 2 },
+    voiceTitle: { fontSize: 15, fontWeight: '600', color: PaperInk.TEXT },
 });

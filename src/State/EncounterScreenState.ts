@@ -1,21 +1,22 @@
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import type { Encounter } from '@/Entity';
 import { CursorUnit } from '@/Entity/CursorUnit';
 import { ExecutionMode } from '@/Entity/ExecutionMode';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { StepKey } from '@/Entity/StepKey';
 import { EncounterNotFoundException } from '@/Exception';
-import type { Encounter } from '@/Entity';
 import {
     EncounterProcessingStatus,
     EncounterProsodyComparator,
-    type EncounterProsodyComparison,
     PipelineLifecycle,
+    ProsodyMeasure,
+    VoiceHistoryLoader,
 } from '@/Pipeline';
-import { PatientRepository } from '@/Repository/PatientRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { PatientRepository } from '@/Repository/PatientRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterScreenSnapshot } from './EncounterScreenSnapshot';
 
@@ -38,6 +39,7 @@ export class EncounterScreenState {
         private readonly queueItemRepository: QueueItemRepository,
         private readonly pipelineLifecycle: PipelineLifecycle,
         private readonly prosodyComparator: EncounterProsodyComparator,
+        private readonly voiceHistoryLoader: VoiceHistoryLoader,
     ) {}
 
     public get isLoading(): boolean {
@@ -62,34 +64,87 @@ export class EncounterScreenState {
      * finishes. Completed summaries are never touched. */
     public async requestSummaryNow(uuid: string): Promise<void> {
         try {
-            const existing = await this.queueItemRepository.findByEncounterAndStep(uuid, StepKey.EncounterSummary);
-            if (existing == null) {
-                const encounter = await this.encounterRepository.findOne({ uuid });
-                if (encounter == null) {
-                    throw new EncounterNotFoundException(uuid);
-                }
-                const item = QueueItem.createForStep(
-                    uuid,
-                    encounter.getEncryptedAudioPaths()[0] ?? '',
-                    StepKey.EncounterSummary,
-                    CursorUnit.BlockIndex,
-                    ExecutionMode.Now,
-                );
+            const item = await this.getSummaryItemOf(uuid);
+            if (item !== null) {
                 await this.queueItemRepository.persist(item);
-            } else if (existing.getStatus() !== QueueItemStatus.Completed) {
-                existing.setExecutionMode(ExecutionMode.Now);
-                existing.setStatus(QueueItemStatus.Pending);
-                existing.setNbRetries(0);
-                existing.setErrorMessage('');
-                await this.queueItemRepository.persist(existing);
             }
             this.pipelineLifecycle.requestProcessing();
             await this.refresh(uuid, false);
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
-            this.snapshot$.error.set(message);
-            this.logger.error('[EncounterScreenState] summary demand failed', { uuid, message });
+            this.publishFailure('[EncounterScreenState] summary demand failed', uuid, error);
         }
+    }
+
+    private static getMessageOf(error: unknown): string {
+        return error instanceof Error ? error.message : String(error);
+    }
+
+    private async getPatientRankOf(encounter: Encounter): Promise<number | null> {
+        const patientId = encounter.getPatientId();
+        if (patientId === null) {
+            return null;
+        }
+
+        return this.patientRepository.getCreationRankOf(patientId);
+    }
+
+    private async getSnapshotOf(uuid: string): Promise<EncounterScreenSnapshot> {
+        const encounter = await this.encounterRepository.findOne({ uuid });
+        if (encounter === null) {
+            throw new EncounterNotFoundException(uuid);
+        }
+        const transcription = await this.encounterRepository.findTranscription(encounter);
+        const summary = await this.encounterRepository.findEncounterSummary(uuid);
+        // The queue decides the state, never the presence of a transcript
+        // row: the asr step writes it segment by segment.
+        const queueItems = await this.queueItemRepository.findByEncounter(uuid);
+        const queueStatus = EncounterProcessingStatus.fromQueueItems(queueItems).kind;
+        const rank = await this.encounterRepository.getRankForPatient(encounter);
+        const patientRank = await this.getPatientRankOf(encounter);
+        const prosody = await this.loadOptional('prosody', encounter, () => this.prosodyComparator.compare(encounter));
+        const voiceHistory = await this.loadOptional('voice history', encounter, () =>
+            this.voiceHistoryLoader.load(encounter, ProsodyMeasure.HABIT_MONITORED_MEASURES),
+        );
+
+        return new EncounterScreenSnapshot(
+            encounter,
+            transcription?.getSpeechTurns() ?? [],
+            summary,
+            queueStatus,
+            rank,
+            patientRank,
+            false,
+            null,
+            prosody,
+            voiceHistory,
+        );
+    }
+
+    private async getSummaryItemOf(uuid: string): Promise<QueueItem | null> {
+        const existing = await this.queueItemRepository.findByEncounterAndStep(uuid, StepKey.EncounterSummary);
+        if (existing === null) {
+            const encounter = await this.encounterRepository.findOne({ uuid });
+            if (encounter === null) {
+                throw new EncounterNotFoundException(uuid);
+            }
+
+            return QueueItem.createForStep(
+                uuid,
+                encounter.getEncryptedAudioPaths()[0] ?? '',
+                StepKey.EncounterSummary,
+                CursorUnit.BlockIndex,
+                ExecutionMode.Now,
+            );
+        }
+        if (existing.getStatus() === QueueItemStatus.Completed) {
+            return null;
+        }
+        existing.setExecutionMode(ExecutionMode.Now);
+        existing.setStatus(QueueItemStatus.Pending);
+        existing.setNbRetries(0);
+        existing.setErrorMessage('');
+
+        return existing;
     }
 
     /** While the fiche is open, a finished pass rereads the queue (and the
@@ -102,26 +157,24 @@ export class EncounterScreenState {
         });
     }
 
-    /** The patient's creation rank gives the pseudonym shared across the app; null without a patient. */
-    private async getPatientRankOf(encounter: Encounter): Promise<number | null> {
-        const patientId = encounter.getPatientId();
-        if (patientId === null) {
+    /** A prosody or voice history that cannot be read leaves its section hidden, never the fiche in error. */
+    private async loadOptional<T>(label: string, encounter: Encounter, loader: () => Promise<T>): Promise<T | null> {
+        try {
+            return await loader();
+        } catch (error: unknown) {
+            this.logger.warn(`[EncounterScreenState] ${label} unreadable`, {
+                uuid: encounter.getUuid(),
+                message: EncounterScreenState.getMessageOf(error),
+            });
+
             return null;
         }
-
-        return this.patientRepository.getCreationRankOf(patientId);
     }
 
-    /** A prosody that cannot be read leaves the Voice tab unavailable, never the whole fiche in error. */
-    private async loadProsody(encounter: Encounter): Promise<EncounterProsodyComparison | null> {
-        try {
-            return await this.prosodyComparator.compare(encounter);
-        } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
-            this.logger.warn('[EncounterScreenState] prosody unreadable', { uuid: encounter.getUuid(), message });
-
-            return null;
-        }
+    private publishFailure(label: string, uuid: string, error: unknown): void {
+        const message = EncounterScreenState.getMessageOf(error);
+        this.snapshot$.error.set(message);
+        this.logger.error(label, { uuid, message });
     }
 
     private async refresh(uuid: string, isLoading: boolean): Promise<void> {
@@ -129,46 +182,18 @@ export class EncounterScreenState {
         this.snapshot$.error.set(null);
 
         try {
-            const encounter = await this.encounterRepository.findOne({ uuid });
-            if (encounter === null) {
-                throw new EncounterNotFoundException(uuid);
-            }
-            const transcription = await this.encounterRepository.findTranscription(encounter);
-            const speechTurns = transcription?.getSpeechTurns() ?? [];
-            const summary = await this.encounterRepository.findEncounterSummary(uuid);
-            // The queue decides the state, never the presence of a transcript
-            // row: the asr step writes it segment by segment.
-            const queueItems = await this.queueItemRepository.findByEncounter(uuid);
-            const queueStatus = EncounterProcessingStatus.fromQueueItems(queueItems).kind;
-            const rank = await this.encounterRepository.getRankForPatient(encounter);
-            const patientRank = await this.getPatientRankOf(encounter);
-            const prosody = await this.loadProsody(encounter);
-
-            this.snapshot$.set(
-                new EncounterScreenSnapshot(
-                    encounter,
-                    speechTurns,
-                    summary,
-                    queueStatus,
-                    rank,
-                    patientRank,
-                    false,
-                    null,
-                    prosody,
-                ),
-            );
+            const snapshot = await this.getSnapshotOf(uuid);
+            this.snapshot$.set(snapshot);
             this.logger.debug('[EncounterScreenState] loaded', {
                 uuid,
-                nbSpeechTurns: speechTurns.length,
-                queueStatus,
-                hasSummary: summary !== null,
-                isSummaryComplete: summary?.isComplete ?? false,
-                nbProsodyMeasures: prosody?.measures.length ?? 0,
+                nbSpeechTurns: snapshot.speechTurns.length,
+                queueStatus: snapshot.queueStatus,
+                hasSummary: snapshot.summary !== null,
+                isSummaryComplete: snapshot.summary?.isComplete ?? false,
+                nbProsodyMeasures: snapshot.prosody?.measures.length ?? 0,
             });
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
-            this.snapshot$.error.set(message);
-            this.logger.error('[EncounterScreenState] load failed', { uuid, message });
+            this.publishFailure('[EncounterScreenState] load failed', uuid, error);
         } finally {
             this.snapshot$.isLoading.set(false);
         }
@@ -185,5 +210,6 @@ Container.register(
             Container.get(QueueItemRepository),
             Container.get(PipelineLifecycle),
             Container.get(EncounterProsodyComparator),
+            Container.get(VoiceHistoryLoader),
         ),
 );
