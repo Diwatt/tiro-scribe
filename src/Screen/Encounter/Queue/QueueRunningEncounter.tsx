@@ -1,5 +1,5 @@
 import type React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ProgressBar, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
 import type { RunningEncounter } from '@/Screen/Display';
@@ -11,6 +11,7 @@ interface Props {
     /** True while the pass waits inside a failed-pass backoff: the detail
      * reads the retry wording, never an activity that is not running. */
     isWaitingForRetry?: boolean;
+    onPress?: () => void;
 }
 
 /** The encounter the worker processes: its stages and their progress. */
@@ -19,7 +20,12 @@ export function QueueRunningEncounter(props: Props): React.JSX.Element {
     const runningStage = props.encounter.stages.find((stage) => stage.state === StageState.Running);
 
     return (
-        <View style={STYLES.card}>
+        <Pressable
+            onPress={props.onPress}
+            disabled={props.onPress === undefined}
+            accessibilityRole="button"
+            style={({ pressed }) => [STYLES.card, pressed && props.onPress !== undefined && STYLES.pressed]}
+        >
             <View style={STYLES.head}>
                 <Text style={STYLES.label}>{props.encounter.label}</Text>
                 <Text style={STYLES.muted}>{props.encounter.duration}</Text>
@@ -56,7 +62,7 @@ export function QueueRunningEncounter(props: Props): React.JSX.Element {
                         })
                       : LL.queue.resumes()}
             </Text>
-        </View>
+        </Pressable>
     );
 }
 
@@ -65,6 +71,7 @@ const STYLES = StyleSheet.create({
     head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
     label: { fontSize: 16, fontWeight: '600', color: PaperInk.TEXT },
     muted: { fontSize: 13, lineHeight: 18, color: PaperInk.TEXT_MUTED },
+    pressed: { opacity: 0.8 },
     stage: { flex: 1, gap: 6 },
     stageLabel: { fontSize: 12, fontWeight: '500', color: PaperInk.TEXT },
     stageLabelRunning: { fontWeight: '700' },

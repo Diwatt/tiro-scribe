@@ -11,16 +11,17 @@ export class PatientSheetSnapshot {
         public readonly lastEncounterId: string | null,
         public readonly lastAgo: string,
         public readonly lastTitle: string,
+        public readonly lastSummary: string,
         public readonly previous: readonly EncounterRow[],
         public readonly isLoading = false,
         public readonly error: string | null = null,
     ) {}
 
     public static createLoading(): PatientSheetSnapshot {
-        return new PatientSheetSnapshot('', 0, [], null, '', '', [], true);
+        return new PatientSheetSnapshot('', 0, [], null, '', '', '', [], true);
     }
 
     public static createFailed(error: string): PatientSheetSnapshot {
-        return new PatientSheetSnapshot('', 0, [], null, '', '', [], false, error);
+        return new PatientSheetSnapshot('', 0, [], null, '', '', '', [], false, error);
     }
 }

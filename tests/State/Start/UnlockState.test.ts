@@ -301,6 +301,25 @@ describe('UnlockState', () => {
 
             expect(unlockState.postUnlockRoute.get()).toBeNull();
         });
+
+        it('hides the master password field again after a reset', () => {
+            unlockState.revealPassword();
+            expect(unlockState.isPasswordRevealed.get()).toBe(true);
+
+            unlockState.reset();
+
+            expect(unlockState.isPasswordRevealed.get()).toBe(false);
+        });
+    });
+
+    describe('revealPassword', () => {
+        it('reveals the master password field behind the biometric button', () => {
+            expect(unlockState.isPasswordRevealed.get()).toBe(false);
+
+            unlockState.revealPassword();
+
+            expect(unlockState.isPasswordRevealed.get()).toBe(true);
+        });
     });
 
     describe('unlockWithBiometry', () => {
