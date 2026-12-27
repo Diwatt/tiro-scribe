@@ -27,6 +27,11 @@ export class ModelDownloadProgress {
         this.currentCapabilityProgress$ = observable(0);
     }
 
+    /** Read-only view of every download this progress tracks. */
+    public getDownloads(): readonly ModelDownload[] {
+        return [...this.downloads];
+    }
+
     /**
      * Set the active downloads and subscribe to their state changes.
      */
