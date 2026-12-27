@@ -11,7 +11,7 @@ import { ModelDownloadProgress } from './ModelDownloadProgress';
  */
 export class Installer {
     /** LlmRunner.CAPABILITY as a literal: the installer stays free of the native LLM graph. */
-    private static readonly CAPABILITIES = ['vad', 'pitch', 'speaker_id', 'asr', 'llm'] as const;
+    public static readonly CAPABILITIES = ['vad', 'pitch', 'speaker_id', 'asr', 'llm'] as const;
 
     public constructor(
         private readonly localization: Localization,

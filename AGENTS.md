@@ -213,6 +213,7 @@ Before writing ANY model export script, runner, or quantization recipe: inventor
 - Dependency direction: `Screen → State → Service → Entity → Exception`
 - Never import from a file directly if a domain barrel exists (`@/Service`, `@/Entity`, etc.)
 - **Exception `Entity/` / `Repository/` → `InferenceModel/`:** import the class's sub-path (`@/InferenceModel/SpeakerRecognition/SpeakerModelContract`), never the barrel — the barrel pulls `VoiceCalibrator` → `Service` and the cycle leaves entity classes `undefined` at `MikroORM.init`.
+- **Service barrel → Display/Components forbidden:** never re-export from `src/Service/index.ts` a class that imports `@/Screen/Display` or `@/Components` — `Pipeline` imports `@/Service`, so the cycle `Pipeline → Service → Display → Kit → Pipeline` leaves shared enums (`ProsodyMeasureKind`) `undefined`. Import that class by its sub-path.
 - **Generated code under `src/Api/generated/` is exempt.** All wrapper/application code must comply.
 
 ### Rôles et noms (toute arborescence de domaine)

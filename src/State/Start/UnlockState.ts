@@ -36,6 +36,8 @@ export class UnlockState extends AbstractState {
     /** Whether the keyfile carries a biometry slot: the screen offers the
      * biometric prompt whenever this is true and auto-triggers it once. */
     public readonly hasBiometricSlot = observable(false);
+    /** Whether the unlock screen shows the master password field behind its link. */
+    public readonly isPasswordRevealed = observable(false);
 
     public constructor(
         logger: AppLogger,
@@ -102,6 +104,11 @@ export class UnlockState extends AbstractState {
         this.router.replace('/recovery');
     }
 
+    /** Reveals the master password field from the biometric-first unlock screen. */
+    public revealPassword(): void {
+        this.isPasswordRevealed.set(true);
+    }
+
     public reset(): void {
         super.reset();
         this.password.set('');
@@ -109,6 +116,7 @@ export class UnlockState extends AbstractState {
         this.technicalMessage.set('');
         this.postUnlockRoute.set(null);
         this.hasBiometricSlot.set(false);
+        this.isPasswordRevealed.set(false);
     }
 
     /** The unlock sequence: every failure mode is caught, classified and shown
