@@ -420,6 +420,7 @@ const fr: Translation = {
     },
     patientSheet: {
         recognised: 'Reconnu à la voix · {count} séances',
+        recognisedOne: 'Reconnu à la voix · 1 séance',
         firstEncounter: 'Première séance',
         rhythm: 'Rythme moyen',
         total: 'Temps cumulé',
@@ -429,6 +430,7 @@ const fr: Translation = {
         yourNote: 'Votre note : {note}',
         previous: 'Séances précédentes',
         dateFormat: 'D MMMM YYYY',
+        loadFailed: 'La fiche du sujet n\'a pas pu être chargée.',
     },
     settingsHome: {
         title: 'Réglages',
