@@ -125,14 +125,6 @@ type RootTranslation = {
         /** Error */
         title: string;
     };
-    device: {
-        /** Device not supported */
-        notSupported: string;
-        /** Tiro Scribe requires a compatible device... */
-        notSupportedMessage: string;
-        /** iOS: 12.0+, 3.5GB+ RAM... */
-        notSupportedHint: string;
-    };
     settings: {
         /** Profile */
         profile: string;
@@ -262,6 +254,8 @@ type RootTranslation = {
         tabSettings: string;
         /** Back */
         back: string;
+        /** Retry */
+        retry: string;
         /** Close */
         close: string;
         /** More actions */
@@ -286,8 +280,12 @@ type RootTranslation = {
         title: string;
         /** Your encounters stay encrypted until you unlock. */
         subtitle: string;
+        /** Unlock with Face ID */
+        withFaceId: string;
+        /** Unlock with Touch ID */
+        withTouchId: string;
         /** Unlock with biometrics */
-        faceId: string;
+        withBiometrics: string;
         /** Use the master password */
         password: string;
     };
@@ -335,6 +333,20 @@ type RootTranslation = {
         title: string;
         /** Transcription runs entirely on the device. It needs a recent phone. */
         subtitle: string;
+        /** Memory */
+        memory: string;
+        /** System */
+        system: string;
+        /** Processor */
+        processor: string;
+        /** {size} GB */
+        gigabytes: RequiredParams<'size'>;
+        /** {os} {version}+ */
+        systemRequired: RequiredParams<'os' | 'version'>;
+        /** 64-bit */
+        processorRequired: string;
+        /** Unknown */
+        unknown: string;
         /** Requirement */
         requirement: string;
         /** This phone */
@@ -777,6 +789,8 @@ type RootTranslation = {
     patientSheet: {
         /** Recognised by voice · {count} encounters */
         recognised: RequiredParams<'count'>;
+        /** Recognised by voice · 1 encounter */
+        recognisedOne: string;
         /** First encounter */
         firstEncounter: string;
         /** Average rhythm */
@@ -795,6 +809,8 @@ type RootTranslation = {
         previous: string;
         /** MMMM D, YYYY */
         dateFormat: string;
+        /** The subject sheet could not be loaded. */
+        loadFailed: string;
     };
     settingsHome: {
         /** Settings */
@@ -977,6 +993,8 @@ type RootTranslation = {
         summaryGenerate: string;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: RequiredParams<'count'>;
+        /** The encounter could not be loaded. */
+        loadFailed: string;
         /** Timing cues: response delay, silences over 2 s, overlaps. */
         timingNote: string;
         /** transcribed on device · audio destroyed */
@@ -1005,8 +1023,8 @@ type RootTranslation = {
         bannerMany: RequiredParams<'count'>;
         /** Compared with their usual encounters */
         headlineContext: string;
-        /** and 1 other change */
-        headlineMoreOne: string;
+        /** {first}, and {second}. */
+        headlineTwo: RequiredParams<'first' | 'second'>;
         /** and {count} other changes */
         headlineMoreMany: RequiredParams<'count'>;
         /** Everything else looks as usual. */
@@ -1049,6 +1067,8 @@ type RootTranslation = {
         processingBody: string;
         /** Their voice matches their usual encounters. */
         stableTitle: string;
+        /** Pitch, pauses, volume and exchanges within their usual range. */
+        stableBody: string;
         /** Their usual voice is still being learned. */
         buildingTitle: string;
         /** {missing} more encounters before telling what changes. */
@@ -1119,6 +1139,30 @@ type RootTranslation = {
         unitSeconds: string;
         /** dB */
         unitDecibels: string;
+        /** A higher voice */
+        headlineMedianPitchUp: string;
+        /** A lower voice */
+        headlineMedianPitchDown: string;
+        /** More varied intonation */
+        headlinePitchVariabilityUp: string;
+        /** Less varied intonation */
+        headlinePitchVariabilityDown: string;
+        /** Faster speech */
+        headlineArticulationRateUp: string;
+        /** Slower speech */
+        headlineArticulationRateDown: string;
+        /** More long pauses */
+        headlineLongPausesUp: string;
+        /** Fewer long pauses */
+        headlineLongPausesDown: string;
+        /** A brighter voice */
+        headlineHighFrequencyEnergyRatioUp: string;
+        /** A duller voice */
+        headlineHighFrequencyEnergyRatioDown: string;
+        /** A steadier voice */
+        headlineVoicePeriodicityUp: string;
+        /** A breathier voice */
+        headlineVoicePeriodicityDown: string;
         /** Higher voice */
         titleMedianPitchUp: string;
         /** Lower voice */
@@ -1305,14 +1349,6 @@ export type TranslationFunctions = {
         /** Error */
         title: () => LocalizedString;
     };
-    device: {
-        /** Device not supported */
-        notSupported: () => LocalizedString;
-        /** Tiro Scribe requires a compatible device... */
-        notSupportedMessage: () => LocalizedString;
-        /** iOS: 12.0+, 3.5GB+ RAM... */
-        notSupportedHint: () => LocalizedString;
-    };
     settings: {
         /** Profile */
         profile: () => LocalizedString;
@@ -1442,6 +1478,8 @@ export type TranslationFunctions = {
         tabSettings: () => LocalizedString;
         /** Back */
         back: () => LocalizedString;
+        /** Retry */
+        retry: () => LocalizedString;
         /** Close */
         close: () => LocalizedString;
         /** More actions */
@@ -1466,8 +1504,12 @@ export type TranslationFunctions = {
         title: () => LocalizedString;
         /** Your encounters stay encrypted until you unlock. */
         subtitle: () => LocalizedString;
+        /** Unlock with Face ID */
+        withFaceId: () => LocalizedString;
+        /** Unlock with Touch ID */
+        withTouchId: () => LocalizedString;
         /** Unlock with biometrics */
-        faceId: () => LocalizedString;
+        withBiometrics: () => LocalizedString;
         /** Use the master password */
         password: () => LocalizedString;
     };
@@ -1515,6 +1557,20 @@ export type TranslationFunctions = {
         title: () => LocalizedString;
         /** Transcription runs entirely on the device. It needs a recent phone. */
         subtitle: () => LocalizedString;
+        /** Memory */
+        memory: () => LocalizedString;
+        /** System */
+        system: () => LocalizedString;
+        /** Processor */
+        processor: () => LocalizedString;
+        /** {size} GB */
+        gigabytes: (arg: { size: unknown }) => LocalizedString;
+        /** {os} {version}+ */
+        systemRequired: (arg: { os: unknown; version: unknown }) => LocalizedString;
+        /** 64-bit */
+        processorRequired: () => LocalizedString;
+        /** Unknown */
+        unknown: () => LocalizedString;
         /** Requirement */
         requirement: () => LocalizedString;
         /** This phone */
@@ -1951,6 +2007,8 @@ export type TranslationFunctions = {
     patientSheet: {
         /** Recognised by voice · {count} encounters */
         recognised: (arg: { count: unknown }) => LocalizedString;
+        /** Recognised by voice · 1 encounter */
+        recognisedOne: () => LocalizedString;
         /** First encounter */
         firstEncounter: () => LocalizedString;
         /** Average rhythm */
@@ -1969,6 +2027,8 @@ export type TranslationFunctions = {
         previous: () => LocalizedString;
         /** MMMM D, YYYY */
         dateFormat: () => LocalizedString;
+        /** The subject sheet could not be loaded. */
+        loadFailed: () => LocalizedString;
     };
     settingsHome: {
         /** Settings */
@@ -2127,6 +2187,8 @@ export type TranslationFunctions = {
         summaryGenerate: () => LocalizedString;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: (arg: { count: unknown }) => LocalizedString;
+        /** The encounter could not be loaded. */
+        loadFailed: () => LocalizedString;
         /** Timing cues: response delay, silences over 2 s, overlaps. */
         timingNote: () => LocalizedString;
         /** transcribed on device · audio destroyed */
@@ -2155,8 +2217,8 @@ export type TranslationFunctions = {
         bannerMany: (arg: { count: unknown }) => LocalizedString;
         /** Compared with their usual encounters */
         headlineContext: () => LocalizedString;
-        /** and 1 other change */
-        headlineMoreOne: () => LocalizedString;
+        /** {first}, and {second}. */
+        headlineTwo: (arg: { first: unknown; second: unknown }) => LocalizedString;
         /** and {count} other changes */
         headlineMoreMany: (arg: { count: unknown }) => LocalizedString;
         /** Everything else looks as usual. */
@@ -2198,6 +2260,8 @@ export type TranslationFunctions = {
         processingBody: () => LocalizedString;
         /** Their voice matches their usual encounters. */
         stableTitle: () => LocalizedString;
+        /** Pitch, pauses, volume and exchanges within their usual range. */
+        stableBody: () => LocalizedString;
         /** Their usual voice is still being learned. */
         buildingTitle: () => LocalizedString;
         /** {missing} more encounters before telling what changes. */
@@ -2268,6 +2332,30 @@ export type TranslationFunctions = {
         unitSeconds: () => LocalizedString;
         /** dB */
         unitDecibels: () => LocalizedString;
+        /** A higher voice */
+        headlineMedianPitchUp: () => LocalizedString;
+        /** A lower voice */
+        headlineMedianPitchDown: () => LocalizedString;
+        /** More varied intonation */
+        headlinePitchVariabilityUp: () => LocalizedString;
+        /** Less varied intonation */
+        headlinePitchVariabilityDown: () => LocalizedString;
+        /** Faster speech */
+        headlineArticulationRateUp: () => LocalizedString;
+        /** Slower speech */
+        headlineArticulationRateDown: () => LocalizedString;
+        /** More long pauses */
+        headlineLongPausesUp: () => LocalizedString;
+        /** Fewer long pauses */
+        headlineLongPausesDown: () => LocalizedString;
+        /** A brighter voice */
+        headlineHighFrequencyEnergyRatioUp: () => LocalizedString;
+        /** A duller voice */
+        headlineHighFrequencyEnergyRatioDown: () => LocalizedString;
+        /** A steadier voice */
+        headlineVoicePeriodicityUp: () => LocalizedString;
+        /** A breathier voice */
+        headlineVoicePeriodicityDown: () => LocalizedString;
         /** Higher voice */
         titleMedianPitchUp: () => LocalizedString;
         /** Lower voice */
