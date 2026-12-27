@@ -1,9 +1,9 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SectionLabel, Text } from '@/Components/Kit';
+import { SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
-import type { ComparedVoiceReading } from '@/Screen/Display';
+import type { ComparedVoiceReading } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceChangeRow } from './VoiceChangeRow';
 import { VoiceHeadlineCard } from './VoiceHeadlineCard';

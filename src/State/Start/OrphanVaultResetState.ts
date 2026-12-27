@@ -14,6 +14,7 @@ import { Localization } from '@/Localization';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
 import { AppStartup, StartupState } from './AppStartup';
 import { VaultFileState, VaultLifecycle } from './VaultLifecycle';
+import { VaultRecoveryCause } from './VaultRecoveryCause';
 
 export class OrphanVaultResetState extends AbstractState {
     private static readonly ORPHAN_DETAILS: Record<
@@ -24,9 +25,8 @@ export class OrphanVaultResetState extends AbstractState {
         [VaultFileState.KeyfileOrphan]: 'keyfile orphan: the keyfile exists without its database',
     };
 
-    /** Raw failure detail carried from the gate: a boot failure message or the
-     * classified orphan state, shown on the recovery screen. */
-    public readonly detail = observable<string>('');
+    /** Why the screen is shown; the technical detail stays in the logs only. */
+    public readonly cause = observable<VaultRecoveryCause | null>(null);
 
     /** Two-step reset: the screen proposes, the user confirms, only then the vault is wiped. */
     public readonly isAwaitingResetConfirmation = observable(false);
@@ -41,15 +41,39 @@ export class OrphanVaultResetState extends AbstractState {
         super(logger);
     }
 
+    /** A complete vault failed to boot or to unlock: the screen offers a retry
+        first, the technical message stays in the logs. */
     public markBootAsFailed(detail: string): void {
-        this.detail.set(detail);
+        this.cause.set(VaultRecoveryCause.WontOpen);
+        this.logger.warn('[OrphanVaultResetState] vault failed to open', { detail });
     }
 
     /** Names the classified orphan the boot met; the unlock-failure path
         carries its own detail through markBootAsFailed. */
     public markOrphanState(state: VaultFileState.SetupInterrupted | VaultFileState.KeyfileOrphan): void {
-        this.detail.set(OrphanVaultResetState.ORPHAN_DETAILS[state]);
-        this.logger.debug('[OrphanVaultResetState] orphan state classified', { orphan: state });
+        this.cause.set(VaultRecoveryCause.InterruptedSetup);
+        this.logger.debug('[OrphanVaultResetState] orphan state classified', {
+            orphan: state,
+            detail: OrphanVaultResetState.ORPHAN_DETAILS[state],
+        });
+    }
+
+    /** Retries the boot: a healthy vault lands on its unlock screen, a still
+        broken one keeps the recovery screen with the same cause. */
+    public async retry(): Promise<void> {
+        await this.runAsyncAction(async () => {
+            this.error.set(undefined);
+            const startup = this.getStartup();
+            await startup.start();
+            const state = startup.stateObservable.get();
+            if (state === StartupState.Recovery) {
+                return;
+            }
+            const route = AppStartup.routeFor(state);
+            if (route !== null) {
+                this.router.replace(route);
+            }
+        });
     }
 
     /** Arms the destructive confirmation shown by the screen. */
@@ -91,7 +115,7 @@ export class OrphanVaultResetState extends AbstractState {
 
     public reset(): void {
         super.reset();
-        this.detail.set('');
+        this.cause.set(null);
         this.isAwaitingResetConfirmation.set(false);
     }
 }

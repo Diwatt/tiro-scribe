@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { GroupedList, LargeTitle, ListRow, NavigationBar, ScreenFrame, SectionLabel, SwitchRow, Text } from '@/Components/Kit';
+import { GroupedList, LargeTitle, ListRow, NavigationBar, ScreenFrame, SectionLabel, SwitchRow, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TranscriptionTiming } from '@/Entity';

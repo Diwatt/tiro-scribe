@@ -5,10 +5,9 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Encounter } from '@/Entity/Encounter';
-import { Patient } from '@/Entity/Patient';
-import type { EncounterAcousticQualityRepository } from './EncounterAcousticQualityRepository';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import type { EncounterSummary } from '@/Entity/EncounterSummary';
+import { Patient } from '@/Entity/Patient';
 import type { RecoveryStatus } from '@/Entity/RecoveryStatus';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import type { SummaryBlock } from '@/Entity/SummaryBlock';
@@ -19,6 +18,7 @@ import { EncounterNotFoundException } from '@/Exception/EncounterNotFoundExcepti
 import { PatientNotFoundException } from '@/Exception/PatientNotFoundException';
 import { SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition/SpeakerModelContract';
 import { AbstractRepository } from './AbstractRepository';
+import type { EncounterAcousticQualityRepository } from './EncounterAcousticQualityRepository';
 
 dayjs.extend(utc);
 
@@ -50,7 +50,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
                 .where({ uuid: encounter.getUuid() })
                 .execute(),
         );
-        this.forgetCachedIdentity(encounter);
+        await this.getEntityManager().refresh(encounter);
 
         this.logger.debug('[EncounterRepository] Encounter status updated', {
             encounterUuid: encounter.getUuid(),
@@ -110,7 +110,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
                 .where({ uuid: encounter.getUuid() })
                 .execute(),
         );
-        this.forgetCachedIdentity(encounter);
+        await this.getEntityManager().refresh(encounter);
 
         this.logger.debug('[EncounterRepository] recovered encounter marked', {
             encounterUuid: encounter.getUuid(),
@@ -478,7 +478,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
             entityManager.persist(storedEncounter);
             await entityManager.flush();
         });
-        this.forgetCachedIdentity(encounter);
+        await this.getEntityManager().refresh(encounter);
     }
 
     /** « Nouveau sujet »: confirms the provisional patient of the encounter and
@@ -504,7 +504,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
             return patient === null ? [encounter] : [encounter, patient];
         });
         for (const entity of touched) {
-            this.forgetCachedIdentity(entity);
+            await this.getEntityManager().refresh(entity);
         }
     }
 
@@ -558,7 +558,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
             return touchedEntities;
         });
         for (const entity of touched) {
-            this.forgetCachedIdentity(entity);
+            await this.getEntityManager().refresh(entity);
         }
     }
 
@@ -572,7 +572,6 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
 
         return entityManager.getRepository('EncounterAcousticQuality').findComparableDeviceModels(minSignalToNoiseDb);
     }
-
 
     private mergeBiocodeIfCompatible(target: Patient, provisional: Patient): void {
         const targetBiocode = target.getBiocode();

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ProsodyMeasureKind } from '@/Pipeline';
-import { type VoiceHistoryView, type VoiceReading, VoiceReadingVerdict } from '@/Screen/Display';
+import { type VoiceHistoryView, type VoiceReading, VoiceReadingVerdict } from '@/ViewData';
 import { VoiceChangeExplanation } from '../Voice/VoiceChangeExplanation';
 import { VoiceComparedOverview } from '../Voice/VoiceComparedOverview';
 import { VoiceHistoryLink } from '../Voice/VoiceHistoryLink';

@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import type React from 'react';
 import { useCallback } from 'react';
 import { Container } from '@/Core/Container';
-import { PatientListState } from '@/State/PatientListState';
+import { PatientListState } from '@/State/Patient/PatientListState';
 import { PatientListScreen } from './Patient/PatientListScreen';
 
 /** Patients tab: the recognised patients, reloaded on every focus. */

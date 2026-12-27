@@ -11,9 +11,9 @@ import {
     ProgressBar,
     ScreenFrame,
     Text,
-} from '@/Components/Kit';
+} from '@/Components';
 import { useLocalization } from '@/Localization';
-import { type ModelGroupKey, ModelRow, ModelRowState } from '@/Screen/Display';
+import { type ModelGroupKey, ModelRow, ModelRowState } from '@/ViewData';
 import { Tone } from '@/theme/Tone';
 import { PaperInk } from '@/theme/PaperInk';
 

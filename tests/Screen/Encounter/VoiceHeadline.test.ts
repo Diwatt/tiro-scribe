@@ -1,6 +1,6 @@
 import { Localization } from '@/Localization';
 import { ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
-import { VoiceAspect, VoiceChange, VoiceGapLevel } from '@/Screen/Display';
+import { VoiceAspect, VoiceChange, VoiceGapLevel } from '@/ViewData';
 import { VoiceWording } from '@/Screen/Encounter/Voice/VoiceWording';
 
 const LOCALIZATION = new Localization();

@@ -5,7 +5,7 @@ import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload'
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { ModelDownloadFailureMessage } from '@/InferenceModel/Installation/Value/ModelDownloadFailureMessage';
 import { Localization } from '@/Localization';
-import { ActivityStatus, GlobalActivityStatus } from '@/State/GlobalActivityStatus';
+import { ActivityStatus, GlobalActivityStatus } from '@/State/Activity/GlobalActivityStatus';
 
 /**
  * SpeakerModelPreparer - downloads the speaker-id model the voice

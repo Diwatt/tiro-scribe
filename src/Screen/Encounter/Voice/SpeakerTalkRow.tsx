@@ -1,8 +1,8 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Text } from '@/Components/Kit';
+import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { SpeakerTalk } from '@/Screen/Display';
+import type { SpeakerTalk } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {

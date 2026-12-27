@@ -1,8 +1,8 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { PillButton, Text } from '@/Components/Kit';
+import { PillButton, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterSummaryDisplay } from '@/Screen/Display';
+import type { EncounterSummaryDisplay } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {

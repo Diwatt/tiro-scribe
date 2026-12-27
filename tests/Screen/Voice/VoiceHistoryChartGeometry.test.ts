@@ -1,6 +1,6 @@
 import { ProsodyMeasureKind } from '@/Pipeline';
-import { VoiceHistoryMeasureDisplay } from '@/Screen/Display/Voice/VoiceHistoryMeasureDisplay';
-import { VoiceHistoryPointDisplay } from '@/Screen/Display/Voice/VoiceHistoryPointDisplay';
+import { VoiceHistoryMeasureDisplay } from '@/ViewData/Voice/VoiceHistoryMeasureDisplay';
+import { VoiceHistoryPointDisplay } from '@/ViewData/Voice/VoiceHistoryPointDisplay';
 import { VoiceHistoryChartGeometry } from '@/Screen/Voice/VoiceHistoryChartGeometry';
 
 const pointOf = (value: number | null, isExcluded = false): VoiceHistoryPointDisplay =>

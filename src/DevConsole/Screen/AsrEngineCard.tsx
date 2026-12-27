@@ -1,6 +1,6 @@
 import { CircleAlert } from 'lucide-react-native';
 import type React from 'react';
-import { Notice, Panel, SegmentedControl, Text } from '@/Components/Kit';
+import { Notice, Panel, SegmentedControl, Text } from '@/Components';
 import { AsrEngineKind, AsrEngineProfile } from '@/InferenceModel/Asr';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';

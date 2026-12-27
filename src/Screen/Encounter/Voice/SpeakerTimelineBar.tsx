@@ -1,8 +1,8 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SectionLabel, Speaker } from '@/Components/Kit';
+import { SectionLabel, Speaker } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { SpeakerTalkTimeline } from '@/Screen/Display';
+import type { SpeakerTalkTimeline } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 import { SpeakerTalkRow } from './SpeakerTalkRow';
 

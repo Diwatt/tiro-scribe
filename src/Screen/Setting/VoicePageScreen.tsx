@@ -1,7 +1,7 @@
 import { Bluetooth, Check, CircleAlert, Mic } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet } from 'react-native';
-import { GroupedList, LargeTitle, ListRow, NavigationBar, Notice, PillButton, ProgressBar, ScreenFrame, Text } from '@/Components/Kit';
+import { GroupedList, LargeTitle, ListRow, NavigationBar, Notice, PillButton, ProgressBar, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { CalibrationStatus } from '@/State/Onboarding/CalibrationStatus';
 import { PaperInk } from '@/theme/PaperInk';

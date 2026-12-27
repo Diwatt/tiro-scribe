@@ -1,9 +1,9 @@
 import { Check, CircleAlert, TriangleAlert } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Notice, PillButton, ProgressBar, Text } from '@/Components/Kit';
+import { Notice, PillButton, ProgressBar, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { LanguageOption } from '@/Screen/Display';
+import type { LanguageOption } from '@/ViewData';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
@@ -13,7 +13,7 @@ import { OnboardingStepFrame } from './OnboardingStepFrame';
 interface Props {
     step: number;
     total: number;
-    languages: ReadonlyArray<LanguageOption>;
+    languages: readonly LanguageOption[];
     selectedLanguage: string;
     email: string;
     password: string;

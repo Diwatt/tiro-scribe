@@ -2,7 +2,7 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
-import { AsrEngineKind, AsrEngineProfile, AsrEngineSetting } from '@/InferenceModel/Asr';
+import { type AsrEngineKind, AsrEngineProfile, AsrEngineSetting } from '@/InferenceModel/Asr';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
@@ -65,11 +65,7 @@ export class AsrEngineSwitchState {
     private watchDownload(download: ModelDownload, variantId: string): void {
         const state = download.getState();
         this.applyDownloadState(download, variantId, state);
-        if (
-            state === DownloadState.Completed ||
-            state === DownloadState.Failed ||
-            state === DownloadState.Cancelled
-        ) {
+        if (state === DownloadState.Completed || state === DownloadState.Failed || state === DownloadState.Cancelled) {
             return;
         }
         download.progress$.onChange(({ value }) => {

@@ -1,48 +1,89 @@
-import { observer } from '@legendapp/state/react';
 import { CircleAlert, Vault } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ButtonKind, Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components/Kit';
-import { Container } from '@/Core/Container';
+import { ButtonKind, Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { OrphanVaultResetState } from '@/State/Start/OrphanVaultResetState';
+import { VaultRecoveryCause } from '@/State/Start/VaultRecoveryCause';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
 
-/**
- * Recovery screen for an orphaned vault (database without keyfile or the
- * reverse): explains the situation and proposes the explicit reset behind a
- * destructive confirmation — the boot never crashes on this state.
- */
-export const VaultRecoveryScreen = observer(function VaultRecoveryScreen(): React.JSX.Element {
-    const { LL } = useLocalization();
-    const orphanVaultReset = Container.get(OrphanVaultResetState);
-    const detail = orphanVaultReset.detail.get();
-    const isAwaitingConfirmation = orphanVaultReset.isAwaitingResetConfirmation.get();
+interface Props {
+    cause: VaultRecoveryCause;
+    isAwaitingConfirmation?: boolean;
+    isBusy?: boolean;
+    error?: string | null;
+    onRetry?: () => void;
+    onProposeReset?: () => void;
+    onCancelReset?: () => void;
+    onConfirmReset?: () => void;
+}
 
-    const footer = isAwaitingConfirmation ? (
-        <View style={STYLES.confirmStack}>
-            <Notice text={LL.vaultRecovery.confirmBody()} icon={CircleAlert} tone={Tone.Danger} />
+/** Recovery screen for a vault that cannot be used: an interrupted setup, or a
+ * complete vault that fails to open (retry first). The reset stays behind an
+ * explicit destructive confirmation — the boot never crashes on this state. */
+export function VaultRecoveryScreen(props: Props): React.JSX.Element {
+    const { LL } = useLocalization();
+    const isWontOpen = props.cause === VaultRecoveryCause.WontOpen;
+    const title = isWontOpen ? LL.vaultRecovery.wontOpenTitle() : LL.vaultRecovery.title();
+    const message = isWontOpen ? LL.vaultRecovery.wontOpenMessage() : LL.vaultRecovery.message();
+
+    let footer: React.JSX.Element;
+    if (props.isAwaitingConfirmation === true) {
+        footer = isWontOpen ? (
+            <View style={STYLES.confirmStack}>
+                <Notice text={LL.vaultRecovery.confirmWontOpenBody()} icon={CircleAlert} tone={Tone.Danger} />
+                <PillButton
+                    label={LL.vaultRecovery.confirmKeep()}
+                    onPress={props.onCancelReset}
+                    isDisabled={props.isBusy === true}
+                />
+                <PillButton
+                    label={LL.vaultRecovery.confirmEraseAll()}
+                    kind={ButtonKind.DangerOutline}
+                    onPress={props.onConfirmReset}
+                    isDisabled={props.isBusy === true}
+                />
+            </View>
+        ) : (
+            <View style={STYLES.confirmStack}>
+                <Notice text={LL.vaultRecovery.confirmBody()} icon={CircleAlert} tone={Tone.Danger} />
+                <PillButton
+                    label={LL.vaultRecovery.confirmErase()}
+                    onPress={props.onConfirmReset}
+                    isDisabled={props.isBusy === true}
+                />
+                <PillButton
+                    label={LL.vaultRecovery.confirmCancel()}
+                    kind={ButtonKind.Outline}
+                    onPress={props.onCancelReset}
+                    isDisabled={props.isBusy === true}
+                />
+            </View>
+        );
+    } else {
+        footer = isWontOpen ? (
+            <View style={STYLES.confirmStack}>
+                <PillButton
+                    label={LL.vaultRecovery.retry()}
+                    onPress={props.onRetry}
+                    isDisabled={props.isBusy === true}
+                />
+                <PillButton
+                    label={LL.vaultRecovery.resetVault()}
+                    kind={ButtonKind.Outline}
+                    onPress={props.onProposeReset}
+                    isDisabled={props.isBusy === true}
+                />
+            </View>
+        ) : (
             <PillButton
-                label={LL.vaultRecovery.confirmErase()}
-                onPress={() => orphanVaultReset.resetVault()}
-                isDisabled={orphanVaultReset.isBusy.get()}
+                label={LL.vaultRecovery.reset()}
+                onPress={props.onProposeReset}
+                isDisabled={props.isBusy === true}
             />
-            <PillButton
-                label={LL.vaultRecovery.confirmCancel()}
-                kind={ButtonKind.Outline}
-                onPress={() => orphanVaultReset.cancelReset()}
-                isDisabled={orphanVaultReset.isBusy.get()}
-            />
-        </View>
-    ) : (
-        <PillButton
-            label={LL.vaultRecovery.reset()}
-            onPress={() => orphanVaultReset.proposeReset()}
-            isDisabled={orphanVaultReset.isBusy.get()}
-        />
-    );
+        );
+    }
 
     return (
         <ScreenFrame isScrollable={false} footer={footer}>
@@ -50,17 +91,14 @@ export const VaultRecoveryScreen = observer(function VaultRecoveryScreen(): Reac
                 <View style={STYLES.tile}>
                     <TiroMark size={76} />
                 </View>
-                <Text style={[TypeScale.TITLE, STYLES.centered]}>{LL.vaultRecovery.title()}</Text>
-                <Text style={[TypeScale.SUBHEAD, STYLES.centered]}>{LL.vaultRecovery.message()}</Text>
+                <Text style={[TypeScale.TITLE, STYLES.centered]}>{title}</Text>
+                <Text style={[TypeScale.SUBHEAD, STYLES.centered]}>{message}</Text>
                 <Vault size={22} color={PaperInk.TEXT_MUTED} style={STYLES.icon} />
             </View>
-            {detail.length > 0 ? <Notice text={detail} icon={CircleAlert} tone={Tone.Danger} /> : null}
-            {orphanVaultReset.error.get() != null ? (
-                <Notice text={orphanVaultReset.error.get() ?? ''} icon={CircleAlert} tone={Tone.Danger} />
-            ) : null}
+            {props.error == null ? null : <Notice text={props.error} icon={CircleAlert} tone={Tone.Danger} />}
         </ScreenFrame>
     );
-});
+}
 
 const STYLES = StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 16 },

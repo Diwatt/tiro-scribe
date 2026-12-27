@@ -53,7 +53,7 @@ if (process.env.STORYBOOK_ENABLED === 'true') {
 }
 
 if (StorybookUIRoot) {
-    const { AppErrorBoundary } = require('./src/Components/AppErrorBoundary');
+    const { AppErrorBoundary } = require('./src/Components/Feedback/AppErrorBoundary');
     function Root() {
         return React.createElement(
             GestureHandlerRootView,

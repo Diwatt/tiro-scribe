@@ -1,8 +1,8 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { GroupedList, Panel, SectionLabel, Text } from '@/Components/Kit';
+import { GroupedList, Panel, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { VoiceHistoryMeasureDisplay } from '@/Screen/Display';
+import type { VoiceHistoryMeasureDisplay } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 import { VoiceHistoryChart } from './VoiceHistoryChart';

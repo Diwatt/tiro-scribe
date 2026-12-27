@@ -1,7 +1,7 @@
 import { Lock } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ProgressBar, Text, TiroMark } from '@/Components/Kit';
+import { ProgressBar, Text, TiroMark } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { FontFamily } from '@/theme/FontFamily';
 import { PaperInk } from '@/theme/PaperInk';

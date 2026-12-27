@@ -2,7 +2,7 @@ import { CircleAlert, Share, X } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CheckRow, Notice, PillButton, RoundIconButton, SegmentedControl, Text } from '@/Components/Kit';
+import { CheckRow, Notice, PillButton, RoundIconButton, SegmentedControl, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { EncounterExportFormat } from '@/Service/Value/EncounterExportOptions';
 import { Metric } from '@/theme/Metric';
