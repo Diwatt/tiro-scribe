@@ -47,6 +47,8 @@ const EncounterSchema = defineEntity({
         liveVadCoveredMs: p.integer().nullable(),
         /** The patient the diarization attached this encounter to (null while no biocode matched or was extracted). */
         patientId: p.manyToOne(Patient).nullable().deleteRule('set null').mapToPk(),
+        /** The single closest subject proposed in the new-voice confirmation card; null when none. */
+        suggestedPatientId: p.string().length(36).nullable(),
         /** How the capture ended when the boot recovery took a crash-cut session over (null = clean stop). */
         recoveryStatus: p.enum(() => RecoveryStatus).nullable(),
         status: p
@@ -85,6 +87,7 @@ export class Encounter extends EncounterSchema.class {
         this.liveVadCoveredMs = data.liveVadCoveredMs ?? 0;
         this.patientId = data.patientId ?? null;
         this.recoveryStatus = data.recoveryStatus ?? null;
+        this.suggestedPatientId = data.suggestedPatientId ?? null;
         this.status = data.status ?? EncounterStatus.Recording;
         this.syncedAt = data.syncedAt ?? null;
         this.therapistId = data.therapistId ?? '';
@@ -149,6 +152,10 @@ export class Encounter extends EncounterSchema.class {
         return this.status;
     }
 
+    public getSuggestedPatientId(): string | null {
+        return this.suggestedPatientId ?? null;
+    }
+
     public getSyncedAt(): Dayjs | null {
         return this.syncedAt ?? null;
     }
@@ -203,6 +210,10 @@ export class Encounter extends EncounterSchema.class {
 
     public setStatus(value: EncounterStatus): void {
         this.status = value;
+    }
+
+    public setSuggestedPatientId(value: string | null): void {
+        this.suggestedPatientId = value;
     }
 
     public setSyncedAt(value: Dayjs | null): void {

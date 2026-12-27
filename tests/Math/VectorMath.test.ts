@@ -38,4 +38,29 @@ describe('VectorMath', () => {
             expect(VectorMath.getSquaredSumOf([])).toBe(0);
         });
     });
+
+
+    describe('getWeightedMeanOf', () => {
+        it('answers the normalized equal-weight mean', () => {
+            const mean = VectorMath.getWeightedMeanOf([1, 0], 1, [0, 1], 1);
+
+            expect(mean[0]).toBeCloseTo(Math.SQRT1_2, 6);
+            expect(mean[1]).toBeCloseTo(Math.SQRT1_2, 6);
+        });
+
+        it('weights the two vectors according to their weights', () => {
+            const mean = VectorMath.getWeightedMeanOf([1, 0], 3, [0, 1], 1);
+
+            expect(mean[0]).toBeCloseTo(0.948683, 5);
+            expect(mean[1]).toBeCloseTo(0.316228, 5);
+        });
+
+        it('answers the left vector when both weights are zero', () => {
+            expect(VectorMath.getWeightedMeanOf([0.6, 0.8], 0, [0, 1], 0)).toEqual([0.6, 0.8]);
+        });
+
+        it('throws VectorLengthMismatchException on differing dimensions', () => {
+            expect(() => VectorMath.getWeightedMeanOf([1, 0], 1, [1, 0, 0], 1)).toThrow(VectorLengthMismatchException);
+        });
+    });
 });
