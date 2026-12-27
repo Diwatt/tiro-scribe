@@ -110,7 +110,7 @@ export class PatientRepository extends AbstractRepository<Patient> {
             entityManager.persist(stored);
             await entityManager.flush();
         });
-        this.forgetCachedPatient(patient.getUuid());
+        this.forgetCachedIdentity(patient);
     }
 
     private static getCandidatesOf(
@@ -150,13 +150,6 @@ export class PatientRepository extends AbstractRepository<Patient> {
         );
     }
 
-    private forgetCachedPatient(patientUuid: string): void {
-        const unitOfWork = this.getEntityManager().getUnitOfWork();
-        const cached = unitOfWork.tryGetById(Patient, { uuid: patientUuid });
-        if (cached != null) {
-            unitOfWork.unsetIdentity(cached);
-        }
-    }
 }
 
 Container.register(PatientRepository, () => Database.getEntityManager().getRepository(Patient));

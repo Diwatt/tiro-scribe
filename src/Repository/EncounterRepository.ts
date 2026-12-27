@@ -50,7 +50,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
                 .where({ uuid: encounter.getUuid() })
                 .execute(),
         );
-        this.getEntityManager().getUnitOfWork().unsetIdentity(encounter);
+        this.forgetCachedIdentity(encounter);
 
         this.logger.debug('[EncounterRepository] Encounter status updated', {
             encounterUuid: encounter.getUuid(),
@@ -110,7 +110,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
                 .where({ uuid: encounter.getUuid() })
                 .execute(),
         );
-        this.getEntityManager().getUnitOfWork().unsetIdentity(encounter);
+        this.forgetCachedIdentity(encounter);
 
         this.logger.debug('[EncounterRepository] recovered encounter marked', {
             encounterUuid: encounter.getUuid(),
@@ -478,34 +478,34 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
             entityManager.persist(storedEncounter);
             await entityManager.flush();
         });
-        this.forgetCachedEntities(encounter.getUuid(), [patientUuid]);
+        this.forgetCachedIdentity(encounter);
     }
 
     /** « Nouveau sujet »: confirms the provisional patient of the encounter and
      * clears the proposed candidate. One serialized write unit. */
     public async confirmProvisionalPatient(encounterId: string): Promise<void> {
-        const patientIds = await this.runWrite(async (entityManager) => {
+        const touched = await this.runWrite(async (entityManager) => {
             const encounter = await entityManager.findOne(Encounter, { uuid: encounterId });
             if (encounter == null) {
                 throw new EncounterNotFoundException(encounterId);
             }
             const patientId = encounter.getPatientId();
-            if (patientId !== null) {
-                const patient = await entityManager.findOne(Patient, { uuid: patientId });
-                if (patient != null && !patient.getIsConfirmed()) {
-                    patient.setIsConfirmed(true);
-                    patient.setUpdatedAt(dayjs.utc());
-                    entityManager.persist(patient);
-                }
+            const patient = patientId === null ? null : await entityManager.findOne(Patient, { uuid: patientId });
+            if (patient != null && !patient.getIsConfirmed()) {
+                patient.setIsConfirmed(true);
+                patient.setUpdatedAt(dayjs.utc());
+                entityManager.persist(patient);
             }
             encounter.setSuggestedPatientId(null);
             encounter.setUpdatedAt(dayjs.utc());
             entityManager.persist(encounter);
             await entityManager.flush();
 
-            return patientId === null ? [] : [patientId];
+            return patient === null ? [encounter] : [encounter, patient];
         });
-        this.forgetCachedEntities(encounterId, patientIds);
+        for (const entity of touched) {
+            this.forgetCachedIdentity(entity);
+        }
     }
 
     /** « C'est [Sujet] » or « Autre sujet… »: moves the encounter to the target
@@ -513,7 +513,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
      * biocode when the models are compatible, and removes the provisional
      * patient once it carries no other encounter. One serialized write unit. */
     public async reassignPatientAndPruneProvisional(encounterId: string, targetPatientId: string): Promise<void> {
-        const patientIds = await this.runWrite(async (entityManager) => {
+        const touched = await this.runWrite(async (entityManager) => {
             const encounter = await entityManager.findOne(Encounter, { uuid: encounterId });
             if (encounter == null) {
                 throw new EncounterNotFoundException(encounterId);
@@ -533,12 +533,12 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
             encounter.setSuggestedPatientId(null);
             encounter.setUpdatedAt(updatedAt);
             entityManager.persist(encounter);
+            const touchedEntities: object[] = [encounter, target];
 
-            const touchedPatientIds = [targetPatientId];
             if (provisionalPatientId !== null && provisionalPatientId !== targetPatientId) {
                 const provisional = await entityManager.findOne(Patient, { uuid: provisionalPatientId });
                 if (provisional != null && !provisional.getIsConfirmed()) {
-                    touchedPatientIds.push(provisionalPatientId);
+                    touchedEntities.push(provisional);
                     this.mergeBiocodeIfCompatible(target, provisional);
                     target.setUpdatedAt(updatedAt);
                     entityManager.persist(target);
@@ -555,9 +555,11 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
             }
             await entityManager.flush();
 
-            return touchedPatientIds;
+            return touchedEntities;
         });
-        this.forgetCachedEntities(encounterId, patientIds);
+        for (const entity of touched) {
+            this.forgetCachedIdentity(entity);
+        }
     }
 
     /** Comparable quality rows as encounter uuid -> device model, read from the
@@ -571,19 +573,6 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return entityManager.getRepository('EncounterAcousticQuality').findComparableDeviceModels(minSignalToNoiseDb);
     }
 
-    private forgetCachedEntities(encounterUuid: string, patientUuids: readonly string[]): void {
-        const unitOfWork = this.getEntityManager().getUnitOfWork();
-        const encounter = unitOfWork.tryGetById(Encounter, { uuid: encounterUuid });
-        if (encounter != null) {
-            unitOfWork.unsetIdentity(encounter);
-        }
-        for (const patientUuid of patientUuids) {
-            const patient = unitOfWork.tryGetById(Patient, { uuid: patientUuid });
-            if (patient != null) {
-                unitOfWork.unsetIdentity(patient);
-            }
-        }
-    }
 
     private mergeBiocodeIfCompatible(target: Patient, provisional: Patient): void {
         const targetBiocode = target.getBiocode();
