@@ -33,7 +33,11 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
             <NavigationBar
                 backLabel={LL.patientList.title()}
                 onBack={props.onBack}
-                trailing={<RoundIconButton icon={MoreHorizontal} label={LL.shell.more()} onPress={props.onMore} />}
+                trailing={
+                    props.onMore === undefined ? null : (
+                        <RoundIconButton icon={MoreHorizontal} label={LL.shell.more()} onPress={props.onMore} />
+                    )
+                }
             />
             <View style={STYLES.identity}>
                 <Text style={[STYLES.avatar, SubjectColor.of(props.name).getAvatarStyle()]}>{props.name.trim().split(' ').pop()?.charAt(0)}</Text>

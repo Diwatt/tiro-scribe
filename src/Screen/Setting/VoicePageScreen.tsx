@@ -10,6 +10,7 @@ import { Tone } from '@/theme/Tone';
 interface Props {
     status: CalibrationStatus;
     speakerModelProgress: number;
+    speakerModelProgressRatio: number;
     isDone: boolean;
     isMicrophoneOnBluetooth: boolean;
     error?: string;
@@ -72,7 +73,10 @@ export function VoicePageScreen(props: Props): React.JSX.Element {
                             title={LL.download.speakerModel()}
                             detail={`${Math.round(props.speakerModelProgress)} %`}
                             trailing={
-                                <ProgressBar progress={props.speakerModelProgress} label={LL.download.speakerModel()} />
+                                <ProgressBar
+                                    progress={props.speakerModelProgressRatio}
+                                    label={LL.download.speakerModel()}
+                                />
                             }
                         />
                     ) : null}

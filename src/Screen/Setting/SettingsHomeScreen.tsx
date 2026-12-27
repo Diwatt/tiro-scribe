@@ -61,7 +61,9 @@ export function SettingsHomeScreen(props: Props): React.JSX.Element {
                     onPress={props.onProcessing}
                 />
                 <ListRow title={LL.settingsHome.voice()} leading={<IconTile icon={Mic} />} onPress={props.onVoice} />
-                <ListRow title={LL.settingsHome.about()} leading={<IconTile icon={Info} />} onPress={props.onAbout} />
+                {props.onAbout === undefined ? null : (
+                    <ListRow title={LL.settingsHome.about()} leading={<IconTile icon={Info} />} onPress={props.onAbout} />
+                )}
             </GroupedList>
             <Text style={STYLES.footer}>{LL.settingsHome.footer({ version: props.version })}</Text>
         </ScreenFrame>

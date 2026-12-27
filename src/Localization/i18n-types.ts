@@ -476,6 +476,8 @@ type RootTranslation = {
         toTranscribe: string;
         /** See all */
         seeAll: string;
+        /** All encounters */
+        allEncounters: string;
         /** Running · {percent}% */
         running: RequiredParams<'percent'>;
         /** {count} waiting */
@@ -935,7 +937,7 @@ type RootTranslation = {
         summaryGenerate: string;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: RequiredParams<'count'>;
-        /** Timing cues: response delay, silences over 2 s, overlaps, and pace when it leaves the encounter range. */
+        /** Timing cues: response delay, silences over 2 s, overlaps. */
         timingNote: string;
         /** transcribed on device · audio destroyed */
         processedOnDevice: string;
@@ -993,20 +995,6 @@ type RootTranslation = {
         aspectPitch: string;
         /** Voice quality */
         aspectVoiceQuality: string;
-        /** Speaking registers */
-        registriesTitle: string;
-        /** Fluent */
-        registryFluent: string;
-        /** Fast / activated */
-        registryActivated: string;
-        /** Slow / flat */
-        registrySlow: string;
-        /** Fragmented / hesitant */
-        registryFragmented: string;
-        /** Mixed */
-        registryMixed: string;
-        /** Low voice regularity */
-        lowVoiceRegularity: string;
         /** Speech rate */
         aspectPace: string;
         /** Pauses */
@@ -1628,6 +1616,8 @@ export type TranslationFunctions = {
         toTranscribe: () => LocalizedString;
         /** See all */
         seeAll: () => LocalizedString;
+        /** All encounters */
+        allEncounters: () => LocalizedString;
         /** Running · {percent}% */
         running: (arg: { percent: unknown }) => LocalizedString;
         /** {count} waiting */
@@ -2057,7 +2047,7 @@ export type TranslationFunctions = {
         summaryGenerate: () => LocalizedString;
         /** Summary in progress — {count} blocks processed */
         summaryInProgress: (arg: { count: unknown }) => LocalizedString;
-        /** Timing cues: response delay, silences over 2 s, overlaps, and pace when it leaves the encounter range. */
+        /** Timing cues: response delay, silences over 2 s, overlaps. */
         timingNote: () => LocalizedString;
         /** transcribed on device · audio destroyed */
         processedOnDevice: () => LocalizedString;
@@ -2114,13 +2104,6 @@ export type TranslationFunctions = {
         /** Pitch of the voice */
         aspectPitch: () => LocalizedString;
         aspectVoiceQuality: () => LocalizedString;
-        registriesTitle: () => LocalizedString;
-        registryFluent: () => LocalizedString;
-        registryActivated: () => LocalizedString;
-        registrySlow: () => LocalizedString;
-        registryFragmented: () => LocalizedString;
-        registryMixed: () => LocalizedString;
-        lowVoiceRegularity: () => LocalizedString;
         /** Speech rate */
         aspectPace: () => LocalizedString;
         /** Pauses */

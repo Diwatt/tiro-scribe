@@ -271,6 +271,20 @@ describe('EncounterRepository findRecent', () => {
     });
 });
 
+describe('EncounterRepository findAllNewestFirst', () => {
+    test('returns every encounter newest first without a limit', async () => {
+        const { repository, therapistUuid, close } = await makeRepository();
+        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-old', createdAt: dayjs.utc('2026-01-01T10:00:00Z') }));
+        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-mid', createdAt: dayjs.utc('2026-02-01T10:00:00Z') }));
+        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-new', createdAt: dayjs.utc('2026-03-01T10:00:00Z') }));
+
+        const encounters = await repository.findAllNewestFirst();
+
+        expect(encounters.map((encounter) => encounter.getUuid())).toEqual(['enc-new', 'enc-mid', 'enc-old']);
+        await close();
+    });
+});
+
 describe('EncounterRepository patient lookups', () => {
     const makeRepositoryWithPatients = async () => {
         const orm = await createTestOrm([Therapist, Patient, Encounter, Transcription]);

@@ -11,7 +11,7 @@ import { Container } from '@/Core/Container';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
 import { ApiClientException } from '@/Exception';
-import { ENTITY_CLASSES, SpeechTurn, Transcription } from '@/Entity';
+import { ENTITY_CLASSES, Patient, SpeechTurn, Transcription } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
 import { Therapist } from '@/Entity/Therapist';
 import { ModelDownloadProgress } from '@/InferenceModel/Installation/ModelDownloadProgress';
@@ -25,10 +25,13 @@ import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload'
 import { ConnectionKind, type NetworkStateReader } from '@/InferenceModel/Installation/NetworkStateReader';
 import { DeviceState, PipelineLifecycle, SystemDeviceStateReader, ThermalStatus } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { PatientRepository } from '@/Repository/PatientRepository';
 import { EncounterScreenDisplay } from '@/Screen/Display/Encounter/EncounterScreenDisplay';
+import { TurnTimingResolver } from '@/Screen/Display/Encounter/TurnTimingResolver';
 import { Localization } from '@/Localization';
 import type { DiskSpaceReader } from '@/Service/DiskSpaceReader';
 import type { WifiVerifier } from '@/Service/WifiVerifier';
+import { EncounterPreviewLoader } from '@/State/EncounterPreviewLoader';
 import { HomeState } from '@/State/HomeState';
 import { createTestOrm } from '../helpers/mikroOrm';
 
@@ -61,6 +64,7 @@ describe('HomeState', () => {
     let orm: InstanceType<typeof MikroORM>;
     let availableBytes: jest.Mock<number, []>;
     let encounterRepository: EncounterRepository;
+    let patientRepository: PatientRepository;
     let processingListener: ((nbJobs: number) => void) | null;
     let homeState: HomeState;
     let authorizer: DownloadNetworkAuthorizer;
@@ -110,8 +114,11 @@ describe('HomeState', () => {
             appRouter,
             installer,
             authorizer,
-            encounterRepository,
-            new EncounterScreenDisplay(new Localization()),
+            new EncounterPreviewLoader(
+                encounterRepository,
+                patientRepository,
+                new EncounterScreenDisplay(new Localization(), new TurnTimingResolver()),
+            ),
             lifecycle,
             { getAvailableBytes: availableBytes } as unknown as DiskSpaceReader,
             { isConnected: jest.fn(async () => true), openSettings: jest.fn(async () => {}) } as unknown as WifiVerifier,
@@ -149,6 +156,7 @@ describe('HomeState', () => {
         orm = await createTestOrm(ENTITY_CLASSES);
         availableBytes = jest.fn((): number => 41_000_000_000);
         encounterRepository = orm.em.getRepository(Encounter) as unknown as EncounterRepository;
+        patientRepository = orm.em.getRepository(Patient) as unknown as PatientRepository;
         processingListener = null;
         connectionKind = ConnectionKind.Unmetered;
         authorizer = new DownloadNetworkAuthorizer({
@@ -203,6 +211,15 @@ describe('HomeState', () => {
         homeState.openQueue();
 
         expect(push).toHaveBeenCalledWith(HomeState.QUEUE_PATH);
+    });
+
+    it('opens the full encounters list', () => {
+        const push = jest.fn();
+        buildState({} as Installer, { push } as unknown as AppRouter);
+
+        homeState.openAllEncounters();
+
+        expect(push).toHaveBeenCalledWith(HomeState.ALL_ENCOUNTERS_PATH);
     });
 
     it('lists the persisted encounters newest first with their transcript excerpt', async () => {
@@ -294,5 +311,20 @@ describe('HomeState', () => {
 
         expect(homeState.setupModalVisible.get()).toBe(false);
         expect(homeState.downloadProgress.get()).toBeInstanceOf(ModelDownloadProgress);
+    });
+
+    it('rereads the recent list when the home screen gains focus', async () => {
+        await seedEncounterWithTranscription('enc-before-focus', '2026-11-04T10:30:00Z', 'Earlier words.');
+        buildState();
+        await tick();
+        await seedEncounterWithTranscription('enc-after-focus', '2026-11-12T09:00:00Z', 'New words.');
+
+        await homeState.reloadRecentEncounters();
+
+        expect(homeState.recentEncounters.get().map((preview) => preview.id)).toEqual([
+            'enc-after-focus',
+            'enc-before-focus',
+        ]);
+        expect(homeState.recentEncounters.get()[0].excerpt).toBe('New words.');
     });
 });

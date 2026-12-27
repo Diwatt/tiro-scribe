@@ -14,6 +14,7 @@ import {
     type EncounterProsodyComparison,
     PipelineLifecycle,
 } from '@/Pipeline';
+import { PatientRepository } from '@/Repository/PatientRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterScreenSnapshot } from './EncounterScreenSnapshot';
@@ -33,6 +34,7 @@ export class EncounterScreenState {
     public constructor(
         private readonly logger: AppLogger,
         private readonly encounterRepository: EncounterRepository,
+        private readonly patientRepository: PatientRepository,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly pipelineLifecycle: PipelineLifecycle,
         private readonly prosodyComparator: EncounterProsodyComparator,
@@ -100,6 +102,16 @@ export class EncounterScreenState {
         });
     }
 
+    /** The patient's creation rank gives the pseudonym shared across the app; null without a patient. */
+    private async getPatientRankOf(encounter: Encounter): Promise<number | null> {
+        const patientId = encounter.getPatientId();
+        if (patientId === null) {
+            return null;
+        }
+
+        return this.patientRepository.getCreationRankOf(patientId);
+    }
+
     /** A prosody that cannot be read leaves the Voice tab unavailable, never the whole fiche in error. */
     private async loadProsody(encounter: Encounter): Promise<EncounterProsodyComparison | null> {
         try {
@@ -129,10 +141,21 @@ export class EncounterScreenState {
             const queueItems = await this.queueItemRepository.findByEncounter(uuid);
             const queueStatus = EncounterProcessingStatus.fromQueueItems(queueItems).kind;
             const rank = await this.encounterRepository.getRankForPatient(encounter);
+            const patientRank = await this.getPatientRankOf(encounter);
             const prosody = await this.loadProsody(encounter);
 
             this.snapshot$.set(
-                new EncounterScreenSnapshot(encounter, speechTurns, summary, queueStatus, rank, false, null, prosody),
+                new EncounterScreenSnapshot(
+                    encounter,
+                    speechTurns,
+                    summary,
+                    queueStatus,
+                    rank,
+                    patientRank,
+                    false,
+                    null,
+                    prosody,
+                ),
             );
             this.logger.debug('[EncounterScreenState] loaded', {
                 uuid,
@@ -158,6 +181,7 @@ Container.register(
         new EncounterScreenState(
             Container.get(AppLogger),
             Container.get(EncounterRepository),
+            Container.get(PatientRepository),
             Container.get(QueueItemRepository),
             Container.get(PipelineLifecycle),
             Container.get(EncounterProsodyComparator),

@@ -9,6 +9,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { EncounterProcessingStatusKind } from '@/Pipeline';
 import type { EncounterProsodyComparator, EncounterProsodyComparison, PipelineLifecycle } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { PatientRepository } from '@/Repository/PatientRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterScreenState } from '@/State/EncounterScreenState';
 import dayjs from 'dayjs';
@@ -28,6 +29,10 @@ const encounterRepositoryMock = {
     findTranscription: jest.fn(),
     findEncounterSummary: jest.fn(async (): Promise<EncounterSummary | null> => null),
     getRankForPatient: jest.fn(async (): Promise<number | null> => null),
+};
+
+const patientRepositoryMock = {
+    getCreationRankOf: jest.fn(async (): Promise<number | null> => null),
 };
 
 const queueItemRepositoryMock = {
@@ -62,9 +67,10 @@ const tick = async (): Promise<void> => {
 
 const ENCOUNTER_UUID = '11111111-2222-3333-4444-555555555555';
 
-const makeEncounter = (): Encounter =>
+const makeEncounter = (patientId: string | null = null): Encounter =>
     new Encounter({
         uuid: ENCOUNTER_UUID,
+        patientId,
         createdAt: dayjs.utc('2026-11-04T10:30:00.000Z'),
         totalDuration: 3_120_000,
     });
@@ -76,6 +82,7 @@ const buildState = (): EncounterScreenState =>
     new EncounterScreenState(
         mockLogger,
         encounterRepositoryMock as unknown as EncounterRepository,
+        patientRepositoryMock as unknown as PatientRepository,
         queueItemRepositoryMock as unknown as QueueItemRepository,
         pipelineLifecycleMock(),
         prosodyComparatorMock as unknown as EncounterProsodyComparator,
@@ -157,6 +164,43 @@ describe('EncounterScreenState', () => {
                 uuid: ENCOUNTER_UUID,
                 message: 'no prosody rows',
             });
+        });
+
+        it('exposes the patient creation rank that names the fiche subject', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter('patient-a'));
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            patientRepositoryMock.getCreationRankOf.mockResolvedValueOnce(4);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            expect(patientRepositoryMock.getCreationRankOf).toHaveBeenCalledWith('patient-a');
+            expect(state.snapshot$.get().patientRank).toBe(4);
+        });
+
+        it('keeps the patient rank null when the encounter has no patient', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            expect(patientRepositoryMock.getCreationRankOf).not.toHaveBeenCalled();
+            expect(state.snapshot$.get().patientRank).toBeNull();
+        });
+
+        it('keeps the patient rank null when the patient is unknown', async () => {
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter('patient-missing'));
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            patientRepositoryMock.getCreationRankOf.mockResolvedValueOnce(null);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            const state = buildState();
+
+            await state.load(ENCOUNTER_UUID);
+
+            expect(state.snapshot$.get().patientRank).toBeNull();
         });
 
         it('exposes the encounter rank its patient reached', async () => {
