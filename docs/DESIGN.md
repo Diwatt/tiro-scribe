@@ -1,14 +1,31 @@
 # DESIGN.md : aligner l'app sur la maquette V1
 
-Document de passation pour l'agent qui fait les corrections. État du code : branche `perf/llm-execute-async`, commit `113f1b8e` plus les modifications non committées, le 27/12/2026.
+Document de passation. État du code : branche `dev`, commit `516a84da`, le 27/12/2026.
 
-**Priorité : la partie 2.** Quatre écrans sont dessinés et déjà codés, mais aucune route ne les ouvre. Un cinquième est dessiné et n'a pas de code.
+**Statut au 27/12/2026 : les parties 1, 2 (§2.1 à §2.5) et 3 sont livrées** (PR #4 à #12, vérifiées sur iPad Pro le 27/12). Ce document reste la spécification de référence de ce qui est en place et de la partie 2.6, le prochain écran à dessiner et à coder.
 
-- Partie 1 : le branchement de **tous** les écrans, un par un.
-- Partie 2 : les écrans à brancher.
-- Partie 3 : les corrections des écrans déjà branchés.
+- Partie 1 : le branchement de **tous** les écrans, un par un — livrée.
+- Partie 2 : les écrans à brancher — §2.1 à §2.5 livrés ; **§2.6 à faire** (Bloc Accueil « Nouveau sujet à identifier » et nommage symbolique).
+- Partie 3 : les corrections des écrans déjà branchés — livrée.
 
-Les trois défauts les plus graves des écrans déjà en place : les repères de temps du transcript n'arrivent jamais, une séance sans sujet devient inaccessible, et tous les sujets portent le même nom sur l'accueil et la séance (3.1).
+Les trois défauts les plus graves relevés avant ces lots — les repères de temps du transcript n'arrivaient jamais, une séance sans sujet devenait inaccessible, tous les sujets portaient le même nom sur l'accueil et la séance — sont corrigés (3.1).
+
+**Encore ouverts** :
+
+- la durée restante et le bouton « Reprendre » sur `QueueScreen` (3.2) ;
+- le masquage des noms propres dans `ExportSheet` (2.2) ;
+- le retour propre après réattribution d'un sujet provisoire (2.6 B).
+
+| Partie | État | Restes |
+|---|---|---|
+| §1.1–§1.3 branchement | Livré (PR #4 à #8) | — |
+| §2.1 Avant la séance | Livré — `app/main/pre-encounter.tsx`, `PreEncounterState` | — |
+| §2.2 Export | Livré — `app/main/encounter-export/[id].tsx`, `EncounterExportState`, `EncounterDocumentExporter` | masquage des noms propres |
+| §2.3 Suivi de l'analyse | Livré — `app/main/analysis/[id].tsx`, `EncounterAnalysisState` ; A lecture seule et B confirmation du sujet | retour propre après réattribution (2.6 B) |
+| §2.4 Modèles | Livré — `app/main/models.tsx`, `ModelsScreenState` | contradiction enregistrement / téléchargement (2.4) |
+| §2.5 Sa voix au fil des séances | Livré (PR #12) — `VoiceHistoryLoader`, `app/main/voice-history/[id].tsx` | — |
+| §2.6 Identification et nommage | **À faire** | — |
+| §3 Écarts | Livré (PR #4 à #11) | 3.2, « Quand dans la séance » (3.3) |
 
 ## 0. À lire avant de commencer
 
@@ -21,7 +38,7 @@ Les trois défauts les plus graves des écrans déjà en place : les repères de
 
 ### Les limites du travail
 
-- **Ne pas modifier `src/Pipeline/`** pour ces corrections. Quand un écran a besoin d'une donnée absente, le document le dit et propose un affichage sans elle.
+- **Ne pas modifier `src/Pipeline/`** pour ces corrections. Quand un écran a besoin d'une donnée absente, le document le dit et propose un affichage sans elle. Seule exception : §2.6 ajoute un champ à `Patient` (`memorableLabel`) et une proposition de noms par le LLM local, sans toucher au graphe des steps.
 - **Aucune commande sans effet.** Un bouton, un interrupteur ou une promesse n'apparaît que s'il fonctionne. Sinon on le masque.
 - Pas d'Incognito, pas de sauvegarde serveur, pas de compte en ligne.
 - Le rouge est réservé à l'enregistrement.
@@ -43,9 +60,11 @@ Les trois défauts les plus graves des écrans déjà en place : les repères de
 
 Police : IBM Plex Sans, et Plex Mono pour les chiffres (`fontVariant: ['tabular-nums']`), toujours par le `Text` du Kit. Rayons : carte 20, feuille 34, segment 12. Marge latérale : 16 sur une page, 20 dans une feuille. Zone tactile : 44 au minimum.
 
-Un sujet garde la même couleur partout (`SubjectColor.of(nom)`), à condition que tous les écrans lui passent le même nom (voir 3.1).
+Un sujet garde la même couleur partout, avant et après son nommage : la couleur vient d'une clé stable du sujet, jamais du libellé affiché. Le code actuel dérive encore `SubjectColor.of` du libellé affiché ; §2.6 le fait passer sur la clé stable.
 
 ## 1. Branchement de tous les écrans
+
+**Statut (27/12/2026) : livré.** Tous les écrans de la V1 ont une route et sont branchés (PR #4 à #12). Les colonnes « Verdict » et « Ce qui manque » décrivent l'état d'origine (27/12 au matin) ; ces manques sont comblés.
 
 ### 1.1 Écrans ouverts par une route
 
@@ -77,27 +96,29 @@ Un sujet garde la même couleur partout (`SubjectColor.of(nom)`), à condition q
 
 ### 1.2 Écrans codés qu'aucune route n'ouvre
 
-`PreEncounterSheet`, `AnalysisScreen`, `ExportSheet`, `ModelsStepScreen` : partie 2. `UnlockScreen` et `IncompatibleScreen` : doublons, voir 3.5.
+**Aucun au 27/12/2026.** `PreEncounterSheet`, `AnalysisScreen`, `ExportSheet` et `ModelsScreen` sont ouverts par leurs routes (partie 2) ; `UnlockScreen` et `IncompatibleScreen` ont été supprimés (3.5).
 
 ### 1.3 Les écrans à brancher
 
-| Écran | Maquette | Code | Ce qui manque | Livrable sans toucher au pipeline |
-|---|---|---|---|---|
-| Avant la séance | `design/PreSession` | `Encounter/Recording/PreEncounterSheet.tsx` | route, état, choix du sujet | Oui, sans « Ne pas déranger » ni « Micro calme » |
-| Export | `v1/Export` | `Encounter/Detail/ExportSheet.tsx` | route, état, création du fichier | Oui, sans masquage des noms |
-| Suivi de l'analyse | `v1/Analysis` | `Encounter/Detail/AnalysisScreen.tsx` | route, état, points d'entrée | Oui pour le suivi ; la confirmation demande une décision |
-| Modèles | `v1/Models` | `Start/ModelsStepScreen.tsx` | route, état, liste des modèles | Oui |
-| Sa voix au fil des séances | `prosody/CSubjectVoice` | aucun | composant, route, historique | Non |
+**Tous branchés au 27/12/2026** — historique :
 
-Les chemins de code sont relatifs à `src/Screen/`. Les quatre composants ne reçoivent que des propriétés : le travail consiste à créer un `State`, une route dans `app/main/` et les points d'entrée.
+| Écran | Maquette | Code livré | Route livrée |
+|---|---|---|---|
+| Avant la séance | `design/PreSession` | `Encounter/Recording/PreEncounterSheet.tsx`, `PreEncounterState` | `app/main/pre-encounter.tsx` |
+| Export | `v1/Export` | `Encounter/Detail/ExportSheet.tsx`, `EncounterExportState` | `app/main/encounter-export/[id].tsx` |
+| Suivi de l'analyse | `v1/Analysis` | `Encounter/Detail/AnalysisScreen.tsx`, `EncounterAnalysisState` | `app/main/analysis/[id].tsx` |
+| Modèles | `v1/Models` | `ModelsScreen.tsx`, `ModelsScreenState` | `app/main/models.tsx` |
+| Sa voix au fil des séances | `prosody/CSubjectVoice` | écran `VoiceHistory`, `VoiceHistoryLoader` (PR #12) | `app/main/voice-history/[id].tsx` |
 
-**Ordre conseillé :** Export en texte, Avant la séance, Modèles, Suivi de l'analyse (lecture seule), Export en PDF, confirmation du sujet, puis Sa voix au fil des séances.
+## 2. Écrans dessinés et branchés
 
-## 2. Écrans dessinés, pas encore branchés
+**Statut (27/12/2026) : §2.1 à §2.5 livrés** (PR #4 à #12) ; **§2.6 à faire**.
 
 ### 2.1 Avant la séance
 
-**But.** Dire avec qui on enregistre et vérifier que le téléphone est prêt. Aujourd'hui, « Démarrer une séance » lance la capture directement : `src/Screen/HomeScreen.tsx` appelle `homeState.navigateToRecording(true)`.
+**Statut (27/12/2026) : livré** — `app/main/pre-encounter.tsx` (`transparentModal`), `PreEncounterState`, sélecteur de sujet, `EncounterRecorder.start(patientId)`, message de micro refusé. Le texte ci-dessous est la spécification livrée.
+
+**But.** Dire avec qui on enregistre et vérifier que le téléphone est prêt. Avant ce lot, « Démarrer une séance » lançait la capture directement.
 
 **Contenu, de haut en bas**
 
@@ -126,20 +147,20 @@ Les chemins de code sont relatifs à `src/Screen/`. Les quatre composants ne re�
 | « La dernière fois » | existe, à lire | `EncounterRepository.findByPatient` puis `findEncounterSummary`. Afficher seulement si `isComplete` ; prendre le premier paragraphe, sur 3 lignes |
 | Espace libre | existe | `HomeState.availableDiskBytes`, `EncounterScreenDisplay.getFreeSpaceOf` |
 | Batterie | existe | `SystemDeviceStateReader.read().batteryLevel`, entre 0 et 1, ou `null` : dans ce cas, pas de pastille |
-| Lier la séance au sujet | à ajouter hors pipeline | `EncounterRecorder.start()` ne prend aucun sujet. Lui passer `patientId` et appeler `encounter.setPatientId()` avant `persist`. `PatientMatcher` respecte déjà un sujet attribué |
+| Lier la séance au sujet | livré | `EncounterRecorder.start(patientId)` pose `patientId` sur la séance avant `persist` ; `PatientMatcher` respecte un sujet attribué |
 | « Micro calme » | n'existe pas | Ne pas l'afficher. `MicrophoneRouteReader` peut servir plus tard à signaler un micro Bluetooth |
 | « Ne pas déranger » | n'existe pas | Masquer la ligne : rendre `isDoNotDisturb` et son rappel facultatifs, ligne absente sans rappel |
-| Sélecteur de sujet | **pas dessiné** | Proposition : dans la même feuille, `SearchField` puis `GroupedList` avec les rangées de `PatientListScreen`. À faire valider avant de coder |
+| Sélecteur de sujet | livré | Dans la même feuille : `SearchField` puis `GroupedList` avec les rangées de `PatientListScreen` |
 
 **À corriger dans le composant**
 
 - Ajouter le point rouge avec la propriété `leading` de `PillButton`.
-- Pastilles : texte 13, marges 6/10, rayon 14, icône à 6 du texte. `Tag` est aujourd'hui en 12, 3/8, rayon 8. Il sert ailleurs : ajouter une taille plutôt que changer la valeur commune.
+- Pastilles : texte 13, marges 6/10, rayon 14, icône à 6 du texte ; `Tag` a reçu une taille (`TagSize.Large`) plutôt qu'un changement de sa valeur commune (12, 3/8, rayon 8).
 - Carte du sujet : filet `LINE` et 8 de marge au-dessus de « La dernière fois ».
 - Un appui sur le voile doit fermer la feuille. Le fond est une simple `View`.
-- « Choisir le sujet » sans sujet sélectionné affiche aujourd'hui la phrase de la reconnaissance à la voix. Ouvrir directement le sélecteur.
+- « Choisir le sujet » sans sujet sélectionné ouvre directement le sélecteur, jamais la phrase de la reconnaissance à la voix.
 
-**Texte à changer.** `preEncounter.autoHint` promet « Vous confirmerez s'il s'agit d'une nouvelle voix ». Aucune confirmation n'existe : `PatientMatcher` crée le sujet tout seul. Tant que 2.3 B n'est pas livré, écrire : « Tiro reconnaîtra le sujet pendant l'analyse. Une nouvelle voix crée un nouveau sujet. »
+**Texte.** `preEncounter.autoHint` affiche le texte atténué livré : « Tiro reconnaîtra le sujet pendant l'analyse. Une nouvelle voix crée un nouveau sujet. » La confirmation (2.3 B) est désormais livrée ; la phrase ne la mentionne pas encore.
 
 **États**
 
@@ -157,7 +178,9 @@ Les chemins de code sont relatifs à `src/Screen/`. Les quatre composants ne re�
 
 ### 2.2 Export
 
-**But.** Sortir une séance en fichier. Le bouton Partager est visible dans `EncounterScreen`, mais `app/main/encounter/[id].tsx` ne passe pas `onExport` : il ne fait rien.
+**Statut (27/12/2026) : livré** — `app/main/encounter-export/[id].tsx` (`transparentModal`), `EncounterExportState`, `EncounterDocumentExporter` (PDF et texte, fichier temporaire effacé après partage ou annulation). **Reste ouvert** : le masquage des noms propres — l'interrupteur reste masqué, aucune capacité de masquage n'existe.
+
+**But.** Sortir une séance en fichier. Avant ce lot, le bouton Partager était visible sans effet.
 
 **Contenu, de haut en bas**
 
@@ -208,7 +231,9 @@ Les chemins de code sont relatifs à `src/Screen/`. Les quatre composants ne re�
 
 ### 2.3 Suivi de l'analyse
 
-**But.** Montrer où en est une séance et, plus tard, demander à qui appartient une voix inconnue.
+**Statut (27/12/2026) : livré** — route `app/main/analysis/[id].tsx`, `EncounterAnalysisState` ; A (lecture seule) et B (confirmation du sujet, `PatientMatcher` aux seuils calibrés, `confirmProvisionalPatient`, `reassignPatientAndPruneProvisional`). **Reste ouvert** : le retour après réattribution d'un provisoire et le point d'entrée d'une séance terminée (2.6).
+
+**But.** Montrer où en est une séance et demander à qui appartient une voix inconnue.
 
 **Contenu, de haut en bas**
 
@@ -217,7 +242,7 @@ Les chemins de code sont relatifs à `src/Screen/`. Les quatre composants ne re�
 3. Carte bordée d'ocre (2) si une réponse est attendue : « Cette voix ne correspond à aucun sujet », « La plus proche est celle du Sujet Saule, sans certitude. Qui est-ce ? », puis « Nouveau sujet », « C'est Saule » et « Autre sujet… ».
 4. « La reconnaissance compare l'empreinte vocale, jamais le contenu. Vous pourrez corriger plus tard depuis la séance. »
 
-#### A. Le suivi, en lecture seule (à livrer d'abord)
+#### A. Le suivi, en lecture seule (livré d'abord)
 
 **Points d'entrée.** La maquette n'en montre pas. Proposition : un appui sur une séance dans « À transcrire », et un appui sur une séance non terminée depuis l'accueil. Une fois l'analyse finie, on ouvre la séance normalement.
 
@@ -238,9 +263,9 @@ Les chemins de code sont relatifs à `src/Screen/`. Les quatre composants ne re�
 - **Attention à « Audio détruit ».** `isAudioConsumed` dit que l'audio n'est plus utile, pas que le fichier est effacé : un échec d'effacement est seulement journalisé. Vérifier que le fichier n'existe plus avant d'afficher la coche.
 - La construction des étapes est privée dans `QueueDisplay` : l'extraire pour que les deux écrans partagent la même règle.
 
-#### B. La confirmation du sujet (décision nécessaire)
+#### B. La confirmation du sujet (livrée)
 
-**Aujourd'hui.** `PatientMatcher` rattache la voix à un sujet connu si la ressemblance atteint 0,96. Sinon il crée un sujet sans rien demander. `EncounterRepository.attachPatient` refuse ensuite de changer le sujet. La carte n'apparaît donc jamais, et la correction promise en bas d'écran est impossible.
+**Avant ce lot.** `PatientMatcher` rattachait la voix à un sujet connu si la ressemblance atteignait 0,96, sinon créait un sujet sans rien demander ; `EncounterRepository.attachPatient` refusait ensuite de changer le sujet. **Livré** : `PatientMatcher` v2 (CAM++ 250f, `speaker-campp@1.2.0`) attache silencieusement au-dessus de `AUTO_ATTACH_THRESHOLD` (0,82) et `AUTO_ATTACH_MIN_MARGIN` (0,15), propose le candidat unique au-dessus de `CANDIDATE_FLOOR` (0,55) et `CANDIDATE_MIN_MARGIN` (0,05), sinon crée un sujet provisoire (`isConfirmed = false`).
 
 **Proposition, sans modifier le pipeline.** Laisser la création automatique et demander confirmation après :
 
@@ -265,9 +290,11 @@ Les chemins de code sont relatifs à `src/Screen/`. Les quatre composants ne re�
 
 ### 2.4 Modèles
 
+**Statut (27/12/2026) : livré** — page `app/main/models.tsx` (`ModelsScreen`, `ModelsScreenState`), ouverte depuis `DownloadPanel` ; Réglages › Stockage rempli ; trois étapes d'installation conservées.
+
 **But.** Montrer ce qui se télécharge, modèle par modèle.
 
-**Décision à prendre.** La maquette en fait l'étape 4 de l'installation. L'app télécharge depuis l'accueil et l'installation compte 3 étapes. **Recommandation :** garder 3 étapes et en faire une page ouverte depuis l'accueil. Le téléchargement continue en arrière-plan, inutile de bloquer l'arrivée dans l'app. Un ancien audit (branche `wip/parallel-17`) proposait de supprimer ce composant : ne pas le faire avant cette décision.
+**Décision tranchée.** Page ouverte depuis l'accueil, trois étapes d'installation conservées ; le téléchargement continue en arrière-plan.
 
 **Contenu, adapté à cette recommandation**
 
@@ -291,9 +318,9 @@ Les chemins de code sont relatifs à `src/Screen/`. Les quatre composants ne re�
 - **Piège d'échelle :** `progress$` va de 0 à 100, alors que `ModelDownload.create` et `ProgressBar` attendent 0 à 1. Diviser par 100.
 - Tailles : somme des `sizeBytes` du catalogue. Ne pas écrire de taille en dur ; la maquette contient encore « [TAILLE À CONFIRMER] ».
 - Nom du réseau et temps restant ne sont pas disponibles : ne pas les afficher.
-- Ces lignes peuvent aussi remplir Réglages › Stockage, vides aujourd'hui (3.4).
+- Ces lignes remplissent aussi Réglages › Stockage (livré, 3.4).
 
-**Contradiction à lever.** Le texte dit « Vous pouvez déjà enregistrer ». Or `HomeScreen` passe `isRecordDisabled={isDownloading}`. Recommandation : autoriser l'enregistrement, après avoir vérifié sur téléphone qu'une capture sans modèle installé est bien transcrite ensuite. Sinon, retirer la phrase.
+**Contradiction encore ouverte.** Le texte dit « Vous pouvez déjà enregistrer » ; `HomeScreen` passe toujours `isRecordDisabled={isDownloading}`. Recommandation : autoriser l'enregistrement après vérification sur téléphone, sinon retirer la phrase.
 
 **États.** En attente, en cours, prêt, plus deux que le composant n'a pas : échec avec « Réessayer », et réseau refusé, qui renvoie vers `WifiRequiredModal`.
 
@@ -305,7 +332,9 @@ Les chemins de code sont relatifs à `src/Screen/`. Les quatre composants ne re�
 
 ### 2.5 Sa voix au fil des séances
 
-**But.** L'évolution de la voix d'un sujet, sans interprétation. Aucun composant, aucune route. **À faire en dernier** : les données ne sont pas prêtes.
+**Statut (27/12/2026) : livré (PR #12)** — `VoiceHistoryLoader` (`src/Pipeline/Prosody/Habit/`) expose, par sujet, la série complète (date, valeur, bande d'habitude, raison d'exclusion) ; écran `app/main/voice-history/[id].tsx`, lien dans l'onglet Voix (`VoiceHistoryLink`) et rangée dans la fiche sujet, sélecteur de mesure, courbes SVG, séances écartées avec leur raison. Vérifié sur iPad Pro le 27/12.
+
+**But.** L'évolution de la voix d'un sujet, sans interprétation.
 
 **Contenu, de haut en bas**
 
@@ -317,15 +346,107 @@ Les chemins de code sont relatifs à `src/Screen/`. Les quatre composants ne re�
 
 **Points d'entrée.** Un lien en bas de l'onglet Voix (la maquette `CSummary` le montre) et une rangée dans la fiche sujet.
 
-**Ce qui manque**
+**Ce qui manquait, et qui est comblé**
 
-- `PatientHabitHistoryLoader` compare **une** séance à son passé et ne rend que les séances comparables. Il faut, par sujet, la série complète : date, valeur, bande d'habitude, et raison d'exclusion.
-- C'est le point 2 de [prosody-missing.md](prosody-missing.md), qui sert aussi à « Ses dernières séances » (3.3).
-- Ce travail est dans `src/Pipeline/Prosody/` : il lui faut son propre accord.
+- `PatientHabitHistoryLoader` compare **une** séance à son passé et ne rend que les séances comparables ; `VoiceHistoryLoader` ajoute la série complète (date, valeur, bande d'habitude, raison d'exclusion).
+- C'est le point 2 de [prosody-missing.md](prosody-missing.md), soldé par `32bd4f91` ; « Ses dernières séances » (3.3) lit la même série.
 
-**En attendant :** aucun lien ni bouton vers cet écran.
+### 2.6 Bloc Accueil « Nouveau sujet à identifier » et nommage symbolique (*« L'homme aux loups »*)
+
+**Statut (27/12/2026) : à faire.** Prochaine étape UI, avec le pack scénario *Métamorphose* (`docs/V1_ROADMAP.md` § 8).
+
+**But.** Un sujet provisoire (`Patient.isConfirmed = false`) ne se confirme que depuis l'écran d'analyse (`/main/analysis/[id]`), qui n'est ouvert que par la file ou par une séance encore en attente. Une séance terminée au sujet provisoire est donc définitive sans confirmation, et la phrase « Vous pourrez corriger plus tard depuis la séance » ne mène nulle part. Côté nom, un sujet n'a que son pseudonyme numéroté (« Sujet 1 ») : rien pour le reconnaître dans la liste. On rend la confirmation visible depuis l'accueil et on donne au sujet un nom symbolique choisi par le thérapeute, jamais une identité.
+
+**Principe.** Aucun nom réel n'est demandé ni stocké. Le nom proposé est un **motif narratif** de 2 à 4 mots (« L'homme aux loups »), produit par le LLM local à partir du premier résumé de la séance : jamais un nom propre, un lieu, une profession, un âge ni un identifiant. Le thérapeute garde la proposition ou la réécrit. Le nom s'affiche partout à la place du pseudonyme si `Patient.memorableLabel` est renseigné ; sinon le pseudonyme reste (`PatientDisplay.getPseudonymOf(rang)`). La couleur du sujet ne dépend pas du libellé (clé stable du sujet, jamais le nom affiché) et le `displayRank` ne bouge jamais au nommage.
+
+#### A. Bloc Accueil « Nouveau sujet à identifier »
+
+**Contenu, de haut en bas**
+
+1. Carte bordée d'ocre (2) au-dessus de « Récentes », une seule à la fois (la plus récente) dès qu'au moins un sujet provisoire attend sa confirmation. Couleur `OCHRE` / `OCHRE_INK`, filet `OCHRE_LINE` — jamais le rouge, réservé à l'enregistrement.
+2. Date de la séance (format des rangées de l'accueil) et titre 15 demi-gras « Nouveau sujet à identifier ».
+3. La **1ʳᵉ ligne du mini-résumé** : première ligne de `EncounterSummary.text` (`EncounterSummaryDisplay.paragraphs`) quand le résumé est complet ; sinon l'extrait du transcript (premier tour, même règle que `EncounterPreviewLoader`). Deux lignes au plus.
+4. « La plus proche est celle du Sujet Saule, sans certitude. » seulement si `Encounter.suggestedPatientId` est renseigné (candidat unique au-dessus de `CANDIDATE_FLOOR` / `CANDIDATE_MIN_MARGIN`) ; sinon rien, sans mention de proximité.
+5. Bouton « Identifier » (principal) et appui sur la carte → `/main/identify/[encounterId]`.
+6. **Variante douce** pour le premier sujet de l'app (créé confirmé par `PatientMatcher`, sans confirmation à demander) : dès que son premier résumé existe, le même bloc prend la forme douce (filet `LINE`, sans ocre, sans point d'attention) — « Donner un nom à ce sujet » et un bouton « Nommer » qui ouvre le même écran sur le chemin « Nouveau sujet » seul.
+7. Le bloc disparaît dès que le sujet est confirmé et porte un nom, ou après « Garder Sujet N ».
+
+**Branchement**
+
+- `HomeState` lit les sujets provisoires et le premier sujet sans nom (`PatientRepository.findAllInCreationOrder`, `EncounterRepository.findByPatient`), rechargé sur `onProcessingFinished` et à chaque retour sur l'onglet, comme les séances récentes.
+- Nouvelle route `app/main/identify/[encounterId].tsx` dans `app/main/_layout.tsx` ; nouveau `HomeSubjectPrompt` (valeur) porté par `HomeState` ; `HomeState.IDENTIFY_PATH_PREFIX = '/main/identify/'`.
+- Si plusieurs sujets provisoires coexistent : le bloc montre le plus récent ; l'onglet Sujets porte l'étiquette « Nouvelle voix à confirmer » des autres.
+
+**Données**
+
+| Élément | État | Source ou solution |
+|---|---|---|
+| Date, sujet provisoire | existe | `Encounter.getCreatedAt()`, `Encounter.getPatientId()`, `Patient.getIsConfirmed()` |
+| 1ʳᵉ ligne du résumé | existe, à lire | `EncounterRepository.findEncounterSummary(encounter)` si `isComplete` ; sinon extrait de `EncounterPreviewLoader` |
+| Candidat proche | existe | `Encounter.getSuggestedPatientId()` → `PatientDisplay.getPseudonymOf(rang)` |
+| Nom symbolique | à ajouter | `Patient.memorableLabel` (texte nullable, longueur bornée à 60 caractères, migration versionnée) |
+| Premier sujet sans nom | existe | premier patient confirmé, `memorableLabel` vide, premier résumé complet |
+
+**États**
+
+- Résumé absent ou incomplet : l'extrait du transcript prend la place, sans « Résumé en cours ».
+- Aucun candidat proche : le bloc s'arrête au résumé (titre + date + bouton).
+- Aucun provisoire et aucun sujet sans nom : rien.
+- LLM indisponible : le bloc n'en dépend pas (il ne lit que le résumé persisté).
+
+**Terminé quand**
+
+- [ ] Une séance au sujet provisoire, terminée, fait apparaître le bloc sur l'accueil sans passer par l'onglet Sujets.
+- [ ] « Identifier » ouvre l'écran sur la bonne séance ; le retour revient à l'accueil.
+- [ ] Le bloc disparaît après attribution, confirmation ou nommage.
+- [ ] Le premier sujet sans nom reçoit la variante douce, jamais le bloc ocre.
+
+#### B. Écran `VoiceIdentificationScreen` (`/main/identify/[encounterId]`)
+
+**Contenu, de haut en bas : trois zones**
+
+1. **Rappel de la séance.** Retour, titre « Identifier la voix » (28, gras), date et durée de la séance ; le résumé complet (ou ses premiers paragraphes) sert de contexte : ce qui a été dit, sans jamais de lecture audio (détruit).
+2. **Association.** « C'est [Sujet] » quand `suggestedPatientId` existe, puis « Choisir un autre sujet… » (même sélecteur `SearchField` + `GroupedList` que l'écran d'analyse) et « Aucune de ces voix » qui déroule la zone 3. Un choix appelle `EncounterRepository.reassignPatientAndPruneProvisional(encounterId, targetPatientId)` : la séance passe au sujet cible, le biocode provisoire est fusionné au biocode cumulé du cible (poids), le sujet provisoire est supprimé s'il n'a plus de séance. **Retour propre** : `replace` vers la fiche du sujet cible (`/main/patient/[id]`), jamais `back()` vers une fiche supprimée — défaut observé le 27/12 : `PatientSheetState load failed` (« Patient not found ») quand la fiche du provisoire était dans la pile.
+3. **Nouveau sujet.** Confirme le sujet provisoire (`confirmProvisionalPatient`) ou, pour le premier sujet, ne confirme rien. Trois noms symboliques proposés **dès la première séance** par le LLM local (2–4 mots, motif narratif non identifiant, construits sur le premier résumé), bouton « Proposer d'autres noms » (régénération), champ libre, puis « Garder Sujet N ». Le nom retenu (choisi ou libre) est écrit dans `Patient.memorableLabel` ; « Garder Sujet N » laisse le pseudonyme et n'écrit rien ; la couleur et le `displayRank` restent inchangés.
+
+**Branchement**
+
+- Route `app/main/identify/[encounterId].tsx`, nouveau `VoiceIdentificationState` calqué sur `EncounterAnalysisState` (séance, résumé, candidat, sujets confirmés, sélecteur).
+- Points d'entrée : bloc Accueil (2.6 A), carte de confirmation de l'écran d'analyse (lien « Identifier et nommer »), rangée « Nommer ce sujet » de la fiche sujet quand `memorableLabel` est vide.
+- Le nommage passe par un petit step ou un appel LLM hors file : `createLLMRunner` (RNE 1.0.0, capability `llm` seule, `freeExcept([])`), prompt versionné, réponse JSON stricte validée Zod (`{ names: [3 × 2–4 mots] }`). Aucune écriture de transcript, aucune sortie réseau.
+
+**Données**
+
+| Élément | État | Source ou solution |
+|---|---|---|
+| Séance, sujet, candidat | existe | `Encounter`, `Patient`, `Encounter.getSuggestedPatientId()` |
+| Résumé | existe | `EncounterRepository.findEncounterSummary` ; « Mini-résumé à la demande » s'il est absent |
+| Réassignation | existe | `EncounterRepository.reassignPatientAndPruneProvisional` |
+| Confirmation | existe | `EncounterRepository.confirmProvisionalPatient` |
+| Trois noms proposés | n'existe pas | LLM local (Gemma 4 E2B, catalogue `llm`), prompt dédié ; texte 2–4 mots, jamais d'identité |
+| Champ libre et nom retenu | à ajouter | `Patient.memorableLabel` + `PatientDisplay` lit le libellé s'il existe, le pseudonyme sinon |
+| Couleur stable | à ajuster | `SubjectColor.of` prend une clé stable du sujet, pas le libellé affiché |
+
+**États**
+
+- Séance introuvable ou déjà réglée : retour à l'accueil, sans écran vide.
+- Génération en cours : trois rangées d'attente, le reste de l'écran reste utilisable.
+- Modèle LLM absent, budget refusé ou réponse invalide : aucune proposition, champ libre et « Garder Sujet N » seuls ; jamais d'écran bloqué.
+- Réassignation en échec : `Notice` dans l'écran, aucune navigation.
+- Cible provisoire (refusée par le repository) : seul un sujet confirmé est proposé dans le sélecteur.
+
+**Terminé quand**
+
+- [ ] Le retour depuis « C'est [Sujet] » ou « Choisir un autre sujet… » arrive sur la fiche du sujet cible ou l'accueil, jamais sur une fiche supprimée.
+- [ ] Trois noms proposés dès la première séance, 2–4 mots, sans nom propre, lieu, profession, âge ni identifiant ; « Proposer d'autres noms » en donne trois nouveaux.
+- [ ] Un nom choisi ou libre se retrouve partout (accueil, séance, sujets, fiche, onglet Voix, historique) ; couleur et rang inchangés.
+- [ ] « Garder Sujet N » laisse le pseudonyme et n'écrit pas de `memorableLabel`.
+- [ ] Sans LLM, l'écran reste complet : association, champ libre, « Garder Sujet N ».
+- [ ] Le bloc Accueil et la confirmation de l'écran d'analyse mènent au même écran.
 
 ## 3. Écrans déjà branchés : écarts
+
+**Statut (27/12/2026) : livré** — les écarts ci-dessous sont corrigés (PR #4 à #11), sauf les points signalés dans §3.2 et §3.3, et le suivi `docs/prosody-missing.md` (points 3 à 8).
 
 **P1** = faux, trompeur ou sans effet. **P2** = visible. **P3** = finition.
 
@@ -337,7 +458,7 @@ Les chemins de code sont relatifs à `src/Screen/`. Les quatre composants ne re�
 | P1 | **Une séance sans sujet devient inaccessible.** L'accueil ne montre que les 5 dernières et l'onglet Sujets seulement celles qui ont un sujet. Une séance sans voix de sujet reconnue disparaît après 5 autres | Ajouter une liste complète des séances, ouverte par « Tout voir » à côté de « Récentes ». Cette liste n'est pas dessinée : reprendre les rangées de l'accueil | `HomeState`, `RecentEncounterPanel.tsx` |
 | P1 | L'accueil ne relit ses séances récentes qu'à son premier affichage et à la fin d'un traitement. Une séance qui vient d'être enregistrée peut donc y manquer | Relire à chaque retour sur l'onglet, comme `PatientTabScreen` | `HomeScreen.tsx`, `HomeState` |
 | P1 | L'accueil et la séance affichent « Sujet » pour tout le monde, donc la même lettre et la même couleur. L'onglet Sujets affiche « Sujet 3 » | Afficher le pseudonyme du sujet partout, avec `PatientDisplay.getPseudonymOf(rang)`. Ce rang est l'ordre de création du sujet, pas le numéro de séance. Sans sujet attribué, garder le libellé générique | `HomeState`, `EncounterScreenState`, `EncounterScreenDisplay.getPatientName` |
-| Fait | La barre « Temps de parole » est de nouveau à l'encre (27/12, non committé) | Rien à corriger ; à regarder sur téléphone | `Encounter/Voice/SpeakerTimelineBar.tsx` |
+| Fait | La barre « Temps de parole » est à l'encre (`56ce01c4`) | Rien à corriger | `Encounter/Voice/SpeakerTimelineBar.tsx` |
 | P1 | « Rechercher » et « Exporter » sont visibles sans effet | Exporter : voir 2.2. Rechercher : masquer, aucun écran n'est dessiné | `EncounterScreen.tsx` |
 | P1 | « Trier » (Sujets) et « … » (fiche) sont sans effet | Masquer | `PatientListScreen.tsx`, `PatientSheetScreen.tsx` |
 | P2 | Vos paroles sont alignées à droite | Tout aligner à gauche, comme la maquette | `Kit/TranscriptEntry.tsx` |
@@ -354,9 +475,13 @@ Les chemins de code sont relatifs à `src/Screen/`. Les quatre composants ne re�
 
 ### 3.2 « À transcrire »
 
-Aligné le 27/12, non committé : trois étapes Voix, Texte, Locuteurs, et une bannière qui dit pourquoi la file attend. Reste à faire dans `TODO.md` : le temps restant et « Reprendre ».
+**Livré** : trois étapes Voix, Texte, Locuteurs, une bannière qui explique pourquoi la file attend (`QueueStatusBanner`, PR #10) et la tuile de l'accueil qui dit « En pause » quand la file attend (PR #11).
+
+**Reste ouvert** : la durée restante (`remainingMinutes`, aucune estimation côté pipeline) et « Reprendre » (`onResume`, aucune relance à la demande d'une séance interrompue). Les deux props existent sur `QueueScreen` ; la route `app/main/queue.tsx` ne les passe pas.
 
 ### 3.3 Onglet Voix
+
+**Livré** : registres de parole retirés (`b8ad904b`), phrase des deux changements et coche verte (`6bafa9a3`), courbes « Ses dernières séances » (PR #12). **Reste ouvert** : « Quand dans la séance » (point 3 de [prosody-missing.md](prosody-missing.md)).
 
 | P | Constat | Correction attendue |
 |---|---|---|
@@ -368,6 +493,8 @@ Aligné le 27/12, non committé : trois étapes Voix, Texte, Locuteurs, et une b
 
 ### 3.4 Réglages
 
+**Livré** (`35e75177`, `b8ad904b`, `c117db99`) : barre Voix à l'échelle, rangées inertes masquées (Sécurité, Profil), Stockage rempli, valeur de Traitement affichée.
+
 | P | Constat | Correction attendue | Où |
 |---|---|---|---|
 | P1 | Page Voix : la barre est pleine dès 1 %. `speakerModelProgress` va de 0 à 100, `ProgressBar` attend 0 à 1 | Diviser par 100 dans la barre, garder le texte | `VoicePageScreen.tsx:75` |
@@ -378,34 +505,37 @@ Aligné le 27/12, non committé : trois étapes Voix, Texte, Locuteurs, et une b
 
 ### 3.5 Démarrage
 
+**Livré** : déverrouillage biométrie-first (`8712f588`), critères réels de l'appareil, police Parisienne (`15470096`).
+
 | P | Constat | Correction attendue | Où |
 |---|---|---|---|
 | P2 | Déverrouillage : le mot de passe est toujours visible, Face ID est secondaire | Si la biométrie est active : bouton principal « Déverrouiller avec Face ID » et lien « Utiliser le mot de passe maître », qui ouvre le champ. Sinon, le champ directement. Nommer la biométrie selon l'appareil et garder la récupération | `UnlockGateScreen.tsx`, d'après `UnlockScreen.tsx` |
 | P2 | Appareil incompatible : texte fixe | Afficher les critères : mémoire, système, processeur, avec la valeur du téléphone. « En savoir plus » seulement s'il ouvre une page | `DeviceIncompatibleScreen.tsx`, d'après `IncompatibleScreen.tsx` |
 | P3 | Logo : l'écriture Parisienne n'est pas livrée, une police système la remplace | Ajouter la police | `theme/FontFamily.ts`, `Kit/Wordmark.tsx` |
 
-Après ces reprises, `UnlockScreen.tsx` et `IncompatibleScreen.tsx` ne servent plus et peuvent être supprimés. `IncompatibleScreen.tsx` porte une modification non committée : la regarder avant.
+`UnlockScreen.tsx` et `IncompatibleScreen.tsx` ont été supprimés après ces reprises.
 
 ### 3.6 Textes
 
-| Aujourd'hui | Attendu |
+**Livré** (`c117db99`) : vouvoiement et textes FR corrigés, `en.ts` vérifié, `i18n-types.ts` à jour.
+
+| Avant | Attendu |
 |---|---|
 | « tu » dans une dizaine de messages (micro, calibration, biométrie, réinitialisation, Wi-Fi) | « vous » partout |
 | « Télécharger en cellular » | « Télécharger en données mobiles » |
 | « détection dactivité vocale » | « détection d'activité vocale » |
 
-Corriger `fr.ts`, vérifier `en.ts`, et laisser `i18n-types.ts` suivre.
+## 4. Décisions prises
 
-## 4. Décisions à prendre
-
-| Question | Recommandation |
+| Question | Décision (27/12/2026) |
 |---|---|
-| Modèles : étape d'installation ou page ? | Page ouverte depuis l'accueil (2.4) |
-| Peut-on enregistrer pendant le téléchargement ? | Oui, après essai sur téléphone (2.4) |
-| Qui confirme une nouvelle voix ? | Création automatique, puis confirmation (2.3 B) |
-| Où retrouver toutes les séances ? | « Tout voir » depuis l'accueil ; à dessiner (3.1) |
-| À quoi ressemble le choix d'un sujet ? | Recherche et liste dans la même feuille ; à dessiner (2.1) |
-| Registres de parole ? | Les retirer (3.3) |
+| Modèles : étape d'installation ou page ? | Page ouverte depuis l'accueil, trois étapes d'installation conservées (2.4) |
+| Peut-on enregistrer pendant le téléchargement ? | **Contradiction encore ouverte** : toujours bloqué (`isRecordDisabled={isDownloading}`), à trancher (2.4) |
+| Qui confirme une nouvelle voix ? | Création automatique puis confirmation (`isConfirmed`, `suggestedPatientId`) — 2.3 B livré |
+| Où retrouver toutes les séances ? | « Tout voir » → `/main/encounters` — 3.1 livré |
+| À quoi ressemble le choix d'un sujet ? | Recherche et liste dans la même feuille — 2.1 et 2.3 livrés |
+| Registres de parole ? | Retirés — 3.3 livré |
+| Nom d'un sujet | Pseudonyme numéroté + `memorableLabel` symbolique optionnel, proposé par le LLM local — 2.6 |
 
 La maquette elle-même est à mettre à jour, côté design : « Étape 3 sur 4 » alors que l'app a trois étapes, « Déchiffrement » et « Parakeet v3 » dans le suivi, « Métadonnées », le sélecteur de sujet, la liste de toutes les séances, et la carte sans voix proche. **Dans ces cas, ce document l'emporte sur le canvas.**
 
@@ -414,9 +544,9 @@ La maquette elle-même est à mettre à jour, côté design : « Étape 3 sur 4 
 Pour chaque écran :
 
 1. Un test par méthode publique et par branche des nouveaux `State`.
-2. Une story par état. Aucune n'existe pour les quatre écrans de la partie 2.
+2. Une story par état.
 3. `pnpm run type-check`, `pnpm run naming:check`, puis les tests concernés.
-4. Un parcours complet sur iOS et Android, avec un petit écran et du texte agrandi : les feuilles 2.1 et 2.2 ne défilent pas aujourd'hui et peuvent dépasser.
+4. Un parcours complet sur iOS et Android, avec un petit écran et du texte agrandi : les feuilles 2.1 et 2.2 défilent.
 5. Une capture comparée à la maquette.
 
-Cette étude vient de la lecture du code et des maquettes. Rien n'a été vérifié sur un téléphone ou un simulateur.
+Les écrans §2.1 à §2.5 et §3 sont livrés et ont été vérifiés sur iPad Pro le 27/12 (passe 2). §2.6 suit les mêmes règles : tests, stories, `naming:check`, parcours sur appareil.
