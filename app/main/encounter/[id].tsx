@@ -11,7 +11,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { EncounterProcessingStatusKind, type ProsodyMeasureKind } from '@/Pipeline';
-import { EncounterScreenDisplay, EncounterTab, VoiceReadingBuilder } from '@/Screen/Display';
+import { EncounterScreenDisplay, EncounterTab, VoiceHistoryDisplay, VoiceReadingBuilder } from '@/Screen/Display';
 import { EncounterScreen } from '@/Screen/Encounter/Detail/EncounterScreen';
 import { LoadFailureScreen } from '@/Screen/LoadFailureScreen';
 import { EncounterScreenState } from '@/State/EncounterScreenState';
@@ -22,6 +22,7 @@ function EncounterRoute(): React.JSX.Element {
     const { id } = useLocalSearchParams<{ id?: string }>();
     const state = Container.get(EncounterScreenState);
     const display = Container.get(EncounterScreenDisplay);
+    const voiceHistoryDisplay = Container.get(VoiceHistoryDisplay);
     const voiceReadingBuilder = Container.get(VoiceReadingBuilder);
     const snapshot = state.snapshot$.get();
     const [selectedTab, setSelectedTab] = useState<EncounterTab>(EncounterTab.Transcript);
@@ -59,10 +60,14 @@ function EncounterRoute(): React.JSX.Element {
     }
 
     const lines = display.getLinesOf(snapshot.speechTurns);
+    const patientName = display.getPatientName(snapshot.patientRank);
+    const voiceHistory =
+        snapshot.voiceHistory === null ? null : voiceHistoryDisplay.getViewOf(patientName, snapshot.voiceHistory);
+    const patientId = snapshot.encounter?.getPatientId() ?? null;
 
     return (
         <EncounterScreen
-            patientName={display.getPatientName(snapshot.patientRank)}
+            patientName={patientName}
             title={snapshot.encounter === null ? '' : display.getTitleOf(snapshot.encounter.getCreatedAt())}
             duration={display.getDurationOf(snapshot.encounter?.getTotalDuration() ?? 0)}
             rank={display.getRankOf(snapshot.rank)}
@@ -73,7 +78,13 @@ function EncounterRoute(): React.JSX.Element {
                 snapshot.prosody,
                 snapshot.queueStatus !== EncounterProcessingStatusKind.Transcribed,
             )}
+            voiceHistory={voiceHistory}
             selectedVoiceKind={selectedVoiceKind}
+            onOpenVoiceHistory={
+                patientId === null || id === undefined
+                    ? undefined
+                    : () => Container.get(AppRouter).push(`/main/voice-history/${patientId}?encounterId=${id}`)
+            }
             onSelectVoiceChange={setSelectedVoiceKind}
             onCloseVoiceChange={() => setSelectedVoiceKind(null)}
             summary={display.getSummaryOf(snapshot.summary)}

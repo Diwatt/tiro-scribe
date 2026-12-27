@@ -35,7 +35,11 @@ const hasProp = (node: unknown, prop: string, expected: string): boolean => {
 
 const PREVIOUS_ROW = new EncounterRow('enc-old', '1 January 2026', '30 min', 'Opening words');
 
-const renderSheet = (options: { previous?: readonly EncounterRow[]; lastSummary?: string } = {}) =>
+const renderSheet = (options: {
+    previous?: readonly EncounterRow[];
+    lastSummary?: string;
+    onOpenVoiceHistory?: () => void;
+} = {}) =>
     PatientSheetScreen({
         name: 'Subject Lotus',
         recognisedLabel: 'Recognised by voice · 1 encounter',
@@ -45,6 +49,7 @@ const renderSheet = (options: { previous?: readonly EncounterRow[]; lastSummary?
         lastSummary: options.lastSummary,
         previous: options.previous ?? [],
         onBack: jest.fn(),
+        onOpenVoiceHistory: options.onOpenVoiceHistory,
     });
 
 describe('PatientSheetScreen', () => {
@@ -73,5 +78,18 @@ describe('PatientSheetScreen', () => {
         const element = renderSheet();
 
         expect(hasProp(element, 'body', 'Le patient dort mieux.')).toBe(false);
+    });
+
+    it('opens the voice history from its sheet row', () => {
+        const onOpenVoiceHistory = jest.fn();
+        const element = renderSheet({ onOpenVoiceHistory });
+
+        expect(collectText(element)).toContain(LL.voiceHistory.open());
+    });
+
+    it('hides the voice history row without the callback', () => {
+        const element = renderSheet();
+
+        expect(collectText(element)).not.toContain(LL.voiceHistory.open());
     });
 });

@@ -1,0 +1,120 @@
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import { Localization } from '@/Localization';
+import {
+    HabitStatus,
+    ProsodyMeasureKind,
+    ProsodyTrack,
+    ShiftDirection,
+    VoiceHistory,
+    VoiceHistoryBand,
+    VoiceHistoryPoint,
+    VoiceHistorySeries,
+} from '@/Pipeline';
+import {
+    ComparedVoiceReading,
+    VoiceAspect,
+    VoiceChange,
+    VoiceGapLevel,
+    VoiceHistoryDisplay,
+    VoiceSessionCurves,
+} from '@/Screen/Display';
+import { EncounterVoiceTab } from '@/Screen/Encounter/Detail/EncounterVoiceTab';
+import { VoiceChangeExplanation } from '@/Screen/Encounter/Voice/VoiceChangeExplanation';
+import { VoiceComparedOverview } from '@/Screen/Encounter/Voice/VoiceComparedOverview';
+import { VoiceHistoryLink } from '@/Screen/Encounter/Voice/VoiceHistoryLink';
+
+dayjs.extend(utc);
+
+const localization = new Localization();
+const display = new VoiceHistoryDisplay(localization);
+
+const EMPTY_TRACK = new ProsodyTrack([], 0, 1);
+const curves = new VoiceSessionCurves(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 30);
+
+const changeOf = (kind: ProsodyMeasureKind): VoiceChange =>
+    new VoiceChange(kind, VoiceAspect.Pitch, ShiftDirection.Up, 186, 160, 150, 170, 1, 0.9, VoiceGapLevel.Slight, 3, []);
+
+const readingOf = (changes: readonly VoiceChange[]): ComparedVoiceReading =>
+    new ComparedVoiceReading(changes, [], 5, 30, 0, [], curves);
+
+const viewOf = (kind: ProsodyMeasureKind) =>
+    display.getViewOf(
+        'Sujet 2',
+        new VoiceHistory(
+            new Map([
+                [
+                    kind,
+                    new VoiceHistorySeries(
+                        kind,
+                        [
+                            new VoiceHistoryPoint(
+                                'enc-1',
+                                dayjs.utc('2026-09-02T10:00:00Z'),
+                                154,
+                                false,
+                                null,
+                                true,
+                            ),
+                        ],
+                        new VoiceHistoryBand(150, 170),
+                    ),
+                ],
+            ]),
+            new HabitStatus(5, 30, true),
+            'enc-1',
+        ),
+    );
+
+describe('EncounterVoiceTab voice history', () => {
+    it('passes the voice history link callback to the compared overview', () => {
+        const onOpen = jest.fn();
+        const element = EncounterVoiceTab({
+            reading: readingOf([changeOf(ProsodyMeasureKind.MedianPitch)]),
+            selectedKind: null,
+            voiceHistory: viewOf(ProsodyMeasureKind.MedianPitch),
+            onOpenVoiceHistory: onOpen,
+        }) as unknown as { type: unknown; props: Record<string, unknown> };
+
+        expect(element.type).toBe(VoiceComparedOverview);
+        expect(element.props.onOpenVoiceHistory).toBe(onOpen);
+    });
+
+    it('hides the voice history link without a callback', () => {
+        const element = VoiceHistoryLink({});
+
+        expect(element).toBeNull();
+    });
+
+    it('shows the voice history link with its callback', () => {
+        const onOpen = jest.fn();
+        const element = VoiceHistoryLink({ onPress: onOpen });
+
+        expect(element).not.toBeNull();
+    });
+
+    it('passes the matching measure history to the change explanation', () => {
+        const view = viewOf(ProsodyMeasureKind.MedianPitch);
+        const element = EncounterVoiceTab({
+            reading: readingOf([changeOf(ProsodyMeasureKind.MedianPitch)]),
+            selectedKind: ProsodyMeasureKind.MedianPitch,
+            voiceHistory: view,
+            onOpenVoiceHistory: jest.fn(),
+        });
+        const explanation = element as unknown as { type: unknown; props: Record<string, unknown> };
+
+        expect(explanation.type).toBe(VoiceChangeExplanation);
+        expect(explanation.props.historyMeasure).toBe(view.getMeasureOf(ProsodyMeasureKind.MedianPitch));
+    });
+
+    it('passes a null history measure when the series is missing', () => {
+        const element = EncounterVoiceTab({
+            reading: readingOf([changeOf(ProsodyMeasureKind.MedianPitch)]),
+            selectedKind: ProsodyMeasureKind.MedianPitch,
+            voiceHistory: viewOf(ProsodyMeasureKind.LongPauses),
+        });
+        const explanation = element as unknown as { props: Record<string, unknown> };
+
+        expect(explanation.props.historyMeasure).toBeNull();
+    });
+});

@@ -1,7 +1,3 @@
-/**
- * Patient sheet route – one patient's encounters; param: id.
- */
-
 import { observer } from '@legendapp/state/react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import type React from 'react';
@@ -15,6 +11,9 @@ import { PatientSheetScreen } from '@/Screen/Patient/PatientSheetScreen';
 import { PatientSheetState } from '@/State/PatientSheetState';
 import { PaperInk } from '@/theme/PaperInk';
 
+/**
+ * Patient sheet route – one patient's encounters; param: id.
+ */
 function PatientSheetRoute(): React.JSX.Element {
     const router = useRouter();
     const { LL } = useLocalization();
@@ -75,6 +74,7 @@ function PatientSheetRoute(): React.JSX.Element {
                           )
             }
             onOpenEncounter={(encounterId) => router.push(`/main/encounter/${encounterId}`)}
+            onOpenVoiceHistory={id === undefined ? undefined : () => router.push(`/main/voice-history/${id}`)}
         />
     );
 }
