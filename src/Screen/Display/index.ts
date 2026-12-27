@@ -25,6 +25,7 @@ export { PatientSummary } from './Patient/PatientSummary';
 export { PracticeLanguage } from './Settings/PracticeLanguage';
 export { QueuedEncounter } from './Queue/QueuedEncounter';
 export { QueueDisplay } from './Queue/QueueDisplay';
+export { QueueStatus, QueueStatusKind } from './Queue/QueueStatus';
 export { RunningEncounter } from './Queue/RunningEncounter';
 export { SettingsDisplay } from './Settings/SettingsDisplay';
 export { SpeakerTalk } from './Encounter/SpeakerTalk';

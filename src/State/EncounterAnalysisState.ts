@@ -250,17 +250,14 @@ export class EncounterAnalysisState {
         }
         const queue = this.translationFunctions().queue;
         const waitReason = EncounterAnalysisState.getWaitReasonOf(this.pipelineActivity);
-        if (snapshot.isWaitingForRetry || waitReason === WaitReason.ProcessingFailed) {
+        const isCharging = this.pipelineActivity.getSnapshot().lastDeviceState?.isCharging ?? false;
+        if (snapshot.isWaitingForRetry() || waitReason === WaitReason.ProcessingFailed) {
             return new AnalysisStatus(AnalysisStatusKind.Waiting, queue.retrying(), queue.retryingDetail());
         }
         if (waitReason !== null && EncounterAnalysisState.COOLING_REASONS.includes(waitReason)) {
             return new AnalysisStatus(AnalysisStatusKind.Waiting, queue.coolingDown(), queue.coolingDownDetail());
         }
-        if (
-            waitReason !== null &&
-            EncounterAnalysisState.CHARGING_REASONS.includes(waitReason) &&
-            !snapshot.isCharging
-        ) {
+        if (waitReason !== null && EncounterAnalysisState.CHARGING_REASONS.includes(waitReason) && !isCharging) {
             return new AnalysisStatus(
                 AnalysisStatusKind.Waiting,
                 queue.waitingForCharge(),
@@ -271,7 +268,7 @@ export class EncounterAnalysisState {
             return new AnalysisStatus(AnalysisStatusKind.Waiting, queue.queued(), queue.queuedDetail());
         }
 
-        return snapshot.isCharging
+        return isCharging
             ? new AnalysisStatus(AnalysisStatusKind.Active, queue.charging())
             : new AnalysisStatus(AnalysisStatusKind.Active, queue.activeOnBattery());
     }

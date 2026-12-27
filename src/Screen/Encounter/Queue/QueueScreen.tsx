@@ -3,14 +3,15 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LargeTitle, NavigationBar, ScreenFrame, Text } from '@/Components/Kit';
 import { useLocalization } from '@/Localization';
-import type { QueuedEncounter, RunningEncounter } from '@/Screen/Display';
+import type { QueuedEncounter, QueueStatus, RunningEncounter } from '@/Screen/Display';
 import { PaperInk } from '@/theme/PaperInk';
-import { QueueChargingBanner } from './QueueChargingBanner';
+import { QueueStatusBanner } from './QueueStatusBanner';
 import { QueueRunningEncounter } from './QueueRunningEncounter';
 import { QueueWaitingEncounters } from './QueueWaitingEncounters';
 
 interface Props {
-    isCharging: boolean;
+    /** Null on an empty queue. */
+    status: QueueStatus | null;
     remainingMinutes?: number;
     isWaitingForRetry?: boolean;
     nbQueuedEncounters: number;
@@ -23,7 +24,7 @@ interface Props {
     onOpenEncounter?: (id: string) => void;
 }
 
-/** Transcription queue: charging banner, current encounter stages, encounters waiting. */
+/** Transcription queue: status banner, current encounter stages, encounters waiting. */
 export function QueueScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
@@ -31,8 +32,9 @@ export function QueueScreen(props: Props): React.JSX.Element {
         <ScreenFrame>
             <NavigationBar backLabel={LL.homeScreen.title()} onBack={props.onBack} />
             <LargeTitle title={LL.queue.title()} />
-            {props.isCharging ? (
-                <QueueChargingBanner
+            {props.status !== null ? (
+                <QueueStatusBanner
+                    status={props.status}
                     remainingMinutes={props.remainingMinutes}
                     nbQueuedEncounters={props.nbQueuedEncounters}
                     overallProgress={props.overallProgress}
