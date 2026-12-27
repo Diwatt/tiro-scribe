@@ -36,6 +36,6 @@ const STYLES = StyleSheet.create({
     content: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     label: { fontSize: 11, fontWeight: '600', letterSpacing: 0.2 },
     line: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: PaperInk.LINE },
-    lineNotable: { backgroundColor: PaperInk.OCHRE_SOFT, height: 1 },
+    lineNotable: { backgroundColor: PaperInk.OCHRE_LINE, height: 1 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
 });

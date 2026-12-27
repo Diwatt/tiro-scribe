@@ -12,8 +12,8 @@ import { PatientSheetSnapshot } from './PatientSheetSnapshot';
 
 /**
  * PatientSheetState - one patient's sheet: pseudonym, encounter facts, the
- * last encounter put forward and the earlier ones. Summary and note have no
- * persistence yet, so the sheet never shows them.
+ * last encounter put forward with its complete summary, and the earlier ones.
+ * The note has no persistence yet, so the sheet never shows it.
  */
 export class PatientSheetState {
     public readonly snapshot$: Observable<PatientSheetSnapshot> = observable(PatientSheetSnapshot.createLoading());
@@ -36,6 +36,8 @@ export class PatientSheetState {
             }
             const encounters = await this.encounterRepository.findByPatient(patientUuid);
             const [lastEncounter, ...previousEncounters] = encounters;
+            const previous = await this.getRowsOf(previousEncounters);
+            const lastSummary = lastEncounter === undefined ? '' : await this.getSummaryOf(lastEncounter.getUuid());
             this.snapshot$.set(
                 new PatientSheetSnapshot(
                     this.patientDisplay.getPseudonymOf(rank),
@@ -46,7 +48,8 @@ export class PatientSheetState {
                         ? ''
                         : this.patientDisplay.getAgoOf(lastEncounter.getCreatedAt(), dayjs(this.clock.now())),
                     lastEncounter === undefined ? '' : this.patientDisplay.getTitleOf(lastEncounter),
-                    await this.getRowsOf(previousEncounters),
+                    lastSummary,
+                    previous,
                 ),
             );
         } catch (error: unknown) {
@@ -54,6 +57,13 @@ export class PatientSheetState {
             this.snapshot$.set(PatientSheetSnapshot.createFailed(message));
             this.logger.error('[PatientSheetState] load failed', { patientUuid, message });
         }
+    }
+
+    /** The last encounter's complete summary, empty while the summary is missing or still being written. */
+    private async getSummaryOf(encounterUuid: string): Promise<string> {
+        const summary = await this.encounterRepository.findEncounterSummary(encounterUuid);
+
+        return summary?.isSummarized() ? summary.getText() : '';
     }
 
     /** The earlier encounters with the transcript's opening words, empty while a session waits for its passes. */
