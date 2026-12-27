@@ -15,6 +15,7 @@ export class PatientSheetSnapshot {
         public readonly previous: readonly EncounterRow[],
         public readonly isLoading = false,
         public readonly error: string | null = null,
+        public readonly isConfirmed = true,
     ) {}
 
     public static createLoading(): PatientSheetSnapshot {

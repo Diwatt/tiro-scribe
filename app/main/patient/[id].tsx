@@ -64,7 +64,16 @@ function PatientSheetRoute(): React.JSX.Element {
             lastSummary={snapshot.lastSummary}
             previous={snapshot.previous}
             onBack={() => router.back()}
-            onOpenLast={lastEncounterId === null ? undefined : () => router.push(`/main/encounter/${lastEncounterId}`)}
+            onOpenLast={
+                lastEncounterId === null
+                    ? undefined
+                    : () =>
+                          router.push(
+                              snapshot.isConfirmed
+                                  ? `/main/encounter/${lastEncounterId}`
+                                  : `/main/analysis/${lastEncounterId}`,
+                          )
+            }
             onOpenEncounter={(encounterId) => router.push(`/main/encounter/${encounterId}`)}
         />
     );

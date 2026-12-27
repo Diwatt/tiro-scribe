@@ -703,12 +703,16 @@ type RootTranslation = {
         unknownTitle: string;
         /** The closest is {name}, without certainty. Who is it? */
         unknownBody: RequiredParams<'name'>;
+        /** Who is it? */
+        unknownBodyNoCandidate: string;
         /** New subject */
         newPatient: string;
         /** It is {name} */
         itIs: RequiredParams<'name'>;
         /** Other subject… */
         other: string;
+        /** Choose a subject… */
+        chooseSubject: string;
         /** Recognition compares the voice print, never the content. You can correct it later from the encounter. */
         footnote: string;
     };
@@ -783,6 +787,8 @@ type RootTranslation = {
         encounterMany: RequiredParams<'nb'>;
         /** Analysing */
         analysing: string;
+        /** New voice to confirm */
+        newVoice: string;
         /** MMM D */
         dateFormat: string;
     };
@@ -1927,12 +1933,16 @@ export type TranslationFunctions = {
         unknownTitle: () => LocalizedString;
         /** The closest is {name}, without certainty. Who is it? */
         unknownBody: (arg: { name: unknown }) => LocalizedString;
+        /** Who is it? */
+        unknownBodyNoCandidate: () => LocalizedString;
         /** New subject */
         newPatient: () => LocalizedString;
         /** It is {name} */
         itIs: (arg: { name: unknown }) => LocalizedString;
         /** Other subject… */
         other: () => LocalizedString;
+        /** Choose a subject… */
+        chooseSubject: () => LocalizedString;
         /** Recognition compares the voice print, never the content. You can correct it later from the encounter. */
         footnote: () => LocalizedString;
     };
@@ -2001,6 +2011,8 @@ export type TranslationFunctions = {
         encounterMany: (arg: { nb: unknown }) => LocalizedString;
         /** Analysing */
         analysing: () => LocalizedString;
+        /** New voice to confirm */
+        newVoice: () => LocalizedString;
         /** MMM D */
         dateFormat: () => LocalizedString;
     };

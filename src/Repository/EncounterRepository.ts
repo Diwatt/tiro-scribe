@@ -5,6 +5,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Encounter } from '@/Entity/Encounter';
+import { Patient } from '@/Entity/Patient';
 import type { EncounterAcousticQualityRepository } from './EncounterAcousticQualityRepository';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import type { EncounterSummary } from '@/Entity/EncounterSummary';
@@ -15,6 +16,8 @@ import { Therapist } from '@/Entity/Therapist';
 import type { Transcription } from '@/Entity/Transcription';
 import { PipelineException } from '@/Exception';
 import { EncounterNotFoundException } from '@/Exception/EncounterNotFoundException';
+import { PatientNotFoundException } from '@/Exception/PatientNotFoundException';
+import { SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition/SpeakerModelContract';
 import { AbstractRepository } from './AbstractRepository';
 
 dayjs.extend(utc);
@@ -453,8 +456,14 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     }
 
     /** Points the encounter at its attached patient on the unit's fork: the
-     * link never overwrites a patient the encounter already carries. */
-    public async attachPatient(encounter: Encounter, patientUuid: string): Promise<void> {
+     * link never overwrites a patient the encounter already carries. The
+     * suggested subject travels with the link (null unless the voice stays in
+     * the confirmation grey zone). */
+    public async attachPatient(
+        encounter: Encounter,
+        patientUuid: string,
+        suggestedPatientId: string | null = null,
+    ): Promise<void> {
         await this.runWrite(async (entityManager) => {
             const storedEncounter = await entityManager.findOne(Encounter, { uuid: encounter.getUuid() });
             if (storedEncounter == null) {
@@ -464,9 +473,91 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
                 return;
             }
             storedEncounter.setPatientId(patientUuid);
+            storedEncounter.setSuggestedPatientId(suggestedPatientId);
+            storedEncounter.setUpdatedAt(dayjs.utc());
             entityManager.persist(storedEncounter);
             await entityManager.flush();
         });
+        this.forgetCachedEntities(encounter.getUuid(), [patientUuid]);
+    }
+
+    /** « Nouveau sujet »: confirms the provisional patient of the encounter and
+     * clears the proposed candidate. One serialized write unit. */
+    public async confirmProvisionalPatient(encounterId: string): Promise<void> {
+        const patientIds = await this.runWrite(async (entityManager) => {
+            const encounter = await entityManager.findOne(Encounter, { uuid: encounterId });
+            if (encounter == null) {
+                throw new EncounterNotFoundException(encounterId);
+            }
+            const patientId = encounter.getPatientId();
+            if (patientId !== null) {
+                const patient = await entityManager.findOne(Patient, { uuid: patientId });
+                if (patient != null && !patient.getIsConfirmed()) {
+                    patient.setIsConfirmed(true);
+                    patient.setUpdatedAt(dayjs.utc());
+                    entityManager.persist(patient);
+                }
+            }
+            encounter.setSuggestedPatientId(null);
+            encounter.setUpdatedAt(dayjs.utc());
+            entityManager.persist(encounter);
+            await entityManager.flush();
+
+            return patientId === null ? [] : [patientId];
+        });
+        this.forgetCachedEntities(encounterId, patientIds);
+    }
+
+    /** « C'est [Sujet] » or « Autre sujet… »: moves the encounter to the target
+     * patient, folds the provisional biocode into the target's weighted unit
+     * biocode when the models are compatible, and removes the provisional
+     * patient once it carries no other encounter. One serialized write unit. */
+    public async reassignPatientAndPruneProvisional(encounterId: string, targetPatientId: string): Promise<void> {
+        const patientIds = await this.runWrite(async (entityManager) => {
+            const encounter = await entityManager.findOne(Encounter, { uuid: encounterId });
+            if (encounter == null) {
+                throw new EncounterNotFoundException(encounterId);
+            }
+            const target = await entityManager.findOne(Patient, { uuid: targetPatientId });
+            if (target == null) {
+                throw new PatientNotFoundException(targetPatientId);
+            }
+            if (!target.getIsConfirmed()) {
+                throw new PipelineException(
+                    `The patient reassignment target ${targetPatientId} is provisional for encounter ${encounterId}`,
+                );
+            }
+            const updatedAt = dayjs.utc();
+            const provisionalPatientId = encounter.getPatientId();
+            encounter.setPatientId(targetPatientId);
+            encounter.setSuggestedPatientId(null);
+            encounter.setUpdatedAt(updatedAt);
+            entityManager.persist(encounter);
+
+            const touchedPatientIds = [targetPatientId];
+            if (provisionalPatientId !== null && provisionalPatientId !== targetPatientId) {
+                const provisional = await entityManager.findOne(Patient, { uuid: provisionalPatientId });
+                if (provisional != null && !provisional.getIsConfirmed()) {
+                    touchedPatientIds.push(provisionalPatientId);
+                    this.mergeBiocodeIfCompatible(target, provisional);
+                    target.setUpdatedAt(updatedAt);
+                    entityManager.persist(target);
+                    const provisionalEncounters = await entityManager.find(Encounter, {
+                        patientId: provisionalPatientId,
+                    });
+                    const hasOtherEncounter = provisionalEncounters.some(
+                        (candidate) => candidate.getUuid() !== encounterId,
+                    );
+                    if (!hasOtherEncounter) {
+                        entityManager.remove(provisional);
+                    }
+                }
+            }
+            await entityManager.flush();
+
+            return touchedPatientIds;
+        });
+        this.forgetCachedEntities(encounterId, patientIds);
     }
 
     /** Comparable quality rows as encounter uuid -> device model, read from the
@@ -478,6 +569,36 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         };
 
         return entityManager.getRepository('EncounterAcousticQuality').findComparableDeviceModels(minSignalToNoiseDb);
+    }
+
+    private forgetCachedEntities(encounterUuid: string, patientUuids: readonly string[]): void {
+        const unitOfWork = this.getEntityManager().getUnitOfWork();
+        const encounter = unitOfWork.tryGetById(Encounter, { uuid: encounterUuid });
+        if (encounter != null) {
+            unitOfWork.unsetIdentity(encounter);
+        }
+        for (const patientUuid of patientUuids) {
+            const patient = unitOfWork.tryGetById(Patient, { uuid: patientUuid });
+            if (patient != null) {
+                unitOfWork.unsetIdentity(patient);
+            }
+        }
+    }
+
+    private mergeBiocodeIfCompatible(target: Patient, provisional: Patient): void {
+        const targetBiocode = target.getBiocode();
+        const provisionalBiocode = provisional.getBiocode();
+        if (
+            !SpeakerModelContract.isCompatible(target.getBiocodeModelVersion()) ||
+            !SpeakerModelContract.isCompatible(provisional.getBiocodeModelVersion()) ||
+            !Array.isArray(targetBiocode) ||
+            !Array.isArray(provisionalBiocode) ||
+            targetBiocode.length === 0 ||
+            targetBiocode.length !== provisionalBiocode.length
+        ) {
+            return;
+        }
+        target.mergeBiocode(provisionalBiocode, provisional.getBiocodeWeight());
     }
 
     private async ensureExists(encounter: Encounter): Promise<void> {
