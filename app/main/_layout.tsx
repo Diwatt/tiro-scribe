@@ -45,6 +45,7 @@ export default function MainLayout(): React.JSX.Element {
             <Stack.Screen name="settings-storage" />
             <Stack.Screen name="settings-processing" />
             <Stack.Screen name="patient/[id]" />
+            <Stack.Screen name="voice-history/[id]" />
             <Stack.Screen name="encounters" />
         </Stack>
     );
