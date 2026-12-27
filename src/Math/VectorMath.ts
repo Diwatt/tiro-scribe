@@ -40,4 +40,36 @@ export class VectorMath {
 
         return sum;
     }
+
+    /** The weighted mean of two same-dimension vectors, renormalized to unit
+     * length: the cumulative patient biocode folds one session at a time. */
+    public static getWeightedMeanOf(
+        left: readonly number[],
+        leftWeight: number,
+        right: readonly number[],
+        rightWeight: number,
+    ): number[] {
+        if (left.length !== right.length) {
+            throw new VectorLengthMismatchException(`Vector length mismatch: ${left.length} vs ${right.length}`);
+        }
+        const leftPart = Math.max(leftWeight, 0);
+        const rightPart = Math.max(rightWeight, 0);
+        const totalWeight = leftPart + rightPart;
+        if (totalWeight === 0) {
+            return [...left];
+        }
+        const mean = new Array<number>(left.length);
+        let squaredSum = 0;
+        for (let dimension = 0; dimension < left.length; dimension += 1) {
+            const value = ((left[dimension] as number) * leftPart + (right[dimension] as number) * rightPart) / totalWeight;
+            mean[dimension] = value;
+            squaredSum += value * value;
+        }
+        if (squaredSum === 0) {
+            return mean;
+        }
+        const norm = Math.sqrt(squaredSum);
+
+        return mean.map((value) => value / norm);
+    }
 }
