@@ -1,6 +1,6 @@
 # Prosodie — ce qui manque pour remplir l'onglet Voix
 
-L'onglet Voix (maquette « C · lisible d'abord ») est intégré. Il lit `EncounterProsodyComparison` à travers `VoiceReadingBuilder` (`src/Screen/Display/`).
+L'onglet Voix (maquette « C · lisible d'abord ») est intégré. Il lit `EncounterProsodyComparison` à travers `VoiceReadingBuilder` (`src/ViewData/`).
 
 > **Triage (18/12/2026)** : §1 soldé par `e5ba94ee` (NoisyRoom/OtherDevice et verdict Processing désormais affichés). §2 partiellement soldé (`PatientHabitHistoryLoader` expose l'historique ; la série complète date/valeur/bande reste à brancher côté écran). §3–§8 inchangés. La liste ci-dessous est ce dont l'écran a besoin et que le modèle ne fournit pas encore. Tant qu'une donnée manque, l'écran se contente de ne pas afficher la partie correspondante : il ne plante pas.
 

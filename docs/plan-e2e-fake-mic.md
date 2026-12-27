@@ -128,7 +128,7 @@ refuse le faux micro (double gate, prouvé par les tests du variant release) ;
 
 **Ce qui change.** Une carte `E2eScenarioCard` (ViewModel `E2eScenarioState`, exécution `ScenarioRunner`) dans `src/DevConsole/` (boundary
 existante : rien hors `src/DevConsole` n'importe le dev, entrée unique
-`app/dev-console.tsx`). Un bouton par scénario ; chaque scénario est une
+`app/(dev)/dev-console.tsx`). Un bouton par scénario ; chaque scénario est une
 orchestration TS qui pilote le chemin réel — `installSyntheticMicrophone` puis
 `EncounterRecorder.start/stop`, `PipelineLifecycle`, le catalogue de modèles —
 et écrit dans `files/e2e/<run-id>/` : `metrics.jsonl` (bench-metrics-v1) +
