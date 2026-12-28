@@ -222,6 +222,15 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return this.find({ patientId: patientUuid }, { orderBy: { createdAt: 'desc' } });
     }
 
+    /** The encounters of the given uuids, unordered: the search resolves their patient. */
+    public async findByUuids(encounterIds: readonly string[]): Promise<Encounter[]> {
+        if (encounterIds.length === 0) {
+            return [];
+        }
+
+        return this.find({ uuid: { $in: [...encounterIds] } });
+    }
+
     /** The patient's encounters strictly before a date whose acoustic quality
      * clears the floor on the given device, newest first: the habit history. */
     public async findComparableHistory(

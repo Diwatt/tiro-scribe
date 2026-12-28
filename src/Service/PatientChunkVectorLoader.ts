@@ -1,7 +1,6 @@
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { TranscriptChunkRepository } from '@/Repository/TranscriptChunkRepository';
-import { TranscriptChunkFilter } from '@/Repository/Value/TranscriptChunkFilter';
 import { ChunkVector } from './Value/ChunkVector';
 
 /**
@@ -26,7 +25,7 @@ export class PatientChunkVectorLoader {
         if (cached !== undefined) {
             return cached;
         }
-        const chunks = await this.repository.findByPatient(patientId, new TranscriptChunkFilter());
+        const chunks = await this.repository.findByPatient(patientId);
         const vectors = chunks.map((chunk) => new ChunkVector(chunk, chunk.getEmbedding()));
         this.vectorsByPatient.set(patientId, vectors);
 

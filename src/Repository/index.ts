@@ -20,5 +20,4 @@ export { TranscriptChunkRepository } from './TranscriptChunkRepository';
 export { TurnProsodyMetricsRepository } from './TurnProsodyMetricsRepository';
 export { LexicalSearchScope } from './Value/LexicalSearchScope';
 export { PatientCandidate } from './Value/PatientCandidate';
-export { TranscriptChunkFilter } from './Value/TranscriptChunkFilter';
 export { TranscriptChunkMatch } from './Value/TranscriptChunkMatch';

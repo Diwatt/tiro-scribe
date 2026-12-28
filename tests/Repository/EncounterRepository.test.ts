@@ -844,3 +844,21 @@ describe('EncounterRepository shared identity coherence', () => {
         await orm.close(true);
     });
 });
+
+describe('EncounterRepository findByUuids', () => {
+    test('returns the matching encounters and nothing for an empty list', async () => {
+        const orm = await createTestOrm([Therapist, Encounter, Patient]);
+        const repository = new EncounterRepository(orm.em, Encounter);
+        const therapist = new Therapist();
+        await orm.em.upsert(therapist);
+        await orm.em.upsert(new Encounter({ uuid: 'enc-1', therapistId: therapist.uuid }));
+        await orm.em.upsert(new Encounter({ uuid: 'enc-2', therapistId: therapist.uuid }));
+        await orm.em.flush();
+
+        const found = await repository.findByUuids(['enc-1', 'missing']);
+
+        expect(found.map((encounter) => encounter.getUuid())).toEqual(['enc-1']);
+        expect(await repository.findByUuids([])).toEqual([]);
+        await orm.close(true);
+    });
+});

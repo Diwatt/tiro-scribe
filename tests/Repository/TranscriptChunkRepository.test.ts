@@ -6,7 +6,6 @@ import { TranscriptSearchToken } from '@/Entity/TranscriptSearchToken';
 import { Float32VectorCodec } from '@/Entity/Value/Float32VectorCodec';
 import { TranscriptChunkRepository } from '@/Repository/TranscriptChunkRepository';
 import { LexicalSearchScope } from '@/Repository/Value/LexicalSearchScope';
-import { TranscriptChunkFilter } from '@/Repository/Value/TranscriptChunkFilter';
 import { createTestOrm } from '../helpers/mikroOrm';
 
 describe('TranscriptChunkRepository', () => {
@@ -183,7 +182,7 @@ describe('TranscriptChunkRepository', () => {
         ]);
         orm.em.clear();
 
-        const chunks = await repository.findByPatient(patient.uuid, new TranscriptChunkFilter());
+        const chunks = await repository.findByPatient(patient.uuid);
 
         expect(chunks.map((chunk) => chunk.getText())).toEqual(['plus tot', 'plus tard']);
     });
@@ -204,11 +203,8 @@ describe('TranscriptChunkRepository', () => {
         ]);
         orm.em.clear();
 
-        const patientsOnly = await repository.findByPatient(patient.uuid, new TranscriptChunkFilter('P'));
-        const otherModelOnly = await repository.findByPatient(
-            patient.uuid,
-            new TranscriptChunkFilter('P', 'other-model'),
-        );
+        const patientsOnly = await repository.findByPatient(patient.uuid, 'P');
+        const otherModelOnly = await repository.findByPatient(patient.uuid, 'P', 'other-model');
 
         expect(patientsOnly.map((chunk) => chunk.getText())).toEqual(['patient', 'autre modele']);
         expect(otherModelOnly.map((chunk) => chunk.getText())).toEqual(['autre modele']);
@@ -383,6 +379,50 @@ describe('TranscriptChunkRepository', () => {
         expect(await repository.searchLexical('a', new LexicalSearchScope())).toEqual([]);
         expect(await repository.searchLexical('bonjour', new LexicalSearchScope(null, null, null, 0))).toEqual([]);
         expect(await repository.searchLexical('bonjour', new LexicalSearchScope([]))).toEqual([]);
+    });
+
+    it('inflects the query with the inflector of the scope language tag', async () => {
+        const encounter = await createEncounter();
+        const repository = makeRepository();
+        await repository.persistBatch([
+            makeChunk(encounter.uuid, { startIndex: 0, text: 'She talks about several therapies.' }),
+        ]);
+        orm.em.clear();
+
+        const english = await repository.searchLexical(
+            'therapy',
+            new LexicalSearchScope(null, null, null, 20, 'en'),
+        );
+        const french = await repository.searchLexical('therapy', new LexicalSearchScope());
+
+        expect(english).toHaveLength(1);
+        expect(english[0]?.hasExactMatch).toBe(true);
+        expect(french).toEqual([]);
+    });
+
+    it('lists every chunk filtered by speaker label and model name', async () => {
+        const encounter = await createEncounter();
+        const repository = makeRepository();
+        await repository.persistBatch([
+            makeChunk(encounter.uuid, { startIndex: 0, speakerLabel: 'T', startMs: 0, text: 'premier' }),
+            makeChunk(encounter.uuid, { startIndex: 1, speakerLabel: 'P', startMs: 1_000, text: 'second' }),
+            makeChunk(encounter.uuid, {
+                startIndex: 2,
+                speakerLabel: 'P',
+                startMs: 2_000,
+                text: 'troisieme',
+                modelName: 'other-model',
+            }),
+        ]);
+        orm.em.clear();
+
+        const allChunks = await repository.findByFilter();
+        const patientsOnly = await repository.findByFilter('P');
+        const otherModelOnly = await repository.findByFilter(null, 'other-model');
+
+        expect(allChunks).toHaveLength(3);
+        expect(patientsOnly.map((chunk) => chunk.getText())).toEqual(['second', 'troisieme']);
+        expect(otherModelOnly.map((chunk) => chunk.getText())).toEqual(['troisieme']);
     });
 
     it('persists the chunks of one long turn that share its start index at different times', async () => {

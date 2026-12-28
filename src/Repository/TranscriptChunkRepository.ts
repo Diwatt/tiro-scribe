@@ -10,7 +10,6 @@ import { AbstractRepository } from './AbstractRepository';
 import { TranscriptSearchTokenReader } from './TranscriptSearchTokenReader';
 import { TranscriptSearchTokenWriter } from './TranscriptSearchTokenWriter';
 import type { LexicalSearchScope } from './Value/LexicalSearchScope';
-import type { TranscriptChunkFilter } from './Value/TranscriptChunkFilter';
 import { TranscriptChunkMatch } from './Value/TranscriptChunkMatch';
 
 /**
@@ -42,11 +41,30 @@ export class TranscriptChunkRepository extends AbstractRepository<TranscriptChun
         this.chunksChangedEvent.emit();
     }
 
+    public async findByFilter(
+        speakerLabel: string | null = null,
+        modelName: string | null = null,
+    ): Promise<TranscriptChunk[]> {
+        const where: FilterQuery<TranscriptChunk> = {};
+        if (speakerLabel !== null) {
+            where.speakerLabel = speakerLabel;
+        }
+        if (modelName !== null) {
+            where.modelName = modelName;
+        }
+
+        return this.find(where, { orderBy: { startMs: 'asc' } });
+    }
+
     public async findByEncounter(encounterId: string): Promise<TranscriptChunk[]> {
         return this.find({ encounterId }, { orderBy: { speechTurnStartIndex: 'asc', startMs: 'asc' } });
     }
 
-    public async findByPatient(patientId: string, filter: TranscriptChunkFilter): Promise<TranscriptChunk[]> {
+    public async findByPatient(
+        patientId: string,
+        speakerLabel: string | null = null,
+        modelName: string | null = null,
+    ): Promise<TranscriptChunk[]> {
         const encounterIds = (await this.getEntityManager().find(Encounter, { patientId })).map((encounter) =>
             encounter.getUuid(),
         );
@@ -55,11 +73,11 @@ export class TranscriptChunkRepository extends AbstractRepository<TranscriptChun
         }
 
         const where: FilterQuery<TranscriptChunk> = { encounterId: { $in: encounterIds } };
-        if (filter.speakerLabel !== null) {
-            where.speakerLabel = filter.speakerLabel;
+        if (speakerLabel !== null) {
+            where.speakerLabel = speakerLabel;
         }
-        if (filter.modelName !== null) {
-            where.modelName = filter.modelName;
+        if (modelName !== null) {
+            where.modelName = modelName;
         }
 
         return this.find(where, { orderBy: { startMs: 'asc' } });
@@ -97,7 +115,7 @@ export class TranscriptChunkRepository extends AbstractRepository<TranscriptChun
      * searches every patient; hasExactMatch is true only when no part of the
      * hit relied on phonetics alone. */
     public async searchLexical(query: string, scope: LexicalSearchScope): Promise<TranscriptChunkMatch[]> {
-        const lexicalQuery = LexicalQuery.fromText(query);
+        const lexicalQuery = LexicalQuery.fromText(query, scope.languageTag);
         const limit = Math.max(0, Math.trunc(scope.limit));
         if (lexicalQuery.isEmpty() || limit === 0 || (scope.encounterIds !== null && scope.encounterIds.length === 0)) {
             return [];
