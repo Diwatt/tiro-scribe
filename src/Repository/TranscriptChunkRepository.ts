@@ -19,7 +19,7 @@ import { TranscriptChunkMatch } from './Value/TranscriptChunkMatch';
  * The search token table lives in its reader and writer.
  */
 export class TranscriptChunkRepository extends AbstractRepository<TranscriptChunk> {
-    private static readonly UPSERT_CONFLICT_FIELDS = ['encounterId', 'speechTurnStartIndex'] as const;
+    private static readonly UPSERT_CONFLICT_FIELDS = ['encounterId', 'speechTurnStartIndex', 'startMs'] as const;
     private static readonly UPSERT_MERGE_FIELDS = [
         'speakerLabel',
         'text',
@@ -43,7 +43,7 @@ export class TranscriptChunkRepository extends AbstractRepository<TranscriptChun
     }
 
     public async findByEncounter(encounterId: string): Promise<TranscriptChunk[]> {
-        return this.find({ encounterId }, { orderBy: { speechTurnStartIndex: 'asc' } });
+        return this.find({ encounterId }, { orderBy: { speechTurnStartIndex: 'asc', startMs: 'asc' } });
     }
 
     public async findByPatient(patientId: string, filter: TranscriptChunkFilter): Promise<TranscriptChunk[]> {
@@ -75,8 +75,8 @@ export class TranscriptChunkRepository extends AbstractRepository<TranscriptChun
     }
 
     /** Upserts the batch in one serialized write: the unique
-     * (encounterId, speechTurnStartIndex) key replays in place and the chunk
-     * search tokens are rebuilt from the stored text. */
+     * (encounterId, speechTurnStartIndex, startMs) key replays in place and the
+     * chunk search tokens are rebuilt from the stored text. */
     public async persistBatch(chunks: readonly TranscriptChunk[]): Promise<void> {
         if (chunks.length === 0) {
             return;
@@ -134,6 +134,7 @@ export class TranscriptChunkRepository extends AbstractRepository<TranscriptChun
             $or: chunks.map((chunk) => ({
                 encounterId: chunk.getEncounterId(),
                 speechTurnStartIndex: chunk.getSpeechTurnStartIndex(),
+                startMs: chunk.getStartMs(),
             })),
         });
     }

@@ -1,4 +1,5 @@
 export { AsrStep } from './AsrStep';
+export { EmbeddingIndexStep } from './EmbeddingIndexStep';
 export { SegmentingStep } from './SegmentingStep';
 export { EncounterSummaryStep } from './EncounterSummaryStep';
 export { ProsodyStep } from './ProsodyStep';

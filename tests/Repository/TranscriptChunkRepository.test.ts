@@ -384,4 +384,19 @@ describe('TranscriptChunkRepository', () => {
         expect(await repository.searchLexical('bonjour', new LexicalSearchScope(null, null, null, 0))).toEqual([]);
         expect(await repository.searchLexical('bonjour', new LexicalSearchScope([]))).toEqual([]);
     });
+
+    it('persists the chunks of one long turn that share its start index at different times', async () => {
+        const encounter = await createEncounter();
+        const repository = makeRepository();
+        await repository.persistBatch([
+            makeChunk(encounter.uuid, { startIndex: 0, startMs: 0, endMs: 45_000, text: 'premiere partie' }),
+            makeChunk(encounter.uuid, { startIndex: 0, startMs: 45_000, endMs: 90_000, text: 'seconde partie' }),
+        ]);
+        orm.em.clear();
+
+        const chunks = await repository.findByEncounter(encounter.uuid);
+
+        expect(chunks).toHaveLength(2);
+        expect(chunks.map((chunk) => chunk.getText())).toEqual(['premiere partie', 'seconde partie']);
+    });
 });

@@ -4,6 +4,10 @@ export { BackgroundLeaseCoordinator } from './Background/BackgroundLeaseCoordina
 export { BackgroundLeaseJournal } from './Background/BackgroundLeaseJournal';
 export { BackgroundLeaseSession } from './Background/BackgroundLeaseSession';
 export { BackgroundLeaseReport } from './Background/Value/BackgroundLeaseReport';
+export { TranscriptChunkAssembler } from './Chunking/TranscriptChunkAssembler';
+export { TranscriptChunker } from './Chunking/TranscriptChunker';
+export { TranscriptTurnSplitter } from './Chunking/TranscriptTurnSplitter';
+export { TranscriptChunkDraft } from './Chunking/Value/TranscriptChunkDraft';
 export type { Clock } from './Clock';
 export { CollationDeltaFormatter } from './Collation/CollationDeltaFormatter';
 export { EncounterCollator } from './Collation/EncounterCollator';
@@ -191,6 +195,7 @@ export { SecureRecordedAudioInspector } from './Recording/SecureRecordedAudioIns
 export { RecordedAudioInspection } from './Recording/Value/RecordedAudioInspection';
 export type { Step } from './Step';
 export { AsrStep } from './Step/AsrStep';
+export { EmbeddingIndexStep } from './Step/EmbeddingIndexStep';
 export { EncounterSummaryStep } from './Step/EncounterSummaryStep';
 export { ProsodyStep } from './Step/ProsodyStep';
 export { SegmentingStep } from './Step/SegmentingStep';
