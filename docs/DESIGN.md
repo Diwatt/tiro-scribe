@@ -4,7 +4,7 @@ Document de passation. État du code : branche `dev`, commit `516a84da`, le 27/1
 
 **Statut au 27/12/2026 : les parties 1, 2 (§2.1 à §2.6) et 3 sont livrées** (PR #4 à #12 pour §2.1–§2.5 et §3, vérifiées sur iPad Pro le 27/12 ; §2.6 et les derniers correctifs P1 sur la branche `feat/voice-identification`). Ce document reste la spécification de référence de ce qui est en place.
 
-**Au 28/12/2026, restent à coder : §2.7 à §2.9, et le blocage de l'enregistrement (§2.4).** Liste de tous les cadres et ordre conseillé : 1.4.
+**Au 28/12/2026, restent à coder : §2.7 à §2.9.** Liste de tous les cadres et ordre conseillé : 1.4.
 
 - Partie 1 : le branchement de **tous** les écrans, un par un — livrée.
 - Partie 2 : les écrans à brancher — §2.1 à §2.6 et §2.10 livrés (2.6 : Bloc Accueil « Nouveau sujet à identifier » et nommage symbolique ; 2.10 : rouvrir le coffre avec le kit).
@@ -19,7 +19,6 @@ Les trois défauts les plus graves relevés avant ces lots — les repères de t
 - la durée restante et le bouton « Reprendre » sur `QueueScreen` (3.2) ;
 - le masquage des noms propres dans `ExportSheet` (2.2) ;
 - « Quand dans la séance » (3.3) ;
-- le blocage de l'enregistrement tant que les modèles ne sont pas tous installés, et ses textes (2.4) ;
 - « Ne pas déranger » avant la séance (2.1).
 
 | Partie | État | Restes |
@@ -28,7 +27,7 @@ Les trois défauts les plus graves relevés avant ces lots — les repères de t
 | §2.1 Avant la séance | Livré — `app/main/(recording)/pre-encounter.tsx`, `PreEncounterState` | — |
 | §2.2 Export | Livré — `app/main/(encounters)/encounter-export/[id].tsx`, `EncounterExportState`, `EncounterDocumentExporter` | masquage des noms propres |
 | §2.3 Suivi de l'analyse | Livré — `app/main/(encounters)/analysis/[id].tsx`, `EncounterAnalysisState` ; A lecture seule et B confirmation du sujet | — |
-| §2.4 Modèles | Livré — `app/main/(settings)/models.tsx`, `ModelsScreenState` | textes pendant l'installation : enregistrement bloqué (2.4) |
+| §2.4 Modèles | Livré — `app/main/(settings)/models.tsx`, `ModelsScreenState` ; blocage de l'enregistrement et textes d'installation (28/12) | — |
 | §2.5 Sa voix au fil des séances | Livré (PR #12) — `VoiceHistoryLoader`, `app/main/(encounters)/voice-history/[id].tsx` | — |
 | §2.6 Identification et nommage | Livré — `app/main/(encounters)/identify/[encounterId].tsx`, `VoiceIdentificationState`, `HomeSubjectPromptLoader`, `PseudonymSuggester` | — |
 | §2.7 Cercle de voix (enregistrement) | **À coder** — dessin retenu le 28/12/2026 | tout, dont le niveau du micro côté natif |
@@ -127,10 +126,8 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 
 **Ordre conseillé pour ce qui reste**
 
-1. Rouvrir le coffre avec le kit (2.10) : avant toute vraie séance.
-2. Bloquer l'enregistrement tant que les modèles manquent (2.4).
-3. Cercle de voix (2.7).
-4. Recherche sémantique (2.8), puis notes et comparaison (2.9) : avec J6, après l'avis MDR pour les thèmes et la comparaison.
+1. Cercle de voix (2.7).
+2. Recherche sémantique (2.8), puis notes et comparaison (2.9) : avec J6, après l'avis MDR pour les thèmes et la comparaison.
 
 | N° | Écran | Cadre | État | Section |
 |---|---|---|---|---|
@@ -140,7 +137,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 | A4 | Créer le coffre | `v1/Account` | Intégré | — |
 | A5 | Calibrer sa voix | `design/Voice` | Intégré | — |
 | A6 | Kit de récupération | `v1/RecoveryKit` | Intégré | — |
-| A7 | Installation des modèles | `v1/Models` | Intégré, reste : phrase sur l'enregistrement | 2.4 |
+| A7 | Installation des modèles | `v1/Models` | Intégré | 2.4 |
 | B1 | Déverrouillage | `v1/Unlock` | Intégré | — |
 | B1 | Déverrouillage — mot de passe | `app/UnlockPassword` | Intégré | — |
 | B2 | Configuration inachevée | `app/VaultReset` | Intégré | — |
@@ -152,8 +149,8 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 | B4 | Rouvrir avec le kit — sans le kit | `app/KitMissing` | Intégré | — |
 | B4 | Rouvrir avec le kit — autres cas | `app/KitStates` | Intégré | — |
 | C1 | Accueil — aucune séance | `design/HomeEmpty` | Intégré | — |
-| C1 | Accueil — installation des modèles | `design/HomeInstalling` | **À coder** | 2.4 |
-| C1 | Accueil — installation des modèles, autres cas | `design/HomeInstallStates` | **À coder** | 2.4 |
+| C1 | Accueil — installation des modèles | `design/HomeInstalling` | Intégré | 2.4 |
+| C1 | Accueil — installation des modèles, autres cas | `design/HomeInstallStates` | Intégré | 2.4 |
 | C1 | Accueil | `design/Home` | Intégré | — |
 | C1 | Accueil — nouveau sujet à identifier | `identify/HomeIdentify` | Intégré | — |
 | C1 | Accueil — premier sujet à nommer | `identify/HomeName` | Intégré | — |
@@ -375,7 +372,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 
 ### 2.4 Modèles
 
-**Statut (27/12/2026) : livré** — page `app/main/(settings)/models.tsx` (`ModelsScreen`, `ModelsScreenState`), ouverte depuis `DownloadPanel` ; Réglages › Stockage rempli ; trois étapes d'installation conservées.
+**Statut (28/12/2026) : livré** — page `app/main/(settings)/models.tsx` (`ModelsScreen`, `ModelsScreenState`), ouverte depuis `DownloadPanel` ; Réglages › Stockage rempli ; trois étapes d'installation conservées ; l'enregistrement reste bloqué tant qu'un modèle manque (`HomeState`, `ModelInstallSummary`, `HomeFormatter`), avec les quatre états de l'accueil et la phrase sous la ligne Wi-Fi.
 
 **But.** Montrer ce qui se télécharge, modèle par modèle.
 
@@ -423,15 +420,15 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 - Les tailles viennent du catalogue, jamais écrites en dur.
 - Les séances déjà enregistrées restent consultables.
 
-- [ ] Dans chacun de ces cas, aucun chemin ne mène à l'enregistrement, et le bouton redevient actif dès la fin de l'installation.
+- [x] Dans chacun de ces cas, aucun chemin ne mène à l'enregistrement, et le bouton redevient actif dès la fin de l'installation.
 
 **États.** En attente, en cours, prêt, plus deux que le composant n'a pas : échec avec « Réessayer », et réseau refusé, qui renvoie vers `WifiRequiredModal`.
 
 **Terminé quand**
 
-- [ ] Les quatre rangées avancent avec les vrais téléchargements et survivent à une fermeture de la page.
-- [ ] Couper le réseau montre un état clair et la reprise fonctionne.
-- [ ] Le texte sur l'enregistrement dit vrai.
+- [x] Les quatre rangées avancent avec les vrais téléchargements et survivent à une fermeture de la page.
+- [x] Couper le réseau montre un état clair et la reprise fonctionne.
+- [x] Le texte sur l'enregistrement dit vrai.
 
 ### 2.5 Sa voix au fil des séances
 
