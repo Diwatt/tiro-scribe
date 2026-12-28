@@ -12,7 +12,9 @@ import { QueueItem } from './QueueItem';
 import { SpeechTrackStatement } from './SpeechTrackStatement';
 import { SpokenPhrase } from './SpokenPhrase';
 import { Therapist } from './Therapist';
+import { TranscriptChunk } from './TranscriptChunk';
 import { Transcription } from './Transcription';
+import { TranscriptSearchToken } from './TranscriptSearchToken';
 import { TurnProsodyMetrics } from './TurnProsodyMetrics';
 
 // Wall-clock dates are Dayjs (UTC), converted to ISO only at boundaries; in-recording times are ms from start.
@@ -34,6 +36,8 @@ export const ENTITY_CLASSES: Options['entities'] = [
     EncounterVadTrack,
     TurnProsodyMetrics,
     AdaptiveDutyCycleCalibration,
+    TranscriptChunk,
+    TranscriptSearchToken,
 ];
 
 export { VoiceFrame } from './ProsodyMetrics';
@@ -44,6 +48,7 @@ export { DownloadQueueStatus } from './Value/DownloadQueueStatus';
 export { EncounterStatus } from './Value/EncounterStatus';
 export { EntityType } from './Value/EntityType';
 export { ExecutionMode } from './Value/ExecutionMode';
+export { Float32VectorCodec } from './Value/Float32VectorCodec';
 export { MeasuredSpeechEvidence } from './Value/MeasuredSpeechEvidence';
 export { PipelineStage } from './Value/PipelineStage';
 export { QueueItemStatus } from './Value/QueueItemStatus';
@@ -66,6 +71,8 @@ export {
     SpeechTrackStatement,
     SpokenPhrase,
     Therapist,
+    TranscriptChunk,
     Transcription,
+    TranscriptSearchToken,
     TurnProsodyMetrics,
 };

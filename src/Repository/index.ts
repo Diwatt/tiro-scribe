@@ -6,14 +6,19 @@
 
 export { AdaptiveDutyCycleCalibrationRepository } from './AdaptiveDutyCycleCalibrationRepository';
 export { AsrSegmentRepository } from './AsrSegmentRepository';
+
 export { DownloadQueueRepository } from './DownloadQueueRepository';
 export { EncounterAcousticQualityRepository } from './EncounterAcousticQualityRepository';
 export { EncounterRepository } from './EncounterRepository';
 export { EncounterVadTrackRepository } from './EncounterVadTrackRepository';
 export { PatientRepository } from './PatientRepository';
-export { PatientCandidate } from './Value/PatientCandidate';
 export { QueueItemRepository } from './QueueItemRepository';
 export { SpeechTrackStatementRepository } from './SpeechTrackStatementRepository';
 export { SpokenPhraseRepository } from './SpokenPhraseRepository';
 export { TherapistRepository } from './TherapistRepository';
+export { TranscriptChunkRepository } from './TranscriptChunkRepository';
 export { TurnProsodyMetricsRepository } from './TurnProsodyMetricsRepository';
+export { LexicalSearchScope } from './Value/LexicalSearchScope';
+export { PatientCandidate } from './Value/PatientCandidate';
+export { TranscriptChunkFilter } from './Value/TranscriptChunkFilter';
+export { TranscriptChunkMatch } from './Value/TranscriptChunkMatch';

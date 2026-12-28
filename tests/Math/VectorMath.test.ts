@@ -29,6 +29,29 @@ describe('VectorMath', () => {
         });
     });
 
+    describe('getDotOf', () => {
+        it('sums the products of the matching dimensions', () => {
+            expect(VectorMath.getDotOf(Float32Array.of(1, 2, 3), Float32Array.of(4, 5, 6))).toBe(32);
+        });
+
+        it('answers the cosine similarity of two L2-normalized vectors', () => {
+            const left = Float32Array.of(Math.SQRT1_2, Math.SQRT1_2);
+            const right = Float32Array.of(Math.SQRT1_2, -Math.SQRT1_2);
+
+            expect(VectorMath.getDotOf(left, right)).toBeCloseTo(0, 6);
+        });
+
+        it('answers 0 for empty vectors', () => {
+            expect(VectorMath.getDotOf(new Float32Array(0), new Float32Array(0))).toBe(0);
+        });
+
+        it('throws VectorLengthMismatchException on differing dimensions', () => {
+            expect(() => VectorMath.getDotOf(Float32Array.of(1, 0), Float32Array.of(1, 0, 0))).toThrow(
+                VectorLengthMismatchException,
+            );
+        });
+    });
+
     describe('getSquaredSumOf', () => {
         it('sums the squared components', () => {
             expect(VectorMath.getSquaredSumOf([3, 4])).toBe(25);

@@ -31,6 +31,21 @@ export class VectorMath {
         return dotProduct / Math.sqrt(leftSquaredNorm * rightSquaredNorm);
     }
 
+    /** The dot product of two same-dimension Float32 vectors (= cosine once L2-normalized).
+     * @throws VectorLengthMismatchException when the two vectors differ in dimension
+     */
+    public static getDotOf(left: Float32Array, right: Float32Array): number {
+        if (left.length !== right.length) {
+            throw new VectorLengthMismatchException(`Vector length mismatch: ${left.length} vs ${right.length}`);
+        }
+        let dotProduct = 0;
+        for (let dimension = 0; dimension < left.length; dimension += 1) {
+            dotProduct += (left[dimension] as number) * (right[dimension] as number);
+        }
+
+        return dotProduct;
+    }
+
     /** The squared L2 magnitude of a vector. */
     public static getSquaredSumOf(vector: readonly number[]): number {
         let sum = 0;

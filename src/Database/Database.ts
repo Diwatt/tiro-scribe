@@ -1,26 +1,27 @@
-/**
- * Database: MikroORM singleton over the expo-sqlite connection (kysely-expo dialect).
- * initialize() opens the ORM, syncs the schema (additive) and caches the instance.
- */
-
-import { MikroORM, SqliteDriver } from '@mikro-orm/sql';
-import type { SqlEntityManager } from '@mikro-orm/sql';
 import type { Options } from '@mikro-orm/core';
-import type { Dialect } from 'kysely';
+import type { SqlEntityManager } from '@mikro-orm/sql';
+import { MikroORM, SqliteDriver } from '@mikro-orm/sql';
 import { deleteDatabaseAsync } from 'expo-sqlite';
+import type { Dialect } from 'kysely';
 import { ExpoDialect } from 'kysely-expo';
 import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { Event } from '@/Core/Event';
 import { DatabaseException } from '@/Exception';
 import { DatabaseWriteQueue } from './DatabaseWriteQueue';
 import { SchemaMigrationChain } from './SchemaMigrationChain';
 import { SchemaMigrator } from './SchemaMigrator';
 import { SqlCipherConnection } from './SqlCipherConnection';
 
+/**
+ * Database: MikroORM singleton over the expo-sqlite connection (kysely-expo dialect).
+ * initialize() opens the ORM, syncs the schema (additive) and caches the instance.
+ */
 export class Database {
     private static readonly errorCodeNotInitialized = 'DATABASE_NOT_INITIALIZED';
     private static readonly errorCodeKeyUnavailable = 'DATABASE_KEY_UNAVAILABLE';
+    private static readonly closeEvent = new Event<void>();
 
     private static instance: Database | null = null;
     private static databaseKey: string | null = null;
@@ -56,6 +57,11 @@ export class Database {
         });
 
         return Database.initialization;
+    }
+
+    /** Announces every close/reset: in-memory caches over the vault drop their entries. */
+    public static onClosed(listener: () => void): () => void {
+        return Database.closeEvent.subscribe(listener);
     }
 
     /** The RAM-held SQLCipher key: needed once more at onboarding finalize to write the keyfile. */
@@ -117,6 +123,7 @@ export class Database {
         Database.initialization = null;
         Database.databaseKey = null;
         Database.rootEm = null;
+        Database.closeEvent.emit();
     }
 
     public static async close(): Promise<void> {
@@ -127,6 +134,7 @@ export class Database {
         Database.initialization = null;
         Database.databaseKey = null;
         Database.rootEm = null;
+        Database.closeEvent.emit();
     }
 
     /** Opens the ORM, runs the versioned migrations then the additive sync —
@@ -152,7 +160,11 @@ export class Database {
         Database.rootEm = orm.em;
         // The versioned migrations (purges, backfills) run before the additive
         // sync: an update that would collide with the stored rows must never see them.
-        await new SchemaMigrator(Container.get(DatabaseWriteQueue), SchemaMigrationChain.boot, Container.get(AppLogger)).run();
+        await new SchemaMigrator(
+            Container.get(DatabaseWriteQueue),
+            SchemaMigrationChain.boot,
+            Container.get(AppLogger),
+        ).run();
         // safe: true keeps the schema sync additive — without it MikroORM drops tables
         // it does not know (probe_survival, future raw tables) on every boot.
         await orm.schema.update({ safe: true });
