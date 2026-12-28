@@ -1496,6 +1496,112 @@ type RootTranslation = {
         /** Measure */
         measureTitle: string;
     };
+    subjectSearch: {
+        /** Ask about their sessions */
+        open: string;
+        /** Ask a question about what was said */
+        openHint: string;
+        /** Ask about their sessions */
+        title: string;
+        /** 1 session · since {date} */
+        subtitleOne: RequiredParams<'date'>;
+        /** {count} sessions · since {date} */
+        subtitleMany: RequiredParams<'count' | 'date'>;
+        /** No sessions */
+        subtitleEmpty: string;
+        /** When was sleep mentioned? */
+        placeholder: string;
+        /** Examples */
+        examples: string;
+        /** How has sleep changed? */
+        exampleSleep: string;
+        /** What was talked about last time? */
+        exampleLastTime: string;
+        /** Search */
+        searchAction: string;
+        /** Computed on this phone, nothing is sent. */
+        privacyNote: string;
+        /** Preparing search… */
+        preparingTitle: string;
+        /** This subject’s sessions are being prepared. */
+        preparingBody: string;
+        /** 1 of {total} sessions is ready */
+        readyOne: RequiredParams<'total'>;
+        /** {ready} of {total} sessions are ready */
+        readyMany: RequiredParams<'ready' | 'total'>;
+        /** The last one will be added while charging. You can already ask a question. */
+        readyDetailOne: string;
+        /** The other {remaining} will be added while charging. You can already ask a question. */
+        readyDetailMany: RequiredParams<'remaining'>;
+        /** No close passage */
+        emptyTitle: string;
+        /** Nothing matches in their {count} sessions. Try other words. */
+        emptyBody: RequiredParams<'count'>;
+        /** Nothing matches in their session. Try other words. */
+        emptyBodyOne: string;
+        /** Evolution reads from two sessions */
+        singleTitle: string;
+        /** You can already find a passage from the first one. */
+        singleBody: string;
+        /** The search did not complete */
+        failureTitle: string;
+        /** Your sessions are intact. */
+        failureBody: string;
+        /** Search unavailable right now */
+        modelUnavailableTitle: string;
+        /** The search model is not installed on this phone yet. */
+        modelUnavailableBody: string;
+        /** 1 passage */
+        nbPassagesOne: string;
+        /** {count} passages */
+        nbPassagesMany: RequiredParams<'count'>;
+        /** 1 session */
+        nbEncountersOne: string;
+        /** {count} sessions */
+        nbEncountersMany: RequiredParams<'count'>;
+        /** {passages} in {encounters} */
+        passageSummary: RequiredParams<'passages' | 'encounters'>;
+        /** Here are the closest to your question. */
+        passageIntro: string;
+        /** Exact word */
+        exactMatch: string;
+        /** Close meaning */
+        nearMeaning: string;
+        /** Open in session */
+        openInEncounter: string;
+        /** See the other passage */
+        seeOtherPassageOne: string;
+        /** See the other {count} passages */
+        seeOtherPassages: RequiredParams<'count'>;
+        /** See the evolution, session by session */
+        evolutionAction: string;
+        /** Search by meaning, on this phone. Nothing is sent. */
+        passagePrivacyNote: string;
+        /** On {date}. */
+        periodSingle: RequiredParams<'date'>;
+        /** From {first} to {last}. */
+        periodRange: RequiredParams<'first' | 'last'>;
+        /** {query} · 1 of {total} sessions */
+        evolutionTitleOne: RequiredParams<'query' | 'total'>;
+        /** {query} · {present} of {total} sessions */
+        evolutionTitleMany: RequiredParams<'query' | 'present' | 'total'>;
+        /** First mention on {first}, last on {last}. */
+        firstLastMention: RequiredParams<'first' | 'last'>;
+        /** Mention on {date}. */
+        singleMention: RequiredParams<'date'>;
+        /** Session by session */
+        evolutionSection: string;
+        /** theme absent */
+        absentTheme: string;
+        /** From {first} to {last} */
+        absentRange: RequiredParams<'first' | 'last'>;
+        /** absent from {count} sessions */
+        absentCount: RequiredParams<'count'>;
+        /** See the {count} passages */
+        seePassages: RequiredParams<'count'>;
+        /** Tiro shows what was said, and when. It draws no conclusion from it. */
+        evolutionPrivacyNote: string;
+    };
 };
 
 export type TranslationFunctions = {
@@ -2938,6 +3044,112 @@ export type TranslationFunctions = {
         openHint: () => LocalizedString;
         /** Measure */
         measureTitle: () => LocalizedString;
+    };
+    subjectSearch: {
+        /** Ask about their sessions */
+        open: () => LocalizedString;
+        /** Ask a question about what was said */
+        openHint: () => LocalizedString;
+        /** Ask about their sessions */
+        title: () => LocalizedString;
+        /** 1 session · since {date} */
+        subtitleOne: (arg: { date: unknown }) => LocalizedString;
+        /** {count} sessions · since {date} */
+        subtitleMany: (arg: { count: unknown; date: unknown }) => LocalizedString;
+        /** No sessions */
+        subtitleEmpty: () => LocalizedString;
+        /** When was sleep mentioned? */
+        placeholder: () => LocalizedString;
+        /** Examples */
+        examples: () => LocalizedString;
+        /** How has sleep changed? */
+        exampleSleep: () => LocalizedString;
+        /** What was talked about last time? */
+        exampleLastTime: () => LocalizedString;
+        /** Search */
+        searchAction: () => LocalizedString;
+        /** Computed on this phone, nothing is sent. */
+        privacyNote: () => LocalizedString;
+        /** Preparing search… */
+        preparingTitle: () => LocalizedString;
+        /** This subject’s sessions are being prepared. */
+        preparingBody: () => LocalizedString;
+        /** 1 of {total} sessions is ready */
+        readyOne: (arg: { total: unknown }) => LocalizedString;
+        /** {ready} of {total} sessions are ready */
+        readyMany: (arg: { ready: unknown; total: unknown }) => LocalizedString;
+        /** The last one will be added while charging. You can already ask a question. */
+        readyDetailOne: () => LocalizedString;
+        /** The other {remaining} will be added while charging. You can already ask a question. */
+        readyDetailMany: (arg: { remaining: unknown }) => LocalizedString;
+        /** No close passage */
+        emptyTitle: () => LocalizedString;
+        /** Nothing matches in their {count} sessions. Try other words. */
+        emptyBody: (arg: { count: unknown }) => LocalizedString;
+        /** Nothing matches in their session. Try other words. */
+        emptyBodyOne: () => LocalizedString;
+        /** Evolution reads from two sessions */
+        singleTitle: () => LocalizedString;
+        /** You can already find a passage from the first one. */
+        singleBody: () => LocalizedString;
+        /** The search did not complete */
+        failureTitle: () => LocalizedString;
+        /** Your sessions are intact. */
+        failureBody: () => LocalizedString;
+        /** Search unavailable right now */
+        modelUnavailableTitle: () => LocalizedString;
+        /** The search model is not installed on this phone yet. */
+        modelUnavailableBody: () => LocalizedString;
+        /** 1 passage */
+        nbPassagesOne: () => LocalizedString;
+        /** {count} passages */
+        nbPassagesMany: (arg: { count: unknown }) => LocalizedString;
+        /** 1 session */
+        nbEncountersOne: () => LocalizedString;
+        /** {count} sessions */
+        nbEncountersMany: (arg: { count: unknown }) => LocalizedString;
+        /** {passages} in {encounters} */
+        passageSummary: (arg: { passages: unknown; encounters: unknown }) => LocalizedString;
+        /** Here are the closest to your question. */
+        passageIntro: () => LocalizedString;
+        /** Exact word */
+        exactMatch: () => LocalizedString;
+        /** Close meaning */
+        nearMeaning: () => LocalizedString;
+        /** Open in session */
+        openInEncounter: () => LocalizedString;
+        /** See the other passage */
+        seeOtherPassageOne: () => LocalizedString;
+        /** See the other {count} passages */
+        seeOtherPassages: (arg: { count: unknown }) => LocalizedString;
+        /** See the evolution, session by session */
+        evolutionAction: () => LocalizedString;
+        /** Search by meaning, on this phone. Nothing is sent. */
+        passagePrivacyNote: () => LocalizedString;
+        /** On {date}. */
+        periodSingle: (arg: { date: unknown }) => LocalizedString;
+        /** From {first} to {last}. */
+        periodRange: (arg: { first: unknown; last: unknown }) => LocalizedString;
+        /** {query} · 1 of {total} sessions */
+        evolutionTitleOne: (arg: { query: unknown; total: unknown }) => LocalizedString;
+        /** {query} · {present} of {total} sessions */
+        evolutionTitleMany: (arg: { query: unknown; present: unknown; total: unknown }) => LocalizedString;
+        /** First mention on {first}, last on {last}. */
+        firstLastMention: (arg: { first: unknown; last: unknown }) => LocalizedString;
+        /** Mention on {date}. */
+        singleMention: (arg: { date: unknown }) => LocalizedString;
+        /** Session by session */
+        evolutionSection: () => LocalizedString;
+        /** theme absent */
+        absentTheme: () => LocalizedString;
+        /** From {first} to {last} */
+        absentRange: (arg: { first: unknown; last: unknown }) => LocalizedString;
+        /** absent from {count} sessions */
+        absentCount: (arg: { count: unknown }) => LocalizedString;
+        /** See the {count} passages */
+        seePassages: (arg: { count: unknown }) => LocalizedString;
+        /** Tiro shows what was said, and when. It draws no conclusion from it. */
+        evolutionPrivacyNote: () => LocalizedString;
     };
 };
 

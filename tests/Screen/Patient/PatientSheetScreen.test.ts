@@ -39,6 +39,7 @@ const renderSheet = (options: {
     previous?: readonly EncounterRow[];
     lastSummary?: string;
     onOpenVoiceHistory?: () => void;
+    onOpenSubjectSearch?: () => void;
     onName?: () => void;
 } = {}) =>
     PatientSheetScreen({
@@ -52,6 +53,7 @@ const renderSheet = (options: {
         previous: options.previous ?? [],
         onBack: jest.fn(),
         onOpenVoiceHistory: options.onOpenVoiceHistory,
+        onOpenSubjectSearch: options.onOpenSubjectSearch,
         onName: options.onName,
     });
 
@@ -94,6 +96,20 @@ describe('PatientSheetScreen', () => {
         const element = renderSheet();
 
         expect(collectText(element)).not.toContain(LL.voiceHistory.open());
+    });
+
+    it('opens the subject search from its sheet row', () => {
+        const element = renderSheet({ onOpenSubjectSearch: jest.fn() });
+        const texts = collectText(element);
+
+        expect(texts).toContain(LL.subjectSearch.open());
+        expect(texts).toContain(LL.subjectSearch.openHint());
+    });
+
+    it('hides the subject search row without the callback', () => {
+        const element = renderSheet();
+
+        expect(collectText(element)).not.toContain(LL.subjectSearch.open());
     });
 
     it('offers the name-subject row when the callback is bound', () => {

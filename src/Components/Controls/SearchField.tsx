@@ -9,10 +9,11 @@ interface Props {
     placeholder: string;
     value?: string;
     onChangeText?: (text: string) => void;
+    onSubmitEditing?: () => void;
 }
 
 /** Rounded search field on a chip-colored ground. */
-export function SearchField({ placeholder, value, onChangeText }: Props): React.JSX.Element {
+export function SearchField({ placeholder, value, onChangeText, onSubmitEditing }: Props): React.JSX.Element {
     return (
         <View style={STYLES.field}>
             <Search size={17} color={PaperInk.TEXT_MUTED} strokeWidth={2.4} />
@@ -24,6 +25,7 @@ export function SearchField({ placeholder, value, onChangeText }: Props): React.
                 accessibilityLabel={placeholder}
                 style={Typeface.resolve(STYLES.input)}
                 returnKeyType="search"
+                onSubmitEditing={onSubmitEditing}
             />
         </View>
     );

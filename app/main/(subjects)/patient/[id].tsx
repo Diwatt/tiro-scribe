@@ -5,11 +5,11 @@ import { useCallback } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { PatientFormatter } from '@/ViewData';
 import { LoadFailureScreen } from '@/Screen/LoadFailureScreen';
 import { PatientSheetScreen } from '@/Screen/Patient/PatientSheetScreen';
 import { PatientSheetState } from '@/State/Patient/PatientSheetState';
 import { PaperInk } from '@/theme/PaperInk';
+import { PatientFormatter } from '@/ViewData';
 
 /**
  * Patient sheet route – one patient's encounters; param: id.
@@ -53,6 +53,13 @@ function PatientSheetRoute(): React.JSX.Element {
         );
     }
 
+    const lastEncounterPrefix = snapshot.isConfirmed ? '/main/encounter/' : '/main/analysis/';
+    const lastEncounterPath = lastEncounterId === null ? null : `${lastEncounterPrefix}${lastEncounterId}`;
+    const voiceHistoryPath = id === undefined ? null : `/main/voice-history/${id}`;
+    const subjectSearchPath = id === undefined || snapshot.nbEncounters === 0 ? null : `/main/subject-search/${id}`;
+    const identifyPath =
+        snapshot.memorableLabel === null && lastEncounterId !== null ? `/main/identify/${lastEncounterId}` : null;
+
     return (
         <PatientSheetScreen
             name={snapshot.name}
@@ -64,23 +71,11 @@ function PatientSheetRoute(): React.JSX.Element {
             lastSummary={snapshot.lastSummary}
             previous={snapshot.previous}
             onBack={() => router.back()}
-            onOpenLast={
-                lastEncounterId === null
-                    ? undefined
-                    : () =>
-                          router.push(
-                              snapshot.isConfirmed
-                                  ? `/main/encounter/${lastEncounterId}`
-                                  : `/main/analysis/${lastEncounterId}`,
-                          )
-            }
+            onOpenLast={lastEncounterPath === null ? undefined : () => router.push(lastEncounterPath)}
             onOpenEncounter={(encounterId) => router.push(`/main/encounter/${encounterId}`)}
-            onOpenVoiceHistory={id === undefined ? undefined : () => router.push(`/main/voice-history/${id}`)}
-            onName={
-                snapshot.memorableLabel === null && lastEncounterId !== null
-                    ? () => router.push(`/main/identify/${lastEncounterId}`)
-                    : undefined
-            }
+            onOpenVoiceHistory={voiceHistoryPath === null ? undefined : () => router.push(voiceHistoryPath)}
+            onOpenSubjectSearch={subjectSearchPath === null ? undefined : () => router.push(subjectSearchPath)}
+            onName={identifyPath === null ? undefined : () => router.push(identifyPath)}
         />
     );
 }

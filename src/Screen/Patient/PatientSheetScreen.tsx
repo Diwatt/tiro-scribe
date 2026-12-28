@@ -16,11 +16,11 @@ import {
     Text,
 } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterRow } from '@/ViewData';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { SubjectColor } from '@/theme/SubjectColor';
 import { TypeScale } from '@/theme/TypeScale';
+import type { EncounterRow } from '@/ViewData';
 
 interface Props {
     name: string;
@@ -37,6 +37,7 @@ interface Props {
     onOpenLast?: () => void;
     onOpenEncounter?: (id: string) => void;
     onOpenVoiceHistory?: () => void;
+    onOpenSubjectSearch?: () => void;
     onName?: () => void;
 }
 
@@ -67,17 +68,19 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                 </View>
             </View>
             <FactGrid facts={props.facts} />
-            {props.onOpenVoiceHistory === undefined && props.onName === undefined ? null : (
+            {props.onOpenSubjectSearch === undefined &&
+            props.onOpenVoiceHistory === undefined &&
+            props.onName === undefined ? null : (
                 <GroupedList>
-                    {props.onName === undefined ? null : (
+                    {props.onOpenSubjectSearch === undefined ? null : (
                         <Pressable
-                            onPress={props.onName}
+                            onPress={props.onOpenSubjectSearch}
                             accessibilityRole="button"
                             style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
                         >
                             <View style={STYLES.rowTexts}>
-                                <Text style={STYLES.voiceTitle}>{LL.patientSheet.nameSubject()}</Text>
-                                <Text style={STYLES.rowMuted}>{LL.patientSheet.nameSubjectHint()}</Text>
+                                <Text style={STYLES.voiceTitle}>{LL.subjectSearch.open()}</Text>
+                                <Text style={STYLES.rowMuted}>{LL.subjectSearch.openHint()}</Text>
                             </View>
                             <ChevronRight size={18} color={PaperInk.CHEVRON} strokeWidth={2.4} />
                         </Pressable>
@@ -91,6 +94,19 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                             <View style={STYLES.rowTexts}>
                                 <Text style={STYLES.voiceTitle}>{LL.voiceHistory.open()}</Text>
                                 <Text style={STYLES.rowMuted}>{LL.voiceHistory.openHint()}</Text>
+                            </View>
+                            <ChevronRight size={18} color={PaperInk.CHEVRON} strokeWidth={2.4} />
+                        </Pressable>
+                    )}
+                    {props.onName === undefined ? null : (
+                        <Pressable
+                            onPress={props.onName}
+                            accessibilityRole="button"
+                            style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
+                        >
+                            <View style={STYLES.rowTexts}>
+                                <Text style={STYLES.voiceTitle}>{LL.patientSheet.nameSubject()}</Text>
+                                <Text style={STYLES.rowMuted}>{LL.patientSheet.nameSubjectHint()}</Text>
                             </View>
                             <ChevronRight size={18} color={PaperInk.CHEVRON} strokeWidth={2.4} />
                         </Pressable>
