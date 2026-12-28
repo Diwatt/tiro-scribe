@@ -4,6 +4,8 @@ Document de passation. État du code : branche `dev`, commit `516a84da`, le 27/1
 
 **Statut au 27/12/2026 : les parties 1, 2 (§2.1 à §2.6) et 3 sont livrées** (PR #4 à #12 pour §2.1–§2.5 et §3, vérifiées sur iPad Pro le 27/12 ; §2.6 et les derniers correctifs P1 sur la branche `feat/voice-identification`). Ce document reste la spécification de référence de ce qui est en place.
 
+**Au 28/12/2026, restent à coder : §2.7 à §2.10, et le blocage de l'enregistrement (§2.4).** Liste de tous les cadres et ordre conseillé : 1.4.
+
 - Partie 1 : le branchement de **tous** les écrans, un par un — livrée.
 - Partie 2 : les écrans à brancher — §2.1 à §2.6 livrés (2.6 : Bloc Accueil « Nouveau sujet à identifier » et nommage symbolique).
 - Partie 3 : les corrections des écrans déjà branchés — livrée ; les deux P1 restants (date des listes §3.1, coffre §3.5) sont corrigés.
@@ -12,11 +14,14 @@ Les trois défauts les plus graves relevés avant ces lots — les repères de t
 
 **Encore ouverts** :
 
+- **à faire avant toute vraie séance : rouvrir le coffre avec le code du kit.** Le code est généré et chiffre bien une copie de la clé, mais `DatabaseKeyCipher.decryptWithRecoveryCode` n'est appelé que par les tests : aucun écran codé ne permet de le saisir. Sans la biométrie, un mot de passe oublié rend donc les séances illisibles, alors que l'onboarding promet le contraire. Écrans dessinés, à coder (2.10) ;
 - le cercle de voix sur l'écran d'enregistrement, dessiné mais pas codé (2.7) ;
+- la recherche sémantique (2.8) et les notes comparées à la séance (2.9), dessinées mais pas codées (J6) ;
 - la durée restante et le bouton « Reprendre » sur `QueueScreen` (3.2) ;
 - le masquage des noms propres dans `ExportSheet` (2.2) ;
 - « Quand dans la séance » (3.3) ;
-- la contradiction enregistrement / téléchargement (2.4).
+- le blocage de l'enregistrement tant que les modèles ne sont pas tous installés, et ses textes (2.4) ;
+- « Ne pas déranger » avant la séance (2.1).
 
 | Partie | État | Restes |
 |---|---|---|
@@ -24,20 +29,23 @@ Les trois défauts les plus graves relevés avant ces lots — les repères de t
 | §2.1 Avant la séance | Livré — `app/main/(recording)/pre-encounter.tsx`, `PreEncounterState` | — |
 | §2.2 Export | Livré — `app/main/(encounters)/encounter-export/[id].tsx`, `EncounterExportState`, `EncounterDocumentExporter` | masquage des noms propres |
 | §2.3 Suivi de l'analyse | Livré — `app/main/(encounters)/analysis/[id].tsx`, `EncounterAnalysisState` ; A lecture seule et B confirmation du sujet | — |
-| §2.4 Modèles | Livré — `app/main/(settings)/models.tsx`, `ModelsScreenState` | contradiction enregistrement / téléchargement (2.4) |
+| §2.4 Modèles | Livré — `app/main/(settings)/models.tsx`, `ModelsScreenState` | textes pendant l'installation : enregistrement bloqué (2.4) |
 | §2.5 Sa voix au fil des séances | Livré (PR #12) — `VoiceHistoryLoader`, `app/main/(encounters)/voice-history/[id].tsx` | — |
 | §2.6 Identification et nommage | Livré — `app/main/(encounters)/identify/[encounterId].tsx`, `VoiceIdentificationState`, `HomeSubjectPromptLoader`, `PseudonymSuggester` | — |
 | §2.7 Cercle de voix (enregistrement) | **À coder** — dessin retenu le 28/12/2026 | tout, dont le niveau du micro côté natif |
+| §2.8 Interroger les séances d'un sujet | **À coder** — dessiné le 28/12/2026 | tout, dépend de J6 |
+| §2.9 Notes et comparaison | **À coder** — dessiné le 28/12/2026 | tout, dépend de J6 |
+| §2.10 Rouvrir avec le kit | **À coder, avant toute vraie séance** — dessiné le 28/12/2026 | tout l'écran ; le déchiffrement par code et le changement de mot de passe existent dans `DatabaseKeyCipher` |
 | §3 Écarts | Livré (PR #4 à #11), P1 dates et coffre sur `feat/voice-identification` | 3.2, « Quand dans la séance » (3.3) |
 
 ## 0. À lire avant de commencer
 
 ### La source de vérité
 
-- Canvas : [Tiro Scribe — design V1](https://claude.ai/artifact/UgcLhgJ9aMoScgJqbnnj97), page **« Actuel — état de l'app »**.
-- La page « Legacy » et la rangée « Après la V1 » (`SubjectInsights`, `SubjectAsk`, `SessionMetric`) sont **hors périmètre**. N'y prenez rien.
-- Si vous n'avez pas accès au canvas, ce document suffit pour la partie 2 : textes, tailles et couleurs y sont recopiés.
-- Les cadres « À coder » du canvas pour 2.6 et 3.5 sont désormais dans l'app. Celui de 2.7 (`record/CircleTry`) reste à coder.
+- Canvas : [Tiro Scribe — design V1](https://claude.ai/artifact/UgcLhgJ9aMoScgJqbnnj97), page **« App V1 »**. Une lettre par parcours : A premier lancement, B ouvrir le coffre, C accueil, D enregistrer, E transcrire et reconnaître, F lire une séance, G sujets, H réglages. Même numéro = même écran dans un autre état.
+- La recherche sémantique (2.8, cadres G4 à G6) et les notes comparées (2.9, cadres F6 et F7) **font partie de la V1** : jalon J6, spécifié dans [EMBEDDINGS.md](EMBEDDINGS.md).
+- Si vous n'avez pas accès au canvas, ce document suffit pour la partie 2 : les textes y sont recopiés. Pour 2.8 à 2.10, tailles et couleurs suivent les jetons ci-dessous et les écrans voisins.
+- Les cadres à coder portent « À CODER » dans leur titre. La liste complète, avec l'état de chaque écran, est en 1.4.
 - Les noms (« Sujet Lotus »), dates et chiffres des maquettes sont des exemples. Ne les écrivez pas en dur.
 
 ### Les limites du travail
@@ -77,7 +85,7 @@ Un sujet garde la même couleur partout, avant et après son nommage : la couleu
 | Écran | Route | Verdict | Ce qui manque |
 |---|---|---|---|
 | Lancement | `app/index.tsx` | Branché | rien ; la barre de progression reste masquée |
-| Bienvenue | `app/(boot)/onboarding.tsx` | Branché | « J'ai un kit de récupération » (maquette) : la restauration n'est pas branchée, ne pas l'afficher |
+| Bienvenue | `app/(boot)/onboarding.tsx` | Branché | rien ; pas de « J'ai un kit de récupération » ici : le kit s'utilise depuis le déverrouillage (2.10) |
 | Compte, Voix, Kit de récupération | `app/(boot)/onboarding.tsx` | Branché | rien de bloquant ; pas de retour de Compte vers Bienvenue |
 | Déverrouillage | `app/(boot)/unlock.tsx` | Branché | présentation différente (3.5) |
 | Coffre à réinitialiser | `app/(boot)/recovery.tsx` | Branché | texte trompeur si le coffre est complet, message technique en anglais (3.5). Maquettes : `app/VaultReset`, `app/VaultResetConfirm` |
@@ -114,9 +122,83 @@ Un sujet garde la même couleur partout, avant et après son nommage : la couleu
 | Modèles | `v1/Models` | `ModelsScreen.tsx`, `ModelsScreenState` | `app/main/(settings)/models.tsx` |
 | Sa voix au fil des séances | `prosody/CSubjectVoice` | écran `VoiceHistory`, `VoiceHistoryLoader` (PR #12) | `app/main/(encounters)/voice-history/[id].tsx` |
 
-## 2. Écrans dessinés et branchés
+### 1.4 Tous les cadres de la maquette
 
-**Statut (27/12/2026) : §2.1 à §2.5 livrés** (PR #4 à #12) ; §2.6 livré sur `feat/voice-identification` ; **§2.7 à faire**.
+Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans nouvelle vérification dans l'app.
+
+**Ordre conseillé pour ce qui reste**
+
+1. Rouvrir le coffre avec le kit (2.10) : avant toute vraie séance.
+2. Bloquer l'enregistrement tant que les modèles manquent (2.4).
+3. Cercle de voix (2.7).
+4. Recherche sémantique (2.8), puis notes et comparaison (2.9) : avec J6, après l'avis MDR pour les thèmes et la comparaison.
+
+| N° | Écran | Cadre | État | Section |
+|---|---|---|---|---|
+| A1 | Lancement | `v1/Launch` | Intégré | — |
+| A2 | Appareil incompatible | `v1/Incompatible` | Intégré | — |
+| A3 | Bienvenue | `v1/Welcome` | Intégré | — |
+| A4 | Créer le coffre | `v1/Account` | Intégré | — |
+| A5 | Calibrer sa voix | `design/Voice` | Intégré | — |
+| A6 | Kit de récupération | `v1/RecoveryKit` | Intégré | — |
+| A7 | Installation des modèles | `v1/Models` | Intégré, reste : phrase sur l'enregistrement | 2.4 |
+| B1 | Déverrouillage | `v1/Unlock` | Intégré | — |
+| B1 | Déverrouillage — mot de passe | `app/UnlockPassword` | **À coder** | 2.10 |
+| B2 | Configuration inachevée | `app/VaultReset` | Intégré | — |
+| B2 | Configuration inachevée — confirmation | `app/VaultResetConfirm` | Intégré | — |
+| B3 | Le coffre ne s’ouvre pas | `app/VaultWontOpen` | Intégré | — |
+| B3 | Le coffre ne s’ouvre pas — confirmation | `app/VaultWontOpenConfirm` | Intégré | — |
+| B4 | Rouvrir avec le kit | `app/KitCode` | **À coder** | 2.10 |
+| B4 | Rouvrir avec le kit — nouveau mot de passe | `app/KitNewPassword` | **À coder** | 2.10 |
+| B4 | Rouvrir avec le kit — sans le kit | `app/KitMissing` | **À coder** | 2.10 |
+| B4 | Rouvrir avec le kit — autres cas | `app/KitStates` | **À coder** | 2.10 |
+| C1 | Accueil — aucune séance | `design/HomeEmpty` | Intégré | — |
+| C1 | Accueil — installation des modèles | `design/HomeInstalling` | **À coder** | 2.4 |
+| C1 | Accueil — installation des modèles, autres cas | `design/HomeInstallStates` | **À coder** | 2.4 |
+| C1 | Accueil | `design/Home` | Intégré | — |
+| C1 | Accueil — nouveau sujet à identifier | `identify/HomeIdentify` | Intégré | — |
+| C1 | Accueil — premier sujet à nommer | `identify/HomeName` | Intégré | — |
+| C2 | Toutes les séances | `app/EncounterList` | Intégré | — |
+| D1 | Avant la séance | `design/PreSession` | Intégré, reste : « Ne pas déranger », pas dessiné | 2.1 |
+| D1 | Avant la séance — choisir le sujet | `app/SubjectPickerBefore` | Intégré | — |
+| D2 | Enregistrement | `record/CircleTry` | **À coder** | 2.7 |
+| D3 | Séance enregistrée | `v1/SessionSaved` | Intégré | — |
+| E1 | À transcrire — en attente de la charge | `app/QueueWaiting` | Intégré | — |
+| E1 | À transcrire — en cours | `design/Queue` | Intégré, reste : durée restante et « Reprendre », pas dessinés | 3.2 |
+| E2 | Suivi de l’analyse — voix proche d’un sujet | `v1/Analysis` | Intégré | — |
+| E2 | Suivi de l’analyse — aucune voix proche | `app/NewVoiceNoMatch` | Intégré | — |
+| E2 | Suivi de l’analyse — choisir le sujet | `app/SubjectPickerAnalysis` | Intégré | — |
+| E3 | Identifier la voix | `identify/IdentifyVoice` | Intégré | — |
+| E3 | Identifier la voix — nommer le sujet | `identify/IdentifyName` | Intégré | — |
+| E3 | Identifier la voix — autres cas | `identify/IdentifyStates` | Intégré | — |
+| F1 | Transcription | `app/EncounterTranscript` | Intégré | — |
+| F2 | Voix | `prosody/CSummary` | Intégré | — |
+| F2 | Voix — autres cas | `prosody/CStates` | Intégré | — |
+| F3 | Détail d’un changement | `prosody/CDetail` | Intégré, reste : « Quand dans la séance » | 3.3 |
+| F4 | Résumé | `app/EncounterSummary` | Intégré, reste : rangée « Vos notes » | 2.9 |
+| F5 | Exporter | `v1/Export` | Intégré, reste : masquage des noms propres, pas dessiné | 2.2 |
+| F6 | Vos notes | `notes/EncounterNotes` | **À coder** | 2.9 |
+| F7 | Vos notes et la séance | `notes/NotesCompared` | **À coder** | 2.9 |
+| F7 | Vos notes et la séance — autres cas | `notes/NotesStates` | **À coder** | 2.9 |
+| G1 | Sujets | `v1/Subjects` | Intégré | — |
+| G2 | Fiche d’un sujet | `v1/Subject` | Intégré, reste : rangée « Interroger ses séances » | 2.8 |
+| G3 | Sa voix au fil des séances | `prosody/CSubjectVoice` | Intégré | — |
+| G4 | Interroger ses séances | `search/SubjectInsights` | **À coder** | 2.8 |
+| G4 | Interroger ses séances — autres cas | `search/SearchStates` | **À coder** | 2.8 |
+| G5 | Réponse à une question | `search/SubjectAsk` | **À coder** | 2.8 |
+| G6 | Évolution d’un thème | `search/SubjectEvolution` | **À coder** | 2.8 |
+| H1 | Réglages | `v1/Settings` | Intégré | — |
+| H2 | Votre profil | `v1/SettingsProfile` | Intégré | — |
+| H3 | Sécurité | `v1/Security` | Intégré | — |
+| H4 | Modèles et stockage | `v1/Storage` | Intégré | — |
+| H5 | Traitement | `v1/Processing` | Intégré | — |
+| H6 | Recalibrer ma voix | `app/SettingsVoice` | Intégré | — |
+
+`palette/PaperInk` et `palette/Logo` décrivent l'identité, pas des écrans.
+
+## 2. Écrans dessinés, branchés ou à coder
+
+**Statut (27/12/2026) : §2.1 à §2.5 livrés** (PR #4 à #12) ; §2.6 livré sur `feat/voice-identification` ; **§2.7 à §2.10 à faire**.
 
 ### 2.1 Avant la séance
 
@@ -324,7 +406,25 @@ Un sujet garde la même couleur partout, avant et après son nommage : la couleu
 - Nom du réseau et temps restant ne sont pas disponibles : ne pas les afficher.
 - Ces lignes remplissent aussi Réglages › Stockage (livré, 3.4).
 
-**Contradiction encore ouverte.** Le texte dit « Vous pouvez déjà enregistrer » ; `HomeScreen` passe toujours `isRecordDisabled={isDownloading}`. Recommandation : autoriser l'enregistrement après vérification sur téléphone, sinon retirer la phrase.
+**Décidé le 28/12/2026 : on n'enregistre pas tant que les modèles ne sont pas tous installés**, que le téléchargement soit en cours, en pause, en échec ou pas commencé. `isRecordDisabled={isDownloading}` ne couvre que le premier cas : à élargir. Il manque aussi l'explication à l'écran : le bouton est grisé, mais dit toujours « Démarrer une séance · Micro prêt ». À corriger :
+
+- **Accueil** (maquette `design/HomeInstalling`) : la carte devient claire (`#F1EFEC`), le point gris, sans rouge ni simple opacité. Titre « Bientôt prêt à enregistrer », détail « Dès que l'installation est terminée. » Rien ne s'ouvre à l'appui.
+- **Panneau de téléchargement** : « Installation des modèles », « 673 Mo sur 4,4 Go », barre de l'ensemble et non du modèle en cours, qui repartirait à zéro à chaque modèle. Un appui ouvre la page Modèles.
+- **Page Modèles** (maquette `v1/Models`), sous la ligne Wi-Fi : « Vous pourrez enregistrer dès que l'installation est terminée. Elle continue si vous quittez cette page. »
+- À la fin, la carte redevient active d'elle-même, sans message.
+
+**Les autres cas** (maquette `design/HomeInstallStates`) : la carte reste claire, le panneau au-dessus porte l'action.
+
+| Cas | Panneau | Carte |
+|---|---|---|
+| Pas encore installés | « Les modèles ne sont pas installés », « 4,4 Go à télécharger, une seule fois, en Wi-Fi. », bouton « Installer » | « Pas encore prêt à enregistrer », « Installez d'abord les modèles. » |
+| Connexion perdue | « Installation en pause », « 673 Mo sur 4,4 Go. Elle reprendra au retour du réseau. » | « Bientôt prêt à enregistrer », « Dès que l'installation est terminée. » |
+| Échec | « L'installation n'a pas abouti », « Ce qui est déjà téléchargé est gardé. », bouton « Réessayer » | « Pas encore prêt à enregistrer », « Relancez l'installation. » |
+
+- Les tailles viennent du catalogue, jamais écrites en dur.
+- Les séances déjà enregistrées restent consultables.
+
+- [ ] Dans chacun de ces cas, aucun chemin ne mène à l'enregistrement, et le bouton redevient actif dès la fin de l'installation.
 
 **États.** En attente, en cours, prêt, plus deux que le composant n'a pas : échec avec « Réessayer », et réseau refusé, qui renvoie vers `WifiRequiredModal`.
 
@@ -363,7 +463,7 @@ Un sujet garde la même couleur partout, avant et après son nommage : la couleu
 
 **Principe.** Aucun nom réel n'est demandé ni stocké. Le nom proposé est un **motif narratif** de 2 à 4 mots (« L'homme aux loups »), produit par le LLM local à partir du premier résumé de la séance : jamais un nom propre, un lieu, une profession, un âge ni un identifiant. Le thérapeute garde la proposition ou la réécrit. Le nom s'affiche partout à la place du pseudonyme si `Patient.memorableLabel` est renseigné ; sinon le pseudonyme reste (`PatientDisplay.getPseudonymOf(rang)`). La couleur du sujet ne dépend pas du libellé (clé stable du sujet, jamais le nom affiché) et le `displayRank` ne bouge jamais au nommage.
 
-**Maquettes** (rangée « À coder » du canvas) :
+**Maquettes** (rangées C et E du canvas) :
 
 | Cadre | Contenu |
 |---|---|
@@ -466,73 +566,214 @@ Précisions apportées par les maquettes :
 
 ### 2.7 Enregistrement : cercle de voix et niveau du micro
 
-**Statut (28/12/2026) : dessin retenu, à coder.** Les autres pistes (`record/Voice…`, `record/Option…`) sont écartées et rangées dans la page « Legacy » : n'y prenez rien.
+**Statut (28/12/2026) : dessin retenu, à coder.**
 
 **But.** Voir d'un coup d'œil que le micro entend la voix, et si elle est **un peu faible**. Aujourd'hui, les trois cercles de `RecordingStage` sont fixes : rien ne montre le niveau.
 
-**Principe.** Un seul cercle plein, derrière le chrono. Sa **taille** suit la voix : il grossit quand on parle, rétrécit entre les mots et se repose dans les silences. Sa **couleur** suit le niveau. Rien d'autre : pas d'onde, pas de rond qui s'élargit, pas de pointillé, de repère, de dégradé ni de flou.
+**Principe : séparer la lecture du mouvement.** Une mesure qui bouge sans arrêt est illisible.
+
+1. **La lecture, stable.** Trois cercles pointillés fixes, « faible », « idéal » et « fort », servent de réglette. Celui du niveau actuel devient un **trait plein coloré**, et son nom passe en blanc gras. C'est lui qui répond à « le téléphone est-il assez près ? ». Il ne change que si le niveau change durablement, et il tient pendant les silences.
+2. **La voix, en fond.** Un disque plein, sans contour et très transparent, grossit et rétrécit avec la voix. Il montre seulement que le micro entend ; il ne sert pas à lire le niveau.
+
+Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble reste **discret** : il ne doit pas attirer l'œil pendant la séance.
 
 **Ton : indicatif, jamais directif.** Le niveau idéal est un repère, pas un minimum : en dehors, la séance s'enregistre et se transcrit quand même. Pas d'impératif, pas de « trop », pas de flèche ni de signe d'alerte. Pour une voix un peu faible ou un peu forte, le texte commence par « L'enregistrement continue. »
 
-**Maquette :** `record/CircleTry` (rangée « Accueil, enregistrement, file » du canvas). Démo animée, en boucle de 24 s : niveau idéal, silence, voix un peu faible, voix un peu forte.
+**Maquette :** `record/CircleTry` (cadre D2 du canvas). Démo animée, en boucle de 26 s : niveau idéal, silence (la lecture tient), voix un peu faible, voix un peu forte.
 
 **Les quatre niveaux**
 
 | Niveau (RMS) | Couleur | Titre | Texte |
 |---|---|---|---|
-| Silence, sous −50 dBFS | gris `#ABA6A1` | « À l'écoute » | « Personne ne parle pour l'instant. » |
-| Un peu faible, de −50 à −38 | ocre `#E8BE54` | « Voix un peu faible » | « L'enregistrement continue. Rapprocher le téléphone peut aider. » |
-| Idéal, de −38 à −8 | vert `#8FCDB2` | « Niveau idéal » | texte actuel (`recording.hint`) |
-| Un peu forte, à partir de −8 | corail `#F6845C` | « Voix un peu forte » | « L'enregistrement continue. Éloigner un peu le téléphone peut aider. » |
+| Silence, sous −50 dBFS | gris `#706C68` | « À l'écoute » | « Personne ne parle pour l'instant. » |
+| Un peu faible, de −50 à −38 | ocre éteint `#B09B66` | « Voix un peu faible » | « L'enregistrement continue. Rapprocher le téléphone peut aider. » |
+| Idéal, de −38 à −8 | vert éteint `#7FA393` | « Niveau idéal » | texte actuel (`recording.hint`) |
+| Un peu forte, à partir de −8 | corail éteint `#B8826F` | « Voix un peu forte » | « L'enregistrement continue. Éloigner un peu le téléphone peut aider. » |
 
 - **−38 dBFS** vient du code : `AsrInputNormalizer` vise −20 dBFS (`TARGET_RMS_DBFS`) avec 18 dB de gain au plus (`MAX_GAIN_DB`). En dessous, la voix n'atteint plus ce niveau, mais elle est quand même amplifiée et transcrite. Dériver le seuil de ces deux constantes, ne pas recopier « −38 ».
 - **−50 dBFS** est `AsrInputNormalizer.SILENCE_FLOOR_DBFS`.
 - **−8 dBFS** est une estimation, à régler sur appareil.
-- Entre deux niveaux, la couleur passe progressivement de l'une à l'autre. Dans la maquette, le gris du cercle au repos est un peu plus sombre (`#7E7A75`) que celui du titre.
-- La couleur ne porte jamais l'information seule : le titre, son icône (tiret pour le silence, coche pour le niveau idéal, simple point pour les deux autres) et la taille du cercle la disent aussi. Ces couleurs manquent dans `PaperInk` : les y ajouter.
+- Le titre reste gris clair (`#E2DFDB`) à tous les niveaux : seuls le cercle actif, le disque et la petite icône du titre prennent la couleur.
+- La couleur ne porte jamais l'information seule : le titre, son icône (tiret pour le silence, coche pour le niveau idéal, simple point pour les deux autres) et la position du cercle actif la disent aussi. Ces couleurs manquent dans `PaperInk` : les y ajouter.
 
 **Géométrie et mouvement** (cadre de 390 de large)
 
-- Cercle centré sur le chrono. Remplissage à 30 % d'opacité, contour de 2,5 en couleur pleine.
-- **Taille : niveau instantané.** Rayon = `92 + 88 × ((dBFS + 55) / 51)`, la fraction étant bornée entre 0 et 1. Au repos 92, donc jamais plus petit que le chrono ; 180 au plus, donc jamais sur le message.
-- Le cercle grossit vite (environ 60 ms) et rétrécit plus lentement (environ 160 ms).
-- **Couleur : niveau général de la voix**, et non chaque syllabe, sinon elle clignote. Point de départ : la moyenne de la parole sur la dernière seconde, avec un fondu d'environ 350 ms. Le creux entre deux syllabes ne doit pas faire passer le cercle au gris ; seul un vrai silence le fait.
+- Disque de la voix centré sur le chrono, sans contour, à 13 % d'opacité.
+- **Trois cercles pointillés**, même centre : « faible » au rayon 111 (voix à −44 dBFS), « idéal » à 142 (−26 dBFS), « fort » à 176 (−6 dBFS). Trait 1,5, tirets `2 7`, `#F2F0EE` à 26 %. Fixes, dessinés par-dessus le disque.
+- **Cercle actif** : même rayon, trait plein de 3, couleur du niveau, posé sur son pointillé. Passage d'un cercle à l'autre en fondu de 500 ms, sans changement de taille.
+- **Leurs noms** : en 13, centrés en haut, juste au-dessus de leur pointillé. `#96918C`, et blanc demi-gras pour le niveau actif. Ignorés par le lecteur d'écran, qui lit le titre. Pas d'autre réglette.
+- **Taille du disque : deux mouvements superposés**, pour qu'il vive comme une voix et non comme un métronome.
+  - Le **souffle de la phrase** : le niveau lissé (montée environ 120 ms, descente environ 280 ms). Il porte à peu près un tiers de l'amplitude.
+  - L'**accent des syllabes** : le niveau instantané, posé par-dessus, pour le reste.
+- La valeur obtenue n'est jamais appliquée directement : elle est la **cible d'un ressort**. En montée : vif, avec un léger dépassement (pulsation 34 rad/s, amortissement 0,7). En descente : plus lent, presque sans rebond (20 rad/s, 0,9). Jamais d'interpolation linéaire. Le retard du cercle sur la voix est d'environ 50 ms dans la maquette ; viser moins de 100 ms sur appareil, micro compris.
+- Rayon visé pour une voix soutenue : `92 + 88 × ((dBFS + 55) / 51)`, la fraction étant bornée entre 0 et 1. Au repos 92, donc jamais plus petit que le chrono ; borner à 186, rebond compris, donc jamais sur le message.
+- **Couleur** : le cercle actif et le disque prennent la couleur de la lecture stable, jamais celle du niveau instantané.
 - Ces durées viennent d'une voix simulée : à régler sur appareil, avec de vraies voix.
 - Ce cercle remplace les trois cercles rouges actuels. Le rouge reste au point du badge « Enregistrement chiffré ».
 
-**Règles du message**
+**Règles de la lecture**
 
-- Un silence ne déclenche jamais de message : en séance, il est normal.
-- « Voix un peu faible » apparaît après **5 s cumulées** de voix faible. Un silence ne remet pas ce compte à zéro, une voix au niveau idéal si. Le message disparaît dès que la voix repasse au niveau idéal.
-- Avant ces 5 s, le cercle est déjà ocre, mais le titre ne change pas.
+- Le cercle actif, le titre et le texte changent **ensemble**, jamais séparément.
+- La lecture change après **2 s de parole** à un autre niveau (1 s pour la toute première). Un silence ne compte pas et ne remet rien à zéro.
+- Un silence ne change rien : la dernière lecture reste affichée. « À l'écoute », sans cercle actif, n'apparaît qu'avant la première voix et après 20 s sans parole.
+- Sur appareil, partir du niveau médian de la parole récente (environ 5 s), avec une marge de 2 à 3 dB autour des seuils, pour ne pas osciller entre deux cercles.
+- **À vérifier : deux voix à des distances différentes.** Si une personne est près du téléphone et l'autre loin, la lecture peut alterner. À tester à deux ; si c'est le cas, afficher le niveau de la voix la plus faible.
 
 **Branchement**
 
-- **Niveau du micro : absent aujourd'hui.** `secure-recorder` n'émet que `onRecordingStatusChanged`. Ajouter un événement de niveau (RMS en dBFS, environ 20 fois par seconde, pour que la taille suive les syllabes) calculé dans la boucle de capture, à l'identique sur iOS et Android, avec les tests des deux côtés. Seul le nombre sort du module : jamais d'échantillons, rien sur disque, rien dans les logs.
+- **Niveau du micro : absent aujourd'hui.** `secure-recorder` n'émet que `onRecordingStatusChanged`. Ajouter un événement de niveau (RMS en dBFS, environ 30 fois par seconde, pour que la taille suive les syllabes) calculé dans la boucle de capture, à l'identique sur iOS et Android, avec les tests des deux côtés. Seul le nombre sort du module : jamais d'échantillons, rien sur disque, rien dans les logs.
 - Ne pas passer par `startLivePcmStream` : ce flux sert déjà à `LivePcmPump`.
-- La décision (niveau, couleur, 5 s, message) vit dans une classe d'état testée, pas dans l'écran. `RecordingStage` reçoit le résultat et dessine.
+- La décision (lecture stable, 2 s, silences, message) vit dans une classe d'état testée, pas dans l'écran. `RecordingStage` reçoit le résultat et dessine.
 - Dessin avec `react-native-svg` et `react-native-reanimated`, déjà installés. Pas de nouvelle dépendance.
 - Textes dans `Localization/`, en français et en anglais.
 
 **États**
 
-- En pause : cercle gris au repos, titre « En pause », texte « Rien n'est enregistré. ».
+- En pause : disque gris au repos, aucun cercle actif, titre « En pause », texte « Rien n'est enregistré. ».
 - Écran éteint ou app en arrière-plan : ni animation ni événement de niveau ; l'enregistrement continue.
-- « Réduire les animations » activé : le cercle garde une taille fixe ; seuls sa couleur, le titre et le texte changent.
-- Niveau indisponible : cercle gris au repos et texte actuel, jamais « Voix un peu faible » par défaut.
+- « Réduire les animations » activé : le disque ne bouge plus ; le cercle actif, le titre et le texte suffisent.
+- Niveau indisponible : disque gris au repos, aucun cercle actif et texte actuel, jamais « Voix un peu faible » par défaut.
 - Micro refusé : inchangé (2.1).
 
 **À décider.** Un cercle qui bouge pendant toute la séance peut distraire la personne en face. Proposition : le calmer après 30 s au niveau idéal et le réveiller si la voix devient un peu faible. Pas encore dessiné : ne pas le coder avant accord.
 
 **Terminé quand**
 
-- [ ] À voix normale, téléphone posé sur la table, le cercle est vert, grossit quand on parle et se repose dans les silences.
-- [ ] Téléphone éloigné ou micro couvert : le cercle passe à l'ocre et bouge peu, puis le message vient après 5 s.
-- [ ] La couleur ne clignote pas pendant une phrase.
+- [ ] À voix normale, téléphone posé sur la table, le cercle « idéal » est actif, et le disque suit la voix.
+- [ ] Téléphone éloigné ou micro couvert : le cercle « faible » devient actif après 2 s de parole, avec son message.
+- [ ] Sans rien bouger, la lecture reste la même pendant une minute de conversation, silences compris.
+- [ ] À deux personnes, à des distances différentes, la lecture n'alterne pas.
 - [ ] Une minute de silence ne déclenche aucun message.
 - [ ] Les seuils ont été vérifiés sur un iPhone ou iPad et sur un Android.
-- [ ] Chaque niveau, chaque seuil et la règle des 5 s ont leur test.
+- [ ] Chaque niveau, chaque seuil et la règle des 2 s ont leur test.
 - [ ] L'autonomie sur une séance d'une heure, écran allumé, a été comparée avant et après.
+
+### 2.8 Interroger les séances d'un sujet
+
+**Statut (28/12/2026) : dessiné, à coder avec J6** ([EMBEDDINGS.md](EMBEDDINGS.md) § 7).
+
+| Cadre | Maquette | Rôle |
+|---|---|---|
+| G2 | `v1/Subject` | Carte de deux rangées sous les chiffres : « Interroger ses séances », « Sa voix au fil des séances » |
+| G4 | `search/SubjectInsights` | Poser une question, voir les thèmes qui reviennent |
+| G4, autres cas | `search/SearchStates` | Préparation, rien trouvé, une seule séance, échec |
+| G5 | `search/SubjectAsk` | Réponse ponctuelle (`searchTopK`) |
+| G6 | `search/SubjectEvolution` | Évolution d'un thème (`searchEvolution`) |
+
+**Règle commune.** Tiro montre ce qui a été dit et quand ; il n'en tire aucune conclusion. Pas de « en hausse » ni de « en baisse », pas de jugement, pas de phrase sans passage daté derrière. Les comptes et les dates sont calculés par le code, pas par le LLM.
+
+- **G4.** Champ de question, deux exemples appuyables, puis les thèmes. Une barre par séance, de la plus ancienne à la plus récente ; un trait clair quand le thème est absent. Sous le nom : « 5 séances sur 12 ». Un appui sur un thème ouvre G6.
+- **G5.** La question en bulle, « 7 passages dans 5 séances », les trois passages les plus proches, puis « Voir les 4 autres passages ». Étiquette « Mot exact » (trouvé par FTS5, mot surligné) ou « Sens proche » (trouvé par les vecteurs, **sans surlignage** : on ne sait pas quel mot a compté). « Voir l'évolution, séance par séance » ouvre G6.
+- **G6.** Ordre chronologique. Point plein : thème présent, avec son passage le plus proche. Point creux : thème absent ; les absences qui se suivent tiennent en une ligne. Une séance à plusieurs passages propose « Voir les 2 passages ».
+- « Ouvrir dans la séance » ouvre la transcription à l'horodatage du passage.
+- Une question reste sur l'écran, jamais dans les logs.
+- Séances pas encore indexées : la recherche fonctionne déjà sur les autres, et l'écran le dit.
+
+**Textes** (les nombres, dates et thèmes sont des exemples)
+
+| Écran | Textes |
+|---|---|
+| G4 | « Interroger ses séances », « 12 séances · depuis le 27 mai ». Champ : « Quand a-t-il parlé de sa sœur ? ». Exemples : « Comment a évolué son sommeil ? », « De quoi a-t-il parlé la dernière fois ? ». « Thèmes qui reviennent », « de mai à novembre ». Pied : « Une barre par séance : plus elle est haute, plus le thème y revient. Calculé sur ce téléphone, rien n'est envoyé. » |
+| G5 | « 7 passages dans 5 séances », « Voici les plus proches de votre question. » Pied : « Recherche par le sens, sur ce téléphone. Rien n'est envoyé. » |
+| G6 | « Sa sœur · 5 séances sur 12 », « Première mention le 24 juin, dernière le 4 novembre. », « Séance par séance ». Absences : « 21 octobre · thème absent », « Du 8 juillet au 26 août · absent de 4 séances ». Pied : « Tiro montre ce qui a été dit, et quand. Il n'en tire aucune conclusion. » |
+| Séances en préparation | « 9 séances sur 12 sont prêtes », « Les 3 autres seront ajoutées pendant la charge. Vous pouvez déjà poser une question. » |
+| Rien trouvé | « Aucun passage proche », « Rien ne correspond dans ses 12 séances. Essayez avec d'autres mots. » |
+| Une seule séance | « L'évolution se lit à partir de deux séances », « Vous pouvez déjà retrouver un passage de la première. » |
+| Échec | « La recherche n'a pas abouti », « Vos séances sont intactes. », « Réessayer » |
+
+« il », « sa » : le genre du sujet n'est pas connu. Les questions d'exemple livrées doivent rester neutres, par exemple « Quand a-t-on parlé du travail ? ».
+
+**À décider avant de coder.** D'où viennent les thèmes de G4 : des résumés persistés (synthèse longitudinale) ou d'une liste choisie par le thérapeute. Proposition : les résumés persistés. Cette synthèse demande un avis MDR avant livraison ; sans lui, livrer G4 avec le champ seul.
+
+**Terminé quand**
+
+- [ ] Une question ponctuelle et une question d'évolution donnent chacune leur écran.
+- [ ] Chaque passage s'ouvre au bon endroit de la transcription.
+- [ ] Une séance sans le thème apparaît comme absente, jamais masquée.
+- [ ] Les quatre autres cas ont leur story et leur test.
+
+### 2.9 Vos notes et la séance
+
+**Statut (28/12/2026) : dessiné, à coder avec J6** ([EMBEDDINGS.md](EMBEDDINGS.md) § 8, résumé comparé).
+
+| Cadre | Maquette | Rôle |
+|---|---|---|
+| F4 | `app/EncounterSummary` | Rangée « Vos notes » sous le résumé |
+| F6 | `notes/EncounterNotes` | Écrire ses notes |
+| F7 | `notes/NotesCompared` | Les différences entre les notes et la transcription |
+| F7, autres cas | `notes/NotesStates` | Pas encore transcrite, en cours, aucune différence, échec |
+
+- **F6.** Texte libre, une note par séance (jamais une note par sujet). Enregistrement automatique, « Enregistré » en haut à droite. On peut écrire avant la fin de la transcription. « Comparer avec la séance » est inactif si la note est vide.
+- **F7.** Trois groupes, dans cet ordre : « Dit en séance, pas dans vos notes », « Dans vos notes, pas dans le texte », « Dans les deux ». Chaque élément dit en séance porte sa citation et son horodatage, vérifiés par le code.
+- « Ajouter à mes notes » ajoute une ligne à la fin, à la demande seulement. Tiro ne modifie jamais les notes de lui-même.
+- **Ton.** « Des différences, pas des oublis ». Jamais « oublié », « manqué » ni « important », et aucun classement par importance : l'ordre est celui de la séance.
+- Notes chiffrées dans la base, effacées avec la séance, jamais dans les logs.
+- Quand F6 est livré, l'accueil vide peut de nouveau annoncer « vos notes ».
+
+**Textes**
+
+| Écran | Textes |
+|---|---|
+| F4 | « Vos notes », « Les écrire, puis les comparer à la séance » |
+| F6 | « Vos notes », « Sujet Lotus · mercredi 4 nov. · 10:30 », « Enregistré », « Comparer avec la séance ». Pied : « Enregistrées au fur et à mesure, chiffrées sur ce téléphone. Tiro ne les modifie jamais. » |
+| F7 | « Vos notes et la séance ». Actions : « Ouvrir dans la séance », « Ajouter à mes notes ». Sous le deuxième groupe : « Une observation ou une idée à vous n'apparaît pas dans la transcription. » Pied : « Des différences, pas des oublis : à vous de juger ce qui compte. » |
+| Pas encore transcrite | « La comparaison attend la transcription », « Vos notes sont enregistrées. Branchez le téléphone pour lancer la transcription. » |
+| En cours | « Comparaison en cours… », « Vous pouvez quitter cet écran. » |
+| Aucune différence | « Tout se retrouve des deux côtés », « Aucune différence entre vos notes et la transcription. » |
+| Échec | « La comparaison n'a pas abouti », « Vos notes et la séance sont intactes. », « Réessayer » |
+
+**À décider avant de coder.** La comparaison demande un avis MDR avant diffusion. F6 peut être livré seul : dans ce cas, masquer « Comparer avec la séance » et écrire « Les écrire et les garder avec la séance » sous « Vos notes » en F4.
+
+**Terminé quand**
+
+- [ ] Une note survit à la fermeture de l'app et reste liée à sa séance.
+- [ ] Chaque citation de F7 existe dans la transcription, au bon horodatage.
+- [ ] Une séance sans différence le dit simplement.
+- [ ] Les quatre autres cas ont leur story et leur test.
+
+### 2.10 Rouvrir le coffre avec le kit
+
+**Statut (28/12/2026) : dessiné, à coder avant toute vraie séance.**
+
+| Cadre | Maquette | Rôle |
+|---|---|---|
+| B1, mot de passe | `app/UnlockPassword` | Champ, erreur « Mot de passe maître incorrect. », lien « Mot de passe oublié ? » |
+| B4 | `app/KitCode` | Saisir le code |
+| B4, nouveau mot de passe | `app/KitNewPassword` | Remplacer le mot de passe oublié |
+| B4, sans le kit | `app/KitMissing` | Où chercher le kit, puis la réinitialisation en dernier recours |
+| B4, autres cas | `app/KitStates` | Code refusé, vérification, mot de passe non enregistré, fichier illisible |
+
+**Parcours.** Mot de passe oublié → code → nouveau mot de passe → accueil.
+
+- **« Mot de passe oublié ? »** est visible dès que le champ de mot de passe l'est, sans attendre une erreur.
+- **Code.** 3 groupes de 4 caractères, le format de `RecoveryCode`. À l'écran, trois cases ; dessous, un seul champ, pour que le collage fonctionne. Minuscules, espaces et tirets acceptés (`canonicalize` avant de déchiffrer). « Continuer » s'active à 12 caractères valides. Clavier de texte, sans correction automatique ni suggestion.
+- **Nouveau mot de passe : étape obligatoire.** Mêmes règles et même jauge qu'à la création (A4). Si l'app est fermée avant l'enregistrement, l'ancien mot de passe reste en place et le code est redemandé.
+- **Le kit garde le même code** : `changePassword` ne touche pas à la copie chiffrée par le code. L'écran le dit.
+- **Sans le kit.** Tiro ne peut rien rouvrir et l'écran le dit nettement. « Réinitialiser le coffre… » mène à la confirmation de B3, seul endroit où l'effacement se confirme.
+- **Le kit ne sert que sur ce téléphone**, tant que son coffre existe. Pas de « J'ai un kit » sur Bienvenue : sur un nouveau téléphone, il n'y a rien à rouvrir.
+- **B3 (« Le coffre ne s'ouvre pas ») ne propose pas le kit** : la clé y est déjà bonne, c'est la base qui ne s'ouvre pas.
+- Le code et les mots de passe ne vont jamais dans les logs et sont vidés de l'état en quittant le parcours.
+
+**Textes**
+
+| Écran | Textes |
+|---|---|
+| Code | « Rouvrir avec votre kit », « Saisissez le code de récupération inscrit sur votre kit. », « 12 caractères, sans I, O, 0 ni 1. Majuscules et tirets n'ont pas d'importance. », « Continuer », « Je n'ai pas mon kit ». Pied : « Le code est vérifié sur ce téléphone. Rien n'est envoyé. » |
+| Nouveau mot de passe | « Choisissez un nouveau mot de passe », « Il remplace celui que vous avez oublié. », encart vert « Code accepté. Vos séances sont intactes. », « Nouveau mot de passe maître », « Confirmation », « Enregistrer et ouvrir », « Votre kit reste valable, avec le même code. Remettez-le en lieu sûr. » |
+| Sans le kit | « Vous n'avez pas votre kit ? », « Sans mot de passe ni kit, personne ne peut rouvrir vos séances. Tiro non plus. », « Où le chercher » : « Une feuille imprimée », « Un PDF, sur un ordinateur ou en ligne », « Un code copié dans un gestionnaire de mots de passe ». « Saisir le code », « Réessayer un mot de passe », « En dernier recours, vous pouvez repartir d'un coffre vide. Vos séances seront effacées. », « Réinitialiser le coffre… » |
+| Code refusé | « Ce code n'ouvre pas ce coffre », « Relisez chaque groupe. Le kit d'un autre téléphone, ou d'un coffre réinitialisé, ne fonctionne pas ici. » |
+| Vérification | « Vérification du code… », « Quelques secondes. » |
+| Mot de passe non enregistré | « Le mot de passe n'a pas été enregistré », « Vos séances sont intactes et votre code reste valable. », « Réessayer » |
+| Fichier de sécurité illisible | « Ce téléphone ne peut pas vérifier le code », « Le problème vient du téléphone, pas de votre code. Rien n'a été effacé. », « Réessayer » |
+
+**Terminé quand**
+
+- [ ] Mot de passe oublié, code du kit, nouveau mot de passe : les séances sont là.
+- [ ] Ensuite, l'ancien mot de passe est refusé, le nouveau et le même code sont acceptés.
+- [ ] La biométrie, si elle était active, fonctionne encore.
+- [ ] Un code collé en minuscules ou sans tirets est accepté.
+- [ ] Un code refusé n'efface et ne bloque rien.
+- [ ] Les quatre autres cas ont leur story et leur test.
 
 ## 3. Écrans déjà branchés : écarts
 
@@ -623,7 +864,7 @@ Précisions apportées par les maquettes :
 | Question | Décision (27/12/2026) |
 |---|---|
 | Modèles : étape d'installation ou page ? | Page ouverte depuis l'accueil, trois étapes d'installation conservées (2.4) |
-| Peut-on enregistrer pendant le téléchargement ? | **Contradiction encore ouverte** : toujours bloqué (`isRecordDisabled={isDownloading}`), à trancher (2.4) |
+| Peut-on enregistrer sans tous les modèles ? | **Non** (28/12/2026) : bloqué tant qu'ils ne sont pas installés, et l'écran dit pourquoi — 2.4 |
 | Qui confirme une nouvelle voix ? | Création automatique puis confirmation (`isConfirmed`, `suggestedPatientId`) — 2.3 B livré |
 | Où retrouver toutes les séances ? | « Tout voir » → `/main/encounters` — 3.1 livré |
 | À quoi ressemble le choix d'un sujet ? | Recherche et liste dans la même feuille — 2.1 et 2.3 livrés |
@@ -632,7 +873,9 @@ Précisions apportées par les maquettes :
 
 La maquette a été mise à jour le 27/12/2026 : trois étapes d'installation, étapes du suivi, page Modèles, sélecteur de sujet (`app/SubjectPickerBefore`, `app/SubjectPickerAnalysis`), liste de toutes les séances (`app/EncounterList`) et carte sans voix proche (`app/NewVoiceNoMatch`).
 
-Deux options restent dessinées mais masquées dans l'app, car elles ne fonctionnent pas encore : « Ne pas déranger » (2.1) et « Masquer les noms propres » (2.2). **En cas d'écart, ce document l'emporte sur le canvas.**
+Le 28/12/2026, la maquette a été rangée par parcours et ses cadres ne montrent plus ce que l'app n'affiche pas : « J'ai un kit de récupération » (Bienvenue), « Modifier » (profil), verrouillage automatique, mot de passe et kit (Sécurité), langue (Stockage), « À propos », « Trier », notes et menu « … » (sujets), durée estimée (séance enregistrée). Les modèles affichés sont ceux du catalogue.
+
+Deux options prévues ne sont plus dessinées tant qu'elles ne fonctionnent pas : « Ne pas déranger » (2.1) et « Masquer les noms propres » (2.2). Leur description dans ce document reste valable. **En cas d'écart, ce document l'emporte sur le canvas.**
 
 ## 5. Vérification
 
