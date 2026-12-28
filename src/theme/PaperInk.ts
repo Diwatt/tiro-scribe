@@ -19,6 +19,7 @@ export class PaperInk {
     public static readonly DANGER = '#C8402F';
     public static readonly DANGER_INK = '#8A2A1E';
     public static readonly DANGER_SOFT = '#F6DFDA';
+    public static readonly HERO_LOCKED = '#F1EFEC';
     public static readonly INK = '#2E3236';
     public static readonly INK_PRESSED = '#464A4F';
     public static readonly LINE = '#ECE9E5';

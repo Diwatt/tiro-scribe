@@ -63,7 +63,7 @@ const makeState = (options: {
         findByPatient: jest.fn().mockResolvedValue([]),
         findEncounterSummary: jest.fn().mockResolvedValue(null),
     };
-    const homeState = { availableDiskBytes };
+    const homeState = { availableDiskBytes, isRecordingBlocked: jest.fn(() => false) };
     const deviceStateReader = {
         read: jest.fn().mockImplementation(async () => {
             if (options.deviceReadError !== undefined) {
@@ -354,5 +354,14 @@ describe('PreEncounterState.start', () => {
         state.start();
 
         expect(appRouter.replace).toHaveBeenCalledWith('/main/recording?autoStart=true');
+    });
+
+    it('stays on the sheet while the models are not installed', () => {
+        const { state, appRouter, homeState } = makeState();
+        homeState.isRecordingBlocked.mockReturnValue(true);
+
+        state.start();
+
+        expect(appRouter.replace).not.toHaveBeenCalled();
     });
 });

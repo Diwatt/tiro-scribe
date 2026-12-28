@@ -44,6 +44,12 @@ export class DownloadNetworkAuthorizer {
         }
     }
 
+    /** Signals every connection change, allowed or not, so the caller can show
+     * the paused state and wait for the policy to allow downloads again. */
+    public onConnectionChange(listener: (connection: ConnectionKind) => void): () => void {
+        return this.reader.onChange(listener);
+    }
+
     /** Fires when the policy starts allowing downloads again - at once when it
      * already does, otherwise the moment the connection turns allowed. The
      * returned function unsubscribes. */

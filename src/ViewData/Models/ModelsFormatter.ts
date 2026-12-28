@@ -1,10 +1,12 @@
 import { Container } from '@/Core/Container';
-import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
+import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { SettingsFormatter } from '../Settings/SettingsFormatter';
 import { ModelGroupKey } from './ModelGroupKey';
+import { ModelInstallStatus } from './ModelInstallStatus';
+import { ModelInstallSummary } from './ModelInstallSummary';
 import { ModelRow, ModelRowState } from './ModelRow';
 import { ModelStorageRow } from './ModelStorageRow';
 
@@ -37,6 +39,27 @@ export class ModelsFormatter {
             case ModelGroupKey.Summary:
                 return ['llm'];
         }
+    }
+
+    /** The whole installation reading: every required model weighted by its catalogue size. */
+    public getInstallSummaryOf(
+        downloads: readonly ModelDownload[],
+        isInstalledOnDisk: boolean,
+        isOffline: boolean,
+        isStartFailed: boolean,
+        catalogueTotalBytes: number,
+    ): ModelInstallSummary {
+        const totalBytes = downloads.length > 0 ? ModelsFormatter.getTotalBytesOf(downloads) : catalogueTotalBytes;
+        const downloadedBytes = downloads.reduce(
+            (sum, download) => sum + ModelsFormatter.getDownloadedBytesOf(download),
+            0,
+        );
+
+        return new ModelInstallSummary(
+            this.getInstallStatusOf(downloads, isInstalledOnDisk, isOffline, isStartFailed),
+            downloadedBytes,
+            totalBytes,
+        );
     }
 
     /** The four rows in display order, pending when no download is known yet. */
@@ -92,13 +115,58 @@ export class ModelsFormatter {
         if (state === DownloadState.Completed) {
             return totalBytes;
         }
-        if (state === DownloadState.Downloading || state === DownloadState.Paused) {
-            const ratio = Math.min(1, Math.max(0, download.progress$.get() / 100));
+        if (state === DownloadState.Pending) {
+            return 0;
+        }
+        const ratio = Math.min(1, Math.max(0, download.progress$.get() / 100));
 
-            return totalBytes * ratio;
+        return totalBytes * ratio;
+    }
+
+    private getEmptyInstallStatusOf(
+        isInstalledOnDisk: boolean,
+        isOffline: boolean,
+        isStartFailed: boolean,
+    ): ModelInstallStatus {
+        if (isInstalledOnDisk) {
+            return ModelInstallStatus.Ready;
+        }
+        if (isStartFailed) {
+            return ModelInstallStatus.Failed;
+        }
+        if (isOffline) {
+            return ModelInstallStatus.Paused;
         }
 
-        return 0;
+        return ModelInstallStatus.NotInstalled;
+    }
+
+    private getInstallStatusOf(
+        downloads: readonly ModelDownload[],
+        isInstalledOnDisk: boolean,
+        isOffline: boolean,
+        isStartFailed: boolean,
+    ): ModelInstallStatus {
+        if (downloads.length === 0) {
+            return this.getEmptyInstallStatusOf(isInstalledOnDisk, isOffline, isStartFailed);
+        }
+        if (downloads.every((download) => download.getState() === DownloadState.Completed)) {
+            return ModelInstallStatus.Ready;
+        }
+        if (isOffline) {
+            return ModelInstallStatus.Paused;
+        }
+        if (downloads.some((download) => ModelsFormatter.isFailedState(download.getState()))) {
+            return ModelInstallStatus.Failed;
+        }
+        if (downloads.some((download) => download.getState() === DownloadState.Paused)) {
+            return ModelInstallStatus.Paused;
+        }
+        if (downloads.some((download) => download.getState() === DownloadState.Downloading)) {
+            return ModelInstallStatus.Installing;
+        }
+
+        return ModelInstallStatus.NotInstalled;
     }
 
     private getRowOf(group: ModelGroupKey, downloads: readonly ModelDownload[]): ModelRow {
@@ -136,7 +204,12 @@ export class ModelsFormatter {
         if (downloads.every((download) => download.getState() === DownloadState.Completed)) {
             return ModelRowState.Ready;
         }
-        if (downloads.some((download) => download.getState() === DownloadState.Downloading || download.getState() === DownloadState.Paused)) {
+        if (
+            downloads.some(
+                (download) =>
+                    download.getState() === DownloadState.Downloading || download.getState() === DownloadState.Paused,
+            )
+        ) {
             return ModelRowState.Downloading;
         }
 
@@ -199,4 +272,7 @@ export class ModelsFormatter {
     }
 }
 
-Container.register(ModelsFormatter, () => new ModelsFormatter(Container.get(Localization), Container.get(SettingsFormatter)));
+Container.register(
+    ModelsFormatter,
+    () => new ModelsFormatter(Container.get(Localization), Container.get(SettingsFormatter)),
+);

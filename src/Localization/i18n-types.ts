@@ -548,6 +548,8 @@ type RootTranslation = {
         percent: RequiredParams<'percent'>;
         /** On Wi-Fi · {downloaded} of {total} */
         wifiProgress: RequiredParams<'downloaded' | 'total'>;
+        /** You can start recording once the installation is finished. It continues if you leave this page. */
+        recordNote: string;
         /** The models could not be loaded. Check the connection and try again. */
         loadFailed: string;
     };
@@ -594,12 +596,34 @@ type RootTranslation = {
         recentDateFormatOtherYear: string;
         /** Your encounters will appear here once recorded. */
         empty: string;
-        /** Models are not installed */
-        setupTitle: string;
-        /** Transcription is unavailable until then. */
-        setupBody: string;
+        /** {downloaded} of {total} */
+        installPanelProgress: RequiredParams<'downloaded' | 'total'>;
+        /** The models are not installed */
+        installPanelNotInstalledTitle: string;
+        /** {total} to download, just once, on Wi-Fi. */
+        installPanelNotInstalledDetail: RequiredParams<'total'>;
         /** Install */
-        setupAction: string;
+        installPanelInstall: string;
+        /** Installation paused */
+        installPanelPausedTitle: string;
+        /** {downloaded} of {total}. It will resume when the network returns. */
+        installPanelPausedDetail: RequiredParams<'downloaded' | 'total'>;
+        /** It will resume when the network returns. */
+        installPanelPausedDetailUnknown: string;
+        /** The installation did not complete */
+        installPanelFailedTitle: string;
+        /** What is already downloaded is kept. */
+        installPanelFailedDetail: string;
+        /** Almost ready to record */
+        recordBlockedInstallingTitle: string;
+        /** As soon as the installation is finished. */
+        recordBlockedInstallingDetail: string;
+        /** Not ready to record yet */
+        recordBlockedNotInstalledTitle: string;
+        /** Install the models first. */
+        recordBlockedNotInstalledDetail: string;
+        /** Restart the installation. */
+        recordBlockedFailedDetail: string;
         /** Your first encounter */
         emptyTitle: string;
         /** Encounters will appear here. Here is how it goes: */
@@ -1982,6 +2006,8 @@ export type TranslationFunctions = {
         percent: (arg: { percent: unknown }) => LocalizedString;
         /** On Wi-Fi · {downloaded} of {total} */
         wifiProgress: (arg: { downloaded: unknown; total: unknown }) => LocalizedString;
+        /** You can start recording once the installation is finished. It continues if you leave this page. */
+        recordNote: () => LocalizedString;
         /** The models could not be loaded. Check the connection and try again. */
         loadFailed: () => LocalizedString;
     };
@@ -2028,12 +2054,34 @@ export type TranslationFunctions = {
         recentDateFormatOtherYear: () => LocalizedString;
         /** Your encounters will appear here once recorded. */
         empty: () => LocalizedString;
-        /** Models are not installed */
-        setupTitle: () => LocalizedString;
-        /** Transcription is unavailable until then. */
-        setupBody: () => LocalizedString;
+        /** {downloaded} of {total} */
+        installPanelProgress: (arg: { downloaded: unknown; total: unknown }) => LocalizedString;
+        /** The models are not installed */
+        installPanelNotInstalledTitle: () => LocalizedString;
+        /** {total} to download, just once, on Wi-Fi. */
+        installPanelNotInstalledDetail: (arg: { total: unknown }) => LocalizedString;
         /** Install */
-        setupAction: () => LocalizedString;
+        installPanelInstall: () => LocalizedString;
+        /** Installation paused */
+        installPanelPausedTitle: () => LocalizedString;
+        /** {downloaded} of {total}. It will resume when the network returns. */
+        installPanelPausedDetail: (arg: { downloaded: unknown; total: unknown }) => LocalizedString;
+        /** It will resume when the network returns. */
+        installPanelPausedDetailUnknown: () => LocalizedString;
+        /** The installation did not complete */
+        installPanelFailedTitle: () => LocalizedString;
+        /** What is already downloaded is kept. */
+        installPanelFailedDetail: () => LocalizedString;
+        /** Almost ready to record */
+        recordBlockedInstallingTitle: () => LocalizedString;
+        /** As soon as the installation is finished. */
+        recordBlockedInstallingDetail: () => LocalizedString;
+        /** Not ready to record yet */
+        recordBlockedNotInstalledTitle: () => LocalizedString;
+        /** Install the models first. */
+        recordBlockedNotInstalledDetail: () => LocalizedString;
+        /** Restart the installation. */
+        recordBlockedFailedDetail: () => LocalizedString;
         /** Your first encounter */
         emptyTitle: () => LocalizedString;
         /** Encounters will appear here. Here is how it goes: */

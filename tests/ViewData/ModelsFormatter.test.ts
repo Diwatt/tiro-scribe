@@ -5,6 +5,7 @@ import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload'
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Localization } from '@/Localization';
 import { ModelGroupKey } from '@/ViewData/Models/ModelGroupKey';
+import { ModelInstallStatus } from '@/ViewData/Models/ModelInstallStatus';
 import { ModelRowState } from '@/ViewData/Models/ModelRow';
 import { ModelsFormatter } from '@/ViewData/Models/ModelsFormatter';
 import { SettingsFormatter } from '@/ViewData/Settings/SettingsFormatter';
@@ -133,6 +134,101 @@ describe('ModelsFormatter.getRowsOf', () => {
 
         expect(row.state).toBe(ModelRowState.Downloading);
         expect(row.progress).toBeCloseTo(0.25);
+    });
+});
+
+describe('ModelsFormatter.getInstallSummaryOf', () => {
+    it('reports not installed with the catalogue total when no download is known', () => {
+        const summary = display.getInstallSummaryOf([], false, false, false, 4_400_000_000);
+
+        expect(summary.status).toBe(ModelInstallStatus.NotInstalled);
+        expect(summary.downloadedBytes).toBe(0);
+        expect(summary.totalBytes).toBe(4_400_000_000);
+        expect(summary.getProgress()).toBe(0);
+        expect(summary.isBlocked()).toBe(true);
+    });
+
+    it('reports ready when the installer confirmed every model on disk', () => {
+        const summary = display.getInstallSummaryOf([], true, false, false, 0);
+
+        expect(summary.status).toBe(ModelInstallStatus.Ready);
+        expect(summary.getProgress()).toBe(1);
+        expect(summary.isBlocked()).toBe(false);
+    });
+
+    it('reports failed when starting the installation failed', () => {
+        const summary = display.getInstallSummaryOf([], false, false, true, 0);
+
+        expect(summary.status).toBe(ModelInstallStatus.Failed);
+        expect(summary.getProgress()).toBe(0);
+    });
+
+    it('reports paused when offline before any download began', () => {
+        const summary = display.getInstallSummaryOf([], false, true, false, 0);
+
+        expect(summary.status).toBe(ModelInstallStatus.Paused);
+        expect(summary.isBlocked()).toBe(true);
+    });
+
+    it('reports ready once every download completed, even offline', () => {
+        const summary = display.getInstallSummaryOf(allCompleted(), false, true, false, 0);
+
+        expect(summary.status).toBe(ModelInstallStatus.Ready);
+        expect(summary.downloadedBytes).toBe(15_000_000);
+        expect(summary.totalBytes).toBe(15_000_000);
+        expect(summary.isBlocked()).toBe(false);
+    });
+
+    it('weights the global progress across every required model', () => {
+        const downloads = [
+            makeDownload('vad', 'silero-vad-v6.3', 1_000_000, DownloadState.Completed, 100),
+            makeDownload('pitch', 'crepe-tiny', 2_000_000, DownloadState.Downloading, 50),
+            makeDownload('asr', 'parakeet-ultra-int8', 4_000_000, DownloadState.Pending, 0),
+        ];
+
+        const summary = display.getInstallSummaryOf(downloads, false, false, false, 0);
+
+        expect(summary.status).toBe(ModelInstallStatus.Installing);
+        expect(summary.downloadedBytes).toBe(2_000_000);
+        expect(summary.totalBytes).toBe(7_000_000);
+        expect(summary.getProgress()).toBeCloseTo(2 / 7);
+    });
+
+    it('keeps the bytes already downloaded on a failed or cancelled download', () => {
+        const downloads = [
+            makeDownload('vad', 'silero-vad-v6.3', 1_000_000, DownloadState.Failed, 40),
+            makeDownload('asr', 'parakeet-ultra-int8', 4_000_000, DownloadState.Cancelled, 25),
+        ];
+
+        const summary = display.getInstallSummaryOf(downloads, false, false, false, 0);
+
+        expect(summary.status).toBe(ModelInstallStatus.Failed);
+        expect(summary.downloadedBytes).toBe(1_400_000);
+    });
+
+    it('reports paused when a download is paused', () => {
+        const downloads = [makeDownload('vad', 'silero-vad-v6.3', 1_000_000, DownloadState.Paused, 25)];
+
+        const summary = display.getInstallSummaryOf(downloads, false, false, false, 0);
+
+        expect(summary.status).toBe(ModelInstallStatus.Paused);
+        expect(summary.downloadedBytes).toBe(250_000);
+    });
+
+    it('reports not installed while every download is still pending', () => {
+        const downloads = [makeDownload('vad', 'silero-vad-v6.3', 1_000_000, DownloadState.Pending, 0)];
+
+        const summary = display.getInstallSummaryOf(downloads, false, false, false, 0);
+
+        expect(summary.status).toBe(ModelInstallStatus.NotInstalled);
+    });
+
+    it('reports paused when offline overrides a failed download', () => {
+        const downloads = [makeDownload('vad', 'silero-vad-v6.3', 1_000_000, DownloadState.Failed, 40)];
+
+        const summary = display.getInstallSummaryOf(downloads, false, true, false, 0);
+
+        expect(summary.status).toBe(ModelInstallStatus.Paused);
     });
 });
 

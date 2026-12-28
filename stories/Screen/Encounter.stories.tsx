@@ -7,15 +7,20 @@ import { RecordingStage } from '../../src/Screen/Encounter/Recording/RecordingSt
 import { EncounterSavedScreen } from '../../src/Screen/Encounter/Recording/EncounterSavedScreen';
 import { QueueScreen } from '../../src/Screen/Encounter/Queue/QueueScreen';
 import { EncountersHomeScreen } from '../../src/Screen/Encounter/Home/EncountersHomeScreen';
+import { Localization } from '../../src/Localization';
 import { ProsodyMeasureKind } from '../../src/Pipeline';
 import {
     EncounterTab,
     EncounterSummaryFormatter,
+    HomeFormatter,
+    ModelInstallStatus,
+    ModelInstallSummary,
     QueuedEncounter,
     QueueStatus,
     QueueStatusKind,
     type VoiceReading,
 } from '../../src/ViewData';
+import { SettingsFormatter } from '../../src/ViewData/Settings/SettingsFormatter';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
 const meta: Meta<typeof EncountersHomeScreen> = {
@@ -25,6 +30,15 @@ const meta: Meta<typeof EncountersHomeScreen> = {
 
 export default meta;
 type Story = StoryObj<typeof EncountersHomeScreen>;
+
+const localization = new Localization();
+const homeFormatter = new HomeFormatter(localization, new SettingsFormatter(localization));
+const readySummary = new ModelInstallSummary(ModelInstallStatus.Ready, 4_400_000_000, 4_400_000_000);
+
+const installProps = (summary: ModelInstallSummary) => ({
+    installPanel: homeFormatter.getDownloadPanelOf(summary),
+    recordHero: homeFormatter.getRecordHeroOf(summary, null),
+});
 
 export const Home: Story = {
     render: () => (
@@ -38,13 +52,8 @@ export const Home: Story = {
             runningDetail={null}
             nbWaitingEncounters={2}
             isCharging
-            freeSpace={null}
-            isSetupNeeded={false}
-            downloadLabel={null}
-            downloadProgress={0}
-            isRecordDisabled={false}
+            {...installProps(readySummary)}
             onRecord={() => undefined}
-            onSetup={() => undefined}
             onOpenQueue={() => undefined}
             onOpenEncounter={() => undefined}
         />
@@ -63,20 +72,15 @@ export const HomeEmpty: Story = {
             runningDetail={null}
             nbWaitingEncounters={0}
             isCharging={false}
-            freeSpace={null}
-            isSetupNeeded={false}
-            downloadLabel={null}
-            downloadProgress={0}
-            isRecordDisabled={false}
+            {...installProps(readySummary)}
             onRecord={() => undefined}
-            onSetup={() => undefined}
             onOpenQueue={() => undefined}
             onOpenEncounter={() => undefined}
         />
     ),
 };
 
-export const HomeFirstRun: Story = {
+export const HomeInstalling: Story = {
     render: () => (
         <EncountersHomeScreen
             dateLabel="Thursday 5 November"
@@ -87,14 +91,75 @@ export const HomeFirstRun: Story = {
             runningTitle={null}
             runningDetail={null}
             nbWaitingEncounters={0}
-            isSetupNeeded
             isCharging={false}
-            freeSpace={null}
-            downloadLabel={null}
-            downloadProgress={0}
-            isRecordDisabled={false}
+            {...installProps(new ModelInstallSummary(ModelInstallStatus.Installing, 673_000_000, 4_400_000_000))}
             onRecord={() => undefined}
-            onSetup={() => undefined}
+            onOpenModels={() => undefined}
+            onOpenQueue={() => undefined}
+            onOpenEncounter={() => undefined}
+        />
+    ),
+};
+
+export const HomeNotInstalled: Story = {
+    render: () => (
+        <EncountersHomeScreen
+            dateLabel="Thursday 5 November"
+            subjectPrompt={null}
+            onOpenIdentify={() => undefined}
+            recent={[]}
+            runningPercent={null}
+            runningTitle={null}
+            runningDetail={null}
+            nbWaitingEncounters={0}
+            isCharging={false}
+            {...installProps(new ModelInstallSummary(ModelInstallStatus.NotInstalled, 0, 4_400_000_000))}
+            onRecord={() => undefined}
+            onOpenModels={() => undefined}
+            onInstall={() => undefined}
+            onOpenQueue={() => undefined}
+            onOpenEncounter={() => undefined}
+        />
+    ),
+};
+
+export const HomePaused: Story = {
+    render: () => (
+        <EncountersHomeScreen
+            dateLabel="Thursday 5 November"
+            subjectPrompt={null}
+            onOpenIdentify={() => undefined}
+            recent={[]}
+            runningPercent={null}
+            runningTitle={null}
+            runningDetail={null}
+            nbWaitingEncounters={0}
+            isCharging={false}
+            {...installProps(new ModelInstallSummary(ModelInstallStatus.Paused, 673_000_000, 4_400_000_000))}
+            onRecord={() => undefined}
+            onOpenModels={() => undefined}
+            onOpenQueue={() => undefined}
+            onOpenEncounter={() => undefined}
+        />
+    ),
+};
+
+export const HomeFailed: Story = {
+    render: () => (
+        <EncountersHomeScreen
+            dateLabel="Thursday 5 November"
+            subjectPrompt={null}
+            onOpenIdentify={() => undefined}
+            recent={[]}
+            runningPercent={null}
+            runningTitle={null}
+            runningDetail={null}
+            nbWaitingEncounters={0}
+            isCharging={false}
+            {...installProps(new ModelInstallSummary(ModelInstallStatus.Failed, 673_000_000, 4_400_000_000))}
+            onRecord={() => undefined}
+            onOpenModels={() => undefined}
+            onRetry={() => undefined}
             onOpenQueue={() => undefined}
             onOpenEncounter={() => undefined}
         />

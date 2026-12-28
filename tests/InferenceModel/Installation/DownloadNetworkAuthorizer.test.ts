@@ -101,6 +101,24 @@ describe('assertOnline', () => {
     });
 });
 
+describe('onConnectionChange', () => {
+    it('forwards every connection change and unsubscribes on demand', () => {
+        const reader = makeReader(ConnectionKind.Unmetered);
+        const listener = jest.fn();
+        const unsubscribe = makeAuthorizer(reader).onConnectionChange(listener);
+
+        reader.emit(ConnectionKind.Offline);
+        reader.emit(ConnectionKind.Cellular);
+        unsubscribe();
+        reader.emit(ConnectionKind.Unmetered);
+
+        expect(listener).toHaveBeenNthCalledWith(1, ConnectionKind.Offline);
+        expect(listener).toHaveBeenNthCalledWith(2, ConnectionKind.Cellular);
+        expect(listener).toHaveBeenCalledTimes(2);
+        expect(reader.nbListeners()).toBe(0);
+    });
+});
+
 describe('onDownloadAllowed', () => {
     it('fires at once when the policy already allows downloads', async () => {
         const reader = makeReader(ConnectionKind.Unmetered);

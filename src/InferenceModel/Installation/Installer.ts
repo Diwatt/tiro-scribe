@@ -40,17 +40,25 @@ export class Installer {
     }
 
     /**
-     * Get estimated total download size in MB.
+     * Get the whole catalogue download size in bytes, zero when unreadable.
      */
-    public async getTotalDownloadSizeMB(): Promise<number> {
+    public async getTotalDownloadBytes(): Promise<number> {
         try {
             const appLanguage = this.localization.getLocale();
-            const sizeBytes = await this.configProvider.getTotalSize(appLanguage);
 
-            return sizeBytes / (1024 * 1024);
+            return await this.configProvider.getTotalSize(appLanguage);
         } catch {
             return 0;
         }
+    }
+
+    /**
+     * Get estimated total download size in MB.
+     */
+    public async getTotalDownloadSizeMB(): Promise<number> {
+        const sizeBytes = await this.getTotalDownloadBytes();
+
+        return sizeBytes / (1024 * 1024);
     }
 
     /**

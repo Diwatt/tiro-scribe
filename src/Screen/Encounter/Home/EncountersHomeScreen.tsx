@@ -2,14 +2,13 @@ import { Lock } from 'lucide-react-native';
 import type React from 'react';
 import { LargeTitle, ScreenFrame, Tag } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterPreview } from '@/ViewData';
 import type { HomeSubjectPrompt } from '@/State/Home/Value/HomeSubjectPrompt';
 import { Tone } from '@/theme/Tone';
+import type { DownloadPanelReading, EncounterPreview, RecordHeroReading } from '@/ViewData';
 import { QueuePanel } from '../Queue/QueuePanel';
 import { DownloadPanel } from './DownloadPanel';
 import { RecentEncounterPanel } from './RecentEncounterPanel';
 import { RecordHero } from './RecordHero';
-import { SetupPanel } from './SetupPanel';
 import { SubjectPromptPanel } from './SubjectPromptPanel';
 
 interface Props {
@@ -21,13 +20,11 @@ interface Props {
     runningDetail: string | null;
     nbWaitingEncounters: number;
     isCharging: boolean;
-    freeSpace: string | null;
-    isSetupNeeded: boolean;
-    downloadLabel: string | null;
-    downloadProgress: number;
-    isRecordDisabled: boolean;
+    installPanel: DownloadPanelReading | null;
+    recordHero: RecordHeroReading;
     onRecord: () => void;
-    onSetup: () => void;
+    onInstall?: () => void;
+    onRetry?: () => void;
     onOpenQueue: () => void;
     onOpenEncounter: (id: string) => void;
     onOpenIdentify: (encounterId: string) => void;
@@ -48,13 +45,13 @@ export function EncountersHomeScreen(props: Props): React.JSX.Element {
                 title={LL.homeScreen.title()}
                 trailing={<Tag label={LL.homeScreen.onDevice()} tone={Tone.Privacy} icon={Lock} />}
             />
-            <SetupPanel isSetupNeeded={props.isSetupNeeded} onSetup={props.onSetup} />
             <DownloadPanel
-                label={props.downloadLabel}
-                progress={props.downloadProgress}
-                onPress={props.onOpenModels}
+                reading={props.installPanel}
+                onOpenModels={props.onOpenModels}
+                onInstall={props.onInstall}
+                onRetry={props.onRetry}
             />
-            <RecordHero isDisabled={props.isRecordDisabled} freeSpace={props.freeSpace} onRecord={props.onRecord} />
+            <RecordHero reading={props.recordHero} onRecord={props.onRecord} />
             <QueuePanel
                 nbWaiting={nbWaiting}
                 isCharging={props.isCharging}

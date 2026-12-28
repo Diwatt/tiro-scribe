@@ -6,23 +6,19 @@ import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { EncounterScreenFormatter, QueueFormatter } from '@/ViewData';
 import { HomeState } from '@/State/Home/HomeState';
 import { QueueState } from '@/State/Queue/QueueState';
+import { EncounterScreenFormatter, HomeFormatter, QueueFormatter } from '@/ViewData';
 import { EncountersHomeScreen } from './Encounter/Home/EncountersHomeScreen';
 
 export const Home = observer((): React.JSX.Element => {
-    const { LL, locale } = useLocalization();
+    const { locale } = useLocalization();
     const homeState = Container.get(HomeState);
     const queueSnapshot = Container.get(QueueState).snapshot$.get();
     const queueFormatter = Container.get(QueueFormatter);
+    const homeFormatter = Container.get(HomeFormatter);
     const availableDiskBytes = homeState.availableDiskBytes.get();
-    const modelDownloadProgress = homeState.downloadProgress.get();
-    const isDownloading = modelDownloadProgress.isDownloading$.get();
-    const currentCapability = modelDownloadProgress.currentCapability$.get();
-    const currentCapabilityProgress = modelDownloadProgress.currentCapabilityProgress$.get();
     const setupModalVisible = homeState.setupModalVisible.get();
-    const setupBannerVisible = homeState.setupBannerVisible.get();
     const isUnknownConnection = homeState.isUnknownConnection.get();
     const downloadSizeMB = homeState.downloadSizeMB.get();
     const dateLabel = useMemo(
@@ -55,12 +51,9 @@ export const Home = observer((): React.JSX.Element => {
     if (availableDiskBytes !== null) {
         freeSpace = Container.get(EncounterScreenFormatter).getFreeSpaceOf(availableDiskBytes);
     }
-    const isSetupNeeded = setupBannerVisible && !isDownloading;
-    let downloadLabel: string | null = null;
-    if (isDownloading && currentCapability) {
-        downloadLabel = LL.download.downloading({ capability: currentCapability });
-    }
-    const downloadProgress = currentCapabilityProgress / 100;
+    const installSummary = homeState.getInstallSummary();
+    const installPanel = homeFormatter.getDownloadPanelOf(installSummary);
+    const recordHero = homeFormatter.getRecordHeroOf(installSummary, freeSpace);
     const openEncounter = (id: string): void => {
         const isPending =
             queueSnapshot.running?.encounter.getUuid() === id ||
@@ -79,18 +72,16 @@ export const Home = observer((): React.JSX.Element => {
                 runningDetail={runningDetail}
                 nbWaitingEncounters={nbWaitingEncounters}
                 isCharging={isCharging}
-                freeSpace={freeSpace}
+                installPanel={installPanel}
+                recordHero={recordHero}
                 onOpenQueue={() => homeState.openQueue()}
                 onOpenModels={() => homeState.openModels()}
                 onOpenEncounter={openEncounter}
                 onOpenIdentify={(encounterId) => homeState.openIdentification(encounterId)}
                 onSeeAllEncounters={() => homeState.openAllEncounters()}
-                isSetupNeeded={isSetupNeeded}
-                downloadLabel={downloadLabel}
-                downloadProgress={downloadProgress}
-                isRecordDisabled={isDownloading}
                 onRecord={() => homeState.openPreEncounter()}
-                onSetup={() => homeState.presentSetupModal()}
+                onInstall={() => void homeState.startInstallation()}
+                onRetry={() => void homeState.retryInstallation()}
             />
             <WifiRequiredModal
                 visible={setupModalVisible}

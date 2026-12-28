@@ -8,6 +8,7 @@ import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
 import { useAudioRecording } from '@/State';
+import { HomeState } from '@/State/Home/HomeState';
 import { AutoStartDecision } from './Encounter/Recording/AutoStartDecision';
 import { RecordingStage } from './Encounter/Recording/RecordingStage';
 
@@ -20,6 +21,7 @@ export const RecordingScreen = observer((): React.JSX.Element => {
     const autoStart = autoStartParam === 'true';
     const patientId = typeof patientIdParam === 'string' && patientIdParam.length > 0 ? patientIdParam : undefined;
     const audioRecording = useAudioRecording();
+    const homeState = Container.get(HomeState);
     const logger = Container.get(AppLogger);
     const [startedAt] = useState(() => new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
     const autoStartDecision = useRef(new AutoStartDecision());
@@ -27,14 +29,21 @@ export const RecordingScreen = observer((): React.JSX.Element => {
     const isPaused = useSelector(() => audioRecording.isPaused.get());
     const isPermissionDenied = useSelector(() => audioRecording.isPermissionDenied.get());
     const formattedDuration = useSelector(() => audioRecording.formattedDuration$.get());
+    const isRecordingBlocked = homeState.isRecordingBlocked();
 
     useEffect(() => {
+        if (isRecordingBlocked) {
+            logger.warn('[RecordingScreen] recording blocked: models are not installed');
+            Container.get(AppRouter).replace(HomeState.MODELS_PATH);
+
+            return;
+        }
         if (!autoStartDecision.current.shouldStart(autoStart, isRecording, isPaused)) {
             return;
         }
         logger.debug('[RecordingScreen] Auto-starting recording');
         void audioRecording.start(patientId);
-    }, [autoStart, audioRecording, isRecording, isPaused, logger, patientId]);
+    }, [autoStart, audioRecording, isRecording, isPaused, isRecordingBlocked, logger, patientId]);
 
     // A system-gesture dismissal bypasses the SlideToConfirm stop: close any session left open
     // (stop() is idempotent, so the normal stop path stays a no-op here).

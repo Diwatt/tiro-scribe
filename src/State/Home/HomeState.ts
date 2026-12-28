@@ -5,16 +5,21 @@ import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
+import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
 import { Installer } from '@/InferenceModel/Installation/Installer';
 import { ModelDownloadProgress } from '@/InferenceModel/Installation/ModelDownloadProgress';
+import { ConnectionKind } from '@/InferenceModel/Installation/NetworkStateReader';
+import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
+import { Localization } from '@/Localization';
 import { PipelineLifecycle, SystemDeviceStateReader } from '@/Pipeline';
 import { DiskSpaceReader } from '@/Service/DiskSpaceReader';
 import { WifiVerifier } from '@/Service/WifiVerifier';
 import { EncounterPreviewLoader } from '@/State/Encounter/EncounterPreviewLoader';
-import type { EncounterPreview } from '@/ViewData';
-import type { HomeSubjectPrompt } from './Value/HomeSubjectPrompt';
+import type { EncounterPreview, ModelInstallSummary } from '@/ViewData';
+import { ModelsFormatter } from '@/ViewData';
 import { HomeSubjectPromptLoader } from './HomeSubjectPromptLoader';
+import type { HomeSubjectPrompt } from './Value/HomeSubjectPrompt';
 
 /**
  * HomeState
@@ -37,12 +42,19 @@ export class HomeState {
 
     public readonly downloadProgress: Observable<ModelDownloadProgress> = observable(new ModelDownloadProgress());
     public readonly setupModalVisible: Observable<boolean> = observable(false);
-    public readonly setupBannerVisible: Observable<boolean> = observable(false);
     /** Which warning the setup modal shows: the Wi-Fi demand, or the honest
      * fallback when the interface type could not be confirmed. */
     public readonly isUnknownConnection: Observable<boolean> = observable(false);
     public readonly downloadSizeMB: Observable<number> = observable(0);
     public readonly initialized: Observable<boolean> = observable(false);
+    /** Whether the installer confirmed every required model on disk at boot. */
+    public readonly isAllModelsInstalled: Observable<boolean> = observable(false);
+    /** Whether the device currently has no usable connection. */
+    public readonly isOffline: Observable<boolean> = observable(false);
+    /** Whether starting the installation itself failed (unreachable catalogue, start error). */
+    public readonly isInstallStartFailed: Observable<boolean> = observable(false);
+    /** Whole catalogue size in bytes, read from the API when no download list exists yet. */
+    public readonly catalogueTotalBytes: Observable<number> = observable(0);
     /** The free space left on the device, read at construction and on every
      * pipeline processing-finished event; null when the platform could not answer. */
     public readonly availableDiskBytes: Observable<number | null> = observable<number | null>(null);
@@ -68,6 +80,9 @@ export class HomeState {
         private readonly diskSpace: DiskSpaceReader,
         private readonly wifiVerifier: WifiVerifier,
         private readonly deviceStateReader: SystemDeviceStateReader,
+        private readonly downloader: Downloader,
+        private readonly modelsFormatter: ModelsFormatter,
+        private readonly localization: Localization,
     ) {
         this.pipelineLifecycle.onProcessingFinished(() => {
             void this.refreshCharging();
@@ -75,6 +90,7 @@ export class HomeState {
             void this.reloadRecentEncounters();
             void this.reloadSubjectPrompt();
         });
+        this.networkAuthorizer.onConnectionChange((connection) => this.handleConnectionChange(connection));
         this.refreshAvailableDiskBytes();
         void this.reloadRecentEncounters();
         void this.reloadSubjectPrompt();
@@ -96,16 +112,48 @@ export class HomeState {
 
         try {
             const modelsReady = await this.isAllModelsReady();
+            this.isAllModelsInstalled.set(modelsReady);
             if (!modelsReady) {
+                await this.refreshCatalogueTotalBytes();
                 await this.beginDownloadOrSurfaceRefusal();
             }
             this.initialized.set(true);
         } catch (error: unknown) {
-            // the boot never rejects: an unreachable API reads like an offline
-            // device, so the banner shows and the next mount retries
+            // the boot never rejects: an unreachable API reads like a failed
+            // installation start, so the panel shows the retry and the next
+            // attempt starts it again
             const message = error instanceof Error ? error.message : String(error);
-            this.logger.warn('[HomeState] setup check failed, surfacing the offline banner', { message });
-            this.setupBannerVisible.set(true);
+            this.logger.warn('[HomeState] setup check failed, marking the installation failed', { message });
+            this.isInstallStartFailed.set(true);
+        }
+    }
+
+    /** Starts the installation when the models are not installed yet (panel Install action). */
+    public async startInstallation(): Promise<void> {
+        this.isInstallStartFailed.set(false);
+        try {
+            await this.beginDownloadOrSurfaceRefusal();
+        } catch (error: unknown) {
+            this.handleInstallStartFailure(error, '[HomeState] installation start failed');
+        }
+    }
+
+    /** Retries the failed or paused downloads (panel Retry action), or starts from scratch. */
+    public async retryInstallation(): Promise<void> {
+        this.isInstallStartFailed.set(false);
+        const downloads = this.downloadProgress.get().getDownloads();
+        const retryable = downloads.filter((download) => HomeState.isRetryableState(download.getState()));
+        if (retryable.length === 0) {
+            await this.startInstallation();
+
+            return;
+        }
+        try {
+            await Promise.all(
+                retryable.map((download) => this.downloader.retryDownload(download, this.localization.getLocale())),
+            );
+        } catch (error: unknown) {
+            await this.handleRetryFailure(error);
         }
     }
 
@@ -138,7 +186,7 @@ export class HomeState {
      */
     public async beginModelDownload(): Promise<void> {
         this.setupModalVisible.set(false);
-        this.setupBannerVisible.set(false);
+        this.isInstallStartFailed.set(false);
         this.downloadProgress.set(await this.modelSetup.getDownloadProgress());
     }
 
@@ -151,18 +199,27 @@ export class HomeState {
 
     /**
      * Close the setup modal without starting download.
-     * Shows the setup banner as fallback.
      */
     public closeSetupModal(): void {
         this.setupModalVisible.set(false);
-        this.setupBannerVisible.set(true);
     }
 
-    /**
-     * Hide the setup banner.
-     */
-    public hideSetupBanner(): void {
-        this.setupBannerVisible.set(false);
+    /** The overall model installation reading driving the panel and the record hero. */
+    public getInstallSummary(): ModelInstallSummary {
+        const downloads = this.downloadProgress.get().getDownloads();
+
+        return this.modelsFormatter.getInstallSummaryOf(
+            downloads,
+            this.isAllModelsInstalled.get(),
+            this.isOffline.get(),
+            this.isInstallStartFailed.get(),
+            this.catalogueTotalBytes.get(),
+        );
+    }
+
+    /** Recording stays blocked until every required model is installed. */
+    public isRecordingBlocked(): boolean {
+        return this.getInstallSummary().isBlocked();
     }
 
     /** Opens the transcription queue from the home tiles. */
@@ -175,8 +232,11 @@ export class HomeState {
         this.appRouter.push(HomeState.ALL_ENCOUNTERS_PATH);
     }
 
-    /** Opens the pre-encounter sheet: the subject and phone checks are chosen before any capture starts. */
+    /** Opens the pre-encounter sheet once every required model is installed. */
     public openPreEncounter(): void {
+        if (this.isRecordingBlocked()) {
+            return;
+        }
         this.appRouter.push(HomeState.PRE_ENCOUNTER_PATH);
     }
 
@@ -217,7 +277,7 @@ export class HomeState {
     }
 
     /** Begins the download; the network authorizer stays the one decision, the wifi
-     * modal asks for the cellular consent and the banner covers offline. */
+     * modal asks for the cellular consent and offline pauses until the network returns. */
     private async beginDownloadOrSurfaceRefusal(): Promise<void> {
         try {
             await this.beginModelDownload();
@@ -229,15 +289,26 @@ export class HomeState {
         }
     }
 
-    private async surfaceNetworkRefusal(refusal: DownloadNetworkRefusal): Promise<void> {
-        if (refusal === DownloadNetworkRefusal.WifiRequired || refusal === DownloadNetworkRefusal.UnknownConnection) {
-            this.isUnknownConnection.set(refusal === DownloadNetworkRefusal.UnknownConnection);
-            this.downloadSizeMB.set(Math.round(await this.modelSetup.getTotalDownloadSizeMB()));
-            this.presentSetupModal();
+    private handleConnectionChange(connection: ConnectionKind): void {
+        this.isOffline.set(connection === ConnectionKind.Offline);
+        if (connection === ConnectionKind.Offline && this.isRecordingBlocked()) {
+            this.startWifiMonitoring();
+        }
+    }
+
+    private handleInstallStartFailure(error: unknown, context: string): void {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.warn(context, { message });
+        this.isInstallStartFailed.set(true);
+    }
+
+    private async handleRetryFailure(error: unknown): Promise<void> {
+        if (error instanceof ModelDownloadBlockedException) {
+            await this.surfaceNetworkRefusal(error.refusal);
 
             return;
         }
-        this.setupBannerVisible.set(true);
+        this.handleInstallStartFailure(error, '[HomeState] retry failed');
     }
 
     private refreshAvailableDiskBytes(): void {
@@ -246,6 +317,13 @@ export class HomeState {
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
             this.logger.error('[HomeState] free disk space read failed', { message });
+        }
+    }
+
+    private async refreshCatalogueTotalBytes(): Promise<void> {
+        const totalBytes = await this.modelSetup.getTotalDownloadBytes();
+        if (totalBytes > 0) {
+            this.catalogueTotalBytes.set(totalBytes);
         }
     }
 
@@ -261,6 +339,44 @@ export class HomeState {
         }
     }
 
+    private async resumeInstallation(): Promise<void> {
+        this.stopWifiMonitoring();
+        if (!this.isRecordingBlocked()) {
+            return;
+        }
+        const downloads = this.downloadProgress.get().getDownloads();
+        if (downloads.length > 0 && !downloads.some((download) => HomeState.isRetryableState(download.getState()))) {
+            return;
+        }
+        await this.retryInstallation();
+    }
+
+    private startWifiMonitoring(): void {
+        if (this.wifiRetryUnsubscribe !== null) {
+            return;
+        }
+        this.wifiRetryUnsubscribe = this.networkAuthorizer.onDownloadAllowed(() => {
+            void this.resumeInstallation();
+        });
+    }
+
+    private stopWifiMonitoring(): void {
+        this.wifiRetryUnsubscribe?.();
+        this.wifiRetryUnsubscribe = null;
+    }
+
+    private async surfaceNetworkRefusal(refusal: DownloadNetworkRefusal): Promise<void> {
+        if (refusal === DownloadNetworkRefusal.WifiRequired || refusal === DownloadNetworkRefusal.UnknownConnection) {
+            this.isUnknownConnection.set(refusal === DownloadNetworkRefusal.UnknownConnection);
+            this.downloadSizeMB.set(Math.round((await this.modelSetup.getTotalDownloadBytes()) / (1024 * 1024)));
+            this.presentSetupModal();
+
+            return;
+        }
+        this.isOffline.set(true);
+        this.startWifiMonitoring();
+    }
+
     private watchCharging(): void {
         try {
             Battery.addBatteryStateListener(({ batteryState }) => {
@@ -273,30 +389,8 @@ export class HomeState {
         }
     }
 
-    private startWifiMonitoring(): void {
-        if (this.wifiRetryUnsubscribe !== null) {
-            return;
-        }
-        this.wifiRetryUnsubscribe = this.networkAuthorizer.onDownloadAllowed(() => {
-            void this.retryDownloadUntilAllowed();
-        });
-    }
-
-    private async retryDownloadUntilAllowed(): Promise<void> {
-        try {
-            await this.beginModelDownload();
-            this.stopWifiMonitoring();
-        } catch (error) {
-            if (!(error instanceof ModelDownloadBlockedException)) {
-                const message = error instanceof Error ? error.message : String(error);
-                this.logger.error('[HomeState] retry download failed', { message });
-            }
-        }
-    }
-
-    private stopWifiMonitoring(): void {
-        this.wifiRetryUnsubscribe?.();
-        this.wifiRetryUnsubscribe = null;
+    private static isRetryableState(state: DownloadState): boolean {
+        return state === DownloadState.Failed || state === DownloadState.Cancelled || state === DownloadState.Paused;
     }
 }
 
@@ -317,5 +411,8 @@ Container.register(
             Container.get(DiskSpaceReader),
             Container.get(WifiVerifier),
             Container.get(SystemDeviceStateReader),
+            Container.get(Downloader),
+            Container.get(ModelsFormatter),
+            Container.get(Localization),
         ),
 );

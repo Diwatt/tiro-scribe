@@ -13,9 +13,9 @@ import {
     Text,
 } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { type ModelGroupKey, ModelRow, ModelRowState } from '@/ViewData';
-import { Tone } from '@/theme/Tone';
 import { PaperInk } from '@/theme/PaperInk';
+import { Tone } from '@/theme/Tone';
+import { type ModelGroupKey, type ModelRow, ModelRowState } from '@/ViewData';
 
 interface Props {
     rows: readonly ModelRow[];
@@ -72,6 +72,7 @@ export function ModelsScreen({ rows, wifiLabel, error = null, onRetry, onRetryAl
                     <Text style={STYLES.wifiText}>{wifiLabel}</Text>
                 </View>
             ) : null}
+            <Text style={STYLES.recordNote}>{LL.models.recordNote()}</Text>
         </ScreenFrame>
     );
 }
@@ -86,6 +87,7 @@ const STYLES = StyleSheet.create({
     model: { gap: 10, paddingHorizontal: 16, paddingVertical: 14 },
     modelLine: { borderBottomWidth: 1, borderBottomColor: PaperInk.LINE },
     name: { fontSize: 16, fontWeight: '600', color: PaperInk.TEXT },
+    recordNote: { paddingHorizontal: 4, fontSize: 13, lineHeight: 18, color: PaperInk.TEXT_MUTED },
     status: { fontSize: 14, fontWeight: '600' },
     texts: { flex: 1, gap: 2 },
     wifi: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },

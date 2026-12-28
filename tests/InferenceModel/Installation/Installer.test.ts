@@ -69,6 +69,24 @@ describe('Installer', () => {
         await expect(installerOf({ configProvider }).getTotalDownloadSizeMB()).resolves.toBe(1054);
     });
 
+    it('the total download bytes come from the whole catalogue', async () => {
+        const configProvider = {
+            getTotalSize: jest.fn(async (): Promise<number> => 1_105_199_104),
+        };
+
+        await expect(installerOf({ configProvider }).getTotalDownloadBytes()).resolves.toBe(1_105_199_104);
+    });
+
+    it('an unreadable catalogue size reports zero bytes', async () => {
+        const configProvider = {
+            getTotalSize: jest.fn(async (): Promise<number> => {
+                throw new Error('offline');
+            }),
+        };
+
+        await expect(installerOf({ configProvider }).getTotalDownloadBytes()).resolves.toBe(0);
+    });
+
     it('getDownloadProgress downloads every capability through the queue', async () => {
         const downloader = {
             download: jest.fn(async (_capability: string, _appLanguage?: string): Promise<ModelDownload> => makeDownloadingDownload()),

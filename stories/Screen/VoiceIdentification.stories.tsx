@@ -2,7 +2,15 @@ import type { Meta, StoryObj } from '@storybook/react-native';
 import { EncountersHomeScreen } from '../../src/Screen/Encounter/Home/EncountersHomeScreen';
 import { VoiceIdentificationScreen } from '../../src/Screen/Encounter/Identify/VoiceIdentificationScreen';
 import { VaultRecoveryScreen } from '../../src/Screen/Start/VaultRecoveryScreen';
-import { PatientStatus, PatientSummary } from '../../src/ViewData';
+import { Localization } from '../../src/Localization';
+import {
+    HomeFormatter,
+    ModelInstallStatus,
+    ModelInstallSummary,
+    PatientStatus,
+    PatientSummary,
+} from '../../src/ViewData';
+import { SettingsFormatter } from '../../src/ViewData/Settings/SettingsFormatter';
 import { HomeSubjectPrompt } from '../../src/State/Home/Value/HomeSubjectPrompt';
 import { HomeSubjectPromptKind } from '../../src/State/Home/Value/HomeSubjectPromptKind';
 import { VaultRecoveryCause } from '../../src/State/Start/VaultRecoveryCause';
@@ -24,6 +32,10 @@ const CONFIRMED_SUBJECTS = [
     new PatientSummary('c', 'Subject Amber', '3 weeks ago', '7 encounters', PatientStatus.None, ''),
 ];
 
+const localization = new Localization();
+const homeFormatter = new HomeFormatter(localization, new SettingsFormatter(localization));
+const readySummary = new ModelInstallSummary(ModelInstallStatus.Ready, 0, 0);
+
 const homeProps = {
     dateLabel: 'Thursday 5 November',
     recent: StoryFixture.RECENT,
@@ -32,13 +44,12 @@ const homeProps = {
     runningDetail: null,
     nbWaitingEncounters: 0,
     isCharging: false,
-    freeSpace: null,
-    isSetupNeeded: false,
-    downloadLabel: null,
-    downloadProgress: 0,
-    isRecordDisabled: false,
+    installPanel: null,
+    recordHero: homeFormatter.getRecordHeroOf(readySummary, null),
     onRecord: () => undefined,
-    onSetup: () => undefined,
+    onInstall: () => undefined,
+    onRetry: () => undefined,
+    onOpenModels: () => undefined,
     onOpenQueue: () => undefined,
     onOpenEncounter: () => undefined,
     onOpenIdentify: () => undefined,

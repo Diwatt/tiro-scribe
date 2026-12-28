@@ -7,8 +7,8 @@ import type { EncounterSummary } from '@/Entity';
 import { Localization } from '@/Localization';
 import { SystemDeviceStateReader } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { EncounterScreenFormatter, type PatientSummary } from '@/ViewData';
 import { HomeState } from '@/State/Home/HomeState';
+import { EncounterScreenFormatter, type PatientSummary } from '@/ViewData';
 import { PatientListState } from '../Patient/PatientListState';
 
 /** PreEncounterState - the sheet shown before a capture: mode, chosen
@@ -107,6 +107,9 @@ export class PreEncounterState {
     }
 
     public start(): void {
+        if (this.homeState.isRecordingBlocked()) {
+            return;
+        }
         const selectedPatient = this.getSelectedPatient();
         const patientQuery = selectedPatient === null ? '' : `&patientId=${encodeURIComponent(selectedPatient.id)}`;
         this.appRouter.replace(`${PreEncounterState.RECORDING_PATH}${patientQuery}`);
