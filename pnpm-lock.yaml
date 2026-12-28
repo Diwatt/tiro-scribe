@@ -240,6 +240,9 @@ importers:
       device-status:
         specifier: workspace:*
         version: link:modules/device-status
+      double-metaphone:
+        specifier: ^2.0.1
+        version: 2.0.1
       expo:
         specifier: ~58.1.4
         version: 58.1.4(d99fcc88ea3b356bc1bc285318f5e202)
@@ -4760,6 +4763,10 @@ packages:
   dot-prop@10.2.0:
     resolution: {integrity: sha512-BTJ9aZYL3vCfZlZOBLy9v8TUqWGQ0pzFnygKwFZt5udj6viBoFIBviKPUoZLDCPn1FoXffv6McQFDenrm5Krfw==}
     engines: {node: '>=20'}
+
+  double-metaphone@2.0.1:
+    resolution: {integrity: sha512-oHqGfNo2bG/VTZSGFz98TWpyv3WD+d9TDOxwAY8L+zqwm4sGawNvEynegjPU+4HowE4HnIXSYAq0lst2YJgfzA==}
+    hasBin: true
 
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
@@ -13820,6 +13827,8 @@ snapshots:
   dot-prop@10.2.0:
     dependencies:
       type-fest: 5.10.0
+
+  double-metaphone@2.0.1: {}
 
   dunder-proto@1.0.1:
     dependencies:

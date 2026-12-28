@@ -1,0 +1,16 @@
+export { AbstractInflector } from './Inflector/AbstractInflector';
+export { EnglishInflector } from './Inflector/EnglishInflector';
+export { FrenchInflector } from './Inflector/FrenchInflector';
+export { InflectorResolver } from './Inflector/InflectorResolver';
+export { SpanishInflector } from './Inflector/SpanishInflector';
+export { SuffixRule } from './Inflector/Value/SuffixRule';
+export { LexicalChunkScorer } from './LexicalChunkScorer';
+export { LexicalDocumentFrequency } from './LexicalDocumentFrequency';
+export { LexicalMatchRanker } from './LexicalMatchRanker';
+export { PhoneticEncoder } from './PhoneticEncoder';
+export { SearchTextTokenizer } from './SearchTextTokenizer';
+export { LexicalChunkHit } from './Value/LexicalChunkHit';
+export { LexicalChunkScore } from './Value/LexicalChunkScore';
+export { LexicalQuery } from './Value/LexicalQuery';
+export { LexicalTermOccurrence } from './Value/LexicalTermOccurrence';
+export { SearchTermCount } from './Value/SearchTermCount';

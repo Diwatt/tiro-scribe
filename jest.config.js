@@ -21,6 +21,7 @@ const transformedModules = [
   'expo-sharing',
   'expo-splash-screen',
   'expo-sqlite',
+  'double-metaphone',
   '@expo',
   '@expo-google-fonts',
   'react-native',
