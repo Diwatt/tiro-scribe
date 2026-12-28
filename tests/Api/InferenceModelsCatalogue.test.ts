@@ -62,13 +62,13 @@ describe('/inference-models catalogue', () => {
         });
         expect(variant.files).toEqual([
             {
-                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/speaker_id/campp-250f/encoder.pte?download=true',
+                url: 'https://models.example.invalid/speaker_id/campp-250f/encoder.pte?download=true',
                 hash: '1857e4b7bec2b8da503690317250572b948144c70c121e116ee598ea5404ed1e',
                 sizeBytes: 29190784,
                 role: 'encoder',
             },
             {
-                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/speaker_id/campp-250f/config.yaml?download=true',
+                url: 'https://models.example.invalid/speaker_id/campp-250f/config.yaml?download=true',
                 hash: '2001f5334a8737b558a0fe6a23c30a92f244461512bf60896d3269d2fcc27821',
                 sizeBytes: 1569,
                 role: 'config',
@@ -88,13 +88,13 @@ describe('/inference-models catalogue', () => {
         });
         expect(variant.files).toEqual([
             {
-                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/vad/silero-v6.3/encoder.pte?download=true',
+                url: 'https://models.example.invalid/vad/silero-v6.3/encoder.pte?download=true',
                 hash: '2a338eb9ed7976b1b62d873db721633bd240a4f06069424adc02115a0a0bf9f1',
                 sizeBytes: 1257988,
                 role: 'encoder',
             },
             {
-                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/vad/silero-v6.3/config.yaml?download=true',
+                url: 'https://models.example.invalid/vad/silero-v6.3/config.yaml?download=true',
                 hash: 'ac70ee38485b88c6d97f9facb3640b0da2c6b26485b229ee6ac12f8af5497de8',
                 sizeBytes: 94,
                 role: 'config',
@@ -134,31 +134,31 @@ describe('/inference-models catalogue', () => {
         expect(rolesOf(files)).toEqual(['encoder', 'decoder', 'joint', 'tokenizer', 'generation_config']);
         expect(files).toEqual([
             {
-                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/encoder.pte?download=true',
+                url: 'https://models.example.invalid/asr/parakeet-ultra-int8/encoder.pte?download=true',
                 hash: '8c5248a01ff19250606ee4acf968b2e215bdd45059cbf7e77df3d4f04e775c66',
                 sizeBytes: 840211712,
                 role: 'encoder',
             },
             {
-                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/decoder.pte?download=true',
+                url: 'https://models.example.invalid/asr/parakeet-ultra-int8/decoder.pte?download=true',
                 hash: '4c6c848faf392b134baa55607ed9e29fb2d01bb2d59c8713e1a87c6d39ba20c4',
                 sizeBytes: 48887168,
                 role: 'decoder',
             },
             {
-                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/joint.pte?download=true',
+                url: 'https://models.example.invalid/asr/parakeet-ultra-int8/joint.pte?download=true',
                 hash: '9549bafe369737c6a7b003dbbdf3e2c4858056fa0c0b3a28ac877bf08202c46c',
                 sizeBytes: 21022104,
                 role: 'joint',
             },
             {
-                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/tokenizer.json?download=true',
+                url: 'https://models.example.invalid/asr/parakeet-ultra-int8/tokenizer.json?download=true',
                 hash: 'bd321b096832a3f270bd3b2a88823957920f1a5c5ada71114a26ea729d0cbe91',
                 sizeBytes: 1159960,
                 role: 'tokenizer',
             },
             {
-                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/asr/parakeet-ultra-int8/generation_config.json?download=true',
+                url: 'https://models.example.invalid/asr/parakeet-ultra-int8/generation_config.json?download=true',
                 hash: '15b09ede9a270deeb5798189e30baf996ca65a61e40930cfa909f11c15c53ba9',
                 sizeBytes: 546,
                 role: 'generation_config',
@@ -172,19 +172,19 @@ describe('/inference-models catalogue', () => {
         expect(rolesOf(files)).toEqual(['model', 'tokenizer', 'tokenizer_config']);
         expect(files).toEqual([
             {
-                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/llm/gemma-4-e2b/8da4w/model.pte?download=true',
+                url: 'https://models.example.invalid/llm/gemma-4-e2b/8da4w/model.pte?download=true',
                 hash: 'd11e8587cd20015e01aed66c0880e3a2cefd464073a2f80b74a666246ab71cc7',
                 sizeBytes: 3215277312,
                 role: 'model',
             },
             {
-                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/llm/gemma-4-e2b/8da4w/tokenizer.json?download=true',
+                url: 'https://models.example.invalid/llm/gemma-4-e2b/8da4w/tokenizer.json?download=true',
                 hash: '23f2c12a98a259a87ba6b24df2750aa238f8f688935a9a89e1ce1e86ef7f095a',
                 sizeBytes: 32169868,
                 role: 'tokenizer',
             },
             {
-                url: 'https://huggingface.co/Diwatt/tiro-scribe-models/resolve/main/llm/gemma-4-e2b/8da4w/tokenizer_config.json?download=true',
+                url: 'https://models.example.invalid/llm/gemma-4-e2b/8da4w/tokenizer_config.json?download=true',
                 hash: '728f10e49dc4571c7679124165390d546d8930be3b9042a7a4e2fcefc45650b2',
                 sizeBytes: 22312,
                 role: 'tokenizer_config',

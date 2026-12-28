@@ -2,6 +2,7 @@
   "name": "tiro-scribe",
   "version": "0.1.0",
   "private": true,
+  "license": "PolyForm-Shield-1.0.0",
   "description": "Privacy-first clinical research app with on-device AI processing",
   "main": "index.js",
   "expo": {

@@ -15,7 +15,7 @@ const ENV_SCHEMA = z.object({
         .string()
         .trim()
         .optional()
-        .default('https://api.tiro.com')
+        .default('https://api.example.invalid')
         .refine((s) => s.length > 0, 'EXPO_PUBLIC_API_BASE_URL is required')
         .refine((s) => !s.endsWith('/'), {
             message: 'EXPO_PUBLIC_API_BASE_URL must not end with a slash',

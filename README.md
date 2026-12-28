@@ -30,7 +30,7 @@ Working end-to-end on Android (Pixel 10a) and iOS (iPad Pro verified on 27/12):
 - Encrypted recording (KEK/DEK envelope, TSV2 format), crash recovery of interrupted sessions
 - Live capture: Silero VAD v6.3 during the recording, native OS speech track (iOS 26 `SpeechTranscriber`, Android 34+ SODA) kept outside `ModelCache`
 - Step pipeline `vad → segmenting → asr → speaker-attribution → prosody → encounter-summary` (Whisper large-v3-turbo int8, CAM++ `campp-250f` diarization), resumable via database cursors; audio destroyed as soon as the last audio step completes
-- Patient matching v2: CAM++ 250f calibrated thresholds (0.82 / 0.15 / 0.55 / 0.05), weighted cumulative L2 biocode, provisional voices waiting for confirmation
+- Patient matching v2: CAM++ 250f calibrated speaker matching, weighted cumulative L2 biocode, provisional voices waiting for confirmation
 - Prosody (CREPE + Rust DSP): per-turn metrics, patient habit baseline, longitudinal voice history
 - On-device LLM session summary (Gemma 4 E2B), requested on demand from the session
 - Full V1 UI: pre-encounter sheet, export (PDF / text), analysis follow-up with subject confirmation, models page, voice history screen, biometric-first unlock
@@ -39,9 +39,9 @@ Working end-to-end on Android (Pixel 10a) and iOS (iPad Pro verified on 27/12):
 - Throttle v1 with adaptive AIMD: paces with thermal state, power saver, battery and charger
 - Tooling: native fake microphone (debug builds), 6 E2E scenarios against a versioned golden reference, release-bundle proof that no dev tooling ships
 
-Not there yet: clinical memory / RAG / embeddings (J6), coherent per-patient PII anonymization (ExecuTorch `.pte`, no ONNX), the autonomous *Métamorphose* release-build scenario pack. The release catalogue backend still has to be aligned with the `pitch/config.yaml` served on Hugging Face. Endurance measurements are still pending.
+Not there yet: clinical memory / RAG / embeddings (J6), coherent per-patient PII anonymization (ExecuTorch `.pte`, no ONNX), the autonomous *Métamorphose* release-build scenario pack. The release catalogue backend still has to be aligned with the published model catalogue. Endurance measurements are still pending.
 
-Full roadmap: [`docs/V1_ROADMAP.md`](docs/V1_ROADMAP.md) · V1 UI contract: [`docs/DESIGN.md`](docs/DESIGN.md). Task tracking: [`TODO.md`](TODO.md).
+Full roadmap: [`docs/V1_ROADMAP.md`](docs/V1_ROADMAP.md) · V1 UI contract: [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ## 🛡️ Privacy by Design
 
@@ -67,7 +67,7 @@ All inference runs locally through **ExecuTorch** (`.pte` graphs with frozen inp
 
 **Patient biocode:** instead of storing a hashable speaker fingerprint, the voice vector is projected through a therapist-derived matrix (`Biocode = ProjectionMatrix × SpeakerVector`). Sessions are matched across time by cosine similarity, without ever being re-identifiable without the therapist's secret.
 
-**Model catalogue:** models are described by a versioned catalogue (role, id, version, files, size, sha256) and hosted on Hugging Face at `Diwatt/tiro-scribe-models`. The app installs a model only through its role in the catalogue, never by file name.
+**Model catalogue:** models are described by a versioned catalogue (role, id, version, files, size, sha256) distributed separately from the source tree. The app installs a model only through its role in the catalogue, never by file name.
 
 ## 🔄 Data Flow
 
@@ -108,7 +108,7 @@ The analysis is **a single run** composed of steps, in canonical order: `record 
 
 ### Domain Layout
 
-Dependency direction: `Screen → State → Service → Entity → Exception`. One class per file, explicit visibility, no utils folders — see [`AGENTS.md`](AGENTS.md) for the full conventions.
+Dependency direction: `Screen → State → Service → Entity → Exception`. One class per file, explicit visibility, no utils folders.
 
 | Folder | Purpose |
 |--------|---------|
@@ -152,7 +152,4 @@ The Android emulator needs ~6 GB RAM configured, or the compute budget refuses A
 
 - [`docs/app_design_architecture.md`](docs/app_design_architecture.md) — reference architecture, single source of truth
 - [`docs/V1_ROADMAP.md`](docs/V1_ROADMAP.md) — V1 roadmap, delivery status and next workstreams
-- [`docs/DESIGN.md`](docs/DESIGN.md) — V1 UI contract and the remaining screens (French)
-- [`TODO.md`](TODO.md) — remaining tasks, actuated decisions, active pitfalls
-- [`docs/`](docs/) — plans, protocols and handoffs (bench protocol, encryption format, pipeline plans…)
-- [`AGENTS.md`](AGENTS.md) — coding conventions and AI assistant workflow
+- [`docs/DESIGN.md`](docs/DESIGN.md) — V1 UI contract and the remaining screens
