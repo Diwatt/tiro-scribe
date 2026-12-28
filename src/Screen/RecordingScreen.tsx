@@ -9,6 +9,7 @@ import { useLocalization } from '@/Localization';
 import { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
 import { useAudioRecording } from '@/State';
 import { HomeState } from '@/State/Home/HomeState';
+import { VoiceLevelFormatter } from '@/ViewData';
 import { AutoStartDecision } from './Encounter/Recording/AutoStartDecision';
 import { RecordingStage } from './Encounter/Recording/RecordingStage';
 
@@ -22,6 +23,7 @@ export const RecordingScreen = observer((): React.JSX.Element => {
     const patientId = typeof patientIdParam === 'string' && patientIdParam.length > 0 ? patientIdParam : undefined;
     const audioRecording = useAudioRecording();
     const homeState = Container.get(HomeState);
+    const voiceLevelFormatter = Container.get(VoiceLevelFormatter);
     const logger = Container.get(AppLogger);
     const [startedAt] = useState(() => new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
     const autoStartDecision = useRef(new AutoStartDecision());
@@ -29,6 +31,7 @@ export const RecordingScreen = observer((): React.JSX.Element => {
     const isPaused = useSelector(() => audioRecording.isPaused.get());
     const isPermissionDenied = useSelector(() => audioRecording.isPermissionDenied.get());
     const formattedDuration = useSelector(() => audioRecording.formattedDuration$.get());
+    const voiceLevel = voiceLevelFormatter.getReadingOf(audioRecording.voiceLevel.get());
     const isRecordingBlocked = homeState.isRecordingBlocked();
 
     useEffect(() => {
@@ -82,6 +85,8 @@ export const RecordingScreen = observer((): React.JSX.Element => {
             elapsed={formattedDuration}
             startedAt={startedAt}
             isPaused={isPaused}
+            voiceLevel={voiceLevel}
+            voiceMotion={audioRecording.voiceMotion}
             error={isPermissionDenied ? LL.recording.permissionDenied() : null}
             onTogglePause={handleTogglePause}
             onOpenSettings={() => void Container.get(DeviceSettingsOpener).open()}

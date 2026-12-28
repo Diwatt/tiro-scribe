@@ -18,6 +18,9 @@ import {
     QueuedEncounter,
     QueueStatus,
     QueueStatusKind,
+    VoiceLevel,
+    VoiceLevelFormatter,
+    VoiceLevelGeometry,
     type VoiceReading,
 } from '../../src/ViewData';
 import { SettingsFormatter } from '../../src/ViewData/Settings/SettingsFormatter';
@@ -33,6 +36,7 @@ type Story = StoryObj<typeof EncountersHomeScreen>;
 
 const localization = new Localization();
 const homeFormatter = new HomeFormatter(localization, new SettingsFormatter(localization));
+const voiceLevelFormatter = new VoiceLevelFormatter(localization);
 const readySummary = new ModelInstallSummary(ModelInstallStatus.Ready, 4_400_000_000, 4_400_000_000);
 
 const installProps = (summary: ModelInstallSummary) => ({
@@ -166,8 +170,39 @@ export const HomeFailed: Story = {
     ),
 };
 
-export const Recording: Story = {
-    render: () => <RecordingStage elapsed="42:17" startedAt="10:30" isPaused={false} onStop={() => undefined} />,
+const recordingStage = (level: VoiceLevel, options: { isPaused?: boolean; ratio?: number } = {}) => (
+    <RecordingStage
+        elapsed="42:17"
+        startedAt="10:30"
+        isPaused={options.isPaused ?? false}
+        voiceLevel={voiceLevelFormatter.getReadingOf(level)}
+        initialVoiceMotionRatio={options.ratio ?? 0}
+        onStop={() => undefined}
+    />
+);
+
+export const RecordingListening: Story = {
+    render: () => recordingStage(VoiceLevel.Silence),
+};
+
+export const RecordingWeak: Story = {
+    render: () => recordingStage(VoiceLevel.Weak, { ratio: VoiceLevelGeometry.getRatioOf(-44) }),
+};
+
+export const RecordingIdeal: Story = {
+    render: () => recordingStage(VoiceLevel.Ideal, { ratio: VoiceLevelGeometry.getRatioOf(-26) }),
+};
+
+export const RecordingStrong: Story = {
+    render: () => recordingStage(VoiceLevel.Strong, { ratio: VoiceLevelGeometry.getRatioOf(-6) }),
+};
+
+export const RecordingPaused: Story = {
+    render: () => recordingStage(VoiceLevel.Paused, { isPaused: true }),
+};
+
+export const RecordingUnavailable: Story = {
+    render: () => recordingStage(VoiceLevel.Unavailable),
 };
 
 export const Saved: Story = {

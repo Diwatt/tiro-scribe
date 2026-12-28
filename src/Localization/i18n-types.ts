@@ -700,6 +700,30 @@ type RootTranslation = {
         permissionDenied: string;
         /** Open settings */
         openSettings: string;
+        /** Listening */
+        listeningTitle: string;
+        /** Nobody is speaking right now. */
+        listeningText: string;
+        /** A little quiet */
+        weakTitle: string;
+        /** Recording continues. Moving the phone closer may help. */
+        weakText: string;
+        /** Good level */
+        idealTitle: string;
+        /** A little loud */
+        strongTitle: string;
+        /** Recording continues. Moving the phone a little further away may help. */
+        strongText: string;
+        /** Paused */
+        pausedTitle: string;
+        /** Nothing is being recorded. */
+        pausedText: string;
+        /** quiet */
+        scaleWeak: string;
+        /** good */
+        scaleIdeal: string;
+        /** loud */
+        scaleStrong: string;
     };
     encounterSaved: {
         /** Encounter saved */
@@ -2158,6 +2182,30 @@ export type TranslationFunctions = {
         permissionDenied: () => LocalizedString;
         /** Open settings */
         openSettings: () => LocalizedString;
+        /** Listening */
+        listeningTitle: () => LocalizedString;
+        /** Nobody is speaking right now. */
+        listeningText: () => LocalizedString;
+        /** A little quiet */
+        weakTitle: () => LocalizedString;
+        /** Recording continues. Moving the phone closer may help. */
+        weakText: () => LocalizedString;
+        /** Good level */
+        idealTitle: () => LocalizedString;
+        /** A little loud */
+        strongTitle: () => LocalizedString;
+        /** Recording continues. Moving the phone a little further away may help. */
+        strongText: () => LocalizedString;
+        /** Paused */
+        pausedTitle: () => LocalizedString;
+        /** Nothing is being recorded. */
+        pausedText: () => LocalizedString;
+        /** quiet */
+        scaleWeak: () => LocalizedString;
+        /** good */
+        scaleIdeal: () => LocalizedString;
+        /** loud */
+        scaleStrong: () => LocalizedString;
     };
     encounterSaved: {
         /** Encounter saved */

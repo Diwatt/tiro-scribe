@@ -3,26 +3,36 @@ import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ButtonKind, PillButton, SlideToConfirm, Text } from '@/Components';
+import type { Event } from '@/Core/Event';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
+import type { VoiceLevelReading } from '@/ViewData';
+import { VoiceLevelCircle } from './VoiceLevelCircle';
+import { VoiceLevelIndicator } from './VoiceLevelIndicator';
 
 interface Props {
     elapsed: string;
     startedAt: string;
     isPaused: boolean;
+    voiceLevel: VoiceLevelReading;
     error?: string | null;
+    voiceMotion?: Event<number> | null;
+    initialVoiceMotionRatio?: number;
     onTogglePause?: () => void;
     onOpenSettings?: () => void;
     onStop: () => void;
 }
 
-/** Full-screen dark recording view: timer in concentric rings, pause, slide to end, or the microphone refusal. */
+/** Full-screen dark recording view: the voice circles around the timer, the level reading, pause, slide to end, or the microphone refusal. */
 export function RecordingStage({
     elapsed,
     startedAt,
     isPaused,
+    voiceLevel,
     error = null,
+    voiceMotion = null,
+    initialVoiceMotionRatio = 0,
     onTogglePause,
     onOpenSettings,
     onStop,
@@ -52,16 +62,20 @@ export function RecordingStage({
                 <Text style={STYLES.badgeText}>{LL.recording.badge()}</Text>
             </View>
             <View style={STYLES.center}>
-                <View style={STYLES.rings}>
-                    <View style={[STYLES.ring, STYLES.ringOuter]} />
-                    <View style={[STYLES.ring, STYLES.ringMiddle]} />
-                    <View style={[STYLES.ring, STYLES.ringInner]} />
-                    <Text style={TypeScale.TIMER} accessibilityRole="timer">
-                        {elapsed}
-                    </Text>
-                    <Text style={STYLES.since}>{LL.recording.since({ time: startedAt })}</Text>
+                <View style={STYLES.circleStage}>
+                    <VoiceLevelCircle
+                        reading={voiceLevel}
+                        voiceMotion={voiceMotion}
+                        initialMotionRatio={initialVoiceMotionRatio}
+                    />
+                    <View style={STYLES.timerOverlay} pointerEvents="none">
+                        <Text style={TypeScale.TIMER} accessibilityRole="timer">
+                            {elapsed}
+                        </Text>
+                        <Text style={STYLES.since}>{LL.recording.since({ time: startedAt })}</Text>
+                    </View>
                 </View>
-                <Text style={STYLES.hint}>{LL.recording.hint()}</Text>
+                <VoiceLevelIndicator reading={voiceLevel} />
             </View>
             <View style={STYLES.controls}>
                 <Pressable onPress={onTogglePause} accessibilityRole="button" style={STYLES.pause}>
@@ -88,12 +102,12 @@ const STYLES = StyleSheet.create({
         backgroundColor: 'rgba(255,255,255,0.07)',
     },
     badgeText: { fontSize: 13, fontWeight: '600', color: PaperInk.NIGHT_TEXT_SOFT },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 30 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24 },
+    circleStage: { width: '100%', maxWidth: 390, aspectRatio: 1 },
     controls: { alignItems: 'center', gap: 18 },
     dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: PaperInk.RECORD },
     dotPaused: { backgroundColor: PaperInk.OCHRE_ON_DARK },
     errorText: { maxWidth: 280, textAlign: 'center', fontSize: 16, lineHeight: 22, color: PaperInk.NIGHT_TEXT },
-    hint: { maxWidth: 260, textAlign: 'center', fontSize: 15, lineHeight: 21, color: PaperInk.NIGHT_TEXT_MUTED },
     pause: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -106,12 +120,16 @@ const STYLES = StyleSheet.create({
         backgroundColor: 'rgba(255,255,255,0.06)',
     },
     pauseText: { fontSize: 15, fontWeight: '600', color: PaperInk.NIGHT_TEXT },
-    ring: { position: 'absolute', borderRadius: 999 },
-    ringInner: { width: 156, height: 156, backgroundColor: 'rgba(217,58,43,0.08)' },
-    ringMiddle: { width: 208, height: 208, borderWidth: 1, borderColor: 'rgba(217,58,43,0.22)' },
-    ringOuter: { width: 260, height: 260, borderWidth: 1, borderColor: 'rgba(217,58,43,0.14)' },
-    rings: { width: 260, height: 260, alignItems: 'center', justifyContent: 'center' },
     root: { flex: 1, paddingHorizontal: 24, backgroundColor: PaperInk.NIGHT },
     since: { fontSize: 13, color: PaperInk.NIGHT_TEXT_MUTED, marginTop: 6 },
     slider: { alignSelf: 'stretch' },
+    timerOverlay: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
 });
