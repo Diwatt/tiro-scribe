@@ -1,14 +1,13 @@
 import { observer } from '@legendapp/state/react';
-import { passwordStrength } from 'check-password-strength';
 import type React from 'react';
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { LanguageOption, PracticeLanguage } from '@/ViewData';
 import { VaultStepScreen } from '@/Screen/Start/VaultStepScreen';
 import type { OnboardingFormInput } from '@/State/Onboarding';
 import { OnboardingState } from '@/State/Onboarding/OnboardingState';
+import { LanguageOption, PasswordStrengthFormatter, PracticeLanguage } from '@/ViewData';
 
 interface Props {
     step: number;
@@ -24,8 +23,7 @@ export const StepVault = observer(function StepVault({ step, total }: Props): Re
     const accountError = onboarding.account.error.get();
     const password = watch('password');
     const selected = watch('language');
-    const strength = useMemo(() => (password ? passwordStrength(password).id : -1), [password]);
-    const strengthLabels = [LL.vault.strength0(), LL.vault.strength1(), LL.vault.strength2(), LL.vault.strength3()];
+    const strength = Container.get(PasswordStrengthFormatter).getOf(password);
     const languages = PracticeLanguage.CODES.map((code) => new LanguageOption(code, LL.languageName[code]()));
 
     const selectLanguage = useCallback(
@@ -50,14 +48,16 @@ export const StepVault = observer(function StepVault({ step, total }: Props): Re
             email={watch('email')}
             password={password}
             confirmation={watch('confirmPassword')}
-            strength={strength < 0 ? 0 : (strength + 1) / strengthLabels.length}
-            strengthLabel={strength < 0 ? '' : strengthLabels[strength]}
+            strength={strength.progress}
+            strengthLabel={strength.label}
             error={accountError ?? fieldError}
             isBusy={isBusy}
             onSelectLanguage={selectLanguage}
             onEmailChange={(value) => setValue('email', value, { shouldValidate: formState.isSubmitted })}
             onPasswordChange={(value) => setValue('password', value, { shouldValidate: formState.isSubmitted })}
-            onConfirmationChange={(value) => setValue('confirmPassword', value, { shouldValidate: formState.isSubmitted })}
+            onConfirmationChange={(value) =>
+                setValue('confirmPassword', value, { shouldValidate: formState.isSubmitted })
+            }
             onSubmit={() => void submit()}
         />
     );

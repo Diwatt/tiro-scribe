@@ -47,7 +47,8 @@ describe('UnlockState', () => {
         stateObservable: { get: jest.fn(() => StartupState.Ready) },
     } as unknown as AppStartup;
     const replace = jest.fn();
-    const mockRouter = { replace } as unknown as AppRouter;
+    const push = jest.fn();
+    const mockRouter = { replace, push } as unknown as AppRouter;
     const mockVaultRecovery = {
         markBootAsFailed: jest.fn(),
     } as unknown as OrphanVaultResetState;
@@ -319,6 +320,25 @@ describe('UnlockState', () => {
             unlockState.revealPassword();
 
             expect(unlockState.isPasswordRevealed.get()).toBe(true);
+        });
+    });
+
+    describe('openForgotPassword', () => {
+        it('routes to kit code and clears the typed password and stale failures', () => {
+            unlockState.password.set('typed-password');
+            unlockState.error.set('wrong password');
+            unlockState.isRecoveryOffered.set(true);
+            unlockState.technicalMessage.set('boom');
+            unlockState.postUnlockRoute.set('/dev-console');
+
+            unlockState.openForgotPassword();
+
+            expect(push).toHaveBeenCalledWith('/kit-code');
+            expect(unlockState.password.get()).toBe('');
+            expect(unlockState.error.get()).toBeUndefined();
+            expect(unlockState.isRecoveryOffered.get()).toBe(false);
+            expect(unlockState.technicalMessage.get()).toBe('');
+            expect(unlockState.postUnlockRoute.get()).toBeNull();
         });
     });
 

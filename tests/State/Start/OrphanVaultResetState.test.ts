@@ -126,6 +126,16 @@ describe(OrphanVaultResetState, () => {
         expect(recovery.isAwaitingResetConfirmation.get()).toBe(true);
     });
 
+    it('opens the vault-wont-open confirmation when the kit is missing', () => {
+        const recovery = create();
+
+        recovery.proposeResetFromMissingKit();
+
+        expect(recovery.cause.get()).toBe(VaultRecoveryCause.WontOpen);
+        expect(recovery.isAwaitingResetConfirmation.get()).toBe(true);
+        expect(mockLogger.debug).toHaveBeenCalledWith('[OrphanVaultResetState] reset proposed from the missing kit');
+    });
+
     it('disarms the destructive confirmation when the reset is cancelled', () => {
         const recovery = create();
         recovery.proposeReset();

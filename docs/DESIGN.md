@@ -4,17 +4,16 @@ Document de passation. État du code : branche `dev`, commit `516a84da`, le 27/1
 
 **Statut au 27/12/2026 : les parties 1, 2 (§2.1 à §2.6) et 3 sont livrées** (PR #4 à #12 pour §2.1–§2.5 et §3, vérifiées sur iPad Pro le 27/12 ; §2.6 et les derniers correctifs P1 sur la branche `feat/voice-identification`). Ce document reste la spécification de référence de ce qui est en place.
 
-**Au 28/12/2026, restent à coder : §2.7 à §2.10, et le blocage de l'enregistrement (§2.4).** Liste de tous les cadres et ordre conseillé : 1.4.
+**Au 28/12/2026, restent à coder : §2.7 à §2.9, et le blocage de l'enregistrement (§2.4).** Liste de tous les cadres et ordre conseillé : 1.4.
 
 - Partie 1 : le branchement de **tous** les écrans, un par un — livrée.
-- Partie 2 : les écrans à brancher — §2.1 à §2.6 livrés (2.6 : Bloc Accueil « Nouveau sujet à identifier » et nommage symbolique).
+- Partie 2 : les écrans à brancher — §2.1 à §2.6 et §2.10 livrés (2.6 : Bloc Accueil « Nouveau sujet à identifier » et nommage symbolique ; 2.10 : rouvrir le coffre avec le kit).
 - Partie 3 : les corrections des écrans déjà branchés — livrée ; les deux P1 restants (date des listes §3.1, coffre §3.5) sont corrigés.
 
 Les trois défauts les plus graves relevés avant ces lots — les repères de temps du transcript n'arrivaient jamais, une séance sans sujet devenait inaccessible, tous les sujets portaient le même nom sur l'accueil et la séance — sont corrigés (3.1).
 
 **Encore ouverts** :
 
-- **à faire avant toute vraie séance : rouvrir le coffre avec le code du kit.** Le code est généré et chiffre bien une copie de la clé, mais `DatabaseKeyCipher.decryptWithRecoveryCode` n'est appelé que par les tests : aucun écran codé ne permet de le saisir. Sans la biométrie, un mot de passe oublié rend donc les séances illisibles, alors que l'onboarding promet le contraire. Écrans dessinés, à coder (2.10) ;
 - le cercle de voix sur l'écran d'enregistrement, dessiné mais pas codé (2.7) ;
 - la recherche sémantique (2.8) et les notes comparées à la séance (2.9), dessinées mais pas codées (J6) ;
 - la durée restante et le bouton « Reprendre » sur `QueueScreen` (3.2) ;
@@ -35,7 +34,7 @@ Les trois défauts les plus graves relevés avant ces lots — les repères de t
 | §2.7 Cercle de voix (enregistrement) | **À coder** — dessin retenu le 28/12/2026 | tout, dont le niveau du micro côté natif |
 | §2.8 Interroger les séances d'un sujet | **À coder** — dessiné le 28/12/2026 | tout, dépend de J6 |
 | §2.9 Notes et comparaison | **À coder** — dessiné le 28/12/2026 | tout, dépend de J6 |
-| §2.10 Rouvrir avec le kit | **À coder, avant toute vraie séance** — dessiné le 28/12/2026 | tout l'écran ; le déchiffrement par code et le changement de mot de passe existent dans `DatabaseKeyCipher` |
+| §2.10 Rouvrir avec le kit | Livré — `app/(boot)/kit-code.tsx`, `app/(boot)/kit-new-password.tsx`, `app/(boot)/kit-missing.tsx`, `KitRecoveryState` | — |
 | §3 Écarts | Livré (PR #4 à #11), P1 dates et coffre sur `feat/voice-identification` | 3.2, « Quand dans la séance » (3.3) |
 
 ## 0. À lire avant de commencer
@@ -143,15 +142,15 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 | A6 | Kit de récupération | `v1/RecoveryKit` | Intégré | — |
 | A7 | Installation des modèles | `v1/Models` | Intégré, reste : phrase sur l'enregistrement | 2.4 |
 | B1 | Déverrouillage | `v1/Unlock` | Intégré | — |
-| B1 | Déverrouillage — mot de passe | `app/UnlockPassword` | **À coder** | 2.10 |
+| B1 | Déverrouillage — mot de passe | `app/UnlockPassword` | Intégré | — |
 | B2 | Configuration inachevée | `app/VaultReset` | Intégré | — |
 | B2 | Configuration inachevée — confirmation | `app/VaultResetConfirm` | Intégré | — |
 | B3 | Le coffre ne s’ouvre pas | `app/VaultWontOpen` | Intégré | — |
 | B3 | Le coffre ne s’ouvre pas — confirmation | `app/VaultWontOpenConfirm` | Intégré | — |
-| B4 | Rouvrir avec le kit | `app/KitCode` | **À coder** | 2.10 |
-| B4 | Rouvrir avec le kit — nouveau mot de passe | `app/KitNewPassword` | **À coder** | 2.10 |
-| B4 | Rouvrir avec le kit — sans le kit | `app/KitMissing` | **À coder** | 2.10 |
-| B4 | Rouvrir avec le kit — autres cas | `app/KitStates` | **À coder** | 2.10 |
+| B4 | Rouvrir avec le kit | `app/KitCode` | Intégré | — |
+| B4 | Rouvrir avec le kit — nouveau mot de passe | `app/KitNewPassword` | Intégré | — |
+| B4 | Rouvrir avec le kit — sans le kit | `app/KitMissing` | Intégré | — |
+| B4 | Rouvrir avec le kit — autres cas | `app/KitStates` | Intégré | — |
 | C1 | Accueil — aucune séance | `design/HomeEmpty` | Intégré | — |
 | C1 | Accueil — installation des modèles | `design/HomeInstalling` | **À coder** | 2.4 |
 | C1 | Accueil — installation des modèles, autres cas | `design/HomeInstallStates` | **À coder** | 2.4 |
@@ -198,7 +197,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 
 ## 2. Écrans dessinés, branchés ou à coder
 
-**Statut (27/12/2026) : §2.1 à §2.5 livrés** (PR #4 à #12) ; §2.6 livré sur `feat/voice-identification` ; **§2.7 à §2.10 à faire**.
+**Statut (28/12/2026) : §2.1 à §2.6 et §2.10 livrés** (PR #4 à #12, `feat/voice-identification`, `feat/unlock-recovery-kit`) ; **§2.7 à §2.9 à faire**.
 
 ### 2.1 Avant la séance
 
@@ -231,7 +230,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 |---|---|---|
 | Liste des sujets | existe | `PatientListState.patients` |
 | « La dernière fois » | existe, à lire | `EncounterRepository.findByPatient` puis `findEncounterSummary`. Afficher seulement si `isComplete` ; prendre le premier paragraphe, sur 3 lignes |
-| Espace libre | existe | `HomeState.availableDiskBytes`, `EncounterScreenDisplay.getFreeSpaceOf` |
+| Espace libre | existe | `HomeState.availableDiskBytes`, `EncounterScreenFormatter.getFreeSpaceOf` |
 | Batterie | existe | `SystemDeviceStateReader.read().batteryLevel`, entre 0 et 1, ou `null` : dans ce cas, pas de pastille |
 | Lier la séance au sujet | livré | `EncounterRecorder.start(patientId)` pose `patientId` sur la séance avant `persist` ; `PatientMatcher` respecte un sujet attribué |
 | « Micro calme » | n'existe pas | Ne pas l'afficher. `MicrophoneRouteReader` peut servir plus tard à signaler un micro Bluetooth |
@@ -288,7 +287,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 
 | Élément | État | Source ou solution |
 |---|---|---|
-| Transcript | existe | `EncounterScreenDisplay.getLinesOf(speechTurns)` : voix, heure, texte |
+| Transcript | existe | `EncounterScreenFormatter.getLinesOf(speechTurns)` : voix, heure, texte |
 | Mini-résumé | existe | `findEncounterSummary`. Case désactivée s'il est absent ou incomplet |
 | Durée, date | existe | `Encounter.getTotalDuration()`, `getCreatedAt()` |
 | Nom du modèle utilisé | existe | `Transcription.getModelName()` et `getModelVersion()`. Vide sur une ancienne séance : ne pas écrire la ligne |
@@ -338,7 +337,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 
 | Étape | Source | Détail à afficher |
 |---|---|---|
-| Voix | groupe « voix » de `QueueDisplay.STAGE_STEPS` | aucun |
+| Voix | groupe « voix » de `QueueFormatter.STAGE_STEPS` | aucun |
 | Texte | `StepKey.Asr` | aucun |
 | Locuteurs | `StepKey.SpeakerAttribution` | « Vous et une autre voix », seulement si deux voix sont trouvées |
 | Audio détruit | règle de `StepGraph.isAudioConsumed` | « Plus aucune trace sonore de la séance » |
@@ -347,7 +346,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 
 - Supprimer « Déchiffrement ». Ne pas afficher « Parakeet v3 » ni « traitées en 6 min ».
 - **Attention à « Audio détruit ».** `isAudioConsumed` dit que l'audio n'est plus utile, pas que le fichier est effacé : un échec d'effacement est seulement journalisé. Vérifier que le fichier n'existe plus avant d'afficher la coche.
-- La construction des étapes est privée dans `QueueDisplay` : l'extraire pour que les deux écrans partagent la même règle.
+- La construction des étapes est privée dans `QueueFormatter` : l'extraire pour que les deux écrans partagent la même règle.
 
 #### B. La confirmation du sujet (livrée)
 
@@ -461,7 +460,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 
 **But.** Un sujet provisoire (`Patient.isConfirmed = false`) ne se confirme que depuis l'écran d'analyse (`/main/analysis/[id]`), qui n'est ouvert que par la file ou par une séance encore en attente. Une séance terminée au sujet provisoire est donc définitive sans confirmation, et la phrase « Vous pourrez corriger plus tard depuis la séance » ne mène nulle part. Côté nom, un sujet n'a que son pseudonyme numéroté (« Sujet 1 ») : rien pour le reconnaître dans la liste. On rend la confirmation visible depuis l'accueil et on donne au sujet un nom symbolique choisi par le thérapeute, jamais une identité.
 
-**Principe.** Aucun nom réel n'est demandé ni stocké. Le nom proposé est un **motif narratif** de 2 à 4 mots (« L'homme aux loups »), produit par le LLM local à partir du premier résumé de la séance : jamais un nom propre, un lieu, une profession, un âge ni un identifiant. Le thérapeute garde la proposition ou la réécrit. Le nom s'affiche partout à la place du pseudonyme si `Patient.memorableLabel` est renseigné ; sinon le pseudonyme reste (`PatientDisplay.getPseudonymOf(rang)`). La couleur du sujet ne dépend pas du libellé (clé stable du sujet, jamais le nom affiché) et le `displayRank` ne bouge jamais au nommage.
+**Principe.** Aucun nom réel n'est demandé ni stocké. Le nom proposé est un **motif narratif** de 2 à 4 mots (« L'homme aux loups »), produit par le LLM local à partir du premier résumé de la séance : jamais un nom propre, un lieu, une profession, un âge ni un identifiant. Le thérapeute garde la proposition ou la réécrit. Le nom s'affiche partout à la place du pseudonyme si `Patient.memorableLabel` est renseigné ; sinon le pseudonyme reste (`PatientFormatter.getPseudonymOf(rang)`). La couleur du sujet ne dépend pas du libellé (clé stable du sujet, jamais le nom affiché) et le `displayRank` ne bouge jamais au nommage.
 
 **Maquettes** (rangées C et E du canvas) :
 
@@ -484,7 +483,7 @@ Précisions apportées par les maquettes :
 
 1. Carte bordée d'ocre (2) au-dessus de « Récentes », une seule à la fois (la plus récente) dès qu'au moins un sujet provisoire attend sa confirmation. Couleur `OCHRE` / `OCHRE_INK`, filet `OCHRE_LINE` — jamais le rouge, réservé à l'enregistrement.
 2. Date de la séance (format des rangées de l'accueil) et titre 15 demi-gras « Nouveau sujet à identifier ».
-3. La **1ʳᵉ ligne du mini-résumé** : première ligne de `EncounterSummary.text` (`EncounterSummaryDisplay.paragraphs`) quand le résumé est complet ; sinon l'extrait du transcript (premier tour, même règle que `EncounterPreviewLoader`). Deux lignes au plus.
+3. La **1ʳᵉ ligne du mini-résumé** : première ligne de `EncounterSummary.text` (`EncounterSummaryFormatter.paragraphs`) quand le résumé est complet ; sinon l'extrait du transcript (premier tour, même règle que `EncounterPreviewLoader`). Deux lignes au plus.
 4. « La plus proche est celle du Sujet Saule, sans certitude. » seulement si `Encounter.suggestedPatientId` est renseigné (candidat unique au-dessus de `CANDIDATE_FLOOR` / `CANDIDATE_MIN_MARGIN`) ; sinon rien, sans mention de proximité.
 5. Bouton « Identifier » (principal) et appui sur la carte → `/main/identify/[encounterId]`.
 6. **Variante douce** pour le premier sujet de l'app (créé confirmé par `PatientMatcher`, sans confirmation à demander) : dès que son premier résumé existe, le même bloc prend la forme douce (filet `LINE`, sans ocre, sans point d'attention) — « Donner un nom à ce sujet » et un bouton « Nommer » qui ouvre le même écran sur le chemin « Nouveau sujet » seul.
@@ -503,7 +502,7 @@ Précisions apportées par les maquettes :
 |---|---|---|
 | Date, sujet provisoire | existe | `Encounter.getCreatedAt()`, `Encounter.getPatientId()`, `Patient.getIsConfirmed()` |
 | 1ʳᵉ ligne du résumé | existe, à lire | `EncounterRepository.findEncounterSummary(encounter)` si `isComplete` ; sinon extrait de `EncounterPreviewLoader` |
-| Candidat proche | existe | `Encounter.getSuggestedPatientId()` → `PatientDisplay.getPseudonymOf(rang)` |
+| Candidat proche | existe | `Encounter.getSuggestedPatientId()` → `PatientFormatter.getPseudonymOf(rang)` |
 | Nom symbolique | livré | `Patient.memorableLabel` (texte nullable, borné à 60 caractères ; colonne nullable ajoutée par la synchronisation additive du schéma, lignes legacy lues `null`) ; `Patient.setMemorableLabel` lève `InvalidMemorableLabelException` au-delà de 60 | 
 | Premier sujet sans nom | existe | premier patient confirmé, `memorableLabel` vide, premier résumé complet |
 
@@ -544,7 +543,7 @@ Précisions apportées par les maquettes :
 | Réassignation | existe | `EncounterRepository.reassignPatientAndPruneProvisional` |
 | Confirmation | existe | `EncounterRepository.confirmProvisionalPatient` |
 | Trois noms proposés | livré | `PseudonymSuggester` (LLM local, catalogue `llm`), prompt dédié `PseudonymPrompt` ; texte 2–4 mots, jamais d'identité |
-| Champ libre et nom retenu | livré | `Patient.memorableLabel` + `PatientDisplay.getDisplayNameOf` (libellé s'il existe, pseudonyme sinon) ; `PatientRepository.setMemorableLabel` |
+| Champ libre et nom retenu | livré | `Patient.memorableLabel` + `PatientFormatter.getDisplayNameOf` (libellé s'il existe, pseudonyme sinon) ; `PatientRepository.setMemorableLabel` |
 | Couleur stable | livré | `SubjectColor.of` prend une clé stable du sujet (`patientId`, porté par `EncounterPreview.patientKey`), jamais le libellé affiché |
 
 **États**
@@ -733,7 +732,7 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 
 ### 2.10 Rouvrir le coffre avec le kit
 
-**Statut (28/12/2026) : dessiné, à coder avant toute vraie séance.**
+**Statut (28/12/2026) : livré** — `app/(boot)/unlock.tsx` (lien « Mot de passe oublié ? »), `app/(boot)/kit-code.tsx`, `app/(boot)/kit-new-password.tsx`, `app/(boot)/kit-missing.tsx`, `KitRecoveryState`, `PasswordStrengthFormatter`.
 
 | Cadre | Maquette | Rôle |
 |---|---|---|
@@ -785,10 +784,10 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 
 | P | Constat | Correction attendue | Où |
 |---|---|---|---|
-| P1 | **Les repères de temps n'apparaissent jamais** : délai de réponse, silences, paroles superposées, débit, pauses dans le texte. `getLinesOf` passe toujours `TurnTiming.NONE` ; seuls les exemples de Storybook en montrent. Pourtant l'écran affiche la légende « Repères de temps : … » | Calculer délais, silences et superpositions à partir de `startTime` et `endTime` des prises de parole, dans une classe de `ViewData/`. Débit et pauses dans le texte : plus tard, s'ils sont disponibles par prise de parole. D'ici là, masquer la légende et n'y citer que ce qui est affiché | `EncounterScreenDisplay.getLinesOf`, `EncounterTranscriptTab.tsx` |
+| P1 | **Les repères de temps n'apparaissent jamais** : délai de réponse, silences, paroles superposées, débit, pauses dans le texte. `getLinesOf` passe toujours `TurnTiming.NONE` ; seuls les exemples de Storybook en montrent. Pourtant l'écran affiche la légende « Repères de temps : … » | Calculer délais, silences et superpositions à partir de `startTime` et `endTime` des prises de parole, dans une classe de `ViewData/`. Débit et pauses dans le texte : plus tard, s'ils sont disponibles par prise de parole. D'ici là, masquer la légende et n'y citer que ce qui est affiché | `EncounterScreenFormatter.getLinesOf`, `EncounterTranscriptTab.tsx` |
 | P1 | **Une séance sans sujet devient inaccessible.** L'accueil ne montre que les 5 dernières et l'onglet Sujets seulement celles qui ont un sujet. Une séance sans voix de sujet reconnue disparaît après 5 autres | Ajouter une liste complète des séances, ouverte par « Tout voir » à côté de « Récentes ». Maquette : `app/EncounterList`, avec les rangées de l'accueil | `HomeState`, `RecentEncounterPanel.tsx` |
 | P1 | L'accueil ne relit ses séances récentes qu'à son premier affichage et à la fin d'un traitement. Une séance qui vient d'être enregistrée peut donc y manquer | Relire à chaque retour sur l'onglet, comme `PatientTabScreen` | `HomeScreen.tsx`, `HomeState` |
-| P1 | L'accueil et la séance affichent « Sujet » pour tout le monde, donc la même lettre et la même couleur. L'onglet Sujets affiche « Sujet 3 » | Afficher le pseudonyme du sujet partout, avec `PatientDisplay.getPseudonymOf(rang)`. Ce rang est l'ordre de création du sujet, pas le numéro de séance. Sans sujet attribué, garder le libellé générique | `HomeState`, `EncounterScreenState`, `EncounterScreenDisplay.getPatientName` |
+| P1 | L'accueil et la séance affichent « Sujet » pour tout le monde, donc la même lettre et la même couleur. L'onglet Sujets affiche « Sujet 3 » | Afficher le pseudonyme du sujet partout, avec `PatientFormatter.getPseudonymOf(rang)`. Ce rang est l'ordre de création du sujet, pas le numéro de séance. Sans sujet attribué, garder le libellé générique | `HomeState`, `EncounterScreenState`, `EncounterScreenFormatter.getPatientName` |
 | Fait | La barre « Temps de parole » est à l'encre (`56ce01c4`) | Rien à corriger | `Encounter/Voice/SpeakerTimelineBar.tsx` |
 | P1 | « Rechercher » et « Exporter » sont visibles sans effet | Exporter : voir 2.2. Rechercher : masquer, aucun écran n'est dessiné | `EncounterScreen.tsx` |
 | P1 | « Trier » (Sujets) et « … » (fiche) sont sans effet | Masquer | `PatientListScreen.tsx`, `PatientSheetScreen.tsx` |
@@ -803,7 +802,7 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 | P3 | Titre « Mercredi 4 novembre · 10:30 » | « Mercredi 4 nov. · 10:30 » | `encounterScreen.titleFormat` |
 | P3 | Le filet d'un repère notable est presque invisible (`OCHRE_SOFT`) | `OCHRE_LINE` | `Layout/CueDivider.tsx` |
 | P3 | Carte d'accueil : 4 entre les deux textes | 6 | `Home/RecordHero.tsx` |
-| **P1, corrigé** | « Toutes les séances » et « Récentes » affichaient « mercredi · 17:00 » sans la date : deux mercredis sont impossibles à distinguer | Jour et mois, « 4 nov. · 17:00 » (`D MMM · HH:mm`), et l'année si ce n'est pas l'année en cours. Corrigé : `EncounterScreenDisplay.getPreviewDateOf`, `homeScreen.recentDateFormat` / `recentDateFormatOtherYear` | `homeScreen.recentDateFormat` (`fr.ts`, `en.ts`), `EncounterScreenDisplay.getPreviewDateOf` |
+| **P1, corrigé** | « Toutes les séances » et « Récentes » affichaient « mercredi · 17:00 » sans la date : deux mercredis sont impossibles à distinguer | Jour et mois, « 4 nov. · 17:00 » (`D MMM · HH:mm`), et l'année si ce n'est pas l'année en cours. Corrigé : `EncounterScreenFormatter.getPreviewDateOf`, `homeScreen.recentDateFormat` / `recentDateFormatOtherYear` | `homeScreen.recentDateFormat` (`fr.ts`, `en.ts`), `EncounterScreenFormatter.getPreviewDateOf` |
 
 ### 3.2 « À transcrire »
 
