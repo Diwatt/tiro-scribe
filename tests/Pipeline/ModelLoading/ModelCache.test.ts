@@ -126,6 +126,20 @@ describe('ModelCache', () => {
         expect(loader.nbLoadsPerCapability.get('vad')).toBe(1);
     });
 
+    it('embedding never coexists with asr or llm: freeExcept keeps only the demanded embedding', async () => {
+        const loader = new FakeLoader();
+        const cache = new ModelCache(loader);
+
+        await cache.load(requirementsOf(['asr', 'llm', 'embedding'], 10_000_000_000), quietMemory());
+        await cache.freeExcept(['embedding']);
+
+        expect(loader.nbUnloadsPerCapability.get('asr')).toBe(1);
+        expect(loader.nbUnloadsPerCapability.get('llm')).toBe(1);
+        expect(loader.nbUnloadsPerCapability.get('embedding')).toBeUndefined();
+        await cache.load(requirementsOf(['embedding'], 200_000_000), quietMemory());
+        expect(loader.nbLoadsPerCapability.get('embedding')).toBe(1);
+    });
+
     it('freeExcept spares a reserved model the next demand does not list', async () => {
         const loader = new FakeLoader();
         const cache = new ModelCache(loader);

@@ -28,13 +28,47 @@ const rolesOf = (files: readonly InferenceModelFile[]): Array<string | undefined
     files.map((file) => file.role);
 
 describe('/inference-models catalogue', () => {
-    it('serves the four historical capabilities next to the llm one', () => {
+    it('serves the four historical capabilities next to the llm and embedding ones', () => {
         expect(CATALOGUE.map((entry) => entry.capability)).toEqual([
             'speaker_id',
             'vad',
             'asr',
             'pitch',
             'llm',
+            'embedding',
+        ]);
+    });
+
+    it('exposes the multilingual MiniLM embedding variant with its exact hashes and sizes', () => {
+        const variant = findVariant('embedding');
+
+        expect(variant).toMatchObject({
+            language: 'multilingual',
+            isDefault: true,
+            id: 'paraphrase-multilingual-minilm-l12-v2',
+            version: '8da4w',
+            minAppVersion: '0.0.0',
+        });
+        expect(rolesOf(variant.files)).toEqual(['encoder', 'tokenizer', 'config']);
+        expect(variant.files).toEqual([
+            {
+                url: 'https://models.example.invalid/embedding/paraphrase-multilingual-minilm-l12-v2/encoder.pte?download=true',
+                hash: '20b2c33fd7a4ff0964c90df3ea57a6ca0615375c99ed10413e3e73580bb8b3c3',
+                sizeBytes: 109667328,
+                role: 'encoder',
+            },
+            {
+                url: 'https://models.example.invalid/embedding/paraphrase-multilingual-minilm-l12-v2/tokenizer.json?download=true',
+                hash: 'cad551d5600a84242d0973327029452a1e3672ba6313c2a3c3d69c4310e12719',
+                sizeBytes: 17082987,
+                role: 'tokenizer',
+            },
+            {
+                url: 'https://models.example.invalid/embedding/paraphrase-multilingual-minilm-l12-v2/config.yaml?download=true',
+                hash: 'd2b7b97c3f9b5ee1b7fa9c6c88318a095b7d1a3a9837100eed628f4ef82c93b2',
+                sizeBytes: 132,
+                role: 'config',
+            },
         ]);
     });
 

@@ -8,6 +8,8 @@ import { AsrEngineProfile } from '../Asr/Contract/AsrEngineProfile';
  * and refreshes from the catalogue instead of loading an incompatible program.
  */
 export class ModelVariantContract {
+    public static readonly EMBEDDING_CAPABILITY = 'embedding';
+    public static readonly EMBEDDING_VARIANT_ID = 'paraphrase-multilingual-minilm-l12-v2';
     public static readonly LLM_CAPABILITY = 'llm';
     public static readonly LLM_VARIANT_ID = 'gemma-4-e2b';
     public static readonly PITCH_CAPABILITY = 'pitch';
@@ -23,6 +25,7 @@ export class ModelVariantContract {
         [ModelVariantContract.VAD_CAPABILITY, ModelVariantContract.VAD_VARIANT_ID],
         [ModelVariantContract.PITCH_CAPABILITY, ModelVariantContract.PITCH_VARIANT_ID],
         [ModelVariantContract.LLM_CAPABILITY, ModelVariantContract.LLM_VARIANT_ID],
+        [ModelVariantContract.EMBEDDING_CAPABILITY, ModelVariantContract.EMBEDDING_VARIANT_ID],
     ]);
 
     /** The variant a single-capability contract demands, null for the

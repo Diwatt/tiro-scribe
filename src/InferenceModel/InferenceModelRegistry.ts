@@ -147,6 +147,16 @@ export class InferenceModelRegistry {
                     this.logger,
                 );
             }
+            case 'embedding': {
+                const { EmbeddingModel } = await import('./Embedding/EmbeddingModel');
+                const { TextEmbedderRunner } = await import('./Embedding/TextEmbedderRunner');
+                return new EmbeddingModel(
+                    this.downloader,
+                    await this.createExecuTorchRuntime(),
+                    Container.get(TextEmbedderRunner),
+                    this.logger,
+                );
+            }
             default:
                 throw new UnsupportedCapabilityException(`Unknown model capability: ${capability}`);
         }

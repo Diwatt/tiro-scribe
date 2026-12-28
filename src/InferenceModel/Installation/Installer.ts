@@ -10,7 +10,8 @@ import { ModelDownloadProgress } from './ModelDownloadProgress';
  * Installer - Handles inference model download orchestration.
  */
 export class Installer {
-    /** LlmRunner.CAPABILITY as a literal: the installer stays free of the native LLM graph. */
+    /** Models required for the onboarding download and the §2.4 recording block.
+     * `embedding` stays on-demand (not listed here) until the backend serves it. */
     public static readonly CAPABILITIES = ['vad', 'pitch', 'speaker_id', 'asr', 'llm'] as const;
 
     public constructor(
