@@ -227,8 +227,8 @@ façade.
 
 ## 10. Validation device — Pixel 10a, résultats du 04/12
 
-Extension de `docs/protocole-calibration-seuils-pipeline.md`, sur Pixel 10a (radio au
-repos, câble données). Passe du 04/12 sur le lot Throttle (`208db4a`), chiffres mesurés :
+Mesures sur Pixel 10a (radio au repos, câble données). Passe du 04/12 sur le lot Throttle
+(`208db4a`), chiffres mesurés :
 
 1. **Calibration des seuils — clos.** Repos (~31 °C peau) : `thermalHeadroom ≈ 0.53`
    mesuré, thermal status 0. Seuils du device (`dumpsys thermalservice`, API 35) :

@@ -1,8 +1,7 @@
 # Glossaire ASR
 
 Les termes techniques du pipeline de transcription, et les classes de l'app
-qui les portent. Une phrase chacun — le détail vit dans le code et dans
-`docs/handoff-turbo.md`.
+qui les portent. Une phrase chacun — le détail vit dans le code.
 
 ## Termes techniques
 

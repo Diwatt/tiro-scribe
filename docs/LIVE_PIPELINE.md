@@ -3,7 +3,7 @@
 > **Mis à jour le 10/12/2026.** Chantier formalisé le 05/12/2026, avant tout code. Document de
 > pilotage : jalons, critères de validation chiffrés, arbitrages. La roadmap V1 complète
 > (J4/J5/J6, invariants matériels, transverse) est `docs/V1_ROADMAP.md`. Le design détaillé
-> reste `docs/plan-pipeline-live-differe.md` (graphe, dual stream, modes d'exécution) ; la
+> décrit le graphe, le dual stream et les modes d'exécution ; la
 > régulation de charge est `docs/COOLING.md` (Throttle v1) ; l'architecture générale,
 > `docs/app_design_architecture.md`.
 
@@ -47,7 +47,7 @@ record ─► vad ─► segmenting ─► asr ─► diarisation + speaker-attr
 | `vad` / `segmenting` | live puis background dosé | carte complétée + fenêtres ASR | les curseurs existants |
 | `asr` | `asr` **seul** | `Transcription.speechTurns`, puis libération | inchangé |
 | `speaker-attribution` | background (branché [VÉRIFIÉ]) | tours T/P + confiance + marges | inchangé |
-| `prosody` (J5) | `pitch` + DSP, offline | `ProsodyMetrics` **par tour/segment** | `docs/plan-prosodie-j5.md` |
+| `prosody` (J5) | `pitch` + DSP, offline | `ProsodyMetrics` **par tour/segment** | — |
 | `AudioDestroyer` | après `prosody` | audio chiffré détruit | jamais avant la prosodie |
 | `encounter-summary` (J6) | `llm` seul (`freeExcept([])`) | résumé Map-Reduce persisté (blocs + reduce) | LLM absent : step complété sans job |
 | `embedding-index` (J6) | `embedding` | chunks + vecteurs SQLCipher | `docs/EMBEDDINGS.md` |
@@ -169,7 +169,7 @@ jamais bloquante.
 - thermique : delta batterie/température ≈ 0 sur le pass live.
 
 **[VÉRIFIÉ] 08/12** — mesure des trois moteurs sur `podcast_16k.wav` (625 s, dialogue à deux
-voix), référence humaine continue **2 142 mots**, WER via `tools/bench/text_normalization.py`
+voix), référence humaine continue **2 142 mots**, WER via une normalisation texte dédiée
 + `jiwer` :
 
 | Axe | Pixel 10a — SODA | iPad A12Z — `DictationTranscriber` | Mac M5 Pro — `SpeechTranscriber` |
@@ -280,7 +280,7 @@ supprimés (`601bdcfe`).
 
 ## 7. Jalon J5 — Prosodie et psychiatrie computationnelle
 
-Spécification complète : `docs/plan-prosodie-j5.md`. Résumé :
+Résumé :
 
 - **Positionnement strict** : aide à l'observation, marqueurs acoustiques et temporels
   objectifs ; **aucun diagnostic ni étiquette psychiatrique**. L'interprétation reste au

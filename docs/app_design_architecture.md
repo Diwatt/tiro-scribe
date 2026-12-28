@@ -2,8 +2,7 @@
 
 > **Updated 10/12/2026.** Single source of truth for data capture, processing, and storage.
 > French pilot documents: `docs/V1_ROADMAP.md` (J4/J5/J6), `docs/LIVE_PIPELINE.md`
-> (J1-J3 measurements), `docs/plan-prosodie-j5.md`, `docs/EMBEDDINGS.md` (J6),
-> `docs/COOLING.md` and `docs/plan-compute-budget.md` (Throttle).
+> (J1-J3 measurements), `docs/EMBEDDINGS.md` (J6), `docs/COOLING.md` (Throttle).
 
 ---
 
@@ -145,7 +144,7 @@ collation and the J4 delta **on demand** from the attributed turns +
   `SchemaMigrator` (`src/Database/`): the applied version lives in `PRAGMA user_version`;
   one idempotent class per migration implements `SchemaMigration`; each migration runs in
   one transaction that also bumps `user_version`. Migration 1 =
-  `PrePipelineQueueItemsPurge` (see `docs/plan-pipeline-live-differe.md` § 7.1).
+  `PrePipelineQueueItemsPurge`.
 - **Encryption:** SQLCipher via the expo-sqlite config plugin. The key is random, never
   persisted in clear: the keyfile carries it encrypted under a password-derived key and a
   recovery-code-derived key (PBKDF2-SHA256, `DatabaseKeyfile`, cf.
@@ -276,8 +275,7 @@ endurance.
 ## 7. Acoustic markers and computational psychiatry (J5)
 
 **Scope:** objective physical measurements presented to therapists. The app computes and
-aggregates **on-device**; there is no server. Implementation is J5
-(`docs/plan-prosodie-j5.md`).
+aggregates **on-device**; there is no server. Implementation is J5.
 
 ### 7.1 Neutrality
 
