@@ -310,6 +310,8 @@ type RootTranslation = {
         errorBiometryUnavailable: string;
         /** Still failing? Reset the vault… */
         openVaultRecovery: string;
+        /** Forgot password? */
+        forgotPassword: string;
     };
     vaultRecovery: {
         /** Vault setup incomplete */
@@ -340,6 +342,74 @@ type RootTranslation = {
         confirmKeep: string;
         /** Erase everything permanently */
         confirmEraseAll: string;
+    };
+    kitRecovery: {
+        /** Reopen with your kit */
+        codeTitle: string;
+        /** Enter the recovery code printed on your kit. */
+        codeSubtitle: string;
+        /** 12 characters, without I, O, 0 or 1. Case and dashes do not matter. */
+        codeHint: string;
+        /** The code is checked on this phone. Nothing is sent. */
+        codeFootnote: string;
+        /** Continue */
+        continue: string;
+        /** I don't have my kit */
+        missingLink: string;
+        /** Checking the code… */
+        verifyingTitle: string;
+        /** A few seconds. */
+        verifyingBody: string;
+        /** This code does not open this vault */
+        codeRefusedTitle: string;
+        /** Read each group again. The kit from another phone, or from a reset vault, does not work here. */
+        codeRefusedBody: string;
+        /** This phone cannot check the code */
+        codeUnreadableTitle: string;
+        /** The problem comes from the phone, not your code. Nothing has been erased. */
+        codeUnreadableBody: string;
+        /** Choose a new password */
+        newPasswordTitle: string;
+        /** It replaces the one you forgot. */
+        newPasswordSubtitle: string;
+        /** Code accepted. Your sessions are intact. */
+        codeAccepted: string;
+        /** New master password */
+        newPasswordLabel: string;
+        /** Confirmation */
+        confirmationLabel: string;
+        /** Save and open */
+        saveAndOpen: string;
+        /** Your kit stays valid, with the same code. Put it somewhere safe again. */
+        kitStaysValid: string;
+        /** Password must be at least 8 characters. */
+        passwordTooShort: string;
+        /** Passwords do not match. */
+        passwordMismatch: string;
+        /** The password was not saved */
+        passwordNotSavedTitle: string;
+        /** Your sessions are intact and your code still works. */
+        passwordNotSavedBody: string;
+        /** Don't have your kit? */
+        missingTitle: string;
+        /** Without your password or your kit, nobody can reopen your sessions. Not even Tiro. */
+        missingBody: string;
+        /** Where to look */
+        whereTitle: string;
+        /** A printed sheet */
+        wherePrinted: string;
+        /** A PDF, on a computer or online */
+        wherePdf: string;
+        /** A code saved in a password manager */
+        whereManager: string;
+        /** Enter the code */
+        enterCode: string;
+        /** Try a password again */
+        retryPassword: string;
+        /** As a last resort, you can start over with an empty vault. Your sessions will be erased. */
+        resetWarning: string;
+        /** Reset the vault… */
+        resetVault: string;
     };
 
     incompatible: {
@@ -1674,6 +1744,8 @@ export type TranslationFunctions = {
         errorBiometryUnavailable: () => LocalizedString;
         /** Still failing? Reset the vault… */
         openVaultRecovery: () => LocalizedString;
+        /** Forgot password? */
+        forgotPassword: () => LocalizedString;
     };
     vaultRecovery: {
         /** Vault setup incomplete */
@@ -1704,6 +1776,74 @@ export type TranslationFunctions = {
         confirmKeep: () => LocalizedString;
         /** Erase everything permanently */
         confirmEraseAll: () => LocalizedString;
+    };
+    kitRecovery: {
+        /** Reopen with your kit */
+        codeTitle: () => LocalizedString;
+        /** Enter the recovery code printed on your kit. */
+        codeSubtitle: () => LocalizedString;
+        /** 12 characters, without I, O, 0 or 1. Case and dashes do not matter. */
+        codeHint: () => LocalizedString;
+        /** The code is checked on this phone. Nothing is sent. */
+        codeFootnote: () => LocalizedString;
+        /** Continue */
+        continue: () => LocalizedString;
+        /** I don't have my kit */
+        missingLink: () => LocalizedString;
+        /** Checking the code… */
+        verifyingTitle: () => LocalizedString;
+        /** A few seconds. */
+        verifyingBody: () => LocalizedString;
+        /** This code does not open this vault */
+        codeRefusedTitle: () => LocalizedString;
+        /** Read each group again. The kit from another phone, or from a reset vault, does not work here. */
+        codeRefusedBody: () => LocalizedString;
+        /** This phone cannot check the code */
+        codeUnreadableTitle: () => LocalizedString;
+        /** The problem comes from the phone, not your code. Nothing has been erased. */
+        codeUnreadableBody: () => LocalizedString;
+        /** Choose a new password */
+        newPasswordTitle: () => LocalizedString;
+        /** It replaces the one you forgot. */
+        newPasswordSubtitle: () => LocalizedString;
+        /** Code accepted. Your sessions are intact. */
+        codeAccepted: () => LocalizedString;
+        /** New master password */
+        newPasswordLabel: () => LocalizedString;
+        /** Confirmation */
+        confirmationLabel: () => LocalizedString;
+        /** Save and open */
+        saveAndOpen: () => LocalizedString;
+        /** Your kit stays valid, with the same code. Put it somewhere safe again. */
+        kitStaysValid: () => LocalizedString;
+        /** Password must be at least 8 characters. */
+        passwordTooShort: () => LocalizedString;
+        /** Passwords do not match. */
+        passwordMismatch: () => LocalizedString;
+        /** The password was not saved */
+        passwordNotSavedTitle: () => LocalizedString;
+        /** Your sessions are intact and your code still works. */
+        passwordNotSavedBody: () => LocalizedString;
+        /** Don't have your kit? */
+        missingTitle: () => LocalizedString;
+        /** Without your password or your kit, nobody can reopen your sessions. Not even Tiro. */
+        missingBody: () => LocalizedString;
+        /** Where to look */
+        whereTitle: () => LocalizedString;
+        /** A printed sheet */
+        wherePrinted: () => LocalizedString;
+        /** A PDF, on a computer or online */
+        wherePdf: () => LocalizedString;
+        /** A code saved in a password manager */
+        whereManager: () => LocalizedString;
+        /** Enter the code */
+        enterCode: () => LocalizedString;
+        /** Try a password again */
+        retryPassword: () => LocalizedString;
+        /** As a last resort, you can start over with an empty vault. Your sessions will be erased. */
+        resetWarning: () => LocalizedString;
+        /** Reset the vault… */
+        resetVault: () => LocalizedString;
     };
 
     incompatible: {

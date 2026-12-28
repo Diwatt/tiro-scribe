@@ -5,9 +5,15 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { ENTITY_CLASSES } from '@/Entity';
-import { Localization } from '@/Localization';
 import { ErrorMessage } from '@/Exception';
-import { BiometricKeyVault, Cryptography, DatabaseKeyCipher, type DatabaseKeyfileContent, DatabaseKeyfileStore } from '@/Security';
+import { Localization } from '@/Localization';
+import {
+    BiometricKeyVault,
+    Cryptography,
+    DatabaseKeyCipher,
+    type DatabaseKeyfileContent,
+    DatabaseKeyfileStore,
+} from '@/Security';
 import { AbstractState } from '@/State/Onboarding/AbstractState';
 import { AppStartup, StartupState } from '@/State/Start/AppStartup';
 import { OrphanVaultResetState } from '@/State/Start/OrphanVaultResetState';
@@ -93,6 +99,16 @@ export class UnlockState extends AbstractState {
         if (this.hasBiometricSlot.get()) {
             await this.unlockWithBiometry();
         }
+    }
+
+    /** Opens the recovery-kit path from the password field, clearing the typed
+     * master password and any stale failure from the unlock state. */
+    public openForgotPassword(): void {
+        this.password.set('');
+        this.clearFailure();
+        this.technicalMessage.set('');
+        this.postUnlockRoute.set(null);
+        this.router.push('/kit-code');
     }
 
     /** The explicit recovery route after a technical vault failure: the raw

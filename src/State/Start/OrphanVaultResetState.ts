@@ -1,11 +1,3 @@
-/**
- * OrphanVaultResetState – Explicit recovery path for an orphaned vault (database
- * without keyfile or the reverse, e.g. setup killed mid-onboarding): after the
- * user's explicit confirmation, deletes the orphaned files, re-creates a fresh
- * vault and routes to onboarding. Replaces what used to be an uncaught boot
- * exception (cf. docs/AUTH_GATED_BOOT.md).
- */
-
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
@@ -16,6 +8,13 @@ import { AppStartup, StartupState } from './AppStartup';
 import { VaultFileState, VaultLifecycle } from './VaultLifecycle';
 import { VaultRecoveryCause } from './VaultRecoveryCause';
 
+/**
+ * OrphanVaultResetState – Explicit recovery path for an orphaned vault (database
+ * without keyfile or the reverse, e.g. setup killed mid-onboarding): after the
+ * user's explicit confirmation, deletes the orphaned files, re-creates a fresh
+ * vault and routes to onboarding. Replaces what used to be an uncaught boot
+ * exception (cf. docs/AUTH_GATED_BOOT.md).
+ */
 export class OrphanVaultResetState extends AbstractState {
     private static readonly ORPHAN_DETAILS: Record<
         VaultFileState.SetupInterrupted | VaultFileState.KeyfileOrphan,
@@ -74,6 +73,14 @@ export class OrphanVaultResetState extends AbstractState {
                 this.router.replace(route);
             }
         });
+    }
+
+    /** Opens the B3 reset confirmation from the missing-kit screen: the vault
+     * itself is intact, only the confirmation owns the erase. */
+    public proposeResetFromMissingKit(): void {
+        this.cause.set(VaultRecoveryCause.WontOpen);
+        this.isAwaitingResetConfirmation.set(true);
+        this.logger.debug('[OrphanVaultResetState] reset proposed from the missing kit');
     }
 
     /** Arms the destructive confirmation shown by the screen. */

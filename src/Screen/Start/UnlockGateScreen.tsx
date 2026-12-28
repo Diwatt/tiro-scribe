@@ -6,7 +6,6 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { UnlockPromptFormatter } from '@/ViewData';
 import { BiometricKindReader } from '@/Service';
 import { UnlockState } from '@/State/Start/UnlockState';
 import { Metric } from '@/theme/Metric';
@@ -14,6 +13,7 @@ import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { Typeface } from '@/theme/Typeface';
 import { TypeScale } from '@/theme/TypeScale';
+import { UnlockPromptFormatter } from '@/ViewData';
 
 /**
  * Auth-gated boot screen: the database stays locked until a keyfile slot
@@ -45,21 +45,13 @@ export const UnlockGateScreen = observer(function UnlockGateScreen(): React.JSX.
                 isDisabled={unlock.isBusy.get()}
             />
             {view.hasPasswordLink ? (
-                <Pressable
-                    onPress={() => unlock.revealPassword()}
-                    accessibilityRole="button"
-                    style={STYLES.link}
-                >
+                <Pressable onPress={() => unlock.revealPassword()} accessibilityRole="button" style={STYLES.link}>
                     <Text style={STYLES.linkText}>{LL.unlock.password()}</Text>
                 </Pressable>
             ) : null}
         </>
     ) : (
-        <PillButton
-            label={view.primaryLabel}
-            onPress={() => void submit()}
-            isDisabled={unlock.isBusy.get()}
-        />
+        <PillButton label={view.primaryLabel} onPress={() => void submit()} isDisabled={unlock.isBusy.get()} />
     );
 
     return (
@@ -72,18 +64,27 @@ export const UnlockGateScreen = observer(function UnlockGateScreen(): React.JSX.
                 <Text style={[TypeScale.SUBHEAD, STYLES.centered]}>{LL.unlock.subtitle()}</Text>
             </View>
             {view.isPasswordFieldVisible ? (
-                <View style={STYLES.form}>
-                    <Text style={STYLES.fieldLabel}>{LL.unlockVault.masterPassword()}</Text>
-                    <TextInput
-                        value={unlock.password.get()}
-                        onChangeText={(value) => unlock.password.set(value)}
-                        secureTextEntry
-                        autoCapitalize="none"
-                        accessibilityLabel={LL.unlockVault.masterPassword()}
-                        style={Typeface.resolve(STYLES.input)}
-                        onSubmitEditing={() => void submit()}
-                    />
-                </View>
+                <>
+                    <View style={STYLES.form}>
+                        <Text style={STYLES.fieldLabel}>{LL.unlockVault.masterPassword()}</Text>
+                        <TextInput
+                            value={unlock.password.get()}
+                            onChangeText={(value) => unlock.password.set(value)}
+                            secureTextEntry
+                            autoCapitalize="none"
+                            accessibilityLabel={LL.unlockVault.masterPassword()}
+                            style={Typeface.resolve(STYLES.input)}
+                            onSubmitEditing={() => void submit()}
+                        />
+                    </View>
+                    <Pressable
+                        onPress={() => unlock.openForgotPassword()}
+                        accessibilityRole="button"
+                        style={STYLES.link}
+                    >
+                        <Text style={STYLES.linkText}>{LL.unlockVault.forgotPassword()}</Text>
+                    </Pressable>
+                </>
             ) : null}
             {unlock.error.get() != null ? (
                 <Notice text={unlock.error.get() ?? ''} icon={CircleAlert} tone={Tone.Danger} />

@@ -35,6 +35,8 @@ export { PracticeLanguage } from './Settings/PracticeLanguage';
 export { SettingsFormatter } from './Settings/SettingsFormatter';
 export { StorageShare } from './Settings/StorageShare';
 export { BiometricKind } from './Start/BiometricKind';
+export { PasswordStrengthFormatter } from './Start/PasswordStrengthFormatter';
+export { PasswordStrengthReading } from './Start/PasswordStrengthReading';
 export { UnlockPromptFormatter } from './Start/UnlockPromptFormatter';
 export { UnlockPromptView } from './Start/UnlockPromptView';
 export { BuildingVoiceReading } from './Voice/BuildingVoiceReading';
