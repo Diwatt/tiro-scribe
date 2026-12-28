@@ -1,6 +1,6 @@
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { FinishedStepJob } from '@/Pipeline/Orchestration/Value/FinishedStepJob';
 import { BrakeDetector } from '@/Pipeline/Throttle/Cooldown/BrakeDetector';
 import { PassAccumulator } from '@/Pipeline/Throttle/Cooldown/PassAccumulator';

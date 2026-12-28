@@ -84,7 +84,7 @@ const makeConfig = (files: InferenceModelFile[] = [makeFile()]): ModelConfig => 
 });
 
 const makeQueueEntity = (status: DownloadQueueStatus = DownloadQueueStatus.Pending): DownloadQueue => {
-    const entity = new DownloadQueue();
+    const entity = new DownloadQueue({ capability: 'test_capability' });
     entity.uuid = 'queue-test-uuid';
     entity.capability = 'test_capability';
     entity.status = status;

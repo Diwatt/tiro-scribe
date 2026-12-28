@@ -1,18 +1,18 @@
-import { CursorUnit } from '@/Entity/CursorUnit';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import { StepKey } from '@/Entity/StepKey';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { EncounterProgress, WaitReason } from '@/Pipeline';
 import { QueuedEncounterProgress } from '@/State/Queue/Value/QueuedEncounterProgress';
 import { QueueSnapshot } from '@/State/Queue/Value/QueueSnapshot';
 
 const makeQueued = (isVadDone: boolean, runningStep: StepKey | null = null): QueuedEncounterProgress =>
     new QueuedEncounterProgress(
-        new Encounter({ totalDuration: 60_000 }),
+        new Encounter({ therapistId: 'therapist-1', totalDuration: 60_000 }),
         EncounterProgress.fromQueueItems(
             [
-                new QueueItem({
+                new QueueItem({ encounterId: 'encounter-1',
                     step: StepKey.Vad,
                     cursorUnit: CursorUnit.Ms,
                     status: isVadDone ? QueueItemStatus.Completed : QueueItemStatus.Pending,

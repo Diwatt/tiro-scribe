@@ -1,18 +1,15 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { CursorUnit } from './CursorUnit';
 import { Encounter } from './Encounter';
-import { ExecutionMode } from './ExecutionMode';
-import { PipelineStage } from './PipelineStage';
-import { QueueItemStatus } from './QueueItemStatus';
-import { StepKey } from './StepKey';
-
-dayjs.extend(utc);
+import { CursorUnit } from './Value/CursorUnit';
+import { ExecutionMode } from './Value/ExecutionMode';
+import { PipelineStage } from './Value/PipelineStage';
+import { QueueItemStatus } from './Value/QueueItemStatus';
+import { StepKey } from './Value/StepKey';
 
 /**
  * QueueItem entity: the processing state of one pipeline step for an Encounter
@@ -21,7 +18,7 @@ dayjs.extend(utc);
  * resumes where it stopped. Created by StepQueue, reserved and checkpointed
  * by PipelineWorker.
  */
-const QueueItemSchema = defineEntity({
+const Schema = defineEntity({
     name: 'QueueItem',
     tableName: 'queue_items',
     repository: () => QueueItemRepository,
@@ -65,14 +62,55 @@ const QueueItemSchema = defineEntity({
     uniques: [{ properties: ['encounterId', 'step'] }],
 });
 
-export class QueueItem extends QueueItemSchema.class {
-    public static readonly DEFAULT_MAX_RETRIES = 3;
+type QueueItemInput = Pick<QueueItem, 'encounterId'> &
+    Partial<
+        Pick<
+            QueueItem,
+            | 'uuid'
+            | 'createdAt'
+            | 'updatedAt'
+            | 'encryptedAudioPath'
+            | 'errorMessage'
+            | 'maxRetries'
+            | 'metadata'
+            | 'pipelineStage'
+            | 'step'
+            | 'cursorUnit'
+            | 'modelVersion'
+            | 'executionMode'
+            | 'priority'
+            | 'processingOffset'
+            | 'progressPercent'
+            | 'nbRetries'
+            | 'status'
+        >
+    >;
 
+export class QueueItem extends Schema.class {
+    public static readonly DEFAULT_MAX_RETRIES = 3;
     public static readonly DEFAULT_PRIORITY = 1;
 
-    public constructor(data: Partial<QueueItem> = {}) {
+
+    public constructor(data: QueueItemInput) {
         super();
-        Object.assign(this, QueueItem.initialValues(), data);
+        this.createdAt = dayjs.utc();
+        this.cursorUnit = CursorUnit.Ms;
+        this.encryptedAudioPath = '';
+        this.errorMessage = '';
+        this.executionMode = ExecutionMode.Background;
+        this.maxRetries = QueueItem.DEFAULT_MAX_RETRIES;
+        this.metadata = {};
+        this.modelVersion = '';
+        this.nbRetries = 0;
+        this.pipelineStage = PipelineStage.Waiting;
+        this.priority = QueueItem.DEFAULT_PRIORITY;
+        this.processingOffset = 0;
+        this.progressPercent = 0;
+        this.status = QueueItemStatus.Pending;
+        this.step = StepKey.Vad;
+        this.updatedAt = dayjs.utc();
+        this.uuid = uuidv4();
+        Object.assign(this, data);
     }
 
     public get isProcessable(): boolean {
@@ -266,41 +304,14 @@ export class QueueItem extends QueueItemSchema.class {
         cursorUnit: CursorUnit,
         executionMode: ExecutionMode,
     ): QueueItem {
-        const item = new QueueItem();
-
-        item.encounterId = encounterId;
-        item.encryptedAudioPath = encryptedAudioPath;
-        item.step = step;
-        item.cursorUnit = cursorUnit;
-        item.executionMode = executionMode;
-
-        return item;
-    }
-
-    /** The defaults of a new item, computed per construction: fresh uuid and
-     * timestamps, a pending background vad item under the retry budget. */
-    private static initialValues(): Partial<QueueItem> {
-        return {
-            uuid: uuidv4(),
-            createdAt: dayjs.utc(),
-            encounterId: '',
-            encryptedAudioPath: '',
-            errorMessage: '',
-            maxRetries: QueueItem.DEFAULT_MAX_RETRIES,
-            metadata: {},
-            pipelineStage: PipelineStage.Waiting,
-            step: StepKey.Vad,
-            cursorUnit: CursorUnit.Ms,
-            modelVersion: '',
-            executionMode: ExecutionMode.Background,
-            priority: QueueItem.DEFAULT_PRIORITY,
-            processingOffset: 0,
-            progressPercent: 0,
-            nbRetries: 0,
-            status: QueueItemStatus.Pending,
-            updatedAt: dayjs.utc(),
-        };
+        return new QueueItem({
+            encounterId,
+            encryptedAudioPath,
+            step,
+            cursorUnit,
+            executionMode,
+        });
     }
 }
 
-QueueItemSchema.setClass(QueueItem);
+Schema.setClass(QueueItem);

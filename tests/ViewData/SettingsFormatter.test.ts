@@ -1,4 +1,4 @@
-import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
+import { TranscriptionTiming } from '@/Entity/Value/TranscriptionTiming';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { SettingsFormatter } from '@/ViewData/Settings/SettingsFormatter';

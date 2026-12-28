@@ -1,21 +1,19 @@
 import { defineEntity, p } from '@mikro-orm/core';
+import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
 import { Encounter } from './Encounter';
 import type { SpeechTurn } from './SpeechTurn';
-import type { TurnProsodyMeasure } from './TurnProsodyMeasure';
-
-dayjs.extend(utc);
+import type { TurnProsodyMeasure } from './Value/TurnProsodyMeasure';
 
 /**
  * TurnProsodyMetrics - persisted prosody summary of one attributed turn: the
  * acoustic markers measured before the audio is shredded plus the compact F0
  * histogram. Keyed by (encounter, turnId): a replay replaces the row.
  */
-const TurnProsodyMetricsSchema = defineEntity({
+const Schema = defineEntity({
     name: 'TurnProsodyMetrics',
     tableName: 'turn_prosody_metrics',
     repository: () => TurnProsodyMetricsRepository,
@@ -63,10 +61,61 @@ const TurnProsodyMetricsSchema = defineEntity({
     uniques: [{ properties: ['encounterId', 'turnId'] }],
 });
 
-export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
-    public constructor(data: Partial<TurnProsodyMetrics> = {}) {
+type TurnProsodyMetricsInput = Pick<TurnProsodyMetrics, 'encounterId'> &
+    Partial<
+        Pick<
+            TurnProsodyMetrics,
+            | 'uuid'
+            | 'createdAt'
+            | 'updatedAt'
+            | 'turnId'
+            | 'segmentIndex'
+            | 'speakerLabel'
+            | 'startTime'
+            | 'endTime'
+            | 'nbFrames'
+            | 'voicedRatio'
+            | 'medianPitchHz'
+            | 'pitchDispersionSemitones'
+            | 'averageIntensityDbfs'
+            | 'intensityDispersionDb'
+            | 'speakingRateWordsPerMinute'
+            | 'nbSyllables'
+            | 'pitchHistogram'
+            | 'highFrequencyEnergyRatioDb'
+            | 'voicePeriodicityDb'
+            | 'modelName'
+            | 'modelVersion'
+            | 'dspVersion'
+        >
+    >;
+
+export class TurnProsodyMetrics extends Schema.class {
+    public constructor(data: TurnProsodyMetricsInput) {
         super();
-        Object.assign(this, TurnProsodyMetrics.initialValues(), data);
+        this.averageIntensityDbfs = 0;
+        this.createdAt = dayjs.utc();
+        this.dspVersion = '';
+        this.endTime = 0;
+        this.highFrequencyEnergyRatioDb = null;
+        this.intensityDispersionDb = 0;
+        this.medianPitchHz = 0;
+        this.modelName = '';
+        this.modelVersion = '';
+        this.nbFrames = 0;
+        this.nbSyllables = null;
+        this.pitchDispersionSemitones = 0;
+        this.pitchHistogram = null;
+        this.segmentIndex = 0;
+        this.speakerLabel = '';
+        this.speakingRateWordsPerMinute = 0;
+        this.startTime = 0;
+        this.turnId = '';
+        this.updatedAt = dayjs.utc();
+        this.uuid = uuidv4();
+        this.voicePeriodicityDb = null;
+        this.voicedRatio = 0;
+        Object.assign(this, data);
     }
 
     public static createForTurn(
@@ -227,34 +276,6 @@ export class TurnProsodyMetrics extends TurnProsodyMetricsSchema.class {
     public getVoicedRatio(): number {
         return this.voicedRatio;
     }
-
-    private static initialValues(): Partial<TurnProsodyMetrics> {
-        return {
-            uuid: uuidv4(),
-            createdAt: dayjs.utc(),
-            encounterId: '',
-            turnId: '',
-            segmentIndex: 0,
-            speakerLabel: '',
-            startTime: 0,
-            endTime: 0,
-            nbFrames: 0,
-            voicedRatio: 0,
-            medianPitchHz: 0,
-            pitchDispersionSemitones: 0,
-            averageIntensityDbfs: 0,
-            intensityDispersionDb: 0,
-            speakingRateWordsPerMinute: 0,
-            nbSyllables: null,
-            pitchHistogram: null,
-            highFrequencyEnergyRatioDb: null,
-            voicePeriodicityDb: null,
-            modelName: '',
-            modelVersion: '',
-            dspVersion: '',
-            updatedAt: dayjs.utc(),
-        };
-    }
 }
 
-TurnProsodyMetricsSchema.setClass(TurnProsodyMetrics);
+Schema.setClass(TurnProsodyMetrics);

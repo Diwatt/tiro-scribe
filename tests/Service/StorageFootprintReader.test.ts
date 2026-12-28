@@ -51,8 +51,8 @@ describe('StorageFootprintReader.measure', () => {
         mockFileSizes.set('file:///documents/a.dat', 300);
         mockFileSizes.set('file:///documents/b.dat', 700);
         const encounters = [
-            new Encounter({ encryptedAudioPaths: ['/documents/a.dat'] }),
-            new Encounter({ encryptedAudioPaths: ['file:///documents/b.dat'] }),
+            new Encounter({ therapistId: 'therapist-1', encryptedAudioPaths: ['/documents/a.dat'] }),
+            new Encounter({ therapistId: 'therapist-1', encryptedAudioPaths: ['file:///documents/b.dat'] }),
         ];
 
         const storageFootprint = await makeStorageFootprintReader(encounters).measure();
@@ -64,7 +64,7 @@ describe('StorageFootprintReader.measure', () => {
     });
 
     it('weighs an already shredded recording as 0', async () => {
-        const encounters = [new Encounter({ encryptedAudioPaths: ['/documents/shredded.dat'] })];
+        const encounters = [new Encounter({ therapistId: 'therapist-1', encryptedAudioPaths: ['/documents/shredded.dat'] })];
 
         const storageFootprint = await makeStorageFootprintReader(encounters).measure();
 

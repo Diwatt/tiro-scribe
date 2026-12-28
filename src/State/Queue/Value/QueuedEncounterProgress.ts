@@ -1,5 +1,5 @@
 import type { Encounter } from '@/Entity';
-import type { StepKey } from '@/Entity/StepKey';
+import type { StepKey } from '@/Entity/Value/StepKey';
 import type { EncounterProgress } from '@/Pipeline';
 
 /** Dataclass: one encounter whose queue still holds work, with how far its

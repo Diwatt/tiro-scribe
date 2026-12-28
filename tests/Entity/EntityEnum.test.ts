@@ -1,7 +1,7 @@
-import { EncounterStatus } from '@/Entity/EncounterStatus';
-import { EntityType } from '@/Entity/EntityType';
-import { PipelineStage } from '@/Entity/PipelineStage';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
+import { EntityType } from '@/Entity/Value/EntityType';
+import { PipelineStage } from '@/Entity/Value/PipelineStage';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 
 describe('Entity enums', () => {
     describe('EncounterStatus', () => {

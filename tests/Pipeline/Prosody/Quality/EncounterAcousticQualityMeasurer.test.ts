@@ -46,7 +46,7 @@ const probabilitiesOf = (): number[] =>
     );
 
 const encounterOf = (totalDuration: number): Encounter =>
-    new Encounter({ uuid: 'encounter-1', totalDuration });
+    new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', totalDuration });
 
 describe('EncounterAcousticQualityMeasurer', () => {
     const measurer = (): EncounterAcousticQualityMeasurer =>

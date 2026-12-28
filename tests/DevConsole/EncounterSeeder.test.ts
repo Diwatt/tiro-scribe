@@ -43,9 +43,9 @@ jest.mock('@/Entity/QueueItem', () => ({ QueueItem: require('../helpers/fakeEnti
 
 import { EncounterSeeder } from '@/DevConsole/Seed/EncounterSeeder';
 import { FixtureException } from '@/DevConsole/Exception/FixtureException';
-import { EncounterStatus } from '@/Entity/EncounterStatus';
-import { PipelineStage } from '@/Entity/PipelineStage';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
+import { PipelineStage } from '@/Entity/Value/PipelineStage';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 
 const THERAPIST_UUID = 'therapist-uuid-1';
 const ENCRYPTED_PATH = '/documents/fixture_abc123.dat';

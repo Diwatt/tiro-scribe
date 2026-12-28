@@ -3,7 +3,7 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter, QueueItem, Transcription } from '@/Entity';
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { EncounterNotFoundException } from '@/Exception';
 import { Localization } from '@/Localization';
 import {

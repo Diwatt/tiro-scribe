@@ -33,7 +33,7 @@ import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterA
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
 
-const encounter = new Encounter({ uuid: 'encounter-1', patientId: 'patient-1', totalDuration: 5_000 });
+const encounter = new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', patientId: 'patient-1', totalDuration: 5_000 });
 
 const makeLoader = (
     turns: readonly SpeechTurn[] | null,

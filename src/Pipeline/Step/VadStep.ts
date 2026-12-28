@@ -1,9 +1,9 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { CursorUnit } from '@/Entity/CursorUnit';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { PipelineException } from '@/Exception';
 import { AsrEngineProfile, AsrEngineSetting } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';

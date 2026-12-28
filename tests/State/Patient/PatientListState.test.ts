@@ -30,7 +30,7 @@ const PATIENT_B = new Patient({ uuid: 'patient-b', createdAt: dayjs.utc('2026-02
 const PATIENT_C = new Patient({ uuid: 'patient-c', createdAt: dayjs.utc('2026-02-15T10:00:00Z') });
 
 const makeEncounter = (uuid: string, patientId: string | null, createdAt: string): Encounter =>
-    new Encounter({ uuid, patientId, createdAt: dayjs.utc(createdAt) });
+    new Encounter({ therapistId: 'therapist-1', uuid, patientId, createdAt: dayjs.utc(createdAt) });
 
 const ENCOUNTERS_NEWEST_FIRST = [
     makeEncounter('enc-b', 'patient-b', '2026-03-10T10:00:00Z'),

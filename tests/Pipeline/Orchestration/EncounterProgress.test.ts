@@ -1,7 +1,7 @@
-import { CursorUnit } from '@/Entity/CursorUnit';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import { StepKey } from '@/Entity/StepKey';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { EncounterProgress } from '@/Pipeline';
 
 const makeItem = (step: StepKey, cursorUnit: CursorUnit, processingOffset: number, status = QueueItemStatus.Pending): QueueItem =>

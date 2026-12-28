@@ -9,7 +9,7 @@ import { SecureRecorder } from 'secure-recorder';
 import type { RecordedAudio } from 'secure-recorder';
 import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter } from '@/Entity/Encounter';
-import { EncounterStatus } from '@/Entity/EncounterStatus';
+import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { NoActiveRecordingException, NoActiveTherapistException, RecordingPermissionException } from '@/Exception';
 import { ActiveRecordingTracker } from '@/Pipeline';

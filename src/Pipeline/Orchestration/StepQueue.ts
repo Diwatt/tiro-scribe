@@ -1,10 +1,10 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import type { Transcription } from '@/Entity/Transcription';
-import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
+import { TranscriptionTiming } from '@/Entity/Value/TranscriptionTiming';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { TherapistRepository } from '@/Repository/TherapistRepository';

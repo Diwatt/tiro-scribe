@@ -2,8 +2,8 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterSummary } from '@/Entity/EncounterSummary';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { StepKey } from '@/Entity/StepKey';
-import { SummaryBlock } from '@/Entity/SummaryBlock';
+import { StepKey } from '@/Entity/Value/StepKey';
+import { SummaryBlock } from '@/Entity/Value/SummaryBlock';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { LlmRunner } from '@/InferenceModel';
@@ -20,7 +20,7 @@ const TARGET = new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THR
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
-const makeEncounter = (): Encounter => new Encounter({ uuid: 'encounter-1' });
+const makeEncounter = (): Encounter => new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1' });
 
 const makeTranscription = (turns: readonly SpeechTurn[]): Transcription =>
     new Transcription({ encounterId: 'encounter-1', speechTurns: [...turns] });
@@ -313,7 +313,7 @@ describe(EncounterSummaryStep, () => {
 
     it('writes the summary in the encounter language', async () => {
         const repository = new FakeRepository();
-        repository.encounter = new Encounter({ uuid: 'encounter-1', languageTag: 'en' });
+        repository.encounter = new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', languageTag: 'en' });
         const runner = new FakeLlmRunner([VALID_REPLY]);
 
         await makeStep(repository, makeResolver(true)).runJob(
@@ -329,7 +329,7 @@ describe(EncounterSummaryStep, () => {
 
     it('falls back to the transcript language for an unknown tag', async () => {
         const repository = new FakeRepository();
-        repository.encounter = new Encounter({ uuid: 'encounter-1', languageTag: 'xx' });
+        repository.encounter = new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', languageTag: 'xx' });
         const runner = new FakeLlmRunner([VALID_REPLY]);
 
         await makeStep(repository, makeResolver(true)).runJob(

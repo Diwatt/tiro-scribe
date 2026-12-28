@@ -28,7 +28,7 @@ dayjs.extend(utc);
 const BASE = dayjs.utc('2026-01-01T10:00:00Z');
 
 const encounterOf = (uuid: string, dayOffset: number, patientId: string | null = 'patient-1'): Encounter =>
-    new Encounter({
+    new Encounter({ therapistId: 'therapist-1',
         uuid,
         patientId,
         createdAt: BASE.add(dayOffset, 'day'),

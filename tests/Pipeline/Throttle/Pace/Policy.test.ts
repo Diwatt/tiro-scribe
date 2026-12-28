@@ -20,7 +20,7 @@ import {
     StrainSlowdown,
     StrainLatch,
 } from '@/Pipeline';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import { nominalState } from '../ThrottleTestHarness';
 import { GrantedPace } from '@/Pipeline/Throttle/Pace/Value/GrantedPace';
 import type { PaceDecision } from '@/Pipeline/Throttle/Pace/Value/PaceDecision';

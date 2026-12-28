@@ -8,9 +8,9 @@ jest.mock('@/Core/Container', () => ({
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
 import { Therapist } from '@/Entity';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
-import { StepKey } from '@/Entity/StepKey';
-import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
+import { StepKey } from '@/Entity/Value/StepKey';
+import { TranscriptionTiming } from '@/Entity/Value/TranscriptionTiming';
 import { Localization } from '@/Localization';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';

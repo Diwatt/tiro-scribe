@@ -1,14 +1,11 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import type { SpeechStatement, SpeechWord } from 'on-device-speech';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { SpeechTrackStatementRepository } from '@/Repository/SpeechTrackStatementRepository';
 import { Encounter } from './Encounter';
-
-dayjs.extend(utc);
 
 /**
  * SpeechTrackStatement - one finalized statement of one native speech track,
@@ -16,7 +13,7 @@ dayjs.extend(utc);
  * statement: the track survives a crash and a Whisper re-transcription. Bounds
  * are the engine's clock; `originMs` anchors it and the reader adds it back.
  */
-const SpeechTrackStatementSchema = defineEntity({
+const Schema = defineEntity({
     name: 'SpeechTrackStatement',
     tableName: 'speech_track_statements',
     repository: () => SpeechTrackStatementRepository,
@@ -46,20 +43,20 @@ const SpeechTrackStatementSchema = defineEntity({
     indexes: [{ properties: ['encounterId', 'sourceId', 'startMs'] }],
 });
 
-export class SpeechTrackStatement extends SpeechTrackStatementSchema.class {
-    public constructor(data: Partial<SpeechTrackStatement> = {}) {
+type SpeechTrackStatementInput = Pick<
+    SpeechTrackStatement,
+    'encounterId' | 'sourceId' | 'mode' | 'originMs' | 'startMs' | 'endMs' | 'text'
+> &
+    Partial<Pick<SpeechTrackStatement, 'uuid' | 'createdAt' | 'updatedAt' | 'words'>>;
+
+export class SpeechTrackStatement extends Schema.class {
+    public constructor(data: SpeechTrackStatementInput) {
         super();
-        this.uuid = data.uuid ?? uuidv4();
-        this.createdAt = data.createdAt ?? dayjs.utc();
-        this.encounterId = data.encounterId ?? '';
-        this.sourceId = data.sourceId ?? '';
-        this.mode = data.mode ?? '';
-        this.originMs = data.originMs ?? 0;
-        this.startMs = data.startMs ?? 0;
-        this.endMs = data.endMs ?? 0;
-        this.text = data.text ?? '';
-        this.words = data.words ?? [];
-        this.updatedAt = data.updatedAt ?? dayjs.utc();
+        this.createdAt = dayjs.utc();
+        this.updatedAt = dayjs.utc();
+        this.uuid = uuidv4();
+        this.words = [];
+        Object.assign(this, data);
     }
 
     /** The row of one engine statement: the engine's own bounds are kept as is. */
@@ -127,4 +124,4 @@ export class SpeechTrackStatement extends SpeechTrackStatementSchema.class {
     }
 }
 
-SpeechTrackStatementSchema.setClass(SpeechTrackStatement);
+Schema.setClass(SpeechTrackStatement);

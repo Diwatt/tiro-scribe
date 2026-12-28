@@ -1,24 +1,27 @@
-import type { EntityName, EntityRepository } from '@mikro-orm/core';
+import type { EntityData, EntityRepository } from '@mikro-orm/core';
+import type { SqlEntityManager } from '@mikro-orm/sql';
+import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { Encounter } from '@/Entity/Encounter';
-import { EncounterStatus } from '@/Entity/EncounterStatus';
-import type { EncounterSummary } from '@/Entity/EncounterSummary';
+import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
+import { EncounterSummary } from '@/Entity/EncounterSummary';
 import { Patient } from '@/Entity/Patient';
-import type { RecoveryStatus } from '@/Entity/RecoveryStatus';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
-import type { SummaryBlock } from '@/Entity/SummaryBlock';
 import { Therapist } from '@/Entity/Therapist';
-import type { Transcription } from '@/Entity/Transcription';
+import { Transcription } from '@/Entity/Transcription';
+import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
+import type { RecoveryStatus } from '@/Entity/Value/RecoveryStatus';
+import type { SummaryBlock } from '@/Entity/Value/SummaryBlock';
 import { PipelineException } from '@/Exception';
 import { EncounterNotFoundException } from '@/Exception/EncounterNotFoundException';
 import { PatientNotFoundException } from '@/Exception/PatientNotFoundException';
 import { SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition/SpeakerModelContract';
 import { AbstractRepository } from './AbstractRepository';
-import type { EncounterAcousticQualityRepository } from './EncounterAcousticQualityRepository';
+
 
 dayjs.extend(utc);
 
@@ -31,22 +34,20 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     public async updateStatus(encounter: Encounter, status: EncounterStatus, durationMs?: number): Promise<void> {
         await this.ensureExists(encounter);
         const updatedAt = dayjs.utc();
+        const updatedFields: EntityData<Encounter> = { status, updatedAt };
         encounter.setStatus(status);
+        encounter.setUpdatedAt(updatedAt);
         if (durationMs !== undefined) {
             encounter.setTotalDuration(durationMs);
+            updatedFields.totalDuration = durationMs;
         }
-        encounter.setUpdatedAt(updatedAt);
         // own columns only: the caller's instance predates the writes of other
         // producers (the live vad cursor notably), a full-row upsert would
         // overwrite them with its stale values
         await this.runWrite((entityManager) =>
             entityManager
                 .createQueryBuilder(Encounter)
-                .update({
-                    status,
-                    updatedAt,
-                    ...(durationMs === undefined ? {} : { totalDuration: durationMs }),
-                })
+                .update(updatedFields)
                 .where({ uuid: encounter.getUuid() })
                 .execute(),
         );
@@ -307,9 +308,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     /** Deletes the encounter's transcription: an invalidation replay starts
      * from an empty aggregate, so stale turns never survive a model change. */
     public async deleteTranscription(encounterId: string): Promise<void> {
-        await this.runWrite((entityManager) =>
-            entityManager.nativeDelete('Transcription' as unknown as EntityName<Transcription>, { encounterId }),
-        );
+        await this.runWrite((entityManager) => entityManager.nativeDelete(Transcription, { encounterId }));
     }
 
     /** Finds or creates the transcription ON THE UNIT'S FORK and replaces the
@@ -325,18 +324,8 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         turns: SpeechTurn[],
     ): Promise<void> {
         await this.runWrite(async (entityManager) => {
-            const existing = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
-                encounterId: encounter.getUuid(),
-            });
-            const transcription =
-                existing ??
-                entityManager.create('Transcription' as unknown as EntityName<Transcription>, {
-                    encounterId: encounter.getUuid(),
-                    modelName,
-                    modelVersion,
-                    modelFileChecksum,
-                    speechTurns: [],
-                });
+            const existing = await entityManager.findOne(Transcription, { encounterId: encounter.getUuid() });
+            const transcription = existing ?? new Transcription({ encounterId: encounter.getUuid() });
             transcription.setModelName(modelName);
             transcription.setModelVersion(modelVersion);
             transcription.setModelFileChecksum(modelFileChecksum);
@@ -355,9 +344,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
      * turns replace the stored ones turn by turn, the ASR identity stays. */
     public async applySpeakerAttribution(encounter: Encounter, attributedTurns: readonly SpeechTurn[]): Promise<void> {
         await this.runWrite(async (entityManager) => {
-            const transcription = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
-                encounterId: encounter.getUuid(),
-            });
+            const transcription = await entityManager.findOne(Transcription, { encounterId: encounter.getUuid() });
             if (transcription == null) {
                 throw new PipelineException(
                     `The speaker attribution found no transcription for encounter ${encounter.getUuid()}`,
@@ -373,9 +360,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
      * attribution's clearOutput. A missing transcription is a silent no-op. */
     public async resetSpeakerAttribution(encounterId: string): Promise<void> {
         await this.runWrite(async (entityManager) => {
-            const transcription = await entityManager.findOne('Transcription' as unknown as EntityName<Transcription>, {
-                encounterId,
-            });
+            const transcription = await entityManager.findOne(Transcription, { encounterId });
             if (transcription == null) {
                 return;
             }
@@ -400,17 +385,8 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         promptVersion: string,
     ): Promise<void> {
         await this.runWrite(async (entityManager) => {
-            const existing = await entityManager.findOne(
-                'EncounterSummary' as unknown as EntityName<EncounterSummary>,
-                {
-                    encounterId,
-                },
-            );
-            const summary =
-                existing ??
-                entityManager.create('EncounterSummary' as unknown as EntityName<EncounterSummary>, {
-                    encounterId,
-                });
+            const existing = await entityManager.findOne(EncounterSummary, { encounterId });
+            const summary = existing ?? new EncounterSummary({ encounterId });
             summary.setModelIdentity(modelName, modelVersion, promptVersion);
             summary.setBlock(block);
             entityManager.persist(summary);
@@ -422,9 +398,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
      * land in one write, so a summary is never half-read. */
     public async completeEncounterSummary(encounterId: string, text: string): Promise<void> {
         await this.runWrite(async (entityManager) => {
-            const summary = await entityManager.findOne('EncounterSummary' as unknown as EntityName<EncounterSummary>, {
-                encounterId,
-            });
+            const summary = await entityManager.findOne(EncounterSummary, { encounterId });
             if (summary == null) {
                 throw new PipelineException(`The session summary found no summary row for encounter ${encounterId}`);
             }
@@ -437,9 +411,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     /** Deletes the summary of the encounter: an invalidation replay starts from
      * an empty summary, so stale blocks never survive a model change. */
     public async deleteEncounterSummary(encounterId: string): Promise<void> {
-        await this.runWrite((entityManager) =>
-            entityManager.nativeDelete('EncounterSummary' as unknown as EntityName<EncounterSummary>, { encounterId }),
-        );
+        await this.runWrite((entityManager) => entityManager.nativeDelete(EncounterSummary, { encounterId }));
     }
 
     /** Moves every encounter under the single therapist: the re-seed keeps
@@ -485,10 +457,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
      * clears the proposed candidate. One serialized write unit. */
     public async confirmProvisionalPatient(encounterId: string): Promise<void> {
         const touched = await this.runWrite(async (entityManager) => {
-            const encounter = await entityManager.findOne(Encounter, { uuid: encounterId });
-            if (encounter == null) {
-                throw new EncounterNotFoundException(encounterId);
-            }
+            const encounter = await this.findEncounterOrThrow(entityManager, encounterId);
             const patientId = encounter.getPatientId();
             const patient = patientId === null ? null : await entityManager.findOne(Patient, { uuid: patientId });
             if (patient != null && !patient.getIsConfirmed()) {
@@ -514,63 +483,97 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
      * patient once it carries no other encounter. One serialized write unit. */
     public async reassignPatientAndPruneProvisional(encounterId: string, targetPatientId: string): Promise<void> {
         const touched = await this.runWrite(async (entityManager) => {
-            const encounter = await entityManager.findOne(Encounter, { uuid: encounterId });
-            if (encounter == null) {
-                throw new EncounterNotFoundException(encounterId);
-            }
-            const target = await entityManager.findOne(Patient, { uuid: targetPatientId });
-            if (target == null) {
-                throw new PatientNotFoundException(targetPatientId);
-            }
-            if (!target.getIsConfirmed()) {
-                throw new PipelineException(
-                    `The patient reassignment target ${targetPatientId} is provisional for encounter ${encounterId}`,
-                );
-            }
+            const encounter = await this.findEncounterOrThrow(entityManager, encounterId);
+            const target = await this.findConfirmedPatientOrThrow(entityManager, targetPatientId, encounterId);
             const updatedAt = dayjs.utc();
-            const provisionalPatientId = encounter.getPatientId();
+            const previousPatientId = encounter.getPatientId();
             encounter.setPatientId(targetPatientId);
             encounter.setSuggestedPatientId(null);
             encounter.setUpdatedAt(updatedAt);
             entityManager.persist(encounter);
-            const touchedEntities: object[] = [encounter, target];
-
-            if (provisionalPatientId !== null && provisionalPatientId !== targetPatientId) {
-                const provisional = await entityManager.findOne(Patient, { uuid: provisionalPatientId });
-                if (provisional != null && !provisional.getIsConfirmed()) {
-                    touchedEntities.push(provisional);
-                    this.mergeBiocodeIfCompatible(target, provisional);
-                    target.setUpdatedAt(updatedAt);
-                    entityManager.persist(target);
-                    const provisionalEncounters = await entityManager.find(Encounter, {
-                        patientId: provisionalPatientId,
-                    });
-                    const hasOtherEncounter = provisionalEncounters.some(
-                        (candidate) => candidate.getUuid() !== encounterId,
-                    );
-                    if (!hasOtherEncounter) {
-                        entityManager.remove(provisional);
-                    }
-                }
-            }
+            const provisional =
+                previousPatientId === null || previousPatientId === targetPatientId
+                    ? null
+                    : await this.absorbProvisionalPatient(
+                          entityManager,
+                          target,
+                          previousPatientId,
+                          encounterId,
+                          updatedAt,
+                      );
             await entityManager.flush();
 
-            return touchedEntities;
+            return provisional === null ? [encounter, target] : [encounter, target, provisional];
         });
         for (const entity of touched) {
             await this.getEntityManager().refresh(entity);
         }
     }
 
-    /** Comparable quality rows as encounter uuid -> device model, read from the
-     * quality repository resolved on the same unit of work. Resolved by entity
-     * name: importing the entity class here would cycle with its own repository. */
-    private async findComparableDeviceModels(minSignalToNoiseDb: number): Promise<Map<string, string>> {
-        const entityManager = this.getEntityManager() as unknown as {
-            getRepository(name: string): EncounterAcousticQualityRepository;
-        };
+    /** Folds a provisional patient into the target and removes it when no other
+     * encounter points at it; returns the provisional row when it was absorbed. */
+    private async absorbProvisionalPatient(
+        entityManager: SqlEntityManager,
+        target: Patient,
+        provisionalPatientId: string,
+        encounterId: string,
+        updatedAt: Dayjs,
+    ): Promise<Patient | null> {
+        const provisional = await entityManager.findOne(Patient, { uuid: provisionalPatientId });
+        if (provisional == null || provisional.getIsConfirmed()) {
+            return null;
+        }
+        this.mergeBiocodeIfCompatible(target, provisional);
+        target.setUpdatedAt(updatedAt);
+        entityManager.persist(target);
+        const provisionalEncounters = await entityManager.find(Encounter, { patientId: provisionalPatientId });
+        const hasOtherEncounter = provisionalEncounters.some((candidate) => candidate.getUuid() !== encounterId);
+        if (!hasOtherEncounter) {
+            entityManager.remove(provisional);
+        }
 
-        return entityManager.getRepository('EncounterAcousticQuality').findComparableDeviceModels(minSignalToNoiseDb);
+        return provisional;
+    }
+
+    private async ensureExists(encounter: Encounter): Promise<void> {
+        if (!(await this.exists(encounter.getUuid()))) {
+            throw new EncounterNotFoundException(encounter.getUuid());
+        }
+    }
+
+    /** Comparable quality rows as encounter uuid -> device model, read from the
+     * quality repository resolved on the same unit of work. */
+    private async findComparableDeviceModels(minSignalToNoiseDb: number): Promise<Map<string, string>> {
+        return this.getEntityManager()
+            .getRepository(EncounterAcousticQuality)
+            .findComparableDeviceModels(minSignalToNoiseDb);
+    }
+
+    private async findConfirmedPatientOrThrow(
+        entityManager: SqlEntityManager,
+        patientId: string,
+        encounterId: string,
+    ): Promise<Patient> {
+        const patient = await entityManager.findOne(Patient, { uuid: patientId });
+        if (patient == null) {
+            throw new PatientNotFoundException(patientId);
+        }
+        if (!patient.getIsConfirmed()) {
+            throw new PipelineException(
+                `The patient reassignment target ${patientId} is provisional for encounter ${encounterId}`,
+            );
+        }
+
+        return patient;
+    }
+
+    private async findEncounterOrThrow(entityManager: SqlEntityManager, encounterId: string): Promise<Encounter> {
+        const encounter = await entityManager.findOne(Encounter, { uuid: encounterId });
+        if (encounter == null) {
+            throw new EncounterNotFoundException(encounterId);
+        }
+
+        return encounter;
     }
 
     private mergeBiocodeIfCompatible(target: Patient, provisional: Patient): void {
@@ -589,12 +592,6 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         target.mergeBiocode(provisionalBiocode, provisional.getBiocodeWeight());
     }
 
-    private async ensureExists(encounter: Encounter): Promise<void> {
-        if (!(await this.exists(encounter.getUuid()))) {
-            throw new EncounterNotFoundException(encounter.getUuid());
-        }
-    }
-
     /** The working language the encounter is prefilled with: the therapist's default. */
     private async therapistLanguageTag(therapistId: string): Promise<string> {
         const therapist = await this.getEntityManager().findOne(Therapist, { uuid: therapistId });
@@ -602,19 +599,12 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         return therapist?.getDefaultLanguageTag() ?? Therapist.DEFAULT_LANGUAGE_TAG;
     }
 
-    /** Type-only Transcription import: a value import would close the entity schema cycle
-     * Encounter -> Repository -> Transcription -> Encounter and break schema discovery;
-     * the repository is therefore resolved by entity name. */
     private get transcriptionRepository(): EntityRepository<Transcription> {
-        return this.getEntityManager().getRepository<Transcription>(
-            'Transcription' as unknown as EntityName<Transcription>,
-        );
+        return this.getEntityManager().getRepository(Transcription);
     }
 
     private get encounterSummaryRepository(): EntityRepository<EncounterSummary> {
-        return this.getEntityManager().getRepository<EncounterSummary>(
-            'EncounterSummary' as unknown as EntityName<EncounterSummary>,
-        );
+        return this.getEntityManager().getRepository(EncounterSummary);
     }
 
     private get logger(): AppLogger {

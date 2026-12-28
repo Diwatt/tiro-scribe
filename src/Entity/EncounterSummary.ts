@@ -1,7 +1,7 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import { v4 as uuidv4 } from 'uuid';
 import { Encounter } from './Encounter';
-import type { SummaryBlock } from './SummaryBlock';
+import type { SummaryBlock } from './Value/SummaryBlock';
 
 /**
  * EncounterSummary entity: per-encounter free-text summary in two passes.
@@ -9,7 +9,7 @@ import type { SummaryBlock } from './SummaryBlock';
  * reduce output (the block text itself on a one-block encounter), `isComplete`
  * marks the reduce persisted. One-to-one with Encounter, cascade delete.
  */
-const EncounterSummarySchema = defineEntity({
+const Schema = defineEntity({
     name: 'EncounterSummary',
     tableName: 'encounter_summaries',
     properties: {
@@ -18,8 +18,10 @@ const EncounterSummarySchema = defineEntity({
             .length(36)
             .primary()
             .onCreate(() => uuidv4()),
-        /** Owning 1:1 FK to the encounter, kept scalar like the other children. */
-        encounterId: p.oneToOne(Encounter).mapToPk().deleteRule('cascade'),
+        /** Owning 1:1 FK to the encounter, kept scalar like the other children.
+            Lazy builder: the import cycle Encounter -> Repository -> EncounterSummary -> Encounter
+            must not touch the Encounter class while this module is still evaluating. */
+        encounterId: () => p.oneToOne(Encounter).mapToPk().deleteRule('cascade'),
         /** LLM model the summary was generated with (e.g. gemma-4-e2b). */
         modelName: p.string().length(64).default(''),
         /** LLM model version (e.g. 8da4w). */
@@ -35,17 +37,25 @@ const EncounterSummarySchema = defineEntity({
     },
 });
 
-export class EncounterSummary extends EncounterSummarySchema.class {
-    public constructor(data: Partial<EncounterSummary> = {}) {
+type EncounterSummaryInput = Pick<EncounterSummary, 'encounterId'> &
+    Partial<
+        Pick<
+            EncounterSummary,
+            'uuid' | 'modelName' | 'modelVersion' | 'promptVersion' | 'blocks' | 'text' | 'isComplete'
+        >
+    >;
+
+export class EncounterSummary extends Schema.class {
+    public constructor(data: EncounterSummaryInput) {
         super();
-        this.uuid = data.uuid ?? uuidv4();
-        this.encounterId = data.encounterId ?? '';
-        this.modelName = data.modelName ?? '';
-        this.modelVersion = data.modelVersion ?? '';
-        this.promptVersion = data.promptVersion ?? '';
-        this.blocks = data.blocks ?? [];
-        this.text = data.text ?? '';
-        this.isComplete = data.isComplete ?? false;
+        this.blocks = [];
+        this.isComplete = false;
+        this.modelName = '';
+        this.modelVersion = '';
+        this.promptVersion = '';
+        this.text = '';
+        this.uuid = uuidv4();
+        Object.assign(this, data);
     }
 
     public getBlocks(): SummaryBlock[] {
@@ -115,4 +125,4 @@ export class EncounterSummary extends EncounterSummarySchema.class {
     }
 }
 
-EncounterSummarySchema.setClass(EncounterSummary);
+Schema.setClass(EncounterSummary);

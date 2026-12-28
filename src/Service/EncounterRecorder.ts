@@ -4,7 +4,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Event } from '@/Core/Event';
 import { Encounter } from '@/Entity/Encounter';
-import { EncounterStatus } from '@/Entity/EncounterStatus';
+import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
 import type { Therapist } from '@/Entity/Therapist';
 import {
     NoActiveRecordingException,

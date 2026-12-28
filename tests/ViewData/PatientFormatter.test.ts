@@ -19,7 +19,7 @@ const localized = (label: (translation: TranslationFunctions) => string): string
 };
 
 const makeEncounter = (uuid: string, createdAt: string, totalDuration: number): Encounter =>
-    new Encounter({ uuid, createdAt: dayjs.utc(createdAt), totalDuration });
+    new Encounter({ therapistId: 'therapist-1', uuid, createdAt: dayjs.utc(createdAt), totalDuration });
 
 const NEWEST = makeEncounter('enc-new', '2026-03-01T10:00:00Z', 3_000_000);
 const OLDEST = makeEncounter('enc-old', '2026-01-01T10:00:00Z', 1_800_000);

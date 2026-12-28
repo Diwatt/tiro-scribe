@@ -42,7 +42,7 @@ const PROVISIONAL = new Patient({
 });
 
 const makeEncounter = (overrides: Partial<Encounter> = {}): Encounter =>
-    new Encounter({
+    new Encounter({ therapistId: 'therapist-1',
         uuid: 'enc-1',
         patientId: PROVISIONAL.uuid,
         createdAt: dayjs.utc('2026-11-04T10:30:00Z'),

@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
+import { TranscriptionTiming } from '@/Entity/Value/TranscriptionTiming';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import type { StorageFootprint } from '@/Service/StorageFootprint';

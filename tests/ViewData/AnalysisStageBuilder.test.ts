@@ -1,9 +1,9 @@
 import dayjs from 'dayjs';
-import { CursorUnit } from '@/Entity/CursorUnit';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import { StepKey } from '@/Entity/StepKey';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { Localization } from '@/Localization';
 import { EncounterProgress } from '@/Pipeline';
 import { AnalysisStageBuilder } from '@/ViewData/Queue/AnalysisStageBuilder';
@@ -14,12 +14,12 @@ const ll = localization.getLL();
 const builder = new AnalysisStageBuilder(localization);
 
 const makeItem = (step: StepKey, processingOffset: number, status = QueueItemStatus.Pending): QueueItem =>
-    new QueueItem({ step, cursorUnit: CursorUnit.Ms, processingOffset, status });
+    new QueueItem({ encounterId: 'encounter-1', step, cursorUnit: CursorUnit.Ms, processingOffset, status });
 
 const makeProgress = (items: QueueItem[]): EncounterProgress =>
     EncounterProgress.fromQueueItems(
         items,
-        new Encounter({ uuid: 'enc-1', createdAt: dayjs.utc('2026-11-04T10:30:00Z'), totalDuration: 1_000 }).getTotalDuration(),
+        new Encounter({ therapistId: 'therapist-1', uuid: 'enc-1', createdAt: dayjs.utc('2026-11-04T10:30:00Z'), totalDuration: 1_000 }).getTotalDuration(),
         4,
     );
 

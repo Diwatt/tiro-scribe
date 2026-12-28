@@ -18,7 +18,7 @@ const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
 const makeEncounter = (patientId: string | null = null): Encounter =>
-    new Encounter({ uuid: 'encounter-1', encryptedAudioPaths: ['recordings/encounter-1.dat'], patientId });
+    new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', encryptedAudioPaths: ['recordings/encounter-1.dat'], patientId });
 
 const makePatient = (uuid: string): Patient =>
     new Patient({ uuid, biocode: [0.9, 0.1], biocodeModelVersion: SpeakerModelContract.MODEL_VERSION });

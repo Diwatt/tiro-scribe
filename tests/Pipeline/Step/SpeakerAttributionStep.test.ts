@@ -9,7 +9,7 @@
 
 import { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -33,7 +33,7 @@ import { TimedText } from '@/InferenceModel/Asr';
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
 const makeEncounter = (): Encounter =>
-    new Encounter({ uuid: 'encounter-1', encryptedAudioPaths: ['recordings/encounter-1.dat'] });
+    new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', encryptedAudioPaths: ['recordings/encounter-1.dat'] });
 
 const makePatientMatcher = (): PatientMatcher =>
     ({ attachMatchingPatient: jest.fn(async (): Promise<void> => {}) }) as unknown as PatientMatcher;

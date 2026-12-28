@@ -1,19 +1,16 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import { Encounter } from './Encounter';
-
-dayjs.extend(utc);
 
 /**
  * EncounterAcousticQuality - the session acoustic guard measured by the
  * prosody step before the audio is shredded: speech-over-noise ratio, levels
  * and device model. One row per encounter; a replay updates it in place.
  */
-const EncounterAcousticQualitySchema = defineEntity({
+const Schema = defineEntity({
     name: 'EncounterAcousticQuality',
     tableName: 'encounter_acoustic_qualities',
     repository: () => EncounterAcousticQualityRepository,
@@ -24,7 +21,8 @@ const EncounterAcousticQualitySchema = defineEntity({
             .primary()
             .onCreate(() => uuidv4()),
         createdAt: p.type(DayjsType).onCreate(() => dayjs.utc()),
-        encounterId: p.oneToOne(Encounter).mapToPk().deleteRule('cascade'),
+        /** Lazy builder: breaks the Encounter -> Repository -> Quality -> Encounter cycle. */
+        encounterId: () => p.oneToOne(Encounter).mapToPk().deleteRule('cascade'),
         /** Median speech frame level minus the p10 silence floor, in dB. */
         signalToNoiseDb: p.type('double').$type<number>().nullable(),
         speechLevelDbfs: p.type('double').$type<number>().nullable(),
@@ -42,10 +40,35 @@ const EncounterAcousticQualitySchema = defineEntity({
     },
 });
 
-export class EncounterAcousticQuality extends EncounterAcousticQualitySchema.class {
-    public constructor(data: Partial<EncounterAcousticQuality> = {}) {
+type EncounterAcousticQualityInput = Pick<EncounterAcousticQuality, 'encounterId'> &
+    Partial<
+        Pick<
+            EncounterAcousticQuality,
+            | 'uuid'
+            | 'createdAt'
+            | 'updatedAt'
+            | 'signalToNoiseDb'
+            | 'speechLevelDbfs'
+            | 'noiseFloorDbfs'
+            | 'voiceActivityIntervals'
+            | 'deviceModel'
+            | 'dspVersion'
+        >
+    >;
+
+export class EncounterAcousticQuality extends Schema.class {
+    public constructor(data: EncounterAcousticQualityInput) {
         super();
-        Object.assign(this, EncounterAcousticQuality.initialValues(), data);
+        this.createdAt = dayjs.utc();
+        this.deviceModel = '';
+        this.dspVersion = '';
+        this.noiseFloorDbfs = null;
+        this.signalToNoiseDb = null;
+        this.speechLevelDbfs = null;
+        this.updatedAt = dayjs.utc();
+        this.uuid = uuidv4();
+        this.voiceActivityIntervals = null;
+        Object.assign(this, data);
     }
 
     /** Overwrites the session quality in place, keeping the row identity. */
@@ -89,21 +112,6 @@ export class EncounterAcousticQuality extends EncounterAcousticQualitySchema.cla
     public getUuid(): string {
         return this.uuid;
     }
-
-    private static initialValues(): Partial<EncounterAcousticQuality> {
-        return {
-            uuid: uuidv4(),
-            createdAt: dayjs.utc(),
-            encounterId: '',
-            signalToNoiseDb: null,
-            speechLevelDbfs: null,
-            noiseFloorDbfs: null,
-            voiceActivityIntervals: null,
-            deviceModel: '',
-            dspVersion: '',
-            updatedAt: dayjs.utc(),
-        };
-    }
 }
 
-EncounterAcousticQualitySchema.setClass(EncounterAcousticQuality);
+Schema.setClass(EncounterAcousticQuality);

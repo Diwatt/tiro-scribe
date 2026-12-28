@@ -1,17 +1,12 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { DownloadQueueRepository } from '@/Repository/DownloadQueueRepository';
-import { DownloadQueueStatus } from './DownloadQueueStatus';
+import { DownloadQueueStatus } from './Value/DownloadQueueStatus';
 
-dayjs.extend(utc);
-
-const MAX_RETRY_COUNT = 3;
-
-const DownloadQueueSchema = defineEntity({
+const Schema = defineEntity({
     name: 'DownloadQueue',
     tableName: 'download_queue',
     repository: () => DownloadQueueRepository,
@@ -48,21 +43,42 @@ const DownloadQueueSchema = defineEntity({
  * DownloadQueue entity: dedicated table for inference model download tasks.
  * No polymorphic fields; only download‑specific properties.
  */
-export class DownloadQueue extends DownloadQueueSchema.class {
-    public constructor(data: Partial<DownloadQueue> = {}) {
+type DownloadQueueInput = Pick<DownloadQueue, 'capability'> &
+    Partial<
+        Pick<
+            DownloadQueue,
+            | 'uuid'
+            | 'createdAt'
+            | 'updatedAt'
+            | 'errorMessage'
+            | 'filePath'
+            | 'language'
+            | 'maxRetries'
+            | 'metadata'
+            | 'nbRetries'
+            | 'progressPercent'
+            | 'status'
+        >
+    >;
+
+export class DownloadQueue extends Schema.class {
+    public static readonly DEFAULT_MAX_RETRIES = 3;
+
+
+    public constructor(data: DownloadQueueInput) {
         super();
-        this.uuid = data.uuid ?? uuidv4();
-        this.capability = data.capability ?? '';
-        this.createdAt = data.createdAt ?? dayjs.utc();
-        this.errorMessage = data.errorMessage ?? '';
-        this.filePath = data.filePath ?? '';
-        this.language = data.language ?? '';
-        this.maxRetries = data.maxRetries ?? 3;
-        this.metadata = data.metadata ?? {};
-        this.nbRetries = data.nbRetries ?? 0;
-        this.progressPercent = data.progressPercent ?? 0;
-        this.status = data.status ?? DownloadQueueStatus.Pending;
-        this.updatedAt = data.updatedAt ?? dayjs.utc();
+        this.createdAt = dayjs.utc();
+        this.errorMessage = '';
+        this.filePath = '';
+        this.language = '';
+        this.maxRetries = DownloadQueue.DEFAULT_MAX_RETRIES;
+        this.metadata = {};
+        this.nbRetries = 0;
+        this.progressPercent = 0;
+        this.status = DownloadQueueStatus.Pending;
+        this.updatedAt = dayjs.utc();
+        this.uuid = uuidv4();
+        Object.assign(this, data);
     }
 
     /**
@@ -71,20 +87,12 @@ export class DownloadQueue extends DownloadQueueSchema.class {
      * intended to be persisted.
      */
     public static createCompleted(capability: string): DownloadQueue {
-        const entity = new DownloadQueue();
-        entity.uuid = uuidv4();
-        entity.capability = capability;
-        entity.language = '';
-        entity.status = DownloadQueueStatus.Completed;
-        entity.progressPercent = 100;
-        entity.nbRetries = 0;
-        entity.maxRetries = 0;
-        entity.errorMessage = '';
-        entity.metadata = {};
-        entity.filePath = '';
-        entity.createdAt = dayjs.utc();
-        entity.updatedAt = dayjs.utc();
-        return entity;
+        return new DownloadQueue({
+            capability,
+            status: DownloadQueueStatus.Completed,
+            progressPercent: 100,
+            maxRetries: 0,
+        });
     }
 
     public getCapability(): string {
@@ -139,7 +147,7 @@ export class DownloadQueue extends DownloadQueueSchema.class {
         if (this.status === DownloadQueueStatus.Pending) {
             return true;
         }
-        if (this.status === DownloadQueueStatus.Failed && this.nbRetries < MAX_RETRY_COUNT) {
+        if (this.status === DownloadQueueStatus.Failed && this.nbRetries < DownloadQueue.DEFAULT_MAX_RETRIES) {
             return true;
         }
         return false;
@@ -194,4 +202,4 @@ export class DownloadQueue extends DownloadQueueSchema.class {
     }
 }
 
-DownloadQueueSchema.setClass(DownloadQueue);
+Schema.setClass(DownloadQueue);

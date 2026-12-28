@@ -24,7 +24,7 @@ const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
 const ENCOUNTER_UUID = '11111111-2222-3333-4444-555555555555';
-const ENCOUNTER = new Encounter({ uuid: ENCOUNTER_UUID, createdAt: dayjs.utc('2026-11-04T10:30:00.000Z') });
+const ENCOUNTER = new Encounter({ therapistId: 'therapist-1', uuid: ENCOUNTER_UUID, createdAt: dayjs.utc('2026-11-04T10:30:00.000Z') });
 const TRANSCRIPTION = new Transcription({
     encounterId: ENCOUNTER_UUID,
     speechTurns: [new SpeechTurn('turn-1', 0, 1_000, 'Hello.', 'patient', 0.9)],

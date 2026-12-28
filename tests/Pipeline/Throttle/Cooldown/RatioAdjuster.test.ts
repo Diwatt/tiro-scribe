@@ -1,4 +1,4 @@
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { FinishedStepJob } from '@/Pipeline/Orchestration/Value/FinishedStepJob';

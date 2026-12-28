@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import type { StepKey } from '@/Entity/StepKey';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
+import type { StepKey } from '@/Entity/Value/StepKey';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { StepGraph } from './StepGraph';
 

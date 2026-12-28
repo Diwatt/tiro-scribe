@@ -1,5 +1,5 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { SummaryBlock } from '@/Entity/SummaryBlock';
+import { SummaryBlock } from '@/Entity/Value/SummaryBlock';
 import { EncounterSummaryPrompt } from '@/Pipeline/Summary/EncounterSummaryPrompt';
 import { SummaryBlockPlan } from '@/Pipeline/Summary/Value/SummaryBlockPlan';
 

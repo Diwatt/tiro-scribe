@@ -1,7 +1,7 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { RecoveryStatus } from '@/Entity';
 import type { Encounter } from '@/Entity/Encounter';
-import { EncounterStatus } from '@/Entity/EncounterStatus';
+import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
 import { RecordedAudioInspection } from '@/Pipeline/Recording/Value/RecordedAudioInspection';
 import type { RecordedAudioInspector } from '@/Pipeline/Recording/RecordedAudioInspector';
 import type { ActiveRecordingTracker } from '@/Pipeline/DeviceState/ActiveRecordingTracker';

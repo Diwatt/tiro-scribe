@@ -36,22 +36,22 @@ export const ENTITY_CLASSES: Options['entities'] = [
     AdaptiveDutyCycleCalibration,
 ];
 
-export { CursorUnit } from './CursorUnit';
-export { DetectedSpeakerProfile } from './DetectedSpeakerProfile';
-export { DownloadQueueStatus } from './DownloadQueueStatus';
-export { EncounterStatus } from './EncounterStatus';
-export { EntityType } from './EntityType';
-export { ExecutionMode } from './ExecutionMode';
-export { MeasuredSpeechEvidence } from './MeasuredSpeechEvidence';
-export { PipelineStage } from './PipelineStage';
 export { VoiceFrame } from './ProsodyMetrics';
-export { QueueItemStatus } from './QueueItemStatus';
-export { RecoveryStatus } from './RecoveryStatus';
 export { SpeechTurn } from './SpeechTurn';
-export { StepKey } from './StepKey';
-export { SummaryBlock } from './SummaryBlock';
-export { TranscriptionTiming } from './TranscriptionTiming';
-export { TurnProsodyMeasure } from './TurnProsodyMeasure';
+export { CursorUnit } from './Value/CursorUnit';
+export { DetectedSpeakerProfile } from './Value/DetectedSpeakerProfile';
+export { DownloadQueueStatus } from './Value/DownloadQueueStatus';
+export { EncounterStatus } from './Value/EncounterStatus';
+export { EntityType } from './Value/EntityType';
+export { ExecutionMode } from './Value/ExecutionMode';
+export { MeasuredSpeechEvidence } from './Value/MeasuredSpeechEvidence';
+export { PipelineStage } from './Value/PipelineStage';
+export { QueueItemStatus } from './Value/QueueItemStatus';
+export { RecoveryStatus } from './Value/RecoveryStatus';
+export { StepKey } from './Value/StepKey';
+export { SummaryBlock } from './Value/SummaryBlock';
+export { TranscriptionTiming } from './Value/TranscriptionTiming';
+export { TurnProsodyMeasure } from './Value/TurnProsodyMeasure';
 export {
     AdaptiveDutyCycleCalibration,
     AsrSegment,

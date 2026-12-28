@@ -1,5 +1,5 @@
 import type { TimedText } from '@/InferenceModel/Asr';
-import type { MeasuredSpeechEvidence } from '@/Entity/MeasuredSpeechEvidence';
+import type { MeasuredSpeechEvidence } from '@/Entity/Value/MeasuredSpeechEvidence';
 
 /**
  * TextAttribution - one timed text job with the speaker it was attributed: the

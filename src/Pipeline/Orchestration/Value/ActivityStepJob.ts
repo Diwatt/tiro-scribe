@@ -1,4 +1,4 @@
-import type { StepKey } from '@/Entity/StepKey';
+import type { StepKey } from '@/Entity/Value/StepKey';
 
 /**
  * ActivityStepJob - the job the worker is running at the moment: the encounter

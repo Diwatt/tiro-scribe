@@ -1,17 +1,14 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { EncounterStatus } from './EncounterStatus';
 import { Patient } from './Patient';
-import { RecoveryStatus } from './RecoveryStatus';
 import { Therapist } from './Therapist';
 import type { Transcription } from './Transcription';
-
-dayjs.extend(utc);
+import { EncounterStatus } from './Value/EncounterStatus';
+import { RecoveryStatus } from './Value/RecoveryStatus';
 
 /**
  * Encounter entity: metadata only. Transcript and prosody live in Transcription / ProsodyMetrics.
@@ -19,7 +16,7 @@ dayjs.extend(utc);
  * biocode identity shared across sessions. No names.
  * isIncognito (Bunker): when true, transcript is stored encrypted on the server.
  */
-const EncounterSchema = defineEntity({
+const Schema = defineEntity({
     name: 'Encounter',
     tableName: 'encounters',
     repository: () => EncounterRepository,
@@ -70,29 +67,50 @@ const EncounterSchema = defineEntity({
     },
 });
 
-export class Encounter extends EncounterSchema.class {
+type EncounterInput = Pick<Encounter, 'therapistId'> &
+    Partial<
+        Pick<
+            Encounter,
+            | 'uuid'
+            | 'createdAt'
+            | 'updatedAt'
+            | 'encryptedAudioPaths'
+            | 'isIncognito'
+            | 'languageTag'
+            | 'liveVadCoveredMs'
+            | 'patientId'
+            | 'recoveryStatus'
+            | 'status'
+            | 'suggestedPatientId'
+            | 'syncedAt'
+            | 'totalDuration'
+        >
+    >;
+
+export class Encounter extends Schema.class {
     /** Language of the existing rows when the column was added: every therapist on file was 'fr'. */
     public static readonly DEFAULT_LANGUAGE_TAG = 'fr';
     /** The session id prefix the recorder names the encrypted files after: the
      * boot sweep lists the `<prefix>*.dat` recordings with it. */
     public static readonly SESSION_PREFIX = 'encounter';
 
-    public constructor(data: Partial<Encounter> = {}) {
+
+    public constructor(data: EncounterInput) {
         super();
-        this.uuid = data.uuid ?? uuidv4();
-        this.createdAt = data.createdAt ?? dayjs.utc();
-        this.encryptedAudioPaths = data.encryptedAudioPaths ?? [];
-        this.isIncognito = data.isIncognito ?? false;
-        this.languageTag = data.languageTag ?? Encounter.DEFAULT_LANGUAGE_TAG;
-        this.liveVadCoveredMs = data.liveVadCoveredMs ?? 0;
-        this.patientId = data.patientId ?? null;
-        this.recoveryStatus = data.recoveryStatus ?? null;
-        this.suggestedPatientId = data.suggestedPatientId ?? null;
-        this.status = data.status ?? EncounterStatus.Recording;
-        this.syncedAt = data.syncedAt ?? null;
-        this.therapistId = data.therapistId ?? '';
-        this.totalDuration = data.totalDuration ?? 0;
-        this.updatedAt = data.updatedAt ?? dayjs.utc();
+        this.createdAt = dayjs.utc();
+        this.encryptedAudioPaths = [];
+        this.isIncognito = false;
+        this.languageTag = Encounter.DEFAULT_LANGUAGE_TAG;
+        this.liveVadCoveredMs = 0;
+        this.patientId = null;
+        this.recoveryStatus = null;
+        this.status = EncounterStatus.Recording;
+        this.suggestedPatientId = null;
+        this.syncedAt = null;
+        this.totalDuration = 0;
+        this.updatedAt = dayjs.utc();
+        this.uuid = uuidv4();
+        Object.assign(this, data);
     }
 
     public addEncryptedAudioPath(path: string): void {
@@ -244,4 +262,4 @@ export class Encounter extends EncounterSchema.class {
     }
 }
 
-EncounterSchema.setClass(Encounter);
+Schema.setClass(Encounter);

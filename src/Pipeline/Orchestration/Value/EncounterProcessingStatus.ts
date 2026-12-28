@@ -1,5 +1,5 @@
 import type { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 
 /** How the queue judges one encounter's processing state for the UI. */
 export enum EncounterProcessingStatusKind {

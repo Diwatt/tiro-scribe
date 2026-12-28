@@ -1,11 +1,11 @@
 import type { llm } from 'react-native-executorch';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { CursorUnit } from '@/Entity/CursorUnit';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import type { EncounterSummary } from '@/Entity/EncounterSummary';
-import { StepKey } from '@/Entity/StepKey';
-import { SummaryBlock } from '@/Entity/SummaryBlock';
+import { StepKey } from '@/Entity/Value/StepKey';
+import { SummaryBlock } from '@/Entity/Value/SummaryBlock';
 import type { Therapist } from '@/Entity/Therapist';
 import { PipelineException } from '@/Exception';
 import { type LlmModel, LlmRunner, ModelConfigResolver } from '@/InferenceModel';

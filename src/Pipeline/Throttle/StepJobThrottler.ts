@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
 import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
-import type { ExecutionMode } from '@/Entity/ExecutionMode';
+import type { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
 import type { Clock } from '../Clock';
 import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';

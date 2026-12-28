@@ -1,9 +1,9 @@
 import type { AppLogger } from '@/Core/AppLogger';
-import { CursorUnit } from '@/Entity/CursorUnit';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import { StepKey } from '@/Entity/StepKey';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
+import { StepKey } from '@/Entity/Value/StepKey';
 import {
     ActivityStepJob,
     ActivityPhase,
@@ -41,7 +41,7 @@ describe('QueueState', () => {
     const encounterRepository = {
         findOne: jest.fn(
             async ({ uuid }: { uuid: string }): Promise<Encounter | null> =>
-                uuid === 'enc-gone' ? null : new Encounter({ uuid, totalDuration: 60_000 }),
+                uuid === 'enc-gone' ? null : new Encounter({ therapistId: 'therapist-1', uuid, totalDuration: 60_000 }),
         ),
     };
     const asrSegmentRepository = { countForEncounter: jest.fn(async (): Promise<number> => 0) };

@@ -7,7 +7,7 @@
 import type { MikroORM } from '@mikro-orm/sql';
 import { ENTITY_CLASSES } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
-import { SummaryBlock } from '@/Entity/SummaryBlock';
+import { SummaryBlock } from '@/Entity/Value/SummaryBlock';
 import { Therapist } from '@/Entity/Therapist';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { createTestOrm } from '../helpers/mikroOrm';

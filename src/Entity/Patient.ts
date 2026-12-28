@@ -1,14 +1,11 @@
 import { defineEntity, p } from '@mikro-orm/core';
-import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
-import utc from 'dayjs/plugin/utc';
+import dayjs from 'dayjs';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { InvalidMemorableLabelException } from '@/Exception/InvalidMemorableLabelException';
 import { VectorMath } from '@/Math';
 import { PatientRepository } from '@/Repository/PatientRepository';
-
-dayjs.extend(utc);
 
 /**
  * Patient entity: one row per patient (client), shared across sessions - the multi-session identity
@@ -16,7 +13,7 @@ dayjs.extend(utc);
  * at one encounter. No real names stored: an optional memorable label names the subject in the UI.
  * Therapist is on Encounter.therapistId, not in this table.
  */
-const PatientSchema = defineEntity({
+const Schema = defineEntity({
     name: 'Patient',
     tableName: 'patients',
     repository: () => PatientRepository,
@@ -43,25 +40,47 @@ const PatientSchema = defineEntity({
             .type(DayjsType)
             .onCreate(() => dayjs.utc())
             .onUpdate(() => dayjs.utc()),
-        uuid: p.uuid().length(36).primary().onCreate(() => uuidv4()),
+        uuid: p
+            .uuid()
+            .length(36)
+            .primary()
+            .onCreate(() => uuidv4()),
     },
 });
 
-export class Patient extends PatientSchema.class {
+type PatientInput = Partial<
+    Pick<
+        Patient,
+        | 'uuid'
+        | 'biocode'
+        | 'biocodeModelVersion'
+        | 'biocodeWeight'
+        | 'createdAt'
+        | 'displayRank'
+        | 'isConfirmed'
+        | 'memorableLabel'
+        | 'serverPatientUuid'
+        | 'updatedAt'
+    >
+>;
+
+export class Patient extends Schema.class {
     public static readonly MEMORABLE_LABEL_MAX_LENGTH = 60;
 
-    public constructor(data: Partial<Patient> = {}) {
+
+    public constructor(data: PatientInput = {}) {
         super();
-        this.uuid = data.uuid ?? uuidv4();
-        this.biocode = data.biocode ?? [];
-        this.biocodeModelVersion = data.biocodeModelVersion ?? '';
-        this.biocodeWeight = data.biocodeWeight ?? 1;
-        this.createdAt = data.createdAt ?? dayjs.utc();
-        this.displayRank = data.displayRank ?? 0;
-        this.isConfirmed = data.isConfirmed ?? true;
-        this.memorableLabel = data.memorableLabel ?? null;
-        this.serverPatientUuid = data.serverPatientUuid ?? null;
-        this.updatedAt = data.updatedAt ?? dayjs.utc();
+        this.biocode = [];
+        this.biocodeModelVersion = '';
+        this.biocodeWeight = 1;
+        this.createdAt = dayjs.utc();
+        this.displayRank = 0;
+        this.isConfirmed = true;
+        this.memorableLabel = null;
+        this.serverPatientUuid = null;
+        this.updatedAt = dayjs.utc();
+        this.uuid = uuidv4();
+        Object.assign(this, data);
     }
 
     public getBiocode(): number[] {
@@ -173,4 +192,4 @@ export class Patient extends PatientSchema.class {
     }
 }
 
-PatientSchema.setClass(Patient);
+Schema.setClass(Patient);

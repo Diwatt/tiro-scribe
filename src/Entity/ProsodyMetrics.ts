@@ -24,11 +24,15 @@ export class VoiceFrame {
  * segmentId links to SpeechTurn.id; frame interval [startTime, startTime+duration] should lie inside speechTurn [startTime, endTime].
  * One-to-one with Encounter; cascade delete when encounter is removed.
  */
-const ProsodyMetricsSchema = defineEntity({
+const Schema = defineEntity({
     name: 'ProsodyMetrics',
     tableName: 'prosody_metrics',
     properties: {
-        uuid: p.uuid().length(36).primary().onCreate(() => uuidv4()),
+        uuid: p
+            .uuid()
+            .length(36)
+            .primary()
+            .onCreate(() => uuidv4()),
         encounterId: p.manyToOne(Encounter).deleteRule('cascade').mapToPk(),
         /** Model name (e.g. silero-vad). */
         modelName: p.string().length(64).default(''),
@@ -39,14 +43,17 @@ const ProsodyMetricsSchema = defineEntity({
     },
 });
 
-export class ProsodyMetrics extends ProsodyMetricsSchema.class {
-    public constructor(data: Partial<ProsodyMetrics> = {}) {
+type ProsodyMetricsInput = Pick<ProsodyMetrics, 'encounterId'> &
+    Partial<Pick<ProsodyMetrics, 'uuid' | 'modelName' | 'modelVersion' | 'voiceFrames'>>;
+
+export class ProsodyMetrics extends Schema.class {
+    public constructor(data: ProsodyMetricsInput) {
         super();
-        this.uuid = data.uuid ?? uuidv4();
-        this.encounterId = data.encounterId ?? '';
-        this.modelName = data.modelName ?? '';
-        this.modelVersion = data.modelVersion ?? '';
-        this.voiceFrames = data.voiceFrames ?? [];
+        this.modelName = '';
+        this.modelVersion = '';
+        this.uuid = uuidv4();
+        this.voiceFrames = [];
+        Object.assign(this, data);
     }
 
     public getEncounterId(): string {
@@ -90,4 +97,4 @@ export class ProsodyMetrics extends ProsodyMetricsSchema.class {
     }
 }
 
-ProsodyMetricsSchema.setClass(ProsodyMetrics);
+Schema.setClass(ProsodyMetrics);

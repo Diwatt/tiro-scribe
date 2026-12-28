@@ -2,11 +2,11 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
-import { CursorUnit } from '@/Entity/CursorUnit';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import { StepKey } from '@/Entity/StepKey';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { EncounterNotFoundException } from '@/Exception';
 import {
     EncounterProcessingStatus,

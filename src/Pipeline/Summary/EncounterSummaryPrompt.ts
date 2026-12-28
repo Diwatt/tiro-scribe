@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import type { SummaryBlock } from '@/Entity/SummaryBlock';
+import type { SummaryBlock } from '@/Entity/Value/SummaryBlock';
 import type { SummaryBlockPlan } from './Value/SummaryBlockPlan';
 
 /**

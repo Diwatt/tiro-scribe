@@ -8,7 +8,7 @@ import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { EncounterTimelineMeasurer } from '@/Pipeline';
 
 const encounterOf = (totalDuration: number): Encounter =>
-    new Encounter({ uuid: 'encounter-1', totalDuration });
+    new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', totalDuration });
 
 const turnOf = (startTime: number, endTime: number): SpeechTurn =>
     new SpeechTurn('turn-1', startTime, endTime, 'texte', 'patient', 0.9, 'fr', 1, 0);

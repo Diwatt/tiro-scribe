@@ -26,8 +26,8 @@ const NOW_MS = dayjs.utc('2026-03-04T10:00:00Z').valueOf();
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
-const NEWEST = new Encounter({ uuid: 'enc-new', patientId: 'patient-b', createdAt: dayjs.utc('2026-03-01T10:00:00Z') });
-const OLDEST = new Encounter({ uuid: 'enc-old', patientId: 'patient-b', createdAt: dayjs.utc('2026-01-01T10:00:00Z') });
+const NEWEST = new Encounter({ therapistId: 'therapist-1', uuid: 'enc-new', patientId: 'patient-b', createdAt: dayjs.utc('2026-03-01T10:00:00Z') });
+const OLDEST = new Encounter({ therapistId: 'therapist-1', uuid: 'enc-old', patientId: 'patient-b', createdAt: dayjs.utc('2026-01-01T10:00:00Z') });
 
 const makeState = (encounters: Encounter[] = [NEWEST, OLDEST], patients?: Patient[]) => {
     const logger = makeLogger();
@@ -157,7 +157,7 @@ describe('PatientSheetState.load', () => {
     });
 
     it('leaves the excerpt empty while an encounter has no transcription', async () => {
-        const encounterWithoutTranscription = new Encounter({
+        const encounterWithoutTranscription = new Encounter({ therapistId: 'therapist-1',
             uuid: 'enc-pending',
             patientId: 'patient-b',
             createdAt: dayjs.utc('2026-02-01T10:00:00Z'),

@@ -38,13 +38,13 @@ const voiceHistoryFormatter = new VoiceHistoryFormatter(localization);
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
-const ENCOUNTER_NEW = new Encounter({
+const ENCOUNTER_NEW = new Encounter({ therapistId: 'therapist-1',
     uuid: 'enc-new',
     patientId: 'patient-b',
     createdAt: dayjs.utc('2026-03-01T10:00:00Z'),
     totalDuration: 1_800_000,
 });
-const ENCOUNTER_OLD = new Encounter({
+const ENCOUNTER_OLD = new Encounter({ therapistId: 'therapist-1',
     uuid: 'enc-old',
     patientId: 'patient-b',
     createdAt: dayjs.utc('2026-01-01T10:00:00Z'),

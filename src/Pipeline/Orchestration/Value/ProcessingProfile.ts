@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
-import type { StepKey } from '@/Entity/StepKey';
-import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
+import type { StepKey } from '@/Entity/Value/StepKey';
+import { TranscriptionTiming } from '@/Entity/Value/TranscriptionTiming';
 
 /**
  * ProcessingProfile - which execution mode every step follows (plan § 3): the

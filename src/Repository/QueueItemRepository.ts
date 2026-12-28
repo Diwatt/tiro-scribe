@@ -1,8 +1,8 @@
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import type { StepKey } from '@/Entity/StepKey';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
+import type { StepKey } from '@/Entity/Value/StepKey';
 import { AbstractRepository } from './AbstractRepository';
 
 export class QueueItemRepository extends AbstractRepository<QueueItem> {

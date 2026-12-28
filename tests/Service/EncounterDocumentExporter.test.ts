@@ -92,7 +92,7 @@ const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest
 const exporter = new EncounterDocumentExporter(localization, display, logger);
 
 const ENCOUNTER_UUID = '11111111-2222-3333-4444-555555555555';
-const ENCOUNTER = new Encounter({
+const ENCOUNTER = new Encounter({ therapistId: 'therapist-1',
     uuid: ENCOUNTER_UUID,
     createdAt: dayjs.utc('2026-11-04T10:30:00.000Z'),
     totalDuration: 3_120_000,

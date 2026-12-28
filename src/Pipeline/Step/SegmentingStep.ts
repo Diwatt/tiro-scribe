@@ -1,10 +1,10 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { AsrSegment } from '@/Entity/AsrSegment';
-import { CursorUnit } from '@/Entity/CursorUnit';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import type { SpokenPhrase } from '@/Entity/SpokenPhrase';
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { AsrEngineProfile, AsrEngineSetting } from '@/InferenceModel/Asr';
 import { Statistics } from '@/Math';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';

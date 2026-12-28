@@ -4,12 +4,12 @@
  * src/DevConsole/FixtureLoader.
  */
 
-import { CursorUnit } from '@/Entity/CursorUnit';
-import { EncounterStatus } from '@/Entity/EncounterStatus';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
-import { PipelineStage } from '@/Entity/PipelineStage';
-import { StepKey } from '@/Entity/StepKey';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
+import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
+import { PipelineStage } from '@/Entity/Value/PipelineStage';
+import { StepKey } from '@/Entity/Value/StepKey';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 
 export class FakeEncounter {
     private static sequence = 0;

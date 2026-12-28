@@ -41,7 +41,7 @@ const traceOf = (...intervals: readonly [number, number][]): VoiceActivityTrace 
     new VoiceActivityTrace(intervals.map(([startMs, endMs]) => new VoicedInterval(startMs, endMs)));
 
 const encounterOf = (totalDuration: number): Encounter =>
-    new Encounter({ uuid: 'encounter-1', totalDuration });
+    new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', totalDuration });
 
 describe('EncounterSignalToNoiseAnalyzer', () => {
     const analyzer = (): EncounterSignalToNoiseAnalyzer =>

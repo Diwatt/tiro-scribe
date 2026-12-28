@@ -1,5 +1,5 @@
-import type { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import type { StepKey } from '@/Entity/StepKey';
+import type { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
+import type { StepKey } from '@/Entity/Value/StepKey';
 
 /** One selectable encounter in the Pipeline tab. */
 export class StepRunEncounterOption {

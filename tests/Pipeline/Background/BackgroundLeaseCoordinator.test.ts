@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { BackgroundLeaseReport } from '@/Pipeline';
 import { BackgroundLeaseCoordinator } from '@/Pipeline/Background/BackgroundLeaseCoordinator';
 import { ActivityStepJob } from '@/Pipeline/Orchestration/Value/ActivityStepJob';

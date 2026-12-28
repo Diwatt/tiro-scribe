@@ -1,6 +1,6 @@
-import type { CursorUnit } from '@/Entity/CursorUnit';
+import type { CursorUnit } from '@/Entity/Value/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
-import type { StepKey } from '@/Entity/StepKey';
+import type { StepKey } from '@/Entity/Value/StepKey';
 import type { Therapist } from '@/Entity/Therapist';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';

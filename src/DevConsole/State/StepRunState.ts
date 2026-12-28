@@ -2,7 +2,7 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
-import type { StepKey } from '@/Entity/StepKey';
+import type { StepKey } from '@/Entity/Value/StepKey';
 import { ErrorMessage } from '@/Exception';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';

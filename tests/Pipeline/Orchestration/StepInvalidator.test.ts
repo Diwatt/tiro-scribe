@@ -6,11 +6,11 @@
  */
 
 import { ENTITY_CLASSES } from '@/Entity';
-import { CursorUnit } from '@/Entity/CursorUnit';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { StepInvalidator } from '@/Pipeline/Orchestration/StepInvalidator';
 import { StepGraph } from '@/Pipeline/Orchestration/StepGraph';

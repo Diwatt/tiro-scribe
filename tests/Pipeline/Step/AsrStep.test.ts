@@ -9,11 +9,11 @@
 import { ENTITY_CLASSES } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
 import { AsrSegment } from '@/Entity/AsrSegment';
-import { CursorUnit } from '@/Entity/CursorUnit';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
-import { StepKey } from '@/Entity/StepKey';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';

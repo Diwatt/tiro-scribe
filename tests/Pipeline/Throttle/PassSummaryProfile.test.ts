@@ -1,6 +1,6 @@
 import type { AppLogger } from '@/Core/AppLogger';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
-import { StepKey } from '@/Entity/StepKey';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { PassSummaryTuningEvent } from '@/Pipeline/TuningLog/Value/PassSummaryTuningEvent';
 import { AsrPassSummaryBuilder } from '@/Pipeline';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';

@@ -226,8 +226,8 @@ describe('PreEncounterState mode', () => {
 describe('PreEncounterState.selectPatient', () => {
     it('selects the patient and reads the first paragraph of the newest complete summary', async () => {
         const { state, encounterRepository } = makeState();
-        const older = new Encounter({ uuid: 'older', createdAt: dayjs.utc('2026-01-01T10:00:00Z') });
-        const newer = new Encounter({ uuid: 'newer', createdAt: dayjs.utc('2026-02-01T10:00:00Z') });
+        const older = new Encounter({ therapistId: 'therapist-1', uuid: 'older', createdAt: dayjs.utc('2026-01-01T10:00:00Z') });
+        const newer = new Encounter({ therapistId: 'therapist-1', uuid: 'newer', createdAt: dayjs.utc('2026-02-01T10:00:00Z') });
         encounterRepository.findByPatient.mockResolvedValue([newer, older]);
         encounterRepository.findEncounterSummary
             .mockResolvedValueOnce(new EncounterSummary({ encounterId: 'newer', text: 'Partial', isComplete: false }))
@@ -252,7 +252,7 @@ describe('PreEncounterState.selectPatient', () => {
 
     it('clears the last summary when no complete summary exists', async () => {
         const { state, encounterRepository } = makeState();
-        encounterRepository.findByPatient.mockResolvedValue([new Encounter({ uuid: 'enc-1' })]);
+        encounterRepository.findByPatient.mockResolvedValue([new Encounter({ therapistId: 'therapist-1', uuid: 'enc-1' })]);
         encounterRepository.findEncounterSummary.mockResolvedValue(
             new EncounterSummary({ encounterId: 'enc-1', text: '   ', isComplete: true }),
         );

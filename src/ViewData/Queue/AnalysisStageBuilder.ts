@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import type { EncounterProgress } from '@/Pipeline';

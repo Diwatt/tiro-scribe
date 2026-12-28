@@ -76,7 +76,7 @@ const traceOf = (...intervals: readonly [number, number][]): VoiceActivityTrace 
     new VoiceActivityTrace(intervals.map(([startMs, endMs]) => new VoicedInterval(startMs, endMs)));
 
 const encounterOf = (totalDurationMs: number): Encounter =>
-    new Encounter({ uuid: 'encounter-1', totalDuration: totalDurationMs, patientId: 'patient-1' });
+    new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', totalDuration: totalDurationMs, patientId: 'patient-1' });
 
 const analyzer = (): EncounterProsodyReader => {
     const policy = ProsodyMeasurePolicy.default();

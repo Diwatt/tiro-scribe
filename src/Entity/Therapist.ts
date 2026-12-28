@@ -6,7 +6,7 @@ import { TherapistRepository } from '@/Repository/TherapistRepository';
  * Therapist entity: pure domain object (schema + data).
  * Creation is in TherapistAccount; the vault opening lives in the keyfile.
  */
-const TherapistSchema = defineEntity({
+const Schema = defineEntity({
     name: 'Therapist',
     tableName: 'therapists',
     repository: () => TherapistRepository,
@@ -15,7 +15,10 @@ const TherapistSchema = defineEntity({
         /** Speaker model version the stored biocode/far vector were measured with ('' for legacy rows). */
         biocodeModelVersion: p.string().default(''),
         /** SQL default required: the additive ALTER TABLE must survive the rows already stored. */
-        farVector: p.json<number[]>().default('[]').onCreate(() => []),
+        farVector: p
+            .json<number[]>()
+            .default('[]')
+            .onCreate(() => []),
         email: p.string().default(''),
         /** Working language of the sessions; the encounter language is prefilled from it. */
         defaultLanguageTag: p.string().default('fr'),
@@ -28,18 +31,55 @@ const TherapistSchema = defineEntity({
         name: p.string().nullable(),
         qualification: p.string().nullable(),
         therapyMethod: p.string().nullable(),
-        uuid: p.uuid().length(36).primary().onCreate(() => uuidv4()),
+        uuid: p
+            .uuid()
+            .length(36)
+            .primary()
+            .onCreate(() => uuidv4()),
         yearsOfExperience: p.integer().nullable(),
     },
 });
 
-export class Therapist extends TherapistSchema.class {
+type TherapistInput = Partial<
+    Pick<
+        Therapist,
+        | 'uuid'
+        | 'biocode'
+        | 'biocodeModelVersion'
+        | 'farVector'
+        | 'email'
+        | 'defaultLanguageTag'
+        | 'processingTiming'
+        | 'isSummaryPrepared'
+        | 'isNotifyWhenReady'
+        | 'name'
+        | 'qualification'
+        | 'therapyMethod'
+        | 'yearsOfExperience'
+    >
+>;
+
+export class Therapist extends Schema.class {
     public static readonly DEFAULT_LANGUAGE_TAG = 'fr';
     public static readonly DEFAULT_PROCESSING_TIMING = 'asap';
 
-    public constructor(data: Partial<Therapist> = {}) {
+
+    public constructor(data: TherapistInput = {}) {
         super();
-        Object.assign(this, Therapist.initialValues(), data);
+        this.biocode = [];
+        this.biocodeModelVersion = '';
+        this.defaultLanguageTag = Therapist.DEFAULT_LANGUAGE_TAG;
+        this.email = '';
+        this.farVector = [];
+        this.isNotifyWhenReady = false;
+        this.isSummaryPrepared = true;
+        this.name = null;
+        this.processingTiming = Therapist.DEFAULT_PROCESSING_TIMING;
+        this.qualification = null;
+        this.therapyMethod = null;
+        this.uuid = uuidv4();
+        this.yearsOfExperience = null;
+        Object.assign(this, data);
     }
 
     public getBiocode(): number[] {
@@ -149,24 +189,6 @@ export class Therapist extends TherapistSchema.class {
     public setYearsOfExperience(value: number | null): void {
         this.yearsOfExperience = value;
     }
-
-    private static initialValues(): Partial<Therapist> {
-        return {
-            uuid: uuidv4(),
-            biocode: [],
-            biocodeModelVersion: '',
-            farVector: [],
-            email: '',
-            defaultLanguageTag: Therapist.DEFAULT_LANGUAGE_TAG,
-            processingTiming: Therapist.DEFAULT_PROCESSING_TIMING,
-            isSummaryPrepared: true,
-            isNotifyWhenReady: false,
-            name: null,
-            qualification: null,
-            therapyMethod: null,
-            yearsOfExperience: null,
-        };
-    }
 }
 
-TherapistSchema.setClass(Therapist);
+Schema.setClass(Therapist);

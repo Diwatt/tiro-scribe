@@ -10,7 +10,7 @@ import { SpeechTurn } from './SpeechTurn';
  * Time coherence: SpeechTurn.startTime and endTime are in milliseconds from recording start (same time base as ProsodyMetrics VoiceFrame and Encounter.totalDuration).
  * One-to-one with Encounter; cascade delete when encounter is removed.
  */
-const TranscriptionSchema = defineEntity({
+const Schema = defineEntity({
     name: 'Transcription',
     tableName: 'transcriptions',
     properties: {
@@ -20,8 +20,9 @@ const TranscriptionSchema = defineEntity({
             .primary()
             .onCreate(() => uuidv4()),
         /** Owning 1:1 FK to the encounter; mapToPk keeps the scalar surface consistent with
-            the other encounter children (Patient, QueueItem, ProsodyMetrics). */
-        encounterId: p.oneToOne(Encounter).mapToPk().deleteRule('cascade'),
+            the other encounter children (Patient, QueueItem, ProsodyMetrics).
+            Lazy builder: breaks the Encounter -> Repository -> Transcription -> Encounter cycle. */
+        encounterId: () => p.oneToOne(Encounter).mapToPk().deleteRule('cascade'),
         /** ASR model name (e.g. asr-whisper-large-v3-turbo-int8). */
         modelName: p.string().length(64).default(''),
         /** ASR model version (e.g. 3.1). */
@@ -34,15 +35,18 @@ const TranscriptionSchema = defineEntity({
     },
 });
 
-export class Transcription extends TranscriptionSchema.class {
-    public constructor(data: Partial<Transcription> = {}) {
+type TranscriptionInput = Pick<Transcription, 'encounterId'> &
+    Partial<Pick<Transcription, 'uuid' | 'modelName' | 'modelVersion' | 'modelFileChecksum' | 'speechTurns'>>;
+
+export class Transcription extends Schema.class {
+    public constructor(data: TranscriptionInput) {
         super();
-        this.uuid = data.uuid ?? uuidv4();
-        this.encounterId = data.encounterId ?? '';
-        this.modelName = data.modelName ?? '';
-        this.modelVersion = data.modelVersion ?? '';
-        this.modelFileChecksum = data.modelFileChecksum ?? '';
-        this.speechTurns = data.speechTurns ?? [];
+        this.modelFileChecksum = '';
+        this.modelName = '';
+        this.modelVersion = '';
+        this.speechTurns = [];
+        this.uuid = uuidv4();
+        Object.assign(this, data);
     }
 
     public getEncounterId(): string {
@@ -161,4 +165,4 @@ export class Transcription extends TranscriptionSchema.class {
     }
 }
 
-TranscriptionSchema.setClass(Transcription);
+Schema.setClass(Transcription);

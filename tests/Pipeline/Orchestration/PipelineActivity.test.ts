@@ -8,10 +8,10 @@
 
 import { ENTITY_CLASSES } from '@/Entity';
 import { AsrSegment } from '@/Entity/AsrSegment';
-import { CursorUnit } from '@/Entity/CursorUnit';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
-import { StepKey } from '@/Entity/StepKey';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
 import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { EncounterVadTrack } from '@/Entity/EncounterVadTrack';

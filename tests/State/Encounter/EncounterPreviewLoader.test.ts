@@ -22,16 +22,16 @@ const display = new EncounterScreenFormatter(localization, new TurnTimingResolve
 const PATIENT_OLD = new Patient({ uuid: 'patient-old', createdAt: dayjs.utc('2026-01-01T10:00:00Z') });
 const PATIENT_NEW = new Patient({ uuid: 'patient-new', createdAt: dayjs.utc('2026-02-01T10:00:00Z') });
 
-const ENCOUNTER_ASSIGNED = new Encounter({
+const ENCOUNTER_ASSIGNED = new Encounter({ therapistId: 'therapist-1',
     uuid: 'enc-assigned',
     patientId: 'patient-new',
     createdAt: dayjs.utc('2026-03-02T10:00:00Z'),
 });
-const ENCOUNTER_WITHOUT_PATIENT = new Encounter({
+const ENCOUNTER_WITHOUT_PATIENT = new Encounter({ therapistId: 'therapist-1',
     uuid: 'enc-none',
     createdAt: dayjs.utc('2026-03-01T10:00:00Z'),
 });
-const ENCOUNTER_UNKNOWN_PATIENT = new Encounter({
+const ENCOUNTER_UNKNOWN_PATIENT = new Encounter({ therapistId: 'therapist-1',
     uuid: 'enc-unknown',
     patientId: 'patient-missing',
     createdAt: dayjs.utc('2026-02-15T10:00:00Z'),
@@ -95,7 +95,7 @@ describe('EncounterPreviewLoader display ranks', () => {
             new Patient({ uuid: 'patient-old', createdAt: dayjs.utc('2026-01-01T10:00:00Z'), displayRank: 3 }),
             new Patient({ uuid: 'patient-new', createdAt: dayjs.utc('2026-02-01T10:00:00Z'), displayRank: 1 }),
         ];
-        const encounter = new Encounter({ uuid: 'enc-ranked', patientId: 'patient-old' });
+        const encounter = new Encounter({ therapistId: 'therapist-1', uuid: 'enc-ranked', patientId: 'patient-old' });
         const loader = new EncounterPreviewLoader(
             {
                 findRecent: jest.fn().mockResolvedValue([encounter]),

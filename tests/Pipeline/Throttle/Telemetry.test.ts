@@ -1,5 +1,5 @@
 import type { AppLogger } from '@/Core/AppLogger';
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { DeviceMemory } from '@/Pipeline/DeviceState/Value/DeviceMemory';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';

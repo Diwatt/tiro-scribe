@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import type { DeviceState } from '../../DeviceState/Value/DeviceState';
 import { ThermalStatus } from '../../DeviceState/Value/ThermalStatus';
 import { ResumeCondition } from '../Postponement/Value/ResumeCondition';

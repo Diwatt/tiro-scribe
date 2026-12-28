@@ -1,4 +1,4 @@
-import { MeasuredSpeechEvidence } from '@/Entity/MeasuredSpeechEvidence';
+import { MeasuredSpeechEvidence } from '@/Entity/Value/MeasuredSpeechEvidence';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 
 describe(SpeechTurn, () => {

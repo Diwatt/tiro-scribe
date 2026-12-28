@@ -6,12 +6,12 @@
  * overridable per item via setMaxRetries).
  */
 
-import { CursorUnit } from '@/Entity/CursorUnit';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
-import { StepKey } from '@/Entity/StepKey';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
-import { PipelineStage } from '@/Entity/PipelineStage';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { PipelineStage } from '@/Entity/Value/PipelineStage';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 
 jest.mock('@/Core/AppLogger', () => {
     const mockLogger = {

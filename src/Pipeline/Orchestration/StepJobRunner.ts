@@ -1,7 +1,7 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import type { Encounter } from '@/Entity/Encounter';
 import type { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { ErrorMessage } from '@/Exception';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { Clock } from '../Clock';

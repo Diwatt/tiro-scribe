@@ -39,7 +39,7 @@ const mockFileState = (FileSystem as unknown as {
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
-const makeEncounter = (paths: string[]): Encounter => new Encounter({ uuid: 'enc-1', encryptedAudioPaths: paths });
+const makeEncounter = (paths: string[]): Encounter => new Encounter({ therapistId: 'therapist-1', uuid: 'enc-1', encryptedAudioPaths: paths });
 
 describe('EncryptedAudioPresence.hasAudioOnDisk', () => {
     beforeEach(() => {

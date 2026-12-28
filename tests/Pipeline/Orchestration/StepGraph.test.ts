@@ -6,11 +6,11 @@
  * from a hand-written table.
  */
 
-import { CursorUnit } from '@/Entity/CursorUnit';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import { StepKey } from '@/Entity/StepKey';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { PipelineException } from '@/Exception';
 import { StepGraph } from '@/Pipeline/Orchestration/StepGraph';
 import { FakeStep } from '../Step/StepTestHarness';

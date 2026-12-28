@@ -20,8 +20,8 @@ import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterScreenState } from '@/State/Encounter/EncounterScreenState';
 import dayjs from 'dayjs';
 import { Encounter, EncounterSummary, Patient, QueueItem, QueueItemStatus, SpeechTurn, StepKey, Transcription } from '@/Entity';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
-import { CursorUnit } from '@/Entity/CursorUnit';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 
 const mockLogger = {
     debug: jest.fn(),
@@ -79,7 +79,7 @@ const tick = async (): Promise<void> => {
 const ENCOUNTER_UUID = '11111111-2222-3333-4444-555555555555';
 
 const makeEncounter = (patientId: string | null = null): Encounter =>
-    new Encounter({
+    new Encounter({ therapistId: 'therapist-1',
         uuid: ENCOUNTER_UUID,
         patientId,
         createdAt: dayjs.utc('2026-11-04T10:30:00.000Z'),

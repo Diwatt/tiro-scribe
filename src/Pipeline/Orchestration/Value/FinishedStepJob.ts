@@ -1,4 +1,4 @@
-import type { StepKey } from '@/Entity/StepKey';
+import type { StepKey } from '@/Entity/Value/StepKey';
 import type { StepJobTiming } from '../../Step/Value/StepJobTiming';
 
 /**

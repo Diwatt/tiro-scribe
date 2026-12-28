@@ -1,4 +1,4 @@
-import { MeasuredSpeechEvidence } from '@/Entity/MeasuredSpeechEvidence';
+import { MeasuredSpeechEvidence } from '@/Entity/Value/MeasuredSpeechEvidence';
 import type { TimedText } from '@/InferenceModel/Asr';
 import { ShortPhraseLabeller } from '../ShortPhraseLabeller';
 import { SpeakerVote } from '../SpeakerVote';

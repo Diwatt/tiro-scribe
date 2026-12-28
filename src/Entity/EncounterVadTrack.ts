@@ -1,12 +1,10 @@
 import { defineEntity, p } from '@mikro-orm/core';
+import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import { Encounter } from './Encounter';
-
-dayjs.extend(utc);
 
 /**
  * EncounterVadTrack - the Silero speech probability track the vad step produced
@@ -14,7 +12,7 @@ dayjs.extend(utc);
  * The diarization replay reads it back without running the VAD again; the row
  * follows the encounter's cascade.
  */
-const EncounterVadTrackSchema = defineEntity({
+const Schema = defineEntity({
     name: 'EncounterVadTrack',
     tableName: 'encounter_vad_tracks',
     repository: () => EncounterVadTrackRepository,
@@ -38,16 +36,24 @@ const EncounterVadTrackSchema = defineEntity({
     },
 });
 
-export class EncounterVadTrack extends EncounterVadTrackSchema.class {
-    public constructor(data: Partial<EncounterVadTrack> = {}) {
+type EncounterVadTrackInput = Pick<EncounterVadTrack, 'encounterId'> &
+    Partial<
+        Pick<
+            EncounterVadTrack,
+            'uuid' | 'createdAt' | 'updatedAt' | 'modelVersion' | 'nbFrames' | 'probabilitiesBase64'
+        >
+    >;
+
+export class EncounterVadTrack extends Schema.class {
+    public constructor(data: EncounterVadTrackInput) {
         super();
-        this.uuid = data.uuid ?? uuidv4();
-        this.createdAt = data.createdAt ?? dayjs.utc();
-        this.encounterId = data.encounterId ?? '';
-        this.modelVersion = data.modelVersion ?? '';
-        this.nbFrames = data.nbFrames ?? 0;
-        this.probabilitiesBase64 = data.probabilitiesBase64 ?? '';
-        this.updatedAt = data.updatedAt ?? dayjs.utc();
+        this.createdAt = dayjs.utc();
+        this.modelVersion = '';
+        this.nbFrames = 0;
+        this.probabilitiesBase64 = '';
+        this.updatedAt = dayjs.utc();
+        this.uuid = uuidv4();
+        Object.assign(this, data);
     }
 
     public applyTrack(modelVersion: string, nbFrames: number, probabilitiesBase64: string): void {
@@ -77,4 +83,4 @@ export class EncounterVadTrack extends EncounterVadTrackSchema.class {
     }
 }
 
-EncounterVadTrackSchema.setClass(EncounterVadTrack);
+Schema.setClass(EncounterVadTrack);

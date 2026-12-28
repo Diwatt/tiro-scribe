@@ -10,13 +10,13 @@
 
 import { SecureRecorder } from 'secure-recorder';
 import type { AppLogger } from '@/Core/AppLogger';
-import { CursorUnit } from '@/Entity/CursorUnit';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
-import { EncounterStatus } from '@/Entity/EncounterStatus';
-import { ExecutionMode } from '@/Entity/ExecutionMode';
+import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
+import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import { StepKey } from '@/Entity/StepKey';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { AudioDestroyer } from '@/Pipeline/Recording/AudioDestroyer';
 import { StepGraph } from '@/Pipeline/Orchestration/StepGraph';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -30,7 +30,7 @@ jest.mock('secure-recorder', () => ({
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
 
 const makeEncounter = (audioPaths: readonly string[]): Encounter =>
-    new Encounter({ uuid: 'encounter-1', encryptedAudioPaths: [...audioPaths] });
+    new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', encryptedAudioPaths: [...audioPaths] });
 
 const makeQueueItem = (step: StepKey, status: QueueItemStatus): QueueItem => {
     const item = QueueItem.createForStep('encounter-1', 'recordings/one.dat', step, CursorUnit.Ms, ExecutionMode.Background);

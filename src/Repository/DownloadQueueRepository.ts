@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { DownloadQueue } from '@/Entity/DownloadQueue';
-import { DownloadQueueStatus } from '@/Entity/DownloadQueueStatus';
+import { DownloadQueueStatus } from '@/Entity/Value/DownloadQueueStatus';
 import { AbstractRepository } from './AbstractRepository';
 
 export class DownloadQueueRepository extends AbstractRepository<DownloadQueue> {

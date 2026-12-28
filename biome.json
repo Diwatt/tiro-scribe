@@ -105,7 +105,7 @@
                             },
                             {
                                 "selector": { "kind": "objectLiteralProperty" },
-                                "match": "(.*)",
+                                "match": "[$]?(.+)",
                                 "formats": ["camelCase", "snake_case"]
                             }
                         ]

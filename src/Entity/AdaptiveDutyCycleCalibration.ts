@@ -1,12 +1,9 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
-
-dayjs.extend(utc);
 
 /**
  * AdaptiveDutyCycleCalibration - the one persisted row of what the pipeline
@@ -15,7 +12,7 @@ dayjs.extend(utc);
  * cold long-segment RTF baseline. A cache, never clinical data; the table
  * is created by the additive schema sync, no migration.
  */
-const AdaptiveDutyCycleCalibrationSchema = defineEntity({
+const Schema = defineEntity({
     name: 'AdaptiveDutyCycleCalibration',
     tableName: 'adaptive_duty_cycle_calibrations',
     repository: () => AdaptiveDutyCycleCalibrationRepository,
@@ -40,10 +37,36 @@ const AdaptiveDutyCycleCalibrationSchema = defineEntity({
     },
 });
 
-export class AdaptiveDutyCycleCalibration extends AdaptiveDutyCycleCalibrationSchema.class {
-    public constructor(data: Partial<AdaptiveDutyCycleCalibration> = {}) {
+type AdaptiveDutyCycleCalibrationInput = Partial<
+    Pick<
+        AdaptiveDutyCycleCalibration,
+        | 'uuid'
+        | 'createdAt'
+        | 'updatedAt'
+        | 'modelId'
+        | 'platform'
+        | 'chargingRatio'
+        | 'chargingSessionsObserved'
+        | 'batteryRatio'
+        | 'batterySessionsObserved'
+        | 'baselineLongRtf'
+    >
+>;
+
+export class AdaptiveDutyCycleCalibration extends Schema.class {
+    public constructor(data: AdaptiveDutyCycleCalibrationInput = {}) {
         super();
-        Object.assign(this, AdaptiveDutyCycleCalibration.initialValues(), data);
+        this.baselineLongRtf = null;
+        this.batteryRatio = 0.1;
+        this.batterySessionsObserved = 0;
+        this.chargingRatio = 0.1;
+        this.chargingSessionsObserved = 0;
+        this.createdAt = dayjs.utc();
+        this.modelId = '';
+        this.platform = '';
+        this.updatedAt = dayjs.utc();
+        this.uuid = uuidv4();
+        Object.assign(this, data);
     }
 
     /** Overwrites the learned values in place, keeping the row identity
@@ -137,18 +160,6 @@ export class AdaptiveDutyCycleCalibration extends AdaptiveDutyCycleCalibrationSc
     public setUuid(value: string): void {
         this.uuid = value;
     }
-
-    private static initialValues(): Partial<AdaptiveDutyCycleCalibration> {
-        return {
-            modelId: '',
-            platform: '',
-            chargingRatio: 0.1,
-            chargingSessionsObserved: 0,
-            batteryRatio: 0.1,
-            batterySessionsObserved: 0,
-            baselineLongRtf: null,
-        };
-    }
 }
 
-AdaptiveDutyCycleCalibrationSchema.setClass(AdaptiveDutyCycleCalibration);
+Schema.setClass(AdaptiveDutyCycleCalibration);

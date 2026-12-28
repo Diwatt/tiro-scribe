@@ -38,7 +38,7 @@ describe('VoiceActivityTraceBuilder', () => {
         const probabilities = [0.1, 0.5, 0.4, 0.2, 0.1, 0.6, 0.5, 0.1];
         const vad = new StepTestVad(probabilities);
         const { reader } = makeReader(probabilities.length);
-        const encounter = new Encounter({ uuid: 'encounter-1', totalDuration: probabilities.length * FRAME_MS });
+        const encounter = new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', totalDuration: probabilities.length * FRAME_MS });
 
         const trace = await builder().build(encounter, reader, vad.asVad());
 
@@ -53,7 +53,7 @@ describe('VoiceActivityTraceBuilder', () => {
     it('keeps a single frame in the gray band inside the open run', async () => {
         const vad = new StepTestVad([0.6, 0.4, 0.1]);
         const { reader } = makeReader(3);
-        const encounter = new Encounter({ uuid: 'encounter-1', totalDuration: 3 * FRAME_MS });
+        const encounter = new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', totalDuration: 3 * FRAME_MS });
 
         const trace = await builder().build(encounter, reader, vad.asVad());
 
@@ -63,10 +63,10 @@ describe('VoiceActivityTraceBuilder', () => {
     it('closes an open run at the end of the stream and reads no audio for a zero duration', async () => {
         const vad = new StepTestVad([0.9, 0.8]);
         const { reader } = makeReader(2);
-        const encounter = new Encounter({ uuid: 'encounter-1', totalDuration: 2 * FRAME_MS });
+        const encounter = new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', totalDuration: 2 * FRAME_MS });
 
         const trace = await builder().build(encounter, reader, vad.asVad());
-        const empty = await builder().build(new Encounter({ uuid: 'encounter-2', totalDuration: 0 }), reader, vad.asVad());
+        const empty = await builder().build(new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-2', totalDuration: 0 }), reader, vad.asVad());
 
         expect(trace.toJson()).toEqual([[0, FRAME_MS * 2]]);
         expect(empty.toJson()).toEqual([]);

@@ -8,7 +8,7 @@
 
 import { ENTITY_CLASSES } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { Therapist } from '@/Entity/Therapist';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';

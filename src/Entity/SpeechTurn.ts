@@ -1,4 +1,4 @@
-import type { MeasuredSpeechEvidence } from './MeasuredSpeechEvidence';
+import type { MeasuredSpeechEvidence } from './Value/MeasuredSpeechEvidence';
 
 /** One speech unit; raw ASR output. startTime/endTime in milliseconds from
     recording start. speakerLabel stays UNATTRIBUTED_SPEAKER_LABEL until the

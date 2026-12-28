@@ -77,7 +77,7 @@ const makeLoader = (options: LoaderOptions = {}): HomeSubjectPromptLoader => {
 };
 
 const makeEncounter = (uuid: string, patientId: string | null, createdAt: string, suggestedPatientId: string | null = null) =>
-    new Encounter({
+    new Encounter({ therapistId: 'therapist-1',
         uuid,
         patientId,
         createdAt: dayjs.utc(createdAt),

@@ -6,8 +6,8 @@
  */
 
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
-import { StepKey } from '@/Entity/StepKey';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { EncounterProcessingStatus, EncounterProcessingStatusKind } from '@/Pipeline';
 
 const makeItem = (status: QueueItemStatus, step: StepKey = StepKey.Vad): QueueItem =>

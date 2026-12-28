@@ -1,13 +1,10 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { Encounter } from './Encounter';
-
-dayjs.extend(utc);
 
 /**
  * AsrSegment - one planned ASR segment of the plan step: the [startMs, endMs)
@@ -16,7 +13,7 @@ dayjs.extend(utc);
  * of the live lot (e)); the unique (encounter, segmentIndex) index is the
  * replan idempotence key. Only in SQLCipher, keyed by encounter.
  */
-const AsrSegmentSchema = defineEntity({
+const Schema = defineEntity({
     name: 'AsrSegment',
     tableName: 'asr_segments',
     repository: () => AsrSegmentRepository,
@@ -40,16 +37,16 @@ const AsrSegmentSchema = defineEntity({
     uniques: [{ properties: ['encounterId', 'segmentIndex'] }],
 });
 
-export class AsrSegment extends AsrSegmentSchema.class {
-    public constructor(data: Partial<AsrSegment> = {}) {
+type AsrSegmentInput = Pick<AsrSegment, 'encounterId' | 'segmentIndex' | 'startMs' | 'endMs'> &
+    Partial<Pick<AsrSegment, 'uuid' | 'createdAt' | 'updatedAt'>>;
+
+export class AsrSegment extends Schema.class {
+    public constructor(data: AsrSegmentInput) {
         super();
-        this.uuid = data.uuid ?? uuidv4();
-        this.createdAt = data.createdAt ?? dayjs.utc();
-        this.encounterId = data.encounterId ?? '';
-        this.segmentIndex = data.segmentIndex ?? 0;
-        this.startMs = data.startMs ?? 0;
-        this.endMs = data.endMs ?? 0;
-        this.updatedAt = data.updatedAt ?? dayjs.utc();
+        this.createdAt = dayjs.utc();
+        this.updatedAt = dayjs.utc();
+        this.uuid = uuidv4();
+        Object.assign(this, data);
     }
 
     public static create(encounterId: string, segmentIndex: number, startMs: number, endMs: number): AsrSegment {
@@ -85,4 +82,4 @@ export class AsrSegment extends AsrSegmentSchema.class {
     }
 }
 
-AsrSegmentSchema.setClass(AsrSegment);
+Schema.setClass(AsrSegment);

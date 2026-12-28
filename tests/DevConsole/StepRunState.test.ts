@@ -10,7 +10,7 @@ jest.mock('expo-intent-launcher', () => ({
 
 import type { AppLogger } from '@/Core/AppLogger';
 import type { Encounter } from '@/Entity/Encounter';
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { StepRunState } from '@/DevConsole/State/StepRunState';
 import type { StepByStepRunner } from '@/DevConsole/StepRun/StepByStepRunner';
 import type { StepGraph } from '@/Pipeline';

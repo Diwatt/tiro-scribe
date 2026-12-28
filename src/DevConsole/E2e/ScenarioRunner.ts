@@ -7,7 +7,7 @@ import { BuildStamp } from '@/Core/BuildStamp';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import type { AsrSegment } from '@/Entity/AsrSegment';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { ModelInstallationAnnouncer } from '@/InferenceModel';
 import { Whisper } from '@/InferenceModel/Asr';

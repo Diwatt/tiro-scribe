@@ -1,5 +1,5 @@
 import { TimedText } from '@/InferenceModel/Asr';
-import { MeasuredSpeechEvidence } from '@/Entity/MeasuredSpeechEvidence';
+import { MeasuredSpeechEvidence } from '@/Entity/Value/MeasuredSpeechEvidence';
 import { DiarizationCalibration } from '../../../src/Pipeline/Diarize/Value/DiarizationCalibration';
 import { PhraseAttribution } from '../../../src/Pipeline/Diarize/Value/PhraseAttribution';
 import { SpeakerTimeline } from '../../../src/Pipeline/Diarize/Value/SpeakerTimeline';

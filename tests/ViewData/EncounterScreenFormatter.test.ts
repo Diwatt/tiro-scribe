@@ -14,7 +14,7 @@ const display = new EncounterScreenFormatter(localization, new TurnTimingResolve
 const ENCOUNTER_UUID = '11111111-2222-3333-4444-555555555555';
 
 const makeEncounter = (): Encounter =>
-    new Encounter({
+    new Encounter({ therapistId: 'therapist-1',
         uuid: ENCOUNTER_UUID,
         createdAt: dayjs.utc('2026-11-04T10:30:00.000Z'),
         totalDuration: 3_120_000,
@@ -220,7 +220,7 @@ describe('EncounterScreenFormatter', () => {
     });
 
     it('maps the clinical summary paragraphs and completion state', () => {
-        const summary = new EncounterSummary({
+        const summary = new EncounterSummary({ encounterId: 'encounter-1',
             text: 'Le patient dort mal.\n\nIl craint l\'abandon.',
             blocks: [],
             isComplete: true,
@@ -232,7 +232,7 @@ describe('EncounterScreenFormatter', () => {
     });
 
     it('reports an incomplete summary with its map block count', () => {
-        const summary = new EncounterSummary({
+        const summary = new EncounterSummary({ encounterId: 'encounter-1',
             blocks: [new SummaryBlock(0, 0, 60_000, 'premier'), new SummaryBlock(1, 60_000, 120_000, 'second')],
             isComplete: false,
         });

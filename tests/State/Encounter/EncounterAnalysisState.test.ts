@@ -9,12 +9,12 @@ import { observable } from '@legendapp/state';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { AppLogger } from '@/Core/AppLogger';
-import { CursorUnit } from '@/Entity/CursorUnit';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
 import { QueueItem } from '@/Entity/QueueItem';
-import { QueueItemStatus } from '@/Entity/QueueItemStatus';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { StepKey } from '@/Entity/StepKey';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { Transcription } from '@/Entity/Transcription';
 import { Patient } from '@/Entity/Patient';
 import { Localization } from '@/Localization';
@@ -68,7 +68,7 @@ const tick = async (): Promise<void> => {
 };
 
 const makeEncounter = (options: { patientId?: string | null; suggestedPatientId?: string | null } = {}): Encounter =>
-    new Encounter({
+    new Encounter({ therapistId: 'therapist-1',
         uuid: ENCOUNTER_UUID,
         createdAt: dayjs.utc('2026-11-04T10:30:00Z'),
         totalDuration: DURATION_MS,
@@ -132,7 +132,7 @@ const makeState = (options: {
     const encounterRepository = {
         confirmProvisionalPatient: jest.fn(async (): Promise<void> => {
             encounterPatientConfirmed = true;
-            encounter = new Encounter({
+            encounter = new Encounter({ therapistId: 'therapist-1',
                 uuid: encounter?.getUuid() ?? ENCOUNTER_UUID,
                 patientId: encounter?.getPatientId() ?? null,
                 suggestedPatientId: null,
@@ -145,7 +145,7 @@ const makeState = (options: {
         findTranscription: jest.fn(async (): Promise<Transcription | null> => transcription),
         reassignPatientAndPruneProvisional: jest.fn(async (_encounterId: string, targetPatientId: string): Promise<void> => {
             encounterPatientConfirmed = true;
-            encounter = new Encounter({
+            encounter = new Encounter({ therapistId: 'therapist-1',
                 uuid: encounter?.getUuid() ?? ENCOUNTER_UUID,
                 patientId: targetPatientId,
                 suggestedPatientId: null,
@@ -591,7 +591,7 @@ describe('EncounterAnalysisState new-voice confirmation', () => {
     });
 
     it('keeps the confirmation card off a provisional patient with several encounters', async () => {
-        const other = new Encounter({ uuid: 'enc-other', patientId: 'patient-a' });
+        const other = new Encounter({ therapistId: 'therapist-1', uuid: 'enc-other', patientId: 'patient-a' });
         const { state } = makeConfirmationState({ patientEncounters: [makeEncounter(), other] });
 
         await state.load(ENCOUNTER_UUID);

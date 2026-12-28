@@ -4,11 +4,11 @@ import { Transcription } from '../../src/Entity/Transcription';
 describe('Transcription', () => {
     describe('model file checksum trace', () => {
         it('defaults to an empty string', () => {
-            expect(new Transcription().getModelFileChecksum()).toBe('');
+            expect(new Transcription({ encounterId: 'encounter-1' }).getModelFileChecksum()).toBe('');
         });
 
         it('carries the bundle checksum through the constructor and the setter', () => {
-            const transcription = new Transcription({ modelFileChecksum: 'checksum-1' });
+            const transcription = new Transcription({ encounterId: 'encounter-1', modelFileChecksum: 'checksum-1' });
             expect(transcription.getModelFileChecksum()).toBe('checksum-1');
 
             transcription.setModelFileChecksum('checksum-2');
@@ -17,7 +17,7 @@ describe('Transcription', () => {
     });
 
     it('derives the total duration from the latest speechTurn end', () => {
-        const transcription = new Transcription({
+        const transcription = new Transcription({ encounterId: 'encounter-1',
             speechTurns: [
                 new SpeechTurn('turn-1', 0, 800, 'first', 'unassigned', 1),
                 new SpeechTurn('turn-2', 1200, 2500, 'second', 'unassigned', 1),
@@ -28,12 +28,12 @@ describe('Transcription', () => {
     });
 
     it('returns 0 without speechTurns', () => {
-        expect(new Transcription().getTotalDurationMs()).toBe(0);
+        expect(new Transcription({ encounterId: 'encounter-1' }).getTotalDurationMs()).toBe(0);
     });
 
     describe('replaceSegmentTurns', () => {
         it('replaces the turns of a segment without duplicating them on replay', () => {
-            const transcription = new Transcription({ speechTurns: [] });
+            const transcription = new Transcription({ encounterId: 'encounter-1', speechTurns: [] });
             transcription.replaceSegmentTurns(0, [new SpeechTurn('a', 0, 500, 'one', 'unattributed', 0.9, 'fr', null, 0)]);
             transcription.replaceSegmentTurns(0, [new SpeechTurn('b', 0, 500, 'replayed', 'unattributed', 0.9, 'fr', null, 0)]);
 
@@ -44,7 +44,7 @@ describe('Transcription', () => {
         });
 
         it('keeps the turns of other segments', () => {
-            const transcription = new Transcription({ speechTurns: [] });
+            const transcription = new Transcription({ encounterId: 'encounter-1', speechTurns: [] });
             transcription.replaceSegmentTurns(0, [new SpeechTurn('a', 0, 500, 'one', 'unattributed', 0.9, 'fr', null, 0)]);
             transcription.replaceSegmentTurns(1, [new SpeechTurn('b', 500, 900, 'two', 'unattributed', 0.9, 'fr', null, 1)]);
             transcription.replaceSegmentTurns(0, [new SpeechTurn('c', 0, 500, 'one again', 'unattributed', 0.9, 'fr', null, 0)]);
@@ -64,7 +64,7 @@ describe('Transcription', () => {
                 speakerLabel: 'unattributed',
                 confidence: 0.9,
             } as unknown as SpeechTurn;
-            const transcription = new Transcription({ speechTurns: [legacy] });
+            const transcription = new Transcription({ encounterId: 'encounter-1', speechTurns: [legacy] });
             transcription.replaceSegmentTurns(0, [new SpeechTurn('a', 0, 500, 'one', 'unattributed', 0.9, 'fr', null, 0)]);
             transcription.replaceSegmentTurns(1, [new SpeechTurn('b', 1200, 1500, 'two', 'unattributed', 0.9, 'fr', null, 1)]);
 
@@ -75,7 +75,7 @@ describe('Transcription', () => {
 
     describe('speaker attribution', () => {
         const attributedTranscription = (): Transcription => {
-            const transcription = new Transcription({
+            const transcription = new Transcription({ encounterId: 'encounter-1',
                 speechTurns: [
                     new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 0),
                     new SpeechTurn('turn-2', 1200, 2500, 'second', 'unattributed', 0.8, 'fr', null, 1),
@@ -128,7 +128,7 @@ describe('Transcription', () => {
         });
 
         it('applySpeakerAttribution rejects a count mismatch and a turn order mix-up', () => {
-            const transcription = new Transcription({
+            const transcription = new Transcription({ encounterId: 'encounter-1',
                 speechTurns: [new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 0)],
             });
 
@@ -181,7 +181,7 @@ describe('Transcription', () => {
         });
 
         it('hasSpeakerAttribution follows the attribution state', () => {
-            const unattributed = new Transcription({
+            const unattributed = new Transcription({ encounterId: 'encounter-1',
                 speechTurns: [new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 0)],
             });
             expect(unattributed.hasSpeakerAttribution()).toBe(false);

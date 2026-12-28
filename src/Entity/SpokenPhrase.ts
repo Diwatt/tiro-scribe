@@ -1,13 +1,10 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { v4 as uuidv4 } from 'uuid';
 import { DayjsType } from '@/Database/DayjsType';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { Encounter } from './Encounter';
-
-dayjs.extend(utc);
 
 /**
  * SpokenPhrase - one closed spoken run of the vad step's phrase map, in
@@ -18,7 +15,7 @@ dayjs.extend(utc);
  * transaction) — never upserted per row, so a shifted range never leaves stale
  * lines behind. Only in SQLCipher, keyed by encounter.
  */
-const SpokenPhraseSchema = defineEntity({
+const Schema = defineEntity({
     name: 'SpokenPhrase',
     tableName: 'spoken_phrases',
     repository: () => SpokenPhraseRepository,
@@ -42,16 +39,17 @@ const SpokenPhraseSchema = defineEntity({
     indexes: [{ properties: ['encounterId', 'startMs'] }],
 });
 
-export class SpokenPhrase extends SpokenPhraseSchema.class {
-    public constructor(data: Partial<SpokenPhrase> = {}) {
+type SpokenPhraseInput = Pick<SpokenPhrase, 'encounterId' | 'startMs' | 'endMs'> &
+    Partial<Pick<SpokenPhrase, 'uuid' | 'createdAt' | 'updatedAt' | 'modelVersion'>>;
+
+export class SpokenPhrase extends Schema.class {
+    public constructor(data: SpokenPhraseInput) {
         super();
-        this.uuid = data.uuid ?? uuidv4();
-        this.createdAt = data.createdAt ?? dayjs.utc();
-        this.encounterId = data.encounterId ?? '';
-        this.startMs = data.startMs ?? 0;
-        this.endMs = data.endMs ?? 0;
-        this.modelVersion = data.modelVersion ?? '';
-        this.updatedAt = data.updatedAt ?? dayjs.utc();
+        this.createdAt = dayjs.utc();
+        this.modelVersion = '';
+        this.updatedAt = dayjs.utc();
+        this.uuid = uuidv4();
+        Object.assign(this, data);
     }
 
     public static create(encounterId: string, startMs: number, endMs: number, modelVersion: string): SpokenPhrase {
@@ -87,4 +85,4 @@ export class SpokenPhrase extends SpokenPhraseSchema.class {
     }
 }
 
-SpokenPhraseSchema.setClass(SpokenPhrase);
+Schema.setClass(SpokenPhrase);
